@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Sincerely Yours</title>
+  <meta name="description" content="A simple, private space to write your thoughts.">
+  <meta name="theme-color" content="#fff0d0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Sincerely Yours">
+  <link rel="icon" href="/assets/app-icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;1,300;1,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-arrow-up-from-line" viewBox="0 0 24 24"><path d="m18 9-6-6-6 6" /> <path d="M12 3v14" /> <path d="M5 21h14" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-cloud-download" viewBox="0 0 24 24"><path d="M12 13v8l-4-4" /> <path d="m12 21 4-4" /> <path d="M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284" /></symbol><symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 13v8" /> <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /> <path d="m8 17 4-4 4 4" /></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol><symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol><symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12" /> <line x1="4" x2="20" y1="6" y2="6" /> <line x1="4" x2="20" y1="18" y2="18" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></symbol><symbol id="i-share-2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /> <circle cx="6" cy="12" r="3" /> <circle cx="18" cy="19" r="3" /> <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /> <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></symbol><symbol id="i-shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4" /> <path d="m18 2 4 4-4 4" /> <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /> <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /> <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" /></symbol><symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /> <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18" /> <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /> <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></symbol><symbol id="i-user-round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol></svg>
+
+<div id="app" class="app">
+
+  <!-- ============ HOME ============ -->
+  <main class="home" id="home">
+    <header class="topbar">
+      <button class="topbar__btn" id="btn-menu" type="button" aria-label="Open settings">
+        <svg class="icon icon--24"><use href="#i-menu"/></svg>
+      </button>
+      <div class="search" id="search-wrap">
+        <label class="sr-only" for="search">Search notes</label>
+        <input class="search__input" id="search" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search">
+        <button class="search__clear" id="search-clear" type="button" aria-label="Clear search" tabindex="-1">
+          <svg class="icon icon--16"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" aria-label="Open profile">
+        <span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
+        <img class="avatar__img" id="avatar-img" alt="" hidden>
+      </button>
+    </header>
+
+    <div class="thread" id="thread">
+      <div class="thread__inner" id="thread-inner"></div>
+    </div>
+
+  </main>
+
+  <!-- ============ EDITOR (slides up over home) ============ -->
+  <section class="editor" id="editor" aria-label="Note editor">
+    <button class="editor__hint" id="editor-open" type="button">
+      <span id="editor-hint-text">Start typing here...</span>
+    </button>
+    <header class="editor__bar">
+      <button class="iconbtn" id="editor-close" type="button" aria-label="Close editor">
+        <svg class="icon icon--24"><use href="#i-chevron-down"/></svg>
+      </button>
+      <span class="editor__date" id="editor-date"></span>
+      <button class="editor__save" id="editor-save" type="button" disabled>Save</button>
+    </header>
+    <textarea class="editor__title" id="editor-title" rows="1" placeholder="Add title here (optional)..." autocomplete="off"></textarea>
+    <div class="editor__box">
+      <textarea class="editor__body" id="editor-body" placeholder="Start typing here..." rows="1"></textarea>
+      <button class="editor__shuffle" id="editor-shuffle" type="button" aria-label="Give me a question to answer">
+        <svg class="icon icon--16"><use href="#i-shuffle"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ PAGES (settings and sub-pages) ============ -->
+  <section class="page" tabindex="-1" data-page="settings" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-nav="home" aria-label="Close settings"><svg class="icon icon--24"><use href="#i-x"/></svg></button>
+    </header>
+    <h1 class="page__title">Settings</h1>
+    <ul class="rows rows--top-line">
+      <li><button class="row" type="button" data-nav="profile"><svg class="icon icon--16"><use href="#i-user-round"/></svg><span class="row__label">Profile</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row" type="button" data-nav="notifications"><svg class="icon icon--16"><use href="#i-bell"/></svg><span class="row__label">Notifications</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row" type="button" data-nav="data"><svg class="icon icon--16"><use href="#i-database"/></svg><span class="row__label">Data</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row" type="button" data-nav="about"><svg class="icon icon--16"><use href="#i-info"/></svg><span class="row__label">About</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+    </ul>
+  </section>
+
+  <section class="page" tabindex="-1" data-page="profile" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left" data-back-icon/></svg></button>
+    </header>
+    <h1 class="page__title">Profile</h1>
+    <ul class="rows">
+      <li><button class="row" type="button" data-nav="profile/name"><span class="row__label">Edit Name</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row" type="button" id="row-logout" data-nav="profile/logout"><span class="row__label">Log out</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row row--danger" type="button" id="row-delete-account" data-nav="profile/delete"><span class="row__label">Delete account</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+    </ul>
+  </section>
+
+  <section class="page" tabindex="-1" data-page="profile/name" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left"/></svg></button>
+    </header>
+    <h1 class="page__title page__title--question">What name should your profile be?</h1>
+    <input class="name-input" id="name-input" type="text" placeholder="Your name" autocomplete="name" maxlength="40">
+    <div class="page__foot">
+      <button class="btn btn--dark" id="name-done" type="button">Done</button>
+    </div>
+  </section>
+
+  <section class="page" tabindex="-1" data-page="profile/logout" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left"/></svg></button>
+    </header>
+    <h1 class="page__title">Log Out</h1>
+    <p class="page__text">When you log out, your data will remain on your device until you clear the app’s cache or your browser storage. Would you like to proceed to log out?</p>
+    <div class="stack">
+      <button class="btn btn--dark" id="logout-yes" type="button">Yes, log out</button>
+      <button class="btn btn--outline" type="button" data-back>Cancel</button>
+    </div>
+  </section>
+
+  <section class="page page--danger" tabindex="-1" data-page="profile/delete" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left"/></svg></button>
+    </header>
+    <h1 class="page__title">Delete Account</h1>
+    <p class="page__text">When you delete your account, all of your notes and data will be deleted and cannot be undone. Back up your data before deleting your account. When you delete your account, your data will be lost forever.</p>
+    <div class="stack">
+      <button class="btn btn--ghost" id="delete-account" type="button">Skip and delete account</button>
+      <button class="btn btn--white" id="delete-backup-first" type="button">Back up data</button>
+    </div>
+  </section>
+
+  <section class="page" tabindex="-1" data-page="notifications" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left"/></svg></button>
+    </header>
+    <h1 class="page__title">Notifications</h1>
+    <p class="page__text">Creating a reminder for you to start journaling.</p>
+    <p class="page__note" id="install-note">Reminders only work once the app is on your home screen. Open your browser menu and choose “Add to Home Screen” (iPhone) or “Install app” (Android).</p>
+    <div class="row row--static">
+      <svg class="icon icon--16"><use href="#i-bell"/></svg>
+      <span class="row__label">Daily Reminder</span>
+      <button class="toggle" id="toggle-reminders" type="button" role="switch" aria-checked="false" aria-label="Daily reminder"><span class="toggle__knob"></span></button>
+    </div>
+    <ul class="reminders" id="reminders"></ul>
+    <div class="page__foot">
+      <button class="btn btn--dark" id="add-reminder" type="button">Add Reminder</button>
+    </div>
+  </section>
+
+  <section class="page" tabindex="-1" data-page="data" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left"/></svg></button>
+    </header>
+    <h1 class="page__title">Data</h1>
+    <ul class="rows rows--top-line">
+      <li><div class="row row--static"><svg class="icon icon--16"><use href="#i-cloud-upload"/></svg><span class="row__label">Google Drive backup</span><button class="toggle" id="toggle-drive" type="button" role="switch" aria-checked="false" aria-label="Google Drive backup"><span class="toggle__knob"></span></button></div></li>
+      <li><button class="row" type="button" id="row-delete-backup"><svg class="icon icon--16"><use href="#i-trash"/></svg><span class="row__label">Delete Google Drive backup</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row" type="button" id="row-download"><svg class="icon icon--16"><use href="#i-cloud-download"/></svg><span class="row__label">Download my data</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+      <li><button class="row" type="button" id="row-import"><svg class="icon icon--16"><use href="#i-arrow-up-from-line"/></svg><span class="row__label">Import data</span><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right"/></svg></button></li>
+    </ul>
+    <p class="page__note" id="drive-status" hidden></p>
+    <input type="file" id="import-file" accept="application/json,.json" hidden>
+  </section>
+
+  <section class="page" tabindex="-1" data-page="about" aria-hidden="true">
+    <header class="page__bar">
+      <button class="iconbtn" type="button" data-back aria-label="Back"><svg class="icon icon--24"><use href="#i-arrow-left"/></svg></button>
+    </header>
+    <h1 class="page__title">About</h1>
+    <img class="about__logo" src="/assets/logo.svg" alt="Sincerely Yours" width="177" height="33">
+    <div class="page__text about__text">
+      <p>Sincerely Yours is a simple space to write your thoughts. It's your own private journal. Here, you can write how your day went, what you feel, and what you are thinking about. No one else can see it unless you want them to.</p>
+      <p>Sincerely Yours helps you slow down and listen to yourself. Writing a little each day can help you understand your feelings better. It can also help you remember small moments that matter.</p>
+      <p>Sincerely Yours is not about being perfect. It's just you, being honest with yourself.</p>
+      <p>Sincerely Yours was made by Chessurisme. He loves writing, and believes that words can heal. This app was built with care, so you can have a safe place to write your heart out. It comes from a simple wish: to help people feel less alone with their thoughts.</p>
+    </div>
+    <div class="page__foot">
+      <a class="btn btn--dark" href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours">Contact Developer</a>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============ LONG-PRESS OVERLAY ============ -->
+<div class="lift" id="lift" hidden>
+  <div class="lift__backdrop" data-lift-close></div>
+  <div class="lift__stage">
+    <article class="card card--lifted" id="lift-card"></article>
+    <ul class="menu" id="lift-menu" role="menu">
+      <li><button class="menu__item" type="button" role="menuitem" data-action="edit">Edit<svg class="icon icon--16"><use href="#i-square-pen"/></svg></button></li>
+      <li><button class="menu__item" type="button" role="menuitem" data-action="copy">Copy<svg class="icon icon--16"><use href="#i-copy"/></svg></button></li>
+      <li><button class="menu__item" type="button" role="menuitem" data-action="share">Share<svg class="icon icon--16"><use href="#i-share-2"/></svg></button></li>
+      <li><button class="menu__item menu__item--danger" type="button" role="menuitem" data-action="delete">Delete<svg class="icon icon--16"><use href="#i-trash"/></svg></button></li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ BOTTOM SHEET (modals) ============ -->
+<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <header class="sheet__bar">
+    <h2 class="sheet__title" id="sheet-title"></h2>
+    <button class="iconbtn sheet__close" id="sheet-close" type="button" aria-label="Close"><svg class="icon icon--24"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="sheet__body" id="sheet-body"></div>
+</div>
+
+<!-- ============ TIME PICKER SHEET ============ -->
+<div class="sheet sheet--picker" id="picker" role="dialog" aria-modal="true" aria-labelledby="picker-label" hidden>
+  <header class="sheet__bar sheet__bar--picker">
+    <div>
+      <h2 class="sheet__title" id="picker-label">Morning</h2>
+      <p class="picker__time" id="picker-time">8:15 am</p>
+    </div>
+    <button class="iconbtn sheet__close" id="picker-close" type="button" aria-label="Close"><svg class="icon icon--24"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="wheel" id="wheel">
+    <div class="wheel__col" id="wheel-hours" tabindex="0" aria-label="Hour"></div>
+    <div class="wheel__col" id="wheel-minutes" tabindex="0" aria-label="Minute"></div>
+    <div class="wheel__band" aria-hidden="true"></div>
+  </div>
+  <div class="sheet__actions sheet__actions--row">
+    <button class="btn btn--outline" id="picker-delete" type="button">Delete</button>
+    <button class="btn btn--dark" id="picker-save" type="button">Save</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

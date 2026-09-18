@@ -1,0 +1,123 @@
+# Sincerely Yours
+
+A simple, private journal. Plain HTML, CSS and JavaScript on Vite, built as a
+PWA. No server of its own: notes live on the device (IndexedDB), with an
+optional backup to a hidden folder in the user's Google Drive.
+
+Design: Figma file `Sincerely-Yours` (22 screens). Plan: the "Sincerely Yours —
+Planning Document" in Claude.
+
+## Run it locally
+
+You need Node.js 20 or newer (https://nodejs.org). Then, in this folder:
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:8080. The dev server is pinned to port 8080 because that
+exact origin is on the Google OAuth client's "Authorized JavaScript origins",
+so Drive backup works locally. If 8080 is busy, Vite stops instead of picking
+another port; close whatever is using it.
+
+Other commands:
+
+```
+npm run build      # production build into dist/
+npm run preview    # serve dist/ on port 8080 to test the built app
+```
+
+## Deploy to Vercel
+
+1. Push this folder to GitHub.
+2. In Vercel: New Project → import the repo. Vercel detects Vite on its own
+   (build `vite build`, output `dist`). Deploy.
+3. Copy the site URL (e.g. `https://sincerely-yours.vercel.app`).
+4. Google Cloud console → Google Auth Platform → Clients → your web client →
+   add that URL under **Authorized JavaScript origins** (no path, no trailing
+   slash) → Save. Sign-in works after a minute or two.
+5. While the OAuth app is in **Testing** mode, only accounts listed under
+   Audience → Test users can sign in. Publish the app when you want anyone
+   to use Drive backup.
+
+`vercel.json` keeps `sw.js` uncached so updates reach users quickly.
+
+## What's where
+
+```
+index.html            all screens, overlays and sheets (one page)
+vite.config.js        dev server on 8080, PWA plugin (manifest + service worker)
+src/main.js           thread, editor, long-press menu, router, pages, import/export, sync
+src/style.css         tokens from Figma + every component
+src/db.js             IndexedDB (notes + settings)
+src/dates.js          "Thursday, September 17th", 12-hour times, time-of-day labels
+src/sheet.js          bottom sheets (modals) and the toast
+src/timepicker.js     scrolling 24-hour time picker
+src/drive.js          Google sign-in (browser token flow) + Drive appDataFolder backup
+src/reminders.js      daily reminders (local only)
+src/questions.js      the 365 reflective questions (from prerequisites/questions.txt)
+src/config.js         public Client ID, scopes, backup file name
+src/sw.js             offline precache (Workbox) + background reminder check + notification click
+public/assets/        logo.svg, star.svg, app icons (served as-is at /assets/...)
+```
+
+The web manifest is generated from `vite.config.js` at build time; the app
+icons and name live there.
+
+## How it behaves
+
+- **Thread order:** newest at the top, oldest at the bottom; the stack sits just
+  above the editor when short; scroll down for older days; the star + "Nothing
+  is here anymore!" marks the end.
+- **Editor:** tap the box at the bottom to open it. Save is pale until there is
+  text. Shuffle puts a random question in the title. Editing a note keeps its
+  original date. An unsaved draft is kept until you save or replace it.
+- **Long-press a note** (or right-click on desktop): Edit, Copy, Share (Web
+  Share API, plain text), Delete. Long notes are clipped with a fade so the
+  menu never leaves the screen.
+- **Search** looks through note text, titles and date labels.
+- **Google Drive backup:** turning the toggle on signs the user in (pop-up),
+  restores a backup if one exists and the device has fewer notes, then backs up
+  after every save while online. Offline saves are queued and sent when the
+  connection returns. Deleting the backup also turns the toggle off so it is
+  not recreated on the next save.
+- **Download / Import:** one JSON file. Import merges by note id (newer wins)
+  and refuses files that were not made by this app.
+- **Avatar:** an ampersand until the user signs in with Google; then their
+  Google profile picture (saved locally so it shows offline too).
+- **Log out** and **Delete account** (Profile) and **Delete Google Drive
+  backup** (Data) stay disabled until the user has signed in through the
+  Drive backup toggle.
+- **Log out** forgets the Google session and keeps local notes.
+  **Delete account** deletes the Drive backup (if signed in), signs out and
+  wipes everything on the device.
+- **Reminders** are local only. The page checks while open; on Android/desktop
+  Chromium the service worker also checks in the background once the app is
+  installed. On iPhone, notifications only work after "Add to Home Screen"
+  (iOS 16.4+). Nothing fires while the app is fully closed on iOS — that
+  would need a push server.
+
+## Motion
+
+Transitions follow mymind's curves: `cubic-bezier(0.16, 1, 0.3, 1)` over
+0.6–0.8s for panels, sheets and the editor; a small overshoot
+(`cubic-bezier(0.34, 1.25, 0.64, 1)`) for the long-press menu and toggle knob.
+Settings slides in from the left (the menu button's side); Profile opened from
+the avatar slides in from the right. The top bar and editor tuck away when you
+scroll into older entries and come back when you scroll toward the newest.
+All of it is in the `:root` motion tokens in `src/style.css`.
+
+## Editing content
+
+- Questions: edit `src/questions.js` (one string per line).
+- App icon: replace the PNGs in `public/assets/app-icons/` (192, 512, 512
+  maskable, 180 for iPhone). The current ones are placeholders: the star on
+  cream.
+- Colours and type: the `:root` block at the top of `src/style.css`.
+
+## Keep the secret out of the repo
+
+The Google JSON you downloaded contains a **client secret**. This app never
+uses it (the browser flow only needs the public Client ID in `src/config.js`).
+`.gitignore` already excludes `client_secret*.json` — keep it that way.

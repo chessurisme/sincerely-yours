@@ -1,0 +1,8 @@
+# Never commit Google client secrets or downloaded credential files
+client_secret*.json
+*.env
+.env*
+.DS_Store
+node_modules/
+dist/
+dev-dist/
