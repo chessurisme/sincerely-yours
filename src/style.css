@@ -63,6 +63,14 @@ body {
 	font: 400 12px/1.6 var(--f-sans);
 	-webkit-font-smoothing: antialiased;
 	overscroll-behavior-y: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.editor__title,
+.editor__body {
+	-webkit-user-select: text;
+	user-select: text;
 }
 
 button,
@@ -420,10 +428,19 @@ h2 {
 	left: 0;
 	right: 0;
 	z-index: 20;
-	padding: calc(18px + var(--safe-t)) var(--gutter) calc(var(--gutter) + var(--safe-b));
+	padding: calc(18px + var(--safe-t)) var(--gutter) 0;
 	background: var(--cream);
 	border-color: transparent;
 	border-radius: 0;
+}
+
+.editor--open .editor__box {
+	border-bottom: 0;
+	border-radius: var(--r-card) var(--r-card) 0 0;
+}
+
+.editor--open .editor__body {
+	padding-bottom: calc(44px + var(--safe-b));
 }
 
 .editor__hint {
@@ -471,6 +488,11 @@ h2 {
 	flex: 1;
 	text-align: center;
 	color: var(--ink);
+	border-radius: 8px;
+	transition: opacity 0.2s ease;
+}
+.editor__date:active {
+	opacity: 0.6;
 }
 .editor__save {
 	width: 59px;
@@ -551,6 +573,12 @@ h2 {
 }
 .editor__shuffle:active {
 	rotate: 180deg;
+}
+.editor__shuffle[hidden] {
+	display: none;
+}
+.editor--open .editor__shuffle {
+	bottom: calc(10px + var(--safe-b));
 }
 
 /* ==========================================================================
@@ -1079,6 +1107,17 @@ h2 {
 }
 .sheet--picker .sheet__actions {
 	margin-top: 52px;
+}
+
+/* date picker (Change Date) */
+.wheel--date {
+	width: 100%;
+	max-width: 280px;
+	grid-template-columns: 1.6fr 1fr 1fr;
+}
+.wheel__col--date {
+	text-align: left;
+	padding-left: 8px;
 }
 
 /* toast (mymind notification: rises 50px while fading in) */

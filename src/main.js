@@ -6,6 +6,7 @@ import { dayKey, dayLabel } from "./dates.js";
 import { QUESTIONS } from "./questions.js";
 import { showSheet, hideSheet, toast } from "./sheet.js";
 import { openPicker } from "./timepicker.js";
+import { openDatePicker } from "./datepicker.js";
 import * as drive from "./drive.js";
 import * as rem from "./reminders.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
@@ -199,6 +200,7 @@ let pressTimer = 0;
 let pressStart = null;
 let liftedNote = null;
 let selectedLiftCard = null;
+let liftFocusTimer = 0;
 
 function cancelPress() {
 	clearTimeout(pressTimer);
@@ -211,6 +213,7 @@ function cancelPress() {
 
 function openLift(note, card = null) {
 	clearTimeout(liftClosing);
+	clearTimeout(liftFocusTimer);
 	if (selectedLiftCard && selectedLiftCard !== card) {
 		selectedLiftCard.classList.remove("card--selected");
 	}
@@ -230,7 +233,11 @@ function openLift(note, card = null) {
 	lift.hidden = false;
 	requestAnimationFrame(() => {
 		if (liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
-		liftMenu.querySelector("button").focus({ preventScroll: true });
+		// Let the overlay settle before focusing the first action; focusing during the
+		// long-press transition can make mobile browsers jump the underlying thread.
+		liftFocusTimer = setTimeout(() => {
+			if (!lift.hidden) liftMenu.querySelector("button").focus({ preventScroll: true });
+		}, 400);
 	});
 }
 
@@ -246,6 +253,7 @@ function clearSelectedLiftCard() {
 }
 function closeLift() {
 	if (lift.hidden) return;
+	clearTimeout(liftFocusTimer);
 	liftedNote = null;
 	clearSelectedLiftCard();
 	clearTimeout(liftClosing);
@@ -306,6 +314,20 @@ liftMenu.addEventListener("click", async (e) => {
 	const action = btn.dataset.action;
 	closeLift();
 	if (action === "edit") openEditor(note);
+	if (action === "date") {
+		openDatePicker({
+			date: new Date(note.createdAt),
+			onSave: async (when) => {
+				const updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when) };
+				await db.putNote(updated);
+				state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+				state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+				renderThread();
+				markDirty();
+				toast("Date updated");
+			},
+		});
+	}
 	if (action === "copy") {
 		try {
 			await navigator.clipboard.writeText(noteText(note));
@@ -378,6 +400,7 @@ function autosize(el) {
 function refreshSave() {
 	editorSave.disabled = !editorBody.value.trim();
 	editorBody.placeholder = editorTitle.value.trim() ? "Start typing your answer here..." : "Start typing here...";
+	editorShuffle.hidden = !!(editorTitle.value.trim() || editorBody.value.trim());
 }
 
 function refreshCollapsedHint() {
@@ -385,10 +408,12 @@ function refreshCollapsedHint() {
 	editorHint.textContent = d ? d.split("\n")[0].slice(0, 80) : "Start typing here...";
 }
 
+let editingWhen = new Date();
+
 function openEditor(note = null) {
 	state.editing = note;
-	const when = note ? new Date(note.createdAt) : new Date();
-	editorDate.textContent = dayLabel(when);
+	editingWhen = note ? new Date(note.createdAt) : new Date();
+	editorDate.textContent = dayLabel(editingWhen);
 	editorTitle.value = note ? note.title || "" : state.draft.title;
 	editorBody.value = note ? note.body : state.draft.body;
 	autosize(editorTitle);
@@ -415,16 +440,18 @@ async function saveNote() {
 	if (!body) return;
 	const title = editorTitle.value.trim();
 	const now = new Date();
+	const when = editingWhen;
 	let note;
 	if (state.editing) {
-		note = { ...state.editing, title, body, updatedAt: now.toISOString() };
+		note = { ...state.editing, title, body, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: now.toISOString() };
 		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
 	} else {
-		note = { id: uid(), title, body, createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+		note = { id: uid(), title, body, createdAt: when.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(when) };
 		state.notes.unshift(note);
 		state.draft = { title: "", body: "" };
 		refreshCollapsedHint();
 	}
+	state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 	await db.putNote(note);
 	state.editing = null;
 	editorTitle.value = "";
@@ -437,6 +464,15 @@ async function saveNote() {
 editorOpenBtn.addEventListener("click", () => openEditor(null));
 editorClose.addEventListener("click", closeEditor);
 editorSave.addEventListener("click", saveNote);
+editorDate.addEventListener("click", () => {
+	openDatePicker({
+		date: editingWhen,
+		onSave: (when) => {
+			editingWhen = when;
+			editorDate.textContent = dayLabel(when);
+		},
+	});
+});
 editorTitle.addEventListener("input", () => {
 	autosize(editorTitle);
 	refreshSave();
@@ -473,6 +509,7 @@ const PARENT = {
 	profile: "settings",
 	notifications: "settings",
 	data: "settings",
+	privacy: "settings",
 	about: "settings",
 	"profile/name": "profile",
 	"profile/logout": "profile",
