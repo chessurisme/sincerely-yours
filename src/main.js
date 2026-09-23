@@ -1196,7 +1196,7 @@ importFile.addEventListener("change", async () => {
 // ---------------------------------------------------------------------------
 
 const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
-const metaThemeColor = $('meta[name="theme-color"]');
+const metaThemeColors = $$('meta[name="theme-color"]');
 
 function resolvedTheme() {
 	return state.theme === "system" ? (prefersDark.matches ? "dark" : "light") : state.theme;
@@ -1205,7 +1205,8 @@ function resolvedTheme() {
 function applyTheme() {
 	const resolved = resolvedTheme();
 	document.documentElement.dataset.theme = resolved;
-	if (metaThemeColor) metaThemeColor.setAttribute("content", resolved === "dark" ? "#17130f" : "#fff0d0");
+	const color = resolved === "dark" ? "#17130f" : "#fff0d0";
+	metaThemeColors.forEach((el) => el.setAttribute("content", color));
 }
 
 // Only matters while the setting is "system" — light/dark stay put either way.
@@ -1307,12 +1308,14 @@ searchClear.addEventListener("click", () => {
 
 const lockWall = $("#lock-wall");
 const lockUnlock = $("#lock-unlock");
+const BIO_UNLOCKED_KEY = "bioUnlocked";
 
 lockUnlock.addEventListener("click", async () => {
 	lockUnlock.disabled = true;
 	try {
 		await bio.verify();
 		lockWall.hidden = true;
+		sessionStorage.setItem(BIO_UNLOCKED_KEY, "1");
 	} catch (_) {
 		toast("Authentication failed. Try again.");
 	}
@@ -1333,7 +1336,8 @@ async function boot() {
 	rem.startClock();
 	if (state.pendingBackup) sync();
 	registerSW({ immediate: true });
-	if (state.biometricEnabled && state.bioSupported) lockWall.hidden = false;
+	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";
+	if (state.biometricEnabled && state.bioSupported && !alreadyUnlocked) lockWall.hidden = false;
 }
 
 boot();
