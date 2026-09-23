@@ -1,6 +1,9 @@
 /* Sincerely Yours — service worker: offline shell + background reminder check. */
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
+import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
+import { ExpirationPlugin } from 'workbox-expiration';
+import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { clientsClaim } from 'workbox-core';
 
 self.skipWaiting();
@@ -8,8 +11,32 @@ clientsClaim();
 cleanupOutdatedCaches();
 // Vite injects the list of built files here at build time.
 precacheAndRoute(self.__WB_MANIFEST);
-// Any navigation (we use hash routes) serves the cached shell when offline.
+// /privacy is a real static page, not a hash route — serve it before the SPA catch-all below.
+registerRoute(
+  ({ url }) => url.pathname === '/privacy' || url.pathname === '/privacy.html',
+  createHandlerBoundToURL('/privacy.html'),
+);
+// Any other navigation (we use hash routes) serves the cached shell when offline.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')));
+
+/* ---- runtime caching for third-party assets -------------------------------- */
+
+// Font CSS changes rarely but we still want fresh @font-face rules when online.
+registerRoute(
+  ({ url }) => url.origin === 'https://fonts.googleapis.com',
+  new StaleWhileRevalidate({ cacheName: 'google-fonts-stylesheets' }),
+);
+// Font files are immutable per URL, so cache them for a long time.
+registerRoute(
+  ({ url }) => url.origin === 'https://fonts.gstatic.com',
+  new CacheFirst({
+    cacheName: 'google-fonts-webfonts',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [0, 200] }),
+      new ExpirationPlugin({ maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 }),
+    ],
+  }),
+);
 
 /* ---- reminders in the background (Chromium, installed PWA) ---------------- */
 

@@ -18,7 +18,7 @@ function el(tag, cls, text) {
 
 /**
  * showSheet({
- *   tone: 'neutral' | 'danger',
+ *   tone: 'neutral' | 'danger' | 'dark',
  *   title, text,
  *   progress: false,           // adds a progress bar; returns setProgress(0..1)
  *   dismissible: true,         // X and backdrop close it
@@ -30,7 +30,8 @@ export function showSheet(opts) {
   sheet.classList.remove('is-closing');
   backdrop.classList.remove('is-closing');
   current = opts;
-  sheet.className = 'sheet' + (opts.tone === 'danger' ? ' sheet--danger' : '');
+  const toneClass = opts.tone === 'danger' ? ' sheet--danger' : opts.tone === 'dark' ? ' sheet--dark' : '';
+  sheet.className = 'sheet' + toneClass;
   titleEl.textContent = opts.title || '';
   bodyEl.innerHTML = '';
 

@@ -56,18 +56,24 @@ async function client() {
   return tokenClient;
 }
 
-/** Get an access token. Reuses the session token when it is still valid;
- *  otherwise Google shows its pop-up (consent the first time, a quick
- *  account confirmation after that). */
-export async function getToken() {
-  const cached = readToken();
-  if (cached) return cached;
+async function requestToken(prompt) {
   const tc = await client();
   return new Promise((resolve, reject) => {
     pendingResolve = resolve; pendingReject = reject;
-    try { tc.requestAccessToken({ prompt: '' }); }
+    try { tc.requestAccessToken({ prompt }); }
     catch (e) { pendingResolve = pendingReject = null; reject(e); }
   });
+}
+
+/** Get an access token. Reuses the session token when it is still valid;
+ *  otherwise Google shows its pop-up (consent the first time, a quick
+ *  account confirmation after that). Only call this from an explicit,
+ *  user-initiated sign-in action (e.g. the Drive backup toggle) — never
+ *  from a background save, since it can surface interactive UI. */
+export async function getToken() {
+  const cached = readToken();
+  if (cached) return cached;
+  return requestToken('');
 }
 
 async function api(path, { method = 'GET', token, body, headers = {}, raw = false } = {}) {
@@ -80,10 +86,14 @@ async function api(path, { method = 'GET', token, body, headers = {}, raw = fals
 }
 
 // Retry once with a fresh token if the first attempt was rejected.
-async function withToken(fn) {
-  let token = await getToken();
+// `silent: true` never shows Google's sign-in UI — it asks with prompt:
+// 'none' and just fails (no popup, no page) if a token can't be reissued
+// quietly. Use it for anything that can run unattended, like autosave.
+async function withToken(fn, { silent = false } = {}) {
+  const fresh = () => (silent ? requestToken('none') : getToken());
+  let token = readToken() || (await fresh());
   try { return await fn(token); }
-  catch (e) { if (e.code !== 401) throw e; token = await getToken(); return fn(token); }
+  catch (e) { if (e.code !== 401) throw e; token = await fresh(); return fn(token); }
 }
 
 export function fetchProfile() {
@@ -119,7 +129,7 @@ export function findBackup() {
   return withToken(async (t) => (await listBackups(t))[0] || null);
 }
 
-export function uploadBackup(payload) {
+export function uploadBackup(payload, { silent = false } = {}) {
   const json = JSON.stringify(payload);
   return withToken(async (t) => {
     const existing = (await listBackups(t))[0];
@@ -134,7 +144,7 @@ export function uploadBackup(payload) {
     return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
       method: 'POST', token: t, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
     });
-  });
+  }, { silent });
 }
 
 export function downloadBackup(fileId) {

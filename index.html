@@ -10,6 +10,7 @@
 		<meta name="description" content="A simple, private space to write your thoughts." />
 		<meta name="theme-color" content="#fff0d0" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		<meta name="apple-mobile-web-app-title" content="Sincerely Yours" />
 		<link rel="icon" href="/assets/app-icons/icon-192.png" />
@@ -17,7 +18,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;1,300;1,900&family=Inter:wght@400;500;600&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
 			rel="stylesheet"
 		/>
 	</head>
@@ -68,6 +69,15 @@
 				<path d="M3 5V19A9 3 0 0 0 21 19V5" />
 				<path d="M3 12A9 3 0 0 0 21 12" />
 			</symbol>
+			<symbol id="i-highlighter" viewBox="0 0 24 24">
+				<path d="m9 11-6 6v3h9l3-3" />
+				<path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+			</symbol>
+			<symbol id="i-image" viewBox="0 0 24 24">
+				<rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+				<circle cx="9" cy="9" r="2" />
+				<path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+			</symbol>
 			<symbol id="i-info" viewBox="0 0 24 24">
 				<circle cx="12" cy="12" r="10" />
 				<path d="M12 16v-4" />
@@ -83,6 +93,15 @@
 					d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
 				/>
 				<path d="m15 5 4 4" />
+			</symbol>
+			<symbol id="i-scan-face" viewBox="0 0 24 24">
+				<path d="M3 7V5a2 2 0 0 1 2-2h2" />
+				<path d="M17 3h2a2 2 0 0 1 2 2v2" />
+				<path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+				<path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+				<path d="M8 14s1.5 2 4 2 4-2 4-2" />
+				<path d="M9 9h.01" />
+				<path d="M15 9h.01" />
 			</symbol>
 			<symbol id="i-search" viewBox="0 0 24 24">
 				<circle cx="11" cy="11" r="8" />
@@ -101,6 +120,10 @@
 				<path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" />
 				<path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" />
 				<path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />
+			</symbol>
+			<symbol id="i-square-check" viewBox="0 0 24 24">
+				<rect width="18" height="18" x="3" y="3" rx="2" />
+				<path d="m16 9-5.5 5.5L8 12" />
 			</symbol>
 			<symbol id="i-square-pen" viewBox="0 0 24 24">
 				<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -175,14 +198,28 @@
 					autocomplete="off"
 				></textarea>
 				<div class="editor__box">
-					<textarea class="editor__body" id="editor-body" placeholder="Start typing here..." rows="1"></textarea>
-					<button class="editor__shuffle" id="editor-shuffle" type="button" aria-label="Give me a question to answer">
-						<svg class="icon icon--16"><use href="#i-shuffle" /></svg>
-					</button>
+					<div class="editor__body" id="editor-body"></div>
+					<div class="editor__actions">
+						<button class="editor__action" id="editor-checkbox" type="button" aria-label="Insert checklist item">
+							<svg class="icon icon--16"><use href="#i-square-check" /></svg>
+						</button>
+						<button class="editor__action" id="editor-image" type="button" aria-label="Insert image">
+							<svg class="icon icon--16"><use href="#i-image" /></svg>
+						</button>
+						<button
+							class="editor__action editor__shuffle"
+							id="editor-shuffle"
+							type="button"
+							aria-label="Give me a question to answer"
+						>
+							<svg class="icon icon--16"><use href="#i-shuffle" /></svg>
+						</button>
+					</div>
 				</div>
 			</section>
 
 			<!-- ============ PAGES (settings and sub-pages) ============ -->
+			<div class="page-backdrop" id="page-backdrop"></div>
 			<section class="page" tabindex="-1" data-page="settings" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-nav="home" aria-label="Close settings">
@@ -205,7 +242,7 @@
 					</li>
 					<li>
 						<button class="row" type="button" data-nav="data">
-							<svg class="icon icon--16"><use href="#i-database" /></svg><span class="row__label">Data</span
+							<svg class="icon icon--16"><use href="#i-database" /></svg><span class="row__label">Security & Data</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
@@ -254,6 +291,9 @@
 						</button>
 					</li>
 				</ul>
+				<div class="page__foot">
+					<button class="btn btn--dark" id="profile-login" type="button">Log-in/Sign up</button>
+				</div>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="profile/name" aria-hidden="true">
@@ -348,7 +388,31 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 				</header>
-				<h1 class="page__title">Data</h1>
+				<h1 class="page__title">Security & Data</h1>
+				<h2 class="rows-group__title">Verification</h2>
+				<ul class="rows rows--top-line">
+					<li>
+						<div class="row row--static">
+							<svg class="icon icon--16"><use href="#i-scan-face" /></svg
+							><span class="row__label">Biometric credentials</span
+							><button
+								class="toggle"
+								id="toggle-biometric"
+								type="button"
+								role="switch"
+								aria-checked="false"
+								aria-label="Biometric credentials"
+							>
+								<span class="toggle__knob"></span>
+							</button>
+						</div>
+					</li>
+				</ul>
+				<p class="page__note" id="biometric-note" hidden>
+					Biometric authentication isn't available on this device or browser.
+				</p>
+
+				<h2 class="rows-group__title">Data</h2>
 				<ul class="rows rows--top-line">
 					<li>
 						<div class="row row--static">
@@ -400,30 +464,86 @@
 				</header>
 				<h1 class="page__title">Privacy</h1>
 				<div class="page__text about__text">
+					<p style="color: var(--gray)">Last updated: September 18, 2026</p>
+
 					<p>
-						Sincerely Yours is a private journal. Your writing stays on your device unless you choose to back it up,
-						download it, or share it.
+						Sincerely Yours is a private journal. It was built so that your writing stays yours. This explains, in plain
+						words, what the app stores, where, and what it does with your Google account if you choose to connect one.
 					</p>
 
 					<h2>Your notes stay on your device</h2>
 					<p>
 						Everything you write is saved in your browser's storage on your own device. Sincerely Yours has no server of
-						its own, and we cannot read your notes.
+						its own. We cannot read your notes, and no copy leaves your device unless you turn on Google Drive backup,
+						download your data, or share a note yourself.
 					</p>
 
-					<h2>Google Drive backup</h2>
+					<h2>If you turn on Google Drive backup</h2>
 					<p>
-						Drive backup is optional. If you turn it on, your backup goes directly from your device to your Google Drive
-						application data folder. The app cannot access your other Drive files.
+						Drive backup is optional. When you turn it on, you sign in with Google and the app asks for three
+						permissions:
+					</p>
+					<ul>
+						<li><strong>Your name and email</strong> (openid) — used to identify the account the backup belongs to.</li>
+						<li>
+							<strong>Your basic profile</strong> (name and profile picture) — used only to show your name and picture
+							inside the app.
+						</li>
+						<li>
+							<strong>The app's own hidden folder in your Google Drive</strong> (the "application data" folder) — this
+							is where your backup file is kept. The app cannot see, open, or change any other file in your Drive.
+						</li>
+					</ul>
+					<p>
+						Your backup goes straight from your device to your own Google Drive. It never passes through any server
+						that belongs to us. You can delete the backup at any time from Data → Delete Google Drive backup, and you
+						can remove the app's access to your Google account at any time at
+						<a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener"
+							>myaccount.google.com/permissions</a
+						>.
+					</p>
+					<p>
+						Sincerely Yours' use of information received from Google APIs will adhere to the
+						<a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener"
+							>Google API Services User Data Policy</a
+						>, including the Limited Use requirements.
 					</p>
 
 					<h2>What we do not do</h2>
+					<ul>
+						<li>No accounts, passwords, or servers of our own.</li>
+						<li>No analytics, tracking, or advertising.</li>
+						<li>No selling, sharing, or transferring of your data to anyone.</li>
+						<li>No reading of your notes by any person or automated system.</li>
+					</ul>
+
+					<h2>Reminders</h2>
 					<p>
-						We do not use analytics, tracking, advertising, or sell or share your data. You can delete your local data
-						from Profile → Delete account, or remove your Drive backup from Data.
+						Daily reminders are scheduled on your device by your browser. Reminder times are stored on your device
+						only.
 					</p>
 
-					<p>Read the <a href="/privacy.html">full privacy policy</a> for more details.</p>
+					<h2>Deleting your data</h2>
+					<p>
+						Profile → Delete account removes the Drive backup (if you are signed in), signs you out of Google, and
+						erases everything the app stored on your device. Clearing your browser's site data does the same for the
+						device copy.
+					</p>
+
+					<h2>Children</h2>
+					<p>
+						Sincerely Yours is not directed at children under 13, and we do not knowingly collect information from
+						them. Because the app has no server, it collects no information from anyone at all.
+					</p>
+
+					<h2>Changes</h2>
+					<p>If this policy changes, the new version will be posted here with a new date.</p>
+
+					<h2>Contact</h2>
+					<p>
+						Questions or concerns:
+						<a href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours%20privacy">chessurisme@gmail.com</a>
+					</p>
 				</div>
 			</section>
 
@@ -456,6 +576,19 @@
 					<a class="btn btn--dark" href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours">Contact Developer</a>
 				</div>
 			</section>
+		</div>
+
+		<!-- ============ BIOMETRIC LOCK WALL ============ -->
+		<div class="lock-wall" id="lock-wall" hidden>
+			<h1 class="page__title">Authentication needed</h1>
+			<p class="page__text">
+				Since you've set up Device Authentication to protect your check-ins, please authenticate in order to access your
+				journal.
+			</p>
+			<div class="lock-wall__art"><img src="/assets/star.svg" alt="" width="150" height="150" /></div>
+			<div class="page__foot">
+				<button class="btn btn--dark" id="lock-unlock" type="button">Authenticate</button>
+			</div>
 		</div>
 
 		<!-- ============ LONG-PRESS OVERLAY ============ -->

@@ -9,7 +9,10 @@ import { openPicker } from "./timepicker.js";
 import { openDatePicker } from "./datepicker.js";
 import * as drive from "./drive.js";
 import * as rem from "./reminders.js";
+import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
+import { createBodyEditor } from "./body-editor.js";
+import { markdownToCardHTML, setCheckboxInMarkdown, parseQuoteNote, quoteNoteToCardHTML } from "./markdown-preview.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -26,6 +29,8 @@ const state = {
 	pendingBackup: false,
 	googleLinked: false, // true after a successful Google sign-in until log out / delete
 	avatar: "", // Google profile picture (data URL) once signed in; empty shows the &
+	biometricEnabled: false,
+	bioSupported: false,
 	editing: null, // note being edited, or null for a new one
 	draft: { title: "", body: "" },
 	lastQuestion: -1,
@@ -48,6 +53,8 @@ async function loadState() {
 	state.pendingBackup = await db.getSetting("pendingBackup", false);
 	state.googleLinked = await db.getSetting("googleLinked", false);
 	state.avatar = await db.getSetting("avatar", "");
+	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
+	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
 }
 
@@ -97,13 +104,36 @@ function star(cls, w, h) {
 
 function cardHTML(n) {
 	const title = n.title ? `<h3 class="card__title"></h3>` : "";
-	return `<article class="card" data-id="${n.id}" tabindex="0">${title}<p class="card__body"></p></article>`;
+	return `<article class="card" data-id="${n.id}" tabindex="0">${title}<div class="card__body"></div></article>`;
 }
 
 function fillCard(el, n) {
 	const t = el.querySelector(".card__title");
 	if (t) t.textContent = n.title;
-	el.querySelector(".card__body").textContent = n.body;
+	const body = el.querySelector(".card__body");
+	const quoteNote = parseQuoteNote(n.body);
+	body.classList.toggle("card__body--quote", !!quoteNote);
+	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(n.body);
+	body.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
+		cb.disabled = false;
+		cb.dataset.checkboxIndex = String(i);
+	});
+	body.querySelectorAll("a[href]").forEach((a) => {
+		a.target = "_blank";
+		a.rel = "noopener noreferrer";
+	});
+}
+
+function showLinkConfirm(url) {
+	showSheet({
+		tone: "dark",
+		title: "Stepping out!",
+		text: `This link opens a page outside Sincerely Yours. Your journal will be right here when you come back.\n\nLink: ${url}`,
+		actions: [
+			{ label: "Cancel", style: "ghost" },
+			{ label: "Visit link", style: "white", onClick: () => window.open(url, "_blank", "noopener,noreferrer") },
+		],
+	});
 }
 
 function renderThread({ keepScroll = false } = {}) {
@@ -264,6 +294,7 @@ function closeLift() {
 thread.addEventListener("pointerdown", (e) => {
 	const card = e.target.closest(".card");
 	if (!card || e.button !== 0) return;
+	if (e.target.closest('.card__body input[type="checkbox"], .card__body a[href]')) return;
 	cancelPress();
 	pressStart = { el: card, x: e.clientX, y: e.clientY };
 	card.classList.add("card--pressing");
@@ -287,6 +318,31 @@ thread.addEventListener("contextmenu", (e) => {
 	e.preventDefault();
 	const note = state.notes.find((n) => n.id === card.dataset.id);
 	if (note) openLift(note, card);
+});
+thread.addEventListener("click", async (e) => {
+	const checkbox = e.target.closest('.card__body input[type="checkbox"]');
+	if (checkbox) {
+		e.stopPropagation();
+		const card = checkbox.closest(".card");
+		const note = state.notes.find((n) => n.id === card.dataset.id);
+		if (!note) return;
+		const index = Number(checkbox.dataset.checkboxIndex);
+		const updated = {
+			...note,
+			body: setCheckboxInMarkdown(note.body, index, checkbox.checked),
+			updatedAt: new Date().toISOString(),
+		};
+		state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+		await db.putNote(updated);
+		markDirty();
+		return;
+	}
+	const link = e.target.closest(".card__body a[href]");
+	if (link) {
+		e.preventDefault();
+		e.stopPropagation();
+		showLinkConfirm(link.href);
+	}
 });
 thread.addEventListener("keydown", (e) => {
 	const card = e.target.closest(".card");
@@ -387,10 +443,12 @@ const editorOpenBtn = $("#editor-open");
 const editorHint = $("#editor-hint-text");
 const editorDate = $("#editor-date");
 const editorTitle = $("#editor-title");
-const editorBody = $("#editor-body");
+const editorBody = createBodyEditor($("#editor-body"));
 const editorSave = $("#editor-save");
 const editorShuffle = $("#editor-shuffle");
 const editorClose = $("#editor-close");
+const editorImage = $("#editor-image");
+const editorCheckbox = $("#editor-checkbox");
 
 function autosize(el) {
 	el.style.height = "auto";
@@ -398,9 +456,9 @@ function autosize(el) {
 }
 
 function refreshSave() {
-	editorSave.disabled = !editorBody.value.trim();
-	editorBody.placeholder = editorTitle.value.trim() ? "Start typing your answer here..." : "Start typing here...";
-	editorShuffle.hidden = !!(editorTitle.value.trim() || editorBody.value.trim());
+	const bodyText = editorBody.getMarkdown().trim();
+	editorSave.disabled = !bodyText;
+	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
 
 function refreshCollapsedHint() {
@@ -409,44 +467,71 @@ function refreshCollapsedHint() {
 }
 
 let editingWhen = new Date();
+let editorRoutePushed = false;
 
 function openEditor(note = null) {
+	if (parseHash().path !== "editor") {
+		editorRoutePushed = true;
+		go("editor");
+	}
 	state.editing = note;
 	editingWhen = note ? new Date(note.createdAt) : new Date();
 	editorDate.textContent = dayLabel(editingWhen);
 	editorTitle.value = note ? note.title || "" : state.draft.title;
-	editorBody.value = note ? note.body : state.draft.body;
 	autosize(editorTitle);
+	const ready = editorBody.mount(note ? note.body : state.draft.body, { onChange: refreshSave });
 	refreshSave();
 	app.classList.remove("app--scrolled");
 	editor.classList.add("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "true");
-	setTimeout(() => editorBody.focus({ preventScroll: true }), 380);
+	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => editorBody.focus());
 }
 
-function closeEditor() {
-	if (!state.editing) {
-		state.draft = { title: editorTitle.value, body: editorBody.value };
+function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
+	if (!state.editing && !skipDraftSave) {
+		state.draft = { title: editorTitle.value, body: editorBody.getMarkdown() };
 		refreshCollapsedHint();
 	}
+	if (!fromHistory && parseHash().path === "editor") {
+		if (editorRoutePushed) {
+			editorRoutePushed = false;
+			history.back();
+		} else {
+			go("home");
+		}
+	}
 	state.editing = null;
-	editorBody.blur();
+	editorBody.destroy();
 	editor.classList.remove("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "false");
 }
 
 async function saveNote() {
-	const body = editorBody.value.trim();
+	const body = editorBody.getMarkdown().trim();
 	if (!body) return;
 	const title = editorTitle.value.trim();
 	const now = new Date();
 	const when = editingWhen;
 	let note;
 	if (state.editing) {
-		note = { ...state.editing, title, body, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: now.toISOString() };
+		note = {
+			...state.editing,
+			title,
+			body,
+			createdAt: when.toISOString(),
+			dayKey: dayKey(when),
+			updatedAt: now.toISOString(),
+		};
 		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
 	} else {
-		note = { id: uid(), title, body, createdAt: when.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(when) };
+		note = {
+			id: uid(),
+			title,
+			body,
+			createdAt: when.toISOString(),
+			updatedAt: now.toISOString(),
+			dayKey: dayKey(when),
+		};
 		state.notes.unshift(note);
 		state.draft = { title: "", body: "" };
 		refreshCollapsedHint();
@@ -455,8 +540,7 @@ async function saveNote() {
 	await db.putNote(note);
 	state.editing = null;
 	editorTitle.value = "";
-	editorBody.value = "";
-	closeEditor();
+	closeEditor({ skipDraftSave: true });
 	renderThread();
 	markDirty();
 }
@@ -470,6 +554,7 @@ editorDate.addEventListener("click", () => {
 		onSave: (when) => {
 			editingWhen = when;
 			editorDate.textContent = dayLabel(when);
+			refreshSave();
 		},
 	});
 });
@@ -477,7 +562,6 @@ editorTitle.addEventListener("input", () => {
 	autosize(editorTitle);
 	refreshSave();
 });
-editorBody.addEventListener("input", refreshSave);
 editorTitle.addEventListener("keydown", (e) => {
 	if (e.key === "Enter") {
 		e.preventDefault();
@@ -495,9 +579,17 @@ editorShuffle.addEventListener("click", () => {
 	refreshSave();
 	editorBody.focus();
 });
+editorImage.addEventListener("click", () => editorBody.insertImage());
+editorCheckbox.addEventListener("click", () => editorBody.insertTaskList());
 document.addEventListener("keydown", (e) => {
 	if (e.key === "Escape" && editor.classList.contains("editor--open")) closeEditor();
-	if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && editor.classList.contains("editor--open")) saveNote();
+	if ((e.metaKey || e.ctrlKey) && editor.classList.contains("editor--open")) {
+		if (e.key.toLowerCase() === "s") {
+			e.preventDefault();
+			saveNote();
+		}
+		if (e.key === "Enter") saveNote();
+	}
 });
 
 // ---------------------------------------------------------------------------
@@ -505,6 +597,7 @@ document.addEventListener("keydown", (e) => {
 // ---------------------------------------------------------------------------
 
 const pages = $$(".page");
+const pageBackdrop = $("#page-backdrop");
 const PARENT = {
 	profile: "settings",
 	notifications: "settings",
@@ -529,6 +622,7 @@ function go(path, { from = "" } = {}) {
 
 function render() {
 	const { path, from } = parseHash();
+	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
 	const open = new Set();
 	let p = path;
 	while (p && p !== "home") {
@@ -536,16 +630,17 @@ function render() {
 		if (from === "home" && p === "profile") break;
 		p = PARENT[p];
 	}
-	// The root settings page slides in from the left because it is opened from the hamburger.
-	// Nested settings pages and profile screens should slide in from the right, and closing
-	// pages keep their side.
-	const fromLeft = path === "settings";
+	// Settings (opened from the hamburger) always slides to/from the left; every
+	// other page always slides to/from the right — a fixed property of which
+	// page this is, not of whichever path is currently being navigated to, so
+	// the direction can't go stale from a previous navigation.
 	pages.forEach((el) => {
 		const on = open.has(el.dataset.page);
-		if (on) el.classList.toggle("page--left", fromLeft);
+		el.classList.toggle("page--left", el.dataset.page === "settings");
 		el.classList.toggle("page--open", on);
 		el.setAttribute("aria-hidden", String(!on));
 	});
+	pageBackdrop.classList.toggle("page-backdrop--visible", path !== "home" && path !== "editor");
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
@@ -558,7 +653,7 @@ function render() {
 	}
 	if (path === "notifications") renderReminders();
 	if (path === "data") renderData();
-	if (path !== "home") {
+	if (path !== "home" && path !== "editor") {
 		const current = pages.find((el) => el.dataset.page === path);
 		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
 	} else {
@@ -579,6 +674,10 @@ document.addEventListener("click", (e) => {
 		else go("home");
 	}
 });
+pageBackdrop.addEventListener("click", () => {
+	if (history.length > 1) history.back();
+	else go("home");
+});
 $("#btn-menu").addEventListener("click", () => go("settings"));
 $("#btn-avatar").addEventListener("click", () => go("profile", { from: "home" }));
 
@@ -593,6 +692,7 @@ function renderProfile() {
 		el.setAttribute("aria-disabled", String(off));
 		el.title = off ? "Sign in with Google (Data > Google Drive backup) to use this" : "";
 	});
+	$("#profile-login").textContent = off ? "Log-in/Sign up" : "Log out";
 }
 
 $("#name-done").addEventListener("click", async () => {
@@ -732,6 +832,8 @@ addRemBtn.addEventListener("click", () => {
 const toggleDrive = $("#toggle-drive");
 const driveStatus = $("#drive-status");
 const importFile = $("#import-file");
+const toggleBiometric = $("#toggle-biometric");
+const bioNote = $("#biometric-note");
 let importCancelled = false;
 
 function payload() {
@@ -753,6 +855,10 @@ function renderData() {
 	driveStatus.textContent = state.pendingBackup
 		? "Some changes are waiting to back up. They will go up when you are back online."
 		: "Backing up to a hidden folder in your Google Drive after every save.";
+
+	toggleBiometric.setAttribute("aria-checked", String(state.biometricEnabled));
+	toggleBiometric.disabled = !state.bioSupported;
+	bioNote.hidden = state.bioSupported;
 }
 
 // Merge notes by id; the newer updatedAt wins.
@@ -803,16 +909,13 @@ function parseBackup(text) {
 	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes) };
 }
 
-// ---- Drive toggle -------------------------------------------------------------
+// ---- Drive sign-in --------------------------------------------------------
+//
+// The app has no separate account system: "signed in" means linked to
+// Google with Drive backup on. This flow is shared by the Data page's
+// backup toggle and the Profile page's "Log-in/Sign up" button.
 
-toggleDrive.addEventListener("click", async () => {
-	if (state.driveBackup) {
-		state.driveBackup = false;
-		await db.setSetting("driveBackup", false);
-		renderData();
-		return;
-	}
-	toggleDrive.disabled = true;
+async function signInWithGoogle() {
 	try {
 		await drive.getToken();
 		await setGoogleLinked(true);
@@ -850,12 +953,59 @@ toggleDrive.addEventListener("click", async () => {
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
 		toast("Backed up to Google Drive");
+		return true;
 	} catch (e) {
 		state.driveBackup = false;
 		await db.setSetting("driveBackup", false);
 		toast(e.message || "Could not connect to Google Drive");
+		return false;
 	}
+}
+
+toggleDrive.addEventListener("click", async () => {
+	if (state.driveBackup) {
+		state.driveBackup = false;
+		await db.setSetting("driveBackup", false);
+		renderData();
+		return;
+	}
+	toggleDrive.disabled = true;
+	await signInWithGoogle();
 	toggleDrive.disabled = false;
+	renderData();
+});
+
+const profileLogin = $("#profile-login");
+profileLogin.addEventListener("click", async () => {
+	if (state.googleLinked) {
+		go("profile/logout");
+		return;
+	}
+	profileLogin.disabled = true;
+	await signInWithGoogle();
+	profileLogin.disabled = false;
+	renderProfile();
+	renderData();
+});
+
+// ---- Biometric toggle --------------------------------------------------------
+
+toggleBiometric.addEventListener("click", async () => {
+	if (state.biometricEnabled) {
+		await bio.disable();
+		state.biometricEnabled = false;
+		renderData();
+		toast("Biometric credentials turned off.");
+		return;
+	}
+	toggleBiometric.disabled = true;
+	try {
+		await bio.enable();
+		state.biometricEnabled = true;
+		toast("Biometric credentials turned on.");
+	} catch (e) {
+		toast(e.name === "NotAllowedError" ? "Biometric setup was cancelled." : "Could not set up biometric credentials.");
+	}
 	renderData();
 });
 
@@ -990,7 +1140,10 @@ async function sync() {
 		return;
 	}
 	try {
-		await drive.uploadBackup(payload());
+		// silent: this runs unattended after every save — it must never pop
+		// Google's sign-in UI. If the session token can't be renewed quietly,
+		// this throws and the backup just stays queued.
+		await drive.uploadBackup(payload(), { silent: true });
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
 	} catch (e) {
@@ -1028,6 +1181,24 @@ searchClear.addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Biometric lock wall
+// ---------------------------------------------------------------------------
+
+const lockWall = $("#lock-wall");
+const lockUnlock = $("#lock-unlock");
+
+lockUnlock.addEventListener("click", async () => {
+	lockUnlock.disabled = true;
+	try {
+		await bio.verify();
+		lockWall.hidden = true;
+	} catch (_) {
+		toast("Authentication failed. Try again.");
+	}
+	lockUnlock.disabled = false;
+});
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 
@@ -1041,6 +1212,7 @@ async function boot() {
 	rem.startClock();
 	if (state.pendingBackup) sync();
 	registerSW({ immediate: true });
+	if (state.biometricEnabled && state.bioSupported) lockWall.hidden = false;
 }
 
 boot();
