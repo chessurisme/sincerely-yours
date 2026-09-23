@@ -13,6 +13,8 @@
 	--line: #dfdfdf;
 	--white: #ffffff;
 	--dim: rgba(0, 0, 0, 0.2);
+	--frame-bg: #f6e8c4;
+	--menu-active: rgba(0, 0, 0, 0.05);
 
 	/* shape */
 	--r-card: 10px;
@@ -21,6 +23,7 @@
 	/* type */
 	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--text-scale: 1; /* Display > Text Size: small .875 / medium 1 / large 1.125 */
 
 	/* layout */
 	--col: 480px;
@@ -39,6 +42,33 @@
 	--t-sheet: 0.6s;
 	--t-editor: 0.65s;
 	--t-fade: 0.3s;
+}
+
+/* Display > Theme. Resolved to "light" or "dark" on <html> (Settings > Display
+   > Theme picks "system", which follows the OS, or an explicit light/dark). */
+:root[data-theme="dark"] {
+	--cream: #17130f;
+	--cream-light: #211b16;
+	--sand: #2b2119;
+	--orange: #e2743a;
+	--orange-50: rgba(226, 116, 58, 0.5);
+	--ink: #ece6dc;
+	--black: #f5f1e8;
+	--gray: #a39a8d;
+	--gray-light: #6c6255;
+	--line: #362d24;
+	--white: #241e18;
+	--dim: rgba(0, 0, 0, 0.55);
+	--frame-bg: #0d0a08;
+	--menu-active: rgba(255, 255, 255, 0.08);
+}
+
+/* Display > Text Size. Medium is the default 1x scale defined above. */
+:root[data-text-size="small"] {
+	--text-scale: 0.875;
+}
+:root[data-text-size="large"] {
+	--text-scale: 1.125;
 }
 
 *,
@@ -60,7 +90,7 @@ body {
 	min-height: 100%;
 	background: var(--cream);
 	color: var(--ink);
-	font: 400 12px/1.6 var(--f-sans);
+	font: 400 calc(12px * var(--text-scale))/1.6 var(--f-sans);
 	-webkit-font-smoothing: antialiased;
 	overscroll-behavior-y: none;
 	-webkit-user-select: none;
@@ -226,7 +256,7 @@ h2 {
 	background: var(--sand);
 	border: 0;
 	border-radius: var(--r-card);
-	font: italic 300 18px/1 var(--f-serif);
+	font: italic 300 calc(18px * var(--text-scale))/1 var(--f-serif);
 	color: var(--black);
 	-webkit-appearance: none;
 	appearance: none;
@@ -339,7 +369,7 @@ h2 {
 
 .card__title {
 	margin: 0 0 8px;
-	font: 600 10px/1.4 var(--f-sans); /* Figma: 8px — nudged for legibility */
+	font: 600 calc(10px * var(--text-scale))/1.4 var(--f-sans); /* Figma: 8px — nudged for legibility */
 	color: var(--orange);
 	letter-spacing: 0.01em;
 }
@@ -393,6 +423,9 @@ h2 {
 	max-width: 100%;
 	margin: 4px 0;
 	border-radius: 8px;
+	user-select: none;
+	-webkit-user-drag: none;
+	-webkit-touch-callout: none;
 }
 .card__body > p:first-child img {
 	margin-top: 0;
@@ -419,12 +452,12 @@ h2 {
 }
 .card__quote-text {
 	margin: 0;
-	font: italic 400 18px/1.4 var(--f-serif);
+	font: italic 400 calc(18px * var(--text-scale))/1.4 var(--f-serif);
 	color: var(--ink);
 }
 .card__quote-author {
 	margin: 0;
-	font: italic 400 12px/1.3 var(--f-serif);
+	font: italic 400 calc(12px * var(--text-scale))/1.3 var(--f-serif);
 	color: var(--orange);
 }
 
@@ -434,7 +467,7 @@ h2 {
 	justify-items: center;
 	text-align: center;
 	color: var(--ink);
-	font: italic 300 12px/1.3 var(--f-serif);
+	font: italic 300 calc(12px * var(--text-scale))/1.3 var(--f-serif);
 }
 .empty__star {
 	width: 103px;
@@ -581,7 +614,7 @@ h2 {
 	height: 35px;
 	border-radius: var(--r-card);
 	background: var(--orange);
-	color: var(--white);
+	color: #fff; /* fixed white-on-orange; not themed with --white so it stays readable in dark mode */
 	font-weight: 500;
 	transition:
 		background-color 0.25s ease,
@@ -654,7 +687,7 @@ h2 {
 	--crepe-color-hover: var(--sand);
 	--crepe-color-selected: var(--sand);
 	--crepe-color-inline-area: var(--sand);
-	--crepe-base-font-size: 12px;
+	--crepe-base-font-size: calc(12px * var(--text-scale));
 	--crepe-font-title: var(--f-serif);
 	--crepe-font-default: var(--f-sans);
 	height: 100%;
@@ -836,11 +869,13 @@ h2 {
 }
 .page[data-page="profile"],
 .page[data-page="notifications"],
+.page[data-page="display"],
 .page[data-page="data"],
 .page[data-page="about"] {
 	z-index: 11;
 }
-.page[data-page^="profile/"] {
+.page[data-page^="profile/"],
+.page[data-page^="display/"] {
 	z-index: 12;
 }
 
@@ -887,7 +922,7 @@ h2 {
 
 .page__title {
 	margin: 12px 0 18px;
-	font: 400 30px/1.2 var(--f-serif);
+	font: 400 calc(30px * var(--text-scale))/1.2 var(--f-serif);
 	color: var(--black);
 }
 .page__title--question {
@@ -906,7 +941,7 @@ h2 {
 }
 .about__text h2 {
 	margin: 28px 0 6px;
-	font: 700 20px/1.3 var(--f-serif);
+	font: 700 calc(20px * var(--text-scale))/1.3 var(--f-serif);
 	color: var(--black);
 }
 .about__text h2:first-child {
@@ -955,7 +990,7 @@ h2 {
 /* rows */
 .rows-group__title {
 	margin: 28px 0 4px;
-	font: 700 20px/1.3 var(--f-serif);
+	font: 700 calc(20px * var(--text-scale))/1.3 var(--f-serif);
 	color: var(--black);
 }
 .rows-group__title:first-of-type {
@@ -992,8 +1027,33 @@ h2 {
 .row__arrow {
 	margin-left: auto;
 }
+.row__icon-text {
+	display: flex;
+	flex: none;
+	width: 16px;
+	align-items: baseline;
+	justify-content: center;
+	gap: 1px;
+	font-family: var(--f-sans);
+	font-weight: 700;
+	color: var(--black);
+}
+.row__icon-text--lg {
+	font-size: 14px;
+}
+.row__icon-text--sm {
+	font-size: 10px;
+}
 .row--danger {
 	color: var(--red);
+}
+.row--select .row__check {
+	margin-left: auto;
+	visibility: hidden;
+	color: var(--orange);
+}
+.row--select[aria-checked="true"] .row__check {
+	visibility: visible;
 }
 .row[aria-disabled="true"] {
 	opacity: 0.35;
@@ -1025,7 +1085,7 @@ h2 {
 	width: 20px;
 	height: 20px;
 	border-radius: 50%;
-	background: var(--white);
+	background: #fff; /* the knob stays white in both themes, like a native switch */
 	translate: 0 0;
 	transition:
 		translate 0.4s var(--ease-knob),
@@ -1037,7 +1097,7 @@ h2 {
 }
 .toggle[aria-checked="true"] .toggle__knob {
 	translate: 24px 0;
-	background: var(--cream);
+	background: #fff;
 }
 .toggle:disabled {
 	opacity: 0.5;
@@ -1082,13 +1142,15 @@ h2 {
 	color: var(--red);
 }
 .btn--white {
-	background: var(--white);
+	/* fixed white/red, not themed with --white: this only appears on the red
+	   delete-account page, which keeps its look regardless of Display > Theme */
+	background: #fff;
 	color: var(--red);
 }
 .btn--ghost {
 	background: transparent;
-	border: 2px solid var(--white);
-	color: var(--white);
+	border: 2px solid #fff;
+	color: #fff;
 }
 
 .name-input {
@@ -1097,7 +1159,7 @@ h2 {
 	border: 0;
 	border-bottom: 1px solid var(--line);
 	background: transparent;
-	font: 400 30px/1.2 var(--f-serif);
+	font: 400 calc(30px * var(--text-scale))/1.2 var(--f-serif);
 	color: var(--gray);
 	transition:
 		color 0.2s ease,
@@ -1107,6 +1169,52 @@ h2 {
 	color: var(--black);
 	outline: 0;
 	border-bottom-color: var(--orange);
+}
+
+/* change profile picture */
+.picture-frame {
+	position: relative;
+	width: 200px;
+	height: 200px;
+	margin: 12px auto 24px;
+	overflow: hidden;
+	background: var(--sand);
+	border: 4px solid var(--orange);
+	border-radius: 28px;
+	display: grid;
+	place-items: center;
+}
+.picture-frame__img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	animation: fade 0.4s ease both;
+}
+.picture-frame__letter {
+	font: italic 900 48px/1 var(--f-serif);
+	color: var(--orange);
+}
+
+.picture-actions {
+	display: flex;
+	justify-content: center;
+	gap: 12px;
+}
+.picture-action {
+	width: 44px;
+	height: 44px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	background: var(--sand);
+	color: var(--orange);
+	border-radius: var(--r-card);
+	transition: scale 0.15s ease;
+}
+.picture-action:active {
+	scale: 0.94;
 }
 
 /* reminders */
@@ -1121,7 +1229,7 @@ h2 {
 .reminder__text {
 	flex: 1;
 	min-width: 0;
-	font: 400 18px/1.5 var(--f-serif);
+	font: 400 calc(18px * var(--text-scale))/1.5 var(--f-serif);
 	color: var(--ink);
 	transition: color 0.3s ease;
 }
@@ -1218,7 +1326,7 @@ h2 {
 	transition: background-color 0.15s ease;
 }
 .menu__item:active {
-	background: #f5f5f5;
+	background: var(--menu-active);
 }
 .menu > li:last-child .menu__item {
 	border-bottom: 0;
@@ -1291,7 +1399,7 @@ h2 {
 } /* the picker's title/time block */
 .sheet__title {
 	flex: 1;
-	font: 400 30px/1.15 var(--f-serif);
+	font: 400 calc(30px * var(--text-scale))/1.15 var(--f-serif);
 	color: var(--ink);
 }
 .sheet__close {
@@ -1334,7 +1442,7 @@ h2 {
 }
 .picker__time {
 	margin-top: 2px;
-	font: 400 30px/1.15 var(--f-serif);
+	font: 400 calc(30px * var(--text-scale))/1.15 var(--f-serif);
 	color: var(--gray);
 }
 
@@ -1507,7 +1615,7 @@ h2 {
 /* On wide screens, frame the column so it still reads as a phone-sized journal. */
 @media (min-width: 520px) {
 	body {
-		background: #f6e8c4;
+		background: var(--frame-bg);
 	}
 	.home,
 	.page,

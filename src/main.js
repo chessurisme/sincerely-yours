@@ -12,6 +12,7 @@ import * as rem from "./reminders.js";
 import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
+import { fileToDataURL } from "./image-compress.js";
 import { markdownToCardHTML, setCheckboxInMarkdown, parseQuoteNote, quoteNoteToCardHTML } from "./markdown-preview.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -31,6 +32,8 @@ const state = {
 	avatar: "", // Google profile picture (data URL) once signed in; empty shows the &
 	biometricEnabled: false,
 	bioSupported: false,
+	theme: "system", // "system" | "light" | "dark"
+	textSize: "medium", // "small" | "medium" | "large"
 	editing: null, // note being edited, or null for a new one
 	draft: { title: "", body: "" },
 	lastQuestion: -1,
@@ -54,8 +57,12 @@ async function loadState() {
 	state.googleLinked = await db.getSetting("googleLinked", false);
 	state.avatar = await db.getSetting("avatar", "");
 	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
+	state.theme = await db.getSetting("theme", "system");
+	state.textSize = await db.getSetting("textSize", "medium");
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
+	applyTheme();
+	applyTextSize();
 }
 
 // The avatar shows the Google profile picture once signed in, otherwise an ampersand.
@@ -121,6 +128,9 @@ function fillCard(el, n) {
 	body.querySelectorAll("a[href]").forEach((a) => {
 		a.target = "_blank";
 		a.rel = "noopener noreferrer";
+	});
+	body.querySelectorAll("img").forEach((img) => {
+		img.draggable = false;
 	});
 }
 
@@ -313,6 +323,10 @@ thread.addEventListener("pointermove", (e) => {
 ["pointerup", "pointercancel", "pointerleave"].forEach((t) => thread.addEventListener(t, cancelPress));
 thread.addEventListener("scroll", cancelPress, { passive: true });
 thread.addEventListener("contextmenu", (e) => {
+	if (e.target.closest("img")) {
+		e.preventDefault();
+		return;
+	}
 	const card = e.target.closest(".card");
 	if (!card) return;
 	e.preventDefault();
@@ -601,12 +615,16 @@ const pageBackdrop = $("#page-backdrop");
 const PARENT = {
 	profile: "settings",
 	notifications: "settings",
+	display: "settings",
 	data: "settings",
 	privacy: "settings",
 	about: "settings",
 	"profile/name": "profile",
+	"profile/picture": "profile",
 	"profile/logout": "profile",
 	"profile/delete": "profile",
+	"display/theme": "display",
+	"display/text-size": "display",
 };
 
 function parseHash() {
@@ -651,7 +669,10 @@ function render() {
 		$("#name-input").value = state.name;
 		setTimeout(() => $("#name-input").focus(), 500);
 	}
+	if (path === "profile/picture") renderPicturePage();
 	if (path === "notifications") renderReminders();
+	if (path === "display/theme") renderThemeOptions();
+	if (path === "display/text-size") renderTextSizeOptions();
 	if (path === "data") renderData();
 	if (path !== "home" && path !== "editor") {
 		const current = pages.find((el) => el.dataset.page === path);
@@ -672,6 +693,16 @@ document.addEventListener("click", (e) => {
 	if (back) {
 		if (history.length > 1) history.back();
 		else go("home");
+		return;
+	}
+	const themeOption = e.target.closest("[data-theme-option]");
+	if (themeOption) {
+		setTheme(themeOption.dataset.themeOption);
+		return;
+	}
+	const textSizeOption = e.target.closest("[data-text-size-option]");
+	if (textSizeOption) {
+		setTextSize(textSizeOption.dataset.textSizeOption);
 	}
 });
 pageBackdrop.addEventListener("click", () => {
@@ -687,11 +718,9 @@ $("#btn-avatar").addEventListener("click", () => go("profile", { from: "home" })
 
 function renderProfile() {
 	const off = !state.googleLinked;
-	["#row-logout", "#row-delete-account"].forEach((sel) => {
-		const el = $(sel);
-		el.setAttribute("aria-disabled", String(off));
-		el.title = off ? "Sign in with Google (Data > Google Drive backup) to use this" : "";
-	});
+	const deleteRow = $("#row-delete-account");
+	deleteRow.setAttribute("aria-disabled", String(off));
+	deleteRow.title = off ? "Sign in with Google (Data > Google Drive backup) to use this" : "";
 	$("#profile-login").textContent = off ? "Log-in/Sign up" : "Log out";
 }
 
@@ -704,6 +733,46 @@ $("#name-done").addEventListener("click", async () => {
 });
 $("#name-input").addEventListener("keydown", (e) => {
 	if (e.key === "Enter") $("#name-done").click();
+});
+
+// ---- Change Profile Picture --------------------------------------------------
+
+const pictureFrameImg = $("#picture-frame-img");
+const pictureFrameLetter = $("#picture-frame-letter");
+let pendingAvatar = null; // null = no pending change; "" = pending removal; dataURL = pending new image
+
+function renderPicturePage() {
+	pendingAvatar = null;
+	showPicturePreview(state.avatar);
+}
+function showPicturePreview(src) {
+	const has = !!src;
+	pictureFrameImg.hidden = !has;
+	pictureFrameLetter.hidden = has;
+	if (has) pictureFrameImg.src = src;
+}
+
+$("#picture-camera-btn").addEventListener("click", () => $("#picture-camera-input").click());
+$("#picture-gallery-btn").addEventListener("click", () => $("#picture-gallery-input").click());
+
+async function handlePictureFile(e) {
+	const file = e.target.files[0];
+	e.target.value = "";
+	if (!file) return;
+	pendingAvatar = await fileToDataURL(file);
+	showPicturePreview(pendingAvatar);
+}
+$("#picture-camera-input").addEventListener("change", handlePictureFile);
+$("#picture-gallery-input").addEventListener("change", handlePictureFile);
+
+$("#picture-delete-btn").addEventListener("click", () => {
+	pendingAvatar = "";
+	showPicturePreview("");
+});
+
+$("#picture-save").addEventListener("click", async () => {
+	if (pendingAvatar !== null) await setAvatarSource(pendingAvatar);
+	history.back();
 });
 
 $("#logout-yes").addEventListener("click", async () => {
@@ -1121,6 +1190,58 @@ importFile.addEventListener("change", async () => {
 	markDirty();
 	toast(importCancelled ? "Import stopped" : `Imported ${added} note${added === 1 ? "" : "s"}`);
 });
+
+// ---------------------------------------------------------------------------
+// Display: theme + text size
+// ---------------------------------------------------------------------------
+
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+const metaThemeColor = $('meta[name="theme-color"]');
+
+function resolvedTheme() {
+	return state.theme === "system" ? (prefersDark.matches ? "dark" : "light") : state.theme;
+}
+
+function applyTheme() {
+	const resolved = resolvedTheme();
+	document.documentElement.dataset.theme = resolved;
+	if (metaThemeColor) metaThemeColor.setAttribute("content", resolved === "dark" ? "#17130f" : "#fff0d0");
+}
+
+// Only matters while the setting is "system" — light/dark stay put either way.
+prefersDark.addEventListener("change", () => {
+	if (state.theme === "system") applyTheme();
+});
+
+async function setTheme(value) {
+	state.theme = value;
+	await db.setSetting("theme", value);
+	applyTheme();
+	renderThemeOptions();
+}
+
+function renderThemeOptions() {
+	$$("#theme-options [data-theme-option]").forEach((el) => {
+		el.setAttribute("aria-checked", String(el.dataset.themeOption === state.theme));
+	});
+}
+
+function applyTextSize() {
+	document.documentElement.dataset.textSize = state.textSize;
+}
+
+async function setTextSize(value) {
+	state.textSize = value;
+	await db.setSetting("textSize", value);
+	applyTextSize();
+	renderTextSizeOptions();
+}
+
+function renderTextSizeOptions() {
+	$$("#text-size-options [data-text-size-option]").forEach((el) => {
+		el.setAttribute("aria-checked", String(el.dataset.textSizeOption === state.textSize));
+	});
+}
 
 // ---------------------------------------------------------------------------
 // Sync to Drive on every save (when online); queue when offline

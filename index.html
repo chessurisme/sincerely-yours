@@ -49,6 +49,7 @@
 				<rect width="18" height="18" x="3" y="4" rx="2" />
 				<path d="M3 10h18" />
 			</symbol>
+			<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
 			<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
 			<symbol id="i-cloud-download" viewBox="0 0 24 24">
 				<path d="M12 13v8l-4-4" />
@@ -87,6 +88,18 @@
 				<line x1="4" x2="20" y1="12" y2="12" />
 				<line x1="4" x2="20" y1="6" y2="6" />
 				<line x1="4" x2="20" y1="18" y2="18" />
+			</symbol>
+			<symbol id="i-monitor" viewBox="0 0 24 24">
+				<rect width="20" height="14" x="2" y="3" rx="2" />
+				<line x1="8" x2="16" y1="21" y2="21" />
+				<line x1="12" x2="12" y1="17" y2="21" />
+			</symbol>
+			<symbol id="i-paintbrush" viewBox="0 0 24 24">
+				<path d="m14.622 17.897-10.68-2.913" />
+				<path
+					d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z"
+				/>
+				<path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" />
 			</symbol>
 			<symbol id="i-pencil" viewBox="0 0 24 24">
 				<path
@@ -135,6 +148,12 @@
 				<path d="M3 6h18" />
 				<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
 				<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+			</symbol>
+			<symbol id="i-camera" viewBox="0 0 24 24">
+				<path
+					d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
+				/>
+				<circle cx="12" cy="13" r="3" />
 			</symbol>
 			<symbol id="i-user-round" viewBox="0 0 24 24">
 				<circle cx="12" cy="8" r="5" />
@@ -241,6 +260,12 @@
 						</button>
 					</li>
 					<li>
+						<button class="row" type="button" data-nav="display">
+							<svg class="icon icon--16"><use href="#i-monitor" /></svg><span class="row__label">Display</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="row" type="button" data-nav="data">
 							<svg class="icon icon--16"><use href="#i-database" /></svg><span class="row__label">Security & Data</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
@@ -279,8 +304,8 @@
 						</button>
 					</li>
 					<li>
-						<button class="row" type="button" id="row-logout" data-nav="profile/logout">
-							<span class="row__label">Log out</span
+						<button class="row" type="button" data-nav="profile/picture">
+							<span class="row__label">Change Profile Picture</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
@@ -313,6 +338,35 @@
 				/>
 				<div class="page__foot">
 					<button class="btn btn--dark" id="name-done" type="button">Done</button>
+				</div>
+			</section>
+
+			<section class="page" tabindex="-1" data-page="profile/picture" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Change Profile Picture</h1>
+				<div class="picture-frame">
+					<img class="picture-frame__img" id="picture-frame-img" alt="" hidden />
+					<span class="picture-frame__letter" id="picture-frame-letter" aria-hidden="true">&amp;</span>
+				</div>
+				<div class="picture-actions">
+					<button class="picture-action" type="button" id="picture-camera-btn" aria-label="Take a photo">
+						<svg class="icon icon--16"><use href="#i-camera" /></svg>
+					</button>
+					<button class="picture-action" type="button" id="picture-gallery-btn" aria-label="Choose from gallery">
+						<svg class="icon icon--16"><use href="#i-image" /></svg>
+					</button>
+					<button class="picture-action" type="button" id="picture-delete-btn" aria-label="Remove photo">
+						<svg class="icon icon--16"><use href="#i-trash" /></svg>
+					</button>
+				</div>
+				<input type="file" id="picture-camera-input" accept="image/*" capture="user" hidden />
+				<input type="file" id="picture-gallery-input" accept="image/*" hidden />
+				<div class="page__foot">
+					<button class="btn btn--dark" id="picture-save" type="button">Save</button>
 				</div>
 			</section>
 
@@ -380,6 +434,89 @@
 				<div class="page__foot">
 					<button class="btn btn--dark" id="add-reminder" type="button">Add Reminder</button>
 				</div>
+			</section>
+
+			<section class="page" tabindex="-1" data-page="display" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Display</h1>
+				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" type="button" data-nav="display/theme">
+							<svg class="icon icon--16"><use href="#i-paintbrush" /></svg><span class="row__label">Theme</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row" type="button" data-nav="display/text-size">
+							<span class="row__icon-text" aria-hidden="true"
+								><span class="row__icon-text--lg">A</span><span class="row__icon-text--sm">a</span></span
+							><span class="row__label">Text Size</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+				</ul>
+			</section>
+
+			<section class="page" tabindex="-1" data-page="display/theme" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Theme</h1>
+				<ul class="rows rows--top-line" id="theme-options" role="radiogroup" aria-label="Theme">
+					<li>
+						<button class="row row--select" type="button" role="radio" data-theme-option="system">
+							<span class="row__label">System</span
+							><svg class="icon icon--16 row__check" aria-hidden="true"><use href="#i-check" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row row--select" type="button" role="radio" data-theme-option="light">
+							<span class="row__label">Light</span
+							><svg class="icon icon--16 row__check" aria-hidden="true"><use href="#i-check" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row row--select" type="button" role="radio" data-theme-option="dark">
+							<span class="row__label">Dark</span
+							><svg class="icon icon--16 row__check" aria-hidden="true"><use href="#i-check" /></svg>
+						</button>
+					</li>
+				</ul>
+			</section>
+
+			<section class="page" tabindex="-1" data-page="display/text-size" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Text Size</h1>
+				<ul class="rows rows--top-line" id="text-size-options" role="radiogroup" aria-label="Text Size">
+					<li>
+						<button class="row row--select" type="button" role="radio" data-text-size-option="small">
+							<span class="row__label">Small</span
+							><svg class="icon icon--16 row__check" aria-hidden="true"><use href="#i-check" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row row--select" type="button" role="radio" data-text-size-option="medium">
+							<span class="row__label">Medium</span
+							><svg class="icon icon--16 row__check" aria-hidden="true"><use href="#i-check" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row row--select" type="button" role="radio" data-text-size-option="large">
+							<span class="row__label">Large</span
+							><svg class="icon icon--16 row__check" aria-hidden="true"><use href="#i-check" /></svg>
+						</button>
+					</li>
+				</ul>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="data" aria-hidden="true">
