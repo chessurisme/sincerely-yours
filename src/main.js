@@ -183,14 +183,16 @@ function renderThread({ keepScroll = false } = {}) {
 	for (const [key, notes] of days) {
 		const day = document.createElement("section");
 		day.className = "day";
-		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div>`;
+		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
 		day.querySelector(".day__label").textContent = dayLabel(key);
+		// Newest first; the grid fills left to right, then wraps to the next row.
+		const cards = day.querySelector(".day__cards");
 		notes.forEach((n) => {
 			const wrap = document.createElement("div");
 			wrap.innerHTML = cardHTML(n);
 			const card = wrap.firstElementChild;
 			fillCard(card, n);
-			day.appendChild(card);
+			cards.appendChild(card);
 		});
 		frag.appendChild(day);
 	}

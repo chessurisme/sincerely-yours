@@ -185,12 +185,12 @@ h2 {
    Home
    ========================================================================== */
 
+/* The home thread spans the full window; pages, sheets and the editor keep
+   the phone-sized column. */
 .home {
 	position: fixed;
 	inset: 0;
 	width: 100%;
-	max-width: var(--col);
-	margin: 0 auto;
 	background: var(--cream);
 }
 
@@ -382,20 +382,35 @@ h2 {
 	opacity: 0.55;
 }
 
+/* A day's cards, newest first, filled row by row: 1 2 3 / 4 5 6 ...
+   One column on phones, two on tablets, three on desktop. */
+.day__cards {
+	display: grid;
+	grid-template-columns: 1fr;
+	align-items: start;
+	gap: 12px;
+}
+@media (min-width: 640px) {
+	.day__cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 1024px) {
+	.day__cards {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
 .card {
 	position: relative;
 	background: var(--white);
 	border: 2px solid transparent; /* reserved so the long-press border doesn't shift text */
 	border-radius: var(--r-card);
 	padding: 10px;
-	margin-top: 12px;
 	-webkit-user-select: none;
 	user-select: none;
 	-webkit-touch-callout: none;
 	transition: border-color 0.2s ease;
-}
-.card:first-of-type {
-	margin-top: 0;
 }
 .card--pressing {
 	border-color: var(--orange);
@@ -1654,7 +1669,6 @@ h2 {
 	body {
 		background: var(--frame-bg);
 	}
-	.home,
 	.page,
 	.sheet,
 	.lift__stage,
