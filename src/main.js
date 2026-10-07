@@ -148,9 +148,90 @@ function showLinkConfirm(url) {
 	});
 }
 
+// ---- Card masonry ------------------------------------------------------------
+//
+// Each day's cards go round the columns in order — newest first, the next to
+// its right, and the 4th (with three columns) under the 1st — and each card
+// sits right under the one above it. Positions are set with `translate`, which
+// the CSS transitions, so cards glide when the columns change (resize, text
+// size, an image loading). Across re-renders, flipCards() animates cards from
+// where they were to where they land.
+
+const CARD_GAP = 12;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function columnCount() {
+	const w = window.innerWidth;
+	return w >= 1024 ? 3 : w >= 640 ? 2 : 1;
+}
+
+function layoutDay(box) {
+	const cards = Array.from(box.children);
+	const full = box.clientWidth;
+	const cols = columnCount();
+	const colW = (full - CARD_GAP * (cols - 1)) / cols;
+	// Set every width first, then read every height: one reflow, not one per card.
+	cards.forEach((c) => (c.style.width = colW + "px"));
+	const heights = cards.map((c) => c.offsetHeight);
+	const tops = new Array(cols).fill(0);
+	cards.forEach((c, i) => {
+		const col = i % cols;
+		c.style.translate = `${col * (colW + CARD_GAP)}px ${tops[col]}px`;
+		tops[col] += heights[i] + CARD_GAP;
+	});
+	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
+}
+
+function layoutCards() {
+	threadInner.querySelectorAll(".day__cards").forEach(layoutDay);
+}
+
+let layoutFrame = 0;
+function scheduleLayout() {
+	if (layoutFrame) return;
+	layoutFrame = requestAnimationFrame(() => {
+		layoutFrame = 0;
+		layoutCards();
+		markOverflow();
+	});
+}
+
+// Card sizes change with the window, the text size and late-loading images.
+const cardResize = new ResizeObserver(scheduleLayout);
+cardResize.observe(threadInner);
+
+function cardRects() {
+	const out = new Map();
+	threadInner.querySelectorAll(".card").forEach((c) => out.set(c.dataset.id, c.getBoundingClientRect()));
+	return out;
+}
+
+/** Glide cards from their old on-screen place to their new one; fade new ones in. */
+function flipCards(before) {
+	if (!before.size || reduceMotion.matches) return;
+	const view = thread.getBoundingClientRect();
+	threadInner.querySelectorAll(".card").forEach((c) => {
+		const now = c.getBoundingClientRect();
+		if (now.bottom < view.top || now.top > view.bottom) return; // off screen
+		const was = before.get(c.dataset.id);
+		const opts = { duration: 700, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
+		if (!was) {
+			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], opts);
+			return;
+		}
+		const dx = was.left - now.left;
+		const dy = was.top - now.top;
+		if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+		c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], opts);
+	});
+}
+
 function renderThread({ keepScroll = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	const prevTop = thread.scrollTop;
+	const before = cardRects();
+	cardResize.disconnect();
+	cardResize.observe(threadInner);
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
 
@@ -185,7 +266,7 @@ function renderThread({ keepScroll = false } = {}) {
 		day.className = "day";
 		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
 		day.querySelector(".day__label").textContent = dayLabel(key);
-		// Newest first; the grid fills left to right, then wraps to the next row.
+		// Newest first; layoutDay() places them round the columns.
 		const cards = day.querySelector(".day__cards");
 		notes.forEach((n) => {
 			const wrap = document.createElement("div");
@@ -193,6 +274,7 @@ function renderThread({ keepScroll = false } = {}) {
 			const card = wrap.firstElementChild;
 			fillCard(card, n);
 			cards.appendChild(card);
+			cardResize.observe(card);
 		});
 		frag.appendChild(day);
 	}
@@ -202,7 +284,12 @@ function renderThread({ keepScroll = false } = {}) {
 	frag.appendChild(end);
 	threadInner.appendChild(frag);
 
+	layoutCards();
 	thread.scrollTop = keepScroll ? prevTop : 0;
+	flipCards(before);
+	// Turn the glide on only after the first placement, so fresh cards
+	// don't fly in from the corner.
+	requestAnimationFrame(() => threadInner.querySelectorAll(".day__cards").forEach((b) => b.classList.add("day__cards--live")));
 	markOverflow();
 }
 
@@ -352,7 +439,7 @@ thread.addEventListener("click", async (e) => {
 		};
 		state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
 		await db.putNote(updated);
-		markDirty();
+		markDirty({ now: true });
 		return;
 	}
 	const link = e.target.closest(".card__body a[href]");
@@ -1324,9 +1411,9 @@ let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending
 let syncRun = null;
 let syncAgain = false;
 
-/** Queue local changes for Drive. Saves and deletes sync right away
- *  ({ now: true }); quick repeated edits like ticking checkboxes wait a
- *  moment so they go up together. */
+/** Queue local changes for Drive. Saves, deletes, date changes and
+ *  checkbox ticks sync right away ({ now: true }); a change that lands
+ *  mid-sync just makes that sync run once more. */
 async function markDirty({ now = false } = {}) {
 	dirtyGen++;
 	state.pendingBackup = true;

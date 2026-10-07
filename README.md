@@ -70,9 +70,11 @@ icons and name live there.
 - **Thread order:** newest at the top, oldest at the bottom; the stack sits just
   above the editor when short; scroll down for older days; the star + "Nothing
   is here anymore!" marks the end.
-- **Layout:** the thread spans the full window width. Each day's cards sit in
-  a grid filled row by row, newest first (1 2 3 / 4 5 6 …): one column on
-  phones, two from 640px, three from 1024px. The settings pages and the lock
+- **Layout:** the thread spans the full window width. Each day's cards form a
+  masonry, newest first, going round the columns in order (1 2 3, then 4
+  under 1, 5 under 2 …) with each card right under the one above it: one
+  column on phones, two from 640px, three from 1024px. Cards glide to their
+  new place on resize, text-size changes, saves, deletes and search. The settings pages and the lock
   screen span the full width too; sheets, the long-press view and the editor
   keep the phone-sized column.
 - **Editor:** tap the box at the bottom to open it. Save is pale until there is

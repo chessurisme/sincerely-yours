@@ -384,21 +384,27 @@ h2 {
 
 /* A day's cards, newest first, filled row by row: 1 2 3 / 4 5 6 ...
    One column on phones, two on tablets, three on desktop. */
+/* A day's cards: a masonry laid out by layoutCards() in main.js. Cards go
+   round the columns in order (1 2 3 / 4 under 1, 5 under 2 ...) and each one
+   sits right under the card above it, so uneven heights leave no gaps.
+   One column on phones, two from 640px, three from 1024px. Cards glide to
+   their new place when the columns change. */
 .day__cards {
-	display: grid;
-	grid-template-columns: 1fr;
-	align-items: start;
-	gap: 12px;
+	position: relative;
 }
-@media (min-width: 640px) {
-	.day__cards {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
+.day__cards > .card {
+	position: absolute;
+	top: 0;
+	left: 0;
+	will-change: translate;
 }
-@media (min-width: 1024px) {
-	.day__cards {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
+.day__cards--live > .card {
+	transition:
+		translate 0.7s var(--ease-expo),
+		border-color 0.2s ease;
+}
+.day__cards--live {
+	transition: height 0.7s var(--ease-expo);
 }
 
 .card {
