@@ -397,7 +397,7 @@ liftMenu.addEventListener("click", async (e) => {
 				state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
 				state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 				renderThread();
-				markDirty();
+				markDirty({ now: true });
 				toast("Date updated");
 			},
 		});
@@ -445,7 +445,7 @@ function confirmDeleteNote(note) {
 					state.deleted = { ...state.deleted, [note.id]: new Date().toISOString() };
 					await db.setSetting("deleted", state.deleted);
 					renderThread({ keepScroll: true });
-					markDirty();
+					markDirty({ now: true });
 					toast("Note deleted");
 				},
 			},
@@ -562,7 +562,7 @@ async function saveNote() {
 	editorTitle.value = "";
 	closeEditor({ skipDraftSave: true });
 	renderThread();
-	markDirty();
+	markDirty({ now: true });
 }
 
 editorOpenBtn.addEventListener("click", () => openEditor(null));
@@ -1324,12 +1324,15 @@ let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending
 let syncRun = null;
 let syncAgain = false;
 
-async function markDirty() {
+/** Queue local changes for Drive. Saves and deletes sync right away
+ *  ({ now: true }); quick repeated edits like ticking checkboxes wait a
+ *  moment so they go up together. */
+async function markDirty({ now = false } = {}) {
 	dirtyGen++;
 	state.pendingBackup = true;
 	await db.setSetting("pendingBackup", true);
 	clearTimeout(syncTimer);
-	syncTimer = setTimeout(sync, 1200);
+	syncTimer = setTimeout(sync, now ? 0 : 1200);
 }
 
 /** Download and parse the Drive copy, or null if there is none yet. */

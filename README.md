@@ -72,7 +72,8 @@ icons and name live there.
   is here anymore!" marks the end.
 - **Layout:** the thread spans the full window width. Each day's cards sit in
   a grid filled row by row, newest first (1 2 3 / 4 5 6 …): one column on
-  phones, two from 640px, three from 1024px. Pages, sheets and the editor
+  phones, two from 640px, three from 1024px. The settings pages and the lock
+  screen span the full width too; sheets, the long-press view and the editor
   keep the phone-sized column.
 - **Editor:** tap the box at the bottom to open it. Save is pale until there is
   text. Shuffle puts a random question in the title. Editing a note keeps its

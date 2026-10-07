@@ -892,8 +892,6 @@ h2 {
 	position: fixed;
 	inset: 0;
 	width: 100%;
-	max-width: var(--col);
-	margin: 0 auto;
 	display: flex;
 	flex-direction: column;
 	padding: calc(18px + var(--safe-t)) 19px calc(24px + var(--safe-b));
@@ -948,8 +946,6 @@ h2 {
 	inset: 0;
 	z-index: 100;
 	width: 100%;
-	max-width: var(--col);
-	margin: 0 auto;
 	display: flex;
 	flex-direction: column;
 	padding: calc(18px + var(--safe-t)) 19px calc(24px + var(--safe-b));
@@ -1669,7 +1665,6 @@ h2 {
 	body {
 		background: var(--frame-bg);
 	}
-	.page,
 	.sheet,
 	.lift__stage,
 	.editor--open {
