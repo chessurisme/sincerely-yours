@@ -35,6 +35,7 @@ const state = {
 	bioSupported: false,
 	theme: "system", // "system" | "light" | "dark"
 	textSize: "medium", // "small" | "medium" | "large"
+	showDates: true, // false: no day labels, every card in one grid
 	editing: null, // note being edited, or null for a new one
 	draft: { title: "", body: "" },
 	lastQuestion: -1,
@@ -61,6 +62,7 @@ async function loadState() {
 	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
 	state.theme = await db.getSetting("theme", "system");
 	state.textSize = await db.getSetting("textSize", "medium");
+	state.showDates = await db.getSetting("showDates", true);
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
 	applyTheme();
@@ -97,8 +99,33 @@ async function setGoogleLinked(on) {
 // Home thread
 // ---------------------------------------------------------------------------
 
+// Pasted images live in the markdown as base64 data URLs. They are pulled
+// out of copied/shared text (they would be megabytes of gibberish) and shared
+// as real image files instead.
+const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)/g;
+
 function noteText(n) {
-	return n.title ? `${n.title}\n\n${n.body}` : n.body;
+	const body = n.body.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+	return n.title ? `${n.title}\n\n${body}` : body;
+}
+
+/** The note's pasted images as File objects, ready for navigator.share. */
+function noteImageFiles(n) {
+	const files = [];
+	for (const [, url] of n.body.matchAll(DATA_IMAGE_RE)) {
+		const m = /^data:(image\/[\w.+-]+)(;base64)?,(.*)$/s.exec(url);
+		if (!m) continue;
+		try {
+			const raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+			const bytes = new Uint8Array(raw.length);
+			for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+			const ext = m[1].split("/")[1].replace("svg+xml", "svg").replace("jpeg", "jpg");
+			files.push(new File([bytes], `sincerely-yours-${files.length + 1}.${ext}`, { type: m[1] }));
+		} catch (_) {
+			/* skip a malformed image */
+		}
+	}
+	return files;
 }
 
 function matches(n, q) {
@@ -253,19 +280,28 @@ function renderThread({ keepScroll = false } = {}) {
 		return;
 	}
 
-	// Group by day, newest day first; inside a day, newest note first.
+	// Group by day, newest day first; inside a day, newest note first. With
+	// dates hidden (Display > Show dates), everything is one group with no label.
 	const days = new Map();
-	visible.forEach((n) => {
-		if (!days.has(n.dayKey)) days.set(n.dayKey, []);
-		days.get(n.dayKey).push(n);
-	});
+	if (state.showDates) {
+		visible.forEach((n) => {
+			if (!days.has(n.dayKey)) days.set(n.dayKey, []);
+			days.get(n.dayKey).push(n);
+		});
+	} else {
+		days.set(null, visible);
+	}
 
 	const frag = document.createDocumentFragment();
 	for (const [key, notes] of days) {
 		const day = document.createElement("section");
 		day.className = "day";
-		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
-		day.querySelector(".day__label").textContent = dayLabel(key);
+		if (key === null) {
+			day.innerHTML = `<div class="day__cards"></div>`;
+		} else {
+			day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
+			day.querySelector(".day__label").textContent = dayLabel(key);
+		}
 		// Newest first; layoutDay() places them round the columns.
 		const cards = day.querySelector(".day__cards");
 		notes.forEach((n) => {
@@ -499,11 +535,17 @@ liftMenu.addEventListener("click", async (e) => {
 	}
 	if (action === "share") {
 		const data = { title: note.title || "From Sincerely Yours", text: noteText(note) };
+		// Build the files synchronously so the share still counts as a tap.
+		const files = noteImageFiles(note);
+		const withFiles = files.length && navigator.canShare && navigator.canShare({ ...data, files });
+		if (withFiles) data.files = files;
 		if (navigator.share) {
 			try {
 				await navigator.share(data);
-			} catch (_) {
-				/* user closed the share sheet */
+				if (files.length && !withFiles) toast("This browser can't share images, so only the text was shared");
+			} catch (e) {
+				// AbortError: the user closed the share sheet.
+				if (e && e.name !== "AbortError") toast("Could not share this note");
 			}
 		} else {
 			try {
@@ -766,6 +808,7 @@ function render() {
 	if (path === "notifications") renderReminders();
 	if (path === "display/theme") renderThemeOptions();
 	if (path === "display/text-size") renderTextSizeOptions();
+	if (path === "display") renderDatesToggle();
 	if (path === "data") renderData();
 	if (path !== "home" && path !== "editor") {
 		const current = pages.find((el) => el.dataset.page === path);
@@ -1384,6 +1427,17 @@ function renderThemeOptions() {
 function applyTextSize() {
 	document.documentElement.dataset.textSize = state.textSize;
 }
+
+const toggleDates = $("#toggle-dates");
+function renderDatesToggle() {
+	toggleDates.setAttribute("aria-checked", String(state.showDates));
+}
+toggleDates.addEventListener("click", async () => {
+	state.showDates = !state.showDates;
+	renderDatesToggle();
+	await db.setSetting("showDates", state.showDates);
+	renderThread({ keepScroll: true });
+});
 
 async function setTextSize(value) {
 	state.textSize = value;

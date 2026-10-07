@@ -74,7 +74,9 @@ icons and name live there.
   masonry, newest first, going round the columns in order (1 2 3, then 4
   under 1, 5 under 2 …) with each card right under the one above it: one
   column on phones, two from 640px, three from 1024px. Cards glide to their
-  new place on resize, text-size changes, saves, deletes and search. The settings pages and the lock
+  new place on resize, text-size changes, saves, deletes and search.
+  **Display > Show dates** off hides the date labels and lines and puts every
+  card in one continuous masonry, newest first. The settings pages and the lock
   screen span the full width too; sheets, the long-press view and the editor
   keep the phone-sized column.
 - **Editor:** tap the box at the bottom to open it. Save is pale until there is
