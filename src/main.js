@@ -24,6 +24,7 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 const state = {
 	notes: [], // newest first
+	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device
 	query: "",
 	name: "",
 	driveBackup: false,
@@ -51,6 +52,7 @@ const avatarLetter = $("#avatar-letter");
 
 async function loadState() {
 	state.notes = await db.allNotes();
+	state.deleted = await db.getSetting("deleted", {});
 	state.name = await db.getSetting("name", "");
 	state.driveBackup = await db.getSetting("driveBackup", false);
 	state.pendingBackup = await db.getSetting("pendingBackup", false);
@@ -388,7 +390,7 @@ liftMenu.addEventListener("click", async (e) => {
 		openDatePicker({
 			date: new Date(note.createdAt),
 			onSave: async (when) => {
-				const updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when) };
+				const updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: new Date().toISOString() };
 				await db.putNote(updated);
 				state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
 				state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
@@ -438,6 +440,8 @@ function confirmDeleteNote(note) {
 				onClick: async () => {
 					await db.deleteNote(note.id);
 					state.notes = state.notes.filter((n) => n.id !== note.id);
+					state.deleted = { ...state.deleted, [note.id]: new Date().toISOString() };
+					await db.setSetting("deleted", state.deleted);
 					renderThread({ keepScroll: true });
 					markDirty();
 					toast("Note deleted");
@@ -912,6 +916,7 @@ function payload() {
 		exportedAt: new Date().toISOString(),
 		name: state.name,
 		notes: state.notes,
+		deleted: state.deleted,
 	};
 }
 
@@ -923,7 +928,7 @@ function renderData() {
 	driveStatus.hidden = !state.driveBackup;
 	driveStatus.textContent = state.pendingBackup
 		? "Some changes are waiting to back up. They will go up when you are back online."
-		: "Backing up to a hidden folder in your Google Drive after every save.";
+		: "Syncing with a hidden folder in your Google Drive after every save. Pull down on your notes to get changes from your other devices.";
 
 	toggleBiometric.setAttribute("aria-checked", String(state.biometricEnabled));
 	toggleBiometric.disabled = !state.bioSupported;
@@ -949,7 +954,66 @@ async function mergeNotes(incoming, onProgress) {
 		await new Promise((r) => setTimeout(r, 40)); // let the bar breathe
 	}
 	state.notes = await db.allNotes();
+	// An explicit import brings notes back even if this device deleted them
+	// earlier; drop their tombstones so the next sync does not delete them again.
+	const revived = toPut.filter((n) => state.deleted[n.id]);
+	if (revived.length) {
+		state.deleted = { ...state.deleted };
+		revived.forEach((n) => delete state.deleted[n.id]);
+		await db.setSetting("deleted", state.deleted);
+	}
 	return toPut.length;
+}
+
+// Two-way merge with the Drive copy, per note: the most recent change wins,
+// whether that is an edit (updatedAt) or a delete (tombstone time).
+// Returns how many notes changed here and whether Drive is missing anything
+// this device has (so the caller knows to upload).
+async function mergeRemote(remote) {
+	const deleted = { ...state.deleted };
+	for (const [id, at] of Object.entries(remote.deleted)) {
+		if (at > (deleted[id] || "")) deleted[id] = at;
+	}
+	const isDead = (n) => !!deleted[n.id] && deleted[n.id] >= (n.updatedAt || "");
+
+	const byId = new Map(state.notes.map((n) => [n.id, n]));
+	const remoteById = new Map(remote.notes.map((n) => [n.id, n]));
+	const toPut = [];
+	const toDelete = [];
+	remote.notes.forEach((n) => {
+		if (isDead(n)) return;
+		const cur = byId.get(n.id);
+		if (!cur || (n.updatedAt || "") > (cur.updatedAt || "")) {
+			byId.set(n.id, n);
+			toPut.push(n);
+		}
+	});
+	for (const n of byId.values()) {
+		if (isDead(n)) {
+			byId.delete(n.id);
+			toDelete.push(n.id);
+		}
+	}
+
+	let remoteStale = Object.keys(deleted).some((id) => deleted[id] !== remote.deleted[id]);
+	if (!remoteStale) {
+		for (const n of byId.values()) {
+			const r = remoteById.get(n.id);
+			if (!r || (n.updatedAt || "") > (r.updatedAt || "")) {
+				remoteStale = true;
+				break;
+			}
+		}
+	}
+
+	// Update memory first, in one step, so a save that lands while IndexedDB
+	// is still writing is not overwritten by this merge.
+	state.notes = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+	state.deleted = deleted;
+	if (toPut.length) await db.putNotes(toPut);
+	for (const id of toDelete) await db.deleteNote(id);
+	await db.setSetting("deleted", deleted);
+	return { changed: toPut.length + toDelete.length, remoteStale };
 }
 
 function validNote(n) {
@@ -975,7 +1039,11 @@ function parseBackup(text) {
 		return null;
 	}
 	if (!data || data.app !== EXPORT_SIGNATURE || !Array.isArray(data.notes)) return null;
-	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes) };
+	const deleted = {};
+	if (data.deleted && typeof data.deleted === "object") {
+		for (const [id, at] of Object.entries(data.deleted)) if (typeof at === "string") deleted[id] = at;
+	}
+	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), deleted };
 }
 
 // ---- Drive sign-in --------------------------------------------------------
@@ -1000,20 +1068,17 @@ async function signInWithGoogle() {
 		} catch (_) {
 			/* profile is optional */
 		}
-		const existing = await drive.findBackup();
-		if (existing) {
-			const remote = parseBackup(await drive.downloadBackup(existing.id));
-			if (remote && remote.notes.length) {
-				const added = await mergeNotes(remote.notes);
-				if (!state.name && remote.name) {
-					state.name = remote.name;
-					await db.setSetting("name", state.name);
-					setAvatar();
-				}
-				if (added) {
-					renderThread();
-					toast(`Restored ${added} note${added === 1 ? "" : "s"} from Google Drive`);
-				}
+		const remote = await pullRemote();
+		if (remote) {
+			const { changed } = await mergeRemote(remote);
+			if (!state.name && remote.name) {
+				state.name = remote.name;
+				await db.setSetting("name", state.name);
+				setAvatar();
+			}
+			if (changed) {
+				renderThread();
+				toast(`Restored ${changed} note${changed === 1 ? "" : "s"} from Google Drive`);
 			}
 		}
 		state.driveBackup = true;
@@ -1248,32 +1313,177 @@ function renderTextSizeOptions() {
 // Sync to Drive on every save (when online); queue when offline
 // ---------------------------------------------------------------------------
 
+// Each sync pulls the Drive copy, merges it (latest change per note wins) and
+// pushes the result back if Drive is behind. That way two devices saving to
+// the same backup never overwrite each other's notes.
+
 let syncTimer = 0;
+let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
+let syncRun = null;
+let syncAgain = false;
+
 async function markDirty() {
+	dirtyGen++;
 	state.pendingBackup = true;
 	await db.setSetting("pendingBackup", true);
 	clearTimeout(syncTimer);
 	syncTimer = setTimeout(sync, 1200);
 }
 
-async function sync() {
-	if (!state.driveBackup || !state.pendingBackup || !navigator.onLine) {
+/** Download and parse the Drive copy, or null if there is none yet. */
+async function pullRemote({ silent = false } = {}) {
+	const existing = await drive.findBackup({ silent });
+	if (!existing) return null;
+	return parseBackup(await drive.downloadBackup(existing.id, { silent }));
+}
+
+/** Resolves to { ok, changed }. Runs one at a time; a call that arrives
+ *  mid-sync waits for it and then runs once more. */
+function sync() {
+	if (syncRun) {
+		syncAgain = true;
+		return syncRun;
+	}
+	syncRun = (async () => {
+		let result;
+		do {
+			syncAgain = false;
+			result = await syncOnce();
+		} while (syncAgain);
+		return result;
+	})().finally(() => {
+		syncRun = null;
+	});
+	return syncRun;
+}
+
+async function syncOnce() {
+	if (!state.driveBackup || !navigator.onLine) {
 		renderData();
-		return;
+		return { ok: false, changed: 0 };
 	}
+	let changed = 0;
 	try {
-		// silent: this runs unattended after every save — it must never pop
-		// Google's sign-in UI. If the session token can't be renewed quietly,
-		// this throws and the backup just stays queued.
-		await drive.uploadBackup(payload(), { silent: true });
-		state.pendingBackup = false;
-		await db.setSetting("pendingBackup", false);
+		// silent: this runs unattended — it must never pop Google's sign-in UI.
+		// If the session token can't be renewed quietly, this throws and any
+		// local changes just stay queued.
+		const remote = await pullRemote({ silent: true });
+		let remoteStale = true;
+		if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
+		if (changed) renderThread({ keepScroll: true });
+		if (remoteStale || state.pendingBackup) {
+			const gen = dirtyGen;
+			await drive.uploadBackup(payload(), { silent: true });
+			if (gen === dirtyGen) {
+				state.pendingBackup = false;
+				await db.setSetting("pendingBackup", false);
+			}
+		}
+		renderData();
+		return { ok: true, changed };
 	} catch (e) {
-		// Stay pending; we'll try again when back online or on next save.
+		// Stay pending; we'll try again when back online, on the next save or pull.
+		renderData();
+		return { ok: false, changed };
 	}
-	renderData();
 }
 window.addEventListener("online", sync);
+// Coming back to the app (switching tabs, reopening the PWA) picks up changes
+// made on other devices.
+document.addEventListener("visibilitychange", () => {
+	if (document.visibilityState === "visible" && drive.hasLiveToken()) sync();
+});
+
+// ---- Pull to sync -----------------------------------------------------------
+//
+// Drag the thread down while it is at the top. Past the threshold, letting go
+// syncs with Google Drive; the star spins until it is done.
+
+const pull = { startY: 0, startX: 0, dist: 0, active: false, busy: false };
+const PULL_MAX = 110;
+const PULL_TRIGGER = 70;
+const PULL_HOLD = 56; // where the star rests while syncing
+
+function setPull(px) {
+	home.style.setProperty("--pull", px + "px");
+	home.style.setProperty("--pull-p", String(Math.min(1, px / PULL_TRIGGER)));
+}
+
+function releasePull(to) {
+	home.classList.add("home--pull-release");
+	setPull(to);
+	if (!to) setTimeout(() => home.classList.remove("home--pull-release"), 550);
+}
+
+thread.addEventListener(
+	"touchstart",
+	(e) => {
+		if (pull.busy || e.touches.length !== 1 || thread.scrollTop > 0 || editor.classList.contains("editor--open")) return;
+		pull.startY = e.touches[0].clientY;
+		pull.startX = e.touches[0].clientX;
+		pull.dist = 0;
+		pull.active = true;
+	},
+	{ passive: true },
+);
+
+thread.addEventListener(
+	"touchmove",
+	(e) => {
+		if (!pull.active) return;
+		const dy = e.touches[0].clientY - pull.startY;
+		const dx = e.touches[0].clientX - pull.startX;
+		if (dy <= 0 || thread.scrollTop > 0 || (pull.dist === 0 && Math.abs(dx) > dy)) {
+			if (pull.dist) setPull(0);
+			pull.active = pull.dist > 0;
+			pull.dist = 0;
+			return;
+		}
+		if (e.cancelable) e.preventDefault(); // keep the page itself from bouncing
+		cancelPress();
+		home.classList.remove("home--pull-release");
+		// Rubber-band: the further you pull, the slower it follows.
+		pull.dist = PULL_MAX * (1 - Math.exp(-dy / (PULL_MAX * 1.6)));
+		setPull(pull.dist);
+	},
+	{ passive: false },
+);
+
+async function endPull() {
+	if (!pull.active) return;
+	pull.active = false;
+	const fired = pull.dist >= PULL_TRIGGER * 0.92;
+	pull.dist = 0;
+	if (!fired) {
+		releasePull(0);
+		return;
+	}
+	if (!state.driveBackup) {
+		releasePull(0);
+		toast("Turn on Google Drive backup (Settings > Data) to sync");
+		return;
+	}
+	if (!navigator.onLine) {
+		releasePull(0);
+		toast("You are offline. Your notes will sync when you are back online.");
+		return;
+	}
+	pull.busy = true;
+	releasePull(PULL_HOLD);
+	home.classList.add("home--syncing");
+	const started = Date.now();
+	const { ok, changed } = await sync();
+	// Let the spin read as a spin even when the sync is instant.
+	await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));
+	home.classList.remove("home--syncing");
+	releasePull(0);
+	pull.busy = false;
+	if (!ok) toast("Could not reach Google Drive. If this keeps happening, turn backup off and on to sign in again.");
+	else if (changed) toast(`Synced ${changed} note${changed === 1 ? "" : "s"}`);
+	else toast("Up to date");
+}
+thread.addEventListener("touchend", endPull);
+thread.addEventListener("touchcancel", endPull);
 
 // ---------------------------------------------------------------------------
 // Search
@@ -1334,7 +1544,7 @@ async function boot() {
 	renderThread();
 	render();
 	rem.startClock();
-	if (state.pendingBackup) sync();
+	sync(); // pick up anything saved on other devices since last time
 	registerSW({ immediate: true });
 	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";
 	if (state.biometricEnabled && state.bioSupported && !alreadyUnlocked) lockWall.hidden = false;

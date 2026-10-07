@@ -78,10 +78,16 @@ icons and name live there.
   menu never leaves the screen.
 - **Search** looks through note text, titles and date labels.
 - **Google Drive backup:** turning the toggle on signs the user in (pop-up),
-  restores a backup if one exists and the device has fewer notes, then backs up
-  after every save while online. Offline saves are queued and sent when the
-  connection returns. Deleting the backup also turns the toggle off so it is
-  not recreated on the next save.
+  merges in the backup if one exists, then syncs after every save while
+  online. Offline saves are queued and sent when the connection returns.
+  Deleting the backup also turns the toggle off so it is not recreated on the
+  next save.
+- **Sync between devices:** every sync downloads the Drive copy, merges it
+  note by note (the most recent edit or delete wins) and uploads the result
+  if Drive is behind. Deletes are remembered as tombstones (`deleted` in the
+  backup) so an older copy on another device cannot bring a note back. Sync
+  runs on open, after each save, when the app comes back to the foreground,
+  and when you **pull down** on the thread (phone).
 - **Download / Import:** one JSON file. Import merges by note id (newer wins)
   and refuses files that were not made by this app.
 - **Avatar:** an ampersand until the user signs in with Google; then their

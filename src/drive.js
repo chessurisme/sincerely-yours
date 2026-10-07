@@ -125,8 +125,8 @@ async function listBackups(token) {
   return out.files || [];
 }
 
-export function findBackup() {
-  return withToken(async (t) => (await listBackups(t))[0] || null);
+export function findBackup({ silent = false } = {}) {
+  return withToken(async (t) => (await listBackups(t))[0] || null, { silent });
 }
 
 export function uploadBackup(payload, { silent = false } = {}) {
@@ -147,8 +147,8 @@ export function uploadBackup(payload, { silent = false } = {}) {
   }, { silent });
 }
 
-export function downloadBackup(fileId) {
-  return withToken((t) => api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { token: t }));
+export function downloadBackup(fileId, { silent = false } = {}) {
+  return withToken((t) => api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { token: t }), { silent });
 }
 
 export function deleteBackups() {
