@@ -267,6 +267,9 @@ h2 {
 .search__input::placeholder {
 	color: rgba(0, 0, 0, 0.5);
 }
+:root[data-theme="dark"] .search__input::placeholder {
+	color: rgba(255, 255, 255, 0.6);
+}
 .search__input::-webkit-search-cancel-button {
 	-webkit-appearance: none;
 	display: none;
