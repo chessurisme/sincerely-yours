@@ -8,6 +8,7 @@ import { showSheet, hideSheet, toast } from "./sheet.js";
 import { openPicker } from "./timepicker.js";
 import { openDatePicker } from "./datepicker.js";
 import * as drive from "./drive.js";
+import { startGoogleSignIn, finishGoogleSignIn, signOutGoogle, hasRefreshToken, isSignedIn } from "./client-auth.js";
 import * as rem from "./reminders.js";
 import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
@@ -30,6 +31,7 @@ const state = {
 	driveBackup: false,
 	pendingBackup: false,
 	googleLinked: false, // true after a successful Google sign-in until log out / delete
+	needsSignIn: false, // Google can no longer renew access quietly; show the sign-in button
 	avatar: "", // Google profile picture (data URL) once signed in; empty shows the &
 	biometricEnabled: false,
 	bioSupported: false,
@@ -89,6 +91,7 @@ async function setAvatarSource(src) {
 
 async function setGoogleLinked(on) {
 	state.googleLinked = on;
+	state.needsSignIn = false;
 	await db.setSetting("googleLinked", on);
 	if (!on) await setAvatarSource("");
 	renderProfile();
@@ -857,7 +860,7 @@ function renderProfile() {
 	const deleteRow = $("#row-delete-account");
 	deleteRow.setAttribute("aria-disabled", String(off));
 	deleteRow.title = off ? "Sign in with Google (Data > Google Drive backup) to use this" : "";
-	$("#profile-login").textContent = off ? "Log-in/Sign up" : "Log out";
+	$("#profile-login").textContent = off || state.needsSignIn ? "Log-in/Sign up" : "Log out";
 }
 
 $("#name-done").addEventListener("click", async () => {
@@ -912,7 +915,7 @@ $("#picture-save").addEventListener("click", async () => {
 });
 
 $("#logout-yes").addEventListener("click", async () => {
-	await drive.signOut();
+	await signOutGoogle();
 	state.driveBackup = false;
 	await db.setSetting("driveBackup", false);
 	await setGoogleLinked(false);
@@ -926,14 +929,14 @@ $("#delete-account").addEventListener("click", async () => {
 	const btn = $("#delete-account");
 	btn.disabled = true;
 	try {
-		if (drive.hasLiveToken()) {
+		if (isSignedIn()) {
 			try {
 				await drive.deleteBackups();
 			} catch (_) {
 				/* best effort */
 			}
 		}
-		await drive.signOut();
+		await signOutGoogle();
 		await db.wipe();
 		localStorage.clear();
 		sessionStorage.clear();
@@ -1058,7 +1061,9 @@ function renderData() {
 	del.setAttribute("aria-disabled", String(!state.googleLinked));
 	del.title = state.googleLinked ? "" : "Turn on Google Drive backup first to sign in";
 	driveStatus.hidden = !state.driveBackup;
-	driveStatus.textContent = state.pendingBackup
+	driveStatus.textContent = state.needsSignIn
+		? "Google needs you to sign in again. Go to Profile and tap Log-in/Sign up."
+		: state.pendingBackup
 		? "Some changes are waiting to back up. They will go up when you are back online."
 		: "Syncing with a hidden folder in your Google Drive after every save. Pull down on your notes to get changes from your other devices.";
 
@@ -1183,10 +1188,61 @@ function parseBackup(text) {
 // The app has no separate account system: "signed in" means linked to
 // Google with Drive backup on. This flow is shared by the Data page's
 // backup toggle and the Profile page's "Log-in/Sign up" button.
+//
+// Sign-in is a full-page trip to Google and back, so anything unsaved is
+// kept first: an open note is saved, and the unsent draft is parked in
+// sessionStorage and put back when the page returns.
+
+const DRAFT_KEY = "sy:draft-before-sign-in";
 
 async function signInWithGoogle() {
+	// Already signed in on this device (e.g. backup switched off and on
+	// again): no need to leave the page.
+	if (state.googleLinked && !state.needsSignIn && isSignedIn()) return connectDrive();
 	try {
-		await drive.getToken();
+		if (editor.classList.contains("editor--open")) {
+			if (!state.editing) state.draft = { title: editorTitle.value, body: editorBody.getMarkdown() };
+			await saveNote();
+		}
+		if (state.draft.title.trim() || state.draft.body.trim()) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state.draft));
+		await startGoogleSignIn(); // the page leaves for Google here
+	} catch (e) {
+		toast(e.message || "Could not open Google sign-in");
+	}
+	return false;
+}
+
+function restoreDraft() {
+	try {
+		const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+		sessionStorage.removeItem(DRAFT_KEY);
+		if (saved && !state.draft.title && !state.draft.body) state.draft = { title: saved.title || "", body: saved.body || "" };
+	} catch (_) {
+		/* nothing to restore */
+	}
+}
+
+/** Runs on page load. Returns true when this load is the way back from
+ *  Google's sign-in (finished or not), false otherwise. */
+async function resumeGoogleSignIn() {
+	let back;
+	try {
+		back = await finishGoogleSignIn();
+	} catch (e) {
+		toast(e.message || "Google sign-in did not finish. Please try again.");
+		return true;
+	}
+	if (!back) return false;
+	await connectDrive();
+	renderProfile();
+	renderData();
+	return true;
+}
+
+/** After sign-in: link the account, load the profile picture, merge with the
+ *  Drive copy and switch backup on. */
+async function connectDrive() {
+	try {
 		await setGoogleLinked(true);
 		try {
 			const prof = await drive.fetchProfile();
@@ -1243,7 +1299,7 @@ toggleDrive.addEventListener("click", async () => {
 
 const profileLogin = $("#profile-login");
 profileLogin.addEventListener("click", async () => {
-	if (state.googleLinked) {
+	if (state.googleLinked && !state.needsSignIn) {
 		go("profile/logout");
 		return;
 	}
@@ -1294,7 +1350,10 @@ $("#row-delete-backup").addEventListener("click", () => {
 						renderData();
 						toast(n ? "Backup deleted. Automatic backup is now off." : "There was no backup to delete.");
 					} catch (e) {
-						toast(e.message || "Could not reach Google Drive");
+						if (isNeedsSignIn(e)) {
+							showSignInNeeded();
+							toast("Sign in with Google again (Profile > Log-in/Sign up) to delete the backup.");
+						} else toast(e.message || "Could not reach Google Drive");
 					}
 				},
 			},
@@ -1477,10 +1536,10 @@ async function markDirty({ now = false } = {}) {
 }
 
 /** Download and parse the Drive copy, or null if there is none yet. */
-async function pullRemote({ silent = false } = {}) {
-	const existing = await drive.findBackup({ silent });
+async function pullRemote() {
+	const existing = await drive.findBackup();
 	if (!existing) return null;
-	return parseBackup(await drive.downloadBackup(existing.id, { silent }));
+	return parseBackup(await drive.downloadBackup(existing.id));
 }
 
 /** Resolves to { ok, changed }. Runs one at a time; a call that arrives
@@ -1510,16 +1569,16 @@ async function syncOnce() {
 	}
 	let changed = 0;
 	try {
-		// silent: this runs unattended — it must never pop Google's sign-in UI.
-		// If the session token can't be renewed quietly, this throws and any
-		// local changes just stay queued.
-		const remote = await pullRemote({ silent: true });
+		// This runs unattended and never shows Google's UI: tokens renew
+		// quietly through /api/google-token. If that is no longer possible it
+		// throws "needs_sign_in" and local changes stay queued until sign-in.
+		const remote = await pullRemote();
 		let remoteStale = true;
 		if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
 		if (changed) renderThread({ keepScroll: true });
 		if (remoteStale || state.pendingBackup) {
 			const gen = dirtyGen;
-			await drive.uploadBackup(payload(), { silent: true });
+			await drive.uploadBackup(payload());
 			if (gen === dirtyGen) {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
@@ -1529,15 +1588,27 @@ async function syncOnce() {
 		return { ok: true, changed };
 	} catch (e) {
 		// Stay pending; we'll try again when back online, on the next save or pull.
+		if (isNeedsSignIn(e)) showSignInNeeded();
 		renderData();
 		return { ok: false, changed };
 	}
 }
 window.addEventListener("online", sync);
+
+function isNeedsSignIn(e) {
+	return !!e && e.message === "needs_sign_in";
+}
+// Google can no longer renew access quietly (revoked, or signed in with the
+// old 1-hour flow): bring back the sign-in button. Only shown in this case.
+function showSignInNeeded() {
+	if (!state.googleLinked || state.needsSignIn) return;
+	state.needsSignIn = true;
+	renderProfile();
+}
 // Coming back to the app (switching tabs, reopening the PWA) picks up changes
 // made on other devices.
 document.addEventListener("visibilitychange", () => {
-	if (document.visibilityState === "visible" && drive.hasLiveToken()) sync();
+	if (document.visibilityState === "visible" && isSignedIn()) sync();
 });
 
 // ---- Pull to sync -----------------------------------------------------------
@@ -1624,7 +1695,8 @@ async function endPull() {
 	home.classList.remove("home--syncing");
 	releasePull(0);
 	pull.busy = false;
-	if (!ok) toast("Could not reach Google Drive. If this keeps happening, turn backup off and on to sign in again.");
+	if (!ok && state.needsSignIn) toast("Sign in with Google again (Profile > Log-in/Sign up) to keep syncing.");
+	else if (!ok) toast("Could not reach Google Drive. Check your connection and try again.");
 	else if (changed) toast(`Synced ${changed} note${changed === 1 ? "" : "s"}`);
 	else toast("Up to date");
 }
@@ -1684,13 +1756,21 @@ lockUnlock.addEventListener("click", async () => {
 
 async function boot() {
 	await loadState();
+	// Linked before, but no refresh token on this device (e.g. signed in with
+	// the old 1-hour flow): getAccessToken() would throw needs_sign_in.
+	state.needsSignIn = state.googleLinked && !hasRefreshToken();
+	restoreDraft(); // a draft parked before the trip to Google's sign-in
 	setAvatar();
 	refreshCollapsedHint();
 	renderProfile();
 	renderThread();
 	render();
 	rem.startClock();
-	sync(); // pick up anything saved on other devices since last time
+	// Coming back from Google's sign-in syncs as part of connecting; any
+	// other load just picks up what was saved on other devices.
+	resumeGoogleSignIn().then((wasSignIn) => {
+		if (!wasSignIn) sync();
+	});
 	registerSW({ immediate: true });
 	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";
 	if (state.biometricEnabled && state.bioSupported && !alreadyUnlocked) lockWall.hidden = false;

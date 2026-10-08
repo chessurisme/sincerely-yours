@@ -6,6 +6,13 @@ import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { clientsClaim } from 'workbox-core';
 
+// The sign-in helper (/api/google-token) must always reach the network:
+// registered before Workbox, this stops every other handler for /api/
+// requests, so the browser fetches them directly and nothing is cached.
+self.addEventListener('fetch', (e) => {
+  if (new URL(e.request.url).pathname.startsWith('/api/')) e.stopImmediatePropagation();
+});
+
 self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
@@ -17,7 +24,7 @@ registerRoute(
   createHandlerBoundToURL('/privacy.html'),
 );
 // Any other navigation (we use hash routes) serves the cached shell when offline.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')));
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
 
 /* ---- runtime caching for third-party assets -------------------------------- */
 
