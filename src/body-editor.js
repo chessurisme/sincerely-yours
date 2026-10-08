@@ -29,6 +29,7 @@ import {
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import { highlightFeature, highlightSchema, toggleHighlightCommand } from "./highlight-mark.js";
+import { imageAttrsFixFeature } from "./image-attrs-fix.js";
 import { fileToDataURL } from "./image-compress.js";
 import { toggleUnderlineCommand, underlineFeature, underlineSchema } from "./underline-mark.js";
 import {
@@ -76,6 +77,7 @@ export function createBodyEditor(root) {
 		}
 		root.innerHTML = "";
 		const instance = new CrepeBuilder({ root, defaultValue: markdown || "" })
+			.addFeature(imageAttrsFixFeature)
 			.addFeature(cursor)
 			.addFeature(listItem, {
 				checkBoxCheckedIcon: squareCheckIcon,
