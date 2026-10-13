@@ -14,7 +14,13 @@ import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { fileToDataURL } from "./image-compress.js";
-import { markdownToCardHTML, setCheckboxInMarkdown, parseQuoteNote, quoteNoteToCardHTML } from "./markdown-preview.js";
+import {
+	markdownToCardHTML,
+	setCheckboxInMarkdown,
+	parseQuoteNote,
+	quoteNoteToCardHTML,
+	trimMarkdown,
+} from "./markdown-preview.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -608,7 +614,7 @@ function autosize(el) {
 }
 
 function refreshSave() {
-	const bodyText = editorBody.getMarkdown().trim();
+	const bodyText = trimMarkdown(editorBody.getMarkdown());
 	editorSave.disabled = !bodyText;
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
@@ -659,7 +665,7 @@ function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
 }
 
 async function saveNote() {
-	const body = editorBody.getMarkdown().trim();
+	const body = trimMarkdown(editorBody.getMarkdown());
 	if (!body) return;
 	const title = editorTitle.value.trim();
 	const now = new Date();
@@ -1694,6 +1700,14 @@ async function endPull() {
 		toast("You are offline. Your notes will sync when you are back online.");
 		return;
 	}
+	await refreshFromDrive();
+}
+
+/** Syncs with Drive while the pull-to-sync star spins. Used by the pull
+ *  gesture and on every fresh app open ({ onOpen: true }), which stays quiet
+ *  unless something actually changed or needs the user's attention. */
+async function refreshFromDrive({ onOpen = false } = {}) {
+	if (pull.busy) return;
 	pull.busy = true;
 	releasePull(PULL_HOLD);
 	home.classList.add("home--syncing");
@@ -1705,9 +1719,9 @@ async function endPull() {
 	releasePull(0);
 	pull.busy = false;
 	if (!ok && state.needsSignIn) toast("Sign in with Google again (Profile > Log-in/Sign up) to keep syncing.");
-	else if (!ok) toast("Could not reach Google Drive. Check your connection and try again.");
+	else if (!ok && !onOpen) toast("Could not reach Google Drive. Check your connection and try again.");
 	else if (changed) toast(`Synced ${changed} note${changed === 1 ? "" : "s"}`);
-	else toast("Up to date");
+	else if (!onOpen) toast("Up to date");
 }
 thread.addEventListener("touchend", endPull);
 thread.addEventListener("touchcancel", endPull);
@@ -1776,9 +1790,12 @@ async function boot() {
 	render();
 	rem.startClock();
 	// Coming back from Google's sign-in syncs as part of connecting; any
-	// other load just picks up what was saved on other devices.
+	// other fresh open refreshes from Drive (with the pull-to-sync spinner)
+	// to pick up what was saved on other devices.
 	resumeGoogleSignIn().then((wasSignIn) => {
-		if (!wasSignIn) sync();
+		if (wasSignIn) return;
+		if (state.driveBackup && navigator.onLine) refreshFromDrive({ onOpen: true });
+		else sync();
 	});
 	registerSW({ immediate: true });
 	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";

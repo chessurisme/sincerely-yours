@@ -73,6 +73,17 @@ export function quoteNoteToCardHTML({ quote, author }) {
 	);
 }
 
+// Milkdown writes each empty paragraph as a literal `<br />` line (and a
+// whitespace-only one as `&#x20;`/`&nbsp;`), so a plain .trim() leaves blank
+// lines at the start and end of a saved note. Strip those as well.
+const BLANK_LINE_RE = /^(?:[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[ \t]*(?:\r?\n|$))+/i;
+const TRAILING_BLANK_RE = /(?:(?:^|\r?\n)[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[ \t]*)+$/i;
+
+export function trimMarkdown(md) {
+	if (!md) return "";
+	return md.replace(BLANK_LINE_RE, "").replace(TRAILING_BLANK_RE, "").trim();
+}
+
 // Sets the Nth `- [ ]` / `- [x]` checkbox (in document order, 0-indexed) in a
 // note's raw markdown to checked/unchecked — used to sync a tap on a card's
 // rendered checkbox back into the stored source.

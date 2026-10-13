@@ -24,6 +24,12 @@
 	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
+	/* Readable measure for note text (editor and cards): ~66 characters per
+	   line, the optimum of the 50–75 range. Average body-text glyphs run about
+	   0.5em wide, so that is ~33em of the 12px body font; `ch` would overshoot,
+	   since it is the width of a wider "0". */
+	--note-measure: calc(33 * 12px * var(--text-scale));
+	--note-leading: 1.618; /* golden ratio */
 
 	/* layout */
 	--col: 480px;
@@ -370,8 +376,13 @@ h2 {
 	margin: auto;
 }
 
+/* A day group (date header + cards) is capped at a card's outer width —
+   the note measure + card padding + border — so card text keeps the same
+   ~66-character lines as the editor, with the date header aligned to it. */
 .day {
 	margin-top: 20px;
+	margin-inline: auto;
+	max-width: calc(var(--note-measure) + 2 * 10px + 2 * 2px);
 }
 .day:first-child {
 	margin-top: 0;
@@ -443,6 +454,7 @@ h2 {
 .card__body {
 	margin: 0;
 	color: var(--ink);
+	line-height: var(--note-leading);
 	overflow-wrap: anywhere;
 }
 .card__body p {
@@ -632,6 +644,18 @@ h2 {
 	border-radius: 0;
 }
 
+/* The bar, title and box all share the box's outer width (measure + body
+   padding + border) so their edges line up. --note-measure is on :root. */
+#editor {
+	--editor-width: calc(var(--note-measure) + 2 * 16px + 2 * 2px);
+}
+.editor__title,
+.editor__box {
+	width: 100%;
+	max-width: var(--editor-width);
+	margin-inline: auto;
+}
+
 .editor--open .editor__box {
 	border-bottom: 0;
 	border-radius: var(--r-card) var(--r-card) 0 0;
@@ -680,7 +704,9 @@ h2 {
 	display: flex;
 	align-items: center;
 	height: 36px;
-	margin: 0 -6px;
+	/* Bleeds 6px past the box edges so icon buttons optically align; centered
+	   at the box width once the panel is wider than it. */
+	margin: 0 max(-6px, calc((100% - var(--editor-width)) / 2 - 6px));
 }
 .editor__date {
 	flex: 1;
@@ -715,7 +741,7 @@ h2 {
 .editor__title {
 	display: block;
 	width: 100%;
-	margin: 12px 0 0;
+	margin: 12px auto 0;
 	padding: 4px 10px;
 	border: 0;
 	background: transparent;
@@ -748,7 +774,7 @@ h2 {
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
 	color: var(--ink);
-	line-height: 1.6;
+	line-height: var(--note-leading);
 }
 
 /* Milkdown (Crepe) theme — remapped onto the app's palette and type scale. */
@@ -775,9 +801,21 @@ h2 {
 	--crepe-font-default: var(--f-sans);
 	height: 100%;
 }
+/* The large bottom padding acts as faux empty lines: once a note is longer
+   than the box, the line being typed can still be scrolled up off the bottom
+   edge instead of being stuck there. It is only padding, so nothing is added
+   to the saved markdown. With border-box + min-height: 100%, a short note
+   absorbs the padding and doesn't become scrollable. */
 .editor__body .milkdown .ProseMirror {
-	padding: 0 0 44px;
+	padding: 0 0 max(44px, 40vh);
+	padding: 0 0 max(44px, 40dvh);
 	min-height: 100%;
+}
+/* Body text line height at the golden ratio. Crepe sets 1.5 on these
+   directly; headings keep their own tighter line heights. */
+.editor__body .milkdown .ProseMirror p,
+.editor__body .milkdown .ProseMirror li {
+	line-height: var(--note-leading);
 }
 /* The floating add/drag handle (Milkdown's "operation-item" buttons) misjudges
    its position inside this narrow, scrollable sheet — drop it; a purpose-built
@@ -1353,7 +1391,9 @@ h2 {
 	position: absolute;
 	inset: 0;
 	width: 100%;
-	max-width: var(--col);
+	/* Same width as a card in the thread (see .day), so the lifted card and
+	   its right-aligned menu line up with the card they came from. */
+	max-width: min(var(--col), calc(var(--note-measure) + 2 * 10px + 2 * 2px + 2 * var(--gutter)));
 	margin: 0 auto;
 	padding: calc(112px + var(--safe-t)) var(--gutter) 0;
 	display: flex;
