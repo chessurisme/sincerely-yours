@@ -28,6 +28,7 @@ import {
 } from "@milkdown/kit/preset/commonmark";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
+import { colorSwatchFeature } from "./color-swatch.js";
 import { highlightFeature, highlightSchema, toggleHighlightCommand } from "./highlight-mark.js";
 import { imageAttrsFixFeature } from "./image-attrs-fix.js";
 import { fileToDataURL } from "./image-compress.js";
@@ -157,7 +158,8 @@ export function createBodyEditor(root) {
 			})
 			.addFeature(placeholder, { text: "Start typing here..." })
 			.addFeature(highlightFeature)
-			.addFeature(underlineFeature);
+			.addFeature(underlineFeature)
+			.addFeature(colorSwatchFeature);
 		if (onChange) {
 			instance.on((api) => {
 				api.markdownUpdated(() => onChange());

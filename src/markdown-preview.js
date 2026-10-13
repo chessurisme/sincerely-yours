@@ -2,6 +2,7 @@
 // bullets, checklists, and images show as themselves rather than raw syntax.
 import DOMPurify from "dompurify";
 import { marked } from "marked";
+import { addColorSwatches } from "./color-swatch.js";
 
 // `==text==` (highlight-mark.js) and `++text++` (underline-mark.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -43,7 +44,7 @@ marked.use({
 export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(md);
-	return DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled"] });
+	return addColorSwatches(DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled"] }));
 }
 
 // A note whose whole body is one quoted line — optionally followed by a
@@ -64,10 +65,12 @@ export function parseQuoteNote(md) {
 export function quoteNoteToCardHTML({ quote, author }) {
 	const quoteHTML = DOMPurify.sanitize(marked.parseInline(quote));
 	const authorHTML = author ? DOMPurify.sanitize(marked.parseInline(author)) : "";
-	return [
-		`<p class="card__quote-text">“${quoteHTML}”</p>`,
-		authorHTML ? `<p class="card__quote-author">— ${authorHTML}</p>` : "",
-	].join("");
+	return addColorSwatches(
+		[
+			`<p class="card__quote-text">“${quoteHTML}”</p>`,
+			authorHTML ? `<p class="card__quote-author">— ${authorHTML}</p>` : "",
+		].join(""),
+	);
 }
 
 // Sets the Nth `- [ ]` / `- [x]` checkbox (in document order, 0-indexed) in a

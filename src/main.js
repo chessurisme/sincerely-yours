@@ -36,7 +36,7 @@ const state = {
 	biometricEnabled: false,
 	bioSupported: false,
 	theme: "system", // "system" | "light" | "dark"
-	textSize: "medium", // "small" | "medium" | "large"
+	textSize: "1", // "1" | "1.2" | "1.3" | "1.4" | "1.5" (multiplier on base text)
 	showDates: true, // false: no day labels, every card in one grid
 	editing: null, // note being edited, or null for a new one
 	draft: { title: "", body: "" },
@@ -63,7 +63,7 @@ async function loadState() {
 	state.avatar = await db.getSetting("avatar", "");
 	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
 	state.theme = await db.getSetting("theme", "system");
-	state.textSize = await db.getSetting("textSize", "medium");
+	state.textSize = normalizeTextSize(await db.getSetting("textSize", "1"));
 	state.showDates = await db.getSetting("showDates", true);
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
@@ -1481,6 +1481,15 @@ function renderThemeOptions() {
 	$$("#theme-options [data-theme-option]").forEach((el) => {
 		el.setAttribute("aria-checked", String(el.dataset.themeOption === state.theme));
 	});
+}
+
+// Text sizes used to be named "small" (0.875x) / "medium" (1x) / "large"
+// (1.125x); 1x is now the smallest, so map old saved values onto the new scale.
+const TEXT_SIZES = ["1", "1.2", "1.3", "1.4", "1.5"];
+const LEGACY_TEXT_SIZES = { small: "1", medium: "1", large: "1.2" };
+function normalizeTextSize(value) {
+	if (TEXT_SIZES.includes(value)) return value;
+	return LEGACY_TEXT_SIZES[value] || "1";
 }
 
 function applyTextSize() {

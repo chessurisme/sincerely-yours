@@ -23,7 +23,7 @@
 	/* type */
 	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-	--text-scale: 1; /* Display > Text Size: small .875 / medium 1 / large 1.125 */
+	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
 
 	/* layout */
 	--col: 480px;
@@ -63,12 +63,18 @@
 	--menu-active: rgba(255, 255, 255, 0.08);
 }
 
-/* Display > Text Size. Medium is the default 1x scale defined above. */
-:root[data-text-size="small"] {
-	--text-scale: 0.875;
+/* Display > Text Size. 1x (defined above) is the default and the smallest. */
+:root[data-text-size="1.2"] {
+	--text-scale: 1.2;
 }
-:root[data-text-size="large"] {
-	--text-scale: 1.125;
+:root[data-text-size="1.3"] {
+	--text-scale: 1.3;
+}
+:root[data-text-size="1.4"] {
+	--text-scale: 1.4;
+}
+:root[data-text-size="1.5"] {
+	--text-scale: 1.5;
 }
 
 *,
@@ -502,6 +508,22 @@ h2 {
 }
 .card__body a {
 	color: var(--orange);
+}
+/* Color swatch shown in front of a color value (color-swatch.js), in both
+   cards and the editor. The checkerboard under the color shows transparency. */
+.color-swatch {
+	display: inline-block;
+	width: 0.8em;
+	height: 0.8em;
+	margin: 0 0.3em 0 0.05em;
+	vertical-align: -0.05em;
+	border-radius: 3px;
+	box-shadow: inset 0 0 0 1px var(--dim);
+	background:
+		linear-gradient(var(--swatch), var(--swatch)),
+		repeating-conic-gradient(#c8c8c8 0 25%, #ffffff 0 50%) 0 0 / 6px 6px;
+	user-select: none;
+	pointer-events: none;
 }
 
 .card__body--quote {
