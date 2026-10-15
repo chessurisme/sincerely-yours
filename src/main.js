@@ -17,6 +17,8 @@ import { fileToDataURL } from "./image-compress.js";
 import {
 	markdownToCardHTML,
 	setCheckboxInMarkdown,
+	isEmptyMarkdown,
+	parseImageNote,
 	parseQuoteNote,
 	quoteNoteToCardHTML,
 	trimMarkdown,
@@ -147,12 +149,76 @@ function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
 }
 
+/**
+ * A note that is only images (no title, no text) shows as an image card:
+ * one image fills the card, two or more make a gallery.
+ */
+function imageNote(n) {
+	return n.title ? null : parseImageNote(n.body);
+}
+
+function imageCardClass(images) {
+	if (!images) return "";
+	return images.length > 1 ? "card--gallery" : "card--image";
+}
+
 function cardHTML(n) {
 	const title = n.title ? `<h3 class="card__title"></h3>` : "";
-	return `<article class="card" data-id="${n.id}" tabindex="0">${title}<div class="card__body"></div></article>`;
+	const cls = `card ${imageCardClass(imageNote(n))}`.trim();
+	return `<article class="${cls}" data-id="${n.id}" tabindex="0">${title}<div class="card__body"></div></article>`;
+}
+
+function imageEl(image, cls) {
+	const img = document.createElement("img");
+	img.className = cls;
+	img.src = image.src;
+	img.alt = image.alt;
+	img.draggable = false;
+	return img;
+}
+
+// A gallery shows up to four square tiles in two columns. Three images leave
+// the fourth slot empty; five or more dim the fourth and count the rest.
+function galleryTiles(images) {
+	const shown = images.length > 4 ? 3 : images.length;
+	const tiles = images.slice(0, shown).map((img) => {
+		const tile = document.createElement("div");
+		tile.className = "gallery__tile";
+		tile.append(imageEl(img, "gallery__image"));
+		return tile;
+	});
+	if (images.length === 3) {
+		const empty = document.createElement("div");
+		empty.className = "gallery__tile gallery__tile--empty";
+		tiles.push(empty);
+	}
+	if (images.length > 4) {
+		const more = document.createElement("div");
+		more.className = "gallery__tile gallery__tile--more";
+		const count = document.createElement("span");
+		count.className = "gallery__more";
+		count.textContent = `${images.length - 3}+`;
+		more.append(imageEl(images[3], "gallery__image"), count);
+		tiles.push(more);
+	}
+	return tiles;
 }
 
 function fillCard(el, n) {
+	const images = imageNote(n);
+	el.classList.remove("card--image", "card--gallery");
+	if (images) {
+		el.classList.add(imageCardClass(images));
+		const body = el.querySelector(".card__body");
+		if (images.length === 1) body.replaceChildren(imageEl(images[0], "card__image"));
+		else {
+			const grid = document.createElement("div");
+			grid.className = "gallery";
+			grid.append(...galleryTiles(images));
+			body.replaceChildren(grid);
+		}
+		return;
+	}
 	const t = el.querySelector(".card__title");
 	if (t) t.textContent = n.title;
 	const body = el.querySelector(".card__body");
@@ -408,7 +474,7 @@ function openLift(note, card = null) {
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
 	requestAnimationFrame(() => {
-		if (liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
+		if (!imageNote(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
 		// Let the overlay settle before focusing the first action; focusing during the
 		// long-press transition can make mobile browsers jump the underlying thread.
 		liftFocusTimer = setTimeout(() => {
@@ -459,7 +525,7 @@ thread.addEventListener("pointermove", (e) => {
 ["pointerup", "pointercancel", "pointerleave"].forEach((t) => thread.addEventListener(t, cancelPress));
 thread.addEventListener("scroll", cancelPress, { passive: true });
 thread.addEventListener("contextmenu", (e) => {
-	if (e.target.closest("img")) {
+	if (e.target.closest("img") && !e.target.closest(".card--image, .card--gallery")) {
 		e.preventDefault();
 		return;
 	}
@@ -615,7 +681,7 @@ function autosize(el) {
 
 function refreshSave() {
 	const bodyText = trimMarkdown(editorBody.getMarkdown());
-	editorSave.disabled = !bodyText;
+	editorSave.disabled = isEmptyMarkdown(bodyText);
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
 
@@ -666,7 +732,7 @@ function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
 
 async function saveNote() {
 	const body = trimMarkdown(editorBody.getMarkdown());
-	if (!body) return;
+	if (isEmptyMarkdown(body)) return;
 	const title = editorTitle.value.trim();
 	const now = new Date();
 	const when = editingWhen;

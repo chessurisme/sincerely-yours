@@ -73,6 +73,43 @@ export function quoteNoteToCardHTML({ quote, author }) {
 	);
 }
 
+// A note whose whole body is images (and nothing else) renders as an image
+// card — one image fills the card, two or more make a gallery.
+const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+// What may sit between the images: whitespace and Milkdown's blank-line marks.
+const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
+
+export function parseImageNote(md) {
+	if (!md) return null;
+	const body = trimMarkdown(md);
+	const images = [];
+	for (const m of body.matchAll(IMAGE_RE)) {
+		// Milkdown backslash-escapes punctuation in the URL (base64's `+` is
+		// saved as `\+`); undo it as a markdown renderer would.
+		const src = m[2].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+		if (!/^(?:data:image\/|https?:|blob:)/i.test(src)) return null;
+		// Crepe's image block stores its size ratio in the alt (`![1.00](…)`).
+		images.push({ src, alt: /^[\d.]*$/.test(m[1]) ? "" : m[1] });
+	}
+	if (!images.length || !FILLER_RE.test(body.replace(IMAGE_RE, ""))) return null;
+	return images;
+}
+
+// True when a body would show nothing on its card: no text and no image with
+// a source. Catches what a plain trim misses — an image block never filled
+// (`![1.00]()`), an empty checklist item, a bare heading, `<br />` lines.
+export function isEmptyMarkdown(md) {
+	// An unfilled checklist item (`- [ ]`) renders as the literal "[ ]".
+	const body = trimMarkdown((md || "").replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
+	if (!body) return true;
+	// Any image with a source is content — and skips rendering megabytes of
+	// base64 on every keystroke.
+	if (/!\[[^\]]*\]\(\s*<?[^)\s>]/.test(body)) return false;
+	const doc = new DOMParser().parseFromString(markdownToCardHTML(body), "text/html");
+	if (doc.body.textContent.trim()) return false;
+	return !Array.from(doc.querySelectorAll("img")).some((img) => img.getAttribute("src"));
+}
+
 // Milkdown writes each empty paragraph as a literal `<br />` line (and a
 // whitespace-only one as `&#x20;`/`&nbsp;`), so a plain .trim() leaves blank
 // lines at the start and end of a saved note. Strip those as well.

@@ -533,6 +533,64 @@ h2 {
 	pointer-events: none;
 }
 
+/* A note that is only one image: the photo is the card. */
+.card--image {
+	padding: 0;
+	overflow: hidden;
+	background: var(--white);
+}
+.card__body .card__image {
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border-radius: calc(var(--r-card) - 2px);
+}
+.card--lifted.card--image .card__image {
+	max-height: calc(100dvh - 112px - var(--safe-t) - 230px - 4px);
+	object-fit: cover;
+}
+
+/* A note that is only images, two or more: a two-column grid of square tiles. */
+.card--gallery {
+	padding: 8px;
+}
+.gallery {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+.gallery__tile {
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: 10px;
+}
+.gallery__tile--empty {
+	background: var(--dim);
+}
+.card__body .gallery__image {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border-radius: 0;
+	object-fit: cover;
+}
+.gallery__tile--more {
+	background: #000; /* not var(--black): that turns light in dark mode */
+}
+.gallery__tile--more .gallery__image {
+	opacity: 0.55;
+}
+.gallery__more {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font: 700 calc(14px * var(--text-scale)) / 1 var(--f-sans);
+	color: #fff;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
 .card__body--quote {
 	display: grid;
 	justify-items: center;
