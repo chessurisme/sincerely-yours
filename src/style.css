@@ -480,7 +480,7 @@ h2 {
 	list-style: none;
 	margin-left: -20px;
 	display: flex;
-	align-items: baseline;
+	align-items: flex-start;
 	gap: 6px;
 }
 .card__body li:has(input[type="checkbox"]:checked) {
@@ -488,9 +488,12 @@ h2 {
 	opacity: 0.7;
 }
 .card__body input[type="checkbox"] {
-	accent-color: var(--orange);
-	margin: 0;
-	translate: 0 1px;
+	accent-color: var(--ink);
+	/* 1em box centered within the first line's height. */
+	flex: none;
+	width: 1em;
+	height: 1em;
+	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
 }
 .card__body img {
 	display: block;
@@ -863,6 +866,7 @@ h2 {
 	padding: 0 0 max(44px, 40vh);
 	padding: 0 0 max(44px, 40dvh);
 	min-height: 100%;
+	caret-color: var(--ink);
 }
 /* Body text line height at the golden ratio. Crepe sets 1.5 on these
    directly; headings keep their own tighter line heights. */
@@ -930,19 +934,24 @@ h2 {
 .editor__body .milkdown .milkdown-list-item-block > .list-item:has(.label.bullet, .label.checked, .label.unchecked) {
 	align-items: flex-start;
 }
-.editor__body .milkdown .milkdown-list-item-block .label.bullet svg,
-.editor__body .milkdown .milkdown-list-item-block .label.checked svg,
-.editor__body .milkdown .milkdown-list-item-block .label.unchecked svg {
-	margin-top: 4px;
-}
+/* The marker box is exactly one text line tall, so its centered icon lines
+   up with the middle of the first line at any text scale. */
 .editor__body .milkdown .milkdown-list-item-block li .label-wrapper,
 .editor__body .milkdown .milkdown-list-item-block li .label-wrapper .label {
-	height: 20px;
+	height: calc(var(--crepe-base-font-size) * var(--note-leading));
 	width: 20px;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 .editor__body .milkdown .milkdown-list-item-block li .label-wrapper svg {
 	width: 16px;
 	height: 16px;
+	/* Markers match the text, not Crepe's faint outline color. `fill` only
+	   reaches the filled bullet glyph — Lucide checkboxes pin it to none. */
+	color: var(--ink);
+	fill: var(--ink);
 }
 .editor__body .milkdown .milkdown-list-item-block > .list-item:has(.label.checked) > .children {
 	text-decoration: line-through;
