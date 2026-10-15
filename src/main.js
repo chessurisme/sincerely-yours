@@ -197,7 +197,7 @@ function galleryTiles(images) {
 		more.className = "gallery__tile gallery__tile--more";
 		const count = document.createElement("span");
 		count.className = "gallery__more";
-		count.textContent = `${images.length - 3}+`;
+		count.textContent = `+${images.length - 3}`;
 		more.append(imageEl(images[3], "gallery__image"), count);
 		tiles.push(more);
 	}
