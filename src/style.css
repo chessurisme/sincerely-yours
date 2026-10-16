@@ -413,6 +413,24 @@ h2 {
 	left: 0;
 	will-change: translate;
 }
+/* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
+   and fade out where they're cut; the full note opens on tap. Image and
+   gallery cards keep their own height. */
+.day__cards > .card:not(.card--image, .card--gallery) {
+	max-height: calc(var(--card-w) * 4 / 3);
+	overflow: hidden;
+}
+.day__cards > .card--clipped::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 56px;
+	background: linear-gradient(to bottom, transparent, var(--white));
+	border-radius: 0 0 calc(var(--r-card) - 2px) calc(var(--r-card) - 2px);
+	pointer-events: none;
+}
 .day__cards--live > .card {
 	transition:
 		translate 0.7s var(--ease-expo),

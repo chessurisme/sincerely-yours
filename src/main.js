@@ -273,8 +273,14 @@ function layoutDay(box) {
 	const cols = columnCount();
 	const colW = (full - CARD_GAP * (cols - 1)) / cols;
 	// Set every width first, then read every height: one reflow, not one per card.
-	cards.forEach((c) => (c.style.width = colW + "px"));
+	// --card-w lets the CSS cap text cards at 3:4.
+	cards.forEach((c) => {
+		c.style.width = colW + "px";
+		c.style.setProperty("--card-w", colW + "px");
+	});
 	const heights = cards.map((c) => c.offsetHeight);
+	const clipped = cards.map((c) => c.scrollHeight > c.clientHeight + 2);
+	cards.forEach((c, i) => c.classList.toggle("card--clipped", clipped[i]));
 	const tops = new Array(cols).fill(0);
 	cards.forEach((c, i) => {
 		const col = i % cols;
