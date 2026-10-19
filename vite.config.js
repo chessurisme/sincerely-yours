@@ -23,8 +23,8 @@ export default defineConfig({
 				scope: "/",
 				display: "standalone",
 				orientation: "portrait",
-				background_color: "#fff0d0",
-				theme_color: "#fff0d0",
+				background_color: "#f3f7f6",
+				theme_color: "#f3f7f6",
 				icons: [
 					{ src: "/assets/app-icons/icon-192.png", sizes: "192x192", type: "image/png" },
 					{ src: "/assets/app-icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -32,7 +32,7 @@ export default defineConfig({
 				],
 			},
 			injectManifest: {
-				globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff,woff2,ttf}"],
+				globPatterns: ["**/*.{js,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
 				additionalManifestEntries: [{ url: "/privacy.html", revision: null }],
 			},
 		}),

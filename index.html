@@ -4,12 +4,12 @@
 		<meta charset="utf-8" />
 		<meta
 			name="viewport"
-			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
 		/>
 		<title>Sincerely Yours</title>
 		<meta name="description" content="A simple, private space to write your thoughts." />
-		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fff0d0" />
-		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17130f" />
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f7f6" />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1413" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -159,6 +159,38 @@
 			<symbol id="i-user-round" viewBox="0 0 24 24">
 				<circle cx="12" cy="8" r="5" />
 				<path d="M20 21a8 8 0 0 0-16 0" />
+			</symbol>
+			<symbol id="i-book-open" viewBox="0 0 24 24">
+				<path d="M12 7v14" />
+				<path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+			</symbol>
+			<symbol id="i-zoom-in" viewBox="0 0 24 24">
+				<circle cx="11" cy="11" r="8" />
+				<path d="m21 21-4.35-4.35" />
+				<path d="M11 8v6" />
+				<path d="M8 11h6" />
+			</symbol>
+			<symbol id="i-zoom-out" viewBox="0 0 24 24">
+				<circle cx="11" cy="11" r="8" />
+				<path d="m21 21-4.35-4.35" />
+				<path d="M8 11h6" />
+			</symbol>
+			<symbol id="i-droplet" viewBox="0 0 24 24">
+				<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" />
+			</symbol>
+			<symbol id="i-panel-right" viewBox="0 0 24 24">
+				<rect width="18" height="18" x="3" y="3" rx="2" />
+				<path d="M15 3v18" />
+			</symbol>
+			<symbol id="i-external-link" viewBox="0 0 24 24">
+				<path d="M15 3h6v6" />
+				<path d="M10 14 21 3" />
+				<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+			</symbol>
+			<symbol id="i-download" viewBox="0 0 24 24">
+				<path d="M12 15V3" />
+				<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+				<path d="m7 10 5 5 5-5" />
 			</symbol>
 			<symbol id="i-x" viewBox="0 0 24 24">
 				<path d="M18 6 6 18" />
@@ -792,6 +824,93 @@
 						</button>
 					</li>
 				</ul>
+			</div>
+		</div>
+
+		<!-- ============ NOTE READER ============ -->
+		<div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="reader-title" aria-hidden="true">
+			<div class="reader__doc" id="reader-doc">
+				<div class="reader__bar">
+					<button class="iconbtn reader__close" id="reader-close" type="button" aria-label="Close">
+						<svg class="icon"><use href="#i-x" /></svg>
+					</button>
+					<div class="reader__tools">
+					<button class="iconbtn reader__notes-switch" id="reader-notes-switch" type="button" aria-pressed="true" aria-label="Show note" title="Show note">
+						<svg class="icon icon--16"><use href="#i-panel-right" /></svg>
+					</button>
+					<div class="reader__modes" id="reader-modes" role="radiogroup" aria-label="Mode">
+						<button class="reader__mode" type="button" role="radio" aria-checked="true" data-mode="read" aria-label="Read" title="Read">
+							<svg class="icon icon--16"><use href="#i-book-open" /></svg>
+						</button>
+						<button class="reader__mode" type="button" role="radio" aria-checked="false" data-mode="edit" aria-label="Edit" title="Edit">
+							<svg class="icon icon--16"><use href="#i-pencil" /></svg>
+						</button>
+					</div>
+					</div>
+				</div>
+				<article class="reader__article">
+					<div class="reader__content">
+						<div class="reader__when">
+							<button class="reader__eyebrow" id="reader-eyebrow" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="reader-versions">
+								<span id="reader-eyebrow-text"></span>
+								<svg class="icon reader__eyebrow-chevron"><use href="#i-chevron-down" /></svg>
+							</button>
+							<ul class="versions" id="reader-versions" role="listbox" aria-label="Versions" hidden></ul>
+						</div>
+						<a class="reader__source" id="reader-source" href="#" hidden></a>
+						<p class="reader__old" id="reader-old" hidden>
+							<span>Viewing the version from <span id="reader-old-when"></span>.</span>
+							<button type="button" class="reader__old-btn" id="reader-old-restore">Restore it</button>
+							<button type="button" class="reader__old-btn" id="reader-old-current">Back to current</button>
+						</p>
+						<h1 class="reader__title" id="reader-title"></h1>
+						<p class="reader__desc" id="reader-desc" hidden></p>
+						<img class="reader__lead" id="reader-lead" alt="" draggable="false" hidden />
+						<div class="reader__video" id="reader-video" hidden></div>
+						<div class="card__body reader__body" id="reader-body"></div>
+						<textarea class="reader__title-input" id="reader-title-input" rows="1" placeholder="Title" aria-label="Title" hidden></textarea>
+						<div class="editor__body reader__edit-body" id="reader-edit-body" hidden></div>
+					</div>
+					<section class="reader__meta" aria-labelledby="reader-meta-label">
+						<h2 class="reader__meta-label" id="reader-meta-label">Metadata</h2>
+						<dl class="reader__meta-list" id="reader-meta"></dl>
+						<div class="reader__actions">
+							<button class="reader__action" type="button" data-reader-action="copy" aria-label="Copy text" title="Copy text">
+								<svg class="icon icon--16"><use href="#i-copy" /></svg>
+							</button>
+							<button class="reader__action" type="button" data-reader-action="download" aria-label="Download" title="Download">
+								<svg class="icon icon--16"><use href="#i-download" /></svg>
+							</button>
+							<button class="reader__action" type="button" data-reader-action="share" aria-label="Share (coming soon)" title="Share (coming soon)" disabled>
+								<svg class="icon icon--16"><use href="#i-share-2" /></svg>
+							</button>
+						</div>
+					</section>
+				</article>
+			</div>
+			<div class="reader__divider" id="reader-divider" role="separator" aria-orientation="vertical" aria-label="Resize note" aria-controls="reader-notes" tabindex="0"></div>
+			<aside class="reader__notes" id="reader-notes" aria-label="Your note on this card">
+				<button class="reader__notes-bar" id="reader-notes-toggle" type="button" aria-expanded="false" aria-controls="reader-annotation">
+					<span class="reader__notes-hint" id="reader-notes-hint">Add note</span>
+					<svg class="icon icon--16 reader__notes-chevron"><use href="#i-chevron-down" /></svg>
+				</button>
+				<textarea class="reader__annotation" id="reader-annotation" placeholder="Add note" aria-label="Your note on this card"></textarea>
+				<p class="reader__saved" id="reader-saved" aria-live="polite"></p>
+			</aside>
+		</div>
+
+		<!-- ============ IMAGE VIEWER ============ -->
+		<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Image" hidden>
+			<div class="viewer__stage" id="viewer-stage">
+				<img class="viewer__img" id="viewer-img" alt="" draggable="false" />
+			</div>
+			<button class="viewer__close" id="viewer-close" type="button" aria-label="Close image">
+				<svg class="icon"><use href="#i-x" /></svg>
+			</button>
+			<div class="viewer__zoom">
+				<button class="viewer__btn" id="viewer-out" type="button" aria-label="Zoom out"><svg class="icon"><use href="#i-zoom-out" /></svg></button>
+				<button class="viewer__level" id="viewer-level" type="button" aria-label="Reset zoom">100%</button>
+				<button class="viewer__btn" id="viewer-in" type="button" aria-label="Zoom in"><svg class="icon"><use href="#i-zoom-in" /></svg></button>
 			</div>
 		</div>
 

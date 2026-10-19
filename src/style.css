@@ -1,20 +1,25 @@
 :root {
-	/* colour */
-	--cream: #fff0d0;
-	--cream-light: #fffbf2;
-	--sand: #ffdf99;
-	--orange: #cc5500;
-	--orange-50: rgba(204, 85, 0, 0.5);
-	--ink: #2a2a2a;
-	--black: #000000;
+	/* colour — cool mist neutrals; dark teal leads, orange sparks */
+	--cream: #f3f7f6; /* app background */
+	--cream-light: #fbfdfc; /* raised surfaces */
+	--sand: #e2ecea; /* tinted fills: chips, inputs, toolbar borders */
+	--teal: #0e5e63; /* primary accent: text, borders, focus */
+	--teal-fill: #0e5e63; /* primary accent behind white text */
+	--teal-50: rgba(14, 94, 99, 0.5);
+	--orange: #e4570f; /* secondary accent: fills only */
+	--orange-50: rgba(228, 87, 15, 0.5);
+	--orange-ink: #c2470a; /* orange as text, AA on --cream */
+	--orange-soft: #ffe1cc; /* highlight / mark */
+	--ink: #17211f;
+	--black: #0a1312;
 	--red: #d22b24;
-	--gray: #737373;
-	--gray-light: #b3b3b3;
-	--line: #dfdfdf;
+	--gray: #5f6d69;
+	--gray-light: #a7b3b0;
+	--line: #d9e3e1;
 	--white: #ffffff;
-	--dim: rgba(0, 0, 0, 0.2);
-	--frame-bg: #f6e8c4;
-	--menu-active: rgba(0, 0, 0, 0.05);
+	--dim: rgba(6, 22, 21, 0.24);
+	--frame-bg: #e4ecea;
+	--menu-active: rgba(14, 94, 99, 0.06);
 
 	/* shape */
 	--r-card: 10px;
@@ -24,11 +29,11 @@
 	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
-	/* Readable measure for the note editor's text: ~66 characters per
+	/* Readable measure for the note editor's text: ~72 characters per
 	   line, the optimum of the 50–75 range. Average body-text glyphs run about
-	   0.5em wide, so that is ~33em of the 12px body font; `ch` would overshoot,
+	   0.5em wide, so that is ~42em of the 12px body font; `ch` would overshoot,
 	   since it is the width of a wider "0". */
-	--note-measure: calc(33 * 12px * var(--text-scale));
+	--note-measure: calc(42 * 12px * var(--text-scale));
 	--note-leading: 1.618; /* golden ratio */
 
 	/* layout */
@@ -53,20 +58,25 @@
 /* Display > Theme. Resolved to "light" or "dark" on <html> (Settings > Display
    > Theme picks "system", which follows the OS, or an explicit light/dark). */
 :root[data-theme="dark"] {
-	--cream: #17130f;
-	--cream-light: #211b16;
-	--sand: #2b2119;
-	--orange: #e2743a;
-	--orange-50: rgba(226, 116, 58, 0.5);
-	--ink: #ece6dc;
-	--black: #f5f1e8;
-	--gray: #a39a8d;
-	--gray-light: #6c6255;
-	--line: #362d24;
-	--white: #241e18;
-	--dim: rgba(0, 0, 0, 0.55);
-	--frame-bg: #0d0a08;
-	--menu-active: rgba(255, 255, 255, 0.08);
+	--cream: #0d1413;
+	--cream-light: #141e1d;
+	--sand: #1b2928;
+	--teal: #4cc1b6;
+	--teal-fill: #16807a;
+	--teal-50: rgba(76, 193, 182, 0.5);
+	--orange: #ff8f52;
+	--orange-50: rgba(255, 143, 82, 0.5);
+	--orange-ink: #ff9d66;
+	--orange-soft: #4a2814;
+	--ink: #e2ebe9;
+	--black: #f2f7f6;
+	--gray: #8c9c98;
+	--gray-light: #55635f;
+	--line: #243231;
+	--white: #172221;
+	--dim: rgba(0, 0, 0, 0.6);
+	--frame-bg: #060b0a;
+	--menu-active: rgba(76, 193, 182, 0.1);
 }
 
 /* Display > Text Size. 1x (defined above) is the default and the smallest. */
@@ -95,6 +105,7 @@
 html {
 	height: 100%;
 	-webkit-text-size-adjust: 100%;
+	touch-action: pan-x pan-y; /* no pinch zoom; scrolling still works */
 }
 
 body {
@@ -160,7 +171,7 @@ h2 {
 }
 
 :focus-visible {
-	outline: 2px solid var(--orange);
+	outline: 2px solid var(--teal);
 	outline-offset: 2px;
 }
 
@@ -407,20 +418,32 @@ h2 {
 .day__cards {
 	position: relative;
 }
-.day__cards > .card {
+.day__cards > .tile {
 	position: absolute;
 	top: 0;
 	left: 0;
 	will-change: translate;
 }
+.tile__title {
+	margin: 0;
+	padding: 6px 4px 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: calc(12px * var(--text-scale));
+	line-height: 1.4;
+	color: var(--gray);
+	cursor: pointer;
+	text-align: center;
+}
 /* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
    and fade out where they're cut; the full note opens on tap. Image and
    gallery cards keep their own height. */
-.day__cards > .card:not(.card--image, .card--gallery) {
+.day__cards .card:not(.card--image, .card--gallery, .card--palette) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
 }
-.day__cards > .card--clipped::after {
+.day__cards .card--clipped::after {
 	content: "";
 	position: absolute;
 	left: 0;
@@ -431,7 +454,7 @@ h2 {
 	border-radius: 0 0 calc(var(--r-card) - 2px) calc(var(--r-card) - 2px);
 	pointer-events: none;
 }
-.day__cards--live > .card {
+.day__cards--live > .tile {
 	transition:
 		translate 0.7s var(--ease-expo),
 		border-color 0.2s ease;
@@ -452,16 +475,16 @@ h2 {
 	transition: border-color 0.2s ease;
 }
 .card--pressing {
-	border-color: var(--orange);
+	border-color: var(--teal);
 }
 .card--selected {
-	border-color: var(--orange);
+	border-color: var(--teal);
 }
 
 .card__title {
 	margin: 0 0 8px;
 	font: 600 calc(10px * var(--text-scale))/1.4 var(--f-sans); /* Figma: 8px — nudged for legibility */
-	color: var(--orange);
+	color: var(--teal);
 	letter-spacing: 0.01em;
 }
 .card__body {
@@ -529,13 +552,13 @@ h2 {
 	margin-bottom: 0;
 }
 .card__body mark {
-	background: var(--sand);
+	background: var(--orange-soft);
 	color: inherit;
 	border-radius: 3px;
 	padding: 0 2px;
 }
 .card__body a {
-	color: var(--orange);
+	color: var(--teal);
 }
 /* Color swatch shown in front of a color value (color-swatch.js), in both
    cards and the editor. The checkerboard under the color shows transparency. */
@@ -572,6 +595,85 @@ h2 {
 }
 
 /* A note that is only images, two or more: a two-column grid of square tiles. */
+/* Article cards: lead image, then the title and source on a tinted panel. */
+.card--article {
+	padding: 0;
+	overflow: hidden;
+}
+.card__body .card__article-image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	margin: 0;
+	border-radius: 0;
+}
+.card__article-media {
+	position: relative;
+}
+/* The round play mark on a video's thumbnail, on cards and in the reader. */
+.play-badge {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 52px;
+	height: 52px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: rgba(4, 10, 9, 0.62);
+	translate: -50% -50%;
+	pointer-events: none;
+}
+.play-badge svg {
+	width: 24px;
+	height: 24px;
+	margin-left: 3px;
+	fill: #fff;
+}
+
+.card__article-panel {
+	padding: 14px 14px 16px;
+	background: var(--cream-light);
+}
+.card__article-title {
+	margin: 0 0 6px;
+	font: 600 calc(15px * var(--text-scale)) / 1.3 var(--f-serif);
+	color: var(--black);
+	overflow-wrap: anywhere;
+}
+.card__article-source {
+	margin: 0;
+	font-size: calc(10px * var(--text-scale));
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+.tile[data-fetching] .card {
+	opacity: 0.6;
+}
+.tile[data-fetching] .card::before {
+	content: "Loading from " attr(data-fetching) "…";
+	display: block;
+	margin-bottom: 6px;
+	font-size: calc(10px * var(--text-scale));
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+
+.card--palette {
+	padding: 0;
+	overflow: hidden;
+}
+.palette {
+	display: flex;
+	aspect-ratio: 16 / 10;
+}
+.palette__swatch {
+	flex: 1;
+}
+
 .card--gallery {
 	padding: 8px;
 }
@@ -627,7 +729,7 @@ h2 {
 .card__quote-author {
 	margin: 0;
 	font: italic 400 calc(12px * var(--text-scale))/1.3 var(--f-serif);
-	color: var(--orange);
+	color: var(--orange-ink);
 }
 
 .empty,
@@ -796,8 +898,8 @@ h2 {
 	width: 59px;
 	height: 35px;
 	border-radius: var(--r-card);
-	background: var(--orange);
-	color: #fff; /* fixed white-on-orange; not themed with --white so it stays readable in dark mode */
+	background: var(--teal-fill);
+	color: #fff; /* fixed white-on-teal; not themed with --white so it stays readable in dark mode */
 	font-weight: 500;
 	transition:
 		background-color 0.25s ease,
@@ -807,7 +909,7 @@ h2 {
 	scale: 0.96;
 }
 .editor__save:disabled {
-	background: var(--orange-50);
+	background: var(--teal-50);
 	cursor: default;
 	scale: 1;
 }
@@ -820,12 +922,12 @@ h2 {
 	border: 0;
 	background: transparent;
 	resize: none;
-	color: var(--orange);
+	color: var(--teal);
 	line-height: 1.5;
 	overflow: hidden;
 }
 .editor__title::placeholder {
-	color: var(--orange);
+	color: var(--teal);
 	opacity: 1;
 }
 
@@ -860,7 +962,7 @@ h2 {
 	--crepe-color-on-surface: var(--ink);
 	--crepe-color-on-surface-variant: var(--gray);
 	--crepe-color-outline: var(--line);
-	--crepe-color-primary: var(--orange);
+	--crepe-color-primary: var(--teal);
 	--crepe-color-secondary: var(--sand);
 	--crepe-color-on-secondary: var(--ink);
 	--crepe-color-inverse: var(--ink);
@@ -905,7 +1007,7 @@ h2 {
 	stroke: currentColor;
 }
 .editor__body .milkdown mark.note-highlight {
-	background: var(--sand);
+	background: var(--orange-soft);
 	color: inherit;
 	border-radius: 3px;
 	padding: 0 2px;
@@ -933,10 +1035,10 @@ h2 {
 .editor__body .milkdown .milkdown-toolbar .toolbar-item svg {
 	width: 16px;
 	height: 16px;
-	color: var(--orange-50);
+	color: var(--teal-50);
 }
 .editor__body .milkdown .milkdown-toolbar .toolbar-item.active svg {
-	color: var(--orange);
+	color: var(--teal);
 }
 
 /* List markers (bullets and checkboxes) sat in a 32px-tall box regardless of
@@ -993,7 +1095,7 @@ h2 {
 	height: 36px;
 	display: grid;
 	place-items: center;
-	color: var(--orange);
+	color: var(--teal);
 	background: var(--cream-light);
 	border: 1.5px solid var(--sand);
 	border-radius: 12px;
@@ -1159,7 +1261,7 @@ h2 {
 	margin-bottom: 0;
 }
 .about__text a {
-	color: var(--orange);
+	color: var(--teal);
 }
 .about__logo {
 	display: block;
@@ -1247,7 +1349,7 @@ h2 {
 .row--select .row__check {
 	margin-left: auto;
 	visibility: hidden;
-	color: var(--orange);
+	color: var(--teal);
 }
 .row--select[aria-checked="true"] .row__check {
 	visibility: visible;
@@ -1272,8 +1374,10 @@ h2 {
 		background-color 0.3s ease,
 		box-shadow 0.2s ease;
 }
-.toggle:hover {
-	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+@media (hover: hover) and (pointer: fine) {
+	.toggle:hover {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+	}
 }
 .toggle__knob {
 	position: absolute;
@@ -1290,7 +1394,7 @@ h2 {
 	will-change: translate;
 }
 .toggle[aria-checked="true"] {
-	background: var(--orange);
+	background: var(--teal-fill);
 }
 .toggle[aria-checked="true"] .toggle__knob {
 	translate: 24px 0;
@@ -1365,7 +1469,7 @@ h2 {
 .name-input:focus {
 	color: var(--black);
 	outline: 0;
-	border-bottom-color: var(--orange);
+	border-bottom-color: var(--teal);
 }
 
 /* change profile picture */
@@ -1376,7 +1480,7 @@ h2 {
 	margin: 12px auto 24px;
 	overflow: hidden;
 	background: var(--sand);
-	border: 4px solid var(--orange);
+	border: 4px solid var(--teal);
 	border-radius: 28px;
 	display: grid;
 	place-items: center;
@@ -1391,7 +1495,7 @@ h2 {
 }
 .picture-frame__letter {
 	font: italic 900 48px/1 var(--f-serif);
-	color: var(--orange);
+	color: var(--orange-ink);
 }
 
 .picture-actions {
@@ -1406,7 +1510,7 @@ h2 {
 	display: grid;
 	place-items: center;
 	background: var(--sand);
-	color: var(--orange);
+	color: var(--teal);
 	border-radius: var(--r-card);
 	transition: scale 0.15s ease;
 }
@@ -1495,7 +1599,7 @@ h2 {
 	right: 0;
 	bottom: 0;
 	height: 86px;
-	background: linear-gradient(to bottom, rgba(255, 240, 208, 0), rgba(255, 240, 208, 0.5) 20%, var(--cream));
+	background: linear-gradient(to bottom, color-mix(in srgb, var(--cream) 0%, transparent), color-mix(in srgb, var(--cream) 50%, transparent) 20%, var(--cream));
 	border-radius: 0 0 var(--r-card) var(--r-card);
 }
 .menu {
@@ -1797,6 +1901,788 @@ h2 {
 	}
 	100% {
 		scale: 1;
+	}
+}
+
+/* ==========================================================================
+   Note reader — tap a card to read it whole. Phones: one scrolling page with
+   the note drawer tucked at the bottom. Wide screens: the card on the left,
+   the note always open on the right. Metadata closes the card in both.
+   ========================================================================== */
+
+.reader {
+	--notes-bar: 52px;
+	--doc-pad-t: calc(20px + var(--safe-t));
+	position: fixed;
+	inset: 0;
+	z-index: 25;
+	display: grid;
+	background: var(--cream);
+	opacity: 0;
+	translate: 0 16px;
+	visibility: hidden;
+	transition:
+		opacity 0.24s var(--ease-expo),
+		translate 0.32s var(--ease-expo),
+		visibility 0s linear 0.32s;
+}
+.reader--open {
+	opacity: 1;
+	translate: 0 0;
+	visibility: visible;
+	transition:
+		opacity 0.24s var(--ease-expo),
+		translate 0.32s var(--ease-expo),
+		visibility 0s;
+}
+
+.reader__doc {
+	position: relative;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--doc-pad-t) 20px calc(var(--notes-bar) + 28px + var(--safe-b));
+}
+
+/* Close on the right and the read/edit switch on the left on phones; flipped on wide screens. */
+.reader__bar {
+	position: absolute;
+	top: calc(10px + var(--safe-t));
+	left: 12px;
+	right: 10px;
+	z-index: 1;
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+}
+.reader__modes {
+	display: flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.reader__mode {
+	width: 34px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__mode:active {
+	transform: scale(0.97);
+}
+.reader__mode[aria-checked="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+
+/* The card fills the first screen; the metadata waits below it, found by scrolling. */
+.reader__content {
+	min-height: calc(100dvh - var(--doc-pad-t));
+	padding-top: 32px;
+}
+
+.reader__article {
+	max-width: var(--note-measure);
+	margin: 0 auto;
+}
+.reader__when {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	margin: 18px 0 6px;
+}
+.reader__eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 8px;
+	border-radius: var(--r-pill);
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--teal);
+	transition: background-color 0.15s ease;
+}
+.reader__eyebrow[aria-expanded="true"] {
+	background: var(--sand);
+}
+.reader__eyebrow-chevron {
+	width: 12px;
+	height: 12px;
+	transition: rotate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__eyebrow[aria-expanded="true"] .reader__eyebrow-chevron {
+	rotate: 180deg;
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__eyebrow:hover {
+		background: var(--sand);
+	}
+}
+
+/* The versions menu grows from the date that opened it. */
+.versions {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 50%;
+	z-index: 3;
+	width: min(300px, calc(100vw - 40px));
+	max-height: 50dvh;
+	overflow-y: auto;
+	margin: 0;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.14);
+	translate: -50% 0;
+	transform-origin: top center;
+	transition:
+		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+	.versions {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.versions__item {
+	display: flex;
+	width: 100%;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	font-size: calc(13px * var(--text-scale));
+	color: var(--ink);
+	text-align: left;
+}
+.versions__item[aria-selected="true"] {
+	background: var(--sand);
+}
+.versions__item:active {
+	background: var(--sand);
+}
+.versions__side {
+	flex: none;
+	font-size: calc(12px * var(--text-scale));
+	color: var(--gray-light);
+	font-variant-numeric: tabular-nums;
+}
+.versions__side--current {
+	color: var(--orange-ink);
+	font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+	.versions__item:hover {
+		background: var(--sand);
+	}
+}
+
+.reader__old {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 10px;
+	margin: 0 0 18px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: var(--orange-soft);
+	color: var(--ink);
+	font-size: calc(11px * var(--text-scale));
+	text-align: center;
+}
+.reader__old-btn {
+	font-weight: 600;
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.reader[data-preview] .reader__mode[data-mode="edit"] {
+	opacity: 0.4;
+	pointer-events: none;
+}
+
+/* ---- Palette in the reader: hover (or tap) a color for its name and a copy drop. ---- */
+.swatches {
+	display: flex;
+	height: min(56dvh, 440px);
+	border-radius: 16px;
+	overflow: hidden;
+}
+.swatch {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	background: var(--c);
+	color: var(--ink-on);
+	outline-offset: -3px;
+}
+.swatch__info {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 0 6px;
+	text-align: center;
+	opacity: 0;
+	translate: 0 4px;
+	transition:
+		opacity 0.15s ease,
+		translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.swatch--active .swatch__info,
+.swatch:focus-within .swatch__info {
+	opacity: 1;
+	translate: 0 0;
+}
+@media (hover: hover) and (pointer: fine) {
+	.swatch:hover .swatch__info {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+.swatch__name {
+	max-width: 100%;
+	font-size: calc(12px * var(--text-scale));
+	font-weight: 600;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+.swatch__value {
+	max-width: 100%;
+	font-size: calc(10px * var(--text-scale));
+	opacity: 0.8;
+	overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums;
+}
+.swatch__copy {
+	width: 34px;
+	height: 34px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	color: inherit;
+	background: color-mix(in srgb, currentColor 16%, transparent);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.swatch__copy:active {
+	transform: scale(0.97);
+}
+
+/* ---- Hide the note: the card takes the whole reader. ---- */
+.reader__tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__notes-switch {
+	width: 34px;
+	height: 34px;
+	color: var(--gray);
+}
+.reader__notes-switch[aria-pressed="true"] {
+	color: var(--teal);
+}
+.reader--no-notes .reader__notes,
+.reader--no-notes .reader__divider {
+	display: none !important;
+}
+.reader--no-notes .reader__doc {
+	padding-bottom: calc(28px + var(--safe-b));
+}
+.reader__title {
+	margin: 0 0 22px;
+	text-align: center;
+	font: 600 calc(24px * var(--text-scale)) / 1.2 var(--f-serif);
+	letter-spacing: -0.01em;
+	color: var(--black);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.reader__title:empty {
+	display: none;
+}
+.reader__source,
+.source-link {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.source-link {
+	display: inline-flex;
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.source-link__icon {
+	width: 1.1em;
+	height: 1.1em;
+	stroke-width: 2.25;
+}
+.reader__source {
+	width: fit-content;
+	margin: 0 auto 4px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	text-decoration: none;
+	color: var(--orange-ink);
+}
+.reader__desc {
+	margin: -12px 0 20px;
+	text-align: center;
+	font-size: calc(12px * var(--text-scale));
+	color: var(--gray);
+}
+.reader__lead {
+	display: block;
+	width: 100%;
+	max-height: 60dvh;
+	object-fit: cover;
+	margin: 0 0 22px;
+	border-radius: 14px;
+	cursor: zoom-in;
+}
+.reader__video {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	margin: 0 0 22px;
+	border-radius: 14px;
+	overflow: hidden;
+	background: #000;
+}
+.reader__video-play {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.reader__video-thumb {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.reader__video-play .play-badge {
+	width: 68px;
+	height: 68px;
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__video-play:active .play-badge {
+	transform: scale(0.97);
+}
+.reader__video-frame {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+.reader[data-mode="edit"] .reader__video,
+.reader[data-mode="edit"] .reader__desc,
+.reader[data-mode="edit"] .reader__lead {
+	display: none;
+}
+.reader__body h2,
+.reader__body h3,
+.reader__body h4 {
+	margin: 1.6em 0 0.5em;
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: 1.3;
+	color: var(--black);
+}
+.reader__body h2 {
+	font-size: 1.35em;
+}
+.reader__body h3 {
+	font-size: 1.15em;
+}
+.reader__body h4 {
+	font-size: 1em;
+}
+
+.reader__title-input {
+	display: block;
+	width: 100%;
+	margin: 0 0 18px;
+	padding: 4px 0;
+	border: 0;
+	border-bottom: 1px dashed var(--line);
+	background: transparent;
+	resize: none;
+	overflow: hidden;
+	text-align: center;
+	font: 600 calc(24px * var(--text-scale)) / 1.2 var(--f-serif);
+	color: var(--black);
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__title-input:focus {
+	outline: none;
+	border-bottom-color: var(--teal);
+}
+.reader__title-input::placeholder {
+	color: var(--gray-light);
+}
+.reader__edit-body {
+	flex: none;
+	padding: 0;
+	overflow: visible;
+}
+.reader__edit-body .milkdown {
+	--crepe-base-font-size: calc(13px * var(--text-scale));
+	height: auto;
+}
+.reader__edit-body .milkdown .ProseMirror {
+	padding: 0 0 24px;
+	min-height: 40dvh;
+}
+.reader__body img {
+	cursor: zoom-in;
+}
+.reader__body {
+	font-size: calc(13px * var(--text-scale));
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__body p,
+.reader__body ul,
+.reader__body ol {
+	margin-bottom: 1em;
+}
+.reader__body img {
+	border-radius: var(--r-card);
+}
+
+.reader__meta {
+	margin: 32px -4px 0;
+	padding: 18px 16px 14px;
+	border-radius: 14px;
+	background: var(--sand);
+	color: var(--gray);
+}
+.reader__meta-label {
+	margin: 0 0 10px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+.reader__meta-list {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 2px 8px;
+	margin: 0;
+	font-size: calc(11px * var(--text-scale));
+}
+.reader__meta-list dt::after {
+	content: ":";
+}
+.reader__meta-list dd {
+	margin: 0;
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.reader__actions {
+	display: flex;
+	justify-content: center;
+	gap: 10px;
+	margin-top: 18px;
+}
+.reader__action {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	transition:
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		color 0.2s ease;
+}
+.reader__action:active:not(:disabled) {
+	transform: scale(0.97);
+}
+.reader__action:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+/* The note drawer: a bar at the bottom that slides up into a writing pad. */
+.reader__divider {
+	display: none;
+}
+@media (min-width: 900px) {
+	.reader__divider {
+		display: block;
+	}
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__divider:hover::after {
+		opacity: 1;
+	}
+}
+
+.reader__notes {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: min(60dvh, 460px);
+	display: flex;
+	flex-direction: column;
+	padding-bottom: var(--safe-b);
+	border-radius: 16px 16px 0 0;
+	background: var(--white);
+	box-shadow: 0 -6px 24px rgba(6, 22, 21, 0.1);
+	translate: 0 calc(100% - var(--notes-bar) - var(--safe-b));
+	transition: translate 0.36s var(--ease-expo);
+}
+.reader__notes--open {
+	translate: 0 0;
+}
+.reader__notes-bar {
+	flex: none;
+	height: var(--notes-bar);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 18px;
+	color: var(--gray);
+	text-align: left;
+}
+.reader__notes-hint {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.reader__notes-hint--filled {
+	color: var(--ink);
+}
+.reader__notes-chevron {
+	color: var(--black);
+	transition: rotate 0.3s var(--ease-expo);
+}
+.reader__notes--open .reader__notes-chevron {
+	rotate: 180deg;
+}
+.reader__annotation {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	padding: 0 18px 12px;
+	border: 0;
+	resize: none;
+	background: transparent;
+	color: var(--ink);
+	font-size: 16px; /* under 16px, iOS zooms into the field on focus */
+	line-height: 1.5;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__annotation:focus {
+	outline: none;
+}
+.reader__annotation::placeholder {
+	color: var(--gray-light);
+}
+.reader__saved {
+	flex: none;
+	min-height: 18px;
+	padding: 0 18px 10px;
+	font-size: calc(10px * var(--text-scale));
+	color: var(--gray);
+}
+
+/* Wide screens: split — the card on the left, the note always open on the right. */
+@media (min-width: 900px) {
+	.reader {
+		--doc-pad-t: 48px;
+		--notes-w: 38.2%;
+		grid-template-columns: minmax(0, 1fr) var(--notes-w);
+	}
+	.reader--no-notes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.reader--resizing {
+		cursor: col-resize;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.reader__doc {
+		padding: 48px 40px 64px;
+	}
+	.reader__bar {
+		top: 14px;
+		left: 14px;
+		right: 18px;
+		flex-direction: row;
+	}
+	.reader__title-input {
+		font-size: calc(30px * var(--text-scale));
+	}
+	.reader__divider {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		right: var(--notes-w);
+		z-index: 2;
+		width: 13px;
+		translate: 50% 0;
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.reader__divider::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 4px;
+		height: 36px;
+		border-radius: var(--r-pill);
+		background: var(--gray-light);
+		translate: -50% -50%;
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+	.reader__divider:focus-visible::after,
+	.reader--resizing .reader__divider::after {
+		opacity: 1;
+	}
+	.reader__title {
+		font-size: calc(30px * var(--text-scale));
+	}
+	.reader__notes {
+		position: static;
+		height: auto;
+		translate: none;
+		border-radius: 0;
+		border-left: 1px solid var(--line);
+		box-shadow: none;
+		padding: 28px 0 0;
+	}
+	.reader__notes-bar {
+		display: none;
+	}
+	.reader__notes {
+		min-width: 0;
+	}
+	.reader__annotation {
+		padding: 0 28px 16px;
+		font-size: calc(13px * var(--text-scale));
+	}
+	.reader__saved {
+		padding: 0 28px 18px;
+	}
+}
+
+/* ==========================================================================
+   Image viewer — the full image, pinch / wheel / buttons to zoom, drag to pan.
+   ========================================================================== */
+
+.viewer {
+	position: fixed;
+	inset: 0;
+	z-index: 35;
+	background: rgba(4, 10, 9, 0.94);
+	color: #fff;
+	animation: fade 0.2s ease both;
+}
+.viewer__stage {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	touch-action: none; /* gestures here drive the zoom, not the page */
+	cursor: zoom-in;
+}
+.viewer--zoomed .viewer__stage {
+	cursor: grab;
+}
+.viewer--dragging .viewer__stage {
+	cursor: grabbing;
+}
+.viewer__img {
+	max-width: calc(100vw - 32px);
+	max-height: calc(100dvh - 140px - var(--safe-t) - var(--safe-b));
+	object-fit: contain;
+	transform-origin: 0 0;
+	will-change: transform;
+	-webkit-user-select: none;
+	user-select: none;
+}
+.viewer--animate .viewer__img {
+	transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__close {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	right: 12px;
+}
+.viewer__close,
+.viewer__btn,
+.viewer__level {
+	height: 40px;
+	min-width: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__close:active,
+.viewer__btn:active,
+.viewer__level:active {
+	transform: scale(0.97);
+}
+.viewer__btn:disabled {
+	opacity: 0.35;
+}
+.viewer__zoom {
+	position: absolute;
+	left: 50%;
+	bottom: calc(20px + var(--safe-b));
+	translate: -50% 0;
+	display: flex;
+	gap: 8px;
+}
+.viewer__level {
+	min-width: 64px;
+	padding: 0 12px;
+	font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) and (pointer: fine) {
+	.viewer__close:hover,
+	.viewer__btn:hover:not(:disabled),
+	.viewer__level:hover {
+		background: rgba(255, 255, 255, 0.2);
 	}
 }
 
