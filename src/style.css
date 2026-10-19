@@ -28,6 +28,7 @@
 	/* type */
 	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
 	/* Readable measure for the note editor's text: ~72 characters per
 	   line, the optimum of the 50–75 range. Average body-text glyphs run about
@@ -1913,6 +1914,7 @@ h2 {
 .reader {
 	--notes-bar: 52px;
 	--doc-pad-t: calc(20px + var(--safe-t));
+	--reader-bar-h: calc(56px + var(--safe-t)); /* 10 + 36 + 10 */
 	position: fixed;
 	inset: 0;
 	z-index: 25;
@@ -1944,17 +1946,57 @@ h2 {
 	padding: var(--doc-pad-t) 20px calc(var(--notes-bar) + 28px + var(--safe-b));
 }
 
-/* Close on the right and the read/edit switch on the left on phones; flipped on wide screens. */
+/* Close on the right and the read/edit switch on the left on phones; flipped on wide screens.
+   It is pinned to the top, slides out of the way while reading on and back on
+   any scroll up; on a long card a thin line along its edge shows how far
+   through you are, and that line stays when the bar is away. */
 .reader__bar {
-	position: absolute;
-	top: calc(10px + var(--safe-t));
-	left: 12px;
-	right: 10px;
-	z-index: 1;
+	position: sticky;
+	top: calc(-1 * var(--doc-pad-t)); /* sticky measures from inside the padding */
+	z-index: 3;
 	display: flex;
 	flex-direction: row-reverse;
 	align-items: center;
 	justify-content: space-between;
+	margin: calc(-1 * var(--doc-pad-t)) -20px 0;
+	padding: calc(10px + var(--safe-t)) 10px 10px 12px;
+	background: var(--cream);
+	transition:
+		box-shadow 0.2s ease,
+		translate 0.35s var(--ease-expo);
+}
+.reader--scrolled .reader__bar {
+	box-shadow: 0 1px 0 var(--line);
+}
+/* Away: only a strip as tall as the progress line (plus any notch) stays on screen.
+   Kept out while editing; tabbing into it brings it back (main.js). */
+.reader--bar-away:not([data-mode="edit"]) .reader__bar {
+	translate: 0 calc(-100% + 2px + var(--safe-t));
+	box-shadow: none;
+}
+.reader--bar-away:not([data-mode="edit"]) .reader__bar .reader__progress {
+	bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.reader__bar {
+		transition: box-shadow 0.2s ease;
+	}
+}
+.reader__progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 2px;
+	background: var(--teal);
+	transform-origin: 0 50%;
+	transform: scaleX(var(--progress, 0));
+	opacity: 0;
+	transition: opacity 0.2s ease;
+	pointer-events: none;
+}
+.reader--long.reader--scrolled .reader__progress {
+	opacity: 1;
 }
 .reader__modes {
 	display: flex;
@@ -1986,8 +2028,8 @@ h2 {
 
 /* The card fills the first screen; the metadata waits below it, found by scrolling. */
 .reader__content {
-	min-height: calc(100dvh - var(--doc-pad-t));
-	padding-top: 32px;
+	min-height: calc(100dvh - var(--reader-bar-h));
+	padding-top: 4px;
 }
 
 .reader__article {
@@ -2252,6 +2294,20 @@ h2 {
 	font-size: calc(12px * var(--text-scale));
 	color: var(--gray);
 }
+.reader__readtime {
+	margin: -12px 0 20px;
+	text-align: center;
+	font: 500 calc(10px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.reader__desc:not([hidden]) + .reader__readtime {
+	margin-top: -14px;
+}
+.reader[data-mode="edit"] .reader__readtime {
+	display: none;
+}
 .reader__lead {
 	display: block;
 	width: 100%;
@@ -2369,6 +2425,32 @@ h2 {
 .reader__body ul,
 .reader__body ol {
 	margin-bottom: 1em;
+}
+/* Fetched articles are long reads: set like a book, in Libre Baskerville.
+   Its tall x-height reads large, so the size stays modest and the leading open. */
+.reader--article .reader__title,
+.reader--article .reader__body,
+.reader--article .reader__body h2,
+.reader--article .reader__body h3,
+.reader--article .reader__body h4 {
+	font-family: var(--f-book);
+	letter-spacing: 0;
+}
+.reader--article .reader__title,
+.reader--article .reader__body h2,
+.reader--article .reader__body h3,
+.reader--article .reader__body h4 {
+	font-weight: 700;
+}
+.reader--article .reader__body {
+	font-size: calc(15px * var(--text-scale));
+	line-height: 1.8;
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+.reader--article .reader__body p {
+	margin-bottom: 1.1em;
+	text-wrap: pretty;
 }
 .reader__body img {
 	border-radius: var(--r-card);
@@ -2521,6 +2603,7 @@ h2 {
 @media (min-width: 900px) {
 	.reader {
 		--doc-pad-t: 48px;
+		--reader-bar-h: 64px; /* 14 + 36 + 14 */
 		--notes-w: 38.2%;
 		grid-template-columns: minmax(0, 1fr) var(--notes-w);
 	}
@@ -2536,10 +2619,12 @@ h2 {
 		padding: 48px 40px 64px;
 	}
 	.reader__bar {
-		top: 14px;
-		left: 14px;
-		right: 18px;
+		margin: -48px -40px 0;
+		padding: 14px 18px 14px 14px;
 		flex-direction: row;
+	}
+	.reader__content {
+		padding-top: 18px;
 	}
 	.reader__title-input {
 		font-size: calc(30px * var(--text-scale));

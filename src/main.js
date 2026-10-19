@@ -125,6 +125,11 @@ function noteText(n) {
 	return n.article ? `${text}\n\n${articleCredit(n)}` : text;
 }
 
+/** A fetched article (not a video): read-only, set like a book in the reader. */
+function isArticle(n) {
+	return !!(n && n.article && n.article.kind !== "youtube");
+}
+
 function articleCredit(n) {
 	const license = n.article.license ? ` (${n.article.license})` : "";
 	return `Source: ${n.article.source}, ${n.article.url}${license}`;
@@ -556,6 +561,7 @@ function openLift(note, card = null) {
 	}
 	lift.classList.remove("is-closing");
 	liftedNote = note;
+	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isArticle(note);
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
 	fillCard(liftCard, note);
 	liftCard.classList.remove("card--clipped");
@@ -565,7 +571,7 @@ function openLift(note, card = null) {
 		// Let the overlay settle before focusing the first action; focusing during the
 		// long-press transition can make mobile browsers jump the underlying thread.
 		liftFocusTimer = setTimeout(() => {
-			if (!lift.hidden) liftMenu.querySelector("button").focus({ preventScroll: true });
+			if (!lift.hidden) liftMenu.querySelector("li:not([hidden]) button").focus({ preventScroll: true });
 		}, 400);
 	});
 }
@@ -680,7 +686,7 @@ liftMenu.addEventListener("click", async (e) => {
 	const note = liftedNote;
 	const action = btn.dataset.action;
 	closeLift();
-	if (action === "edit") openEditor(note);
+	if (action === "edit" && !isArticle(note)) openEditor(note);
 	if (action === "date") {
 		openDatePicker({
 			date: new Date(note.createdAt),
@@ -785,6 +791,8 @@ const readerVideo = $("#reader-video");
 const readerVersions = $("#reader-versions");
 const readerOld = $("#reader-old");
 const readerNotesSwitch = $("#reader-notes-switch");
+const readerReadtime = $("#reader-readtime");
+const readerProgress = $("#reader-progress");
 let readerPreview = -1; // index into the card's versions being looked at; -1 is the current text
 let editVersioned = false; // this edit session already saved the "before" version
 let readerMode = "read"; // every card opens in read mode
@@ -797,6 +805,44 @@ function wordCount(n) {
 	const text = noteText(n).replace(/!\[[^\]]*\]\([^)]*\)/g, "");
 	return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
 }
+
+/** "12 min read", at an unhurried 230 words a minute. */
+const readingTime = (words) => `${Math.max(1, Math.round(words / 230))} min read`;
+
+// ---- Reading progress --------------------------------------------------------
+//
+// The line along the bar's edge fills as a long card is read; cards that fit
+// in a screen or two don't get one. Scroll events fold into one update a frame.
+
+// The bar itself slides away while reading on (scrolling down) and comes back
+// on any scroll up, leaving only the progress line at the top.
+
+let progressFrame = 0;
+let lastReaderScroll = 0;
+
+function updateReaderProgress() {
+	progressFrame = 0;
+	const max = readerDoc.scrollHeight - readerDoc.clientHeight;
+	const top = readerDoc.scrollTop;
+	const delta = top - lastReaderScroll;
+	if (top < 80 || delta < -6) reader.classList.remove("reader--bar-away");
+	else if (delta > 6) reader.classList.add("reader--bar-away");
+	if (Math.abs(delta) > 6 || top < 80) lastReaderScroll = top;
+	reader.classList.toggle("reader--scrolled", top > 4);
+	reader.classList.toggle("reader--long", max > readerDoc.clientHeight * 1.5);
+	readerProgress.style.setProperty("--progress", max > 0 ? Math.min(1, readerDoc.scrollTop / max).toFixed(4) : "0");
+}
+
+function scheduleReaderProgress() {
+	if (!progressFrame) progressFrame = requestAnimationFrame(updateReaderProgress);
+}
+
+readerDoc.addEventListener("scroll", scheduleReaderProgress, { passive: true });
+// Tabbing to close or read/edit brings the bar back.
+$(".reader__bar").addEventListener("focusin", () => reader.classList.remove("reader--bar-away"));
+window.addEventListener("resize", scheduleReaderProgress);
+// New content, late images and edits change the card's length.
+new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));
 
 function setNotesHint() {
 	const first = readerAnnotation.value.trim().split("\n")[0];
@@ -925,10 +971,21 @@ function fillReader(n) {
 	readerOld.hidden = true;
 	renderReaderContent(n.title, n.body, activityDay(n));
 	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
+	// A fetched article reads like a book (serif text, hyphenated in its own
+	// language) and is read-only: the read/edit switch goes away.
+	const article = isArticle(n);
+	reader.classList.toggle("reader--article", article);
+	$("#reader-modes").hidden = article;
+	if (article && n.article.lang) readerBody.lang = n.article.lang;
+	else readerBody.removeAttribute("lang");
+	const words = wordCount(n);
+	readerReadtime.textContent = readingTime(words);
+	readerReadtime.hidden = !(article || words >= 3 * 230);
 	const rows = [
 		["Date Added", fullDate(n.createdAt)],
 		["Last Edited", fullDate(n.updatedAt || n.createdAt)],
-		["Words", wordCount(n).toLocaleString()],
+		["Words", words.toLocaleString()],
+		["Reading Time", readingTime(words)],
 	];
 	if (n.article) {
 		rows.push(["Source", sourceLinkEl(n.article)]);
@@ -971,6 +1028,8 @@ function openReader(id) {
 	if (!wasOpen) {
 		readerReturnFocus = document.activeElement;
 		readerDoc.scrollTop = 0;
+		lastReaderScroll = 0;
+		reader.classList.remove("reader--bar-away");
 		reader.style.removeProperty("--notes-w");
 		readerEdited = false;
 		reader.setAttribute("aria-hidden", "false");
@@ -1014,6 +1073,7 @@ function setModeButtons(mode) {
 async function enterEditMode() {
 	if (!readerNote || readerMode === "edit" || readerPreview >= 0) return;
 	const n = state.notes.find((x) => x.id === readerNote.id) || readerNote;
+	if (isArticle(n)) return;
 	editVersioned = false;
 	setModeButtons("edit");
 	readerTitleInput.value = n.title || "";
@@ -1062,7 +1122,9 @@ function saveEdit() {
 	db.putNote(updated);
 	markDirty();
 	readerMeta.children[3].textContent = fullDate(updated.updatedAt);
-	readerMeta.children[5].textContent = wordCount(updated).toLocaleString();
+	const words = wordCount(updated);
+	readerMeta.children[5].textContent = words.toLocaleString();
+	readerMeta.children[7].textContent = readingTime(words);
 }
 
 $("#reader-modes").addEventListener("click", (e) => {
