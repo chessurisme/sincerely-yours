@@ -20,6 +20,14 @@
 	--dim: rgba(6, 22, 21, 0.24);
 	--frame-bg: #e4ecea;
 	--menu-active: rgba(14, 94, 99, 0.06);
+	/* attachment cards (design mockups): warm off-white, beige-grey hover ring */
+	--att-bg: #f8f4f1;
+	--att-line: #e6e0dc;
+	--att-play: #d9531e;
+	--att-wave: #a9a4a1;
+	--att-wave-on: #6b6461;
+	--att-badge: #1d4ed8;
+	--att-ink: #1d1a18;
 
 	/* shape */
 	--r-card: 10px;
@@ -29,6 +37,7 @@
 	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
+	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
 	/* Readable measure for the note editor's text: ~72 characters per
 	   line, the optimum of the 50–75 range. Average body-text glyphs run about
@@ -78,6 +87,13 @@
 	--dim: rgba(0, 0, 0, 0.6);
 	--frame-bg: #060b0a;
 	--menu-active: rgba(76, 193, 182, 0.1);
+	--att-bg: #1f1c1a;
+	--att-line: #3b3532;
+	--att-play: #f07040;
+	--att-wave: #6c6663;
+	--att-wave-on: #c9c1bc;
+	--att-badge: #3b6cf0;
+	--att-ink: #ece6e1;
 }
 
 /* Display > Text Size. 1x (defined above) is the default and the smallest. */
@@ -440,7 +456,7 @@ h2 {
 /* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
    and fade out where they're cut; the full note opens on tap. Image and
    gallery cards keep their own height. */
-.day__cards .card:not(.card--image, .card--gallery, .card--palette) {
+.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
 }
@@ -473,7 +489,25 @@ h2 {
 	-webkit-user-select: none;
 	user-select: none;
 	-webkit-touch-callout: none;
-	transition: border-color 0.2s ease;
+	transition:
+		border-color 0.2s ease,
+		outline-color 0.18s ease;
+}
+/* Hover: the same 3px beige-grey ring as the attachment cards, drawn inside
+   the card (an inset outline paints over photos too), so nothing moves. A
+   card of only files leaves it to each file card's own ring. */
+.day__cards .card:not(.card--attachments) {
+	outline: 3px solid transparent;
+	outline-offset: -3px;
+}
+@media (hover: hover) {
+	.day__cards .card:not(.card--attachments):hover {
+		outline-color: var(--att-line);
+	}
+}
+.day__cards .card:not(.card--attachments):focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
 }
 .card--pressing {
 	border-color: var(--teal);
@@ -713,6 +747,394 @@ h2 {
 	font: 700 calc(14px * var(--text-scale)) / 1 var(--f-sans);
 	color: #fff;
 	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Attachment cards (attachments.js) ----------------------------------------
+   Default: warm off-white, 16px corners, no border. Hover/focus: a 3px
+   beige-grey ring drawn inside the card (::after), so size and fill don't move. */
+.att {
+	position: relative;
+	display: block;
+	margin: 0;
+	border: 0;
+	border-radius: 16px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	-webkit-tap-highlight-color: transparent;
+}
+.att::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border: 3px solid transparent;
+	border-radius: inherit;
+	pointer-events: none;
+	transition: border-color 0.18s ease;
+}
+@media (hover: hover) {
+	.att:hover::after {
+		border-color: var(--att-line);
+	}
+}
+.att:focus-visible {
+	outline: none;
+}
+.att:focus-visible::after {
+	border-color: var(--att-line);
+}
+.att--missing {
+	opacity: 0.55;
+}
+
+/* ImageCard / VideoCard: the picture is the card — rounded, no frame. Width
+   follows the aspect ratio (--ratio) at the card's height. */
+.att--image,
+.att--video {
+	overflow: hidden;
+	aspect-ratio: var(--ratio, 4 / 3);
+	background: var(--att-bg);
+	cursor: zoom-in;
+}
+.att--video {
+	cursor: pointer;
+	background: #111;
+}
+.att .att__img,
+.att .att__video {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border-radius: 0;
+	object-fit: cover;
+}
+.att--playing .att__video {
+	object-fit: contain;
+}
+.att__play {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--att-play);
+	cursor: pointer;
+}
+.att__play svg {
+	width: 20px;
+	height: 20px;
+	fill: currentColor;
+}
+/* The video's white disc with the orange-red triangle. */
+.att__play--round {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 56px;
+	height: 56px;
+	translate: -50% -50%;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+	transition: scale 0.18s var(--ease-pop);
+}
+.att__play--round svg {
+	width: 24px;
+	height: 24px;
+	margin-left: 3px;
+}
+.att__play--round:active {
+	scale: 0.94;
+}
+.att--playing .att__play--round {
+	display: none;
+}
+
+/* AudioCard: a wide, short pill; play on the left, the real waveform after. */
+.att--audio {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 56px;
+	padding: 0 16px 0 12px;
+}
+.att__track {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	cursor: pointer;
+}
+.att__wave {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: var(--att-wave);
+}
+.att__wave--played {
+	fill: var(--att-wave-on);
+	clip-path: inset(0 100% 0 0);
+}
+.att__time {
+	flex: none;
+	min-width: 30px;
+	font: 500 calc(10px * var(--text-scale)) / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	color: var(--gray);
+	text-align: right;
+}
+
+/* FileCard: a single-row pill — blue extension badge, then the name in the
+   article serif. Tapping it opens the file viewer. */
+.att--file {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	min-height: 56px;
+	padding: 12px 22px 12px 14px;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.att__ext {
+	flex: none;
+	min-width: 38px;
+	padding: 6px 9px;
+	border-radius: 7px;
+	background: var(--att-badge);
+	color: #fff;
+	font: 400 9.5px / 1 var(--f-sans);
+	letter-spacing: 0.04em;
+	text-align: center;
+}
+.att__name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: 700 calc(13px * var(--text-scale)) / 1.3 var(--f-book);
+	color: var(--att-ink);
+}
+
+/* Thread: a note of only files is just its cards, stacked to the column width. */
+.atts {
+	display: flex;
+	gap: 8px;
+}
+.atts--stack {
+	flex-direction: column;
+}
+.card--attachments {
+	padding: 0;
+	background: transparent;
+	border-color: transparent;
+}
+.card--attachments.card--pressing,
+.card--attachments.card--selected {
+	border-color: var(--teal);
+}
+.card__body .card__atts {
+	margin-bottom: 10px;
+}
+/* Reader and composer: a wrapping row; pictures and videos stand at one
+   height and take whatever width their shape gives them. */
+.atts--row {
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 12px;
+}
+.atts--row .att--image,
+.atts--row .att--video {
+	height: var(--att-h, 260px);
+	width: auto;
+	max-width: 100%;
+}
+.atts--row .att--audio {
+	width: min(100%, 360px);
+}
+.atts--row .att--file {
+	width: auto;
+	max-width: 100%;
+}
+.reader__atts {
+	margin-top: 20px;
+}
+.reader__atts[hidden] {
+	display: none;
+}
+.editor__atts {
+	--att-h: 96px;
+	flex: none;
+	gap: 8px;
+	max-height: 40%;
+	overflow-y: auto;
+	padding: 4px 12px calc(56px + var(--safe-b));
+}
+.editor__atts[hidden] {
+	display: none;
+}
+.editor__box:has(.editor__atts:not([hidden])) .editor__body {
+	padding-bottom: 8px;
+}
+.editor__atts .att--audio,
+.editor__atts .att--file {
+	height: 48px;
+	min-height: 48px;
+}
+.editor__atts .att--audio {
+	width: min(240px, calc(100vw - 72px));
+}
+.editor__atts .att__play--round {
+	width: 36px;
+	height: 36px;
+}
+.editor__atts .att__play--round svg {
+	width: 16px;
+	height: 16px;
+	margin-left: 2px;
+}
+.atts__item {
+	position: relative;
+	max-width: 100%;
+}
+.atts__remove {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	z-index: 1;
+	width: 22px;
+	height: 22px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 2px solid var(--cream-light);
+	border-radius: 50%;
+	background: var(--ink);
+	color: var(--cream-light);
+	cursor: pointer;
+}
+.atts__remove .icon {
+	width: 12px;
+	height: 12px;
+}
+
+/* ---- File viewer: an attached file, read-only --------------------------------- */
+.fileview {
+	position: fixed;
+	inset: 0;
+	z-index: 36; /* over the reader and the image viewer, under sheets */
+	display: flex;
+	flex-direction: column;
+	background: var(--cream);
+	animation: fade 0.2s ease both;
+}
+.fileview[hidden] {
+	display: none;
+}
+.fileview__bar {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: calc(12px + var(--safe-t)) 12px 12px;
+	border-bottom: 1px solid var(--line);
+}
+.fileview__title {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.fileview__name {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: 700 calc(14px * var(--text-scale)) / 1.3 var(--f-book);
+	color: var(--ink);
+}
+.fileview__download {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--teal-fill);
+	color: #fff;
+	font: 600 calc(12px * var(--text-scale)) / 1 var(--f-sans);
+	cursor: pointer;
+}
+.fileview__download:active {
+	scale: 0.97;
+}
+.fileview__body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 16px 16px calc(24px + var(--safe-b));
+}
+/* Text files: monospaced, as written, selectable to copy but not editable. */
+.fileview__text {
+	max-width: 960px;
+	margin: 0 auto;
+	padding: 16px 18px;
+	border-radius: 16px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	font: 400 calc(12.5px * var(--text-scale)) / 1.65 var(--f-mono);
+	font-variant-ligatures: none;
+	tab-size: 4;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.fileview__text:focus-visible {
+	outline: 3px solid var(--att-line);
+	outline-offset: 0;
+}
+.fileview__note {
+	max-width: 960px;
+	margin: 12px auto 0;
+	font-size: calc(11px * var(--text-scale));
+	color: var(--gray);
+	text-align: center;
+}
+/* Anything else: what it is, and the download. */
+.fileview__empty {
+	display: grid;
+	justify-items: center;
+	gap: 10px;
+	max-width: 360px;
+	margin: 12vh auto 0;
+	text-align: center;
+}
+.fileview__badge {
+	padding: 10px 14px;
+	border-radius: 10px;
+	font-size: 13px;
+}
+.fileview__empty-name {
+	margin: 6px 0 0;
+	font: 700 calc(16px * var(--text-scale)) / 1.35 var(--f-book);
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+.fileview__empty-text {
+	margin: 0;
+	font-size: calc(12px * var(--text-scale));
+	line-height: 1.5;
+	color: var(--gray);
 }
 
 .card__body--quote {

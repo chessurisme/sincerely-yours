@@ -16,6 +16,7 @@ import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard } from "./article.js";
 import { fileToDataURL } from "./image-compress.js";
+import * as att from "./attachments.js";
 import {
 	markdownToCardHTML,
 	setCheckboxInMarkdown,
@@ -28,6 +29,16 @@ import {
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+// The database is upgrading (db.js) but another open copy of the app on the
+// old version is holding it; nothing can load or save until that copy closes.
+window.addEventListener("sy-db-blocked", () => {
+	showSheet({
+		title: "Close your other tabs",
+		text: "Sincerely Yours is updating, and it is still open in another tab or window. Close the others, then reload this one.",
+		actions: [{ label: "Reload", style: "white", onClick: () => location.reload() }],
+	});
+});
 
 // ---------------------------------------------------------------------------
 // State
@@ -49,7 +60,7 @@ const state = {
 	textSize: "1", // "1" | "1.2" | "1.3" | "1.4" | "1.5" (multiplier on base text)
 	showDates: true, // false: no day labels, every card in one grid
 	editing: null, // note being edited, or null for a new one
-	draft: { title: "", body: "" },
+	draft: { title: "", body: "", files: [] }, // files: attachment metadata; the blobs are already in IndexedDB
 	lastQuestion: -1,
 	readerNotesHidden: false, // reader: the note pane / bar is tucked away
 };
@@ -77,6 +88,7 @@ async function loadState() {
 	state.textSize = normalizeTextSize(await db.getSetting("textSize", "1"));
 	state.showDates = await db.getSetting("showDates", true);
 	state.readerNotesHidden = await db.getSetting("readerNotesHidden", false);
+	state.draft.files = att.normalizeAttachments(await db.getSetting("draftFiles", []));
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
 	applyTheme();
@@ -121,7 +133,8 @@ const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)/g;
 
 function noteText(n) {
 	const body = n.body.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
-	const text = n.title ? `${n.title}\n\n${body}` : body;
+	let text = n.title ? `${n.title}\n\n${body}` : body;
+	if (hasAttachments(n)) text = [text, `Attached: ${n.attachments.map((a) => a.name).join(", ")}`].filter(Boolean).join("\n\n");
 	return n.article ? `${text}\n\n${articleCredit(n)}` : text;
 }
 
@@ -154,9 +167,19 @@ function noteImageFiles(n) {
 	return files;
 }
 
+function hasAttachments(n) {
+	return !!(n && n.attachments && n.attachments.length);
+}
+
+/** Only files, no text: the attachment cards are the whole card. */
+function attachmentNote(n) {
+	return hasAttachments(n) && isEmptyMarkdown(n.body) ? n.attachments : null;
+}
+
 function matches(n, q) {
 	if (!q) return true;
-	const hay = `${n.title || ""}\n${n.body}\n${n.annotation || ""}\n${dayLabel(n.dayKey)}`.toLowerCase();
+	const files = (n.attachments || []).map((a) => a.name).join("\n");
+	const hay = `${n.title || ""}\n${n.body}\n${n.annotation || ""}\n${files}\n${dayLabel(n.dayKey)}`.toLowerCase();
 	return hay.includes(q);
 }
 
@@ -165,11 +188,12 @@ function star(cls, w, h) {
 }
 
 /**
- * A note that is only images (no title, no text) shows as an image card:
- * one image fills the card, two or more make a gallery.
+ * A note whose body is only images (no text) shows as an image card: one
+ * image fills the card, two or more make a gallery. A title doesn't change
+ * that; it shows under the card like any other.
  */
 function imageNote(n) {
-	return n.title ? null : parseImageNote(n.body);
+	return hasAttachments(n) ? null : parseImageNote(n.body);
 }
 
 function imageCardClass(images) {
@@ -279,14 +303,21 @@ function articleCardEl(n) {
 
 function fillCard(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--attachments");
 	if (n.article) {
 		el.classList.add("card--article");
 		el.querySelector(".card__body").replaceChildren(articleCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, from ${n.article.source}`);
 		return;
 	}
-	const palette = images ? null : parsePaletteNote(n.body);
+	const files = attachmentNote(n);
+	if (files) {
+		el.classList.add("card--attachments");
+		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(files, "atts atts--stack"));
+		el.setAttribute("aria-label", files.map((a) => a.name).join(", "));
+		return;
+	}
+	const palette = images || hasAttachments(n) ? null : parsePaletteNote(n.body);
 	if (palette) {
 		el.classList.add("card--palette");
 		el.querySelector(".card__body").replaceChildren(paletteStrip(palette));
@@ -323,7 +354,114 @@ function fillCard(el, n) {
 	body.querySelectorAll("img").forEach((img) => {
 		img.draggable = false;
 	});
+	if (hasAttachments(n)) body.prepend(att.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
 }
+
+/** Every attachment we know of (saved notes and the draft), by id. */
+function findAttachment(id) {
+	return att.attachmentIndex([...state.notes, { attachments: state.draft.files }, { attachments: composerFiles }]).get(id);
+}
+
+async function downloadAttachment(id) {
+	const meta = findAttachment(id);
+	if (!meta) return;
+	if (await att.download(meta)) return;
+	toast(state.driveBackup ? "This file hasn't come down from Google Drive yet. Pull down to sync." : "This file isn't on this device");
+}
+
+/**
+ * Taps on attachment cards, anywhere they're shown. A FileCard opens the file
+ * viewer (download is in there); a playing video keeps its own controls.
+ * Returns true when handled.
+ */
+function attachmentClick(e) {
+	const dl = e.target.closest("[data-download]");
+	if (dl) {
+		e.preventDefault();
+		e.stopPropagation();
+		openFileView(dl.dataset.download);
+		return true;
+	}
+	return !!e.target.closest(".att--playing, .att__play, .att__track");
+}
+
+// ---- File viewer ---------------------------------------------------------------
+//
+// Opening a FileCard shows the file before anything downloads. Text files
+// (notes, data, code) read in a monospaced, read-only pane; other files show
+// what they are and offer the download.
+
+const fileview = $("#fileview");
+const fileviewBody = $("#fileview-body");
+let fileviewMeta = null;
+let fileviewReturnFocus = null;
+
+async function openFileView(id) {
+	const meta = findAttachment(id);
+	if (!meta) return;
+	fileviewMeta = meta;
+	fileviewReturnFocus = document.activeElement;
+	$("#fileview-ext").textContent = att.extensionOf(meta.name, meta.type);
+	$("#fileview-name").textContent = meta.name;
+	fileviewBody.replaceChildren();
+	fileview.hidden = false;
+	$("#fileview-close").focus({ preventScroll: true });
+	const read = await att.readText(meta).catch(() => null);
+	if (fileviewMeta !== meta) return; // closed or switched meanwhile
+	if (read) {
+		const pre = document.createElement("pre");
+		pre.className = "fileview__text";
+		pre.tabIndex = 0;
+		pre.setAttribute("aria-label", `Contents of ${meta.name}`);
+		pre.textContent = read.text;
+		fileviewBody.append(pre);
+		if (read.truncated) {
+			const note = document.createElement("p");
+			note.className = "fileview__note";
+			note.textContent = `Showing the first ${att.sizeLabel(att.TEXT_LIMIT)} of ${att.sizeLabel(meta.size)}. Download it to see the rest.`;
+			fileviewBody.append(note);
+		}
+		return;
+	}
+	const here = !!(await att.blobFor(meta.id));
+	const box = document.createElement("div");
+	box.className = "fileview__empty";
+	const badge = document.createElement("span");
+	badge.className = "att__ext fileview__badge";
+	badge.textContent = att.extensionOf(meta.name, meta.type);
+	const name = document.createElement("p");
+	name.className = "fileview__empty-name";
+	name.textContent = meta.name;
+	const info = document.createElement("p");
+	info.className = "fileview__empty-text";
+	info.textContent = here
+		? `${att.sizeLabel(meta.size)} · This file can't be shown here. Download it to open it in another app.`
+		: state.driveBackup
+			? "This file hasn't come down from Google Drive yet. Pull down on your notes to sync."
+			: "This file isn't on this device.";
+	box.append(badge, name, info);
+	fileviewBody.append(box);
+}
+
+function closeFileView() {
+	if (fileview.hidden) return;
+	fileview.hidden = true;
+	fileviewMeta = null;
+	fileviewBody.replaceChildren();
+	if (fileviewReturnFocus && fileviewReturnFocus.isConnected) fileviewReturnFocus.focus({ preventScroll: true });
+	fileviewReturnFocus = null;
+}
+
+$("#fileview-close").addEventListener("click", closeFileView);
+$("#fileview-download").addEventListener("click", () => {
+	if (fileviewMeta) downloadAttachment(fileviewMeta.id);
+});
+document.addEventListener("keydown", (e) => {
+	if (e.key === "Escape" && !fileview.hidden) {
+		e.stopImmediatePropagation();
+		closeFileView();
+	}
+});
 
 function showLinkConfirm(url) {
 	showSheet({
@@ -428,6 +566,7 @@ function renderThread({ keepScroll = false } = {}) {
 	const before = cardRects();
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
+	if (!reader.classList.contains("reader--open")) att.stopAudio();
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
 
@@ -629,6 +768,7 @@ thread.addEventListener("contextmenu", (e) => {
 	if (note) openLift(note, card);
 });
 thread.addEventListener("click", async (e) => {
+	if (attachmentClick(e)) return;
 	const checkbox = e.target.closest('.card__body input[type="checkbox"]');
 	if (checkbox) {
 		e.stopPropagation();
@@ -752,6 +892,7 @@ function confirmDeleteNote(note) {
 					await db.setSetting("deleted", state.deleted);
 					renderThread({ keepScroll: true });
 					markDirty({ now: true });
+					gcFiles();
 					toast("Note deleted");
 				},
 			},
@@ -771,6 +912,7 @@ const readerEyebrow = $("#reader-eyebrow");
 const readerTitle = $("#reader-title");
 const readerBody = $("#reader-body");
 const readerMeta = $("#reader-meta");
+const readerAtts = $("#reader-atts");
 const readerNotes = $("#reader-notes");
 const readerNotesToggle = $("#reader-notes-toggle");
 const readerNotesHint = $("#reader-notes-hint");
@@ -807,7 +949,7 @@ function wordCount(n) {
 }
 
 /** "12 min read", at an unhurried 230 words a minute. */
-const readingTime = (words) => `${Math.max(1, Math.round(words / 230))} min read`;
+const readingTime = (words) => (words ? `${Math.max(1, Math.round(words / 230))} min read` : "—");
 
 // ---- Reading progress --------------------------------------------------------
 //
@@ -971,6 +1113,8 @@ function fillReader(n) {
 	readerOld.hidden = true;
 	renderReaderContent(n.title, n.body, activityDay(n));
 	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
+	readerAtts.replaceChildren(...(n.attachments || []).map(att.attachmentEl));
+	readerAtts.hidden = !hasAttachments(n);
 	// A fetched article reads like a book (serif text, hyphenated in its own
 	// language) and is read-only: the read/edit switch goes away.
 	const article = isArticle(n);
@@ -1045,6 +1189,9 @@ function closeReader() {
 	closeViewer();
 	closeVersions();
 	readerVideo.replaceChildren();
+	readerAtts.querySelectorAll("video").forEach((v) => v.pause());
+	readerAtts.replaceChildren();
+	att.stopAudio();
 	readerNote = null;
 	if (readerEdited) {
 		readerEdited = false;
@@ -1361,6 +1508,11 @@ reader.addEventListener("click", (e) => {
 	showLinkConfirm(link.href);
 });
 readerLead.addEventListener("click", () => openViewer(readerLead));
+readerAtts.addEventListener("click", (e) => {
+	if (attachmentClick(e)) return;
+	const img = e.target.closest(".att--image img");
+	if (img && img.src) openViewer(img);
+});
 
 readerBody.addEventListener("click", async (e) => {
 	const copy = e.target.closest(".swatch__copy");
@@ -1739,6 +1891,10 @@ const editorShuffle = $("#editor-shuffle");
 const editorClose = $("#editor-close");
 const editorImage = $("#editor-image");
 const editorCheckbox = $("#editor-checkbox");
+const editorAtts = $("#editor-atts");
+const editorFile = $("#editor-file");
+const editorAttach = $("#editor-attach");
+let composerFiles = []; // attachment metadata of the note being written; blobs are already stored
 
 function autosize(el) {
 	el.style.height = "auto";
@@ -1747,14 +1903,98 @@ function autosize(el) {
 
 function refreshSave() {
 	const bodyText = trimMarkdown(editorBody.getMarkdown());
-	editorSave.disabled = isEmptyMarkdown(bodyText);
+	editorSave.disabled = isEmptyMarkdown(bodyText) && !composerFiles.length;
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
 
 function refreshCollapsedHint() {
 	const d = state.draft.body.trim() || state.draft.title.trim();
-	editorHint.textContent = d ? d.split("\n")[0].slice(0, 80) : "Start typing here...";
+	const n = state.draft.files.length;
+	editorHint.textContent = d ? d.split("\n")[0].slice(0, 80) : n ? `${n} file${n === 1 ? "" : "s"} attached` : "Start typing here...";
 }
+
+// ---- Attachments in the composer ---------------------------------------------
+//
+// Picked (or shared) files are stored in IndexedDB straight away, so a draft
+// keeps them across closing the editor and reloads; the note only points at
+// them by id. Files nothing points at any more are cleared by gcFiles().
+
+function renderComposerFiles() {
+	editorAtts.hidden = !composerFiles.length;
+	editorAtts.replaceChildren(
+		...composerFiles.map((meta) => {
+			const item = document.createElement("div");
+			item.className = "atts__item";
+			const remove = document.createElement("button");
+			remove.type = "button";
+			remove.className = "atts__remove";
+			remove.dataset.remove = meta.id;
+			remove.setAttribute("aria-label", `Remove ${meta.name}`);
+			remove.innerHTML = `<svg class="icon icon--16"><use href="#i-x" /></svg>`;
+			item.append(att.attachmentEl(meta), remove);
+			return item;
+		}),
+	);
+	refreshSave();
+}
+
+function saveDraftFiles() {
+	if (state.editing) return;
+	state.draft.files = composerFiles.slice();
+	db.setSetting("draftFiles", state.draft.files);
+}
+
+/** Store and list the files; returns how many made it. A file that can't be kept says why. */
+async function addFiles(files) {
+	let added = 0;
+	for (const file of files) {
+		try {
+			const meta = await att.describe(file);
+			await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
+			att.rememberBlob(meta.id, file);
+			composerFiles.push(meta);
+			added++;
+			renderComposerFiles();
+			saveDraftFiles();
+		} catch (e) {
+			console.error("Could not attach", file.name, e);
+			const full = e && e.name === "QuotaExceededError";
+			toast(full ? `Not enough space on this device for ${file.name}` : `Could not attach ${file.name}${e && e.message ? `: ${e.message}` : ""}`);
+		}
+	}
+	return added;
+}
+
+/** Drop stored files that no note, draft or share points at any more. */
+async function gcFiles() {
+	const keep = new Set([...att.attachmentIndex(state.notes).keys(), ...state.draft.files.map((a) => a.id), ...composerFiles.map((a) => a.id)]);
+	const shared = await db.getSetting("sharedDraft", null);
+	if (shared) shared.files.forEach((f) => keep.add(f.id));
+	for (const id of await db.fileIds()) {
+		if (keep.has(id)) continue;
+		await db.deleteFile(id);
+		att.forget(id);
+	}
+}
+
+editorAttach.addEventListener("click", () => editorFile.click());
+editorFile.addEventListener("change", async () => {
+	const files = Array.from(editorFile.files || []);
+	editorFile.value = "";
+	if (!files.length) return;
+	// Attaching saves the note straight away, with whatever title and text are already there.
+	if (await addFiles(files)) await saveNote();
+});
+editorAtts.addEventListener("click", (e) => {
+	const remove = e.target.closest("[data-remove]");
+	if (remove) {
+		composerFiles = composerFiles.filter((a) => a.id !== remove.dataset.remove);
+		renderComposerFiles();
+		saveDraftFiles();
+		return;
+	}
+	attachmentClick(e);
+});
 
 let editingWhen = new Date();
 let editorRoutePushed = false;
@@ -1770,7 +2010,8 @@ function openEditor(note = null) {
 	editorTitle.value = note ? note.title || "" : state.draft.title;
 	autosize(editorTitle);
 	const ready = editorBody.mount(note ? note.body : state.draft.body, { onChange: refreshSave });
-	refreshSave();
+	composerFiles = [...((note ? note.attachments : state.draft.files) || [])];
+	renderComposerFiles();
 	app.classList.remove("app--scrolled");
 	editor.classList.add("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "true");
@@ -1779,7 +2020,8 @@ function openEditor(note = null) {
 
 function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
 	if (!state.editing && !skipDraftSave) {
-		state.draft = { title: editorTitle.value, body: editorBody.getMarkdown() };
+		state.draft = { title: editorTitle.value, body: editorBody.getMarkdown(), files: state.draft.files };
+		saveDraftFiles();
 		refreshCollapsedHint();
 	}
 	if (!fromHistory && parseHash().path === "editor") {
@@ -1792,6 +2034,10 @@ function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
 	}
 	state.editing = null;
 	editorBody.destroy();
+	att.stopAudio();
+	composerFiles = [];
+	editorAtts.replaceChildren();
+	gcFiles(); // files added to a note and then dropped (or the edit abandoned)
 	editor.classList.remove("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "false");
 }
@@ -1805,15 +2051,20 @@ function withVersion(prev) {
 }
 
 async function saveNote() {
-	const body = trimMarkdown(editorBody.getMarkdown());
-	if (isEmptyMarkdown(body)) return;
+	let body = trimMarkdown(editorBody.getMarkdown());
+	const files = composerFiles.slice();
+	if (isEmptyMarkdown(body)) {
+		if (!files.length) return;
+		body = ""; // a note of only files
+	}
 	const title = editorTitle.value.trim();
 	const now = new Date();
 	const when = editingWhen;
+	const fileIds = (list) => (list || []).map((a) => a.id).join();
 	let note;
 	if (state.editing) {
 		const prev = state.notes.find((n) => n.id === state.editing.id) || state.editing;
-		const changed = body !== prev.body || title !== (prev.title || "");
+		const changed = body !== prev.body || title !== (prev.title || "") || fileIds(files) !== fileIds(prev.attachments);
 		const redated = when.toISOString() !== prev.createdAt;
 		note = {
 			...prev,
@@ -1838,9 +2089,12 @@ async function saveNote() {
 			dayKey: dayKey(when),
 		};
 		state.notes.unshift(note);
-		state.draft = { title: "", body: "" };
+		state.draft = { title: "", body: "", files: [] };
+		db.setSetting("draftFiles", []);
 		refreshCollapsedHint();
 	}
+	if (files.length) note.attachments = files;
+	else delete note.attachments;
 	state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 	// Now just a card link (new, or edited to a new link): fetch it afresh.
 	if (cardLink(note.body) && (!state.editing || note.body !== state.editing.body)) {
@@ -2390,6 +2644,7 @@ async function mergeRemote(remote) {
 	if (toPut.length) await db.putNotes(toPut);
 	for (const id of toDelete) await db.deleteNote(id);
 	await db.setSetting("deleted", deleted);
+	if (toPut.length || toDelete.length) await gcFiles();
 	return { changed: toPut.length + toDelete.length, remoteStale };
 }
 
@@ -2415,6 +2670,7 @@ function normalizeNotes(arr) {
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
 		...(n.linkChecked === true ? { linkChecked: true } : {}),
+		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article.url === "string" && articleKind(n.article)
 			? {
 					article: {
@@ -2476,7 +2732,7 @@ async function signInWithGoogle() {
 	if (state.googleLinked && !state.needsSignIn && isSignedIn()) return connectDrive();
 	try {
 		if (editor.classList.contains("editor--open")) {
-			if (!state.editing) state.draft = { title: editorTitle.value, body: editorBody.getMarkdown() };
+			if (!state.editing) state.draft = { title: editorTitle.value, body: editorBody.getMarkdown(), files: composerFiles.slice() };
 			await saveNote();
 		}
 		if (state.draft.title.trim() || state.draft.body.trim()) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state.draft));
@@ -2491,7 +2747,7 @@ function restoreDraft() {
 	try {
 		const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
 		sessionStorage.removeItem(DRAFT_KEY);
-		if (saved && !state.draft.title && !state.draft.body) state.draft = { title: saved.title || "", body: saved.body || "" };
+		if (saved && !state.draft.title && !state.draft.body) state.draft = { ...state.draft, title: saved.title || "", body: saved.body || "" };
 	} catch (_) {
 		/* nothing to restore */
 	}
@@ -2826,6 +3082,38 @@ async function pullRemote() {
 	return parseBackup(await drive.downloadBackup(existing.id));
 }
 
+/**
+ * Attachments back up as one Drive file each (drive.js), not inside the JSON
+ * backup: the JSON stays small enough to pull on every sync, and a file goes
+ * up or comes down once. Uploads what Drive lacks, downloads what this device
+ * lacks, and removes Drive copies no note uses any more (only once they're a
+ * day old, so a file another device uploaded moments before its notes isn't
+ * taken for a leftover). Returns how many files came down.
+ */
+async function syncFiles() {
+	const wanted = att.attachmentIndex(state.notes);
+	const remote = await drive.listAttachmentFiles();
+	const onDrive = new Map(remote.map((f) => [f.name.slice(drive.FILE_PREFIX.length), f]));
+	const here = new Set(await db.fileIds());
+	let fetched = 0;
+	for (const [id, meta] of wanted) {
+		const r = onDrive.get(id);
+		if (here.has(id) && !r) {
+			const blob = await att.blobFor(id);
+			if (blob) await drive.uploadAttachmentFile(id, blob, meta.type);
+		} else if (!here.has(id) && r) {
+			const blob = await drive.downloadAttachmentFile(r.id);
+			await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
+			fetched++;
+		}
+	}
+	const DAY = 24 * 60 * 60 * 1000;
+	for (const [id, f] of onDrive) {
+		if (!wanted.has(id) && Date.now() - Date.parse(f.createdTime) > DAY) await drive.deleteAttachmentFile(f.id).catch(() => {});
+	}
+	return fetched;
+}
+
 /** Resolves to { ok, changed }. Runs one at a time; a call that arrives
  *  mid-sync waits for it and then runs once more. */
 function sync() {
@@ -2859,7 +3147,16 @@ async function syncOnce() {
 		const remote = await pullRemote();
 		let remoteStale = true;
 		if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
-		if (changed) renderThread({ keepScroll: true });
+		// Files go up before the notes that point at them, so another device
+		// never sees a note whose file isn't on Drive for longer than a sync.
+		let fetched = 0;
+		try {
+			fetched = await syncFiles();
+		} catch (e) {
+			if (isNeedsSignIn(e)) throw e;
+			/* the notes still sync; files are tried again next time */
+		}
+		if (changed || fetched) renderThread({ keepScroll: true });
 		if (remoteStale || state.pendingBackup) {
 			const gen = dirtyGen;
 			await drive.uploadBackup(payload());
@@ -3043,6 +3340,43 @@ lockUnlock.addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Shared into the app (manifest share_target; sw.js stores what came in)
+// ---------------------------------------------------------------------------
+
+/** Save what another app shared straight away, as a new note of its own. */
+async function saveSharedNote() {
+	if (new URLSearchParams(location.search).has("shared")) history.replaceState(null, "", location.pathname + location.hash);
+	const shared = await db.getSetting("sharedDraft", null);
+	if (!shared) return;
+	const metas = [];
+	for (const f of shared.files || []) {
+		const blob = await att.blobFor(f.id);
+		if (blob) metas.push(await att.describe(new File([blob], f.name, { type: f.type }), f.id));
+	}
+	const body = trimMarkdown(shared.text || "");
+	if (metas.length || !isEmptyMarkdown(body)) {
+		const now = new Date();
+		const note = {
+			id: uid(),
+			title: shared.title || "",
+			body: isEmptyMarkdown(body) ? "" : body,
+			createdAt: now.toISOString(),
+			updatedAt: now.toISOString(),
+			dayKey: dayKey(now),
+		};
+		if (metas.length) note.attachments = metas;
+		// The note owns the files before the share lets go of them.
+		await db.putNote(note);
+		state.notes.unshift(note);
+		renderThread();
+		markDirty({ now: true });
+		resolveArticle(note.id);
+		toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
+	}
+	await db.setSetting("sharedDraft", null);
+}
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 
@@ -3057,6 +3391,7 @@ async function boot() {
 	renderProfile();
 	renderThread();
 	render();
+	saveSharedNote();
 	resolvePendingArticles();
 	rem.startClock();
 	// Coming back from Google's sign-in syncs as part of connecting; any

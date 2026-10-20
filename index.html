@@ -19,7 +19,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap"
 			rel="stylesheet"
 		/>
 	</head>
@@ -192,6 +192,9 @@
 				<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
 				<path d="m7 10 5 5 5-5" />
 			</symbol>
+			<symbol id="i-paperclip" viewBox="0 0 24 24">
+				<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" />
+			</symbol>
 			<symbol id="i-x" viewBox="0 0 24 24">
 				<path d="M18 6 6 18" />
 				<path d="m6 6 12 12" />
@@ -254,12 +257,17 @@
 				></textarea>
 				<div class="editor__box">
 					<div class="editor__body" id="editor-body"></div>
+					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>
+					<input class="sr-only" id="editor-file" type="file" multiple tabindex="-1" aria-hidden="true" />
 					<div class="editor__actions">
 						<button class="editor__action" id="editor-checkbox" type="button" aria-label="Insert checklist item">
 							<svg class="icon icon--16"><use href="#i-square-check" /></svg>
 						</button>
 						<button class="editor__action" id="editor-image" type="button" aria-label="Insert image">
 							<svg class="icon icon--16"><use href="#i-image" /></svg>
+						</button>
+						<button class="editor__action" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
+							<svg class="icon icon--16"><use href="#i-paperclip" /></svg>
 						</button>
 						<button
 							class="editor__action editor__shuffle"
@@ -870,6 +878,7 @@
 						<img class="reader__lead" id="reader-lead" alt="" draggable="false" hidden />
 						<div class="reader__video" id="reader-video" hidden></div>
 						<div class="card__body reader__body" id="reader-body"></div>
+						<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
 						<textarea class="reader__title-input" id="reader-title-input" rows="1" placeholder="Title" aria-label="Title" hidden></textarea>
 						<div class="editor__body reader__edit-body" id="reader-edit-body" hidden></div>
 					</div>
@@ -914,6 +923,23 @@
 				<button class="viewer__level" id="viewer-level" type="button" aria-label="Reset zoom">100%</button>
 				<button class="viewer__btn" id="viewer-in" type="button" aria-label="Zoom in"><svg class="icon"><use href="#i-zoom-in" /></svg></button>
 			</div>
+		</div>
+
+		<!-- ============ FILE VIEWER (an attached file, read-only) ============ -->
+		<div class="fileview" id="fileview" role="dialog" aria-modal="true" aria-labelledby="fileview-name" hidden>
+			<header class="fileview__bar">
+				<button class="iconbtn" id="fileview-close" type="button" aria-label="Close file">
+					<svg class="icon"><use href="#i-x" /></svg>
+				</button>
+				<div class="fileview__title">
+					<span class="att__ext" id="fileview-ext"></span>
+					<h2 class="fileview__name" id="fileview-name"></h2>
+				</div>
+				<button class="fileview__download" id="fileview-download" type="button">
+					<svg class="icon icon--16"><use href="#i-download" /></svg><span>Download</span>
+				</button>
+			</header>
+			<div class="fileview__body" id="fileview-body"></div>
 		</div>
 
 		<!-- ============ BOTTOM SHEET (modals) ============ -->

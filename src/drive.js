@@ -78,7 +78,50 @@ export function downloadBackup(fileId) {
 }
 
 export async function deleteBackups() {
-  const files = await listBackups();
+  const files = [...(await listBackups()), ...(await listAttachmentFiles())];
   for (const f of files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE', raw: true });
   return files.length;
+}
+
+/* ---- attachment files -------------------------------------------------------
+   Each attachment is its own file in appDataFolder, named "sy-file-<id>".
+   They never change once made (an id is never reused), so a sync only has to
+   compare names: upload what Drive lacks, download what this device lacks. */
+
+export const FILE_PREFIX = 'sy-file-';
+
+export async function listAttachmentFiles() {
+  const q = encodeURIComponent(`name contains '${FILE_PREFIX}' and trashed = false`);
+  const out = [];
+  let page = '';
+  do {
+    const res = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,createdTime)&pageSize=1000${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
+    out.push(...(res.files || []));
+    page = res.nextPageToken || '';
+  } while (page);
+  return out;
+}
+
+/** Resumable upload: one session request, then the bytes in a single PUT (any size). */
+export async function uploadAttachmentFile(id, blob, type) {
+  const meta = JSON.stringify({ name: FILE_PREFIX + id, parents: ['appDataFolder'], mimeType: type || 'application/octet-stream' });
+  const start = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type || 'application/octet-stream' },
+    body: meta,
+    raw: true,
+  });
+  const session = start.headers.get('Location');
+  if (!session) throw new Error('Google did not start the upload');
+  const res = await fetch(session, { method: 'PUT', headers: { 'Content-Type': type || 'application/octet-stream' }, body: blob });
+  if (!res.ok) throw new Error(`Google returned ${res.status} for an attachment`);
+}
+
+export async function downloadAttachmentFile(fileId) {
+  const res = await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true });
+  return res.blob();
+}
+
+export function deleteAttachmentFile(fileId) {
+  return api(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE', raw: true });
 }

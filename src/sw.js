@@ -1,16 +1,54 @@
-/* Sincerely Yours — service worker: offline shell + background reminder check. */
+/* Sincerely Yours — service worker: offline shell, files shared into the app,
+   background reminder check. */
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { clientsClaim } from 'workbox-core';
+import { db, uid } from './db.js';
 
 // The sign-in helper (/api/google-token) must always reach the network:
 // registered before Workbox, this stops every other handler for /api/
 // requests, so the browser fetches them directly and nothing is cached.
 self.addEventListener('fetch', (e) => {
   if (new URL(e.request.url).pathname.startsWith('/api/')) e.stopImmediatePropagation();
+});
+
+/* ---- share target ------------------------------------------------------------
+   The manifest's share_target posts what another app shares (files, text, a
+   link) here as multipart form data. The files go straight into IndexedDB
+   and a "sharedDraft" setting points at them; the page picks that up on load
+   (main.js saveSharedNote) and saves it as a new note.
+   Registered before Workbox so nothing else sees the POST. */
+async function receiveShare(request) {
+  try {
+    const form = await request.formData();
+    const files = form.getAll('files').filter((f) => typeof f === 'object' && f && 'size' in f);
+    const metas = [];
+    for (const f of files) {
+      const meta = { id: uid(), name: f.name || 'Shared file', type: f.type || '', size: f.size };
+      await db.putFile({ ...meta, blob: f });
+      metas.push(meta);
+    }
+    const field = (k) => (typeof form.get(k) === 'string' ? form.get(k).trim() : '');
+    const prev = await db.getSetting('sharedDraft', null);
+    await db.setSetting('sharedDraft', {
+      title: field('title') || (prev && prev.title) || '',
+      text: [prev && prev.text, field('text'), field('url')].filter(Boolean).join('\n\n'),
+      files: [...((prev && prev.files) || []), ...metas],
+    });
+  } catch (_) {
+    /* nothing usable came through; still open the app */
+  }
+  return Response.redirect('/?shared=1', 303);
+}
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.pathname === '/share-target') {
+    e.stopImmediatePropagation();
+    e.respondWith(receiveShare(e.request));
+  }
 });
 
 self.skipWaiting();
@@ -47,37 +85,18 @@ registerRoute(
 
 /* ---- reminders in the background (Chromium, installed PWA) ---------------- */
 
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open('sincerely-yours', 1);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-function getSetting(db, key) {
-  return new Promise((resolve) => {
-    try {
-      const t = db.transaction('settings', 'readonly').objectStore('settings').get(key);
-      t.onsuccess = () => resolve(t.result ? t.result.value : undefined);
-      t.onerror = () => resolve(undefined);
-    } catch (_) { resolve(undefined); }
-  });
-}
-function setSetting(db, key, value) {
-  return new Promise((resolve) => {
-    try { const t = db.transaction('settings', 'readwrite'); t.objectStore('settings').put({ key, value }); t.oncomplete = () => resolve(); t.onerror = () => resolve(); }
-    catch (_) { resolve(); }
-  });
-}
+// Settings come through db.js, the same IndexedDB wrapper the page uses, so
+// both always open the database at the same version.
+const getSetting = (key) => db.getSetting(key).catch(() => undefined);
+const setSetting = (key, value) => db.setSetting(key, value).catch(() => {});
 function label(hour) {
   if (hour < 5) return 'Early morning'; if (hour < 12) return 'Morning'; if (hour < 18) return 'Afternoon'; if (hour < 21) return 'Evening'; return 'Late Evening';
 }
 
 async function checkReminders() {
-  const db = await openDB();
-  const r = await getSetting(db, 'reminders');
+  const r = await getSetting('reminders');
   if (!r || !r.enabled || !r.times) return;
-  const log = (await getSetting(db, 'reminderLog')) || {};
+  const log = (await getSetting('reminderLog')) || {};
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const mins = now.getHours() * 60 + now.getMinutes();
@@ -96,7 +115,7 @@ async function checkReminders() {
   }
   if (changed) {
     Object.keys(log).forEach((k) => { if (!k.endsWith(day)) delete log[k]; });
-    await setSetting(db, 'reminderLog', log);
+    await setSetting('reminderLog', log);
   }
 }
 

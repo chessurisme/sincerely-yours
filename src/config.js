@@ -13,4 +13,4 @@ export const BACKUP_FILE_NAME = 'sincerely-yours-backup.json';
 export const EXPORT_SIGNATURE = 'sincerely-yours';
 export const EXPORT_VERSION = 1;
 export const DB_NAME = 'sincerely-yours';
-export const DB_VERSION = 1;
+export const DB_VERSION = 3; // 2-3: attachment files store
