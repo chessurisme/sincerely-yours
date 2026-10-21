@@ -917,6 +917,7 @@ const readerNotes = $("#reader-notes");
 const readerNotesToggle = $("#reader-notes-toggle");
 const readerNotesHint = $("#reader-notes-hint");
 const readerAnnotation = $("#reader-annotation");
+const annotationEditor = createBodyEditor(readerAnnotation);
 const readerSaved = $("#reader-saved");
 const readerTitleInput = $("#reader-title-input");
 const readerEditBody = $("#reader-edit-body");
@@ -987,7 +988,7 @@ window.addEventListener("resize", scheduleReaderProgress);
 new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));
 
 function setNotesHint() {
-	const first = readerAnnotation.value.trim().split("\n")[0];
+	const first = annotationEditor.getText().split("\n").find((l) => l.trim())?.trim() || "";
 	readerNotesHint.textContent = first || "Add note";
 	readerNotesHint.classList.toggle("reader__notes-hint--filled", !!first);
 }
@@ -995,7 +996,7 @@ function setNotesHint() {
 function setNotesOpen(open) {
 	readerNotes.classList.toggle("reader__notes--open", open);
 	readerNotesToggle.setAttribute("aria-expanded", String(open));
-	if (open) readerAnnotation.focus({ preventScroll: true });
+	if (open) annotationEditor.focus();
 }
 
 function renderReaderContent(title, body, day) {
@@ -1165,7 +1166,7 @@ function openReader(id) {
 	applyNotesHidden();
 	setModeButtons("read");
 	fillReader(n);
-	readerAnnotation.value = n.annotation || "";
+	annotationEditor.mount(n.annotation || "", { onChange: onAnnotationInput, placeholder: "Add note", label: "Your note on this card" });
 	readerSaved.textContent = "";
 	setNotesHint();
 	setNotesOpen(false);
@@ -1200,6 +1201,7 @@ function closeReader() {
 	reader.classList.remove("reader--open");
 	reader.setAttribute("aria-hidden", "true");
 	setNotesOpen(false);
+	annotationEditor.destroy();
 	if (readerReturnFocus && readerReturnFocus.isConnected) readerReturnFocus.focus({ preventScroll: true });
 	readerReturnFocus = null;
 }
@@ -1460,7 +1462,7 @@ async function saveAnnotation() {
 	clearTimeout(annotationTimer);
 	annotationTimer = 0;
 	if (!readerNote) return;
-	const annotation = readerAnnotation.value.replace(/\s+$/, "");
+	const annotation = trimMarkdown(annotationEditor.getMarkdown());
 	// Build on the stored copy: a sync may have changed the card since it opened.
 	const base = state.notes.find((n) => n.id === readerNote.id) || readerNote;
 	if (annotation === (base.annotation || "")) return;
@@ -1479,13 +1481,16 @@ function flushAnnotation() {
 	if (annotationTimer) saveAnnotation();
 }
 
-readerAnnotation.addEventListener("input", () => {
+function onAnnotationInput() {
 	setNotesHint();
 	readerSaved.textContent = "";
 	clearTimeout(annotationTimer);
 	annotationTimer = setTimeout(saveAnnotation, 600);
+}
+// Leaving the note (not just moving to one of its menus) saves it right away.
+readerAnnotation.addEventListener("focusout", (e) => {
+	if (!readerAnnotation.contains(e.relatedTarget)) flushAnnotation();
 });
-readerAnnotation.addEventListener("blur", flushAnnotation);
 window.addEventListener("pagehide", flushAnnotation);
 readerNotesToggle.addEventListener("click", () => setNotesOpen(!readerNotes.classList.contains("reader__notes--open")));
 
@@ -1623,12 +1628,12 @@ mark { background: #ffe1cc; }
 .notes, .meta { margin-top: 20pt; padding-top: 10pt; border-top: 1px solid #d9e3e1; }
 .meta { font: 9pt/1.5 system-ui, sans-serif; color: #5f6d69; }
 h2 { font: 600 8pt/1.4 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #5f6d69; margin: 0 0 6pt; }
-.notes p { white-space: pre-wrap; margin: 0; }
+.notes p { margin: 0 0 6pt; }
 </style></head><body>
 <p class="eyebrow">${escapeHTML(dayLabel(n.dayKey))}</p>
 ${n.title ? `<h1>${escapeHTML(n.title)}</h1>` : ""}
 <main>${body}</main>
-${a ? `<section class="notes"><h2>Notes</h2><p>${escapeHTML(a)}</p></section>` : ""}
+${a ? `<section class="notes"><h2>Notes</h2>${markdownToCardHTML(a)}</section>` : ""}
 <section class="meta"><h2>Metadata</h2>Date Added: ${escapeHTML(fullDate(n.createdAt))}<br>Last Edited: ${escapeHTML(fullDate(n.updatedAt || n.createdAt))}${n.article ? `<br>${escapeHTML(articleCredit(n))}` : ""}</section>
 </body></html>`;
 	frame.addEventListener("load", () => {
