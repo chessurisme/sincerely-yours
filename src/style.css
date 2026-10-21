@@ -34,7 +34,7 @@
 	--r-pill: 50px;
 
 	/* type */
-	--f-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+	--f-serif: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif;
 	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
 	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
