@@ -3488,7 +3488,43 @@ h2 {
 	top: calc(12px + var(--safe-t));
 	right: 12px;
 }
+.viewer__count {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	left: 12px;
+	height: 40px;
+	padding: 0 14px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+.viewer__count[hidden],
+.viewer__nav[hidden] {
+	display: none;
+}
+/* Carousel arrows, on the left and right edges. */
+.viewer__nav {
+	position: absolute;
+	top: 50%;
+	translate: 0 -50%;
+}
+.viewer__nav--prev {
+	left: 12px;
+}
+.viewer__nav--next {
+	right: 12px;
+}
+.viewer__nav:disabled {
+	opacity: 0;
+	pointer-events: none;
+}
 .viewer__close,
+.viewer__nav,
 .viewer__btn,
 .viewer__level {
 	height: 40px;
@@ -3503,6 +3539,7 @@ h2 {
 		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .viewer__close:active,
+.viewer__nav:active,
 .viewer__btn:active,
 .viewer__level:active {
 	transform: scale(0.97);
@@ -3527,6 +3564,7 @@ h2 {
 }
 @media (hover: hover) and (pointer: fine) {
 	.viewer__close:hover,
+	.viewer__nav:hover,
 	.viewer__btn:hover:not(:disabled),
 	.viewer__level:hover {
 		background: rgba(255, 255, 255, 0.2);

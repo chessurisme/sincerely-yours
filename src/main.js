@@ -1697,6 +1697,8 @@ reader.addEventListener("click", async (e) => {
 // The full image, fitted to the screen. Pinch, the wheel / trackpad, double-tap
 // and the +/- buttons zoom (1x–6x) around the point under the finger or cursor;
 // drag pans once zoomed. Transform is translate + scale from the top-left corner.
+// When the card has more than one image, the viewer is a carousel: swipe (at
+// 100%), the side arrows or the arrow keys step through them in reading order.
 
 const viewer = $("#viewer");
 const viewerStage = $("#viewer-stage");
@@ -1710,6 +1712,8 @@ let pinch = null;
 let pan = null;
 let lastTap = 0;
 let viewerReturnFocus = null;
+let viewerSet = [];
+let viewerIndex = 0;
 
 function applyView(animate = false) {
 	viewer.classList.toggle("viewer--animate", animate);
@@ -1756,17 +1760,60 @@ function stageCenter() {
 	return [r.left + r.width / 2, r.top + r.height / 2];
 }
 
-function openViewer(img) {
-	viewerReturnFocus = document.activeElement;
+/** Every image in the open card that the viewer can show, in reading order. */
+function readerImages() {
+	return [
+		...(readerLead.hidden ? [] : [readerLead]),
+		...$$("img", readerBody).filter((img) => !img.closest("a[href]")),
+		...$$(".att--image img", readerAtts),
+	].filter((img) => img.getAttribute("src"));
+}
+
+/** Show image `i` of the set at 100%; `dir` (-1 / 1) slides it in from that side. */
+function showViewerImage(i, dir = 0) {
+	viewerIndex = i;
+	const img = viewerSet[i];
 	viewerImg.src = img.src;
 	viewerImg.alt = img.alt || "";
 	view.scale = 1;
 	view.x = 0;
 	view.y = 0;
+	applyView();
+	const many = viewerSet.length > 1;
+	const count = $("#viewer-count");
+	count.hidden = !many;
+	count.textContent = `${i + 1} / ${viewerSet.length}`;
+	$("#viewer-prev").hidden = $("#viewer-next").hidden = !many;
+	$("#viewer-prev").disabled = i === 0;
+	$("#viewer-next").disabled = i === viewerSet.length - 1;
+	if (dir && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		viewerImg.animate([{ translate: `${dir * 48}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }], {
+			duration: 220,
+			easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+		});
+	}
+}
+
+/** Step to the previous (-1) or next (1) image; false at either end. */
+function stepViewer(dir) {
+	const i = viewerIndex + dir;
+	if (i < 0 || i >= viewerSet.length) return false;
+	showViewerImage(i, dir);
+	return true;
+}
+
+function openViewer(img) {
+	viewerReturnFocus = document.activeElement;
+	viewerSet = readerImages();
+	let i = viewerSet.indexOf(img);
+	if (i < 0) {
+		viewerSet = [img];
+		i = 0;
+	}
 	pointers.clear();
 	pinch = pan = null;
 	viewer.hidden = false;
-	applyView();
+	showViewerImage(i);
 	$("#viewer-close").focus({ preventScroll: true });
 }
 
@@ -1774,6 +1821,7 @@ function closeViewer() {
 	if (viewer.hidden) return;
 	viewer.hidden = true;
 	viewerImg.removeAttribute("src");
+	viewerSet = [];
 	if (viewerReturnFocus && viewerReturnFocus.isConnected) viewerReturnFocus.focus({ preventScroll: true });
 	viewerReturnFocus = null;
 }
@@ -1783,6 +1831,13 @@ $("#viewer-in").addEventListener("click", () => zoomAt(view.scale * 1.5, ...stag
 $("#viewer-out").addEventListener("click", () => zoomAt(view.scale / 1.5, ...stageCenter(), true));
 viewerLevel.addEventListener("click", () => zoomAt(1, ...stageCenter(), true));
 viewerImg.addEventListener("load", () => applyView());
+$("#viewer-prev").addEventListener("click", () => stepViewer(-1));
+$("#viewer-next").addEventListener("click", () => stepViewer(1));
+document.addEventListener("keydown", (e) => {
+	if (viewer.hidden || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+	e.preventDefault();
+	stepViewer(e.key === "ArrowLeft" ? -1 : 1);
+});
 
 viewerStage.addEventListener(
 	"wheel",
@@ -1803,7 +1858,7 @@ viewerStage.addEventListener("pointerdown", (e) => {
 		pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale: view.scale };
 		pan = null;
 	} else if (pointers.size === 1) {
-		pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+		pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, t: Date.now() };
 	}
 });
 viewerStage.addEventListener("pointermove", (e) => {
@@ -1816,8 +1871,17 @@ viewerStage.addEventListener("pointermove", (e) => {
 	} else if (pan) {
 		const dx = e.clientX - pan.x;
 		const dy = e.clientY - pan.y;
-		if (Math.hypot(dx, dy) > 4) pan.moved = true;
-		if (view.scale > 1.001 && pan.moved) {
+		if (Math.hypot(dx, dy) > 4 && !pan.moved) {
+			pan.moved = true;
+			// At 100%, a sideways drag is a swipe to the next / previous image.
+			pan.swipe = view.scale <= 1.001 && viewerSet.length > 1 && Math.abs(dx) > Math.abs(dy);
+		}
+		if (pan.swipe) {
+			// The image follows the finger; past either end it drags with resistance.
+			const blocked = dx > 0 ? viewerIndex === 0 : viewerIndex === viewerSet.length - 1;
+			view.x = blocked ? dx / 3 : dx;
+			applyView();
+		} else if (view.scale > 1.001 && pan.moved) {
 			viewer.classList.add("viewer--dragging");
 			view.x = pan.vx + dx;
 			view.y = pan.vy + dy;
@@ -1831,6 +1895,17 @@ function endPointer(e) {
 	pointers.delete(e.pointerId);
 	viewer.classList.remove("viewer--dragging");
 	if (pointers.size < 2) pinch = null;
+	if (pan && pan.swipe && pointers.size === 0) {
+		const dx = e.clientX - pan.x;
+		// A long drag, or a short quick flick, turns the page.
+		const far = Math.abs(dx) > viewerStage.clientWidth * 0.2 || (Math.abs(dx) > 40 && Date.now() - pan.t < 300);
+		if (!(e.type === "pointerup" && far && stepViewer(dx < 0 ? 1 : -1))) {
+			view.x = 0;
+			applyView(true);
+		}
+		pan = null;
+		return;
+	}
 	if (e.type === "pointerup" && pan && !pan.moved && pointers.size === 0) {
 		const now = Date.now();
 		if (now - lastTap < 300) {
