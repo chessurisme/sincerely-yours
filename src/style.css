@@ -39,12 +39,56 @@
 	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
 	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
+
+	/* Type and spacing scale, after LiftKit (chainlift.io/liftkit): every size
+	   is the base times a power of the golden ratio, so headings, text and the
+	   space between them all share one rhythm. Whole, half, quarter and eighth
+	   steps of φ. */
+	--lk-wholestep: 1.618;
+	--lk-halfstep: 1.272;
+	--lk-quarterstep: 1.128;
+	--lk-eighthstep: 1.062;
+
+	/* Font sizes. The body is 14px; the rest step up or down from it. All of
+	   them follow Display > Text Size. */
+	--fs-body: calc(14px * var(--text-scale));
+	--fs-display: calc(var(--fs-body) * var(--lk-wholestep) * var(--lk-wholestep)); /* 36.7 */
+	--fs-title1: calc(var(--fs-body) * var(--lk-wholestep) * var(--lk-halfstep)); /* 28.8 */
+	--fs-title2: calc(var(--fs-body) * var(--lk-wholestep)); /* 22.7 */
+	--fs-title3: calc(var(--fs-body) * var(--lk-halfstep)); /* 17.8 */
+	--fs-heading: calc(var(--fs-body) * var(--lk-quarterstep)); /* 15.8 */
+	--fs-subheading: calc(var(--fs-body) / var(--lk-quarterstep)); /* 12.4 */
+	--fs-callout: calc(var(--fs-body) / var(--lk-eighthstep)); /* 13.2 */
+	--fs-label: calc(var(--fs-body) / var(--lk-quarterstep) / var(--lk-eighthstep)); /* 11.7 */
+	--fs-caption: calc(var(--fs-body) / var(--lk-halfstep)); /* 11 */
+
+	/* Line heights (unitless): open for reading, tighter as type gets larger. */
+	--lh-display: var(--lk-quarterstep);
+	--lh-title: var(--lk-halfstep);
+	--lh-body: var(--lk-wholestep);
+	--lh-ui: var(--lk-halfstep); /* one-line labels, captions, buttons */
+
+	/* Tracking: large type is pulled in, small caps are opened up. */
+	--ls-display: -0.022em;
+	--ls-title: -0.02em;
+	--ls-heading: -0.014em;
+	--ls-body: -0.011em;
+	--ls-caps: 0.1em;
+
+	/* Spacing: md is 16px; each step is φ larger or smaller. */
+	--sp-md: 16px;
+	--sp-sm: calc(var(--sp-md) / var(--lk-wholestep)); /* 9.9 */
+	--sp-xs: calc(var(--sp-sm) / var(--lk-wholestep)); /* 6.1 */
+	--sp-2xs: calc(var(--sp-xs) / var(--lk-wholestep)); /* 3.8 */
+	--sp-lg: calc(var(--sp-md) * var(--lk-wholestep)); /* 25.9 */
+	--sp-xl: calc(var(--sp-lg) * var(--lk-wholestep)); /* 41.9 */
+
 	/* Readable measure for the note editor's text: ~72 characters per
 	   line, the optimum of the 50–75 range. Average body-text glyphs run about
-	   0.5em wide, so that is ~42em of the 12px body font; `ch` would overshoot,
+	   0.5em wide, so that is ~42em of the body font; `ch` would overshoot,
 	   since it is the width of a wider "0". */
-	--note-measure: calc(42 * 12px * var(--text-scale));
-	--note-leading: 1.618; /* golden ratio */
+	--note-measure: calc(42 * var(--fs-body));
+	--note-leading: var(--lh-body); /* golden ratio */
 
 	/* layout */
 	--col: 480px;
@@ -130,8 +174,11 @@ body {
 	min-height: 100%;
 	background: var(--cream);
 	color: var(--ink);
-	font: 400 calc(12px * var(--text-scale))/1.6 var(--f-sans);
+	font: 400 var(--fs-body) / var(--lh-body) var(--f-sans);
+	letter-spacing: var(--ls-body);
 	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
 	overscroll-behavior-y: none;
 	-webkit-user-select: none;
 	user-select: none;
@@ -296,7 +343,8 @@ h2 {
 	background: var(--sand);
 	border: 0;
 	border-radius: var(--r-card);
-	font: italic 300 calc(18px * var(--text-scale))/1 var(--f-serif);
+	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
+	letter-spacing: -0.01em;
 	color: var(--black);
 	-webkit-appearance: none;
 	appearance: none;
@@ -405,7 +453,7 @@ h2 {
 }
 
 .day {
-	margin-top: 20px;
+	margin-top: var(--sp-lg);
 }
 .day:first-child {
 	margin-top: 0;
@@ -414,8 +462,11 @@ h2 {
 .day__head {
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	margin-bottom: 10px;
+	gap: var(--sp-sm);
+	margin-bottom: var(--sp-sm);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
 	color: var(--gray);
 }
 .day__line {
@@ -443,12 +494,13 @@ h2 {
 }
 .tile__title {
 	margin: 0;
-	padding: 6px 4px 0;
+	padding: var(--sp-xs) var(--sp-2xs) 0;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	font-size: calc(12px * var(--text-scale));
-	line-height: 1.4;
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
 	color: var(--gray);
 	cursor: pointer;
 	text-align: center;
@@ -485,7 +537,7 @@ h2 {
 	background: var(--white);
 	border: 2px solid transparent; /* reserved so the long-press border doesn't shift text */
 	border-radius: var(--r-card);
-	padding: 10px;
+	padding: var(--sp-md);
 	-webkit-user-select: none;
 	user-select: none;
 	-webkit-touch-callout: none;
@@ -517,10 +569,10 @@ h2 {
 }
 
 .card__title {
-	margin: 0 0 8px;
-	font: 600 calc(10px * var(--text-scale))/1.4 var(--f-sans); /* Figma: 8px — nudged for legibility */
+	margin: 0 0 var(--sp-xs);
+	font: 600 var(--fs-label) / var(--lh-ui) var(--f-sans); /* Figma: 8px — nudged for legibility */
 	color: var(--teal);
-	letter-spacing: 0.01em;
+	letter-spacing: -0.004em;
 }
 .card__body {
 	margin: 0;
@@ -529,14 +581,15 @@ h2 {
 	overflow-wrap: anywhere;
 }
 .card__body p {
-	margin: 0 0 6px;
+	margin: 0 0 var(--sp-xs);
+	text-wrap: pretty;
 }
 .card__body p:last-child {
 	margin-bottom: 0;
 }
 .card__body ul,
 .card__body ol {
-	margin: 0 0 6px;
+	margin: 0 0 var(--sp-xs);
 	padding-left: 20px;
 }
 .card__body ul {
@@ -570,6 +623,37 @@ h2 {
 	width: 1em;
 	height: 1em;
 	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
+}
+.card__body :is(h1, h2, h3, h4, h5, h6) {
+	margin: var(--sp-sm) 0 var(--sp-2xs);
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+}
+.card__body > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+.card__body h1 {
+	font-size: var(--fs-title3);
+}
+.card__body h2 {
+	font-size: var(--fs-heading);
+}
+.card__body :is(h3, h4, h5, h6) {
+	font-size: var(--fs-body);
+}
+.card__body blockquote,
+.reader__body blockquote {
+	margin: 0 0 var(--sp-xs);
+	padding-left: var(--sp-sm);
+	border-left: 3px solid var(--line);
+	font-family: var(--f-serif);
+	font-style: italic;
+	letter-spacing: 0;
+	color: var(--gray);
 }
 .card__body img {
 	display: block;
@@ -686,19 +770,21 @@ h2 {
 }
 
 .card__article-panel {
-	padding: 14px 14px 16px;
+	padding: var(--sp-md);
 	background: var(--cream-light);
 }
 .card__article-title {
-	margin: 0 0 6px;
-	font: 600 calc(15px * var(--text-scale)) / 1.3 var(--f-serif);
+	margin: 0 0 var(--sp-xs);
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
 	color: var(--black);
+	text-wrap: balance;
 	overflow-wrap: anywhere;
 }
 .card__article-source {
 	margin: 0;
-	font-size: calc(10px * var(--text-scale));
-	letter-spacing: 0.06em;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 	color: var(--orange-ink);
 }
@@ -708,9 +794,9 @@ h2 {
 .tile[data-fetching] .card::before {
 	content: "Loading from " attr(data-fetching) "…";
 	display: block;
-	margin-bottom: 6px;
-	font-size: calc(10px * var(--text-scale));
-	letter-spacing: 0.06em;
+	margin-bottom: var(--sp-xs);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 	color: var(--orange-ink);
 }
@@ -762,7 +848,7 @@ h2 {
 	inset: 0;
 	display: grid;
 	place-items: center;
-	font: 700 calc(14px * var(--text-scale)) / 1 var(--f-sans);
+	font: 700 var(--fs-heading) / 1 var(--f-sans);
 	color: #fff;
 	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
@@ -900,7 +986,7 @@ h2 {
 .att__time {
 	flex: none;
 	min-width: 30px;
-	font: 500 calc(10px * var(--text-scale)) / 1 var(--f-sans);
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
 	font-variant-numeric: tabular-nums;
 	color: var(--gray);
 	text-align: right;
@@ -936,7 +1022,7 @@ h2 {
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	font: 700 calc(13px * var(--text-scale)) / 1.3 var(--f-book);
+	font: 700 var(--fs-callout) / var(--lh-ui) var(--f-book);
 	color: var(--att-ink);
 }
 
@@ -1075,7 +1161,7 @@ h2 {
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	font: 700 calc(14px * var(--text-scale)) / 1.3 var(--f-book);
+	font: 700 var(--fs-body) / var(--lh-ui) var(--f-book);
 	color: var(--ink);
 }
 .fileview__download {
@@ -1089,7 +1175,7 @@ h2 {
 	border-radius: var(--r-pill);
 	background: var(--teal-fill);
 	color: #fff;
-	font: 600 calc(12px * var(--text-scale)) / 1 var(--f-sans);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
 	cursor: pointer;
 }
 .fileview__download:active {
@@ -1109,7 +1195,8 @@ h2 {
 	border-radius: 16px;
 	background: var(--att-bg);
 	color: var(--att-ink);
-	font: 400 calc(12.5px * var(--text-scale)) / 1.65 var(--f-mono);
+	font: 400 var(--fs-callout) / 1.65 var(--f-mono);
+	letter-spacing: 0;
 	font-variant-ligatures: none;
 	tab-size: 4;
 	white-space: pre-wrap;
@@ -1123,8 +1210,8 @@ h2 {
 }
 .fileview__note {
 	max-width: 960px;
-	margin: 12px auto 0;
-	font-size: calc(11px * var(--text-scale));
+	margin: var(--sp-sm) auto 0;
+	font-size: var(--fs-caption);
 	color: var(--gray);
 	text-align: center;
 }
@@ -1143,15 +1230,15 @@ h2 {
 	font-size: 13px;
 }
 .fileview__empty-name {
-	margin: 6px 0 0;
-	font: 700 calc(16px * var(--text-scale)) / 1.35 var(--f-book);
+	margin: var(--sp-xs) 0 0;
+	font: 700 var(--fs-heading) / var(--lh-title) var(--f-book);
 	color: var(--ink);
 	overflow-wrap: anywhere;
 }
 .fileview__empty-text {
 	margin: 0;
-	font-size: calc(12px * var(--text-scale));
-	line-height: 1.5;
+	font-size: var(--fs-callout);
+	line-height: var(--lh-body);
 	color: var(--gray);
 }
 
@@ -1159,17 +1246,19 @@ h2 {
 	display: grid;
 	justify-items: center;
 	text-align: center;
-	gap: 6px;
-	padding: 8px 6px;
+	gap: var(--sp-xs);
+	padding: var(--sp-xs) var(--sp-xs);
 }
 .card__quote-text {
 	margin: 0;
-	font: italic 400 calc(18px * var(--text-scale))/1.4 var(--f-serif);
+	font: italic 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: -0.01em;
+	text-wrap: balance;
 	color: var(--ink);
 }
 .card__quote-author {
 	margin: 0;
-	font: italic 400 calc(12px * var(--text-scale))/1.3 var(--f-serif);
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-serif);
 	color: var(--orange-ink);
 }
 
@@ -1179,7 +1268,8 @@ h2 {
 	justify-items: center;
 	text-align: center;
 	color: var(--ink);
-	font: italic 300 calc(12px * var(--text-scale))/1.3 var(--f-serif);
+	font: italic 300 var(--fs-body) / var(--lh-ui) var(--f-serif);
+	letter-spacing: 0;
 }
 .empty__star {
 	width: 103px;
@@ -1188,11 +1278,11 @@ h2 {
 .empty__logo {
 	width: 177px;
 	height: auto;
-	margin: 16px 0 12px;
+	margin: var(--sp-md) 0 var(--sp-sm);
 }
 .end-mark {
-	padding: 44px 0 8px;
-	gap: 6px;
+	padding: var(--sp-xl) 0 var(--sp-xs);
+	gap: var(--sp-xs);
 }
 .end-mark__star {
 	width: 79px;
@@ -1288,7 +1378,7 @@ h2 {
 	padding: 0 15px 18px 15px;
 	text-align: left;
 	color: var(--ink);
-	line-height: 1.25;
+	line-height: var(--lh-ui);
 	translate: 0 -16px;
 	transition: opacity 0.2s ease;
 }
@@ -1358,25 +1448,26 @@ h2 {
 .editor__title {
 	display: block;
 	width: 100%;
-	margin: 12px auto 0;
-	padding: 4px 10px;
+	margin: var(--sp-sm) auto 0;
+	padding: var(--sp-2xs) 10px;
 	border: 0;
 	background: transparent;
 	resize: none;
+	font: 500 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
 	color: var(--teal);
-	line-height: 1.5;
 	overflow: hidden;
 }
 .editor__title::placeholder {
 	color: var(--teal);
-	opacity: 1;
+	opacity: 0.55;
 }
 
 .editor__box {
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	margin-top: 8px;
+	margin-top: var(--sp-xs);
 	display: flex;
 	flex-direction: column;
 	background: var(--cream-light);
@@ -1397,7 +1488,7 @@ h2 {
 /* Body editor (ProseMirror, see body-editor.js) — set in the app's palette
    and type scale. */
 .editor__body .pm-editor {
-	--editor-font-size: calc(12px * var(--text-scale));
+	--editor-font-size: var(--fs-body);
 	height: 100%;
 	font-family: var(--f-sans);
 	font-size: var(--editor-font-size);
@@ -1421,44 +1512,50 @@ h2 {
 	user-select: text;
 }
 .pm-editor .ProseMirror > * + * {
-	margin-top: 0.5em;
+	margin-top: 0.618em;
 }
 .pm-editor .ProseMirror p {
 	margin: 0;
 }
 .pm-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
-	margin: 0.9em 0 0.3em;
+	margin: 1.272em 0 0.382em;
 	font-family: var(--f-serif);
 	font-weight: 600;
-	line-height: 1.3;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
 	color: var(--black);
 }
 .pm-editor .ProseMirror > :is(h1, h2, h3, h4, h5, h6):first-child {
 	margin-top: 0;
 }
 .pm-editor .ProseMirror h1 {
-	font-size: 2em;
+	font-size: 2.058em; /* title1: φ × half step */
+	letter-spacing: var(--ls-title);
 }
 .pm-editor .ProseMirror h2 {
-	font-size: 1.6em;
+	font-size: 1.618em; /* title2: φ */
+	letter-spacing: var(--ls-title);
 }
 .pm-editor .ProseMirror h3 {
-	font-size: 1.35em;
+	font-size: 1.272em; /* title3: half step */
 }
 .pm-editor .ProseMirror h4 {
-	font-size: 1.15em;
+	font-size: 1.128em; /* heading: quarter step */
 }
 .pm-editor .ProseMirror h5 {
 	font-size: 1em;
 }
 .pm-editor .ProseMirror h6 {
-	font-size: 0.9em;
+	font-size: 0.887em; /* subheading */
 	color: var(--gray);
 }
 .pm-editor .ProseMirror blockquote {
-	margin: 0.5em 0;
-	padding: 0 0 0 12px;
+	margin: 0.618em 0;
+	padding: 0 0 0 var(--sp-sm);
 	border-left: 3px solid var(--line);
+	font-family: var(--f-serif);
+	font-style: italic;
+	letter-spacing: 0;
 	color: var(--gray);
 }
 .pm-editor .ProseMirror :is(ul, ol) {
@@ -1663,7 +1760,7 @@ h2 {
 .pm-slash__group {
 	padding: 6px 8px 2px;
 	color: var(--gray);
-	font-size: 10px;
+	font-size: 11px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 }
@@ -1753,7 +1850,7 @@ h2 {
 	width: 100%;
 	display: flex;
 	flex-direction: column;
-	padding: calc(18px + var(--safe-t)) 19px calc(24px + var(--safe-b));
+	padding: calc(var(--sp-md) + var(--safe-t)) var(--sp-md) calc(var(--sp-lg) + var(--safe-b));
 	background: var(--cream);
 	overflow-y: auto;
 	translate: 100% 0;
@@ -1807,7 +1904,7 @@ h2 {
 	width: 100%;
 	display: flex;
 	flex-direction: column;
-	padding: calc(18px + var(--safe-t)) 19px calc(24px + var(--safe-b));
+	padding: calc(var(--sp-md) + var(--safe-t)) var(--sp-md) calc(var(--sp-lg) + var(--safe-b));
 	background: var(--cream);
 }
 .lock-wall__art {
@@ -1828,42 +1925,48 @@ h2 {
 }
 
 .page__title {
-	margin: 12px 0 18px;
-	font: 400 calc(30px * var(--text-scale))/1.2 var(--f-serif);
+	margin: var(--sp-md) 0 var(--sp-md);
+	padding: 0 var(--sp-2xs);
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
 	color: var(--black);
+	text-wrap: balance;
 }
 .page__title--question {
-	line-height: 1.25;
+	line-height: var(--lh-title);
 }
 
 .page__text {
-	padding: 0 6px;
+	padding: 0 var(--sp-2xs);
 	color: var(--ink);
+	text-wrap: pretty;
 }
 .page__text + .page__text {
-	margin-top: 12px;
+	margin-top: var(--sp-sm);
 }
 .about__text p + p {
-	margin-top: 14px;
+	margin-top: var(--sp-sm);
 }
 .about__text h2 {
-	margin: 28px 0 6px;
-	font: 700 calc(20px * var(--text-scale))/1.3 var(--f-serif);
+	margin: var(--sp-lg) 0 var(--sp-xs);
+	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
 	color: var(--black);
+	text-wrap: balance;
 }
 .about__text h2:first-child {
 	margin-top: 0;
 }
 .about__text ul {
-	margin: 0 0 14px;
+	margin: 0 0 var(--sp-sm);
 	padding-left: 20px;
 	list-style: disc;
 }
 .about__text p + ul {
-	margin-top: 14px;
+	margin-top: var(--sp-sm);
 }
 .about__text li {
-	margin: 0 0 6px;
+	margin: 0 0 var(--sp-xs);
 }
 .about__text li:last-child {
 	margin-bottom: 0;
@@ -1873,35 +1976,39 @@ h2 {
 }
 .about__logo {
 	display: block;
-	margin: 8px 0 20px;
+	margin: var(--sp-xs) 0 var(--sp-lg);
 }
 
 .page__note {
-	margin: 14px 0 8px;
-	padding: 10px 12px;
+	margin: var(--sp-md) 0 var(--sp-xs);
+	padding: var(--sp-sm) var(--sp-md);
 	border-radius: var(--r-card);
 	background: var(--sand);
+	font-size: var(--fs-callout);
 	color: var(--ink);
+	text-wrap: pretty;
 }
 
 .page__foot {
 	margin-top: auto;
-	padding-top: 24px;
+	padding-top: var(--sp-lg);
 }
 .stack {
 	display: grid;
-	gap: 6px;
-	margin-top: 24px;
+	gap: var(--sp-xs);
+	margin-top: var(--sp-lg);
 }
 
 /* rows */
 .rows-group__title {
-	margin: 28px 0 4px;
-	font: 700 calc(20px * var(--text-scale))/1.3 var(--f-serif);
+	margin: var(--sp-xl) 0 var(--sp-xs);
+	padding: 0 var(--sp-2xs);
+	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
 	color: var(--black);
 }
 .rows-group__title:first-of-type {
-	margin-top: 16px;
+	margin-top: var(--sp-sm);
 }
 .rows--top-line {
 	border-top: 1px solid var(--line);
@@ -1909,10 +2016,10 @@ h2 {
 .row {
 	display: flex;
 	align-items: center;
-	gap: 27px;
+	gap: var(--sp-lg);
 	width: 100%;
-	min-height: 48px;
-	padding: 0 8px 0 5px;
+	min-height: 52px;
+	padding: 0 var(--sp-xs) 0 var(--sp-2xs);
 	border-bottom: 1px solid var(--line);
 	text-align: left;
 	color: var(--black);
@@ -2064,11 +2171,12 @@ h2 {
 
 .name-input {
 	width: 100%;
-	padding: 8px 6px;
+	padding: var(--sp-xs) var(--sp-2xs);
 	border: 0;
 	border-bottom: 1px solid var(--line);
 	background: transparent;
-	font: 400 calc(30px * var(--text-scale))/1.2 var(--f-serif);
+	font: 400 var(--fs-title1) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-display);
 	color: var(--gray);
 	transition:
 		color 0.2s ease,
@@ -2130,15 +2238,16 @@ h2 {
 .reminder {
 	display: flex;
 	align-items: center;
-	gap: 12px;
-	padding: 14px 9px;
+	gap: var(--sp-sm);
+	padding: var(--sp-md) var(--sp-xs);
 	border-bottom: 1px solid var(--line);
 	transition: opacity 0.3s ease;
 }
 .reminder__text {
 	flex: 1;
 	min-width: 0;
-	font: 400 calc(18px * var(--text-scale))/1.5 var(--f-serif);
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: -0.01em;
 	color: var(--ink);
 	transition: color 0.3s ease;
 }
@@ -2160,7 +2269,7 @@ h2 {
 	pointer-events: none;
 }
 .reminders__empty {
-	padding: 18px 9px;
+	padding: var(--sp-md) var(--sp-xs);
 	color: var(--gray);
 }
 
@@ -2268,7 +2377,7 @@ h2 {
 	width: 100%;
 	max-width: var(--col);
 	margin: 0 auto;
-	padding: 24px 21px calc(20px + var(--safe-b));
+	padding: var(--sp-lg) var(--sp-md) calc(var(--sp-md) + var(--safe-b));
 	border-radius: var(--r-card) var(--r-card) 0 0;
 	background: var(--cream);
 	color: var(--ink);
@@ -2300,7 +2409,7 @@ h2 {
 .sheet__bar {
 	display: flex;
 	align-items: flex-start;
-	gap: 12px;
+	gap: var(--sp-sm);
 }
 .sheet__bar > div {
 	flex: 1;
@@ -2308,30 +2417,33 @@ h2 {
 } /* the picker's title/time block */
 .sheet__title {
 	flex: 1;
-	font: 400 calc(30px * var(--text-scale))/1.15 var(--f-serif);
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
 	color: var(--ink);
+	text-wrap: balance;
 }
 .sheet__close {
 	margin: -6px -8px 0 0;
 	color: var(--ink);
 }
 .sheet__text {
-	margin-top: 14px;
+	margin-top: var(--sp-sm);
 	font-weight: 500;
+	text-wrap: pretty;
 	white-space: pre-line;
 }
 .sheet__actions {
 	display: grid;
-	gap: 6px;
-	margin-top: 22px;
+	gap: var(--sp-xs);
+	margin-top: var(--sp-lg);
 }
 .sheet__actions--row {
 	grid-template-columns: 1fr 1fr;
-	gap: 12px;
+	gap: var(--sp-sm);
 }
 
 .progress {
-	margin-top: 20px;
+	margin-top: var(--sp-md);
 	height: 21px;
 	border-radius: var(--r-pill);
 	background: var(--line);
@@ -2351,7 +2463,9 @@ h2 {
 }
 .picker__time {
 	margin-top: 2px;
-	font: 400 calc(30px * var(--text-scale))/1.15 var(--f-serif);
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	font-variant-numeric: tabular-nums;
 	color: var(--gray);
 }
 
@@ -2429,9 +2543,12 @@ h2 {
 	bottom: calc(24px + var(--safe-b));
 	translate: -50% 0;
 	z-index: 50;
-	padding: 10px 16px;
+	padding: var(--sp-sm) var(--sp-md);
 	border-radius: var(--r-pill);
 	background: var(--ink);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
 	color: var(--cream);
 	box-shadow: 11px 11px 44px rgba(81, 88, 99, 0.3);
 	max-width: calc(100% - 32px);
@@ -2647,16 +2764,16 @@ h2 {
 	position: relative;
 	display: flex;
 	justify-content: center;
-	margin: 18px 0 6px;
+	margin: var(--sp-md) 0 var(--sp-sm);
 }
 .reader__eyebrow {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
-	padding: 4px 8px;
+	gap: var(--sp-2xs);
+	padding: var(--sp-2xs) var(--sp-sm);
 	border-radius: var(--r-pill);
-	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
-	letter-spacing: 0.12em;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 	color: var(--teal);
 	transition: background-color 0.15s ease;
@@ -2712,9 +2829,9 @@ h2 {
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 12px;
-	padding: 10px 12px;
+	padding: var(--sp-sm) var(--sp-sm);
 	border-radius: 10px;
-	font-size: calc(13px * var(--text-scale));
+	font-size: var(--fs-callout);
 	color: var(--ink);
 	text-align: left;
 }
@@ -2726,7 +2843,7 @@ h2 {
 }
 .versions__side {
 	flex: none;
-	font-size: calc(12px * var(--text-scale));
+	font-size: var(--fs-caption);
 	color: var(--gray-light);
 	font-variant-numeric: tabular-nums;
 }
@@ -2746,12 +2863,12 @@ h2 {
 	align-items: center;
 	justify-content: center;
 	gap: 6px 10px;
-	margin: 0 0 18px;
-	padding: 8px 12px;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-xs) var(--sp-sm);
 	border-radius: 10px;
 	background: var(--orange-soft);
 	color: var(--ink);
-	font-size: calc(11px * var(--text-scale));
+	font-size: var(--fs-caption);
 	text-align: center;
 }
 .reader__old-btn {
@@ -2810,14 +2927,14 @@ h2 {
 }
 .swatch__name {
 	max-width: 100%;
-	font-size: calc(12px * var(--text-scale));
+	font-size: var(--fs-callout);
 	font-weight: 600;
-	line-height: 1.25;
+	line-height: var(--lh-ui);
 	overflow-wrap: anywhere;
 }
 .swatch__value {
 	max-width: 100%;
-	font-size: calc(10px * var(--text-scale));
+	font-size: var(--fs-caption);
 	opacity: 0.8;
 	overflow-wrap: anywhere;
 	font-variant-numeric: tabular-nums;
@@ -2858,10 +2975,10 @@ h2 {
 	padding-bottom: calc(28px + var(--safe-b));
 }
 .reader__title {
-	margin: 0 0 22px;
+	margin: 0 0 var(--sp-lg);
 	text-align: center;
-	font: 600 calc(24px * var(--text-scale)) / 1.2 var(--f-serif);
-	letter-spacing: -0.01em;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
 	color: var(--black);
 	text-wrap: balance;
 	overflow-wrap: anywhere;
@@ -2888,29 +3005,30 @@ h2 {
 }
 .reader__source {
 	width: fit-content;
-	margin: 0 auto 4px;
-	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
-	letter-spacing: 0.14em;
+	margin: 0 auto var(--sp-xs);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 	text-decoration: none;
 	color: var(--orange-ink);
 }
 .reader__desc {
-	margin: -12px 0 20px;
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-md);
 	text-align: center;
-	font-size: calc(12px * var(--text-scale));
+	font-size: var(--fs-callout);
 	color: var(--gray);
+	text-wrap: balance;
 }
 .reader__readtime {
-	margin: -12px 0 20px;
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
 	text-align: center;
-	font: 500 calc(10px * var(--text-scale)) / 1.4 var(--f-sans);
-	letter-spacing: 0.08em;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 	color: var(--gray);
 }
 .reader__desc:not([hidden]) + .reader__readtime {
-	margin-top: -14px;
+	margin-top: calc(-1 * var(--sp-xs));
 }
 .reader[data-mode="edit"] .reader__readtime {
 	display: none;
@@ -2920,14 +3038,14 @@ h2 {
 	width: 100%;
 	max-height: 60dvh;
 	object-fit: cover;
-	margin: 0 0 22px;
+	margin: 0 0 var(--sp-lg);
 	border-radius: 14px;
 	cursor: zoom-in;
 }
 .reader__video {
 	position: relative;
 	aspect-ratio: 16 / 9;
-	margin: 0 0 22px;
+	margin: 0 0 var(--sp-lg);
 	border-radius: 14px;
 	overflow: hidden;
 	background: #000;
@@ -2963,37 +3081,54 @@ h2 {
 .reader[data-mode="edit"] .reader__lead {
 	display: none;
 }
-.reader__body h2,
-.reader__body h3,
-.reader__body h4 {
-	margin: 1.6em 0 0.5em;
+.reader__body :is(h1, h2, h3, h4, h5, h6) {
+	margin: 1.272em 0 0.382em;
 	font-family: var(--f-serif);
 	font-weight: 600;
-	line-height: 1.3;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
 	color: var(--black);
+	text-wrap: balance;
+}
+.reader__body > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+/* Same steps as the editor, so a note reads as it was written. */
+.reader__body h1 {
+	font-size: 2.058em;
+	letter-spacing: var(--ls-title);
 }
 .reader__body h2 {
-	font-size: 1.35em;
+	font-size: 1.618em;
+	letter-spacing: var(--ls-title);
 }
 .reader__body h3 {
-	font-size: 1.15em;
+	font-size: 1.272em;
 }
 .reader__body h4 {
+	font-size: 1.128em;
+}
+.reader__body h5 {
 	font-size: 1em;
+}
+.reader__body h6 {
+	font-size: 0.887em;
+	color: var(--gray);
 }
 
 .reader__title-input {
 	display: block;
 	width: 100%;
-	margin: 0 0 18px;
-	padding: 4px 0;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-2xs) 0;
 	border: 0;
 	border-bottom: 1px dashed var(--line);
 	background: transparent;
 	resize: none;
 	overflow: hidden;
 	text-align: center;
-	font: 600 calc(24px * var(--text-scale)) / 1.2 var(--f-serif);
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
 	color: var(--black);
 	-webkit-user-select: text;
 	user-select: text;
@@ -3011,7 +3146,7 @@ h2 {
 	overflow: visible;
 }
 .reader__edit-body .pm-editor {
-	--editor-font-size: calc(13px * var(--text-scale));
+	--editor-font-size: var(--fs-body);
 	height: auto;
 }
 .reader__edit-body .pm-editor .ProseMirror {
@@ -3022,7 +3157,7 @@ h2 {
 	cursor: zoom-in;
 }
 .reader__body {
-	font-size: calc(13px * var(--text-scale));
+	font-size: var(--fs-body);
 	line-height: var(--note-leading);
 	overflow-wrap: anywhere;
 	-webkit-user-select: text;
@@ -3030,8 +3165,12 @@ h2 {
 }
 .reader__body p,
 .reader__body ul,
-.reader__body ol {
-	margin-bottom: 1em;
+.reader__body ol,
+.reader__body blockquote {
+	margin-bottom: 0.618em;
+}
+.reader__body p {
+	text-wrap: pretty;
 }
 /* Fetched articles are long reads: set like a book, in Libre Baskerville.
    Its tall x-height reads large, so the size stays modest and the leading open. */
@@ -3050,7 +3189,7 @@ h2 {
 	font-weight: 700;
 }
 .reader--article .reader__body {
-	font-size: calc(15px * var(--text-scale));
+	font-size: calc(var(--fs-body) * var(--lk-eighthstep));
 	line-height: 1.8;
 	overflow-wrap: break-word;
 	hyphens: auto;
@@ -3064,24 +3203,25 @@ h2 {
 }
 
 .reader__meta {
-	margin: 32px -4px 0;
-	padding: 18px 16px 14px;
+	margin: var(--sp-xl) -4px 0;
+	padding: var(--sp-md);
 	border-radius: 14px;
 	background: var(--sand);
 	color: var(--gray);
 }
 .reader__meta-label {
-	margin: 0 0 10px;
-	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
-	letter-spacing: 0.12em;
+	margin: 0 0 var(--sp-sm);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 }
 .reader__meta-list {
 	display: grid;
 	grid-template-columns: auto 1fr;
-	gap: 2px 8px;
+	gap: var(--sp-2xs) var(--sp-xs);
 	margin: 0;
-	font-size: calc(11px * var(--text-scale));
+	font-size: var(--fs-callout);
+	line-height: var(--lh-ui);
 }
 .reader__meta-list dt::after {
 	content: ":";
@@ -3094,8 +3234,8 @@ h2 {
 .reader__actions {
 	display: flex;
 	justify-content: center;
-	gap: 10px;
-	margin-top: 18px;
+	gap: var(--sp-sm);
+	margin-top: var(--sp-md);
 }
 .reader__action {
 	width: 32px;
@@ -3212,7 +3352,7 @@ h2 {
 	flex: none;
 	min-height: 18px;
 	padding: 0 18px 10px;
-	font-size: calc(10px * var(--text-scale));
+	font-size: var(--fs-caption);
 	color: var(--gray);
 }
 
@@ -3244,7 +3384,7 @@ h2 {
 		padding-top: 18px;
 	}
 	.reader__title-input {
-		font-size: calc(30px * var(--text-scale));
+		font-size: var(--fs-title1);
 	}
 	.reader__divider {
 		position: absolute;
@@ -3275,7 +3415,8 @@ h2 {
 		opacity: 1;
 	}
 	.reader__title {
-		font-size: calc(30px * var(--text-scale));
+		font-size: var(--fs-title1);
+		letter-spacing: var(--ls-display);
 	}
 	.reader__notes {
 		position: static;
@@ -3296,7 +3437,7 @@ h2 {
 		padding: 0 28px 16px;
 	}
 	.reader__annotation .pm-editor {
-		--editor-font-size: calc(13px * var(--text-scale));
+		--editor-font-size: var(--fs-body);
 	}
 	.reader__saved {
 		padding: 0 28px 18px;
@@ -3380,6 +3521,8 @@ h2 {
 .viewer__level {
 	min-width: 64px;
 	padding: 0 12px;
+	font-size: var(--fs-callout);
+	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
 @media (hover: hover) and (pointer: fine) {
