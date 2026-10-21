@@ -19,7 +19,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;600&display=swap"
 			rel="stylesheet"
 		/>
 	</head>
@@ -52,6 +52,8 @@
 			</symbol>
 			<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
 			<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+			<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+			<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
 			<symbol id="i-cloud-download" viewBox="0 0 24 24">
 				<path d="M12 13v8l-4-4" />
 				<path d="m12 21 4-4" />
@@ -917,6 +919,13 @@
 			</div>
 			<button class="viewer__close" id="viewer-close" type="button" aria-label="Close image">
 				<svg class="icon"><use href="#i-x" /></svg>
+			</button>
+			<p class="viewer__count" id="viewer-count" aria-live="polite" hidden></p>
+			<button class="viewer__nav viewer__nav--prev" id="viewer-prev" type="button" aria-label="Previous image" hidden>
+				<svg class="icon"><use href="#i-chevron-left" /></svg>
+			</button>
+			<button class="viewer__nav viewer__nav--next" id="viewer-next" type="button" aria-label="Next image" hidden>
+				<svg class="icon"><use href="#i-chevron-right" /></svg>
 			</button>
 			<div class="viewer__zoom">
 				<button class="viewer__btn" id="viewer-out" type="button" aria-label="Zoom out"><svg class="icon"><use href="#i-zoom-out" /></svg></button>
