@@ -10,6 +10,13 @@
 	--orange-50: rgba(228, 87, 15, 0.5);
 	--orange-ink: #c2470a; /* orange as text, AA on --cream */
 	--orange-soft: #ffe1cc; /* highlight / mark */
+	/* reader highlights (highlights.js), soft enough to read through */
+	--hl-yellow: #fbec99;
+	--hl-orange: #ffd3b0;
+	--hl-green: #cdeccd;
+	--hl-blue: #cfe3fb;
+	--hl-purple: #e3d6fa;
+	--hl-pink: #fbd2e2;
 	--ink: #17211f;
 	--black: #0a1312;
 	--red: #d22b24;
@@ -122,6 +129,12 @@
 	--orange-50: rgba(255, 143, 82, 0.5);
 	--orange-ink: #ff9d66;
 	--orange-soft: #4a2814;
+	--hl-yellow: #5a4f12;
+	--hl-orange: #5c3417;
+	--hl-green: #1f4a2a;
+	--hl-blue: #1c3b5e;
+	--hl-purple: #3d2c5e;
+	--hl-pink: #5a2340;
 	--ink: #e2ebe9;
 	--black: #f2f7f6;
 	--gray: #8c9c98;
@@ -696,6 +709,34 @@ h2 {
 }
 .card__body a {
 	color: var(--teal);
+}
+/* A highlight you made while reading; each colour from the toolbar (main.js). */
+.reader__body mark.hl {
+	padding: 0;
+	border-radius: 2px;
+	background: var(--hl);
+	color: inherit;
+	cursor: pointer;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+.hl--yellow {
+	--hl: var(--hl-yellow);
+}
+.hl--orange {
+	--hl: var(--hl-orange);
+}
+.hl--green {
+	--hl: var(--hl-green);
+}
+.hl--blue {
+	--hl: var(--hl-blue);
+}
+.hl--purple {
+	--hl: var(--hl-purple);
+}
+.hl--pink {
+	--hl: var(--hl-pink);
 }
 /* Color swatch shown in front of a color value (color-swatch.js), in both
    cards and the editor. The checkerboard under the color shows transparency. */
@@ -1729,6 +1770,40 @@ h2 {
 .pm-menu svg.lucide {
 	width: 16px;
 	height: 16px;
+}
+/* The reader's highlight toolbar: six colours, then comment / extract / copy
+   (and remove, on a highlight already made). */
+.hl-bar {
+	z-index: 40;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+.hl-bar .hl-bar__color {
+	min-width: 26px;
+	margin: 4px 1px;
+	padding: 0;
+}
+.hl-bar__dot {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--hl);
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.hl-bar__color[aria-pressed="true"] .hl-bar__dot {
+	box-shadow:
+		0 0 0 2px var(--cream-light),
+		0 0 0 3.5px var(--teal);
+}
+.hl-bar__sep {
+	width: 1px;
+	height: 20px;
+	margin: 0 4px;
+	background: var(--sand);
+}
+.hl-bar:not(.hl-bar--existing) .hl-bar__remove {
+	display: none;
 }
 .pm-link__href {
 	max-width: 180px;
@@ -3325,10 +3400,30 @@ h2 {
 	width: 100%;
 	padding: 0 18px 12px;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	-webkit-overflow-scrolling: touch;
 	color: var(--ink);
 	-webkit-user-select: text;
 	user-select: text;
+	/* a thin, quiet scrollbar that only darkens while you use it */
+	scrollbar-width: thin;
+	scrollbar-color: var(--line) transparent;
+}
+.reader__annotation:hover {
+	scrollbar-color: var(--gray-light) transparent;
+}
+.reader__annotation::-webkit-scrollbar {
+	width: 6px;
+}
+.reader__annotation::-webkit-scrollbar-track {
+	background: transparent;
+}
+.reader__annotation::-webkit-scrollbar-thumb {
+	border-radius: var(--r-pill);
+	background: var(--line);
+}
+.reader__annotation:hover::-webkit-scrollbar-thumb {
+	background: var(--gray-light);
 }
 .reader__annotation .pm-editor {
 	--editor-font-size: 16px; /* under 16px, iOS zooms into the field on focus */
@@ -3341,6 +3436,9 @@ h2 {
 }
 .reader__annotation .pm-editor .ProseMirror {
 	flex: 1;
+	/* Room past the last line, so it can be scrolled up to eye level to write. */
+	padding-bottom: 45vh;
+	padding-bottom: 45dvh;
 	outline: none;
 	caret-color: var(--ink);
 	line-height: 1.5;
@@ -3363,6 +3461,7 @@ h2 {
 		--reader-bar-h: 64px; /* 14 + 36 + 14 */
 		--notes-w: 38.2%;
 		grid-template-columns: minmax(0, 1fr) var(--notes-w);
+		grid-template-rows: minmax(0, 1fr);
 	}
 	.reader--no-notes {
 		grid-template-columns: minmax(0, 1fr);
@@ -3432,6 +3531,8 @@ h2 {
 	}
 	.reader__notes {
 		min-width: 0;
+		min-height: 0; /* stay the screen's height, so the note scrolls inside */
+		overflow: hidden;
 	}
 	.reader__annotation {
 		padding: 0 28px 16px;
