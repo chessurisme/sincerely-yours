@@ -1,7 +1,6 @@
-// Lucide icons (https://lucide.dev, ISC license), used in place of Milkdown's
-// default icon set throughout the note editor's toolbar and slash menu.
-// Each is stroke-based (fill="none"); see the `.lucide` rule in style.css
-// that keeps them unfilled against Milkdown's fill-based icon CSS.
+// Lucide icons (https://lucide.dev, ISC license), used
+// throughout the note editor's toolbar, slash menu and task checkboxes.
+// Each is stroke-based (fill="none").
 function svg(paths) {
 	return `<svg class="lucide" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 }
@@ -41,6 +40,9 @@ export const h5Icon = svg(
 export const h6Icon = svg('<path d="M4 12h8" /><path d="M4 18V6" /><path d="M12 18V6" /><circle cx="19" cy="16" r="2" /><path d="M20 10c-2 2-3 3.5-3 6" />');
 export const quoteIcon = svg(
 	'<path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />',
+);
+export const tableIcon = svg(
+	'<path d="M12 3v18" /><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" />',
 );
 export const dividerIcon = svg('<path d="M5 12h14" />');
 export const bulletListIcon = svg('<path d="M3 5h.01" /><path d="M3 12h.01" /><path d="M3 19h.01" /><path d="M8 5h13" /><path d="M8 12h13" /><path d="M8 19h13" />');

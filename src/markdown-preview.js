@@ -76,7 +76,7 @@ export function quoteNoteToCardHTML({ quote, author }) {
 // A note whose whole body is images (and nothing else) renders as an image
 // card — one image fills the card, two or more make a gallery.
 const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
-// What may sit between the images: whitespace and Milkdown's blank-line marks.
+// What may sit between the images: whitespace and the editor's blank-line marks.
 const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
 
 export function parseImageNote(md) {
@@ -84,11 +84,12 @@ export function parseImageNote(md) {
 	const body = trimMarkdown(md);
 	const images = [];
 	for (const m of body.matchAll(IMAGE_RE)) {
-		// Milkdown backslash-escapes punctuation in the URL (base64's `+` is
-		// saved as `\+`); undo it as a markdown renderer would.
+		// Older notes (saved by the earlier Milkdown editor) backslash-escape
+		// punctuation in the URL (base64's `+` as `\+`); undo it as a
+		// markdown renderer would.
 		const src = m[2].replace(/\\([!-/:-@[-`{-~])/g, "$1");
 		if (!/^(?:data:image\/|https?:|blob:)/i.test(src)) return null;
-		// Crepe's image block stores its size ratio in the alt (`![1.00](…)`).
+		// Older notes store the image's size ratio in the alt (`![1.00](…)`).
 		images.push({ src, alt: /^[\d.]*$/.test(m[1]) ? "" : m[1] });
 	}
 	if (!images.length || !FILLER_RE.test(body.replace(IMAGE_RE, ""))) return null;
@@ -110,7 +111,7 @@ export function isEmptyMarkdown(md) {
 	return !Array.from(doc.querySelectorAll("img")).some((img) => img.getAttribute("src"));
 }
 
-// Milkdown writes each empty paragraph as a literal `<br />` line (and a
+// The editor writes each empty paragraph as a literal `<br />` line (and a
 // whitespace-only one as `&#x20;`/`&nbsp;`), so a plain .trim() leaves blank
 // lines at the start and end of a saved note. Strip those as well.
 const BLANK_LINE_RE = /^(?:[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[ \t]*(?:\r?\n|$))+/i;

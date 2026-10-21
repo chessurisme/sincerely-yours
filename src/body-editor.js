@@ -1,220 +1,383 @@
-// Wraps the Milkdown Crepe editor for the note body: WYSIWYG markdown with
-// images (stored as base64 data URLs, since there is no server to host them)
-// and text styles (bold, italic, headings, lists, quotes, links...).
+// The note body editor: a WYSIWYG markdown editor built directly on
+// ProseMirror. Images are stored as base64 data URLs (there is no server to
+// host them); text styles cover bold, italic, strike, underline, highlight,
+// code, links, headings, lists, task lists, quotes, code blocks and tables.
 //
-// Built from `CrepeBuilder` with hand-picked features instead of importing
-// the all-in-one `Crepe` class: that class statically pulls in every feature
-// (including CodeMirror language data and KaTeX) regardless of which ones are
-// enabled at runtime, which bloated the PWA's precached bundle by megabytes
-// for capabilities this journal app doesn't use.
-import { CrepeBuilder } from "@milkdown/crepe/builder";
-import { blockEdit } from "@milkdown/crepe/feature/block-edit";
-import { cursor } from "@milkdown/crepe/feature/cursor";
-import { imageBlock } from "@milkdown/crepe/feature/image-block";
-import { linkTooltip } from "@milkdown/crepe/feature/link-tooltip";
-import { listItem } from "@milkdown/crepe/feature/list-item";
-import { placeholder } from "@milkdown/crepe/feature/placeholder";
-import { toolbar } from "@milkdown/crepe/feature/toolbar";
-import { commandsCtx, editorViewCtx } from "@milkdown/kit/core";
-import { imageBlockSchema } from "@milkdown/kit/component/image-block";
-import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
-import {
-	addBlockTypeCommand,
-	clearTextInCurrentBlockCommand,
-	isMarkSelectedCommand,
-	linkSchema,
-	listItemSchema,
-	wrapInBlockTypeCommand,
-} from "@milkdown/kit/preset/commonmark";
-import "@milkdown/crepe/theme/common/style.css";
-import "@milkdown/crepe/theme/frame.css";
-import { colorSwatchFeature } from "./color-swatch.js";
-import { highlightFeature, highlightSchema, toggleHighlightCommand } from "./highlight-mark.js";
-import { imageAttrsFixFeature } from "./image-attrs-fix.js";
+// The document model and the markdown it reads and writes live in
+// editor-markdown.js; the floating selection toolbar, link tooltip, slash
+// menu and table controls live in editor-menus.js.
+import { baseKeymap, chainCommands, exitCode, setBlockType, toggleMark } from "prosemirror-commands";
+import { dropCursor } from "prosemirror-dropcursor";
+import { gapCursor } from "prosemirror-gapcursor";
+import { history, redo, undo } from "prosemirror-history";
+import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from "prosemirror-inputrules";
+import { keymap } from "prosemirror-keymap";
+import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
+import { EditorState, Plugin, TextSelection } from "prosemirror-state";
+import { goToNextCell, tableEditing } from "prosemirror-tables";
+import { findWrapping } from "prosemirror-transform";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import "prosemirror-view/style/prosemirror.css";
+import "prosemirror-gapcursor/style/gapcursor.css";
+import "prosemirror-tables/style/tables.css";
+import { colorSwatchPlugin } from "./color-swatch.js";
+import { menusPlugin } from "./editor-menus.js";
+import { parseMarkdown, schema, serializeMarkdown } from "./editor-markdown.js";
 import { fileToDataURL } from "./image-compress.js";
-import { toggleUnderlineCommand, underlineFeature, underlineSchema } from "./underline-mark.js";
-import {
-	boldIcon,
-	italicIcon,
-	strikethroughIcon,
-	codeIcon,
-	linkIcon,
-	highlighterIcon,
-	underlineIcon,
-	copyIcon,
-	pencilIcon,
-	trashIcon,
-	checkIcon,
-	imageIcon,
-	typeIcon,
-	h1Icon,
-	h2Icon,
-	h3Icon,
-	h4Icon,
-	h5Icon,
-	h6Icon,
-	quoteIcon,
-	dividerIcon,
-	bulletListIcon,
-	orderedListIcon,
-	todoListIcon,
-	squareIcon,
-	squareCheckIcon,
-	plusIcon,
-	gripVerticalIcon,
-} from "./lucide-icons.js";
+import { squareCheckIcon, squareIcon } from "./lucide-icons.js";
+
+const { nodes, marks } = schema;
+
+// ── Commands ──────────────────────────────────────────────────────────────
+
+// Turns the current line into a task item, or a task item back into a plain
+// list item. Outside a list, wraps the line in a new bullet list first.
+export function toggleTaskItem(state, dispatch) {
+	const { $from } = state.selection;
+	for (let d = $from.depth; d > 0; d--) {
+		const node = $from.node(d);
+		if (node.type !== nodes.list_item) continue;
+		if (dispatch) {
+			const checked = node.attrs.checked == null ? false : null;
+			dispatch(state.tr.setNodeMarkup($from.before(d), null, { ...node.attrs, checked }).scrollIntoView());
+		}
+		return true;
+	}
+	const range = $from.blockRange();
+	const wrapping = range && findWrapping(range, nodes.bullet_list);
+	if (!wrapping) return false;
+	if (dispatch) {
+		const wrappers = wrapping.map((w) => (w.type === nodes.list_item ? { type: w.type, attrs: { checked: false } } : w));
+		dispatch(state.tr.wrap(range, wrappers).scrollIntoView());
+	}
+	return true;
+}
+
+// Enter in a task item starts a new, unchecked task item; in a plain item, a
+// plain one.
+function splitItem(state, dispatch) {
+	const { $from } = state.selection;
+	for (let d = $from.depth; d > 0; d--) {
+		const node = $from.node(d);
+		if (node.type === nodes.list_item) {
+			const attrs = node.attrs.checked == null ? null : { checked: false };
+			return splitListItem(nodes.list_item, attrs)(state, dispatch);
+		}
+	}
+	return false;
+}
+
+const insertHardBreak = chainCommands(exitCode, (state, dispatch) => {
+	if (dispatch) dispatch(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
+	return true;
+});
+
+// Images go in as their own paragraph (filling the current one if it's
+// empty), so each sits on its own line like a block.
+export function insertImages(view, srcs, pos) {
+	if (!srcs.length) return;
+	const images = srcs.map((src) => nodes.paragraph.create(null, nodes.image.create({ src, alt: "", title: "" })));
+	const { state } = view;
+	const $pos = state.doc.resolve(pos ?? state.selection.from);
+	let tr = state.tr;
+	if ($pos.parent.type === nodes.paragraph && $pos.parent.content.size === 0 && $pos.depth > 0) {
+		tr = tr.replaceWith($pos.before(), $pos.after(), images);
+	} else if ($pos.depth > 0 && !$pos.parent.type.spec.code) {
+		const after = $pos.after(1);
+		tr = tr.insert(after, images);
+	} else {
+		tr = tr.replaceSelectionWith(images[0]);
+	}
+	view.dispatch(tr.scrollIntoView());
+}
+
+function imageFiles(list) {
+	return Array.from(list || []).filter((f) => f.type.startsWith("image/"));
+}
+
+async function insertImageFiles(view, files, pos) {
+	const srcs = [];
+	for (const file of files) {
+		try {
+			srcs.push(await fileToDataURL(file));
+		} catch (_) {
+			/* unreadable file — skip it */
+		}
+	}
+	if (!view.isDestroyed) insertImages(view, srcs, pos);
+}
+
+export function pickImages(view) {
+	const input = document.createElement("input");
+	input.type = "file";
+	input.accept = "image/*";
+	input.multiple = true;
+	input.addEventListener("change", () => insertImageFiles(view, imageFiles(input.files)));
+	input.click();
+}
+
+// ── Keys and typing shortcuts ─────────────────────────────────────────────
+
+function buildKeymap() {
+	const keys = {
+		"Mod-z": undo,
+		"Shift-Mod-z": redo,
+		"Mod-y": redo,
+		Backspace: undoInputRule,
+		"Mod-b": toggleMark(marks.strong),
+		"Mod-i": toggleMark(marks.em),
+		"Mod-u": toggleMark(marks.underline),
+		"Mod-Shift-x": toggleMark(marks.strike),
+		"Mod-Shift-h": toggleMark(marks.highlight),
+		"Mod-e": toggleMark(marks.code),
+		"Shift-Enter": insertHardBreak,
+		"Mod-Enter": exitCode,
+		Enter: splitItem,
+		Tab: chainCommands(goToNextCell(1), sinkListItem(nodes.list_item)),
+		"Shift-Tab": chainCommands(goToNextCell(-1), liftListItem(nodes.list_item)),
+		"Mod-[": liftListItem(nodes.list_item),
+		"Mod-]": sinkListItem(nodes.list_item),
+		"Mod-Alt-0": setBlockType(nodes.paragraph),
+		"Mod-Shift-9": toggleTaskItem,
+	};
+	for (let level = 1; level <= 6; level++) keys[`Mod-Alt-${level}`] = setBlockType(nodes.heading, { level });
+	return keys;
+}
+
+// `**bold**`, `==highlight==`, ... — wraps the text between the delimiters in
+// the mark once the closing delimiter is typed.
+function markRule(delim, type) {
+	const d = delim.replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
+	const c = delim[0].replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
+	const re = new RegExp(`(?<![\\w${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${d}$`);
+	return new InputRule(re, (state, match, start, end) => {
+		const inner = match[1];
+		const textStart = start + delim.length;
+		const textEnd = textStart + inner.length;
+		const tr = state.tr.delete(textEnd, end).delete(start, textStart);
+		tr.addMark(start, start + inner.length, type.create()).removeStoredMark(type);
+		return tr;
+	});
+}
+
+// `[ ] ` or `[x] ` at the start of a line makes it a task item.
+const taskRule = new InputRule(/^\[([ xX]?)\]\s$/, (state, match, start, end) => {
+	const checked = /x/i.test(match[1]);
+	const $start = state.doc.resolve(start);
+	const item = $start.depth >= 2 ? $start.node(-1) : null;
+	if (item?.type === nodes.list_item && $start.index(-1) === 0) {
+		return state.tr.delete(start, end).setNodeMarkup($start.before(-1), null, { ...item.attrs, checked });
+	}
+	const tr = state.tr.delete(start, end);
+	const range = tr.doc.resolve(start).blockRange();
+	const wrapping = range && findWrapping(range, nodes.bullet_list);
+	if (!wrapping) return null;
+	return tr.wrap(
+		range,
+		wrapping.map((w) => (w.type === nodes.list_item ? { type: w.type, attrs: { checked } } : w)),
+	);
+});
+
+const dividerRule = new InputRule(/^(?:---|___|\*\*\*)$/, (state, _match, start, end) => {
+	const $start = state.doc.resolve(start);
+	if ($start.parent.type !== nodes.paragraph || $start.depth === 0) return null;
+	const tr = state.tr.replaceWith($start.before(), $start.after(), [nodes.horizontal_rule.create(), nodes.paragraph.create()]);
+	return tr.setSelection(TextSelection.near(tr.doc.resolve($start.before() + 2)));
+});
+
+function buildInputRules() {
+	return inputRules({
+		rules: [
+			textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (m) => ({ level: m[1].length })),
+			wrappingInputRule(/^\s*>\s$/, nodes.blockquote),
+			taskRule,
+			wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list),
+			wrappingInputRule(
+				/^(\d+)\.\s$/,
+				nodes.ordered_list,
+				(m) => ({ order: +m[1] }),
+				(m, node) => node.childCount + node.attrs.order === +m[1],
+			),
+			textblockTypeInputRule(/^```([\w-]*)\s$/, nodes.code_block, (m) => ({ params: m[1] || "" })),
+			dividerRule,
+			markRule("**", marks.strong),
+			markRule("*", marks.em),
+			markRule("~~", marks.strike),
+			markRule("==", marks.highlight),
+			markRule("++", marks.underline),
+			markRule("`", marks.code),
+		],
+	});
+}
+
+// ── Plugins ───────────────────────────────────────────────────────────────
+
+// "Start typing here..." on the empty line holding the cursor (or on the
+// first line of an empty note).
+function placeholderPlugin(text) {
+	return new Plugin({
+		props: {
+			decorations(state) {
+				const { doc, selection } = state;
+				let target = null;
+				if (doc.childCount === 1 && doc.firstChild.isTextblock && doc.firstChild.content.size === 0) target = 0;
+				else if (selection.empty && selection.$from.parent.type === nodes.paragraph && selection.$from.parent.content.size === 0) {
+					target = selection.$from.before();
+				}
+				if (target == null) return null;
+				const node = doc.nodeAt(target);
+				return DecorationSet.create(doc, [
+					Decoration.node(target, target + node.nodeSize, { class: "is-empty", "data-placeholder": text }),
+				]);
+			},
+		},
+	});
+}
+
+// Images pasted or dropped in are compressed and stored inline.
+const imageDropPlugin = new Plugin({
+	props: {
+		handlePaste(view, event) {
+			const files = imageFiles(event.clipboardData?.files);
+			if (!files.length) return false;
+			event.preventDefault();
+			insertImageFiles(view, files);
+			return true;
+		},
+		handleDrop(view, event) {
+			const files = imageFiles(event.dataTransfer?.files);
+			if (!files.length) return false;
+			event.preventDefault();
+			const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+			insertImageFiles(view, files, pos);
+			return true;
+		},
+	},
+});
+
+// A task item shows a tappable checkbox before its text; checking it strikes
+// the text through (see `.task-item` in style.css).
+class ListItemView {
+	constructor(node, view, getPos) {
+		this.node = node;
+		this.dom = document.createElement("li");
+		if (node.attrs.checked == null) {
+			this.contentDOM = this.dom;
+			return;
+		}
+		this.dom.className = "task-item";
+		this.box = document.createElement("span");
+		this.box.className = "task-item__box";
+		this.box.contentEditable = "false";
+		this.box.setAttribute("role", "checkbox");
+		this.box.addEventListener("mousedown", (e) => e.preventDefault());
+		this.box.addEventListener("click", () => {
+			const pos = getPos();
+			if (pos == null) return;
+			view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, checked: !this.node.attrs.checked }));
+		});
+		this.contentDOM = document.createElement("div");
+		this.contentDOM.className = "task-item__text";
+		this.dom.append(this.box, this.contentDOM);
+		this.render();
+	}
+
+	render() {
+		const checked = !!this.node.attrs.checked;
+		this.dom.dataset.checked = String(checked);
+		this.box.setAttribute("aria-checked", String(checked));
+		this.box.innerHTML = checked ? squareCheckIcon : squareIcon;
+	}
+
+	update(node) {
+		if (node.type !== this.node.type || (node.attrs.checked == null) !== (this.node.attrs.checked == null)) return false;
+		this.node = node;
+		if (this.box) this.render();
+		return true;
+	}
+
+	stopEvent(event) {
+		return !!this.box && this.box.contains(event.target);
+	}
+
+	ignoreMutation(mutation) {
+		return !!this.box && this.box.contains(mutation.target);
+	}
+}
+
+// ── Editor ────────────────────────────────────────────────────────────────
 
 export function createBodyEditor(root) {
-	let crepe = null;
+	let view = null;
 
 	async function mount(markdown, { onChange } = {}) {
-		if (crepe) {
-			try {
-				crepe.destroy();
-			} catch (_) {
-				/* already gone */
-			}
-			crepe = null;
-		}
-		root.innerHTML = "";
-		const instance = new CrepeBuilder({ root, defaultValue: markdown || "" })
-			.addFeature(imageAttrsFixFeature)
-			.addFeature(cursor)
-			.addFeature(listItem, {
-				checkBoxCheckedIcon: squareCheckIcon,
-				checkBoxUncheckedIcon: squareIcon,
-			})
-			.addFeature(linkTooltip, {
-				linkIcon: copyIcon,
-				editButton: pencilIcon,
-				removeButton: trashIcon,
-				confirmButton: checkIcon,
-			})
-			.addFeature(imageBlock, {
-				onUpload: fileToDataURL,
-				inlineImageIcon: imageIcon,
-				inlineConfirmButton: checkIcon,
-				blockImageIcon: imageIcon,
-				blockCaptionIcon: typeIcon,
-				blockConfirmButton: checkIcon,
-			})
-			.addFeature(blockEdit, {
-				handleAddIcon: plusIcon,
-				handleDragIcon: gripVerticalIcon,
-				textGroup: {
-					text: { icon: typeIcon },
-					h1: { icon: h1Icon },
-					h2: { icon: h2Icon },
-					h3: { icon: h3Icon },
-					h4: { icon: h4Icon },
-					h5: { icon: h5Icon },
-					h6: { icon: h6Icon },
-					quote: { icon: quoteIcon },
-					divider: { icon: dividerIcon },
-				},
-				listGroup: {
-					bulletList: { icon: bulletListIcon },
-					orderedList: { icon: orderedListIcon },
-					taskList: { icon: todoListIcon },
-				},
-				advancedGroup: {
-					image: { icon: imageIcon },
-					codeBlock: { icon: codeIcon },
-				},
-			})
-			.addFeature(toolbar, {
-				boldIcon,
-				italicIcon,
-				strikethroughIcon,
-				// Toolbar always adds its own "code" + "link" items to the
-				// "function" group with no way to opt out of "code" via config,
-				// so buildToolbar clears that group and rebuilds it as just
-				// "link" — dropping code and adding our custom underline and
-				// highlight marks to the "formatting" group instead, matching
-				// the requested bold/italic/strikethrough/underline/highlight/link
-				// layout.
-				buildToolbar: (builder) => {
-					builder
-						.getGroup("formatting")
-						.addItem("underline", {
-							icon: underlineIcon,
-							label: "Underline",
-							active: (ctx) => ctx.get(commandsCtx).call(isMarkSelectedCommand.key, underlineSchema.type(ctx)),
-							onRun: (ctx) => ctx.get(commandsCtx).call(toggleUnderlineCommand.key),
-						})
-						.addItem("highlight", {
-							icon: highlighterIcon,
-							label: "Highlight",
-							active: (ctx) => ctx.get(commandsCtx).call(isMarkSelectedCommand.key, highlightSchema.type(ctx)),
-							onRun: (ctx) => ctx.get(commandsCtx).call(toggleHighlightCommand.key),
-						});
-					builder.getGroup("function").clear().addItem("link", {
-						icon: linkIcon,
-						label: "Link",
-						active: (ctx) => ctx.get(commandsCtx).call(isMarkSelectedCommand.key, linkSchema.type(ctx)),
-						onRun: (ctx) => ctx.get(commandsCtx).call(toggleLinkCommand.key),
-					});
-				},
-			})
-			.addFeature(placeholder, { text: "Start typing here..." })
-			.addFeature(highlightFeature)
-			.addFeature(underlineFeature)
-			.addFeature(colorSwatchFeature);
-		if (onChange) {
-			instance.on((api) => {
-				api.markdownUpdated(() => onChange());
-			});
-		}
-		await instance.create();
-		crepe = instance;
+		destroy();
+		const host = document.createElement("div");
+		host.className = "pm-editor";
+		root.append(host);
+		const state = EditorState.create({
+			doc: parseMarkdown(markdown),
+			plugins: [
+				// First, so the slash menu sees Enter/arrow keys before the keymaps.
+				menusPlugin({ toggleTaskItem, pickImages }),
+				buildInputRules(),
+				keymap(buildKeymap()),
+				keymap(baseKeymap),
+				history(),
+				dropCursor({ color: "var(--teal)", width: 2 }),
+				gapCursor(),
+				tableEditing(),
+				placeholderPlugin("Start typing here..."),
+				imageDropPlugin,
+				colorSwatchPlugin(),
+			],
+		});
+		view = new EditorView(host, {
+			state,
+			nodeViews: { list_item: (node, v, getPos) => new ListItemView(node, v, getPos) },
+			attributes: { spellcheck: "true", autocapitalize: "sentences" },
+			dispatchTransaction(tr) {
+				if (!view) return;
+				view.updateState(view.state.apply(tr));
+				if (tr.docChanged && onChange) onChange();
+			},
+		});
 	}
 
 	function getMarkdown() {
-		return crepe ? crepe.getMarkdown() : "";
+		return view ? serializeMarkdown(view.state.doc) : "";
 	}
 
 	function focus() {
-		const el = root.querySelector('[contenteditable="true"]');
-		if (el) el.focus({ preventScroll: true });
+		if (view) view.focus();
 	}
 
 	function destroy() {
-		if (crepe) {
+		if (view) {
 			try {
-				crepe.destroy();
+				view.destroy();
 			} catch (_) {
 				/* already gone */
 			}
-			crepe = null;
+			view = null;
 		}
 		root.innerHTML = "";
 	}
 
-	function runCommand(fn) {
-		if (!crepe) return;
-		crepe.editor.action((ctx) => {
-			fn(ctx);
-			// Restore focus through the ProseMirror view itself, not a raw DOM
-			// .focus() on the root — the latter doesn't sync the native cursor
-			// to ProseMirror's own selection, so typed text after a command
-			// (e.g. inserting a checkbox) could land in the wrong node.
-			ctx.get(editorViewCtx).focus();
-		});
-	}
-
+	// Commands from the composer's own buttons. Focus goes back through the
+	// ProseMirror view so the native cursor matches ProseMirror's selection.
 	function insertImage() {
-		runCommand((ctx) => {
-			ctx.get(commandsCtx).call(addBlockTypeCommand.key, { nodeType: imageBlockSchema.type(ctx) });
-		});
+		if (!view) return;
+		view.focus();
+		pickImages(view);
 	}
 
 	function insertTaskList() {
-		runCommand((ctx) => {
-			const commands = ctx.get(commandsCtx);
-			commands.call(clearTextInCurrentBlockCommand.key);
-			commands.call(wrapInBlockTypeCommand.key, { nodeType: listItemSchema.type(ctx), attrs: { checked: false } });
-		});
+		if (!view) return;
+		toggleTaskItem(view.state, view.dispatch);
+		view.focus();
 	}
 
 	return { mount, getMarkdown, focus, destroy, insertImage, insertTaskList };
 }
+

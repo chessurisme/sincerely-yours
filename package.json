@@ -19,15 +19,24 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@milkdown/crepe": "^7.5.9",
-    "@milkdown/kit": "^7.22.1",
     "dompurify": "^3.4.15",
+    "markdown-it": "^15.0.3",
+    "markdown-it-ins": "^4.0.0",
+    "markdown-it-mark": "^4.0.0",
     "marked": "^18.0.14",
-    "micromark-util-chunked": "^2.0.1",
-    "micromark-util-classify-character": "^2.0.1",
-    "micromark-util-resolve-all": "^2.0.1",
-    "micromark-util-symbol": "^2.0.1",
-    "remark-highlight-mark": "^1.4.0"
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-dropcursor": "^1.8.4",
+    "prosemirror-gapcursor": "^1.4.1",
+    "prosemirror-history": "^1.5.1",
+    "prosemirror-inputrules": "^1.5.1",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-markdown": "^1.13.8",
+    "prosemirror-model": "^1.25.12",
+    "prosemirror-schema-list": "^1.5.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "^1.8.5",
+    "prosemirror-transform": "^1.12.2",
+    "prosemirror-view": "^1.42.6"
   },
   "devDependencies": {
     "patch-package": "^6.0.7",

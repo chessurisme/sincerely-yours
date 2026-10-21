@@ -586,6 +586,24 @@ h2 {
 .card__body > p:last-child img {
 	margin-bottom: 0;
 }
+.card__body table,
+.reader__body table {
+	width: 100%;
+	margin: 0 0 6px;
+	border-collapse: collapse;
+}
+.card__body :is(th, td),
+.reader__body :is(th, td) {
+	padding: 2px 6px;
+	border: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+.card__body th,
+.reader__body th {
+	background: var(--sand);
+	font-weight: 600;
+}
 .card__body mark {
 	background: var(--orange-soft);
 	color: inherit;
@@ -1189,9 +1207,9 @@ h2 {
    Editor — one element that sits flush at the bottom and grows upward
    ========================================================================== */
 
-/* Scoped to the #editor id, not the .editor class: Milkdown's own
-   ProseMirror contenteditable carries a literal "editor" class internally,
-   and a bare .editor selector here would leak onto it too. */
+/* Scoped to the #editor id, not the .editor class, so the sheet's rules
+   can't leak onto anything inside it that happens to carry an "editor"
+   class. */
 #editor {
 	position: fixed;
 	left: var(--gutter);
@@ -1376,129 +1394,296 @@ h2 {
 	line-height: var(--note-leading);
 }
 
-/* Milkdown (Crepe) theme — remapped onto the app's palette and type scale. */
-.editor__body .milkdown {
-	--crepe-color-background: transparent;
-	--crepe-color-on-background: var(--ink);
-	--crepe-color-surface: var(--cream-light);
-	--crepe-color-surface-low: var(--cream);
-	--crepe-color-on-surface: var(--ink);
-	--crepe-color-on-surface-variant: var(--gray);
-	--crepe-color-outline: var(--line);
-	--crepe-color-primary: var(--teal);
-	--crepe-color-secondary: var(--sand);
-	--crepe-color-on-secondary: var(--ink);
-	--crepe-color-inverse: var(--ink);
-	--crepe-color-on-inverse: var(--cream-light);
-	--crepe-color-inline-code: var(--red);
-	--crepe-color-error: var(--red);
-	--crepe-color-hover: var(--sand);
-	--crepe-color-selected: var(--sand);
-	--crepe-color-inline-area: var(--sand);
-	--crepe-base-font-size: calc(12px * var(--text-scale));
-	--crepe-font-title: var(--f-serif);
-	--crepe-font-default: var(--f-sans);
+/* Body editor (ProseMirror, see body-editor.js) — set in the app's palette
+   and type scale. */
+.editor__body .pm-editor {
+	--editor-font-size: calc(12px * var(--text-scale));
 	height: 100%;
+	font-family: var(--f-sans);
+	font-size: var(--editor-font-size);
+	color: var(--ink);
 }
 /* The large bottom padding acts as faux empty lines: once a note is longer
    than the box, the line being typed can still be scrolled up off the bottom
    edge instead of being stuck there. It is only padding, so nothing is added
    to the saved markdown. With border-box + min-height: 100%, a short note
    absorbs the padding and doesn't become scrollable. */
-.editor__body .milkdown .ProseMirror {
+.editor__body .pm-editor .ProseMirror {
+	box-sizing: border-box;
 	padding: 0 0 max(44px, 40vh);
 	padding: 0 0 max(44px, 40dvh);
 	min-height: 100%;
+	outline: none;
 	caret-color: var(--ink);
-}
-/* Body text line height at the golden ratio. Crepe sets 1.5 on these
-   directly; headings keep their own tighter line heights. */
-.editor__body .milkdown .ProseMirror p,
-.editor__body .milkdown .ProseMirror li {
 	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
 }
-/* The floating add/drag handle (Milkdown's "operation-item" buttons) misjudges
-   its position inside this narrow, scrollable sheet — drop it; a purpose-built
-   control can replace it later. */
-.editor__body .milkdown .milkdown-block-handle {
-	display: none !important;
+.pm-editor .ProseMirror > * + * {
+	margin-top: 0.5em;
 }
-/* Lucide icons are stroke-based; Milkdown's own icon CSS assumes filled
-   glyphs and sets `fill`, so pin ours back to an outline. */
-.editor__body .milkdown svg.lucide {
-	fill: none !important;
-	stroke: currentColor;
+.pm-editor .ProseMirror p {
+	margin: 0;
 }
-.editor__body .milkdown mark.note-highlight {
+.pm-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+	margin: 0.9em 0 0.3em;
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: 1.3;
+	color: var(--black);
+}
+.pm-editor .ProseMirror > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+.pm-editor .ProseMirror h1 {
+	font-size: 2em;
+}
+.pm-editor .ProseMirror h2 {
+	font-size: 1.6em;
+}
+.pm-editor .ProseMirror h3 {
+	font-size: 1.35em;
+}
+.pm-editor .ProseMirror h4 {
+	font-size: 1.15em;
+}
+.pm-editor .ProseMirror h5 {
+	font-size: 1em;
+}
+.pm-editor .ProseMirror h6 {
+	font-size: 0.9em;
+	color: var(--gray);
+}
+.pm-editor .ProseMirror blockquote {
+	margin: 0.5em 0;
+	padding: 0 0 0 12px;
+	border-left: 3px solid var(--line);
+	color: var(--gray);
+}
+.pm-editor .ProseMirror :is(ul, ol) {
+	margin: 0;
+	padding-left: 1.6em;
+}
+.pm-editor .ProseMirror ul {
+	list-style-type: disc;
+}
+.pm-editor .ProseMirror ol {
+	list-style-type: decimal;
+}
+.pm-editor .ProseMirror li > p {
+	margin: 0;
+}
+/* Task items: a tappable checkbox one text line tall, so it lines up with
+   the first line at any text scale; checked items strike their text. */
+.pm-editor .ProseMirror li.task-item {
+	list-style: none;
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	margin-left: -1.4em;
+}
+.pm-editor .task-item__box {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: calc(1em * var(--note-leading));
+	cursor: pointer;
+	color: var(--ink);
+}
+.pm-editor .task-item__box svg {
+	width: 16px;
+	height: 16px;
+}
+.pm-editor .task-item__text {
+	flex: 1;
+	min-width: 0;
+}
+.pm-editor li.task-item[data-checked="true"] > .task-item__text {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.pm-editor .ProseMirror a {
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.pm-editor .ProseMirror mark.note-highlight {
 	background: var(--orange-soft);
 	color: inherit;
 	border-radius: 3px;
 	padding: 0 2px;
 }
-/* Floating selection toolbar: a bordered pill of individually-boxed buttons,
-   matching the app's own bottom action bar rather than Milkdown's flat default. */
-.editor__body .milkdown .milkdown-toolbar {
-	border: 1.5px solid var(--sand);
-	border-radius: var(--r-pill);
-	box-shadow: none;
-	align-items: center;
+.pm-editor .ProseMirror code {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--sand);
+	color: var(--red);
+	font-family: var(--f-mono);
+	font-size: 0.9em;
 }
-.editor__body .milkdown .milkdown-toolbar .divider {
-	display: none;
+.pm-editor .ProseMirror pre {
+	margin: 0.5em 0;
+	padding: 10px 12px;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	overflow-x: auto;
+	white-space: pre;
+	line-height: 1.5;
 }
-.editor__body .milkdown .milkdown-toolbar .toolbar-item {
-	width: 32px;
-	height: 32px;
-	margin: 4px 3px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 10px;
+.pm-editor .ProseMirror pre code {
+	padding: 0;
+	background: none;
+	color: var(--ink);
+	font-size: 0.92em;
 }
-.editor__body .milkdown .milkdown-toolbar .toolbar-item svg {
-	width: 16px;
-	height: 16px;
-	color: var(--teal-50);
+.pm-editor .ProseMirror hr {
+	margin: 1em 0;
+	border: 0;
+	border-top: 1px solid var(--line);
 }
-.editor__body .milkdown .milkdown-toolbar .toolbar-item.active svg {
-	color: var(--teal);
+.pm-editor .ProseMirror hr.ProseMirror-selectednode {
+	border-top-color: var(--teal);
+}
+.pm-editor .ProseMirror img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 4px 0;
+	border-radius: var(--r-card);
+}
+.pm-editor .ProseMirror img.ProseMirror-selectednode {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.pm-editor .ProseMirror .tableWrapper {
+	margin: 0.5em 0;
+	overflow-x: auto;
+}
+.pm-editor .ProseMirror table {
+	border-collapse: collapse;
+	width: 100%;
+	table-layout: fixed;
+	overflow: hidden;
+}
+.pm-editor .ProseMirror :is(td, th) {
+	position: relative;
+	min-width: 60px;
+	padding: 4px 8px;
+	border: 1px solid var(--line);
+	vertical-align: top;
+	text-align: left;
+}
+.pm-editor .ProseMirror th {
+	background: var(--sand);
+	font-weight: 600;
+}
+.pm-editor .ProseMirror .selectedCell::after {
+	background: var(--teal-50);
+	opacity: 0.25;
+}
+.pm-editor .ProseMirror .is-empty::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	color: var(--gray-light);
+	pointer-events: none;
 }
 
-/* List markers (bullets and checkboxes) sat in a 32px-tall box regardless of
-   the text's actual line height, making them look oversized and top-heavy
-   next to a single line of 12px text — align them to the natural line instead. */
-.editor__body .milkdown .milkdown-list-item-block > .list-item {
-	/* Ordered numbers read best centered against a single line of text; a
-	   bullet dot or checkbox should instead sit at the top of the first
-	   line, same as any normal list, so it doesn't float mid-block once the
-	   item wraps to more than one line. */
+/* Floating editor menus (editor-menus.js): bordered pills of individually
+   boxed buttons, matching the app's own bottom action bar. */
+.pm-menu {
+	position: fixed;
+	z-index: 1000;
+	display: flex;
 	align-items: center;
+	padding: 0 3px;
+	border: 1.5px solid var(--sand);
+	border-radius: var(--r-pill);
+	background: var(--cream-light);
+	color: var(--ink);
+	font: 500 12px / 1.4 var(--f-sans);
 }
-.editor__body .milkdown .milkdown-list-item-block > .list-item:has(.label.bullet, .label.checked, .label.unchecked) {
-	align-items: flex-start;
+.pm-menu[hidden] {
+	display: none;
 }
-/* The marker box is exactly one text line tall, so its centered icon lines
-   up with the middle of the first line at any text scale. */
-.editor__body .milkdown .milkdown-list-item-block li .label-wrapper,
-.editor__body .milkdown .milkdown-list-item-block li .label-wrapper .label {
-	height: calc(var(--crepe-base-font-size) * var(--note-leading));
-	width: 20px;
-	padding: 0;
+.pm-menu__btn {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	min-width: 32px;
+	height: 32px;
+	margin: 4px 3px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--teal-50);
+	font: inherit;
+	cursor: pointer;
 }
-.editor__body .milkdown .milkdown-list-item-block li .label-wrapper svg {
+.pm-menu__btn:hover,
+.pm-menu__btn.is-active {
+	color: var(--teal);
+	background: var(--menu-active);
+}
+.pm-menu svg.lucide {
 	width: 16px;
 	height: 16px;
-	/* Markers match the text, not Crepe's faint outline color. `fill` only
-	   reaches the filled bullet glyph — Lucide checkboxes pin it to none. */
-	color: var(--ink);
-	fill: var(--ink);
 }
-.editor__body .milkdown .milkdown-list-item-block > .list-item:has(.label.checked) > .children {
-	text-decoration: line-through;
-	opacity: 0.7;
+.pm-link__href {
+	max-width: 180px;
+	padding: 0 8px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--teal);
+}
+.pm-link-form__input {
+	width: min(220px, 60vw);
+	height: 32px;
+	padding: 0 10px;
+	border: 0;
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	outline: none;
+}
+.pm-slash {
+	flex-direction: column;
+	align-items: stretch;
+	width: 200px;
+	max-height: min(320px, 50vh);
+	padding: 6px;
+	border-radius: 14px;
+	overflow-y: auto;
+}
+.pm-slash__group {
+	padding: 6px 8px 2px;
+	color: var(--gray);
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.pm-slash__item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.pm-slash__item[aria-selected="true"],
+.pm-slash__item:hover {
+	background: var(--menu-active);
+	color: var(--teal);
 }
 
 .editor__actions {
@@ -2825,11 +3010,11 @@ h2 {
 	padding: 0;
 	overflow: visible;
 }
-.reader__edit-body .milkdown {
-	--crepe-base-font-size: calc(13px * var(--text-scale));
+.reader__edit-body .pm-editor {
+	--editor-font-size: calc(13px * var(--text-scale));
 	height: auto;
 }
-.reader__edit-body .milkdown .ProseMirror {
+.reader__edit-body .pm-editor .ProseMirror {
 	padding: 0 0 24px;
 	min-height: 40dvh;
 }
