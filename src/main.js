@@ -17,6 +17,8 @@ import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard } from "./article.js";
 import { fileToDataURL } from "./image-compress.js";
 import * as att from "./attachments.js";
+import { HIGHLIGHT_COLORS, applyHighlights, highlightFromRange, normalizeHighlights } from "./highlights.js";
+import { copyIcon, filePlusIcon, messageSquareIcon, trashIcon } from "./lucide-icons.js";
 import {
 	markdownToCardHTML,
 	setCheckboxInMarkdown,
@@ -1107,13 +1109,19 @@ function sourceLinkEl(a) {
 	return link;
 }
 
+/** The card's current text, with its highlights marked. */
+function renderReaderBody(n) {
+	renderReaderContent(n.title, n.body, activityDay(n));
+	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
+	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
+}
+
 function fillReader(n) {
 	fillArticleParts(n);
 	readerPreview = -1;
 	delete reader.dataset.preview;
 	readerOld.hidden = true;
-	renderReaderContent(n.title, n.body, activityDay(n));
-	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
+	renderReaderBody(n);
 	readerAtts.replaceChildren(...(n.attachments || []).map(att.attachmentEl));
 	readerAtts.hidden = !hasAttachments(n);
 	// A fetched article reads like a book (serif text, hyphenated in its own
@@ -1187,6 +1195,7 @@ function closeReader() {
 	if (!reader.classList.contains("reader--open")) return;
 	flushAnnotation();
 	leaveEditMode();
+	hideHlBar();
 	closeViewer();
 	closeVersions();
 	readerVideo.replaceChildren();
@@ -1223,6 +1232,7 @@ async function enterEditMode() {
 	if (!readerNote || readerMode === "edit" || readerPreview >= 0) return;
 	const n = state.notes.find((x) => x.id === readerNote.id) || readerNote;
 	if (isArticle(n)) return;
+	hideHlBar();
 	editVersioned = false;
 	setModeButtons("edit");
 	readerTitleInput.value = n.title || "";
@@ -1353,6 +1363,7 @@ function previewVersion(i) {
 	const v = n && n.versions && n.versions[i];
 	if (!v) return;
 	leaveEditMode();
+	hideHlBar();
 	readerPreview = i;
 	reader.dataset.preview = "";
 	renderReaderContent(v.title, v.body, dayKey(new Date(v.savedAt)));
@@ -1501,7 +1512,10 @@ $("#reader-close").addEventListener("click", () => {
 document.addEventListener("keydown", (e) => {
 	if (e.key !== "Escape" || !reader.classList.contains("reader--open") || isSheetOpen()) return;
 	if (!viewer.hidden) closeViewer();
-	else if (!readerVersions.hidden) closeVersions({ refocus: true });
+	else if (!hlBar.hidden) {
+		hideHlBar();
+		getSelection().removeAllRanges();
+	} else if (!readerVersions.hidden) closeVersions({ refocus: true });
 	else if (readerNotes.classList.contains("reader__notes--open")) setNotesOpen(false);
 	else $("#reader-close").click();
 });
@@ -1542,10 +1556,240 @@ readerBody.addEventListener("click", async (e) => {
 		openViewer(img);
 		return;
 	}
+	const mark = e.target.closest("mark[data-hl]");
+	if (mark && !e.target.closest("a[href]") && getSelection().isCollapsed && readerMode === "read") {
+		showHlBar({ id: mark.dataset.hl });
+		return;
+	}
 	const link = e.target.closest("a[href]");
 	if (!link) return;
 	e.preventDefault();
 	showLinkConfirm(link.href);
+});
+
+// ---- Highlights -------------------------------------------------------------------
+//
+// In read mode, selecting text in the card brings up a small toolbar: six
+// highlight colours, comment (quotes the passage into your note, ready to
+// write under it), extract (a new card of its own) and copy. Tapping a
+// highlight brings it back, to recolour, comment on, copy or remove it.
+
+const hlBar = document.createElement("div");
+hlBar.className = "pm-menu hl-bar";
+hlBar.setAttribute("role", "toolbar");
+hlBar.setAttribute("aria-label", "Highlight");
+hlBar.hidden = true;
+document.body.append(hlBar);
+let hlTarget = null; // { range } for a selection, { id } for a highlight
+let hlColor = HIGHLIGHT_COLORS[0];
+let hlPressing = false; // a press on the bar, which may clear the selection on touch screens
+let hlFrame = 0;
+const coarsePointer = window.matchMedia("(pointer: coarse)");
+
+function hlButton(html, label, action, extra = "") {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = `pm-menu__btn ${extra}`.trim();
+	b.innerHTML = html;
+	b.title = label;
+	b.setAttribute("aria-label", label);
+	b.dataset.hlAction = action;
+	return b;
+}
+
+hlBar.append(
+	...HIGHLIGHT_COLORS.map((c) => {
+		const b = hlButton(`<span class="hl-bar__dot hl--${c}"></span>`, `Highlight ${c}`, "color", "hl-bar__color");
+		b.dataset.color = c;
+		return b;
+	}),
+	Object.assign(document.createElement("span"), { className: "hl-bar__sep" }),
+	hlButton(messageSquareIcon, "Comment", "comment"),
+	hlButton(filePlusIcon, "Extract to a new note", "extract"),
+	hlButton(copyIcon, "Copy", "copy"),
+	hlButton(trashIcon, "Remove highlight", "remove", "hl-bar__remove"),
+);
+
+const readerHighlights = () => (currentReaderNote() && currentReaderNote().highlights) || [];
+
+/** The selection, when it's text of the card being read (not edited, not an old version). */
+function readerSelection() {
+	const sel = getSelection();
+	if (!sel.rangeCount || sel.isCollapsed || !readerNote || readerMode !== "read" || readerPreview >= 0) return null;
+	const range = sel.getRangeAt(0);
+	if (!readerBody.contains(range.commonAncestorContainer) || !sel.toString().trim()) return null;
+	if (parsePaletteNote(currentReaderNote().body)) return null;
+	return range;
+}
+
+function hlRect() {
+	if (!hlTarget) return null;
+	if (hlTarget.range) return hlTarget.range.getBoundingClientRect();
+	const marks = $$(`mark[data-hl="${CSS.escape(hlTarget.id)}"]`, readerBody);
+	if (!marks.length) return null;
+	const first = marks[0].getBoundingClientRect();
+	const last = marks[marks.length - 1].getBoundingClientRect();
+	return { top: first.top, bottom: last.bottom, left: Math.min(first.left, last.left), right: Math.max(first.right, last.right) };
+}
+
+/** Above the text, or below it on touch screens (out of the way of the system's own menu). */
+function placeHlBar() {
+	hlFrame = 0;
+	const rect = hlRect();
+	const doc = readerDoc.getBoundingClientRect();
+	if (!rect || rect.bottom < doc.top || rect.top > doc.bottom) {
+		hlBar.style.visibility = "hidden";
+		return;
+	}
+	hlBar.style.visibility = "";
+	const { width, height } = hlBar.getBoundingClientRect();
+	const vw = document.documentElement.clientWidth;
+	const x = (rect.left + rect.right) / 2;
+	const left = Math.min(Math.max(8, x - width / 2), vw - width - 8);
+	const above = rect.top - height - 8;
+	const below = coarsePointer.matches || above < doc.top + 8;
+	hlBar.style.left = `${Math.round(left)}px`;
+	hlBar.style.top = `${Math.round(below ? rect.bottom + 8 : above)}px`;
+}
+
+function showHlBar(target) {
+	hlTarget = target;
+	const h = target.id && readerHighlights().find((x) => x.id === target.id);
+	if (target.id && !h) return hideHlBar();
+	hlBar.classList.toggle("hl-bar--existing", !!h);
+	$$(".hl-bar__color", hlBar).forEach((b) => b.setAttribute("aria-pressed", String(!!h && b.dataset.color === h.color)));
+	hlBar.hidden = false;
+	placeHlBar();
+}
+
+function hideHlBar() {
+	hlBar.hidden = true;
+	hlTarget = null;
+}
+
+document.addEventListener("selectionchange", () => {
+	if (hlPressing) return;
+	const range = readerSelection();
+	if (range) showHlBar({ range: range.cloneRange() });
+	else if (hlTarget && hlTarget.range) hideHlBar();
+});
+readerDoc.addEventListener(
+	"scroll",
+	() => {
+		if (!hlBar.hidden && !hlFrame) hlFrame = requestAnimationFrame(placeHlBar);
+	},
+	{ passive: true },
+);
+window.addEventListener("resize", () => !hlBar.hidden && placeHlBar());
+document.addEventListener("pointerdown", (e) => {
+	if (hlBar.hidden || hlBar.contains(e.target) || e.target.closest("mark[data-hl]")) return;
+	if (hlTarget && hlTarget.id) hideHlBar();
+});
+// A press on the bar keeps the text selected (and the selection's toolbar up).
+hlBar.addEventListener("mousedown", (e) => e.preventDefault());
+hlBar.addEventListener("pointerdown", () => {
+	hlPressing = true;
+	setTimeout(() => (hlPressing = false), 600);
+});
+
+async function saveHighlights(list) {
+	const base = currentReaderNote();
+	if (!base) return;
+	const updated = { ...base, updatedAt: new Date().toISOString() };
+	if (list.length) updated.highlights = list;
+	else delete updated.highlights;
+	readerNote = updated;
+	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
+	renderReaderBody(updated);
+	readerMeta.children[3].textContent = fullDate(updated.updatedAt);
+	await db.putNote(updated);
+	markDirty();
+}
+
+/** Highlights the selection in `color`; the new highlight, or null. */
+async function highlightSelection(color) {
+	const h = hlTarget && hlTarget.range && highlightFromRange(readerBody, hlTarget.range, color);
+	if (!h) return null;
+	h.id = uid();
+	h.createdAt = new Date().toISOString();
+	getSelection().removeAllRanges();
+	await saveHighlights([...readerHighlights(), h]);
+	return h;
+}
+
+const hlText = () => {
+	if (!hlTarget) return "";
+	if (hlTarget.range) return hlTarget.range.toString().trim();
+	const h = readerHighlights().find((x) => x.id === hlTarget.id);
+	return h ? h.text : "";
+};
+
+const asQuote = (text) =>
+	text
+		.split(/\n+/)
+		.map((l) => `> ${l.trim()}`)
+		.join("\n>\n");
+
+/** A new card of the passage: a pull-quote naming where it came from, or a quote block if it runs over several paragraphs. */
+async function extractToNote(text) {
+	const from = currentReaderNote();
+	const source = (from.title || (from.article && from.article.title) || "").trim();
+	const oneLine = !/\n/.test(text);
+	const body = oneLine ? `"${text}"${source ? `\n— ${source}` : ""}` : `${asQuote(text)}${source ? `\n\n— ${source}` : ""}`;
+	const now = new Date();
+	const note = { id: uid(), title: "", body, createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+	state.notes.unshift(note);
+	await db.putNote(note);
+	readerEdited = true; // the thread shows the new card once the reader closes
+	markDirty({ now: true });
+	toast("Saved as a new note");
+}
+
+/** Quotes the passage at the end of your note, with the cursor on a fresh line under it. */
+function commentOn(text) {
+	if (state.readerNotesHidden) readerNotesSwitch.click();
+	setNotesOpen(true);
+	annotationEditor.appendMarkdown(asQuote(text));
+	// Bring the fresh line up to eye level (the note's bottom padding leaves room).
+	requestAnimationFrame(() => {
+		const line = readerAnnotation.querySelector(".ProseMirror")?.lastElementChild;
+		if (!line) return;
+		const box = readerAnnotation.getBoundingClientRect();
+		const top = readerAnnotation.scrollTop + line.getBoundingClientRect().top - box.top - box.height * 0.4;
+		readerAnnotation.scrollTo({ top, behavior: reduceMotion.matches ? "auto" : "smooth" });
+	});
+}
+
+hlBar.addEventListener("click", async (e) => {
+	const btn = e.target.closest("[data-hl-action]");
+	const target = hlTarget;
+	if (!btn || !target) return;
+	hlPressing = false;
+	const action = btn.dataset.hlAction;
+	const text = hlText();
+	if (action === "copy") {
+		try {
+			await navigator.clipboard.writeText(text);
+			toast("Copied");
+		} catch (_) {
+			toast("Could not copy on this browser");
+		}
+	} else if (action === "extract") {
+		if (text) await extractToNote(text);
+	} else if (action === "comment") {
+		if (target.range) await highlightSelection(hlColor);
+		hideHlBar();
+		if (text) commentOn(text);
+		return;
+	} else if (action === "color") {
+		hlColor = btn.dataset.color;
+		if (target.range) await highlightSelection(hlColor);
+		else await saveHighlights(readerHighlights().map((h) => (h.id === target.id ? { ...h, color: hlColor } : h)));
+	} else if (action === "remove" && target.id) {
+		await saveHighlights(readerHighlights().filter((h) => h.id !== target.id));
+	}
+	if (target.range) getSelection().removeAllRanges();
+	hideHlBar();
 });
 
 // ---- Copy / download ----------------------------------------------------------
@@ -2749,6 +2993,7 @@ function normalizeNotes(arr) {
 		dayKey: typeof n.dayKey === "string" ? n.dayKey : dayKey(new Date(n.createdAt)),
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
+		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
 		...(n.linkChecked === true ? { linkChecked: true } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article.url === "string" && articleKind(n.article)

@@ -15,6 +15,7 @@ import { keymap } from "prosemirror-keymap";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
+import { Fragment } from "prosemirror-model";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import "prosemirror-view/style/prosemirror.css";
@@ -383,6 +384,21 @@ export function createBodyEditor(root) {
 		view.focus();
 	}
 
-	return { mount, getMarkdown, getText, focus, destroy, insertImage, insertTaskList };
+	// Adds `markdown` at the end of the note, then an empty line with the
+	// cursor on it, ready to write beneath (the reader's "comment" button).
+	function appendMarkdown(markdown) {
+		if (!view) return;
+		const { doc } = view.state;
+		const last = doc.lastChild;
+		const blank = last && last.type === nodes.paragraph && last.content.size === 0;
+		const from = blank ? doc.content.size - last.nodeSize : doc.content.size;
+		const added = parseMarkdown(markdown).content.append(Fragment.from(nodes.paragraph.create()));
+		const tr = view.state.tr.replaceWith(from, doc.content.size, added);
+		tr.setSelection(TextSelection.atEnd(tr.doc));
+		view.dispatch(tr.scrollIntoView());
+		view.focus();
+	}
+
+	return { mount, getMarkdown, getText, focus, destroy, insertImage, insertTaskList, appendMarkdown };
 }
 
