@@ -8,9 +8,8 @@
 // Used in two places: as a ProseMirror decoration plugin in the body editor
 // (the swatch is a widget, so it never ends up in the saved markdown), and
 // as a post-pass over the rendered card HTML.
-import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
-import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
-import { $prose } from "@milkdown/kit/utils";
+import { Plugin, PluginKey } from "prosemirror-state";
+import { Decoration, DecorationSet } from "prosemirror-view";
 
 // Hex needs 3, 4, 6 or 8 digits and must not touch other word characters, so
 // "#1", "#12345" and "abc#fff" don't match.
@@ -112,22 +111,17 @@ function buildDecorations(doc) {
 
 const colorSwatchKey = new PluginKey("colorSwatch");
 
-const colorSwatchPlugin = $prose(
-	() =>
-		new Plugin({
-			key: colorSwatchKey,
-			state: {
-				init: (_, state) => buildDecorations(state.doc),
-				apply: (tr, set) => (tr.docChanged ? buildDecorations(tr.doc) : set),
-			},
-			props: {
-				decorations: (state) => colorSwatchKey.getState(state),
-			},
-		}),
-);
-
-export function colorSwatchFeature(editor) {
-	editor.use(colorSwatchPlugin);
+export function colorSwatchPlugin() {
+	return new Plugin({
+		key: colorSwatchKey,
+		state: {
+			init: (_, state) => buildDecorations(state.doc),
+			apply: (tr, set) => (tr.docChanged ? buildDecorations(tr.doc) : set),
+		},
+		props: {
+			decorations: (state) => colorSwatchKey.getState(state),
+		},
+	});
 }
 
 // ── Cards ─────────────────────────────────────────────────────────────────
