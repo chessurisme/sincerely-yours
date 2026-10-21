@@ -310,7 +310,7 @@ class ListItemView {
 export function createBodyEditor(root) {
 	let view = null;
 
-	async function mount(markdown, { onChange } = {}) {
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label } = {}) {
 		destroy();
 		const host = document.createElement("div");
 		host.className = "pm-editor";
@@ -327,7 +327,7 @@ export function createBodyEditor(root) {
 				dropCursor({ color: "var(--teal)", width: 2 }),
 				gapCursor(),
 				tableEditing(),
-				placeholderPlugin("Start typing here..."),
+				placeholderPlugin(placeholder),
 				imageDropPlugin,
 				colorSwatchPlugin(),
 			],
@@ -335,7 +335,7 @@ export function createBodyEditor(root) {
 		view = new EditorView(host, {
 			state,
 			nodeViews: { list_item: (node, v, getPos) => new ListItemView(node, v, getPos) },
-			attributes: { spellcheck: "true", autocapitalize: "sentences" },
+			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {
 				if (!view) return;
 				view.updateState(view.state.apply(tr));
@@ -346,6 +346,11 @@ export function createBodyEditor(root) {
 
 	function getMarkdown() {
 		return view ? serializeMarkdown(view.state.doc) : "";
+	}
+
+	// The text alone, one line per block (no markdown syntax).
+	function getText() {
+		return view ? view.state.doc.textBetween(0, view.state.doc.content.size, "\n", "\n") : "";
 	}
 
 	function focus() {
@@ -378,6 +383,6 @@ export function createBodyEditor(root) {
 		view.focus();
 	}
 
-	return { mount, getMarkdown, focus, destroy, insertImage, insertTaskList };
+	return { mount, getMarkdown, getText, focus, destroy, insertImage, insertTaskList };
 }
 
