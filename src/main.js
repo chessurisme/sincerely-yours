@@ -20,7 +20,7 @@ import { firecrawlSince, deviceUsage, accountUsage } from "./cards/firecrawl.js"
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
 import { singleWord, lookUp, definitionEl } from "./dictionary.js";
-import { setWikiProvider, WIKI_ICON } from "./wikilinks.js";
+import { setWikiProvider, wikiIcon } from "./wikilinks.js";
 import * as att from "./attachments.js";
 import { HIGHLIGHT_COLORS, applyHighlights, highlightFromRange, normalizeHighlights } from "./highlights.js";
 import { bookAIcon, bookmarkIcon, copyIcon, filePlusIcon, messageSquareIcon, trashIcon } from "./lucide-icons.js";
@@ -314,12 +314,27 @@ function attachmentNote(n) {
 	return hasAttachments(n) && isEmptyMarkdown(n.body) ? n.attachments : null;
 }
 
+/**
+ * Whether a note matches the search. "#word" asks for a tag (a card's type
+ * counts as one: "#recipe"); a tag with spaces is searched with dashes
+ * ("#rainy-days"). The rest is looked for in the text, tags and summary.
+ */
 function matches(n, q) {
 	if (!q) return true;
+	const type = noteType(n);
+	const tags = [...(n.tags || []), ...(type ? [type, (TYPE_LABEL[type] || "").toLowerCase()] : [])].map((t) => t.replace(/\s+/g, "-"));
+	let text = q;
+	for (const m of q.matchAll(/(?:^|\s)#([^\s#]+)/g)) {
+		if (!tags.includes(m[1])) return false;
+		text = text.replace(m[0], " ");
+	}
+	text = text.trim();
+	if (!text) return true;
 	const files = (n.attachments || []).map((a) => a.name).join("\n");
 	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
-	const hay = `${shortId(n)}\n${n.title || ""}\n${n.body}\n${n.annotation || ""}\n${comments}\n${files}\n${dayLabel(n.dayKey)}`.toLowerCase();
-	return hay.includes(q);
+	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : "";
+	const hay = `${shortId(n)}\n${n.title || ""}\n${n.body}\n${n.annotation || ""}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}`.toLowerCase();
+	return hay.includes(text);
 }
 
 // ---- Links between notes: [[Title]] ---------------------------------------------
@@ -368,7 +383,7 @@ function noteLabel(n) {
 }
 
 function noteKind(n) {
-	if (n.article) return n.article.kind === "youtube" ? "Video" : "Article";
+	if (n.article) return TYPE_LABEL[noteType(n)] || "Article";
 	if (imageNote(n)) return "Image";
 	if (attachmentNote(n)) return "Files";
 	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "Palette";
@@ -407,14 +422,14 @@ setWikiProvider({
 			.filter((n) => !state.editing || n.id !== state.editing.id)
 			.filter((n) => !readerNote || n.id !== readerNote.id)
 			.sort(byActivity)
-			.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n) })),
+			.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n), type: noteType(n) })),
 	create: async (title) => {
 		const n = await createLinkedNote(title);
 		return { id: n.id, title: n.title, target: linkTarget(n) };
 	},
 	resolve: (target) => {
 		const n = linkedNote(target);
-		return n ? { id: n.id, label: linkName(n) } : null;
+		return n ? { id: n.id, label: linkName(n), type: noteType(n) } : null;
 	},
 });
 
@@ -424,7 +439,7 @@ function resolveWikilinks(root) {
 		const target = a.dataset.wikilink;
 		const n = linkedNote(target);
 		a.classList.toggle("wikilink--missing", !n);
-		a.innerHTML = WIKI_ICON;
+		a.innerHTML = wikiIcon(n && noteType(n));
 		const label = document.createElement("span");
 		label.className = "wikilink__label";
 		label.textContent = n ? linkName(n) : target;
@@ -1647,6 +1662,8 @@ function fillReader(n) {
 	if (n.article) {
 		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);
 	}
+	fillSummary(n);
+	fillTags(n);
 	rows.push(["ID", idChip(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);
@@ -1662,6 +1679,151 @@ function fillReader(n) {
 		}),
 	);
 }
+
+// ---- Summary and tags ----------------------------------------------------------
+//
+// Under a card, before its metadata: the one-paragraph summary Firecrawl
+// wrote (when it read the page), then the note's tags. A link card's type is
+// its first tag and can't be removed. Tapping a tag searches for it.
+
+const readerSummary = $("#reader-summary");
+const readerTags = $("#reader-tags");
+
+function fillSummary(n) {
+	const text = (n.article && n.article.summary) || "";
+	readerSummary.hidden = !text;
+	$("#reader-summary-text").textContent = text;
+}
+
+/** Every tag in use, most used first: suggestions for the add-tag field and search. */
+function allTags() {
+	const count = new Map();
+	for (const n of state.notes) for (const t of n.tags || []) count.set(t, (count.get(t) || 0) + 1);
+	return [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
+}
+
+function fillTags(n) {
+	const items = [];
+	const type = noteType(n);
+	if (type) {
+		const li = document.createElement("li");
+		li.className = "tag tag--type";
+		const btn = tagButton(type, TYPE_LABEL[type]);
+		btn.insertAdjacentHTML("afterbegin", typeIcon(type, "tag__icon"));
+		btn.title = "This card's type";
+		li.append(btn);
+		items.push(li);
+	}
+	for (const t of n.tags || []) {
+		const li = document.createElement("li");
+		li.className = "tag";
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.className = "tag__remove";
+		remove.setAttribute("aria-label", `Remove the tag ${t}`);
+		remove.innerHTML = '<svg class="icon icon--12"><use href="#i-x" /></svg>';
+		remove.addEventListener("click", () => setTags(n.id, (cur) => cur.filter((x) => x !== t)));
+		li.append(tagButton(t, `#${t}`), remove);
+		items.push(li);
+	}
+	const add = document.createElement("li");
+	add.className = "tag tag--add";
+	const addBtn = document.createElement("button");
+	addBtn.type = "button";
+	addBtn.className = "tag__name";
+	addBtn.innerHTML = '<svg class="icon icon--12"><use href="#i-plus" /></svg><span>Add tag</span>';
+	addBtn.addEventListener("click", () => openTagInput(n, add));
+	add.append(addBtn);
+	items.push(add);
+	readerTags.replaceChildren(...items);
+}
+
+function tagButton(tag, text) {
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.className = "tag__name";
+	btn.append(text);
+	btn.addEventListener("click", () => searchTag(tag));
+	return btn;
+}
+
+/** The add-tag field, in place of its button, with the tags already in use to pick from. */
+function openTagInput(n, li) {
+	const input = document.createElement("input");
+	input.className = "tag__input";
+	input.type = "text";
+	input.placeholder = "New tag";
+	input.setAttribute("aria-label", "New tag");
+	input.setAttribute("list", "tag-suggestions");
+	input.enterKeyHint = "done";
+	input.autocapitalize = "none";
+	$("#tag-suggestions").replaceChildren(...allTags().filter((t) => !(n.tags || []).includes(t)).slice(0, 50).map((t) => Object.assign(document.createElement("option"), { value: t })));
+	let done = false;
+	const commit = async (keepOpen) => {
+		const tag = cleanTag(input.value.replace(/,/g, " "));
+		input.value = "";
+		if (tag) await setTags(n.id, (cur) => (cur.includes(tag) ? cur : [...cur, tag]));
+		const again = keepOpen && tag && readerTags.querySelector(".tag--add");
+		if (again) openTagInput(currentReaderNote() || n, again);
+	};
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter" || e.key === ",") {
+			e.preventDefault();
+			done = true;
+			commit(true);
+		} else if (e.key === "Escape") {
+			e.preventDefault();
+			e.stopPropagation();
+			done = true;
+			fillTags(currentReaderNote() || n);
+		}
+	});
+	input.addEventListener("blur", () => {
+		if (done) return;
+		done = true;
+		if (input.value.trim()) commit(false);
+		else fillTags(currentReaderNote() || n);
+	});
+	li.replaceChildren(input);
+	input.focus();
+}
+
+/** Change a note's tags with `fn(current) -> next`, save it, and show the result. */
+async function setTags(id, fn) {
+	const cur = state.notes.find((x) => x.id === id);
+	if (!cur) return;
+	const tags = normalizeTags(fn(cur.tags || []));
+	const { tags: _old, ...rest } = cur;
+	const updated = { ...rest, ...(tags.length ? { tags } : {}), updatedAt: new Date().toISOString() };
+	state.notes = state.notes.map((x) => (x.id === id ? updated : x));
+	await db.putNote(updated);
+	markDirty();
+	readerEdited = true;
+	if (readerNote && readerNote.id === id) {
+		readerNote = updated;
+		fillTags(updated);
+		readerMeta.children[3].textContent = fullDate(updated.updatedAt);
+	}
+}
+
+/** Every note with this tag: back to the notes, with "#tag" in the search box. */
+function searchTag(tag) {
+	const q = `#${tag.replace(/\s+/g, "-")}`;
+	searchInput.value = q;
+	state.query = q;
+	syncSearchState();
+	closeReader();
+	go("home");
+	renderThread();
+}
+
+// Typing "#" in the search box suggests tags and card types.
+searchInput.addEventListener("input", () => {
+	if (!searchInput.value.includes("#")) return;
+	const before = searchInput.value.replace(/#[^\s#]*$/, "");
+	const tags = [...new Set([...allTags().map((t) => t.replace(/\s+/g, "-")), ...CARD_TYPES])].slice(0, 60);
+	$("#search-tags").replaceChildren(...tags.map((t) => Object.assign(document.createElement("option"), { value: `${before}#${t}` })));
+});
 
 function openReader(id) {
 	const n = state.notes.find((x) => x.id === id);

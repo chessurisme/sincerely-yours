@@ -266,6 +266,10 @@ h2 {
 	width: 16px;
 	height: 16px;
 }
+.icon--12 {
+	width: 12px;
+	height: 12px;
+}
 
 .iconbtn {
 	width: 36px;
@@ -3391,12 +3395,115 @@ h2 {
 	border-radius: var(--r-card);
 }
 
-.reader__meta {
+.reader__meta,
+.reader__panel {
 	margin: var(--sp-xl) -4px 0;
 	padding: var(--sp-md);
 	border-radius: 14px;
 	background: var(--sand);
 	color: var(--gray);
+}
+/* Summary, then tags, then metadata: one stack of cards after the text. */
+.reader__panel ~ .reader__panel,
+.reader__panel ~ .reader__meta {
+	margin-top: var(--sp-sm);
+}
+.reader__summary .reader__meta-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__summary-text {
+	margin: 0;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+}
+.reader[data-mode="edit"] .reader__panel {
+	display: none;
+}
+
+/* Tags: pills that search for themselves; the card's type comes first and stays. */
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.tag {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1;
+}
+.tag__name {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.tag:has(.tag__remove) .tag__name {
+	padding-right: 4px;
+}
+.tag__name:hover {
+	color: var(--teal);
+}
+.tag__icon {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+.tag--type {
+	background: var(--teal);
+	color: var(--white);
+}
+.tag--type .tag__name:hover {
+	color: inherit;
+	opacity: 0.85;
+}
+.tag__remove {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	margin-right: 4px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--gray);
+	cursor: pointer;
+}
+.tag__remove:hover {
+	background: var(--sand);
+	color: var(--ink);
+}
+.tag--add {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--gray-light);
+	color: var(--gray);
+}
+.tag__input {
+	width: 9em;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: inherit;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+	outline: 2px solid var(--teal);
 }
 .reader__meta-label {
 	margin: 0 0 var(--sp-sm);

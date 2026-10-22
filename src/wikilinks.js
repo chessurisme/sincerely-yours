@@ -6,12 +6,13 @@
 // markdown-preview.js; main.js resolves it to a note (resolveWikilinks).
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
+import { typeIcon } from "./cards/types.js";
 
 // What main.js plugs in: the notes that can be linked, and how to make one.
 let provider = {
-	notes: () => [], // [{ id, title, label, kind }]
+	notes: () => [], // [{ id, title, label, kind, type }]
 	create: async () => null, // (title) -> { id, title, label } | null
-	resolve: () => null, // (target) -> { id, label } | null
+	resolve: () => null, // (target) -> { id, label, type } | null
 };
 
 export function setWikiProvider(p) {
@@ -25,14 +26,19 @@ export function resolveWikilink(target) {
 // Paper in a rounded box: Lucide "file-text" inside the capsule.
 export const WIKI_ICON = `<svg class="wikilink__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`;
 
+/** The capsule's icon: the paper for a note, the card type's own icon for a link card. */
+export function wikiIcon(type) {
+	return type ? typeIcon(type, "wikilink__icon") : WIKI_ICON;
+}
+
 const LINK_RE = /\[\[([^[\]\n]+)\]\]/g;
 const OPEN_RE = /\[\[([^[\]\n]{0,60})$/;
 
-function capsule(label, missing) {
+function capsule(label, missing, type) {
 	const span = document.createElement("span");
 	span.className = "wikilink wikilink--editor" + (missing ? " wikilink--missing" : "");
 	span.contentEditable = "false";
-	span.innerHTML = WIKI_ICON;
+	span.innerHTML = wikiIcon(type);
 	const text = document.createElement("span");
 	text.className = "wikilink__label";
 	text.textContent = label;
@@ -55,7 +61,7 @@ function decorations(doc, selection) {
 			const target = m[1].trim();
 			const hit = provider.resolve(target);
 			decos.push(Decoration.inline(from, to, { class: "wikilink-hidden" }));
-			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit), { side: -1, key: `wl-${target}-${!!hit}` }));
+			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}` }));
 		}
 	});
 	return DecorationSet.create(doc, decos);
@@ -158,7 +164,7 @@ class Picker {
 					return row;
 				}
 				row.dataset.i = String(i);
-				row.innerHTML = WIKI_ICON;
+				row.innerHTML = wikiIcon(it.kind === "note" && it.note.type);
 				const text = document.createElement("span");
 				text.className = "wikipick__label";
 				if (it.kind === "create") {
