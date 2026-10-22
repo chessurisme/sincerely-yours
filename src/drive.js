@@ -125,3 +125,25 @@ export async function downloadAttachmentFile(fileId) {
 export function deleteAttachmentFile(fileId) {
   return api(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE', raw: true });
 }
+
+/* ---- storage ----------------------------------------------------------------
+   How full the account's Drive is (Google's own quota, which Gmail and Photos
+   share), and how much of it is this app's hidden folder. */
+
+export async function storageQuota() {
+  const out = await api('https://www.googleapis.com/drive/v3/about?fields=storageQuota');
+  const q = (out && out.storageQuota) || {};
+  const num = (v) => (v == null ? null : Number(v));
+  return { limit: num(q.limit), usage: num(q.usage) };
+}
+
+export async function appDataBytes() {
+  let total = 0;
+  let page = '';
+  do {
+    const res = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=nextPageToken,files(size)&pageSize=1000${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
+    for (const f of res.files || []) total += Number(f.size || 0);
+    page = res.nextPageToken || '';
+  } while (page);
+  return total;
+}

@@ -2963,6 +2963,8 @@ h2 {
 	height: min(56dvh, 440px);
 	border-radius: 16px;
 	overflow: hidden;
+	/* A hairline, so a color the same as the page still shows its band. */
+	box-shadow: 0 0 0 1px var(--line);
 }
 .swatch {
 	position: relative;
@@ -3691,4 +3693,1029 @@ h2 {
 	.editor--open {
 		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 	}
+}
+
+/* ==========================================================================
+   Pictures: no browser press menu, no dragging out (main.js stops the menu).
+   ========================================================================== */
+img {
+	-webkit-touch-callout: none;
+	-webkit-user-drag: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* ==========================================================================
+   Lists, code and tables in cards and the reader — one set of indents for
+   bullets, numbers and checkboxes, so markers line up at every depth.
+   ========================================================================== */
+.card__body,
+.reader__body {
+	--list-indent: 1.5em;
+}
+.card__body ul,
+.card__body ol,
+.reader__body ul,
+.reader__body ol {
+	padding-left: var(--list-indent);
+}
+.card__body li > ul,
+.card__body li > ol,
+.reader__body li > ul,
+.reader__body li > ol {
+	margin: 2px 0 0;
+}
+.card__body ul ul,
+.reader__body ul ul {
+	list-style-type: circle;
+}
+.card__body ul ul ul,
+.reader__body ul ul ul {
+	list-style-type: square;
+}
+.card__body li::marker,
+.reader__body li::marker {
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+/* A checkbox stands in the bullet's column; its text lines up with the
+   other items' text, and wrapped lines stay under the first. */
+.card__body li:has(> input[type="checkbox"]),
+.reader__body li:has(> input[type="checkbox"]) {
+	list-style: none;
+	margin-left: calc(-1 * var(--list-indent));
+	display: grid;
+	grid-template-columns: var(--list-indent) minmax(0, 1fr);
+	gap: 0;
+	align-items: start;
+}
+.card__body li:has(> input[type="checkbox"]) > :not(input),
+.reader__body li:has(> input[type="checkbox"]) > :not(input) {
+	grid-column: 2;
+}
+.reader__body li:has(> input[type="checkbox"]:checked) {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.reader__body input[type="checkbox"] {
+	accent-color: var(--ink);
+	width: 1em;
+	height: 1em;
+	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
+}
+
+/* Numbered lists: 1. → a. → i. by depth. */
+.card__body ol,
+.reader__body ol {
+	list-style-type: decimal;
+}
+.card__body ol ol,
+.reader__body ol ol {
+	list-style-type: lower-alpha;
+}
+.card__body ol ol ol,
+.reader__body ol ol ol {
+	list-style-type: lower-roman;
+}
+/* Markers typed at the start of a line ("1.1.", "ii.", "b)"): kept as typed,
+   hung in their own column so the text lines up. */
+.card__body .typed-list,
+.reader__body .typed-list {
+	list-style: none;
+	padding-left: 0;
+}
+.typed-list > li {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: 0.45em;
+	margin-left: calc(var(--depth, 0) * var(--list-indent));
+}
+.typed-list__marker {
+	min-width: 1.1em;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Code and tables. Wrapping (the default) keeps them inside the column;
+   Display > Wrap tables and code off keeps their lines and scrolls sideways. */
+.card__body code,
+.reader__body code {
+	padding: 0.1em 0.35em;
+	border-radius: 4px;
+	background: var(--sand);
+	font: 0.92em/1.5 var(--f-mono);
+}
+.card__body pre,
+.reader__body pre {
+	margin: 0 0 1em;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--sand);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.card__body pre code,
+.reader__body pre code {
+	padding: 0;
+	background: none;
+	font-size: 0.88em;
+}
+.table-wrap {
+	margin: 0 0 1em;
+	max-width: 100%;
+}
+.table-wrap table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.92em;
+}
+.table-wrap th,
+.table-wrap td {
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+	/* Break inside a word only when it can't fit at all; "anywhere" would let
+	   the table squeeze short words ("Four") into slivers. */
+	overflow-wrap: break-word;
+	min-width: 4em;
+}
+.table-wrap th {
+	background: var(--sand);
+	font-weight: 600;
+}
+:root[data-wrap="off"] .reader__body pre,
+:root[data-wrap="off"] .card__body pre {
+	white-space: pre;
+	overflow-wrap: normal;
+	overflow-x: auto;
+}
+:root[data-wrap="off"] .table-wrap {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+:root[data-wrap="off"] .table-wrap table {
+	width: max-content;
+	min-width: 100%;
+}
+:root[data-wrap="off"] .table-wrap th,
+:root[data-wrap="off"] .table-wrap td {
+	white-space: nowrap;
+	overflow-wrap: normal;
+}
+.table-wrap:focus-visible,
+.reader__body pre:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.card__body blockquote,
+.reader__body blockquote {
+	margin: 0 0 1em;
+	padding-left: 12px;
+	border-left: 3px solid var(--orange-soft);
+	color: var(--gray);
+}
+
+/* ==========================================================================
+   Links between notes: [[Title]] as a capsule with a paper icon.
+   ========================================================================== */
+.wikilink {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	max-width: 100%;
+	padding: 0.05em 0.6em 0.05em 0.45em;
+	border-radius: var(--r-pill);
+	background: color-mix(in srgb, var(--teal) 10%, transparent);
+	color: var(--teal);
+	font-weight: 500;
+	line-height: 1.45;
+	text-decoration: none;
+	vertical-align: baseline;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.card__body a.wikilink {
+	color: var(--teal);
+}
+.wikilink:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.wikilink:hover {
+		background: color-mix(in srgb, var(--teal) 18%, transparent);
+	}
+}
+.wikilink__icon {
+	flex: none;
+	width: 1em;
+	height: 1em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.wikilink__label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.wikilink--missing {
+	background: transparent;
+	box-shadow: inset 0 0 0 1px var(--gray-light);
+	color: var(--gray);
+}
+.card__body a.wikilink--missing {
+	color: var(--gray);
+}
+.wikilink--missing .wikilink__label {
+	text-decoration: underline dashed;
+	text-underline-offset: 2px;
+}
+/* In the editor: the typed text hides behind the capsule unless the cursor is in it. */
+.pm-editor .wikilink-hidden {
+	font-size: 0;
+	letter-spacing: 0;
+}
+.pm-editor .wikilink-raw {
+	color: var(--teal);
+	background: color-mix(in srgb, var(--teal) 8%, transparent);
+	border-radius: 4px;
+}
+.wikilink--editor {
+	cursor: text;
+	margin: 0 1px;
+}
+
+/* The `[[` picker */
+.wikipick {
+	position: fixed;
+	z-index: 60;
+	width: min(300px, calc(100vw - 16px));
+	max-height: 260px;
+	overflow-y: auto;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.16);
+	font-size: calc(13px * var(--text-scale));
+	animation: fade 0.12s ease both;
+}
+.wikipick__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 9px;
+	color: var(--ink);
+	cursor: pointer;
+}
+.wikipick__item .wikilink__icon {
+	color: var(--teal);
+	width: 15px;
+	height: 15px;
+}
+.wikipick__item--active {
+	background: var(--sand);
+}
+.wikipick__label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.wikipick__kind {
+	flex: none;
+	font-size: calc(10px * var(--text-scale));
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.wikipick__item--create {
+	color: var(--teal);
+	font-weight: 600;
+}
+.wikipick__item--empty {
+	color: var(--gray);
+	cursor: default;
+}
+
+/* ==========================================================================
+   Reader additions: contents, notes & comments, selection bar, dictionary
+   ========================================================================== */
+.reader__tool {
+	position: relative;
+	width: 34px;
+	height: 34px;
+	color: var(--gray);
+}
+.reader__tool[aria-expanded="true"] {
+	color: var(--teal);
+	background: var(--sand);
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__tool:hover {
+		color: var(--teal);
+	}
+}
+.reader__tool-count {
+	position: absolute;
+	top: 2px;
+	right: 0;
+	min-width: 15px;
+	height: 15px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--orange);
+	color: #fff;
+	font: 700 9px/15px var(--f-sans);
+	text-align: center;
+}
+.reader__tool-count:empty {
+	display: none;
+}
+
+/* Editing: just the text — no metadata box. */
+.reader[data-mode="edit"] .reader__meta {
+	display: none;
+}
+
+/* Contents */
+.toc {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 12px;
+	z-index: 4;
+	width: min(320px, calc(100vw - 24px));
+	max-height: min(60dvh, 420px);
+	overflow-y: auto;
+	padding: 10px 6px 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.14);
+	transform-origin: top left;
+	transition:
+		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+	.toc {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.toc__title {
+	margin: 0 10px 6px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.toc__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.toc__item {
+	display: block;
+	width: 100%;
+	padding: 7px 10px 7px calc(10px + var(--level, 0) * 14px);
+	border-radius: 9px;
+	color: var(--ink);
+	font-size: calc(12.5px * var(--text-scale));
+	line-height: 1.35;
+	text-align: left;
+}
+.toc__item[aria-current="true"] {
+	background: var(--sand);
+	color: var(--teal);
+	font-weight: 600;
+}
+.toc__item:active {
+	background: var(--sand);
+}
+@media (hover: hover) and (pointer: fine) {
+	.toc__item:hover {
+		background: var(--sand);
+	}
+}
+.reader__body :is(h1, h2, h3, h4, h5, h6) {
+	scroll-margin-top: calc(var(--reader-bar-h) + 12px);
+}
+
+/* Notes pane head: tabs (or one title when merged), options and the X. */
+.reader__notes-head {
+	flex: none;
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 10px 8px 18px;
+}
+.notes-tabs {
+	display: flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.notes-tabs__tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 28px;
+	min-width: 38px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-size: calc(12px * var(--text-scale));
+	font-weight: 500;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+.notes-tabs__tab[aria-selected="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+.notes-tabs__count {
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--orange-soft);
+	color: var(--orange-ink);
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 16px;
+	text-align: center;
+}
+.notes-tabs__count:empty {
+	display: none;
+}
+.notes-head__tools {
+	position: relative;
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+}
+.notes-head__btn {
+	width: 32px;
+	height: 32px;
+	color: var(--gray);
+}
+.notes-head__btn[aria-expanded="true"] {
+	background: var(--sand);
+	color: var(--teal);
+}
+
+.reader__notes-panes {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.notes-pane {
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.notes-pane__label {
+	display: none;
+	margin: 0 18px 6px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+/* One tab's pane fills the pad. */
+.notes-pane {
+	flex: 1;
+}
+.comments__empty {
+	margin: 4px 18px;
+	color: var(--gray-light);
+	font-size: calc(12px * var(--text-scale));
+}
+.comments {
+	flex: 1;
+	min-height: 0;
+	margin: 0;
+	padding: 0 12px 16px;
+	list-style: none;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.comment {
+	margin: 0 0 10px;
+	padding: 10px 12px 6px;
+	border-radius: 12px;
+	background: var(--cream);
+	box-shadow: inset 0 0 0 1px var(--line);
+	transition: box-shadow 0.2s ease;
+}
+.comment:focus-within {
+	box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+.comment--flash {
+	animation: commentFlash 1.2s var(--ease-expo);
+}
+@keyframes commentFlash {
+	0%,
+	30% {
+		background: var(--orange-soft);
+	}
+}
+.comment__quote {
+	display: -webkit-box;
+	width: 100%;
+	margin: 0 0 6px;
+	padding: 0 0 0 9px;
+	border-left: 3px solid var(--orange);
+	color: var(--gray);
+	font: italic calc(12px * var(--text-scale)) / 1.45 var(--f-serif);
+	text-align: left;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.comment--lost .comment__quote {
+	border-left-color: var(--gray-light);
+	text-decoration: line-through;
+	text-decoration-color: var(--gray-light);
+}
+.comment__text {
+	display: block;
+	width: 100%;
+	min-height: 24px;
+	padding: 2px 0;
+	border: 0;
+	resize: none;
+	overflow: hidden;
+	background: transparent;
+	color: var(--ink);
+	font-size: 16px; /* no iOS zoom on focus */
+	line-height: 1.45;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.comment__text:focus {
+	outline: none;
+}
+.comment__text::placeholder {
+	color: var(--gray-light);
+}
+.comment__foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.comment__when {
+	color: var(--gray-light);
+	font-size: calc(10px * var(--text-scale));
+	font-variant-numeric: tabular-nums;
+}
+.comment__delete {
+	width: 28px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.comment__delete:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.comment__delete:hover {
+		color: var(--red);
+	}
+}
+
+/* A commented passage in the card. */
+.comment-mark {
+	background: transparent;
+	color: inherit;
+	text-decoration: underline 2px var(--orange);
+	text-decoration-skip-ink: none;
+	text-underline-offset: 3px;
+	border-radius: 2px;
+	cursor: pointer;
+	transition: background-color 0.2s ease;
+}
+.comment-mark--hover,
+.comment-mark:focus-visible {
+	background: var(--orange-soft);
+	outline: none;
+}
+.comment-mark--flash {
+	animation: markFlash 1.4s var(--ease-expo);
+}
+@keyframes markFlash {
+	0%,
+	35% {
+		background: var(--orange-soft);
+	}
+}
+
+/* Dictionary sheet */
+.define {
+	margin-top: 10px;
+	max-height: 52dvh;
+	overflow-y: auto;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.define__phonetic {
+	margin: 0 0 10px;
+	color: var(--gray);
+	font-family: var(--f-mono);
+	font-size: calc(12px * var(--text-scale));
+}
+.define__sense + .define__sense {
+	margin-top: 12px;
+}
+.define__pos {
+	margin: 0 0 4px;
+	color: var(--orange-ink);
+	font: 600 calc(10px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.define__defs {
+	margin: 0;
+	padding-left: 1.4em;
+	font-size: calc(13px * var(--text-scale));
+	line-height: 1.5;
+	list-style: decimal;
+}
+.define__defs li + li {
+	margin-top: 6px;
+}
+.define__example {
+	display: block;
+	margin-top: 2px;
+	color: var(--gray);
+	font-style: italic;
+}
+.define__source {
+	margin: 14px 0 0;
+	color: var(--gray-light);
+	font-size: calc(10px * var(--text-scale));
+}
+
+/* ==========================================================================
+   Video cards: the thumbnail is the card, with the play mark; the title sits
+   under it like any titled note.
+   ========================================================================== */
+.card__video {
+	position: relative;
+}
+.card--video .card__image {
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+}
+
+/* Image viewer: download, top left. */
+.viewer__download {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	left: 12px;
+	height: 40px;
+	min-width: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__download:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.viewer__download:hover {
+		background: rgba(255, 255, 255, 0.2);
+	}
+}
+
+/* ==========================================================================
+   Settings additions: a row's current value, Drive storage
+   ========================================================================== */
+.row__value {
+	margin-left: auto;
+	color: var(--gray);
+	font-size: calc(11px * var(--text-scale));
+	white-space: nowrap;
+}
+.row--select .row__value {
+	margin-right: 10px;
+}
+.row__value + .row__arrow {
+	margin-left: 8px;
+}
+.usage {
+	margin: 18px 0 0;
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: var(--white);
+}
+.usage__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+.usage__label {
+	font-weight: 600;
+}
+.usage__total {
+	margin-left: auto;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+.usage__bar {
+	display: flex;
+	height: 8px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	overflow: hidden;
+}
+.usage__fill {
+	height: 100%;
+	transition: width 0.6s var(--ease-expo);
+}
+.usage__fill--app {
+	background: var(--teal);
+}
+.usage__fill--other {
+	background: var(--gray-light);
+}
+.usage--full .usage__fill--other {
+	background: var(--orange);
+}
+.usage__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 10px 0 0;
+	color: var(--gray);
+	font-size: calc(11px * var(--text-scale));
+	font-variant-numeric: tabular-nums;
+}
+.usage__item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.usage__key {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+.usage__key--app {
+	background: var(--teal);
+}
+.usage__key--other {
+	background: var(--gray-light);
+}
+.usage--full .usage__key--other {
+	background: var(--orange);
+}
+
+/* ==========================================================================
+   Phones: a palette fills the screen as bands stacked top to bottom.
+   ========================================================================== */
+@media (max-width: 899px) {
+	.swatches {
+		flex-direction: column;
+		height: calc(100dvh - var(--reader-bar-h) - var(--notes-bar) - var(--safe-b) - 48px);
+		min-height: 320px;
+	}
+	.reader--no-notes .swatches {
+		height: calc(100dvh - var(--reader-bar-h) - var(--safe-b) - 48px);
+	}
+	.swatch__info {
+		top: 0;
+		bottom: 0;
+		flex-direction: row;
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 0 14px;
+		text-align: left;
+		translate: -4px 0;
+	}
+	.swatch--active .swatch__info,
+	.swatch:focus-within .swatch__info {
+		translate: 0 0;
+	}
+	.swatch__name {
+		max-width: none;
+	}
+	.swatch__copy {
+		margin-left: auto;
+	}
+}
+
+/* Wide screens: the notes head sits at the top of the side pane. */
+@media (min-width: 900px) {
+	.reader__notes-head {
+		padding: 0 16px 12px 24px;
+	}
+	.notes-pane__label {
+		margin: 0 28px 6px;
+	}
+	.comments {
+		padding: 0 20px 20px;
+	}
+	.comments__empty {
+		margin: 4px 28px;
+	}
+	.toc {
+		left: auto;
+		right: 18px;
+		transform-origin: top right;
+	}
+}
+
+/* Editor: the image bar (download, caption) and pictures with a caption. */
+.pm-image-bar {
+	display: flex;
+}
+.pm-caption-form {
+	min-width: min(280px, calc(100vw - 16px));
+}
+.card__body figure,
+.reader__body figure {
+	margin: 4px 0 8px;
+}
+.card__body figure img,
+.reader__body figure img {
+	margin: 0;
+}
+.card__body figcaption,
+.reader__body figcaption {
+	margin-top: 4px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+}
+
+/* Metadata: delete sits apart, in red. */
+.reader__action--danger {
+	color: var(--red);
+}
+
+/* YouTube Shorts are tall: the card and the player keep 9:16. */
+.card--short .card__image {
+	aspect-ratio: 9 / 16;
+}
+.reader__video--short {
+	aspect-ratio: 9 / 16;
+	width: min(100%, calc((100dvh - var(--reader-bar-h) - 40px) * 9 / 16));
+	margin-left: auto;
+	margin-right: auto;
+}
+
+/* ==========================================================================
+   Thin scrollbars everywhere they show (the thread keeps none).
+   ========================================================================== */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--gray-light) transparent;
+}
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+}
+.thread {
+	scrollbar-width: none;
+}
+
+/* Home cards: a [[link]] capsule is only looks; a tap opens the card itself. */
+.tile .wikilink {
+	pointer-events: none;
+	cursor: inherit;
+}
+
+/* Notes pane tabs: the same small pill as the reader's Read / Edit switch. */
+.notes-tabs__tab {
+	position: relative;
+	width: 34px;
+	min-width: 0;
+	height: 28px;
+	padding: 0;
+}
+.notes-tabs__count {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	min-width: 15px;
+	padding: 0 4px;
+	background: var(--orange);
+	color: #fff;
+	font-size: 9px;
+	line-height: 15px;
+}
+.notes-menu {
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	z-index: 5;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	transform-origin: top right;
+}
+
+/* Display > Columns on a computer: a two-way switch. */
+.segmented {
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.segmented__btn {
+	min-width: 36px;
+	height: 26px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+.segmented__btn[aria-checked="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+
+/* The card's ID in the metadata: tap to copy. */
+.reader__id {
+	padding: 0 6px;
+	border-radius: 6px;
+	background: var(--white);
+	color: var(--teal);
+	font: 500 0.95em/1.6 var(--f-mono);
+	letter-spacing: 0.02em;
+}
+.reader__id:active {
+	transform: scale(0.97);
+}
+
+/* Wide screens: the notes head lines up with the reader's own bar. */
+@media (min-width: 900px) {
+	.reader__notes {
+		padding-top: 14px;
+	}
+	.reader__notes-head {
+		min-height: 36px;
+	}
+}
+
+/* Home cards (and the long-press preview) set their text a size down from
+   the reader, so more of each note fits; headings keep their steps above it. */
+.day__cards .card__body,
+.card--lifted .card__body {
+	font-size: var(--fs-subheading);
+}
+.day__cards .card__body h1,
+.card--lifted .card__body h1 {
+	font-size: 1.27em;
+}
+.day__cards .card__body h2,
+.card--lifted .card__body h2 {
+	font-size: 1.13em;
+}
+.day__cards .card__body :is(h3, h4, h5, h6),
+.card--lifted .card__body :is(h3, h4, h5, h6) {
+	font-size: 1em;
 }

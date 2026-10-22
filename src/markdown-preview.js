@@ -38,13 +38,169 @@ marked.use({
 				return `<u>${this.parser.parseInline(token.tokens)}</u>`;
 			},
 		},
+		{
+			// `[[Note title]]` (or `[[note id]]`) links to another note. The editor
+			// saves the brackets escaped (`\[\[Note]]`), so either form matches.
+			// main.js (resolveWikilinks) finds the note and fills in the label.
+			name: "wikilink",
+			level: "inline",
+			start: (src) => {
+				const m = /\\?\[\\?\[/.exec(src);
+				return m ? m.index : -1;
+			},
+			tokenizer(src) {
+				const match = WIKILINK_MD_RE.exec(src);
+				if (!match) return;
+				const target = unescapeMd(match[1]).trim();
+				if (!target) return;
+				return { type: "wikilink", raw: match[0], target };
+			},
+			renderer(token) {
+				const t = escapeAttr(token.target);
+				return `<a class="wikilink" href="#" data-wikilink="${t}">${t}</a>`;
+			},
+		},
 	],
 });
+
+// `[[…]]` in saved markdown: brackets may carry the editor's escapes.
+const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\\[\]\n])+?)\\?\]\\?\]/;
+const unescapeMd = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+const ATTR_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const escapeAttr = (s) => s.replace(/[&<>"]/g, (c) => ATTR_ESCAPES[c]);
+
+/** Every `[[target]]` a note's markdown links to, in order. */
+export function wikilinkTargets(md) {
+	const out = [];
+	for (const m of (md || "").matchAll(new RegExp(WIKILINK_MD_RE.source.slice(1), "g"))) {
+		const t = unescapeMd(m[1]).trim();
+		if (t) out.push(t);
+	}
+	return out;
+}
 
 export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(md);
-	return addColorSwatches(DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled"] }));
+	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
+	return addColorSwatches(tidyBlocks(clean));
+}
+
+// ---- Lists and wide blocks ------------------------------------------------------
+//
+// After markdown is rendered:
+//   - list items with no text (a bullet or checkbox left empty) are dropped;
+//   - paragraphs typed as outline items ("1.1. …", "i. …", "a) …", "IV. …")
+//     become a real list that keeps the typed marker, hung in its own column;
+//   - tables get a wrapper, so they can scroll sideways (Display > Wrap tables
+//     and code off) instead of squeezing.
+
+// A typed marker: dotted numbers ("1.1." / "2.3.1"), roman numerals or a single
+// letter, closed by "." or ")". A lone "1." is markdown's own list already.
+const TYPED_MARKER_RE = /^\s*((?:\d+\.)+\d+\.|[ivxlcdm]{1,6}[.)]|[IVXLCDM]{1,6}[.)]|[a-zA-Z][.)])\s+(?=\S)/;
+
+function emptyItem(li) {
+	const copy = li.cloneNode(true);
+	copy.querySelectorAll("ul, ol").forEach((l) => l.remove());
+	// An empty task ("- [ ]") reaches here as the literal text "[ ]".
+	const text = copy.textContent.trim().replace(/^\[[ xX]?\]$/, "");
+	return !text && !copy.querySelector("img") && !li.querySelector(":scope > ul li, :scope > ol li");
+}
+
+function markerDepth(marker) {
+	const dotted = /^(\d+(?:\.\d+)+)\.$/.exec(marker);
+	return dotted ? dotted[1].split(".").length - 1 : 0;
+}
+
+/** A <p>'s lines (split at <br>) as fragments, or null if one isn't a typed item. */
+function typedLines(p) {
+	const lines = [[]];
+	for (const node of Array.from(p.childNodes)) {
+		if (node.nodeName === "BR") lines.push([]);
+		else lines[lines.length - 1].push(node);
+	}
+	const items = [];
+	for (const nodes of lines) {
+		const first = nodes.find((n) => n.nodeType !== 3 || n.textContent.trim());
+		if (!first) continue;
+		if (first.nodeType !== 3) return null;
+		const m = TYPED_MARKER_RE.exec(first.textContent);
+		if (!m) return null;
+		items.push({ marker: m[1], nodes, first, cut: m[0].length });
+	}
+	return items.length ? items : null;
+}
+
+function tidyBlocks(html) {
+	if (!/<li|<p|<table/i.test(html)) return html;
+	const tpl = document.createElement("template");
+	tpl.innerHTML = html;
+	const root = tpl.content;
+	// Deepest first, so a list emptied of its items goes too.
+	Array.from(root.querySelectorAll("li")).reverse().forEach((li) => {
+		if (emptyItem(li)) li.remove();
+	});
+	root.querySelectorAll("ul, ol").forEach((list) => {
+		if (!list.querySelector("li")) list.remove();
+	});
+	// A captioned picture (`![](src "caption")`, the editor's Caption button).
+	root.querySelectorAll("img[title]").forEach((img) => {
+		const caption = img.getAttribute("title").trim();
+		if (!caption) return;
+		const figure = document.createElement("figure");
+		const text = document.createElement("figcaption");
+		text.textContent = caption;
+		const p = img.parentElement;
+		const alone = p && p.tagName === "P" && p.childNodes.length === 1;
+		(alone ? p : img).replaceWith(figure);
+		figure.append(img, text);
+	});
+	root.querySelectorAll("table").forEach((table) => {
+		const wrap = document.createElement("div");
+		wrap.className = "table-wrap";
+		wrap.tabIndex = 0;
+		wrap.setAttribute("role", "region");
+		wrap.setAttribute("aria-label", "Table");
+		table.replaceWith(wrap);
+		wrap.append(table);
+	});
+	let list = null;
+	for (const p of Array.from(root.querySelectorAll("p"))) {
+		const items = typedLines(p);
+		if (!items) {
+			list = null;
+			continue;
+		}
+		const prev = p.previousElementSibling;
+		// "1.1." items and "ii." items under each other are two lists, not one.
+		const family = /^\d/.test(items[0].marker) ? "number" : /^[ivxlcdm]+[.)]$/i.test(items[0].marker) ? "roman" : "letter";
+		if (!list || prev !== list || list.dataset.family !== family) {
+			list = document.createElement("ol");
+			list.className = "typed-list";
+			list.dataset.family = family;
+			p.before(list);
+		}
+		for (const it of items) {
+			const li = document.createElement("li");
+			li.style.setProperty("--depth", String(markerDepth(it.marker)));
+			const mark = document.createElement("span");
+			mark.className = "typed-list__marker";
+			mark.setAttribute("aria-hidden", "true");
+			mark.textContent = it.marker;
+			const text = document.createElement("span");
+			text.className = "typed-list__text";
+			it.first.textContent = it.first.textContent.slice(it.cut);
+			text.append(...it.nodes);
+			// Screen readers hear the marker once, as part of the item.
+			const sr = document.createElement("span");
+			sr.className = "sr-only";
+			sr.textContent = `${it.marker} `;
+			li.append(mark, sr, text);
+			list.append(li);
+		}
+		p.remove();
+	}
+	return tpl.innerHTML;
 }
 
 // A note whose whole body is one quoted line — optionally followed by a
@@ -119,15 +275,37 @@ const TRAILING_BLANK_RE = /(?:(?:^|\r?\n)[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[
 
 export function trimMarkdown(md) {
 	if (!md) return "";
-	return md.replace(BLANK_LINE_RE, "").replace(TRAILING_BLANK_RE, "").trim();
+	return dropEmptyItems(md).replace(BLANK_LINE_RE, "").replace(TRAILING_BLANK_RE, "").trim();
+}
+
+// A bullet, number or checkbox with nothing after it. A lone "-" right under
+// text is a heading underline, not an item, so it's only an item after a blank
+// line or another item.
+const EMPTY_ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])(?:[ \t]+\[[ xX]\])?[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;)?[ \t]*$/i;
+const ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/;
+
+/** The markdown without empty list items, so they aren't saved. */
+export function dropEmptyItems(md) {
+	if (!/^[ \t]*(?:[-*+]|\d+[.)])/m.test(md)) return md;
+	const lines = md.split("\n");
+	const out = [];
+	let fence = false;
+	for (const line of lines) {
+		if (/^[ \t]*(```|~~~)/.test(line)) fence = !fence;
+		const prev = out.length ? out[out.length - 1] : "";
+		if (!fence && EMPTY_ITEM_RE.test(line) && (!prev.trim() || ITEM_RE.test(prev))) continue;
+		out.push(line);
+	}
+	return out.join("\n");
 }
 
 // Sets the Nth `- [ ]` / `- [x]` checkbox (in document order, 0-indexed) in a
 // note's raw markdown to checked/unchecked — used to sync a tap on a card's
 // rendered checkbox back into the stored source.
+// Empty items aren't shown (tidyBlocks), so they don't count.
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;
-	return md.replace(/^(\s*[-*+]\s+)\[([ xX])\](\s+)/gm, (match, prefix, mark, spacing) => {
+	return md.replace(/^([ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/gm, (match, prefix, mark, spacing) => {
 		count++;
 		if (count !== index) return match;
 		return `${prefix}[${checked ? "x" : " "}]${spacing}`;

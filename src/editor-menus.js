@@ -3,15 +3,18 @@
 //   - a link tooltip when the cursor sits in a link: open, copy, edit, remove
 //   - a "/" slash menu on an empty line to change or insert a block
 //   - table controls while the cursor is in a table: add/remove rows/columns
+//   - an image bar when a picture is selected: download it, give it a caption
 //
 // Each is a `position: fixed` element on <body>, placed from the editor's
 // own coordinates: the note sheets animate with transforms, which would
 // otherwise trap a fixed element inside them.
 import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
-import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, isInTable } from "prosemirror-tables";
 import { schema } from "./editor-markdown.js";
+import { singleWord } from "./dictionary.js";
+import { downloadImage } from "./image-compress.js";
 import {
 	boldIcon,
 	italicIcon,
@@ -38,6 +41,8 @@ import {
 	orderedListIcon,
 	todoListIcon,
 	tableIcon,
+	bookAIcon,
+	downloadIcon,
 } from "./lucide-icons.js";
 
 const { nodes, marks } = schema;
@@ -180,6 +185,7 @@ function slashMatch(state) {
 class Menus {
 	constructor(view, options) {
 		this.view = view;
+		this.options = options;
 		this.items = slashItems(options);
 		this.linkEdit = null; // { from, to, href } while the link input is open
 		this.slashIndex = 0;
@@ -201,7 +207,45 @@ class Menus {
 			return b;
 		});
 		this.linkButton = button(linkIcon, "Link", () => this.onLinkButton());
-		this.toolbar.append(...this.toolbarButtons, this.linkButton);
+		// Look the word up; only there while a single word is selected.
+		this.defineButton = button(bookAIcon, "Define", () => {
+			const word = this.selectedWord();
+			if (word && options.onDefine) options.onDefine(word);
+		});
+		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.defineButton);
+
+		this.imageBar = el("div", "pm-menu pm-image-bar");
+		this.imageBar.append(
+			button(downloadIcon, "Download image", () => {
+				const img = this.selectedImage();
+				if (!img) return;
+				// Older notes keep a size ratio ("1.00") in the alt: that's no name.
+				const name = (img.node.attrs.title || img.node.attrs.alt || "").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60);
+				downloadImage(img.node.attrs.src, name && !/^[\d.]+$/.test(name) ? name : "image").catch(() => {});
+			}),
+			button(typeIcon, "Caption", () => this.openCaptionEdit()),
+		);
+		this.captionForm = el("form", "pm-menu pm-link-form pm-caption-form");
+		this.captionInput = el("input", "pm-link-form__input");
+		this.captionInput.type = "text";
+		this.captionInput.placeholder = "Write a caption";
+		this.captionInput.setAttribute("aria-label", "Image caption");
+		const captionDone = el("button", "pm-menu__btn", checkIcon);
+		captionDone.type = "submit";
+		captionDone.title = "Apply caption";
+		this.captionForm.append(this.captionInput, captionDone);
+		this.captionForm.addEventListener("submit", (e) => {
+			e.preventDefault();
+			this.applyCaption();
+		});
+		this.captionInput.addEventListener("keydown", (e) => {
+			if (e.key === "Escape") {
+				e.preventDefault();
+				this.closeCaptionEdit();
+			}
+		});
+		this.captionInput.addEventListener("blur", () => setTimeout(() => this.update(), 0));
+		this.captionEdit = null; // the image's position while its caption is being written
 
 		this.linkTip = el("div", "pm-menu pm-link");
 		this.linkHref = el("a", "pm-link__href");
@@ -257,7 +301,7 @@ class Menus {
 			button(trashIcon, "Delete table", tableCmd(deleteTable)),
 		);
 
-		this.all = [this.toolbar, this.linkTip, this.linkForm, this.slash, this.tableBar];
+		this.all = [this.toolbar, this.linkTip, this.linkForm, this.slash, this.tableBar, this.imageBar, this.captionForm];
 		for (const node of this.all) {
 			node.hidden = true;
 			document.body.append(node);
@@ -290,10 +334,37 @@ class Menus {
 			return;
 		}
 
+		if (this.captionEdit != null) {
+			this.hideAll(this.captionForm);
+			const dom = view.nodeDOM(this.captionEdit);
+			if (document.activeElement !== this.captionInput || !dom) {
+				this.captionEdit = null;
+				this.captionForm.hidden = true;
+			} else {
+				const rect = dom.getBoundingClientRect();
+				place(this.captionForm, (rect.left + rect.right) / 2, rect.top, rect.bottom, { below: true });
+			}
+			return;
+		}
+
 		if (!view.hasFocus()) {
 			this.hideAll();
 			return;
 		}
+
+		const img = this.selectedImage();
+		if (img) {
+			this.hideAll(this.imageBar);
+			const dom = view.nodeDOM(img.pos);
+			if (dom) {
+				// Inside the picture's top edge, clear of the text above it.
+				const rect = dom.getBoundingClientRect();
+				this.imageBar.hidden = false;
+				place(this.imageBar, (rect.left + rect.right) / 2, rect.top + this.imageBar.offsetHeight + 2 * GAP, rect.bottom);
+			}
+			return;
+		}
+		this.imageBar.hidden = true;
 
 		const slash = slashMatch(state);
 		if (!slash || slash.from !== this.slashDismissed) this.slashDismissed = null;
@@ -313,6 +384,7 @@ class Menus {
 			this.hideAll(this.toolbar);
 			for (const b of this.toolbarButtons) b.classList.toggle("is-active", markActive(state, b.markType));
 			this.linkButton.classList.toggle("is-active", markActive(state, marks.link));
+			this.defineButton.hidden = !this.options.onDefine || !this.selectedWord();
 			const start = view.coordsAtPos(selection.from);
 			const end = view.coordsAtPos(selection.to);
 			const x = start.top === end.top ? (start.left + end.left) / 2 : start.left;
@@ -399,6 +471,45 @@ class Menus {
 			return true;
 		}
 		return false;
+	}
+
+	selectedWord() {
+		const { state } = this.view;
+		const { from, to, empty } = state.selection;
+		return empty ? "" : singleWord(state.doc.textBetween(from, to, " ", " "));
+	}
+
+	/** The picture that's selected (tapped), as { node, pos }, or null. */
+	selectedImage() {
+		const { selection } = this.view.state;
+		return selection instanceof NodeSelection && selection.node.type === nodes.image ? { node: selection.node, pos: selection.from } : null;
+	}
+
+	openCaptionEdit() {
+		const img = this.selectedImage();
+		if (!img) return;
+		this.captionEdit = img.pos;
+		this.captionInput.value = img.node.attrs.title || "";
+		this.captionForm.hidden = false;
+		this.captionInput.focus();
+		this.captionInput.select();
+		this.update();
+	}
+
+	applyCaption() {
+		const pos = this.captionEdit;
+		const node = pos != null && this.view.state.doc.nodeAt(pos);
+		if (node && node.type === nodes.image) {
+			this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, null, { ...node.attrs, title: this.captionInput.value.trim() }));
+		}
+		this.closeCaptionEdit();
+	}
+
+	closeCaptionEdit() {
+		this.captionEdit = null;
+		this.captionForm.hidden = true;
+		this.view.focus();
+		this.update();
 	}
 
 	onLinkButton() {

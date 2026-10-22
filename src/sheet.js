@@ -20,6 +20,7 @@ function el(tag, cls, text) {
  * showSheet({
  *   tone: 'neutral' | 'danger' | 'dark',
  *   title, text,
+ *   content: Node,             // optional rich body, after the text
  *   progress: false,           // adds a progress bar; returns setProgress(0..1)
  *   dismissible: true,         // X and backdrop close it
  *   actions: [{ label, style: 'dark'|'outline'|'white'|'ghost'|'outline-danger', onClick, close: true }]
@@ -36,6 +37,7 @@ export function showSheet(opts) {
   bodyEl.innerHTML = '';
 
   if (opts.text) bodyEl.appendChild(el('p', 'sheet__text', opts.text));
+  if (opts.content) bodyEl.appendChild(opts.content);
 
   let setProgress = null;
   if (opts.progress) {

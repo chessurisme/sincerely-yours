@@ -50,7 +50,7 @@ const YT_RE = /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?(?:[
 export function youtubeLink(md) {
 	const text = loneUrl(md);
 	const m = text && YT_RE.exec(text);
-	return m ? { kind: "youtube", id: m[1], url: text } : null;
+	return m ? { kind: "youtube", id: m[1], url: text, short: /\/shorts\//i.test(text) } : null;
 }
 
 /** Whichever kind of card a lone link in the note can become, or null. */
@@ -178,7 +178,7 @@ export async function fetchWikipedia({ lang, title }) {
  * the full-size one when the video has it, the standard one otherwise.
  * Throws ArticleError.
  */
-export async function fetchYouTube({ id }) {
+export async function fetchYouTube({ id, short }) {
 	const watch = `https://www.youtube.com/watch?v=${id}`;
 	let data;
 	try {
@@ -190,7 +190,11 @@ export async function fetchYouTube({ id }) {
 		if (e instanceof ArticleError) throw e;
 		throw new ArticleError("Could not reach YouTube", false);
 	}
-	const image = (await imageAsDataURL(`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`)) || (await imageAsDataURL(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`));
+	// A Short has a tall thumbnail of its own ("oar"); the usual ones are 16:9.
+	const image =
+		(short && (await imageAsDataURL(`https://i.ytimg.com/vi/${id}/oardefault.jpg`))) ||
+		(await imageAsDataURL(`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`)) ||
+		(await imageAsDataURL(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`));
 	return {
 		kind: "youtube",
 		source: "YouTube",

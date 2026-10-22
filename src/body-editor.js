@@ -23,6 +23,7 @@ import "prosemirror-gapcursor/style/gapcursor.css";
 import "prosemirror-tables/style/tables.css";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { menusPlugin } from "./editor-menus.js";
+import { wikilinkPlugin } from "./wikilinks.js";
 import { parseMarkdown, schema, serializeMarkdown } from "./editor-markdown.js";
 import { fileToDataURL } from "./image-compress.js";
 import { squareCheckIcon, squareIcon } from "./lucide-icons.js";
@@ -271,8 +272,15 @@ class ListItemView {
 		this.box.className = "task-item__box";
 		this.box.contentEditable = "false";
 		this.box.setAttribute("role", "checkbox");
-		this.box.addEventListener("mousedown", (e) => e.preventDefault());
-		this.box.addEventListener("click", () => {
+		// Ticking a box never moves the cursor or focuses the editor, so on a
+		// phone the keyboard doesn't come up for it. Cancelling the press stops
+		// the focus (and, on touch, the click), so the tick happens on release.
+		const cancel = (e) => e.preventDefault();
+		this.box.addEventListener("mousedown", cancel);
+		this.box.addEventListener("pointerdown", cancel);
+		this.box.addEventListener("touchstart", cancel, { passive: false });
+		this.box.addEventListener("pointerup", (e) => {
+			if (e.button !== 0) return;
 			const pos = getPos();
 			if (pos == null) return;
 			view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, checked: !this.node.attrs.checked }));
@@ -308,7 +316,8 @@ class ListItemView {
 
 // ── Editor ────────────────────────────────────────────────────────────────
 
-export function createBodyEditor(root) {
+/** options.onDefine(word): the selection toolbar's Define button, shown for a single word. */
+export function createBodyEditor(root, { onDefine } = {}) {
 	let view = null;
 
 	async function mount(markdown, { onChange, placeholder = "Start typing here...", label } = {}) {
@@ -319,8 +328,9 @@ export function createBodyEditor(root) {
 		const state = EditorState.create({
 			doc: parseMarkdown(markdown),
 			plugins: [
-				// First, so the slash menu sees Enter/arrow keys before the keymaps.
-				menusPlugin({ toggleTaskItem, pickImages }),
+				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
+				wikilinkPlugin(),
+				menusPlugin({ toggleTaskItem, pickImages, onDefine }),
 				buildInputRules(),
 				keymap(buildKeymap()),
 				keymap(baseKeymap),

@@ -15,10 +15,13 @@ import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard } from "./article.js";
-import { fileToDataURL } from "./image-compress.js";
+import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
+import { zipFiles } from "./zip.js";
+import { singleWord, lookUp, definitionEl } from "./dictionary.js";
+import { setWikiProvider, WIKI_ICON } from "./wikilinks.js";
 import * as att from "./attachments.js";
 import { HIGHLIGHT_COLORS, applyHighlights, highlightFromRange, normalizeHighlights } from "./highlights.js";
-import { copyIcon, filePlusIcon, messageSquareIcon, trashIcon } from "./lucide-icons.js";
+import { bookAIcon, copyIcon, filePlusIcon, messageSquareIcon, trashIcon } from "./lucide-icons.js";
 import {
 	markdownToCardHTML,
 	setCheckboxInMarkdown,
@@ -27,6 +30,7 @@ import {
 	parseQuoteNote,
 	quoteNoteToCardHTML,
 	trimMarkdown,
+	wikilinkTargets,
 } from "./markdown-preview.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -65,6 +69,8 @@ const state = {
 	draft: { title: "", body: "", files: [] }, // files: attachment metadata; the blobs are already in IndexedDB
 	lastQuestion: -1,
 	readerNotesHidden: false, // reader: the note pane / bar is tucked away
+	wrap: false, // Display > Wrap tables and code (Alt+Z); off: they keep their lines and scroll sideways
+	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
 };
 
 const app = $("#app");
@@ -90,11 +96,15 @@ async function loadState() {
 	state.textSize = normalizeTextSize(await db.getSetting("textSize", "1"));
 	state.showDates = await db.getSetting("showDates", true);
 	state.readerNotesHidden = await db.getSetting("readerNotesHidden", false);
+	state.wrap = await db.getSetting("wrap", false);
+	const columns = await db.getSetting("columns", 3);
+	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
 	state.draft.files = att.normalizeAttachments(await db.getSetting("draftFiles", []));
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
 	applyTheme();
 	applyTextSize();
+	applyBlocks();
 }
 
 // The avatar shows the Google profile picture once signed in, otherwise an ampersand.
@@ -140,6 +150,15 @@ function noteText(n) {
 	return n.article ? `${text}\n\n${articleCredit(n)}` : text;
 }
 
+function isVideo(n) {
+	return !!(n && n.article && n.article.kind === "youtube");
+}
+
+/** A YouTube Short (a /shorts/ link): a tall video, shown 9:16. */
+function isShort(n) {
+	return isVideo(n) && /\/shorts\//i.test(n.article.link || n.body || "");
+}
+
 /** A fetched article (not a video): read-only, set like a book in the reader. */
 function isArticle(n) {
 	return !!(n && n.article && n.article.kind !== "youtube");
@@ -181,8 +200,158 @@ function attachmentNote(n) {
 function matches(n, q) {
 	if (!q) return true;
 	const files = (n.attachments || []).map((a) => a.name).join("\n");
-	const hay = `${n.title || ""}\n${n.body}\n${n.annotation || ""}\n${files}\n${dayLabel(n.dayKey)}`.toLowerCase();
+	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
+	const hay = `${shortId(n)}\n${n.title || ""}\n${n.body}\n${n.annotation || ""}\n${comments}\n${files}\n${dayLabel(n.dayKey)}`.toLowerCase();
 	return hay.includes(q);
+}
+
+// ---- Links between notes: [[Title]] ---------------------------------------------
+//
+// A link names a note by its title (or, for a note without one, its id). It
+// shows as a capsule with a paper icon; a link to a note that doesn't exist
+// (yet) is drawn dashed and offers to make it. The editor side is wikilinks.js.
+
+const labelCache = new Map(); // id -> { at, label }
+
+/**
+ * Every card's ID: the first 8 letters and digits of its unique id
+ * ("3f2a9c1d"). It's in the card's metadata, and `[[3f2a9c1d]]` links to
+ * the card — the way to link a card that has no title.
+ */
+function shortId(n) {
+	return n.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase();
+}
+
+/** What a link to the note says: its title, or its ID when it has none. */
+function linkName(n) {
+	const title = (n.title || "").trim() || (n.article && n.article.title) || "";
+	return title || `#${shortId(n)}`;
+}
+
+/** What goes between the brackets to link the note: its title, or its ID. */
+function linkTarget(n) {
+	return (n.title || "").trim() || shortId(n);
+}
+
+/** What a note is called in a link: its title, else the start of what's in it. */
+function noteLabel(n) {
+	if (n.title && n.title.trim()) return n.title.trim();
+	const cached = labelCache.get(n.id);
+	if (cached && cached.at === n.updatedAt) return cached.label;
+	let label;
+	if (n.article) label = n.article.title;
+	else if (imageNote(n)) label = "Image";
+	else if (attachmentNote(n)) label = n.attachments[0].name;
+	else {
+		const line = notePlainText({ ...n, title: "" }).split("\n").find((l) => l.trim()) || "";
+		label = line.length > 40 ? `${line.slice(0, 40).trim()}…` : line || "Untitled";
+	}
+	labelCache.set(n.id, { at: n.updatedAt, label });
+	return label;
+}
+
+function noteKind(n) {
+	if (n.article) return n.article.kind === "youtube" ? "Video" : "Article";
+	if (imageNote(n)) return "Image";
+	if (attachmentNote(n)) return "Files";
+	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "Palette";
+	return "";
+}
+
+/** The note a link points at: by id, then by title (any case). */
+/** The note a link points at: by id, by title (any case), then by ID ("3f2a9c1d", "#3f2a9c1d"). */
+function linkedNote(target) {
+	const raw = target.trim();
+	const t = raw.toLowerCase();
+	const byTitle = state.notes.find((n) => n.id === raw) || state.notes.find((n) => (n.title || "").trim().toLowerCase() === t);
+	if (byTitle) return byTitle;
+	const id = t.replace(/^#/, "");
+	if (!/^[a-z0-9]{6,}$/.test(id)) return null;
+	// An ID can be shortened, as long as it still names exactly one card.
+	const hits = state.notes.filter((n) => n.id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(id));
+	return hits.length === 1 ? hits[0] : null;
+}
+
+/** A new, empty note with this title — made from the `[[` picker or a dangling link. */
+async function createLinkedNote(title) {
+	const now = new Date();
+	const note = { id: uid(), title: title.trim(), body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+	state.notes.unshift(note);
+	await db.putNote(note);
+	markDirty({ now: true });
+	renderThread({ keepScroll: true });
+	toast(`Created “${note.title}”`);
+	return note;
+}
+
+setWikiProvider({
+	notes: () =>
+		state.notes
+			.filter((n) => !state.editing || n.id !== state.editing.id)
+			.filter((n) => !readerNote || n.id !== readerNote.id)
+			.sort(byActivity)
+			.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n) })),
+	create: async (title) => {
+		const n = await createLinkedNote(title);
+		return { id: n.id, title: n.title, target: linkTarget(n) };
+	},
+	resolve: (target) => {
+		const n = linkedNote(target);
+		return n ? { id: n.id, label: linkName(n) } : null;
+	},
+});
+
+/** Fill in the capsules markdown-preview.js left as `a.wikilink[data-wikilink]`. */
+function resolveWikilinks(root) {
+	root.querySelectorAll("a.wikilink[data-wikilink]").forEach((a) => {
+		const target = a.dataset.wikilink;
+		const n = linkedNote(target);
+		a.classList.toggle("wikilink--missing", !n);
+		a.innerHTML = WIKI_ICON;
+		const label = document.createElement("span");
+		label.className = "wikilink__label";
+		label.textContent = n ? linkName(n) : target;
+		a.append(label);
+		a.href = n ? `#/note/${n.id}` : "#";
+		a.removeAttribute("target");
+		a.setAttribute("aria-label", n ? `Linked note: ${label.textContent}` : `${target} (no such note yet)`);
+		if (n) a.dataset.noteId = n.id;
+		else delete a.dataset.noteId;
+	});
+}
+
+/** A tap on a capsule: open the note, or offer to make it. Returns true when handled. */
+function wikilinkClick(e) {
+	const a = e.target.closest("a.wikilink");
+	if (!a) return false;
+	e.preventDefault();
+	e.stopPropagation();
+	if (a.dataset.noteId) {
+		go(`note/${a.dataset.noteId}`);
+		return true;
+	}
+	const title = a.dataset.wikilink;
+	showSheet({
+		title: "No note yet",
+		text: `There's no note called “${title}”. Make one now?`,
+		actions: [
+			{
+				label: "Create note",
+				style: "dark",
+				onClick: async () => {
+					const n = await createLinkedNote(title);
+					go(`note/${n.id}`);
+				},
+			},
+			{ label: "Cancel", style: "outline" },
+		],
+	});
+	return true;
+}
+
+/** How many notes link here, for the reader's metadata. */
+function backlinkCount(n) {
+	return state.notes.filter((x) => x.id !== n.id && wikilinkTargets(x.body).some((t) => linkedNote(t) === n)).length;
 }
 
 function star(cls, w, h) {
@@ -216,11 +385,12 @@ function tileEl(n) {
 	tile.innerHTML = cardHTML(n);
 	fillCard(tile.firstElementChild, n);
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
-	if (n.title && !n.article) {
+	const tileTitle = isVideo(n) ? n.title || n.article.title : n.article ? "" : n.title;
+	if (tileTitle) {
 		const t = document.createElement("p");
 		t.className = "tile__title";
-		t.textContent = n.title;
-		t.title = n.title;
+		t.textContent = tileTitle;
+		t.title = tileTitle;
 		tile.append(t);
 	}
 	return tile;
@@ -305,7 +475,18 @@ function articleCardEl(n) {
 
 function fillCard(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--attachments");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--attachments", "card--video", "card--short");
+	// A video is its thumbnail, like a photo card; its title sits under it.
+	if (isVideo(n) && n.article.image) {
+		el.classList.add("card--image", "card--video");
+		el.classList.toggle("card--short", isShort(n));
+		const media = document.createElement("div");
+		media.className = "card__video";
+		media.append(imageEl({ src: n.article.image, alt: "" }, "card__image"), playBadge());
+		el.querySelector(".card__body").replaceChildren(media);
+		el.setAttribute("aria-label", `${n.title || n.article.title}, video from ${n.article.description || "YouTube"}`);
+		return;
+	}
 	if (n.article) {
 		el.classList.add("card--article");
 		el.querySelector(".card__body").replaceChildren(articleCardEl(n));
@@ -348,7 +529,9 @@ function fillCard(el, n) {
 	body.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
 		cb.disabled = false;
 		cb.dataset.checkboxIndex = String(i);
+		labelCheckbox(cb);
 	});
+	resolveWikilinks(body);
 	body.querySelectorAll("a[href]").forEach((a) => {
 		a.target = "_blank";
 		a.rel = "noopener noreferrer";
@@ -357,6 +540,13 @@ function fillCard(el, n) {
 		img.draggable = false;
 	});
 	if (hasAttachments(n)) body.prepend(att.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
+}
+
+/** A checklist box says what it's for (the item's text) to screen readers. */
+function labelCheckbox(cb) {
+	const li = cb.closest("li");
+	const text = li ? li.textContent.replace(/\s+/g, " ").trim() : "";
+	if (text) cb.setAttribute("aria-label", text);
 }
 
 /** Every attachment we know of (saved notes and the draft), by id. */
@@ -491,7 +681,7 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function columnCount() {
 	const w = window.innerWidth;
-	return w >= 1024 ? 3 : w >= 640 ? 2 : 1;
+	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
 }
 
 function layoutDay(box) {
@@ -708,7 +898,7 @@ function openLift(note, card = null) {
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
 	requestAnimationFrame(() => {
-		if (!imageNote(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
+		if (!imageNote(note) && !isVideo(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
 		// Let the overlay settle before focusing the first action; focusing during the
 		// long-press transition can make mobile browsers jump the underlying thread.
 		liftFocusTimer = setTimeout(() => {
@@ -788,7 +978,7 @@ thread.addEventListener("click", async (e) => {
 		markDirty({ now: true });
 		return;
 	}
-	const link = e.target.closest(".card__body a[href]");
+	const link = e.target.closest(".card__body a[href]:not(.wikilink)");
 	if (link) {
 		e.preventDefault();
 		e.stopPropagation();
@@ -852,33 +1042,36 @@ liftMenu.addEventListener("click", async (e) => {
 			toast("Could not copy on this browser");
 		}
 	}
-	if (action === "share") {
-		const data = { title: note.title || "From Sincerely Yours", text: noteText(note) };
-		// Build the files synchronously so the share still counts as a tap.
-		const files = noteImageFiles(note);
-		const withFiles = files.length && navigator.canShare && navigator.canShare({ ...data, files });
-		if (withFiles) data.files = files;
-		if (navigator.share) {
-			try {
-				await navigator.share(data);
-				if (files.length && !withFiles) toast("This browser can't share images, so only the text was shared");
-			} catch (e) {
-				// AbortError: the user closed the share sheet.
-				if (e && e.name !== "AbortError") toast("Could not share this note");
-			}
-		} else {
-			try {
-				await navigator.clipboard.writeText(noteText(note));
-				toast("Sharing is not available here, so it was copied");
-			} catch (_) {
-				toast("Sharing is not available on this browser");
-			}
-		}
-	}
+	if (action === "share") shareNote(note);
 	if (action === "delete") confirmDeleteNote(note);
 });
 
-function confirmDeleteNote(note) {
+async function shareNote(note) {
+	const data = { title: note.title || "From Sincerely Yours", text: noteText(note) };
+	// Build the files synchronously so the share still counts as a tap.
+	const files = noteImageFiles(note);
+	const withFiles = files.length && navigator.canShare && navigator.canShare({ ...data, files });
+	if (withFiles) data.files = files;
+	if (navigator.share) {
+		try {
+			await navigator.share(data);
+			if (files.length && !withFiles) toast("This browser can't share images, so only the text was shared");
+		} catch (e) {
+			// AbortError: the user closed the share sheet.
+			if (e && e.name !== "AbortError") toast("Could not share this note");
+		}
+	} else {
+		try {
+			await navigator.clipboard.writeText(noteText(note));
+			toast("Sharing is not available here, so it was copied");
+		} catch (_) {
+			toast("Sharing is not available on this browser");
+		}
+	}
+}
+
+/** Asks first; `onDeleted` runs once the note is gone (the reader closes itself). */
+function confirmDeleteNote(note, { onDeleted } = {}) {
 	showSheet({
 		tone: "danger",
 		title: "Delete Note",
@@ -895,6 +1088,7 @@ function confirmDeleteNote(note) {
 					renderThread({ keepScroll: true });
 					markDirty({ now: true });
 					gcFiles();
+					if (onDeleted) onDeleted();
 					toast("Note deleted");
 				},
 			},
@@ -919,11 +1113,11 @@ const readerNotes = $("#reader-notes");
 const readerNotesToggle = $("#reader-notes-toggle");
 const readerNotesHint = $("#reader-notes-hint");
 const readerAnnotation = $("#reader-annotation");
-const annotationEditor = createBodyEditor(readerAnnotation);
+const annotationEditor = createBodyEditor(readerAnnotation, { onDefine: (w) => showDefinition(w) });
 const readerSaved = $("#reader-saved");
 const readerTitleInput = $("#reader-title-input");
 const readerEditBody = $("#reader-edit-body");
-const readerEditor = createBodyEditor(readerEditBody);
+const readerEditor = createBodyEditor(readerEditBody, { onDefine: (w) => showDefinition(w) });
 const readerDivider = $("#reader-divider");
 let readerNote = null;
 let readerReturnFocus = null;
@@ -935,7 +1129,14 @@ const readerLead = $("#reader-lead");
 const readerVideo = $("#reader-video");
 const readerVersions = $("#reader-versions");
 const readerOld = $("#reader-old");
-const readerNotesSwitch = $("#reader-notes-switch");
+const readerShowNotes = $("#reader-show-notes");
+const readerShowComments = $("#reader-show-comments");
+const readerCommentCount = $("#reader-comment-count");
+const readerComments = $("#reader-comments");
+const readerTocBtn = $("#reader-toc-btn");
+const readerToc = $("#reader-toc");
+const readerTocList = $("#reader-toc-list");
+let notesTab = "notes"; // the pane's open tab while notes and comments are separate
 const readerReadtime = $("#reader-readtime");
 const readerProgress = $("#reader-progress");
 let readerPreview = -1; // index into the card's versions being looked at; -1 is the current text
@@ -976,6 +1177,7 @@ function updateReaderProgress() {
 	reader.classList.toggle("reader--scrolled", top > 4);
 	reader.classList.toggle("reader--long", max > readerDoc.clientHeight * 1.5);
 	readerProgress.style.setProperty("--progress", max > 0 ? Math.min(1, readerDoc.scrollTop / max).toFixed(4) : "0");
+	if (!readerTocBtn.hidden) markTocSection();
 }
 
 function scheduleReaderProgress() {
@@ -991,14 +1193,20 @@ new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".rea
 
 function setNotesHint() {
 	const first = annotationEditor.getText().split("\n").find((l) => l.trim())?.trim() || "";
-	readerNotesHint.textContent = first || "Add note";
-	readerNotesHint.classList.toggle("reader__notes-hint--filled", !!first);
+	const n = currentReaderNote();
+	const count = (n && n.comments ? n.comments : []).length;
+	const comments = count ? `${count} comment${count === 1 ? "" : "s"}` : "";
+	readerNotesHint.textContent = [first, comments].filter(Boolean).join(" · ") || "Add note";
+	readerNotesHint.classList.toggle("reader__notes-hint--filled", !!(first || count));
+	readerCommentCount.textContent = count ? String(count) : "";
+	$("#tab-comments-count").textContent = count ? String(count) : "";
+	readerShowComments.setAttribute("aria-label", count ? `Show comments (${count})` : "Show comments");
 }
 
-function setNotesOpen(open) {
+function setNotesOpen(open, { focus = true } = {}) {
 	readerNotes.classList.toggle("reader__notes--open", open);
 	readerNotesToggle.setAttribute("aria-expanded", String(open));
-	if (open) annotationEditor.focus();
+	if (open && focus && notesTab === "notes") annotationEditor.focus();
 }
 
 function renderReaderContent(title, body, day) {
@@ -1009,11 +1217,19 @@ function renderReaderContent(title, body, day) {
 	readerBody.classList.toggle("card__body--quote", !!quote);
 	if (palette) {
 		readerBody.replaceChildren(swatchesEl(palette));
+		buildToc();
+		renderComments();
 		return;
 	}
 	readerBody.innerHTML = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(body);
-	readerBody.querySelectorAll('input[type="checkbox"]').forEach((cb) => (cb.disabled = true));
+	readerBody.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+		cb.disabled = true;
+		labelCheckbox(cb);
+	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));
+	resolveWikilinks(readerBody);
+	buildToc();
+	if (readerPreview < 0) paintComments();
 }
 
 /** Big stripes for a palette note; each names itself and offers a copy drop on hover / tap. */
@@ -1053,6 +1269,7 @@ function fillArticleParts(n) {
 	readerDesc.hidden = !(a && a.description);
 	readerLead.hidden = !(a && a.image) || video;
 	readerVideo.hidden = !video;
+	readerVideo.classList.toggle("reader__video--short", isShort(n));
 	readerVideo.replaceChildren();
 	if (video) readerVideo.append(videoFacade(a));
 	if (!a) return;
@@ -1116,6 +1333,25 @@ function renderReaderBody(n) {
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
 }
 
+/** The card's ID in the metadata; a tap copies it, ready to paste into [[ ]]. */
+function idChip(n) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "reader__id";
+	b.textContent = shortId(n);
+	b.title = "Copy ID";
+	b.setAttribute("aria-label", `ID ${shortId(n)}. Copy it`);
+	b.addEventListener("click", async () => {
+		try {
+			await navigator.clipboard.writeText(shortId(n));
+			toast(`Copied ID ${shortId(n)}. Link it with [[${shortId(n)}]]`);
+		} catch (_) {
+			toast("Could not copy on this browser");
+		}
+	});
+	return b;
+}
+
 function fillReader(n) {
 	fillArticleParts(n);
 	readerPreview = -1;
@@ -1146,6 +1382,9 @@ function fillReader(n) {
 		if (n.article.license) rows.push(["License", n.article.license]);
 		rows.push(["Fetched", fullDate(n.article.fetchedAt)]);
 	}
+	rows.push(["ID", idChip(n)]);
+	const linked = backlinkCount(n);
+	if (linked) rows.push(["Linked From", `${linked} note${linked === 1 ? "" : "s"}`]);
 	readerMeta.replaceChildren(
 		...rows.flatMap(([k, v]) => {
 			const dt = document.createElement("dt");
@@ -1169,7 +1408,11 @@ function openReader(id) {
 		leaveEditMode();
 	}
 	const wasOpen = reader.classList.contains("reader--open");
+	// Followed a link from one card to another: start the new one at its top.
+	if (wasOpen && readerNote && readerNote.id !== id) readerDoc.scrollTop = 0;
 	readerNote = n;
+	hideHlBar();
+	closeToc();
 	closeVersions();
 	applyNotesHidden();
 	setModeButtons("read");
@@ -1202,6 +1445,8 @@ function closeReader() {
 	readerAtts.querySelectorAll("video").forEach((v) => v.pause());
 	readerAtts.replaceChildren();
 	att.stopAudio();
+	hideHlBar();
+	closeToc();
 	readerNote = null;
 	if (readerEdited) {
 		readerEdited = false;
@@ -1226,6 +1471,10 @@ function setModeButtons(mode) {
 	readerBody.hidden = editing;
 	readerTitleInput.hidden = !editing;
 	readerEditBody.hidden = !editing;
+	if (editing) {
+		hideHlBar();
+		buildToc();
+	}
 }
 
 async function enterEditMode() {
@@ -1412,20 +1661,566 @@ document.addEventListener("pointerdown", (e) => {
 $("#reader-old-restore").addEventListener("click", restoreVersion);
 $("#reader-old-current").addEventListener("click", () => fillReader(currentReaderNote()));
 
-// ---- Show / hide the note -------------------------------------------------------
+// ---- The notes pane: Notes and Comments -------------------------------------------
+//
+// Two things sit beside a card, each behind its own icon tab: Notes, a
+// free-form pad, and Comments, each tied to a passage. The pane's X tucks it
+// away; the bar then shows a note and a comment button to bring it back on
+// either one.
 
 function applyNotesHidden() {
-	reader.classList.toggle("reader--no-notes", state.readerNotesHidden);
-	readerNotesSwitch.setAttribute("aria-pressed", String(!state.readerNotesHidden));
-	readerNotesSwitch.title = state.readerNotesHidden ? "Show note" : "Hide note";
+	const hidden = state.readerNotesHidden;
+	reader.classList.toggle("reader--no-notes", hidden);
+	readerShowNotes.hidden = !hidden;
+	readerShowComments.hidden = !hidden;
+	applyNotesTab();
 }
-readerNotesSwitch.addEventListener("click", () => {
-	flushAnnotation();
-	state.readerNotesHidden = !state.readerNotesHidden;
-	if (state.readerNotesHidden) setNotesOpen(false);
+
+function applyNotesTab() {
+	reader.dataset.notesTab = notesTab;
+	$$("#notes-tabs [data-tab]").forEach((t) => {
+		const on = t.dataset.tab === notesTab;
+		t.setAttribute("aria-selected", String(on));
+		t.tabIndex = on ? 0 : -1;
+	});
+	$("#pane-notes").hidden = notesTab !== "notes";
+	$("#pane-comments").hidden = notesTab !== "comments";
+}
+
+function setNotesTab(tab, { focus = false } = {}) {
+	notesTab = tab;
+	applyNotesTab();
+	if (focus) $(`#tab-${tab}`).focus();
+}
+
+/** Bring the pane back (if tucked away) on one of its parts. */
+function showNotesPane(tab) {
+	if (state.readerNotesHidden) {
+		state.readerNotesHidden = false;
+		db.setSetting("readerNotesHidden", false);
+	}
+	notesTab = tab;
 	applyNotesHidden();
-	db.setSetting("readerNotesHidden", state.readerNotesHidden);
+	setNotesOpen(true, { focus: tab === "notes" });
+}
+
+function hideNotesPane() {
+	flushAnnotation();
+	flushComments();
+	state.readerNotesHidden = true;
+	setNotesOpen(false);
+	$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
+	applyNotesHidden();
+	db.setSetting("readerNotesHidden", true);
+	readerShowNotes.focus({ preventScroll: true });
+}
+
+readerShowNotes.addEventListener("click", () => showNotesPane("notes"));
+readerShowComments.addEventListener("click", () => showNotesPane("comments"));
+$("#reader-notes-close").addEventListener("click", hideNotesPane);
+// ---- More: copy, download, or make the notes a card of their own ----------------
+
+const notesMore = $("#reader-notes-more");
+const notesMenu = $("#reader-notes-menu");
+
+function closeNotesMenu() {
+	notesMenu.hidden = true;
+	notesMore.setAttribute("aria-expanded", "false");
+}
+
+notesMore.addEventListener("click", () => {
+	const open = notesMenu.hidden;
+	notesMenu.hidden = !open;
+	notesMore.setAttribute("aria-expanded", String(open));
+	if (open) notesMenu.querySelector("button").focus({ preventScroll: true });
 });
+document.addEventListener("pointerdown", (e) => {
+	if (!notesMenu.hidden && !e.target.closest(".notes-head__tools")) closeNotesMenu();
+});
+
+/** The notes, then each comment under its passage, as markdown. */
+function notesMarkdown(n) {
+	const parts = [];
+	const notes = (n.annotation || "").trim();
+	if (notes) parts.push(notes);
+	for (const c of commentOrder(n)) {
+		parts.push(c.quote.split("\n").map((l) => `> ${l}`).join("\n"));
+		if (c.text) parts.push(c.text);
+	}
+	return parts.join("\n\n");
+}
+
+/** A new card holding this card's notes and comments, linked back to it. */
+async function notesToNote(n) {
+	const body = notesMarkdown(n);
+	if (!body) {
+		toast("There are no notes or comments to move out yet");
+		return;
+	}
+	const now = new Date();
+	const note = {
+		id: uid(),
+		title: `Notes on ${linkName(n)}`,
+		body: `From [[${linkTarget(n)}]]\n\n${body}`,
+		createdAt: now.toISOString(),
+		updatedAt: now.toISOString(),
+		dayKey: dayKey(now),
+	};
+	state.notes.unshift(note);
+	await db.putNote(note);
+	readerEdited = true; // the thread shows it once the reader closes
+	markDirty({ now: true });
+	toast("Saved as a separate note");
+}
+
+notesMenu.addEventListener("click", async (e) => {
+	const btn = e.target.closest("[data-notes-action]");
+	if (!btn || !readerNote) return;
+	closeNotesMenu();
+	flushAnnotation();
+	flushComments();
+	const n = currentReaderNote();
+	const action = btn.dataset.notesAction;
+	if (action === "download") chooseNotesDownload(n);
+	if (action === "extract") notesToNote(n);
+	if (action === "copy") {
+		const text = notesMarkdown(n);
+		if (!text) {
+			toast("Nothing to copy yet");
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(text);
+			toast("Copied");
+		} catch (_) {
+			toast("Could not copy on this browser");
+		}
+	}
+});
+$("#notes-tabs").addEventListener("click", (e) => {
+	const tab = e.target.closest("[data-tab]");
+	if (tab) setNotesTab(tab.dataset.tab);
+});
+$("#notes-tabs").addEventListener("keydown", (e) => {
+	if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+	e.preventDefault();
+	setNotesTab(notesTab === "notes" ? "comments" : "notes", { focus: true });
+});
+
+// ---- Comments on passages ------------------------------------------------------------
+//
+// A comment keeps the passage it's about: the quoted text plus a little on
+// either side, so the right spot is found again if the same words come up
+// twice. Offsets count the card's text the way Range.toString() does (every
+// text node, nothing between them), both when a comment is made and when the
+// passage is marked again.
+
+const CONTEXT_CHARS = 32;
+let commentTimer = 0;
+
+function textOffset(root, node, offset) {
+	const r = document.createRange();
+	r.setStart(root, 0);
+	r.setEnd(node, offset);
+	return r.toString().length;
+}
+
+/** The selected passage as { quote, prefix, suffix }, or null. */
+function anchorFor(range) {
+	if (!readerBody.contains(range.commonAncestorContainer)) return null;
+	const full = readerBody.textContent;
+	let start = textOffset(readerBody, range.startContainer, range.startOffset);
+	let end = textOffset(readerBody, range.endContainer, range.endOffset);
+	while (start < end && /\s/.test(full[start])) start++;
+	while (end > start && /\s/.test(full[end - 1])) end--;
+	if (end <= start) return null;
+	return {
+		quote: full.slice(start, end),
+		prefix: full.slice(Math.max(0, start - CONTEXT_CHARS), start),
+		suffix: full.slice(end, end + CONTEXT_CHARS),
+	};
+}
+
+/** Where a comment's passage starts in `full`, or -1 if it's gone. */
+function locate(full, c) {
+	let best = -1;
+	let bestScore = -1;
+	for (let i = full.indexOf(c.quote); i !== -1; i = full.indexOf(c.quote, i + 1)) {
+		let score = 0;
+		const before = full.slice(0, i);
+		while (score < c.prefix.length && before[before.length - 1 - score] === c.prefix[c.prefix.length - 1 - score]) score++;
+		const after = full.slice(i + c.quote.length);
+		let s2 = 0;
+		while (s2 < c.suffix.length && after[s2] === c.suffix[s2]) s2++;
+		if (score + s2 > bestScore) {
+			best = i;
+			bestScore = score + s2;
+		}
+	}
+	return best;
+}
+
+/** Wrap [start, end) of the card's text in marks for comment `id`. */
+function markPassage(start, end, id) {
+	const walk = document.createTreeWalker(readerBody, NodeFilter.SHOW_TEXT);
+	const hits = [];
+	let at = 0;
+	for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+		const len = node.data.length;
+		const from = Math.max(start, at);
+		const to = Math.min(end, at + len);
+		if (from < to && node.data.slice(from - at, to - at).trim()) hits.push([node, from - at, to - at]);
+		at += len;
+		if (at >= end) break;
+	}
+	hits.forEach(([node, a, b], i) => {
+		let target = node;
+		if (b < target.data.length) target.splitText(b);
+		if (a > 0) target = target.splitText(a);
+		const mark = document.createElement("mark");
+		mark.className = "comment-mark";
+		mark.dataset.comment = id;
+		if (i === 0) {
+			mark.tabIndex = 0;
+			mark.setAttribute("role", "button");
+			mark.setAttribute("aria-label", "Commented passage. Open the comment");
+		}
+		target.replaceWith(mark);
+		mark.append(target);
+	});
+	return hits.length > 0;
+}
+
+const foundComments = new Set(); // ids whose passage is in the card as it reads now
+
+/** Mark every comment's passage in the card, then list them. */
+function paintComments() {
+	foundComments.clear();
+	const n = currentReaderNote();
+	const comments = (n && n.comments) || [];
+	if (comments.length && readerMode === "read") {
+		const full = readerBody.textContent;
+		const placed = comments.map((c) => ({ c, at: locate(full, c) })).filter((x) => x.at >= 0);
+		// Later passages first, so marking one doesn't move the ones before it.
+		placed.sort((a, b) => b.at - a.at);
+		for (const { c, at } of placed) if (markPassage(at, at + c.quote.length, c.id)) foundComments.add(c.id);
+	}
+	renderComments();
+}
+
+function commentOrder(n) {
+	const comments = (n && n.comments) || [];
+	const marks = $$(".comment-mark", readerBody).map((m) => m.dataset.comment);
+	const pos = (c) => {
+		const i = marks.indexOf(c.id);
+		return i < 0 ? Infinity : i;
+	};
+	return comments.slice().sort((a, b) => pos(a) - pos(b) || (a.createdAt < b.createdAt ? -1 : 1));
+}
+
+function renderComments() {
+	const n = currentReaderNote();
+	const list = commentOrder(n);
+	$("#reader-comments-empty").hidden = list.length > 0;
+	readerComments.replaceChildren(
+		...list.map((c) => {
+			const li = document.createElement("li");
+			li.className = "comment" + (foundComments.has(c.id) || readerMode !== "read" ? "" : " comment--lost");
+			li.dataset.comment = c.id;
+			const quote = document.createElement("button");
+			quote.type = "button";
+			quote.className = "comment__quote";
+			quote.textContent = c.quote;
+			quote.title = foundComments.has(c.id) ? "Show the passage" : "This passage isn't in the card any more";
+			const text = document.createElement("textarea");
+			text.className = "comment__text";
+			text.rows = 1;
+			text.placeholder = "Write a comment";
+			text.value = c.text || "";
+			text.setAttribute("aria-label", `Comment on “${c.quote.slice(0, 60)}”`);
+			const foot = document.createElement("div");
+			foot.className = "comment__foot";
+			const when = document.createElement("span");
+			when.className = "comment__when";
+			when.textContent = `${shortDate(c.updatedAt || c.createdAt)}, ${clockTime(c.updatedAt || c.createdAt)}`;
+			const del = document.createElement("button");
+			del.type = "button";
+			del.className = "comment__delete";
+			del.setAttribute("aria-label", "Delete comment");
+			del.title = "Delete comment";
+			del.innerHTML = `<svg class="icon icon--16"><use href="#i-trash" /></svg>`;
+			foot.append(when, del);
+			li.append(quote, text, foot);
+			return li;
+		}),
+	);
+	readerComments.querySelectorAll(".comment__text").forEach(autosize);
+	setNotesHint();
+}
+
+async function saveComments(comments) {
+	const base = currentReaderNote();
+	if (!base) return;
+	const updated = { ...base, comments, updatedAt: new Date().toISOString() };
+	if (!comments.length) delete updated.comments;
+	readerNote = updated;
+	readerEdited = true;
+	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
+	await db.putNote(updated);
+	markDirty();
+}
+
+/** Write what's been typed into the comment boxes. */
+function flushComments() {
+	clearTimeout(commentTimer);
+	commentTimer = 0;
+	const n = currentReaderNote();
+	if (!n || !n.comments) return;
+	let changed = false;
+	const now = new Date().toISOString();
+	const comments = n.comments.map((c) => {
+		const box = readerComments.querySelector(`[data-comment="${c.id}"] .comment__text`);
+		const text = box ? box.value.replace(/\s+$/, "") : c.text;
+		if (text === (c.text || "")) return c;
+		changed = true;
+		return { ...c, text, updatedAt: now };
+	});
+	if (changed) saveComments(comments);
+}
+
+function addComment(range) {
+	const anchor = anchorFor(range);
+	if (!anchor) return;
+	flushComments();
+	const n = currentReaderNote();
+	const now = new Date().toISOString();
+	const c = { id: uid(), ...anchor, text: "", createdAt: now, updatedAt: now };
+	saveComments([...((n && n.comments) || []), c]);
+	window.getSelection().removeAllRanges();
+	renderReaderBody(readerNote);
+	openComment(c.id, { edit: true });
+}
+
+function deleteComment(id) {
+	const n = currentReaderNote();
+	if (!n || !n.comments) return;
+	flushComments();
+	saveComments(currentReaderNote().comments.filter((c) => c.id !== id));
+	$$(`.comment-mark[data-comment="${id}"]`, readerBody).forEach((m) => m.replaceWith(...m.childNodes));
+	readerBody.normalize();
+	foundComments.delete(id);
+	renderComments();
+	toast("Comment deleted");
+}
+
+/** Show a comment in the pane (opening it if need be). */
+function openComment(id, { edit = false } = {}) {
+	showNotesPane("comments");
+	const li = readerComments.querySelector(`[data-comment="${id}"]`);
+	if (!li) return;
+	li.classList.remove("comment--flash");
+	void li.offsetWidth;
+	li.classList.add("comment--flash");
+	// Bring the comment up to eye level (a little above the pane's middle),
+	// then, for a new one, put the cursor in it.
+	requestAnimationFrame(() => {
+		const box = readerComments.getBoundingClientRect();
+		const top = readerComments.scrollTop + li.getBoundingClientRect().top - box.top - box.height * 0.35;
+		readerComments.scrollTo({ top: Math.max(0, top), behavior: reduceMotion.matches ? "auto" : "smooth" });
+	});
+	if (edit) setTimeout(() => li.querySelector(".comment__text").focus({ preventScroll: true }), 380);
+}
+
+/** Scroll the card to a comment's passage and make it blink. */
+function showPassage(id) {
+	const mark = readerBody.querySelector(`.comment-mark[data-comment="${id}"]`);
+	if (!mark) return;
+	// The phone drawer covers the card; get it out of the way first.
+	if (!window.matchMedia("(min-width: 900px)").matches) setNotesOpen(false);
+	mark.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
+	const marks = $$(`.comment-mark[data-comment="${id}"]`, readerBody);
+	marks.forEach((m) => {
+		m.classList.remove("comment-mark--flash");
+		void m.offsetWidth;
+		m.classList.add("comment-mark--flash");
+	});
+}
+
+readerComments.addEventListener("input", (e) => {
+	if (!e.target.matches(".comment__text")) return;
+	autosize(e.target);
+	clearTimeout(commentTimer);
+	commentTimer = setTimeout(flushComments, 600);
+});
+readerComments.addEventListener("focusout", (e) => {
+	if (!e.target.matches(".comment__text")) return;
+	flushComments();
+});
+readerComments.addEventListener("click", (e) => {
+	const li = e.target.closest(".comment");
+	if (!li) return;
+	if (e.target.closest(".comment__delete")) deleteComment(li.dataset.comment);
+	else if (e.target.closest(".comment__quote")) showPassage(li.dataset.comment);
+});
+// Pointing at a comment lights up its passage.
+readerComments.addEventListener("pointerover", (e) => {
+	const li = e.target.closest(".comment");
+	$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
+	if (li) $$(`.comment-mark[data-comment="${li.dataset.comment}"]`, readerBody).forEach((m) => m.classList.add("comment-mark--hover"));
+});
+readerComments.addEventListener("pointerleave", () => $$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover")));
+readerBody.addEventListener("keydown", (e) => {
+	const mark = e.target.closest(".comment-mark");
+	if (mark && (e.key === "Enter" || e.key === " ")) {
+		e.preventDefault();
+		openComment(mark.dataset.comment);
+	}
+});
+
+// ---- Downloading notes and comments ------------------------------------------------
+
+function notesExport(n, format) {
+	const notes = (n.annotation || "").trim();
+	const comments = commentOrder(n);
+	const name = noteLabel(n);
+	if (format === "json") {
+		return JSON.stringify(
+			{
+				card: { id: n.id, title: n.title || "", ...(n.article ? { source: n.article.url } : {}) },
+				notes,
+				comments: comments.map((c) => ({ passage: c.quote, comment: c.text || "", createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt })),
+				exportedAt: new Date().toISOString(),
+			},
+			null,
+			2,
+		);
+	}
+	const md = format === "md";
+	const out = [md ? `# Notes on ${name}` : `Notes on ${name}`, ""];
+	if (n.article) out.push(md ? `Source: [${n.article.source}](${n.article.url})` : `Source: ${n.article.url}`, "");
+	const notesPart = [md ? "## Notes" : "NOTES", "", notes || (md ? "_No notes._" : "No notes."), ""];
+	const commentsPart = [md ? "## Comments" : "COMMENTS", ""];
+	if (!comments.length) commentsPart.push(md ? "_No comments._" : "No comments.", "");
+	for (const c of comments) {
+		if (md) commentsPart.push(c.quote.split("\n").map((l) => `> ${l}`).join("\n"), "", c.text || "_(empty)_", "");
+		else commentsPart.push(`“${c.quote}”`, c.text ? `  ${c.text.replace(/\n/g, "\n  ")}` : "  (empty)", "");
+	}
+	out.push(...notesPart, ...commentsPart);
+	return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+function chooseNotesDownload(n) {
+	if (!n) return;
+	const name = `${noteFileName(n)}-notes`;
+	showSheet({
+		title: "Download notes",
+		text: "Your notes and comments on this card, in the format you choose.",
+		actions: [
+			{ label: "Markdown (.md)", style: "outline", onClick: () => saveFile(`${name}.md`, notesExport(n, "md"), "text/markdown;charset=utf-8") },
+			{ label: "Plain text (.txt)", style: "outline", onClick: () => saveFile(`${name}.txt`, notesExport(n, "txt"), "text/plain;charset=utf-8") },
+			{ label: "JSON (.json)", style: "dark", onClick: () => saveFile(`${name}.json`, notesExport(n, "json"), "application/json") },
+		],
+	});
+}
+
+// ---- Contents: the card's headings -------------------------------------------------
+
+let tocHeads = [];
+
+function buildToc() {
+	tocHeads = readerMode === "read" && readerPreview < 0 ? $$("h1, h2, h3, h4, h5, h6", readerBody) : [];
+	if (tocHeads.length < 2) tocHeads = [];
+	readerTocBtn.hidden = !tocHeads.length;
+	closeToc();
+	const top = Math.min(...tocHeads.map((h) => Number(h.tagName[1])));
+	readerTocList.replaceChildren(
+		...tocHeads.map((h, i) => {
+			h.id = `section-${i + 1}`;
+			const li = document.createElement("li");
+			li.style.setProperty("--level", String(Number(h.tagName[1]) - top));
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "toc__item";
+			btn.dataset.target = h.id;
+			btn.textContent = h.textContent.trim();
+			li.append(btn);
+			return li;
+		}),
+	);
+}
+
+function openToc() {
+	readerToc.hidden = false;
+	readerTocBtn.setAttribute("aria-expanded", "true");
+	markTocSection();
+	const current = readerTocList.querySelector('[aria-current="true"]') || readerTocList.querySelector("button");
+	if (current) {
+		current.scrollIntoView({ block: "nearest" });
+		current.focus({ preventScroll: true });
+	}
+}
+
+function closeToc({ refocus = false } = {}) {
+	if (readerToc.hidden) return;
+	readerToc.hidden = true;
+	readerTocBtn.setAttribute("aria-expanded", "false");
+	if (refocus) readerTocBtn.focus({ preventScroll: true });
+}
+
+/** The heading the reader is under now. */
+function markTocSection() {
+	const line = readerDoc.getBoundingClientRect().top + 96;
+	let current = 0;
+	tocHeads.forEach((h, i) => {
+		if (h.getBoundingClientRect().top <= line) current = i;
+	});
+	$$(".toc__item", readerTocList).forEach((b, i) => b.setAttribute("aria-current", String(i === current)));
+}
+
+readerTocBtn.addEventListener("click", () => (readerToc.hidden ? openToc() : closeToc()));
+readerTocList.addEventListener("click", (e) => {
+	const btn = e.target.closest("[data-target]");
+	if (!btn) return;
+	const head = document.getElementById(btn.dataset.target);
+	closeToc();
+	if (head) head.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+});
+readerTocList.addEventListener("keydown", (e) => {
+	if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+	e.preventDefault();
+	const items = $$(".toc__item", readerTocList);
+	const at = items.indexOf(document.activeElement);
+	items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+});
+document.addEventListener("pointerdown", (e) => {
+	if (!readerToc.hidden && !e.target.closest("#reader-toc, #reader-toc-btn")) closeToc();
+});
+
+// ---- Dictionary ------------------------------------------------------------------------
+
+let defineAsk = 0;
+
+async function showDefinition(word) {
+	if (!word) return;
+	const ask = ++defineAsk;
+	if (!navigator.onLine) {
+		showSheet({ title: word, text: "You're offline. Connect to the internet to look words up." });
+		return;
+	}
+	showSheet({ title: word, text: "Looking it up…" });
+	const entry = await lookUp(word).catch(() => null);
+	// Closed, or another word asked for, while this one was loading.
+	if (ask !== defineAsk || !isSheetOpen()) return;
+	if (!entry) {
+		showSheet({ title: word, text: `No definition found for “${word}”.` });
+		return;
+	}
+	showSheet({
+		title: entry.word,
+		content: definitionEl(entry),
+		actions: [{ label: "More on Wiktionary", style: "outline", onClick: () => showLinkConfirm(entry.url) }],
+	});
+}
 
 // ---- Pane divider (wide screens) ------------------------------------------------
 //
@@ -1515,7 +2310,12 @@ document.addEventListener("keydown", (e) => {
 	else if (!hlBar.hidden) {
 		hideHlBar();
 		getSelection().removeAllRanges();
-	} else if (!readerVersions.hidden) closeVersions({ refocus: true });
+	} else if (!readerToc.hidden) closeToc({ refocus: true });
+	else if (!notesMenu.hidden) {
+		closeNotesMenu();
+		notesMore.focus({ preventScroll: true });
+	}
+	else if (!readerVersions.hidden) closeVersions({ refocus: true });
 	else if (readerNotes.classList.contains("reader__notes--open")) setNotesOpen(false);
 	else $("#reader-close").click();
 });
@@ -1549,6 +2349,13 @@ readerBody.addEventListener("click", async (e) => {
 		const on = !swatch.classList.contains("swatch--active");
 		$$(".swatch--active", readerBody).forEach((x) => x.classList.remove("swatch--active"));
 		swatch.classList.toggle("swatch--active", on);
+		return;
+	}
+	if (wikilinkClick(e)) return;
+	// A tap on a commented passage (not the end of a new selection) opens its comment.
+	const commented = e.target.closest(".comment-mark");
+	if (commented && window.getSelection().isCollapsed) {
+		openComment(commented.dataset.comment);
 		return;
 	}
 	const img = e.target.closest("img");
@@ -1605,6 +2412,7 @@ hlBar.append(
 	}),
 	Object.assign(document.createElement("span"), { className: "hl-bar__sep" }),
 	hlButton(messageSquareIcon, "Comment", "comment"),
+	hlButton(bookAIcon, "Define", "define", "hl-bar__define"),
 	hlButton(filePlusIcon, "Extract to a new note", "extract"),
 	hlButton(copyIcon, "Copy", "copy"),
 	hlButton(trashIcon, "Remove highlight", "remove", "hl-bar__remove"),
@@ -1657,6 +2465,7 @@ function showHlBar(target) {
 	const h = target.id && readerHighlights().find((x) => x.id === target.id);
 	if (target.id && !h) return hideHlBar();
 	hlBar.classList.toggle("hl-bar--existing", !!h);
+	hlBar.querySelector(".hl-bar__define").hidden = !singleWord(hlText());
 	$$(".hl-bar__color", hlBar).forEach((b) => b.setAttribute("aria-pressed", String(!!h && b.dataset.color === h.color)));
 	hlBar.hidden = false;
 	placeHlBar();
@@ -1745,19 +2554,14 @@ async function extractToNote(text) {
 	toast("Saved as a new note");
 }
 
-/** Quotes the passage at the end of your note, with the cursor on a fresh line under it. */
-function commentOn(text) {
-	if (state.readerNotesHidden) readerNotesSwitch.click();
-	setNotesOpen(true);
-	annotationEditor.appendMarkdown(asQuote(text));
-	// Bring the fresh line up to eye level (the note's bottom padding leaves room).
-	requestAnimationFrame(() => {
-		const line = readerAnnotation.querySelector(".ProseMirror")?.lastElementChild;
-		if (!line) return;
-		const box = readerAnnotation.getBoundingClientRect();
-		const top = readerAnnotation.scrollTop + line.getBoundingClientRect().top - box.top - box.height * 0.4;
-		readerAnnotation.scrollTo({ top, behavior: reduceMotion.matches ? "auto" : "smooth" });
-	});
+/** The passage a highlight covers, as a range in the card. */
+function highlightRange(id) {
+	const marks = $$(`mark[data-hl="${CSS.escape(id)}"]`, readerBody);
+	if (!marks.length) return null;
+	const r = document.createRange();
+	r.setStartBefore(marks[0]);
+	r.setEndAfter(marks[marks.length - 1]);
+	return r;
 }
 
 hlBar.addEventListener("click", async (e) => {
@@ -1777,9 +2581,15 @@ hlBar.addEventListener("click", async (e) => {
 	} else if (action === "extract") {
 		if (text) await extractToNote(text);
 	} else if (action === "comment") {
-		if (target.range) await highlightSelection(hlColor);
+		// A comment of its own, kept apart from the note (see addComment).
+		const range = target.range || highlightRange(target.id);
 		hideHlBar();
-		if (text) commentOn(text);
+		if (range) addComment(range);
+		return;
+	} else if (action === "define") {
+		hideHlBar();
+		getSelection().removeAllRanges();
+		showDefinition(singleWord(text));
 		return;
 	} else if (action === "color") {
 		hlColor = btn.dataset.color;
@@ -1833,9 +2643,19 @@ function notePlainText(n) {
 	return n.title ? `${n.title}\n\n${body}` : body;
 }
 
+/** The card's text with its notes and comments after it ("## Notes" heading: markdown). */
 function withAnnotation(n, text, heading) {
+	const md = heading.startsWith("#");
 	const a = (n.annotation || "").trim();
-	return a ? `${text}\n\n${heading}\n\n${a}\n` : `${text}\n`;
+	let out = a ? `${text}\n\n${heading}\n\n${a}` : text;
+	const comments = (n.comments || []).filter((c) => c.quote);
+	if (comments.length) {
+		out += `\n\n${md ? "## Comments" : "Comments"}\n\n`;
+		out += comments
+			.map((c) => (md ? `${c.quote.split("\n").map((l) => `> ${l}`).join("\n")}\n\n${c.text || ""}` : `“${c.quote}”\n${c.text || ""}`).trim())
+			.join("\n\n");
+	}
+	return `${out}\n`;
 }
 
 function saveFile(name, text, type) {
@@ -1873,11 +2693,13 @@ mark { background: #ffe1cc; }
 .meta { font: 9pt/1.5 system-ui, sans-serif; color: #5f6d69; }
 h2 { font: 600 8pt/1.4 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #5f6d69; margin: 0 0 6pt; }
 .notes p { margin: 0 0 6pt; }
+blockquote { margin: 0 0 4pt; padding-left: 8pt; border-left: 2pt solid #ffb98c; color: #5f6d69; font-style: italic; }
 </style></head><body>
 <p class="eyebrow">${escapeHTML(dayLabel(n.dayKey))}</p>
 ${n.title ? `<h1>${escapeHTML(n.title)}</h1>` : ""}
 <main>${body}</main>
 ${a ? `<section class="notes"><h2>Notes</h2>${markdownToCardHTML(a)}</section>` : ""}
+${(n.comments || []).length ? `<section class="notes"><h2>Comments</h2>${n.comments.map((c) => `<blockquote>${escapeHTML(c.quote)}</blockquote><p>${escapeHTML(c.text || "")}</p>`).join("")}</section>` : ""}
 <section class="meta"><h2>Metadata</h2>Date Added: ${escapeHTML(fullDate(n.createdAt))}<br>Last Edited: ${escapeHTML(fullDate(n.updatedAt || n.createdAt))}${n.article ? `<br>${escapeHTML(articleCredit(n))}` : ""}</section>
 </body></html>`;
 	frame.addEventListener("load", () => {
@@ -1891,12 +2713,100 @@ ${a ? `<section class="notes"><h2>Notes</h2>${markdownToCardHTML(a)}</section>` 
 	document.body.appendChild(frame);
 }
 
+/** The pictures in a note's text (pasted or linked), as image sources. */
+function noteImageSources(n) {
+	const box = document.createElement("div");
+	box.innerHTML = markdownToCardHTML(n.body);
+	return $$("img[src]", box).map((img) => img.getAttribute("src")).filter((src) => /^(data:image\/|https?:|blob:)/.test(src));
+}
+
+/** A note's pictures as [{ name, blob }], skipping any the browser can't fetch. */
+async function noteImageBlobs(n) {
+	const sources = noteImageSources(n);
+	const files = (n.attachments || []).filter((a) => a.kind === "image");
+	const base = noteFileName(n);
+	const many = sources.length + files.length > 1;
+	const out = [];
+	for (const [i, src] of sources.entries()) {
+		try {
+			const { blob, ext } = await imageBlob(src);
+			out.push({ name: `${many ? `${base}-${i + 1}` : base}.${ext}`, blob });
+		} catch (_) {
+			/* a linked picture that can't be fetched; the rest still save */
+		}
+	}
+	for (const meta of files) {
+		const blob = await att.blobFor(meta.id);
+		if (blob) out.push({ name: meta.name, blob });
+	}
+	return out;
+}
+
+function saveBlob(name, blob) {
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = name;
+	document.body.appendChild(a);
+	a.click();
+	a.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Save a note's pictures as image files (.png, .webp …), not as text. Several
+ * pictures: one ZIP file, or each picture on its own — the person chooses.
+ */
+async function downloadNoteImages(n) {
+	const count = noteImageSources(n).length + (n.attachments || []).filter((a) => a.kind === "image").length;
+	const saveEach = async () => {
+		const images = await noteImageBlobs(n);
+		// A short pause between files, so the browser doesn't drop any.
+		for (const [i, f] of images.entries()) {
+			if (i) await new Promise((r) => setTimeout(r, 250));
+			saveBlob(f.name, f.blob);
+		}
+		toast(images.length ? `Saved ${images.length} image${images.length === 1 ? "" : "s"}` : "Could not save the images");
+	};
+	if (count < 2) {
+		await saveEach();
+		return;
+	}
+	showSheet({
+		title: `Save ${count} images`,
+		text: "Save them together in one ZIP file, or each as its own image.",
+		actions: [
+			{
+				label: "One ZIP file",
+				style: "dark",
+				onClick: async () => {
+					const images = await noteImageBlobs(n);
+					if (!images.length) {
+						toast("Could not save the images");
+						return;
+					}
+					saveBlob(`${noteFileName(n)}.zip`, await zipFiles(images));
+					toast(`Saved ${images.length} images in a ZIP`);
+				},
+			},
+			{ label: "Separate images", style: "outline", onClick: saveEach },
+		],
+	});
+}
+
 function chooseDownload(n) {
 	const name = noteFileName(n);
+	// A card that is only pictures downloads as the pictures themselves.
+	if (imageNote(n)) {
+		downloadNoteImages(n);
+		return;
+	}
+	const pictures = noteImageSources(n).length + (n.attachments || []).filter((a) => a.kind === "image").length;
 	showSheet({
 		title: "Download",
 		text: "Choose a format for this card.",
 		actions: [
+			...(pictures ? [{ label: pictures === 1 ? "Image" : `Images (${pictures})`, style: "outline", onClick: () => downloadNoteImages(n) }] : []),
 			{
 				label: "Markdown (.md)",
 				style: "outline",
@@ -1934,6 +2844,21 @@ reader.addEventListener("click", async (e) => {
 		}
 	}
 	if (btn.dataset.readerAction === "download") chooseDownload(n);
+	if (btn.dataset.readerAction === "share") shareNote(n);
+	if (btn.dataset.readerAction === "delete") {
+		confirmDeleteNote(n, {
+			onDeleted: () => {
+				// Nothing of the deleted card may be saved again on the way out.
+				clearTimeout(annotationTimer);
+				annotationTimer = 0;
+				clearTimeout(editTimer);
+				editTimer = 0;
+				readerNote = null;
+				readerEdited = false;
+				$("#reader-close").click();
+			},
+		});
+	}
 });
 
 // ---- Image viewer ---------------------------------------------------------------
@@ -2071,6 +2996,21 @@ function closeViewer() {
 }
 
 $("#viewer-close").addEventListener("click", closeViewer);
+$("#viewer-download").addEventListener("click", () => {
+	if (!viewerImg.src) return;
+	const base = readerNote ? noteFileName(readerNote) : "image";
+	downloadImage(viewerImg.src, base).catch(() => toast("Could not save this image"));
+});
+
+// Pictures never bring up the browser's own press menu (save, share, open in
+// a new tab) or drag out of the page: the app's long-press menu, the viewer's
+// download button and the editor's image buttons do those jobs.
+document.addEventListener("contextmenu", (e) => {
+	if (e.target.closest && e.target.closest("img")) e.preventDefault();
+});
+document.addEventListener("dragstart", (e) => {
+	if (e.target.closest && e.target.closest("img") && !e.target.closest(".milkdown")) e.preventDefault();
+});
 $("#viewer-in").addEventListener("click", () => zoomAt(view.scale * 1.5, ...stageCenter(), true));
 $("#viewer-out").addEventListener("click", () => zoomAt(view.scale / 1.5, ...stageCenter(), true));
 viewerLevel.addEventListener("click", () => zoomAt(1, ...stageCenter(), true));
@@ -2209,7 +3149,7 @@ const editorOpenBtn = $("#editor-open");
 const editorHint = $("#editor-hint-text");
 const editorDate = $("#editor-date");
 const editorTitle = $("#editor-title");
-const editorBody = createBodyEditor($("#editor-body"));
+const editorBody = createBodyEditor($("#editor-body"), { onDefine: (w) => showDefinition(w) });
 const editorSave = $("#editor-save");
 const editorShuffle = $("#editor-shuffle");
 const editorClose = $("#editor-close");
@@ -2629,7 +3569,10 @@ function render() {
 	if (path === "notifications") renderReminders();
 	if (path === "display/theme") renderThemeOptions();
 	if (path === "display/text-size") renderTextSizeOptions();
-	if (path === "display") renderDatesToggle();
+	if (path === "display") {
+		renderDatesToggle();
+		renderBlockOptions();
+	}
 	if (path === "data") renderData();
 	if (path !== "home" && path !== "editor" && !readingId) {
 		const current = pages.find((el) => el.dataset.page === path);
@@ -2888,6 +3831,53 @@ function renderData() {
 	toggleBiometric.setAttribute("aria-checked", String(state.biometricEnabled));
 	toggleBiometric.disabled = !state.bioSupported;
 	bioNote.hidden = state.bioSupported;
+	renderDriveUsage();
+}
+
+// ---- Drive storage ------------------------------------------------------------------
+//
+// While backup is on, the Data page shows how full the Google account's Drive
+// is, split into this app's hidden folder and everything else. Asked for at
+// most once a minute, only while the page is open.
+
+const driveUsage = $("#drive-usage");
+let usageAt = 0;
+let usage = null;
+
+async function renderDriveUsage() {
+	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
+	driveUsage.hidden = !show || !usage;
+	if (!show || parseHash().path !== "data") return;
+	if (usage) paintDriveUsage();
+	if (Date.now() - usageAt < 60000 || !navigator.onLine) return;
+	usageAt = Date.now();
+	try {
+		const [quota, app] = await Promise.all([drive.storageQuota(), drive.appDataBytes()]);
+		usage = { ...quota, app };
+		paintDriveUsage();
+	} catch (e) {
+		usageAt = 0;
+		if (isNeedsSignIn(e)) showSignInNeeded();
+	}
+}
+
+const bytes = (n) => att.sizeLabel(n) || "0 B";
+
+function paintDriveUsage() {
+	const { limit, usage: used, app } = usage;
+	const total = used == null ? app : Math.max(used, app);
+	driveUsage.hidden = false;
+	const pct = (v) => (limit ? Math.min(100, (v / limit) * 100) : 0);
+	// Unlimited (some Workspace accounts): no bar to fill, just the figures.
+	$("#drive-usage-bar").hidden = !limit;
+	$("#drive-usage-app").style.width = `${Math.max(app ? 0.6 : 0, pct(app))}%`;
+	$("#drive-usage-other").style.width = `${pct(Math.max(0, total - app))}%`;
+	$("#drive-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct(total))));
+	$("#drive-usage-bar").setAttribute("aria-valuetext", limit ? `${bytes(total)} of ${bytes(limit)} used` : `${bytes(total)} used`);
+	$("#drive-usage-total").textContent = limit ? `${bytes(total)} of ${bytes(limit)}` : `${bytes(total)} used`;
+	$("#drive-usage-app-text").textContent = `Sincerely Yours ${bytes(app)}`;
+	$("#drive-usage-other-text").textContent = `Other files ${bytes(Math.max(0, total - app))}`;
+	driveUsage.classList.toggle("usage--full", !!limit && total / limit > 0.9);
 }
 
 // Merge notes by id; the newer updatedAt wins.
@@ -2972,6 +3962,23 @@ async function mergeRemote(remote) {
 	return { changed: toPut.length + toDelete.length, remoteStale };
 }
 
+function validComment(c) {
+	return c && typeof c.id === "string" && typeof c.quote === "string" && c.quote && typeof c.createdAt === "string";
+}
+
+function normalizeComment(c) {
+	const str = (v) => (typeof v === "string" ? v : "");
+	return {
+		id: c.id,
+		quote: c.quote,
+		prefix: str(c.prefix).slice(-CONTEXT_CHARS),
+		suffix: str(c.suffix).slice(0, CONTEXT_CHARS),
+		text: str(c.text),
+		createdAt: c.createdAt,
+		updatedAt: str(c.updatedAt) || c.createdAt,
+	};
+}
+
 function validNote(n) {
 	return n && typeof n.id === "string" && typeof n.body === "string" && typeof n.createdAt === "string";
 }
@@ -2994,6 +4001,7 @@ function normalizeNotes(arr) {
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
 		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
+		...(Array.isArray(n.comments) && n.comments.some(validComment) ? { comments: n.comments.filter(validComment).map(normalizeComment) } : {}),
 		...(n.linkChecked === true ? { linkChecked: true } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article.url === "string" && articleKind(n.article)
@@ -3363,6 +4371,57 @@ toggleDates.addEventListener("click", async () => {
 	renderThread({ keepScroll: true });
 });
 
+// Display > Wrap tables and code (Alt+Z anywhere): an attribute on <html> the
+// card and reader CSS reads. Off by default: wide tables and code keep their
+// lines and scroll sideways.
+const toggleWrap = $("#toggle-wrap");
+
+function applyBlocks() {
+	document.documentElement.dataset.wrap = state.wrap ? "on" : "off";
+}
+
+function renderBlockOptions() {
+	toggleWrap.setAttribute("aria-checked", String(state.wrap));
+	$$("#columns-options [data-columns-option]").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.columnsOption) === state.columns)));
+}
+
+// Display > Columns on a computer: how many columns the thread has from 1024px up.
+$("#columns-options").addEventListener("click", async (e) => {
+	const b = e.target.closest("[data-columns-option]");
+	if (!b) return;
+	state.columns = Number(b.dataset.columnsOption);
+	renderBlockOptions();
+	layoutCards();
+	await db.setSetting("columns", state.columns);
+});
+$("#columns-options").addEventListener("keydown", (e) => {
+	if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+	e.preventDefault();
+	const options = [3, 4, 5];
+	const step = e.key === "ArrowRight" ? 1 : -1;
+	const value = options[(options.indexOf(state.columns) + step + options.length) % options.length];
+	const next = $(`#columns-options [data-columns-option="${value}"]`);
+	next.click();
+	next.focus();
+});
+
+async function setWrap(on) {
+	state.wrap = on;
+	applyBlocks();
+	renderBlockOptions();
+	scheduleLayout();
+	await db.setSetting("wrap", on);
+}
+
+toggleWrap.addEventListener("click", () => setWrap(!state.wrap));
+document.addEventListener("keydown", (e) => {
+	// e.code, so it's the Z key on any layout (Alt+Z types "Ω" on a Mac).
+	if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyZ") return;
+	e.preventDefault();
+	setWrap(!state.wrap);
+	toast(state.wrap ? "Tables and code wrap" : "Tables and code scroll sideways");
+});
+
 async function setTextSize(value) {
 	state.textSize = value;
 	await db.setSetting("textSize", value);
@@ -3678,12 +4737,23 @@ async function saveSharedNote() {
 		const blob = await att.blobFor(f.id);
 		if (blob) metas.push(await att.describe(new File([blob], f.name, { type: f.type }), f.id));
 	}
-	const body = trimMarkdown(shared.text || "");
+	let title = (shared.title || "").trim();
+	let text = (shared.text || "").trim();
+	// Apps often share "Some headline https://link" as one piece of text. The
+	// link alone becomes the note (so a YouTube or Wikipedia link turns into
+	// its card) and the words before it its title.
+	const split = /^([^\n]{1,200}?)[\s:–—-]*\n*\s*(https?:\/\/\S+)$/.exec(text);
+	if (split && !/https?:\/\//.test(split[1])) {
+		if (!title) title = split[1].trim().replace(/^["“]|["”]$/g, "");
+		text = split[2];
+	}
+	if (title && title === text) title = "";
+	const body = trimMarkdown(text);
 	if (metas.length || !isEmptyMarkdown(body)) {
 		const now = new Date();
 		const note = {
 			id: uid(),
-			title: shared.title || "",
+			title,
 			body: isEmptyMarkdown(body) ? "" : body,
 			createdAt: now.toISOString(),
 			updatedAt: now.toISOString(),
