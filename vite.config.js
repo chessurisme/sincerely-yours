@@ -19,6 +19,10 @@ function vercelDevApi() {
 					let raw = "";
 					for await (const chunk of req) raw += chunk;
 					req.body = raw;
+					// A second dev server on another port (vite --port 8081) speaks for the usual one.
+					for (const h of ["origin", "referer"]) {
+						if (/^http:\/\/localhost:\d+/.test(req.headers[h] || "")) req.headers[h] = req.headers[h].replace(/^http:\/\/localhost:\d+/, "http://localhost:8080");
+					}
 					// The small slice of Vercel's response helpers the handlers use.
 					res.status = (code) => ((res.statusCode = code), res);
 					res.json = (data) => {

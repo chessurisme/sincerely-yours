@@ -4612,6 +4612,11 @@ img {
 }
 .usage {
 	margin: 18px 0 0;
+}
+.usage--first {
+	margin-top: 0;
+}
+.usage {
 	padding: 14px 16px;
 	border-radius: 14px;
 	background: var(--white);
@@ -4677,6 +4682,16 @@ img {
 }
 .usage--full .usage__key--other {
 	background: var(--orange);
+}
+/* Firecrawl's reserve: credits that are never spent, at the end of the bar. */
+.usage__fill--reserve {
+	margin-left: auto;
+	background: repeating-linear-gradient(135deg, var(--orange) 0 3px, transparent 3px 6px);
+	opacity: 0.6;
+}
+.usage__key--reserve {
+	background: var(--orange);
+	opacity: 0.6;
 }
 
 /* ==========================================================================

@@ -3985,6 +3985,7 @@ const PARENT = {
 	notifications: "settings",
 	display: "settings",
 	data: "settings",
+	usage: "settings",
 	privacy: "settings",
 	about: "settings",
 	"profile/name": "profile",
@@ -4049,6 +4050,7 @@ function render() {
 		renderBlockOptions();
 	}
 	if (path === "data") renderData();
+	if (path === "usage") renderUsage();
 	if (path !== "home" && path !== "editor" && !readingId) {
 		const current = pages.find((el) => el.dataset.page === path);
 		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
@@ -4311,7 +4313,7 @@ function renderData() {
 
 // ---- Drive storage ------------------------------------------------------------------
 //
-// While backup is on, the Data page shows how full the Google account's Drive
+// While backup is on, the Usage page shows how full the Google account's Drive
 // is, split into this app's hidden folder and everything else. Asked for at
 // most once a minute, only while the page is open.
 
@@ -4322,7 +4324,8 @@ let usage = null;
 async function renderDriveUsage() {
 	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
 	driveUsage.hidden = !show || !usage;
-	if (!show || parseHash().path !== "data") return;
+	$("#drive-usage-off").hidden = show;
+	if (!show || parseHash().path !== "usage") return;
 	if (usage) paintDriveUsage();
 	if (Date.now() - usageAt < 60000 || !navigator.onLine) return;
 	usageAt = Date.now();
@@ -4353,6 +4356,74 @@ function paintDriveUsage() {
 	$("#drive-usage-app-text").textContent = `Sincerely Yours ${bytes(app)}`;
 	$("#drive-usage-other-text").textContent = `Other files ${bytes(Math.max(0, total - app))}`;
 	driveUsage.classList.toggle("usage--full", !!limit && total / limit > 0.9);
+}
+
+// ---- Firecrawl credits --------------------------------------------------------------
+//
+// Link cards read with Firecrawl spend credits from one account that everyone
+// using the app shares. The Usage page shows what's left, what this device
+// spent this month, and the reserve that is never spent (api/firecrawl.js).
+
+const fcUsage = $("#firecrawl-usage");
+let fcAccount = null;
+let fcAt = 0;
+
+function renderUsage() {
+	renderDriveUsage();
+	renderFirecrawlUsage();
+}
+
+async function renderFirecrawlUsage() {
+	if (parseHash().path !== "usage") return;
+	paintFirecrawlUsage(await deviceUsage());
+	if (Date.now() - fcAt < 30000 || !navigator.onLine) return;
+	fcAt = Date.now();
+	try {
+		fcAccount = await accountUsage();
+	} catch (_) {
+		fcAt = 0;
+	}
+	paintFirecrawlUsage(await deviceUsage());
+}
+window.addEventListener("sy-firecrawl-usage", () => {
+	fcAt = 0; // credits just changed: ask again
+	renderFirecrawlUsage();
+});
+
+const credits = (n) => `${Math.max(0, Math.round(n)).toLocaleString()} credit${Math.round(n) === 1 ? "" : "s"}`;
+
+function paintFirecrawlUsage(device) {
+	const note = $("#firecrawl-usage-note");
+	const a = fcAccount;
+	fcUsage.hidden = !a;
+	if (!a) {
+		note.textContent = navigator.onLine ? "Checking Firecrawl…" : "Firecrawl credits show here when you're online.";
+		return;
+	}
+	// Bonus credits can leave more than the plan's own; the bar is out of whichever is bigger.
+	const used = Math.max(0, a.plan - a.remaining);
+	const size = Math.max(1, used + a.remaining);
+	const mine = Math.min(used, device.credits);
+	const pct = (v) => Math.min(100, (v / size) * 100);
+	$("#firecrawl-usage-device").style.width = `${Math.max(mine ? 0.6 : 0, pct(mine))}%`;
+	$("#firecrawl-usage-other").style.width = `${pct(used - mine)}%`;
+	$("#firecrawl-usage-reserve").style.width = `${pct(Math.min(a.reserve, a.remaining))}%`;
+	$("#firecrawl-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct(used))));
+	$("#firecrawl-usage-bar").setAttribute("aria-valuetext", `${credits(a.remaining)} left`);
+	$("#firecrawl-usage-total").textContent = `${credits(a.remaining)} left`;
+	$("#firecrawl-usage-device-text").textContent = `This device ${credits(device.credits)} this month`;
+	$("#firecrawl-usage-other-text").textContent = `Used ${credits(used)}`;
+	// With bonus credits on top of the plan, nothing counts as used yet.
+	$("#firecrawl-usage-other-text").parentElement.hidden = !used;
+	$("#firecrawl-usage-reserve-text").textContent = `Reserve ${credits(a.reserve)}`;
+	const renews = a.periodEnd ? new Date(a.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "";
+	fcUsage.classList.toggle("usage--full", a.off);
+	const lines = [];
+	if (a.off) lines.push(`Credits are down to the reserve, so new link cards use free sources only${renews ? ` until they renew on ${renews}` : ""}.`);
+	else if (device.pausedUntil > Date.now()) lines.push(`Many cards were read just now, so Firecrawl is resting until ${clockTime(new Date(device.pausedUntil).toISOString())}. New cards use free sources meanwhile.`);
+	else lines.push(`Firecrawl reads pages for new link cards and writes their summaries. Each card uses about 5 credits${renews ? `; credits renew on ${renews}` : ""}.`);
+	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
+	note.textContent = lines.join(" ");
 }
 
 // Merge notes by id; the newer updatedAt wins (see wins()).
