@@ -4,8 +4,11 @@
 //     description (CC BY-SA, credited).
 //   - YouTube: the video — title, channel, thumbnail; it plays in the reader.
 //   - GitHub: the repository — its README, stars, forks, language, licence.
-//   - Any other page: the article on it (Readability) — text, cover image,
-//     author and date. Pages that aren't articles stay a plain link.
+//   - Any other page: read by Firecrawl (cards/firecrawl.js) when the link is
+//     new enough and credits allow: the article or page, a summary, tags,
+//     cover, author and date. Otherwise, for free: the article on it
+//     (Readability), or for a page that isn't an article, its title,
+//     description and picture.
 // Wikipedia, YouTube and GitHub are asked straight from the browser (they
 // allow it); other pages go through /api/article, since sites don't let a
 // browser read them from another origin. Everything is kept in the note, so
@@ -13,6 +16,7 @@
 import { DOMParser as PMDOMParser } from "prosemirror-model";
 import { fileToDataURL } from "./image-compress.js";
 import { schema, serializeMarkdown } from "./editor-markdown.js";
+import { firecrawl, FirecrawlUnavailable } from "./cards/firecrawl.js";
 
 const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\/([^?#\s]+)|w\/index\.php\?(?:[^#\s]*&)?title=([^&#\s]+))/i;
 
@@ -398,7 +402,7 @@ function metaContent(doc, ...names) {
  * own schema, so what a note can't hold (scripts, embeds, styles) never gets
  * in. A figure's caption becomes its picture's caption.
  */
-function articleHTMLToMarkdown(html, baseUrl) {
+export function articleHTMLToMarkdown(html, baseUrl) {
 	const box = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html").body.firstElementChild;
 	// Sites wrap pictures in a link to the full-size file (Substack does); in a
 	// note they're plain pictures that open in the viewer instead.
@@ -758,7 +762,18 @@ async function fetchMedium({ id, feed, url }) {
  * where it's from, author and date. Throws ArticleError; a page with no
  * article on it (a home page, a shop) is a permanent one, so it stays a link.
  */
-export async function fetchWeb({ url }) {
+export async function fetchWeb({ url }, opts = {}) {
+	if (opts.firecrawl && !mediumStory(url)) {
+		try {
+			opts.tried && opts.tried();
+			return await webFromFirecrawl(url);
+		} catch (e) {
+			// No such page: the card stays a link. Anything else (credits low,
+			// a site Firecrawl won't read, a hiccup): the free ways below.
+			if (e.status === 404) throw new ArticleError("The page answered 404", true);
+			if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
+		}
+	}
 	const medium = mediumStory(url);
 	if (medium) {
 		// Freedium first; if it's down, Medium's own feed (its latest stories),
@@ -784,6 +799,147 @@ export async function fetchWeb({ url }) {
 	return articleFromPage(data);
 }
 
+/** Absolute https addresses of the pictures in some HTML, in order, without repeats. */
+function picturesIn(html, baseUrl) {
+	const box = new DOMParser().parseFromString(html || "", "text/html");
+	const out = [];
+	for (const img of box.querySelectorAll("img")) {
+		const raw = img.getAttribute("src") || img.getAttribute("data-src") || "";
+		try {
+			const src = new URL(raw, baseUrl).href;
+			// Tracking pixels and icons aren't pictures anyone would pick.
+			const w = Number(img.getAttribute("width")) || 0;
+			if (/^https:\/\//.test(src) && !/\.svg(\?|$)|pixel|spacer|1x1/i.test(src) && !(w && w < 80) && !out.includes(src)) out.push(src);
+		} catch (_) {}
+	}
+	return out.slice(0, 40);
+}
+
+const META_DATE = (m) => m["article:published_time"] || m.publishedTime || "";
+
+/**
+ * A page's main content as Firecrawl gives it, tidied for a note: spacer
+ * and tracking pictures go, and tables used for layout (old sites put the
+ * whole page in one) give way to what's in their cells. Tables of data stay.
+ */
+export function tidyPageHTML(html) {
+	const box = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html").body.firstElementChild;
+	box.querySelectorAll("img").forEach((img) => {
+		const src = img.getAttribute("src") || "";
+		const w = Number(img.getAttribute("width")) || 0;
+		const h = Number(img.getAttribute("height")) || 0;
+		if (/1x1|trans_|spacer|pixel|\/blank\./i.test(src) || (w && w <= 40) || (h && h <= 40)) img.remove();
+	});
+	const layout = (t) => {
+		const cells = [...t.rows].flatMap((r) => [...r.cells]).filter((c) => c.textContent.trim());
+		return !!t.querySelector("table") || cells.length < 2 || cells.some((c) => c.textContent.trim().length > 300 || c.querySelector("p, h1, h2, h3, ul, ol, blockquote"));
+	};
+	// Innermost first, so a layout table inside another unwraps cleanly.
+	[...box.querySelectorAll("table")].reverse().forEach((t) => {
+		if (!t.isConnected || !layout(t)) return;
+		const cells = [...t.rows].flatMap((r) => [...r.cells]);
+		t.replaceWith(...cells.flatMap((c) => [...c.childNodes, document.createElement("br")]));
+	});
+	return toParagraphs(box.innerHTML);
+}
+
+/**
+ * Text written as lines with blank lines between them ("<br><br>", as old
+ * pages do) made into paragraphs. Each run of breaks closes the paragraph
+ * and opens the next; the HTML parser carries open <font> and <b> tags over
+ * into the new one, the way a browser shows them.
+ */
+function toParagraphs(html) {
+	if (!/<br\s*\/?>\s*<br/i.test(html)) return html;
+	const doc = new DOMParser().parseFromString(`<p>${html.replace(/(?:<br\s*\/?>\s*){2,}/gi, "</p><p>")}</p>`, "text/html");
+	doc.body.querySelectorAll("p").forEach((p) => {
+		if (!p.textContent.trim() && !p.querySelector("img")) p.remove();
+	});
+	return doc.body.innerHTML;
+}
+
+/**
+ * A page read by Firecrawl: an article (its text, with summary and tags) or,
+ * for anything else, a webpage card (its main content and pictures, so its
+ * cover can be changed). Throws FirecrawlUnavailable, or an Error with
+ * `status`, for fetchWeb() to fall back on.
+ */
+async function webFromFirecrawl(url) {
+	const data = await firecrawl(url, { formats: ["html"], json: "card" });
+	const j = data.json || {};
+	const m = data.metadata || {};
+	const finalUrl = /^https?:/.test(data.url || "") ? data.url : url;
+	const host = new URL(finalUrl).hostname.replace(/^www\./, "");
+	const type = j.type === "article" ? "article" : "webpage";
+	const html = tidyPageHTML(data.html);
+	let body = trimLeftovers(articleHTMLToMarkdown(html, finalUrl).replace(/^(?:<br\s*\/?>\s*)+|(?:\s*<br\s*\/?>)+$/g, ""));
+	const lead = splitByline(body);
+	body = lead.body;
+	if (type === "article" && body.length < 200) throw Object.assign(new Error("No article on the page"), { status: 0 });
+	const abs = (v) => {
+		try {
+			return v ? new URL(v, finalUrl).href : "";
+		} catch (_) {
+			return "";
+		}
+	};
+	const onPage = picturesIn(html, finalUrl);
+	// The page's own cover first; the one the model names only if it's really on the page.
+	const cover = [m.ogImage, m["og:image"], onPage.includes(abs(j.coverImage)) ? j.coverImage : ""].map(abs).find((v) => /^https:\/\//.test(v)) || "";
+	const pictures = [...new Set([cover, ...onPage].filter(Boolean))];
+	const description = (m.ogDescription || m.description || "").trim();
+	const published = j.publishedAt || META_DATE(m) || lead.date || "";
+	return {
+		kind: "web",
+		type,
+		via: "firecrawl",
+		source: (m.ogSiteName || m["og:site_name"] || "").trim() || host,
+		license: "",
+		title: (j.title || m.ogTitle || m.title || host).trim(),
+		description: /\p{L}/u.test(description) ? description : "",
+		summary: (j.summary || "").trim(),
+		tags: Array.isArray(j.tags) ? j.tags : [],
+		url: finalUrl,
+		lang: (m.language || "").split(/[-_]/)[0].toLowerCase(),
+		image: (await imageAsDataURL(cover)) || cover,
+		pictures,
+		byline: (j.author || m.author || m["article:author"] || lead.byline || "").trim(),
+		publication: (j.publication || "").trim(),
+		publishedAt: isNaN(Date.parse(published)) ? "" : published,
+		// A webpage with no text of its own keeps its link as its text.
+		body: body || null,
+	};
+}
+
+/**
+ * A page that isn't an article, as a webpage card for free: its title,
+ * description and picture from its own tags, and the link as its text.
+ */
+async function webpageFromPage(data, doc) {
+	const host = new URL(data.url).hostname.replace(/^www\./, "");
+	let cover = "";
+	try {
+		const og = metaContent(doc, "og:image:secure_url", "og:image", "twitter:image", "twitter:image:src");
+		if (og) cover = new URL(og, data.url).href;
+	} catch (_) {}
+	const description = metaContent(doc, "og:description", "description", "twitter:description");
+	const canonical = metaContent(doc, "og:url");
+	return {
+		kind: "web",
+		type: "webpage",
+		via: "page",
+		source: metaContent(doc, "og:site_name") || host,
+		license: "",
+		title: (metaContent(doc, "og:title", "twitter:title") || doc.title || host).trim(),
+		description: /\p{L}/u.test(description) ? description : "",
+		url: /^https?:/.test(canonical) ? canonical : data.url,
+		lang: (doc.documentElement.lang || "").split(/[-_]/)[0].toLowerCase(),
+		image: /^https:\/\//.test(cover) ? (await imageAsDataURL(cover)) || cover : "",
+		pictures: picturesIn(doc.body ? doc.body.innerHTML : "", data.url).slice(0, 20),
+		body: null,
+	};
+}
+
 /** The article on a fetched page ({ url, html }), as fetchWeb() returns it. Throws ArticleError. */
 async function articleFromPage(data) {
 	const doc = new DOMParser().parseFromString(data.html, "text/html");
@@ -802,8 +958,13 @@ async function articleFromPage(data) {
 	const published = metaContent(doc, "article:published_time");
 	if (platform === "Substack") doc.querySelectorAll(SUBSTACK_CHROME).forEach((el) => el.remove());
 	const { Readability } = await import("@mozilla/readability");
+	// Readability takes the document apart; the webpage card needs it whole.
+	const page = doc.cloneNode(true);
+	// A site's home page ("/", "/en-US/") is a webpage, however much text it has.
+	const path = new URL(data.url).pathname.split("/").filter(Boolean);
+	if (!path.length || (path.length === 1 && /^[a-z]{2}(?:[-_][a-z]{2})?$/i.test(path[0]))) return webpageFromPage(data, page);
 	const parsed = new Readability(doc, { charThreshold: 400 }).parse();
-	if (!parsed || !parsed.content || (parsed.length || 0) < 400) throw new ArticleError("There's no article on that page", true);
+	if (!parsed || !parsed.content || (parsed.length || 0) < 400) return webpageFromPage(data, page);
 	// An opening "By Jane Doe · March 3, 2024" line is the article's details, for pages that give few.
 	const lead = splitByline(trimLeftovers(articleHTMLToMarkdown(parsed.content, data.url)));
 	const body = lead.body;
@@ -811,6 +972,8 @@ async function articleFromPage(data) {
 	const description = (metaContent(doc, "og:description", "description") || parsed.excerpt || "").trim();
 	return {
 		kind: "web",
+		type: "article",
+		via: "page",
 		source: platform || parsed.siteName || siteName || host,
 		license: "",
 		title: (parsed.title || metaContent(doc, "og:title") || host).trim(),
@@ -827,10 +990,14 @@ async function articleFromPage(data) {
 	};
 }
 
-/** The card details behind a link from cardLink(). Throws ArticleError. */
-export function fetchCard(link) {
+/**
+ * The card details behind a link from cardLink(). Throws ArticleError.
+ * `opts.firecrawl`: the link may be read with Firecrawl; `opts.tried()` is
+ * called when it is.
+ */
+export function fetchCard(link, opts = {}) {
 	if (link.kind === "youtube") return fetchYouTube(link);
 	if (link.kind === "github") return fetchGitHub(link);
-	if (link.kind === "web") return fetchWeb(link);
+	if (link.kind === "web") return fetchWeb(link, opts);
 	return fetchWikipedia(link);
 }

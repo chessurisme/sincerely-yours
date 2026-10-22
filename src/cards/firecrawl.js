@@ -101,6 +101,31 @@ async function scrape(url, formats, json) {
 	return data;
 }
 
+// ---- Cards already read, by address ----------------------------------------------
+//
+// The same link saved twice (or saved again after deleting it) reuses the
+// card read the first time, for 30 days, instead of spending credits again.
+
+const CACHE_DAYS = 30;
+const CACHE_SIZE = 40;
+
+/** The card read from this address with Firecrawl lately, or null. */
+export async function cachedCard(url) {
+	const cache = (await db.getSetting("firecrawlCards")) || {};
+	const hit = cache[url];
+	return hit && Date.now() - hit.at < CACHE_DAYS * 86400000 ? hit.card : null;
+}
+
+export async function cacheCard(url, card) {
+	const cache = (await db.getSetting("firecrawlCards")) || {};
+	cache[url] = { at: Date.now(), card };
+	const keep = Object.entries(cache)
+		.filter(([, v]) => Date.now() - v.at < CACHE_DAYS * 86400000)
+		.sort((a, b) => b[1].at - a[1].at)
+		.slice(0, CACHE_SIZE);
+	await db.setSetting("firecrawlCards", Object.fromEntries(keep));
+}
+
 /** The account's credits from the server: { remaining, plan, periodStart, periodEnd, reserve, off }. */
 export async function accountUsage() {
 	const res = await fetch("/api/firecrawl");

@@ -16,7 +16,7 @@ import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory, ArticleError } from "./article.js";
 import { CARD_TYPES, TYPE_LABEL, typeIcon, noteType } from "./cards/types.js";
-import { firecrawlSince, deviceUsage, accountUsage } from "./cards/firecrawl.js";
+import { firecrawlSince, mayUseFirecrawl, deviceUsage, accountUsage, cachedCard, cacheCard } from "./cards/firecrawl.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
 import { singleWord, lookUp, definitionEl } from "./dictionary.js";
@@ -202,7 +202,12 @@ function hasCover(n) {
 // original cover, or a picture from the device. The site's own cover is kept
 // (article.originalImage), so it stays on offer after a change.
 
-/** The pictures a cover can be chosen from: the site's cover first, then the article's own, in order. */
+/** Whether a card's cover can be changed: any card that shows a picture, but not videos, repositories or Wikipedia. */
+function canChangeCover(n) {
+	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind));
+}
+
+/** The pictures a cover can be chosen from: the site's cover first, then the article's own, then the page's, in order. */
 function coverCandidates(n) {
 	const a = n.article;
 	const srcs = [a.originalImage ?? a.image];
@@ -210,6 +215,7 @@ function coverCandidates(n) {
 		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
 		if (/^(?:https?:|data:image\/)/i.test(src)) srcs.push(src);
 	}
+	srcs.push(...(a.pictures || []));
 	return [...new Set(srcs.filter(Boolean))];
 }
 
@@ -1436,7 +1442,7 @@ function fillArticleParts(n) {
 	const video = !!(a && a.kind === "youtube");
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
-	$("#reader-cover-btn").hidden = !isWebArticle(n);
+	$("#reader-cover-btn").hidden = !canChangeCover(n);
 	readerDesc.hidden = !(a && a.description);
 	readerLead.hidden = !(a && a.image) || video;
 	readerVideo.hidden = !video;
@@ -4034,7 +4040,18 @@ async function resolveArticle(id, { retry = false } = {}) {
 	articleInFlight.set(id, sourceName);
 	markFetching(id, sourceName);
 	try {
-		const a = await fetchCard(link);
+		// Firecrawl only for links saved since this device started using it,
+		// never for a retry of an old link; a link read before reuses that card.
+		const firecrawl = !retry && (await mayUseFirecrawl(n));
+		const tried = () => {
+			const c = state.notes.find((x) => x.id === id);
+			if (!c) return;
+			const counted = { ...c, firecrawlTries: (c.firecrawlTries || 0) + 1 };
+			state.notes = state.notes.map((x) => (x.id === id ? counted : x));
+			db.putNote(counted);
+		};
+		const a = (firecrawl && (await cachedCard(link.url))) || (await fetchCard(link, { firecrawl, tried }));
+		if (a.via === "firecrawl") cacheCard(link.url, a);
 		const cur = state.notes.find((x) => x.id === id);
 		if (!cur || cur.body !== n.body) return; // edited or deleted while loading
 		const now = new Date().toISOString();
