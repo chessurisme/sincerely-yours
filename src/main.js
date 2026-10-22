@@ -14,7 +14,7 @@ import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
-import { cardLink, youtubeLink, fetchCard, linkSourceName } from "./article.js";
+import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, mediumStory } from "./article.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
 import { singleWord, lookUp, definitionEl } from "./dictionary.js";
@@ -166,9 +166,99 @@ function isArticle(n) {
 	return !!(n && n.article && n.article.kind !== "youtube");
 }
 
+/** An article fetched from any page other than Wikipedia, YouTube or GitHub. */
+function isWebArticle(n) {
+	return !!(n && n.article && n.article.kind === "web");
+}
+
 /** A web article whose card is its cover picture. */
 function hasCover(n) {
-	return !!(n && n.article && n.article.kind === "web" && n.article.image);
+	return isWebArticle(n) && !!n.article.image;
+}
+
+// ---- Article covers ---------------------------------------------------------------
+//
+// A web article's cover can be swapped for any picture in the article, its
+// original cover, or a picture from the device. The site's own cover is kept
+// (article.originalImage), so it stays on offer after a change.
+
+/** The pictures a cover can be chosen from: the site's cover first, then the article's own, in order. */
+function coverCandidates(n) {
+	const a = n.article;
+	const srcs = [a.originalImage ?? a.image];
+	for (const m of (n.body || "").matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/g)) {
+		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+		if (/^(?:https?:|data:image\/)/i.test(src)) srcs.push(src);
+	}
+	return [...new Set(srcs.filter(Boolean))];
+}
+
+function chooseCover(n) {
+	// The picture the cover was picked from (its address); the cover itself may be a saved copy.
+	const current = n.article.coverSource ?? n.article.image;
+	const candidates = coverCandidates(n);
+	const grid = document.createElement("div");
+	grid.className = "cover-pick";
+	const tile = (label, child, onPick, selected = false) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = `cover-pick__tile${selected ? " cover-pick__tile--current" : ""}`;
+		b.setAttribute("aria-label", label);
+		if (selected) b.setAttribute("aria-current", "true");
+		b.append(child);
+		b.addEventListener("click", async () => {
+			hideSheet();
+			await onPick();
+		});
+		return b;
+	};
+	const gallery = document.createElement("span");
+	gallery.className = "cover-pick__gallery";
+	gallery.innerHTML = `<svg class="icon"><use href="#i-image" /></svg><span>Gallery</span>`;
+	grid.append(tile("Choose from your gallery", gallery, pickCoverFromDevice.bind(null, n)));
+	// A cover from the gallery isn't among the article's pictures: show it too, as the current one.
+	if (current && !candidates.includes(current)) {
+		grid.append(tile("Current cover", imageEl({ src: n.article.image, alt: "" }, "cover-pick__image"), () => {}, true));
+	}
+	candidates.forEach((src, i) => {
+		const img = imageEl({ src, alt: "" }, "cover-pick__image");
+		img.loading = "lazy";
+		grid.append(tile(i === 0 ? "The site's cover" : `Picture ${i} in the article`, img, () => setCover(n, src, i === 0 ? undefined : src), src === current));
+	});
+	showSheet({ title: "Change Cover", text: "Pick a picture from the article, or one of your own.", content: grid });
+}
+
+function pickCoverFromDevice(n) {
+	const input = document.createElement("input");
+	input.type = "file";
+	input.accept = "image/*";
+	input.addEventListener("change", async () => {
+		const file = input.files[0];
+		if (file) await setCover(n, await fileToDataURL(file), "");
+	});
+	input.click();
+}
+
+/** Make `src` the card's cover; `source` is the article picture it came from ("" for the gallery, undefined for the site's own cover). */
+async function setCover(n, src, source) {
+	const cur = state.notes.find((x) => x.id === n.id);
+	if (!cur || !cur.article) return;
+	const original = cur.article.originalImage ?? cur.article.image;
+	// Kept in the note when the picture can be read, so the card shows offline.
+	const image = src === original || src.startsWith("data:") ? src : (await imageAsDataURL(src)) || src;
+	const article = { ...cur.article, image, originalImage: original };
+	if (source) article.coverSource = source;
+	else delete article.coverSource;
+	const updated = { ...cur, article, updatedAt: new Date().toISOString() };
+	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
+	await db.putNote(updated);
+	markDirty();
+	renderThread({ keepScroll: true });
+	if (readerNote && readerNote.id === updated.id) {
+		readerNote = updated;
+		fillArticleParts(updated);
+	}
+	toast("Cover changed");
 }
 
 function articleCredit(n) {
@@ -924,6 +1014,7 @@ function openLift(note, card = null) {
 	lift.classList.remove("is-closing");
 	liftedNote = note;
 	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isArticle(note);
+	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
 	fillCard(liftCard, note);
 	liftCard.classList.remove("card--clipped");
@@ -1055,6 +1146,7 @@ liftMenu.addEventListener("click", async (e) => {
 	const action = btn.dataset.action;
 	closeLift();
 	if (action === "edit" && !isArticle(note)) openEditor(note);
+	if (action === "cover" && isWebArticle(note)) chooseCover(note);
 	if (action === "date") {
 		openDatePicker({
 			date: new Date(note.createdAt),
@@ -1308,6 +1400,7 @@ function fillArticleParts(n) {
 	const video = !!(a && a.kind === "youtube");
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
+	$("#reader-cover-btn").hidden = !isWebArticle(n);
 	readerDesc.hidden = !(a && a.description);
 	readerLead.hidden = !(a && a.image) || video;
 	readerVideo.hidden = !video;
@@ -1410,10 +1503,29 @@ function sourceLinkEl(a) {
 
 /** The card's current text, with its highlights marked. */
 function renderReaderBody(n) {
-	renderReaderContent(n.title, n.body, activityDay(n));
+	// Articles saved before their site's leftovers were trimmed ("No posts") show without them.
+	renderReaderContent(n.title, isWebArticle(n) ? trimLeftovers(n.body) : n.body, activityDay(n));
+	if (isArticle(n)) unwrapImageLinks(readerBody);
 	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
 	paintBookmarks();
+}
+
+/**
+ * A fetched article's pictures that the site wrapped in a link (Substack links
+ * each to its full-size file) become plain pictures, so a tap opens them in
+ * the viewer like any other. Cards fetched before this still have the links.
+ */
+function unwrapImageLinks(root) {
+	$$("a[href]", root).forEach((a) => {
+		if (!a.querySelector("img") || a.textContent.replace(a.querySelector("figcaption")?.textContent || "", "").trim()) return;
+		const p = a.parentElement;
+		a.replaceWith(...a.childNodes);
+		// A captioned picture alone in its paragraph stands as its own figure.
+		if (p && p.tagName === "P" && p.children.length === 1 && p.firstElementChild.tagName === "FIGURE" && !p.textContent.replace(p.firstElementChild.textContent, "").trim()) {
+			p.replaceWith(p.firstElementChild);
+		}
+	});
 }
 
 /** The card's ID in the metadata; a tap copies it, ready to paste into [[ ]]. */
@@ -3179,6 +3291,7 @@ reader.addEventListener("click", async (e) => {
 			toast("Could not copy on this browser");
 		}
 	}
+	if (btn.dataset.readerAction === "cover" && isWebArticle(n)) chooseCover(n);
 	if (btn.dataset.readerAction === "download") chooseDownload(n);
 	if (btn.dataset.readerAction === "share") shareNote(n);
 	if (btn.dataset.readerAction === "delete") {
@@ -3280,6 +3393,11 @@ function showViewerImage(i, dir = 0) {
 	const img = viewerSet[i];
 	viewerImg.src = img.src;
 	viewerImg.alt = img.alt || "";
+	// The picture's caption (or, failing that, its description) under it.
+	const caption = $("#viewer-caption");
+	const figcaption = img.closest("figure") && img.closest("figure").querySelector("figcaption");
+	caption.textContent = ((figcaption && figcaption.textContent) || img.getAttribute("title") || img.alt || "").trim();
+	caption.hidden = !caption.textContent;
 	view.scale = 1;
 	view.x = 0;
 	view.y = 0;
@@ -3724,9 +3842,10 @@ function markFetching(id, source) {
 	else delete tile.dataset.fetching;
 }
 
-async function resolveArticle(id) {
+/** `retry`: try a link that failed for good before (linkChecked), say since the app learned to read it. */
+async function resolveArticle(id, { retry = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
-	if (!n || n.article || n.linkChecked || articleInFlight.has(id) || !navigator.onLine) return;
+	if (!n || n.article || (n.linkChecked && !retry) || articleInFlight.has(id) || !navigator.onLine) return;
 	const link = cardLink(n.body);
 	if (!link) return;
 	const sourceName = linkSourceName(link);
@@ -3737,8 +3856,9 @@ async function resolveArticle(id) {
 		const cur = state.notes.find((x) => x.id === id);
 		if (!cur || cur.body !== n.body) return; // edited or deleted while loading
 		const now = new Date().toISOString();
+		const { linkChecked, ...rest } = cur; // it's a card now
 		const updated = {
-			...cur,
+			...rest,
 			title: cur.title || a.title,
 			body: a.body || cur.body,
 			article: {
@@ -3771,7 +3891,7 @@ async function resolveArticle(id) {
 		// A page that isn't there stays a plain link card for good; being offline
 		// or a Wikipedia hiccup leaves it to try again later.
 		const cur = state.notes.find((x) => x.id === id);
-		if (e.permanent && cur && cur.body === n.body) {
+		if (e.permanent && cur && cur.body === n.body && !cur.linkChecked) {
 			const updated = { ...cur, linkChecked: true, updatedAt: new Date().toISOString() };
 			state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 			await db.putNote(updated);
@@ -3788,6 +3908,12 @@ async function resolveArticle(id) {
 async function resolvePendingArticles() {
 	for (const n of state.notes.filter((x) => !x.article && !x.linkChecked && cardLink(x.body))) {
 		await resolveArticle(n.id);
+	}
+	// Medium links that stayed links before Medium could be read: once per device.
+	if (navigator.onLine && !(await db.getSetting("retriedMediumLinks"))) {
+		await db.setSetting("retriedMediumLinks", true);
+		const medium = state.notes.filter((x) => !x.article && x.linkChecked && cardLink(x.body) && mediumStory(cardLink(x.body).url));
+		for (const n of medium) await resolveArticle(n.id, { retry: true });
 	}
 }
 window.addEventListener("online", resolvePendingArticles);
@@ -4220,13 +4346,13 @@ function paintDriveUsage() {
 	driveUsage.classList.toggle("usage--full", !!limit && total / limit > 0.9);
 }
 
-// Merge notes by id; the newer updatedAt wins.
+// Merge notes by id; the newer updatedAt wins (see wins()).
 async function mergeNotes(incoming, onProgress) {
 	const byId = new Map(state.notes.map((n) => [n.id, n]));
 	const toPut = [];
 	incoming.forEach((n) => {
 		const cur = byId.get(n.id);
-		if (!cur || (n.updatedAt || "") > (cur.updatedAt || "")) {
+		if (!cur || wins(n, cur)) {
 			byId.set(n.id, n);
 			toPut.push(n);
 		}
@@ -4268,7 +4394,7 @@ async function mergeRemote(remote) {
 	remote.notes.forEach((n) => {
 		if (isDead(n)) return;
 		const cur = byId.get(n.id);
-		if (!cur || (n.updatedAt || "") > (cur.updatedAt || "")) {
+		if (!cur || wins(n, cur)) {
 			byId.set(n.id, n);
 			toPut.push(n);
 		}
@@ -4284,7 +4410,9 @@ async function mergeRemote(remote) {
 	if (!remoteStale) {
 		for (const n of byId.values()) {
 			const r = remoteById.get(n.id);
-			if (!r || (n.updatedAt || "") > (r.updatedAt || "")) {
+			// Drive is behind when it lacks a note, has an older copy, or has
+			// one that lost its card details (wins() on a tie): upload to repair it.
+			if (!r || wins(n, r)) {
 				remoteStale = true;
 				break;
 			}
@@ -4323,11 +4451,92 @@ function validNote(n) {
 	return n && typeof n.id === "string" && typeof n.body === "string" && typeof n.createdAt === "string";
 }
 
-/** Which kind of link card a stored article is, judged by its URL; null if neither. */
+// ---- Link card schema ---------------------------------------------------------------
+//
+// A link card is a note with an `article`: what was fetched from the link.
+// Every note that comes from Drive or an import goes through this, so it
+// must keep all of each kind's fields. A field it drops is gone on the other
+// device, and a card that loses its `article` turns into a long written
+// note made of the fetched text. Fields every kind has:
+//   kind, source, license, url (the original), link (as typed), title,
+//   description, image (data: or https:), fetchedAt, lang
+// and by kind:
+//   youtube   videoId
+//   github    repo { owner, fullName, stars, forks, watchers, issues,
+//             language, topics, homepage, branch, archived, fork, createdAt, pushedAt }
+//   web       byline, publication, publishedAt, originalImage, coverSource
+
+/** Which kind of link card a stored article is, judged by its URL; null if none. */
 function articleKind(a) {
 	if (/^https:\/\/[a-z0-9-]+(\.m)?\.wikipedia\.org\//i.test(a.url)) return "wikipedia";
 	if (/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(a.url)) return "youtube";
+	if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/i.test(a.url)) return a.kind === "web" ? "web" : "github";
+	if (a.kind === "web" && /^https?:\/\/[^/\s]+\.[^/\s]+/i.test(a.url)) return "web";
 	return null;
+}
+
+const SOURCE_BY_KIND = { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub" };
+
+function normalizeArticle(a, createdAt) {
+	const kind = articleKind(a);
+	if (!kind) return null;
+	const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
+	const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+	const date = (v) => (typeof v === "string" && !isNaN(Date.parse(v)) ? v : "");
+	const imageSrc = (v) => (typeof v === "string" && /^(?:data:image\/|https:\/\/)/i.test(v) ? v : "");
+	const out = {
+		kind,
+		source: SOURCE_BY_KIND[kind] || str(a.source, 120) || new URL(a.url).hostname.replace(/^www\./, ""),
+		license: kind === "wikipedia" ? "CC BY-SA 4.0" : kind === "youtube" ? "" : str(a.license, 120),
+		url: a.url,
+		link: typeof a.link === "string" ? a.link : a.url,
+		lang: str(a.lang, 12) || (kind === "wikipedia" ? "en" : ""),
+		title: str(a.title, 500),
+		description: str(a.description),
+		image: imageSrc(a.image),
+		fetchedAt: date(a.fetchedAt) || createdAt,
+	};
+	if (kind === "youtube" && /^[\w-]{11}$/.test(a.videoId || "")) out.videoId = a.videoId;
+	if (kind === "github" && a.repo && typeof a.repo === "object") {
+		const r = a.repo;
+		out.repo = {
+			owner: str(r.owner, 100),
+			fullName: str(r.fullName, 200),
+			stars: num(r.stars),
+			forks: num(r.forks),
+			...(Number.isFinite(r.watchers) ? { watchers: num(r.watchers) } : {}),
+			issues: num(r.issues),
+			language: str(r.language, 60),
+			topics: Array.isArray(r.topics) ? r.topics.filter((t) => typeof t === "string").slice(0, 30) : [],
+			homepage: /^https?:\/\//i.test(r.homepage || "") ? str(r.homepage, 500) : "",
+			branch: str(r.branch, 200),
+			archived: r.archived === true,
+			fork: r.fork === true,
+			createdAt: date(r.createdAt) || out.fetchedAt,
+			pushedAt: date(r.pushedAt) || out.fetchedAt,
+		};
+	}
+	if (kind === "web") {
+		if (str(a.byline, 200)) out.byline = str(a.byline, 200);
+		if (str(a.publication, 200)) out.publication = str(a.publication, 200);
+		if (date(a.publishedAt)) out.publishedAt = a.publishedAt;
+		if (typeof a.originalImage === "string") out.originalImage = imageSrc(a.originalImage);
+		if (/^https:\/\//i.test(a.coverSource || "")) out.coverSource = a.coverSource;
+	}
+	return out;
+}
+
+/**
+ * Whether `a` should replace `b` when the same note is on both sides of a
+ * merge: the newer edit wins. On a tie, the copy that is still a link card
+ * wins, so a copy that lost its card details (synced by a version that
+ * dropped them) is repaired from one that kept them.
+ */
+function wins(a, b) {
+	const at = a.updatedAt || "";
+	const bt = b.updatedAt || "";
+	if (at !== bt) return at > bt;
+	return !!a.article && !b.article;
 }
 
 function normalizeNotes(arr) {
@@ -4349,22 +4558,8 @@ function normalizeNotes(arr) {
 		...(n.sortChecked === true ? { sortChecked: true } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
-		...(n.article && typeof n.article.url === "string" && articleKind(n.article)
-			? {
-					article: {
-						kind: articleKind(n.article),
-						source: articleKind(n.article) === "youtube" ? "YouTube" : "Wikipedia",
-						license: articleKind(n.article) === "youtube" ? "" : "CC BY-SA 4.0",
-						...(articleKind(n.article) === "youtube" && /^[\w-]{11}$/.test(n.article.videoId || "") ? { videoId: n.article.videoId } : {}),
-						url: n.article.url,
-						link: typeof n.article.link === "string" ? n.article.link : n.article.url,
-						lang: typeof n.article.lang === "string" ? n.article.lang : "en",
-						title: typeof n.article.title === "string" ? n.article.title : "",
-						description: typeof n.article.description === "string" ? n.article.description : "",
-						image: typeof n.article.image === "string" && n.article.image.startsWith("data:image/") ? n.article.image : "",
-						fetchedAt: typeof n.article.fetchedAt === "string" ? n.article.fetchedAt : n.createdAt,
-					},
-				}
+		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)
+			? { article: normalizeArticle(n.article, n.createdAt) }
 			: {}),
 		...(Array.isArray(n.versions)
 			? {

@@ -3141,6 +3141,57 @@ h2 {
 .reader__desc:not([hidden]) + .reader__readtime {
 	margin-top: calc(-1 * var(--sp-xs));
 }
+/* Change Cover: the gallery button, then the article's pictures, as square tiles. */
+.cover-pick {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--sp-xs);
+	max-height: 52dvh;
+	margin-top: var(--sp-md);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.cover-pick__tile {
+	position: relative;
+	aspect-ratio: 1 / 1;
+	padding: 0;
+	overflow: hidden;
+	border-radius: calc(var(--r-card) - 2px);
+	background: var(--sand);
+	outline: 3px solid transparent;
+	outline-offset: -3px;
+	transition:
+		outline-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.cover-pick__tile:active {
+	transform: scale(0.97);
+}
+.cover-pick__tile--current {
+	outline-color: var(--orange-ink);
+}
+.cover-pick__image {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.cover-pick__gallery {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: var(--sp-2xs);
+	height: 100%;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--black);
+}
+.cover-pick__gallery .icon {
+	width: 24px;
+	height: 24px;
+}
+
 /* A repository's stars, forks, language and licence; an article's author and date. */
 .reader__facts {
 	display: flex;
@@ -3704,6 +3755,33 @@ h2 {
 }
 .viewer__btn:disabled {
 	opacity: 0.35;
+}
+/* The picture's caption, above the zoom controls; it steps aside while zoomed. */
+.viewer__caption {
+	position: absolute;
+	left: 50%;
+	bottom: calc(20px + 40px + 12px + var(--safe-b));
+	translate: -50% 0;
+	width: min(640px, calc(100% - 32px));
+	max-height: 28dvh;
+	margin: 0;
+	padding: 10px 14px;
+	overflow-y: auto;
+	border-radius: 12px;
+	background: rgba(4, 10, 9, 0.62);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	font: 400 var(--fs-callout) / 1.45 var(--f-sans);
+	text-align: center;
+	text-wrap: pretty;
+	transition: opacity 0.2s ease;
+}
+.viewer__caption[hidden] {
+	display: none;
+}
+.viewer--zoomed .viewer__caption {
+	opacity: 0;
+	pointer-events: none;
 }
 .viewer__zoom {
 	position: absolute;

@@ -1,8 +1,8 @@
 // Vercel serverless function: POST /api/article { url }
 //
-// Fetches a web page for an article card. Most sites don't let a browser read
-// their pages from another origin, so the app asks here instead: this fetches
-// the page and hands its HTML back as { url, html }. Picking the article out
+// Fetches a web page (or RSS feed) for an article card. Most sites don't let
+// a browser read their pages from another origin, so the app asks here
+// instead: this fetches the page and hands its text back as { url, html }. Picking the article out
 // of it (Readability) happens in the browser. It stores nothing and logs
 // nothing.
 import { lookup } from "node:dns/promises";
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
 				signal: controller.signal,
 				headers: {
 					"User-Agent": "Mozilla/5.0 (compatible; SincerelyYours/1.0; +https://sincerely-yours-murex.vercel.app/privacy)",
-					Accept: "text/html,application/xhtml+xml",
+					Accept: "text/html,application/xhtml+xml,application/rss+xml;q=0.9,application/xml;q=0.8",
 				},
 			});
 			const next = page.status >= 300 && page.status < 400 && page.headers.get("location");
@@ -90,8 +90,10 @@ export default async function handler(req, res) {
 			if (!url) return res.status(400).json({ error: "bad_url" });
 		}
 		// 4xx: the page isn't there (the card stays a link); 5xx: try later.
+		// `status` says which: a 403 / 429 is usually a bot check, not a missing page.
 		if (!page.ok) return res.status(page.status >= 500 ? 502 : 404).json({ error: "upstream", status: page.status });
-		if (!/text\/html|application\/xhtml/i.test(page.headers.get("content-type") || "")) {
+		// Web pages, and RSS feeds (Medium's stories are read from their feed).
+		if (!/text\/html|application\/xhtml|[/+]xml/i.test(page.headers.get("content-type") || "")) {
 			return res.status(415).json({ error: "not_html" });
 		}
 

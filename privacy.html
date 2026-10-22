@@ -106,7 +106,9 @@
 			<p>
 				When a note is just a link, the app fetches what's behind it so it can show it as a card: Wikipedia, YouTube
 				and GitHub links are asked of those sites directly; any other link is fetched for you by the app's own server,
-				which passes the page back and stores and logs nothing. Only the link's address is sent — never your notes.
+				which passes the page back and stores and logs nothing. Medium turns servers away, so a Medium story is read
+				through Freedium (freedium-mirror.cfd), a separate service that mirrors Medium; if it can't be reached, through
+				Medium's own feed or the Internet Archive's saved copy. The card still links to Medium. Only the link's address is sent — never your notes.
 				The result is then kept in the note on your device, and pictures inside it load from the site they came from.
 				Wikipedia text is shared under the
 				<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">CC BY-SA 4.0</a> license, and every

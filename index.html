@@ -940,6 +940,11 @@
 						</button>
 					</li>
 					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="cover">
+							Change Cover<svg class="icon icon--16"><use href="#i-image" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="date">
 							Change Date<svg class="icon icon--16"><use href="#i-calendar" /></svg>
 						</button>
@@ -1039,6 +1044,9 @@
 							<button class="reader__action" type="button" data-reader-action="copy" aria-label="Copy text" title="Copy text">
 								<svg class="icon icon--16"><use href="#i-copy" /></svg>
 							</button>
+							<button class="reader__action" type="button" data-reader-action="cover" id="reader-cover-btn" aria-label="Change cover" title="Change cover" hidden>
+								<svg class="icon icon--16"><use href="#i-image" /></svg>
+							</button>
 							<button class="reader__action" type="button" data-reader-action="download" aria-label="Download" title="Download">
 								<svg class="icon icon--16"><use href="#i-download" /></svg>
 							</button>
@@ -1125,6 +1133,7 @@
 			<button class="viewer__download" id="viewer-download" type="button" aria-label="Download image" title="Download image">
 				<svg class="icon"><use href="#i-download" /></svg>
 			</button>
+			<p class="viewer__caption" id="viewer-caption" hidden></p>
 			<div class="viewer__zoom">
 				<button class="viewer__btn" id="viewer-out" type="button" aria-label="Zoom out"><svg class="icon"><use href="#i-zoom-out" /></svg></button>
 				<button class="viewer__level" id="viewer-level" type="button" aria-label="Reset zoom">100%</button>
