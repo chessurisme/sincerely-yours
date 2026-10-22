@@ -17,6 +17,7 @@ import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory, ArticleError } from "./article.js";
 import { CARD_TYPES, TYPE_LABEL, typeIcon, noteType } from "./cards/types.js";
 import { logo } from "./cards/logos.js";
+import { loadCardFont } from "./cards/font.js";
 import { firecrawlSince, mayUseFirecrawl, deviceUsage, accountUsage, cachedCard, cacheCard } from "./cards/firecrawl.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
@@ -206,7 +207,7 @@ function hasCover(n) {
 // Cards that are a picture of the thing with its name under it, like a
 // shelf: a book (drawn as a book), a film (its poster on film stock) and a
 // product (with its price).
-const SHOWCASE = ["book", "movies", "product"];
+const SHOWCASE = ["book", "movies", "product", "music", "album", "playlist"];
 
 function isShowcase(n) {
 	return !!(n && n.article && SHOWCASE.includes(n.article.type));
@@ -245,10 +246,17 @@ function showcaseCardEl(n) {
 	if (a.type === "product" && priceLabel(a.product)) {
 		art.append(Object.assign(document.createElement("span"), { className: "showcase__price", textContent: priceLabel(a.product) }));
 	}
+	// A playlist's covers stack up behind it; the count sits on the front one.
+	if (a.type === "playlist" && a.image) art.style.setProperty("--art", `url("${a.image.replace(/["\\\n]/g, "")}")`);
+	if (a.type === "playlist" && a.music && Number.isFinite(a.music.count) && a.music.count > 0) {
+		art.append(Object.assign(document.createElement("span"), { className: "showcase__count", textContent: `${a.music.count} track${a.music.count === 1 ? "" : "s"}` }));
+	}
+	if (a.type === "album") art.prepend(Object.assign(document.createElement("span"), { className: "showcase__record" }));
 	const caption = document.createElement("p");
 	caption.className = "showcase__caption";
 	const brand = a.type === "product" && a.product && a.product.brand;
-	caption.textContent = brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${brand} — ${title}` : title;
+	const artist = a.music && typeof a.music.artist === "string" ? a.music.artist : "";
+	caption.textContent = brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${brand} — ${title}` : artist ? `${title} — ${artist}` : title;
 	caption.title = caption.textContent;
 	wrap.append(art, caption);
 	return wrap;
@@ -262,7 +270,7 @@ function showcaseCardEl(n) {
 
 /** Whether a card's cover can be changed: any card that shows a picture, but not videos, repositories or Wikipedia. */
 function canChangeCover(n) {
-	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind));
+	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit"].includes(n.article.type));
 }
 
 /** The pictures a cover can be chosen from: the site's cover first, then the article's own, then the page's, in order. */
@@ -691,6 +699,7 @@ function articleCardEl(n) {
 	// A recipe says how long it takes, next to where it's from.
 	const time = r && (r.totalTime || [r.prepTime, r.cookTime].filter(Boolean).join(" + "));
 	source.textContent = time ? `${n.article.source} · ${time}` : n.article.source;
+	if (n.article.repo) source.insertAdjacentHTML("afterbegin", logo(n.article.repo.host === "Bitbucket" ? "bitbucket" : "github", "card__article-logo"));
 	panel.append(title, source);
 	frag.append(panel);
 	return frag;
@@ -801,9 +810,30 @@ function carouselViewerEl(n) {
 	return wrap;
 }
 
+/** A typeface's card: "Aa" and its name, set in the font itself. */
+function fontCardEl(n) {
+	const f = n.article.font || {};
+	const wrap = document.createElement("div");
+	wrap.className = "fontcard";
+	const aa = Object.assign(document.createElement("span"), { className: "fontcard__aa", textContent: "Aa" });
+	const name = Object.assign(document.createElement("span"), { className: "fontcard__name", textContent: n.title || n.article.title });
+	const meta = Object.assign(document.createElement("span"), { className: "fontcard__meta", textContent: n.article.description || "" });
+	wrap.append(aa, name, meta);
+	loadCardFont(f, [400]).then((family) => {
+		if (family) [aa, name].forEach((el) => (el.style.fontFamily = `"${family}", var(--f-sans)`));
+	});
+	return wrap;
+}
+
 function fillCard(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font");
+	if (n.article && n.article.type === "font" && n.article.font) {
+		el.classList.add("card--font");
+		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, a typeface`);
+		return;
+	}
 	if (isShowcase(n)) {
 		el.classList.add("card--showcase");
 		el.querySelector(".card__body").replaceChildren(showcaseCardEl(n));
@@ -1660,9 +1690,11 @@ const plural = (count, word) => `${compact.format(count)} ${word}${count === 1 ?
 
 /** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
 function articleFacts(a) {
-	if (a.kind === "github" && a.repo) {
+	if ((a.kind === "github" || a.type === "repo") && a.repo) {
 		const r = a.repo;
-		return [plural(r.stars, "star"), plural(r.forks, "fork"), r.language, a.license, r.archived ? "Archived" : ""].filter(Boolean);
+		// Bitbucket has no stars.
+		const stars = r.host === "Bitbucket" ? "" : plural(cardCount(r.stars), "star");
+		return [stars, plural(cardCount(r.forks), "fork"), cardText(r.language), a.license, r.archived === true ? "Archived" : ""].filter(Boolean);
 	}
 	if (a.kind === "web") {
 		return [a.byline, a.publication, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
@@ -1679,15 +1711,20 @@ function articleFacts(a) {
 function articleMetaRows(a) {
 	const rows = [];
 	if (a.kind === "youtube" && a.description) rows.push(["Channel", a.description]);
-	if (a.kind === "github" && a.repo) {
+	if ((a.kind === "github" || a.type === "repo") && a.repo) {
 		const r = a.repo;
-		rows.push(["Repository", r.fullName], ["Stars", r.stars.toLocaleString()], ["Forks", r.forks.toLocaleString()]);
-		if (r.watchers != null) rows.push(["Watchers", r.watchers.toLocaleString()]);
-		rows.push(["Open Issues", r.issues.toLocaleString()]);
-		if (r.language) rows.push(["Language", r.language]);
-		if (r.topics.length) rows.push(["Topics", r.topics.join(", ")]);
-		if (r.homepage) rows.push(["Website", sourceLinkEl({ url: r.homepage, source: r.homepage.replace(/^https?:\/\/(www\.)?|\/$/g, "") })]);
-		rows.push(["Branch", r.branch], ["Created", fullDate(r.createdAt)], ["Last Push", fullDate(r.pushedAt)]);
+		const bitbucket = r.host === "Bitbucket";
+		rows.push(["Host", bitbucket ? "Bitbucket" : "GitHub"], ["Repository", cardText(r.fullName)]);
+		if (!bitbucket) rows.push(["Stars", cardCount(r.stars).toLocaleString()]);
+		rows.push(["Forks", cardCount(r.forks).toLocaleString()]);
+		if (Number.isFinite(r.watchers)) rows.push(["Watchers", cardCount(r.watchers).toLocaleString()]);
+		if (!bitbucket) rows.push(["Open Issues", cardCount(r.issues).toLocaleString()]);
+		if (cardText(r.language)) rows.push(["Language", r.language]);
+		if (cardStrings(r.topics).length) rows.push(["Topics", cardStrings(r.topics).join(", ")]);
+		if (/^https?:\/\//.test(r.homepage || "")) rows.push(["Website", sourceLinkEl({ url: r.homepage, source: r.homepage.replace(/^https?:\/\/(www\.)?|\/$/g, "") })]);
+		rows.push(["Branch", cardText(r.branch)]);
+		if (!isNaN(Date.parse(r.createdAt))) rows.push(["Created", fullDate(r.createdAt)]);
+		if (!isNaN(Date.parse(r.pushedAt))) rows.push([bitbucket ? "Last Update" : "Last Push", fullDate(r.pushedAt)]);
 	}
 	if (!["youtube", "github", "wikipedia"].includes(a.kind)) {
 		if (a.byline) rows.push([a.type === "reddit" ? "Posted By" : "Author", a.byline]);
@@ -1764,6 +1801,27 @@ function typeMetaRows(a) {
 		add("Length", cardCount(md.duration) ? `${Math.floor(md.duration / 60)}:${String(Math.round(md.duration % 60)).padStart(2, "0")}` : "");
 	}
 	if (a.type === "carousel" && Array.isArray(a.slides)) add("Pictures", a.slides.length.toLocaleString());
+	const mu = a.music;
+	if (["music", "album", "playlist"].includes(a.type) && mu) {
+		add("Artist", cardText(mu.artist));
+		add("Service", cardText(mu.service));
+		add("Released", cardText(mu.released) && !isNaN(Date.parse(mu.released)) ? fullDate(mu.released) : cardText(mu.released));
+		add("Genre", cardText(mu.genre));
+		add("Tracks", cardCount(mu.count) ? cardCount(mu.count).toLocaleString() : "");
+		const total = (Array.isArray(mu.tracks) ? mu.tracks : []).reduce((s, t) => s + (cardCount(t && t.duration) || 0), 0);
+		add("Length", total ? (total >= 3600 ? `${Math.floor(total / 3600)} hr ${Math.round((total % 3600) / 60)} min` : `${Math.round(total / 60)} min`) : "");
+	}
+	const fo = a.font;
+	if (a.type === "font" && fo) {
+		add("Family", cardText(fo.family));
+		add("Category", cardText(fo.category));
+		add("Weights", cardStrings((fo.weights || []).map(String)).join(", "));
+		add("Styles", cardStrings(fo.styles).join(", "));
+		add("Variable", fo.variable === true ? "Yes" : "");
+		add("Scripts", cardStrings(fo.subsets).join(", "));
+		add("Version", cardText(fo.version));
+		add("Updated", cardText(fo.updated) && !isNaN(Date.parse(fo.updated)) ? fullDate(fo.updated) : "");
+	}
 	if (a.type === "ai-chat" && a.chat) {
 		add("Chat With", cardText(a.provider));
 		add("Messages", cardStrings((a.chat.messages || []).map((x) => x && x.text)).length.toLocaleString());
@@ -1846,6 +1904,8 @@ function renderReaderBody(n) {
 	if (isArticle(n)) unwrapImageLinks(readerBody);
 	if (isVideo(n) && cardLink(n.body)) readerBody.replaceChildren();
 	else if (n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) && n.article.slides.length) readerBody.replaceChildren(carouselViewerEl(n));
+	else if (n.article && ["music", "album", "playlist"].includes(n.article.type) && n.article.music) readerBody.replaceChildren(musicViewerEl(n));
+	else if (n.article && n.article.type === "font" && n.article.font) readerBody.replaceChildren(fontViewerEl(n));
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
@@ -1915,6 +1975,155 @@ function conversationEl(n) {
 		wrap.append(more);
 	}
 	requestAnimationFrame(() => foldLong(wrap));
+	return wrap;
+}
+
+// ---- Music -----------------------------------------------------------------------
+//
+// A song, album or playlist: the service's own player (it loads only when
+// asked for), then the tracks, each with its 30-second preview where the
+// service gives one.
+
+// Only these players are ever put on the page.
+const PLAYER_RE = /^https:\/\/(?:open\.spotify\.com\/embed\/|embed\.music\.apple\.com\/|widget\.deezer\.com\/widget\/|w\.soundcloud\.com\/player\/|www\.youtube-nocookie\.com\/embed\/)/;
+let previewAudio = null;
+
+const clock = (s) => (Number.isFinite(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
+
+function musicViewerEl(n) {
+	const m = n.article.music;
+	const wrap = document.createElement("div");
+	wrap.className = "music";
+	if (PLAYER_RE.test(m.embed || "")) {
+		const play = document.createElement("button");
+		play.type = "button";
+		play.className = "music__open";
+		play.innerHTML = `${logo(m.service === "Spotify" ? "" : "", "music__logo")}<svg class="icon icon--16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Play on ${escapeHTML(m.service || n.article.source)}</span>`;
+		play.addEventListener("click", () => {
+			const frame = document.createElement("iframe");
+			frame.className = `music__player${n.article.type === "music" && m.service === "Spotify" ? " music__player--short" : ""}`;
+			frame.src = m.embed;
+			frame.title = `${n.article.title} on ${m.service}`;
+			frame.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+			frame.loading = "lazy";
+			frame.referrerPolicy = "strict-origin-when-cross-origin";
+			play.replaceWith(frame);
+		});
+		wrap.append(play);
+	}
+	const tracks = (Array.isArray(m.tracks) ? m.tracks : []).filter((t) => t && typeof t.title === "string" && t.title);
+	if (tracks.length) {
+		const list = document.createElement("ol");
+		list.className = "tracks";
+		tracks.forEach((t, i) => {
+			const li = document.createElement("li");
+			li.className = "tracks__row";
+			const num = Object.assign(document.createElement("span"), { className: "tracks__n", textContent: String(cardCount(t.n) || i + 1) });
+			const main = document.createElement("span");
+			main.className = "tracks__main";
+			main.append(Object.assign(document.createElement("span"), { className: "tracks__title", textContent: t.title }));
+			if (cardText(t.artist) && t.artist !== m.artist) main.append(Object.assign(document.createElement("span"), { className: "tracks__artist", textContent: t.artist }));
+			const len = Object.assign(document.createElement("span"), { className: "tracks__len", textContent: clock(t.duration) });
+			li.append(num, main, len);
+			// A preview plays in place; a YouTube track opens on YouTube.
+			const preview = /^https:\/\/(?:p\.scdn\.co|audio-ssl\.itunes\.apple\.com|[\w-]+\.dzcdn\.net|cdns-preview-[\w-]+\.dzcdn\.net)\//.test(t.preview || "") ? t.preview : "";
+			if (preview) {
+				const btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = "tracks__play";
+				btn.setAttribute("aria-label", `Play a preview of ${t.title}`);
+				btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
+				btn.addEventListener("click", () => {
+					const same = previewAudio && previewAudio.src === preview && !previewAudio.paused;
+					if (previewAudio) previewAudio.pause();
+					list.querySelectorAll(".tracks__row--playing").forEach((r) => r.classList.remove("tracks__row--playing"));
+					if (same) return;
+					previewAudio = new Audio(preview);
+					previewAudio.play().catch(() => {});
+					li.classList.add("tracks__row--playing");
+					previewAudio.addEventListener("ended", () => li.classList.remove("tracks__row--playing"));
+				});
+				li.prepend(btn);
+				num.remove();
+			} else if (/^[\w-]{11}$/.test(t.videoId || "")) {
+				const a = document.createElement("a");
+				a.className = "tracks__title";
+				a.href = `https://music.youtube.com/watch?v=${t.videoId}`;
+				a.target = "_blank";
+				a.rel = "noopener";
+				a.textContent = t.title;
+				main.firstChild.replaceWith(a);
+			}
+			list.append(li);
+		});
+		wrap.append(list);
+	}
+	return wrap;
+}
+
+// ---- Fonts -----------------------------------------------------------------------
+//
+// A typeface shows itself: the classic pangrams, a line to try it out (size,
+// weight, italic), and every letter, figure and mark in a grid.
+
+const PANGRAMS = ["The quick brown fox jumps over the lazy dog.", "Sphinx of black quartz, judge my vow.", "Pack my box with five dozen liquor jugs.", "How vexingly quick daft zebras jump!"];
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789&@#?!%$€£¥*()[]{}<>/\\|.,:;'\"“”‘’–—-+=×÷~^_";
+
+function fontViewerEl(n) {
+	const f = n.article.font;
+	const weights = cardStrings((f.weights || []).map(String)).map(Number).filter((w) => w >= 100 && w <= 1000);
+	const wrap = document.createElement("div");
+	wrap.className = "specimen";
+	const setFamily = (family) => wrap.style.setProperty("--specimen-font", family ? `"${family}", var(--f-sans)` : "var(--f-sans)");
+	setFamily("");
+	loadCardFont(f, weights.length ? weights : [400]).then(setFamily);
+
+	const pangrams = document.createElement("section");
+	pangrams.className = "specimen__pangrams";
+	PANGRAMS.forEach((p, i) => pangrams.append(Object.assign(document.createElement("p"), { className: `specimen__pangram specimen__pangram--${i}`, textContent: p })));
+
+	// Try it: type anything, at any size and weight.
+	const tester = document.createElement("section");
+	tester.className = "specimen__tester";
+	const controls = document.createElement("div");
+	controls.className = "specimen__controls";
+	const size = Object.assign(document.createElement("input"), { type: "range", min: "12", max: "120", value: "48", className: "specimen__size" });
+	size.setAttribute("aria-label", "Size");
+	const sizeOut = Object.assign(document.createElement("span"), { className: "specimen__size-out", textContent: "48 px" });
+	const weight = document.createElement("select");
+	weight.className = "specimen__weight";
+	weight.setAttribute("aria-label", "Weight");
+	(weights.length ? weights : [400]).forEach((w) => weight.append(Object.assign(document.createElement("option"), { value: String(w), textContent: String(w), selected: w === 400 })));
+	const italic = document.createElement("label");
+	italic.className = "specimen__italic";
+	const italicBox = Object.assign(document.createElement("input"), { type: "checkbox" });
+	italicBox.disabled = !(f.styles || []).includes("italic");
+	italic.append(italicBox, document.createTextNode(" Italic"));
+	controls.append(size, sizeOut, weight, italic);
+	const sample = document.createElement("div");
+	sample.className = "specimen__sample";
+	sample.contentEditable = "true";
+	sample.spellcheck = false;
+	sample.setAttribute("role", "textbox");
+	sample.setAttribute("aria-label", "Try the font: type here");
+	sample.textContent = n.article.title;
+	const apply = () => {
+		sample.style.fontSize = `${size.value}px`;
+		sample.style.fontWeight = weight.value;
+		sample.style.fontStyle = italicBox.checked ? "italic" : "normal";
+		sizeOut.textContent = `${size.value} px`;
+	};
+	[size, weight, italicBox].forEach((c) => c.addEventListener("input", apply));
+	apply();
+	tester.append(controls, sample);
+
+	const grid = document.createElement("section");
+	grid.className = "specimen__grid";
+	grid.setAttribute("aria-label", "Characters");
+	for (const ch of GLYPHS) grid.append(Object.assign(document.createElement("span"), { className: "specimen__glyph", textContent: ch }));
+
+	const heading = (t) => Object.assign(document.createElement("h3"), { className: "specimen__heading", textContent: t });
+	wrap.append(heading("Pangrams"), pangrams, heading("Try it"), tester, heading("Characters"), grid);
 	return wrap;
 }
 
@@ -5220,6 +5429,8 @@ function normalizeArticle(a, createdAt) {
 		if (pics.length) out.pictures = pics;
 	}
 	for (const k of DETAIL_KEYS) if (a[k] && typeof a[k] === "object") out[k] = plainData(a[k]);
+	// A Bitbucket repository keeps its details like a GitHub one (checked when shown).
+	if (kind === "repo" && a.repo && typeof a.repo === "object") out.repo = { ...plainData(a.repo), host: "Bitbucket" };
 	return out;
 }
 

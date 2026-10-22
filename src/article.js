@@ -18,10 +18,12 @@ import { fileToDataURL } from "./image-compress.js";
 import { schema, serializeMarkdown } from "./editor-markdown.js";
 import { firecrawl, FirecrawlUnavailable } from "./cards/firecrawl.js";
 import { chatProvider, chatMessages, chatTitle } from "./cards/chat.js";
-import { ArticleError, fetchPage } from "./cards/page.js";
+import { ArticleError, fetchPage, getJSON } from "./cards/page.js";
 import { jsonLd, ldOf, recipeFromLd, productFromLd } from "./cards/structured.js";
 import { bookLinkOf, movieLinkOf, fetchBook, fetchMovie } from "./cards/media.js";
 import { mediaLinkOf, fetchImage, fetchCommons, fetchPdf, fetchVideo, fetchCarousel } from "./cards/files.js";
+import { musicLinkOf, fetchMusic } from "./cards/music.js";
+import { fontLinkOf, fetchFont } from "./cards/font.js";
 
 const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\/([^?#\s]+)|w\/index\.php\?(?:[^#\s]*&)?title=([^&#\s]+))/i;
 
@@ -82,6 +84,18 @@ export function githubLink(md) {
 	return { kind: "github", owner: m[1], repo: m[2], url: text };
 }
 
+// bitbucket.org/workspace/repo, with anything after it.
+const BB_RE = /^https?:\/\/(?:www\.)?bitbucket\.org\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?=[/?#]|$)/i;
+const BB_RESERVED = /^(account|dashboard|product|repo|site|snippets|support|blog|enterprise|pricing|signup|login|socialauth|-)$/i;
+
+/** The Bitbucket repository a note points at, when the note is nothing but the link; otherwise null. */
+export function bitbucketLink(md) {
+	const text = loneUrl(md);
+	const m = text && BB_RE.exec(text);
+	if (!m || BB_RESERVED.test(m[1])) return null;
+	return { kind: "bitbucket", workspace: m[1], repo: m[2], url: text };
+}
+
 /** Any other web page a note is nothing but a link to; otherwise null. */
 export function webLink(md) {
 	const text = loneUrl(md);
@@ -97,7 +111,19 @@ export function webLink(md) {
 
 /** Whichever kind of card a lone link in the note can become, or null. */
 export function cardLink(md) {
-	return wikipediaLink(md) || youtubeLink(md) || githubLink(md) || chatLink(md) || redditLink(md) || mediaLink(md) || bookLink(md) || movieLink(md) || webLink(md);
+	return wikipediaLink(md) || musicLink(md) || youtubeLink(md) || githubLink(md) || bitbucketLink(md) || chatLink(md) || redditLink(md) || mediaLink(md) || fontLink(md) || bookLink(md) || movieLink(md) || webLink(md);
+}
+
+/** A song, album or playlist (Spotify, Apple Music, Deezer, SoundCloud, Bandcamp, YouTube Music) a note is nothing but a link to; otherwise null. */
+export function musicLink(md) {
+	const text = loneUrl(md);
+	return text ? musicLinkOf(text) : null;
+}
+
+/** A typeface (Google Fonts, Fontsource) a note is nothing but a link to; otherwise null. */
+export function fontLink(md) {
+	const text = loneUrl(md);
+	return text ? fontLinkOf(text) : null;
 }
 
 /** A picture, PDF, video or carousel a note is nothing but a link to; otherwise null. */
@@ -139,6 +165,9 @@ export function redditLink(md) {
 export function linkSourceName(link) {
 	if (link.kind === "ai-chat") return link.name;
 	if ((link.kind === "video" || link.kind === "carousel") && link.provider !== "file") return link.provider;
+	if (link.kind === "music") return link.service;
+	if (link.kind === "font") return "Fontsource";
+	if (link.kind === "bitbucket") return "Bitbucket";
 	if (["book", "movies", "file", "video"].includes(link.kind)) return new URL(link.url).hostname.replace(/^www\./, "");
 	return { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub", reddit: "Reddit" }[link.kind] || (mediumStory(link.url) ? "Medium" : link.host);
 }
@@ -416,6 +445,71 @@ export async function fetchGitHub({ owner, repo }) {
 			pushedAt: r.pushed_at,
 		},
 		body,
+	};
+}
+
+/** How many things a Bitbucket list holds (forks, watchers), without fetching them; null when it can't tell. */
+async function bitbucketCount(url) {
+	const data = await getJSON(`${url}?pagelen=0`, "Bitbucket").catch(() => null);
+	return data && Number.isFinite(data.size) ? data.size : null;
+}
+
+/**
+ * A Bitbucket repository's card details, from Bitbucket's public API: its
+ * README as the text, and its language, branch, forks and watchers.
+ * (Bitbucket has no stars.) Throws ArticleError.
+ */
+export async function fetchBitbucket({ workspace, repo }) {
+	const api = `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(repo)}`;
+	let r;
+	try {
+		r = await getJSON(api, "Bitbucket");
+	} catch (e) {
+		// Private repositories answer 403: as good as not there.
+		if (/answered 40[13]/.test(e.message)) throw new ArticleError("That repository isn't public", true);
+		throw e;
+	}
+	if (!r || r.type !== "repository") throw new ArticleError("No such repository", true);
+	const branch = (r.mainbranch && r.mainbranch.name) || "main";
+	const full = r.full_name;
+	let body = "";
+	for (const name of ["README.md", "README.markdown", "README.rst", "README.txt", "README"]) {
+		try {
+			const res = await fetch(`${api}/src/${encodeURIComponent(branch)}/${name}`);
+			if (!res.ok) continue;
+			body = absolutizeReadme(await res.text(), `https://bitbucket.org/${full}/raw/${branch}/`, `https://bitbucket.org/${full}/src/${branch}/`).trim();
+			if (body) break;
+		} catch (_) {}
+	}
+	const [forks, watchers] = await Promise.all([bitbucketCount(`${api}/forks`), bitbucketCount(`${api}/watchers`)]);
+	return {
+		kind: "repo",
+		type: "repo",
+		via: "api",
+		source: "Bitbucket",
+		license: "",
+		title: r.name,
+		description: r.description || "",
+		url: (r.links && r.links.html && r.links.html.href) || `https://bitbucket.org/${full}`,
+		image: "",
+		repo: {
+			host: "Bitbucket",
+			owner: (r.owner && (r.owner.display_name || r.owner.username)) || workspace,
+			fullName: full,
+			stars: 0,
+			forks: forks || 0,
+			...(watchers != null ? { watchers } : {}),
+			issues: 0,
+			language: r.language || "",
+			topics: [],
+			homepage: /^https?:\/\//.test(r.website || "") ? r.website : "",
+			branch,
+			archived: false,
+			fork: !!r.parent,
+			createdAt: r.created_on,
+			pushedAt: r.updated_on,
+		},
+		body: body || escapeMd(r.description || "This repository has no README."),
 	};
 }
 
@@ -1263,6 +1357,9 @@ export function fetchCard(link, opts = {}) {
 	if (link.kind === "file") return link.as === "commons" ? fetchCommons(link) : link.as === "pdf" ? fetchPdf(link.url) : fetchImage(link.url);
 	if (link.kind === "video") return fetchVideo(link);
 	if (link.kind === "carousel") return fetchCarousel(link);
+	if (link.kind === "music") return fetchMusic(link, opts);
+	if (link.kind === "font") return fetchFont(link);
+	if (link.kind === "bitbucket") return fetchBitbucket(link);
 	if (link.kind === "web") return fetchWeb(link, opts);
 	return fetchWikipedia(link);
 }
