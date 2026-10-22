@@ -16,6 +16,7 @@ import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory, ArticleError } from "./article.js";
 import { CARD_TYPES, TYPE_LABEL, typeIcon, noteType } from "./cards/types.js";
+import { logo } from "./cards/logos.js";
 import { firecrawlSince, mayUseFirecrawl, deviceUsage, accountUsage, cachedCard, cacheCard } from "./cards/firecrawl.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
@@ -154,18 +155,24 @@ function noteText(n) {
 	return n.article ? `${text}\n\n${articleCredit(n)}` : text;
 }
 
+/** A video card: YouTube, Vimeo, Dailymotion, TikTok, or a video file. */
 function isVideo(n) {
-	return !!(n && n.article && n.article.kind === "youtube");
+	return !!(n && n.article && (n.article.kind === "youtube" || n.article.type === "video"));
 }
 
-/** A YouTube Short (a /shorts/ link): a tall video, shown 9:16. */
+/** A tall video, shown 9:16: a YouTube Short (a /shorts/ link) or a TikTok. */
 function isShort(n) {
-	return isVideo(n) && /\/shorts\//i.test(n.article.link || n.body || "");
+	return isVideo(n) && (/\/shorts\//i.test(n.article.link || n.body || "") || !!(n.article.media && n.article.media.tall === true));
 }
 
 /** A fetched article (not a video): read-only, set like a book in the reader. */
 function isArticle(n) {
-	return !!(n && n.article && n.article.kind !== "youtube");
+	return !!(n && n.article && !isVideo(n));
+}
+
+/** A card whose thing is a file saved in the note: a picture, a PDF, a carousel's slides. */
+function isFileCard(n) {
+	return !!(n && n.article && ["image", "pdf", "carousel"].includes(n.article.type));
 }
 
 /** An article fetched from any page other than Wikipedia, YouTube or GitHub. */
@@ -191,9 +198,60 @@ function articleDetails(n) {
 	return { ...a, byline: a.byline || lead.byline, publishedAt: a.publishedAt || lead.date };
 }
 
-/** A web article whose card is its cover picture. */
+/** A web article (or webpage, or recipe) whose card is its cover picture. */
 function hasCover(n) {
-	return isWebArticle(n) && !!n.article.image;
+	return !!(n && n.article && (n.article.kind === "web" || n.article.type === "recipe") && n.article.image);
+}
+
+// Cards that are a picture of the thing with its name under it, like a
+// shelf: a book (drawn as a book), a film (its poster on film stock) and a
+// product (with its price).
+const SHOWCASE = ["book", "movies", "product"];
+
+function isShowcase(n) {
+	return !!(n && n.article && SHOWCASE.includes(n.article.type));
+}
+
+/** A product's price as the shop writes it ("$5", "€12.50"); "" without one. */
+function priceLabel(p) {
+	if (!p || !Number.isFinite(p.price)) return "";
+	try {
+		return new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency || "USD", maximumFractionDigits: Number.isInteger(p.price) ? 0 : 2 }).format(p.price);
+	} catch (_) {
+		return `${p.currency ? `${p.currency} ` : ""}${p.price}`;
+	}
+}
+
+function showcaseCardEl(n) {
+	const a = n.article;
+	const title = n.title || a.title;
+	const wrap = document.createElement("div");
+	wrap.className = `showcase showcase--${a.type}`;
+	const art = document.createElement("div");
+	art.className = "showcase__art";
+	if (a.image) art.append(imageEl({ src: a.image, alt: "" }, "showcase__image"));
+	else {
+		// No picture: a plain cover, typeset.
+		const plain = document.createElement("div");
+		plain.className = "showcase__plain";
+		const t = document.createElement("span");
+		t.className = "showcase__plain-title";
+		t.textContent = title;
+		plain.append(t);
+		const by = a.type === "book" ? (a.book && a.book.authors && a.book.authors[0]) || "" : "";
+		if (by) plain.append(Object.assign(document.createElement("span"), { className: "showcase__plain-by", textContent: by }));
+		art.append(plain);
+	}
+	if (a.type === "product" && priceLabel(a.product)) {
+		art.append(Object.assign(document.createElement("span"), { className: "showcase__price", textContent: priceLabel(a.product) }));
+	}
+	const caption = document.createElement("p");
+	caption.className = "showcase__caption";
+	const brand = a.type === "product" && a.product && a.product.brand;
+	caption.textContent = brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${brand} — ${title}` : title;
+	caption.title = caption.textContent;
+	wrap.append(art, caption);
+	return wrap;
 }
 
 // ---- Article covers ---------------------------------------------------------------
@@ -629,24 +687,160 @@ function articleCardEl(n) {
 	title.title = title.textContent; // the whole title, when it's cut short
 	const source = document.createElement("p");
 	source.className = "card__article-source";
-	source.textContent = n.article.source;
+	const r = n.article.recipe;
+	// A recipe says how long it takes, next to where it's from.
+	const time = r && (r.totalTime || [r.prepTime, r.cookTime].filter(Boolean).join(" + "));
+	source.textContent = time ? `${n.article.source} · ${time}` : n.article.source;
 	panel.append(title, source);
 	frag.append(panel);
 	return frag;
 }
 
+/** An AI chat or a Reddit thread: a card of messages. */
+function isConversation(n) {
+	return !!(n && n.article && (n.article.type === "ai-chat" || n.article.type === "reddit"));
+}
+
+/** The logo for where a conversation is from. */
+function conversationLogo(a, cls) {
+	const id = a.type === "reddit" ? "reddit" : (a.chat && a.chat.provider) || "";
+	return logo(id, cls) || typeIcon(a.type, cls);
+}
+
+/** A conversation's card: the service's logo beside the title, on a pale panel. */
+function conversationCardEl(n) {
+	const a = n.article;
+	const wrap = document.createElement("div");
+	wrap.className = "card__convo";
+	const mark = document.createElement("span");
+	mark.className = "card__convo-logo";
+	mark.innerHTML = conversationLogo(a, "card__convo-svg");
+	const text = document.createElement("div");
+	text.className = "card__convo-text";
+	const title = document.createElement("h3");
+	title.className = "card__convo-title";
+	title.textContent = n.title || a.title;
+	title.title = title.textContent;
+	text.append(title);
+	if (a.type === "reddit" && a.provider) {
+		const meta = document.createElement("p");
+		meta.className = "card__convo-meta";
+		meta.textContent = a.provider;
+		text.append(meta);
+	}
+	wrap.append(mark, text);
+	return wrap;
+}
+
+/** A slide's picture, from the file kept in the note. */
+function slideImage(slide, cls) {
+	const img = document.createElement("img");
+	img.className = cls;
+	img.alt = slide.caption || "";
+	img.draggable = false;
+	att.urlFor(slide.fileId).then((url) => {
+		if (url) img.src = url;
+		else if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
+	});
+	return img;
+}
+
+function carouselCardEl(n) {
+	const slides = n.article.slides.filter((s) => s && typeof s.fileId === "string");
+	const wrap = document.createElement("div");
+	wrap.className = "carousel-card";
+	const stack = document.createElement("div");
+	stack.className = "carousel-card__stack";
+	// Behind: the next two slides, one to each side; in front: the first.
+	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--right"));
+	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--left"));
+	stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
+	const dots = document.createElement("div");
+	dots.className = "carousel-card__dots";
+	dots.setAttribute("aria-hidden", "true");
+	slides.slice(0, 8).forEach((_, i) => dots.append(Object.assign(document.createElement("span"), { className: i ? "carousel-card__dot" : "carousel-card__dot carousel-card__dot--on" })));
+	wrap.append(stack, dots);
+	return wrap;
+}
+
+/** A carousel in the reader: its slides side by side to swipe through, with dots that follow. */
+function carouselViewerEl(n) {
+	const slides = n.article.slides.filter((s) => s && typeof s.fileId === "string");
+	const wrap = document.createElement("div");
+	wrap.className = "carousel";
+	const track = document.createElement("div");
+	track.className = "carousel__track";
+	track.tabIndex = 0;
+	track.setAttribute("aria-label", `${slides.length} pictures`);
+	slides.forEach((s, i) => {
+		const fig = document.createElement("figure");
+		fig.className = "carousel__slide";
+		fig.setAttribute("aria-label", `Picture ${i + 1} of ${slides.length}`);
+		fig.append(slideImage(s, "carousel__image"));
+		if (s.caption && s.caption !== n.article.title) fig.append(Object.assign(document.createElement("figcaption"), { textContent: s.caption }));
+		track.append(fig);
+	});
+	const dots = document.createElement("div");
+	dots.className = "carousel__dots";
+	const dotEls = slides.map((_, i) => {
+		const d = document.createElement("button");
+		d.type = "button";
+		d.className = "carousel__dot";
+		d.setAttribute("aria-label", `Picture ${i + 1}`);
+		d.addEventListener("click", () => track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }));
+		dots.append(d);
+		return d;
+	});
+	const mark = () => {
+		const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+		dotEls.forEach((d, j) => d.classList.toggle("carousel__dot--on", j === i));
+	};
+	track.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
+	requestAnimationFrame(mark);
+	wrap.append(track, dots);
+	return wrap;
+}
+
 function fillCard(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel");
+	if (isShowcase(n)) {
+		el.classList.add("card--showcase");
+		el.querySelector(".card__body").replaceChildren(showcaseCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}${priceLabel(n.article.product) ? `, ${priceLabel(n.article.product)}` : ""}`);
+		return;
+	}
+	if (isConversation(n)) {
+		el.classList.add("card--convo");
+		el.querySelector(".card__body").replaceChildren(conversationCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]} from ${n.article.provider || n.article.source}`);
+		return;
+	}
 	// A video is its thumbnail, like a photo card; its title sits under it.
-	if (isVideo(n) && n.article.image) {
+	if (isVideo(n)) {
 		el.classList.add("card--image", "card--video");
 		el.classList.toggle("card--short", isShort(n));
 		const media = document.createElement("div");
 		media.className = "card__video";
-		media.append(imageEl({ src: n.article.image, alt: "" }, "card__image"), playBadge());
+		if (n.article.image) media.append(imageEl({ src: n.article.image, alt: "" }, "card__image"));
+		else media.append(Object.assign(document.createElement("div"), { className: "card__image card__video-blank" }));
+		media.append(playBadge());
 		el.querySelector(".card__body").replaceChildren(media);
-		el.setAttribute("aria-label", `${n.title || n.article.title}, video from ${n.article.description || "YouTube"}`);
+		el.setAttribute("aria-label", `${n.title || n.article.title}, video from ${n.article.description || n.article.source}`);
+		return;
+	}
+	// A carousel: its first slide in front, the next ones peeking out behind.
+	if (n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) && n.article.slides.length) {
+		el.classList.add("card--carousel");
+		el.querySelector(".card__body").replaceChildren(carouselCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${n.article.slides.length} pictures from ${n.article.source}`);
+		return;
+	}
+	// A picture or PDF kept in the note: shown like the file it is.
+	if (isFileCard(n) && hasAttachments(n)) {
+		el.classList.add("card--attachments");
+		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(n.attachments, "atts atts--stack"));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}`);
 		return;
 	}
 	if (n.article) {
@@ -1439,11 +1633,12 @@ function swatchesEl(colors) {
 
 function fillArticleParts(n) {
 	const a = n.article;
-	const video = !!(a && a.kind === "youtube");
+	const video = isVideo(n);
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
-	readerDesc.hidden = !(a && a.description);
+	// A conversation's description is its first message, which opens the bubbles anyway.
+	readerDesc.hidden = !(a && a.description) || isConversation(n);
 	readerLead.hidden = !(a && a.image) || video;
 	readerVideo.hidden = !video;
 	readerVideo.classList.toggle("reader__video--short", isShort(n));
@@ -1472,6 +1667,11 @@ function articleFacts(a) {
 	if (a.kind === "web") {
 		return [a.byline, a.publication, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
 	}
+	if (a.type === "book" && a.book) return [cardStrings(a.book.authors).join(", "), (cardText(a.book.published).match(/\d{4}/) || [""])[0], cardCount(a.book.pages) ? `${cardCount(a.book.pages)} pages` : ""].filter(Boolean);
+	if (a.type === "movies" && a.movie) return [cardCount(a.movie.year) ? String(cardCount(a.movie.year)) : "", cardStrings(a.movie.directors).slice(0, 2).join(", "), cardCount(a.movie.runtime) ? `${cardCount(a.movie.runtime)} min` : ""].filter(Boolean);
+	if (a.type === "product" && a.product) return [cardText(a.product.brand), priceLabel(a.product), cardText(a.product.availability)].filter(Boolean);
+	if (a.type === "recipe" && a.recipe) return [cardText(a.recipe.totalTime) || [cardText(a.recipe.prepTime), cardText(a.recipe.cookTime)].filter(Boolean).join(" + "), cardText(a.recipe.servings) ? `Serves ${cardText(a.recipe.servings)}` : "", a.byline].filter(Boolean);
+	if (a.type === "reddit") return [a.provider, a.byline].filter(Boolean);
 	return [];
 }
 
@@ -1489,12 +1689,89 @@ function articleMetaRows(a) {
 		if (r.homepage) rows.push(["Website", sourceLinkEl({ url: r.homepage, source: r.homepage.replace(/^https?:\/\/(www\.)?|\/$/g, "") })]);
 		rows.push(["Branch", r.branch], ["Created", fullDate(r.createdAt)], ["Last Push", fullDate(r.pushedAt)]);
 	}
-	if (a.kind === "web") {
-		if (a.byline) rows.push(["Author", a.byline]);
+	if (!["youtube", "github", "wikipedia"].includes(a.kind)) {
+		if (a.byline) rows.push([a.type === "reddit" ? "Posted By" : "Author", a.byline]);
 		if (a.publication) rows.push(["Publication", a.publication]);
 		if (a.publishedAt && !isNaN(new Date(a.publishedAt))) rows.push(["Published", fullDate(a.publishedAt)]);
 	}
+	rows.push(...typeMetaRows(a));
 	if (a.license) rows.push(["License", a.license]);
+	return rows;
+}
+
+const cardText = (v) => (typeof v === "string" ? v.trim() : "");
+const cardStrings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()) : []);
+const cardCount = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+
+/** The details of the newer card types, as metadata rows. Every value is checked: they may come from a sync. */
+function typeMetaRows(a) {
+	const rows = [];
+	const add = (k, v) => v && rows.push([k, v]);
+	const b = a.book;
+	if (a.type === "book" && b) {
+		add("Authors", cardStrings(b.authors).join(", "));
+		add("Publisher", cardText(b.publisher));
+		add("Published", cardText(b.published));
+		add("Pages", cardCount(b.pages) ? cardCount(b.pages).toLocaleString() : "");
+		add("ISBN-13", cardText(b.isbn13));
+		add("ISBN-10", cardText(b.isbn10));
+		add("Subjects", cardStrings(b.subjects).slice(0, 8).join(", "));
+	}
+	const m = a.movie;
+	if (a.type === "movies" && m) {
+		add("Year", cardCount(m.year) ? String(cardCount(m.year)) : "");
+		add("Directed By", cardStrings(m.directors).join(", "));
+		add("Cast", cardStrings(m.cast).join(", "));
+		add("Genres", cardStrings(m.genres).join(", "));
+		add("Runtime", cardCount(m.runtime) ? `${cardCount(m.runtime)} min` : "");
+		if (/^tt\d+$/.test(cardText(m.imdbId))) rows.push(["IMDb", sourceLinkEl({ url: `https://www.imdb.com/title/${m.imdbId}/`, source: m.imdbId })]);
+		if (/^Q\d+$/.test(cardText(m.wikidataId))) rows.push(["Wikidata", sourceLinkEl({ url: `https://www.wikidata.org/wiki/${m.wikidataId}`, source: m.wikidataId })]);
+	}
+	const p = a.product;
+	if (a.type === "product" && p) {
+		add("Brand", cardText(p.brand));
+		add("Price", priceLabel(p));
+		add("Availability", cardText(p.availability));
+	}
+	const r = a.recipe;
+	if (a.type === "recipe" && r) {
+		add("Serves", cardText(r.servings));
+		add("Prep Time", cardText(r.prepTime));
+		add("Cook Time", cardText(r.cookTime));
+		add("Total Time", cardText(r.totalTime));
+		add("Cuisine", cardText(r.cuisine));
+	}
+	const md = a.media;
+	if ((a.type === "image" || a.type === "pdf") && md) {
+		add("Type", cardText(md.mime));
+		add("Size", cardCount(md.bytes) ? att.sizeLabel(md.bytes) : "");
+		add("Dimensions", cardCount(md.width) && cardCount(md.height) ? `${md.width} × ${md.height}` : "");
+		add("Pages", cardCount(md.pages) ? cardCount(md.pages).toLocaleString() : "");
+		add("Credit", cardText(md.credit));
+		const x = md.exif && typeof md.exif === "object" ? md.exif : {};
+		add("Camera", cardText(x.camera));
+		add("Lens", cardText(x.lens));
+		add("Taken", cardText(x.takenAt) && !isNaN(Date.parse(x.takenAt)) ? fullDate(x.takenAt) : "");
+		add("Settings", [x.focal, x.aperture, x.exposure, x.iso].map(cardText).filter(Boolean).join(" · "));
+		add("Place", cardText(x.place));
+		add("Artist", cardText(x.artist));
+		add("Copyright", cardText(x.copyright));
+		add("Software", cardText(x.software));
+		if (/^https?:\/\//.test(md.src || "") && md.src !== a.url) rows.push(["File", sourceLinkEl({ url: md.src, source: new URL(md.src).hostname.replace(/^www\./, "") })]);
+	}
+	if (a.type === "video" && md && a.kind !== "youtube") {
+		add("Channel", cardText(md.author));
+		add("Length", cardCount(md.duration) ? `${Math.floor(md.duration / 60)}:${String(Math.round(md.duration % 60)).padStart(2, "0")}` : "");
+	}
+	if (a.type === "carousel" && Array.isArray(a.slides)) add("Pictures", a.slides.length.toLocaleString());
+	if (a.type === "ai-chat" && a.chat) {
+		add("Chat With", cardText(a.provider));
+		add("Messages", cardStrings((a.chat.messages || []).map((x) => x && x.text)).length.toLocaleString());
+	}
+	if (a.type === "reddit" && a.thread) {
+		add("Community", cardText(a.provider));
+		add("Comments Kept", Math.max(0, (a.thread.messages || []).length - 1).toLocaleString());
+	}
 	return rows;
 }
 
@@ -1511,9 +1788,24 @@ function videoFacade(a) {
 	if (a.image) btn.append(imageEl({ src: a.image, alt: "" }, "reader__video-thumb"));
 	btn.append(playBadge());
 	btn.addEventListener("click", () => {
+		const m = a.media || {};
+		// A video file plays as it is, in the browser's own player.
+		if (m.provider === "file" && /^https?:\/\//.test(m.src || "")) {
+			const v = document.createElement("video");
+			v.className = "reader__video-frame";
+			v.src = m.src;
+			v.controls = true;
+			v.autoplay = true;
+			v.playsInline = true;
+			readerVideo.replaceChildren(v);
+			return;
+		}
 		const frame = document.createElement("iframe");
 		frame.className = "reader__video-frame";
-		frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0`;
+		// YouTube from youtube-nocookie.com; Vimeo, Dailymotion and TikTok from their own players.
+		const embed = /^https:\/\/(?:player\.vimeo\.com|www\.dailymotion\.com\/embed|www\.tiktok\.com\/embed)\//.test(m.embed || "") ? m.embed : "";
+		frame.src = a.videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0` : embed;
+		if (!frame.src) return;
 		frame.title = a.title;
 		frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
 		frame.allowFullscreen = true;
@@ -1546,10 +1838,105 @@ function sourceLinkEl(a) {
 /** The card's current text, with its highlights marked. */
 function renderReaderBody(n) {
 	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : n.body, activityDay(n));
+	if (isConversation(n) && conversationMessages(n).length) {
+		readerBody.replaceChildren(conversationEl(n));
+		resolveWikilinks(readerBody);
+		buildToc();
+	}
 	if (isArticle(n)) unwrapImageLinks(readerBody);
-	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
+	if (isVideo(n) && cardLink(n.body)) readerBody.replaceChildren();
+	else if (n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) && n.article.slides.length) readerBody.replaceChildren(carouselViewerEl(n));
+	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
+	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
 	paintBookmarks();
+}
+
+// ---- Conversations ----------------------------------------------------------------
+//
+// An AI chat or a Reddit thread reads as bubbles: what was asked (or the
+// post) on the right, the answers and comments on the left beside the
+// service's logo. The first few show; the rest are a tap away. A long
+// message folds until it's opened.
+
+const CONVO_FIRST = 6;
+
+function conversationMessages(n) {
+	const c = n.article.chat || n.article.thread;
+	return (c && Array.isArray(c.messages) ? c.messages : []).filter((m) => m && typeof m.text === "string" && (m.text.trim() || m.role === "op"));
+}
+
+function conversationEl(n) {
+	const a = n.article;
+	const msgs = conversationMessages(n);
+	const wrap = document.createElement("div");
+	wrap.className = "convo";
+	const rows = msgs.map((m, i) => {
+		const mine = m.role === "user" || m.role === "op";
+		const row = document.createElement("div");
+		row.className = `convo__row convo__row--${mine ? "mine" : "theirs"}`;
+		row.hidden = i >= CONVO_FIRST;
+		if (!mine) {
+			const face = document.createElement("span");
+			face.className = "convo__face";
+			face.innerHTML = conversationLogo(a, "convo__logo");
+			row.append(face);
+		}
+		const col = document.createElement("div");
+		col.className = "convo__col";
+		if (m.author && a.type === "reddit") {
+			const who = document.createElement("p");
+			who.className = "convo__who";
+			who.textContent = `u/${m.author}${m.role === "op" ? " · Original post" : ""}`;
+			col.append(who);
+		}
+		const bubble = document.createElement("div");
+		bubble.className = "convo__bubble";
+		const content = document.createElement("div");
+		content.className = "convo__text";
+		content.innerHTML = m.text.trim() ? markdownToCardHTML(m.text) : `<p>${escapeHTML(a.title)}</p>`;
+		content.querySelectorAll("img").forEach((img) => (img.draggable = false));
+		bubble.append(content);
+		col.append(bubble);
+		row.append(col);
+		return row;
+	});
+	wrap.append(...rows);
+	if (msgs.length > CONVO_FIRST) {
+		const more = document.createElement("button");
+		more.type = "button";
+		more.className = "convo__all";
+		more.textContent = `Show all ${msgs.length} messages`;
+		more.addEventListener("click", () => {
+			rows.forEach((r) => (r.hidden = false));
+			more.remove();
+			requestAnimationFrame(() => foldLong(wrap));
+		});
+		wrap.append(more);
+	}
+	requestAnimationFrame(() => foldLong(wrap));
+	return wrap;
+}
+
+/** Long messages fold to a few lines, with "More" to open them. */
+function foldLong(wrap) {
+	wrap.querySelectorAll(".convo__row:not([hidden]) .convo__bubble:not([data-folded])").forEach((b) => {
+		b.dataset.folded = "";
+		const text = b.querySelector(".convo__text");
+		if (text.scrollHeight <= 360) return;
+		b.classList.add("convo__bubble--folded");
+		const more = document.createElement("button");
+		more.type = "button";
+		more.className = "convo__more";
+		more.textContent = "More";
+		more.setAttribute("aria-expanded", "false");
+		more.addEventListener("click", () => {
+			const open = b.classList.toggle("convo__bubble--folded") === false;
+			more.textContent = open ? "Less" : "More";
+			more.setAttribute("aria-expanded", String(open));
+		});
+		b.append(more);
+	});
 }
 
 /**
@@ -4068,6 +4455,18 @@ async function resolveArticle(id, { retry = false } = {}) {
 		const tags = normalizeTags([...(cur.tags || []), ...(a.tags || [])]);
 		if (tags.length) updated.tags = tags;
 		if (!updated.article) throw new ArticleError("That card couldn't be kept", true);
+		// Files the link brought (a picture, a PDF, a carousel's slides) are kept
+		// as the note's attachments: on this device, offline, and backed up with it.
+		if (Array.isArray(a.files) && a.files.length) {
+			const metas = [];
+			for (const { id: fileId, file } of a.files) {
+				const meta = await att.describe(file, fileId);
+				await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
+				att.rememberBlob(meta.id, file);
+				metas.push(meta);
+			}
+			updated.attachments = [...(cur.attachments || []), ...metas];
+		}
 		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 		await db.putNote(updated);
 		markDirty({ now: true });
@@ -4084,7 +4483,7 @@ async function resolveArticle(id, { retry = false } = {}) {
 			state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 			await db.putNote(updated);
 			markDirty();
-			toast(`That ${sourceName} link couldn't be loaded, so it stays a link`);
+			toast(e.hint || `That ${sourceName} link couldn't be loaded, so it stays a link`);
 		}
 	} finally {
 		articleInFlight.delete(id);

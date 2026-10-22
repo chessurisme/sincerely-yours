@@ -17,6 +17,11 @@ import { DOMParser as PMDOMParser } from "prosemirror-model";
 import { fileToDataURL } from "./image-compress.js";
 import { schema, serializeMarkdown } from "./editor-markdown.js";
 import { firecrawl, FirecrawlUnavailable } from "./cards/firecrawl.js";
+import { chatProvider, chatMessages, chatTitle } from "./cards/chat.js";
+import { ArticleError, fetchPage } from "./cards/page.js";
+import { jsonLd, ldOf, recipeFromLd, productFromLd } from "./cards/structured.js";
+import { bookLinkOf, movieLinkOf, fetchBook, fetchMovie } from "./cards/media.js";
+import { mediaLinkOf, fetchImage, fetchCommons, fetchPdf, fetchVideo, fetchCarousel } from "./cards/files.js";
 
 const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\/([^?#\s]+)|w\/index\.php\?(?:[^#\s]*&)?title=([^&#\s]+))/i;
 
@@ -92,12 +97,50 @@ export function webLink(md) {
 
 /** Whichever kind of card a lone link in the note can become, or null. */
 export function cardLink(md) {
-	return wikipediaLink(md) || youtubeLink(md) || githubLink(md) || webLink(md);
+	return wikipediaLink(md) || youtubeLink(md) || githubLink(md) || chatLink(md) || redditLink(md) || mediaLink(md) || bookLink(md) || movieLink(md) || webLink(md);
+}
+
+/** A picture, PDF, video or carousel a note is nothing but a link to; otherwise null. */
+export function mediaLink(md) {
+	const text = loneUrl(md);
+	return text ? mediaLinkOf(text) : null;
+}
+
+/** A book (Open Library, Goodreads, Google Books, an Amazon book page) a note is nothing but a link to; otherwise null. */
+export function bookLink(md) {
+	const text = loneUrl(md);
+	return text ? bookLinkOf(text) : null;
+}
+
+/** A film (IMDb, Letterboxd, TMDB) a note is nothing but a link to; otherwise null. */
+export function movieLink(md) {
+	const text = loneUrl(md);
+	return text ? movieLinkOf(text) : null;
+}
+
+/** A shared AI chat (ChatGPT, Claude, Gemini...) a note is nothing but a link to; otherwise null. */
+export function chatLink(md) {
+	const text = loneUrl(md);
+	const chat = text && chatProvider(text);
+	return chat ? { kind: "ai-chat", ...chat, url: text } : null;
+}
+
+// reddit.com/r/sub/comments/id/..., old. / new. / m., and redd.it/id.
+const REDDIT_RE = /^https?:\/\/(?:(?:www|old|new|np|m)\.)?reddit\.com\/r\/(\w+)\/comments\/([a-z0-9]+)|^https?:\/\/redd\.it\/([a-z0-9]+)/i;
+
+/** A Reddit post a note is nothing but a link to; otherwise null. */
+export function redditLink(md) {
+	const text = loneUrl(md);
+	const m = text && REDDIT_RE.exec(text);
+	return m ? { kind: "reddit", subreddit: m[1] || "", id: (m[2] || m[3]).toLowerCase(), url: text } : null;
 }
 
 /** Where a card is loading from, for "Loading from …". */
 export function linkSourceName(link) {
-	return { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub" }[link.kind] || (mediumStory(link.url) ? "Medium" : link.host);
+	if (link.kind === "ai-chat") return link.name;
+	if ((link.kind === "video" || link.kind === "carousel") && link.provider !== "file") return link.provider;
+	if (["book", "movies", "file", "video"].includes(link.kind)) return new URL(link.url).hostname.replace(/^www\./, "");
+	return { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub", reddit: "Reddit" }[link.kind] || (mediumStory(link.url) ? "Medium" : link.host);
 }
 
 /** Plain text that markdown (and the app's ==highlight== / ++underline++) leaves alone. */
@@ -172,12 +215,7 @@ export async function imageAsDataURL(url) {
 	}
 }
 
-export class ArticleError extends Error {
-	constructor(message, permanent) {
-		super(message);
-		this.permanent = permanent; // true: the page isn't there; false: try again later (offline, server trouble)
-	}
-}
+export { ArticleError };
 
 /**
  * The article behind a link, as { title, description, url, lang, image, body }.
@@ -434,32 +472,6 @@ export function articleHTMLToMarkdown(html, baseUrl) {
 		else a.removeAttribute("href");
 	});
 	return serializeMarkdown(PMDOMParser.fromSchema(schema).parse(box)).trim();
-}
-
-/**
- * A page (or feed) fetched by /api/article, as { url (after redirects), html }.
- * Throws ArticleError; `blocked` on it means the site turned the server away
- * (a bot check), not that the page is missing.
- */
-async function fetchPage(url) {
-	try {
-		const res = await fetch("/api/article", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ url }),
-		});
-		if (!res.ok) {
-			const info = await res.json().catch(() => ({}));
-			// 400 / 404 / 415: no such page, or not a web page; anything else: try again later.
-			const err = new ArticleError(`The page answered ${info.status || res.status}`, [400, 404, 413, 415].includes(res.status));
-			err.blocked = info.status === 403 || info.status === 429;
-			throw err;
-		}
-		return await res.json();
-	} catch (e) {
-		if (e instanceof ArticleError) throw e;
-		throw new ArticleError("Could not reach the page", false);
-	}
 }
 
 /**
@@ -763,40 +775,134 @@ async function fetchMedium({ id, feed, url }) {
  * article on it (a home page, a shop) is a permanent one, so it stays a link.
  */
 export async function fetchWeb({ url }, opts = {}) {
-	if (opts.firecrawl && !mediumStory(url)) {
-		try {
-			opts.tried && opts.tried();
-			return await webFromFirecrawl(url);
-		} catch (e) {
-			// No such page: the card stays a link. Anything else (credits low,
-			// a site Firecrawl won't read, a hiccup): the free ways below.
-			if (e.status === 404) throw new ArticleError("The page answered 404", true);
-			if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
-		}
-	}
 	const medium = mediumStory(url);
-	if (medium) {
-		// Freedium first; if it's down, Medium's own feed (its latest stories),
-		// then the Archive's copy of the page.
+	if (!medium) {
+		// The page itself, for free: a recipe or product it describes in its
+		// own JSON-LD needs nothing more, and it's the fallback otherwise.
+		let data = null;
+		let failed = null;
 		try {
-			return await fetchFreedium(medium);
-		} catch (_) {}
-		try {
-			return await fetchMedium(medium);
+			data = await fetchPage(url);
 		} catch (e) {
-			if (!e.permanent) throw e;
-			return articleFromPage(await fetchArchived(medium.url));
+			failed = e;
+			// Not a page but a file: a picture, PDF or video card.
+			if (/^image\//.test(e.contentType)) return fetchImage(url);
+			if (/pdf/.test(e.contentType)) return fetchPdf(url);
+			if (/^video\//.test(e.contentType)) return fetchVideo({ provider: "file", url });
+			// No such page (404), or another kind of file: nothing to read.
+			if (e.permanent && !e.blocked) throw e;
 		}
+		if (data) {
+			const own = await structuredCard(data);
+			if (own) return own;
+		}
+		if (opts.firecrawl) {
+			try {
+				opts.tried && opts.tried();
+				return await webFromFirecrawl(url, data ? guessType(data) : "");
+			} catch (e) {
+				// No such page: the card stays a link. Anything else (credits low,
+				// a site Firecrawl won't read, a hiccup): the free ways below.
+				if (e.status === 404) throw new ArticleError("The page answered 404", true);
+				if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
+			}
+		}
+		if (!data) {
+			if (!failed.blocked) throw failed;
+			// The site turned the server away (a bot check): the Archive's copy of the page.
+			data = await fetchArchived(url);
+		}
+		return articleFromPage(data);
 	}
-	let data;
+	// Medium: Freedium first; if it's down, Medium's own feed (its latest
+	// stories), then the Archive's copy of the page.
 	try {
-		data = await fetchPage(url);
+		return await fetchFreedium(medium);
+	} catch (_) {}
+	try {
+		return await fetchMedium(medium);
 	} catch (e) {
-		if (!e.blocked) throw e;
-		// The site turned the server away (a bot check): the Archive's copy of the page.
-		data = await fetchArchived(url);
+		if (!e.permanent) throw e;
+		return articleFromPage(await fetchArchived(medium.url));
 	}
-	return articleFromPage(data);
+}
+
+// ---- Recipes and products ---------------------------------------------------------
+
+/** A recipe as the note's text: ingredients to tick off, equipment, numbered steps. */
+function recipeMarkdown(r, intro) {
+	const out = [];
+	if (intro) out.push(escapeMd(intro));
+	if (r.ingredients.length) out.push("## Ingredients", r.ingredients.map((i) => `- [ ] ${escapeMd(i)}`).join("\n"));
+	if (r.equipment && r.equipment.length) out.push("## Equipment", r.equipment.map((i) => `- ${escapeMd(i)}`).join("\n"));
+	if (r.steps.length) out.push("## Steps", r.steps.map((s, i) => `${i + 1}. ${escapeMd(s)}`).join("\n"));
+	return out.join("\n\n");
+}
+
+/** Where a page is from: { source, url, lang } from its own tags. */
+function pageBase(data, doc) {
+	const host = new URL(data.url).hostname.replace(/^www\./, "");
+	const canonical = metaContent(doc, "og:url");
+	return {
+		source: platformName(host, doc) || metaContent(doc, "og:site_name") || host,
+		license: "",
+		url: /^https?:/.test(canonical) ? canonical : data.url,
+		lang: (doc.documentElement.lang || "").split(/[-_]/)[0].toLowerCase(),
+	};
+}
+
+/**
+ * A recipe or product card from what the page says about itself in JSON-LD,
+ * for free; null when it says neither (or not enough).
+ */
+async function structuredCard(data) {
+	if (!/html/.test(data.contentType || "text/html")) return null;
+	const doc = new DOMParser().parseFromString(data.html, "text/html");
+	const ld = jsonLd(doc);
+	const r = recipeFromLd(ldOf(ld, "Recipe"));
+	if (r) {
+		return {
+			kind: "recipe",
+			type: "recipe",
+			via: "page",
+			...pageBase(data, doc),
+			title: r.title || metaContent(doc, "og:title") || doc.title,
+			description: r.description,
+			image: (await imageAsDataURL(r.image)) || r.image,
+			pictures: r.image ? [r.image] : [],
+			byline: r.byline,
+			publishedAt: isNaN(Date.parse(r.publishedAt)) ? "" : r.publishedAt,
+			recipe: r.recipe,
+			tags: r.tags.map((t) => t.toLowerCase()),
+			body: recipeMarkdown(r.recipe),
+		};
+	}
+	const p = productFromLd(ldOf(ld, "Product"));
+	if (p && p.product.price != null) {
+		const image = p.image || metaContent(doc, "og:image");
+		return {
+			kind: "product",
+			type: "product",
+			via: "page",
+			...pageBase(data, doc),
+			title: p.title,
+			description: p.description,
+			image: (await imageAsDataURL(image)) || image,
+			pictures: [...new Set([image, ...p.product.images].filter(Boolean))],
+			product: p.product,
+			body: p.description ? escapeMd(p.description) : null,
+		};
+	}
+	return null;
+}
+
+/** What a page looks like it is, from its text and tags, so Firecrawl gets the right questions: "recipe", "product" or "". */
+function guessType(data) {
+	const doc = new DOMParser().parseFromString(data.html || "", "text/html");
+	const heads = [...doc.querySelectorAll("h1, h2, h3, h4, strong, b")].map((h) => h.textContent.trim()).join("\n");
+	if (/\bingredients\b/i.test(heads) && /\b(instructions|directions|method|steps|preparation)\b/i.test(heads)) return "recipe";
+	if (/product/i.test(metaContent(doc, "og:type")) || metaContent(doc, "product:price:amount", "og:price:amount") || doc.querySelector('[itemprop="price"]')) return "product";
+	return "";
 }
 
 /** Absolute https addresses of the pictures in some HTML, in order, without repeats. */
@@ -864,18 +970,22 @@ function toParagraphs(html) {
  * cover can be changed). Throws FirecrawlUnavailable, or an Error with
  * `status`, for fetchWeb() to fall back on.
  */
-async function webFromFirecrawl(url) {
-	const data = await firecrawl(url, { formats: ["html"], json: "card" });
+async function webFromFirecrawl(url, hint = "") {
+	const data = await firecrawl(url, { formats: ["html"], json: hint || "card" });
 	const j = data.json || {};
 	const m = data.metadata || {};
 	const finalUrl = /^https?:/.test(data.url || "") ? data.url : url;
 	const host = new URL(finalUrl).hostname.replace(/^www\./, "");
-	const type = j.type === "article" ? "article" : "webpage";
+	const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : []);
+	const recipe = { servings: j.servings || "", prepTime: j.prepTime || "", cookTime: j.cookTime || "", totalTime: j.totalTime || "", ingredients: strs(j.ingredients), equipment: strs(j.equipment), steps: strs(j.steps) };
+	const isRecipe = (hint === "recipe" || j.type === "recipe") && recipe.ingredients.length && recipe.steps.length;
+	const isProduct = (hint === "product" || j.type === "product") && Number.isFinite(j.price);
+	const type = isRecipe ? "recipe" : isProduct ? "product" : j.type === "article" ? "article" : "webpage";
 	const html = tidyPageHTML(data.html);
 	let body = trimLeftovers(articleHTMLToMarkdown(html, finalUrl).replace(/^(?:<br\s*\/?>\s*)+|(?:\s*<br\s*\/?>)+$/g, ""));
 	const lead = splitByline(body);
 	body = lead.body;
-	if (type === "article" && body.length < 200) throw Object.assign(new Error("No article on the page"), { status: 0 });
+	if (type === "article" && body.length < 200 && !isRecipe) throw Object.assign(new Error("No article on the page"), { status: 0 });
 	const abs = (v) => {
 		try {
 			return v ? new URL(v, finalUrl).href : "";
@@ -889,10 +999,20 @@ async function webFromFirecrawl(url) {
 	const pictures = [...new Set([cover, ...onPage].filter(Boolean))];
 	const description = (m.ogDescription || m.description || "").trim();
 	const published = j.publishedAt || META_DATE(m) || lead.date || "";
+	if (isRecipe) body = recipeMarkdown(recipe);
+	const product = isProduct
+		? { brand: (j.brand || "").trim(), price: j.price, currency: (j.currency || "").trim().toUpperCase(), availability: (j.availability || "").trim(), images: strs(j.images).map(abs).filter((v) => /^https:\/\//.test(v)).slice(0, 12) }
+		: null;
+	// A product or dish without a cover of its own: its first picture on the page.
+	const shown = cover || (isProduct ? product.images[0] || onPage[0] : isRecipe ? onPage[0] : "") || "";
+	// A shop page's text is mostly the shop (shipping, sizes, reviews): a product keeps its description.
+	if (isProduct) body = /\p{L}/u.test(description) ? escapeMd(description) : "";
 	return {
-		kind: "web",
+		kind: isRecipe || isProduct ? type : "web",
 		type,
 		via: "firecrawl",
+		...(isRecipe ? { recipe } : {}),
+		...(product ? { product } : {}),
 		source: (m.ogSiteName || m["og:site_name"] || "").trim() || host,
 		license: "",
 		title: (j.title || m.ogTitle || m.title || host).trim(),
@@ -901,7 +1021,7 @@ async function webFromFirecrawl(url) {
 		tags: Array.isArray(j.tags) ? j.tags : [],
 		url: finalUrl,
 		lang: (m.language || "").split(/[-_]/)[0].toLowerCase(),
-		image: (await imageAsDataURL(cover)) || cover,
+		image: (await imageAsDataURL(shown)) || shown,
 		pictures,
 		byline: (j.author || m.author || m["article:author"] || lead.byline || "").trim(),
 		publication: (j.publication || "").trim(),
@@ -990,6 +1110,144 @@ async function articleFromPage(data) {
 	};
 }
 
+/** Markdown without the line breaks ("<br />", "\") a message can start or end with. */
+function noEdgeBreaks(md) {
+	return md.replace(/^(?:\s*(?:<br\s*\/?>|\\)\s*)+|(?:\s*(?:<br\s*\/?>|\\))+\s*$/g, "").trim();
+}
+
+/** A conversation as plain markdown, for search, copying and export: "**You**", then each turn. */
+function transcript(messages, names) {
+	return messages.map((m) => `**${escapeMd(names(m))}**\n\n${m.text}`).join("\n\n---\n\n");
+}
+
+/**
+ * A shared AI chat, read with Firecrawl, as an ai-chat card: its messages
+ * (chat.messages, shown as bubbles), a summary and tags. A link that may
+ * not use Firecrawl (saved before it, or out of tries) becomes a webpage
+ * card for free instead. Throws ArticleError.
+ */
+async function fetchChat(link, opts = {}) {
+	if (!opts.firecrawl) return fetchWeb({ url: link.url });
+	let data;
+	try {
+		opts.tried && opts.tried();
+		data = await firecrawl(link.url, { formats: ["html"], json: "summary" });
+	} catch (e) {
+		if (e.status === 404) throw new ArticleError("That chat isn't there", true);
+		// Credits low, busy or a hiccup: try again later (tries are counted).
+		throw new ArticleError(e.message || "Could not read the chat", false);
+	}
+	const url = /^https?:/.test(data.url || "") ? data.url : link.url;
+	const messages = chatMessages(data.html, link.provider)
+		.map((m) => ({ role: m.role, text: noEdgeBreaks(trimLeftovers(articleHTMLToMarkdown(m.html, url))) }))
+		.filter((m) => m.text);
+	// A private chat shows a sign-in page instead.
+	if (!messages.length) throw new ArticleError("That chat isn't shared publicly", true);
+	const j = data.json || {};
+	const m = data.metadata || {};
+	const firstAsk = (messages.find((x) => x.role === "user") || messages[0]).text.replace(/[*_`#>\\[\]()!]/g, "").replace(/\s+/g, " ").trim();
+	return {
+		kind: "ai-chat",
+		type: "ai-chat",
+		via: "firecrawl",
+		provider: link.name,
+		source: link.name,
+		license: "",
+		title: chatTitle(m.ogTitle || m.title, link.provider) || (j.title || "").trim() || firstAsk.slice(0, 80) || `${link.name} chat`,
+		description: firstAsk.length > 160 ? `${firstAsk.slice(0, 160).trim()}…` : firstAsk,
+		summary: (j.summary || "").trim(),
+		tags: Array.isArray(j.tags) ? j.tags : [],
+		url: link.url,
+		lang: (m.language || "").split(/[-_]/)[0].toLowerCase(),
+		image: "",
+		chat: { provider: link.provider, messages },
+		body: transcript(messages, (x) => (x.role === "user" ? "You" : link.name)),
+	};
+}
+
+/** A Reddit post's own text from a feed entry's HTML: what's in Reddit's "md" box, without the "submitted by" line. */
+function redditEntryHTML(html) {
+	const box = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html").body.firstElementChild;
+	const md = box.querySelector(".md");
+	if (md) return md.innerHTML;
+	// Link posts have no text: their picture (if any), not the table around it.
+	const img = box.querySelector("img");
+	return img ? img.outerHTML : "";
+}
+
+/**
+ * A Reddit post as a reddit card, for free: Reddit's feed for the post has
+ * it and its top comments (Reddit turns servers away from everything else).
+ * When the feed can't be read, Reddit's oEmbed still gives its title and
+ * community. Throws ArticleError.
+ */
+async function fetchReddit(link) {
+	const postUrl = link.subreddit ? `https://www.reddit.com/r/${link.subreddit}/comments/${link.id}/` : `https://www.reddit.com/comments/${link.id}/`;
+	const messages = [];
+	let title = "";
+	let subreddit = link.subreddit;
+	let author = "";
+	let image = "";
+	let posted = "";
+	try {
+		const data = await fetchPage(`${postUrl}.rss?limit=25`);
+		const xml = new DOMParser().parseFromString(data.html, "application/xml");
+		if (xml.querySelector("parsererror")) throw new ArticleError("Reddit's feed couldn't be read", false);
+		const field = (el, name) => ((el.getElementsByTagName(name)[0] || {}).textContent || "").trim();
+		const entries = [...xml.getElementsByTagName("entry")];
+		entries.forEach((e, i) => {
+			const who = field(e, "name").replace(/^\/?u\//, "");
+			const content = (e.getElementsByTagName("content")[0] || {}).textContent || "";
+			const text = noEdgeBreaks(trimLeftovers(articleHTMLToMarkdown(redditEntryHTML(content), postUrl)));
+			if (i === 0) {
+				title = decodeEntities(field(e, "title"));
+				author = who;
+				posted = field(e, "published") || field(e, "updated");
+				const thumb = e.getElementsByTagName("media:thumbnail")[0];
+				image = (thumb && thumb.getAttribute("url")) || "";
+				subreddit ||= (field(e, "category") || "").replace(/^r\//, "") || ((e.getElementsByTagName("category")[0] || { getAttribute: () => "" }).getAttribute("term") || "");
+			}
+			if (text || i === 0) messages.push({ role: i === 0 ? "op" : "comment", author: who, text: text || "" });
+		});
+		if (!entries.length) throw new ArticleError("No such post", true);
+	} catch (e) {
+		if (e.permanent) throw e;
+		// Feed unavailable (Reddit rate limits servers): the post's title and community from oEmbed.
+		let o;
+		try {
+			const res = await fetch(`https://www.reddit.com/oembed?url=${encodeURIComponent(postUrl)}`);
+			if (res.status === 404 || res.status === 400) throw new ArticleError("No such post", true);
+			if (!res.ok) throw new ArticleError(`Reddit answered ${res.status}`, false);
+			o = await res.json();
+		} catch (e2) {
+			if (e2 instanceof ArticleError) throw e2;
+			throw new ArticleError("Could not reach Reddit", false);
+		}
+		title = o.title || "";
+		author = o.author_name || "";
+		subreddit ||= (/reddit\.com\/r\/(\w+)/.exec(o.html || "") || [])[1] || "";
+	}
+	if (!title) throw new ArticleError("No such post", true);
+	const op = messages[0];
+	const plain = ((op && op.text) || "").replace(/[*_`#>\\[\]()!]/g, "").replace(/\s+/g, " ").trim();
+	return {
+		kind: "reddit",
+		type: "reddit",
+		via: "page",
+		provider: subreddit ? `r/${subreddit}` : "Reddit",
+		source: "Reddit",
+		license: "",
+		title,
+		description: plain.length > 160 ? `${plain.slice(0, 160).trim()}…` : plain,
+		url: postUrl,
+		image: /^https:\/\//.test(image) ? (await imageAsDataURL(image)) || image : "",
+		byline: author ? `u/${author}` : "",
+		publishedAt: isNaN(Date.parse(posted)) ? "" : posted,
+		thread: { subreddit, author, messages },
+		body: messages.length ? transcript(messages, (x) => (x.author ? `u/${x.author}` : "Reddit")) : null,
+	};
+}
+
 /**
  * The card details behind a link from cardLink(). Throws ArticleError.
  * `opts.firecrawl`: the link may be read with Firecrawl; `opts.tried()` is
@@ -998,6 +1256,13 @@ async function articleFromPage(data) {
 export function fetchCard(link, opts = {}) {
 	if (link.kind === "youtube") return fetchYouTube(link);
 	if (link.kind === "github") return fetchGitHub(link);
+	if (link.kind === "ai-chat") return fetchChat(link, opts);
+	if (link.kind === "reddit") return fetchReddit(link);
+	if (link.kind === "book") return fetchBook(link);
+	if (link.kind === "movies") return fetchMovie(link);
+	if (link.kind === "file") return link.as === "commons" ? fetchCommons(link) : link.as === "pdf" ? fetchPdf(link.url) : fetchImage(link.url);
+	if (link.kind === "video") return fetchVideo(link);
+	if (link.kind === "carousel") return fetchCarousel(link);
 	if (link.kind === "web") return fetchWeb(link, opts);
 	return fetchWikipedia(link);
 }

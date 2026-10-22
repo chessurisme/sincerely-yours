@@ -68,8 +68,13 @@ const TYPE_FIELD = { type: { type: "string", enum: CARD_TYPES, description: "Wha
 export function schemaFor(name) {
 	// Only the summary, tags and title: for pages whose content code reads (chats, playlists).
 	if (name === "summary") return { type: "object", properties: BASE, required: ["summary", "tags"] };
-	// Classify and extract: the type plus the article fields.
-	if (name === "card") return { type: "object", properties: { ...TYPE_FIELD, ...BASE, ...EXTRA.article }, required: ["type", "summary", "tags"] };
+	// Classify and extract in one call: the type, the article fields, and a
+	// recipe's or product's own fields in case it's one of those.
+	if (name === "card") {
+		const { coverImage: _r, ...recipe } = EXTRA.recipe;
+		const { images: _p, ...product } = EXTRA.product;
+		return { type: "object", properties: { ...TYPE_FIELD, ...BASE, ...EXTRA.article, ...recipe, ...product }, required: ["type", "summary", "tags"] };
+	}
 	if (EXTRA[name]) return { type: "object", properties: { ...BASE, ...EXTRA[name] }, required: ["summary", "tags"] };
 	return null;
 }

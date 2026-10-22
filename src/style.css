@@ -524,8 +524,8 @@ h2 {
 }
 /* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
    and fade out where they're cut; the full note opens on tap. Image and
-   gallery cards keep their own height. */
-.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments) {
+   gallery cards, and the books, films and products on show, keep their own height. */
+.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
 }
@@ -860,6 +860,378 @@ h2 {
 	text-transform: uppercase;
 	color: var(--orange-ink);
 }
+/* A video with no thumbnail of its own: a dark frame behind the play mark. */
+.card__video-blank {
+	aspect-ratio: 16 / 9;
+	background: #10201e;
+}
+
+/* A carousel: the first slide in front, the next two peeking out to the sides, dots below. */
+.card--carousel {
+	padding: var(--sp-md) 0 var(--sp-sm);
+	background: none;
+}
+.carousel-card__stack {
+	position: relative;
+	width: 72%;
+	margin: 0 auto;
+	aspect-ratio: 4 / 5;
+}
+.card__body .carousel-card__slide {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	border-radius: var(--r-card);
+	background: var(--sand);
+}
+.card__body .carousel-card__slide--front {
+	z-index: 2;
+	box-shadow: 0 12px 28px -10px rgba(10, 19, 18, 0.45);
+}
+.card__body .carousel-card__slide--left,
+.card__body .carousel-card__slide--right {
+	filter: brightness(0.6) saturate(0.7);
+	scale: 0.86;
+}
+.card__body .carousel-card__slide--left {
+	translate: -20% 0;
+}
+.card__body .carousel-card__slide--right {
+	translate: 20% 0;
+}
+.carousel-card__dots,
+.carousel__dots {
+	display: flex;
+	justify-content: center;
+	gap: 5px;
+	margin-top: var(--sp-sm);
+}
+.carousel-card__dot {
+	width: 6px;
+	height: 6px;
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+}
+.carousel-card__dot--on {
+	width: 18px;
+	background: var(--black);
+}
+
+/* In the reader: the slides side by side, one at a time, to swipe through. */
+.carousel__track {
+	display: flex;
+	gap: var(--sp-sm);
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+.carousel__track::-webkit-scrollbar {
+	display: none;
+}
+.carousel__slide {
+	flex: 0 0 100%;
+	margin: 0;
+	scroll-snap-align: center;
+}
+.reader__body .carousel__image {
+	display: block;
+	width: 100%;
+	max-height: 70dvh;
+	object-fit: contain;
+	margin: 0 auto;
+}
+.carousel__dot {
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+	cursor: pointer;
+	transition: width 0.25s var(--ease-expo);
+}
+.carousel__dot--on {
+	width: 22px;
+	background: var(--black);
+}
+
+/* Books, films and products: the thing itself, with its name under it. */
+.card--showcase {
+	padding: 0;
+	background: none;
+}
+.card--showcase:hover {
+	outline-color: transparent;
+}
+.showcase__art {
+	position: relative;
+}
+.card__body .showcase__image {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border-radius: var(--r-card);
+}
+.showcase__caption {
+	margin: 10px 4px 2px;
+	overflow: hidden;
+	color: var(--gray);
+	font: 400 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.showcase__plain {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 10px;
+	aspect-ratio: 2 / 3;
+	padding: 18% 14%;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	text-align: center;
+}
+.showcase__plain-title {
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	color: var(--black);
+	overflow-wrap: break-word;
+}
+.showcase__plain-by {
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-serif);
+	color: var(--gray);
+}
+
+/* A book: the cover with a spine crease near its left edge, square at the
+   spine and rounded at the fore-edge, lifted off the page. */
+.showcase--book .showcase__art {
+	margin: 4px 10px 0;
+	border-radius: 3px 10px 10px 3px;
+	box-shadow:
+		0 1px 2px rgba(10, 19, 18, 0.12),
+		8px 10px 22px -8px rgba(10, 19, 18, 0.45);
+}
+.showcase--book .showcase__image,
+.showcase--book .showcase__plain {
+	border-radius: 3px 10px 10px 3px;
+}
+.showcase--book .showcase__art::before,
+.showcase--book .showcase__art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+/* The crease: a dark fold and a light ridge, a few pixels in from the spine. */
+.showcase--book .showcase__art::before {
+	background: linear-gradient(
+		90deg,
+		rgba(0, 0, 0, 0.3) 0,
+		rgba(0, 0, 0, 0.1) 4px,
+		rgba(255, 255, 255, 0.42) 8px,
+		rgba(0, 0, 0, 0.26) 11px,
+		rgba(0, 0, 0, 0.06) 14px,
+		rgba(255, 255, 255, 0.22) 17px,
+		transparent 28px
+	);
+}
+/* A soft sheen across the cover, and the pages' edge on the right. */
+.showcase--book .showcase__art::after {
+	background:
+		linear-gradient(90deg, transparent calc(100% - 4px), rgba(255, 255, 255, 0.35) calc(100% - 2px), rgba(0, 0, 0, 0.12)),
+		linear-gradient(115deg, rgba(255, 255, 255, 0.12), transparent 45%);
+}
+
+/* A film: its poster on film stock, sprocket holes down both sides. */
+.showcase--movies .showcase__art {
+	overflow: hidden;
+	border-radius: var(--r-card);
+}
+.showcase--movies .showcase__art::before,
+.showcase--movies .showcase__art::after {
+	content: "";
+	position: absolute;
+	top: 6px;
+	bottom: 6px;
+	width: 12px;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='22'%3E%3Crect x='2' y='5' width='8' height='12' rx='2.5' fill='white'/%3E%3C/svg%3E") repeat-y;
+	pointer-events: none;
+}
+.showcase--movies .showcase__art::before {
+	left: 4px;
+}
+.showcase--movies .showcase__art::after {
+	right: 4px;
+}
+
+/* A product: its photo with the price in a white tag at the top right. */
+.showcase--product .showcase__image {
+	aspect-ratio: 1 / 1;
+	object-fit: cover;
+	background: var(--sand);
+}
+.showcase__price {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	padding: 5px 10px;
+	border-radius: 7px;
+	background: #fff;
+	color: #0a1312;
+	font: 500 var(--fs-callout) / 1.2 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 1px 3px rgba(10, 19, 18, 0.15);
+}
+
+/* AI chats and Reddit threads: the service's logo beside a serif title, on a pale panel. */
+.card--convo {
+	padding: var(--sp-md);
+	background: var(--cream-light);
+}
+.card__convo {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-md);
+}
+.card__convo-logo {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	color: var(--black);
+}
+.card__convo-svg {
+	width: 28px;
+	height: 28px;
+}
+.card__convo-text {
+	min-width: 0;
+}
+.card--convo .card__body .card__convo-title {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	font: 700 var(--fs-callout) / 1.45 var(--f-serif);
+	color: var(--black);
+	overflow-wrap: break-word;
+}
+.card__convo-meta {
+	margin: 4px 0 0;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+
+/* In the reader: bubbles. The question (or post) on the right, answers on the left. */
+.convo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-md);
+	font-family: var(--f-sans);
+	hyphens: manual;
+}
+.convo__row {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+.convo__row--mine {
+	justify-content: flex-end;
+}
+.convo__row[hidden] {
+	display: none;
+}
+.convo__face {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	margin-top: 2px;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--black);
+}
+.convo__logo {
+	width: 18px;
+	height: 18px;
+}
+.convo__col {
+	min-width: 0;
+	max-width: 100%;
+}
+.convo__row--mine .convo__col {
+	max-width: 85%;
+}
+.convo__who {
+	margin: 0 0 4px;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.convo__row--mine .convo__who {
+	text-align: right;
+}
+.convo__bubble {
+	position: relative;
+	padding: 10px 14px;
+	border-radius: 18px;
+	background: var(--white);
+}
+.convo__row--mine .convo__bubble {
+	border-bottom-right-radius: 6px;
+	background: var(--teal);
+	color: var(--white);
+}
+.convo__row--mine .convo__bubble a {
+	color: inherit;
+}
+.convo__row--theirs .convo__bubble {
+	border-top-left-radius: 6px;
+}
+.convo__text > :first-child {
+	margin-top: 0;
+}
+.convo__text > :last-child {
+	margin-bottom: 0;
+}
+.reader--article .convo .convo__text p {
+	margin-bottom: 0.7em;
+}
+.convo__bubble--folded .convo__text {
+	max-height: 280px;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+	mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.convo__more,
+.convo__all {
+	padding: 4px 0 0;
+	border: 0;
+	background: none;
+	color: var(--teal);
+	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	cursor: pointer;
+}
+.convo__row--mine .convo__more {
+	color: inherit;
+	opacity: 0.85;
+}
+.convo__all {
+	align-self: center;
+	padding: 8px 14px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+
 .tile[data-fetching] .card {
 	opacity: 0.6;
 }
