@@ -2,18 +2,19 @@ import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // `vite` alone does not run Vercel functions, so in dev the Google sign-in
-// return (POST /api/google-token) and article cards (POST /api/article)
-// would 404. Serve the same handlers here, with GOOGLE_CLIENT_ID /
-// GOOGLE_CLIENT_SECRET from the gitignored .env. The secret stays in this
-// Node process; only VITE_* vars reach the browser.
+// return (POST /api/google-token) and link cards (POST /api/article,
+// /api/firecrawl) would 404. Serve the same handlers here, with
+// GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / FIRECRAWL_API_KEY from the
+// gitignored .env. The secrets stay in this Node process; only VITE_* vars
+// reach the browser.
 function vercelDevApi() {
 	return {
 		name: "vercel-dev-api",
 		apply: "serve",
 		configureServer(server) {
-			const env = loadEnv(server.config.mode, process.cwd(), "GOOGLE_");
+			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_"]);
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			for (const name of ["google-token", "article"]) {
+			for (const name of ["google-token", "article", "firecrawl"]) {
 				server.middlewares.use(`/api/${name}`, async (req, res) => {
 					let raw = "";
 					for await (const chunk of req) raw += chunk;

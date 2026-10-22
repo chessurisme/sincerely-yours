@@ -1,9 +1,11 @@
-// Vercel serverless function: POST /api/article { url }
+// Vercel serverless function: POST /api/article { url, mode }
 //
-// Fetches a web page (or RSS feed) for an article card. Most sites don't let
-// a browser read their pages from another origin, so the app asks here
-// instead: this fetches the page and hands its text back as { url, html }. Picking the article out
-// of it (Readability) happens in the browser. It stores nothing and logs
+// Fetches a web page (or RSS feed, or JSON API) for a link card, for free:
+// most sites don't let a browser read their pages from another origin, so
+// the app asks here instead, and gets { url, html, contentType } back. With
+// mode "file" it fetches a picture or PDF and hands back the bytes, to be
+// saved in the note. A page that turns out to be a file answers 415 with its
+// contentType, so the app knows which card it is. It stores nothing and logs
 // nothing.
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -12,6 +14,9 @@ import { isIP } from "node:net";
 const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 
 const MAX_BYTES = 3 * 1024 * 1024;
+// Vercel's responses stop at 4.5 MB; bigger files are fetched by the browser.
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const FILE_TYPES = /^(image\/(png|jpe?g|gif|webp|avif)|application\/pdf|video\/(mp4|webm))$/i;
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 10000;
 
@@ -63,7 +68,8 @@ export default async function handler(req, res) {
 	if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
 	if (!ALLOWED_ORIGIN.includes(req.headers.origin)) return res.status(403).json({ error: "forbidden" });
 
-	const { url: raw } = readBody(req);
+	const { url: raw, mode } = readBody(req);
+	const asFile = mode === "file";
 	if (typeof raw !== "string" || raw.length > 2048) return res.status(400).json({ error: "bad_url" });
 
 	let url = await safeUrl(raw);
@@ -80,7 +86,7 @@ export default async function handler(req, res) {
 				signal: controller.signal,
 				headers: {
 					"User-Agent": "Mozilla/5.0 (compatible; SincerelyYours/1.0; +https://sincerely-yours-murex.vercel.app/privacy)",
-					Accept: "text/html,application/xhtml+xml,application/rss+xml;q=0.9,application/xml;q=0.8",
+					Accept: asFile ? "image/*,application/pdf,video/*;q=0.9" : "text/html,application/xhtml+xml,application/rss+xml;q=0.9,application/json;q=0.9,application/xml;q=0.8",
 				},
 			});
 			const next = page.status >= 300 && page.status < 400 && page.headers.get("location");
@@ -92,10 +98,17 @@ export default async function handler(req, res) {
 		// 4xx: the page isn't there (the card stays a link); 5xx: try later.
 		// `status` says which: a 403 / 429 is usually a bot check, not a missing page.
 		if (!page.ok) return res.status(page.status >= 500 ? 502 : 404).json({ error: "upstream", status: page.status });
-		// Web pages, and RSS feeds (Medium's stories are read from their feed).
-		if (!/text\/html|application\/xhtml|[/+]xml/i.test(page.headers.get("content-type") || "")) {
-			return res.status(415).json({ error: "not_html" });
+		const contentType = (page.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+		const length = Number(page.headers.get("content-length")) || 0;
+		if (asFile) {
+			if (!FILE_TYPES.test(contentType)) return res.status(415).json({ error: "not_file", contentType });
+			if (length > MAX_FILE_BYTES) return res.status(413).json({ error: "too_large", contentType, size: length });
+		} else if (!/text\/html|application\/xhtml|[/+]xml|[/+]json/i.test(contentType)) {
+			// Web pages, RSS feeds (Medium's stories are read from their feed) and
+			// JSON APIs (Reddit). Anything else is a file: say which.
+			return res.status(415).json({ error: "not_html", contentType, size: length });
 		}
+		const limit = asFile ? MAX_FILE_BYTES : MAX_BYTES;
 
 		const reader = page.body.getReader();
 		const chunks = [];
@@ -104,14 +117,20 @@ export default async function handler(req, res) {
 			const { done, value } = await reader.read();
 			if (done) break;
 			size += value.length;
-			if (size > MAX_BYTES) {
+			if (size > limit) {
 				reader.cancel();
-				return res.status(413).json({ error: "too_large" });
+				return res.status(413).json({ error: "too_large", contentType });
 			}
 			chunks.push(value);
 		}
-		const html = Buffer.concat(chunks).toString("utf8");
-		return res.status(200).json({ url: url.href, html });
+		const buf = Buffer.concat(chunks);
+		if (asFile) {
+			res.setHeader("Content-Type", contentType);
+			res.setHeader("X-Final-Url", encodeURI(url.href));
+			res.statusCode = 200;
+			return res.end(buf);
+		}
+		return res.status(200).json({ url: url.href, html: buf.toString("utf8"), contentType });
 	} catch (_) {
 		return res.status(502).json({ error: "unreachable" });
 	} finally {

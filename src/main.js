@@ -14,7 +14,9 @@ import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
-import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory } from "./article.js";
+import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory, ArticleError } from "./article.js";
+import { CARD_TYPES, TYPE_LABEL, typeIcon, noteType } from "./cards/types.js";
+import { firecrawlSince, deviceUsage, accountUsage } from "./cards/firecrawl.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
 import { singleWord, lookUp, definitionEl } from "./dictionary.js";
@@ -3879,25 +3881,14 @@ async function resolveArticle(id, { retry = false } = {}) {
 			...rest,
 			title: cur.title || a.title,
 			body: a.body || cur.body,
-			article: {
-				kind: a.kind,
-				source: a.source,
-				license: a.license,
-				url: a.url,
-				link: link.url,
-				...(a.lang ? { lang: a.lang } : {}),
-				...(a.videoId ? { videoId: a.videoId } : {}),
-				...(a.repo ? { repo: a.repo } : {}),
-				...(a.byline ? { byline: a.byline } : {}),
-				...(a.publication ? { publication: a.publication } : {}),
-				...(a.publishedAt ? { publishedAt: a.publishedAt } : {}),
-				title: a.title,
-				description: a.description,
-				image: a.image,
-				fetchedAt: now,
-			},
+			// The same checks a synced card goes through, so both look alike.
+			article: normalizeArticle({ ...a, body: undefined, tags: undefined, link: link.url, fetchedAt: now }, now),
 			updatedAt: now,
 		};
+		// Tags the page was given (by Firecrawl or its own API) start the note's own.
+		const tags = normalizeTags([...(cur.tags || []), ...(a.tags || [])]);
+		if (tags.length) updated.tags = tags;
+		if (!updated.article) throw new ArticleError("That card couldn't be kept", true);
 		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 		await db.putNote(updated);
 		markDirty({ now: true });
@@ -4483,27 +4474,57 @@ function validNote(n) {
 //   github    repo { owner, fullName, stars, forks, watchers, issues,
 //             language, topics, homepage, branch, archived, fork, createdAt, pushedAt }
 //   web       byline, publication, publishedAt, originalImage, coverSource
+// Every card also has a `type` (src/cards/types.js), the kind of thing it is;
+// cards saved before types existed get theirs from their kind. Cards of the
+// newer types keep their kind equal to their type, and carry:
+//   via (api | firecrawl | page | file), provider, summary, pictures[]
+//   and one object of details named after the type (DETAIL_KEYS).
 
 /** Which kind of link card a stored article is, judged by its URL; null if none. */
 function articleKind(a) {
 	if (/^https:\/\/[a-z0-9-]+(\.m)?\.wikipedia\.org\//i.test(a.url)) return "wikipedia";
-	if (/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(a.url)) return "youtube";
+	if (/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(a.url)) return a.kind === "youtube" || !a.kind ? "youtube" : CARD_TYPES.includes(a.kind) ? a.kind : null;
 	if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/i.test(a.url)) return a.kind === "web" ? "web" : "github";
-	if (a.kind === "web" && /^https?:\/\/[^/\s]+\.[^/\s]+/i.test(a.url)) return "web";
-	return null;
+	if (!/^https?:\/\/[^/\s]+\.[^/\s]+/i.test(a.url)) return null;
+	if (a.kind === "web") return "web";
+	return CARD_TYPES.includes(a.kind) ? a.kind : null;
 }
 
 const SOURCE_BY_KIND = { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub" };
+const TYPE_BY_KIND = { wikipedia: "article", youtube: "video", github: "repo", web: "article" };
+// The details object each type keeps (its fields are checked when shown).
+const DETAIL_KEYS = ["chat", "thread", "media", "product", "music", "font", "slides", "recipe", "book", "movie", "page"];
+
+/**
+ * A card's details as plain JSON: strings, numbers, booleans, arrays and
+ * objects only, cut down to sane sizes. Pictures and links in them are
+ * checked where they're shown.
+ */
+function plainData(v, depth = 0) {
+	if (typeof v === "string") return v.slice(0, 100000);
+	if (typeof v === "number") return Number.isFinite(v) ? v : null;
+	if (typeof v === "boolean" || v === null) return v;
+	if (depth > 5) return null;
+	if (Array.isArray(v)) return v.slice(0, 500).map((x) => plainData(x, depth + 1));
+	if (typeof v === "object") {
+		const out = {};
+		for (const [k, x] of Object.entries(v).slice(0, 60)) if (x !== undefined && !/^__/.test(k)) out[k] = plainData(x, depth + 1);
+		return out;
+	}
+	return null;
+}
 
 function normalizeArticle(a, createdAt) {
 	const kind = articleKind(a);
 	if (!kind) return null;
+	const type = CARD_TYPES.includes(a.type) ? a.type : TYPE_BY_KIND[kind] || kind;
 	const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 	const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
 	const date = (v) => (typeof v === "string" && !isNaN(Date.parse(v)) ? v : "");
 	const imageSrc = (v) => (typeof v === "string" && /^(?:data:image\/|https:\/\/)/i.test(v) ? v : "");
 	const out = {
 		kind,
+		type,
 		source: SOURCE_BY_KIND[kind] || str(a.source, 120) || new URL(a.url).hostname.replace(/^www\./, ""),
 		license: kind === "wikipedia" ? "CC BY-SA 4.0" : kind === "youtube" ? "" : str(a.license, 120),
 		url: a.url,
@@ -4534,14 +4555,38 @@ function normalizeArticle(a, createdAt) {
 			pushedAt: date(r.pushedAt) || out.fetchedAt,
 		};
 	}
-	if (kind === "web") {
+	if (kind === "github" && out.repo) out.repo.host = a.repo.host === "Bitbucket" ? "Bitbucket" : "GitHub";
+	if (kind !== "wikipedia" && kind !== "youtube" && kind !== "github") {
 		if (str(a.byline, 200)) out.byline = str(a.byline, 200);
 		if (str(a.publication, 200)) out.publication = str(a.publication, 200);
 		if (date(a.publishedAt)) out.publishedAt = a.publishedAt;
 		if (typeof a.originalImage === "string") out.originalImage = imageSrc(a.originalImage);
 		if (/^https:\/\//i.test(a.coverSource || "")) out.coverSource = a.coverSource;
 	}
+	if (["api", "firecrawl", "page", "file"].includes(a.via)) out.via = a.via;
+	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
+	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
+	if (Array.isArray(a.pictures)) {
+		const pics = a.pictures.filter((p) => typeof p === "string" && /^https:\/\//i.test(p)).slice(0, 60);
+		if (pics.length) out.pictures = pics;
+	}
+	for (const k of DETAIL_KEYS) if (a[k] && typeof a[k] === "object") out[k] = plainData(a[k]);
 	return out;
+}
+
+/** A note's tags: lowercase words, no "#", no repeats, at most 30. */
+function normalizeTags(list) {
+	if (!Array.isArray(list)) return [];
+	const out = [];
+	for (const t of list) {
+		const tag = cleanTag(t);
+		if (tag && !out.includes(tag)) out.push(tag);
+	}
+	return out.slice(0, 30);
+}
+
+function cleanTag(t) {
+	return typeof t === "string" ? t.replace(/^#+/, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 40) : "";
 }
 
 /**
@@ -4572,6 +4617,8 @@ function normalizeNotes(arr) {
 		...(Array.isArray(n.bookmarks) && n.bookmarks.some(validComment)
 			? { bookmarks: n.bookmarks.filter(validComment).map(({ id, quote, prefix, suffix, createdAt }) => normalizeComment({ id, quote, prefix, suffix, createdAt })).map(({ text, updatedAt, ...b }) => b) }
 			: {}),
+		...(normalizeTags(n.tags).length ? { tags: normalizeTags(n.tags) } : {}),
+		...(Number.isInteger(n.firecrawlTries) && n.firecrawlTries > 0 ? { firecrawlTries: Math.min(n.firecrawlTries, 9) } : {}),
 		...(n.linkChecked === true ? { linkChecked: true } : {}),
 		...(n.sortChecked === true ? { sortChecked: true } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
@@ -5356,6 +5403,8 @@ async function saveShared(shared) {
 
 async function boot() {
 	await loadState();
+	// Links saved from now on may use Firecrawl; older ones never do.
+	await firecrawlSince();
 	// Linked before, but no refresh token on this device (e.g. signed in with
 	// the old 1-hour flow): getAccessToken() would throw needs_sign_in.
 	state.needsSignIn = state.googleLinked && !hasRefreshToken();
