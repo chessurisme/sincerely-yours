@@ -104,13 +104,30 @@
 
 			<h2>Link cards</h2>
 			<p>
-				When a note is just a link, the app fetches what's behind it so it can show it as a card: Wikipedia, YouTube
-				and GitHub links are asked of those sites directly; any other link is fetched for you by the app's own server,
-				which passes the page back and stores and logs nothing. Medium turns servers away, so a Medium story is read
-				through Freedium (freedium-mirror.cfd), a separate service that mirrors Medium; if it can't be reached, through
-				Medium's own feed or the Internet Archive's saved copy. The card still links to Medium. Only the link's address is sent — never your notes.
-				The result is then kept in the note on your device, and pictures inside it load from the site they came from.
-				Wikipedia text is shared under the
+				When a note is just a link, the app fetches what's behind it so it can show it as a card. Only the link's
+				address is sent, never your notes. Where a site has a free public service for it, the app asks that service
+				directly: Wikipedia, YouTube, GitHub and Bitbucket; Open Library and Google Books for books; Wikidata and
+				Wikipedia for films; Spotify, Apple Music (iTunes), Deezer, SoundCloud and Bandcamp for music; Vimeo,
+				Dailymotion and TikTok for videos; Fontsource for fonts; Wikimedia Commons for its pictures; and Reddit's own
+				feed for its posts. Any other link is fetched for you by the app's own server, which passes the page back and
+				stores and logs nothing.
+			</p>
+			<p>
+				Links you save from now on may also be read by <a href="https://www.firecrawl.dev/" rel="noopener">Firecrawl</a>,
+				a separate service that loads the page the way a browser does and writes a short summary and tags for the card.
+				Shared AI chats (ChatGPT, Claude, Gemini, Grok, Mistral, DeepSeek, Perplexity) are read this way. Firecrawl gets
+				the link's address and is asked not to keep a copy of the page. Links saved before then are never sent to it.
+			</p>
+			<p>
+				Medium turns servers away, so a Medium story is read through Freedium (freedium-mirror.cfd), a separate service
+				that mirrors Medium; if it can't be reached, through Medium's own feed or the Internet Archive's saved copy. The
+				card still links to Medium. Instagram doesn't let apps read posts, so its links stay links.
+			</p>
+			<p>
+				The result is kept in the note on your device. A linked picture, PDF or Pinterest carousel is saved into the
+				note as a file, like one you attached yourself, so it works offline and backs up with the note; other pictures
+				load from the site they came from, and players (Spotify, YouTube, Vimeo and the like) load from those services
+				only when you press play. Wikipedia text is shared under the
 				<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">CC BY-SA 4.0</a> license, and every
 				card shows its source.
 			</p>
