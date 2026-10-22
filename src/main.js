@@ -14,7 +14,7 @@ import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
-import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, mediumStory } from "./article.js";
+import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory } from "./article.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
 import { singleWord, lookUp, definitionEl } from "./dictionary.js";
@@ -169,6 +169,24 @@ function isArticle(n) {
 /** An article fetched from any page other than Wikipedia, YouTube or GitHub. */
 function isWebArticle(n) {
 	return !!(n && n.article && n.article.kind === "web");
+}
+
+/**
+ * A web article's text as the reader shows it. Articles saved before these
+ * were tidied at fetch time show without their site's leftovers ("No posts")
+ * and without the "By Jane Doe · March 3, 2024" line they open with, which
+ * shows with the article's details instead (articleDetails).
+ */
+function webArticleText(n) {
+	return splitByline(trimLeftovers(n.body)).body;
+}
+
+/** A link card's details; a web article's author and date filled in from its opening line when the page gave none. */
+function articleDetails(n) {
+	const a = n.article;
+	if (!isWebArticle(n) || (a.byline && a.publishedAt)) return a;
+	const lead = splitByline(trimLeftovers(n.body));
+	return { ...a, byline: a.byline || lead.byline, publishedAt: a.publishedAt || lead.date };
 }
 
 /** A web article whose card is its cover picture. */
@@ -585,6 +603,7 @@ function articleCardEl(n) {
 	const title = document.createElement("h3");
 	title.className = "card__article-title";
 	title.textContent = n.title || n.article.title;
+	title.title = title.textContent; // the whole title, when it's cut short
 	const source = document.createElement("p");
 	source.className = "card__article-source";
 	source.textContent = n.article.source;
@@ -1414,7 +1433,7 @@ function fillArticleParts(n) {
 	readerDesc.textContent = a.description || "";
 	if (a.image) readerLead.src = a.image;
 	else readerLead.removeAttribute("src");
-	readerFacts.replaceChildren(...articleFacts(a).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+	readerFacts.replaceChildren(...articleFacts(articleDetails(n)).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
 	readerFacts.hidden = !readerFacts.children.length;
 }
 
@@ -1503,8 +1522,7 @@ function sourceLinkEl(a) {
 
 /** The card's current text, with its highlights marked. */
 function renderReaderBody(n) {
-	// Articles saved before their site's leftovers were trimmed ("No posts") show without them.
-	renderReaderContent(n.title, isWebArticle(n) ? trimLeftovers(n.body) : n.body, activityDay(n));
+	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : n.body, activityDay(n));
 	if (isArticle(n)) unwrapImageLinks(readerBody);
 	if (n.article && n.article.kind === "youtube" && youtubeLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
@@ -1625,7 +1643,7 @@ function fillReader(n) {
 		["Reading Time", readingTime(words)],
 	];
 	if (n.article) {
-		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(n.article), ["Fetched", fullDate(n.article.fetchedAt)]);
+		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);
 	}
 	rows.push(["ID", idChip(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);

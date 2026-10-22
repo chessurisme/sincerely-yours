@@ -835,13 +835,19 @@ h2 {
 	backdrop-filter: blur(16px) saturate(1.2);
 }
 /* Specific enough to beat the cards' own rule for headings in a note. */
+/* One size on every link card, two lines at most; a longer title ends in "…". */
 .card--article .card__body .card__article-title {
+	display: -webkit-box;
 	margin: 0 0 var(--sp-xs);
-	font: 700 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	color: var(--black);
 	text-wrap: balance;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .card__article-source {
 	margin: 0;
