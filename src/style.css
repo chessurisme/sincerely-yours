@@ -3196,34 +3196,42 @@ h2 {
 	color: var(--gray);
 }
 
+/* Editing a card looks like the notepad (.editor__title / .editor__box): the
+   same teal title and the same bordered box around the body. The article
+   widens by the box's padding and border so the text keeps its measure. */
+.reader[data-mode="edit"] .reader__article {
+	max-width: calc(var(--note-measure) + 2 * 16px + 2 * 2px);
+}
 .reader__title-input {
 	display: block;
 	width: 100%;
-	margin: 0 0 var(--sp-md);
-	padding: var(--sp-2xs) 0;
+	margin: 0;
+	padding: var(--sp-2xs) 10px;
 	border: 0;
-	border-bottom: 1px dashed var(--line);
 	background: transparent;
 	resize: none;
 	overflow: hidden;
-	text-align: center;
-	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
-	letter-spacing: var(--ls-title);
-	color: var(--black);
+	font: 500 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	color: var(--teal);
 	-webkit-user-select: text;
 	user-select: text;
 }
 .reader__title-input:focus {
 	outline: none;
-	border-bottom-color: var(--teal);
 }
 .reader__title-input::placeholder {
-	color: var(--gray-light);
+	color: var(--teal);
+	opacity: 0.55;
 }
 .reader__edit-body {
 	flex: none;
-	padding: 0;
+	margin-top: var(--sp-xs);
+	padding: 16px;
 	overflow: visible;
+	background: var(--cream-light);
+	border: 2px solid var(--sand);
+	border-radius: var(--r-card);
 }
 .reader__edit-body .pm-editor {
 	--editor-font-size: var(--fs-body);
@@ -3231,7 +3239,7 @@ h2 {
 }
 .reader__edit-body .pm-editor .ProseMirror {
 	padding: 0 0 24px;
-	min-height: 40dvh;
+	min-height: 60dvh;
 }
 .reader__body img {
 	cursor: zoom-in;
