@@ -871,8 +871,8 @@ async function fetchMedium({ id, feed, url }) {
 export async function fetchWeb({ url }, opts = {}) {
 	const medium = mediumStory(url);
 	if (!medium) {
-		// The page itself, for free: a recipe or product it describes in its
-		// own JSON-LD needs nothing more, and it's the fallback otherwise.
+		// The page itself, for free: it says whether the link is a file, hints
+		// at what Firecrawl should ask, and is the card when Firecrawl can't be used.
 		let data = null;
 		let failed = null;
 		try {
@@ -883,13 +883,11 @@ export async function fetchWeb({ url }, opts = {}) {
 			if (/^image\//.test(e.contentType)) return fetchImage(url);
 			if (/pdf/.test(e.contentType)) return fetchPdf(url);
 			if (/^video\//.test(e.contentType)) return fetchVideo({ provider: "file", url });
-			// No such page (404), or another kind of file: nothing to read.
-			if (e.permanent && !e.blocked) throw e;
+			// No such page (404), or another kind of file: nothing to read, unless
+			// Firecrawl (which reads pages the server can't) gets a go first.
+			if (e.permanent && !e.blocked && !opts.firecrawl) throw e;
 		}
-		if (data) {
-			const own = await structuredCard(data);
-			if (own) return own;
-		}
+		// A link that may use Firecrawl always goes to it, for the summary and tags.
 		if (opts.firecrawl) {
 			try {
 				opts.tried && opts.tried();
@@ -900,6 +898,11 @@ export async function fetchWeb({ url }, opts = {}) {
 				if (e.status === 404) throw new ArticleError("The page answered 404", true);
 				if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
 			}
+		}
+		// Without Firecrawl: a recipe or product the page describes in its own JSON-LD.
+		if (data) {
+			const own = await structuredCard(data);
+			if (own) return own;
 		}
 		if (!data) {
 			if (!failed.blocked) throw failed;
@@ -1248,7 +1251,7 @@ async function fetchChat(link, opts = {}) {
 		source: link.name,
 		license: "",
 		title: chatTitle(m.ogTitle || m.title, link.provider) || (j.title || "").trim() || firstAsk.slice(0, 80) || `${link.name} chat`,
-		description: firstAsk.length > 160 ? `${firstAsk.slice(0, 160).trim()}…` : firstAsk,
+		description: firstAsk,
 		summary: (j.summary || "").trim(),
 		tags: Array.isArray(j.tags) ? j.tags : [],
 		url: link.url,
@@ -1332,7 +1335,7 @@ async function fetchReddit(link) {
 		source: "Reddit",
 		license: "",
 		title,
-		description: plain.length > 160 ? `${plain.slice(0, 160).trim()}…` : plain,
+		description: plain,
 		url: postUrl,
 		image: /^https:\/\//.test(image) ? (await imageAsDataURL(image)) || image : "",
 		byline: author ? `u/${author}` : "",

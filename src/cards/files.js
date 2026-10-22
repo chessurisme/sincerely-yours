@@ -326,7 +326,8 @@ export async function fetchCarousel(link) {
 	const doc = new DOMParser().parseFromString(data.html, "text/html");
 	const meta = (p) => (doc.querySelector(`meta[property="${p}"], meta[name="${p}"]`) || {}).content || "";
 	const pinUrl = (meta("og:url") || data.url).split("?")[0];
-	const title = ((/"closeupUnifiedTitle":"((?:[^"\\]|\\.)*)"/.exec(data.html) || [])[1] || "").replace(/\\(.)/g, "$1") || meta("og:title");
+	// Pinterest appends search suggestions to a pin's title ("Title | Hand written fonts in…"): only the title is kept.
+	const title = (((/"closeupUnifiedTitle":"((?:[^"\\]|\\.)*)"/.exec(data.html) || [])[1] || "").replace(/\\(.)/g, "$1") || meta("og:title")).split(/\s+\|\s+/)[0].trim();
 	const slots = (arrayAfter(data.html, "carouselSlots") || []).filter((s) => s && typeof s === "object");
 	const big = (s) => ["images_1200x", "images_736x", "images_564x"].map((k) => s[k] && s[k].url).find((u) => /^https:\/\//.test(u || ""));
 	if (slots.length < 2) {
@@ -358,7 +359,7 @@ export async function fetchCarousel(link) {
 		source: "Pinterest",
 		license: "",
 		title: title || "Pinterest carousel",
-		description: details.length > 200 ? `${details.slice(0, 200).trim()}…` : details,
+		description: details,
 		url: pinUrl,
 		image: "",
 		slides,

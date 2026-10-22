@@ -252,14 +252,17 @@ function showcaseCardEl(n) {
 		art.append(Object.assign(document.createElement("span"), { className: "showcase__count", textContent: `${a.music.count} track${a.music.count === 1 ? "" : "s"}` }));
 	}
 	if (a.type === "album") art.prepend(Object.assign(document.createElement("span"), { className: "showcase__record" }));
-	const caption = document.createElement("p");
-	caption.className = "showcase__caption";
-	const brand = a.type === "product" && a.product && a.product.brand;
-	const artist = a.music && typeof a.music.artist === "string" ? a.music.artist : "";
-	caption.textContent = brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${brand} — ${title}` : artist ? `${title} — ${artist}` : title;
-	caption.title = caption.textContent;
-	wrap.append(art, caption);
+	wrap.append(art);
 	return wrap;
+}
+
+/** The name under a book, film, product or record: "Brand — Product", "Album — Artist", or the title. */
+function showcaseCaption(n) {
+	const a = n.article;
+	const title = n.title || a.title;
+	const brand = a.type === "product" && a.product && typeof a.product.brand === "string" ? a.product.brand : "";
+	const artist = a.music && typeof a.music.artist === "string" ? a.music.artist : "";
+	return brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${brand} — ${title}` : artist ? `${title} — ${artist}` : title;
 }
 
 // ---- Article covers ---------------------------------------------------------------
@@ -597,7 +600,8 @@ function tileEl(n) {
 	tile.innerHTML = cardHTML(n);
 	fillCard(tile.firstElementChild, n);
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
-	const tileTitle = isVideo(n) ? n.title || n.article.title : n.article ? "" : n.title;
+	// Videos, books, films, products and records have their name under the card, not on it.
+	const tileTitle = isVideo(n) ? n.title || n.article.title : isShowcase(n) ? showcaseCaption(n) : n.article ? "" : n.title;
 	if (tileTitle) {
 		const t = document.createElement("p");
 		t.className = "tile__title";

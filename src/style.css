@@ -977,15 +977,6 @@ h2 {
 	margin: 0;
 	border-radius: var(--r-card);
 }
-.showcase__caption {
-	margin: 10px 4px 2px;
-	overflow: hidden;
-	color: var(--gray);
-	font: 400 var(--fs-callout) / var(--lh-ui) var(--f-sans);
-	text-align: center;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 .showcase__plain {
 	display: flex;
 	flex-direction: column;
