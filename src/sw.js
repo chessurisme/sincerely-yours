@@ -24,7 +24,8 @@ self.addEventListener('fetch', (e) => {
 async function receiveShare(request) {
   try {
     const form = await request.formData();
-    const files = form.getAll('files').filter((f) => typeof f === 'object' && f && 'size' in f);
+    // Some apps send an empty file entry along with plain text.
+    const files = form.getAll('files').filter((f) => typeof f === 'object' && f && 'size' in f && (f.size > 0 || f.name));
     const metas = [];
     for (const f of files) {
       const meta = { id: uid(), name: f.name || 'Shared file', type: f.type || '', size: f.size };
@@ -32,10 +33,19 @@ async function receiveShare(request) {
       metas.push(meta);
     }
     const field = (k) => (typeof form.get(k) === 'string' ? form.get(k).trim() : '');
-    const prev = await db.getSetting('sharedDraft', null);
+    const title = field('title');
+    let text = field('text');
+    const link = field('url');
+    // Many apps put the link in both "text" and "url"; keep it once.
+    if (link && !text.includes(link)) text = [text, link].filter(Boolean).join('\n\n');
+    // A share the page hasn't picked up yet (two in quick succession) is kept
+    // and added to; one left over from a page that never finished is not.
+    let prev = await db.getSetting('sharedDraft', null);
+    if (prev && !(prev.at && Date.now() - prev.at < 60 * 1000)) prev = { files: prev.files || [] };
     await db.setSetting('sharedDraft', {
-      title: field('title') || (prev && prev.title) || '',
-      text: [prev && prev.text, field('text'), field('url')].filter(Boolean).join('\n\n'),
+      at: Date.now(),
+      title: title || (prev && prev.title) || '',
+      text: [prev && prev.text, text].filter(Boolean).join('\n\n'),
       files: [...((prev && prev.files) || []), ...metas],
     });
   } catch (_) {

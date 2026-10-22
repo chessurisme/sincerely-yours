@@ -231,7 +231,7 @@ export function quoteNoteToCardHTML({ quote, author }) {
 
 // A note whose whole body is images (and nothing else) renders as an image
 // card — one image fills the card, two or more make a gallery.
-const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)/g;
 // What may sit between the images: whitespace and the editor's blank-line marks.
 const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
 
@@ -246,7 +246,8 @@ export function parseImageNote(md) {
 		const src = m[2].replace(/\\([!-/:-@[-`{-~])/g, "$1");
 		if (!/^(?:data:image\/|https?:|blob:)/i.test(src)) return null;
 		// Older notes store the image's size ratio in the alt (`![1.00](…)`).
-		images.push({ src, alt: /^[\d.]*$/.test(m[1]) ? "" : m[1] });
+		const caption = (m[3] || "").replace(/\\(.)/g, "$1").trim();
+		images.push({ src, alt: /^[\d.]*$/.test(m[1]) ? "" : m[1], caption });
 	}
 	if (!images.length || !FILLER_RE.test(body.replace(IMAGE_RE, ""))) return null;
 	return images;
@@ -310,4 +311,55 @@ export function setCheckboxInMarkdown(md, index, checked) {
 		if (count !== index) return match;
 		return `${prefix}[${checked ? "x" : " "}]${spacing}`;
 	});
+}
+
+// ── Checklists ────────────────────────────────────────────────────────────
+
+const TASK_RE = /^([ \t]*)[-*+][ \t]+\[([ xX])\]/;
+
+/**
+ * A checklist note: it has checkboxes, and every other line is a heading, a
+ * plain bullet or blank. A journal entry with one checkbox in it isn't one.
+ */
+export function isChecklistMarkdown(md) {
+	let tasks = 0;
+	for (const line of (md || "").split("\n")) {
+		if (TASK_RE.test(line)) tasks++;
+		else if (line.trim() && !/^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|<br\s*\/?>\s*$)/i.test(line)) return false;
+	}
+	return tasks > 0;
+}
+
+/**
+ * The markdown with ticked items moved below unticked ones in each run of
+ * checkboxes (at every depth). An item takes the lines indented under it
+ * along, and items otherwise keep their order.
+ */
+export function sortChecklistMarkdown(md) {
+	const lines = (md || "").split("\n");
+	const indent = (line) => /^[ \t]*/.exec(line)[0].replace(/\t/g, "    ").length;
+	const sortRange = (from, to) => {
+		const out = [];
+		let i = from;
+		while (i < to) {
+			if (!TASK_RE.test(lines[i])) {
+				out.push(lines[i++]);
+				continue;
+			}
+			// A run of sibling task items at this depth.
+			const depth = indent(lines[i]);
+			const items = [];
+			while (i < to) {
+				const t = TASK_RE.exec(lines[i]);
+				if (!t || indent(lines[i]) !== depth) break;
+				let end = i + 1;
+				while (end < to && lines[end].trim() && indent(lines[end]) > depth) end++;
+				items.push({ checked: t[2] !== " ", lines: [lines[i], ...sortRange(i + 1, end)] });
+				i = end;
+			}
+			for (const it of [...items.filter((x) => !x.checked), ...items.filter((x) => x.checked)]) out.push(...it.lines);
+		}
+		return out;
+	};
+	return sortRange(0, lines.length).join("\n");
 }

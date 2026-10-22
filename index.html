@@ -204,6 +204,16 @@
 				<path d="M3 6v4c0 1.1.9 2 2 2h3" />
 				<path d="M3 10v6c0 1.1.9 2 2 2h3" />
 			</symbol>
+			<symbol id="i-bookmark" viewBox="0 0 24 24">
+				<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+			</symbol>
+			<symbol id="i-list-checks" viewBox="0 0 24 24">
+				<path d="M13 5h8" />
+				<path d="M13 12h8" />
+				<path d="M13 19h8" />
+				<path d="m3 17 2 2 4-4" />
+				<path d="m3 7 2 2 4-4" />
+			</symbol>
 			<symbol id="i-notebook-pen" viewBox="0 0 24 24">
 				<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" />
 				<path d="M2 6h4" />
@@ -964,6 +974,12 @@
 					<button class="iconbtn reader__tool" id="reader-toc-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="reader-toc" aria-label="Contents" title="Contents" hidden>
 						<svg class="icon icon--16"><use href="#i-list-tree" /></svg>
 					</button>
+					<button class="iconbtn reader__tool" id="reader-bookmarks-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="reader-bookmarks" aria-label="Bookmarks" title="Bookmarks" hidden>
+						<svg class="icon icon--16"><use href="#i-bookmark" /></svg>
+					</button>
+					<button class="iconbtn reader__tool" id="reader-sort-btn" type="button" aria-pressed="false" aria-label="Checked items last" title="Checked items last" hidden>
+						<svg class="icon icon--16"><use href="#i-list-checks" /></svg>
+					</button>
 					<button class="iconbtn reader__tool" id="reader-show-notes" type="button" aria-label="Show notes" title="Show notes" hidden>
 						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
 					</button>
@@ -984,6 +1000,10 @@
 					<nav class="toc" id="reader-toc" aria-label="Contents" hidden>
 						<p class="toc__title">Contents</p>
 						<ol class="toc__list" id="reader-toc-list"></ol>
+					</nav>
+					<nav class="toc" id="reader-bookmarks" aria-label="Bookmarks" hidden>
+						<p class="toc__title">Bookmarks</p>
+						<ol class="toc__list" id="reader-bookmark-list"></ol>
 					</nav>
 				</div>
 				<article class="reader__article">

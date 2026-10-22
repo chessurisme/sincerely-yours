@@ -118,6 +118,28 @@ export function pickImages(view) {
 	input.click();
 }
 
+// Ticked task items below unticked ones, in every task list (a checklist
+// note's "checked last" option). Same as sortChecklistMarkdown, on the document.
+function sortTasks(node) {
+	if (node.isTextblock || node.isLeaf) return node;
+	let kids = [];
+	node.forEach((child) => kids.push(sortTasks(child)));
+	if (node.type === nodes.bullet_list && kids.some((k) => k.attrs.checked != null)) {
+		kids = [...kids.filter((k) => !k.attrs.checked), ...kids.filter((k) => k.attrs.checked)];
+	}
+	return node.copy(Fragment.fromArray(kids));
+}
+
+// Adds the reordering to a transaction, keeping the cursor where it was.
+function withSortedTasks(tr) {
+	const sorted = sortTasks(tr.doc);
+	if (sorted.eq(tr.doc)) return tr;
+	const { from } = tr.selection;
+	tr.replaceWith(0, tr.doc.content.size, sorted.content);
+	tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))));
+	return tr;
+}
+
 // ── Keys and typing shortcuts ─────────────────────────────────────────────
 
 function buildKeymap() {
@@ -260,7 +282,7 @@ const imageDropPlugin = new Plugin({
 // A task item shows a tappable checkbox before its text; checking it strikes
 // the text through (see `.task-item` in style.css).
 class ListItemView {
-	constructor(node, view, getPos) {
+	constructor(node, view, getPos, sortChecked) {
 		this.node = node;
 		this.dom = document.createElement("li");
 		if (node.attrs.checked == null) {
@@ -283,7 +305,8 @@ class ListItemView {
 			if (e.button !== 0) return;
 			const pos = getPos();
 			if (pos == null) return;
-			view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, checked: !this.node.attrs.checked }));
+			const tr = view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, checked: !this.node.attrs.checked });
+			view.dispatch(sortChecked() ? withSortedTasks(tr) : tr);
 		});
 		this.contentDOM = document.createElement("div");
 		this.contentDOM.className = "task-item__text";
@@ -314,13 +337,58 @@ class ListItemView {
 	}
 }
 
+// A picture shows its caption underneath (set with the image bar's Caption
+// button); the caption itself is edited there, not typed in place.
+class ImageView {
+	constructor(node) {
+		this.dom = document.createElement("span");
+		this.dom.className = "pm-figure";
+		this.img = document.createElement("img");
+		this.caption = document.createElement("span");
+		this.caption.className = "pm-figure__caption";
+		this.caption.contentEditable = "false";
+		this.dom.append(this.img, this.caption);
+		this.render(node);
+	}
+
+	render(node) {
+		this.node = node;
+		const { src, alt, title } = node.attrs;
+		if (this.img.getAttribute("src") !== src) this.img.src = src;
+		this.img.alt = alt || "";
+		this.caption.textContent = title || "";
+		this.caption.hidden = !title;
+	}
+
+	update(node) {
+		if (node.type !== this.node.type) return false;
+		this.render(node);
+		return true;
+	}
+
+	selectNode() {
+		this.img.classList.add("ProseMirror-selectednode");
+	}
+
+	deselectNode() {
+		this.img.classList.remove("ProseMirror-selectednode");
+	}
+
+	ignoreMutation() {
+		return true;
+	}
+}
+
 // ── Editor ────────────────────────────────────────────────────────────────
 
 /** options.onDefine(word): the selection toolbar's Define button, shown for a single word. */
 export function createBodyEditor(root, { onDefine } = {}) {
 	let view = null;
 
-	async function mount(markdown, { onChange, placeholder = "Start typing here...", label } = {}) {
+	let sortChecked = false;
+
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label, sortChecked: sort = false } = {}) {
+		sortChecked = sort;
 		destroy();
 		const host = document.createElement("div");
 		host.className = "pm-editor";
@@ -345,7 +413,10 @@ export function createBodyEditor(root, { onDefine } = {}) {
 		});
 		view = new EditorView(host, {
 			state,
-			nodeViews: { list_item: (node, v, getPos) => new ListItemView(node, v, getPos) },
+			nodeViews: {
+				list_item: (node, v, getPos) => new ListItemView(node, v, getPos, () => sortChecked),
+				image: (node) => new ImageView(node),
+			},
 			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {
 				if (!view) return;
@@ -409,6 +480,15 @@ export function createBodyEditor(root, { onDefine } = {}) {
 		view.focus();
 	}
 
-	return { mount, getMarkdown, getText, focus, destroy, insertImage, insertTaskList, appendMarkdown };
+	// Turns the "checked last" option on or off; on, it reorders the lists now.
+	function setSortChecked(on) {
+		sortChecked = on;
+		if (on && view) {
+			const tr = withSortedTasks(view.state.tr);
+			if (tr.docChanged) view.dispatch(tr);
+		}
+	}
+
+	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, insertImage, insertTaskList, appendMarkdown };
 }
 
