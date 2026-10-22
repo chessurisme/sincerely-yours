@@ -810,13 +810,34 @@ h2 {
 	fill: #fff;
 }
 
+/* Wikipedia, GitHub and coverless articles: the title alone, set low in a
+   roomy panel. Their pictures are inside the card, not on it. */
 .card__article-panel {
-	padding: var(--sp-md);
+	padding: var(--sp-xl) var(--sp-md) var(--sp-md);
 	background: var(--cream-light);
 }
-.card__article-title {
+/* A web article with a cover: the picture fills the card, and the title sits
+   on a frosted panel over its foot. */
+.card--cover .card__article-media {
+	aspect-ratio: 1 / 1;
+}
+.card--cover .card__body .card__article-image {
+	height: 100%;
+	aspect-ratio: auto;
+}
+.card--cover .card__article-panel {
+	position: absolute;
+	inset: auto 0 0;
+	padding: var(--sp-md);
+	border-radius: calc(var(--r-card) - 2px) calc(var(--r-card) - 2px) 0 0;
+	background: color-mix(in srgb, var(--cream-light) 72%, transparent);
+	-webkit-backdrop-filter: blur(16px) saturate(1.2);
+	backdrop-filter: blur(16px) saturate(1.2);
+}
+/* Specific enough to beat the cards' own rule for headings in a note. */
+.card--article .card__body .card__article-title {
 	margin: 0 0 var(--sp-xs);
-	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	font: 700 var(--fs-title2) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 	color: var(--black);
 	text-wrap: balance;
@@ -3119,6 +3140,27 @@ h2 {
 }
 .reader__desc:not([hidden]) + .reader__readtime {
 	margin-top: calc(-1 * var(--sp-xs));
+}
+/* A repository's stars, forks, language and licence; an article's author and date. */
+.reader__facts {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--sp-2xs) var(--sp-sm);
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
+	padding: 0;
+	list-style: none;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.reader__facts li + li::before {
+	content: "·";
+	margin-right: var(--sp-sm);
+}
+.reader[data-mode="edit"] .reader__facts {
+	display: none;
 }
 .reader[data-mode="edit"] .reader__readtime {
 	display: none;

@@ -2,29 +2,32 @@ import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // `vite` alone does not run Vercel functions, so in dev the Google sign-in
-// return (POST /api/google-token) would 404. Serve the same handler here,
-// with GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET from the gitignored .env.
-// The secret stays in this Node process; only VITE_* vars reach the browser.
-function googleTokenDevApi() {
+// return (POST /api/google-token) and article cards (POST /api/article)
+// would 404. Serve the same handlers here, with GOOGLE_CLIENT_ID /
+// GOOGLE_CLIENT_SECRET from the gitignored .env. The secret stays in this
+// Node process; only VITE_* vars reach the browser.
+function vercelDevApi() {
 	return {
-		name: "google-token-dev-api",
+		name: "vercel-dev-api",
 		apply: "serve",
 		configureServer(server) {
 			const env = loadEnv(server.config.mode, process.cwd(), "GOOGLE_");
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			server.middlewares.use("/api/google-token", async (req, res) => {
-				let raw = "";
-				for await (const chunk of req) raw += chunk;
-				req.body = raw;
-				// The small slice of Vercel's response helpers the handler uses.
-				res.status = (code) => ((res.statusCode = code), res);
-				res.json = (data) => {
-					res.setHeader("Content-Type", "application/json");
-					res.end(JSON.stringify(data));
-				};
-				const { default: handler } = await server.ssrLoadModule("/api/google-token.js");
-				await handler(req, res);
-			});
+			for (const name of ["google-token", "article"]) {
+				server.middlewares.use(`/api/${name}`, async (req, res) => {
+					let raw = "";
+					for await (const chunk of req) raw += chunk;
+					req.body = raw;
+					// The small slice of Vercel's response helpers the handlers use.
+					res.status = (code) => ((res.statusCode = code), res);
+					res.json = (data) => {
+						res.setHeader("Content-Type", "application/json");
+						res.end(JSON.stringify(data));
+					};
+					const { default: handler } = await server.ssrLoadModule(`/api/${name}.js`);
+					await handler(req, res);
+				});
+			}
 		},
 	};
 }
@@ -36,7 +39,7 @@ export default defineConfig({
 	// Hashed bundles go to dist/build/ so they never collide with public/assets/.
 	build: { target: "es2020", assetsDir: "build" },
 	plugins: [
-		googleTokenDevApi(),
+		vercelDevApi(),
 		VitePWA({
 			strategies: "injectManifest", // we keep our own service worker (src/sw.js)
 			srcDir: "src",

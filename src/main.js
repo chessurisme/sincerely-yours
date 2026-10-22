@@ -14,7 +14,7 @@ import * as bio from "./biometric.js";
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
-import { cardLink, youtubeLink, fetchCard } from "./article.js";
+import { cardLink, youtubeLink, fetchCard, linkSourceName } from "./article.js";
 import { fileToDataURL, downloadImage, imageBlob } from "./image-compress.js";
 import { zipFiles } from "./zip.js";
 import { singleWord, lookUp, definitionEl } from "./dictionary.js";
@@ -164,6 +164,11 @@ function isShort(n) {
 /** A fetched article (not a video): read-only, set like a book in the reader. */
 function isArticle(n) {
 	return !!(n && n.article && n.article.kind !== "youtube");
+}
+
+/** A web article whose card is its cover picture. */
+function hasCover(n) {
+	return !!(n && n.article && n.article.kind === "web" && n.article.image);
 }
 
 function articleCredit(n) {
@@ -472,14 +477,17 @@ function playBadge() {
 	return badge;
 }
 
-/** Lead image on top, then the title and where it's from. */
+/**
+ * The title and where it's from. A web article with a cover shows the cover
+ * filling the card, the title on a frosted panel over its foot; Wikipedia and
+ * GitHub cards are the title alone (their pictures are inside).
+ */
 function articleCardEl(n) {
 	const frag = document.createDocumentFragment();
-	if (n.article.image) {
+	if (hasCover(n)) {
 		const media = document.createElement("div");
 		media.className = "card__article-media";
 		media.append(imageEl({ src: n.article.image, alt: "" }, "card__article-image"));
-		if (n.article.kind === "youtube") media.append(playBadge());
 		frag.append(media);
 	}
 	const panel = document.createElement("div");
@@ -497,7 +505,7 @@ function articleCardEl(n) {
 
 function fillCard(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--attachments", "card--video", "card--short");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short");
 	// A video is its thumbnail, like a photo card; its title sits under it.
 	if (isVideo(n) && n.article.image) {
 		el.classList.add("card--image", "card--video");
@@ -511,6 +519,7 @@ function fillCard(el, n) {
 	}
 	if (n.article) {
 		el.classList.add("card--article");
+		el.classList.toggle("card--cover", hasCover(n));
 		el.querySelector(".card__body").replaceChildren(articleCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, from ${n.article.source}`);
 		return;
@@ -1153,6 +1162,7 @@ const readerEyebrowText = $("#reader-eyebrow-text");
 const readerSource = $("#reader-source");
 const readerDesc = $("#reader-desc");
 const readerLead = $("#reader-lead");
+const readerFacts = $("#reader-facts");
 const readerVideo = $("#reader-video");
 const readerVersions = $("#reader-versions");
 const readerOld = $("#reader-old");
@@ -1297,6 +1307,7 @@ function fillArticleParts(n) {
 	const a = n.article;
 	const video = !!(a && a.kind === "youtube");
 	readerSource.hidden = !a;
+	readerFacts.hidden = true;
 	readerDesc.hidden = !(a && a.description);
 	readerLead.hidden = !(a && a.image) || video;
 	readerVideo.hidden = !video;
@@ -1310,6 +1321,46 @@ function fillArticleParts(n) {
 	readerDesc.textContent = a.description || "";
 	if (a.image) readerLead.src = a.image;
 	else readerLead.removeAttribute("src");
+	readerFacts.replaceChildren(...articleFacts(a).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+	readerFacts.hidden = !readerFacts.children.length;
+}
+
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const plural = (count, word) => `${compact.format(count)} ${word}${count === 1 ? "" : "s"}`;
+
+/** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
+function articleFacts(a) {
+	if (a.kind === "github" && a.repo) {
+		const r = a.repo;
+		return [plural(r.stars, "star"), plural(r.forks, "fork"), r.language, a.license, r.archived ? "Archived" : ""].filter(Boolean);
+	}
+	if (a.kind === "web") {
+		return [a.byline, a.publication, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
+	}
+	return [];
+}
+
+/** The metadata rows a link card adds after its source. */
+function articleMetaRows(a) {
+	const rows = [];
+	if (a.kind === "youtube" && a.description) rows.push(["Channel", a.description]);
+	if (a.kind === "github" && a.repo) {
+		const r = a.repo;
+		rows.push(["Repository", r.fullName], ["Stars", r.stars.toLocaleString()], ["Forks", r.forks.toLocaleString()]);
+		if (r.watchers != null) rows.push(["Watchers", r.watchers.toLocaleString()]);
+		rows.push(["Open Issues", r.issues.toLocaleString()]);
+		if (r.language) rows.push(["Language", r.language]);
+		if (r.topics.length) rows.push(["Topics", r.topics.join(", ")]);
+		if (r.homepage) rows.push(["Website", sourceLinkEl({ url: r.homepage, source: r.homepage.replace(/^https?:\/\/(www\.)?|\/$/g, "") })]);
+		rows.push(["Branch", r.branch], ["Created", fullDate(r.createdAt)], ["Last Push", fullDate(r.pushedAt)]);
+	}
+	if (a.kind === "web") {
+		if (a.byline) rows.push(["Author", a.byline]);
+		if (a.publication) rows.push(["Publication", a.publication]);
+		if (a.publishedAt && !isNaN(new Date(a.publishedAt))) rows.push(["Published", fullDate(a.publishedAt)]);
+	}
+	if (a.license) rows.push(["License", a.license]);
+	return rows;
 }
 
 /**
@@ -1462,10 +1513,7 @@ function fillReader(n) {
 		["Reading Time", readingTime(words)],
 	];
 	if (n.article) {
-		rows.push(["Source", sourceLinkEl(n.article)]);
-		if (n.article.kind === "youtube" && n.article.description) rows.push(["Channel", n.article.description]);
-		if (n.article.license) rows.push(["License", n.article.license]);
-		rows.push(["Fetched", fullDate(n.article.fetchedAt)]);
+		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(n.article), ["Fetched", fullDate(n.article.fetchedAt)]);
 	}
 	rows.push(["ID", idChip(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
@@ -3663,8 +3711,8 @@ async function saveNote() {
 }
 
 // ---------------------------------------------------------------------------
-// Link cards: a note that is only a Wikipedia or YouTube link becomes a card
-// for what's behind it.
+// Link cards: a note that is only a link (Wikipedia, YouTube, GitHub or an
+// article anywhere else) becomes a card for what's behind it.
 // ---------------------------------------------------------------------------
 
 const articleInFlight = new Map(); // note id -> source name, while loading
@@ -3681,7 +3729,7 @@ async function resolveArticle(id) {
 	if (!n || n.article || n.linkChecked || articleInFlight.has(id) || !navigator.onLine) return;
 	const link = cardLink(n.body);
 	if (!link) return;
-	const sourceName = link.kind === "youtube" ? "YouTube" : "Wikipedia";
+	const sourceName = linkSourceName(link);
 	articleInFlight.set(id, sourceName);
 	markFetching(id, sourceName);
 	try {
@@ -3701,6 +3749,10 @@ async function resolveArticle(id) {
 				link: link.url,
 				...(a.lang ? { lang: a.lang } : {}),
 				...(a.videoId ? { videoId: a.videoId } : {}),
+				...(a.repo ? { repo: a.repo } : {}),
+				...(a.byline ? { byline: a.byline } : {}),
+				...(a.publication ? { publication: a.publication } : {}),
+				...(a.publishedAt ? { publishedAt: a.publishedAt } : {}),
 				title: a.title,
 				description: a.description,
 				image: a.image,
@@ -3732,7 +3784,7 @@ async function resolveArticle(id) {
 	}
 }
 
-/** Fetch every lone Wikipedia link still waiting (synced from elsewhere, or saved offline). */
+/** Fetch every lone link still waiting (synced from elsewhere, or saved offline). */
 async function resolvePendingArticles() {
 	for (const n of state.notes.filter((x) => !x.article && !x.linkChecked && cardLink(x.body))) {
 		await resolveArticle(n.id);

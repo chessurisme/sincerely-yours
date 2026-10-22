@@ -93,6 +93,19 @@ registerRoute(
   }),
 );
 
+// Pictures inside link cards (Wikipedia's, a README's, an article's) stay on
+// their own servers; keep the ones you've opened so the card reads offline.
+registerRoute(
+  ({ request, url }) => request.destination === 'image' && url.origin !== self.location.origin,
+  new CacheFirst({
+    cacheName: 'card-images',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [0, 200] }),
+      new ExpirationPlugin({ maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 180, purgeOnQuotaError: true }),
+    ],
+  }),
+);
+
 /* ---- reminders in the background (Chromium, installed PWA) ---------------- */
 
 // Settings come through db.js, the same IndexedDB wrapper the page uses, so
