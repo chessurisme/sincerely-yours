@@ -2,7 +2,7 @@
 // app. A note keeps light metadata in `note.attachments`
 // ([{ id, name, type, size, kind, w, h, peaks }]); the bytes live in the
 // IndexedDB `files` store under the same id (see db.js) and back up to Drive
-// as one file each (see syncFiles in main.js).
+// as one file each (see pushFiles and fetchFiles in main.js).
 //
 // Four card kinds, after the design mockups:
 //   image  ImageCard: the picture itself, rounded, no frame
@@ -281,12 +281,90 @@ function el(tag, cls, attrs = {}) {
 	return e;
 }
 
-/** Attach the stored file's URL once it's known; mark the card missing if it isn't here yet. */
+/** Attach the stored file's URL once it's known; mark the card missing if it
+ *  isn't here yet, and fill it in place if the file comes down later. */
 function withURL(card, meta, apply) {
 	urlFor(meta.id).then((url) => {
-		if (url) apply(url);
-		else card.classList.add("att--missing");
+		if (url) return apply(url);
+		card.classList.add("att--missing");
+		if (coming.has(meta.id)) markComing(card);
+		whenHere(meta.id, card, (later) => {
+			unmarkComing(card);
+			if (!later) return;
+			card.classList.remove("att--missing");
+			apply(later);
+		});
 	});
+}
+
+// ---- files on their way --------------------------------------------------------
+//
+// While a sync brings files down from Drive (see fetchFiles in main.js), their
+// cards show as skeletons with a rainbow ring and "Fetching…", and fill in
+// place the moment each file lands. A card that scrolls near the screen asks
+// for its file to come next.
+
+const coming = new Set(); // ids queued for download
+const waiters = new Map(); // id -> [{ node, fn }] waiting for that file
+let wantSoon = () => {};
+const nearScreen =
+	typeof IntersectionObserver === "function"
+		? new IntersectionObserver(
+				(entries) => {
+					for (const e of entries) {
+						if (!e.isIntersecting) continue;
+						nearScreen.unobserve(e.target);
+						wantSoon(e.target.dataset.att);
+					}
+				},
+				{ rootMargin: "600px 0px" },
+		  )
+		: null;
+
+/** `fn(id)` runs when a waiting card comes near the screen. */
+export function onWantSoon(fn) {
+	wantSoon = fn;
+}
+
+/** Run `fn(url)` once file `id` comes down (`fn(null)` if it gives up), for as long as `node` is on the page. */
+export function whenHere(id, node, fn) {
+	const list = (waiters.get(id) || []).filter((w) => w.node.isConnected);
+	list.push({ node, fn });
+	waiters.set(id, list);
+}
+
+function markComing(card) {
+	card.classList.add("att--coming");
+	if (!card.querySelector(".att__coming")) {
+		const word = el("span", "att__coming");
+		word.textContent = "Fetching…";
+		card.append(word);
+	}
+	if (nearScreen) nearScreen.observe(card);
+}
+
+function unmarkComing(card) {
+	card.classList.remove("att--coming");
+	const word = card.querySelector(".att__coming");
+	if (word) word.remove();
+	if (nearScreen) nearScreen.unobserve(card);
+}
+
+/** These files are on their way: cards already showing for them turn to skeletons. */
+export function expect(ids) {
+	for (const id of ids) coming.add(id);
+	document.querySelectorAll(".att--missing[data-att]").forEach((card) => {
+		if (coming.has(card.dataset.att)) markComing(card);
+	});
+}
+
+/** File `id` came down (`ok`) or gave up for now: fill or settle the cards waiting for it. */
+export async function landed(id, ok) {
+	coming.delete(id);
+	const list = waiters.get(id) || [];
+	waiters.delete(id);
+	const url = ok ? await urlFor(id) : null;
+	for (const { node, fn } of list) if (node.isConnected) fn(url);
 }
 
 function imageCard(meta) {
@@ -418,9 +496,7 @@ function fileCard(meta) {
 	card.append(badge, name);
 	card.setAttribute("aria-label", `Open ${meta.name}${meta.size ? ", " + fmtSize(meta.size) : ""}`);
 	card.dataset.download = meta.id;
-	urlFor(meta.id).then((url) => {
-		if (!url) card.classList.add("att--missing");
-	});
+	withURL(card, meta, () => {});
 	return card;
 }
 
