@@ -33,6 +33,14 @@ function vercelDevApi() {
 					await handler(req, res);
 				});
 			}
+			// What another app shares when the service worker isn't there to catch it
+			// (vercel.json rewrites /share-target the same way). It reads the
+			// multipart body itself, so it's passed on untouched.
+			server.middlewares.use("/share-target", async (req, res, next) => {
+				if (req.method !== "POST") return next();
+				const { default: handler } = await server.ssrLoadModule("/api/share-target.js");
+				await handler(req, res);
+			});
 		},
 	};
 }

@@ -1,6 +1,7 @@
 {
   "rewrites": [
-    { "source": "/privacy", "destination": "/privacy.html" }
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/share-target", "destination": "/api/share-target" }
   ],
   "headers": [
     { "source": "/sw.js", "headers": [ { "key": "Cache-Control", "value": "no-cache" } ] },

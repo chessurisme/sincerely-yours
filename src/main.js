@@ -6209,7 +6209,10 @@ function saveSharedNote() {
 }
 
 async function saveSharedOnce() {
-	if (new URLSearchParams(location.search).has("shared")) history.replaceState(null, "", location.pathname + location.hash);
+	const sharedParam = new URLSearchParams(location.search).get("shared");
+	if (sharedParam !== null) history.replaceState(null, "", location.pathname + location.hash);
+	// Too big for the server to pass on (only when the service worker wasn't there to take it).
+	if (sharedParam === "too-big") toast("That was too big to share in. Open the app once, then share it again", 4000);
 	const shared = await db.getSetting("sharedDraft", null).catch(() => null);
 	if (!shared) return;
 	try {
@@ -6260,9 +6263,75 @@ async function saveShared(shared) {
 		renderThread();
 		markDirty({ now: true });
 		resolveArticle(note.id);
-		toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
+		// A locked app says only that it's saved; the full screen waits for no one.
+		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
+		else showKept(note.id);
 	}
 }
+
+// "Good find!": what was shared is a card already. It closes by itself after
+// KEPT_MS (held down, it waits); "+ Add details" opens the card.
+const KEPT_MS = 4500;
+const kept = $("#kept");
+let keptNoteId = null;
+// The close runs on its own timer (the bar only shows it), paused while held.
+let keptTimer = 0;
+let keptLeft = 0;
+let keptFrom = 0;
+
+function runKeptTimer() {
+	clearTimeout(keptTimer);
+	keptFrom = Date.now();
+	keptTimer = setTimeout(closeKept, keptLeft);
+}
+
+function holdKept(on) {
+	if (kept.hidden) return;
+	kept.classList.toggle("is-held", on);
+	if (on) {
+		clearTimeout(keptTimer);
+		keptLeft = Math.max(0, keptLeft - (Date.now() - keptFrom));
+	} else runKeptTimer();
+}
+
+function showKept(id) {
+	keptNoteId = id;
+	keptLeft = KEPT_MS;
+	runKeptTimer();
+	kept.style.setProperty("--kept-time", `${KEPT_MS}ms`);
+	kept.classList.remove("is-closing", "is-held");
+	// Restart the drawing and the timer when one share follows another.
+	kept.hidden = true;
+	void kept.offsetWidth;
+	kept.hidden = false;
+	$("#kept-details").focus({ preventScroll: true });
+}
+
+function closeKept() {
+	clearTimeout(keptTimer);
+	if (kept.hidden || kept.classList.contains("is-closing")) return;
+	kept.classList.add("is-closing");
+	setTimeout(() => {
+		kept.hidden = true;
+		kept.classList.remove("is-closing", "is-held");
+	}, 400);
+}
+
+kept.addEventListener("pointerdown", () => holdKept(true));
+kept.addEventListener("pointerup", () => holdKept(false));
+kept.addEventListener("pointercancel", () => holdKept(false));
+kept.addEventListener("click", (e) => {
+	if (e.target.closest("#kept-details")) return;
+	closeKept();
+});
+kept.addEventListener("keydown", (e) => {
+	if (e.key === "Escape") closeKept();
+});
+$("#kept-details").addEventListener("click", () => {
+	const id = keptNoteId;
+	closeKept();
+	if (id) go(`note/${id}`);
+});
 
 // ---------------------------------------------------------------------------
 // Boot
