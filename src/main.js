@@ -4863,6 +4863,7 @@ function render() {
 	}
 	if (path === "data") renderData();
 	if (path === "usage") renderUsage();
+	if (path === "profile/logout") resetLogout();
 	if (path !== "home" && path !== "editor" && !readingId) {
 		const current = pages.find((el) => el.dataset.page === path);
 		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
@@ -4964,11 +4965,46 @@ $("#picture-save").addEventListener("click", async () => {
 	history.back();
 });
 
-$("#logout-yes").addEventListener("click", async () => {
+// Logging out cuts off whatever is still on its way to Drive: a shared link
+// whose card is loading, or a sync that a share's page load restarted. If the
+// app's storage is cleared next, that is gone for good. So log-out backs it
+// all up first, and only logs out without it when asked twice.
+const logoutYes = $("#logout-yes");
+let logoutAnyway = false;
+
+function resetLogout() {
+	logoutAnyway = false;
+	logoutYes.disabled = false;
+	logoutYes.textContent = "Yes, log out";
+}
+
+/** Waits for link cards still loading (up to 20s), then syncs. True once nothing is left to back up. */
+async function backUpBeforeLogout() {
+	const until = Date.now() + 20000;
+	while (articleInFlight.size && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+	clearTimeout(syncTimer);
+	await sync();
+	return !state.pendingBackup;
+}
+
+logoutYes.addEventListener("click", async () => {
+	if (!logoutAnyway && state.driveBackup && (state.pendingBackup || syncRun || articleInFlight.size)) {
+		logoutYes.disabled = true;
+		logoutYes.textContent = "Tucking your notes in…";
+		const saved = await backUpBeforeLogout();
+		logoutYes.disabled = false;
+		if (!saved) {
+			logoutAnyway = true;
+			logoutYes.textContent = "Log out anyway";
+			toast("Some notes haven't reached Google Drive yet. Log out now and they stay only on this device.", 5000);
+			return;
+		}
+	}
 	await signOutGoogle();
 	state.driveBackup = false;
 	await db.setSetting("driveBackup", false);
 	await setGoogleLinked(false);
+	resetLogout();
 	go("home");
 	toast("Logged out. Your notes are still on this device.");
 });

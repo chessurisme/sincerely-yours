@@ -65,3 +65,10 @@ What happens now (in `src/main.js` and `src/drive.js`):
   "Tallying…" and "Measuring…" in place of the totals. If the numbers can't be
   fetched, the card hides (Drive) or says to try again (Firecrawl), so it
   never spins forever.
+- Log-out no longer loses shared links. Each share reloads the app, which
+  cancels the backup that was running, so a few links shared in a row could
+  still be waiting when "Yes, log out" was tapped. Log-out signed out at once,
+  so after clearing the app's storage those links were gone. Now log-out first
+  waits for link cards still loading and backs everything up ("Tucking your
+  notes in…"). If Drive can't be reached, it says so and the button becomes
+  "Log out anyway".
