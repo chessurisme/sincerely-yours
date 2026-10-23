@@ -5,7 +5,7 @@ import { composer } from "../models/composer-session.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
-import { pullRemote } from "../services/drive-sync.js";
+import { pullRemote, seenRemote } from "../services/drive-sync.js";
 import { finishGoogleSignIn, isSignedIn, startGoogleSignIn } from "../services/google/auth.js";
 import * as drive from "../services/google/drive.js";
 import { setAvatar } from "../views/avatar.js";
@@ -18,6 +18,7 @@ import { renderThread } from "../views/thread/thread.js";
 import { saveNote } from "./composer/composer.js";
 import { go } from "./router.js";
 import { renderData } from "./settings/data.js";
+import { sync } from "./sync.js";
 
 export async function setAvatarSource(src) {
 	state.avatar = src || "";
@@ -107,7 +108,7 @@ async function connectDrive() {
 		} catch (_) {
 			/* profile is optional */
 		}
-		const remote = await pullRemote();
+		const remote = await pullRemote({ always: true });
 		if (remote) {
 			const { changed } = await mergeRemote(remote);
 			if (!state.name && remote.name) {
@@ -122,10 +123,12 @@ async function connectDrive() {
 		}
 		state.driveBackup = true;
 		await db.setSetting("driveBackup", true);
-		await drive.uploadBackup(payload());
+		await seenRemote((await drive.uploadBackup(payload()))?.modifiedTime);
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
 		toast("Backed up to Google Drive");
+		// Pictures and other files come down now, not on the next save.
+		sync();
 		return true;
 	} catch (e) {
 		state.driveBackup = false;

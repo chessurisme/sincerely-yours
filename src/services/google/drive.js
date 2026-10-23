@@ -3,18 +3,18 @@
 import { BACKUP_FILE_NAME } from "../../config/constants.js";
 import { dropAccessToken, getAccessToken } from "./auth.js";
 
-async function send(path, { method, headers, body }) {
+async function send(path, { method, headers, body, signal }) {
   const token = await getAccessToken();
-  return fetch(path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body });
+  return fetch(path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body, signal });
 }
 
 // One Google API request. If Google rejects the token (401), renew it once
 // and retry. Throws Error('needs_sign_in') when the user must sign in again.
-async function api(path, { method = 'GET', body, headers = {}, raw = false } = {}) {
-  let res = await send(path, { method, headers, body });
+async function api(path, { method = 'GET', body, headers = {}, raw = false, signal } = {}) {
+  let res = await send(path, { method, headers, body, signal });
   if (res.status === 401) {
     dropAccessToken();
-    res = await send(path, { method, headers, body });
+    res = await send(path, { method, headers, body, signal });
   }
   if (res.status === 401) { const err = new Error('unauthorized'); err.code = 401; throw err; }
   if (!res.ok) { const txt = await res.text().catch(() => ''); throw new Error(`Google returned ${res.status}. ${txt.slice(0, 120)}`); }
@@ -57,24 +57,51 @@ export async function findBackup() {
   return (await listBackups())[0] || null;
 }
 
+/* The notes backup is gzipped when the browser can (text shrinks to about a
+   quarter), so a device coming back has far less to download. Reading
+   checks the first two bytes, so plain JSON from before still loads. */
+
+async function gzip(text) {
+  if (typeof CompressionStream === 'undefined') return null;
+  return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+}
+
+async function readBackup(res) {
+  const buf = await res.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  return new TextDecoder().decode(buf);
+}
+
+/** Resolves to { id, modifiedTime } of the backup as it now is on Drive. */
 export async function uploadBackup(payload) {
   const json = JSON.stringify(payload);
+  const packed = await gzip(json);
+  const type = packed ? 'application/gzip' : 'application/json';
+  const content = packed || json;
   const existing = (await listBackups())[0];
   if (existing) {
     return api(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json,
+      method: 'PATCH', headers: { 'Content-Type': type }, body: content,
     });
   }
   const boundary = 'sy-' + Date.now();
-  const meta = JSON.stringify({ name: BACKUP_FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' });
-  const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${boundary}--`;
+  const meta = JSON.stringify({ name: BACKUP_FILE_NAME, parents: ['appDataFolder'], mimeType: type });
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,
+    content,
+    `\r\n--${boundary}--`,
+  ]);
   return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
     method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
   });
 }
 
-export function downloadBackup(fileId) {
-  return api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+/** The backup's text (JSON), unpacked if it was gzipped. */
+export async function downloadBackup(fileId) {
+  return readBackup(await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true }));
 }
 
 export async function deleteBackups() {
@@ -117,9 +144,23 @@ export async function uploadAttachmentFile(id, blob, type) {
   if (!res.ok) throw new Error(`Google returned ${res.status} for an attachment`);
 }
 
+/** One file's bytes. Each try gets two minutes; a try that fails or stalls is
+ *  tried again (after 1s, then 3s), so one stuck file never holds up the rest. */
 export async function downloadAttachmentFile(fileId) {
-  const res = await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true });
-  return res.blob();
+  for (let attempt = 0; ; attempt++) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 120000);
+    try {
+      const res = await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true, signal: stop.signal });
+      return await res.blob();
+    } catch (e) {
+      // Sign-in trouble or a file Google says is gone (4xx but 429) won't fix itself.
+      if (e.message === 'needs_sign_in' || e.code === 401 || /returned 4(?!29)\d\d/.test(e.message) || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, attempt ? 3000 : 1000));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 }
 
 export function deleteAttachmentFile(fileId) {

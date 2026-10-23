@@ -5,7 +5,7 @@ import { isSignedIn } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { accountUsage, deviceUsage } from "../../services/link-cards/firecrawl.js";
 import { $ } from "../../views/dom.js";
-import { driveUsage, paintDriveUsage, paintFirecrawlUsage } from "../../views/settings/usage.js";
+import { driveUsage, paintDriveUsage, paintFirecrawlUsage, usageLoading } from "../../views/settings/usage.js";
 import { parseHash } from "../router.js";
 import { showSignInNeeded } from "../sync.js";
 
@@ -14,7 +14,9 @@ let usage = null;
 
 export async function renderDriveUsage() {
 	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
-	driveUsage.hidden = !show || !usage;
+	const waiting = show && !usage && navigator.onLine;
+	driveUsage.hidden = !show || (!usage && !waiting);
+	usageLoading(driveUsage, waiting && "Measuring…");
 	$("#drive-usage-off").hidden = show;
 	if (!show || parseHash().path !== "usage") return;
 	if (usage) paintDriveUsage(usage);
@@ -26,11 +28,16 @@ export async function renderDriveUsage() {
 		paintDriveUsage(usage);
 	} catch (e) {
 		usageAt = 0;
+		if (!usage) {
+			driveUsage.hidden = true;
+			usageLoading(driveUsage, false);
+		}
 		if (isNeedsSignIn(e)) showSignInNeeded();
 	}
 }
 let fcAccount = null;
 let fcAt = 0;
+let fcFailed = false; // the last ask for credits got no answer
 
 export function renderUsage() {
 	renderDriveUsage();
@@ -39,15 +46,17 @@ export function renderUsage() {
 
 async function renderFirecrawlUsage() {
 	if (parseHash().path !== "usage") return;
-	paintFirecrawlUsage(await deviceUsage(), fcAccount);
+	paintFirecrawlUsage(await deviceUsage(), fcAccount, fcFailed);
 	if (Date.now() - fcAt < 30000 || !navigator.onLine) return;
 	fcAt = Date.now();
+	fcFailed = false;
 	try {
 		fcAccount = await accountUsage();
 	} catch (_) {
 		fcAt = 0;
+		fcFailed = true;
 	}
-	paintFirecrawlUsage(await deviceUsage(), fcAccount);
+	paintFirecrawlUsage(await deviceUsage(), fcAccount, fcFailed);
 }
 
 export function initSettingsUsage() {

@@ -96,3 +96,123 @@
 	background: var(--orange);
 	opacity: 0.6;
 }
+
+/* Skeleton while a card waits on its first numbers: a rainbow ring runs round
+   the edge, the bar and legend shimmer, and one word stands in for the total.
+   File cards still coming down from Drive (.att--coming) wear the same ring. */
+@property --usage-spin {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
+}
+.usage--loading {
+	position: relative;
+}
+.usage--loading::before,
+.att--coming::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 2px;
+	border-radius: inherit;
+	background: conic-gradient(
+		from var(--usage-spin),
+		var(--orange),
+		#f5b700,
+		#2fa86b,
+		#2f7be5,
+		#8b5cf6,
+		#e2487d,
+		var(--orange)
+	);
+	/* Only the 2px ring shows; the middle is cut out. */
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+	animation: usageSpin 2.4s linear infinite;
+}
+@keyframes usageSpin {
+	to {
+		--usage-spin: 360deg;
+	}
+}
+.usage--loading .usage__total {
+	font-style: italic;
+	animation: usageBreathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes usageBreathe {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.4;
+	}
+}
+.usage--loading .usage__fill,
+.usage--loading .usage__item {
+	display: none;
+}
+.usage--loading .usage__bar,
+.usage--loading .usage__legend::before,
+.usage--loading .usage__legend::after {
+	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
+	animation: usageShimmer 1.4s linear infinite;
+}
+.usage--loading .usage__legend::before,
+.usage--loading .usage__legend::after {
+	content: "";
+	width: 96px;
+	height: 10px;
+	margin: 2px 0;
+	border-radius: var(--r-pill);
+}
+.usage--loading .usage__legend::after {
+	width: 64px;
+}
+@keyframes usageShimmer {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+/* A file on its way: the card keeps its size, shimmers, and says so. */
+.att--coming {
+	min-height: 64px;
+	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
+	animation: usageShimmer 1.4s linear infinite;
+}
+.att--missing.att--coming {
+	opacity: 1;
+}
+.att--coming .att__img,
+.att--coming .att__video {
+	visibility: hidden;
+}
+.att__coming {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	font-style: italic;
+	pointer-events: none;
+	animation: usageBreathe 1.4s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+	.att--coming,
+	.att__coming,
+	.att--coming::before,
+	.usage--loading::before,
+	.usage--loading .usage__total,
+	.usage--loading .usage__bar,
+	.usage--loading .usage__legend::before,
+	.usage--loading .usage__legend::after {
+		animation: none;
+	}
+}

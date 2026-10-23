@@ -31,6 +31,7 @@ async function loadState() {
 	state.driveBackup = await db.getSetting("driveBackup", false);
 	state.pendingBackup = await db.getSetting("pendingBackup", false);
 	state.googleLinked = await db.getSetting("googleLinked", false);
+	state.remoteSeen = await db.getSetting("remoteSeen", "");
 	state.avatar = await db.getSetting("avatar", "");
 	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
 	state.theme = await db.getSetting("theme", "system");

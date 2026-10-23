@@ -6,10 +6,12 @@
 // The document model and the markdown it reads and writes live in
 // models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
 // menu and table controls live in menus.js.
+import "prosemirror-view/style/prosemirror.css";
+import "prosemirror-gapcursor/style/gapcursor.css";
+import "prosemirror-tables/style/tables.css";
 import { baseKeymap, chainCommands, exitCode, setBlockType, toggleMark } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
-import "prosemirror-gapcursor/style/gapcursor.css";
 import { history, redo, undo } from "prosemirror-history";
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
@@ -17,10 +19,8 @@ import { Fragment } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
-import "prosemirror-tables/style/tables.css";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import "prosemirror-view/style/prosemirror.css";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";

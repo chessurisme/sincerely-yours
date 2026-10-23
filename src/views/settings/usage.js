@@ -11,12 +11,21 @@ import { $ } from "../dom.js";
 
 export const driveUsage = $("#drive-usage");
 
+/** A usage card still waiting on its first numbers shows as a skeleton with a
+ *  rainbow ring and `word` in place of the total; false shows it as normal. */
+export function usageLoading(card, word) {
+	card.classList.toggle("usage--loading", !!word);
+	card.setAttribute("aria-busy", String(!!word));
+	if (word) card.querySelector(".usage__total").textContent = word;
+}
+
 const bytes = (n) => att.sizeLabel(n) || "0 B";
 
 export function paintDriveUsage(usage) {
 	const { limit, usage: used, app } = usage;
 	const total = used == null ? app : Math.max(used, app);
 	driveUsage.hidden = false;
+	usageLoading(driveUsage, false);
 	const pct = (v) => (limit ? Math.min(100, (v / limit) * 100) : 0);
 	// Unlimited (some Workspace accounts): no bar to fill, just the figures.
 	$("#drive-usage-bar").hidden = !limit;
@@ -38,12 +47,18 @@ export function paintDriveUsage(usage) {
 
 const fcUsage = $("#firecrawl-usage");
 
-export function paintFirecrawlUsage(device, account) {
+export function paintFirecrawlUsage(device, account, failed) {
 	const note = $("#firecrawl-usage-note");
 	const a = account;
-	fcUsage.hidden = !a;
+	const waiting = !a && navigator.onLine && !failed;
+	fcUsage.hidden = !a && !waiting;
+	usageLoading(fcUsage, waiting && "Tallying…");
 	if (!a) {
-		note.textContent = navigator.onLine ? "Checking Firecrawl…" : "Firecrawl credits show here when you're online.";
+		note.textContent = waiting
+			? ""
+			: navigator.onLine
+			? "Firecrawl didn't answer just now. Open this page again to try once more."
+			: "Firecrawl credits show here when you're online.";
 		return;
 	}
 	// Bonus credits can leave more than the plan's own; the bar is out of whichever is bigger.

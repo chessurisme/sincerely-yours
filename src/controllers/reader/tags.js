@@ -5,12 +5,10 @@ import { state } from "../../models/state.js";
 import { allTags, cleanTag, normalizeTags } from "../../models/tags.js";
 import { fullDate } from "../../utils/format.js";
 import { $ } from "../../views/dom.js";
-import { searchInput } from "../../views/elements.js";
 import { readerMeta, readerTags } from "../../views/reader/elements.js";
 import { fillTags } from "../../views/reader/tags.js";
-import { syncSearchState } from "../../views/thread/search.js";
-import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
+import { searchHistory, showSearch } from "../search.js";
 import { markDirty } from "../sync.js";
 import { closeReader } from "./reader.js";
 
@@ -35,12 +33,10 @@ async function setTags(id, fn) {
 /** Every note with this tag: back to the notes, with "#tag" in the search box. */
 function searchTag(tag) {
 	const q = `#${tag.replace(/\s+/g, "-")}`;
-	searchInput.value = q;
-	state.query = q;
-	syncSearchState();
 	closeReader();
 	go("home");
-	renderThread();
+	searchHistory(q);
+	showSearch(q);
 }
 
 /** The add-tag field, in place of its button, with the tags already in use to pick from. */

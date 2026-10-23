@@ -8,8 +8,9 @@ function slideImage(slide, cls) {
 	img.alt = slide.caption || "";
 	img.draggable = false;
 	att.urlFor(slide.fileId).then((url) => {
-		if (url) img.src = url;
-		else if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
+		if (url) return (img.src = url);
+		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
+		att.whenHere(slide.fileId, img, (later) => later && (img.src = later));
 	});
 	return img;
 }

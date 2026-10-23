@@ -15,4 +15,10 @@ export function renderProfile() {
 export const pictureFrameImg = $("#picture-frame-img");
 export const pictureFrameLetter = $("#picture-frame-letter");
 
+// Logging out cuts off whatever is still on its way to Drive: a shared link
+// whose card is loading, or a sync that a share's page load restarted. If the
+// app's storage is cleared next, that is gone for good. So log-out backs it
+// all up first, and only logs out without it when asked twice.
+export const logoutYes = $("#logout-yes");
+
 export const profileLogin = $("#profile-login");

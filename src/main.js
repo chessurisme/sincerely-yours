@@ -10,11 +10,13 @@
 //   config/       fixed values
 // Each controller (and a few views) wires its events in an init function;
 // they run here in a fixed order, then the app boots.
+import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
 import { boot, initApp } from "./controllers/app.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
 import { initComposer } from "./controllers/composer/composer.js";
 import { initDownloads } from "./controllers/downloads.js";
+import { initFileRestore } from "./controllers/file-restore.js";
 import { initFileViewer } from "./controllers/file-viewer.js";
 import { initImageViewer } from "./controllers/image-viewer.js";
 import { initKept } from "./controllers/kept.js";
@@ -37,6 +39,7 @@ import { initReaderTags } from "./controllers/reader/tags.js";
 import { initReaderToc } from "./controllers/reader/toc.js";
 import { initReaderVersions } from "./controllers/reader/versions.js";
 import { initRouter } from "./controllers/router.js";
+import { initSearchSuggestions } from "./controllers/search-suggestions.js";
 import { initSearch } from "./controllers/search.js";
 import { initSettingsData } from "./controllers/settings/data.js";
 import { initSettingsDisplay } from "./controllers/settings/display.js";
@@ -47,7 +50,6 @@ import { initSettingsUsage } from "./controllers/settings/usage.js";
 import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
-import "./styles/index.css";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 
 initApp();
@@ -59,7 +61,7 @@ initLiftMenu();
 initReader();
 initReaderChecklist();
 initReaderTags();
-initSearch();
+initSearchSuggestions();
 initReaderEditMode();
 initReaderVersions();
 initReaderNotesPane();
@@ -83,8 +85,10 @@ initSettingsUsage();
 initSettingsData();
 initSettingsImportExport();
 initSettingsDisplay();
+initFileRestore();
 initSync();
 initPullToSync();
+initSearch();
 initLock();
 initKept();
 

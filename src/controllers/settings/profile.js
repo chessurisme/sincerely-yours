@@ -1,16 +1,18 @@
 // Settings > Profile: name, picture, log out and delete account.
 import { db } from "../../models/db.js";
+import { articleInFlight } from "../../models/link-fetches.js";
 import { state } from "../../models/state.js";
+import { seenRemote } from "../../services/drive-sync.js";
 import { isSignedIn, signOutGoogle } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { setAvatar } from "../../views/avatar.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { pictureFrameImg, pictureFrameLetter } from "../../views/settings/profile.js";
+import { logoutYes, pictureFrameImg, pictureFrameLetter } from "../../views/settings/profile.js";
 import { setAvatarSource, setGoogleLinked } from "../account.js";
 import { go } from "../router.js";
-import { markDirty } from "../sync.js";
+import { markDirty, sync, syncRun, syncTimer } from "../sync.js";
 import { exportData } from "./import-export.js";
 
 let pendingAvatar = null; // null = no pending change; "" = pending removal; dataURL = pending new image
@@ -32,6 +34,22 @@ async function handlePictureFile(e) {
 	if (!file) return;
 	pendingAvatar = await fileToDataURL(file);
 	showPicturePreview(pendingAvatar);
+}
+let logoutAnyway = false;
+
+export function resetLogout() {
+	logoutAnyway = false;
+	logoutYes.disabled = false;
+	logoutYes.textContent = "Yes, log out";
+}
+
+/** Waits for link cards still loading (up to 20s), then syncs. True once nothing is left to back up. */
+async function backUpBeforeLogout() {
+	const until = Date.now() + 20000;
+	while (articleInFlight.size && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+	clearTimeout(syncTimer);
+	await sync();
+	return !state.pendingBackup;
 }
 
 export function initSettingsProfile() {
@@ -61,11 +79,25 @@ export function initSettingsProfile() {
 		history.back();
 	});
 
-	$("#logout-yes").addEventListener("click", async () => {
+	logoutYes.addEventListener("click", async () => {
+		if (!logoutAnyway && state.driveBackup && (state.pendingBackup || syncRun || articleInFlight.size)) {
+			logoutYes.disabled = true;
+			logoutYes.textContent = "Tucking your notes in…";
+			const saved = await backUpBeforeLogout();
+			logoutYes.disabled = false;
+			if (!saved) {
+				logoutAnyway = true;
+				logoutYes.textContent = "Log out anyway";
+				toast("Some notes haven't reached Google Drive yet. Log out now and they stay only on this device.", 5000);
+				return;
+			}
+		}
 		await signOutGoogle();
 		state.driveBackup = false;
 		await db.setSetting("driveBackup", false);
+		await seenRemote("");
 		await setGoogleLinked(false);
+		resetLogout();
 		go("home");
 		toast("Logged out. Your notes are still on this device.");
 	});

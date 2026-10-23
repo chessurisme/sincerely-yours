@@ -7,16 +7,17 @@ import { payload } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
-import { isNeedsSignIn, pullRemote, syncFiles } from "../services/drive-sync.js";
+import { isNeedsSignIn, pullRemote, pushFiles, seenRemote } from "../services/drive-sync.js";
 import { isSignedIn } from "../services/google/auth.js";
 import * as drive from "../services/google/drive.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
+import { fetchFiles } from "./file-restore.js";
 import { renderData } from "./settings/data.js";
 
-let syncTimer = 0;
+export let syncTimer = 0;
 let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
-let syncRun = null;
+export let syncRun = null;
 let syncAgain = false;
 
 /** Queue local changes for Drive. Saves, deletes, date changes and
@@ -62,25 +63,31 @@ async function syncOnce() {
 		// throws "needs_sign_in" and local changes stay queued until sign-in.
 		const remote = await pullRemote();
 		let remoteStale = true;
-		if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
+		if (remote === "same") remoteStale = false;
+		else if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
+		// Notes first: show what came in before any file moves.
+		if (changed) renderThread({ keepScroll: true });
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
-		let fetched = 0;
+		let missing = [];
 		try {
-			fetched = await syncFiles();
+			missing = await pushFiles();
 		} catch (e) {
 			if (isNeedsSignIn(e)) throw e;
 			/* the notes still sync; files are tried again next time */
 		}
-		if (changed || fetched) renderThread({ keepScroll: true });
 		if (remoteStale || state.pendingBackup) {
 			const gen = dirtyGen;
-			await drive.uploadBackup(payload());
+			const saved = await drive.uploadBackup(payload());
+			await seenRemote(saved && saved.modifiedTime);
 			if (gen === dirtyGen) {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
 			}
-		}
+		} else if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		// Files this device lacks come down in the background; the next sync
+		// (a save, say) doesn't wait for them.
+		fetchFiles(missing);
 		renderData();
 		return { ok: true, changed };
 	} catch (e) {
