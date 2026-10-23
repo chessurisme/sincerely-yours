@@ -2436,12 +2436,10 @@ async function setTags(id, fn) {
 /** Every note with this tag: back to the notes, with "#tag" in the search box. */
 function searchTag(tag) {
 	const q = `#${tag.replace(/\s+/g, "-")}`;
-	searchInput.value = q;
-	state.query = q;
-	syncSearchState();
 	closeReader();
 	go("home");
-	renderThread();
+	searchHistory(q);
+	showSearch(q);
 }
 
 // Typing "#" in the search box suggests tags and card types.
@@ -6239,6 +6237,7 @@ searchInput.addEventListener("input", () => {
 	clearTimeout(searchTimer);
 	searchTimer = setTimeout(() => {
 		state.query = searchInput.value;
+		searchHistory(state.query);
 		renderThread();
 	}, 120);
 });
@@ -6248,9 +6247,52 @@ searchInput.addEventListener("keydown", (e) => {
 searchClear.addEventListener("click", () => {
 	searchInput.value = "";
 	state.query = "";
+	searchHistory("");
 	syncSearchState();
 	renderThread();
 	searchInput.blur();
+});
+
+// A search is a step in the browser's history, so Back clears it the way it
+// leaves a page. The first query adds the step; typing more updates it in
+// place, so one Back always returns to the notes as they were. Emptying the
+// box (or ×) takes the step back out.
+let searchLeaving = false; // our own history.back() is on its way
+let searchHref = location.href; // to tell a step within home from a page change
+window.addEventListener("hashchange", () => (searchHref = location.href));
+
+function searchHistory(q) {
+	if (searchLeaving) return; // popstate picks this query up once the back lands
+	const inSearch = !!(history.state && history.state.search);
+	if (q.trim() && !inSearch) history.pushState({ search: q }, "");
+	else if (q.trim()) history.replaceState({ ...history.state, search: q }, "");
+	else if (inSearch) {
+		searchLeaving = true;
+		history.back();
+	}
+}
+
+function showSearch(q) {
+	clearTimeout(searchTimer);
+	searchInput.value = q;
+	state.query = q;
+	syncSearchState();
+	renderThread();
+}
+
+window.addEventListener("popstate", () => {
+	const samePage = location.href === searchHref;
+	searchHref = location.href;
+	if (searchLeaving) {
+		searchLeaving = false;
+		// Typed again while the step was going: give the new query its own.
+		if (state.query.trim()) searchHistory(state.query);
+		return;
+	}
+	if (parseHash().path !== "home") return; // the search waits under the open page
+	const q = (history.state && history.state.search) || "";
+	// Coming home from another page keeps the search, unless this step has its own.
+	if (q !== state.query && (samePage || q)) showSearch(q);
 });
 
 // ---------------------------------------------------------------------------
