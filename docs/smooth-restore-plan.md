@@ -6,7 +6,7 @@ When someone signs in on a new phone or a cleared browser, the app has to
 bring back everything from Google Drive. Today that is slow when the backup is
 big, and the screen gives little sign that work is going on.
 
-What happens now (in `src/main.js` and `src/drive.js`):
+What used to happen (in `src/main.js` and `src/drive.js`):
 
 1. **One big notes file.** `connectDrive()` → `pullRemote()` downloads the whole
    backup JSON (every note) in one go. Nothing shows until all of it is in.
@@ -18,47 +18,57 @@ What happens now (in `src/main.js` and `src/drive.js`):
 4. **Every sync pulls the full notes file**, even when nothing on Drive changed.
 5. **No progress.** No count, no "almost done", no hint that it is still working.
 
-## The plan
+## What was built
 
-### Step 1: Quick wins (small changes, big feel)
+### Step 1: Quick wins — done
 
-- **Notes first, files later.** Redraw the thread right after the notes are
-  merged, before any file download starts. People can read and write at once.
-- **Download 4 files at a time**, not 1. Start with the newest notes, since
-  those are what people see first.
-- **Fill in each card as its file lands.** Swap just that card's picture in
-  place instead of redrawing the whole thread at the end.
-- **Skeleton cards for files on the way.** Reuse the new rainbow ring from the
-  Usage page (`.usage--loading`) on attachment cards, with a word like
-  "Fetching…", in place of today's faded look.
-- **Show progress.** A small toast: "Bringing back 24 of 180 files…", which
-  ends with "All your notes are home."
+- **Notes first, files later.** The thread redraws as soon as the notes are
+  merged (`syncOnce`), before any file moves. Signing in now also starts a
+  sync right away, so files come down without waiting for the next save.
+- **4 files at a time**, newest notes first (`fetchFiles` in `main.js`).
+- **Each card fills in place** as its file lands (`att.landed`,
+  `att.whenHere`), carousel slides too. No redraw of the whole thread.
+- **Skeleton cards for files on the way:** the same rainbow ring as the Usage
+  page, a shimmer, and "Fetching…" (`.att--coming`).
+- **Progress:** "Bringing back 8 of 24 files…", ending with "All your notes
+  are home." Only shown for 5 files or more.
 
-### Step 2: Do less work
+### Step 2: Do less work — done
 
-- **Skip the notes file when Drive hasn't changed.** `listBackups()` already
-  gets `modifiedTime`. Save it after each sync; if it is the same next time,
-  don't download the notes file again.
-- **Load files when they are needed.** Download a file when its card scrolls
-  near the screen (IntersectionObserver). Fill in the rest quietly when the
-  app is idle.
-- **Squeeze the notes file.** Gzip the backup with `CompressionStream` before
-  upload. Text shrinks a lot (often to a quarter). Add a version flag so older
-  copies of the app still read old backups.
+- **Skip the notes file when Drive hasn't changed.** Each device remembers
+  the `modifiedTime` of the Drive copy it last merged or uploaded
+  (`remoteSeen`). Same time next sync → no download. Signing in always
+  downloads it.
+- **Files on screen first.** A waiting card that scrolls near the screen jumps
+  to the front of the line (IntersectionObserver). The rest keep coming in the
+  background. Files download outside the sync lock, so a new save backs up
+  right away instead of waiting behind 200 photos.
+- **Smaller notes file.** The backup is gzipped (`CompressionStream`). Reading
+  checks the first two bytes, so old plain backups still load. Note: a device
+  still running an older version of the app can't read the gzipped backup
+  until it updates (the app updates itself the next time it's opened). Its
+  sync just waits; nothing is lost or overwritten.
 
-### Step 3: Make it strong
+### Step 3: Make it strong — done, except splitting
 
-- **Time limits and retries.** Give each download a time limit
-  (AbortController) and try again a couple of times with a growing wait, so one
-  stuck file never blocks the rest.
-- **Pick up where it stopped.** Each finished file is already saved on its own
-  (`db.putFile`). Keep that, and keep a "restore in progress" flag, so closing
-  the app midway just continues next time.
-- **Split the notes file** (later, only if backups keep growing): one file per
-  month, newest month first. A fresh device then shows recent notes in
-  seconds.
+- **Time limits and retries.** Each file download gets two minutes and two
+  more tries (after 1s, then 3s). Sign-in problems and files Google says are
+  gone aren't retried.
+- **Pick up where it stopped.** Each file is saved the moment it lands. If the
+  app closes midway, the next sync asks only for what's still missing. No
+  extra flag was needed.
+- **Split the notes file:** not done. With gzip and "skip when unchanged", the
+  notes file is small and rarely downloaded. Worth doing only if backups grow
+  very large.
 
-## Already done
+## Measured (test with a fake, slow Drive: 12 notes, 24 pictures, ~1s each)
+
+- Before: notes and pictures appeared together after every picture was down,
+  one at a time (about 25 seconds).
+- After: notes appear in about 1.5 seconds; all 24 pictures are in by about
+  8 seconds, never more than 4 at once.
+
+## Also done
 
 - Usage page skeletons: the Firecrawl and Google Drive cards now show a gray
   skeleton with a spinning rainbow border while their numbers load, with

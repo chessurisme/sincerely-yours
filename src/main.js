@@ -96,6 +96,7 @@ async function loadState() {
 	state.driveBackup = await db.getSetting("driveBackup", false);
 	state.pendingBackup = await db.getSetting("pendingBackup", false);
 	state.googleLinked = await db.getSetting("googleLinked", false);
+	state.remoteSeen = await db.getSetting("remoteSeen", "");
 	state.avatar = await db.getSetting("avatar", "");
 	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
 	state.theme = await db.getSetting("theme", "system");
@@ -770,8 +771,9 @@ function slideImage(slide, cls) {
 	img.alt = slide.caption || "";
 	img.draggable = false;
 	att.urlFor(slide.fileId).then((url) => {
-		if (url) img.src = url;
-		else if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
+		if (url) return (img.src = url);
+		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
+		att.whenHere(slide.fileId, img, (later) => later && (img.src = later));
 	});
 	return img;
 }
@@ -5001,6 +5003,7 @@ logoutYes.addEventListener("click", async () => {
 	await signOutGoogle();
 	state.driveBackup = false;
 	await db.setSetting("driveBackup", false);
+	await seenRemote("");
 	await setGoogleLinked(false);
 	resetLogout();
 	go("home");
@@ -5668,7 +5671,7 @@ async function connectDrive() {
 		} catch (_) {
 			/* profile is optional */
 		}
-		const remote = await pullRemote();
+		const remote = await pullRemote({ always: true });
 		if (remote) {
 			const { changed } = await mergeRemote(remote);
 			if (!state.name && remote.name) {
@@ -5683,10 +5686,12 @@ async function connectDrive() {
 		}
 		state.driveBackup = true;
 		await db.setSetting("driveBackup", true);
-		await drive.uploadBackup(payload());
+		await seenRemote((await drive.uploadBackup(payload()))?.modifiedTime);
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
 		toast("Backed up to Google Drive");
+		// Pictures and other files come down now, not on the next save.
+		sync();
 		return true;
 	} catch (e) {
 		state.driveBackup = false;
@@ -6007,43 +6012,132 @@ async function markDirty({ now = false } = {}) {
 	syncTimer = setTimeout(sync, now ? 0 : 1200);
 }
 
-/** Download and parse the Drive copy, or null if there is none yet. */
-async function pullRemote() {
+/** Download and parse the Drive copy: null if there is none yet, "same" if it
+ *  hasn't changed since this device last saw it (nothing to download).
+ *  `always` downloads it anyway (signing in). */
+async function pullRemote({ always = false } = {}) {
 	const existing = await drive.findBackup();
 	if (!existing) return null;
-	return parseBackup(await drive.downloadBackup(existing.id));
+	if (!always && existing.modifiedTime && existing.modifiedTime === state.remoteSeen) return "same";
+	const remote = parseBackup(await drive.downloadBackup(existing.id));
+	if (remote) remote.modifiedTime = existing.modifiedTime;
+	return remote;
+}
+
+/** Drive's copy as of `modifiedTime` is one this device has merged. */
+async function seenRemote(modifiedTime) {
+	state.remoteSeen = modifiedTime || "";
+	await db.setSetting("remoteSeen", state.remoteSeen);
 }
 
 /**
  * Attachments back up as one Drive file each (drive.js), not inside the JSON
  * backup: the JSON stays small enough to pull on every sync, and a file goes
- * up or comes down once. Uploads what Drive lacks, downloads what this device
- * lacks, and removes Drive copies no note uses any more (only once they're a
- * day old, so a file another device uploaded moments before its notes isn't
- * taken for a leftover). Returns how many files came down.
+ * up or comes down once. Uploads what Drive lacks and removes Drive copies no
+ * note uses any more (only once they're a day old, so a file another device
+ * uploaded moments before its notes isn't taken for a leftover). Files this
+ * device lacks are queued for fetchFiles, which brings them down in the
+ * background, so the notes never wait for them.
  */
-async function syncFiles() {
+async function pushFiles() {
 	const wanted = att.attachmentIndex(state.notes);
 	const remote = await drive.listAttachmentFiles();
 	const onDrive = new Map(remote.map((f) => [f.name.slice(drive.FILE_PREFIX.length), f]));
 	const here = new Set(await db.fileIds());
-	let fetched = 0;
+	const missing = [];
 	for (const [id, meta] of wanted) {
 		const r = onDrive.get(id);
 		if (here.has(id) && !r) {
 			const blob = await att.blobFor(id);
 			if (blob) await drive.uploadAttachmentFile(id, blob, meta.type);
-		} else if (!here.has(id) && r) {
-			const blob = await drive.downloadAttachmentFile(r.id);
-			await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
-			fetched++;
-		}
+		} else if (!here.has(id) && r) missing.push([id, { driveId: r.id, meta }]);
 	}
 	const DAY = 24 * 60 * 60 * 1000;
 	for (const [id, f] of onDrive) {
 		if (!wanted.has(id) && Date.now() - Date.parse(f.createdTime) > DAY) await drive.deleteAttachmentFile(f.id).catch(() => {});
 	}
-	return fetched;
+	return missing;
+}
+
+// ---- Bringing files down ------------------------------------------------------
+//
+// A device coming back may need hundreds of files. They come down four at a
+// time: the newest notes first (attachmentIndex follows the thread's order),
+// and any card that scrolls near the screen jumps the queue. Each card fills
+// in place as its file lands. Every file is saved as soon as it's in, so if
+// the app closes midway the next sync just asks for what's still missing.
+
+const FILE_WORKERS = 4;
+const fileQueue = new Map(); // attachment id -> { driveId, meta }
+const fileSoon = new Set(); // ids whose cards are near the screen
+let fileWorkers = 0;
+let fileRun = { done: 0, total: 0, failed: 0 };
+
+att.onWantSoon((id) => {
+	if (fileQueue.has(id)) fileSoon.add(id);
+});
+
+function fetchFiles(missing) {
+	const fresh = missing.filter(([id]) => !fileQueue.has(id));
+	if (!fresh.length) return;
+	if (!fileWorkers) fileRun = { done: 0, total: 0, failed: 0 };
+	for (const [id, job] of fresh) fileQueue.set(id, job);
+	fileRun.total += fresh.length;
+	att.expect(fresh.map(([id]) => id));
+	while (fileWorkers < FILE_WORKERS && fileWorkers < fileQueue.size) fileWorker();
+}
+
+function nextFile() {
+	for (const id of fileSoon) {
+		fileSoon.delete(id);
+		if (fileQueue.has(id)) return id;
+	}
+	return fileQueue.keys().next().value;
+}
+
+async function fileWorker() {
+	fileWorkers++;
+	try {
+		while (fileQueue.size && navigator.onLine && state.driveBackup) {
+			const id = nextFile();
+			const { driveId, meta } = fileQueue.get(id);
+			fileQueue.delete(id);
+			let ok = false;
+			try {
+				const blob = await drive.downloadAttachmentFile(driveId);
+				await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
+				ok = true;
+			} catch (e) {
+				fileRun.failed++;
+				if (isNeedsSignIn(e)) {
+					showSignInNeeded();
+					for (const left of fileQueue.keys()) att.landed(left, false);
+					fileQueue.clear();
+				}
+			}
+			att.landed(id, ok);
+			fileRun.done++;
+			fileProgress();
+		}
+	} finally {
+		fileWorkers--;
+		// Stopped early (offline, backup off): the cards stop saying "Fetching…".
+		if (!fileWorkers) {
+			if (fileQueue.size && fileRun.total >= 5) toast("The rest of your files will come back when you're online.", 4000);
+			for (const left of fileQueue.keys()) att.landed(left, false);
+			fileQueue.clear();
+			fileSoon.clear();
+		}
+	}
+}
+
+// Only a real restore (a handful of files or more) says how it's going.
+function fileProgress() {
+	const { done, total, failed } = fileRun;
+	if (total < 5) return;
+	if (done < total) toast(`Bringing back ${done} of ${total} files…`, 60000);
+	else if (failed) toast(`${total - failed} of ${total} files are back. The rest will try again on the next sync.`, 4000);
+	else toast("All your notes are home.", 2500);
 }
 
 /** Resolves to { ok, changed }. Runs one at a time; a call that arrives
@@ -6078,25 +6172,31 @@ async function syncOnce() {
 		// throws "needs_sign_in" and local changes stay queued until sign-in.
 		const remote = await pullRemote();
 		let remoteStale = true;
-		if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
+		if (remote === "same") remoteStale = false;
+		else if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
+		// Notes first: show what came in before any file moves.
+		if (changed) renderThread({ keepScroll: true });
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
-		let fetched = 0;
+		let missing = [];
 		try {
-			fetched = await syncFiles();
+			missing = await pushFiles();
 		} catch (e) {
 			if (isNeedsSignIn(e)) throw e;
 			/* the notes still sync; files are tried again next time */
 		}
-		if (changed || fetched) renderThread({ keepScroll: true });
 		if (remoteStale || state.pendingBackup) {
 			const gen = dirtyGen;
-			await drive.uploadBackup(payload());
+			const saved = await drive.uploadBackup(payload());
+			await seenRemote(saved && saved.modifiedTime);
 			if (gen === dirtyGen) {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
 			}
-		}
+		} else if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		// Files this device lacks come down in the background; the next sync
+		// (a save, say) doesn't wait for them.
+		fetchFiles(missing);
 		renderData();
 		return { ok: true, changed };
 	} catch (e) {

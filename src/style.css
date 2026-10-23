@@ -5665,7 +5665,8 @@ img {
 }
 
 /* Skeleton while a card waits on its first numbers: a rainbow ring runs round
-   the edge, the bar and legend shimmer, and one word stands in for the total. */
+   the edge, the bar and legend shimmer, and one word stands in for the total.
+   File cards still coming down from Drive (.att--coming) wear the same ring. */
 @property --usage-spin {
 	syntax: "<angle>";
 	initial-value: 0deg;
@@ -5674,7 +5675,8 @@ img {
 .usage--loading {
 	position: relative;
 }
-.usage--loading::before {
+.usage--loading::before,
+.att--coming::before {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -5745,7 +5747,34 @@ img {
 		background-position: 0 0;
 	}
 }
+/* A file on its way: the card keeps its size, shimmers, and says so. */
+.att--coming {
+	min-height: 64px;
+	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
+	animation: usageShimmer 1.4s linear infinite;
+}
+.att--missing.att--coming {
+	opacity: 1;
+}
+.att--coming .att__img,
+.att--coming .att__video {
+	visibility: hidden;
+}
+.att__coming {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	font-style: italic;
+	pointer-events: none;
+	animation: usageBreathe 1.4s ease-in-out infinite alternate;
+}
 @media (prefers-reduced-motion: reduce) {
+	.att--coming,
+	.att__coming,
+	.att--coming::before,
 	.usage--loading::before,
 	.usage--loading .usage__total,
 	.usage--loading .usage__bar,
