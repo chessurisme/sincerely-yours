@@ -1,0 +1,89 @@
+// Merging notes from Drive or an import with the ones on this device.
+import { db } from "./db.js";
+import { gcFiles } from "./file-cleanup.js";
+import { wins } from "./note-schema.js";
+import { state } from "./state.js";
+
+// Merge notes by id; the newer updatedAt wins (see wins()).
+export async function mergeNotes(incoming, onProgress, isCancelled = () => false) {
+	const byId = new Map(state.notes.map((n) => [n.id, n]));
+	const toPut = [];
+	incoming.forEach((n) => {
+		const cur = byId.get(n.id);
+		if (!cur || wins(n, cur)) {
+			byId.set(n.id, n);
+			toPut.push(n);
+		}
+	});
+	const CHUNK = 25;
+	for (let i = 0; i < toPut.length; i += CHUNK) {
+		if (isCancelled()) break;
+		await db.putNotes(toPut.slice(i, i + CHUNK));
+		onProgress && onProgress(Math.min(1, (i + CHUNK) / Math.max(1, toPut.length)));
+		await new Promise((r) => setTimeout(r, 40)); // let the bar breathe
+	}
+	state.notes = await db.allNotes();
+	// An explicit import brings notes back even if this device deleted them
+	// earlier; drop their tombstones so the next sync does not delete them again.
+	const revived = toPut.filter((n) => state.deleted[n.id]);
+	if (revived.length) {
+		state.deleted = { ...state.deleted };
+		revived.forEach((n) => delete state.deleted[n.id]);
+		await db.setSetting("deleted", state.deleted);
+	}
+	return toPut.length;
+}
+
+// Two-way merge with the Drive copy, per note: the most recent change wins,
+// whether that is an edit (updatedAt) or a delete (tombstone time).
+// Returns how many notes changed here and whether Drive is missing anything
+// this device has (so the caller knows to upload).
+export async function mergeRemote(remote) {
+	const deleted = { ...state.deleted };
+	for (const [id, at] of Object.entries(remote.deleted)) {
+		if (at > (deleted[id] || "")) deleted[id] = at;
+	}
+	const isDead = (n) => !!deleted[n.id] && deleted[n.id] >= (n.updatedAt || "");
+
+	const byId = new Map(state.notes.map((n) => [n.id, n]));
+	const remoteById = new Map(remote.notes.map((n) => [n.id, n]));
+	const toPut = [];
+	const toDelete = [];
+	remote.notes.forEach((n) => {
+		if (isDead(n)) return;
+		const cur = byId.get(n.id);
+		if (!cur || wins(n, cur)) {
+			byId.set(n.id, n);
+			toPut.push(n);
+		}
+	});
+	for (const n of byId.values()) {
+		if (isDead(n)) {
+			byId.delete(n.id);
+			toDelete.push(n.id);
+		}
+	}
+
+	let remoteStale = Object.keys(deleted).some((id) => deleted[id] !== remote.deleted[id]);
+	if (!remoteStale) {
+		for (const n of byId.values()) {
+			const r = remoteById.get(n.id);
+			// Drive is behind when it lacks a note, has an older copy, or has
+			// one that lost its card details (wins() on a tie): upload to repair it.
+			if (!r || wins(n, r)) {
+				remoteStale = true;
+				break;
+			}
+		}
+	}
+
+	// Update memory first, in one step, so a save that lands while IndexedDB
+	// is still writing is not overwritten by this merge.
+	state.notes = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+	state.deleted = deleted;
+	if (toPut.length) await db.putNotes(toPut);
+	for (const id of toDelete) await db.deleteNote(id);
+	await db.setSetting("deleted", deleted);
+	if (toPut.length || toDelete.length) await gcFiles();
+	return { changed: toPut.length + toDelete.length, remoteStale };
+}

@@ -1,0 +1,73 @@
+// Settings > Usage: Drive storage and Firecrawl credits.
+import * as att from "../../models/attachments.js";
+import { clockTime, credits } from "../../utils/format.js";
+import { $ } from "../dom.js";
+
+// ---- Drive storage ------------------------------------------------------------------
+//
+// While backup is on, the Usage page shows how full the Google account's Drive
+// is, split into this app's hidden folder and everything else. Asked for at
+// most once a minute, only while the page is open.
+
+export const driveUsage = $("#drive-usage");
+
+const bytes = (n) => att.sizeLabel(n) || "0 B";
+
+export function paintDriveUsage(usage) {
+	const { limit, usage: used, app } = usage;
+	const total = used == null ? app : Math.max(used, app);
+	driveUsage.hidden = false;
+	const pct = (v) => (limit ? Math.min(100, (v / limit) * 100) : 0);
+	// Unlimited (some Workspace accounts): no bar to fill, just the figures.
+	$("#drive-usage-bar").hidden = !limit;
+	$("#drive-usage-app").style.width = `${Math.max(app ? 0.6 : 0, pct(app))}%`;
+	$("#drive-usage-other").style.width = `${pct(Math.max(0, total - app))}%`;
+	$("#drive-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct(total))));
+	$("#drive-usage-bar").setAttribute("aria-valuetext", limit ? `${bytes(total)} of ${bytes(limit)} used` : `${bytes(total)} used`);
+	$("#drive-usage-total").textContent = limit ? `${bytes(total)} of ${bytes(limit)}` : `${bytes(total)} used`;
+	$("#drive-usage-app-text").textContent = `Sincerely Yours ${bytes(app)}`;
+	$("#drive-usage-other-text").textContent = `Other files ${bytes(Math.max(0, total - app))}`;
+	driveUsage.classList.toggle("usage--full", !!limit && total / limit > 0.9);
+}
+
+// ---- Firecrawl credits --------------------------------------------------------------
+//
+// Link cards read with Firecrawl spend credits from one account that everyone
+// using the app shares. The Usage page shows what's left, what this device
+// spent this month, and the reserve that is never spent (api/firecrawl.js).
+
+const fcUsage = $("#firecrawl-usage");
+
+export function paintFirecrawlUsage(device, account) {
+	const note = $("#firecrawl-usage-note");
+	const a = account;
+	fcUsage.hidden = !a;
+	if (!a) {
+		note.textContent = navigator.onLine ? "Checking Firecrawl…" : "Firecrawl credits show here when you're online.";
+		return;
+	}
+	// Bonus credits can leave more than the plan's own; the bar is out of whichever is bigger.
+	const used = Math.max(0, a.plan - a.remaining);
+	const size = Math.max(1, used + a.remaining);
+	const mine = Math.min(used, device.credits);
+	const pct = (v) => Math.min(100, (v / size) * 100);
+	$("#firecrawl-usage-device").style.width = `${Math.max(mine ? 0.6 : 0, pct(mine))}%`;
+	$("#firecrawl-usage-other").style.width = `${pct(used - mine)}%`;
+	$("#firecrawl-usage-reserve").style.width = `${pct(Math.min(a.reserve, a.remaining))}%`;
+	$("#firecrawl-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct(used))));
+	$("#firecrawl-usage-bar").setAttribute("aria-valuetext", `${credits(a.remaining)} left`);
+	$("#firecrawl-usage-total").textContent = `${credits(a.remaining)} left`;
+	$("#firecrawl-usage-device-text").textContent = `This device ${credits(device.credits)} this month`;
+	$("#firecrawl-usage-other-text").textContent = `Used ${credits(used)}`;
+	// With bonus credits on top of the plan, nothing counts as used yet.
+	$("#firecrawl-usage-other-text").parentElement.hidden = !used;
+	$("#firecrawl-usage-reserve-text").textContent = `Reserve ${credits(a.reserve)}`;
+	const renews = a.periodEnd ? new Date(a.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "";
+	fcUsage.classList.toggle("usage--full", a.off);
+	const lines = [];
+	if (a.off) lines.push(`Credits are down to the reserve, so new link cards use free sources only${renews ? ` until they renew on ${renews}` : ""}.`);
+	else if (device.pausedUntil > Date.now()) lines.push(`Many cards were read just now, so Firecrawl is resting until ${clockTime(new Date(device.pausedUntil).toISOString())}. New cards use free sources meanwhile.`);
+	else lines.push(`Firecrawl reads pages for new link cards and writes their summaries. Each card uses about 5 credits${renews ? `; credits renew on ${renews}` : ""}.`);
+	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
+	note.textContent = lines.join(" ");
+}

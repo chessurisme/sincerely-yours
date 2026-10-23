@@ -1,0 +1,193 @@
+// Checking notes that come from Drive or an import, so only well-formed
+// notes are kept.
+//
+// A link card is a note with an `article`: what was fetched from the link.
+// Every note that comes from Drive or an import goes through this, so it
+// must keep all of each kind's fields. A field it drops is gone on the other
+// device, and a card that loses its `article` turns into a long written
+// note made of the fetched text. Fields every kind has:
+//   kind, source, license, url (the original), link (as typed), title,
+//   description, image (data: or https:), fetchedAt, lang
+// and by kind:
+//   youtube   videoId
+//   github    repo { owner, fullName, stars, forks, watchers, issues,
+//             language, topics, homepage, branch, archived, fork, createdAt, pushedAt }
+//   web       byline, publication, publishedAt, originalImage, coverSource
+// Every card also has a `type` (models/card-types.js), the kind of thing it is;
+// cards saved before types existed get theirs from their kind. Cards of the
+// newer types keep their kind equal to their type, and carry:
+//   via (api | firecrawl | page | file), provider, summary, pictures[]
+//   and one object of details named after the type (DETAIL_KEYS).
+import { dayKey } from "../utils/dates.js";
+import * as att from "./attachments.js";
+import { CARD_TYPES } from "./card-types.js";
+import { normalizeHighlights } from "./highlights.js";
+import { normalizeTags } from "./tags.js";
+import { MAX_VERSIONS } from "./versions.js";
+
+export const CONTEXT_CHARS = 32;
+
+function validComment(c) {
+	return c && typeof c.id === "string" && typeof c.quote === "string" && c.quote && typeof c.createdAt === "string";
+}
+
+function normalizeComment(c) {
+	const str = (v) => (typeof v === "string" ? v : "");
+	return {
+		id: c.id,
+		quote: c.quote,
+		prefix: str(c.prefix).slice(-CONTEXT_CHARS),
+		suffix: str(c.suffix).slice(0, CONTEXT_CHARS),
+		text: str(c.text),
+		createdAt: c.createdAt,
+		updatedAt: str(c.updatedAt) || c.createdAt,
+	};
+}
+
+function validNote(n) {
+	return n && typeof n.id === "string" && typeof n.body === "string" && typeof n.createdAt === "string";
+}
+
+/** Which kind of link card a stored article is, judged by its URL; null if none. */
+function articleKind(a) {
+	if (/^https:\/\/[a-z0-9-]+(\.m)?\.wikipedia\.org\//i.test(a.url)) return "wikipedia";
+	if (/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(a.url)) return a.kind === "youtube" || !a.kind ? "youtube" : CARD_TYPES.includes(a.kind) ? a.kind : null;
+	if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/i.test(a.url)) return a.kind === "web" ? "web" : "github";
+	if (!/^https?:\/\/[^/\s]+\.[^/\s]+/i.test(a.url)) return null;
+	if (a.kind === "web") return "web";
+	return CARD_TYPES.includes(a.kind) ? a.kind : null;
+}
+
+const SOURCE_BY_KIND = { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub" };
+const TYPE_BY_KIND = { wikipedia: "article", youtube: "video", github: "repo", web: "article" };
+// The details object each type keeps (its fields are checked when shown).
+const DETAIL_KEYS = ["chat", "thread", "media", "product", "music", "font", "slides", "recipe", "book", "movie", "page"];
+
+/**
+ * A card's details as plain JSON: strings, numbers, booleans, arrays and
+ * objects only, cut down to sane sizes. Pictures and links in them are
+ * checked where they're shown.
+ */
+function plainData(v, depth = 0) {
+	if (typeof v === "string") return v.slice(0, 100000);
+	if (typeof v === "number") return Number.isFinite(v) ? v : null;
+	if (typeof v === "boolean" || v === null) return v;
+	if (depth > 5) return null;
+	if (Array.isArray(v)) return v.slice(0, 500).map((x) => plainData(x, depth + 1));
+	if (typeof v === "object") {
+		const out = {};
+		for (const [k, x] of Object.entries(v).slice(0, 60)) if (x !== undefined && !/^__/.test(k)) out[k] = plainData(x, depth + 1);
+		return out;
+	}
+	return null;
+}
+
+export function normalizeArticle(a, createdAt) {
+	const kind = articleKind(a);
+	if (!kind) return null;
+	const type = CARD_TYPES.includes(a.type) ? a.type : TYPE_BY_KIND[kind] || kind;
+	const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
+	const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+	const date = (v) => (typeof v === "string" && !isNaN(Date.parse(v)) ? v : "");
+	const imageSrc = (v) => (typeof v === "string" && /^(?:data:image\/|https:\/\/)/i.test(v) ? v : "");
+	const out = {
+		kind,
+		type,
+		source: SOURCE_BY_KIND[kind] || str(a.source, 120) || new URL(a.url).hostname.replace(/^www\./, ""),
+		license: kind === "wikipedia" ? "CC BY-SA 4.0" : kind === "youtube" ? "" : str(a.license, 120),
+		url: a.url,
+		link: typeof a.link === "string" ? a.link : a.url,
+		lang: str(a.lang, 12) || (kind === "wikipedia" ? "en" : ""),
+		title: str(a.title, 500),
+		description: str(a.description),
+		image: imageSrc(a.image),
+		fetchedAt: date(a.fetchedAt) || createdAt,
+	};
+	if (kind === "youtube" && /^[\w-]{11}$/.test(a.videoId || "")) out.videoId = a.videoId;
+	if (kind === "github" && a.repo && typeof a.repo === "object") {
+		const r = a.repo;
+		out.repo = {
+			owner: str(r.owner, 100),
+			fullName: str(r.fullName, 200),
+			stars: num(r.stars),
+			forks: num(r.forks),
+			...(Number.isFinite(r.watchers) ? { watchers: num(r.watchers) } : {}),
+			issues: num(r.issues),
+			language: str(r.language, 60),
+			topics: Array.isArray(r.topics) ? r.topics.filter((t) => typeof t === "string").slice(0, 30) : [],
+			homepage: /^https?:\/\//i.test(r.homepage || "") ? str(r.homepage, 500) : "",
+			branch: str(r.branch, 200),
+			archived: r.archived === true,
+			fork: r.fork === true,
+			createdAt: date(r.createdAt) || out.fetchedAt,
+			pushedAt: date(r.pushedAt) || out.fetchedAt,
+		};
+	}
+	if (kind === "github" && out.repo) out.repo.host = a.repo.host === "Bitbucket" ? "Bitbucket" : "GitHub";
+	if (kind !== "wikipedia" && kind !== "youtube" && kind !== "github") {
+		if (str(a.byline, 200)) out.byline = str(a.byline, 200);
+		if (str(a.publication, 200)) out.publication = str(a.publication, 200);
+		if (date(a.publishedAt)) out.publishedAt = a.publishedAt;
+		if (typeof a.originalImage === "string") out.originalImage = imageSrc(a.originalImage);
+		if (/^https:\/\//i.test(a.coverSource || "")) out.coverSource = a.coverSource;
+	}
+	if (["api", "firecrawl", "page", "file"].includes(a.via)) out.via = a.via;
+	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
+	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
+	if (Array.isArray(a.pictures)) {
+		const pics = a.pictures.filter((p) => typeof p === "string" && /^https:\/\//i.test(p)).slice(0, 60);
+		if (pics.length) out.pictures = pics;
+	}
+	for (const k of DETAIL_KEYS) if (a[k] && typeof a[k] === "object") out[k] = plainData(a[k]);
+	// A Bitbucket repository keeps its details like a GitHub one (checked when shown).
+	if (kind === "repo" && a.repo && typeof a.repo === "object") out.repo = { ...plainData(a.repo), host: "Bitbucket" };
+	return out;
+}
+
+/**
+ * Whether `a` should replace `b` when the same note is on both sides of a
+ * merge: the newer edit wins. On a tie, the copy that is still a link card
+ * wins, so a copy that lost its card details (synced by a version that
+ * dropped them) is repaired from one that kept them.
+ */
+export function wins(a, b) {
+	const at = a.updatedAt || "";
+	const bt = b.updatedAt || "";
+	if (at !== bt) return at > bt;
+	return !!a.article && !b.article;
+}
+
+export function normalizeNotes(arr) {
+	return arr.filter(validNote).map((n) => ({
+		id: n.id,
+		title: typeof n.title === "string" ? n.title : "",
+		body: n.body,
+		createdAt: n.createdAt,
+		updatedAt: typeof n.updatedAt === "string" ? n.updatedAt : n.createdAt,
+		dayKey: typeof n.dayKey === "string" ? n.dayKey : dayKey(new Date(n.createdAt)),
+		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
+		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
+		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
+		...(Array.isArray(n.comments) && n.comments.some(validComment) ? { comments: n.comments.filter(validComment).map(normalizeComment) } : {}),
+		...(Array.isArray(n.bookmarks) && n.bookmarks.some(validComment)
+			? { bookmarks: n.bookmarks.filter(validComment).map(({ id, quote, prefix, suffix, createdAt }) => normalizeComment({ id, quote, prefix, suffix, createdAt })).map(({ text, updatedAt, ...b }) => b) }
+			: {}),
+		...(normalizeTags(n.tags).length ? { tags: normalizeTags(n.tags) } : {}),
+		...(Number.isInteger(n.firecrawlTries) && n.firecrawlTries > 0 ? { firecrawlTries: Math.min(n.firecrawlTries, 9) } : {}),
+		...(n.linkChecked === true ? { linkChecked: true } : {}),
+		...(n.sortChecked === true ? { sortChecked: true } : {}),
+		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
+		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
+		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)
+			? { article: normalizeArticle(n.article, n.createdAt) }
+			: {}),
+		...(Array.isArray(n.versions)
+			? {
+					versions: n.versions
+						.filter((v) => v && typeof v.body === "string" && typeof v.savedAt === "string")
+						.map((v) => ({ title: typeof v.title === "string" ? v.title : "", body: v.body, savedAt: v.savedAt }))
+						.slice(0, MAX_VERSIONS),
+				}
+			: {}),
+	}));
+}

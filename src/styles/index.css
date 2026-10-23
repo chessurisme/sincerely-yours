@@ -1,0 +1,5932 @@
+:root {
+	/* colour — cool mist neutrals; dark teal leads, orange sparks */
+	--cream: #f3f7f6; /* app background */
+	--cream-light: #fbfdfc; /* raised surfaces */
+	--sand: #e2ecea; /* tinted fills: chips, inputs, toolbar borders */
+	--teal: #0e5e63; /* primary accent: text, borders, focus */
+	--teal-fill: #0e5e63; /* primary accent behind white text */
+	--teal-50: rgba(14, 94, 99, 0.5);
+	--orange: #e4570f; /* secondary accent: fills only */
+	--orange-50: rgba(228, 87, 15, 0.5);
+	--orange-ink: #c2470a; /* orange as text, AA on --cream */
+	--orange-soft: #ffe1cc; /* highlight / mark */
+	/* reader highlights (models/highlights.js), soft enough to read through */
+	--hl-yellow: #fbec99;
+	--hl-orange: #ffd3b0;
+	--hl-green: #cdeccd;
+	--hl-blue: #cfe3fb;
+	--hl-purple: #e3d6fa;
+	--hl-pink: #fbd2e2;
+	--ink: #17211f;
+	--black: #0a1312;
+	--red: #d22b24;
+	--gray: #5f6d69;
+	--gray-light: #a7b3b0;
+	--line: #d9e3e1;
+	--white: #ffffff;
+	--dim: rgba(6, 22, 21, 0.24);
+	--frame-bg: #e4ecea;
+	--menu-active: rgba(14, 94, 99, 0.06);
+	/* attachment cards (design mockups): warm off-white, beige-grey hover ring */
+	--att-bg: #f8f4f1;
+	--att-line: #e6e0dc;
+	--att-play: #d9531e;
+	--att-wave: #a9a4a1;
+	--att-wave-on: #6b6461;
+	--att-badge: #1d4ed8;
+	--att-ink: #1d1a18;
+
+	/* shape */
+	--r-card: 10px;
+	--r-pill: 50px;
+
+	/* type */
+	--f-serif: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif;
+	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
+	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
+	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
+
+	/* Type and spacing scale, after LiftKit (chainlift.io/liftkit): every size
+	   is the base times a power of the golden ratio, so headings, text and the
+	   space between them all share one rhythm. Whole, half, quarter and eighth
+	   steps of φ. */
+	--lk-wholestep: 1.618;
+	--lk-halfstep: 1.272;
+	--lk-quarterstep: 1.128;
+	--lk-eighthstep: 1.062;
+
+	/* Font sizes. The body is 14px; the rest step up or down from it. All of
+	   them follow Display > Text Size. */
+	--fs-body: calc(14px * var(--text-scale));
+	--fs-display: calc(var(--fs-body) * var(--lk-wholestep) * var(--lk-wholestep)); /* 36.7 */
+	--fs-title1: calc(var(--fs-body) * var(--lk-wholestep) * var(--lk-halfstep)); /* 28.8 */
+	--fs-title2: calc(var(--fs-body) * var(--lk-wholestep)); /* 22.7 */
+	--fs-title3: calc(var(--fs-body) * var(--lk-halfstep)); /* 17.8 */
+	--fs-heading: calc(var(--fs-body) * var(--lk-quarterstep)); /* 15.8 */
+	--fs-subheading: calc(var(--fs-body) / var(--lk-quarterstep)); /* 12.4 */
+	--fs-callout: calc(var(--fs-body) / var(--lk-eighthstep)); /* 13.2 */
+	--fs-label: calc(var(--fs-body) / var(--lk-quarterstep) / var(--lk-eighthstep)); /* 11.7 */
+	--fs-caption: calc(var(--fs-body) / var(--lk-halfstep)); /* 11 */
+
+	/* Line heights (unitless): open for reading, tighter as type gets larger. */
+	--lh-display: var(--lk-quarterstep);
+	--lh-title: var(--lk-halfstep);
+	--lh-body: var(--lk-wholestep);
+	--lh-ui: var(--lk-halfstep); /* one-line labels, captions, buttons */
+
+	/* Tracking: large type is pulled in, small caps are opened up. */
+	--ls-display: -0.022em;
+	--ls-title: -0.02em;
+	--ls-heading: -0.014em;
+	--ls-body: -0.011em;
+	--ls-caps: 0.1em;
+
+	/* Spacing: md is 16px; each step is φ larger or smaller. */
+	--sp-md: 16px;
+	--sp-sm: calc(var(--sp-md) / var(--lk-wholestep)); /* 9.9 */
+	--sp-xs: calc(var(--sp-sm) / var(--lk-wholestep)); /* 6.1 */
+	--sp-2xs: calc(var(--sp-xs) / var(--lk-wholestep)); /* 3.8 */
+	--sp-lg: calc(var(--sp-md) * var(--lk-wholestep)); /* 25.9 */
+	--sp-xl: calc(var(--sp-lg) * var(--lk-wholestep)); /* 41.9 */
+
+	/* Readable measure for the note editor's text: ~72 characters per
+	   line, the optimum of the 50–75 range. Average body-text glyphs run about
+	   0.5em wide, so that is ~42em of the body font; `ch` would overshoot,
+	   since it is the width of a wider "0". */
+	--note-measure: calc(42 * var(--fs-body));
+	--note-leading: var(--lh-body); /* golden ratio */
+
+	/* layout */
+	--col: 480px;
+	--gutter: 16px;
+	--bar-h: 84px; /* 16 + 52 + 16 */
+	--editor-peek: 95px; /* how much of the collapsed editor shows (Figma: 640 - 545) */
+	--safe-b: env(safe-area-inset-bottom, 0px);
+	--safe-t: env(safe-area-inset-top, 0px);
+
+	/* motion (after mymind) */
+	--ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* panels, sheets, editor */
+	--ease-pop: cubic-bezier(0.34, 1.25, 0.64, 1); /* menus that pop in */
+	--ease-knob: cubic-bezier(0.2, 0.85, 0.32, 1.2); /* toggle knob */
+	--ease-soft: cubic-bezier(0.25, 0.1, 0, 1);
+	--t-panel: 0.8s;
+	--t-sheet: 0.6s;
+	--t-editor: 0.65s;
+	--t-fade: 0.3s;
+}
+
+/* Display > Theme. Resolved to "light" or "dark" on <html> (Settings > Display
+   > Theme picks "system", which follows the OS, or an explicit light/dark). */
+:root[data-theme="dark"] {
+	--cream: #0d1413;
+	--cream-light: #141e1d;
+	--sand: #1b2928;
+	--teal: #4cc1b6;
+	--teal-fill: #16807a;
+	--teal-50: rgba(76, 193, 182, 0.5);
+	--orange: #ff8f52;
+	--orange-50: rgba(255, 143, 82, 0.5);
+	--orange-ink: #ff9d66;
+	--orange-soft: #4a2814;
+	--hl-yellow: #5a4f12;
+	--hl-orange: #5c3417;
+	--hl-green: #1f4a2a;
+	--hl-blue: #1c3b5e;
+	--hl-purple: #3d2c5e;
+	--hl-pink: #5a2340;
+	--ink: #e2ebe9;
+	--black: #f2f7f6;
+	--gray: #8c9c98;
+	--gray-light: #55635f;
+	--line: #243231;
+	--white: #172221;
+	--dim: rgba(0, 0, 0, 0.6);
+	--frame-bg: #060b0a;
+	--menu-active: rgba(76, 193, 182, 0.1);
+	--att-bg: #1f1c1a;
+	--att-line: #3b3532;
+	--att-play: #f07040;
+	--att-wave: #6c6663;
+	--att-wave-on: #c9c1bc;
+	--att-badge: #3b6cf0;
+	--att-ink: #ece6e1;
+}
+
+/* Display > Text Size. 1x (defined above) is the default and the smallest. */
+:root[data-text-size="1.2"] {
+	--text-scale: 1.2;
+}
+:root[data-text-size="1.3"] {
+	--text-scale: 1.3;
+}
+:root[data-text-size="1.4"] {
+	--text-scale: 1.4;
+}
+:root[data-text-size="1.5"] {
+	--text-scale: 1.5;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+[hidden] {
+	display: none !important;
+}
+
+html {
+	height: 100%;
+	-webkit-text-size-adjust: 100%;
+	touch-action: pan-x pan-y; /* no pinch zoom; scrolling still works */
+}
+
+body {
+	margin: 0;
+	min-height: 100%;
+	background: var(--cream);
+	color: var(--ink);
+	font: 400 var(--fs-body) / var(--lh-body) var(--f-sans);
+	letter-spacing: var(--ls-body);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+	overscroll-behavior-y: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.editor__title,
+.editor__body {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+button,
+input,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+button {
+	cursor: pointer;
+	border: 0;
+	background: none;
+	padding: 0;
+	margin: 0;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+a {
+	color: inherit;
+}
+p {
+	margin: 0;
+}
+ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+h1,
+h2 {
+	margin: 0;
+	font-weight: 400;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+
+.icon {
+	width: 24px;
+	height: 24px;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.icon--16 {
+	width: 16px;
+	height: 16px;
+}
+.icon--12 {
+	width: 12px;
+	height: 12px;
+}
+
+.iconbtn {
+	width: 36px;
+	height: 36px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	color: var(--black);
+	border-radius: 8px;
+	transition: opacity 0.2s ease;
+}
+.iconbtn:active {
+	opacity: 0.6;
+}
+
+/* ==========================================================================
+   Home
+   ========================================================================== */
+
+/* The home thread spans the full window; pages, sheets and the editor keep
+   the phone-sized column. */
+.home {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	background: var(--cream);
+}
+
+/* Top bar floats over the thread and slides away on scroll. */
+.topbar {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 2;
+	display: flex;
+	gap: 8px;
+	padding: calc(var(--gutter) + var(--safe-t)) var(--gutter) var(--gutter);
+	background: var(--cream);
+	translate: 0 0;
+	transition: translate 0.55s var(--ease-expo);
+}
+.app--scrolled .topbar {
+	translate: 0 -110%;
+}
+
+.topbar__btn {
+	width: 52px;
+	height: 52px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	background: var(--sand);
+	color: var(--black);
+	border-radius: var(--r-card);
+	transition: scale 0.15s ease;
+}
+.topbar__btn:active {
+	scale: 0.96;
+}
+.topbar__btn--avatar {
+	position: relative;
+	overflow: hidden;
+	background: var(--orange);
+	color: var(--cream);
+	border: 2px solid var(--cream-light);
+	box-shadow: 0 0 0 2px var(--orange-50);
+	font: italic 900 20px/1 var(--f-serif);
+}
+.avatar__img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	animation: fade 0.4s ease both;
+}
+
+.search {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+.search__input {
+	width: 100%;
+	height: 52px;
+	padding: 0 44px 0 13px;
+	background: var(--sand);
+	border: 0;
+	border-radius: var(--r-card);
+	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
+	letter-spacing: -0.01em;
+	color: var(--black);
+	-webkit-appearance: none;
+	appearance: none;
+	transition:
+		background-color 0.35s var(--ease-soft),
+		box-shadow 0.35s var(--ease-soft);
+}
+.search__input::placeholder {
+	color: rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .search__input::placeholder {
+	color: rgba(255, 255, 255, 0.6);
+}
+.search__input::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	display: none;
+}
+.search__input:focus {
+	outline: 0;
+	background: var(--white);
+	box-shadow: 8px 8px 33px rgba(86, 96, 112, 0.18);
+}
+.search--filled .search__input {
+	background: var(--white);
+}
+.search__clear {
+	position: absolute;
+	top: 50%;
+	right: 6px;
+	width: 40px;
+	height: 40px;
+	translate: 0 -50%;
+	display: grid;
+	place-items: center;
+	color: var(--black);
+	opacity: 0;
+	scale: 0.8;
+	pointer-events: none;
+	transition:
+		opacity 0.25s ease,
+		scale 0.35s var(--ease-pop);
+}
+.search--filled .search__clear,
+.search:focus-within .search__clear {
+	opacity: 1;
+	scale: 1;
+	pointer-events: auto;
+}
+
+.thread {
+	position: absolute;
+	inset: 0;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	-webkit-overflow-scrolling: touch;
+	scrollbar-width: none;
+}
+.thread::-webkit-scrollbar {
+	display: none;
+}
+
+.thread__inner {
+	margin-top: auto; /* short threads sit at the bottom */
+	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--editor-peek) + var(--gutter) + var(--safe-b));
+	translate: 0 var(--pull, 0px);
+}
+.home--pull-release .thread__inner {
+	transition: translate 0.55s var(--ease-expo);
+}
+
+/* Pull to sync: the star slides out from under the top bar as the thread is
+   pulled down, turning with the pull, and spins while the sync runs. */
+.pull {
+	position: absolute;
+	top: calc(var(--bar-h) + var(--safe-t) - 44px);
+	left: 50%;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin-left: -22px;
+	pointer-events: none;
+	opacity: var(--pull-p, 0);
+	translate: 0 var(--pull, 0px);
+}
+.home--pull-release .pull {
+	transition:
+		translate 0.55s var(--ease-expo),
+		opacity 0.35s var(--ease-soft);
+}
+.pull__star {
+	rotate: calc(var(--pull-p, 0) * 288deg); /* 4 × 72°, so the spin starts seamlessly */
+}
+.home--syncing .pull__star {
+	animation: pullSpin 0.9s linear infinite;
+}
+@keyframes pullSpin {
+	to {
+		rotate: 360deg;
+	}
+}
+.thread__inner--empty {
+	margin: auto;
+}
+
+.day {
+	margin-top: var(--sp-lg);
+}
+.day:first-child {
+	margin-top: 0;
+}
+
+.day__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+	margin-bottom: var(--sp-sm);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
+	color: var(--gray);
+}
+.day__line {
+	flex: 1;
+	height: 1px;
+	background: currentColor;
+	opacity: 0.55;
+}
+
+/* A day's cards, newest first, filled row by row: 1 2 3 / 4 5 6 ...
+   One column on phones, two on tablets, three on desktop. */
+/* A day's cards: a masonry laid out by layoutCards() in views/thread/masonry.js. Cards go
+   round the columns in order (1 2 3 / 4 under 1, 5 under 2 ...) and each one
+   sits right under the card above it, so uneven heights leave no gaps.
+   One column on phones, two from 640px, three from 1024px. Cards glide to
+   their new place when the columns change. */
+.day__cards {
+	position: relative;
+}
+.day__cards > .tile {
+	position: absolute;
+	top: 0;
+	left: 0;
+	will-change: translate;
+}
+.tile__title {
+	margin: 0;
+	padding: var(--sp-xs) var(--sp-2xs) 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
+	color: var(--gray);
+	cursor: pointer;
+	text-align: center;
+}
+/* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
+   and fade out where they're cut; the full note opens on tap. Image and
+   gallery cards, and the books, films and products on show, keep their own height. */
+.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+	max-height: calc(var(--card-w) * 4 / 3);
+	overflow: hidden;
+}
+.day__cards .card--clipped::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 56px;
+	background: linear-gradient(to bottom, transparent, var(--white));
+	border-radius: 0 0 calc(var(--r-card) - 2px) calc(var(--r-card) - 2px);
+	pointer-events: none;
+}
+.day__cards--live > .tile {
+	transition:
+		translate 0.7s var(--ease-expo),
+		border-color 0.2s ease;
+}
+.day__cards--live {
+	transition: height 0.7s var(--ease-expo);
+}
+
+.card {
+	position: relative;
+	background: var(--white);
+	border: 2px solid transparent; /* reserved so the long-press border doesn't shift text */
+	border-radius: var(--r-card);
+	padding: var(--sp-md);
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	transition:
+		border-color 0.2s ease,
+		outline-color 0.18s ease;
+}
+/* Hover: the same 3px beige-grey ring as the attachment cards, drawn inside
+   the card (an inset outline paints over photos too), so nothing moves. A
+   card of only files leaves it to each file card's own ring. */
+.day__cards .card:not(.card--attachments) {
+	outline: 3px solid transparent;
+	outline-offset: -3px;
+}
+@media (hover: hover) {
+	.day__cards .card:not(.card--attachments):hover {
+		outline-color: var(--att-line);
+	}
+}
+.day__cards .card:not(.card--attachments):focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.card--pressing {
+	border-color: var(--teal);
+}
+.card--selected {
+	border-color: var(--teal);
+}
+
+.card__title {
+	margin: 0 0 var(--sp-xs);
+	font: 600 var(--fs-label) / var(--lh-ui) var(--f-sans); /* Figma: 8px — nudged for legibility */
+	color: var(--teal);
+	letter-spacing: -0.004em;
+}
+.card__body {
+	margin: 0;
+	color: var(--ink);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+}
+.card__body p {
+	margin: 0 0 var(--sp-xs);
+	text-wrap: pretty;
+}
+.card__body p:last-child {
+	margin-bottom: 0;
+}
+.card__body ul,
+.card__body ol {
+	margin: 0 0 var(--sp-xs);
+	padding-left: 20px;
+}
+.card__body ul {
+	list-style-type: disc;
+}
+.card__body ol {
+	list-style-type: decimal;
+}
+.card__body ul:last-child,
+.card__body ol:last-child {
+	margin-bottom: 0;
+}
+.card__body li {
+	margin: 2px 0;
+}
+.card__body li:has(input[type="checkbox"]) {
+	list-style: none;
+	margin-left: -20px;
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+}
+.card__body li:has(input[type="checkbox"]:checked) {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.card__body input[type="checkbox"] {
+	accent-color: var(--ink);
+	/* 1em box centered within the first line's height. */
+	flex: none;
+	width: 1em;
+	height: 1em;
+	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
+}
+.card__body :is(h1, h2, h3, h4, h5, h6) {
+	margin: var(--sp-sm) 0 var(--sp-2xs);
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+}
+.card__body > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+.card__body h1 {
+	font-size: var(--fs-title3);
+}
+.card__body h2 {
+	font-size: var(--fs-heading);
+}
+.card__body :is(h3, h4, h5, h6) {
+	font-size: var(--fs-body);
+}
+.card__body blockquote,
+.reader__body blockquote {
+	margin: 0 0 var(--sp-xs);
+	padding-left: var(--sp-sm);
+	border-left: 3px solid var(--line);
+	font-family: var(--f-serif);
+	font-style: italic;
+	letter-spacing: 0;
+	color: var(--gray);
+}
+.card__body img {
+	display: block;
+	max-width: 100%;
+	margin: 4px 0;
+	border-radius: 8px;
+	user-select: none;
+	-webkit-user-drag: none;
+	-webkit-touch-callout: none;
+}
+.card__body > p:first-child img {
+	margin-top: 0;
+}
+.card__body > p:last-child img {
+	margin-bottom: 0;
+}
+.card__body table,
+.reader__body table {
+	width: 100%;
+	margin: 0 0 6px;
+	border-collapse: collapse;
+}
+.card__body :is(th, td),
+.reader__body :is(th, td) {
+	padding: 2px 6px;
+	border: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+.card__body th,
+.reader__body th {
+	background: var(--sand);
+	font-weight: 600;
+}
+.card__body mark {
+	background: var(--orange-soft);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+.card__body a {
+	color: var(--teal);
+}
+/* A highlight you made while reading; each colour from the toolbar (views/reader/highlight-bar.js). */
+.reader__body mark.hl {
+	padding: 0;
+	border-radius: 2px;
+	background: var(--hl);
+	color: inherit;
+	cursor: pointer;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+.hl--yellow {
+	--hl: var(--hl-yellow);
+}
+.hl--orange {
+	--hl: var(--hl-orange);
+}
+.hl--green {
+	--hl: var(--hl-green);
+}
+.hl--blue {
+	--hl: var(--hl-blue);
+}
+.hl--purple {
+	--hl: var(--hl-purple);
+}
+.hl--pink {
+	--hl: var(--hl-pink);
+}
+/* Color swatch shown in front of a color value (utils/colors.js), in both
+   cards and the editor. The checkerboard under the color shows transparency. */
+.color-swatch {
+	display: inline-block;
+	width: 0.8em;
+	height: 0.8em;
+	margin: 0 0.3em 0 0.05em;
+	vertical-align: -0.05em;
+	border-radius: 3px;
+	box-shadow: inset 0 0 0 1px var(--dim);
+	background:
+		linear-gradient(var(--swatch), var(--swatch)),
+		repeating-conic-gradient(#c8c8c8 0 25%, #ffffff 0 50%) 0 0 / 6px 6px;
+	user-select: none;
+	pointer-events: none;
+}
+
+/* A note that is only one image: the photo is the card. */
+.card--image {
+	padding: 0;
+	overflow: hidden;
+	background: var(--white);
+}
+.card__body .card__image {
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border-radius: calc(var(--r-card) - 2px);
+}
+.card--lifted.card--image .card__image {
+	max-height: calc(100dvh - 112px - var(--safe-t) - 230px - 4px);
+	object-fit: cover;
+}
+
+/* A note that is only images, two or more: a two-column grid of square tiles. */
+/* Article cards: lead image, then the title and source on a tinted panel. */
+.card--article {
+	padding: 0;
+	overflow: hidden;
+}
+.card__body .card__article-image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	margin: 0;
+	border-radius: 0;
+}
+.card__article-media {
+	position: relative;
+}
+/* The round play mark on a video's thumbnail, on cards and in the reader. */
+.play-badge {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 52px;
+	height: 52px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: rgba(4, 10, 9, 0.62);
+	translate: -50% -50%;
+	pointer-events: none;
+}
+.play-badge svg {
+	width: 24px;
+	height: 24px;
+	margin-left: 3px;
+	fill: #fff;
+}
+
+/* Wikipedia, GitHub and coverless articles: the title alone, set low in a
+   roomy panel. Their pictures are inside the card, not on it. */
+.card__article-panel {
+	padding: var(--sp-xl) var(--sp-md) var(--sp-md);
+	background: var(--cream-light);
+}
+/* A web article with a cover: the picture fills the card, and the title sits
+   on a frosted panel over its foot. */
+.card--cover .card__article-media {
+	aspect-ratio: 1 / 1;
+}
+.card--cover .card__body .card__article-image {
+	height: 100%;
+	aspect-ratio: auto;
+}
+.card--cover .card__article-panel {
+	position: absolute;
+	inset: auto 0 0;
+	padding: var(--sp-md);
+	border-radius: calc(var(--r-card) - 2px) calc(var(--r-card) - 2px) 0 0;
+	background: color-mix(in srgb, var(--cream-light) 72%, transparent);
+	-webkit-backdrop-filter: blur(16px) saturate(1.2);
+	backdrop-filter: blur(16px) saturate(1.2);
+}
+/* Specific enough to beat the cards' own rule for headings in a note. */
+/* One size on every link card, two lines at most; a longer title ends in "…". */
+.card--article .card__body .card__article-title {
+	display: -webkit-box;
+	margin: 0 0 var(--sp-xs);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+	overflow-wrap: break-word;
+}
+.card__article-source {
+	margin: 0;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+/* A video with no thumbnail of its own: a dark frame behind the play mark. */
+.card__video-blank {
+	aspect-ratio: 16 / 9;
+	background: #10201e;
+}
+
+/* A carousel: the first slide in front, the next two peeking out to the sides, dots below. */
+.card--carousel {
+	padding: var(--sp-md) 0 var(--sp-sm);
+	background: none;
+}
+.carousel-card__stack {
+	position: relative;
+	width: 72%;
+	margin: 0 auto;
+	aspect-ratio: 4 / 5;
+}
+.card__body .carousel-card__slide {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	border-radius: var(--r-card);
+	background: var(--sand);
+}
+.card__body .carousel-card__slide--front {
+	z-index: 2;
+	box-shadow: 0 12px 28px -10px rgba(10, 19, 18, 0.45);
+}
+.card__body .carousel-card__slide--left,
+.card__body .carousel-card__slide--right {
+	filter: brightness(0.6) saturate(0.7);
+	scale: 0.86;
+}
+.card__body .carousel-card__slide--left {
+	translate: -20% 0;
+}
+.card__body .carousel-card__slide--right {
+	translate: 20% 0;
+}
+.carousel-card__dots,
+.carousel__dots {
+	display: flex;
+	justify-content: center;
+	gap: 5px;
+	margin-top: var(--sp-sm);
+}
+.carousel-card__dot {
+	width: 6px;
+	height: 6px;
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+}
+.carousel-card__dot--on {
+	width: 18px;
+	background: var(--black);
+}
+
+/* In the reader: the slides side by side, one at a time, to swipe through. */
+.carousel__track {
+	display: flex;
+	gap: var(--sp-sm);
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+.carousel__track::-webkit-scrollbar {
+	display: none;
+}
+.carousel__slide {
+	flex: 0 0 100%;
+	margin: 0;
+	scroll-snap-align: center;
+}
+.reader__body .carousel__image {
+	display: block;
+	width: 100%;
+	max-height: 70dvh;
+	object-fit: contain;
+	margin: 0 auto;
+}
+.carousel__dot {
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+	cursor: pointer;
+	transition: width 0.25s var(--ease-expo);
+}
+.carousel__dot--on {
+	width: 22px;
+	background: var(--black);
+}
+
+/* Books, films and products: the thing itself, with its name under it. */
+.card--showcase {
+	padding: 0;
+	background: none;
+}
+.card--showcase:hover {
+	outline-color: transparent;
+}
+.showcase__art {
+	position: relative;
+}
+.card__body .showcase__image {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border-radius: var(--r-card);
+}
+.showcase__plain {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 10px;
+	aspect-ratio: 2 / 3;
+	padding: 18% 14%;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	text-align: center;
+}
+.showcase__plain-title {
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	color: var(--black);
+	overflow-wrap: break-word;
+}
+.showcase__plain-by {
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-serif);
+	color: var(--gray);
+}
+
+/* A song or album: square artwork. An album's record slides out from behind it. */
+.showcase--music .showcase__image,
+.showcase--album .showcase__image,
+.showcase--playlist .showcase__image,
+.showcase--music .showcase__plain,
+.showcase--album .showcase__plain,
+.showcase--playlist .showcase__plain {
+	aspect-ratio: 1 / 1;
+	object-fit: cover;
+}
+.showcase--album .showcase__art {
+	margin-right: 14%;
+}
+.showcase--album .showcase__image,
+.showcase--album .showcase__plain {
+	position: relative;
+	z-index: 1;
+	border-radius: 4px;
+	box-shadow: 4px 0 14px -6px rgba(10, 19, 18, 0.5);
+}
+.showcase__record {
+	position: absolute;
+	top: 4%;
+	right: -16%;
+	width: 92%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background:
+		radial-gradient(circle, #d8d2c4 0 9%, #0d0d0d 9.5% 11%, transparent 11.5%),
+		repeating-radial-gradient(circle, #141414 0 1.5px, #1d1d1d 1.5px 3px),
+		#111;
+	box-shadow: 0 2px 8px rgba(10, 19, 18, 0.35);
+}
+/* A playlist: its cover with two more stacked up behind it. */
+.showcase--playlist .showcase__art {
+	margin: 10px 10px 0 0;
+}
+.showcase--playlist .showcase__art::before,
+.showcase--playlist .showcase__art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: var(--r-card);
+	background: var(--art, var(--sand)) center / cover;
+	pointer-events: none;
+}
+.showcase--playlist .showcase__art::before {
+	translate: 10px -10px;
+	filter: brightness(0.55);
+	z-index: -2;
+}
+.showcase--playlist .showcase__art::after {
+	translate: 5px -5px;
+	filter: brightness(0.75);
+	z-index: -1;
+}
+.showcase--playlist .showcase__art {
+	isolation: isolate;
+}
+.showcase__count {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	padding: 3px 8px;
+	border-radius: var(--r-pill);
+	background: rgba(10, 19, 18, 0.72);
+	color: #fff;
+	font: 600 var(--fs-caption) / 1.3 var(--f-sans);
+}
+
+/* A typeface: "Aa" large, its name under it, in the font itself. */
+.card--font {
+	background: var(--cream-light);
+}
+.fontcard {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	padding: var(--sp-xs) 0;
+}
+.fontcard__aa {
+	font-size: 64px;
+	line-height: 1.1;
+	color: var(--black);
+}
+.fontcard__name {
+	font-size: var(--fs-title3);
+	line-height: 1.25;
+	color: var(--black);
+}
+.fontcard__meta {
+	margin-top: 4px;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+
+/* Repository cards: GitHub's or Bitbucket's mark before the source. */
+.card__article-logo {
+	width: 12px;
+	height: 12px;
+	margin-right: 5px;
+	vertical-align: -1px;
+	fill: currentColor;
+}
+
+/* A book: the cover with a spine crease near its left edge, square at the
+   spine and rounded at the fore-edge, lifted off the page. */
+.showcase--book .showcase__art {
+	margin: 4px 10px 0;
+	border-radius: 3px 10px 10px 3px;
+	box-shadow:
+		0 1px 2px rgba(10, 19, 18, 0.12),
+		8px 10px 22px -8px rgba(10, 19, 18, 0.45);
+}
+.showcase--book .showcase__image,
+.showcase--book .showcase__plain {
+	border-radius: 3px 10px 10px 3px;
+}
+.showcase--book .showcase__art::before,
+.showcase--book .showcase__art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+/* The crease: a dark fold and a light ridge, a few pixels in from the spine. */
+.showcase--book .showcase__art::before {
+	background: linear-gradient(
+		90deg,
+		rgba(0, 0, 0, 0.3) 0,
+		rgba(0, 0, 0, 0.1) 4px,
+		rgba(255, 255, 255, 0.42) 8px,
+		rgba(0, 0, 0, 0.26) 11px,
+		rgba(0, 0, 0, 0.06) 14px,
+		rgba(255, 255, 255, 0.22) 17px,
+		transparent 28px
+	);
+}
+/* A soft sheen across the cover, and the pages' edge on the right. */
+.showcase--book .showcase__art::after {
+	background:
+		linear-gradient(90deg, transparent calc(100% - 4px), rgba(255, 255, 255, 0.35) calc(100% - 2px), rgba(0, 0, 0, 0.12)),
+		linear-gradient(115deg, rgba(255, 255, 255, 0.12), transparent 45%);
+}
+
+/* A film: its poster on film stock, sprocket holes down both sides. */
+.showcase--movies .showcase__art {
+	overflow: hidden;
+	border-radius: var(--r-card);
+}
+.showcase--movies .showcase__art::before,
+.showcase--movies .showcase__art::after {
+	content: "";
+	position: absolute;
+	top: 6px;
+	bottom: 6px;
+	width: 12px;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='22'%3E%3Crect x='2' y='5' width='8' height='12' rx='2.5' fill='white'/%3E%3C/svg%3E") repeat-y;
+	pointer-events: none;
+}
+.showcase--movies .showcase__art::before {
+	left: 4px;
+}
+.showcase--movies .showcase__art::after {
+	right: 4px;
+}
+
+/* A product: its photo with the price in a white tag at the top right. */
+.showcase--product .showcase__image {
+	aspect-ratio: 1 / 1;
+	object-fit: cover;
+	background: var(--sand);
+}
+.showcase__price {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	padding: 5px 10px;
+	border-radius: 7px;
+	background: #fff;
+	color: #0a1312;
+	font: 500 var(--fs-callout) / 1.2 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 1px 3px rgba(10, 19, 18, 0.15);
+}
+
+/* AI chats and Reddit threads: the service's logo beside a serif title, on a pale panel. */
+.card--convo {
+	padding: var(--sp-md);
+	background: var(--cream-light);
+}
+.card__convo {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-md);
+}
+.card__convo-logo {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	color: var(--black);
+}
+.card__convo-svg {
+	width: 28px;
+	height: 28px;
+}
+.card__convo-text {
+	min-width: 0;
+}
+.card--convo .card__body .card__convo-title {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	font: 700 var(--fs-callout) / 1.45 var(--f-serif);
+	color: var(--black);
+	overflow-wrap: break-word;
+}
+.card__convo-meta {
+	margin: 4px 0 0;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+
+/* In the reader: the player (once asked for) and the track list. */
+.music {
+	font-family: var(--f-sans);
+	hyphens: manual;
+}
+.music__open {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: var(--sp-md);
+	padding: 10px 16px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+	cursor: pointer;
+}
+.music__logo:empty {
+	display: none;
+}
+.music__player {
+	display: block;
+	width: 100%;
+	height: 380px;
+	margin-bottom: var(--sp-md);
+	border: 0;
+	border-radius: 12px;
+}
+.music__player--short {
+	height: 152px;
+}
+.tracks {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.reader__body .tracks__row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 0;
+	padding: 8px 4px;
+	border-bottom: 1px solid var(--sand);
+}
+.tracks__n {
+	width: 24px;
+	flex: none;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.tracks__play {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--ink);
+	cursor: pointer;
+}
+.tracks__play svg {
+	width: 12px;
+	height: 12px;
+	margin-left: 2px;
+}
+.tracks__row--playing .tracks__play {
+	background: var(--teal);
+	color: var(--white);
+}
+.tracks__main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+.tracks__title {
+	overflow: hidden;
+	color: var(--ink);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.tracks__artist {
+	color: var(--gray);
+	font-size: var(--fs-caption);
+}
+.tracks__len {
+	flex: none;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+
+/* A typeface in the reader: pangrams, a line to try, the character grid. */
+.specimen {
+	font-family: var(--f-sans);
+	hyphens: manual;
+}
+.reader__body .specimen__heading {
+	margin: var(--sp-lg) 0 var(--sp-sm);
+	color: var(--gray);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.specimen__heading:first-child {
+	margin-top: 0;
+}
+.reader__body .specimen__pangram {
+	margin: 0 0 0.4em;
+	font-family: var(--specimen-font);
+	line-height: 1.2;
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+.specimen__pangram--0 {
+	font-size: 40px;
+}
+.specimen__pangram--1 {
+	font-size: 30px;
+}
+.specimen__pangram--2 {
+	font-size: 22px;
+}
+.specimen__pangram--3 {
+	font-size: 16px;
+}
+.specimen__controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: var(--sp-sm);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.specimen__size {
+	flex: 1;
+	min-width: 120px;
+	accent-color: var(--teal);
+}
+.specimen__size-out {
+	width: 48px;
+	font-variant-numeric: tabular-nums;
+}
+.specimen__weight {
+	padding: 4px 8px;
+	border: 1px solid var(--sand);
+	border-radius: 8px;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+}
+.specimen__sample {
+	min-height: 1.4em;
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: 12px;
+	background: var(--white);
+	color: var(--black);
+	font-family: var(--specimen-font);
+	line-height: 1.2;
+	overflow-wrap: break-word;
+	outline: none;
+}
+.specimen__sample:focus-visible {
+	box-shadow: 0 0 0 2px var(--teal);
+}
+.specimen__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+	gap: 1px;
+	overflow: hidden;
+	border: 1px solid var(--sand);
+	border-radius: 12px;
+	background: var(--sand);
+}
+.specimen__glyph {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	background: var(--white);
+	color: var(--black);
+	font-family: var(--specimen-font);
+	font-size: 26px;
+}
+
+/* In the reader: bubbles. The question (or post) on the right, answers on the left. */
+.convo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-md);
+	font-family: var(--f-sans);
+	hyphens: manual;
+}
+.convo__row {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+.convo__row--mine {
+	justify-content: flex-end;
+}
+.convo__row[hidden] {
+	display: none;
+}
+.convo__face {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	margin-top: 2px;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--black);
+}
+.convo__logo {
+	width: 18px;
+	height: 18px;
+}
+.convo__col {
+	min-width: 0;
+	max-width: 100%;
+}
+.convo__row--mine .convo__col {
+	max-width: 85%;
+}
+.convo__who {
+	margin: 0 0 4px;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.convo__row--mine .convo__who {
+	text-align: right;
+}
+.convo__bubble {
+	position: relative;
+	padding: 10px 14px;
+	border-radius: 18px;
+	background: var(--white);
+}
+.convo__row--mine .convo__bubble {
+	border-bottom-right-radius: 6px;
+	background: var(--teal);
+	color: var(--white);
+}
+.convo__row--mine .convo__bubble a {
+	color: inherit;
+}
+.convo__row--theirs .convo__bubble {
+	border-top-left-radius: 6px;
+}
+.convo__text > :first-child {
+	margin-top: 0;
+}
+.convo__text > :last-child {
+	margin-bottom: 0;
+}
+.reader--article .convo .convo__text p {
+	margin-bottom: 0.7em;
+}
+.convo__bubble--folded .convo__text {
+	max-height: 280px;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+	mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.convo__more,
+.convo__all {
+	padding: 4px 0 0;
+	border: 0;
+	background: none;
+	color: var(--teal);
+	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	cursor: pointer;
+}
+.convo__row--mine .convo__more {
+	color: inherit;
+	opacity: 0.85;
+}
+.convo__all {
+	align-self: center;
+	padding: 8px 14px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+
+.tile[data-fetching] .card {
+	opacity: 0.6;
+}
+.tile[data-fetching] .card::before {
+	content: "Loading from " attr(data-fetching) "…";
+	display: block;
+	margin-bottom: var(--sp-xs);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+
+.card--palette {
+	padding: 0;
+	overflow: hidden;
+}
+.palette {
+	display: flex;
+	aspect-ratio: 16 / 10;
+}
+.palette__swatch {
+	flex: 1;
+}
+
+.card--gallery {
+	padding: 8px;
+}
+.gallery {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+.gallery__tile {
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: 10px;
+}
+.gallery__tile--empty {
+	background: var(--dim);
+}
+.card__body .gallery__image {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border-radius: 0;
+	object-fit: cover;
+}
+.gallery__tile--more {
+	background: #000; /* not var(--black): that turns light in dark mode */
+}
+.gallery__tile--more .gallery__image {
+	opacity: 0.55;
+}
+.gallery__more {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font: 700 var(--fs-heading) / 1 var(--f-sans);
+	color: #fff;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Attachment cards (models/attachments.js) ----------------------------------------
+   Default: warm off-white, 16px corners, no border. Hover/focus: a 3px
+   beige-grey ring drawn inside the card (::after), so size and fill don't move. */
+.att {
+	position: relative;
+	display: block;
+	margin: 0;
+	border: 0;
+	border-radius: 16px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	-webkit-tap-highlight-color: transparent;
+}
+.att::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border: 3px solid transparent;
+	border-radius: inherit;
+	pointer-events: none;
+	transition: border-color 0.18s ease;
+}
+@media (hover: hover) {
+	.att:hover::after {
+		border-color: var(--att-line);
+	}
+}
+.att:focus-visible {
+	outline: none;
+}
+.att:focus-visible::after {
+	border-color: var(--att-line);
+}
+.att--missing {
+	opacity: 0.55;
+}
+
+/* ImageCard / VideoCard: the picture is the card — rounded, no frame. Width
+   follows the aspect ratio (--ratio) at the card's height. */
+.att--image,
+.att--video {
+	overflow: hidden;
+	aspect-ratio: var(--ratio, 4 / 3);
+	background: var(--att-bg);
+	cursor: zoom-in;
+}
+.att--video {
+	cursor: pointer;
+	background: #111;
+}
+.att .att__img,
+.att .att__video {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border-radius: 0;
+	object-fit: cover;
+}
+.att--playing .att__video {
+	object-fit: contain;
+}
+.att__play {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--att-play);
+	cursor: pointer;
+}
+.att__play svg {
+	width: 20px;
+	height: 20px;
+	fill: currentColor;
+}
+/* The video's white disc with the orange-red triangle. */
+.att__play--round {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 56px;
+	height: 56px;
+	translate: -50% -50%;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+	transition: scale 0.18s var(--ease-pop);
+}
+.att__play--round svg {
+	width: 24px;
+	height: 24px;
+	margin-left: 3px;
+}
+.att__play--round:active {
+	scale: 0.94;
+}
+.att--playing .att__play--round {
+	display: none;
+}
+
+/* AudioCard: a wide, short pill; play on the left, the real waveform after. */
+.att--audio {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 56px;
+	padding: 0 16px 0 12px;
+}
+.att__track {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	cursor: pointer;
+}
+.att__wave {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: var(--att-wave);
+}
+.att__wave--played {
+	fill: var(--att-wave-on);
+	clip-path: inset(0 100% 0 0);
+}
+.att__time {
+	flex: none;
+	min-width: 30px;
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	color: var(--gray);
+	text-align: right;
+}
+
+/* FileCard: a single-row pill — blue extension badge, then the name in the
+   article serif. Tapping it opens the file viewer. */
+.att--file {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	min-height: 56px;
+	padding: 12px 22px 12px 14px;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.att__ext {
+	flex: none;
+	min-width: 38px;
+	padding: 6px 9px;
+	border-radius: 7px;
+	background: var(--att-badge);
+	color: #fff;
+	font: 400 9.5px / 1 var(--f-sans);
+	letter-spacing: 0.04em;
+	text-align: center;
+}
+.att__name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: 700 var(--fs-callout) / var(--lh-ui) var(--f-book);
+	color: var(--att-ink);
+}
+
+/* Thread: a note of only files is just its cards, stacked to the column width. */
+.atts {
+	display: flex;
+	gap: 8px;
+}
+.atts--stack {
+	flex-direction: column;
+}
+.card--attachments {
+	padding: 0;
+	background: transparent;
+	border-color: transparent;
+}
+.card--attachments.card--pressing,
+.card--attachments.card--selected {
+	border-color: var(--teal);
+}
+.card__body .card__atts {
+	margin-bottom: 10px;
+}
+/* Reader and composer: a wrapping row; pictures and videos stand at one
+   height and take whatever width their shape gives them. */
+.atts--row {
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 12px;
+}
+.atts--row .att--image,
+.atts--row .att--video {
+	height: var(--att-h, 260px);
+	width: auto;
+	max-width: 100%;
+}
+.atts--row .att--audio {
+	width: min(100%, 360px);
+}
+.atts--row .att--file {
+	width: auto;
+	max-width: 100%;
+}
+.reader__atts {
+	margin-top: 20px;
+}
+.reader__atts[hidden] {
+	display: none;
+}
+.editor__atts {
+	--att-h: 96px;
+	flex: none;
+	gap: 8px;
+	max-height: 40%;
+	overflow-y: auto;
+	padding: 4px 0 calc(56px + var(--safe-b));
+}
+.editor__atts[hidden] {
+	display: none;
+}
+.editor__box:has(.editor__atts:not([hidden])) .editor__body {
+	padding-bottom: 8px;
+}
+.editor__atts .att--audio,
+.editor__atts .att--file {
+	height: 48px;
+	min-height: 48px;
+}
+.editor__atts .att--audio {
+	width: min(240px, calc(100vw - 72px));
+}
+.editor__atts .att__play--round {
+	width: 36px;
+	height: 36px;
+}
+.editor__atts .att__play--round svg {
+	width: 16px;
+	height: 16px;
+	margin-left: 2px;
+}
+.atts__item {
+	position: relative;
+	max-width: 100%;
+}
+.atts__remove {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	z-index: 1;
+	width: 22px;
+	height: 22px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 2px solid var(--cream-light);
+	border-radius: 50%;
+	background: var(--ink);
+	color: var(--cream-light);
+	cursor: pointer;
+}
+.atts__remove .icon {
+	width: 12px;
+	height: 12px;
+}
+
+/* ---- File viewer: an attached file, read-only --------------------------------- */
+.fileview {
+	position: fixed;
+	inset: 0;
+	z-index: 36; /* over the reader and the image viewer, under sheets */
+	display: flex;
+	flex-direction: column;
+	background: var(--cream);
+	animation: fade 0.2s ease both;
+}
+.fileview[hidden] {
+	display: none;
+}
+.fileview__bar {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: calc(12px + var(--safe-t)) 12px 12px;
+	border-bottom: 1px solid var(--line);
+}
+.fileview__title {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.fileview__name {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: 700 var(--fs-body) / var(--lh-ui) var(--f-book);
+	color: var(--ink);
+}
+.fileview__download {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--teal-fill);
+	color: #fff;
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+	cursor: pointer;
+}
+.fileview__download:active {
+	scale: 0.97;
+}
+.fileview__body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 16px 16px calc(24px + var(--safe-b));
+}
+/* Text files: monospaced, as written, selectable to copy but not editable. */
+.fileview__text {
+	max-width: 960px;
+	margin: 0 auto;
+	padding: 16px 18px;
+	border-radius: 16px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	font: 400 var(--fs-callout) / 1.65 var(--f-mono);
+	letter-spacing: 0;
+	font-variant-ligatures: none;
+	tab-size: 4;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.fileview__text:focus-visible {
+	outline: 3px solid var(--att-line);
+	outline-offset: 0;
+}
+.fileview__note {
+	max-width: 960px;
+	margin: var(--sp-sm) auto 0;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	text-align: center;
+}
+/* Anything else: what it is, and the download. */
+.fileview__empty {
+	display: grid;
+	justify-items: center;
+	gap: 10px;
+	max-width: 360px;
+	margin: 12vh auto 0;
+	text-align: center;
+}
+.fileview__badge {
+	padding: 10px 14px;
+	border-radius: 10px;
+	font-size: 13px;
+}
+.fileview__empty-name {
+	margin: var(--sp-xs) 0 0;
+	font: 700 var(--fs-heading) / var(--lh-title) var(--f-book);
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+.fileview__empty-text {
+	margin: 0;
+	font-size: var(--fs-callout);
+	line-height: var(--lh-body);
+	color: var(--gray);
+}
+
+.card__body--quote {
+	display: grid;
+	justify-items: center;
+	text-align: center;
+	gap: var(--sp-xs);
+	padding: var(--sp-xs) var(--sp-xs);
+}
+.card__quote-text {
+	margin: 0;
+	font: italic 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	color: var(--ink);
+}
+.card__quote-author {
+	margin: 0;
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-serif);
+	color: var(--orange-ink);
+}
+
+.empty,
+.end-mark {
+	display: grid;
+	justify-items: center;
+	text-align: center;
+	color: var(--ink);
+	font: italic 300 var(--fs-body) / var(--lh-ui) var(--f-serif);
+	letter-spacing: 0;
+}
+.empty__star {
+	width: 103px;
+	height: 100px;
+}
+.empty__logo {
+	width: 177px;
+	height: auto;
+	margin: var(--sp-md) 0 var(--sp-sm);
+}
+.end-mark {
+	padding: var(--sp-xl) 0 var(--sp-xs);
+	gap: var(--sp-xs);
+}
+.end-mark__star {
+	width: 79px;
+	height: 77px;
+}
+/* The end mark only exists once the thread is taller than the screen. */
+.thread__inner:not(.thread__inner--overflow) .end-mark {
+	display: none;
+}
+
+/* ==========================================================================
+   Editor — one element that sits flush at the bottom and grows upward
+   ========================================================================== */
+
+/* Scoped to the #editor id, not the .editor class, so the sheet's rules
+   can't leak onto anything inside it that happens to carry an "editor"
+   class. */
+#editor {
+	position: fixed;
+	left: var(--gutter);
+	right: var(--gutter);
+	bottom: 0;
+	top: calc(100% - var(--editor-peek) - var(--safe-b));
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	padding: 0px 15px calc(var(--gutter) + var(--safe-b));
+	background: var(--cream-light);
+	border: 2px solid var(--sand);
+	border-bottom: 0;
+	border-radius: var(--r-card) var(--r-card) 0 0;
+	overflow: hidden;
+	translate: 0 0;
+	transition:
+		top var(--t-editor) var(--ease-expo),
+		left var(--t-editor) var(--ease-expo),
+		right var(--t-editor) var(--ease-expo),
+		padding var(--t-editor) var(--ease-expo),
+		border-radius var(--t-editor) var(--ease-expo),
+		border-color 0.3s ease,
+		background-color 0.4s ease,
+		translate 0.55s var(--ease-expo);
+}
+@media (min-width: 520px) {
+	#editor {
+		left: calc(50% - var(--col) / 2 + var(--gutter));
+		right: calc(50% - var(--col) / 2 + var(--gutter));
+	}
+	#editor.editor--open {
+		left: calc(50% - var(--col) / 2);
+		right: calc(50% - var(--col) / 2);
+	}
+}
+.app--scrolled #editor:not(.editor--open) {
+	translate: 0 120%;
+}
+
+#editor.editor--open {
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 20;
+	padding: calc(18px + var(--safe-t)) var(--gutter) 0;
+	background: var(--cream);
+	border-color: transparent;
+	border-radius: 0;
+}
+
+/* The bar, title and box all share the note measure so their edges line up,
+   the same column a card is edited in (.reader__article). --note-measure is
+   on :root. */
+#editor {
+	--editor-width: var(--note-measure);
+}
+.editor__title,
+.editor__box {
+	width: 100%;
+	max-width: var(--editor-width);
+	margin-inline: auto;
+}
+
+.editor--open .editor__body {
+	padding-bottom: calc(44px + var(--safe-b));
+}
+
+.editor__hint {
+	position: absolute;
+	inset: 0;
+	padding: 0 15px 18px 15px;
+	text-align: left;
+	color: var(--ink);
+	line-height: var(--lh-ui);
+	translate: 0 -16px;
+	transition: opacity 0.2s ease;
+}
+
+.editor--open .editor__hint {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.editor__bar,
+.editor__title,
+.editor__box {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 0.3s ease,
+		visibility 0s linear 0.3s;
+}
+.editor--open .editor__bar,
+.editor--open .editor__title,
+.editor--open .editor__box {
+	opacity: 1;
+	visibility: visible;
+	transition:
+		opacity 0.35s ease 0.25s,
+		visibility 0s;
+}
+
+.editor__bar {
+	display: flex;
+	align-items: center;
+	height: 36px;
+	/* Bleeds 6px past the box edges so icon buttons optically align; centered
+	   at the box width once the panel is wider than it. */
+	margin: 0 max(-6px, calc((100% - var(--editor-width)) / 2 - 6px));
+}
+/* Set like the card's date (.reader__eyebrow). */
+.editor__date {
+	flex: 1;
+	text-align: center;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--teal);
+	border-radius: 8px;
+	transition: opacity 0.2s ease;
+}
+.editor__date:active {
+	opacity: 0.6;
+}
+.editor__save {
+	width: 59px;
+	height: 35px;
+	border-radius: var(--r-card);
+	background: var(--teal-fill);
+	color: #fff; /* fixed white-on-teal; not themed with --white so it stays readable in dark mode */
+	font-weight: 500;
+	transition:
+		background-color 0.25s ease,
+		scale 0.15s ease;
+}
+.editor__save:active {
+	scale: 0.96;
+}
+.editor__save:disabled {
+	background: var(--teal-50);
+	cursor: default;
+	scale: 1;
+}
+
+/* The title and body are set like a card in edit mode
+   (.reader__title-input / .reader__edit-body): a centered serif title over a
+   dashed rule, and the text straight on the page with no box around it. */
+.editor__title {
+	display: block;
+	width: 100%;
+	margin: var(--sp-sm) auto 0;
+	padding: var(--sp-2xs) 0;
+	border: 0;
+	border-bottom: 1px dashed var(--line);
+	background: transparent;
+	resize: none;
+	text-align: center;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	color: var(--black);
+	overflow: hidden;
+}
+.editor__title:focus {
+	outline: none;
+	border-bottom-color: var(--teal);
+}
+.editor__title::placeholder {
+	color: var(--gray-light);
+}
+@media (min-width: 900px) {
+	.editor__title {
+		font-size: var(--fs-title1);
+	}
+}
+
+.editor__box {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	margin-top: var(--sp-md);
+	display: flex;
+	flex-direction: column;
+}
+.editor__body {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	padding: 0 0 44px;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	color: var(--ink);
+	line-height: var(--note-leading);
+}
+
+/* Body editor (ProseMirror, see views/editor/body-editor.js) — set in the app's palette
+   and type scale. */
+.editor__body .pm-editor {
+	--editor-font-size: var(--fs-body);
+	height: 100%;
+	font-family: var(--f-sans);
+	font-size: var(--editor-font-size);
+	color: var(--ink);
+}
+/* The large bottom padding acts as faux empty lines: once a note is longer
+   than the box, the line being typed can still be scrolled up off the bottom
+   edge instead of being stuck there. It is only padding, so nothing is added
+   to the saved markdown. With border-box + min-height: 100%, a short note
+   absorbs the padding and doesn't become scrollable. */
+.editor__body .pm-editor .ProseMirror {
+	box-sizing: border-box;
+	padding: 0 0 max(44px, 40vh);
+	padding: 0 0 max(44px, 40dvh);
+	min-height: 100%;
+	outline: none;
+	caret-color: var(--ink);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.pm-editor .ProseMirror > * + * {
+	margin-top: 0.618em;
+}
+.pm-editor .ProseMirror p {
+	margin: 0;
+}
+.pm-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+	margin: 1.272em 0 0.382em;
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+}
+.pm-editor .ProseMirror > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+.pm-editor .ProseMirror h1 {
+	font-size: 2.058em; /* title1: φ × half step */
+	letter-spacing: var(--ls-title);
+}
+.pm-editor .ProseMirror h2 {
+	font-size: 1.618em; /* title2: φ */
+	letter-spacing: var(--ls-title);
+}
+.pm-editor .ProseMirror h3 {
+	font-size: 1.272em; /* title3: half step */
+}
+.pm-editor .ProseMirror h4 {
+	font-size: 1.128em; /* heading: quarter step */
+}
+.pm-editor .ProseMirror h5 {
+	font-size: 1em;
+}
+.pm-editor .ProseMirror h6 {
+	font-size: 0.887em; /* subheading */
+	color: var(--gray);
+}
+.pm-editor .ProseMirror blockquote {
+	margin: 0.618em 0;
+	padding: 0 0 0 var(--sp-sm);
+	border-left: 3px solid var(--line);
+	font-family: var(--f-serif);
+	font-style: italic;
+	letter-spacing: 0;
+	color: var(--gray);
+}
+.pm-editor .ProseMirror :is(ul, ol) {
+	margin: 0;
+	padding-left: 1.6em;
+}
+.pm-editor .ProseMirror ul {
+	list-style-type: disc;
+}
+.pm-editor .ProseMirror ol {
+	list-style-type: decimal;
+}
+.pm-editor .ProseMirror li > p {
+	margin: 0;
+}
+/* Task items: a tappable checkbox one text line tall, so it lines up with
+   the first line at any text scale; checked items strike their text. */
+.pm-editor .ProseMirror li.task-item {
+	list-style: none;
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	margin-left: -1.4em;
+}
+.pm-editor .task-item__box {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: calc(1em * var(--note-leading));
+	cursor: pointer;
+	color: var(--ink);
+}
+.pm-editor .task-item__box svg {
+	width: 16px;
+	height: 16px;
+}
+.pm-editor .task-item__text {
+	flex: 1;
+	min-width: 0;
+}
+.pm-editor li.task-item[data-checked="true"] > .task-item__text {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.pm-editor .ProseMirror a {
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.pm-editor .ProseMirror mark.note-highlight {
+	background: var(--orange-soft);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+.pm-editor .ProseMirror code {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--sand);
+	color: var(--red);
+	font-family: var(--f-mono);
+	font-size: 0.9em;
+}
+.pm-editor .ProseMirror pre {
+	margin: 0.5em 0;
+	padding: 10px 12px;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	overflow-x: auto;
+	white-space: pre;
+	line-height: 1.5;
+}
+.pm-editor .ProseMirror pre code {
+	padding: 0;
+	background: none;
+	color: var(--ink);
+	font-size: 0.92em;
+}
+.pm-editor .ProseMirror hr {
+	margin: 1em 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.pm-editor .ProseMirror hr.ProseMirror-selectednode {
+	border-top-color: var(--teal);
+}
+.pm-editor .ProseMirror img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 4px 0;
+	border-radius: var(--r-card);
+}
+.pm-editor .ProseMirror img.ProseMirror-selectednode {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.pm-editor .ProseMirror .tableWrapper {
+	margin: 0.5em 0;
+	overflow-x: auto;
+}
+.pm-editor .ProseMirror table {
+	border-collapse: collapse;
+	width: 100%;
+	table-layout: fixed;
+	overflow: hidden;
+}
+.pm-editor .ProseMirror :is(td, th) {
+	position: relative;
+	min-width: 60px;
+	padding: 4px 8px;
+	border: 1px solid var(--line);
+	vertical-align: top;
+	text-align: left;
+}
+.pm-editor .ProseMirror th {
+	background: var(--sand);
+	font-weight: 600;
+}
+.pm-editor .ProseMirror .selectedCell::after {
+	background: var(--teal-50);
+	opacity: 0.25;
+}
+.pm-editor .ProseMirror .is-empty::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	color: var(--gray-light);
+	pointer-events: none;
+}
+
+/* Floating editor menus (views/editor/menus.js): bordered pills of individually
+   boxed buttons, matching the app's own bottom action bar. */
+.pm-menu {
+	position: fixed;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	padding: 0 3px;
+	border: 1.5px solid var(--sand);
+	border-radius: var(--r-pill);
+	background: var(--cream-light);
+	color: var(--ink);
+	font: 500 12px / 1.4 var(--f-sans);
+}
+.pm-menu[hidden] {
+	display: none;
+}
+.pm-menu__btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 32px;
+	height: 32px;
+	margin: 4px 3px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--teal-50);
+	font: inherit;
+	cursor: pointer;
+}
+.pm-menu__btn:hover,
+.pm-menu__btn.is-active {
+	color: var(--teal);
+	background: var(--menu-active);
+}
+.pm-menu svg.lucide {
+	width: 16px;
+	height: 16px;
+}
+/* The reader's highlight toolbar: six colours, then comment / extract / copy
+   (and remove, on a highlight already made). */
+.hl-bar {
+	z-index: 40;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+.hl-bar .hl-bar__color {
+	min-width: 26px;
+	margin: 4px 1px;
+	padding: 0;
+}
+.hl-bar__dot {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--hl);
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.hl-bar__color[aria-pressed="true"] .hl-bar__dot {
+	box-shadow:
+		0 0 0 2px var(--cream-light),
+		0 0 0 3.5px var(--teal);
+}
+.hl-bar__sep {
+	width: 1px;
+	height: 20px;
+	margin: 0 4px;
+	background: var(--sand);
+}
+.hl-bar:not(.hl-bar--existing) .hl-bar__remove {
+	display: none;
+}
+.pm-link__href {
+	max-width: 180px;
+	padding: 0 8px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--teal);
+}
+.pm-link-form__input {
+	width: min(220px, 60vw);
+	height: 32px;
+	padding: 0 10px;
+	border: 0;
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	outline: none;
+}
+.pm-slash {
+	flex-direction: column;
+	align-items: stretch;
+	width: 200px;
+	max-height: min(320px, 50vh);
+	padding: 6px;
+	border-radius: 14px;
+	overflow-y: auto;
+}
+.pm-slash__group {
+	padding: 6px 8px 2px;
+	color: var(--gray);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.pm-slash__item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.pm-slash__item[aria-selected="true"],
+.pm-slash__item:hover {
+	background: var(--menu-active);
+	color: var(--teal);
+}
+
+.editor__actions {
+	position: absolute;
+	left: 50%;
+	bottom: 10px;
+	translate: -50% 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.editor--open .editor__actions {
+	bottom: calc(10px + var(--safe-b));
+}
+.editor__action {
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	color: var(--teal);
+	background: var(--cream-light);
+	border: 1.5px solid var(--sand);
+	border-radius: 12px;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+	transition:
+		background-color 0.15s ease,
+		scale 0.15s ease,
+		opacity 0.15s ease;
+}
+.editor__action:active {
+	background: var(--sand);
+	scale: 0.92;
+}
+.editor__action:disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	cursor: default;
+}
+.editor__shuffle {
+	transition: rotate 0.5s var(--ease-pop);
+}
+.editor__shuffle:active {
+	rotate: 180deg;
+}
+
+/* ==========================================================================
+   Pages (settings and sub-pages)
+   ========================================================================== */
+
+.page-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 9;
+	background: var(--dim);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--t-panel) var(--ease-expo);
+}
+.page-backdrop--visible {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.page {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	padding: calc(var(--sp-md) + var(--safe-t)) var(--sp-md) calc(var(--sp-lg) + var(--safe-b));
+	background: var(--cream);
+	overflow-y: auto;
+	translate: 100% 0;
+	visibility: hidden;
+	z-index: 10;
+	transition:
+		translate var(--t-panel) var(--ease-expo),
+		visibility 0s linear var(--t-panel);
+}
+.page:focus {
+	outline: none;
+}
+.page--left {
+	translate: -100% 0;
+}
+.page--open {
+	translate: 0 0;
+	visibility: visible;
+	transition:
+		translate var(--t-panel) var(--ease-expo),
+		visibility 0s;
+}
+.page[data-page="profile"],
+.page[data-page="notifications"],
+.page[data-page="display"],
+.page[data-page="data"],
+.page[data-page="about"] {
+	z-index: 11;
+}
+.page[data-page^="profile/"],
+.page[data-page^="display/"] {
+	z-index: 12;
+}
+
+.page--danger {
+	background: var(--red);
+	color: var(--cream-light);
+}
+.page--danger .page__title,
+.page--danger .iconbtn {
+	color: var(--white);
+}
+.page--danger .page__text {
+	color: var(--cream-light);
+}
+
+.lock-wall {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	padding: calc(var(--sp-md) + var(--safe-t)) var(--sp-md) calc(var(--sp-lg) + var(--safe-b));
+	background: var(--cream);
+}
+.lock-wall__art {
+	flex: 1;
+	display: grid;
+	place-items: center;
+}
+.lock-wall__art img {
+	width: 150px;
+	height: auto;
+}
+
+.page__bar {
+	display: flex;
+	align-items: center;
+	height: 36px;
+	margin-left: -6px;
+}
+
+.page__title {
+	margin: var(--sp-md) 0 var(--sp-md);
+	padding: 0 var(--sp-2xs);
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	color: var(--black);
+	text-wrap: balance;
+}
+.page__title--question {
+	line-height: var(--lh-title);
+}
+
+.page__text {
+	padding: 0 var(--sp-2xs);
+	color: var(--ink);
+	text-wrap: pretty;
+}
+.page__text + .page__text {
+	margin-top: var(--sp-sm);
+}
+.about__text p + p {
+	margin-top: var(--sp-sm);
+}
+.about__text h2 {
+	margin: var(--sp-lg) 0 var(--sp-xs);
+	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+}
+.about__text h2:first-child {
+	margin-top: 0;
+}
+.about__text ul {
+	margin: 0 0 var(--sp-sm);
+	padding-left: 20px;
+	list-style: disc;
+}
+.about__text p + ul {
+	margin-top: var(--sp-sm);
+}
+.about__text li {
+	margin: 0 0 var(--sp-xs);
+}
+.about__text li:last-child {
+	margin-bottom: 0;
+}
+.about__text a {
+	color: var(--teal);
+}
+.about__logo {
+	display: block;
+	margin: var(--sp-xs) 0 var(--sp-lg);
+}
+
+.page__note {
+	margin: var(--sp-md) 0 var(--sp-xs);
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: var(--r-card);
+	background: var(--sand);
+	font-size: var(--fs-callout);
+	color: var(--ink);
+	text-wrap: pretty;
+}
+
+.page__foot {
+	margin-top: auto;
+	padding-top: var(--sp-lg);
+}
+.stack {
+	display: grid;
+	gap: var(--sp-xs);
+	margin-top: var(--sp-lg);
+}
+
+/* rows */
+.rows-group__title {
+	margin: var(--sp-xl) 0 var(--sp-xs);
+	padding: 0 var(--sp-2xs);
+	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+}
+.rows-group__title:first-of-type {
+	margin-top: var(--sp-sm);
+}
+.rows--top-line {
+	border-top: 1px solid var(--line);
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-lg);
+	width: 100%;
+	min-height: 52px;
+	padding: 0 var(--sp-xs) 0 var(--sp-2xs);
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	color: var(--black);
+	transition: opacity 0.2s ease;
+}
+.row:active {
+	opacity: 0.6;
+}
+.row--static {
+	cursor: default;
+}
+.row--static:active {
+	opacity: 1;
+}
+.row__label {
+	flex: 1;
+	min-width: 0;
+}
+.row__arrow {
+	margin-left: auto;
+}
+.row__icon-text {
+	display: flex;
+	flex: none;
+	width: 16px;
+	align-items: baseline;
+	justify-content: center;
+	gap: 1px;
+	font-family: var(--f-sans);
+	font-weight: 700;
+	color: var(--black);
+}
+.row__icon-text--lg {
+	font-size: 14px;
+}
+.row__icon-text--sm {
+	font-size: 10px;
+}
+.row--danger {
+	color: var(--red);
+}
+.row--select .row__check {
+	margin-left: auto;
+	visibility: hidden;
+	color: var(--teal);
+}
+.row--select[aria-checked="true"] .row__check {
+	visibility: visible;
+}
+.row[aria-disabled="true"] {
+	opacity: 0.35;
+	pointer-events: none;
+}
+.page[data-page="profile"] .row {
+	padding-left: 11px;
+}
+
+/* toggle */
+.toggle {
+	position: relative;
+	flex: none;
+	width: 52px;
+	height: 28px;
+	border-radius: var(--r-pill);
+	background: var(--line);
+	transition:
+		background-color 0.3s ease,
+		box-shadow 0.2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+	.toggle:hover {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+	}
+}
+.toggle__knob {
+	position: absolute;
+	top: 4px;
+	left: 4px;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: #fff; /* the knob stays white in both themes, like a native switch */
+	translate: 0 0;
+	transition:
+		translate 0.4s var(--ease-knob),
+		background-color 0.3s ease;
+	will-change: translate;
+}
+.toggle[aria-checked="true"] {
+	background: var(--teal-fill);
+}
+.toggle[aria-checked="true"] .toggle__knob {
+	translate: 24px 0;
+	background: #fff;
+}
+.toggle:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* buttons */
+.btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 48px;
+	padding: 0 16px;
+	border-radius: var(--r-card);
+	font-weight: 500;
+	text-decoration: none;
+	transition:
+		scale 0.15s ease,
+		opacity 0.2s ease;
+}
+.btn:active {
+	scale: 0.985;
+}
+.btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+	scale: 1;
+}
+.btn--dark {
+	background: var(--ink);
+	color: var(--cream);
+}
+.btn--outline {
+	background: transparent;
+	border: 2px solid var(--ink);
+	color: var(--ink);
+}
+.btn--outline-danger {
+	background: transparent;
+	border: 2px solid var(--red);
+	color: var(--red);
+}
+.btn--white {
+	/* fixed white/red, not themed with --white: this only appears on the red
+	   delete-account page, which keeps its look regardless of Display > Theme */
+	background: #fff;
+	color: var(--red);
+}
+.btn--ghost {
+	background: transparent;
+	border: 2px solid #fff;
+	color: #fff;
+}
+
+.name-input {
+	width: 100%;
+	padding: var(--sp-xs) var(--sp-2xs);
+	border: 0;
+	border-bottom: 1px solid var(--line);
+	background: transparent;
+	font: 400 var(--fs-title1) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	color: var(--gray);
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease;
+}
+.name-input:focus {
+	color: var(--black);
+	outline: 0;
+	border-bottom-color: var(--teal);
+}
+
+/* change profile picture */
+.picture-frame {
+	position: relative;
+	width: 200px;
+	height: 200px;
+	margin: 12px auto 24px;
+	overflow: hidden;
+	background: var(--sand);
+	border: 4px solid var(--teal);
+	border-radius: 28px;
+	display: grid;
+	place-items: center;
+}
+.picture-frame__img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	animation: fade 0.4s ease both;
+}
+.picture-frame__letter {
+	font: italic 900 48px/1 var(--f-serif);
+	color: var(--orange-ink);
+}
+
+.picture-actions {
+	display: flex;
+	justify-content: center;
+	gap: 12px;
+}
+.picture-action {
+	width: 44px;
+	height: 44px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	background: var(--sand);
+	color: var(--teal);
+	border-radius: var(--r-card);
+	transition: scale 0.15s ease;
+}
+.picture-action:active {
+	scale: 0.94;
+}
+
+/* reminders */
+.reminder {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+	padding: var(--sp-md) var(--sp-xs);
+	border-bottom: 1px solid var(--line);
+	transition: opacity 0.3s ease;
+}
+.reminder__text {
+	flex: 1;
+	min-width: 0;
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: -0.01em;
+	color: var(--ink);
+	transition: color 0.3s ease;
+}
+.reminder__time {
+	color: var(--gray);
+	transition: color 0.3s ease;
+}
+.reminder__edit {
+	color: var(--ink);
+}
+.reminder--off .reminder__text {
+	color: var(--gray);
+}
+.reminder--off .reminder__time {
+	color: var(--gray-light);
+}
+.reminder--off .reminder__edit {
+	color: var(--gray-light);
+	pointer-events: none;
+}
+.reminders__empty {
+	padding: var(--sp-md) var(--sp-xs);
+	color: var(--gray);
+}
+
+/* ==========================================================================
+   Long-press overlay
+   ========================================================================== */
+
+.lift {
+	position: fixed;
+	inset: 0;
+	z-index: 30;
+}
+.lift__backdrop {
+	position: absolute;
+	inset: 0;
+	background: var(--dim);
+	animation: fade var(--t-fade) ease both;
+}
+.lift__stage {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	max-width: var(--col);
+	margin: 0 auto;
+	padding: calc(112px + var(--safe-t)) var(--gutter) 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	pointer-events: none;
+}
+.card--lifted {
+	width: 100%;
+	margin: 0;
+	max-height: calc(100dvh - 112px - var(--safe-t) - 230px);
+	overflow: hidden;
+	pointer-events: none;
+	border-color: transparent;
+	animation: liftIn 0.45s var(--ease-expo) both;
+}
+.card--lifted.card--clipped::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 86px;
+	background: linear-gradient(to bottom, color-mix(in srgb, var(--cream) 0%, transparent), color-mix(in srgb, var(--cream) 50%, transparent) 20%, var(--cream));
+	border-radius: 0 0 var(--r-card) var(--r-card);
+}
+.menu {
+	width: 179px;
+	margin-top: 11px;
+	background: var(--white);
+	border-radius: var(--r-card);
+	overflow: hidden;
+	pointer-events: auto;
+	transform-origin: top right;
+	box-shadow:
+		-5px -5px 22px rgba(0, 0, 0, 0.06),
+		11px 11px 22px rgba(0, 0, 0, 0.12);
+	animation: pop 0.38s var(--ease-pop) both;
+}
+.menu__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	width: 100%;
+	height: 36px;
+	padding: 0 11px 0 16px;
+	color: var(--ink);
+	text-align: left;
+	white-space: nowrap;
+	border-bottom: 1px solid var(--line);
+	transition: background-color 0.15s ease;
+}
+.menu__item:active {
+	background: var(--menu-active);
+}
+.menu > li:last-child .menu__item {
+	border-bottom: 0;
+}
+.menu__item--danger {
+	color: var(--red);
+}
+
+/* ==========================================================================
+   Bottom sheets
+   ========================================================================== */
+
+.sheet-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	background: var(--dim);
+	animation: fade var(--t-fade) ease both;
+}
+.sheet-backdrop.is-closing {
+	animation: fade var(--t-fade) ease reverse both;
+}
+
+.sheet {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 41;
+	width: 100%;
+	max-width: var(--col);
+	margin: 0 auto;
+	padding: var(--sp-lg) var(--sp-md) calc(var(--sp-md) + var(--safe-b));
+	border-radius: var(--r-card) var(--r-card) 0 0;
+	background: var(--cream);
+	color: var(--ink);
+	animation: rise var(--t-sheet) var(--ease-expo) both;
+}
+.sheet.is-closing {
+	animation: sink 0.35s var(--ease-soft) both;
+}
+.sheet--danger {
+	background: var(--red);
+	color: var(--cream-light);
+}
+.sheet--danger .sheet__title,
+.sheet--danger .sheet__close {
+	color: var(--white);
+}
+.sheet--dark {
+	background: var(--ink);
+	color: var(--cream-light);
+}
+.sheet--dark .sheet__title,
+.sheet--dark .sheet__close {
+	color: var(--white);
+}
+.sheet--dark .btn--white {
+	color: var(--ink);
+}
+
+.sheet__bar {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--sp-sm);
+}
+.sheet__bar > div {
+	flex: 1;
+	min-width: 0;
+} /* the picker's title/time block */
+.sheet__title {
+	flex: 1;
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	color: var(--ink);
+	text-wrap: balance;
+}
+.sheet__close {
+	margin: -6px -8px 0 0;
+	color: var(--ink);
+}
+.sheet__text {
+	margin-top: var(--sp-sm);
+	font-weight: 500;
+	text-wrap: pretty;
+	white-space: pre-line;
+}
+.sheet__actions {
+	display: grid;
+	gap: var(--sp-xs);
+	margin-top: var(--sp-lg);
+}
+.sheet__actions--row {
+	grid-template-columns: 1fr 1fr;
+	gap: var(--sp-sm);
+}
+
+.progress {
+	margin-top: var(--sp-md);
+	height: 21px;
+	border-radius: var(--r-pill);
+	background: var(--line);
+	overflow: hidden;
+}
+.progress__fill {
+	height: 100%;
+	width: 0;
+	background: var(--orange);
+	border-radius: var(--r-pill);
+	transition: width 0.25s linear;
+}
+
+/* time picker */
+.sheet--picker {
+	padding-bottom: calc(24px + var(--safe-b));
+}
+.picker__time {
+	margin-top: 2px;
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	font-variant-numeric: tabular-nums;
+	color: var(--gray);
+}
+
+.wheel {
+	position: relative;
+	width: 216px;
+	height: 100px;
+	margin: 36px auto 0;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+}
+.wheel__col {
+	height: 100px;
+	overflow-y: scroll;
+	scroll-snap-type: y mandatory;
+	scrollbar-width: none;
+	text-align: center;
+	color: var(--gray-light);
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+	outline-offset: -2px;
+}
+.wheel__col::-webkit-scrollbar {
+	display: none;
+}
+.wheel__col::before,
+.wheel__col::after {
+	content: "";
+	display: block;
+	height: 40px;
+}
+.wheel__item {
+	height: 20px;
+	line-height: 20px;
+	scroll-snap-align: center;
+	font-variant-numeric: tabular-nums;
+	transition:
+		color 0.15s ease,
+		scale 0.2s ease;
+}
+.wheel__item--on {
+	color: var(--ink);
+	font-weight: 600;
+	scale: 1.1;
+}
+.wheel__band {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 40px;
+	height: 20px;
+	border-top: 1px solid var(--sand);
+	border-bottom: 1px solid var(--sand);
+	pointer-events: none;
+}
+.sheet--picker .sheet__actions {
+	margin-top: 52px;
+}
+
+/* date picker (Change Date) */
+.wheel--date {
+	width: 100%;
+	max-width: 280px;
+	grid-template-columns: 1.6fr 1fr 1fr;
+}
+.wheel__col--date {
+	text-align: left;
+	padding-left: 8px;
+}
+
+/* toast (mymind notification: rises 50px while fading in) */
+.toast {
+	position: fixed;
+	left: 50%;
+	bottom: calc(24px + var(--safe-b));
+	translate: -50% 0;
+	z-index: 50;
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: var(--r-pill);
+	background: var(--ink);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
+	color: var(--cream);
+	box-shadow: 11px 11px 44px rgba(81, 88, 99, 0.3);
+	max-width: calc(100% - 32px);
+	text-align: center;
+	animation: toastIn 0.35s var(--ease-soft) both;
+}
+.toast.is-closing {
+	animation: toastIn 0.25s ease reverse both;
+}
+
+/* "Good find!": something shared in from another app, already a card. The
+   app blurs away behind a slow orange-to-teal glow; a ring and tick draw
+   themselves, the words rise in, and a thin bar at the top runs down the
+   time before it closes on its own (held down, it waits). Tap anywhere to
+   close it sooner. */
+.kept {
+	position: fixed;
+	inset: 0;
+	z-index: 90; /* under the lock wall (100): a locked app shows nothing */
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	color: #fff;
+	background: rgba(12, 24, 30, 0.6);
+	backdrop-filter: blur(22px) saturate(1.2);
+	-webkit-backdrop-filter: blur(22px) saturate(1.2);
+	animation: keptIn 0.5s var(--ease-soft) both;
+	-webkit-tap-highlight-color: transparent;
+}
+.kept[hidden] {
+	display: none;
+}
+.kept.is-closing {
+	animation: keptOut 0.4s ease both;
+}
+.kept__glow {
+	position: absolute;
+	inset: -20%;
+	filter: blur(60px);
+	opacity: 0.92;
+}
+.kept__blob {
+	position: absolute;
+	border-radius: 50%;
+	animation: keptDrift 9s ease-in-out infinite alternate;
+}
+.kept__blob--a {
+	width: 75%;
+	height: 60%;
+	left: 20%;
+	top: 8%;
+	background: radial-gradient(closest-side, #ff7a2e, rgba(228, 87, 15, 0.55) 55%, transparent);
+}
+.kept__blob--b {
+	width: 85%;
+	height: 70%;
+	left: -15%;
+	top: 45%;
+	background: radial-gradient(closest-side, #0e3f4a, rgba(9, 32, 52, 0.85) 60%, transparent);
+	animation-duration: 11s;
+	animation-delay: -3s;
+}
+.kept__blob--c {
+	width: 55%;
+	height: 45%;
+	right: -5%;
+	bottom: 0;
+	background: radial-gradient(closest-side, #5aa7c4, rgba(14, 94, 99, 0.5) 60%, transparent);
+	animation-duration: 13s;
+	animation-delay: -6s;
+}
+.kept__timer {
+	position: absolute;
+	top: calc(18px + var(--safe-t, 0px));
+	left: 16px;
+	right: 16px;
+	height: 3px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.28);
+	overflow: hidden;
+}
+.kept__timer-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: #fff;
+	transform-origin: left;
+	animation: keptTimer var(--kept-time, 4.5s) linear both;
+}
+.kept.is-held .kept__timer-fill {
+	animation-play-state: paused;
+}
+.kept__body {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 22px;
+	padding: 0 24px;
+	text-align: center;
+}
+.kept__mark {
+	fill: none;
+	stroke: #fff;
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	overflow: visible;
+}
+.kept__ring {
+	stroke-dasharray: 126;
+	stroke-dashoffset: 126;
+	transform: rotate(-90deg);
+	transform-origin: center;
+	animation: keptDraw 0.7s 0.15s var(--ease-soft) forwards;
+}
+.kept__check {
+	stroke-dasharray: 30;
+	stroke-dashoffset: 30;
+	animation: keptDraw 0.35s 0.7s ease-out forwards;
+}
+.kept__title {
+	margin: 0;
+	font-family: var(--f-serif);
+	font-size: clamp(1.7rem, 7.5vw, 2.4rem);
+	line-height: 1.22;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	animation: keptRise 0.6s 0.35s var(--ease-soft) both;
+}
+.kept__details {
+	margin-top: 4px;
+	padding: 13px 26px;
+	border: 1.5px solid rgba(255, 255, 255, 0.85);
+	border-radius: var(--r-pill);
+	background: transparent;
+	color: #fff;
+	font: 500 1rem/1 var(--f-sans);
+	cursor: pointer;
+	animation: keptRise 0.6s 0.5s var(--ease-soft) both;
+	transition: background 0.2s ease, scale 0.15s ease;
+}
+.kept__details:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+.kept__details:active {
+	scale: 0.96;
+}
+.kept__details:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 3px;
+}
+@keyframes keptIn {
+	from {
+		opacity: 0;
+		backdrop-filter: blur(0) saturate(1);
+		-webkit-backdrop-filter: blur(0) saturate(1);
+	}
+}
+@keyframes keptOut {
+	to {
+		opacity: 0;
+		scale: 1.03;
+	}
+}
+@keyframes keptDrift {
+	to {
+		translate: 6% -8%;
+		scale: 1.15;
+	}
+}
+@keyframes keptTimer {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+@keyframes keptDraw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes keptRise {
+	from {
+		opacity: 0;
+		translate: 0 14px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.kept,
+	.kept__blob,
+	.kept__title,
+	.kept__details,
+	.kept__ring,
+	.kept__check {
+		animation-duration: 0.01s;
+		animation-delay: 0s;
+		animation-iteration-count: 1;
+	}
+}
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes rise {
+	from {
+		translate: 0 100%;
+	}
+	to {
+		translate: 0 0;
+	}
+}
+@keyframes sink {
+	from {
+		translate: 0 0;
+	}
+	to {
+		translate: 0 100%;
+	}
+}
+@keyframes liftIn {
+	from {
+		translate: 0 8px;
+		opacity: 0.5;
+	}
+	to {
+		translate: 0 0;
+		opacity: 1;
+	}
+}
+@keyframes pop {
+	from {
+		scale: 0;
+		opacity: 0;
+	}
+	to {
+		scale: 1;
+		opacity: 1;
+	}
+}
+@keyframes toastIn {
+	from {
+		translate: -50% 50px;
+		opacity: 0;
+	}
+	to {
+		translate: -50% 0;
+		opacity: 1;
+	}
+}
+@keyframes cardBounce {
+	0% {
+		scale: 1;
+	}
+	50% {
+		scale: 0.96;
+	}
+	100% {
+		scale: 1;
+	}
+}
+
+/* ==========================================================================
+   Note reader — tap a card to read it whole. Phones: one scrolling page with
+   the note drawer tucked at the bottom. Wide screens: the card on the left,
+   the note always open on the right. Metadata closes the card in both.
+   ========================================================================== */
+
+.reader {
+	--notes-bar: 52px;
+	--doc-pad-t: calc(20px + var(--safe-t));
+	--reader-bar-h: calc(56px + var(--safe-t)); /* 10 + 36 + 10 */
+	position: fixed;
+	inset: 0;
+	z-index: 25;
+	display: grid;
+	background: var(--cream);
+	opacity: 0;
+	translate: 0 16px;
+	visibility: hidden;
+	transition:
+		opacity 0.24s var(--ease-expo),
+		translate 0.32s var(--ease-expo),
+		visibility 0s linear 0.32s;
+}
+.reader--open {
+	opacity: 1;
+	translate: 0 0;
+	visibility: visible;
+	transition:
+		opacity 0.24s var(--ease-expo),
+		translate 0.32s var(--ease-expo),
+		visibility 0s;
+}
+
+.reader__doc {
+	position: relative;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--doc-pad-t) 20px calc(var(--notes-bar) + 28px + var(--safe-b));
+}
+
+/* Close on the right and the read/edit switch on the left on phones; flipped on wide screens.
+   It is pinned to the top, slides out of the way while reading on and back on
+   any scroll up; on a long card a thin line along its edge shows how far
+   through you are, and that line stays when the bar is away. */
+.reader__bar {
+	position: sticky;
+	top: calc(-1 * var(--doc-pad-t)); /* sticky measures from inside the padding */
+	z-index: 3;
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+	margin: calc(-1 * var(--doc-pad-t)) -20px 0;
+	padding: calc(10px + var(--safe-t)) 10px 10px 12px;
+	background: var(--cream);
+	transition:
+		box-shadow 0.2s ease,
+		translate 0.35s var(--ease-expo);
+}
+.reader--scrolled .reader__bar {
+	box-shadow: 0 1px 0 var(--line);
+}
+/* Away: only a strip as tall as the progress line (plus any notch) stays on screen.
+   Kept out while editing; tabbing into it brings it back (main.js). */
+.reader--bar-away:not([data-mode="edit"]) .reader__bar {
+	translate: 0 calc(-100% + 2px + var(--safe-t));
+	box-shadow: none;
+}
+.reader--bar-away:not([data-mode="edit"]) .reader__bar .reader__progress {
+	bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.reader__bar {
+		transition: box-shadow 0.2s ease;
+	}
+}
+.reader__progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 2px;
+	background: var(--teal);
+	transform-origin: 0 50%;
+	transform: scaleX(var(--progress, 0));
+	opacity: 0;
+	transition: opacity 0.2s ease;
+	pointer-events: none;
+}
+.reader--long.reader--scrolled .reader__progress {
+	opacity: 1;
+}
+.reader__modes {
+	display: flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.reader__mode {
+	width: 34px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__mode:active {
+	transform: scale(0.97);
+}
+.reader__mode[aria-checked="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+
+/* The card fills the first screen; the metadata waits below it, found by scrolling. */
+.reader__content {
+	min-height: calc(100dvh - var(--reader-bar-h));
+	padding-top: 4px;
+}
+
+.reader__article {
+	max-width: var(--note-measure);
+	margin: 0 auto;
+}
+.reader__when {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	margin: var(--sp-md) 0 var(--sp-sm);
+}
+.reader__eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-2xs);
+	padding: var(--sp-2xs) var(--sp-sm);
+	border-radius: var(--r-pill);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--teal);
+	transition: background-color 0.15s ease;
+}
+.reader__eyebrow[aria-expanded="true"] {
+	background: var(--sand);
+}
+.reader__eyebrow-chevron {
+	width: 12px;
+	height: 12px;
+	transition: rotate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__eyebrow[aria-expanded="true"] .reader__eyebrow-chevron {
+	rotate: 180deg;
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__eyebrow:hover {
+		background: var(--sand);
+	}
+}
+
+/* The versions menu grows from the date that opened it. */
+.versions {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 50%;
+	z-index: 3;
+	width: min(300px, calc(100vw - 40px));
+	max-height: 50dvh;
+	overflow-y: auto;
+	margin: 0;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.14);
+	translate: -50% 0;
+	transform-origin: top center;
+	transition:
+		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+	.versions {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.versions__item {
+	display: flex;
+	width: 100%;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: var(--sp-sm) var(--sp-sm);
+	border-radius: 10px;
+	font-size: var(--fs-callout);
+	color: var(--ink);
+	text-align: left;
+}
+.versions__item[aria-selected="true"] {
+	background: var(--sand);
+}
+.versions__item:active {
+	background: var(--sand);
+}
+.versions__side {
+	flex: none;
+	font-size: var(--fs-caption);
+	color: var(--gray-light);
+	font-variant-numeric: tabular-nums;
+}
+.versions__side--current {
+	color: var(--orange-ink);
+	font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+	.versions__item:hover {
+		background: var(--sand);
+	}
+}
+
+.reader__old {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 10px;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-xs) var(--sp-sm);
+	border-radius: 10px;
+	background: var(--orange-soft);
+	color: var(--ink);
+	font-size: var(--fs-caption);
+	text-align: center;
+}
+.reader__old-btn {
+	font-weight: 600;
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.reader[data-preview] .reader__mode[data-mode="edit"] {
+	opacity: 0.4;
+	pointer-events: none;
+}
+
+/* ---- Palette in the reader: hover (or tap) a color for its name and a copy drop. ---- */
+.swatches {
+	display: flex;
+	height: min(56dvh, 440px);
+	border-radius: 16px;
+	overflow: hidden;
+	/* A hairline, so a color the same as the page still shows its band. */
+	box-shadow: 0 0 0 1px var(--line);
+}
+.swatch {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	background: var(--c);
+	color: var(--ink-on);
+	outline-offset: -3px;
+}
+.swatch__info {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 0 6px;
+	text-align: center;
+	opacity: 0;
+	translate: 0 4px;
+	transition:
+		opacity 0.15s ease,
+		translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.swatch--active .swatch__info,
+.swatch:focus-within .swatch__info {
+	opacity: 1;
+	translate: 0 0;
+}
+@media (hover: hover) and (pointer: fine) {
+	.swatch:hover .swatch__info {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+.swatch__name {
+	max-width: 100%;
+	font-size: var(--fs-callout);
+	font-weight: 600;
+	line-height: var(--lh-ui);
+	overflow-wrap: anywhere;
+}
+.swatch__value {
+	max-width: 100%;
+	font-size: var(--fs-caption);
+	opacity: 0.8;
+	overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums;
+}
+.swatch__copy {
+	width: 34px;
+	height: 34px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	color: inherit;
+	background: color-mix(in srgb, currentColor 16%, transparent);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.swatch__copy:active {
+	transform: scale(0.97);
+}
+
+/* ---- Hide the note: the card takes the whole reader. ---- */
+.reader__tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__notes-switch {
+	width: 34px;
+	height: 34px;
+	color: var(--gray);
+}
+.reader__notes-switch[aria-pressed="true"] {
+	color: var(--teal);
+}
+.reader--no-notes .reader__notes,
+.reader--no-notes .reader__divider {
+	display: none !important;
+}
+.reader--no-notes .reader__doc {
+	padding-bottom: calc(28px + var(--safe-b));
+}
+.reader__title {
+	margin: 0 0 var(--sp-lg);
+	text-align: center;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	color: var(--black);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.reader__title:empty {
+	display: none;
+}
+.reader__source,
+.source-link {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.source-link {
+	display: inline-flex;
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.source-link__icon {
+	width: 1.1em;
+	height: 1.1em;
+	stroke-width: 2.25;
+}
+.reader__source {
+	width: fit-content;
+	margin: 0 auto var(--sp-xs);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	text-decoration: none;
+	color: var(--orange-ink);
+}
+.reader__desc {
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-md);
+	text-align: center;
+	font-size: var(--fs-callout);
+	color: var(--gray);
+	text-wrap: balance;
+}
+.reader__readtime {
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
+	text-align: center;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.reader__desc:not([hidden]) + .reader__readtime {
+	margin-top: calc(-1 * var(--sp-xs));
+}
+/* Change Cover: the gallery button, then the article's pictures, as square tiles. */
+.cover-pick {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--sp-xs);
+	max-height: 52dvh;
+	margin-top: var(--sp-md);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.cover-pick__tile {
+	position: relative;
+	aspect-ratio: 1 / 1;
+	padding: 0;
+	overflow: hidden;
+	border-radius: calc(var(--r-card) - 2px);
+	background: var(--sand);
+	outline: 3px solid transparent;
+	outline-offset: -3px;
+	transition:
+		outline-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.cover-pick__tile:active {
+	transform: scale(0.97);
+}
+.cover-pick__tile--current {
+	outline-color: var(--orange-ink);
+}
+.cover-pick__image {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.cover-pick__gallery {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: var(--sp-2xs);
+	height: 100%;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--black);
+}
+.cover-pick__gallery .icon {
+	width: 24px;
+	height: 24px;
+}
+
+/* A repository's stars, forks, language and licence; an article's author and date. */
+.reader__facts {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--sp-2xs) var(--sp-sm);
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
+	padding: 0;
+	list-style: none;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.reader__facts li + li::before {
+	content: "·";
+	margin-right: var(--sp-sm);
+}
+.reader[data-mode="edit"] .reader__facts {
+	display: none;
+}
+.reader[data-mode="edit"] .reader__readtime {
+	display: none;
+}
+.reader__lead {
+	display: block;
+	width: 100%;
+	max-height: 60dvh;
+	object-fit: cover;
+	margin: 0 0 var(--sp-lg);
+	border-radius: 14px;
+	cursor: zoom-in;
+}
+.reader__video {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	margin: 0 0 var(--sp-lg);
+	border-radius: 14px;
+	overflow: hidden;
+	background: #000;
+}
+.reader__video-play {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.reader__video-thumb {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.reader__video-play .play-badge {
+	width: 68px;
+	height: 68px;
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__video-play:active .play-badge {
+	transform: scale(0.97);
+}
+.reader__video-frame {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+.reader[data-mode="edit"] .reader__video,
+.reader[data-mode="edit"] .reader__desc,
+.reader[data-mode="edit"] .reader__lead {
+	display: none;
+}
+.reader__body :is(h1, h2, h3, h4, h5, h6) {
+	margin: 1.272em 0 0.382em;
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+}
+.reader__body > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+/* Same steps as the editor, so a note reads as it was written. */
+.reader__body h1 {
+	font-size: 2.058em;
+	letter-spacing: var(--ls-title);
+}
+.reader__body h2 {
+	font-size: 1.618em;
+	letter-spacing: var(--ls-title);
+}
+.reader__body h3 {
+	font-size: 1.272em;
+}
+.reader__body h4 {
+	font-size: 1.128em;
+}
+.reader__body h5 {
+	font-size: 1em;
+}
+.reader__body h6 {
+	font-size: 0.887em;
+	color: var(--gray);
+}
+
+.reader__title-input {
+	display: block;
+	width: 100%;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-2xs) 0;
+	border: 0;
+	border-bottom: 1px dashed var(--line);
+	background: transparent;
+	resize: none;
+	overflow: hidden;
+	text-align: center;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	color: var(--black);
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__title-input:focus {
+	outline: none;
+	border-bottom-color: var(--teal);
+}
+.reader__title-input::placeholder {
+	color: var(--gray-light);
+}
+.reader__edit-body {
+	flex: none;
+	padding: 0;
+	overflow: visible;
+}
+.reader__edit-body .pm-editor {
+	--editor-font-size: var(--fs-body);
+	height: auto;
+}
+.reader__edit-body .pm-editor .ProseMirror {
+	padding: 0 0 24px;
+	min-height: 40dvh;
+}
+.reader__body img {
+	cursor: zoom-in;
+}
+.reader__body {
+	font-size: var(--fs-body);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__body p,
+.reader__body ul,
+.reader__body ol,
+.reader__body blockquote {
+	margin-bottom: 0.618em;
+}
+.reader__body p {
+	text-wrap: pretty;
+}
+/* Fetched articles are long reads: set like a book, in Libre Baskerville.
+   Its tall x-height reads large, so the size stays modest and the leading open. */
+.reader--article .reader__title,
+.reader--article .reader__body,
+.reader--article .reader__body h2,
+.reader--article .reader__body h3,
+.reader--article .reader__body h4 {
+	font-family: var(--f-book);
+	letter-spacing: 0;
+}
+.reader--article .reader__title,
+.reader--article .reader__body h2,
+.reader--article .reader__body h3,
+.reader--article .reader__body h4 {
+	font-weight: 700;
+}
+.reader--article .reader__body {
+	font-size: calc(var(--fs-body) * var(--lk-eighthstep));
+	line-height: 1.8;
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+.reader--article .reader__body p {
+	margin-bottom: 1.1em;
+	text-wrap: pretty;
+}
+.reader__body img {
+	border-radius: var(--r-card);
+}
+/* A fetched article's pictures sit in the middle of the column, captions under them. */
+.reader--article .reader__body img {
+	display: block;
+	margin-inline: auto;
+}
+.reader--article .reader__body figure {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.reader__meta,
+.reader__panel {
+	margin: var(--sp-xl) -4px 0;
+	padding: var(--sp-md);
+	border-radius: 14px;
+	background: var(--sand);
+	color: var(--gray);
+}
+/* Summary, then tags, then metadata: one stack of cards after the text. */
+.reader__panel ~ .reader__panel,
+.reader__panel ~ .reader__meta {
+	margin-top: var(--sp-sm);
+}
+.reader__summary .reader__meta-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__summary-text {
+	margin: 0;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+}
+.reader[data-mode="edit"] .reader__panel {
+	display: none;
+}
+
+/* Tags: pills that search for themselves; the card's type comes first and stays. */
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.tag {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1;
+}
+.tag__name {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.tag:has(.tag__remove) .tag__name {
+	padding-right: 4px;
+}
+.tag__name:hover {
+	color: var(--teal);
+}
+.tag__icon {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+.tag--type {
+	background: var(--teal);
+	color: var(--white);
+}
+.tag--type .tag__name:hover {
+	color: inherit;
+	opacity: 0.85;
+}
+.tag__remove {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	margin-right: 4px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--gray);
+	cursor: pointer;
+}
+.tag__remove:hover {
+	background: var(--sand);
+	color: var(--ink);
+}
+.tag--add {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--gray-light);
+	color: var(--gray);
+}
+.tag__input {
+	width: 9em;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: inherit;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+	outline: 2px solid var(--teal);
+}
+.reader__meta-label {
+	margin: 0 0 var(--sp-sm);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.reader__meta-list {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: var(--sp-2xs) var(--sp-xs);
+	margin: 0;
+	font-size: var(--fs-callout);
+	line-height: var(--lh-ui);
+}
+.reader__meta-list dt::after {
+	content: ":";
+}
+.reader__meta-list dd {
+	margin: 0;
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.reader__actions {
+	display: flex;
+	justify-content: center;
+	gap: var(--sp-sm);
+	margin-top: var(--sp-md);
+}
+.reader__action {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	transition:
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		color 0.2s ease;
+}
+.reader__action:active:not(:disabled) {
+	transform: scale(0.97);
+}
+.reader__action:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+/* The note drawer: a bar at the bottom that slides up into a writing pad. */
+.reader__divider {
+	display: none;
+}
+@media (min-width: 900px) {
+	.reader__divider {
+		display: block;
+	}
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__divider:hover::after {
+		opacity: 1;
+	}
+}
+
+.reader__notes {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: min(60dvh, 460px);
+	display: flex;
+	flex-direction: column;
+	padding-bottom: var(--safe-b);
+	border-radius: 16px 16px 0 0;
+	background: var(--white);
+	box-shadow: 0 -6px 24px rgba(6, 22, 21, 0.1);
+	translate: 0 calc(100% - var(--notes-bar) - var(--safe-b));
+	transition: translate 0.36s var(--ease-expo);
+}
+.reader__notes--open {
+	translate: 0 0;
+}
+.reader__notes-bar {
+	flex: none;
+	height: var(--notes-bar);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 18px;
+	color: var(--gray);
+	text-align: left;
+}
+.reader__notes-hint {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.reader__notes-hint--filled {
+	color: var(--ink);
+}
+.reader__notes-chevron {
+	color: var(--black);
+	transition: rotate 0.3s var(--ease-expo);
+}
+.reader__notes--open .reader__notes-chevron {
+	rotate: 180deg;
+}
+/* The note is a body editor too (ProseMirror, see views/editor/body-editor.js). */
+.reader__annotation {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	padding: 0 18px 12px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	color: var(--ink);
+	-webkit-user-select: text;
+	user-select: text;
+	/* a thin, quiet scrollbar that only darkens while you use it */
+	scrollbar-width: thin;
+	scrollbar-color: var(--line) transparent;
+}
+.reader__annotation:hover {
+	scrollbar-color: var(--gray-light) transparent;
+}
+.reader__annotation::-webkit-scrollbar {
+	width: 6px;
+}
+.reader__annotation::-webkit-scrollbar-track {
+	background: transparent;
+}
+.reader__annotation::-webkit-scrollbar-thumb {
+	border-radius: var(--r-pill);
+	background: var(--line);
+}
+.reader__annotation:hover::-webkit-scrollbar-thumb {
+	background: var(--gray-light);
+}
+.reader__annotation .pm-editor {
+	--editor-font-size: 16px; /* under 16px, iOS zooms into the field on focus */
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	font-family: var(--f-sans);
+	font-size: var(--editor-font-size);
+	color: var(--ink);
+}
+.reader__annotation .pm-editor .ProseMirror {
+	flex: 1;
+	/* Room past the last line, so it can be scrolled up to eye level to write. */
+	padding-bottom: 45vh;
+	padding-bottom: 45dvh;
+	outline: none;
+	caret-color: var(--ink);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__saved {
+	flex: none;
+	min-height: 18px;
+	padding: 0 18px 10px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+
+/* Wide screens: split — the card on the left, the note always open on the right. */
+@media (min-width: 900px) {
+	.reader {
+		--doc-pad-t: 48px;
+		--reader-bar-h: 64px; /* 14 + 36 + 14 */
+		--notes-w: 38.2%;
+		grid-template-columns: minmax(0, 1fr) var(--notes-w);
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.reader--no-notes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.reader--resizing {
+		cursor: col-resize;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.reader__doc {
+		padding: 48px 40px 64px;
+	}
+	.reader__bar {
+		margin: -48px -40px 0;
+		padding: 14px 18px 14px 14px;
+		flex-direction: row;
+	}
+	.reader__content {
+		padding-top: 18px;
+	}
+	.reader__title-input {
+		font-size: var(--fs-title1);
+	}
+	.reader__divider {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		right: var(--notes-w);
+		z-index: 2;
+		width: 13px;
+		translate: 50% 0;
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.reader__divider::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 4px;
+		height: 36px;
+		border-radius: var(--r-pill);
+		background: var(--gray-light);
+		translate: -50% -50%;
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+	.reader__divider:focus-visible::after,
+	.reader--resizing .reader__divider::after {
+		opacity: 1;
+	}
+	.reader__title {
+		font-size: var(--fs-title1);
+		letter-spacing: var(--ls-display);
+	}
+	.reader__notes {
+		position: static;
+		height: auto;
+		translate: none;
+		border-radius: 0;
+		border-left: 1px solid var(--line);
+		box-shadow: none;
+		padding: 28px 0 0;
+	}
+	.reader__notes-bar {
+		display: none;
+	}
+	.reader__notes {
+		min-width: 0;
+		min-height: 0; /* stay the screen's height, so the note scrolls inside */
+		overflow: hidden;
+	}
+	.reader__annotation {
+		padding: 0 28px 16px;
+	}
+	.reader__annotation .pm-editor {
+		--editor-font-size: var(--fs-body);
+	}
+	.reader__saved {
+		padding: 0 28px 18px;
+	}
+}
+
+/* ==========================================================================
+   Image viewer — the full image, pinch / wheel / buttons to zoom, drag to pan.
+   ========================================================================== */
+
+.viewer {
+	position: fixed;
+	inset: 0;
+	z-index: 35;
+	background: rgba(4, 10, 9, 0.94);
+	color: #fff;
+	animation: fade 0.2s ease both;
+}
+.viewer__stage {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	touch-action: none; /* gestures here drive the zoom, not the page */
+	cursor: zoom-in;
+}
+.viewer--zoomed .viewer__stage {
+	cursor: grab;
+}
+.viewer--dragging .viewer__stage {
+	cursor: grabbing;
+}
+.viewer__img {
+	max-width: calc(100vw - 32px);
+	max-height: calc(100dvh - 140px - var(--safe-t) - var(--safe-b));
+	object-fit: contain;
+	transform-origin: 0 0;
+	will-change: transform;
+	-webkit-user-select: none;
+	user-select: none;
+}
+.viewer--animate .viewer__img {
+	transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__close {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	right: 12px;
+}
+.viewer__count {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	left: 12px;
+	height: 40px;
+	padding: 0 14px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+.viewer__count[hidden],
+.viewer__nav[hidden] {
+	display: none;
+}
+/* Carousel arrows, on the left and right edges. */
+.viewer__nav {
+	position: absolute;
+	top: 50%;
+	translate: 0 -50%;
+}
+.viewer__nav--prev {
+	left: 12px;
+}
+.viewer__nav--next {
+	right: 12px;
+}
+.viewer__nav:disabled {
+	opacity: 0;
+	pointer-events: none;
+}
+.viewer__close,
+.viewer__nav,
+.viewer__btn,
+.viewer__level {
+	height: 40px;
+	min-width: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__close:active,
+.viewer__nav:active,
+.viewer__btn:active,
+.viewer__level:active {
+	transform: scale(0.97);
+}
+.viewer__btn:disabled {
+	opacity: 0.35;
+}
+/* The picture's caption, above the zoom controls; it steps aside while zoomed. */
+.viewer__caption {
+	position: absolute;
+	left: 50%;
+	bottom: calc(20px + 40px + 12px + var(--safe-b));
+	translate: -50% 0;
+	width: min(640px, calc(100% - 32px));
+	max-height: 28dvh;
+	margin: 0;
+	padding: 10px 14px;
+	overflow-y: auto;
+	border-radius: 12px;
+	background: rgba(4, 10, 9, 0.62);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	font: 400 var(--fs-callout) / 1.45 var(--f-sans);
+	text-align: center;
+	text-wrap: pretty;
+	transition: opacity 0.2s ease;
+}
+.viewer__caption[hidden] {
+	display: none;
+}
+.viewer--zoomed .viewer__caption {
+	opacity: 0;
+	pointer-events: none;
+}
+.viewer__zoom {
+	position: absolute;
+	left: 50%;
+	bottom: calc(20px + var(--safe-b));
+	translate: -50% 0;
+	display: flex;
+	gap: 8px;
+}
+.viewer__level {
+	min-width: 64px;
+	padding: 0 12px;
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) and (pointer: fine) {
+	.viewer__close:hover,
+	.viewer__nav:hover,
+	.viewer__btn:hover:not(:disabled),
+	.viewer__level:hover {
+		background: rgba(255, 255, 255, 0.2);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* On wide screens, frame the column so it still reads as a phone-sized journal. */
+@media (min-width: 520px) {
+	body {
+		background: var(--frame-bg);
+	}
+	.sheet,
+	.lift__stage,
+	.editor--open {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+	}
+}
+
+/* ==========================================================================
+   Pictures: no browser press menu, no dragging out (main.js stops the menu).
+   ========================================================================== */
+img {
+	-webkit-touch-callout: none;
+	-webkit-user-drag: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* ==========================================================================
+   Lists, code and tables in cards and the reader — one set of indents for
+   bullets, numbers and checkboxes, so markers line up at every depth.
+   ========================================================================== */
+.card__body,
+.reader__body {
+	--list-indent: 1.5em;
+}
+.card__body ul,
+.card__body ol,
+.reader__body ul,
+.reader__body ol {
+	padding-left: var(--list-indent);
+}
+.card__body li > ul,
+.card__body li > ol,
+.reader__body li > ul,
+.reader__body li > ol {
+	margin: 2px 0 0;
+}
+.card__body ul ul,
+.reader__body ul ul {
+	list-style-type: circle;
+}
+.card__body ul ul ul,
+.reader__body ul ul ul {
+	list-style-type: square;
+}
+.card__body li::marker,
+.reader__body li::marker {
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+/* A checkbox stands in the bullet's column; its text lines up with the
+   other items' text, and wrapped lines stay under the first. */
+.card__body li:has(> input[type="checkbox"]),
+.reader__body li:has(> input[type="checkbox"]) {
+	list-style: none;
+	margin-left: calc(-1 * var(--list-indent));
+	display: grid;
+	grid-template-columns: var(--list-indent) minmax(0, 1fr);
+	gap: 0;
+	align-items: start;
+}
+.card__body li:has(> input[type="checkbox"]) > :not(input),
+.reader__body li:has(> input[type="checkbox"]) > :not(input) {
+	grid-column: 2;
+}
+.reader__body li:has(> input[type="checkbox"]:checked) {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.reader__body input[type="checkbox"] {
+	accent-color: var(--ink);
+	width: 1em;
+	height: 1em;
+	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
+}
+
+/* Numbered lists: 1. → a. → i. by depth. */
+.card__body ol,
+.reader__body ol {
+	list-style-type: decimal;
+}
+.card__body ol ol,
+.reader__body ol ol {
+	list-style-type: lower-alpha;
+}
+.card__body ol ol ol,
+.reader__body ol ol ol {
+	list-style-type: lower-roman;
+}
+/* Markers typed at the start of a line ("1.1.", "ii.", "b)"): kept as typed,
+   hung in their own column so the text lines up. */
+.card__body .typed-list,
+.reader__body .typed-list {
+	list-style: none;
+	padding-left: 0;
+}
+.typed-list > li {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: 0.45em;
+	margin-left: calc(var(--depth, 0) * var(--list-indent));
+}
+.typed-list__marker {
+	min-width: 1.1em;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Code and tables. Wrapping (the default) keeps them inside the column;
+   Display > Wrap tables and code off keeps their lines and scrolls sideways. */
+.card__body code,
+.reader__body code {
+	padding: 0.1em 0.35em;
+	border-radius: 4px;
+	background: var(--sand);
+	font: 0.92em/1.5 var(--f-mono);
+}
+.card__body pre,
+.reader__body pre {
+	margin: 0 0 1em;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--sand);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.card__body pre code,
+.reader__body pre code {
+	padding: 0;
+	background: none;
+	font-size: 0.88em;
+}
+.table-wrap {
+	margin: 0 0 1em;
+	max-width: 100%;
+}
+.table-wrap table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.92em;
+}
+.table-wrap th,
+.table-wrap td {
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+	/* Break inside a word only when it can't fit at all; "anywhere" would let
+	   the table squeeze short words ("Four") into slivers. */
+	overflow-wrap: break-word;
+	min-width: 4em;
+}
+.table-wrap th {
+	background: var(--sand);
+	font-weight: 600;
+}
+:root[data-wrap="off"] .reader__body pre,
+:root[data-wrap="off"] .card__body pre {
+	white-space: pre;
+	overflow-wrap: normal;
+	overflow-x: auto;
+}
+:root[data-wrap="off"] .table-wrap {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+:root[data-wrap="off"] .table-wrap table {
+	width: max-content;
+	min-width: 100%;
+}
+:root[data-wrap="off"] .table-wrap th,
+:root[data-wrap="off"] .table-wrap td {
+	white-space: nowrap;
+	overflow-wrap: normal;
+}
+.table-wrap:focus-visible,
+.reader__body pre:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.card__body blockquote,
+.reader__body blockquote {
+	margin: 0 0 1em;
+	padding-left: 12px;
+	border-left: 3px solid var(--orange-soft);
+	color: var(--gray);
+}
+
+/* ==========================================================================
+   Links between notes: [[Title]] as a capsule with a paper icon.
+   ========================================================================== */
+.wikilink {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	max-width: 100%;
+	padding: 0.05em 0.6em 0.05em 0.45em;
+	border-radius: var(--r-pill);
+	background: color-mix(in srgb, var(--teal) 10%, transparent);
+	color: var(--teal);
+	font-weight: 500;
+	line-height: 1.45;
+	text-decoration: none;
+	vertical-align: baseline;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.card__body a.wikilink {
+	color: var(--teal);
+}
+.wikilink:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.wikilink:hover {
+		background: color-mix(in srgb, var(--teal) 18%, transparent);
+	}
+}
+.wikilink__icon {
+	flex: none;
+	width: 1em;
+	height: 1em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.wikilink__label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.wikilink--missing {
+	background: transparent;
+	box-shadow: inset 0 0 0 1px var(--gray-light);
+	color: var(--gray);
+}
+.card__body a.wikilink--missing {
+	color: var(--gray);
+}
+.wikilink--missing .wikilink__label {
+	text-decoration: underline dashed;
+	text-underline-offset: 2px;
+}
+/* In the editor: the typed text hides behind the capsule unless the cursor is in it. */
+.pm-editor .wikilink-hidden {
+	font-size: 0;
+	letter-spacing: 0;
+}
+.pm-editor .wikilink-raw {
+	color: var(--teal);
+	background: color-mix(in srgb, var(--teal) 8%, transparent);
+	border-radius: 4px;
+}
+.wikilink--editor {
+	cursor: text;
+	margin: 0 1px;
+}
+
+/* The `[[` picker */
+.wikipick {
+	position: fixed;
+	z-index: 60;
+	width: min(300px, calc(100vw - 16px));
+	max-height: 260px;
+	overflow-y: auto;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.16);
+	font-size: calc(13px * var(--text-scale));
+	animation: fade 0.12s ease both;
+}
+.wikipick__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 9px;
+	color: var(--ink);
+	cursor: pointer;
+}
+.wikipick__item .wikilink__icon {
+	color: var(--teal);
+	width: 15px;
+	height: 15px;
+}
+.wikipick__item--active {
+	background: var(--sand);
+}
+.wikipick__label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.wikipick__kind {
+	flex: none;
+	font-size: calc(10px * var(--text-scale));
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.wikipick__item--create {
+	color: var(--teal);
+	font-weight: 600;
+}
+.wikipick__item--empty {
+	color: var(--gray);
+	cursor: default;
+}
+
+/* ==========================================================================
+   Reader additions: contents, notes & comments, selection bar, dictionary
+   ========================================================================== */
+.reader__tool {
+	position: relative;
+	width: 34px;
+	height: 34px;
+	color: var(--gray);
+}
+.reader__tool[aria-expanded="true"],
+.reader__tool[aria-pressed="true"] {
+	color: var(--teal);
+	background: var(--sand);
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__tool:hover {
+		color: var(--teal);
+	}
+}
+.reader__tool-count {
+	position: absolute;
+	top: 2px;
+	right: 0;
+	min-width: 15px;
+	height: 15px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--orange);
+	color: #fff;
+	font: 700 9px/15px var(--f-sans);
+	text-align: center;
+}
+.reader__tool-count:empty {
+	display: none;
+}
+
+/* Editing: just the text — no metadata box. */
+.reader[data-mode="edit"] .reader__meta {
+	display: none;
+}
+
+/* Contents */
+.toc {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 12px;
+	z-index: 4;
+	width: min(320px, calc(100vw - 24px));
+	max-height: min(60dvh, 420px);
+	overflow-y: auto;
+	padding: 10px 6px 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.14);
+	transform-origin: top left;
+	transition:
+		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+	.toc {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.toc__title {
+	margin: 0 10px 6px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.toc__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.toc__item.toc__item--bookmark {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+}
+.toc__item--bookmark svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	margin-top: 1px;
+	color: var(--teal);
+}
+.toc__item--bookmark span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.toc__item--bookmark:disabled {
+	color: var(--gray);
+}
+.toc__item--bookmark:disabled svg {
+	color: inherit;
+}
+
+/* A bookmarked passage: a small ribbon where it starts. */
+.bookmark-pin {
+	display: inline-flex;
+	vertical-align: -0.1em;
+	margin-right: 2px;
+	padding: 0;
+	color: var(--teal);
+	cursor: pointer;
+	scroll-margin-top: calc(var(--reader-bar-h) + 24px);
+}
+.bookmark-pin svg {
+	width: 0.9em;
+	height: 0.9em;
+	fill: currentColor;
+}
+.toc__item {
+	display: block;
+	width: 100%;
+	padding: 7px 10px 7px calc(10px + var(--level, 0) * 14px);
+	border-radius: 9px;
+	color: var(--ink);
+	font-size: calc(12.5px * var(--text-scale));
+	line-height: 1.35;
+	text-align: left;
+}
+.toc__item[aria-current="true"] {
+	background: var(--sand);
+	color: var(--teal);
+	font-weight: 600;
+}
+.toc__item:active {
+	background: var(--sand);
+}
+@media (hover: hover) and (pointer: fine) {
+	.toc__item:hover {
+		background: var(--sand);
+	}
+}
+.reader__body :is(h1, h2, h3, h4, h5, h6) {
+	scroll-margin-top: calc(var(--reader-bar-h) + 12px);
+}
+
+/* Notes pane head: tabs (or one title when merged), options and the X. */
+.reader__notes-head {
+	flex: none;
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 10px 8px 18px;
+}
+.notes-tabs {
+	display: flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.notes-tabs__tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 28px;
+	min-width: 38px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-size: calc(12px * var(--text-scale));
+	font-weight: 500;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+.notes-tabs__tab[aria-selected="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+.notes-tabs__count {
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--orange-soft);
+	color: var(--orange-ink);
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 16px;
+	text-align: center;
+}
+.notes-tabs__count:empty {
+	display: none;
+}
+.notes-head__tools {
+	position: relative;
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+}
+.notes-head__btn {
+	width: 32px;
+	height: 32px;
+	color: var(--gray);
+}
+.notes-head__btn[aria-expanded="true"] {
+	background: var(--sand);
+	color: var(--teal);
+}
+
+.reader__notes-panes {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.notes-pane {
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.notes-pane__label {
+	display: none;
+	margin: 0 18px 6px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+/* One tab's pane fills the pad. */
+.notes-pane {
+	flex: 1;
+}
+.comments__empty {
+	margin: 4px 18px;
+	color: var(--gray-light);
+	font-size: calc(12px * var(--text-scale));
+}
+.comments {
+	flex: 1;
+	min-height: 0;
+	margin: 0;
+	padding: 0 12px 16px;
+	list-style: none;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.comment {
+	margin: 0 0 10px;
+	padding: 10px 12px 6px;
+	border-radius: 12px;
+	background: var(--cream);
+	box-shadow: inset 0 0 0 1px var(--line);
+	transition: box-shadow 0.2s ease;
+}
+.comment:focus-within {
+	box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+.comment--flash {
+	animation: commentFlash 1.2s var(--ease-expo);
+}
+@keyframes commentFlash {
+	0%,
+	30% {
+		background: var(--orange-soft);
+	}
+}
+.comment__quote {
+	display: -webkit-box;
+	width: 100%;
+	margin: 0 0 6px;
+	padding: 0 0 0 9px;
+	border-left: 3px solid var(--orange);
+	color: var(--gray);
+	font: italic calc(12px * var(--text-scale)) / 1.45 var(--f-serif);
+	text-align: left;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.comment--lost .comment__quote {
+	border-left-color: var(--gray-light);
+	text-decoration: line-through;
+	text-decoration-color: var(--gray-light);
+}
+.comment__text {
+	display: block;
+	width: 100%;
+	min-height: 24px;
+	padding: 2px 0;
+	border: 0;
+	resize: none;
+	overflow: hidden;
+	background: transparent;
+	color: var(--ink);
+	font-size: 16px; /* no iOS zoom on focus */
+	line-height: 1.45;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.comment__text:focus {
+	outline: none;
+}
+.comment__text::placeholder {
+	color: var(--gray-light);
+}
+.comment__foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.comment__when {
+	color: var(--gray-light);
+	font-size: calc(10px * var(--text-scale));
+	font-variant-numeric: tabular-nums;
+}
+.comment__delete {
+	width: 28px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.comment__delete:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.comment__delete:hover {
+		color: var(--red);
+	}
+}
+
+/* A commented passage in the card. */
+.comment-mark {
+	background: transparent;
+	color: inherit;
+	text-decoration: underline 2px var(--orange);
+	text-decoration-skip-ink: none;
+	text-underline-offset: 3px;
+	border-radius: 2px;
+	cursor: pointer;
+	transition: background-color 0.2s ease;
+}
+.comment-mark--hover,
+.comment-mark:focus-visible {
+	background: var(--orange-soft);
+	outline: none;
+}
+.comment-mark--flash {
+	animation: markFlash 1.4s var(--ease-expo);
+}
+@keyframes markFlash {
+	0%,
+	35% {
+		background: var(--orange-soft);
+	}
+}
+
+/* Dictionary sheet */
+.define {
+	margin-top: 10px;
+	max-height: 52dvh;
+	overflow-y: auto;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.define__phonetic {
+	margin: 0 0 10px;
+	color: var(--gray);
+	font-family: var(--f-mono);
+	font-size: calc(12px * var(--text-scale));
+}
+.define__sense + .define__sense {
+	margin-top: 12px;
+}
+.define__pos {
+	margin: 0 0 4px;
+	color: var(--orange-ink);
+	font: 600 calc(10px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.define__defs {
+	margin: 0;
+	padding-left: 1.4em;
+	font-size: calc(13px * var(--text-scale));
+	line-height: 1.5;
+	list-style: decimal;
+}
+.define__defs li + li {
+	margin-top: 6px;
+}
+.define__example {
+	display: block;
+	margin-top: 2px;
+	color: var(--gray);
+	font-style: italic;
+}
+.define__source {
+	margin: 14px 0 0;
+	color: var(--gray-light);
+	font-size: calc(10px * var(--text-scale));
+}
+
+/* ==========================================================================
+   Video cards: the thumbnail is the card, with the play mark; the title sits
+   under it like any titled note.
+   ========================================================================== */
+.card__video {
+	position: relative;
+}
+.card--video .card__image {
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+}
+
+/* Image viewer: download, top left. */
+.viewer__download {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	left: 12px;
+	height: 40px;
+	min-width: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__download:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.viewer__download:hover {
+		background: rgba(255, 255, 255, 0.2);
+	}
+}
+
+/* ==========================================================================
+   Settings additions: a row's current value, Drive storage
+   ========================================================================== */
+.row__value {
+	margin-left: auto;
+	color: var(--gray);
+	font-size: calc(11px * var(--text-scale));
+	white-space: nowrap;
+}
+.row--select .row__value {
+	margin-right: 10px;
+}
+.row__value + .row__arrow {
+	margin-left: 8px;
+}
+.usage {
+	margin: 18px 0 0;
+}
+.usage--first {
+	margin-top: 0;
+}
+.usage {
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: var(--white);
+}
+.usage__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+.usage__label {
+	font-weight: 600;
+}
+.usage__total {
+	margin-left: auto;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+.usage__bar {
+	display: flex;
+	height: 8px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	overflow: hidden;
+}
+.usage__fill {
+	height: 100%;
+	transition: width 0.6s var(--ease-expo);
+}
+.usage__fill--app {
+	background: var(--teal);
+}
+.usage__fill--other {
+	background: var(--gray-light);
+}
+.usage--full .usage__fill--other {
+	background: var(--orange);
+}
+.usage__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 10px 0 0;
+	color: var(--gray);
+	font-size: calc(11px * var(--text-scale));
+	font-variant-numeric: tabular-nums;
+}
+.usage__item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.usage__key {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+.usage__key--app {
+	background: var(--teal);
+}
+.usage__key--other {
+	background: var(--gray-light);
+}
+.usage--full .usage__key--other {
+	background: var(--orange);
+}
+/* Firecrawl's reserve: credits that are never spent, at the end of the bar. */
+.usage__fill--reserve {
+	margin-left: auto;
+	background: repeating-linear-gradient(135deg, var(--orange) 0 3px, transparent 3px 6px);
+	opacity: 0.6;
+}
+.usage__key--reserve {
+	background: var(--orange);
+	opacity: 0.6;
+}
+
+/* ==========================================================================
+   Phones: a palette fills the screen as bands stacked top to bottom.
+   ========================================================================== */
+@media (max-width: 899px) {
+	.swatches {
+		flex-direction: column;
+		height: calc(100dvh - var(--reader-bar-h) - var(--notes-bar) - var(--safe-b) - 48px);
+		min-height: 320px;
+	}
+	.reader--no-notes .swatches {
+		height: calc(100dvh - var(--reader-bar-h) - var(--safe-b) - 48px);
+	}
+	.swatch__info {
+		top: 0;
+		bottom: 0;
+		flex-direction: row;
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 0 14px;
+		text-align: left;
+		translate: -4px 0;
+	}
+	.swatch--active .swatch__info,
+	.swatch:focus-within .swatch__info {
+		translate: 0 0;
+	}
+	.swatch__name {
+		max-width: none;
+	}
+	.swatch__copy {
+		margin-left: auto;
+	}
+}
+
+/* Wide screens: the notes head sits at the top of the side pane. */
+@media (min-width: 900px) {
+	.reader__notes-head {
+		padding: 0 16px 12px 24px;
+	}
+	.notes-pane__label {
+		margin: 0 28px 6px;
+	}
+	.comments {
+		padding: 0 20px 20px;
+	}
+	.comments__empty {
+		margin: 4px 28px;
+	}
+	.toc {
+		left: auto;
+		right: 18px;
+		transform-origin: top right;
+	}
+}
+
+/* Editor: the image bar (download, caption) and pictures with a caption. */
+.pm-image-bar {
+	display: flex;
+}
+.pm-caption-form {
+	min-width: min(280px, calc(100vw - 16px));
+}
+.card__body figure,
+.reader__body figure {
+	margin: 4px 0 8px;
+}
+.card__body figure img,
+.reader__body figure img {
+	margin: 0;
+}
+.card__body figcaption,
+.reader__body figcaption {
+	margin-top: 4px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+}
+
+/* Metadata: delete sits apart, in red. */
+.reader__action--danger {
+	color: var(--red);
+}
+
+/* YouTube Shorts are tall: the card and the player keep 9:16. */
+.card--short .card__image {
+	aspect-ratio: 9 / 16;
+}
+.reader__video--short {
+	aspect-ratio: 9 / 16;
+	width: min(100%, calc((100dvh - var(--reader-bar-h) - 40px) * 9 / 16));
+	margin-left: auto;
+	margin-right: auto;
+}
+
+/* ==========================================================================
+   Thin scrollbars everywhere they show (the thread keeps none).
+   ========================================================================== */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--gray-light) transparent;
+}
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+}
+.thread {
+	scrollbar-width: none;
+}
+
+/* Home cards: a [[link]] capsule is only looks; a tap opens the card itself. */
+.tile .wikilink {
+	pointer-events: none;
+	cursor: inherit;
+}
+
+/* Notes pane tabs: the same small pill as the reader's Read / Edit switch. */
+.notes-tabs__tab {
+	position: relative;
+	width: 34px;
+	min-width: 0;
+	height: 28px;
+	padding: 0;
+}
+.notes-tabs__count {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	min-width: 15px;
+	padding: 0 4px;
+	background: var(--orange);
+	color: #fff;
+	font-size: 9px;
+	line-height: 15px;
+}
+.notes-menu {
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	z-index: 5;
+	width: max-content;
+	min-width: 179px;
+	max-width: calc(100vw - 24px);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	transform-origin: top right;
+}
+
+/* Display > Columns on a computer: a two-way switch. */
+.segmented {
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.segmented__btn {
+	min-width: 36px;
+	height: 26px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+.segmented__btn[aria-checked="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+
+/* The card's ID in the metadata: tap to copy. */
+.reader__id {
+	padding: 0 6px;
+	border-radius: 6px;
+	background: var(--white);
+	color: var(--teal);
+	font: 500 0.95em/1.6 var(--f-mono);
+	letter-spacing: 0.02em;
+}
+.reader__id:active {
+	transform: scale(0.97);
+}
+
+/* The note a card was made from, in the metadata: tap to open it. */
+.reader__from {
+	padding: 0;
+	color: var(--teal);
+	font: inherit;
+	text-align: left;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.reader__from--gone {
+	color: var(--gray);
+	text-decoration: none;
+}
+
+/* Pictures show their caption underneath: on a photo card and in the editor. */
+.card__figure {
+	margin: 0;
+}
+.card__figure figcaption {
+	padding: 6px 4px 2px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+}
+.pm-editor .ProseMirror .pm-figure {
+	display: block;
+	margin: 4px 0;
+}
+.pm-editor .ProseMirror .pm-figure img {
+	margin: 0;
+}
+.pm-editor .ProseMirror .pm-figure__caption {
+	display: block;
+	margin-top: 4px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+	user-select: none;
+}
+.pm-editor .ProseMirror .pm-figure__caption[hidden] {
+	display: none;
+}
+
+/* Wide screens: the notes head lines up with the reader's own bar. */
+@media (min-width: 900px) {
+	.reader__notes {
+		padding-top: 14px;
+	}
+	.reader__notes-head {
+		min-height: 36px;
+	}
+}
+
+/* Home cards (and the long-press preview) set their text a size down from
+   the reader, so more of each note fits; headings keep their steps above it. */
+.day__cards .card__body,
+.card--lifted .card__body {
+	font-size: var(--fs-subheading);
+}
+.day__cards .card__body h1,
+.card--lifted .card__body h1 {
+	font-size: 1.27em;
+}
+.day__cards .card__body h2,
+.card--lifted .card__body h2 {
+	font-size: 1.13em;
+}
+.day__cards .card__body :is(h3, h4, h5, h6),
+.card--lifted .card__body :is(h3, h4, h5, h6) {
+	font-size: 1em;
+}

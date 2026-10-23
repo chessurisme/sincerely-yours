@@ -1,0 +1,159 @@
+// The notes pane beside a card: its Notes and Comments tabs, tucking it away
+// and back, and its More menu (copy, download, or make the notes a card of
+// their own).
+import { db, uid } from "../../models/db.js";
+import { linkName } from "../../models/note-links.js";
+import { currentReaderNote, session } from "../../models/reader-session.js";
+import { state } from "../../models/state.js";
+import { dayKey } from "../../utils/dates.js";
+import { toast } from "../../views/components/sheet.js";
+import { $, $$ } from "../../views/dom.js";
+import { commentOrder } from "../../views/reader/comments.js";
+import { notesMenu, notesMore, readerBody, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
+import { applyNotesHidden, applyNotesTab, closeNotesMenu, setNotesOpen } from "../../views/reader/notes-pane.js";
+import { markDirty } from "../sync.js";
+import { flushAnnotation } from "./annotation.js";
+import { flushComments } from "./comments.js";
+import { chooseNotesDownload } from "./notes-download.js";
+
+function setNotesTab(tab, { focus = false } = {}) {
+	session.notesTab = tab;
+	applyNotesTab();
+	if (focus) $(`#tab-${tab}`).focus();
+}
+
+/** Bring the pane back (if tucked away) on one of its parts. */
+export function showNotesPane(tab) {
+	if (state.readerNotesHidden) {
+		state.readerNotesHidden = false;
+		db.setSetting("readerNotesHidden", false);
+	}
+	session.notesTab = tab;
+	applyNotesHidden();
+	setNotesOpen(true, { focus: tab === "notes" });
+}
+
+function hideNotesPane() {
+	flushAnnotation();
+	flushComments();
+	state.readerNotesHidden = true;
+	setNotesOpen(false);
+	$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
+	applyNotesHidden();
+	db.setSetting("readerNotesHidden", true);
+	readerShowNotes.focus({ preventScroll: true });
+}
+
+/** The notes, then each comment under its passage, as markdown. */
+function notesMarkdown(n) {
+	const parts = [];
+	const notes = (n.annotation || "").trim();
+	if (notes) parts.push(notes);
+	for (const c of commentOrder(n)) {
+		parts.push(c.quote.split("\n").map((l) => `> ${l}`).join("\n"));
+		if (c.text) parts.push(c.text);
+	}
+	return parts.join("\n\n");
+}
+
+/**
+ * A card holding this card's notes and comments. It names the card in its
+ * metadata ("From") and stays in step with it: later notes and comments
+ * update it, and saving it out again refreshes it rather than making another.
+ */
+async function notesToNote(n) {
+	const body = notesMarkdown(n);
+	if (!body) {
+		toast("There are no notes or comments to move out yet");
+		return;
+	}
+	if (separatedNotesOf(n).length) {
+		await syncSeparatedNotes(n);
+		toast("The separate note is up to date");
+		return;
+	}
+	const now = new Date();
+	const note = {
+		id: uid(),
+		title: `Notes on ${linkName(n)}`,
+		body,
+		createdAt: now.toISOString(),
+		updatedAt: now.toISOString(),
+		dayKey: dayKey(now),
+		from: n.id,
+		fromNotes: true,
+	};
+	state.notes.unshift(note);
+	await db.putNote(note);
+	session.edited = true; // the thread shows it once the reader closes
+	markDirty({ now: true });
+	toast("Saved as a separate note");
+}
+
+const separatedNotesOf = (n) => state.notes.filter((x) => x.fromNotes && x.from === n.id);
+
+/** Brings the cards saved out of this one's notes up to date with them. */
+export async function syncSeparatedNotes(n) {
+	const body = notesMarkdown(n);
+	if (!body) return; // emptied here: the separate card keeps what it had
+	for (const sep of separatedNotesOf(n)) {
+		const title = /^Notes on /.test(sep.title || "") ? `Notes on ${linkName(n)}` : sep.title;
+		if (sep.body === body && sep.title === title) continue;
+		const now = new Date().toISOString();
+		const updated = { ...sep, title, body, updatedAt: now, editedAt: now };
+		state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
+		await db.putNote(updated);
+		session.edited = true;
+		markDirty();
+	}
+}
+
+export function initReaderNotesPane() {
+	readerShowNotes.addEventListener("click", () => showNotesPane("notes"));
+	readerShowComments.addEventListener("click", () => showNotesPane("comments"));
+	$("#reader-notes-close").addEventListener("click", hideNotesPane);
+
+	notesMore.addEventListener("click", () => {
+		const open = notesMenu.hidden;
+		notesMenu.hidden = !open;
+		notesMore.setAttribute("aria-expanded", String(open));
+		if (open) notesMenu.querySelector("button").focus({ preventScroll: true });
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!notesMenu.hidden && !e.target.closest(".notes-head__tools")) closeNotesMenu();
+	});
+
+	notesMenu.addEventListener("click", async (e) => {
+		const btn = e.target.closest("[data-notes-action]");
+		if (!btn || !session.note) return;
+		closeNotesMenu();
+		flushAnnotation();
+		flushComments();
+		const n = currentReaderNote();
+		const action = btn.dataset.notesAction;
+		if (action === "download") chooseNotesDownload(n);
+		if (action === "extract") notesToNote(n);
+		if (action === "copy") {
+			const text = notesMarkdown(n);
+			if (!text) {
+				toast("Nothing to copy yet");
+				return;
+			}
+			try {
+				await navigator.clipboard.writeText(text);
+				toast("Copied");
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+		}
+	});
+	$("#notes-tabs").addEventListener("click", (e) => {
+		const tab = e.target.closest("[data-tab]");
+		if (tab) setNotesTab(tab.dataset.tab);
+	});
+	$("#notes-tabs").addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+		e.preventDefault();
+		setNotesTab(session.notesTab === "notes" ? "comments" : "notes", { focus: true });
+	});
+}

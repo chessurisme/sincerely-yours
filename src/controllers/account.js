@@ -1,0 +1,167 @@
+// Google account: signing in (to link the account and back up to Drive),
+// the profile picture it brings, and the Log-in/Sign up button.
+import { payload } from "../models/backup.js";
+import { composer } from "../models/composer-session.js";
+import { db } from "../models/db.js";
+import { mergeRemote } from "../models/merge.js";
+import { state } from "../models/state.js";
+import { pullRemote } from "../services/drive-sync.js";
+import { finishGoogleSignIn, isSignedIn, startGoogleSignIn } from "../services/google/auth.js";
+import * as drive from "../services/google/drive.js";
+import { setAvatar } from "../views/avatar.js";
+import { toast } from "../views/components/sheet.js";
+import { editor, editorBody, editorTitle } from "../views/composer/elements.js";
+import { avatarImg, avatarLetter } from "../views/elements.js";
+import { toggleDrive } from "../views/settings/data.js";
+import { profileLogin, renderProfile } from "../views/settings/profile.js";
+import { renderThread } from "../views/thread/thread.js";
+import { saveNote } from "./composer/composer.js";
+import { go } from "./router.js";
+import { renderData } from "./settings/data.js";
+
+export async function setAvatarSource(src) {
+	state.avatar = src || "";
+	await db.setSetting("avatar", state.avatar);
+	setAvatar();
+}
+
+export async function setGoogleLinked(on) {
+	state.googleLinked = on;
+	state.needsSignIn = false;
+	await db.setSetting("googleLinked", on);
+	if (!on) await setAvatarSource("");
+	renderProfile();
+	renderData();
+}
+
+// ---- Drive sign-in --------------------------------------------------------
+//
+// The app has no separate account system: "signed in" means linked to
+// Google with Drive backup on. This flow is shared by the Data page's
+// backup toggle and the Profile page's "Log-in/Sign up" button.
+//
+// Sign-in is a full-page trip to Google and back, so anything unsaved is
+// kept first: an open note is saved, and the unsent draft is parked in
+// sessionStorage and put back when the page returns.
+
+const DRAFT_KEY = "sy:draft-before-sign-in";
+
+async function signInWithGoogle() {
+	// Already signed in on this device (e.g. backup switched off and on
+	// again): no need to leave the page.
+	if (state.googleLinked && !state.needsSignIn && isSignedIn()) return connectDrive();
+	try {
+		if (editor.classList.contains("editor--open")) {
+			if (!state.editing) state.draft = { title: editorTitle.value, body: editorBody.getMarkdown(), files: composer.files.slice() };
+			await saveNote();
+		}
+		if (state.draft.title.trim() || state.draft.body.trim()) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state.draft));
+		await startGoogleSignIn(); // the page leaves for Google here
+	} catch (e) {
+		toast(e.message || "Could not open Google sign-in");
+	}
+	return false;
+}
+
+export function restoreDraft() {
+	try {
+		const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+		sessionStorage.removeItem(DRAFT_KEY);
+		if (saved && !state.draft.title && !state.draft.body) state.draft = { ...state.draft, title: saved.title || "", body: saved.body || "" };
+	} catch (_) {
+		/* nothing to restore */
+	}
+}
+
+/** Runs on page load. Returns true when this load is the way back from
+ *  Google's sign-in (finished or not), false otherwise. */
+export async function resumeGoogleSignIn() {
+	let back;
+	try {
+		back = await finishGoogleSignIn();
+	} catch (e) {
+		toast(e.message || "Google sign-in did not finish. Please try again.");
+		return true;
+	}
+	if (!back) return false;
+	await connectDrive();
+	renderProfile();
+	renderData();
+	return true;
+}
+
+/** After sign-in: link the account, load the profile picture, merge with the
+ *  Drive copy and switch backup on. */
+async function connectDrive() {
+	try {
+		await setGoogleLinked(true);
+		try {
+			const prof = await drive.fetchProfile();
+			if (prof) {
+				if (!state.name && prof.given_name) {
+					state.name = prof.given_name;
+					await db.setSetting("name", state.name);
+				}
+				if (prof.picture) await setAvatarSource(await drive.fetchAvatar(prof.picture));
+			}
+		} catch (_) {
+			/* profile is optional */
+		}
+		const remote = await pullRemote();
+		if (remote) {
+			const { changed } = await mergeRemote(remote);
+			if (!state.name && remote.name) {
+				state.name = remote.name;
+				await db.setSetting("name", state.name);
+				setAvatar();
+			}
+			if (changed) {
+				renderThread();
+				toast(`Restored ${changed} note${changed === 1 ? "" : "s"} from Google Drive`);
+			}
+		}
+		state.driveBackup = true;
+		await db.setSetting("driveBackup", true);
+		await drive.uploadBackup(payload());
+		state.pendingBackup = false;
+		await db.setSetting("pendingBackup", false);
+		toast("Backed up to Google Drive");
+		return true;
+	} catch (e) {
+		state.driveBackup = false;
+		await db.setSetting("driveBackup", false);
+		toast(e.message || "Could not connect to Google Drive");
+		return false;
+	}
+}
+
+export function initAccount() {
+	avatarImg.addEventListener("error", () => {
+		avatarImg.hidden = true;
+		avatarLetter.hidden = false;
+	});
+
+	toggleDrive.addEventListener("click", async () => {
+		if (state.driveBackup) {
+			state.driveBackup = false;
+			await db.setSetting("driveBackup", false);
+			renderData();
+			return;
+		}
+		toggleDrive.disabled = true;
+		await signInWithGoogle();
+		toggleDrive.disabled = false;
+		renderData();
+	});
+	profileLogin.addEventListener("click", async () => {
+		if (state.googleLinked && !state.needsSignIn) {
+			go("profile/logout");
+			return;
+		}
+		profileLogin.disabled = true;
+		await signInWithGoogle();
+		profileLogin.disabled = false;
+		renderProfile();
+		renderData();
+	});
+}

@@ -1,0 +1,138 @@
+// Comments on passages: adding, writing, deleting and finding them.
+import { db, uid } from "../../models/db.js";
+import { currentReaderNote, session } from "../../models/reader-session.js";
+import { state } from "../../models/state.js";
+import { toast } from "../../views/components/sheet.js";
+import { $$, autosize } from "../../views/dom.js";
+import { reduceMotion } from "../../views/media-queries.js";
+import { foundComments, renderComments } from "../../views/reader/comments.js";
+import { renderReaderBody } from "../../views/reader/content.js";
+import { readerBody, readerComments } from "../../views/reader/elements.js";
+import { setNotesOpen } from "../../views/reader/notes-pane.js";
+import { anchorFor } from "../../views/reader/passages.js";
+import { markDirty } from "../sync.js";
+import { showNotesPane, syncSeparatedNotes } from "./notes-pane.js";
+
+let commentTimer = 0;
+
+async function saveComments(comments) {
+	const base = currentReaderNote();
+	if (!base) return;
+	const updated = { ...base, comments, updatedAt: new Date().toISOString() };
+	if (!comments.length) delete updated.comments;
+	session.note = updated;
+	session.edited = true;
+	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
+	await db.putNote(updated);
+	markDirty();
+	syncSeparatedNotes(updated);
+}
+
+/** Write what's been typed into the comment boxes. */
+export function flushComments() {
+	clearTimeout(commentTimer);
+	commentTimer = 0;
+	const n = currentReaderNote();
+	if (!n || !n.comments) return;
+	let changed = false;
+	const now = new Date().toISOString();
+	const comments = n.comments.map((c) => {
+		const box = readerComments.querySelector(`[data-comment="${c.id}"] .comment__text`);
+		const text = box ? box.value.replace(/\s+$/, "") : c.text;
+		if (text === (c.text || "")) return c;
+		changed = true;
+		return { ...c, text, updatedAt: now };
+	});
+	if (changed) saveComments(comments);
+}
+
+export function addComment(range) {
+	const anchor = anchorFor(range);
+	if (!anchor) return;
+	flushComments();
+	const n = currentReaderNote();
+	const now = new Date().toISOString();
+	const c = { id: uid(), ...anchor, text: "", createdAt: now, updatedAt: now };
+	saveComments([...((n && n.comments) || []), c]);
+	window.getSelection().removeAllRanges();
+	renderReaderBody(session.note);
+	openComment(c.id, { edit: true });
+}
+
+function deleteComment(id) {
+	const n = currentReaderNote();
+	if (!n || !n.comments) return;
+	flushComments();
+	saveComments(currentReaderNote().comments.filter((c) => c.id !== id));
+	$$(`.comment-mark[data-comment="${id}"]`, readerBody).forEach((m) => m.replaceWith(...m.childNodes));
+	readerBody.normalize();
+	foundComments.delete(id);
+	renderComments();
+	toast("Comment deleted");
+}
+
+/** Show a comment in the pane (opening it if need be). */
+export function openComment(id, { edit = false } = {}) {
+	showNotesPane("comments");
+	const li = readerComments.querySelector(`[data-comment="${id}"]`);
+	if (!li) return;
+	li.classList.remove("comment--flash");
+	void li.offsetWidth;
+	li.classList.add("comment--flash");
+	// Bring the comment up to eye level (a little above the pane's middle),
+	// then, for a new one, put the cursor in it.
+	requestAnimationFrame(() => {
+		const box = readerComments.getBoundingClientRect();
+		const top = readerComments.scrollTop + li.getBoundingClientRect().top - box.top - box.height * 0.35;
+		readerComments.scrollTo({ top: Math.max(0, top), behavior: reduceMotion.matches ? "auto" : "smooth" });
+	});
+	if (edit) setTimeout(() => li.querySelector(".comment__text").focus({ preventScroll: true }), 380);
+}
+
+/** Scroll the card to a comment's passage and make it blink. */
+function showPassage(id) {
+	const mark = readerBody.querySelector(`.comment-mark[data-comment="${id}"]`);
+	if (!mark) return;
+	// The phone drawer covers the card; get it out of the way first.
+	if (!window.matchMedia("(min-width: 900px)").matches) setNotesOpen(false);
+	mark.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
+	const marks = $$(`.comment-mark[data-comment="${id}"]`, readerBody);
+	marks.forEach((m) => {
+		m.classList.remove("comment-mark--flash");
+		void m.offsetWidth;
+		m.classList.add("comment-mark--flash");
+	});
+}
+
+export function initReaderComments() {
+	readerComments.addEventListener("input", (e) => {
+		if (!e.target.matches(".comment__text")) return;
+		autosize(e.target);
+		clearTimeout(commentTimer);
+		commentTimer = setTimeout(flushComments, 600);
+	});
+	readerComments.addEventListener("focusout", (e) => {
+		if (!e.target.matches(".comment__text")) return;
+		flushComments();
+	});
+	readerComments.addEventListener("click", (e) => {
+		const li = e.target.closest(".comment");
+		if (!li) return;
+		if (e.target.closest(".comment__delete")) deleteComment(li.dataset.comment);
+		else if (e.target.closest(".comment__quote")) showPassage(li.dataset.comment);
+	});
+	// Pointing at a comment lights up its passage.
+	readerComments.addEventListener("pointerover", (e) => {
+		const li = e.target.closest(".comment");
+		$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
+		if (li) $$(`.comment-mark[data-comment="${li.dataset.comment}"]`, readerBody).forEach((m) => m.classList.add("comment-mark--hover"));
+	});
+	readerComments.addEventListener("pointerleave", () => $$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover")));
+	readerBody.addEventListener("keydown", (e) => {
+		const mark = e.target.closest(".comment-mark");
+		if (mark && (e.key === "Enter" || e.key === " ")) {
+			e.preventDefault();
+			openComment(mark.dataset.comment);
+		}
+	});
+}

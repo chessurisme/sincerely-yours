@@ -1,0 +1,166 @@
+// What kind of note a note is, and facts about it the views need.
+import { splitByline, trimLeftovers } from "../utils/article-text.js";
+import { dayKey } from "../utils/dates.js";
+import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote } from "../utils/markdown.js";
+import { parsePaletteNote } from "../utils/palette.js";
+import { noteType, textType } from "./card-types.js";
+
+// Pasted images live in the markdown as base64 data URLs. They are pulled
+// out of copied/shared text (they would be megabytes of gibberish) and shared
+// as real image files instead.
+export const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+export function noteText(n) {
+	const body = n.body.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+	let text = n.title ? `${n.title}\n\n${body}` : body;
+	if (hasAttachments(n)) text = [text, `Attached: ${n.attachments.map((a) => a.name).join(", ")}`].filter(Boolean).join("\n\n");
+	return n.article ? `${text}\n\n${articleCredit(n)}` : text;
+}
+
+/** A video card: YouTube, Vimeo, Dailymotion, TikTok, or a video file. */
+export function isVideo(n) {
+	return !!(n && n.article && (n.article.kind === "youtube" || n.article.type === "video"));
+}
+
+/** A tall video, shown 9:16: a YouTube Short (a /shorts/ link) or a TikTok. */
+export function isShort(n) {
+	return isVideo(n) && (/\/shorts\//i.test(n.article.link || n.body || "") || !!(n.article.media && n.article.media.tall === true));
+}
+
+/** A fetched article (not a video): read-only, set like a book in the reader. */
+export function isArticle(n) {
+	return !!(n && n.article && !isVideo(n));
+}
+
+/** A card whose thing is a file saved in the note: a picture, a PDF, a carousel's slides. */
+export function isFileCard(n) {
+	return !!(n && n.article && ["image", "pdf", "carousel"].includes(n.article.type));
+}
+
+/** An article fetched from any page other than Wikipedia, YouTube or GitHub. */
+export function isWebArticle(n) {
+	return !!(n && n.article && n.article.kind === "web");
+}
+
+/**
+ * A web article's text as the reader shows it. Articles saved before these
+ * were tidied at fetch time show without their site's leftovers ("No posts")
+ * and without the "By Jane Doe · March 3, 2024" line they open with, which
+ * shows with the article's details instead (articleDetails).
+ */
+export function webArticleText(n) {
+	return splitByline(trimLeftovers(n.body)).body;
+}
+
+/** A link card's details; a web article's author and date filled in from its opening line when the page gave none. */
+export function articleDetails(n) {
+	const a = n.article;
+	if (!isWebArticle(n) || (a.byline && a.publishedAt)) return a;
+	const lead = splitByline(trimLeftovers(n.body));
+	return { ...a, byline: a.byline || lead.byline, publishedAt: a.publishedAt || lead.date };
+}
+
+/** A web article (or webpage, or recipe) whose card is its cover picture. */
+export function hasCover(n) {
+	return !!(n && n.article && (n.article.kind === "web" || n.article.type === "recipe") && n.article.image);
+}
+
+// Cards that are a picture of the thing with its name under it, like a
+// shelf: a book (drawn as a book), a film (its poster on film stock) and a
+// product (with its price).
+const SHOWCASE = ["book", "movies", "product", "music", "album", "playlist"];
+
+export function isShowcase(n) {
+	return !!(n && n.article && SHOWCASE.includes(n.article.type));
+}
+
+// ---- Article covers ---------------------------------------------------------------
+//
+// A web article's cover can be swapped for any picture in the article, its
+// original cover, or a picture from the device. The site's own cover is kept
+// (article.originalImage), so it stays on offer after a change.
+
+/** Whether a card's cover can be changed: any card that shows a picture, but not videos, repositories or Wikipedia. */
+export function canChangeCover(n) {
+	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit"].includes(n.article.type));
+}
+
+/** The pictures a cover can be chosen from: the site's cover first, then the article's own, then the page's, in order. */
+export function coverCandidates(n) {
+	const a = n.article;
+	const srcs = [a.originalImage ?? a.image];
+	for (const m of (n.body || "").matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/g)) {
+		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+		if (/^(?:https?:|data:image\/)/i.test(src)) srcs.push(src);
+	}
+	srcs.push(...(a.pictures || []));
+	return [...new Set(srcs.filter(Boolean))];
+}
+
+export function articleCredit(n) {
+	const license = n.article.license ? ` (${n.article.license})` : "";
+	return `Source: ${n.article.source}, ${n.article.url}${license}`;
+}
+
+export function hasAttachments(n) {
+	return !!(n && n.attachments && n.attachments.length);
+}
+
+/** Only files, no text: the attachment cards are the whole card. */
+export function attachmentNote(n) {
+	return hasAttachments(n) && isEmptyMarkdown(n.body) ? n.attachments : null;
+}
+
+/**
+ * A card's type: a link card's own, or for a note written here "note" (any
+ * text, plain or rich), "checklist" (mostly to-dos), or with only pictures in
+ * it (in the text or attached) "image" for one and "gallery" for several.
+ * Other files and palettes on their own are none of these.
+ */
+export function cardType(n) {
+	const type = noteType(n);
+	if (type || !n) return type;
+	const pictures = imageNote(n) || attachmentNote(n);
+	if (pictures) {
+		if (!pictures.every((p) => !p.kind || p.kind === "image")) return "";
+		return pictures.length > 1 ? "gallery" : "image";
+	}
+	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "";
+	return textType(n.body);
+}
+
+/**
+ * A note whose body is only images (no text) shows as an image card: one
+ * image fills the card, two or more make a gallery. A title doesn't change
+ * that; it shows under the card like any other.
+ */
+export function imageNote(n) {
+	return hasAttachments(n) ? null : parseImageNote(n.body);
+}
+
+// A content edit (not a date change) moves a card to the top of the thread:
+// it sorts and groups by when it was last written, not only when it was made.
+export function activityAt(n) {
+	return n.editedAt && n.editedAt > n.createdAt ? n.editedAt : n.createdAt;
+}
+export function activityDay(n) {
+	return activityAt(n) === n.createdAt ? n.dayKey : dayKey(new Date(n.editedAt));
+}
+export const byActivity = (a, b) => (activityAt(a) < activityAt(b) ? 1 : -1);
+
+/** An AI chat or a Reddit thread: a card of messages. */
+export function isConversation(n) {
+	return !!(n && n.article && (n.article.type === "ai-chat" || n.article.type === "reddit"));
+}
+
+export function conversationMessages(n) {
+	const c = n.article.chat || n.article.thread;
+	return (c && Array.isArray(c.messages) ? c.messages : []).filter((m) => m && typeof m.text === "string" && (m.text.trim() || m.role === "op"));
+}
+
+// ---- Checklists ------------------------------------------------------------------
+//
+// A checklist note opens ready to tick and type (edit mode), and can keep its
+// ticked items below the rest ("checked last", saved on the note).
+
+export const isChecklist = (n) => !!n && !n.article && isChecklistMarkdown(n.body);

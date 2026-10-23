@@ -1,12 +1,12 @@
 /* Sincerely Yours — service worker: offline shell, files shared into the app,
    background reminder check. */
-import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
-import { registerRoute, NavigationRoute } from 'workbox-routing';
-import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
-import { ExpirationPlugin } from 'workbox-expiration';
-import { CacheableResponsePlugin } from 'workbox-cacheable-response';
-import { clientsClaim } from 'workbox-core';
-import { db, uid } from './db.js';
+import { CacheableResponsePlugin } from "workbox-cacheable-response";
+import { clientsClaim } from "workbox-core";
+import { ExpirationPlugin } from "workbox-expiration";
+import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
+import { NavigationRoute, registerRoute } from "workbox-routing";
+import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
+import { db, uid } from "./models/db.js";
 
 // The sign-in helper (/api/google-token) must always reach the network:
 // registered before Workbox, this stops every other handler for /api/
@@ -108,7 +108,7 @@ registerRoute(
 
 /* ---- reminders in the background (Chromium, installed PWA) ---------------- */
 
-// Settings come through db.js, the same IndexedDB wrapper the page uses, so
+// Settings come through models/db.js, the same IndexedDB wrapper the page uses, so
 // both always open the database at the same version.
 const getSetting = (key) => db.getSetting(key).catch(() => undefined);
 const setSetting = (key, value) => db.setSetting(key, value).catch(() => {});

@@ -1,0 +1,77 @@
+// Links between notes: [[Title]].
+//
+// A link names a note by its title (or, for a note without one, its id). It
+// shows as a capsule with a paper icon; a link to a note that doesn't exist
+// (yet) is drawn dashed and offers to make it. The editor side is views/editor/wikilinks.js.
+import { wikilinkTargets } from "../utils/markdown.js";
+import { parsePaletteNote } from "../utils/palette.js";
+import { noteType, TYPE_LABEL } from "./card-types.js";
+import { notePlainText } from "./note-text.js";
+import { attachmentNote, hasAttachments, imageNote } from "./note.js";
+import { state } from "./state.js";
+
+const labelCache = new Map(); // id -> { at, label }
+
+/**
+ * Every card's ID: the first 8 letters and digits of its unique id
+ * ("3f2a9c1d"). It's in the card's metadata, and `[[3f2a9c1d]]` links to
+ * the card — the way to link a card that has no title.
+ */
+export function shortId(n) {
+	return n.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase();
+}
+
+/** What a link to the note says: its title, or its ID when it has none. */
+export function linkName(n) {
+	const title = (n.title || "").trim() || (n.article && n.article.title) || "";
+	return title || `#${shortId(n)}`;
+}
+
+/** What goes between the brackets to link the note: its title, or its ID. */
+export function linkTarget(n) {
+	return (n.title || "").trim() || shortId(n);
+}
+
+/** What a note is called in a link: its title, else the start of what's in it. */
+export function noteLabel(n) {
+	if (n.title && n.title.trim()) return n.title.trim();
+	const cached = labelCache.get(n.id);
+	if (cached && cached.at === n.updatedAt) return cached.label;
+	let label;
+	if (n.article) label = n.article.title;
+	else if (imageNote(n)) label = "Image";
+	else if (attachmentNote(n)) label = n.attachments[0].name;
+	else {
+		const line = notePlainText({ ...n, title: "" }).split("\n").find((l) => l.trim()) || "";
+		label = line.length > 40 ? `${line.slice(0, 40).trim()}…` : line || "Untitled";
+	}
+	labelCache.set(n.id, { at: n.updatedAt, label });
+	return label;
+}
+
+export function noteKind(n) {
+	if (n.article) return TYPE_LABEL[noteType(n)] || "Article";
+	if (imageNote(n)) return "Image";
+	if (attachmentNote(n)) return "Files";
+	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "Palette";
+	return "";
+}
+
+/** The note a link points at: by id, then by title (any case). */
+/** The note a link points at: by id, by title (any case), then by ID ("3f2a9c1d", "#3f2a9c1d"). */
+export function linkedNote(target) {
+	const raw = target.trim();
+	const t = raw.toLowerCase();
+	const byTitle = state.notes.find((n) => n.id === raw) || state.notes.find((n) => (n.title || "").trim().toLowerCase() === t);
+	if (byTitle) return byTitle;
+	const id = t.replace(/^#/, "");
+	if (!/^[a-z0-9]{6,}$/.test(id)) return null;
+	// An ID can be shortened, as long as it still names exactly one card.
+	const hits = state.notes.filter((n) => n.id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(id));
+	return hits.length === 1 ? hits[0] : null;
+}
+
+/** How many notes link here, for the reader's metadata. */
+export function backlinkCount(n) {
+	return state.notes.filter((x) => x.id !== n.id && wikilinkTargets(x.body).some((t) => linkedNote(t) === n)).length;
+}

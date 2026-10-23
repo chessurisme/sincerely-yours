@@ -1,0 +1,129 @@
+// The router: the hash in the address (#/note/<id>, #/settings, …) says what
+// is open, so the back button works. Also the links and back buttons that
+// change it.
+import { state } from "../models/state.js";
+import { hideSheet } from "../views/components/sheet.js";
+import { editor } from "../views/composer/elements.js";
+import { $, $$ } from "../views/dom.js";
+import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
+import { renderProfile } from "../views/settings/profile.js";
+import { renderReminders } from "../views/settings/reminders.js";
+import { closeEditor } from "./composer/composer.js";
+import { closeReader, openReader } from "./reader/reader.js";
+import { renderData } from "./settings/data.js";
+import { setTextSize, setTheme } from "./settings/display.js";
+import { renderPicturePage } from "./settings/profile.js";
+import { renderUsage } from "./settings/usage.js";
+
+const pages = $$(".page");
+const pageBackdrop = $("#page-backdrop");
+const PARENT = {
+	profile: "settings",
+	notifications: "settings",
+	display: "settings",
+	data: "settings",
+	usage: "settings",
+	privacy: "settings",
+	about: "settings",
+	"profile/name": "profile",
+	"profile/picture": "profile",
+	"profile/logout": "profile",
+	"profile/delete": "profile",
+	"display/theme": "display",
+	"display/text-size": "display",
+};
+
+export function parseHash() {
+	const raw = location.hash.replace(/^#\/?/, "");
+	const [path, qs] = raw.split("?");
+	const params = new URLSearchParams(qs || "");
+	return { path: path || "home", from: params.get("from") || "" };
+}
+
+export function go(path, { from = "" } = {}) {
+	location.hash = path === "home" ? "" : `/${path}${from ? `?from=${from}` : ""}`;
+}
+
+export function renderRoute() {
+	const { path, from } = parseHash();
+	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
+	const readingId = path.startsWith("note/") ? path.slice(5) : "";
+	if (readingId) openReader(readingId);
+	else closeReader();
+	const open = new Set();
+	let p = path;
+	while (p && p !== "home") {
+		open.add(p);
+		if (from === "home" && p === "profile") break;
+		p = PARENT[p];
+	}
+	// Settings (opened from the hamburger) always slides to/from the left; every
+	// other page always slides to/from the right — a fixed property of which
+	// page this is, not of whichever path is currently being navigated to, so
+	// the direction can't go stale from a previous navigation.
+	pages.forEach((el) => {
+		const on = open.has(el.dataset.page);
+		el.classList.toggle("page--left", el.dataset.page === "settings");
+		el.classList.toggle("page--open", on);
+		el.setAttribute("aria-hidden", String(!on));
+	});
+	pageBackdrop.classList.toggle("page-backdrop--visible", path !== "home" && path !== "editor" && !readingId);
+	const profile = pages.find((el) => el.dataset.page === "profile");
+	const useEl = profile.querySelector("[data-back-icon]");
+	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
+	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
+
+	if (path === "profile") renderProfile();
+	if (path === "profile/name") {
+		$("#name-input").value = state.name;
+		setTimeout(() => $("#name-input").focus(), 500);
+	}
+	if (path === "profile/picture") renderPicturePage();
+	if (path === "notifications") renderReminders();
+	if (path === "display/theme") renderThemeOptions();
+	if (path === "display/text-size") renderTextSizeOptions();
+	if (path === "display") {
+		renderDatesToggle();
+		renderBlockOptions();
+	}
+	if (path === "data") renderData();
+	if (path === "usage") renderUsage();
+	if (path !== "home" && path !== "editor" && !readingId) {
+		const current = pages.find((el) => el.dataset.page === path);
+		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
+	} else {
+		hideSheet(true);
+	}
+}
+
+export function initRouter() {
+	window.addEventListener("hashchange", renderRoute);
+	document.addEventListener("click", (e) => {
+		const nav = e.target.closest("[data-nav]");
+		if (nav) {
+			go(nav.dataset.nav);
+			return;
+		}
+		const back = e.target.closest("[data-back]");
+		if (back) {
+			if (history.length > 1) history.back();
+			else go("home");
+			return;
+		}
+		const themeOption = e.target.closest("[data-theme-option]");
+		if (themeOption) {
+			setTheme(themeOption.dataset.themeOption);
+			return;
+		}
+		const textSizeOption = e.target.closest("[data-text-size-option]");
+		if (textSizeOption) {
+			setTextSize(textSizeOption.dataset.textSizeOption);
+		}
+	});
+	pageBackdrop.addEventListener("click", () => {
+		if (history.length > 1) history.back();
+		else go("home");
+	});
+	$("#btn-menu").addEventListener("click", () => go("settings"));
+	$("#btn-avatar").addEventListener("click", () => go("profile", { from: "home" }));
+}

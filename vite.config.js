@@ -58,7 +58,7 @@ export default defineConfig({
 			srcDir: "src",
 			filename: "sw.js",
 			registerType: "autoUpdate",
-			injectRegister: false, // main.js calls registerSW() itself
+			injectRegister: false, // controllers/app.js calls registerSW() itself
 			devOptions: { enabled: true, type: "module" },
 			manifest: {
 				name: "Sincerely Yours",

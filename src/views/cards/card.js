@@ -1,0 +1,157 @@
+// A note's card on the home thread: every kind of card starts here.
+import * as att from "../../models/attachments.js";
+import { TYPE_LABEL } from "../../models/card-types.js";
+import { articleInFlight } from "../../models/link-fetches.js";
+import { attachmentNote, hasAttachments, hasCover, imageNote, isConversation, isFileCard, isShort, isShowcase, isVideo } from "../../models/note.js";
+import { priceLabel } from "../../utils/format.js";
+import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
+import { parsePaletteNote } from "../../utils/palette.js";
+import { resolveWikilinks } from "../note-links.js";
+import { articleCardEl } from "./article-card.js";
+import { carouselCardEl } from "./carousel.js";
+import { conversationCardEl } from "./conversation-card.js";
+import { fontCardEl } from "./font-card.js";
+import { captionedImage, galleryTiles, imageEl, playBadge } from "./media.js";
+import { paletteStrip } from "./palette.js";
+import { showcaseCaption, showcaseCardEl } from "./showcase-card.js";
+
+function imageCardClass(images) {
+	if (!images) return "";
+	return images.length > 1 ? "card--gallery" : "card--image";
+}
+
+export function cardHTML(n) {
+	const cls = `card ${imageCardClass(imageNote(n))}`.trim();
+	return `<article class="${cls}" data-id="${n.id}" tabindex="0"><div class="card__body"></div></article>`;
+}
+
+/** A card plus its title underneath — the unit the masonry places. */
+export function tileEl(n) {
+	const tile = document.createElement("div");
+	tile.className = "tile";
+	tile.dataset.id = n.id;
+	tile.innerHTML = cardHTML(n);
+	fillCard(tile.firstElementChild, n);
+	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
+	// Videos, books, films, products and records have their name under the card, not on it.
+	const tileTitle = isVideo(n) ? n.title || n.article.title : isShowcase(n) ? showcaseCaption(n) : n.article ? "" : n.title;
+	if (tileTitle) {
+		const t = document.createElement("p");
+		t.className = "tile__title";
+		t.textContent = tileTitle;
+		t.title = tileTitle;
+		tile.append(t);
+	}
+	return tile;
+}
+
+export function fillCard(el, n) {
+	const images = imageNote(n);
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font");
+	if (n.article && n.article.type === "font" && n.article.font) {
+		el.classList.add("card--font");
+		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, a typeface`);
+		return;
+	}
+	if (isShowcase(n)) {
+		el.classList.add("card--showcase");
+		el.querySelector(".card__body").replaceChildren(showcaseCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}${priceLabel(n.article.product) ? `, ${priceLabel(n.article.product)}` : ""}`);
+		return;
+	}
+	if (isConversation(n)) {
+		el.classList.add("card--convo");
+		el.querySelector(".card__body").replaceChildren(conversationCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]} from ${n.article.provider || n.article.source}`);
+		return;
+	}
+	// A video is its thumbnail, like a photo card; its title sits under it.
+	if (isVideo(n)) {
+		el.classList.add("card--image", "card--video");
+		el.classList.toggle("card--short", isShort(n));
+		const media = document.createElement("div");
+		media.className = "card__video";
+		if (n.article.image) media.append(imageEl({ src: n.article.image, alt: "" }, "card__image"));
+		else media.append(Object.assign(document.createElement("div"), { className: "card__image card__video-blank" }));
+		media.append(playBadge());
+		el.querySelector(".card__body").replaceChildren(media);
+		el.setAttribute("aria-label", `${n.title || n.article.title}, video from ${n.article.description || n.article.source}`);
+		return;
+	}
+	// A carousel: its first slide in front, the next ones peeking out behind.
+	if (n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) && n.article.slides.length) {
+		el.classList.add("card--carousel");
+		el.querySelector(".card__body").replaceChildren(carouselCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${n.article.slides.length} pictures from ${n.article.source}`);
+		return;
+	}
+	// A picture or PDF kept in the note: shown like the file it is.
+	if (isFileCard(n) && hasAttachments(n)) {
+		el.classList.add("card--attachments");
+		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(n.attachments, "atts atts--stack"));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}`);
+		return;
+	}
+	if (n.article) {
+		el.classList.add("card--article");
+		el.classList.toggle("card--cover", hasCover(n));
+		el.querySelector(".card__body").replaceChildren(articleCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, from ${n.article.source}`);
+		return;
+	}
+	const files = attachmentNote(n);
+	if (files) {
+		el.classList.add("card--attachments");
+		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(files, "atts atts--stack"));
+		el.setAttribute("aria-label", files.map((a) => a.name).join(", "));
+		return;
+	}
+	const palette = images || hasAttachments(n) ? null : parsePaletteNote(n.body);
+	if (palette) {
+		el.classList.add("card--palette");
+		el.querySelector(".card__body").replaceChildren(paletteStrip(palette));
+		el.setAttribute("aria-label", `Color palette: ${palette.map((c) => c.text).join(", ")}`);
+		return;
+	}
+	el.removeAttribute("aria-label");
+	if (images) {
+		el.classList.add(imageCardClass(images));
+		const body = el.querySelector(".card__body");
+		if (images.length === 1) body.replaceChildren(captionedImage(images[0]));
+		else {
+			const grid = document.createElement("div");
+			grid.className = "gallery";
+			grid.append(...galleryTiles(images));
+			body.replaceChildren(grid);
+		}
+		return;
+	}
+	const t = el.querySelector(".card__title");
+	if (t) t.textContent = n.title;
+	const body = el.querySelector(".card__body");
+	const quoteNote = parseQuoteNote(n.body);
+	body.classList.toggle("card__body--quote", !!quoteNote);
+	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(n.body);
+	body.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
+		cb.disabled = false;
+		cb.dataset.checkboxIndex = String(i);
+		labelCheckbox(cb);
+	});
+	resolveWikilinks(body);
+	body.querySelectorAll("a[href]").forEach((a) => {
+		a.target = "_blank";
+		a.rel = "noopener noreferrer";
+	});
+	body.querySelectorAll("img").forEach((img) => {
+		img.draggable = false;
+	});
+	if (hasAttachments(n)) body.prepend(att.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
+}
+
+/** A checklist box says what it's for (the item's text) to screen readers. */
+export function labelCheckbox(cb) {
+	const li = cb.closest("li");
+	const text = li ? li.textContent.replace(/\s+/g, " ").trim() : "";
+	if (text) cb.setAttribute("aria-label", text);
+}
