@@ -15,7 +15,7 @@ import { EXPORT_SIGNATURE, EXPORT_VERSION } from "./config.js";
 import { createBodyEditor } from "./body-editor.js";
 import { parsePaletteNote, paletteStrip, colorName, inkOn } from "./palette.js";
 import { cardLink, youtubeLink, fetchCard, linkSourceName, imageAsDataURL, trimLeftovers, splitByline, mediumStory, ArticleError } from "./article.js";
-import { CARD_TYPES, TYPE_LABEL, typeIcon, noteType } from "./cards/types.js";
+import { CARD_TYPES, NOTE_TYPES, TYPE_LABEL, typeIcon, noteType, textType } from "./cards/types.js";
 import { logo } from "./cards/logos.js";
 import { loadCardFont } from "./cards/font.js";
 import { firecrawlSince, mayUseFirecrawl, deviceUsage, accountUsage, cachedCard, cacheCard } from "./cards/firecrawl.js";
@@ -390,13 +390,31 @@ function attachmentNote(n) {
 }
 
 /**
+ * A card's type: a link card's own, or for a note written here "note" (any
+ * text, plain or rich), "checklist" (mostly to-dos), or with only pictures in
+ * it (in the text or attached) "image" for one and "gallery" for several.
+ * Other files and palettes on their own are none of these.
+ */
+function cardType(n) {
+	const type = noteType(n);
+	if (type || !n) return type;
+	const pictures = imageNote(n) || attachmentNote(n);
+	if (pictures) {
+		if (!pictures.every((p) => !p.kind || p.kind === "image")) return "";
+		return pictures.length > 1 ? "gallery" : "image";
+	}
+	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "";
+	return textType(n.body);
+}
+
+/**
  * Whether a note matches the search. "#word" asks for a tag (a card's type
  * counts as one: "#recipe"); a tag with spaces is searched with dashes
  * ("#rainy-days"). The rest is looked for in the text, tags and summary.
  */
 function matches(n, q) {
 	if (!q) return true;
-	const type = noteType(n);
+	const type = cardType(n);
 	const tags = [...(n.tags || []), ...(type ? [type, (TYPE_LABEL[type] || "").toLowerCase()] : [])].map((t) => t.replace(/\s+/g, "-"));
 	let text = q;
 	for (const m of q.matchAll(/(?:^|\s)#([^\s#]+)/g)) {
@@ -497,14 +515,14 @@ setWikiProvider({
 			.filter((n) => !state.editing || n.id !== state.editing.id)
 			.filter((n) => !readerNote || n.id !== readerNote.id)
 			.sort(byActivity)
-			.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n), type: noteType(n) })),
+			.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n), type: cardType(n) })),
 	create: async (title) => {
 		const n = await createLinkedNote(title);
 		return { id: n.id, title: n.title, target: linkTarget(n) };
 	},
 	resolve: (target) => {
 		const n = linkedNote(target);
-		return n ? { id: n.id, label: linkName(n), type: noteType(n) } : null;
+		return n ? { id: n.id, label: linkName(n), type: cardType(n) } : null;
 	},
 });
 
@@ -514,7 +532,7 @@ function resolveWikilinks(root) {
 		const target = a.dataset.wikilink;
 		const n = linkedNote(target);
 		a.classList.toggle("wikilink--missing", !n);
-		a.innerHTML = wikiIcon(n && noteType(n));
+		a.innerHTML = wikiIcon(n && cardType(n));
 		const label = document.createElement("span");
 		label.className = "wikilink__label";
 		label.textContent = n ? linkName(n) : target;
@@ -2313,7 +2331,7 @@ function allTags() {
 
 function fillTags(n) {
 	const items = [];
-	const type = noteType(n);
+	const type = cardType(n);
 	if (type) {
 		const li = document.createElement("li");
 		li.className = "tag tag--type";

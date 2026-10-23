@@ -1,8 +1,12 @@
-// The kinds of link card, with a name and a Lucide icon (https://lucide.dev,
-// ISC license) for each. The icon marks the card type wherever a card shows
-// up: its type tag, wikilink capsules and the [[ picker.
+// The kinds of card, with a name and a Lucide icon (https://lucide.dev, ISC
+// license) for each. The icon marks the card type wherever a card shows up:
+// its type tag, wikilink capsules and the [[ picker. Link cards keep their
+// type in the note (CARD_TYPES); a note written in the app is a "note", a
+// "checklist" when it's mostly a to-do list, and only pictures an "image"
+// (one) or a "gallery" (several) (NOTE_TYPES, read from what's in it).
 
 export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
+export const NOTE_TYPES = ["note", "checklist", "gallery"];
 
 export const TYPE_LABEL = {
 	"ai-chat": "AI chat",
@@ -22,6 +26,9 @@ export const TYPE_LABEL = {
 	movies: "Movie",
 	repo: "Repository",
 	webpage: "Webpage",
+	note: "Note",
+	checklist: "Checklist",
+	gallery: "Gallery",
 };
 
 // Inner SVG of each icon (24x24, stroke-based).
@@ -43,6 +50,9 @@ const PATHS = {
 	"movies": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M7 3v18\"/><path d=\"M3 7.5h4\"/><path d=\"M3 12h18\"/><path d=\"M3 16.5h4\"/><path d=\"M17 3v18\"/><path d=\"M17 7.5h4\"/><path d=\"M17 16.5h4\"/>", // film
 	"repo": "<path d=\"M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5\"/><circle cx=\"13\" cy=\"12\" r=\"2\"/><path d=\"M18 19c-2.8 0-5-2.2-5-5v8\"/><circle cx=\"20\" cy=\"19\" r=\"2\"/>", // folder-git-2
 	"webpage": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>", // globe
+	"note": "<path d=\"M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z\"/><path d=\"M15 3v6h6\"/>", // sticky-note
+	"checklist": "<path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/><path d=\"M13 6h8\"/><path d=\"M13 12h8\"/><path d=\"M13 18h8\"/>", // list-checks
+	"gallery": "<path d=\"M18 22H4a2 2 0 0 1-2-2V6\"/><path d=\"m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><rect width=\"16\" height=\"16\" x=\"6\" y=\"2\" rx=\"2\"/>", // images
 };
 
 /** A type's icon as SVG markup; `cls` is its class. */
@@ -53,4 +63,26 @@ export function typeIcon(type, cls = "type-icon") {
 /** The card type a note is, or "" for a note that isn't a link card. */
 export function noteType(n) {
 	return (n && n.article && n.article.type) || "";
+}
+
+const TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\](?:\s|$)/;
+// Lines that only space things out: blank, "<br />", or a lone "\".
+const SPACER_LINE = /^(?:<br\s*\/?>|\\)$/i;
+
+/**
+ * What a note written in the app is from its text: "checklist" when at least
+ * half its lines are to-dos ("- [ ] milk"), "note" for any other text (rich
+ * or plain), "" when it has no text.
+ */
+export function textType(md) {
+	let tasks = 0;
+	let other = 0;
+	for (const line of (md || "").split(/\r?\n/)) {
+		const t = line.trim();
+		if (!t || SPACER_LINE.test(t)) continue;
+		if (TASK_LINE.test(line)) tasks++;
+		else other++;
+	}
+	if (tasks && tasks >= other) return "checklist";
+	return tasks || other ? "note" : "";
 }
