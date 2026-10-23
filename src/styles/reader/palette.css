@@ -1,0 +1,74 @@
+/* A palette in the reader. */
+
+/* ---- Palette in the reader: hover (or tap) a color for its name and a copy drop. ---- */
+.swatches {
+	display: flex;
+	height: min(56dvh, 440px);
+	border-radius: 16px;
+	overflow: hidden;
+	/* A hairline, so a color the same as the page still shows its band. */
+	box-shadow: 0 0 0 1px var(--line);
+}
+.swatch {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	background: var(--c);
+	color: var(--ink-on);
+	outline-offset: -3px;
+}
+.swatch__info {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 0 6px;
+	text-align: center;
+	opacity: 0;
+	translate: 0 4px;
+	transition:
+		opacity 0.15s ease,
+		translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.swatch--active .swatch__info,
+.swatch:focus-within .swatch__info {
+	opacity: 1;
+	translate: 0 0;
+}
+@media (hover: hover) and (pointer: fine) {
+	.swatch:hover .swatch__info {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+.swatch__name {
+	max-width: 100%;
+	font-size: var(--fs-callout);
+	font-weight: 600;
+	line-height: var(--lh-ui);
+	overflow-wrap: anywhere;
+}
+.swatch__value {
+	max-width: 100%;
+	font-size: var(--fs-caption);
+	opacity: 0.8;
+	overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums;
+}
+.swatch__copy {
+	width: 34px;
+	height: 34px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	color: inherit;
+	background: color-mix(in srgb, currentColor 16%, transparent);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.swatch__copy:active {
+	transform: scale(0.97);
+}

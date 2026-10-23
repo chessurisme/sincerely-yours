@@ -1,0 +1,12 @@
+/* The date picker. */
+
+/* date picker (Change Date) */
+.wheel--date {
+	width: 100%;
+	max-width: 280px;
+	grid-template-columns: 1.6fr 1fr 1fr;
+}
+.wheel__col--date {
+	text-align: left;
+	padding-left: 8px;
+}

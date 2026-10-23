@@ -1,0 +1,20 @@
+/* Picture cards. */
+
+/* A note that is only one image: the photo is the card. */
+.card--image {
+	padding: 0;
+	overflow: hidden;
+	background: var(--white);
+}
+.card__body .card__image {
+	width: 100%;
+	height: auto;
+	margin: 0;
+	border-radius: calc(var(--r-card) - 2px);
+}
+.card--lifted.card--image .card__image {
+	max-height: calc(100dvh - 112px - var(--safe-t) - 230px - 4px);
+	object-fit: cover;
+}
+
+/* A note that is only images, two or more: a two-column grid of square tiles. */

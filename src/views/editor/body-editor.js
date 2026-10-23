@@ -1,0 +1,494 @@
+// The note body editor: a WYSIWYG markdown editor built directly on
+// ProseMirror. Images are stored as base64 data URLs (there is no server to
+// host them); text styles cover bold, italic, strike, underline, highlight,
+// code, links, headings, lists, task lists, quotes, code blocks and tables.
+//
+// The document model and the markdown it reads and writes live in
+// models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
+// menu and table controls live in menus.js.
+import "prosemirror-view/style/prosemirror.css";
+import "prosemirror-gapcursor/style/gapcursor.css";
+import "prosemirror-tables/style/tables.css";
+import { baseKeymap, chainCommands, exitCode, setBlockType, toggleMark } from "prosemirror-commands";
+import { dropCursor } from "prosemirror-dropcursor";
+import { gapCursor } from "prosemirror-gapcursor";
+import { history, redo, undo } from "prosemirror-history";
+import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from "prosemirror-inputrules";
+import { keymap } from "prosemirror-keymap";
+import { Fragment } from "prosemirror-model";
+import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
+import { EditorState, Plugin, TextSelection } from "prosemirror-state";
+import { goToNextCell, tableEditing } from "prosemirror-tables";
+import { findWrapping } from "prosemirror-transform";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
+import { fileToDataURL } from "../../utils/image-compress.js";
+import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
+import { colorSwatchPlugin } from "./color-swatch.js";
+import { menusPlugin } from "./menus.js";
+import { wikilinkPlugin } from "./wikilinks.js";
+
+const { nodes, marks } = schema;
+
+// ── Commands ──────────────────────────────────────────────────────────────
+
+// Turns the current line into a task item, or a task item back into a plain
+// list item. Outside a list, wraps the line in a new bullet list first.
+export function toggleTaskItem(state, dispatch) {
+	const { $from } = state.selection;
+	for (let d = $from.depth; d > 0; d--) {
+		const node = $from.node(d);
+		if (node.type !== nodes.list_item) continue;
+		if (dispatch) {
+			const checked = node.attrs.checked == null ? false : null;
+			dispatch(state.tr.setNodeMarkup($from.before(d), null, { ...node.attrs, checked }).scrollIntoView());
+		}
+		return true;
+	}
+	const range = $from.blockRange();
+	const wrapping = range && findWrapping(range, nodes.bullet_list);
+	if (!wrapping) return false;
+	if (dispatch) {
+		const wrappers = wrapping.map((w) => (w.type === nodes.list_item ? { type: w.type, attrs: { checked: false } } : w));
+		dispatch(state.tr.wrap(range, wrappers).scrollIntoView());
+	}
+	return true;
+}
+
+// Enter in a task item starts a new, unchecked task item; in a plain item, a
+// plain one.
+function splitItem(state, dispatch) {
+	const { $from } = state.selection;
+	for (let d = $from.depth; d > 0; d--) {
+		const node = $from.node(d);
+		if (node.type === nodes.list_item) {
+			const attrs = node.attrs.checked == null ? null : { checked: false };
+			return splitListItem(nodes.list_item, attrs)(state, dispatch);
+		}
+	}
+	return false;
+}
+
+const insertHardBreak = chainCommands(exitCode, (state, dispatch) => {
+	if (dispatch) dispatch(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
+	return true;
+});
+
+// Images go in as their own paragraph (filling the current one if it's
+// empty), so each sits on its own line like a block.
+export function insertImages(view, srcs, pos) {
+	if (!srcs.length) return;
+	const images = srcs.map((src) => nodes.paragraph.create(null, nodes.image.create({ src, alt: "", title: "" })));
+	const { state } = view;
+	const $pos = state.doc.resolve(pos ?? state.selection.from);
+	let tr = state.tr;
+	if ($pos.parent.type === nodes.paragraph && $pos.parent.content.size === 0 && $pos.depth > 0) {
+		tr = tr.replaceWith($pos.before(), $pos.after(), images);
+	} else if ($pos.depth > 0 && !$pos.parent.type.spec.code) {
+		const after = $pos.after(1);
+		tr = tr.insert(after, images);
+	} else {
+		tr = tr.replaceSelectionWith(images[0]);
+	}
+	view.dispatch(tr.scrollIntoView());
+}
+
+function imageFiles(list) {
+	return Array.from(list || []).filter((f) => f.type.startsWith("image/"));
+}
+
+async function insertImageFiles(view, files, pos) {
+	const srcs = [];
+	for (const file of files) {
+		try {
+			srcs.push(await fileToDataURL(file));
+		} catch (_) {
+			/* unreadable file — skip it */
+		}
+	}
+	if (!view.isDestroyed) insertImages(view, srcs, pos);
+}
+
+export function pickImages(view) {
+	const input = document.createElement("input");
+	input.type = "file";
+	input.accept = "image/*";
+	input.multiple = true;
+	input.addEventListener("change", () => insertImageFiles(view, imageFiles(input.files)));
+	input.click();
+}
+
+// Ticked task items below unticked ones, in every task list (a checklist
+// note's "checked last" option). Same as sortChecklistMarkdown, on the document.
+function sortTasks(node) {
+	if (node.isTextblock || node.isLeaf) return node;
+	let kids = [];
+	node.forEach((child) => kids.push(sortTasks(child)));
+	if (node.type === nodes.bullet_list && kids.some((k) => k.attrs.checked != null)) {
+		kids = [...kids.filter((k) => !k.attrs.checked), ...kids.filter((k) => k.attrs.checked)];
+	}
+	return node.copy(Fragment.fromArray(kids));
+}
+
+// Adds the reordering to a transaction, keeping the cursor where it was.
+function withSortedTasks(tr) {
+	const sorted = sortTasks(tr.doc);
+	if (sorted.eq(tr.doc)) return tr;
+	const { from } = tr.selection;
+	tr.replaceWith(0, tr.doc.content.size, sorted.content);
+	tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))));
+	return tr;
+}
+
+// ── Keys and typing shortcuts ─────────────────────────────────────────────
+
+function buildKeymap() {
+	const keys = {
+		"Mod-z": undo,
+		"Shift-Mod-z": redo,
+		"Mod-y": redo,
+		Backspace: undoInputRule,
+		"Mod-b": toggleMark(marks.strong),
+		"Mod-i": toggleMark(marks.em),
+		"Mod-u": toggleMark(marks.underline),
+		"Mod-Shift-x": toggleMark(marks.strike),
+		"Mod-Shift-h": toggleMark(marks.highlight),
+		"Mod-e": toggleMark(marks.code),
+		"Shift-Enter": insertHardBreak,
+		"Mod-Enter": exitCode,
+		Enter: splitItem,
+		Tab: chainCommands(goToNextCell(1), sinkListItem(nodes.list_item)),
+		"Shift-Tab": chainCommands(goToNextCell(-1), liftListItem(nodes.list_item)),
+		"Mod-[": liftListItem(nodes.list_item),
+		"Mod-]": sinkListItem(nodes.list_item),
+		"Mod-Alt-0": setBlockType(nodes.paragraph),
+		"Mod-Shift-9": toggleTaskItem,
+	};
+	for (let level = 1; level <= 6; level++) keys[`Mod-Alt-${level}`] = setBlockType(nodes.heading, { level });
+	return keys;
+}
+
+// `**bold**`, `==highlight==`, ... — wraps the text between the delimiters in
+// the mark once the closing delimiter is typed.
+function markRule(delim, type) {
+	const d = delim.replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
+	const c = delim[0].replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
+	const re = new RegExp(`(?<![\\w${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${d}$`);
+	return new InputRule(re, (state, match, start, end) => {
+		const inner = match[1];
+		const textStart = start + delim.length;
+		const textEnd = textStart + inner.length;
+		const tr = state.tr.delete(textEnd, end).delete(start, textStart);
+		tr.addMark(start, start + inner.length, type.create()).removeStoredMark(type);
+		return tr;
+	});
+}
+
+// `[ ] ` or `[x] ` at the start of a line makes it a task item.
+const taskRule = new InputRule(/^\[([ xX]?)\]\s$/, (state, match, start, end) => {
+	const checked = /x/i.test(match[1]);
+	const $start = state.doc.resolve(start);
+	const item = $start.depth >= 2 ? $start.node(-1) : null;
+	if (item?.type === nodes.list_item && $start.index(-1) === 0) {
+		return state.tr.delete(start, end).setNodeMarkup($start.before(-1), null, { ...item.attrs, checked });
+	}
+	const tr = state.tr.delete(start, end);
+	const range = tr.doc.resolve(start).blockRange();
+	const wrapping = range && findWrapping(range, nodes.bullet_list);
+	if (!wrapping) return null;
+	return tr.wrap(
+		range,
+		wrapping.map((w) => (w.type === nodes.list_item ? { type: w.type, attrs: { checked } } : w)),
+	);
+});
+
+const dividerRule = new InputRule(/^(?:---|___|\*\*\*)$/, (state, _match, start, end) => {
+	const $start = state.doc.resolve(start);
+	if ($start.parent.type !== nodes.paragraph || $start.depth === 0) return null;
+	const tr = state.tr.replaceWith($start.before(), $start.after(), [nodes.horizontal_rule.create(), nodes.paragraph.create()]);
+	return tr.setSelection(TextSelection.near(tr.doc.resolve($start.before() + 2)));
+});
+
+function buildInputRules() {
+	return inputRules({
+		rules: [
+			textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (m) => ({ level: m[1].length })),
+			wrappingInputRule(/^\s*>\s$/, nodes.blockquote),
+			taskRule,
+			wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list),
+			wrappingInputRule(
+				/^(\d+)\.\s$/,
+				nodes.ordered_list,
+				(m) => ({ order: +m[1] }),
+				(m, node) => node.childCount + node.attrs.order === +m[1],
+			),
+			textblockTypeInputRule(/^```([\w-]*)\s$/, nodes.code_block, (m) => ({ params: m[1] || "" })),
+			dividerRule,
+			markRule("**", marks.strong),
+			markRule("*", marks.em),
+			markRule("~~", marks.strike),
+			markRule("==", marks.highlight),
+			markRule("++", marks.underline),
+			markRule("`", marks.code),
+		],
+	});
+}
+
+// ── Plugins ───────────────────────────────────────────────────────────────
+
+// "Start typing here..." on the empty line holding the cursor (or on the
+// first line of an empty note).
+function placeholderPlugin(text) {
+	return new Plugin({
+		props: {
+			decorations(state) {
+				const { doc, selection } = state;
+				let target = null;
+				if (doc.childCount === 1 && doc.firstChild.isTextblock && doc.firstChild.content.size === 0) target = 0;
+				else if (selection.empty && selection.$from.parent.type === nodes.paragraph && selection.$from.parent.content.size === 0) {
+					target = selection.$from.before();
+				}
+				if (target == null) return null;
+				const node = doc.nodeAt(target);
+				return DecorationSet.create(doc, [
+					Decoration.node(target, target + node.nodeSize, { class: "is-empty", "data-placeholder": text }),
+				]);
+			},
+		},
+	});
+}
+
+// Images pasted or dropped in are compressed and stored inline.
+const imageDropPlugin = new Plugin({
+	props: {
+		handlePaste(view, event) {
+			const files = imageFiles(event.clipboardData?.files);
+			if (!files.length) return false;
+			event.preventDefault();
+			insertImageFiles(view, files);
+			return true;
+		},
+		handleDrop(view, event) {
+			const files = imageFiles(event.dataTransfer?.files);
+			if (!files.length) return false;
+			event.preventDefault();
+			const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+			insertImageFiles(view, files, pos);
+			return true;
+		},
+	},
+});
+
+// A task item shows a tappable checkbox before its text; checking it strikes
+// the text through (see `.task-item` in the styles).
+class ListItemView {
+	constructor(node, view, getPos, sortChecked) {
+		this.node = node;
+		this.dom = document.createElement("li");
+		if (node.attrs.checked == null) {
+			this.contentDOM = this.dom;
+			return;
+		}
+		this.dom.className = "task-item";
+		this.box = document.createElement("span");
+		this.box.className = "task-item__box";
+		this.box.contentEditable = "false";
+		this.box.setAttribute("role", "checkbox");
+		// Ticking a box never moves the cursor or focuses the editor, so on a
+		// phone the keyboard doesn't come up for it. Cancelling the press stops
+		// the focus (and, on touch, the click), so the tick happens on release.
+		const cancel = (e) => e.preventDefault();
+		this.box.addEventListener("mousedown", cancel);
+		this.box.addEventListener("pointerdown", cancel);
+		this.box.addEventListener("touchstart", cancel, { passive: false });
+		this.box.addEventListener("pointerup", (e) => {
+			if (e.button !== 0) return;
+			const pos = getPos();
+			if (pos == null) return;
+			const tr = view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, checked: !this.node.attrs.checked });
+			view.dispatch(sortChecked() ? withSortedTasks(tr) : tr);
+		});
+		this.contentDOM = document.createElement("div");
+		this.contentDOM.className = "task-item__text";
+		this.dom.append(this.box, this.contentDOM);
+		this.render();
+	}
+
+	render() {
+		const checked = !!this.node.attrs.checked;
+		this.dom.dataset.checked = String(checked);
+		this.box.setAttribute("aria-checked", String(checked));
+		this.box.innerHTML = checked ? squareCheckIcon : squareIcon;
+	}
+
+	update(node) {
+		if (node.type !== this.node.type || (node.attrs.checked == null) !== (this.node.attrs.checked == null)) return false;
+		this.node = node;
+		if (this.box) this.render();
+		return true;
+	}
+
+	stopEvent(event) {
+		return !!this.box && this.box.contains(event.target);
+	}
+
+	ignoreMutation(mutation) {
+		return !!this.box && this.box.contains(mutation.target);
+	}
+}
+
+// A picture shows its caption underneath (set with the image bar's Caption
+// button); the caption itself is edited there, not typed in place.
+class ImageView {
+	constructor(node) {
+		this.dom = document.createElement("span");
+		this.dom.className = "pm-figure";
+		this.img = document.createElement("img");
+		this.caption = document.createElement("span");
+		this.caption.className = "pm-figure__caption";
+		this.caption.contentEditable = "false";
+		this.dom.append(this.img, this.caption);
+		this.render(node);
+	}
+
+	render(node) {
+		this.node = node;
+		const { src, alt, title } = node.attrs;
+		if (this.img.getAttribute("src") !== src) this.img.src = src;
+		this.img.alt = alt || "";
+		this.caption.textContent = title || "";
+		this.caption.hidden = !title;
+	}
+
+	update(node) {
+		if (node.type !== this.node.type) return false;
+		this.render(node);
+		return true;
+	}
+
+	selectNode() {
+		this.img.classList.add("ProseMirror-selectednode");
+	}
+
+	deselectNode() {
+		this.img.classList.remove("ProseMirror-selectednode");
+	}
+
+	ignoreMutation() {
+		return true;
+	}
+}
+
+// ── Editor ────────────────────────────────────────────────────────────────
+
+/** options.onDefine(word): the selection toolbar's Define button, shown for a single word. */
+export function createBodyEditor(root, { onDefine } = {}) {
+	let view = null;
+
+	let sortChecked = false;
+
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label, sortChecked: sort = false } = {}) {
+		sortChecked = sort;
+		destroy();
+		const host = document.createElement("div");
+		host.className = "pm-editor";
+		root.append(host);
+		const state = EditorState.create({
+			doc: parseMarkdown(markdown),
+			plugins: [
+				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
+				wikilinkPlugin(),
+				menusPlugin({ toggleTaskItem, pickImages, onDefine }),
+				buildInputRules(),
+				keymap(buildKeymap()),
+				keymap(baseKeymap),
+				history(),
+				dropCursor({ color: "var(--teal)", width: 2 }),
+				gapCursor(),
+				tableEditing(),
+				placeholderPlugin(placeholder),
+				imageDropPlugin,
+				colorSwatchPlugin(),
+			],
+		});
+		view = new EditorView(host, {
+			state,
+			nodeViews: {
+				list_item: (node, v, getPos) => new ListItemView(node, v, getPos, () => sortChecked),
+				image: (node) => new ImageView(node),
+			},
+			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
+			dispatchTransaction(tr) {
+				if (!view) return;
+				view.updateState(view.state.apply(tr));
+				if (tr.docChanged && onChange) onChange();
+			},
+		});
+	}
+
+	function getMarkdown() {
+		return view ? serializeMarkdown(view.state.doc) : "";
+	}
+
+	// The text alone, one line per block (no markdown syntax).
+	function getText() {
+		return view ? view.state.doc.textBetween(0, view.state.doc.content.size, "\n", "\n") : "";
+	}
+
+	function focus() {
+		if (view) view.focus();
+	}
+
+	function destroy() {
+		if (view) {
+			try {
+				view.destroy();
+			} catch (_) {
+				/* already gone */
+			}
+			view = null;
+		}
+		root.innerHTML = "";
+	}
+
+	// Commands from the composer's own buttons. Focus goes back through the
+	// ProseMirror view so the native cursor matches ProseMirror's selection.
+	function insertImage() {
+		if (!view) return;
+		view.focus();
+		pickImages(view);
+	}
+
+	function insertTaskList() {
+		if (!view) return;
+		toggleTaskItem(view.state, view.dispatch);
+		view.focus();
+	}
+
+	// Adds `markdown` at the end of the note, then an empty line with the
+	// cursor on it, ready to write beneath (the reader's "comment" button).
+	function appendMarkdown(markdown) {
+		if (!view) return;
+		const { doc } = view.state;
+		const last = doc.lastChild;
+		const blank = last && last.type === nodes.paragraph && last.content.size === 0;
+		const from = blank ? doc.content.size - last.nodeSize : doc.content.size;
+		const added = parseMarkdown(markdown).content.append(Fragment.from(nodes.paragraph.create()));
+		const tr = view.state.tr.replaceWith(from, doc.content.size, added);
+		tr.setSelection(TextSelection.atEnd(tr.doc));
+		view.dispatch(tr.scrollIntoView());
+		view.focus();
+	}
+
+	// Turns the "checked last" option on or off; on, it reorders the lists now.
+	function setSortChecked(on) {
+		sortChecked = on;
+		if (on && view) {
+			const tr = withSortedTasks(view.state.tr);
+			if (tr.docChanged) view.dispatch(tr);
+		}
+	}
+
+	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, insertImage, insertTaskList, appendMarkdown };
+}
+

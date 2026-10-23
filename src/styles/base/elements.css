@@ -1,0 +1,119 @@
+/* Plain elements, and the icons and icon buttons used everywhere. */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+[hidden] {
+	display: none !important;
+}
+
+html {
+	height: 100%;
+	-webkit-text-size-adjust: 100%;
+	touch-action: pan-x pan-y; /* no pinch zoom; scrolling still works */
+}
+
+body {
+	margin: 0;
+	min-height: 100%;
+	background: var(--cream);
+	color: var(--ink);
+	font: 400 var(--fs-body) / var(--lh-body) var(--f-sans);
+	letter-spacing: var(--ls-body);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+	overscroll-behavior-y: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.editor__title,
+.editor__body {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+button,
+input,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+button {
+	cursor: pointer;
+	border: 0;
+	background: none;
+	padding: 0;
+	margin: 0;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+a {
+	color: inherit;
+}
+p {
+	margin: 0;
+}
+ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+h1,
+h2 {
+	margin: 0;
+	font-weight: 400;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+
+.icon {
+	width: 24px;
+	height: 24px;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.icon--16 {
+	width: 16px;
+	height: 16px;
+}
+.icon--12 {
+	width: 12px;
+	height: 12px;
+}
+
+.iconbtn {
+	width: 36px;
+	height: 36px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	color: var(--black);
+	border-radius: 8px;
+	transition: opacity 0.2s ease;
+}
+.iconbtn:active {
+	opacity: 0.6;
+}

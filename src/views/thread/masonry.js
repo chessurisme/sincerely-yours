@@ -1,0 +1,92 @@
+// Card masonry.
+//
+// Each day's cards fill the columns newest first, each going under whichever
+// column is shortest so far, so the bottom of a day stays level instead of
+// one column running long. Positions are set with `translate`, which
+// the CSS transitions, so cards glide when the columns change (resize, text
+// size, an image loading). Across re-renders, flipCards() animates cards from
+// where they were to where they land.
+import { state } from "../../models/state.js";
+import { thread, threadInner } from "../elements.js";
+import { reduceMotion } from "../media-queries.js";
+
+const CARD_GAP = 12;
+
+function columnCount() {
+	const w = window.innerWidth;
+	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
+}
+
+function layoutDay(box) {
+	const cards = Array.from(box.children); // tiles: card + title
+	const full = box.clientWidth;
+	const cols = columnCount();
+	const colW = (full - CARD_GAP * (cols - 1)) / cols;
+	// Set every width first, then read every height: one reflow, not one per card.
+	// --card-w lets the CSS cap text cards at 3:4.
+	cards.forEach((c) => {
+		c.style.width = colW + "px";
+		c.style.setProperty("--card-w", colW + "px");
+	});
+	const heights = cards.map((c) => c.offsetHeight);
+	const inner = cards.map((c) => c.querySelector(".card"));
+	const clipped = inner.map((c) => c.scrollHeight > c.clientHeight + 2);
+	inner.forEach((c, i) => c.classList.toggle("card--clipped", clipped[i]));
+	const tops = new Array(cols).fill(0);
+	cards.forEach((c, i) => {
+		const col = tops.indexOf(Math.min(...tops));
+		c.style.translate = `${col * (colW + CARD_GAP)}px ${tops[col]}px`;
+		tops[col] += heights[i] + CARD_GAP;
+	});
+	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
+}
+
+export function layoutCards() {
+	threadInner.querySelectorAll(".day__cards").forEach(layoutDay);
+}
+
+let layoutFrame = 0;
+export function scheduleLayout() {
+	if (layoutFrame) return;
+	layoutFrame = requestAnimationFrame(() => {
+		layoutFrame = 0;
+		layoutCards();
+		markOverflow();
+	});
+}
+
+// Card sizes change with the window, the text size and late-loading images.
+export const cardResize = new ResizeObserver(scheduleLayout);
+
+export function cardRects() {
+	const out = new Map();
+	threadInner.querySelectorAll(".tile").forEach((c) => out.set(c.dataset.id, c.getBoundingClientRect()));
+	return out;
+}
+
+/** Glide cards from their old on-screen place to their new one; fade new ones in. */
+export function flipCards(before) {
+	if (!before.size || reduceMotion.matches) return;
+	const view = thread.getBoundingClientRect();
+	threadInner.querySelectorAll(".tile").forEach((c) => {
+		const now = c.getBoundingClientRect();
+		if (now.bottom < view.top || now.top > view.bottom) return; // off screen
+		const was = before.get(c.dataset.id);
+		const opts = { duration: 700, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
+		if (!was) {
+			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], opts);
+			return;
+		}
+		const dx = was.left - now.left;
+		const dy = was.top - now.top;
+		if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+		c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], opts);
+	});
+}
+
+// The end mark appears only once there is more thread than screen.
+export function markOverflow() {
+	requestAnimationFrame(() => {
+		threadInner.classList.toggle("thread__inner--overflow", thread.scrollHeight > thread.clientHeight + 4);
+	});
+}

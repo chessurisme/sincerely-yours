@@ -1,0 +1,252 @@
+/* ==========================================================================
+   Note reader — tap a card to read it whole. Phones: one scrolling page with
+   the note drawer tucked at the bottom. Wide screens: the card on the left,
+   the note always open on the right. Metadata closes the card in both.
+   ========================================================================== */
+
+.reader {
+	--notes-bar: 52px;
+	--doc-pad-t: calc(20px + var(--safe-t));
+	--reader-bar-h: calc(56px + var(--safe-t)); /* 10 + 36 + 10 */
+	position: fixed;
+	inset: 0;
+	z-index: 25;
+	display: grid;
+	background: var(--cream);
+	opacity: 0;
+	translate: 0 16px;
+	visibility: hidden;
+	transition:
+		opacity 0.24s var(--ease-expo),
+		translate 0.32s var(--ease-expo),
+		visibility 0s linear 0.32s;
+}
+.reader--open {
+	opacity: 1;
+	translate: 0 0;
+	visibility: visible;
+	transition:
+		opacity 0.24s var(--ease-expo),
+		translate 0.32s var(--ease-expo),
+		visibility 0s;
+}
+
+.reader__doc {
+	position: relative;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--doc-pad-t) 20px calc(var(--notes-bar) + 28px + var(--safe-b));
+}
+
+/* Close on the right and the read/edit switch on the left on phones; flipped on wide screens.
+   It is pinned to the top, slides out of the way while reading on and back on
+   any scroll up; on a long card a thin line along its edge shows how far
+   through you are, and that line stays when the bar is away. */
+.reader__bar {
+	position: sticky;
+	top: calc(-1 * var(--doc-pad-t)); /* sticky measures from inside the padding */
+	z-index: 3;
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+	margin: calc(-1 * var(--doc-pad-t)) -20px 0;
+	padding: calc(10px + var(--safe-t)) 10px 10px 12px;
+	background: var(--cream);
+	transition:
+		box-shadow 0.2s ease,
+		translate 0.35s var(--ease-expo);
+}
+.reader--scrolled .reader__bar {
+	box-shadow: 0 1px 0 var(--line);
+}
+/* Away: only a strip as tall as the progress line (plus any notch) stays on screen.
+   Kept out while editing; tabbing into it brings it back (main.js). */
+.reader--bar-away:not([data-mode="edit"]) .reader__bar {
+	translate: 0 calc(-100% + 2px + var(--safe-t));
+	box-shadow: none;
+}
+.reader--bar-away:not([data-mode="edit"]) .reader__bar .reader__progress {
+	bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.reader__bar {
+		transition: box-shadow 0.2s ease;
+	}
+}
+.reader__progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 2px;
+	background: var(--teal);
+	transform-origin: 0 50%;
+	transform: scaleX(var(--progress, 0));
+	opacity: 0;
+	transition: opacity 0.2s ease;
+	pointer-events: none;
+}
+.reader--long.reader--scrolled .reader__progress {
+	opacity: 1;
+}
+.reader__modes {
+	display: flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.reader__mode {
+	width: 34px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__mode:active {
+	transform: scale(0.97);
+}
+.reader__mode[aria-checked="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+
+/* The card fills the first screen; the metadata waits below it, found by scrolling. */
+.reader__content {
+	min-height: calc(100dvh - var(--reader-bar-h));
+	padding-top: 4px;
+}
+
+.reader__article {
+	max-width: var(--note-measure);
+	margin: 0 auto;
+}
+.reader__when {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	margin: var(--sp-md) 0 var(--sp-sm);
+}
+.reader__eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-2xs);
+	padding: var(--sp-2xs) var(--sp-sm);
+	border-radius: var(--r-pill);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--teal);
+	transition: background-color 0.15s ease;
+}
+.reader__eyebrow[aria-expanded="true"] {
+	background: var(--sand);
+}
+.reader__eyebrow-chevron {
+	width: 12px;
+	height: 12px;
+	transition: rotate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__eyebrow[aria-expanded="true"] .reader__eyebrow-chevron {
+	rotate: 180deg;
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__eyebrow:hover {
+		background: var(--sand);
+	}
+}
+
+/* The versions menu grows from the date that opened it. */
+.versions {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 50%;
+	z-index: 3;
+	width: min(300px, calc(100vw - 40px));
+	max-height: 50dvh;
+	overflow-y: auto;
+	margin: 0;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.14);
+	translate: -50% 0;
+	transform-origin: top center;
+	transition:
+		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+	.versions {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.versions__item {
+	display: flex;
+	width: 100%;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: var(--sp-sm) var(--sp-sm);
+	border-radius: 10px;
+	font-size: var(--fs-callout);
+	color: var(--ink);
+	text-align: left;
+}
+.versions__item[aria-selected="true"] {
+	background: var(--sand);
+}
+.versions__item:active {
+	background: var(--sand);
+}
+.versions__side {
+	flex: none;
+	font-size: var(--fs-caption);
+	color: var(--gray-light);
+	font-variant-numeric: tabular-nums;
+}
+.versions__side--current {
+	color: var(--orange-ink);
+	font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+	.versions__item:hover {
+		background: var(--sand);
+	}
+}
+
+.reader__old {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 10px;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-xs) var(--sp-sm);
+	border-radius: 10px;
+	background: var(--orange-soft);
+	color: var(--ink);
+	font-size: var(--fs-caption);
+	text-align: center;
+}
+.reader__old-btn {
+	font-weight: 600;
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.reader[data-preview] .reader__mode[data-mode="edit"] {
+	opacity: 0.4;
+	pointer-events: none;
+}

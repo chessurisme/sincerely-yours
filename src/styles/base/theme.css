@@ -1,0 +1,38 @@
+/* Dark theme. */
+
+/* Display > Theme. Resolved to "light" or "dark" on <html> (Settings > Display
+   > Theme picks "system", which follows the OS, or an explicit light/dark). */
+:root[data-theme="dark"] {
+	--cream: #0d1413;
+	--cream-light: #141e1d;
+	--sand: #1b2928;
+	--teal: #4cc1b6;
+	--teal-fill: #16807a;
+	--teal-50: rgba(76, 193, 182, 0.5);
+	--orange: #ff8f52;
+	--orange-50: rgba(255, 143, 82, 0.5);
+	--orange-ink: #ff9d66;
+	--orange-soft: #4a2814;
+	--hl-yellow: #5a4f12;
+	--hl-orange: #5c3417;
+	--hl-green: #1f4a2a;
+	--hl-blue: #1c3b5e;
+	--hl-purple: #3d2c5e;
+	--hl-pink: #5a2340;
+	--ink: #e2ebe9;
+	--black: #f2f7f6;
+	--gray: #8c9c98;
+	--gray-light: #55635f;
+	--line: #243231;
+	--white: #172221;
+	--dim: rgba(0, 0, 0, 0.6);
+	--frame-bg: #060b0a;
+	--menu-active: rgba(76, 193, 182, 0.1);
+	--att-bg: #1f1c1a;
+	--att-line: #3b3532;
+	--att-play: #f07040;
+	--att-wave: #6c6663;
+	--att-wave-on: #c9c1bc;
+	--att-badge: #3b6cf0;
+	--att-ink: #ece6e1;
+}

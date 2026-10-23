@@ -1,0 +1,213 @@
+/* A card's text and facts in the reader. */
+
+/* A repository's stars, forks, language and licence; an article's author and date. */
+.reader__facts {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--sp-2xs) var(--sp-sm);
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
+	padding: 0;
+	list-style: none;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.reader__facts li + li::before {
+	content: "·";
+	margin-right: var(--sp-sm);
+}
+.reader[data-mode="edit"] .reader__facts {
+	display: none;
+}
+.reader[data-mode="edit"] .reader__readtime {
+	display: none;
+}
+.reader__lead {
+	display: block;
+	width: 100%;
+	max-height: 60dvh;
+	object-fit: cover;
+	margin: 0 0 var(--sp-lg);
+	border-radius: 14px;
+	cursor: zoom-in;
+}
+.reader__video {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	margin: 0 0 var(--sp-lg);
+	border-radius: 14px;
+	overflow: hidden;
+	background: #000;
+}
+.reader__video-play {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.reader__video-thumb {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.reader__video-play .play-badge {
+	width: 68px;
+	height: 68px;
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reader__video-play:active .play-badge {
+	transform: scale(0.97);
+}
+.reader__video-frame {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+.reader[data-mode="edit"] .reader__video,
+.reader[data-mode="edit"] .reader__desc,
+.reader[data-mode="edit"] .reader__lead {
+	display: none;
+}
+.reader__body :is(h1, h2, h3, h4, h5, h6) {
+	margin: 1.272em 0 0.382em;
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+}
+.reader__body > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+/* Same steps as the editor, so a note reads as it was written. */
+.reader__body h1 {
+	font-size: 2.058em;
+	letter-spacing: var(--ls-title);
+}
+.reader__body h2 {
+	font-size: 1.618em;
+	letter-spacing: var(--ls-title);
+}
+.reader__body h3 {
+	font-size: 1.272em;
+}
+.reader__body h4 {
+	font-size: 1.128em;
+}
+.reader__body h5 {
+	font-size: 1em;
+}
+.reader__body h6 {
+	font-size: 0.887em;
+	color: var(--gray);
+}
+
+.reader__title-input {
+	display: block;
+	width: 100%;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-2xs) 0;
+	border: 0;
+	border-bottom: 1px dashed var(--line);
+	background: transparent;
+	resize: none;
+	overflow: hidden;
+	text-align: center;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	color: var(--black);
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__title-input:focus {
+	outline: none;
+	border-bottom-color: var(--teal);
+}
+.reader__title-input::placeholder {
+	color: var(--gray-light);
+}
+.reader__edit-body {
+	flex: none;
+	padding: 0;
+	overflow: visible;
+}
+.reader__edit-body .pm-editor {
+	--editor-font-size: var(--fs-body);
+	height: auto;
+}
+.reader__edit-body .pm-editor .ProseMirror {
+	padding: 0 0 24px;
+	min-height: 40dvh;
+}
+.reader__body img {
+	cursor: zoom-in;
+}
+.reader__body {
+	font-size: var(--fs-body);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__body p,
+.reader__body ul,
+.reader__body ol,
+.reader__body blockquote {
+	margin-bottom: 0.618em;
+}
+.reader__body p {
+	text-wrap: pretty;
+}
+/* Fetched articles are long reads: set like a book, in Libre Baskerville.
+   Its tall x-height reads large, so the size stays modest and the leading open. */
+.reader--article .reader__title,
+.reader--article .reader__body,
+.reader--article .reader__body h2,
+.reader--article .reader__body h3,
+.reader--article .reader__body h4 {
+	font-family: var(--f-book);
+	letter-spacing: 0;
+}
+.reader--article .reader__title,
+.reader--article .reader__body h2,
+.reader--article .reader__body h3,
+.reader--article .reader__body h4 {
+	font-weight: 700;
+}
+.reader--article .reader__body {
+	font-size: calc(var(--fs-body) * var(--lk-eighthstep));
+	line-height: 1.8;
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+.reader--article .reader__body p {
+	margin-bottom: 1.1em;
+	text-wrap: pretty;
+}
+.reader__body img {
+	border-radius: var(--r-card);
+}
+/* A fetched article's pictures sit in the middle of the column, captions under them. */
+.reader--article .reader__body img {
+	display: block;
+	margin-inline: auto;
+}
+.reader--article .reader__body figure {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.reader__meta,
+.reader__panel {
+	margin: var(--sp-xl) -4px 0;
+	padding: var(--sp-md);
+	border-radius: 14px;
+	background: var(--sand);
+	color: var(--gray);
+}

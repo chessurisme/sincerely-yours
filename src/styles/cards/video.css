@@ -1,0 +1,36 @@
+/* ==========================================================================
+   Video cards: the thumbnail is the card, with the play mark; the title sits
+   under it like any titled note.
+   ========================================================================== */
+.card__video {
+	position: relative;
+}
+.card--video .card__image {
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+}
+
+/* Image viewer: download, top left. */
+.viewer__download {
+	position: absolute;
+	top: calc(12px + var(--safe-t));
+	left: 12px;
+	height: 40px;
+	min-width: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewer__download:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.viewer__download:hover {
+		background: rgba(255, 255, 255, 0.2);
+	}
+}

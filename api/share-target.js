@@ -7,7 +7,7 @@
 // answer 404. This answers with a small page that does what the service worker
 // would: puts the files and text in IndexedDB as "sharedDraft", then opens the
 // app at /?shared=1, which saves it as a card. Stores nothing, logs nothing.
-import { DB_NAME } from "../src/config.js";
+import { DB_NAME } from "../src/config/constants.js";
 
 // Vercel stops request bodies at 4.5 MB; anything past this can't come through here.
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -40,7 +40,7 @@ function page(share) {
   var share = JSON.parse(document.getElementById("share").textContent);
   var go = function () { location.replace(share && share.tooBig ? "/?shared=too-big" : "/?shared=1"); };
   if (!share || !window.indexedDB) return go();
-  // Opened as it is (no version): the app's own db.js upgrades it if it must.
+  // Opened as it is (no version): the app's own src/models/db.js upgrades it if it must.
   var req = indexedDB.open(${JSON.stringify(DB_NAME)});
   req.onupgradeneeded = function () {
     var db = req.result;

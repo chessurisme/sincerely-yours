@@ -1,0 +1,94 @@
+/* A typeface in the reader. */
+
+/* A typeface in the reader: pangrams, a line to try, the character grid. */
+.specimen {
+	font-family: var(--f-sans);
+	hyphens: manual;
+}
+.reader__body .specimen__heading {
+	margin: var(--sp-lg) 0 var(--sp-sm);
+	color: var(--gray);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.specimen__heading:first-child {
+	margin-top: 0;
+}
+.reader__body .specimen__pangram {
+	margin: 0 0 0.4em;
+	font-family: var(--specimen-font);
+	line-height: 1.2;
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+.specimen__pangram--0 {
+	font-size: 40px;
+}
+.specimen__pangram--1 {
+	font-size: 30px;
+}
+.specimen__pangram--2 {
+	font-size: 22px;
+}
+.specimen__pangram--3 {
+	font-size: 16px;
+}
+.specimen__controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: var(--sp-sm);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.specimen__size {
+	flex: 1;
+	min-width: 120px;
+	accent-color: var(--teal);
+}
+.specimen__size-out {
+	width: 48px;
+	font-variant-numeric: tabular-nums;
+}
+.specimen__weight {
+	padding: 4px 8px;
+	border: 1px solid var(--sand);
+	border-radius: 8px;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+}
+.specimen__sample {
+	min-height: 1.4em;
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: 12px;
+	background: var(--white);
+	color: var(--black);
+	font-family: var(--specimen-font);
+	line-height: 1.2;
+	overflow-wrap: break-word;
+	outline: none;
+}
+.specimen__sample:focus-visible {
+	box-shadow: 0 0 0 2px var(--teal);
+}
+.specimen__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+	gap: 1px;
+	overflow: hidden;
+	border: 1px solid var(--sand);
+	border-radius: 12px;
+	background: var(--sand);
+}
+.specimen__glyph {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	background: var(--white);
+	color: var(--black);
+	font-family: var(--specimen-font);
+	font-size: 26px;
+}

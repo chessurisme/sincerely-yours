@@ -1,0 +1,187 @@
+// The editor at the bottom of the home screen (the composer): opening it for
+// a new note or an edit, saving, and its buttons and keys.
+import { QUESTIONS } from "../../config/questions.js";
+import * as att from "../../models/attachments.js";
+import { composer } from "../../models/composer-session.js";
+import { db, uid } from "../../models/db.js";
+import { gcFiles } from "../../models/file-cleanup.js";
+import { state } from "../../models/state.js";
+import { withVersion } from "../../models/versions.js";
+import { cardLink } from "../../services/link-cards/links.js";
+import { dayKey, dayLabel } from "../../utils/dates.js";
+import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
+import { openDatePicker } from "../../views/components/datepicker.js";
+import { renderComposerFiles } from "../../views/composer/attachments.js";
+import { refreshCollapsedHint, refreshSave } from "../../views/composer/composer.js";
+import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorTitle } from "../../views/composer/elements.js";
+import { autosize } from "../../views/dom.js";
+import { app } from "../../views/elements.js";
+import { renderThread } from "../../views/thread/thread.js";
+import { attachmentClick } from "../attachments.js";
+import { resolveArticle } from "../link-cards.js";
+import { go, parseHash } from "../router.js";
+import { markDirty } from "../sync.js";
+import { saveDraftFiles } from "./attachments.js";
+
+export function openEditor(note = null) {
+	if (parseHash().path !== "editor") {
+		composer.routePushed = true;
+		go("editor");
+	}
+	state.editing = note;
+	composer.when = note ? new Date(note.createdAt) : new Date();
+	editorDate.textContent = dayLabel(composer.when);
+	editorTitle.value = note ? note.title || "" : state.draft.title;
+	autosize(editorTitle);
+	const ready = editorBody.mount(note ? note.body : state.draft.body, { onChange: refreshSave });
+	composer.files = [...((note ? note.attachments : state.draft.files) || [])];
+	renderComposerFiles();
+	app.classList.remove("app--scrolled");
+	editor.classList.add("editor--open");
+	editorOpenBtn.setAttribute("aria-expanded", "true");
+	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => editorBody.focus());
+}
+
+export function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
+	if (!state.editing && !skipDraftSave) {
+		state.draft = { title: editorTitle.value, body: editorBody.getMarkdown(), files: state.draft.files };
+		saveDraftFiles();
+		refreshCollapsedHint();
+	}
+	if (!fromHistory && parseHash().path === "editor") {
+		if (composer.routePushed) {
+			composer.routePushed = false;
+			history.back();
+		} else {
+			go("home");
+		}
+	}
+	state.editing = null;
+	editorBody.destroy();
+	att.stopAudio();
+	composer.files = [];
+	editorAtts.replaceChildren();
+	gcFiles(); // files added to a note and then dropped (or the edit abandoned)
+	editor.classList.remove("editor--open");
+	editorOpenBtn.setAttribute("aria-expanded", "false");
+}
+
+export async function saveNote() {
+	let body = trimMarkdown(editorBody.getMarkdown());
+	const files = composer.files.slice();
+	if (isEmptyMarkdown(body)) {
+		if (!files.length) return;
+		body = ""; // a note of only files
+	}
+	const title = editorTitle.value.trim();
+	const now = new Date();
+	const when = composer.when;
+	const fileIds = (list) => (list || []).map((a) => a.id).join();
+	let note;
+	if (state.editing) {
+		const prev = state.notes.find((n) => n.id === state.editing.id) || state.editing;
+		const changed = body !== prev.body || title !== (prev.title || "") || fileIds(files) !== fileIds(prev.attachments);
+		const redated = when.toISOString() !== prev.createdAt;
+		note = {
+			...prev,
+			title,
+			body,
+			createdAt: when.toISOString(),
+			dayKey: dayKey(when),
+			updatedAt: now.toISOString(),
+		};
+		if (changed) note.versions = withVersion(prev);
+		// Edited text goes to the top; a new date picked here goes where it was put.
+		if (redated) delete note.editedAt;
+		else if (changed) note.editedAt = now.toISOString();
+		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
+	} else {
+		note = {
+			id: uid(),
+			title,
+			body,
+			createdAt: when.toISOString(),
+			updatedAt: now.toISOString(),
+			dayKey: dayKey(when),
+		};
+		state.notes.unshift(note);
+		state.draft = { title: "", body: "", files: [] };
+		db.setSetting("draftFiles", []);
+		refreshCollapsedHint();
+	}
+	if (files.length) note.attachments = files;
+	else delete note.attachments;
+	state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+	// Now just a card link (new, or edited to a new link): fetch it afresh.
+	if (cardLink(note.body) && (!state.editing || note.body !== state.editing.body)) {
+		delete note.article;
+		delete note.linkChecked;
+	}
+	await db.putNote(note);
+	state.editing = null;
+	editorTitle.value = "";
+	closeEditor({ skipDraftSave: true });
+	renderThread();
+	markDirty({ now: true });
+	resolveArticle(note.id);
+}
+
+export function initComposer() {
+	editorAtts.addEventListener("click", (e) => {
+		const remove = e.target.closest("[data-remove]");
+		if (remove) {
+			composer.files = composer.files.filter((a) => a.id !== remove.dataset.remove);
+			renderComposerFiles();
+			saveDraftFiles();
+			return;
+		}
+		attachmentClick(e);
+	});
+
+	editorOpenBtn.addEventListener("click", () => openEditor(null));
+	editorClose.addEventListener("click", closeEditor);
+	editorSave.addEventListener("click", saveNote);
+	editorDate.addEventListener("click", () => {
+		openDatePicker({
+			date: composer.when,
+			onSave: (when) => {
+				composer.when = when;
+				editorDate.textContent = dayLabel(when);
+				refreshSave();
+			},
+		});
+	});
+	editorTitle.addEventListener("input", () => {
+		autosize(editorTitle);
+		refreshSave();
+	});
+	editorTitle.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			editorBody.focus();
+		}
+	});
+	editorShuffle.addEventListener("click", () => {
+		let i;
+		do {
+			i = Math.floor(Math.random() * QUESTIONS.length);
+		} while (QUESTIONS.length > 1 && i === state.lastQuestion);
+		state.lastQuestion = i;
+		editorTitle.value = QUESTIONS[i];
+		autosize(editorTitle);
+		refreshSave();
+		editorBody.focus();
+	});
+	editorImage.addEventListener("click", () => editorBody.insertImage());
+	editorCheckbox.addEventListener("click", () => editorBody.insertTaskList());
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && editor.classList.contains("editor--open")) closeEditor();
+		if ((e.metaKey || e.ctrlKey) && editor.classList.contains("editor--open")) {
+			if (e.key.toLowerCase() === "s") {
+				e.preventDefault();
+				saveNote();
+			}
+			if (e.key === "Enter") saveNote();
+		}
+	});
+}

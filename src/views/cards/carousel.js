@@ -1,0 +1,72 @@
+// A carousel's slides: stacked on its card, side by side in the reader.
+import * as att from "../../models/attachments.js";
+
+/** A slide's picture, from the file kept in the note. */
+function slideImage(slide, cls) {
+	const img = document.createElement("img");
+	img.className = cls;
+	img.alt = slide.caption || "";
+	img.draggable = false;
+	att.urlFor(slide.fileId).then((url) => {
+		if (url) return (img.src = url);
+		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
+		att.whenHere(slide.fileId, img, (later) => later && (img.src = later));
+	});
+	return img;
+}
+
+export function carouselCardEl(n) {
+	const slides = n.article.slides.filter((s) => s && typeof s.fileId === "string");
+	const wrap = document.createElement("div");
+	wrap.className = "carousel-card";
+	const stack = document.createElement("div");
+	stack.className = "carousel-card__stack";
+	// Behind: the next two slides, one to each side; in front: the first.
+	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--right"));
+	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--left"));
+	stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
+	const dots = document.createElement("div");
+	dots.className = "carousel-card__dots";
+	dots.setAttribute("aria-hidden", "true");
+	slides.slice(0, 8).forEach((_, i) => dots.append(Object.assign(document.createElement("span"), { className: i ? "carousel-card__dot" : "carousel-card__dot carousel-card__dot--on" })));
+	wrap.append(stack, dots);
+	return wrap;
+}
+
+/** A carousel in the reader: its slides side by side to swipe through, with dots that follow. */
+export function carouselViewerEl(n) {
+	const slides = n.article.slides.filter((s) => s && typeof s.fileId === "string");
+	const wrap = document.createElement("div");
+	wrap.className = "carousel";
+	const track = document.createElement("div");
+	track.className = "carousel__track";
+	track.tabIndex = 0;
+	track.setAttribute("aria-label", `${slides.length} pictures`);
+	slides.forEach((s, i) => {
+		const fig = document.createElement("figure");
+		fig.className = "carousel__slide";
+		fig.setAttribute("aria-label", `Picture ${i + 1} of ${slides.length}`);
+		fig.append(slideImage(s, "carousel__image"));
+		if (s.caption && s.caption !== n.article.title) fig.append(Object.assign(document.createElement("figcaption"), { textContent: s.caption }));
+		track.append(fig);
+	});
+	const dots = document.createElement("div");
+	dots.className = "carousel__dots";
+	const dotEls = slides.map((_, i) => {
+		const d = document.createElement("button");
+		d.type = "button";
+		d.className = "carousel__dot";
+		d.setAttribute("aria-label", `Picture ${i + 1}`);
+		d.addEventListener("click", () => track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }));
+		dots.append(d);
+		return d;
+	});
+	const mark = () => {
+		const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+		dotEls.forEach((d, j) => d.classList.toggle("carousel__dot--on", j === i));
+	};
+	track.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
+	requestAnimationFrame(mark);
+	wrap.append(track, dots);
+	return wrap;
+}

@@ -1,0 +1,90 @@
+/* Link cards: articles and videos. */
+
+/* Article cards: lead image, then the title and source on a tinted panel. */
+.card--article {
+	padding: 0;
+	overflow: hidden;
+}
+.card__body .card__article-image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	margin: 0;
+	border-radius: 0;
+}
+.card__article-media {
+	position: relative;
+}
+/* The round play mark on a video's thumbnail, on cards and in the reader. */
+.play-badge {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 52px;
+	height: 52px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: rgba(4, 10, 9, 0.62);
+	translate: -50% -50%;
+	pointer-events: none;
+}
+.play-badge svg {
+	width: 24px;
+	height: 24px;
+	margin-left: 3px;
+	fill: #fff;
+}
+
+/* Wikipedia, GitHub and coverless articles: the title alone, set low in a
+   roomy panel. Their pictures are inside the card, not on it. */
+.card__article-panel {
+	padding: var(--sp-xl) var(--sp-md) var(--sp-md);
+	background: var(--cream-light);
+}
+/* A web article with a cover: the picture fills the card, and the title sits
+   on a frosted panel over its foot. */
+.card--cover .card__article-media {
+	aspect-ratio: 1 / 1;
+}
+.card--cover .card__body .card__article-image {
+	height: 100%;
+	aspect-ratio: auto;
+}
+.card--cover .card__article-panel {
+	position: absolute;
+	inset: auto 0 0;
+	padding: var(--sp-md);
+	border-radius: calc(var(--r-card) - 2px) calc(var(--r-card) - 2px) 0 0;
+	background: color-mix(in srgb, var(--cream-light) 72%, transparent);
+	-webkit-backdrop-filter: blur(16px) saturate(1.2);
+	backdrop-filter: blur(16px) saturate(1.2);
+}
+/* Specific enough to beat the cards' own rule for headings in a note. */
+/* One size on every link card, two lines at most; a longer title ends in "…". */
+.card--article .card__body .card__article-title {
+	display: -webkit-box;
+	margin: 0 0 var(--sp-xs);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+	overflow-wrap: break-word;
+}
+.card__article-source {
+	margin: 0;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+/* A video with no thumbnail of its own: a dark frame behind the play mark. */
+.card__video-blank {
+	aspect-ratio: 16 / 9;
+	background: #10201e;
+}

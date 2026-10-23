@@ -1,0 +1,556 @@
+// Floating UI for the body editor (body-editor.js):
+//   - a selection toolbar: bold, italic, strike, underline, highlight, link
+//   - a link tooltip when the cursor sits in a link: open, copy, edit, remove
+//   - a "/" slash menu on an empty line to change or insert a block
+//   - table controls while the cursor is in a table: add/remove rows/columns
+//   - an image bar when a picture is selected: download it, give it a caption
+//
+// Each is a `position: fixed` element on <body>, placed from the editor's
+// own coordinates: the note sheets animate with transforms, which would
+// otherwise trap a fixed element inside them.
+import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
+import { wrapInList } from "prosemirror-schema-list";
+import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, isInTable } from "prosemirror-tables";
+import { schema } from "../../models/markdown-schema.js";
+import { singleWord } from "../../services/dictionary.js";
+import { downloadImage } from "../../utils/image-compress.js";
+import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
+
+const { nodes, marks } = schema;
+const GAP = 8;
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+
+function el(tag, className, html) {
+	const node = document.createElement(tag);
+	if (className) node.className = className;
+	if (html != null) node.innerHTML = html;
+	return node;
+}
+
+function button(icon, label, onRun) {
+	const b = el("button", "pm-menu__btn", icon);
+	b.type = "button";
+	b.title = label;
+	b.setAttribute("aria-label", label);
+	// Keep the editor's selection: a button press must not take focus.
+	b.addEventListener("mousedown", (e) => e.preventDefault());
+	b.addEventListener("click", onRun);
+	return b;
+}
+
+function markActive(state, type) {
+	const { from, to, empty, $from } = state.selection;
+	if (empty) return !!type.isInSet(state.storedMarks || $from.marks());
+	return state.doc.rangeHasMark(from, to, type);
+}
+
+// The whole link around the cursor: its range and href.
+function linkAround(state) {
+	const { $from } = state.selection;
+	const parent = $from.parent;
+	let index = $from.index();
+	let mark = index < parent.childCount ? marks.link.isInSet(parent.child(index).marks) : null;
+	if (!mark && $from.textOffset === 0 && index > 0) {
+		index--;
+		mark = marks.link.isInSet(parent.child(index).marks);
+	}
+	if (!mark) return null;
+	let start = index;
+	let end = index + 1;
+	while (start > 0 && mark.isInSet(parent.child(start - 1).marks)) start--;
+	while (end < parent.childCount && mark.isInSet(parent.child(end).marks)) end++;
+	let from = $from.start();
+	for (let i = 0; i < start; i++) from += parent.child(i).nodeSize;
+	let to = from;
+	for (let i = start; i < end; i++) to += parent.child(i).nodeSize;
+	return { from, to, href: mark.attrs.href };
+}
+
+function normalizeHref(raw) {
+	const href = raw.trim();
+	if (!href) return "";
+	if (/^[a-z][\w+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/")) return href;
+	if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(href)) return `mailto:${href}`;
+	return `https://${href}`;
+}
+
+// Places a fixed element at `x` (centered on it, or starting there with
+// `start`), above `top` — or below `bottom` with `below` or when there's no
+// room above — kept inside the viewport.
+function place(node, x, top, bottom, { below = false, start = false } = {}) {
+	node.hidden = false;
+	const { width, height } = node.getBoundingClientRect();
+	const vw = document.documentElement.clientWidth;
+	const left = Math.min(Math.max(GAP, start ? x : x - width / 2), vw - width - GAP);
+	const above = top - height - GAP;
+	const y = below || above < GAP ? bottom + GAP : above;
+	node.style.left = `${Math.round(left)}px`;
+	node.style.top = `${Math.round(y)}px`;
+}
+
+function createTable(rows = 3, cols = 3) {
+	const row = (cellType) => nodes.table_row.create(null, Array.from({ length: cols }, () => cellType.createAndFill()));
+	return nodes.table.create(null, [row(nodes.table_header), ...Array.from({ length: rows - 1 }, () => row(nodes.table_cell))]);
+}
+
+// Replaces the current (empty) line with `blocks` and puts the cursor at
+// `offset` inside the first of them.
+function replaceLine(view, blocks, offset) {
+	const { $from } = view.state.selection;
+	const start = $from.before();
+	const tr = view.state.tr.replaceWith(start, $from.after(), blocks);
+	tr.setSelection(TextSelection.near(tr.doc.resolve(start + offset)));
+	view.dispatch(tr.scrollIntoView());
+}
+
+// ── Slash menu items ──────────────────────────────────────────────────────
+
+function slashItems({ toggleTaskItem, pickImages }) {
+	const cmd = (command) => (view) => command(view.state, view.dispatch);
+	const items = [
+		{ group: "Text", label: "Text", icon: typeIcon, run: cmd(setBlockType(nodes.paragraph)) },
+		...[h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon].map((icon, i) => ({
+			group: "Text",
+			label: `Heading ${i + 1}`,
+			keys: `h${i + 1}`,
+			icon,
+			run: cmd(setBlockType(nodes.heading, { level: i + 1 })),
+		})),
+		{ group: "Text", label: "Quote", keys: "blockquote", icon: quoteIcon, run: cmd(wrapIn(nodes.blockquote)) },
+		{
+			group: "Text",
+			label: "Divider",
+			keys: "hr line rule",
+			icon: dividerIcon,
+			run: (view) => replaceLine(view, [nodes.horizontal_rule.create(), nodes.paragraph.create()], 2),
+		},
+		{ group: "List", label: "Bullet list", keys: "ul unordered", icon: bulletListIcon, run: cmd(wrapInList(nodes.bullet_list)) },
+		{ group: "List", label: "Numbered list", keys: "ol ordered", icon: orderedListIcon, run: cmd(wrapInList(nodes.ordered_list)) },
+		{ group: "List", label: "Task list", keys: "todo checkbox", icon: todoListIcon, run: cmd(toggleTaskItem) },
+		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: (view) => pickImages(view) },
+		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: cmd(setBlockType(nodes.code_block)) },
+		{
+			group: "Advanced",
+			label: "Table",
+			keys: "grid",
+			icon: tableIcon,
+			run: (view) => replaceLine(view, [createTable(), nodes.paragraph.create()], 4),
+		},
+	];
+	return items;
+}
+
+// The "/query" typed at the start of an otherwise empty paragraph.
+function slashMatch(state) {
+	const { selection } = state;
+	if (!selection.empty || !(selection instanceof TextSelection)) return null;
+	const { $from } = selection;
+	if ($from.parent.type !== nodes.paragraph || $from.parentOffset !== $from.parent.content.size) return null;
+	const m = /^\/([^\s/]*)$/.exec($from.parent.textContent);
+	return m ? { from: $from.start(), to: $from.pos, query: m[1].toLowerCase() } : null;
+}
+
+// ── Menus ─────────────────────────────────────────────────────────────────
+
+class Menus {
+	constructor(view, options) {
+		this.view = view;
+		this.options = options;
+		this.items = slashItems(options);
+		this.linkEdit = null; // { from, to, href } while the link input is open
+		this.slashIndex = 0;
+		this.slashDismissed = null;
+
+		this.toolbar = el("div", "pm-menu pm-toolbar");
+		this.toolbarButtons = [
+			[marks.strong, boldIcon, "Bold"],
+			[marks.em, italicIcon, "Italic"],
+			[marks.strike, strikethroughIcon, "Strikethrough"],
+			[marks.underline, underlineIcon, "Underline"],
+			[marks.highlight, highlighterIcon, "Highlight"],
+		].map(([type, icon, label]) => {
+			const b = button(icon, label, () => {
+				toggleMark(type)(this.view.state, this.view.dispatch);
+				this.view.focus();
+			});
+			b.markType = type;
+			return b;
+		});
+		this.linkButton = button(linkIcon, "Link", () => this.onLinkButton());
+		// Look the word up; only there while a single word is selected.
+		this.defineButton = button(bookAIcon, "Define", () => {
+			const word = this.selectedWord();
+			if (word && options.onDefine) options.onDefine(word);
+		});
+		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.defineButton);
+
+		this.imageBar = el("div", "pm-menu pm-image-bar");
+		this.imageBar.append(
+			button(downloadIcon, "Download image", () => {
+				const img = this.selectedImage();
+				if (!img) return;
+				// Older notes keep a size ratio ("1.00") in the alt: that's no name.
+				const name = (img.node.attrs.title || img.node.attrs.alt || "").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60);
+				downloadImage(img.node.attrs.src, name && !/^[\d.]+$/.test(name) ? name : "image").catch(() => {});
+			}),
+			button(typeIcon, "Caption", () => this.openCaptionEdit()),
+		);
+		this.captionForm = el("form", "pm-menu pm-link-form pm-caption-form");
+		this.captionInput = el("input", "pm-link-form__input");
+		this.captionInput.type = "text";
+		this.captionInput.placeholder = "Write a caption";
+		this.captionInput.setAttribute("aria-label", "Image caption");
+		const captionDone = el("button", "pm-menu__btn", checkIcon);
+		captionDone.type = "submit";
+		captionDone.title = "Apply caption";
+		this.captionForm.append(this.captionInput, captionDone);
+		this.captionForm.addEventListener("submit", (e) => {
+			e.preventDefault();
+			this.applyCaption();
+		});
+		this.captionInput.addEventListener("keydown", (e) => {
+			if (e.key === "Escape") {
+				e.preventDefault();
+				this.closeCaptionEdit();
+			}
+		});
+		this.captionInput.addEventListener("blur", () => setTimeout(() => this.update(), 0));
+		this.captionEdit = null; // the image's position while its caption is being written
+
+		this.linkTip = el("div", "pm-menu pm-link");
+		this.linkHref = el("a", "pm-link__href");
+		this.linkHref.target = "_blank";
+		this.linkHref.rel = "noopener noreferrer";
+		this.linkTip.append(
+			this.linkHref,
+			button(copyIcon, "Copy link", () => navigator.clipboard?.writeText(this.linkHref.href).catch(() => {})),
+			button(pencilIcon, "Edit link", () => this.openLinkEdit(linkAround(this.view.state))),
+			button(trashIcon, "Remove link", () => {
+				const link = linkAround(this.view.state);
+				if (link) this.view.dispatch(this.view.state.tr.removeMark(link.from, link.to, marks.link));
+				this.view.focus();
+			}),
+		);
+
+		this.linkForm = el("form", "pm-menu pm-link-form");
+		// "example.org" isn't a valid URL to the browser; normalizeHref fixes it up.
+		this.linkForm.noValidate = true;
+		this.linkInput = el("input", "pm-link-form__input");
+		this.linkInput.type = "url";
+		this.linkInput.placeholder = "Paste a link";
+		this.linkInput.setAttribute("aria-label", "Link address");
+		const confirm = el("button", "pm-menu__btn", checkIcon);
+		confirm.type = "submit";
+		confirm.title = "Apply link";
+		this.linkForm.append(this.linkInput, confirm);
+		this.linkForm.addEventListener("submit", (e) => {
+			e.preventDefault();
+			this.applyLink();
+		});
+		this.linkInput.addEventListener("keydown", (e) => {
+			if (e.key === "Escape") {
+				e.preventDefault();
+				this.closeLinkEdit();
+			}
+		});
+		this.linkInput.addEventListener("blur", () => setTimeout(() => this.update(), 0));
+
+		this.slash = el("div", "pm-menu pm-slash");
+		this.slash.setAttribute("role", "listbox");
+
+		this.tableBar = el("div", "pm-menu pm-table-bar");
+		const tableCmd = (command) => () => {
+			command(this.view.state, this.view.dispatch);
+			this.view.focus();
+		};
+		this.tableBar.append(
+			button("<span>+ Row</span>", "Add row below", tableCmd(addRowAfter)),
+			button("<span>+ Col</span>", "Add column right", tableCmd(addColumnAfter)),
+			button("<span>− Row</span>", "Delete row", tableCmd(deleteRow)),
+			button("<span>− Col</span>", "Delete column", tableCmd(deleteColumn)),
+			button(trashIcon, "Delete table", tableCmd(deleteTable)),
+		);
+
+		this.all = [this.toolbar, this.linkTip, this.linkForm, this.slash, this.tableBar, this.imageBar, this.captionForm];
+		for (const node of this.all) {
+			node.hidden = true;
+			document.body.append(node);
+		}
+		this.reposition = () => this.update();
+		window.addEventListener("scroll", this.reposition, true);
+		window.addEventListener("resize", this.reposition);
+		this.update();
+	}
+
+	hideAll(except) {
+		for (const node of this.all) if (node !== except) node.hidden = true;
+	}
+
+	update() {
+		const { view } = this;
+		if (view.isDestroyed) return;
+		const { state } = view;
+
+		if (this.linkEdit) {
+			this.hideAll(this.linkForm);
+			if (document.activeElement !== this.linkInput) {
+				this.linkEdit = null;
+				this.linkForm.hidden = true;
+			} else {
+				const start = view.coordsAtPos(this.linkEdit.from);
+				const end = view.coordsAtPos(this.linkEdit.to);
+				place(this.linkForm, (start.left + end.left) / 2, start.top, end.bottom);
+			}
+			return;
+		}
+
+		if (this.captionEdit != null) {
+			this.hideAll(this.captionForm);
+			const dom = view.nodeDOM(this.captionEdit);
+			if (document.activeElement !== this.captionInput || !dom) {
+				this.captionEdit = null;
+				this.captionForm.hidden = true;
+			} else {
+				const rect = dom.getBoundingClientRect();
+				place(this.captionForm, (rect.left + rect.right) / 2, rect.top, rect.bottom, { below: true });
+			}
+			return;
+		}
+
+		if (!view.hasFocus()) {
+			this.hideAll();
+			return;
+		}
+
+		const img = this.selectedImage();
+		if (img) {
+			this.hideAll(this.imageBar);
+			const dom = view.nodeDOM(img.pos);
+			if (dom) {
+				// Inside the picture's top edge, clear of the text above it.
+				const rect = dom.getBoundingClientRect();
+				this.imageBar.hidden = false;
+				place(this.imageBar, (rect.left + rect.right) / 2, rect.top + this.imageBar.offsetHeight + 2 * GAP, rect.bottom);
+			}
+			return;
+		}
+		this.imageBar.hidden = true;
+
+		const slash = slashMatch(state);
+		if (!slash || slash.from !== this.slashDismissed) this.slashDismissed = null;
+		if (slash && this.slashDismissed == null && this.renderSlash(slash.query)) {
+			this.slashRange = slash;
+			this.hideAll(this.slash);
+			const at = view.coordsAtPos(slash.to);
+			place(this.slash, at.left, at.top, at.bottom, { below: true, start: true });
+			return;
+		}
+		this.slash.hidden = true;
+		this.slashRange = null;
+
+		const { selection } = state;
+		const inCode = selection.$from.parent.type.spec.code;
+		if (!selection.empty && selection instanceof TextSelection && !inCode) {
+			this.hideAll(this.toolbar);
+			for (const b of this.toolbarButtons) b.classList.toggle("is-active", markActive(state, b.markType));
+			this.linkButton.classList.toggle("is-active", markActive(state, marks.link));
+			this.defineButton.hidden = !this.options.onDefine || !this.selectedWord();
+			const start = view.coordsAtPos(selection.from);
+			const end = view.coordsAtPos(selection.to);
+			const x = start.top === end.top ? (start.left + end.left) / 2 : start.left;
+			place(this.toolbar, x, start.top, end.bottom);
+			return;
+		}
+		this.toolbar.hidden = true;
+
+		const link = selection.empty ? linkAround(state) : null;
+		if (link) {
+			this.hideAll(this.linkTip);
+			this.linkHref.href = link.href;
+			this.linkHref.textContent = link.href.replace(/^https?:\/\/(www\.)?/, "");
+			const at = view.coordsAtPos(link.from);
+			place(this.linkTip, at.left, at.top, at.bottom, { below: true, start: true });
+			return;
+		}
+		this.linkTip.hidden = true;
+
+		if (isInTable(state)) {
+			this.hideAll(this.tableBar);
+			const $cell = selection.$from;
+			let tablePos = null;
+			for (let d = $cell.depth; d > 0; d--) if ($cell.node(d).type === nodes.table) tablePos = $cell.before(d);
+			const dom = tablePos != null && view.nodeDOM(tablePos);
+			if (dom) {
+				const rect = dom.getBoundingClientRect();
+				place(this.tableBar, rect.left + Math.min(rect.width, view.dom.clientWidth) / 2, rect.top, rect.bottom);
+			}
+			return;
+		}
+		this.tableBar.hidden = true;
+	}
+
+	renderSlash(query) {
+		const matches = this.items.filter((item) => !query || `${item.label} ${item.keys || ""}`.toLowerCase().includes(query));
+		if (!matches.length) return false;
+		if (this.slashQuery !== query) this.slashIndex = 0;
+		this.slashQuery = query;
+		this.slashIndex = Math.min(this.slashIndex, matches.length - 1);
+		this.slashMatches = matches;
+		this.slash.replaceChildren();
+		let group = null;
+		matches.forEach((item, i) => {
+			if (item.group !== group) {
+				group = item.group;
+				this.slash.append(el("div", "pm-slash__group", group));
+			}
+			const row = el("button", "pm-slash__item", `${item.icon}<span>${item.label}</span>`);
+			row.type = "button";
+			row.setAttribute("role", "option");
+			row.setAttribute("aria-selected", String(i === this.slashIndex));
+			row.addEventListener("mousedown", (e) => e.preventDefault());
+			row.addEventListener("click", () => this.runSlash(item));
+			this.slash.append(row);
+		});
+		this.slash.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+		return true;
+	}
+
+	runSlash(item) {
+		const range = this.slashRange;
+		if (!range) return;
+		this.view.dispatch(this.view.state.tr.delete(range.from, range.to));
+		item.run(this.view);
+		this.view.focus();
+	}
+
+	handleKey(event) {
+		if (this.slash.hidden || !this.slashMatches) return false;
+		const count = this.slashMatches.length;
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			this.slashIndex = (this.slashIndex + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
+			this.renderSlash(this.slashQuery);
+			return true;
+		}
+		if (event.key === "Enter" || event.key === "Tab") {
+			this.runSlash(this.slashMatches[this.slashIndex]);
+			return true;
+		}
+		if (event.key === "Escape") {
+			this.slashDismissed = this.slashRange?.from ?? null;
+			this.update();
+			return true;
+		}
+		return false;
+	}
+
+	selectedWord() {
+		const { state } = this.view;
+		const { from, to, empty } = state.selection;
+		return empty ? "" : singleWord(state.doc.textBetween(from, to, " ", " "));
+	}
+
+	/** The picture that's selected (tapped), as { node, pos }, or null. */
+	selectedImage() {
+		const { selection } = this.view.state;
+		return selection instanceof NodeSelection && selection.node.type === nodes.image ? { node: selection.node, pos: selection.from } : null;
+	}
+
+	openCaptionEdit() {
+		const img = this.selectedImage();
+		if (!img) return;
+		this.captionEdit = img.pos;
+		this.captionInput.value = img.node.attrs.title || "";
+		this.captionForm.hidden = false;
+		this.captionInput.focus();
+		this.captionInput.select();
+		this.update();
+	}
+
+	applyCaption() {
+		const pos = this.captionEdit;
+		const node = pos != null && this.view.state.doc.nodeAt(pos);
+		if (node && node.type === nodes.image) {
+			this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, null, { ...node.attrs, title: this.captionInput.value.trim() }));
+		}
+		this.closeCaptionEdit();
+	}
+
+	closeCaptionEdit() {
+		this.captionEdit = null;
+		this.captionForm.hidden = true;
+		this.view.focus();
+		this.update();
+	}
+
+	onLinkButton() {
+		const { state } = this.view;
+		const { from, to } = state.selection;
+		if (state.doc.rangeHasMark(from, to, marks.link)) {
+			this.view.dispatch(state.tr.removeMark(from, to, marks.link));
+			this.view.focus();
+			return;
+		}
+		this.openLinkEdit({ from, to, href: "" });
+	}
+
+	openLinkEdit(link) {
+		if (!link) return;
+		this.linkEdit = link;
+		this.linkInput.value = link.href;
+		this.linkForm.hidden = false;
+		this.linkInput.focus();
+		this.linkInput.select();
+		this.update();
+	}
+
+	applyLink() {
+		const edit = this.linkEdit;
+		if (!edit) return;
+		const href = normalizeHref(this.linkInput.value);
+		let tr = this.view.state.tr.removeMark(edit.from, edit.to, marks.link);
+		if (href) tr = tr.addMark(edit.from, edit.to, marks.link.create({ href }));
+		this.view.dispatch(tr);
+		this.closeLinkEdit();
+	}
+
+	closeLinkEdit() {
+		this.linkEdit = null;
+		this.linkForm.hidden = true;
+		this.view.focus();
+		this.update();
+	}
+
+	destroy() {
+		window.removeEventListener("scroll", this.reposition, true);
+		window.removeEventListener("resize", this.reposition);
+		for (const node of this.all) node.remove();
+	}
+}
+
+const menusKey = new PluginKey("bodyEditorMenus");
+
+export function menusPlugin(options) {
+	let menus = null;
+	// Focus changes don't produce a transaction, so refresh the menus after
+	// the browser has settled where focus went.
+	const refresh = () => setTimeout(() => menus?.update(), 0);
+	return new Plugin({
+		key: menusKey,
+		view(view) {
+			menus = new Menus(view, options);
+			return {
+				update: () => menus.update(),
+				destroy: () => {
+					menus.destroy();
+					menus = null;
+				},
+			};
+		},
+		props: {
+			handleKeyDown: (_view, event) => !!menus?.handleKey(event),
+			handleDOMEvents: { focus: refresh, blur: refresh },
+		},
+	});
+}

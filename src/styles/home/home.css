@@ -1,0 +1,147 @@
+/* ==========================================================================
+   Home
+   ========================================================================== */
+
+/* The home thread spans the full window; pages, sheets and the editor keep
+   the phone-sized column. */
+.home {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	background: var(--cream);
+}
+
+/* Top bar floats over the thread and slides away on scroll. */
+.topbar {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 2;
+	display: flex;
+	gap: 8px;
+	padding: calc(var(--gutter) + var(--safe-t)) var(--gutter) var(--gutter);
+	background: var(--cream);
+	translate: 0 0;
+	transition: translate 0.55s var(--ease-expo);
+}
+.app--scrolled .topbar {
+	translate: 0 -110%;
+}
+
+.topbar__btn {
+	width: 52px;
+	height: 52px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	background: var(--sand);
+	color: var(--black);
+	border-radius: var(--r-card);
+	transition: scale 0.15s ease;
+}
+.topbar__btn:active {
+	scale: 0.96;
+}
+.topbar__btn--avatar {
+	position: relative;
+	overflow: hidden;
+	background: var(--orange);
+	color: var(--cream);
+	border: 2px solid var(--cream-light);
+	box-shadow: 0 0 0 2px var(--orange-50);
+	font: italic 900 20px/1 var(--f-serif);
+}
+.avatar__img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	animation: fade 0.4s ease both;
+}
+
+.search {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+.search__input {
+	width: 100%;
+	height: 52px;
+	padding: 0 44px 0 13px;
+	background: var(--sand);
+	border: 0;
+	border-radius: var(--r-card);
+	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
+	letter-spacing: -0.01em;
+	color: var(--black);
+	-webkit-appearance: none;
+	appearance: none;
+	transition:
+		background-color 0.35s var(--ease-soft),
+		box-shadow 0.35s var(--ease-soft);
+}
+.search__input::placeholder {
+	color: rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .search__input::placeholder {
+	color: rgba(255, 255, 255, 0.6);
+}
+.search__input::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	display: none;
+}
+.search__input:focus {
+	outline: 0;
+	background: var(--white);
+	box-shadow: 8px 8px 33px rgba(86, 96, 112, 0.18);
+}
+.search--filled .search__input {
+	background: var(--white);
+}
+.search__clear {
+	position: absolute;
+	top: 50%;
+	right: 6px;
+	width: 40px;
+	height: 40px;
+	translate: 0 -50%;
+	display: grid;
+	place-items: center;
+	color: var(--black);
+	opacity: 0;
+	scale: 0.8;
+	pointer-events: none;
+	transition:
+		opacity 0.25s ease,
+		scale 0.35s var(--ease-pop);
+}
+.search--filled .search__clear,
+.search:focus-within .search__clear {
+	opacity: 1;
+	scale: 1;
+	pointer-events: auto;
+}
+
+.thread {
+	position: absolute;
+	inset: 0;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	-webkit-overflow-scrolling: touch;
+	scrollbar-width: none;
+}
+.thread::-webkit-scrollbar {
+	display: none;
+}
+
+.thread__inner {
+	margin-top: auto; /* short threads sit at the bottom */
+	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--editor-peek) + var(--gutter) + var(--safe-b));
+	translate: 0 var(--pull, 0px);
+}
+.home--pull-release .thread__inner {
+	transition: translate 0.55s var(--ease-expo);
+}

@@ -1,0 +1,205 @@
+/* The body editor (ProseMirror). */
+
+/* Body editor (ProseMirror, see views/editor/body-editor.js) — set in the app's palette
+   and type scale. */
+.editor__body .pm-editor {
+	--editor-font-size: var(--fs-body);
+	height: 100%;
+	font-family: var(--f-sans);
+	font-size: var(--editor-font-size);
+	color: var(--ink);
+}
+/* The large bottom padding acts as faux empty lines: once a note is longer
+   than the box, the line being typed can still be scrolled up off the bottom
+   edge instead of being stuck there. It is only padding, so nothing is added
+   to the saved markdown. With border-box + min-height: 100%, a short note
+   absorbs the padding and doesn't become scrollable. */
+.editor__body .pm-editor .ProseMirror {
+	box-sizing: border-box;
+	padding: 0 0 max(44px, 40vh);
+	padding: 0 0 max(44px, 40dvh);
+	min-height: 100%;
+	outline: none;
+	caret-color: var(--ink);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.pm-editor .ProseMirror > * + * {
+	margin-top: 0.618em;
+}
+.pm-editor .ProseMirror p {
+	margin: 0;
+}
+.pm-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+	margin: 1.272em 0 0.382em;
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+}
+.pm-editor .ProseMirror > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+.pm-editor .ProseMirror h1 {
+	font-size: 2.058em; /* title1: φ × half step */
+	letter-spacing: var(--ls-title);
+}
+.pm-editor .ProseMirror h2 {
+	font-size: 1.618em; /* title2: φ */
+	letter-spacing: var(--ls-title);
+}
+.pm-editor .ProseMirror h3 {
+	font-size: 1.272em; /* title3: half step */
+}
+.pm-editor .ProseMirror h4 {
+	font-size: 1.128em; /* heading: quarter step */
+}
+.pm-editor .ProseMirror h5 {
+	font-size: 1em;
+}
+.pm-editor .ProseMirror h6 {
+	font-size: 0.887em; /* subheading */
+	color: var(--gray);
+}
+.pm-editor .ProseMirror blockquote {
+	margin: 0.618em 0;
+	padding: 0 0 0 var(--sp-sm);
+	border-left: 3px solid var(--line);
+	font-family: var(--f-serif);
+	font-style: italic;
+	letter-spacing: 0;
+	color: var(--gray);
+}
+.pm-editor .ProseMirror :is(ul, ol) {
+	margin: 0;
+	padding-left: 1.6em;
+}
+.pm-editor .ProseMirror ul {
+	list-style-type: disc;
+}
+.pm-editor .ProseMirror ol {
+	list-style-type: decimal;
+}
+.pm-editor .ProseMirror li > p {
+	margin: 0;
+}
+/* Task items: a tappable checkbox one text line tall, so it lines up with
+   the first line at any text scale; checked items strike their text. */
+.pm-editor .ProseMirror li.task-item {
+	list-style: none;
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	margin-left: -1.4em;
+}
+.pm-editor .task-item__box {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: calc(1em * var(--note-leading));
+	cursor: pointer;
+	color: var(--ink);
+}
+.pm-editor .task-item__box svg {
+	width: 16px;
+	height: 16px;
+}
+.pm-editor .task-item__text {
+	flex: 1;
+	min-width: 0;
+}
+.pm-editor li.task-item[data-checked="true"] > .task-item__text {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.pm-editor .ProseMirror a {
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.pm-editor .ProseMirror mark.note-highlight {
+	background: var(--orange-soft);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+.pm-editor .ProseMirror code {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--sand);
+	color: var(--red);
+	font-family: var(--f-mono);
+	font-size: 0.9em;
+}
+.pm-editor .ProseMirror pre {
+	margin: 0.5em 0;
+	padding: 10px 12px;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	overflow-x: auto;
+	white-space: pre;
+	line-height: 1.5;
+}
+.pm-editor .ProseMirror pre code {
+	padding: 0;
+	background: none;
+	color: var(--ink);
+	font-size: 0.92em;
+}
+.pm-editor .ProseMirror hr {
+	margin: 1em 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.pm-editor .ProseMirror hr.ProseMirror-selectednode {
+	border-top-color: var(--teal);
+}
+.pm-editor .ProseMirror img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 4px 0;
+	border-radius: var(--r-card);
+}
+.pm-editor .ProseMirror img.ProseMirror-selectednode {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.pm-editor .ProseMirror .tableWrapper {
+	margin: 0.5em 0;
+	overflow-x: auto;
+}
+.pm-editor .ProseMirror table {
+	border-collapse: collapse;
+	width: 100%;
+	table-layout: fixed;
+	overflow: hidden;
+}
+.pm-editor .ProseMirror :is(td, th) {
+	position: relative;
+	min-width: 60px;
+	padding: 4px 8px;
+	border: 1px solid var(--line);
+	vertical-align: top;
+	text-align: left;
+}
+.pm-editor .ProseMirror th {
+	background: var(--sand);
+	font-weight: 600;
+}
+.pm-editor .ProseMirror .selectedCell::after {
+	background: var(--teal-50);
+	opacity: 0.25;
+}
+.pm-editor .ProseMirror .is-empty::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	color: var(--gray-light);
+	pointer-events: none;
+}

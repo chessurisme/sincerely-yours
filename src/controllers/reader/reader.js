@@ -1,0 +1,185 @@
+// The reader (#/note/<id>): opening and closing a card, and its links,
+// pictures, keys and scrolling.
+import * as att from "../../models/attachments.js";
+import { isChecklist } from "../../models/note.js";
+import { session } from "../../models/reader-session.js";
+import { state } from "../../models/state.js";
+import { isSheetOpen, toast } from "../../views/components/sheet.js";
+import { showLinkConfirm } from "../../views/dialogs.js";
+import { $, $$ } from "../../views/dom.js";
+import { closeViewer, openViewer, viewer } from "../../views/image-viewer.js";
+import { closeBookmarks } from "../../views/reader/bookmarks.js";
+import { fillReader, setModeButtons } from "../../views/reader/content.js";
+import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerSaved, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
+import { hideHlBar, hlBar, showHlBar } from "../../views/reader/highlight-bar.js";
+import { applyNotesHidden, closeNotesMenu, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
+import { scheduleReaderProgress } from "../../views/reader/progress.js";
+import { closeToc } from "../../views/reader/toc.js";
+import { closeVersions } from "../../views/reader/versions.js";
+import { renderThread } from "../../views/thread/thread.js";
+import { attachmentClick } from "../attachments.js";
+import { openLinkedNote, wikilinkClick } from "../note-links.js";
+import { go } from "../router.js";
+import { flushAnnotation, onAnnotationInput } from "./annotation.js";
+import { confirmRemoveBookmark } from "./bookmarks.js";
+import { openComment } from "./comments.js";
+import { enterEditMode, leaveEditMode } from "./edit-mode.js";
+
+export function openReader(id) {
+	const n = state.notes.find((x) => x.id === id);
+	if (!n) {
+		go("home");
+		return;
+	}
+	if (session.note) {
+		if (session.note.id !== id) flushAnnotation();
+		leaveEditMode();
+	}
+	const wasOpen = reader.classList.contains("reader--open");
+	// Followed a link from one card to another: start the new one at its top.
+	if (wasOpen && session.note && session.note.id !== id) readerDoc.scrollTop = 0;
+	session.note = n;
+	hideHlBar();
+	closeToc();
+	closeBookmarks();
+	closeVersions();
+	applyNotesHidden();
+	setModeButtons("read");
+	fillReader(n);
+	if (isChecklist(n)) enterEditMode({ focus: false });
+	annotationEditor.mount(n.annotation || "", { onChange: onAnnotationInput, placeholder: "Add note", label: "Your note on this card" });
+	readerSaved.textContent = "";
+	setNotesHint();
+	setNotesOpen(false);
+	if (!wasOpen) {
+		session.returnFocus = document.activeElement;
+		readerDoc.scrollTop = 0;
+		session.lastScroll = 0;
+		reader.classList.remove("reader--bar-away");
+		reader.style.removeProperty("--notes-w");
+		session.edited = false;
+		reader.setAttribute("aria-hidden", "false");
+		reader.classList.add("reader--open");
+		setTimeout(() => $("#reader-close").focus({ preventScroll: true }), 50);
+	}
+}
+
+export function closeReader() {
+	if (!reader.classList.contains("reader--open")) return;
+	flushAnnotation();
+	leaveEditMode();
+	hideHlBar();
+	closeViewer();
+	closeVersions();
+	readerVideo.replaceChildren();
+	readerAtts.querySelectorAll("video").forEach((v) => v.pause());
+	readerAtts.replaceChildren();
+	att.stopAudio();
+	hideHlBar();
+	closeToc();
+	closeBookmarks();
+	session.note = null;
+	if (session.edited) {
+		session.edited = false;
+		renderThread({ keepScroll: true });
+	}
+	reader.classList.remove("reader--open");
+	reader.setAttribute("aria-hidden", "true");
+	setNotesOpen(false);
+	annotationEditor.destroy();
+	if (session.returnFocus && session.returnFocus.isConnected) session.returnFocus.focus({ preventScroll: true });
+	session.returnFocus = null;
+}
+
+export function initReader() {
+	readerDoc.addEventListener("scroll", scheduleReaderProgress, { passive: true });
+	// Tabbing to close or read/edit brings the bar back.
+	$(".reader__bar").addEventListener("focusin", () => reader.classList.remove("reader--bar-away"));
+	window.addEventListener("resize", scheduleReaderProgress);
+	// New content, late images and edits change the card's length.
+	new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));
+
+	$("#reader-close").addEventListener("click", () => {
+		if (history.length > 1) history.back();
+		else go("home");
+	});
+	document.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || !reader.classList.contains("reader--open") || isSheetOpen()) return;
+		if (!viewer.hidden) closeViewer();
+		else if (!hlBar.hidden) {
+			hideHlBar();
+			getSelection().removeAllRanges();
+		} else if (!readerToc.hidden) closeToc({ refocus: true });
+		else if (!readerBookmarksPanel.hidden) closeBookmarks({ refocus: true });
+		else if (!notesMenu.hidden) {
+			closeNotesMenu();
+			notesMore.focus({ preventScroll: true });
+		}
+		else if (!readerVersions.hidden) closeVersions({ refocus: true });
+		else if (readerNotes.classList.contains("reader__notes--open")) setNotesOpen(false);
+		else $("#reader-close").click();
+	});
+	// Both source links (under the date, and in the metadata) open the original page.
+	reader.addEventListener("click", (e) => {
+		const link = e.target.closest(".reader__source, .source-link");
+		if (!link) return;
+		e.preventDefault();
+		showLinkConfirm(link.href);
+	});
+	readerLead.addEventListener("click", () => openViewer(readerLead));
+	readerAtts.addEventListener("click", (e) => {
+		if (attachmentClick(e)) return;
+		const img = e.target.closest(".att--image img");
+		if (img && img.src) openViewer(img);
+	});
+
+	readerBody.addEventListener("click", async (e) => {
+		const copy = e.target.closest(".swatch__copy");
+		if (copy) {
+			try {
+				await navigator.clipboard.writeText(copy.dataset.color);
+				toast(`Copied ${copy.dataset.color}`);
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+			return;
+		}
+		const swatch = e.target.closest(".swatch");
+		if (swatch) {
+			const on = !swatch.classList.contains("swatch--active");
+			$$(".swatch--active", readerBody).forEach((x) => x.classList.remove("swatch--active"));
+			swatch.classList.toggle("swatch--active", on);
+			return;
+		}
+		if (wikilinkClick(e)) return;
+		const pin = e.target.closest(".bookmark-pin");
+		if (pin) {
+			confirmRemoveBookmark(pin.dataset.bookmark);
+			return;
+		}
+		// A tap on a commented passage (not the end of a new selection) opens its comment.
+		const commented = e.target.closest(".comment-mark");
+		if (commented && window.getSelection().isCollapsed) {
+			openComment(commented.dataset.comment);
+			return;
+		}
+		const img = e.target.closest("img");
+		if (img && !e.target.closest("a[href]")) {
+			openViewer(img);
+			return;
+		}
+		const mark = e.target.closest("mark[data-hl]");
+		if (mark && !e.target.closest("a[href]") && getSelection().isCollapsed && session.mode === "read") {
+			showHlBar({ id: mark.dataset.hl });
+			return;
+		}
+		const link = e.target.closest("a[href]");
+		if (!link) return;
+		e.preventDefault();
+		showLinkConfirm(link.href);
+	});
+	readerMeta.addEventListener("click", (e) => {
+		const from = e.target.closest("[data-open-note]");
+		if (from) openLinkedNote(from.dataset.openNote);
+	});
+}

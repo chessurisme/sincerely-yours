@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Bottom sheets
+   ========================================================================== */
+
+.sheet-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	background: var(--dim);
+	animation: fade var(--t-fade) ease both;
+}
+.sheet-backdrop.is-closing {
+	animation: fade var(--t-fade) ease reverse both;
+}
+
+.sheet {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 41;
+	width: 100%;
+	max-width: var(--col);
+	margin: 0 auto;
+	padding: var(--sp-lg) var(--sp-md) calc(var(--sp-md) + var(--safe-b));
+	border-radius: var(--r-card) var(--r-card) 0 0;
+	background: var(--cream);
+	color: var(--ink);
+	animation: rise var(--t-sheet) var(--ease-expo) both;
+}
+.sheet.is-closing {
+	animation: sink 0.35s var(--ease-soft) both;
+}
+.sheet--danger {
+	background: var(--red);
+	color: var(--cream-light);
+}
+.sheet--danger .sheet__title,
+.sheet--danger .sheet__close {
+	color: var(--white);
+}
+.sheet--dark {
+	background: var(--ink);
+	color: var(--cream-light);
+}
+.sheet--dark .sheet__title,
+.sheet--dark .sheet__close {
+	color: var(--white);
+}
+.sheet--dark .btn--white {
+	color: var(--ink);
+}
+
+.sheet__bar {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--sp-sm);
+}
+.sheet__bar > div {
+	flex: 1;
+	min-width: 0;
+} /* the picker's title/time block */
+.sheet__title {
+	flex: 1;
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	color: var(--ink);
+	text-wrap: balance;
+}
+.sheet__close {
+	margin: -6px -8px 0 0;
+	color: var(--ink);
+}
+.sheet__text {
+	margin-top: var(--sp-sm);
+	font-weight: 500;
+	text-wrap: pretty;
+	white-space: pre-line;
+}
+.sheet__actions {
+	display: grid;
+	gap: var(--sp-xs);
+	margin-top: var(--sp-lg);
+}
+.sheet__actions--row {
+	grid-template-columns: 1fr 1fr;
+	gap: var(--sp-sm);
+}
+
+.progress {
+	margin-top: var(--sp-md);
+	height: 21px;
+	border-radius: var(--r-pill);
+	background: var(--line);
+	overflow: hidden;
+}
+.progress__fill {
+	height: 100%;
+	width: 0;
+	background: var(--orange);
+	border-radius: var(--r-pill);
+	transition: width 0.25s linear;
+}

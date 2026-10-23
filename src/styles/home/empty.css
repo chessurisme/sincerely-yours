@@ -1,0 +1,32 @@
+/* The empty thread, and the end of it. */
+
+.empty,
+.end-mark {
+	display: grid;
+	justify-items: center;
+	text-align: center;
+	color: var(--ink);
+	font: italic 300 var(--fs-body) / var(--lh-ui) var(--f-serif);
+	letter-spacing: 0;
+}
+.empty__star {
+	width: 103px;
+	height: 100px;
+}
+.empty__logo {
+	width: 177px;
+	height: auto;
+	margin: var(--sp-md) 0 var(--sp-sm);
+}
+.end-mark {
+	padding: var(--sp-xl) 0 var(--sp-xs);
+	gap: var(--sp-xs);
+}
+.end-mark__star {
+	width: 79px;
+	height: 77px;
+}
+/* The end mark only exists once the thread is taller than the screen. */
+.thread__inner:not(.thread__inner--overflow) .end-mark {
+	display: none;
+}

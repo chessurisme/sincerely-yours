@@ -1,0 +1,167 @@
+/* Conversations in the reader. */
+
+/* In the reader: bubbles. The question (or post) on the right, answers on the left. */
+.convo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-md);
+	font-family: var(--f-sans);
+	hyphens: manual;
+}
+.convo__row {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+.convo__row--mine {
+	justify-content: flex-end;
+}
+.convo__row[hidden] {
+	display: none;
+}
+.convo__face {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	margin-top: 2px;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--black);
+}
+.convo__logo {
+	width: 18px;
+	height: 18px;
+}
+.convo__col {
+	min-width: 0;
+	max-width: 100%;
+}
+.convo__row--mine .convo__col {
+	max-width: 85%;
+}
+.convo__who {
+	margin: 0 0 4px;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.convo__row--mine .convo__who {
+	text-align: right;
+}
+.convo__bubble {
+	position: relative;
+	padding: 10px 14px;
+	border-radius: 18px;
+	background: var(--white);
+}
+.convo__row--mine .convo__bubble {
+	border-bottom-right-radius: 6px;
+	background: var(--teal);
+	color: var(--white);
+}
+.convo__row--mine .convo__bubble a {
+	color: inherit;
+}
+.convo__row--theirs .convo__bubble {
+	border-top-left-radius: 6px;
+}
+.convo__text > :first-child {
+	margin-top: 0;
+}
+.convo__text > :last-child {
+	margin-bottom: 0;
+}
+.reader--article .convo .convo__text p {
+	margin-bottom: 0.7em;
+}
+.convo__bubble--folded .convo__text {
+	max-height: 280px;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+	mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.convo__more,
+.convo__all {
+	padding: 4px 0 0;
+	border: 0;
+	background: none;
+	color: var(--teal);
+	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	cursor: pointer;
+}
+.convo__row--mine .convo__more {
+	color: inherit;
+	opacity: 0.85;
+}
+.convo__all {
+	align-self: center;
+	padding: 8px 14px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+
+.tile[data-fetching] .card {
+	opacity: 0.6;
+}
+.tile[data-fetching] .card::before {
+	content: "Loading from " attr(data-fetching) "…";
+	display: block;
+	margin-bottom: var(--sp-xs);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--orange-ink);
+}
+
+.card--palette {
+	padding: 0;
+	overflow: hidden;
+}
+.palette {
+	display: flex;
+	aspect-ratio: 16 / 10;
+}
+.palette__swatch {
+	flex: 1;
+}
+
+.card--gallery {
+	padding: 8px;
+}
+.gallery {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+.gallery__tile {
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: 10px;
+}
+.gallery__tile--empty {
+	background: var(--dim);
+}
+.card__body .gallery__image {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border-radius: 0;
+	object-fit: cover;
+}
+.gallery__tile--more {
+	background: #000; /* not var(--black): that turns light in dark mode */
+}
+.gallery__tile--more .gallery__image {
+	opacity: 0.55;
+}
+.gallery__more {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font: 700 var(--fs-heading) / 1 var(--f-sans);
+	color: #fff;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}

@@ -1,0 +1,43 @@
+/* The body editor's floating menus. */
+
+/* Floating editor menus (views/editor/menus.js): bordered pills of individually
+   boxed buttons, matching the app's own bottom action bar. */
+.pm-menu {
+	position: fixed;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	padding: 0 3px;
+	border: 1.5px solid var(--sand);
+	border-radius: var(--r-pill);
+	background: var(--cream-light);
+	color: var(--ink);
+	font: 500 12px / 1.4 var(--f-sans);
+}
+.pm-menu[hidden] {
+	display: none;
+}
+.pm-menu__btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 32px;
+	height: 32px;
+	margin: 4px 3px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--teal-50);
+	font: inherit;
+	cursor: pointer;
+}
+.pm-menu__btn:hover,
+.pm-menu__btn.is-active {
+	color: var(--teal);
+	background: var(--menu-active);
+}
+.pm-menu svg.lucide {
+	width: 16px;
+	height: 16px;
+}

@@ -1,0 +1,163 @@
+// Long press on a card: it lifts, and a menu offers edit, cover, date, copy,
+// share and delete.
+import { db } from "../models/db.js";
+import { imageNote, isArticle, isVideo, isWebArticle, noteText } from "../models/note.js";
+import { state } from "../models/state.js";
+import { dayKey } from "../utils/dates.js";
+import { cardHTML, fillCard } from "../views/cards/card.js";
+import { openDatePicker } from "../views/components/datepicker.js";
+import { toast } from "../views/components/sheet.js";
+import { thread } from "../views/elements.js";
+import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
+import { renderThread } from "../views/thread/thread.js";
+import { openEditor } from "./composer/composer.js";
+import { chooseCover } from "./cover.js";
+import { confirmDeleteNote, shareNote } from "./note-actions.js";
+import { markDirty } from "./sync.js";
+
+let pressTimer = 0;
+let pressStart = null;
+let liftedNote = null;
+let selectedLiftCard = null;
+let liftFocusTimer = 0;
+
+export function cancelPress() {
+	clearTimeout(pressTimer);
+	pressTimer = 0;
+	if (pressStart) {
+		pressStart.el.classList.remove("card--pressing");
+		pressStart = null;
+	}
+}
+
+export function openLift(note, card = null) {
+	clearTimeout(liftClosing);
+	clearTimeout(liftFocusTimer);
+	if (selectedLiftCard && selectedLiftCard !== card) {
+		selectedLiftCard.classList.remove("card--selected");
+	}
+	const targetCard = card || (pressStart && pressStart.el);
+	if (targetCard) {
+		targetCard.classList.add("card--selected");
+		selectedLiftCard = targetCard;
+	}
+	if (pressStart) {
+		pressStart = null;
+	}
+	lift.classList.remove("is-closing");
+	liftedNote = note;
+	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isArticle(note);
+	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
+	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
+	fillCard(liftCard, note);
+	liftCard.classList.remove("card--clipped");
+	lift.hidden = false;
+	requestAnimationFrame(() => {
+		if (!imageNote(note) && !isVideo(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
+		// Let the overlay settle before focusing the first action; focusing during the
+		// long-press transition can make mobile browsers jump the underlying thread.
+		liftFocusTimer = setTimeout(() => {
+			if (!lift.hidden) liftMenu.querySelector("li:not([hidden]) button").focus({ preventScroll: true });
+		}, 400);
+	});
+}
+
+let liftClosing = 0;
+function clearSelectedLiftCard() {
+	for (const card of document.querySelectorAll(".card--selected, .card--pressing")) {
+		card.classList.remove("card--selected", "card--pressing");
+	}
+	selectedLiftCard = null;
+	if (pressStart) {
+		pressStart = null;
+	}
+}
+function closeLift() {
+	if (lift.hidden) return;
+	clearTimeout(liftFocusTimer);
+	liftedNote = null;
+	clearSelectedLiftCard();
+	clearTimeout(liftClosing);
+	lift.classList.remove("is-closing");
+	lift.hidden = true;
+}
+
+export function initLiftMenu() {
+	thread.addEventListener("pointerdown", (e) => {
+		const card = e.target.closest(".card");
+		if (!card || e.button !== 0) return;
+		if (e.target.closest('.card__body input[type="checkbox"], .card__body a[href]')) return;
+		cancelPress();
+		pressStart = { el: card, x: e.clientX, y: e.clientY };
+		card.classList.add("card--pressing");
+		pressTimer = setTimeout(() => {
+			const note = state.notes.find((n) => n.id === card.dataset.id);
+			if (note) {
+				if (navigator.vibrate) navigator.vibrate(12);
+				openLift(note, card);
+			}
+			cancelPress();
+		}, 450);
+	});
+	thread.addEventListener("pointermove", (e) => {
+		if (pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 8) cancelPress();
+	});
+	["pointerup", "pointercancel", "pointerleave"].forEach((t) => thread.addEventListener(t, cancelPress));
+	thread.addEventListener("scroll", cancelPress, { passive: true });
+	thread.addEventListener("contextmenu", (e) => {
+		if (e.target.closest("img") && !e.target.closest(".card--image, .card--gallery")) {
+			e.preventDefault();
+			return;
+		}
+		const card = e.target.closest(".card");
+		if (!card) return;
+		e.preventDefault();
+		const note = state.notes.find((n) => n.id === card.dataset.id);
+		if (note) openLift(note, card);
+	});
+
+	lift.addEventListener("pointerdown", (e) => {
+		if (e.target.closest("[data-lift-close]")) closeLift();
+	});
+	lift.addEventListener("click", (e) => {
+		if (e.target.hasAttribute("data-lift-close")) closeLift();
+	});
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !lift.hidden) closeLift();
+	});
+
+	liftMenu.addEventListener("click", async (e) => {
+		const btn = e.target.closest("[data-action]");
+		if (!btn || !liftedNote) return;
+		const note = liftedNote;
+		const action = btn.dataset.action;
+		closeLift();
+		if (action === "edit" && !isArticle(note)) openEditor(note);
+		if (action === "cover" && isWebArticle(note)) chooseCover(note);
+		if (action === "date") {
+			openDatePicker({
+				date: new Date(note.createdAt),
+				onSave: async (when) => {
+					const updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: new Date().toISOString() };
+					delete updated.editedAt;
+					await db.putNote(updated);
+					state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+					state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+					renderThread();
+					markDirty({ now: true });
+					toast("Date updated");
+				},
+			});
+		}
+		if (action === "copy") {
+			try {
+				await navigator.clipboard.writeText(noteText(note));
+				toast("Copied");
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+		}
+		if (action === "share") shareNote(note);
+		if (action === "delete") confirmDeleteNote(note);
+	});
+}

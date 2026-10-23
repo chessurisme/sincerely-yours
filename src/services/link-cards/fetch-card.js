@@ -1,0 +1,50 @@
+// Link cards. A note whose whole body is one link becomes a card for what's
+// behind it:
+//   - Wikipedia: the article — text, every picture with its caption, and the
+//     description (CC BY-SA, credited). (wikipedia.js)
+//   - YouTube: the video — title, channel, thumbnail; it plays in the reader.
+//     (youtube.js)
+//   - GitHub and Bitbucket: the repository — its README, stars, forks,
+//     language, licence. (repos.js)
+//   - Any other page: read by Firecrawl (firecrawl.js) when the link is new
+//     enough and credits allow: the article or page, a summary, tags, cover,
+//     author and date. Otherwise, for free: the article on it (Defuddle, or
+//     Readability), or for a page that isn't an article, its title,
+//     description and picture. (web.js, medium.js)
+//   - And the kinds in their own files: music, fonts, books, films, pictures,
+//     PDFs, videos, AI chats and Reddit threads.
+// Wikipedia, YouTube and GitHub are asked straight from the browser (they
+// allow it); other pages go through /api/article, since sites don't let a
+// browser read them from another origin. Everything is kept in the note, so
+// the card works offline and syncs like any other note.
+import { fetchChat, fetchReddit } from "./conversations.js";
+import { fetchCarousel, fetchCommons, fetchImage, fetchPdf, fetchVideo } from "./files.js";
+import { fetchFont } from "./font.js";
+import { fetchBook, fetchMovie } from "./media.js";
+import { fetchMusic } from "./music.js";
+import { fetchBitbucket, fetchGitHub } from "./repos.js";
+import { fetchWeb } from "./web.js";
+import { fetchWikipedia } from "./wikipedia.js";
+import { fetchYouTube } from "./youtube.js";
+
+/**
+ * The card details behind a link from cardLink(). Throws ArticleError.
+ * `opts.firecrawl`: the link may be read with Firecrawl; `opts.tried()` is
+ * called when it is.
+ */
+export function fetchCard(link, opts = {}) {
+	if (link.kind === "youtube") return fetchYouTube(link);
+	if (link.kind === "github") return fetchGitHub(link);
+	if (link.kind === "ai-chat") return fetchChat(link, opts);
+	if (link.kind === "reddit") return fetchReddit(link);
+	if (link.kind === "book") return fetchBook(link);
+	if (link.kind === "movies") return fetchMovie(link);
+	if (link.kind === "file") return link.as === "commons" ? fetchCommons(link) : link.as === "pdf" ? fetchPdf(link.url) : fetchImage(link.url);
+	if (link.kind === "video") return fetchVideo(link);
+	if (link.kind === "carousel") return fetchCarousel(link);
+	if (link.kind === "music") return fetchMusic(link, opts);
+	if (link.kind === "font") return fetchFont(link);
+	if (link.kind === "bitbucket") return fetchBitbucket(link);
+	if (link.kind === "web") return fetchWeb(link, opts);
+	return fetchWikipedia(link);
+}

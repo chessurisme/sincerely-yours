@@ -1,0 +1,79 @@
+/* The reader with its notes tucked away. */
+
+/* ---- Hide the note: the card takes the whole reader. ---- */
+.reader__tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__notes-switch {
+	width: 34px;
+	height: 34px;
+	color: var(--gray);
+}
+.reader__notes-switch[aria-pressed="true"] {
+	color: var(--teal);
+}
+.reader--no-notes .reader__notes,
+.reader--no-notes .reader__divider {
+	display: none !important;
+}
+.reader--no-notes .reader__doc {
+	padding-bottom: calc(28px + var(--safe-b));
+}
+.reader__title {
+	margin: 0 0 var(--sp-lg);
+	text-align: center;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	color: var(--black);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.reader__title:empty {
+	display: none;
+}
+.reader__source,
+.source-link {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.source-link {
+	display: inline-flex;
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.source-link__icon {
+	width: 1.1em;
+	height: 1.1em;
+	stroke-width: 2.25;
+}
+.reader__source {
+	width: fit-content;
+	margin: 0 auto var(--sp-xs);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	text-decoration: none;
+	color: var(--orange-ink);
+}
+.reader__desc {
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-md);
+	text-align: center;
+	font-size: var(--fs-callout);
+	color: var(--gray);
+	text-wrap: balance;
+}
+.reader__readtime {
+	margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
+	text-align: center;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.reader__desc:not([hidden]) + .reader__readtime {
+	margin-top: calc(-1 * var(--sp-xs));
+}

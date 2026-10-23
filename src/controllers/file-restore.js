@@ -1,0 +1,89 @@
+// Bringing files down from Drive.
+//
+// A device coming back may need hundreds of files. They come down four at a
+// time: the newest notes first (attachmentIndex follows the thread's order),
+// and any card that scrolls near the screen jumps the queue. Each card fills
+// in place as its file lands. Every file is saved as soon as it's in, so if
+// the app closes midway the next sync just asks for what's still missing.
+import * as att from "../models/attachments.js";
+import { db } from "../models/db.js";
+import { state } from "../models/state.js";
+import { isNeedsSignIn } from "../services/drive-sync.js";
+import * as drive from "../services/google/drive.js";
+import { toast } from "../views/components/sheet.js";
+import { showSignInNeeded } from "./sync.js";
+
+const FILE_WORKERS = 4;
+const fileQueue = new Map(); // attachment id -> { driveId, meta }
+const fileSoon = new Set(); // ids whose cards are near the screen
+let fileWorkers = 0;
+let fileRun = { done: 0, total: 0, failed: 0 };
+
+export function fetchFiles(missing) {
+	const fresh = missing.filter(([id]) => !fileQueue.has(id));
+	if (!fresh.length) return;
+	if (!fileWorkers) fileRun = { done: 0, total: 0, failed: 0 };
+	for (const [id, job] of fresh) fileQueue.set(id, job);
+	fileRun.total += fresh.length;
+	att.expect(fresh.map(([id]) => id));
+	while (fileWorkers < FILE_WORKERS && fileWorkers < fileQueue.size) fileWorker();
+}
+
+function nextFile() {
+	for (const id of fileSoon) {
+		fileSoon.delete(id);
+		if (fileQueue.has(id)) return id;
+	}
+	return fileQueue.keys().next().value;
+}
+
+async function fileWorker() {
+	fileWorkers++;
+	try {
+		while (fileQueue.size && navigator.onLine && state.driveBackup) {
+			const id = nextFile();
+			const { driveId, meta } = fileQueue.get(id);
+			fileQueue.delete(id);
+			let ok = false;
+			try {
+				const blob = await drive.downloadAttachmentFile(driveId);
+				await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
+				ok = true;
+			} catch (e) {
+				fileRun.failed++;
+				if (isNeedsSignIn(e)) {
+					showSignInNeeded();
+					for (const left of fileQueue.keys()) att.landed(left, false);
+					fileQueue.clear();
+				}
+			}
+			att.landed(id, ok);
+			fileRun.done++;
+			fileProgress();
+		}
+	} finally {
+		fileWorkers--;
+		// Stopped early (offline, backup off): the cards stop saying "Fetching…".
+		if (!fileWorkers) {
+			if (fileQueue.size && fileRun.total >= 5) toast("The rest of your files will come back when you're online.", 4000);
+			for (const left of fileQueue.keys()) att.landed(left, false);
+			fileQueue.clear();
+			fileSoon.clear();
+		}
+	}
+}
+
+// Only a real restore (a handful of files or more) says how it's going.
+function fileProgress() {
+	const { done, total, failed } = fileRun;
+	if (total < 5) return;
+	if (done < total) toast(`Bringing back ${done} of ${total} files…`, 60000);
+	else if (failed) toast(`${total - failed} of ${total} files are back. The rest will try again on the next sync.`, 4000);
+	else toast("All your notes are home.", 2500);
+}
+
+export function initFileRestore() {
+	att.onWantSoon((id) => {
+		if (fileQueue.has(id)) fileSoon.add(id);
+	});
+}

@@ -1,0 +1,73 @@
+// Settings > Display: theme, text size, dates, wrapping and columns.
+import { db } from "../../models/db.js";
+import { state } from "../../models/state.js";
+import { toast } from "../../views/components/sheet.js";
+import { $ } from "../../views/dom.js";
+import { prefersDark } from "../../views/media-queries.js";
+import { applyBlocks, applyTextSize, applyTheme, renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions, toggleDates, toggleWrap } from "../../views/settings/display.js";
+import { layoutCards, scheduleLayout } from "../../views/thread/masonry.js";
+import { renderThread } from "../../views/thread/thread.js";
+
+export async function setTheme(value) {
+	state.theme = value;
+	await db.setSetting("theme", value);
+	applyTheme();
+	renderThemeOptions();
+}
+
+async function setWrap(on) {
+	state.wrap = on;
+	applyBlocks();
+	renderBlockOptions();
+	scheduleLayout();
+	await db.setSetting("wrap", on);
+}
+
+export async function setTextSize(value) {
+	state.textSize = value;
+	await db.setSetting("textSize", value);
+	applyTextSize();
+	renderTextSizeOptions();
+}
+
+export function initSettingsDisplay() {
+	// Only matters while the setting is "system" — light/dark stay put either way.
+	prefersDark.addEventListener("change", () => {
+		if (state.theme === "system") applyTheme();
+	});
+	toggleDates.addEventListener("click", async () => {
+		state.showDates = !state.showDates;
+		renderDatesToggle();
+		await db.setSetting("showDates", state.showDates);
+		renderThread({ keepScroll: true });
+	});
+
+	// Display > Columns on a computer: how many columns the thread has from 1024px up.
+	$("#columns-options").addEventListener("click", async (e) => {
+		const b = e.target.closest("[data-columns-option]");
+		if (!b) return;
+		state.columns = Number(b.dataset.columnsOption);
+		renderBlockOptions();
+		layoutCards();
+		await db.setSetting("columns", state.columns);
+	});
+	$("#columns-options").addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+		e.preventDefault();
+		const options = [3, 4, 5];
+		const step = e.key === "ArrowRight" ? 1 : -1;
+		const value = options[(options.indexOf(state.columns) + step + options.length) % options.length];
+		const next = $(`#columns-options [data-columns-option="${value}"]`);
+		next.click();
+		next.focus();
+	});
+
+	toggleWrap.addEventListener("click", () => setWrap(!state.wrap));
+	document.addEventListener("keydown", (e) => {
+		// e.code, so it's the Z key on any layout (Alt+Z types "Ω" on a Mac).
+		if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyZ") return;
+		e.preventDefault();
+		setWrap(!state.wrap);
+		toast(state.wrap ? "Tables and code wrap" : "Tables and code scroll sideways");
+	});
+}

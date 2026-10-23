@@ -1,0 +1,24 @@
+// The app's state: the notes and settings, loaded at start (controllers/app.js).
+
+export const state = {
+	notes: [], // newest first
+	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device
+	query: "",
+	name: "",
+	driveBackup: false,
+	pendingBackup: false,
+	googleLinked: false, // true after a successful Google sign-in until log out / delete
+	needsSignIn: false, // Google can no longer renew access quietly; show the sign-in button
+	avatar: "", // Google profile picture (data URL) once signed in; empty shows the &
+	biometricEnabled: false,
+	bioSupported: false,
+	theme: "system", // "system" | "light" | "dark"
+	textSize: "1", // "1" | "1.2" | "1.3" | "1.4" | "1.5" (multiplier on base text)
+	showDates: true, // false: no day labels, every card in one grid
+	editing: null, // note being edited, or null for a new one
+	draft: { title: "", body: "", files: [] }, // files: attachment metadata; the blobs are already in IndexedDB
+	lastQuestion: -1,
+	readerNotesHidden: false, // reader: the note pane / bar is tucked away
+	wrap: false, // Display > Wrap tables and code (Alt+Z); off: they keep their lines and scroll sideways
+	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
+};

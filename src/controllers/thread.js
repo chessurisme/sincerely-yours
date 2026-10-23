@@ -1,0 +1,86 @@
+// The home thread: taps, keys and checkboxes on cards, and scrolling.
+import { db } from "../models/db.js";
+import { state } from "../models/state.js";
+import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../utils/markdown.js";
+import { fillCard } from "../views/cards/card.js";
+import { showLinkConfirm } from "../views/dialogs.js";
+import { app, thread, threadInner } from "../views/elements.js";
+import { lift } from "../views/lift-menu.js";
+import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
+import { attachmentClick } from "./attachments.js";
+import { openLift } from "./lift-menu.js";
+import { go } from "./router.js";
+import { markDirty } from "./sync.js";
+
+// Scrolling into older entries tucks the top bar and the editor away (mymind's floating header);
+// scrolling back toward the newest brings them back.
+let lastTop = 0;
+let scrollTick = false;
+
+export function initThread() {
+	cardResize.observe(threadInner);
+	window.addEventListener("resize", markOverflow);
+	thread.addEventListener(
+		"scroll",
+		() => {
+			if (scrollTick) return;
+			scrollTick = true;
+			requestAnimationFrame(() => {
+				scrollTick = false;
+				const top = thread.scrollTop;
+				const delta = top - lastTop;
+				if (top < 24 || delta < -6) app.classList.remove("app--scrolled");
+				else if (delta > 6 && top > 60) app.classList.add("app--scrolled");
+				lastTop = top;
+			});
+		},
+		{ passive: true },
+	);
+	thread.addEventListener("click", async (e) => {
+		if (attachmentClick(e)) return;
+		const checkbox = e.target.closest('.card__body input[type="checkbox"]');
+		if (checkbox) {
+			e.stopPropagation();
+			const card = checkbox.closest(".card");
+			const note = state.notes.find((n) => n.id === card.dataset.id);
+			if (!note) return;
+			const index = Number(checkbox.dataset.checkboxIndex);
+			const ticked = setCheckboxInMarkdown(note.body, index, checkbox.checked);
+			const updated = {
+				...note,
+				body: note.sortChecked ? sortChecklistMarkdown(ticked) : ticked,
+				updatedAt: new Date().toISOString(),
+			};
+			state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+			if (updated.body !== ticked) {
+				fillCard(card, updated);
+				scheduleLayout();
+			}
+			await db.putNote(updated);
+			markDirty({ now: true });
+			return;
+		}
+		const link = e.target.closest(".card__body a[href]:not(.wikilink)");
+		if (link) {
+			e.preventDefault();
+			e.stopPropagation();
+			showLinkConfirm(link.href);
+			return;
+		}
+		// A plain tap reads the card (or its title); a long press (handled above) opens the menu.
+		const tile = e.target.closest(".tile");
+		if (tile && lift.hidden) go(`note/${tile.dataset.id}`);
+	});
+	thread.addEventListener("keydown", (e) => {
+		const card = e.target.closest(".card");
+		if (!card) return;
+		if (e.key === "Enter") {
+			e.preventDefault();
+			go(`note/${card.dataset.id}`);
+		} else if (e.key === " ") {
+			e.preventDefault();
+			const note = state.notes.find((n) => n.id === card.dataset.id);
+			if (note) openLift(note, card);
+		}
+	});
+}

@@ -1,0 +1,46 @@
+/* Highlights and color swatches in text. */
+
+/* A highlight you made while reading; each colour from the toolbar (views/reader/highlight-bar.js). */
+.reader__body mark.hl {
+	padding: 0;
+	border-radius: 2px;
+	background: var(--hl);
+	color: inherit;
+	cursor: pointer;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+.hl--yellow {
+	--hl: var(--hl-yellow);
+}
+.hl--orange {
+	--hl: var(--hl-orange);
+}
+.hl--green {
+	--hl: var(--hl-green);
+}
+.hl--blue {
+	--hl: var(--hl-blue);
+}
+.hl--purple {
+	--hl: var(--hl-purple);
+}
+.hl--pink {
+	--hl: var(--hl-pink);
+}
+/* Color swatch shown in front of a color value (utils/colors.js), in both
+   cards and the editor. The checkerboard under the color shows transparency. */
+.color-swatch {
+	display: inline-block;
+	width: 0.8em;
+	height: 0.8em;
+	margin: 0 0.3em 0 0.05em;
+	vertical-align: -0.05em;
+	border-radius: 3px;
+	box-shadow: inset 0 0 0 1px var(--dim);
+	background:
+		linear-gradient(var(--swatch), var(--swatch)),
+		repeating-conic-gradient(#c8c8c8 0 25%, #ffffff 0 50%) 0 0 / 6px 6px;
+	user-select: none;
+	pointer-events: none;
+}

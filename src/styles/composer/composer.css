@@ -1,0 +1,201 @@
+/* ==========================================================================
+   Editor — one element that sits flush at the bottom and grows upward
+   ========================================================================== */
+
+/* Scoped to the #editor id, not the .editor class, so the sheet's rules
+   can't leak onto anything inside it that happens to carry an "editor"
+   class. */
+#editor {
+	position: fixed;
+	left: var(--gutter);
+	right: var(--gutter);
+	bottom: 0;
+	top: calc(100% - var(--editor-peek) - var(--safe-b));
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	padding: 0px 15px calc(var(--gutter) + var(--safe-b));
+	background: var(--cream-light);
+	border: 2px solid var(--sand);
+	border-bottom: 0;
+	border-radius: var(--r-card) var(--r-card) 0 0;
+	overflow: hidden;
+	translate: 0 0;
+	transition:
+		top var(--t-editor) var(--ease-expo),
+		left var(--t-editor) var(--ease-expo),
+		right var(--t-editor) var(--ease-expo),
+		padding var(--t-editor) var(--ease-expo),
+		border-radius var(--t-editor) var(--ease-expo),
+		border-color 0.3s ease,
+		background-color 0.4s ease,
+		translate 0.55s var(--ease-expo);
+}
+@media (min-width: 520px) {
+	#editor {
+		left: calc(50% - var(--col) / 2 + var(--gutter));
+		right: calc(50% - var(--col) / 2 + var(--gutter));
+	}
+	#editor.editor--open {
+		left: calc(50% - var(--col) / 2);
+		right: calc(50% - var(--col) / 2);
+	}
+}
+.app--scrolled #editor:not(.editor--open) {
+	translate: 0 120%;
+}
+
+#editor.editor--open {
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 20;
+	padding: calc(18px + var(--safe-t)) var(--gutter) 0;
+	background: var(--cream);
+	border-color: transparent;
+	border-radius: 0;
+}
+
+/* The bar, title and box all share the note measure so their edges line up,
+   the same column a card is edited in (.reader__article). --note-measure is
+   on :root. */
+#editor {
+	--editor-width: var(--note-measure);
+}
+.editor__title,
+.editor__box {
+	width: 100%;
+	max-width: var(--editor-width);
+	margin-inline: auto;
+}
+
+.editor--open .editor__body {
+	padding-bottom: calc(44px + var(--safe-b));
+}
+
+.editor__hint {
+	position: absolute;
+	inset: 0;
+	padding: 0 15px 18px 15px;
+	text-align: left;
+	color: var(--ink);
+	line-height: var(--lh-ui);
+	translate: 0 -16px;
+	transition: opacity 0.2s ease;
+}
+
+.editor--open .editor__hint {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.editor__bar,
+.editor__title,
+.editor__box {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 0.3s ease,
+		visibility 0s linear 0.3s;
+}
+.editor--open .editor__bar,
+.editor--open .editor__title,
+.editor--open .editor__box {
+	opacity: 1;
+	visibility: visible;
+	transition:
+		opacity 0.35s ease 0.25s,
+		visibility 0s;
+}
+
+.editor__bar {
+	display: flex;
+	align-items: center;
+	height: 36px;
+	/* Bleeds 6px past the box edges so icon buttons optically align; centered
+	   at the box width once the panel is wider than it. */
+	margin: 0 max(-6px, calc((100% - var(--editor-width)) / 2 - 6px));
+}
+/* Set like the card's date (.reader__eyebrow). */
+.editor__date {
+	flex: 1;
+	text-align: center;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--teal);
+	border-radius: 8px;
+	transition: opacity 0.2s ease;
+}
+.editor__date:active {
+	opacity: 0.6;
+}
+.editor__save {
+	width: 59px;
+	height: 35px;
+	border-radius: var(--r-card);
+	background: var(--teal-fill);
+	color: #fff; /* fixed white-on-teal; not themed with --white so it stays readable in dark mode */
+	font-weight: 500;
+	transition:
+		background-color 0.25s ease,
+		scale 0.15s ease;
+}
+.editor__save:active {
+	scale: 0.96;
+}
+.editor__save:disabled {
+	background: var(--teal-50);
+	cursor: default;
+	scale: 1;
+}
+
+/* The title and body are set like a card in edit mode
+   (.reader__title-input / .reader__edit-body): a centered serif title over a
+   dashed rule, and the text straight on the page with no box around it. */
+.editor__title {
+	display: block;
+	width: 100%;
+	margin: var(--sp-sm) auto 0;
+	padding: var(--sp-2xs) 0;
+	border: 0;
+	border-bottom: 1px dashed var(--line);
+	background: transparent;
+	resize: none;
+	text-align: center;
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	color: var(--black);
+	overflow: hidden;
+}
+.editor__title:focus {
+	outline: none;
+	border-bottom-color: var(--teal);
+}
+.editor__title::placeholder {
+	color: var(--gray-light);
+}
+@media (min-width: 900px) {
+	.editor__title {
+		font-size: var(--fs-title1);
+	}
+}
+
+.editor__box {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	margin-top: var(--sp-md);
+	display: flex;
+	flex-direction: column;
+}
+.editor__body {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	padding: 0 0 44px;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	color: var(--ink);
+	line-height: var(--note-leading);
+}

@@ -1,0 +1,223 @@
+/* The thread: each day's cards, and the cards themselves. */
+
+/* A day's cards, newest first, filled row by row: 1 2 3 / 4 5 6 ...
+   One column on phones, two on tablets, three on desktop. */
+/* A day's cards: a masonry laid out by layoutCards() in views/thread/masonry.js. Cards go
+   round the columns in order (1 2 3 / 4 under 1, 5 under 2 ...) and each one
+   sits right under the card above it, so uneven heights leave no gaps.
+   One column on phones, two from 640px, three from 1024px. Cards glide to
+   their new place when the columns change. */
+.day__cards {
+	position: relative;
+}
+.day__cards > .tile {
+	position: absolute;
+	top: 0;
+	left: 0;
+	will-change: translate;
+}
+.tile__title {
+	margin: 0;
+	padding: var(--sp-xs) var(--sp-2xs) 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
+	color: var(--gray);
+	cursor: pointer;
+	text-align: center;
+}
+/* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
+   and fade out where they're cut; the full note opens on tap. Image and
+   gallery cards, and the books, films and products on show, keep their own height. */
+.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+	max-height: calc(var(--card-w) * 4 / 3);
+	overflow: hidden;
+}
+.day__cards .card--clipped::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 56px;
+	background: linear-gradient(to bottom, transparent, var(--white));
+	border-radius: 0 0 calc(var(--r-card) - 2px) calc(var(--r-card) - 2px);
+	pointer-events: none;
+}
+.day__cards--live > .tile {
+	transition:
+		translate 0.7s var(--ease-expo),
+		border-color 0.2s ease;
+}
+.day__cards--live {
+	transition: height 0.7s var(--ease-expo);
+}
+
+.card {
+	position: relative;
+	background: var(--white);
+	border: 2px solid transparent; /* reserved so the long-press border doesn't shift text */
+	border-radius: var(--r-card);
+	padding: var(--sp-md);
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	transition:
+		border-color 0.2s ease,
+		outline-color 0.18s ease;
+}
+/* Hover: the same 3px beige-grey ring as the attachment cards, drawn inside
+   the card (an inset outline paints over photos too), so nothing moves. A
+   card of only files leaves it to each file card's own ring. */
+.day__cards .card:not(.card--attachments) {
+	outline: 3px solid transparent;
+	outline-offset: -3px;
+}
+@media (hover: hover) {
+	.day__cards .card:not(.card--attachments):hover {
+		outline-color: var(--att-line);
+	}
+}
+.day__cards .card:not(.card--attachments):focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.card--pressing {
+	border-color: var(--teal);
+}
+.card--selected {
+	border-color: var(--teal);
+}
+
+.card__title {
+	margin: 0 0 var(--sp-xs);
+	font: 600 var(--fs-label) / var(--lh-ui) var(--f-sans); /* Figma: 8px — nudged for legibility */
+	color: var(--teal);
+	letter-spacing: -0.004em;
+}
+.card__body {
+	margin: 0;
+	color: var(--ink);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+}
+.card__body p {
+	margin: 0 0 var(--sp-xs);
+	text-wrap: pretty;
+}
+.card__body p:last-child {
+	margin-bottom: 0;
+}
+.card__body ul,
+.card__body ol {
+	margin: 0 0 var(--sp-xs);
+	padding-left: 20px;
+}
+.card__body ul {
+	list-style-type: disc;
+}
+.card__body ol {
+	list-style-type: decimal;
+}
+.card__body ul:last-child,
+.card__body ol:last-child {
+	margin-bottom: 0;
+}
+.card__body li {
+	margin: 2px 0;
+}
+.card__body li:has(input[type="checkbox"]) {
+	list-style: none;
+	margin-left: -20px;
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+}
+.card__body li:has(input[type="checkbox"]:checked) {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.card__body input[type="checkbox"] {
+	accent-color: var(--ink);
+	/* 1em box centered within the first line's height. */
+	flex: none;
+	width: 1em;
+	height: 1em;
+	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
+}
+.card__body :is(h1, h2, h3, h4, h5, h6) {
+	margin: var(--sp-sm) 0 var(--sp-2xs);
+	font-family: var(--f-serif);
+	font-weight: 600;
+	line-height: var(--lh-title);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+	text-wrap: balance;
+}
+.card__body > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-top: 0;
+}
+.card__body h1 {
+	font-size: var(--fs-title3);
+}
+.card__body h2 {
+	font-size: var(--fs-heading);
+}
+.card__body :is(h3, h4, h5, h6) {
+	font-size: var(--fs-body);
+}
+.card__body blockquote,
+.reader__body blockquote {
+	margin: 0 0 var(--sp-xs);
+	padding-left: var(--sp-sm);
+	border-left: 3px solid var(--line);
+	font-family: var(--f-serif);
+	font-style: italic;
+	letter-spacing: 0;
+	color: var(--gray);
+}
+.card__body img {
+	display: block;
+	max-width: 100%;
+	margin: 4px 0;
+	border-radius: 8px;
+	user-select: none;
+	-webkit-user-drag: none;
+	-webkit-touch-callout: none;
+}
+.card__body > p:first-child img {
+	margin-top: 0;
+}
+.card__body > p:last-child img {
+	margin-bottom: 0;
+}
+.card__body table,
+.reader__body table {
+	width: 100%;
+	margin: 0 0 6px;
+	border-collapse: collapse;
+}
+.card__body :is(th, td),
+.reader__body :is(th, td) {
+	padding: 2px 6px;
+	border: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+.card__body th,
+.reader__body th {
+	background: var(--sand);
+	font-weight: 600;
+}
+.card__body mark {
+	background: var(--orange-soft);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+.card__body a {
+	color: var(--teal);
+}

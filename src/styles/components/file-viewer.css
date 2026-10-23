@@ -1,0 +1,115 @@
+/* The file viewer. */
+
+/* ---- File viewer: an attached file, read-only --------------------------------- */
+.fileview {
+	position: fixed;
+	inset: 0;
+	z-index: 36; /* over the reader and the image viewer, under sheets */
+	display: flex;
+	flex-direction: column;
+	background: var(--cream);
+	animation: fade 0.2s ease both;
+}
+.fileview[hidden] {
+	display: none;
+}
+.fileview__bar {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: calc(12px + var(--safe-t)) 12px 12px;
+	border-bottom: 1px solid var(--line);
+}
+.fileview__title {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.fileview__name {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: 700 var(--fs-body) / var(--lh-ui) var(--f-book);
+	color: var(--ink);
+}
+.fileview__download {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--teal-fill);
+	color: #fff;
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+	cursor: pointer;
+}
+.fileview__download:active {
+	scale: 0.97;
+}
+.fileview__body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 16px 16px calc(24px + var(--safe-b));
+}
+/* Text files: monospaced, as written, selectable to copy but not editable. */
+.fileview__text {
+	max-width: 960px;
+	margin: 0 auto;
+	padding: 16px 18px;
+	border-radius: 16px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	font: 400 var(--fs-callout) / 1.65 var(--f-mono);
+	letter-spacing: 0;
+	font-variant-ligatures: none;
+	tab-size: 4;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.fileview__text:focus-visible {
+	outline: 3px solid var(--att-line);
+	outline-offset: 0;
+}
+.fileview__note {
+	max-width: 960px;
+	margin: var(--sp-sm) auto 0;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	text-align: center;
+}
+/* Anything else: what it is, and the download. */
+.fileview__empty {
+	display: grid;
+	justify-items: center;
+	gap: 10px;
+	max-width: 360px;
+	margin: 12vh auto 0;
+	text-align: center;
+}
+.fileview__badge {
+	padding: 10px 14px;
+	border-radius: 10px;
+	font-size: 13px;
+}
+.fileview__empty-name {
+	margin: var(--sp-xs) 0 0;
+	font: 700 var(--fs-heading) / var(--lh-title) var(--f-book);
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+.fileview__empty-text {
+	margin: 0;
+	font-size: var(--fs-callout);
+	line-height: var(--lh-body);
+	color: var(--gray);
+}
