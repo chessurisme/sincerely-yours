@@ -4,6 +4,7 @@
 // the service's own player. All from free sources: oEmbed, the services'
 // public embed pages and APIs, and the page's JSON-LD.
 import { firecrawl } from "./firecrawl.js";
+import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { duration as isoDuration, jsonLd, ldOf } from "./structured.js";
 
@@ -25,10 +26,11 @@ export function musicLinkOf(url) {
 	if (m) return { kind: "music", service: "Bandcamp", what: m[1] === "album" ? "album" : "music", url };
 	m = /^https?:\/\/music\.youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})/i.exec(url);
 	if (m) return { kind: "music", service: "YouTube Music", what: "music", id: m[1], url };
-	m = /^https?:\/\/(music|www|m)\.youtube\.com\/(?:playlist\?(?:[^#]*&)?list=([\w-]+)|browse\/(MPREb_[\w-]+))/i.exec(url);
+	// The app's Share button gives "youtube.com/playlist?list=…" with no "www.".
+	m = /^https?:\/\/(?:(music|www|m)\.)?youtube\.com\/(?:playlist\?(?:[^#]*&)?list=([\w-]+)|browse\/(MPREb_[\w-]+))/i.exec(url);
 	if (m) {
 		const album = !!m[3] || /^OLAK5uy_/.test(m[2] || "");
-		return { kind: "music", service: m[1].toLowerCase() === "music" ? "YouTube Music" : "YouTube", what: album ? "album" : "playlist", id: m[2] || m[3], url };
+		return { kind: "music", service: (m[1] || "").toLowerCase() === "music" ? "YouTube Music" : "YouTube", what: album ? "album" : "playlist", id: m[2] || m[3], url };
 	}
 	return null;
 }
@@ -137,15 +139,79 @@ async function bandcamp(link) {
 	};
 }
 
-/** YouTube Music and YouTube playlists: oEmbed for name and artwork; the track list read with Firecrawl when allowed. */
+/** The text of a YouTube "runs" / "simpleText" field. */
+const ytText = (t) => (t ? t.simpleText || (Array.isArray(t.runs) ? t.runs.map((r) => r.text).join("") : "") : "");
+
+/**
+ * A YouTube playlist's own page, through the app's server: its name, owner,
+ * cover and first hundred videos (from the page's ytInitialData). Null when
+ * the page can't be read.
+ */
+async function youtubePlaylistPage(id) {
+	let html;
+	try {
+		html = (await fetchPage(`https://www.youtube.com/playlist?list=${id}`)).html;
+	} catch (_) {
+		return null;
+	}
+	const doc = new DOMParser().parseFromString(html, "text/html");
+	const meta = (p) => ((doc.querySelector(`meta[property="${p}"], meta[name="${p}"]`) || {}).content || "").trim();
+	const tracks = [];
+	let owner = "";
+	const json = (/var ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/.exec(html) || [])[1];
+	if (json) {
+		try {
+			const seen = new Set();
+			const walk = (v) => {
+				if (!v || typeof v !== "object") return;
+				if (Array.isArray(v)) return v.forEach(walk);
+				const r = v.playlistVideoRenderer;
+				if (r && /^[\w-]{11}$/.test(r.videoId || "") && !seen.has(r.videoId)) {
+					seen.add(r.videoId);
+					const title = ytText(r.title);
+					if (title) tracks.push({ n: tracks.length + 1, title, artist: ytText(r.shortBylineText).replace(/\s*-\s*Topic$/, ""), duration: Number(r.lengthSeconds) || null, preview: "", videoId: r.videoId });
+					return;
+				}
+				if (!owner && v.ownerText) owner = ytText(v.ownerText);
+				Object.values(v).forEach(walk);
+			};
+			walk(JSON.parse(json));
+		} catch (_) {
+			// The name and cover are still there.
+		}
+	}
+	return { title: meta("og:title").replace(/\s*-\s*YouTube$/, ""), image: httpsOnly(meta("og:image")), owner: owner.replace(/^by\s+/i, ""), tracks };
+}
+
+/** The biggest YouTube thumbnail there is for a video's thumbnail link, as a data URL; the link itself when none can be read. */
+async function youtubeThumb(url) {
+	const id = (/\/vi\/([\w-]{11})\//.exec(url || "") || [])[1];
+	if (!id) return httpsOnly(url);
+	// maxresdefault is only there for HD videos; hqdefault always is.
+	for (const size of ["maxresdefault", "sddefault", "hqdefault"]) {
+		const data = await imageAsDataURL(`https://i.ytimg.com/vi/${id}/${size}.jpg`);
+		if (data) return data;
+	}
+	return httpsOnly(url);
+}
+
+/**
+ * YouTube Music and YouTube playlists: oEmbed for name and artwork; the
+ * playlist's own page when oEmbed has nothing (it often doesn't for
+ * playlists), which also gives the first videos; Firecrawl for the track
+ * list when allowed and the page gave none.
+ */
 async function youtube(link, opts) {
-	const watch = link.what === "music" ? `https://www.youtube.com/watch?v=${link.id}` : `https://www.youtube.com/playlist?list=${link.id}`;
-	const o = await getJSON(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, "YouTube").catch((e) => (e.permanent ? Promise.reject(e) : {}));
-	let tracks = [];
-	if (link.what !== "music" && opts.firecrawl) {
+	const list = link.what !== "music";
+	const watch = list ? `https://www.youtube.com/playlist?list=${link.id}` : `https://www.youtube.com/watch?v=${link.id}`;
+	// A playlist's oEmbed can answer 404 even for a public playlist: its page is asked next.
+	const o = await getJSON(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, "YouTube").catch((e) => (e.permanent && !list ? Promise.reject(e) : {}));
+	const page = list && /^PL|^OLAK5uy_|^UU|^FL|^LL/.test(link.id) && (!o.title || !opts.firecrawl) ? await youtubePlaylistPage(link.id) : null;
+	let tracks = (page && page.tracks) || [];
+	if (list && !tracks.length && opts.firecrawl) {
 		try {
 			opts.tried && opts.tried();
-			const data = await firecrawl(`https://www.youtube.com/playlist?list=${link.id}`, { formats: ["markdown"] });
+			const data = await firecrawl(watch, { formats: ["markdown"] });
 			const seen = new Set();
 			for (const m of (data.markdown || "").matchAll(/\[([^\]\n]{2,200})\]\((https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})[^)\s]*)\)/g)) {
 				if (seen.has(m[3]) || /^!\[/.test(m[1])) continue;
@@ -156,12 +222,13 @@ async function youtube(link, opts) {
 			tracks = [];
 		}
 	}
+	const cover = o.thumbnail_url || (page && page.image) || (tracks[0] ? `https://i.ytimg.com/vi/${tracks[0].videoId}/hqdefault.jpg` : "");
 	return {
-		title: o.title || (link.what === "album" ? "Album" : link.what === "playlist" ? "Playlist" : "Song"),
-		artist: (o.author_name || "").replace(/\s*-\s*Topic$/, ""),
-		image: httpsOnly(o.thumbnail_url).replace(/\/hqdefault\./, "/maxresdefault."),
+		title: o.title || (page && page.title) || (link.what === "album" ? "Album" : list ? "Playlist" : "Song"),
+		artist: (o.author_name || (page && page.owner) || "").replace(/\s*-\s*Topic$/, ""),
+		image: await youtubeThumb(cover),
 		tracks,
-		embed: link.what === "music" ? `https://www.youtube-nocookie.com/embed/${link.id}?autoplay=1` : `https://www.youtube-nocookie.com/embed/videoseries?list=${link.id}`,
+		embed: list ? `https://www.youtube-nocookie.com/embed/videoseries?list=${link.id}` : `https://www.youtube-nocookie.com/embed/${link.id}?autoplay=1`,
 	};
 }
 

@@ -4,8 +4,9 @@
 //     (keyless) when Open Library doesn't know it; the page's own JSON-LD
 //     (Goodreads) for the ISBN and as a last resort.
 //   - Films: Wikidata by IMDb id (title, year, directors, cast, genres,
-//     runtime), the English Wikipedia article for the plot and the poster;
-//     Letterboxd's own JSON-LD when the link is one.
+//     runtime), the English Wikipedia article for the plot; the poster in
+//     full size from the film's page (IMDb, Letterboxd, TMDB) or Wikimedia
+//     Commons, Wikipedia's small one only when there's nothing better.
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { imdbIdIn, isbnOf, jsonLd, ldOf } from "./structured.js";
 
@@ -202,7 +203,7 @@ const split = (v) => (v && v.value ? v.value.split("|").filter(Boolean) : []);
 
 /** A film's facts from Wikidata by its IMDb id; null when Wikidata hasn't got it. */
 async function filmFacts(imdbId) {
-	const [row] = await wikidata(`SELECT ?item ?itemLabel (MIN(?date) AS ?released) (SAMPLE(?minutes) AS ?runtime) (SAMPLE(?article) AS ?wiki)
+	const [row] = await wikidata(`SELECT ?item ?itemLabel (MIN(?date) AS ?released) (SAMPLE(?minutes) AS ?runtime) (SAMPLE(?article) AS ?wiki) (SAMPLE(?posterFile) AS ?poster)
   (GROUP_CONCAT(DISTINCT ?dirLabel; separator="|") AS ?dirs) (GROUP_CONCAT(DISTINCT ?genreLabel; separator="|") AS ?genres) WHERE {
   ?item wdt:P345 "${imdbId}".
   OPTIONAL { ?item wdt:P577 ?date. }
@@ -210,6 +211,7 @@ async function filmFacts(imdbId) {
   OPTIONAL { ?item wdt:P57 ?dir. ?dir rdfs:label ?dirLabel. FILTER(LANG(?dirLabel) = "en") }
   OPTIONAL { ?item wdt:P136 ?genre. ?genre rdfs:label ?genreLabel. FILTER(LANG(?genreLabel) = "en") }
   OPTIONAL { ?article schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>. }
+  OPTIONAL { ?item wdt:P3383 ?posterFile. }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 } GROUP BY ?item ?itemLabel LIMIT 1`);
 	if (!row || !row.item) return null;
@@ -231,16 +233,46 @@ async function filmFacts(imdbId) {
 		genres: split(row.genres).map((g) => g.replace(/\s+film$/i, "")).slice(0, 6),
 		cast: cast.map((c) => c.actorLabel && c.actorLabel.value).filter((n) => n && !/^Q\d+$/.test(n)),
 		wiki: row.wiki ? decodeURIComponent(row.wiki.value.split("/wiki/")[1] || "").replace(/_/g, " ") : "",
+		// A poster on Wikimedia Commons (free to use, so kept in full size): asked for 1000 px wide.
+		poster: row.poster ? `${httpsOnly(row.poster.value)}?width=1000` : "",
 	};
 }
 
-/** The film's English Wikipedia article: its lead (the plot in short) and its picture (usually the poster). */
+/**
+ * The film's English Wikipedia article: its lead (the plot in short) and its
+ * picture (usually the poster). A film poster there is non-free, so it's kept
+ * small (about 250 px wide): only a last resort for the card.
+ */
 async function filmArticle(title) {
 	if (!title) return {};
 	const api = `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=600&pilicense=any&titles=${encodeURIComponent(title)}`;
 	const data = await getJSON(api, "Wikipedia").catch(() => null);
 	const page = data && data.query && data.query.pages && data.query.pages[0];
 	return page ? { extract: page.extract || "", poster: (page.thumbnail && page.thumbnail.source) || "" } : {};
+}
+
+/**
+ * A poster link asked for in a big size. Letterboxd's are cut to 230 × 345
+ * in the link, TMDB's to a width, Amazon's (IMDb) to a box; each can be asked
+ * for bigger the same way.
+ */
+function bigPoster(src) {
+	return httpsOnly(src)
+		.replace(/(\/film-poster\/.*)-0-\d+-0-\d+-crop\./, "$1-0-1000-0-1500-crop.")
+		.replace(/(image\.tmdb\.org|media\.themoviedb\.org)\/t\/p\/[\w]+\//, "$1/t/p/w780/")
+		.replace(/(m\.media-amazon\.com\/images\/M\/[^.]+)\._V1_[^.]*\./, "$1._V1_SX1000_.");
+}
+
+/** The poster on a film's IMDb page, in full size; "" when the page can't be read (IMDb often turns servers away). */
+async function imdbPoster(imdbId) {
+	try {
+		const data = await fetchPage(`https://www.imdb.com/title/${imdbId}/`);
+		const doc = new DOMParser().parseFromString(data.html, "text/html");
+		const ld = ldOf(jsonLd(doc), "Movie") || ldOf(jsonLd(doc), "TVSeries");
+		return bigPoster((ld && [].concat(ld.image || [])[0]) || (doc.querySelector('meta[property="og:image"]') || {}).content);
+	} catch (_) {
+		return "";
+	}
 }
 
 /**
@@ -261,7 +293,7 @@ export async function fetchMovie(link) {
 	}
 	const facts = imdbId ? await filmFacts(imdbId) : null;
 	if (!facts && !ld) throw new ArticleError("No film found for that link", true);
-	const article = await filmArticle(facts && facts.wiki);
+	const [article, imdbImage] = await Promise.all([filmArticle(facts && facts.wiki), !link.page && imdbId ? imdbPoster(imdbId) : ""]);
 	const ldNames = (v) => [].concat(v || []).map((p) => p && (p.name || p)).filter((p) => typeof p === "string");
 	const movie = {
 		year: (facts && facts.year) || (ld && Number(String(ld.dateCreated || ld.datePublished || "").slice(0, 4))) || null,
@@ -272,8 +304,10 @@ export async function fetchMovie(link) {
 		imdbId,
 		wikidataId: (facts && facts.wikidataId) || "",
 	};
-	// Wikipedia's picture is the poster; Letterboxd's own is often a still from the film.
-	const poster = article.poster || httpsOnly(ld && [].concat(ld.image || [])[0]) || ogImage;
+	// The biggest poster wins: the page's own (its JSON-LD image is the poster;
+	// Letterboxd's og:image is often a still), IMDb's, Commons', then Wikipedia's small one.
+	const isTmdb = /themoviedb\.org/.test(link.url);
+	const poster = bigPoster(ld && [].concat(ld.image || [])[0]) || (isTmdb ? bigPoster(ogImage) : "") || imdbImage || (facts && facts.poster) || article.poster || ogImage;
 	const plot = article.extract || (ld && ld.description) || "";
 	return {
 		kind: "movies",
