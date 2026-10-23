@@ -1,10 +1,12 @@
 // Vercel serverless function: /api/firecrawl
 //
-//   POST { url, formats: ["html" | "markdown"], json: "<schema name>" }
+//   POST { url, formats: ["html" | "rawHtml" | "markdown"], json: "<schema name>" }
 //     Reads a page with Firecrawl (https://firecrawl.dev) for a link card:
-//     its main content, and with `json` a summary, tags and the fields of
-//     one of the schemas in _firecrawl-schemas.js. Answers
-//     { url, html, markdown, json, metadata, creditsUsed, remaining }.
+//     its main content (html), the whole page as the site sent it (rawHtml,
+//     for the app to find the article in with Defuddle), and with `json` a
+//     summary, tags and the fields of one of the schemas in
+//     _firecrawl-schemas.js. Answers
+//     { url, html, rawHtml, markdown, json, metadata, creditsUsed, remaining }.
 //   GET
 //     The account's credits: { remaining, plan, periodStart, periodEnd,
 //     reserve, off }, for the Usage page.
@@ -24,6 +26,11 @@ const AT_ONCE = 3;
 const PER_HOUR = 60; // credits
 const PER_DAY = 300;
 const USAGE_TTL = 60000;
+// The whole page is left out past this, to stay under Vercel's 4.5 MB answer.
+const MAX_RAW = 2.5 * 1024 * 1024;
+
+// Never a page's main content: taken out before Firecrawl makes its html.
+const EXCLUDE_TAGS = ["nav", "header", "footer", "aside", "form", "iframe", "noscript", ".ad", ".ads", ".advert", ".advertisement", ".sponsored", ".newsletter", ".related", ".related-posts", ".related-articles", ".recommended", ".read-next", ".up-next", ".share", ".social-share", ".cookie-banner", ".comments", "#comments", ".breadcrumb", ".breadcrumbs"];
 
 // Per instance. A cold start forgets the hour and day, but the reserve is
 // read from Firecrawl itself, so the account can never be drained below it.
@@ -123,7 +130,7 @@ export default async function handler(req, res) {
 	const body = readBody(req);
 	const url = validUrl(body.url);
 	if (!url) return res.status(400).json({ error: "bad_url" });
-	const formats = (Array.isArray(body.formats) ? body.formats : []).filter((f) => f === "html" || f === "markdown").slice(0, 2);
+	const formats = (Array.isArray(body.formats) ? body.formats : []).filter((f) => f === "html" || f === "rawHtml" || f === "markdown").slice(0, 3);
 	if (body.json) {
 		const schema = schemaFor(body.json);
 		if (!schema) return res.status(400).json({ error: "bad_schema" });
@@ -146,7 +153,7 @@ export default async function handler(req, res) {
 		const fc = await fetch(`${API}/scrape`, {
 			method: "POST",
 			headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
-			body: JSON.stringify({ url: url.href, formats, onlyMainContent: true, proxy: "auto", storeInCache: false, blockAds: true, timeout: 45000 }),
+			body: JSON.stringify({ url: url.href, formats, onlyMainContent: true, excludeTags: EXCLUDE_TAGS, proxy: "auto", storeInCache: false, blockAds: true, timeout: 45000 }),
 		});
 		const out = await fc.json().catch(() => ({}));
 		if (fc.status === 402) {
@@ -168,6 +175,7 @@ export default async function handler(req, res) {
 		return res.status(200).json({
 			url: meta.url || url.href,
 			html: data.html || "",
+			rawHtml: data.rawHtml && data.rawHtml.length <= MAX_RAW ? data.rawHtml : "",
 			markdown: data.markdown || "",
 			json: data.json || null,
 			metadata: pickMeta(meta),

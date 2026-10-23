@@ -2246,8 +2246,11 @@ function fillReader(n) {
 	delete reader.dataset.preview;
 	readerOld.hidden = true;
 	renderReaderBody(n);
-	readerAtts.replaceChildren(...(n.attachments || []).map(att.attachmentEl));
-	readerAtts.hidden = !hasAttachments(n);
+	// A carousel's slides are its viewer already: they aren't shown again as files below it.
+	const slideIds = n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) ? new Set(n.article.slides.map((s) => s && s.fileId)) : null;
+	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)));
+	readerAtts.replaceChildren(...files.map(att.attachmentEl));
+	readerAtts.hidden = !files.length;
 	// A fetched article reads like a book (serif text, hyphenated in its own
 	// language) and is read-only: the read/edit switch goes away.
 	const article = isArticle(n);

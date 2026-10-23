@@ -7,7 +7,7 @@
 //   - Any other page: read by Firecrawl (cards/firecrawl.js) when the link is
 //     new enough and credits allow: the article or page, a summary, tags,
 //     cover, author and date. Otherwise, for free: the article on it
-//     (Readability), or for a page that isn't an article, its title,
+//     (Defuddle, or Readability), or for a page that isn't an article, its title,
 //     description and picture.
 // Wikipedia, YouTube and GitHub are asked straight from the browser (they
 // allow it); other pages go through /api/article, since sites don't let a
@@ -17,6 +17,7 @@ import { DOMParser as PMDOMParser } from "prosemirror-model";
 import { fileToDataURL } from "./image-compress.js";
 import { schema, serializeMarkdown } from "./editor-markdown.js";
 import { firecrawl, FirecrawlUnavailable } from "./cards/firecrawl.js";
+import { defuddle, cleanContent, trimEdges, textLength } from "./clean-page.js";
 import { chatProvider, chatMessages, chatTitle } from "./cards/chat.js";
 import { ArticleError, fetchPage, getJSON } from "./cards/page.js";
 import { jsonLd, ldOf, recipeFromLd, productFromLd } from "./cards/structured.js";
@@ -530,7 +531,7 @@ function metaContent(doc, ...names) {
 }
 
 /**
- * Readability's article HTML as the editor's markdown, through the editor's
+ * An article's HTML (from Defuddle or Readability) as the editor's markdown, through the editor's
  * own schema, so what a note can't hold (scripts, embeds, styles) never gets
  * in. A figure's caption becomes its picture's caption.
  */
@@ -610,7 +611,7 @@ const SUBSTACK_CHROME = [
 ].join(", ");
 
 // Leftover lines a page's chrome can still leave at the end of an article.
-const LEFTOVER_LINES = /^(?:no posts|share|subscribe(?: now)?|leave a comment|ready for more\??|continue reading on .+)$/i;
+const LEFTOVER_LINES = /^(?:no posts|share|subscribe(?: now)?|leave a comment|ready for more\??|continue reading on .+|advertisement|read more|read next|up next|more stories|related(?: articles| stories)?|back to top)$/i;
 
 /** The article's markdown minus such leftovers at its end. */
 export function trimLeftovers(md) {
@@ -864,7 +865,7 @@ async function fetchMedium({ id, feed, url }) {
 }
 
 /**
- * The article on any other web page: its text (Readability), cover image,
+ * The article on any other web page: its text (Defuddle, or Readability), cover image,
  * where it's from, author and date. Throws ArticleError; a page with no
  * article on it (a home page, a shop) is a permanent one, so it stays a link.
  */
@@ -1068,18 +1069,28 @@ function toParagraphs(html) {
  * `status`, for fetchWeb() to fall back on.
  */
 async function webFromFirecrawl(url, hint = "") {
-	const data = await firecrawl(url, { formats: ["html"], json: hint || "card" });
+	const data = await firecrawl(url, { formats: ["rawHtml", "html"], json: hint || "card" });
 	const j = data.json || {};
 	const m = data.metadata || {};
 	const finalUrl = /^https?:/.test(data.url || "") ? data.url : url;
 	const host = new URL(finalUrl).hostname.replace(/^www\./, "");
+	// Defuddle's reading of the whole page. Firecrawl's own main content often
+	// still holds the menus and the cookie box, so it's more text but worse: it
+	// only stands in when Defuddle found next to nothing. (A page too big to
+	// send whole comes without rawHtml: Defuddle reads Firecrawl's html then.)
+	const d = (await defuddle(data.rawHtml, finalUrl)) || (await defuddle(data.html, finalUrl));
+	const found = d ? textLength(d.content) : 0;
+	const main = d && (found >= 250 || found >= textLength(data.html) * 0.5) ? d.content : data.html;
+	const dm = d || {};
 	const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : []);
 	const recipe = { servings: j.servings || "", prepTime: j.prepTime || "", cookTime: j.cookTime || "", totalTime: j.totalTime || "", ingredients: strs(j.ingredients), equipment: strs(j.equipment), steps: strs(j.steps) };
 	const isRecipe = (hint === "recipe" || j.type === "recipe") && recipe.ingredients.length && recipe.steps.length;
 	const isProduct = (hint === "product" || j.type === "product") && Number.isFinite(j.price);
 	const type = isRecipe ? "recipe" : isProduct ? "product" : j.type === "article" ? "article" : "webpage";
-	const html = tidyPageHTML(data.html);
-	let body = trimLeftovers(articleHTMLToMarkdown(html, finalUrl).replace(/^(?:<br\s*\/?>\s*)+|(?:\s*<br\s*\/?>)+$/g, ""));
+	const title = (j.title || m.ogTitle || m.title || dm.title || host).trim();
+	const html = tidyPageHTML(cleanContent(main, title));
+	const author = (j.author || m.author || m["article:author"] || dm.author || "").trim();
+	let body = trimEdges(trimLeftovers(articleHTMLToMarkdown(html, finalUrl).replace(/^(?:<br\s*\/?>\s*)+|(?:\s*<br\s*\/?>)+$/g, "")), { title, author });
 	const lead = splitByline(body);
 	body = lead.body;
 	if (type === "article" && body.length < 200 && !isRecipe) throw Object.assign(new Error("No article on the page"), { status: 0 });
@@ -1092,10 +1103,10 @@ async function webFromFirecrawl(url, hint = "") {
 	};
 	const onPage = picturesIn(html, finalUrl);
 	// The page's own cover first; the one the model names only if it's really on the page.
-	const cover = [m.ogImage, m["og:image"], onPage.includes(abs(j.coverImage)) ? j.coverImage : ""].map(abs).find((v) => /^https:\/\//.test(v)) || "";
+	const cover = [m.ogImage, m["og:image"], dm.image, onPage.includes(abs(j.coverImage)) ? j.coverImage : ""].map(abs).find((v) => /^https:\/\//.test(v)) || "";
 	const pictures = [...new Set([cover, ...onPage].filter(Boolean))];
-	const description = (m.ogDescription || m.description || "").trim();
-	const published = j.publishedAt || META_DATE(m) || lead.date || "";
+	const description = (m.ogDescription || m.description || dm.description || "").trim();
+	const published = j.publishedAt || META_DATE(m) || dm.published || lead.date || "";
 	if (isRecipe) body = recipeMarkdown(recipe);
 	const product = isProduct
 		? { brand: (j.brand || "").trim(), price: j.price, currency: (j.currency || "").trim().toUpperCase(), availability: (j.availability || "").trim(), images: strs(j.images).map(abs).filter((v) => /^https:\/\//.test(v)).slice(0, 12) }
@@ -1110,17 +1121,17 @@ async function webFromFirecrawl(url, hint = "") {
 		via: "firecrawl",
 		...(isRecipe ? { recipe } : {}),
 		...(product ? { product } : {}),
-		source: (m.ogSiteName || m["og:site_name"] || "").trim() || host,
+		source: (m.ogSiteName || m["og:site_name"] || dm.site || "").trim() || host,
 		license: "",
-		title: (j.title || m.ogTitle || m.title || host).trim(),
+		title,
 		description: /\p{L}/u.test(description) ? description : "",
 		summary: (j.summary || "").trim(),
 		tags: Array.isArray(j.tags) ? j.tags : [],
 		url: finalUrl,
-		lang: (m.language || "").split(/[-_]/)[0].toLowerCase(),
+		lang: (m.language || dm.language || "").split(/[-_]/)[0].toLowerCase(),
 		image: (await imageAsDataURL(shown)) || shown,
 		pictures,
-		byline: (j.author || m.author || m["article:author"] || lead.byline || "").trim(),
+		byline: (j.author || m.author || m["article:author"] || dm.author || lead.byline || "").trim(),
 		publication: (j.publication || "").trim(),
 		publishedAt: isNaN(Date.parse(published)) ? "" : published,
 		// A webpage with no text of its own keeps its link as its text.
@@ -1180,10 +1191,17 @@ async function articleFromPage(data) {
 	// A site's home page ("/", "/en-US/") is a webpage, however much text it has.
 	const path = new URL(data.url).pathname.split("/").filter(Boolean);
 	if (!path.length || (path.length === 1 && /^[a-z]{2}(?:[-_][a-z]{2})?$/i.test(path[0]))) return webpageFromPage(data, page);
-	const parsed = new Readability(doc, { charThreshold: 400 }).parse();
+	// Defuddle first (it leaves less of the page around the article); Readability when it finds too little.
+	const d = await defuddle(page.documentElement.outerHTML, data.url);
+	const parsed =
+		d && textLength(d.content) >= 400
+			? { content: d.content, title: d.title, byline: d.author, siteName: d.site, excerpt: d.description, lang: d.language, publishedTime: d.published, length: textLength(d.content) }
+			: new Readability(doc, { charThreshold: 400 }).parse();
 	if (!parsed || !parsed.content || (parsed.length || 0) < 400) return webpageFromPage(data, page);
 	// An opening "By Jane Doe · March 3, 2024" line is the article's details, for pages that give few.
-	const lead = splitByline(trimLeftovers(articleHTMLToMarkdown(parsed.content, data.url)));
+	const title = parsed.title || metaContent(doc, "og:title");
+	const author = parsed.byline || metaContent(doc, "author", "article:author");
+	const lead = splitByline(trimEdges(trimLeftovers(articleHTMLToMarkdown(cleanContent(parsed.content, title), data.url)), { title, author }));
 	const body = lead.body;
 	if (!body) throw new ArticleError("The article has no text", true);
 	const description = (metaContent(doc, "og:description", "description") || parsed.excerpt || "").trim();
