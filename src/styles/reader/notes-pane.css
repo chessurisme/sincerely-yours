@@ -1,0 +1,213 @@
+/* The notes pane. */
+
+/* The note drawer: a bar at the bottom that slides up into a writing pad. */
+.reader__divider {
+	display: none;
+}
+@media (min-width: 900px) {
+	.reader__divider {
+		display: block;
+	}
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__divider:hover::after {
+		opacity: 1;
+	}
+}
+
+.reader__notes {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: min(60dvh, 460px);
+	display: flex;
+	flex-direction: column;
+	padding-bottom: var(--safe-b);
+	border-radius: 16px 16px 0 0;
+	background: var(--white);
+	box-shadow: 0 -6px 24px rgba(6, 22, 21, 0.1);
+	translate: 0 calc(100% - var(--notes-bar) - var(--safe-b));
+	transition: translate 0.36s var(--ease-expo);
+}
+.reader__notes--open {
+	translate: 0 0;
+}
+.reader__notes-bar {
+	flex: none;
+	height: var(--notes-bar);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 18px;
+	color: var(--gray);
+	text-align: left;
+}
+.reader__notes-hint {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.reader__notes-hint--filled {
+	color: var(--ink);
+}
+.reader__notes-chevron {
+	color: var(--black);
+	transition: rotate 0.3s var(--ease-expo);
+}
+.reader__notes--open .reader__notes-chevron {
+	rotate: 180deg;
+}
+/* The note is a body editor too (ProseMirror, see views/editor/body-editor.js). */
+.reader__annotation {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	padding: 0 18px 12px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	color: var(--ink);
+	-webkit-user-select: text;
+	user-select: text;
+	/* a thin, quiet scrollbar that only darkens while you use it */
+	scrollbar-width: thin;
+	scrollbar-color: var(--line) transparent;
+}
+.reader__annotation:hover {
+	scrollbar-color: var(--gray-light) transparent;
+}
+.reader__annotation::-webkit-scrollbar {
+	width: 6px;
+}
+.reader__annotation::-webkit-scrollbar-track {
+	background: transparent;
+}
+.reader__annotation::-webkit-scrollbar-thumb {
+	border-radius: var(--r-pill);
+	background: var(--line);
+}
+.reader__annotation:hover::-webkit-scrollbar-thumb {
+	background: var(--gray-light);
+}
+.reader__annotation .pm-editor {
+	--editor-font-size: 16px; /* under 16px, iOS zooms into the field on focus */
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	font-family: var(--f-sans);
+	font-size: var(--editor-font-size);
+	color: var(--ink);
+}
+.reader__annotation .pm-editor .ProseMirror {
+	flex: 1;
+	/* Room past the last line, so it can be scrolled up to eye level to write. */
+	padding-bottom: 45vh;
+	padding-bottom: 45dvh;
+	outline: none;
+	caret-color: var(--ink);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.reader__saved {
+	flex: none;
+	min-height: 18px;
+	padding: 0 18px 10px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+
+/* Wide screens: split — the card on the left, the note always open on the right. */
+@media (min-width: 900px) {
+	.reader {
+		--doc-pad-t: 48px;
+		--reader-bar-h: 64px; /* 14 + 36 + 14 */
+		--notes-w: 38.2%;
+		grid-template-columns: minmax(0, 1fr) var(--notes-w);
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.reader--no-notes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.reader--resizing {
+		cursor: col-resize;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.reader__doc {
+		padding: 48px 40px 64px;
+	}
+	.reader__bar {
+		margin: -48px -40px 0;
+		padding: 14px 18px 14px 14px;
+		flex-direction: row;
+	}
+	.reader__content {
+		padding-top: 18px;
+	}
+	.reader__title-input {
+		font-size: var(--fs-title1);
+	}
+	.reader__divider {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		right: var(--notes-w);
+		z-index: 2;
+		width: 13px;
+		translate: 50% 0;
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.reader__divider::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 4px;
+		height: 36px;
+		border-radius: var(--r-pill);
+		background: var(--gray-light);
+		translate: -50% -50%;
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+	.reader__divider:focus-visible::after,
+	.reader--resizing .reader__divider::after {
+		opacity: 1;
+	}
+	.reader__title {
+		font-size: var(--fs-title1);
+		letter-spacing: var(--ls-display);
+	}
+	.reader__notes {
+		position: static;
+		height: auto;
+		translate: none;
+		border-radius: 0;
+		border-left: 1px solid var(--line);
+		box-shadow: none;
+		padding: 28px 0 0;
+	}
+	.reader__notes-bar {
+		display: none;
+	}
+	.reader__notes {
+		min-width: 0;
+		min-height: 0; /* stay the screen's height, so the note scrolls inside */
+		overflow: hidden;
+	}
+	.reader__annotation {
+		padding: 0 28px 16px;
+	}
+	.reader__annotation .pm-editor {
+		--editor-font-size: var(--fs-body);
+	}
+	.reader__saved {
+		padding: 0 28px 18px;
+	}
+}

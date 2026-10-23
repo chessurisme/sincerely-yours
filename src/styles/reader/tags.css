@@ -1,0 +1,152 @@
+/* Summary, tags and metadata. */
+
+/* Summary, then tags, then metadata: one stack of cards after the text. */
+.reader__panel ~ .reader__panel,
+.reader__panel ~ .reader__meta {
+	margin-top: var(--sp-sm);
+}
+.reader__summary .reader__meta-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.reader__summary-text {
+	margin: 0;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+}
+.reader[data-mode="edit"] .reader__panel {
+	display: none;
+}
+
+/* Tags: pills that search for themselves; the card's type comes first and stays. */
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.tag {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1;
+}
+.tag__name {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.tag:has(.tag__remove) .tag__name {
+	padding-right: 4px;
+}
+.tag__name:hover {
+	color: var(--teal);
+}
+.tag__icon {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+.tag--type {
+	background: var(--teal);
+	color: var(--white);
+}
+.tag--type .tag__name:hover {
+	color: inherit;
+	opacity: 0.85;
+}
+.tag__remove {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	margin-right: 4px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--gray);
+	cursor: pointer;
+}
+.tag__remove:hover {
+	background: var(--sand);
+	color: var(--ink);
+}
+.tag--add {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--gray-light);
+	color: var(--gray);
+}
+.tag__input {
+	width: 9em;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: inherit;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+	outline: 2px solid var(--teal);
+}
+.reader__meta-label {
+	margin: 0 0 var(--sp-sm);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.reader__meta-list {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: var(--sp-2xs) var(--sp-xs);
+	margin: 0;
+	font-size: var(--fs-callout);
+	line-height: var(--lh-ui);
+}
+.reader__meta-list dt::after {
+	content: ":";
+}
+.reader__meta-list dd {
+	margin: 0;
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.reader__actions {
+	display: flex;
+	justify-content: center;
+	gap: var(--sp-sm);
+	margin-top: var(--sp-md);
+}
+.reader__action {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	transition:
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		color 0.2s ease;
+}
+.reader__action:active:not(:disabled) {
+	transform: scale(0.97);
+}
+.reader__action:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}

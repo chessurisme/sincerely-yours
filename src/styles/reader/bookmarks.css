@@ -1,0 +1,43 @@
+/* Bookmarks. */
+
+/* A bookmarked passage: a small ribbon where it starts. */
+.bookmark-pin {
+	display: inline-flex;
+	vertical-align: -0.1em;
+	margin-right: 2px;
+	padding: 0;
+	color: var(--teal);
+	cursor: pointer;
+	scroll-margin-top: calc(var(--reader-bar-h) + 24px);
+}
+.bookmark-pin svg {
+	width: 0.9em;
+	height: 0.9em;
+	fill: currentColor;
+}
+.toc__item {
+	display: block;
+	width: 100%;
+	padding: 7px 10px 7px calc(10px + var(--level, 0) * 14px);
+	border-radius: 9px;
+	color: var(--ink);
+	font-size: calc(12.5px * var(--text-scale));
+	line-height: 1.35;
+	text-align: left;
+}
+.toc__item[aria-current="true"] {
+	background: var(--sand);
+	color: var(--teal);
+	font-weight: 600;
+}
+.toc__item:active {
+	background: var(--sand);
+}
+@media (hover: hover) and (pointer: fine) {
+	.toc__item:hover {
+		background: var(--sand);
+	}
+}
+.reader__body :is(h1, h2, h3, h4, h5, h6) {
+	scroll-margin-top: calc(var(--reader-bar-h) + 12px);
+}

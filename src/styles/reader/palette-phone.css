@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Phones: a palette fills the screen as bands stacked top to bottom.
+   ========================================================================== */
+@media (max-width: 899px) {
+	.swatches {
+		flex-direction: column;
+		height: calc(100dvh - var(--reader-bar-h) - var(--notes-bar) - var(--safe-b) - 48px);
+		min-height: 320px;
+	}
+	.reader--no-notes .swatches {
+		height: calc(100dvh - var(--reader-bar-h) - var(--safe-b) - 48px);
+	}
+	.swatch__info {
+		top: 0;
+		bottom: 0;
+		flex-direction: row;
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 0 14px;
+		text-align: left;
+		translate: -4px 0;
+	}
+	.swatch--active .swatch__info,
+	.swatch:focus-within .swatch__info {
+		translate: 0 0;
+	}
+	.swatch__name {
+		max-width: none;
+	}
+	.swatch__copy {
+		margin-left: auto;
+	}
+}
+
+/* Wide screens: the notes head sits at the top of the side pane. */
+@media (min-width: 900px) {
+	.reader__notes-head {
+		padding: 0 16px 12px 24px;
+	}
+	.notes-pane__label {
+		margin: 0 28px 6px;
+	}
+	.comments {
+		padding: 0 20px 20px;
+	}
+	.comments__empty {
+		margin: 4px 28px;
+	}
+	.toc {
+		left: auto;
+		right: 18px;
+		transform-origin: top right;
+	}
+}
+
+/* Editor: the image bar (download, caption) and pictures with a caption. */
+.pm-image-bar {
+	display: flex;
+}
+.pm-caption-form {
+	min-width: min(280px, calc(100vw - 16px));
+}
+.card__body figure,
+.reader__body figure {
+	margin: 4px 0 8px;
+}
+.card__body figure img,
+.reader__body figure img {
+	margin: 0;
+}
+.card__body figcaption,
+.reader__body figcaption {
+	margin-top: 4px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+}
+
+/* Metadata: delete sits apart, in red. */
+.reader__action--danger {
+	color: var(--red);
+}
+
+/* YouTube Shorts are tall: the card and the player keep 9:16. */
+.card--short .card__image {
+	aspect-ratio: 9 / 16;
+}
+.reader__video--short {
+	aspect-ratio: 9 / 16;
+	width: min(100%, calc((100dvh - var(--reader-bar-h) - 40px) * 9 / 16));
+	margin-left: auto;
+	margin-right: auto;
+}

@@ -1,0 +1,98 @@
+/* ==========================================================================
+   Settings additions: a row's current value, Drive storage
+   ========================================================================== */
+.row__value {
+	margin-left: auto;
+	color: var(--gray);
+	font-size: calc(11px * var(--text-scale));
+	white-space: nowrap;
+}
+.row--select .row__value {
+	margin-right: 10px;
+}
+.row__value + .row__arrow {
+	margin-left: 8px;
+}
+.usage {
+	margin: 18px 0 0;
+}
+.usage--first {
+	margin-top: 0;
+}
+.usage {
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: var(--white);
+}
+.usage__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+.usage__label {
+	font-weight: 600;
+}
+.usage__total {
+	margin-left: auto;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+.usage__bar {
+	display: flex;
+	height: 8px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	overflow: hidden;
+}
+.usage__fill {
+	height: 100%;
+	transition: width 0.6s var(--ease-expo);
+}
+.usage__fill--app {
+	background: var(--teal);
+}
+.usage__fill--other {
+	background: var(--gray-light);
+}
+.usage--full .usage__fill--other {
+	background: var(--orange);
+}
+.usage__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 10px 0 0;
+	color: var(--gray);
+	font-size: calc(11px * var(--text-scale));
+	font-variant-numeric: tabular-nums;
+}
+.usage__item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.usage__key {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+.usage__key--app {
+	background: var(--teal);
+}
+.usage__key--other {
+	background: var(--gray-light);
+}
+.usage--full .usage__key--other {
+	background: var(--orange);
+}
+/* Firecrawl's reserve: credits that are never spent, at the end of the bar. */
+.usage__fill--reserve {
+	margin-left: auto;
+	background: repeating-linear-gradient(135deg, var(--orange) 0 3px, transparent 3px 6px);
+	opacity: 0.6;
+}
+.usage__key--reserve {
+	background: var(--orange);
+	opacity: 0.6;
+}

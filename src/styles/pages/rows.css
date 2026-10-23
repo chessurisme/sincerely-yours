@@ -1,0 +1,190 @@
+/* Settings rows, toggles and buttons. */
+
+/* rows */
+.rows-group__title {
+	margin: var(--sp-xl) 0 var(--sp-xs);
+	padding: 0 var(--sp-2xs);
+	font: 600 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	color: var(--black);
+}
+.rows-group__title:first-of-type {
+	margin-top: var(--sp-sm);
+}
+.rows--top-line {
+	border-top: 1px solid var(--line);
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-lg);
+	width: 100%;
+	min-height: 52px;
+	padding: 0 var(--sp-xs) 0 var(--sp-2xs);
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	color: var(--black);
+	transition: opacity 0.2s ease;
+}
+.row:active {
+	opacity: 0.6;
+}
+.row--static {
+	cursor: default;
+}
+.row--static:active {
+	opacity: 1;
+}
+.row__label {
+	flex: 1;
+	min-width: 0;
+}
+.row__arrow {
+	margin-left: auto;
+}
+.row__icon-text {
+	display: flex;
+	flex: none;
+	width: 16px;
+	align-items: baseline;
+	justify-content: center;
+	gap: 1px;
+	font-family: var(--f-sans);
+	font-weight: 700;
+	color: var(--black);
+}
+.row__icon-text--lg {
+	font-size: 14px;
+}
+.row__icon-text--sm {
+	font-size: 10px;
+}
+.row--danger {
+	color: var(--red);
+}
+.row--select .row__check {
+	margin-left: auto;
+	visibility: hidden;
+	color: var(--teal);
+}
+.row--select[aria-checked="true"] .row__check {
+	visibility: visible;
+}
+.row[aria-disabled="true"] {
+	opacity: 0.35;
+	pointer-events: none;
+}
+.page[data-page="profile"] .row {
+	padding-left: 11px;
+}
+
+/* toggle */
+.toggle {
+	position: relative;
+	flex: none;
+	width: 52px;
+	height: 28px;
+	border-radius: var(--r-pill);
+	background: var(--line);
+	transition:
+		background-color 0.3s ease,
+		box-shadow 0.2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+	.toggle:hover {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+	}
+}
+.toggle__knob {
+	position: absolute;
+	top: 4px;
+	left: 4px;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: #fff; /* the knob stays white in both themes, like a native switch */
+	translate: 0 0;
+	transition:
+		translate 0.4s var(--ease-knob),
+		background-color 0.3s ease;
+	will-change: translate;
+}
+.toggle[aria-checked="true"] {
+	background: var(--teal-fill);
+}
+.toggle[aria-checked="true"] .toggle__knob {
+	translate: 24px 0;
+	background: #fff;
+}
+.toggle:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* buttons */
+.btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 48px;
+	padding: 0 16px;
+	border-radius: var(--r-card);
+	font-weight: 500;
+	text-decoration: none;
+	transition:
+		scale 0.15s ease,
+		opacity 0.2s ease;
+}
+.btn:active {
+	scale: 0.985;
+}
+.btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+	scale: 1;
+}
+.btn--dark {
+	background: var(--ink);
+	color: var(--cream);
+}
+.btn--outline {
+	background: transparent;
+	border: 2px solid var(--ink);
+	color: var(--ink);
+}
+.btn--outline-danger {
+	background: transparent;
+	border: 2px solid var(--red);
+	color: var(--red);
+}
+.btn--white {
+	/* fixed white/red, not themed with --white: this only appears on the red
+	   delete-account page, which keeps its look regardless of Display > Theme */
+	background: #fff;
+	color: var(--red);
+}
+.btn--ghost {
+	background: transparent;
+	border: 2px solid #fff;
+	color: #fff;
+}
+
+.name-input {
+	width: 100%;
+	padding: var(--sp-xs) var(--sp-2xs);
+	border: 0;
+	border-bottom: 1px solid var(--line);
+	background: transparent;
+	font: 400 var(--fs-title1) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	color: var(--gray);
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease;
+}
+.name-input:focus {
+	color: var(--black);
+	outline: 0;
+	border-bottom-color: var(--teal);
+}

@@ -1,0 +1,61 @@
+/* Pull to sync. */
+
+/* Pull to sync: the star slides out from under the top bar as the thread is
+   pulled down, turning with the pull, and spins while the sync runs. */
+.pull {
+	position: absolute;
+	top: calc(var(--bar-h) + var(--safe-t) - 44px);
+	left: 50%;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin-left: -22px;
+	pointer-events: none;
+	opacity: var(--pull-p, 0);
+	translate: 0 var(--pull, 0px);
+}
+.home--pull-release .pull {
+	transition:
+		translate 0.55s var(--ease-expo),
+		opacity 0.35s var(--ease-soft);
+}
+.pull__star {
+	rotate: calc(var(--pull-p, 0) * 288deg); /* 4 × 72°, so the spin starts seamlessly */
+}
+.home--syncing .pull__star {
+	animation: pullSpin 0.9s linear infinite;
+}
+@keyframes pullSpin {
+	to {
+		rotate: 360deg;
+	}
+}
+.thread__inner--empty {
+	margin: auto;
+}
+
+.day {
+	margin-top: var(--sp-lg);
+}
+.day:first-child {
+	margin-top: 0;
+}
+
+.day__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+	margin-bottom: var(--sp-sm);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
+	color: var(--gray);
+}
+.day__line {
+	flex: 1;
+	height: 1px;
+	background: currentColor;
+	opacity: 0.55;
+}

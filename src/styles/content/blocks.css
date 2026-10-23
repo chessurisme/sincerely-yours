@@ -1,0 +1,172 @@
+/* ==========================================================================
+   Lists, code and tables in cards and the reader — one set of indents for
+   bullets, numbers and checkboxes, so markers line up at every depth.
+   ========================================================================== */
+.card__body,
+.reader__body {
+	--list-indent: 1.5em;
+}
+.card__body ul,
+.card__body ol,
+.reader__body ul,
+.reader__body ol {
+	padding-left: var(--list-indent);
+}
+.card__body li > ul,
+.card__body li > ol,
+.reader__body li > ul,
+.reader__body li > ol {
+	margin: 2px 0 0;
+}
+.card__body ul ul,
+.reader__body ul ul {
+	list-style-type: circle;
+}
+.card__body ul ul ul,
+.reader__body ul ul ul {
+	list-style-type: square;
+}
+.card__body li::marker,
+.reader__body li::marker {
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+/* A checkbox stands in the bullet's column; its text lines up with the
+   other items' text, and wrapped lines stay under the first. */
+.card__body li:has(> input[type="checkbox"]),
+.reader__body li:has(> input[type="checkbox"]) {
+	list-style: none;
+	margin-left: calc(-1 * var(--list-indent));
+	display: grid;
+	grid-template-columns: var(--list-indent) minmax(0, 1fr);
+	gap: 0;
+	align-items: start;
+}
+.card__body li:has(> input[type="checkbox"]) > :not(input),
+.reader__body li:has(> input[type="checkbox"]) > :not(input) {
+	grid-column: 2;
+}
+.reader__body li:has(> input[type="checkbox"]:checked) {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
+.reader__body input[type="checkbox"] {
+	accent-color: var(--ink);
+	width: 1em;
+	height: 1em;
+	margin: calc((var(--note-leading) - 1) * 0.5em) 0 0;
+}
+
+/* Numbered lists: 1. → a. → i. by depth. */
+.card__body ol,
+.reader__body ol {
+	list-style-type: decimal;
+}
+.card__body ol ol,
+.reader__body ol ol {
+	list-style-type: lower-alpha;
+}
+.card__body ol ol ol,
+.reader__body ol ol ol {
+	list-style-type: lower-roman;
+}
+/* Markers typed at the start of a line ("1.1.", "ii.", "b)"): kept as typed,
+   hung in their own column so the text lines up. */
+.card__body .typed-list,
+.reader__body .typed-list {
+	list-style: none;
+	padding-left: 0;
+}
+.typed-list > li {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: 0.45em;
+	margin-left: calc(var(--depth, 0) * var(--list-indent));
+}
+.typed-list__marker {
+	min-width: 1.1em;
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Code and tables. Wrapping (the default) keeps them inside the column;
+   Display > Wrap tables and code off keeps their lines and scrolls sideways. */
+.card__body code,
+.reader__body code {
+	padding: 0.1em 0.35em;
+	border-radius: 4px;
+	background: var(--sand);
+	font: 0.92em/1.5 var(--f-mono);
+}
+.card__body pre,
+.reader__body pre {
+	margin: 0 0 1em;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--sand);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.card__body pre code,
+.reader__body pre code {
+	padding: 0;
+	background: none;
+	font-size: 0.88em;
+}
+.table-wrap {
+	margin: 0 0 1em;
+	max-width: 100%;
+}
+.table-wrap table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.92em;
+}
+.table-wrap th,
+.table-wrap td {
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+	/* Break inside a word only when it can't fit at all; "anywhere" would let
+	   the table squeeze short words ("Four") into slivers. */
+	overflow-wrap: break-word;
+	min-width: 4em;
+}
+.table-wrap th {
+	background: var(--sand);
+	font-weight: 600;
+}
+:root[data-wrap="off"] .reader__body pre,
+:root[data-wrap="off"] .card__body pre {
+	white-space: pre;
+	overflow-wrap: normal;
+	overflow-x: auto;
+}
+:root[data-wrap="off"] .table-wrap {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+:root[data-wrap="off"] .table-wrap table {
+	width: max-content;
+	min-width: 100%;
+}
+:root[data-wrap="off"] .table-wrap th,
+:root[data-wrap="off"] .table-wrap td {
+	white-space: nowrap;
+	overflow-wrap: normal;
+}
+.table-wrap:focus-visible,
+.reader__body pre:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+.card__body blockquote,
+.reader__body blockquote {
+	margin: 0 0 1em;
+	padding-left: 12px;
+	border-left: 3px solid var(--orange-soft);
+	color: var(--gray);
+}

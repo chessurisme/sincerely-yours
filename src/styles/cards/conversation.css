@@ -1,0 +1,43 @@
+/* AI chat and Reddit cards. */
+
+/* AI chats and Reddit threads: the service's logo beside a serif title, on a pale panel. */
+.card--convo {
+	padding: var(--sp-md);
+	background: var(--cream-light);
+}
+.card__convo {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-md);
+}
+.card__convo-logo {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	color: var(--black);
+}
+.card__convo-svg {
+	width: 28px;
+	height: 28px;
+}
+.card__convo-text {
+	min-width: 0;
+}
+.card--convo .card__body .card__convo-title {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	font: 700 var(--fs-callout) / 1.45 var(--f-serif);
+	color: var(--black);
+	overflow-wrap: break-word;
+}
+.card__convo-meta {
+	margin: 4px 0 0;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}

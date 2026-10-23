@@ -1,0 +1,21 @@
+/* Quote notes. */
+
+.card__body--quote {
+	display: grid;
+	justify-items: center;
+	text-align: center;
+	gap: var(--sp-xs);
+	padding: var(--sp-xs) var(--sp-xs);
+}
+.card__quote-text {
+	margin: 0;
+	font: italic 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	color: var(--ink);
+}
+.card__quote-author {
+	margin: 0;
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-serif);
+	color: var(--orange-ink);
+}

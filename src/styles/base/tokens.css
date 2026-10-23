@@ -1,0 +1,119 @@
+/* Design tokens: colours, type, spacing, radii and motion. */
+
+:root {
+	/* colour — cool mist neutrals; dark teal leads, orange sparks */
+	--cream: #f3f7f6; /* app background */
+	--cream-light: #fbfdfc; /* raised surfaces */
+	--sand: #e2ecea; /* tinted fills: chips, inputs, toolbar borders */
+	--teal: #0e5e63; /* primary accent: text, borders, focus */
+	--teal-fill: #0e5e63; /* primary accent behind white text */
+	--teal-50: rgba(14, 94, 99, 0.5);
+	--orange: #e4570f; /* secondary accent: fills only */
+	--orange-50: rgba(228, 87, 15, 0.5);
+	--orange-ink: #c2470a; /* orange as text, AA on --cream */
+	--orange-soft: #ffe1cc; /* highlight / mark */
+	/* reader highlights (models/highlights.js), soft enough to read through */
+	--hl-yellow: #fbec99;
+	--hl-orange: #ffd3b0;
+	--hl-green: #cdeccd;
+	--hl-blue: #cfe3fb;
+	--hl-purple: #e3d6fa;
+	--hl-pink: #fbd2e2;
+	--ink: #17211f;
+	--black: #0a1312;
+	--red: #d22b24;
+	--gray: #5f6d69;
+	--gray-light: #a7b3b0;
+	--line: #d9e3e1;
+	--white: #ffffff;
+	--dim: rgba(6, 22, 21, 0.24);
+	--frame-bg: #e4ecea;
+	--menu-active: rgba(14, 94, 99, 0.06);
+	/* attachment cards (design mockups): warm off-white, beige-grey hover ring */
+	--att-bg: #f8f4f1;
+	--att-line: #e6e0dc;
+	--att-play: #d9531e;
+	--att-wave: #a9a4a1;
+	--att-wave-on: #6b6461;
+	--att-badge: #1d4ed8;
+	--att-ink: #1d1a18;
+
+	/* shape */
+	--r-card: 10px;
+	--r-pill: 50px;
+
+	/* type */
+	--f-serif: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif;
+	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
+	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
+	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */
+
+	/* Type and spacing scale, after LiftKit (chainlift.io/liftkit): every size
+	   is the base times a power of the golden ratio, so headings, text and the
+	   space between them all share one rhythm. Whole, half, quarter and eighth
+	   steps of φ. */
+	--lk-wholestep: 1.618;
+	--lk-halfstep: 1.272;
+	--lk-quarterstep: 1.128;
+	--lk-eighthstep: 1.062;
+
+	/* Font sizes. The body is 14px; the rest step up or down from it. All of
+	   them follow Display > Text Size. */
+	--fs-body: calc(14px * var(--text-scale));
+	--fs-display: calc(var(--fs-body) * var(--lk-wholestep) * var(--lk-wholestep)); /* 36.7 */
+	--fs-title1: calc(var(--fs-body) * var(--lk-wholestep) * var(--lk-halfstep)); /* 28.8 */
+	--fs-title2: calc(var(--fs-body) * var(--lk-wholestep)); /* 22.7 */
+	--fs-title3: calc(var(--fs-body) * var(--lk-halfstep)); /* 17.8 */
+	--fs-heading: calc(var(--fs-body) * var(--lk-quarterstep)); /* 15.8 */
+	--fs-subheading: calc(var(--fs-body) / var(--lk-quarterstep)); /* 12.4 */
+	--fs-callout: calc(var(--fs-body) / var(--lk-eighthstep)); /* 13.2 */
+	--fs-label: calc(var(--fs-body) / var(--lk-quarterstep) / var(--lk-eighthstep)); /* 11.7 */
+	--fs-caption: calc(var(--fs-body) / var(--lk-halfstep)); /* 11 */
+
+	/* Line heights (unitless): open for reading, tighter as type gets larger. */
+	--lh-display: var(--lk-quarterstep);
+	--lh-title: var(--lk-halfstep);
+	--lh-body: var(--lk-wholestep);
+	--lh-ui: var(--lk-halfstep); /* one-line labels, captions, buttons */
+
+	/* Tracking: large type is pulled in, small caps are opened up. */
+	--ls-display: -0.022em;
+	--ls-title: -0.02em;
+	--ls-heading: -0.014em;
+	--ls-body: -0.011em;
+	--ls-caps: 0.1em;
+
+	/* Spacing: md is 16px; each step is φ larger or smaller. */
+	--sp-md: 16px;
+	--sp-sm: calc(var(--sp-md) / var(--lk-wholestep)); /* 9.9 */
+	--sp-xs: calc(var(--sp-sm) / var(--lk-wholestep)); /* 6.1 */
+	--sp-2xs: calc(var(--sp-xs) / var(--lk-wholestep)); /* 3.8 */
+	--sp-lg: calc(var(--sp-md) * var(--lk-wholestep)); /* 25.9 */
+	--sp-xl: calc(var(--sp-lg) * var(--lk-wholestep)); /* 41.9 */
+
+	/* Readable measure for the note editor's text: ~72 characters per
+	   line, the optimum of the 50–75 range. Average body-text glyphs run about
+	   0.5em wide, so that is ~42em of the body font; `ch` would overshoot,
+	   since it is the width of a wider "0". */
+	--note-measure: calc(42 * var(--fs-body));
+	--note-leading: var(--lh-body); /* golden ratio */
+
+	/* layout */
+	--col: 480px;
+	--gutter: 16px;
+	--bar-h: 84px; /* 16 + 52 + 16 */
+	--editor-peek: 95px; /* how much of the collapsed editor shows (Figma: 640 - 545) */
+	--safe-b: env(safe-area-inset-bottom, 0px);
+	--safe-t: env(safe-area-inset-top, 0px);
+
+	/* motion (after mymind) */
+	--ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* panels, sheets, editor */
+	--ease-pop: cubic-bezier(0.34, 1.25, 0.64, 1); /* menus that pop in */
+	--ease-knob: cubic-bezier(0.2, 0.85, 0.32, 1.2); /* toggle knob */
+	--ease-soft: cubic-bezier(0.25, 0.1, 0, 1);
+	--t-panel: 0.8s;
+	--t-sheet: 0.6s;
+	--t-editor: 0.65s;
+	--t-fade: 0.3s;
+}

@@ -1,0 +1,69 @@
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes rise {
+	from {
+		translate: 0 100%;
+	}
+	to {
+		translate: 0 0;
+	}
+}
+@keyframes sink {
+	from {
+		translate: 0 0;
+	}
+	to {
+		translate: 0 100%;
+	}
+}
+@keyframes liftIn {
+	from {
+		translate: 0 8px;
+		opacity: 0.5;
+	}
+	to {
+		translate: 0 0;
+		opacity: 1;
+	}
+}
+@keyframes pop {
+	from {
+		scale: 0;
+		opacity: 0;
+	}
+	to {
+		scale: 1;
+		opacity: 1;
+	}
+}
+@keyframes toastIn {
+	from {
+		translate: -50% 50px;
+		opacity: 0;
+	}
+	to {
+		translate: -50% 0;
+		opacity: 1;
+	}
+}
+@keyframes cardBounce {
+	0% {
+		scale: 1;
+	}
+	50% {
+		scale: 0.96;
+	}
+	100% {
+		scale: 1;
+	}
+}

@@ -1,0 +1,172 @@
+/* ==========================================================================
+   Thin scrollbars everywhere they show (the thread keeps none).
+   ========================================================================== */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--gray-light) transparent;
+}
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+}
+.thread {
+	scrollbar-width: none;
+}
+
+/* Home cards: a [[link]] capsule is only looks; a tap opens the card itself. */
+.tile .wikilink {
+	pointer-events: none;
+	cursor: inherit;
+}
+
+/* Notes pane tabs: the same small pill as the reader's Read / Edit switch. */
+.notes-tabs__tab {
+	position: relative;
+	width: 34px;
+	min-width: 0;
+	height: 28px;
+	padding: 0;
+}
+.notes-tabs__count {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	min-width: 15px;
+	padding: 0 4px;
+	background: var(--orange);
+	color: #fff;
+	font-size: 9px;
+	line-height: 15px;
+}
+.notes-menu {
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	z-index: 5;
+	width: max-content;
+	min-width: 179px;
+	max-width: calc(100vw - 24px);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	transform-origin: top right;
+}
+
+/* Display > Columns on a computer: a two-way switch. */
+.segmented {
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+	padding: 3px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.segmented__btn {
+	min-width: 36px;
+	height: 26px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+.segmented__btn[aria-checked="true"] {
+	background: var(--white);
+	color: var(--teal);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+
+/* The card's ID in the metadata: tap to copy. */
+.reader__id {
+	padding: 0 6px;
+	border-radius: 6px;
+	background: var(--white);
+	color: var(--teal);
+	font: 500 0.95em/1.6 var(--f-mono);
+	letter-spacing: 0.02em;
+}
+.reader__id:active {
+	transform: scale(0.97);
+}
+
+/* The note a card was made from, in the metadata: tap to open it. */
+.reader__from {
+	padding: 0;
+	color: var(--teal);
+	font: inherit;
+	text-align: left;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.reader__from--gone {
+	color: var(--gray);
+	text-decoration: none;
+}
+
+/* Pictures show their caption underneath: on a photo card and in the editor. */
+.card__figure {
+	margin: 0;
+}
+.card__figure figcaption {
+	padding: 6px 4px 2px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+}
+.pm-editor .ProseMirror .pm-figure {
+	display: block;
+	margin: 4px 0;
+}
+.pm-editor .ProseMirror .pm-figure img {
+	margin: 0;
+}
+.pm-editor .ProseMirror .pm-figure__caption {
+	display: block;
+	margin-top: 4px;
+	color: var(--gray);
+	font-size: 0.88em;
+	text-align: center;
+	user-select: none;
+}
+.pm-editor .ProseMirror .pm-figure__caption[hidden] {
+	display: none;
+}
+
+/* Wide screens: the notes head lines up with the reader's own bar. */
+@media (min-width: 900px) {
+	.reader__notes {
+		padding-top: 14px;
+	}
+	.reader__notes-head {
+		min-height: 36px;
+	}
+}
+
+/* Home cards (and the long-press preview) set their text a size down from
+   the reader, so more of each note fits; headings keep their steps above it. */
+.day__cards .card__body,
+.card--lifted .card__body {
+	font-size: var(--fs-subheading);
+}
+.day__cards .card__body h1,
+.card--lifted .card__body h1 {
+	font-size: 1.27em;
+}
+.day__cards .card__body h2,
+.card--lifted .card__body h2 {
+	font-size: 1.13em;
+}
+.day__cards .card__body :is(h3, h4, h5, h6),
+.card--lifted .card__body :is(h3, h4, h5, h6) {
+	font-size: 1em;
+}

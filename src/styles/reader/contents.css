@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Reader additions: contents, notes & comments, selection bar, dictionary
+   ========================================================================== */
+.reader__tool {
+	position: relative;
+	width: 34px;
+	height: 34px;
+	color: var(--gray);
+}
+.reader__tool[aria-expanded="true"],
+.reader__tool[aria-pressed="true"] {
+	color: var(--teal);
+	background: var(--sand);
+}
+@media (hover: hover) and (pointer: fine) {
+	.reader__tool:hover {
+		color: var(--teal);
+	}
+}
+.reader__tool-count {
+	position: absolute;
+	top: 2px;
+	right: 0;
+	min-width: 15px;
+	height: 15px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--orange);
+	color: #fff;
+	font: 700 9px/15px var(--f-sans);
+	text-align: center;
+}
+.reader__tool-count:empty {
+	display: none;
+}
+
+/* Editing: just the text — no metadata box. */
+.reader[data-mode="edit"] .reader__meta {
+	display: none;
+}
+
+/* Contents */
+.toc {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 12px;
+	z-index: 4;
+	width: min(320px, calc(100vw - 24px));
+	max-height: min(60dvh, 420px);
+	overflow-y: auto;
+	padding: 10px 6px 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.14);
+	transform-origin: top left;
+	transition:
+		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+	.toc {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.toc__title {
+	margin: 0 10px 6px;
+	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.toc__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.toc__item.toc__item--bookmark {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+}
+.toc__item--bookmark svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	margin-top: 1px;
+	color: var(--teal);
+}
+.toc__item--bookmark span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.toc__item--bookmark:disabled {
+	color: var(--gray);
+}
+.toc__item--bookmark:disabled svg {
+	color: inherit;
+}

@@ -1,0 +1,82 @@
+/* ==========================================================================
+   Long-press overlay
+   ========================================================================== */
+
+.lift {
+	position: fixed;
+	inset: 0;
+	z-index: 30;
+}
+.lift__backdrop {
+	position: absolute;
+	inset: 0;
+	background: var(--dim);
+	animation: fade var(--t-fade) ease both;
+}
+.lift__stage {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	max-width: var(--col);
+	margin: 0 auto;
+	padding: calc(112px + var(--safe-t)) var(--gutter) 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	pointer-events: none;
+}
+.card--lifted {
+	width: 100%;
+	margin: 0;
+	max-height: calc(100dvh - 112px - var(--safe-t) - 230px);
+	overflow: hidden;
+	pointer-events: none;
+	border-color: transparent;
+	animation: liftIn 0.45s var(--ease-expo) both;
+}
+.card--lifted.card--clipped::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 86px;
+	background: linear-gradient(to bottom, color-mix(in srgb, var(--cream) 0%, transparent), color-mix(in srgb, var(--cream) 50%, transparent) 20%, var(--cream));
+	border-radius: 0 0 var(--r-card) var(--r-card);
+}
+.menu {
+	width: 179px;
+	margin-top: 11px;
+	background: var(--white);
+	border-radius: var(--r-card);
+	overflow: hidden;
+	pointer-events: auto;
+	transform-origin: top right;
+	box-shadow:
+		-5px -5px 22px rgba(0, 0, 0, 0.06),
+		11px 11px 22px rgba(0, 0, 0, 0.12);
+	animation: pop 0.38s var(--ease-pop) both;
+}
+.menu__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	width: 100%;
+	height: 36px;
+	padding: 0 11px 0 16px;
+	color: var(--ink);
+	text-align: left;
+	white-space: nowrap;
+	border-bottom: 1px solid var(--line);
+	transition: background-color 0.15s ease;
+}
+.menu__item:active {
+	background: var(--menu-active);
+}
+.menu > li:last-child .menu__item {
+	border-bottom: 0;
+}
+.menu__item--danger {
+	color: var(--red);
+}

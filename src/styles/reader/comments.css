@@ -1,0 +1,27 @@
+/* Commented passages. */
+
+/* A commented passage in the card. */
+.comment-mark {
+	background: transparent;
+	color: inherit;
+	text-decoration: underline 2px var(--orange);
+	text-decoration-skip-ink: none;
+	text-underline-offset: 3px;
+	border-radius: 2px;
+	cursor: pointer;
+	transition: background-color 0.2s ease;
+}
+.comment-mark--hover,
+.comment-mark:focus-visible {
+	background: var(--orange-soft);
+	outline: none;
+}
+.comment-mark--flash {
+	animation: markFlash 1.4s var(--ease-expo);
+}
+@keyframes markFlash {
+	0%,
+	35% {
+		background: var(--orange-soft);
+	}
+}

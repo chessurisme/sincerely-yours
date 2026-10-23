@@ -1,0 +1,130 @@
+/* ==========================================================================
+   Links between notes: [[Title]] as a capsule with a paper icon.
+   ========================================================================== */
+.wikilink {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	max-width: 100%;
+	padding: 0.05em 0.6em 0.05em 0.45em;
+	border-radius: var(--r-pill);
+	background: color-mix(in srgb, var(--teal) 10%, transparent);
+	color: var(--teal);
+	font-weight: 500;
+	line-height: 1.45;
+	text-decoration: none;
+	vertical-align: baseline;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.card__body a.wikilink {
+	color: var(--teal);
+}
+.wikilink:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+	.wikilink:hover {
+		background: color-mix(in srgb, var(--teal) 18%, transparent);
+	}
+}
+.wikilink__icon {
+	flex: none;
+	width: 1em;
+	height: 1em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.wikilink__label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.wikilink--missing {
+	background: transparent;
+	box-shadow: inset 0 0 0 1px var(--gray-light);
+	color: var(--gray);
+}
+.card__body a.wikilink--missing {
+	color: var(--gray);
+}
+.wikilink--missing .wikilink__label {
+	text-decoration: underline dashed;
+	text-underline-offset: 2px;
+}
+/* In the editor: the typed text hides behind the capsule unless the cursor is in it. */
+.pm-editor .wikilink-hidden {
+	font-size: 0;
+	letter-spacing: 0;
+}
+.pm-editor .wikilink-raw {
+	color: var(--teal);
+	background: color-mix(in srgb, var(--teal) 8%, transparent);
+	border-radius: 4px;
+}
+.wikilink--editor {
+	cursor: text;
+	margin: 0 1px;
+}
+
+/* The `[[` picker */
+.wikipick {
+	position: fixed;
+	z-index: 60;
+	width: min(300px, calc(100vw - 16px));
+	max-height: 260px;
+	overflow-y: auto;
+	padding: 6px;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgba(6, 22, 21, 0.16);
+	font-size: calc(13px * var(--text-scale));
+	animation: fade 0.12s ease both;
+}
+.wikipick__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 9px;
+	color: var(--ink);
+	cursor: pointer;
+}
+.wikipick__item .wikilink__icon {
+	color: var(--teal);
+	width: 15px;
+	height: 15px;
+}
+.wikipick__item--active {
+	background: var(--sand);
+}
+.wikipick__label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.wikipick__kind {
+	flex: none;
+	font-size: calc(10px * var(--text-scale));
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.wikipick__item--create {
+	color: var(--teal);
+	font-weight: 600;
+}
+.wikipick__item--empty {
+	color: var(--gray);
+	cursor: default;
+}

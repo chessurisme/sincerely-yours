@@ -1,0 +1,24 @@
+/* Toasts. */
+
+/* toast (mymind notification: rises 50px while fading in) */
+.toast {
+	position: fixed;
+	left: 50%;
+	bottom: calc(24px + var(--safe-b));
+	translate: -50% 0;
+	z-index: 50;
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: var(--r-pill);
+	background: var(--ink);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	line-height: var(--lh-ui);
+	color: var(--cream);
+	box-shadow: 11px 11px 44px rgba(81, 88, 99, 0.3);
+	max-width: calc(100% - 32px);
+	text-align: center;
+	animation: toastIn 0.35s var(--ease-soft) both;
+}
+.toast.is-closing {
+	animation: toastIn 0.25s ease reverse both;
+}

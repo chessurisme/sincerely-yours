@@ -1,0 +1,69 @@
+/* The time picker. */
+
+/* time picker */
+.sheet--picker {
+	padding-bottom: calc(24px + var(--safe-b));
+}
+.picker__time {
+	margin-top: 2px;
+	font: 400 var(--fs-title1) / var(--lh-display) var(--f-serif);
+	letter-spacing: var(--ls-display);
+	font-variant-numeric: tabular-nums;
+	color: var(--gray);
+}
+
+.wheel {
+	position: relative;
+	width: 216px;
+	height: 100px;
+	margin: 36px auto 0;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+}
+.wheel__col {
+	height: 100px;
+	overflow-y: scroll;
+	scroll-snap-type: y mandatory;
+	scrollbar-width: none;
+	text-align: center;
+	color: var(--gray-light);
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+	outline-offset: -2px;
+}
+.wheel__col::-webkit-scrollbar {
+	display: none;
+}
+.wheel__col::before,
+.wheel__col::after {
+	content: "";
+	display: block;
+	height: 40px;
+}
+.wheel__item {
+	height: 20px;
+	line-height: 20px;
+	scroll-snap-align: center;
+	font-variant-numeric: tabular-nums;
+	transition:
+		color 0.15s ease,
+		scale 0.2s ease;
+}
+.wheel__item--on {
+	color: var(--ink);
+	font-weight: 600;
+	scale: 1.1;
+}
+.wheel__band {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 40px;
+	height: 20px;
+	border-top: 1px solid var(--sand);
+	border-bottom: 1px solid var(--sand);
+	pointer-events: none;
+}
+.sheet--picker .sheet__actions {
+	margin-top: 52px;
+}

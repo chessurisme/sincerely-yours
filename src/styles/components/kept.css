@@ -1,0 +1,194 @@
+/* "Good find!" */
+
+/* "Good find!": something shared in from another app, already a card. The
+   app blurs away behind a slow orange-to-teal glow; a ring and tick draw
+   themselves, the words rise in, and a thin bar at the top runs down the
+   time before it closes on its own (held down, it waits). Tap anywhere to
+   close it sooner. */
+.kept {
+	position: fixed;
+	inset: 0;
+	z-index: 90; /* under the lock wall (100): a locked app shows nothing */
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	color: #fff;
+	background: rgba(12, 24, 30, 0.6);
+	backdrop-filter: blur(22px) saturate(1.2);
+	-webkit-backdrop-filter: blur(22px) saturate(1.2);
+	animation: keptIn 0.5s var(--ease-soft) both;
+	-webkit-tap-highlight-color: transparent;
+}
+.kept[hidden] {
+	display: none;
+}
+.kept.is-closing {
+	animation: keptOut 0.4s ease both;
+}
+.kept__glow {
+	position: absolute;
+	inset: -20%;
+	filter: blur(60px);
+	opacity: 0.92;
+}
+.kept__blob {
+	position: absolute;
+	border-radius: 50%;
+	animation: keptDrift 9s ease-in-out infinite alternate;
+}
+.kept__blob--a {
+	width: 75%;
+	height: 60%;
+	left: 20%;
+	top: 8%;
+	background: radial-gradient(closest-side, #ff7a2e, rgba(228, 87, 15, 0.55) 55%, transparent);
+}
+.kept__blob--b {
+	width: 85%;
+	height: 70%;
+	left: -15%;
+	top: 45%;
+	background: radial-gradient(closest-side, #0e3f4a, rgba(9, 32, 52, 0.85) 60%, transparent);
+	animation-duration: 11s;
+	animation-delay: -3s;
+}
+.kept__blob--c {
+	width: 55%;
+	height: 45%;
+	right: -5%;
+	bottom: 0;
+	background: radial-gradient(closest-side, #5aa7c4, rgba(14, 94, 99, 0.5) 60%, transparent);
+	animation-duration: 13s;
+	animation-delay: -6s;
+}
+.kept__timer {
+	position: absolute;
+	top: calc(18px + var(--safe-t, 0px));
+	left: 16px;
+	right: 16px;
+	height: 3px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.28);
+	overflow: hidden;
+}
+.kept__timer-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: #fff;
+	transform-origin: left;
+	animation: keptTimer var(--kept-time, 4.5s) linear both;
+}
+.kept.is-held .kept__timer-fill {
+	animation-play-state: paused;
+}
+.kept__body {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 22px;
+	padding: 0 24px;
+	text-align: center;
+}
+.kept__mark {
+	fill: none;
+	stroke: #fff;
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	overflow: visible;
+}
+.kept__ring {
+	stroke-dasharray: 126;
+	stroke-dashoffset: 126;
+	transform: rotate(-90deg);
+	transform-origin: center;
+	animation: keptDraw 0.7s 0.15s var(--ease-soft) forwards;
+}
+.kept__check {
+	stroke-dasharray: 30;
+	stroke-dashoffset: 30;
+	animation: keptDraw 0.35s 0.7s ease-out forwards;
+}
+.kept__title {
+	margin: 0;
+	font-family: var(--f-serif);
+	font-size: clamp(1.7rem, 7.5vw, 2.4rem);
+	line-height: 1.22;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	animation: keptRise 0.6s 0.35s var(--ease-soft) both;
+}
+.kept__details {
+	margin-top: 4px;
+	padding: 13px 26px;
+	border: 1.5px solid rgba(255, 255, 255, 0.85);
+	border-radius: var(--r-pill);
+	background: transparent;
+	color: #fff;
+	font: 500 1rem/1 var(--f-sans);
+	cursor: pointer;
+	animation: keptRise 0.6s 0.5s var(--ease-soft) both;
+	transition: background 0.2s ease, scale 0.15s ease;
+}
+.kept__details:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+.kept__details:active {
+	scale: 0.96;
+}
+.kept__details:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 3px;
+}
+@keyframes keptIn {
+	from {
+		opacity: 0;
+		backdrop-filter: blur(0) saturate(1);
+		-webkit-backdrop-filter: blur(0) saturate(1);
+	}
+}
+@keyframes keptOut {
+	to {
+		opacity: 0;
+		scale: 1.03;
+	}
+}
+@keyframes keptDrift {
+	to {
+		translate: 6% -8%;
+		scale: 1.15;
+	}
+}
+@keyframes keptTimer {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+@keyframes keptDraw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes keptRise {
+	from {
+		opacity: 0;
+		translate: 0 14px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.kept,
+	.kept__blob,
+	.kept__title,
+	.kept__details,
+	.kept__ring,
+	.kept__check {
+		animation-duration: 0.01s;
+		animation-delay: 0s;
+		animation-iteration-count: 1;
+	}
+}
