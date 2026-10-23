@@ -5135,7 +5135,9 @@ let usage = null;
 
 async function renderDriveUsage() {
 	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
-	driveUsage.hidden = !show || !usage;
+	const waiting = show && !usage && navigator.onLine;
+	driveUsage.hidden = !show || (!usage && !waiting);
+	usageLoading(driveUsage, waiting && "Measuring…");
 	$("#drive-usage-off").hidden = show;
 	if (!show || parseHash().path !== "usage") return;
 	if (usage) paintDriveUsage();
@@ -5147,8 +5149,20 @@ async function renderDriveUsage() {
 		paintDriveUsage();
 	} catch (e) {
 		usageAt = 0;
+		if (!usage) {
+			driveUsage.hidden = true;
+			usageLoading(driveUsage, false);
+		}
 		if (isNeedsSignIn(e)) showSignInNeeded();
 	}
+}
+
+/** A usage card still waiting on its first numbers shows as a skeleton with a
+ *  rainbow ring and `word` in place of the total; false shows it as normal. */
+function usageLoading(card, word) {
+	card.classList.toggle("usage--loading", !!word);
+	card.setAttribute("aria-busy", String(!!word));
+	if (word) card.querySelector(".usage__total").textContent = word;
 }
 
 const bytes = (n) => att.sizeLabel(n) || "0 B";
@@ -5157,6 +5171,7 @@ function paintDriveUsage() {
 	const { limit, usage: used, app } = usage;
 	const total = used == null ? app : Math.max(used, app);
 	driveUsage.hidden = false;
+	usageLoading(driveUsage, false);
 	const pct = (v) => (limit ? Math.min(100, (v / limit) * 100) : 0);
 	// Unlimited (some Workspace accounts): no bar to fill, just the figures.
 	$("#drive-usage-bar").hidden = !limit;
@@ -5179,6 +5194,7 @@ function paintDriveUsage() {
 const fcUsage = $("#firecrawl-usage");
 let fcAccount = null;
 let fcAt = 0;
+let fcFailed = false; // the last ask for credits got no answer
 
 function renderUsage() {
 	renderDriveUsage();
@@ -5190,10 +5206,12 @@ async function renderFirecrawlUsage() {
 	paintFirecrawlUsage(await deviceUsage());
 	if (Date.now() - fcAt < 30000 || !navigator.onLine) return;
 	fcAt = Date.now();
+	fcFailed = false;
 	try {
 		fcAccount = await accountUsage();
 	} catch (_) {
 		fcAt = 0;
+		fcFailed = true;
 	}
 	paintFirecrawlUsage(await deviceUsage());
 }
@@ -5207,9 +5225,15 @@ const credits = (n) => `${Math.max(0, Math.round(n)).toLocaleString()} credit${M
 function paintFirecrawlUsage(device) {
 	const note = $("#firecrawl-usage-note");
 	const a = fcAccount;
-	fcUsage.hidden = !a;
+	const waiting = !a && navigator.onLine && !fcFailed;
+	fcUsage.hidden = !a && !waiting;
+	usageLoading(fcUsage, waiting && "Tallying…");
 	if (!a) {
-		note.textContent = navigator.onLine ? "Checking Firecrawl…" : "Firecrawl credits show here when you're online.";
+		note.textContent = waiting
+			? ""
+			: navigator.onLine
+			? "Firecrawl didn't answer just now. Open this page again to try once more."
+			: "Firecrawl credits show here when you're online.";
 		return;
 	}
 	// Bonus credits can leave more than the plan's own; the bar is out of whichever is bigger.
