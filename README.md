@@ -48,19 +48,53 @@ npm run preview    # serve dist/ on port 8080 to test the built app
 ```
 index.html            all screens, overlays and sheets (one page)
 vite.config.js        dev server on 8080, PWA plugin (manifest + service worker)
-src/main.js           thread, editor, long-press menu, router, pages, import/export, sync
-src/style.css         tokens from Figma + every component
-src/db.js             IndexedDB (notes + settings)
-src/dates.js          "Thursday, September 17th", 12-hour times, time-of-day labels
-src/sheet.js          bottom sheets (modals) and the toast
-src/timepicker.js     scrolling 24-hour time picker
-src/drive.js          Google sign-in (browser token flow) + Drive appDataFolder backup
-src/reminders.js      daily reminders (local only)
-src/questions.js      the 365 reflective questions (from prerequisites/questions.txt)
-src/config.js         public Client ID, scopes, backup file name
-src/sw.js             offline precache (Workbox) + background reminder check + notification click
+api/                  Vercel functions: Google sign-in, link cards, shares
 public/assets/        logo.svg, star.svg, app icons (served as-is at /assets/...)
+src/
+  main.js             entry point: runs every init in order, then boots
+  sw.js               offline precache (Workbox) + background reminder check + notification click
+  config/             public Client ID, scopes, backup file name; the 365 questions
+  models/             the notes and settings, and the rules about them (no DOM)
+  views/              what's on screen: elements, and the functions that draw them
+  controllers/        what a tap, a key or a sync does
+  services/           the outside world: Google Drive, link cards, the dictionary
+  utils/              small helpers: markdown, colors, dates, formats, files
+  styles/             one stylesheet per part; index.css imports them in order
 ```
+
+The app is split the model–view–controller way, one job per file:
+
+- **Models** hold the data and the rules: `state.js` (notes and settings),
+  `db.js` (IndexedDB), what kind of card a note is (`note.js`), checking
+  notes from a backup (`note-schema.js`), merging (`merge.js`). The card
+  open in the reader and the note being written keep their state in
+  `reader-session.js` and `composer-session.js`.
+- **Views** build and paint the page: the cards (`views/cards/`), the
+  thread (`views/thread/`), the reader (`views/reader/`), the editor
+  (`views/editor/`, ProseMirror), the settings pages (`views/settings/`) and
+  shared pieces like sheets and pickers (`views/components/`).
+- **Controllers** handle what happens: each wires its events in an
+  `init…()` function, and `main.js` calls them in a fixed order (listeners
+  on the same element run in the order they were added).
+- **Services** talk to other systems: Google sign-in and Drive
+  (`services/google/`), link cards (`services/link-cards/`, one file per
+  source), the dictionary and biometrics.
+
+Imports only go one way. A file may import from its own layer and the
+layers to its right, never to its left:
+
+```
+controllers  ->  views  ->  services  ->  models  ->  utils, config
+```
+
+So views never import controllers, and models never import views,
+services or controllers. A view that needs a tap handled marks the element
+(a `data-` attribute) and its controller listens for it.
+
+Adding a feature usually means: the data and its rules in `models/`, the
+markup in `views/`, the events in a new `controllers/…js` with an
+`init…()` that `main.js` calls, and its styles in a new file under
+`styles/` imported from `styles/index.css`.
 
 The web manifest is generated from `vite.config.js` at build time; the app
 icons and name live there.
@@ -121,18 +155,18 @@ Transitions follow mymind's curves: `cubic-bezier(0.16, 1, 0.3, 1)` over
 Settings slides in from the left (the menu button's side); Profile opened from
 the avatar slides in from the right. The top bar and editor tuck away when you
 scroll into older entries and come back when you scroll toward the newest.
-All of it is in the `:root` motion tokens in `src/style.css`.
+All of it is in the `:root` motion tokens in `src/styles/base/tokens.css`.
 
 ## Editing content
 
-- Questions: edit `src/questions.js` (one string per line).
+- Questions: edit `src/config/questions.js` (one string per line).
 - App icon: replace the PNGs in `public/assets/app-icons/` (192, 512, 512
   maskable, 180 for iPhone). The current ones are placeholders: the star on
   cream.
-- Colours and type: the `:root` block at the top of `src/style.css`.
+- Colours and type: the `:root` block in `src/styles/base/tokens.css`.
 
 ## Keep the secret out of the repo
 
 The Google JSON you downloaded contains a **client secret**. This app never
-uses it (the browser flow only needs the public Client ID in `src/config.js`).
+uses it (the browser flow only needs the public Client ID in `src/config/constants.js`).
 `.gitignore` already excludes `client_secret*.json` — keep it that way.
