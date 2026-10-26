@@ -1,0 +1,149 @@
+// The app's side of /api/summarize: Gemini writes each new link card's
+// summary and tags in English (and a book's or film's plot). Then the card
+// keeps only what's worth keeping: a product, book, film, picture or
+// carousel drops its long description, since the summary says it better.
+// When Gemini can't be asked, the card keeps its description as it was.
+//   - Only links saved after this device first ran it (summariesSince).
+//   - One at a time, at most DAILY a day on this device.
+//   - When the server says it's busy or over the free limit, it rests
+//     (pausedUntil) and cards keep their descriptions in the meantime.
+// Cards summarized are counted per day and month for the Usage page.
+import { db } from "../../models/db.js";
+
+export const DAILY = 100;
+
+// Cards whose description gives way to the summary.
+const TRIMMED = ["product", "book", "movies", "image", "carousel"];
+// ...and of those, the ones whose `description` is long text, not a short line of details.
+const LONG_DESCRIPTION = ["product", "image", "carousel"];
+const MAX_TEXT = 12000;
+const PICTURE_SIDE = 768;
+
+let since = null;
+
+/** When this device started summarizing cards (set the first time it's asked). */
+export async function summariesSince() {
+	if (since) return since;
+	since = await db.getSetting("summariesSince");
+	if (!since) {
+		since = new Date().toISOString();
+		await db.setSetting("summariesSince", since);
+	}
+	return since;
+}
+
+/** Whether a note's card may be summarized: a link saved since then. */
+export async function maySummarize(note) {
+	return !!note && (note.createdAt || "") >= (await summariesSince());
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+const month = () => new Date().toISOString().slice(0, 7);
+
+/** This device's summaries: { day, calls, month, cards, pausedUntil }. */
+export async function summaryUsage() {
+	const u = (await db.getSetting("summaryUsage")) || {};
+	return {
+		day: today(),
+		calls: u.day === today() ? u.calls || 0 : 0,
+		month: month(),
+		cards: u.month === month() ? u.cards || 0 : 0,
+		pausedUntil: u.pausedUntil || 0,
+	};
+}
+
+async function saveUsage(u) {
+	await db.setSetting("summaryUsage", u);
+	window.dispatchEvent(new Event("sy-summary-usage"));
+}
+
+/** A card's text for Gemini: its description and body, pictures and links left out. */
+function cardText(a) {
+	const body = (a.body || "")
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+		.replace(/[ \t]+/g, " ")
+		.trim();
+	const slides = Array.isArray(a.slides) ? a.slides.map((s) => s.caption).filter(Boolean) : [];
+	return [a.description, body, ...slides].filter(Boolean).join("\n\n").slice(0, MAX_TEXT);
+}
+
+/** The details a card's own fields give (a product's brand and price, a book's authors). */
+function cardDetails(a) {
+	const out = [];
+	const p = a.product;
+	if (p) out.push(p.brand && `Brand: ${p.brand}`, Number.isFinite(p.price) && `Price: ${p.price} ${p.currency || ""}`.trim());
+	const b = a.book;
+	if (b) out.push(Array.isArray(b.authors) && b.authors.length && `Authors: ${b.authors.join(", ")}`, b.published && `Published: ${b.published}`);
+	const m = a.movie;
+	if (m) {
+		out.push(m.year && `Year: ${m.year}`, Array.isArray(m.directors) && m.directors.length && `Directed by: ${m.directors.join(", ")}`);
+		out.push(Array.isArray(m.cast) && m.cast.length && `Cast: ${m.cast.slice(0, 6).join(", ")}`, Array.isArray(m.genres) && m.genres.length && `Genres: ${m.genres.join(", ")}`);
+	}
+	if (a.source) out.push(`From: ${a.source}`);
+	return out.filter(Boolean).join("\n");
+}
+
+/** A picture made small enough to send, as a JPEG data: address, or "". */
+async function smallPicture(blob) {
+	try {
+		const bmp = await createImageBitmap(blob);
+		const scale = Math.min(1, PICTURE_SIDE / Math.max(bmp.width, bmp.height));
+		const canvas = document.createElement("canvas");
+		canvas.width = Math.max(1, Math.round(bmp.width * scale));
+		canvas.height = Math.max(1, Math.round(bmp.height * scale));
+		canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+		bmp.close && bmp.close();
+		return canvas.toDataURL("image/jpeg", 0.8);
+	} catch (_) {
+		return "";
+	}
+}
+
+/** The pictures a picture or carousel card shows, for Gemini to look at. */
+async function cardPictures(a) {
+	if (a.type !== "image" && a.type !== "carousel") return [];
+	const files = (Array.isArray(a.files) ? a.files : []).slice(0, 3);
+	return (await Promise.all(files.map((f) => smallPicture(f.file)))).filter(Boolean);
+}
+
+let chain = Promise.resolve();
+
+/**
+ * The card with Gemini's summary, plot and tags, and its long description
+ * dropped; or the card as it was when Gemini can't be asked.
+ */
+export function summarizeCard(a) {
+	const run = chain.then(() => summarize(a));
+	chain = run.catch(() => {});
+	return run.catch(() => a);
+}
+
+async function summarize(a) {
+	const u = await summaryUsage();
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return a;
+	const type = a.type || a.kind;
+	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a) };
+	if (!input.text && !input.pictures.length && !input.details) return a;
+	let res;
+	try {
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+	} catch (_) {
+		return a;
+	}
+	const data = await res.json().catch(() => ({}));
+	if (res.status === 429 || res.status === 503) {
+		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
+		return a;
+	}
+	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
+	if (!res.ok || typeof data.summary !== "string" || !data.summary) return a;
+	const out = { ...a, summary: data.summary, tags: Array.isArray(data.tags) && data.tags.length ? data.tags : a.tags };
+	if (data.plot) out.plot = data.plot;
+	// A book or film keeps its own plot text unless Gemini wrote one.
+	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
+		out.body = null;
+		if (LONG_DESCRIPTION.includes(type)) out.description = "";
+	}
+	return out;
+}

@@ -119,6 +119,12 @@
 				the link's address and is asked not to keep a copy of the page. Links saved before then are never sent to it.
 			</p>
 			<p>
+				New link cards get their summary and tags from Google's
+				<a href="https://ai.google.dev/gemini-api" rel="noopener">Gemini</a>, through the app's own server. Gemini gets
+				only what the card already fetched from the public page (its title, text and, for pictures, a small copy of
+				them), never anything you wrote. On Gemini's free tier, Google may use what it's sent to improve its products.
+			</p>
+			<p>
 				Medium turns servers away, so a Medium story is read through Freedium (freedium-mirror.cfd), a separate service
 				that mirrors Medium; if it can't be reached, through Medium's own feed or the Internet Archive's saved copy. The
 				card still links to Medium. Instagram doesn't let apps read posts, so its links stay links.

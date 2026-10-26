@@ -1,5 +1,6 @@
-// Settings > Usage: Drive storage and Firecrawl credits.
+// Settings > Usage: Drive storage, Firecrawl credits and Gemini summaries.
 import * as att from "../../models/attachments.js";
+import { DAILY } from "../../services/link-cards/summarize.js";
 import { clockTime, credits } from "../../utils/format.js";
 import { $ } from "../dom.js";
 
@@ -85,4 +86,30 @@ export function paintFirecrawlUsage(device, account, failed) {
 	else lines.push(`Firecrawl reads pages for new link cards and writes their summaries. Each card uses about 5 credits${renews ? `; credits renew on ${renews}` : ""}.`);
 	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
 	note.textContent = lines.join(" ");
+}
+
+// ---- Gemini summaries ---------------------------------------------------------------
+//
+// New link cards get their summary and tags from Gemini's free tier
+// (api/summarize.js). Google doesn't say how much of it is left, so this
+// counts what this device asked for: today, out of its daily limit, and
+// this month.
+
+const sumUsage = $("#summary-usage");
+
+export function paintSummaryUsage(u) {
+	const pct = Math.min(100, (u.calls / DAILY) * 100);
+	$("#summary-usage-today").style.width = `${Math.max(u.calls ? 0.6 : 0, pct)}%`;
+	$("#summary-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct)));
+	$("#summary-usage-bar").setAttribute("aria-valuetext", `${u.calls} of ${DAILY} today`);
+	$("#summary-usage-total").textContent = `${Math.max(0, DAILY - u.calls)} left today`;
+	$("#summary-usage-today-text").textContent = `Today ${u.calls} of ${DAILY}`;
+	$("#summary-usage-month-text").textContent = `This month ${u.cards} card${u.cards === 1 ? "" : "s"}`;
+	const resting = u.pausedUntil > Date.now();
+	sumUsage.classList.toggle("usage--full", resting || u.calls >= DAILY);
+	$("#summary-usage-note").textContent = resting
+		? `Gemini's free limit was reached, so it's resting until ${clockTime(new Date(u.pausedUntil).toISOString())}. New cards keep their full descriptions meanwhile.`
+		: u.calls >= DAILY
+		? "This device used today's summaries. New cards keep their full descriptions until tomorrow."
+		: "Gemini writes an English summary and tags for each new link card, and a plot for books and films. When it can't, the card keeps its full description.";
 }

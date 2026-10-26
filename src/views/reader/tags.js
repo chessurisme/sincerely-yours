@@ -1,7 +1,7 @@
 // Summary and tags.
 //
-// Under a card, before its metadata: the one-paragraph summary Firecrawl
-// wrote (when it read the page), then the note's tags. A link card's type is
+// Under a card, before its metadata: the one-paragraph summary Gemini (or
+// Firecrawl) wrote, a book's or film's plot, then the note's tags. A link card's type is
 // its first tag and can't be removed. Tapping a tag searches for it.
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { cardType } from "../../models/note.js";
@@ -12,6 +12,9 @@ export function fillSummary(n) {
 	const text = (n.article && n.article.summary) || "";
 	readerSummary.hidden = !text;
 	$("#reader-summary-text").textContent = text;
+	const plot = (n.article && n.article.plot) || "";
+	$("#reader-plot").hidden = !plot;
+	$("#reader-plot-text").textContent = plot;
 }
 
 export function fillTags(n) {

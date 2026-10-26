@@ -1,11 +1,13 @@
-// Settings > Usage: asks Drive and Firecrawl how much is used, at most once a minute.
+// Settings > Usage: asks Drive and Firecrawl how much is used, at most once a
+// minute, and shows this device's Gemini summaries.
 import { state } from "../../models/state.js";
 import { isNeedsSignIn } from "../../services/drive-sync.js";
 import { isSignedIn } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { accountUsage, deviceUsage } from "../../services/link-cards/firecrawl.js";
+import { summaryUsage } from "../../services/link-cards/summarize.js";
 import { $ } from "../../views/dom.js";
-import { driveUsage, paintDriveUsage, paintFirecrawlUsage, usageLoading } from "../../views/settings/usage.js";
+import { driveUsage, paintDriveUsage, paintFirecrawlUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
 import { parseHash } from "../router.js";
 import { showSignInNeeded } from "../sync.js";
 
@@ -42,6 +44,12 @@ let fcFailed = false; // the last ask for credits got no answer
 export function renderUsage() {
 	renderDriveUsage();
 	renderFirecrawlUsage();
+	renderSummaryUsage();
+}
+
+async function renderSummaryUsage() {
+	if (parseHash().path !== "usage") return;
+	paintSummaryUsage(await summaryUsage());
 }
 
 async function renderFirecrawlUsage() {
@@ -64,4 +72,5 @@ export function initSettingsUsage() {
 		fcAt = 0; // credits just changed: ask again
 		renderFirecrawlUsage();
 	});
+	window.addEventListener("sy-summary-usage", renderSummaryUsage);
 }

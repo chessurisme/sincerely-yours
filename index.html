@@ -828,6 +828,28 @@
 					</p>
 				</div>
 				<p class="page__note" id="firecrawl-usage-note"></p>
+				<div class="usage" id="summary-usage">
+					<div class="usage__head">
+						<svg class="icon icon--16"><use href="#i-sparkles" /></svg>
+						<span class="usage__label">Gemini summaries</span>
+						<span class="usage__total" id="summary-usage-total"></span>
+					</div>
+					<div
+						class="usage__bar"
+						id="summary-usage-bar"
+						role="progressbar"
+						aria-label="Gemini summaries used today"
+						aria-valuemin="0"
+						aria-valuemax="100"
+					>
+						<span class="usage__fill usage__fill--app" id="summary-usage-today"></span>
+					</div>
+					<p class="usage__legend">
+						<span class="usage__item"><span class="usage__key usage__key--app"></span><span id="summary-usage-today-text"></span></span>
+						<span class="usage__item"><span class="usage__key usage__key--other"></span><span id="summary-usage-month-text"></span></span>
+					</p>
+				</div>
+				<p class="page__note" id="summary-usage-note"></p>
 				<h2 class="rows-group__title">Backup</h2>
 				<div class="usage usage--first" id="drive-usage" hidden>
 					<div class="usage__head">
@@ -1107,6 +1129,12 @@
 							<svg class="icon icon--12" aria-hidden="true"><use href="#i-sparkles" /></svg>Summary
 						</h2>
 						<p class="reader__summary-text" id="reader-summary-text"></p>
+					</section>
+					<section class="reader__panel reader__summary" id="reader-plot" aria-labelledby="reader-plot-label" hidden>
+						<h2 class="reader__meta-label" id="reader-plot-label">
+							<svg class="icon icon--12" aria-hidden="true"><use href="#i-book-open" /></svg>Plot
+						</h2>
+						<p class="reader__summary-text" id="reader-plot-text"></p>
 					</section>
 					<section class="reader__panel reader__tags" aria-labelledby="reader-tags-label">
 						<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
