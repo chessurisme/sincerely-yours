@@ -11,8 +11,8 @@
 import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
-import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, isInTable } from "prosemirror-tables";
-import { schema } from "../../models/markdown-schema.js";
+import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, isInTable, toggleHeader } from "prosemirror-tables";
+import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
@@ -90,9 +90,10 @@ function place(node, x, top, bottom, { below = false, start = false } = {}) {
 	node.style.top = `${Math.round(y)}px`;
 }
 
+// A new table is plain: no header row or column until the table bar adds one.
 function createTable(rows = 3, cols = 3) {
-	const row = (cellType) => nodes.table_row.create(null, Array.from({ length: cols }, () => cellType.createAndFill()));
-	return nodes.table.create(null, [row(nodes.table_header), ...Array.from({ length: rows - 1 }, () => row(nodes.table_cell))]);
+	const row = () => nodes.table_row.create(null, Array.from({ length: cols }, () => nodes.table_cell.createAndFill()));
+	return nodes.table.create(null, Array.from({ length: rows }, row));
 }
 
 // Replaces the current (empty) line with `blocks` and puts the cursor at
@@ -273,6 +274,36 @@ class Menus {
 			button("<span>− Col</span>", "Delete column", tableCmd(deleteColumn)),
 			button(trashIcon, "Delete table", tableCmd(deleteTable)),
 		);
+		// Headers: a header row and a header column, each of which can be
+		// pinned (kept in view while the table scrolls). All off to start.
+		this.tableOptsBtn = button("<span>Headers</span>", "Header row and column", () => {
+			this.tableOptsOpen = !this.tableOptsOpen;
+			this.update();
+		});
+		this.tableBar.append(this.tableOptsBtn);
+		this.tableOpts = el("div", "pm-table-opts");
+		const toggle = (label, run) => {
+			const b = button(`<span>${label}</span>`, label, () => {
+				run();
+				this.view.focus();
+			});
+			b.classList.add("pm-table-opts__toggle");
+			b.setAttribute("aria-pressed", "false");
+			this.tableOpts.append(b);
+			return b;
+		};
+		const setPin = (key) => {
+			const at = this.tablePos;
+			const table = at != null && this.view.state.doc.nodeAt(at);
+			if (table && table.type === nodes.table) this.view.dispatch(this.view.state.tr.setNodeMarkup(at, null, { ...table.attrs, [key]: !table.attrs[key] }));
+		};
+		this.headerRowBtn = toggle("Header row", () => toggleHeader("row")(this.view.state, this.view.dispatch));
+		this.pinRowBtn = toggle("Pin row", () => setPin("pinRow"));
+		this.headerColBtn = toggle("Header column", () => toggleHeader("column")(this.view.state, this.view.dispatch));
+		this.pinColBtn = toggle("Pin column", () => setPin("pinCol"));
+		this.tableBar.append(this.tableOpts);
+		this.tableOptsOpen = false;
+		this.tablePos = null;
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, this.slash, this.tableBar, this.imageBar, this.captionForm];
 		for (const node of this.all) {
@@ -382,14 +413,33 @@ class Menus {
 			const $cell = selection.$from;
 			let tablePos = null;
 			for (let d = $cell.depth; d > 0; d--) if ($cell.node(d).type === nodes.table) tablePos = $cell.before(d);
+			this.tablePos = tablePos;
+			const table = tablePos != null && state.doc.nodeAt(tablePos);
+			if (table) {
+				const { headerRow, headerCol } = tableHeaders(table);
+				const press = (b, on, enabled = true) => {
+					b.setAttribute("aria-pressed", String(on));
+					b.classList.toggle("is-active", on);
+					b.disabled = !enabled;
+				};
+				press(this.headerRowBtn, headerRow);
+				press(this.headerColBtn, headerCol);
+				press(this.pinRowBtn, headerRow && table.attrs.pinRow, headerRow);
+				press(this.pinColBtn, headerCol && table.attrs.pinCol, headerCol);
+			}
+			this.tableBar.classList.toggle("is-open", this.tableOptsOpen);
+			this.tableOptsBtn.classList.toggle("is-active", this.tableOptsOpen);
+			this.tableOptsBtn.setAttribute("aria-expanded", String(this.tableOptsOpen));
 			const dom = tablePos != null && view.nodeDOM(tablePos);
 			if (dom) {
 				const rect = dom.getBoundingClientRect();
-				place(this.tableBar, rect.left + Math.min(rect.width, view.dom.clientWidth) / 2, rect.top, rect.bottom);
+				// With its Headers panel open the bar is taller: under the table, clear of the top bar.
+				place(this.tableBar, rect.left + Math.min(rect.width, view.dom.clientWidth) / 2, rect.top, rect.bottom, { below: this.tableOptsOpen });
 			}
 			return;
 		}
 		this.tableBar.hidden = true;
+		this.tableOptsOpen = false;
 	}
 
 	renderSlash(query) {

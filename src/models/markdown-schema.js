@@ -8,7 +8,10 @@
 //   `==text==`   highlight      `++text++`   underline     `~~text~~` strike
 //   `- [ ] item` task item      `<br />`     an empty line (blank paragraph)
 //   `![alt](data:... "caption")` images, kept as base64 data URLs
-//   `| a | b |` GFM tables (first row is the header)    ``` fenced code
+//   `| a | b |` GFM tables    ``` fenced code
+//                An all-empty header row means the table has none; a
+//                `{: .header-col .pin-row .pin-col}` line under a table
+//                makes its first column a header and pins the headers
 //   `> [!pencil]` a callout: a quote whose first line names its icon, a
 //                Lucide icon name (kebab-case) or an emoji
 import MarkdownIt from "markdown-it";
@@ -81,6 +84,26 @@ const tables = tableNodes({
 		},
 	},
 });
+
+// Whether a table's header row and header column stay in view while it
+// scrolls (styles: .table--pin-row / .table--pin-col).
+tables.table = {
+	...tables.table,
+	attrs: { pinRow: { default: false }, pinCol: { default: false } },
+	parseDOM: [
+		{
+			tag: "table",
+			getAttrs: (dom) => ({ pinRow: dom.classList.contains("table--pin-row"), pinCol: dom.classList.contains("table--pin-col") }),
+		},
+	],
+	toDOM: (node) => {
+		const cls = [node.attrs.pinRow && "table--pin-row", node.attrs.pinCol && "table--pin-col"].filter(Boolean).join(" ");
+		return ["table", cls ? { class: cls } : {}, ["tbody", 0]];
+	},
+};
+
+/** `{: .header-col .pin-row}` under a table: its options. */
+export const TABLE_OPTIONS_RE = /^\{:\s*((?:\.[a-z-]+\s*)+)\}$/;
 
 // Lists made in the editor start tight (no blank line between items when
 // saved); a loose list read from markdown keeps its own `tight: false`.
@@ -163,6 +186,50 @@ function calloutRule(state) {
 	}
 }
 
+// A table's options: an all-empty header row is no header row; the
+// `{: …}` line under it marks a header column and pinned headers.
+function tableOptionsRule(state) {
+	const tokens = state.tokens;
+	for (let i = 0; i < tokens.length; i++) {
+		if (tokens[i].type !== "table_open") continue;
+		let close = i + 1;
+		while (close < tokens.length && tokens[close].type !== "table_close") close++;
+		if (close >= tokens.length) break;
+		const theadOpen = tokens.findIndex((t, k) => k > i && k < close && t.type === "thead_open");
+		const theadClose = tokens.findIndex((t, k) => k > i && k < close && t.type === "thead_close");
+		if (theadOpen > 0 && theadClose > theadOpen) {
+			const cells = tokens.slice(theadOpen, theadClose).filter((t) => t.type === "inline");
+			if (cells.length && cells.every((t) => !t.content.trim())) {
+				tokens.splice(theadOpen, theadClose - theadOpen + 1);
+				close -= theadClose - theadOpen + 1;
+			}
+		}
+		const opts = tokens[close + 2]?.type === "inline" && tokens[close + 1].type === "paragraph_open" ? TABLE_OPTIONS_RE.exec(tokens[close + 2].content.trim()) : null;
+		if (!opts) continue;
+		const names = opts[1].split(/\s+/).filter(Boolean);
+		const has = (n) => names.includes(`.${n}`);
+		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col") };
+		tokens.splice(close + 1, 3);
+		if (!has("header-col")) continue;
+		// The first cell of every row in the body becomes a header cell.
+		let inBody = false;
+		let first = false;
+		for (let k = i; k < close; k++) {
+			const t = tokens[k];
+			if (t.type === "tbody_open") inBody = true;
+			else if (t.type === "tr_open") first = inBody;
+			else if (t.type === "td_open" && first) {
+				t.type = "th_open";
+				t.tag = "th";
+			} else if (t.type === "td_close" && first) {
+				t.type = "th_close";
+				t.tag = "th";
+				first = false;
+			}
+		}
+	}
+}
+
 // markdown-it puts a table cell's inline content straight inside th/td;
 // wrap it in a paragraph so it fits the schema's `paragraph+` cells.
 function tableCellParagraphRule(state) {
@@ -182,6 +249,7 @@ const tokenizer = MarkdownIt("default", { html: false, breaks: true, linkify: fa
 tokenizer.block.ruler.before("paragraph", "empty_line", emptyLineRule, { alt: ["paragraph"] });
 tokenizer.core.ruler.before("inline", "callout", calloutRule);
 tokenizer.core.ruler.after("inline", "task_list", taskListRule);
+tokenizer.core.ruler.after("task_list", "table_options", tableOptionsRule);
 tokenizer.core.ruler.push("table_cell_paragraph", tableCellParagraphRule);
 
 const parser = new MarkdownParser(schema, tokenizer, {
@@ -194,7 +262,7 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	// A single newline inside a paragraph is a line break, the same as cards
 	// show it (marked runs with `breaks: true`).
 	softbreak: { node: "hard_break" },
-	table: { block: "table" },
+	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol }) },
 	thead: { ignore: true },
 	tbody: { ignore: true },
 	tr: { block: "table_row" },
@@ -268,8 +336,17 @@ const serializer = new MarkdownSerializer(
 			node.firstChild.forEach((cell) => aligns.push(ALIGN_RULE[cell.attrs.align] || "---"));
 			while (aligns.length < width) aligns.push("---");
 			const line = (cells) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
-			for (const text of [line(rows[0]), line(aligns), ...rows.slice(1).map(line)]) {
+			const { headerRow, headerCol } = tableHeaders(node);
+			// GFM always has a header row: a table without one gets an empty one.
+			const lines = headerRow ? [line(rows[0]), line(aligns), ...rows.slice(1).map(line)] : [line([]), line(aligns), ...rows.map(line)];
+			for (const text of lines) {
 				state.write(text);
+				state.ensureNewLine();
+			}
+			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col"].filter(Boolean);
+			if (opts.length) {
+				state.write("\n");
+				state.write(`{: ${opts.join(" ")}}`);
 				state.ensureNewLine();
 			}
 			state.closeBlock(node);
@@ -284,6 +361,18 @@ const serializer = new MarkdownSerializer(
 	// Typed `==` / `++` must stay text, not turn into a mark on the next load.
 	{ escapeExtraCharacters: /==|\+\+/g },
 );
+
+/** Whether a table's first row, and its first column (below a header row), are header cells. */
+export function tableHeaders(table) {
+	const header = schema.nodes.table_header;
+	const headerRow = table.childCount > 0 && table.firstChild.childCount > 0 && Array.from({ length: table.firstChild.childCount }, (_, i) => table.firstChild.child(i)).every((c) => c.type === header);
+	let headerCol = table.childCount > (headerRow ? 1 : 0);
+	table.forEach((row, _o, r) => {
+		if (headerRow && r === 0) return;
+		if (!row.firstChild || row.firstChild.type !== header) headerCol = false;
+	});
+	return { headerRow, headerCol };
+}
 
 export function serializeMarkdown(doc) {
 	return serializer.serialize(doc);

@@ -200,6 +200,32 @@ function tidyBlocks(html) {
 		(alone ? p : img).replaceWith(figure);
 		figure.append(img, text);
 	});
+	// A table's options (models/markdown-schema.js): an all-empty header row
+	// is no header; `{: .header-col .pin-row .pin-col}` under it marks a
+	// header column and which headers stay in view as it scrolls.
+	root.querySelectorAll("table").forEach((table) => {
+		const head = table.querySelector("thead");
+		if (head && !head.textContent.trim() && !head.querySelector("img")) head.remove();
+		const next = table.nextElementSibling;
+		const m = next && next.tagName === "P" ? /^\{:\s*((?:\.[a-z-]+\s*)+)\}$/.exec(next.textContent.trim()) : null;
+		if (!m) return;
+		next.remove();
+		const names = m[1].split(/\s+/).filter(Boolean);
+		if (names.includes(".header-col")) {
+			table.classList.add("table--header-col");
+			table.querySelectorAll("tbody tr").forEach((tr) => {
+				const td = tr.firstElementChild;
+				if (!td || td.tagName !== "TD") return;
+				const th = document.createElement("th");
+				th.scope = "row";
+				for (const attr of td.attributes) th.setAttribute(attr.name, attr.value);
+				th.append(...td.childNodes);
+				td.replaceWith(th);
+			});
+		}
+		if (names.includes(".pin-row") && table.querySelector("thead")) table.classList.add("table--pin-row");
+		if (names.includes(".pin-col") && names.includes(".header-col")) table.classList.add("table--pin-col");
+	});
 	root.querySelectorAll("table").forEach((table) => {
 		const wrap = document.createElement("div");
 		wrap.className = "table-wrap";
