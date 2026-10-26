@@ -40,6 +40,7 @@
 @import "./base/motion.css";
 @import "./reader/reader.css";
 @import "./reader/palette.css";
+@import "./reader/picture-colors.css";
 @import "./reader/notes-hidden.css";
 @import "./reader/cover-picker.css";
 @import "./reader/article.css";

@@ -8,8 +8,8 @@ import { session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
 import { fullDate, readingTime } from "../../utils/format.js";
-import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
-import { colorName, inkOn, parsePaletteNote } from "../../utils/palette.js";
+import { markdownToCardHTML, parseImageNote, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
+import { colorName, imageColors, inkOn, parsePaletteNote } from "../../utils/palette.js";
 import { labelCheckbox } from "../cards/card.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { $, $$ } from "../dom.js";
@@ -32,6 +32,8 @@ export function renderReaderContent(title, body, day) {
 	const palette = parsePaletteNote(body);
 	const quote = palette ? null : parseQuoteNote(body);
 	readerBody.classList.toggle("card__body--quote", !!quote);
+	const pictures = !palette && !quote && !!parseImageNote(body);
+	readerBody.classList.toggle("reader__body--pictures", pictures);
 	if (palette) {
 		readerBody.replaceChildren(swatchesEl(palette));
 		buildToc();
@@ -44,9 +46,50 @@ export function renderReaderContent(title, body, day) {
 		labelCheckbox(cb);
 	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));
+	if (pictures) readerBody.querySelectorAll("img").forEach(addPictureColors);
 	resolveWikilinks(readerBody);
 	buildToc();
 	if (session.preview < 0) paintComments();
+}
+
+// A picture card's main colors, as overlapping circles in the picture's
+// corner. Pointing at the picture fans them out; a tap copies one, and a
+// right-click (or long press) offers a palette card, a copy or a share
+// (controllers/reader/picture-colors.js).
+function addPictureColors(img) {
+	const wrap = document.createElement("span");
+	wrap.className = "pic";
+	img.replaceWith(wrap);
+	wrap.append(img);
+	const fill = () => {
+		const colors = imageColors(img, 5);
+		if (colors.length < 2) return;
+		const row = document.createElement("div");
+		row.className = "pic-colors";
+		row.setAttribute("role", "group");
+		row.setAttribute("aria-label", "Colors in this picture");
+		row.dataset.colors = colors.join(",");
+		colors.forEach((c, i) => {
+			const dot = document.createElement("button");
+			dot.type = "button";
+			dot.className = "pic-colors__dot";
+			dot.style.setProperty("--c", c);
+			dot.style.setProperty("--i", String(i));
+			dot.dataset.color = c;
+			dot.title = `Copy ${c}`;
+			dot.setAttribute("aria-label", `Copy ${c}`);
+			colorName(c)
+				.then((name) => {
+					dot.title = `${name} · ${c}`;
+					dot.setAttribute("aria-label", `Copy ${name}, ${c}`);
+				})
+				.catch(() => {});
+			row.append(dot);
+		});
+		wrap.append(row);
+	};
+	if (img.complete && img.naturalWidth) fill();
+	else img.addEventListener("load", fill, { once: true });
 }
 
 /** Big stripes for a palette note; each names itself and offers a copy drop on hover / tap. */

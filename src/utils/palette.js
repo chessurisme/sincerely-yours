@@ -121,3 +121,80 @@ export async function colorName(css) {
 	}
 	return best.name;
 }
+
+// ---- Colors in a picture ----------------------------------------------------
+
+/**
+ * The main colors in a loaded <img>, most of the picture first, as "#RRGGBB":
+ * k-means over a small copy of it, with colors that look alike merged. Empty
+ * when the picture can't be read (another site's picture, not loaded yet).
+ */
+export function imageColors(img, count = 5) {
+	if (!img.naturalWidth) return [];
+	const size = 56;
+	const canvas = document.createElement("canvas");
+	const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+	canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+	canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	let data;
+	try {
+		ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+		data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+	} catch (_) {
+		return [];
+	}
+	const px = [];
+	for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) px.push([data[i], data[i + 1], data[i + 2]]);
+	if (!px.length) return [];
+	const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+	// Start from colors far apart, so small bright accents get a center too.
+	const k = Math.min(10, px.length);
+	const centers = [px[Math.floor(px.length / 2)].slice()];
+	while (centers.length < k) {
+		let far = px[0];
+		let farD = -1;
+		for (const p of px) {
+			const d = Math.min(...centers.map((c) => dist(p, c)));
+			if (d > farD) {
+				farD = d;
+				far = p;
+			}
+		}
+		centers.push(far.slice());
+	}
+	let sizes = [];
+	for (let round = 0; round < 8; round++) {
+		const sums = centers.map(() => [0, 0, 0, 0]);
+		for (const p of px) {
+			let best = 0;
+			let bestD = Infinity;
+			centers.forEach((c, i) => {
+				const d = dist(p, c);
+				if (d < bestD) {
+					bestD = d;
+					best = i;
+				}
+			});
+			const s = sums[best];
+			s[0] += p[0];
+			s[1] += p[1];
+			s[2] += p[2];
+			s[3]++;
+		}
+		sums.forEach((s, i) => s[3] && (centers[i] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]));
+		sizes = sums.map((s) => s[3]);
+	}
+	const clusters = centers
+		.map((c, i) => ({ rgb: c.map(Math.round), size: sizes[i] }))
+		.filter((c) => c.size)
+		.sort((a, b) => b.size - a.size);
+	const kept = [];
+	for (const c of clusters) {
+		const l = lab(c.rgb);
+		if (kept.some((k2) => Math.hypot(...k2.lab.map((v, i) => v - l[i])) < 14)) continue;
+		kept.push({ ...c, lab: l });
+		if (kept.length === count) break;
+	}
+	return kept.map((c) => `#${hexOf(c.rgb)}`);
+}

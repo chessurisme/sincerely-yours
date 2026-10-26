@@ -1,0 +1,105 @@
+/* A picture card in the reader: the picture in the middle, its main colors
+   as overlapping circles in its bottom-right corner. Pointing at the picture
+   (or focusing a circle) fans them out; each circle grows a little under the
+   pointer. */
+.reader__body--pictures p:has(> .pic),
+.reader__body--pictures figure:has(> .pic) {
+	text-align: center;
+}
+.reader__body--pictures figure {
+	margin-inline: auto;
+}
+.reader__body--pictures .pic {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: top;
+}
+.reader__body--pictures .pic > img {
+	display: block;
+	margin-inline: auto;
+}
+.pic-colors {
+	position: absolute;
+	right: 12px;
+	bottom: 12px;
+	display: flex;
+	flex-direction: row-reverse;
+	padding: 4px;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.0);
+	transition: background-color 0.3s var(--ease-soft);
+}
+.pic-colors__dot {
+	--size: 22px;
+	width: var(--size);
+	height: var(--size);
+	margin-left: calc(var(--size) * -0.55);
+	padding: 0;
+	border: 2px solid rgba(255, 255, 255, 0.92);
+	border-radius: 50%;
+	background: var(--c);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+	cursor: copy;
+	opacity: 0;
+	transform: scale(0.6);
+	transition:
+		margin 0.45s var(--ease-expo),
+		opacity 0.3s var(--ease-soft),
+		transform 0.35s var(--ease-pop);
+	transition-delay: calc(var(--i) * 30ms);
+}
+.pic-colors__dot:last-child {
+	margin-left: 0;
+}
+/* On a phone there's no pointing: the circles stay in view, stacked. */
+@media (hover: none) {
+	.pic-colors__dot {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+.pic:hover .pic-colors__dot,
+.pic-colors:focus-within .pic-colors__dot {
+	--size: 28px;
+	margin-left: 6px;
+	opacity: 1;
+	transform: scale(1);
+}
+.pic:hover .pic-colors__dot:last-child,
+.pic-colors:focus-within .pic-colors__dot:last-child {
+	margin-left: 0;
+}
+.pic:hover .pic-colors,
+.pic-colors:focus-within {
+	background: rgba(10, 19, 18, 0.28);
+	backdrop-filter: blur(6px);
+}
+.pic-colors__dot:hover,
+.pic-colors__dot:focus-visible {
+	transform: scale(1.18);
+	outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.pic-colors__dot {
+		transition: opacity 0.2s linear;
+	}
+}
+
+/* The sheet a right-click on the circles opens: the colors as chips. */
+.pic-colors-sheet {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: var(--sp-sm) 0 var(--sp-md);
+}
+.pic-colors-sheet__chip {
+	flex: 1 1 64px;
+	padding: 18px 6px 6px;
+	border-radius: 10px;
+	background: var(--c);
+	color: var(--ink-on);
+	font: 500 var(--fs-label) / 1 var(--f-mono);
+	text-align: center;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
