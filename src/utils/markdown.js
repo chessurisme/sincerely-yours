@@ -133,7 +133,7 @@ function typedLines(p) {
 }
 
 function tidyBlocks(html) {
-	if (!/<li|<p|<table/i.test(html)) return html;
+	if (!/<li|<p|<table|<blockquote/i.test(html)) return html;
 	const tpl = document.createElement("template");
 	tpl.innerHTML = html;
 	const root = tpl.content;
@@ -164,6 +164,29 @@ function tidyBlocks(html) {
 			}
 			span.append(node);
 		}
+	});
+	// A quote whose first line is `[!icon]` is a callout (models/markdown-schema.js).
+	root.querySelectorAll("blockquote").forEach((quote) => {
+		const p = quote.firstElementChild;
+		const first = p?.tagName === "P" ? p.firstChild : null;
+		const m = first?.nodeType === 3 ? /^\[!([^\]\s]{1,40})\][ \t]*/.exec(first.textContent) : null;
+		if (!m) return;
+		first.textContent = first.textContent.slice(m[0].length);
+		if (!first.textContent && first.nextSibling?.nodeName === "BR") first.nextSibling.remove();
+		if (!p.textContent.trim() && !p.querySelector("img")) p.remove();
+		const box = document.createElement("div");
+		box.className = "callout";
+		const icon = document.createElement("span");
+		icon.className = "callout__icon";
+		icon.setAttribute("aria-hidden", "true");
+		// A Lucide name is drawn by views/icons/lucide-set.js; anything else is an emoji.
+		if (/^[a-z0-9-]+$/.test(m[1])) icon.dataset.lucide = m[1];
+		else icon.textContent = m[1];
+		const body = document.createElement("div");
+		body.className = "callout__body";
+		body.append(...quote.childNodes);
+		box.append(icon, body);
+		quote.replaceWith(box);
 	});
 	// A captioned picture (`![](src "caption")`, the editor's Caption button).
 	root.querySelectorAll("img[title]").forEach((img) => {

@@ -50,9 +50,11 @@ import { initSettingsUsage } from "./controllers/settings/usage.js";
 import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
+import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 
 initApp();
+initLucideIcons();
 initAccount();
 initNoteLinks();
 initFileViewer();

@@ -118,6 +118,7 @@ function slashItems({ toggleTaskItem, pickImages }) {
 			icon,
 			run: cmd(setBlockType(nodes.heading, { level: i + 1 })),
 		})),
+		{ group: "Text", label: "Callout", keys: "note tip box idea", icon: pencilIcon, run: cmd(wrapIn(nodes.callout, { icon: "pencil" })) },
 		{ group: "Text", label: "Quote", keys: "blockquote", icon: quoteIcon, run: cmd(wrapIn(nodes.blockquote)) },
 		{
 			group: "Text",

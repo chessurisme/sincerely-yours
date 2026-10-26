@@ -25,6 +25,8 @@ import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { hasTaskLines } from "../../utils/tasks.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
+import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
+import { openIconPicker } from "./icon-picker.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { menusPlugin } from "./menus.js";
 import { wikilinkPlugin } from "./wikilinks.js";
@@ -214,7 +216,8 @@ function buildInputRules() {
 	return inputRules({
 		rules: [
 			textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (m) => ({ level: m[1].length })),
-			wrappingInputRule(/^\s*>\s$/, nodes.blockquote),
+			// `> ` starts a callout with the pencil; the slash menu still has Quote.
+			wrappingInputRule(/^\s*>\s$/, nodes.callout, { icon: "pencil" }),
 			taskRule,
 			wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list),
 			wrappingInputRule(
@@ -361,6 +364,70 @@ class ListItemView {
 	}
 }
 
+// A callout: its icon, then its text. Tapping the icon opens the picker
+// (every Lucide icon, the lab's beta ones, or an emoji).
+class CalloutView {
+	constructor(node, view, getPos) {
+		this.node = node;
+		this.dom = document.createElement("div");
+		this.dom.className = "callout";
+		this.icon = document.createElement("button");
+		this.icon.type = "button";
+		this.icon.className = "callout__icon";
+		this.icon.contentEditable = "false";
+		this.icon.title = "Change icon";
+		this.icon.setAttribute("aria-label", "Change callout icon");
+		this.icon.addEventListener("mousedown", (e) => e.preventDefault());
+		this.icon.addEventListener("click", () => {
+			if (!view.editable) return;
+			this.icon.classList.add("is-open");
+			openIconPicker(
+				this.icon,
+				this.node.attrs.icon,
+				(icon) => {
+					const pos = getPos();
+					if (pos == null) return;
+					view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, icon }));
+					view.focus();
+				},
+				() => this.icon.classList.remove("is-open"),
+			);
+		});
+		this.contentDOM = document.createElement("div");
+		this.contentDOM.className = "callout__body";
+		this.dom.append(this.icon, this.contentDOM);
+		this.render();
+	}
+
+	render() {
+		const { icon } = this.node.attrs;
+		this.dom.dataset.icon = icon;
+		if (!/^[a-z0-9-]+$/.test(icon)) {
+			this.icon.textContent = icon;
+			return;
+		}
+		const now = iconSVGNow(icon);
+		this.icon.innerHTML = now || iconSVGNow("pencil");
+		if (!now) iconSVG(icon).then((svg) => svg && this.node.attrs.icon === icon && (this.icon.innerHTML = svg));
+	}
+
+	update(node) {
+		if (node.type !== this.node.type) return false;
+		const changed = node.attrs.icon !== this.node.attrs.icon;
+		this.node = node;
+		if (changed) this.render();
+		return true;
+	}
+
+	stopEvent(event) {
+		return this.icon.contains(event.target);
+	}
+
+	ignoreMutation(mutation) {
+		return this.icon.contains(mutation.target);
+	}
+}
+
 // A picture shows its caption underneath (set with the image bar's Caption
 // button); the caption itself is edited there, not typed in place.
 class ImageView {
@@ -441,6 +508,7 @@ export function createBodyEditor(root, { onDefine } = {}) {
 			nodeViews: {
 				list_item: (node, v, getPos) => new ListItemView(node, v, getPos, () => sortChecked),
 				image: (node) => new ImageView(node),
+				callout: (node, v, getPos) => new CalloutView(node, v, getPos),
 			},
 			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {

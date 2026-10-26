@@ -9,6 +9,8 @@
 //   `- [ ] item` task item      `<br />`     an empty line (blank paragraph)
 //   `![alt](data:... "caption")` images, kept as base64 data URLs
 //   `| a | b |` GFM tables (first row is the header)    ``` fenced code
+//   `> [!pencil]` a callout: a quote whose first line names its icon, a
+//                Lucide icon name (kebab-case) or an emoji
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
@@ -50,6 +52,20 @@ const extraMarks = {
 	},
 };
 
+// A callout: a tinted box with an icon (a Lucide name or an emoji) before
+// its text. Saved as a quote whose first line is `[!icon]`.
+const callout = {
+	content: "block+",
+	group: "block",
+	defining: true,
+	attrs: { icon: { default: "pencil" } },
+	parseDOM: [{ tag: "div.callout", getAttrs: (dom) => ({ icon: dom.getAttribute("data-icon") || "pencil" }) }],
+	toDOM: (node) => ["div", { class: "callout", "data-icon": node.attrs.icon }, 0],
+};
+
+/** `[!icon]` at the start of a quote's first line: the callout's icon. */
+export const CALLOUT_MARK_RE = /^\[!([^\]\s]{1,40})\][ \t]*(?:\r?\n|$)/;
+
 // GFM tables hold one line of inline text per cell, so a cell is a paragraph.
 // `align` carries the column's `:---:` alignment through a round trip.
 const tables = tableNodes({
@@ -78,6 +94,7 @@ export const schema = new Schema({
 		.update("list_item", listItem)
 		.update("bullet_list", tightList("bullet_list"))
 		.update("ordered_list", tightList("ordered_list"))
+		.addBefore("code_block", "callout", callout)
 		.append(tables),
 	marks: baseSchema.spec.marks.append(extraMarks),
 });
@@ -117,6 +134,35 @@ function taskListRule(state) {
 	}
 }
 
+// A quote whose first line is `[!icon]` becomes a callout. Runs before the
+// inline pass, so the marker is cut from the raw text.
+function calloutRule(state) {
+	const tokens = state.tokens;
+	for (let i = 0; i < tokens.length - 2; i++) {
+		if (tokens[i].type !== "blockquote_open" || tokens[i + 1].type !== "paragraph_open") continue;
+		const inline = tokens[i + 2];
+		const m = CALLOUT_MARK_RE.exec(inline.content);
+		if (!m) continue;
+		let depth = 0;
+		let close = -1;
+		for (let j = i + 1; j < tokens.length; j++) {
+			if (tokens[j].type === "blockquote_open") depth++;
+			else if (tokens[j].type === "blockquote_close" && depth-- === 0) {
+				close = j;
+				break;
+			}
+		}
+		if (close < 0) continue;
+		tokens[i].type = "callout_open";
+		tokens[i].meta = { ...tokens[i].meta, icon: m[1] };
+		tokens[close].type = "callout_close";
+		inline.content = inline.content.slice(m[0].length);
+		// The marker had a line to itself: drop the paragraph it leaves empty,
+		// unless it's all the callout holds.
+		if (!inline.content.trim() && close > i + 4) tokens.splice(i + 1, 3);
+	}
+}
+
 // markdown-it puts a table cell's inline content straight inside th/td;
 // wrap it in a paragraph so it fits the schema's `paragraph+` cells.
 function tableCellParagraphRule(state) {
@@ -134,11 +180,13 @@ const tokenizer = MarkdownIt("default", { html: false, breaks: true, linkify: fa
 	.use(markPlugin)
 	.use(insPlugin);
 tokenizer.block.ruler.before("paragraph", "empty_line", emptyLineRule, { alt: ["paragraph"] });
+tokenizer.core.ruler.before("inline", "callout", calloutRule);
 tokenizer.core.ruler.after("inline", "task_list", taskListRule);
 tokenizer.core.ruler.push("table_cell_paragraph", tableCellParagraphRule);
 
 const parser = new MarkdownParser(schema, tokenizer, {
 	...defaultMarkdownParser.tokens,
+	callout: { block: "callout", getAttrs: (tok) => ({ icon: tok.meta?.icon || "pencil" }) },
 	list_item: { block: "list_item", getAttrs: (tok) => ({ checked: tok.meta?.checked ?? null }) },
 	s: { mark: "strike" },
 	mark: { mark: "highlight" },
@@ -196,10 +244,17 @@ const serializer = new MarkdownSerializer(
 			if (parent.type === schema.nodes.list_item && index === 0 && parent.attrs.checked != null) {
 				state.write(parent.attrs.checked ? "[x] " : "[ ] ");
 			}
-			const inContainer = parent.type === schema.nodes.list_item || parent.type.spec.tableRole;
+			const inContainer = parent.type === schema.nodes.list_item || parent.type === schema.nodes.callout || parent.type.spec.tableRole;
 			if (node.content.size === 0 && !inContainer) state.write("<br />");
 			else state.renderInline(node);
 			state.closeBlock(node);
+		},
+		callout(state, node) {
+			state.wrapBlock("> ", null, node, () => {
+				state.write(`[!${node.attrs.icon}]`);
+				state.ensureNewLine();
+				state.renderContent(node);
+			});
 		},
 		table(state, node) {
 			const rows = [];

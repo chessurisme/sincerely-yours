@@ -1,0 +1,157 @@
+/* ==========================================================================
+   Callouts (`> [!icon]`): a soft rounded box with an icon or emoji before
+   its text, in cards, the reader and the editor. The icon picker that the
+   editor's callout icon opens (views/editor/icon-picker.js) is here too.
+   ========================================================================== */
+.callout {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--sp-sm);
+	align-items: start;
+	margin: 0.618em 0;
+	padding: var(--sp-sm) var(--sp-md) var(--sp-sm) var(--sp-sm);
+	border-radius: 12px;
+	background: var(--sand);
+	color: var(--ink);
+}
+.card__body > .callout:first-child,
+.reader__body > .callout:first-child {
+	margin-top: 0;
+}
+.callout__icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.5em;
+	height: calc(var(--note-leading) * 1em);
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--teal);
+	font-size: 1em;
+	line-height: 1;
+}
+.callout__icon svg.lucide {
+	width: 1.15em;
+	height: 1.15em;
+}
+.callout__body > :first-child {
+	margin-top: 0;
+}
+.callout__body > :last-child {
+	margin-bottom: 0;
+}
+/* In the editor the icon is a button that opens the picker. */
+.pm-editor .callout__icon {
+	cursor: pointer;
+	transition: background-color var(--t-fade) var(--ease-soft);
+}
+.pm-editor .callout__icon:hover,
+.pm-editor .callout__icon.is-open {
+	background: var(--menu-active);
+}
+.pm-editor .ProseMirror .callout__body > p {
+	margin: 0;
+}
+
+.icon-picker {
+	position: fixed;
+	z-index: 1001;
+	display: flex;
+	flex-direction: column;
+	width: min(320px, calc(100vw - 16px));
+	max-height: min(360px, calc(100vh - 16px));
+	border: 1.5px solid var(--sand);
+	border-radius: 14px;
+	background: var(--cream-light);
+	color: var(--ink);
+	box-shadow: 0 12px 32px rgba(6, 22, 21, 0.14);
+	font: 500 12px / 1.4 var(--f-sans);
+	overflow: hidden;
+}
+.icon-picker[hidden] {
+	display: none;
+}
+.icon-picker__head {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 8px 6px;
+	border-bottom: 1px solid var(--line);
+}
+.icon-picker__search {
+	width: 100%;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--cream);
+	color: var(--ink);
+	font: inherit;
+}
+.icon-picker__search:focus-visible {
+	outline: 2px solid var(--teal-50);
+	outline-offset: 0;
+}
+.icon-picker__tabs {
+	display: flex;
+	gap: 4px;
+}
+.icon-picker__tab {
+	padding: 3px 10px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: transparent;
+	color: var(--gray);
+	font: inherit;
+	cursor: pointer;
+}
+.icon-picker__tab[aria-selected="true"] {
+	background: var(--menu-active);
+	color: var(--teal);
+}
+.icon-picker__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+	gap: 2px;
+	padding: 6px 8px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.icon-picker__cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ink);
+	font-size: 18px;
+	cursor: pointer;
+}
+.icon-picker__cell svg.lucide {
+	width: 18px;
+	height: 18px;
+}
+.icon-picker__cell:hover,
+.icon-picker__cell:focus-visible {
+	background: var(--menu-active);
+	color: var(--teal);
+	outline: none;
+}
+.icon-picker__cell[aria-selected="true"] {
+	background: var(--sand);
+	color: var(--teal);
+}
+.icon-picker__note {
+	margin: 0;
+	padding: 0 10px 8px;
+	color: var(--gray);
+	font-size: 11px;
+}
+.icon-picker__note:empty {
+	display: none;
+}
