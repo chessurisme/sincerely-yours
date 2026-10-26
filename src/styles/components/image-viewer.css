@@ -172,3 +172,9 @@
 		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 	}
 }
+/* A book's cover keeps its shape when opened: square at the spine, rounded
+   at the fore-edge, lifted off the page. */
+.viewer[data-shape="book"] .viewer__img {
+	border-radius: 4px 16px 16px 4px;
+	box-shadow: 16px 20px 40px -14px rgba(0, 0, 0, 0.6);
+}
