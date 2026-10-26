@@ -9,6 +9,8 @@
 //   video  VideoCard: first frame with a round play button
 //   audio  AudioCard: a wide pill with a play button and the real waveform
 //   file   FileCard:  extension badge + name; tapping opens the file viewer
+//          (subtitle files get a SubtitleCard: a small screen playing their lines)
+import { parseSubtitles, isSubtitleName, subtitlesLength, timecode } from "../utils/subtitles.js";
 import { db, uid } from "./db.js";
 
 const PEAK_COUNT = 56;
@@ -138,6 +140,53 @@ function mediaSize(blob, kind) {
 	});
 }
 
+// What a file really is, from its first bytes, for files that come in with
+// no type or a vague one ("application/octet-stream" is what a browser sends
+// for a picture whose type it didn't know, which is common when sharing an
+// image from a website). "" when it isn't one of these.
+const SIGNATURES = [
+	["image/png", (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
+	["image/jpeg", (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+	["image/gif", (b) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46],
+	["image/webp", (b, t) => t.slice(0, 4) === "RIFF" && t.slice(8, 12) === "WEBP"],
+	["image/bmp", (b) => b[0] === 0x42 && b[1] === 0x4d],
+	["image/avif", (b, t) => t.slice(4, 8) === "ftyp" && /^avi[fs]/.test(t.slice(8, 12))],
+	["image/heic", (b, t) => t.slice(4, 8) === "ftyp" && /^(heic|heix|hevc|mif1|msf1)/.test(t.slice(8, 12))],
+	["video/webm", (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3],
+	["video/mp4", (b, t) => t.slice(4, 8) === "ftyp"],
+	["audio/mpeg", (b, t) => t.slice(0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)],
+	["application/pdf", (b, t) => t.slice(0, 5) === "%PDF-"],
+	["image/svg+xml", (b, t) => /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t)],
+];
+const VAGUE_TYPE = /^(|application\/octet-stream|binary\/octet-stream|application\/x-download|image\/(jpg|pjpeg|x-png|jfif|pjp|\*)|image)$/i;
+
+export async function sniffType(blob) {
+	try {
+		const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+		const text = String.fromCharCode(...head);
+		for (const [type, test] of SIGNATURES) if (test(head, text)) return type;
+	} catch (_) {
+		/* unreadable: no guess */
+	}
+	return "";
+}
+
+const EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp", "image/avif": "avif", "image/heic": "heic", "video/webm": "webm", "video/mp4": "mp4", "audio/mpeg": "mp3", "application/pdf": "pdf", "image/svg+xml": "svg" };
+
+/**
+ * The file with its real type when it came with none or a vague one, and an
+ * extension on its name to match; otherwise the file as it is.
+ */
+export async function withRealType(file) {
+	if (!VAGUE_TYPE.test(file.type || "")) return file;
+	const type = await sniffType(file);
+	if (!type) return file;
+	const ext = EXTENSIONS[type];
+	let name = file.name || "Shared file";
+	if (!/\.[a-z0-9]{2,5}$/i.test(name) || /\.(bin|tmp|octet-stream)$/i.test(name)) name = `${name.replace(/\.(bin|tmp|octet-stream)$/i, "")}.${ext}`;
+	return new File([file], name, { type, lastModified: file.lastModified });
+}
+
 /** Metadata for a File/Blob about to be attached. Doesn't store anything. */
 export async function describe(file, id = uid()) {
 	const name = file.name || "Untitled file";
@@ -179,9 +228,9 @@ export function normalizeAttachments(list) {
 // viewer. Known types and extensions count straight away; anything else is
 // sniffed: if its start decodes as UTF-8 with no NUL bytes, it's text.
 
-const TEXT_TYPES = /^(text\/|application\/(json|ld\+json|x-ndjson|xml|javascript|ecmascript|typescript|x-sh|x-shellscript|x-python|x-ruby|x-perl|x-php|sql|toml|yaml|x-yaml|graphql|x-tex|x-latex|x-subrip|x-httpd-php|xhtml\+xml|rss\+xml|atom\+xml|manifest\+json|geo\+json|x-ipynb\+json)$|image\/svg\+xml$)/i;
+const TEXT_TYPES = /^(text\/|application\/(json|ld\+json|x-ndjson|xml|javascript|ecmascript|typescript|x-sh|x-shellscript|x-python|x-ruby|x-perl|x-php|sql|toml|yaml|x-yaml|graphql|x-tex|x-latex|x-subrip|ttml\+xml|x-httpd-php|xhtml\+xml|rss\+xml|atom\+xml|manifest\+json|geo\+json|x-ipynb\+json)$|image\/svg\+xml$)/i;
 const TEXT_EXTS = new Set(
-	"txt text md markdown mdx json jsonc json5 ndjson geojson ipynb csv tsv log xml svg html htm xhtml css scss sass less js mjs cjs jsx ts tsx vue svelte py rb go rs java kt kts swift c h cc cpp hpp cs fs php pl lua r dart scala sh bash zsh fish ps1 bat cmd sql yml yaml toml ini cfg conf env properties gitignore gitattributes editorconfig dockerfile makefile gradle srt vtt tex bib rst adoc org diff patch lock".split(" "),
+	"txt text md markdown mdx json jsonc json5 ndjson geojson ipynb csv tsv log xml svg html htm xhtml css scss sass less js mjs cjs jsx ts tsx vue svelte py rb go rs java kt kts swift c h cc cpp hpp cs fs php pl lua r dart scala sh bash zsh fish ps1 bat cmd sql yml yaml toml ini cfg conf env properties gitignore gitattributes editorconfig dockerfile makefile gradle srt vtt ass ssa sbv lrc ttml dfxp tex bib rst adoc org diff patch lock".split(" "),
 );
 // Formats that are never text, whatever their first bytes look like.
 const BINARY_EXTS = new Set(
@@ -500,9 +549,86 @@ function fileCard(meta) {
 	return card;
 }
 
+// A subtitle file (.srt, .vtt, .ass, …): a little cinema screen showing one of
+// its lines the way subtitles look, with its timecode, and how many lines and
+// how long it runs underneath. Pointing at it plays the lines one by one.
+function subtitleCard(meta) {
+	const card = el("button", "att att--subs", { type: "button", title: meta.name });
+	const screen = el("span", "att__screen", { "aria-hidden": "true" });
+	const time = el("span", "att__subs-time");
+	const fmt = el("span", "att__subs-ext");
+	fmt.textContent = extensionOf(meta.name, meta.type);
+	const line = el("span", "att__subs-line");
+	line.textContent = "· · ·";
+	screen.append(time, fmt, line);
+	const foot = el("span", "att__subs-foot");
+	const name = el("span", "att__name");
+	name.textContent = baseName(meta.name);
+	const info = el("span", "att__subs-info");
+	info.textContent = "Subtitles";
+	foot.append(name, info);
+	card.append(screen, foot);
+	card.setAttribute("aria-label", `Open subtitles ${meta.name}`);
+	card.dataset.download = meta.id;
+
+	let cues = [];
+	let at = 0;
+	let timer = 0;
+	const show = (i) => {
+		const c = cues[i];
+		if (!c) return;
+		line.classList.remove("is-in");
+		void line.offsetWidth;
+		line.textContent = c.text;
+		line.classList.add("is-in");
+		time.textContent = timecode(c.start);
+	};
+	withURL(card, meta, () =>
+		readText(meta).then((read) => {
+			cues = read ? parseSubtitles(read.text, meta.name) : [];
+			if (!cues.length) {
+				line.textContent = "No lines found";
+				info.textContent = "Subtitles";
+				return;
+			}
+			// A line from the first part that's long enough to read like a scene.
+			const early = cues.slice(0, Math.min(cues.length, 40));
+			at = Math.max(0, cues.indexOf(early.find((c) => c.text.length > 18 && c.text.length < 90) || early[0]));
+			show(at);
+			const n = cues.length;
+			info.textContent = `${n.toLocaleString()} line${n === 1 ? "" : "s"} · ${timecode(subtitlesLength(cues))}`;
+		}),
+	);
+	const play = () => {
+		if (timer || cues.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		timer = setInterval(() => {
+			at = (at + 1) % cues.length;
+			show(at);
+		}, 1700);
+	};
+	const stop = () => {
+		clearInterval(timer);
+		timer = 0;
+	};
+	card.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && play());
+	card.addEventListener("pointerleave", stop);
+	card.addEventListener("focus", play);
+	card.addEventListener("blur", stop);
+	return card;
+}
+
 /** The card for one attachment. */
 export function attachmentEl(meta) {
-	const card = meta.kind === "image" ? imageCard(meta) : meta.kind === "video" ? videoCard(meta) : meta.kind === "audio" ? audioCard(meta) : fileCard(meta);
+	const card =
+		meta.kind === "image"
+			? imageCard(meta)
+			: meta.kind === "video"
+				? videoCard(meta)
+				: meta.kind === "audio"
+					? audioCard(meta)
+					: isSubtitleName(meta.name)
+						? subtitleCard(meta)
+						: fileCard(meta);
 	card.dataset.att = meta.id;
 	card.dataset.kind = meta.kind;
 	return card;

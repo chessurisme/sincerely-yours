@@ -28,12 +28,13 @@ mark { background: #ffe1cc; }
 h2 { font: 600 8pt/1.4 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #5f6d69; margin: 0 0 6pt; }
 .notes p { margin: 0 0 6pt; }
 blockquote { margin: 0 0 4pt; padding-left: 8pt; border-left: 2pt solid #ffb98c; color: #5f6d69; font-style: italic; }
+.callout { display: flex; gap: 6pt; margin: 0 0 4pt; padding: 6pt 8pt; border-radius: 6pt; background: #eef3f2; } .callout__icon:empty { display: none; } .callout__body > :last-child { margin-bottom: 0; }
 </style></head><body>
 <p class="eyebrow">${escapeHTML(dayLabel(n.dayKey))}</p>
 ${n.title ? `<h1>${escapeHTML(n.title)}</h1>` : ""}
 <main>${body}</main>
 ${a ? `<section class="notes"><h2>Notes</h2>${markdownToCardHTML(a)}</section>` : ""}
-${(n.comments || []).length ? `<section class="notes"><h2>Comments</h2>${n.comments.map((c) => `<blockquote>${escapeHTML(c.quote)}</blockquote><p>${escapeHTML(c.text || "")}</p>`).join("")}</section>` : ""}
+${(n.comments || []).length ? `<section class="notes"><h2>Comments</h2>${n.comments.map((c) => `${c.quote ? `<blockquote>${escapeHTML(c.quote)}</blockquote>` : ""}<p>${escapeHTML(c.text || "")}</p>`).join("")}</section>` : ""}
 <section class="meta"><h2>Metadata</h2>Date Added: ${escapeHTML(fullDate(n.createdAt))}<br>Last Edited: ${escapeHTML(fullDate(n.updatedAt || n.createdAt))}${n.article ? `<br>${escapeHTML(articleCredit(n))}` : ""}</section>
 </body></html>`;
 	frame.addEventListener("load", () => {

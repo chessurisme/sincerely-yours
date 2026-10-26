@@ -34,6 +34,7 @@ import { initReaderDivider } from "./controllers/reader/divider.js";
 import { initReaderEditMode } from "./controllers/reader/edit-mode.js";
 import { initReaderHighlights } from "./controllers/reader/highlights.js";
 import { initReaderNotesPane } from "./controllers/reader/notes-pane.js";
+import { initReaderPictureColors } from "./controllers/reader/picture-colors.js";
 import { initReader } from "./controllers/reader/reader.js";
 import { initReaderTags } from "./controllers/reader/tags.js";
 import { initReaderToc } from "./controllers/reader/toc.js";
@@ -50,14 +51,18 @@ import { initSettingsUsage } from "./controllers/settings/usage.js";
 import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
+import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 
 initApp();
+initLucideIcons();
 initAccount();
 initNoteLinks();
 initFileViewer();
 initThread();
 initLiftMenu();
+// Before initReader: a tap on a color circle copies it and goes no further.
+initReaderPictureColors();
 initReader();
 initReaderChecklist();
 initReaderTags();

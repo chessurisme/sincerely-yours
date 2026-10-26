@@ -113,3 +113,69 @@
 	line-height: var(--lh-body);
 	color: var(--gray);
 }
+
+/* Subtitles (views/file-viewer.js subtitlesView): the lines as a script, each
+   under its timecode, on one dark strip like a screen. */
+.subs-view {
+	max-width: 760px;
+	margin: 0 auto;
+}
+.subs-view__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	margin: 0 0 var(--sp-sm);
+}
+.subs-view__stats {
+	margin: 0;
+	color: var(--gray);
+	font: 500 var(--fs-label) / var(--lh-ui) var(--f-sans);
+}
+.subs-view__toggle {
+	padding: 5px 12px;
+	border: 1.5px solid var(--sand);
+	border-radius: var(--r-pill);
+	background: var(--cream-light);
+	color: var(--teal);
+	font: 500 var(--fs-label) / 1 var(--f-sans);
+	cursor: pointer;
+}
+.subs-view__list {
+	margin: 0;
+	padding: 10px 0;
+	border-radius: 16px;
+	background: linear-gradient(180deg, #1a2422 0%, #0b1110 100%);
+	list-style: none;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.subs-view__list[hidden] {
+	display: none;
+}
+.subs-view__list:focus-visible {
+	outline: 3px solid var(--att-line);
+	outline-offset: 0;
+}
+.subs-view__cue {
+	display: grid;
+	grid-template-columns: 4.5em minmax(0, 1fr);
+	gap: 14px;
+	padding: 8px 18px;
+}
+.subs-view__cue + .subs-view__cue {
+	border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.subs-view__time {
+	padding-top: 2px;
+	color: #f5c84c;
+	font: 500 calc(11px * var(--text-scale)) / 1.5 var(--f-mono);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.subs-view__text {
+	color: #fff;
+	font: 500 var(--fs-body) / 1.45 var(--f-sans);
+	white-space: pre-line;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}

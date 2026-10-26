@@ -33,6 +33,65 @@
 	border-radius: 14px;
 	cursor: zoom-in;
 }
+.reader__lead-box:has(> .reader__lead[hidden]) {
+	display: none;
+}
+/* A book's or film's cover is tall: shown whole (never cut to the column's
+   shape), in the middle, drawn the way its card draws it. */
+.reader__lead-box[data-shape="book"],
+.reader__lead-box[data-shape="movies"] {
+	position: relative;
+	width: fit-content;
+	max-width: min(100%, 320px);
+	margin: 0 auto var(--sp-lg);
+}
+.reader__lead-box[data-shape="book"] .reader__lead,
+.reader__lead-box[data-shape="movies"] .reader__lead {
+	width: auto;
+	max-width: 100%;
+	height: auto;
+	max-height: 60dvh;
+	margin: 0;
+	object-fit: contain;
+}
+.reader__lead-box[data-shape="book"] {
+	border-radius: 3px 12px 12px 3px;
+	box-shadow:
+		0 1px 2px rgba(10, 19, 18, 0.12),
+		12px 14px 30px -10px rgba(10, 19, 18, 0.45);
+}
+.reader__lead-box[data-shape="book"] .reader__lead {
+	border-radius: 3px 12px 12px 3px;
+}
+/* The spine's crease, and a sheen with the pages' edge, as on the card. */
+.reader__lead-box[data-shape="book"]::before,
+.reader__lead-box[data-shape="book"]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+.reader__lead-box[data-shape="book"]::before {
+	background: linear-gradient(
+		90deg,
+		rgba(0, 0, 0, 0.3) 0,
+		rgba(0, 0, 0, 0.1) 5px,
+		rgba(255, 255, 255, 0.42) 10px,
+		rgba(0, 0, 0, 0.26) 14px,
+		rgba(0, 0, 0, 0.06) 18px,
+		rgba(255, 255, 255, 0.22) 22px,
+		transparent 36px
+	);
+}
+.reader__lead-box[data-shape="book"]::after {
+	background:
+		linear-gradient(90deg, transparent calc(100% - 5px), rgba(255, 255, 255, 0.35) calc(100% - 2px), rgba(0, 0, 0, 0.12)),
+		linear-gradient(115deg, rgba(255, 255, 255, 0.12), transparent 45%);
+}
+.reader[data-mode="edit"] .reader__lead-box {
+	display: none;
+}
 .reader__video {
 	position: relative;
 	aspect-ratio: 16 / 9;

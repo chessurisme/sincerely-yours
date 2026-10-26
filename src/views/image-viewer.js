@@ -87,6 +87,8 @@ function showViewerImage(i, dir = 0) {
 	const img = viewerSet[i];
 	viewerImg.src = img.src;
 	viewerImg.alt = img.alt || "";
+	// A book cover keeps its book shape (square spine, rounded fore-edge) here too.
+	viewer.dataset.shape = img.parentElement?.dataset.shape || "";
 	// The picture's caption (or, failing that, its description) under it.
 	const caption = $("#viewer-caption");
 	const figcaption = img.closest("figure") && img.closest("figure").querySelector("figcaption");

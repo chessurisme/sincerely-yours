@@ -192,6 +192,13 @@
 	background: var(--sand);
 	font-weight: 600;
 }
+/* A pinned header shows a firmer edge on the side the table scrolls past. */
+.pm-editor .ProseMirror table.table--pin-row tr:first-child > th {
+	border-bottom: 2px solid var(--teal-50);
+}
+.pm-editor .ProseMirror table.table--pin-col tr > th:first-child {
+	border-right: 2px solid var(--teal-50);
+}
 .pm-editor .ProseMirror .selectedCell::after {
 	background: var(--teal-50);
 	opacity: 0.25;

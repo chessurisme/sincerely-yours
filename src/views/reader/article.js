@@ -14,6 +14,8 @@ export function fillArticleParts(n) {
 	// A conversation's description is its first message, which opens the bubbles anyway.
 	readerDesc.hidden = !(a && a.description) || isConversation(n);
 	readerLead.hidden = !(a && a.image) || video;
+	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
+	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
 	readerVideo.hidden = !video;
 	readerVideo.classList.toggle("reader__video--short", isShort(n));
 	readerVideo.replaceChildren();

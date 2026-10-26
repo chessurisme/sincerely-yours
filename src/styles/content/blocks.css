@@ -139,6 +139,56 @@
 	background: var(--sand);
 	font-weight: 600;
 }
+/* A header column: the first cell of each row, set like the header row. */
+.table-wrap tbody th {
+	background: color-mix(in srgb, var(--sand) 60%, transparent);
+}
+/* Pinned headers stay in view while the table scrolls under them, like a
+   spreadsheet: a pinned row needs the table to scroll inside its own box. */
+.table-wrap:has(> .table--pin-row),
+.table-wrap:has(> .table--pin-col) {
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.table-wrap:has(> .table--pin-row) {
+	max-height: min(60dvh, 420px);
+}
+.card__body .table-wrap:has(> .table--pin-row) {
+	max-height: 260px;
+}
+.table--pin-row,
+.table--pin-col {
+	border-collapse: separate;
+	border-spacing: 0;
+}
+.table--pin-row :is(th, td),
+.table--pin-col :is(th, td) {
+	border-width: 0 1px 1px 0;
+}
+.table--pin-row tr > :first-child,
+.table--pin-col tr > :first-child {
+	border-left-width: 1px;
+}
+.table--pin-row tr:first-child > *,
+.table--pin-col tr:first-child > * {
+	border-top-width: 1px;
+}
+.table--pin-row thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--sand);
+}
+.table--pin-col tbody th,
+.table--pin-col thead th:first-child {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--sand);
+}
+.table--pin-row.table--pin-col thead th:first-child {
+	z-index: 3;
+}
 :root[data-wrap="off"] .reader__body pre,
 :root[data-wrap="off"] .card__body pre {
 	white-space: pre;

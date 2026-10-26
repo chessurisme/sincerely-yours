@@ -116,6 +116,14 @@ icons and name live there.
 - **Editor:** tap the box at the bottom to open it. Save is pale until there is
   text. Shuffle puts a random question in the title. Editing a note keeps its
   original date. An unsaved draft is kept until you save or replace it.
+- **Callouts:** `> ` starts a callout with a pencil icon; tap the icon for
+  any Lucide icon (lab/beta ones too) or an emoji. Saved as `> [!icon]`.
+- **Checklists** read `- [ ]`, `-[]`, `[x]`, `☐`, `☑` and the like, typed or pasted.
+- **Tables** start plain. The table bar's Headers panel adds a header row or
+  column and pins them; saved as an empty GFM header row and a
+  `{: .header-col .pin-row .pin-col}` line under the table.
+- **Saving something twice** (same link, or same text and files) bumps the
+  card that's there to the top, and the app leaves a comment saying when.
 - **Long-press a note** (or right-click on desktop): Edit, Copy, Share (Web
   Share API, plain text), Delete. Long notes are clipped with a fade so the
   menu never leaves the screen.

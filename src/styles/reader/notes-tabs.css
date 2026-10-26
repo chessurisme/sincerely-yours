@@ -191,3 +191,21 @@
 		color: var(--red);
 	}
 }
+/* A note the app left on the card (a bump): its name in small caps, then
+   the words, quiet and not editable. */
+.comment--app {
+	background: var(--sand);
+	box-shadow: none;
+}
+.comment__from {
+	margin: 0 0 3px;
+	color: var(--teal);
+	font: 600 calc(10px * var(--text-scale)) / 1.4 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.comment__app-text {
+	margin: 0 0 4px;
+	color: var(--ink);
+	font: calc(13px * var(--text-scale)) / 1.5 var(--f-sans);
+}

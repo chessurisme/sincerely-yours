@@ -90,6 +90,8 @@ export function decodeEntities(text) {
 	return text.includes("&") ? new DOMParser().parseFromString(text, "text/html").documentElement.textContent : text;
 }
 
+const IMAGE_PATH_RE = /\.(jpe?g|png|gif|webp|avif|bmp|heic)$/i;
+
 /**
  * The article on any other web page: its text (Defuddle, or Readability), cover image,
  * where it's from, author and date. Throws ArticleError; a page with no
@@ -108,6 +110,8 @@ export async function fetchWeb({ url }, opts = {}) {
 			failed = e;
 			// Not a page but a file: a picture, PDF or video card.
 			if (/^image\//.test(e.contentType)) return fetchImage(url);
+			// A picture sent as a plain download: its name says what it is.
+			if (/octet-stream|x-download/.test(e.contentType || "") && IMAGE_PATH_RE.test(new URL(url).pathname)) return fetchImage(url);
 			if (/pdf/.test(e.contentType)) return fetchPdf(url);
 			if (/^video\//.test(e.contentType)) return fetchVideo({ provider: "file", url });
 			// No such page (404), or another kind of file: nothing to read, unless
