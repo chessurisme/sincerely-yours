@@ -8,6 +8,7 @@
 //     (pausedUntil) and cards use the free ways in the meantime.
 // Credits spent here are counted per month for the Usage page.
 import { db } from "../../models/db.js";
+import { shopLinkOf, shopShortLink } from "./shops.js";
 
 const DAILY = 20;
 export const MAX_TRIES = 2;
@@ -113,6 +114,8 @@ const CACHE_SIZE = 40;
 export async function cachedCard(url) {
 	const cache = (await db.getSetting("firecrawlCards")) || {};
 	const hit = cache[url];
+	// A shop's link read as a webpage (its sign-in page) is read again, as a product.
+	if (hit && hit.card.kind !== "product" && (shopLinkOf(url) || shopShortLink(url))) return null;
 	return hit && Date.now() - hit.at < CACHE_DAYS * 86400000 ? hit.card : null;
 }
 

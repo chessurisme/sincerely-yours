@@ -3,7 +3,9 @@
 // slider check), so a card can't count on reading the page. The link itself
 // says a lot, though: the product's name, Shopee's picture, and on links
 // from Lazada's search its price, rating, reviews and how many sold. That is
-// the card when nothing better can be read.
+// the card when nothing better can be read. A short link (s.shopee.ph,
+// shp.ee, s.lazada.com.ph) names no product until it's followed; when the
+// shop won't say where it leads, the card is still a product of that shop.
 
 // Each country's site: its currency, and the code in Shopee's picture server.
 const SHOPEE = { ph: "PHP", sg: "SGD", "com.my": "MYR", "co.th": "THB", vn: "VND", "co.id": "IDR", tw: "TWD", "com.br": "BRL" };
@@ -12,8 +14,15 @@ const LAZADA = { "com.ph": "PHP", sg: "SGD", "com.my": "MYR", "co.th": "THB", vn
 
 const SHOPEE_HOST = /^(?:www\.)?shopee\.(ph|sg|com\.my|co\.th|vn|co\.id|tw|com\.br)$/i;
 const LAZADA_HOST = /^(?:www\.)?lazada\.(com\.ph|sg|com\.my|co\.th|vn|co\.id)$/i;
-// /Name-of-thing-i.SHOPID.ITEMID, /product/SHOPID/ITEMID, /shopname/SHOPID/ITEMID
-const SHOPEE_PATH = [/-i\.(\d+)\.(\d+)\/?$/, /^\/product\/(\d+)\/(\d+)\/?$/, /^\/[^/]+\/(\d+)\/(\d+)\/?$/];
+const SHOPEE_SHORT = /^(?:s\.shopee\.(ph|sg|com\.my|co\.th|vn|co\.id|tw|com\.br)|(?:([a-z]{2})\.)?shp\.ee)$/i;
+const LAZADA_SHORT = /^[sc]\.lazada\.(com\.ph|sg|com\.my|co\.th|vn|co\.id)$/i;
+// shp.ee's country code ("id.shp.ee") as the shop's own domain; no code is the Philippines.
+const SHP_EE = { ph: "ph", sg: "sg", my: "com.my", th: "co.th", vn: "vn", id: "co.id", tw: "tw", br: "com.br" };
+// /Name-of-thing-i.SHOPID.ITEMID, /product/SHOPID/ITEMID, /universal-link/product/SHOPID/ITEMID
+// (where short links lead), /shopname/SHOPID/ITEMID
+const SHOPEE_PATH = [/-i\.(\d+)\.(\d+)\/?$/, /^\/(?:universal-link\/)?product\/(\d+)\/(\d+)\/?$/, /^\/[^/]+\/(\d+)\/(\d+)\/?$/];
+// Where Shopee's login or bot check sends a visitor back to afterwards.
+const BACK_TO = ["next", "redirect", "redirect_url"];
 // /products/name-of-thing-iITEMID-sSKUID.html ("pdp" when the link has no name)
 const LAZADA_PATH = /^\/products\/(?:(.*?)-)?i(\d+)(?:-s(\d+))?\.html$/i;
 
@@ -48,8 +57,8 @@ export function shopLinkOf(raw) {
 		const country = s[1].toLowerCase();
 		const path = url.pathname;
 		const m = SHOPEE_PATH.map((re) => re.exec(path)).find(Boolean);
-		if (!m) return null;
-		const slug = /-i\.\d+\.\d+\/?$/.test(path) ? path.replace(/^\//, "").replace(/-i\.\d+\.\d+\/?$/, "") : "";
+		if (!m) return shopLinkBehind(url);
+		const slug = /-i\.\d+\.\d+\/?$/.test(path) ? path.replace(/-i\.\d+\.\d+\/?$/, "").replace(/^.*\//, "") : "";
 		const pictures = (url.searchParams.get("image_ids") || "")
 			.split(",")
 			.filter((id) => /^[\w-]+$/.test(id))
@@ -72,7 +81,7 @@ export function shopLinkOf(raw) {
 	if (l) {
 		const country = l[1].toLowerCase();
 		const m = LAZADA_PATH.exec(url.pathname);
-		if (!m) return null;
+		if (!m) return shopLinkBehind(url);
 		const q = url.searchParams;
 		const rating = num(q, "ratingscore");
 		return {
@@ -89,6 +98,39 @@ export function shopLinkOf(raw) {
 			pictures: [],
 		};
 	}
+	return null;
+}
+
+/** The product a shop's login or bot-check page will send the visitor back to, or null. */
+function shopLinkBehind(url) {
+	for (const key of BACK_TO) {
+		const back = url.searchParams.get(key);
+		if (!back) continue;
+		try {
+			const to = new URL(back, url);
+			// Only back to the same shop, and only one step.
+			if (to.hostname === url.hostname && !BACK_TO.some((k) => to.searchParams.has(k))) return shopLinkOf(to.href);
+		} catch (_) {}
+	}
+	return null;
+}
+
+/**
+ * A shop's short link, as a product of that shop with nothing known yet
+ * (the same shape as shopLinkOf()), or null for any other link.
+ */
+export function shopShortLink(raw) {
+	let url;
+	try {
+		url = new URL(raw);
+	} catch (_) {
+		return null;
+	}
+	const empty = { url: url.href, itemId: "", title: "", price: null, rating: null, reviews: null, sold: null, pictures: [] };
+	const s = SHOPEE_SHORT.exec(url.hostname);
+	if (s) return { ...empty, shop: "Shopee", currency: SHOPEE[s[1] ? s[1].toLowerCase() : SHP_EE[(s[2] || "ph").toLowerCase()]] || "" };
+	const l = LAZADA_SHORT.exec(url.hostname);
+	if (l) return { ...empty, shop: "Lazada", currency: LAZADA[l[1].toLowerCase()] };
 	return null;
 }
 

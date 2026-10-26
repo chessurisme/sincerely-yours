@@ -16,7 +16,8 @@
 // Every card also has a `type` (models/card-types.js), the kind of thing it is;
 // cards saved before types existed get theirs from their kind. Cards of the
 // newer types keep their kind equal to their type, and carry:
-//   via (api | firecrawl | page | file), provider, summary, pictures[]
+//   via (api | firecrawl | page | file), provider, summary, plot (a book's
+//   or film's, by Gemini), pictures[]
 //   and one object of details named after the type (DETAIL_KEYS).
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
@@ -138,6 +139,7 @@ export function normalizeArticle(a, createdAt) {
 	if (["api", "firecrawl", "page", "file", "link", "saved-page"].includes(a.via)) out.via = a.via;
 	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
+	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);
 	if (Array.isArray(a.pictures)) {
 		const pics = a.pictures.filter((p) => typeof p === "string" && /^https:\/\//i.test(p)).slice(0, 60);
 		if (pics.length) out.pictures = pics;
