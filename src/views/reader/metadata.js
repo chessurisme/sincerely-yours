@@ -2,7 +2,7 @@
 import * as att from "../../models/attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { state } from "../../models/state.js";
-import { cardCount, cardStrings, cardText, fullDate, plural, priceLabel } from "../../utils/format.js";
+import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
 
 /** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
@@ -91,6 +91,8 @@ function typeMetaRows(a) {
 	if (a.type === "product" && p) {
 		add("Brand", cardText(p.brand));
 		add("Price", priceLabel(p));
+		add("Original Price", originalPriceLabel(p));
+		add("Store", cardText(p.store));
 		add("Availability", cardText(p.availability));
 		add("Rating", ratingLabel(p));
 		add("Reviews", cardCount(p.reviews) ? cardCount(p.reviews).toLocaleString() : "");

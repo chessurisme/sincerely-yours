@@ -4,11 +4,20 @@ import { time12 } from "./dates.js";
 /** A product's price as the shop writes it ("$5", "€12.50"); "" without one. */
 export function priceLabel(p) {
 	if (!p || !Number.isFinite(p.price)) return "";
-	try {
-		return new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency || "USD", maximumFractionDigits: Number.isInteger(p.price) ? 0 : 2 }).format(p.price);
-	} catch (_) {
-		return `${p.currency ? `${p.currency} ` : ""}${p.price}`;
-	}
+	const one = (v) => {
+		try {
+			return new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency || "USD", maximumFractionDigits: Number.isInteger(v) ? 0 : 2 }).format(v);
+		} catch (_) {
+			return `${p.currency ? `${p.currency} ` : ""}${v}`;
+		}
+	};
+	// A shop's product whose options cost different amounts: "₱60 – ₱80".
+	return Number.isFinite(p.priceMax) && p.priceMax > p.price ? `${one(p.price)} – ${one(p.priceMax)}` : one(p.price);
+}
+
+/** A product's price before its discount, or "". */
+export function originalPriceLabel(p) {
+	return p && Number.isFinite(p.originalPrice) && p.originalPrice > p.price ? priceLabel({ currency: p.currency, price: p.originalPrice }) : "";
 }
 
 export const fullDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
