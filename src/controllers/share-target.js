@@ -2,6 +2,8 @@
 // in): saved straight away as a note of its own.
 import * as att from "../models/attachments.js";
 import { db, uid } from "../models/db.js";
+import { bumpNote, findDuplicate } from "../models/duplicates.js";
+import { gcFiles } from "../models/file-cleanup.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../utils/markdown.js";
@@ -36,6 +38,8 @@ async function saveSharedOnce() {
 	// Cleared even when saving failed, so a bad share isn't retried (and
 	// merged into the next one) on every open.
 	await db.setSetting("sharedDraft", null);
+	// A share that bumped a card already saved leaves its copies behind.
+	gcFiles().catch(() => {});
 }
 
 async function saveShared(shared) {
@@ -61,6 +65,18 @@ async function saveShared(shared) {
 	const body = trimMarkdown(text);
 	if (metas.length || !isEmptyMarkdown(body)) {
 		const now = new Date();
+		const twin = findDuplicate(state.notes, { title, body: isEmptyMarkdown(body) ? "" : body, attachments: metas });
+		if (twin) {
+			// Already a card: bump that one to the top, and let go of the copies.
+			const bumped = bumpNote(twin, now);
+			await db.putNote(bumped);
+			state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+			renderThread();
+			markDirty({ now: true });
+			if (!lockWall.hidden) toast("Already saved, so it moved to the top");
+			else showKept(bumped.id);
+			return;
+		}
 		const note = {
 			id: uid(),
 			title,

@@ -28,6 +28,10 @@ function notesExport(n, format) {
 	const commentsPart = [md ? "## Comments" : "COMMENTS", ""];
 	if (!comments.length) commentsPart.push(md ? "_No comments._" : "No comments.", "");
 	for (const c of comments) {
+		if (!c.quote) {
+			commentsPart.push(md ? `_${c.text}_` : c.text, "");
+			continue;
+		}
 		if (md) commentsPart.push(c.quote.split("\n").map((l) => `> ${l}`).join("\n"), "", c.text || "_(empty)_", "");
 		else commentsPart.push(`“${c.quote}”`, c.text ? `  ${c.text.replace(/\n/g, "\n  ")}` : "  (empty)", "");
 	}

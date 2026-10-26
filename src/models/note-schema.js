@@ -27,7 +27,10 @@ import { MAX_VERSIONS } from "./versions.js";
 
 export const CONTEXT_CHARS = 32;
 
+// A comment marks a passage (`quote`); one the app left (a bump, see
+// models/duplicates.js) has no passage, only its text.
 function validComment(c) {
+	if (c && c.from === "app") return typeof c.id === "string" && typeof c.text === "string" && typeof c.createdAt === "string";
 	return c && typeof c.id === "string" && typeof c.quote === "string" && c.quote && typeof c.createdAt === "string";
 }
 
@@ -41,6 +44,7 @@ function normalizeComment(c) {
 		text: str(c.text),
 		createdAt: c.createdAt,
 		updatedAt: str(c.updatedAt) || c.createdAt,
+		...(c.from === "app" ? { from: "app" } : {}),
 	};
 }
 
@@ -169,8 +173,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
 		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
 		...(Array.isArray(n.comments) && n.comments.some(validComment) ? { comments: n.comments.filter(validComment).map(normalizeComment) } : {}),
-		...(Array.isArray(n.bookmarks) && n.bookmarks.some(validComment)
-			? { bookmarks: n.bookmarks.filter(validComment).map(({ id, quote, prefix, suffix, createdAt }) => normalizeComment({ id, quote, prefix, suffix, createdAt })).map(({ text, updatedAt, ...b }) => b) }
+		...(Array.isArray(n.bookmarks) && n.bookmarks.some((b) => validComment(b) && b.quote)
+			? { bookmarks: n.bookmarks.filter((b) => validComment(b) && b.quote).map(({ id, quote, prefix, suffix, createdAt }) => normalizeComment({ id, quote, prefix, suffix, createdAt })).map(({ text, updatedAt, ...b }) => b) }
 			: {}),
 		...(normalizeTags(n.tags).length ? { tags: normalizeTags(n.tags) } : {}),
 		...(Number.isInteger(n.firecrawlTries) && n.firecrawlTries > 0 ? { firecrawlTries: Math.min(n.firecrawlTries, 9) } : {}),

@@ -1,4 +1,5 @@
 // Comments on passages: marking them in the card, and the list beside it.
+import { isAppComment } from "../../models/duplicates.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { clockTime, shortDate } from "../../utils/format.js";
 import { $, $$, autosize } from "../dom.js";
@@ -12,7 +13,7 @@ export const foundComments = new Set(); // ids whose passage is in the card as i
 export function paintComments() {
 	foundComments.clear();
 	const n = currentReaderNote();
-	const comments = (n && n.comments) || [];
+	const comments = ((n && n.comments) || []).filter((c) => !isAppComment(c));
 	if (comments.length && session.mode === "read") {
 		const full = readerBody.textContent;
 		const placed = comments.map((c) => ({ c, at: locate(full, c) })).filter((x) => x.at >= 0);
@@ -27,6 +28,7 @@ export function commentOrder(n) {
 	const comments = (n && n.comments) || [];
 	const marks = $$(".comment-mark", readerBody).map((m) => m.dataset.comment);
 	const pos = (c) => {
+		if (isAppComment(c)) return Infinity;
 		const i = marks.indexOf(c.id);
 		return i < 0 ? Infinity : i;
 	};
@@ -40,8 +42,32 @@ export function renderComments() {
 	readerComments.replaceChildren(
 		...list.map((c) => {
 			const li = document.createElement("li");
-			li.className = "comment" + (foundComments.has(c.id) || session.mode !== "read" ? "" : " comment--lost");
 			li.dataset.comment = c.id;
+			if (isAppComment(c)) {
+				// A note from the app (a bump): its words and when, nothing to edit.
+				li.className = "comment comment--app";
+				const from = document.createElement("p");
+				from.className = "comment__from";
+				from.textContent = "Sincerely Yours";
+				const text = document.createElement("p");
+				text.className = "comment__app-text";
+				text.textContent = c.text;
+				const foot = document.createElement("div");
+				foot.className = "comment__foot";
+				const when = document.createElement("span");
+				when.className = "comment__when";
+				when.textContent = `${shortDate(c.createdAt)}, ${clockTime(c.createdAt)}`;
+				const del = document.createElement("button");
+				del.type = "button";
+				del.className = "comment__delete";
+				del.setAttribute("aria-label", "Delete comment");
+				del.title = "Delete comment";
+				del.innerHTML = `<svg class="icon icon--16"><use href="#i-trash" /></svg>`;
+				foot.append(when, del);
+				li.append(from, text, foot);
+				return li;
+			}
+			li.className = "comment" + (foundComments.has(c.id) || session.mode !== "read" ? "" : " comment--lost");
 			const quote = document.createElement("button");
 			quote.type = "button";
 			quote.className = "comment__quote";

@@ -34,7 +34,7 @@ blockquote { margin: 0 0 4pt; padding-left: 8pt; border-left: 2pt solid #ffb98c;
 ${n.title ? `<h1>${escapeHTML(n.title)}</h1>` : ""}
 <main>${body}</main>
 ${a ? `<section class="notes"><h2>Notes</h2>${markdownToCardHTML(a)}</section>` : ""}
-${(n.comments || []).length ? `<section class="notes"><h2>Comments</h2>${n.comments.map((c) => `<blockquote>${escapeHTML(c.quote)}</blockquote><p>${escapeHTML(c.text || "")}</p>`).join("")}</section>` : ""}
+${(n.comments || []).length ? `<section class="notes"><h2>Comments</h2>${n.comments.map((c) => `${c.quote ? `<blockquote>${escapeHTML(c.quote)}</blockquote>` : ""}<p>${escapeHTML(c.text || "")}</p>`).join("")}</section>` : ""}
 <section class="meta"><h2>Metadata</h2>Date Added: ${escapeHTML(fullDate(n.createdAt))}<br>Last Edited: ${escapeHTML(fullDate(n.updatedAt || n.createdAt))}${n.article ? `<br>${escapeHTML(articleCredit(n))}` : ""}</section>
 </body></html>`;
 	frame.addEventListener("load", () => {

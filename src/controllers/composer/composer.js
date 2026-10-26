@@ -4,6 +4,7 @@ import { QUESTIONS } from "../../config/questions.js";
 import * as att from "../../models/attachments.js";
 import { composer } from "../../models/composer-session.js";
 import { db, uid } from "../../models/db.js";
+import { bumpNote, findDuplicate } from "../../models/duplicates.js";
 import { gcFiles } from "../../models/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { withVersion } from "../../models/versions.js";
@@ -11,6 +12,7 @@ import { cardLink } from "../../services/link-cards/links.js";
 import { dayKey, dayLabel } from "../../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
+import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { refreshCollapsedHint, refreshSave } from "../../views/composer/composer.js";
 import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorTitle } from "../../views/composer/elements.js";
@@ -95,6 +97,20 @@ export async function saveNote() {
 		if (redated) delete note.editedAt;
 		else if (changed) note.editedAt = now.toISOString();
 		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
+	} else if (findDuplicate(state.notes, { title, body, attachments: files })) {
+		// Already a card: bump that one to the top rather than make a twin.
+		note = bumpNote(findDuplicate(state.notes, { title, body, attachments: files }), now);
+		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
+		state.draft = { title: "", body: "", files: [] };
+		db.setSetting("draftFiles", []);
+		refreshCollapsedHint();
+		await db.putNote(note);
+		editorTitle.value = "";
+		closeEditor({ skipDraftSave: true });
+		renderThread();
+		markDirty({ now: true });
+		toast("Already saved, so it moved to the top");
+		return;
 	} else {
 		note = {
 			id: uid(),
