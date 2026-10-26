@@ -16,7 +16,18 @@ const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://loca
 const MAX_BYTES = 3 * 1024 * 1024;
 // Vercel's responses stop at 4.5 MB; bigger files are fetched by the browser.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
-const FILE_TYPES = /^(image\/(png|jpe?g|gif|webp|avif)|application\/pdf|video\/(mp4|webm))$/i;
+const FILE_TYPES = /^(image\/(png|jpe?g|pjpeg|gif|webp|avif|bmp|x-png|heic|heif)|application\/pdf|video\/(mp4|webm))$/i;
+// Many sites send pictures as a plain download ("application/octet-stream");
+// those pass when their first bytes say they are a picture.
+const VAGUE_TYPES = /^(application\/octet-stream|binary\/octet-stream|application\/x-download|image\/\*|)$/i;
+function pictureType(buf) {
+	if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+	if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+	if (buf.subarray(0, 3).toString("latin1") === "GIF") return "image/gif";
+	if (buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+	if (buf.subarray(4, 8).toString("latin1") === "ftyp" && /^avi[fs]/.test(buf.subarray(8, 12).toString("latin1"))) return "image/avif";
+	return "";
+}
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 10000;
 
@@ -101,7 +112,7 @@ export default async function handler(req, res) {
 		const contentType = (page.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
 		const length = Number(page.headers.get("content-length")) || 0;
 		if (asFile) {
-			if (!FILE_TYPES.test(contentType)) return res.status(415).json({ error: "not_file", contentType });
+			if (!FILE_TYPES.test(contentType) && !VAGUE_TYPES.test(contentType)) return res.status(415).json({ error: "not_file", contentType });
 			if (length > MAX_FILE_BYTES) return res.status(413).json({ error: "too_large", contentType, size: length });
 		} else if (!/text\/html|application\/xhtml|[/+]xml|[/+]json/i.test(contentType)) {
 			// Web pages, RSS feeds (Medium's stories are read from their feed) and
@@ -125,7 +136,14 @@ export default async function handler(req, res) {
 		}
 		const buf = Buffer.concat(chunks);
 		if (asFile) {
-			res.setHeader("Content-Type", contentType);
+			let type = contentType;
+			if (VAGUE_TYPES.test(type)) {
+				type = pictureType(buf);
+				if (!type) return res.status(415).json({ error: "not_file", contentType });
+			}
+			if (type === "image/jpg" || type === "image/pjpeg") type = "image/jpeg";
+			if (type === "image/x-png") type = "image/png";
+			res.setHeader("Content-Type", type);
 			res.setHeader("X-Final-Url", encodeURI(url.href));
 			res.statusCode = 200;
 			return res.end(buf);

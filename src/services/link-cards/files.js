@@ -5,6 +5,7 @@
 // attachments, so they work offline and back up with it. Instagram doesn't
 // let apps read posts, so its links stay links.
 import { uid } from "../../models/db.js";
+import { sniffType } from "../../models/attachments.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 
 const MAX_SAVE = 25 * 1024 * 1024; // the most a link's file adds to a note
@@ -133,7 +134,8 @@ async function imageSize(blob) {
 /** A picture card: the picture saved in the note, with its size, type and EXIF details. Throws ArticleError. */
 export async function fetchImage(url, extra = {}) {
 	const blob = await downloadFile(extra.src || url);
-	const type = blob.type && blob.type !== "application/octet-stream" ? blob.type : "image/jpeg";
+	// What the bytes say first: sites often send pictures with a vague type.
+	const type = (await sniffType(blob)) || (blob.type && blob.type !== "application/octet-stream" ? blob.type : "image/jpeg");
 	if (!type.startsWith("image/")) throw new ArticleError("That link isn't a picture", true);
 	const id = uid();
 	const name = fileName(extra.src || url, type, extra.title);

@@ -47,7 +47,10 @@ async function saveShared(shared) {
 	for (const f of shared.files || []) {
 		const blob = await att.blobFor(f.id).catch(() => null);
 		if (!blob) continue;
-		const file = new File([blob], f.name || "Shared file", { type: f.type || blob.type || "" });
+		// A picture shared from a website often comes as "application/octet-stream":
+		// find what it really is, and keep it as that.
+		const file = await att.withRealType(new File([blob], f.name || "Shared file", { type: f.type || blob.type || "" }));
+		if (file.type !== (f.type || blob.type || "")) await db.putFile({ id: f.id, name: file.name, type: file.type, size: file.size, blob: file }).catch(() => {});
 		// A file the browser can't measure is still kept, as a plain file.
 		metas.push(await att.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
 	}

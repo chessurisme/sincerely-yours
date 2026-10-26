@@ -17,7 +17,8 @@ export function saveDraftFiles() {
 /** Store and list the files; returns how many made it. A file that can't be kept says why. */
 async function addFiles(files) {
 	let added = 0;
-	for (const file of files) {
+	for (const picked of files) {
+		const file = await att.withRealType(picked);
 		try {
 			const meta = await att.describe(file);
 			await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });

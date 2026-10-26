@@ -138,6 +138,53 @@ function mediaSize(blob, kind) {
 	});
 }
 
+// What a file really is, from its first bytes, for files that come in with
+// no type or a vague one ("application/octet-stream" is what a browser sends
+// for a picture whose type it didn't know, which is common when sharing an
+// image from a website). "" when it isn't one of these.
+const SIGNATURES = [
+	["image/png", (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
+	["image/jpeg", (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+	["image/gif", (b) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46],
+	["image/webp", (b, t) => t.slice(0, 4) === "RIFF" && t.slice(8, 12) === "WEBP"],
+	["image/bmp", (b) => b[0] === 0x42 && b[1] === 0x4d],
+	["image/avif", (b, t) => t.slice(4, 8) === "ftyp" && /^avi[fs]/.test(t.slice(8, 12))],
+	["image/heic", (b, t) => t.slice(4, 8) === "ftyp" && /^(heic|heix|hevc|mif1|msf1)/.test(t.slice(8, 12))],
+	["video/webm", (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3],
+	["video/mp4", (b, t) => t.slice(4, 8) === "ftyp"],
+	["audio/mpeg", (b, t) => t.slice(0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)],
+	["application/pdf", (b, t) => t.slice(0, 5) === "%PDF-"],
+	["image/svg+xml", (b, t) => /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t)],
+];
+const VAGUE_TYPE = /^(|application\/octet-stream|binary\/octet-stream|application\/x-download|image\/(jpg|pjpeg|x-png|jfif|pjp|\*)|image)$/i;
+
+export async function sniffType(blob) {
+	try {
+		const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+		const text = String.fromCharCode(...head);
+		for (const [type, test] of SIGNATURES) if (test(head, text)) return type;
+	} catch (_) {
+		/* unreadable: no guess */
+	}
+	return "";
+}
+
+const EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp", "image/avif": "avif", "image/heic": "heic", "video/webm": "webm", "video/mp4": "mp4", "audio/mpeg": "mp3", "application/pdf": "pdf", "image/svg+xml": "svg" };
+
+/**
+ * The file with its real type when it came with none or a vague one, and an
+ * extension on its name to match; otherwise the file as it is.
+ */
+export async function withRealType(file) {
+	if (!VAGUE_TYPE.test(file.type || "")) return file;
+	const type = await sniffType(file);
+	if (!type) return file;
+	const ext = EXTENSIONS[type];
+	let name = file.name || "Shared file";
+	if (!/\.[a-z0-9]{2,5}$/i.test(name) || /\.(bin|tmp|octet-stream)$/i.test(name)) name = `${name.replace(/\.(bin|tmp|octet-stream)$/i, "")}.${ext}`;
+	return new File([file], name, { type, lastModified: file.lastModified });
+}
+
 /** Metadata for a File/Blob about to be attached. Doesn't store anything. */
 export async function describe(file, id = uid()) {
 	const name = file.name || "Untitled file";

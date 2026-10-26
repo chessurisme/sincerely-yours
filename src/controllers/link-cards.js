@@ -89,6 +89,15 @@ export async function resolveArticle(id, { retry = false } = {}) {
 		const cur = state.notes.find((x) => x.id === id);
 		if (e.permanent && cur && cur.body === n.body && !cur.linkChecked) {
 			const updated = { ...cur, linkChecked: true, updatedAt: new Date().toISOString() };
+			// A picture's link the app couldn't keep a copy of (the site won't
+			// hand it over, or it's too big) still shows as the picture.
+			if (/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(new URL(link.url).pathname)) {
+				updated.body = `![](${link.url})`;
+				state.notes = state.notes.map((x) => (x.id === id ? updated : x));
+				await db.putNote(updated);
+				markDirty();
+				return;
+			}
 			state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 			await db.putNote(updated);
 			markDirty();
