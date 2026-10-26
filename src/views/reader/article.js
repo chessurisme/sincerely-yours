@@ -1,5 +1,5 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import { articleDetails, canChangeCover, isConversation, isShort, isVideo } from "../../models/note.js";
+import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo } from "../../models/note.js";
 import { imageEl, playBadge } from "../cards/media.js";
 import { $ } from "../dom.js";
 import { readerDesc, readerFacts, readerLead, readerSource, readerVideo } from "./elements.js";
@@ -17,6 +17,7 @@ export function fillArticleParts(n) {
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
 	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
 	readerVideo.hidden = !video;
+	fillSavedPagePanel(a);
 	readerVideo.classList.toggle("reader__video--short", isShort(n));
 	readerVideo.replaceChildren();
 	if (video) readerVideo.append(videoFacade(a));
@@ -29,6 +30,20 @@ export function fillArticleParts(n) {
 	else readerLead.removeAttribute("src");
 	readerFacts.replaceChildren(...articleFacts(articleDetails(n)).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
 	readerFacts.hidden = !readerFacts.children.length;
+}
+
+/**
+ * Shopee and Lazada won't let the app read their pages, so their cards ask
+ * for the page saved from the user's own browser instead.
+ */
+function fillSavedPagePanel(a) {
+	const panel = $("#reader-saved-page");
+	panel.hidden = !isShopProduct(a);
+	if (panel.hidden) return;
+	$("#reader-saved-text").textContent =
+		a.via === "saved-page"
+			? `Prices change. To bring this card up to date, save the ${a.source} page again and choose the new file.`
+			: `${a.source} doesn't let apps read its pages, so this card only knows what its link says. Open the product in Chrome or Edge and save it as one file: on a computer, press Ctrl+S (⌘S on a Mac) and pick "Webpage, Single File"; on an Android phone, tap ⋮ then Download. Then choose that file here.`;
 }
 
 /**

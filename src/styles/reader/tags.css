@@ -16,6 +16,13 @@
 	font-size: var(--fs-callout);
 	line-height: 1.55;
 }
+/* A Shopee or Lazada card's ask for the page saved from the browser. */
+.reader__saved-text {
+	margin: 0 0 var(--sp-md);
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+}
 .reader[data-mode="edit"] .reader__panel {
 	display: none;
 }

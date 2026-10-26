@@ -108,7 +108,8 @@ export default async function handler(req, res) {
 		}
 		// 4xx: the page isn't there (the card stays a link); 5xx: try later.
 		// `status` says which: a 403 / 429 is usually a bot check, not a missing page.
-		if (!page.ok) return res.status(page.status >= 500 ? 502 : 404).json({ error: "upstream", status: page.status });
+		// `url` is where the link led (a shop's short link names its product).
+		if (!page.ok) return res.status(page.status >= 500 ? 502 : 404).json({ error: "upstream", status: page.status, url: url.href });
 		const contentType = (page.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
 		const length = Number(page.headers.get("content-length")) || 0;
 		if (asFile) {

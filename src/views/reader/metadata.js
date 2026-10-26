@@ -2,7 +2,7 @@
 import * as att from "../../models/attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { state } from "../../models/state.js";
-import { cardCount, cardStrings, cardText, fullDate, plural, priceLabel } from "../../utils/format.js";
+import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
 
 /** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
@@ -18,10 +18,20 @@ export function articleFacts(a) {
 	}
 	if (a.type === "book" && a.book) return [cardStrings(a.book.authors).join(", "), (cardText(a.book.published).match(/\d{4}/) || [""])[0], cardCount(a.book.pages) ? `${cardCount(a.book.pages)} pages` : ""].filter(Boolean);
 	if (a.type === "movies" && a.movie) return [cardCount(a.movie.year) ? String(cardCount(a.movie.year)) : "", cardStrings(a.movie.directors).slice(0, 2).join(", "), cardCount(a.movie.runtime) ? `${cardCount(a.movie.runtime)} min` : ""].filter(Boolean);
-	if (a.type === "product" && a.product) return [cardText(a.product.brand), priceLabel(a.product), cardText(a.product.availability)].filter(Boolean);
+	if (a.type === "product" && a.product) return [cardText(a.product.brand), priceLabel(a.product), cardText(a.product.availability), ratingLabel(a.product), soldLabel(a.product)].filter(Boolean);
 	if (a.type === "recipe" && a.recipe) return [cardText(a.recipe.totalTime) || [cardText(a.recipe.prepTime), cardText(a.recipe.cookTime)].filter(Boolean).join(" + "), cardText(a.recipe.servings) ? `Serves ${cardText(a.recipe.servings)}` : "", a.byline].filter(Boolean);
 	if (a.type === "reddit") return [a.provider, a.byline].filter(Boolean);
 	return [];
+}
+
+/** A shop product's stars out of 5 ("4.9 ★"), or "". */
+function ratingLabel(p) {
+	return Number.isFinite(p.rating) && p.rating > 0 && p.rating <= 5 ? `${p.rating.toFixed(1)} ★` : "";
+}
+
+/** How many a shop says it sold ("2,829 sold"), or "". */
+function soldLabel(p) {
+	return cardCount(p.sold) ? `${cardCount(p.sold).toLocaleString()} sold` : "";
 }
 
 /** The metadata rows a link card adds after its source. */
@@ -81,7 +91,12 @@ function typeMetaRows(a) {
 	if (a.type === "product" && p) {
 		add("Brand", cardText(p.brand));
 		add("Price", priceLabel(p));
+		add("Original Price", originalPriceLabel(p));
+		add("Store", cardText(p.store));
 		add("Availability", cardText(p.availability));
+		add("Rating", ratingLabel(p));
+		add("Reviews", cardCount(p.reviews) ? cardCount(p.reviews).toLocaleString() : "");
+		add("Sold", cardCount(p.sold) ? cardCount(p.sold).toLocaleString() : "");
 	}
 	const r = a.recipe;
 	if (a.type === "recipe" && r) {

@@ -85,6 +85,11 @@ export function canChangeCover(n) {
 	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit"].includes(n.article.type));
 }
 
+/** Whether a card is a Shopee or Lazada product, which can be filled in from a saved page. */
+export function isShopProduct(a) {
+	return !!(a && a.type === "product" && (a.source === "Shopee" || a.source === "Lazada"));
+}
+
 /** The pictures a cover can be chosen from: the site's cover first, then the article's own, then the page's, in order. */
 export function coverCandidates(n) {
 	const a = n.article;

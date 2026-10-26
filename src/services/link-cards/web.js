@@ -9,6 +9,7 @@ import { firecrawl, FirecrawlUnavailable } from "./firecrawl.js";
 import { imageAsDataURL } from "./image-data.js";
 import { fetchFreedium, fetchMedium, mediumStory } from "./medium.js";
 import { ArticleError, fetchPage } from "./page.js";
+import { shopCard, shopLinkOf } from "./shops.js";
 import { jsonLd, ldOf, productFromLd, recipeFromLd } from "./structured.js";
 import { escapeMd } from "./wikipedia.js";
 
@@ -98,50 +99,10 @@ const IMAGE_PATH_RE = /\.(jpe?g|png|gif|webp|avif|bmp|heic)$/i;
  * article on it (a home page, a shop) is a permanent one, so it stays a link.
  */
 export async function fetchWeb({ url }, opts = {}) {
+	const shop = shopLinkOf(url);
+	if (shop) return shopFromPage(url, shop, opts);
 	const medium = mediumStory(url);
-	if (!medium) {
-		// The page itself, for free: it says whether the link is a file, hints
-		// at what Firecrawl should ask, and is the card when Firecrawl can't be used.
-		let data = null;
-		let failed = null;
-		try {
-			data = await fetchPage(url);
-		} catch (e) {
-			failed = e;
-			// Not a page but a file: a picture, PDF or video card.
-			if (/^image\//.test(e.contentType)) return fetchImage(url);
-			// A picture sent as a plain download: its name says what it is.
-			if (/octet-stream|x-download/.test(e.contentType || "") && IMAGE_PATH_RE.test(new URL(url).pathname)) return fetchImage(url);
-			if (/pdf/.test(e.contentType)) return fetchPdf(url);
-			if (/^video\//.test(e.contentType)) return fetchVideo({ provider: "file", url });
-			// No such page (404), or another kind of file: nothing to read, unless
-			// Firecrawl (which reads pages the server can't) gets a go first.
-			if (e.permanent && !e.blocked && !opts.firecrawl) throw e;
-		}
-		// A link that may use Firecrawl always goes to it, for the summary and tags.
-		if (opts.firecrawl) {
-			try {
-				opts.tried && opts.tried();
-				return await webFromFirecrawl(url, data ? guessType(data) : "");
-			} catch (e) {
-				// No such page: the card stays a link. Anything else (credits low,
-				// a site Firecrawl won't read, a hiccup): the free ways below.
-				if (e.status === 404) throw new ArticleError("The page answered 404", true);
-				if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
-			}
-		}
-		// Without Firecrawl: a recipe or product the page describes in its own JSON-LD.
-		if (data) {
-			const own = await structuredCard(data);
-			if (own) return own;
-		}
-		if (!data) {
-			if (!failed.blocked) throw failed;
-			// The site turned the server away (a bot check): the Archive's copy of the page.
-			data = await fetchArchived(url);
-		}
-		return articleFromPage(data);
-	}
+	if (!medium) return pageCard(url, opts);
 	// Medium: Freedium first; if it's down, Medium's own feed (its latest
 	// stories), then the Archive's copy of the page.
 	try {
@@ -153,6 +114,71 @@ export async function fetchWeb({ url }, opts = {}) {
 		if (!e.permanent) throw e;
 		return articleFromPage(await fetchArchived(medium.url));
 	}
+}
+
+/**
+ * A Shopee or Lazada product: whatever the page gives up (Firecrawl, or its
+ * own JSON-LD), with what the link says filling the gaps. The shops often
+ * turn the server away; then the card is the link's own details.
+ */
+async function shopFromPage(url, shop, opts) {
+	let page = null;
+	try {
+		page = await pageCard(url, { ...opts, shop: true });
+	} catch (_) {}
+	const card = shopCard(shop, page && page.kind === "product" ? page : null);
+	// The link's own picture, kept in the note when the shop lets us read it.
+	if (!page && card.image) card.image = (await imageAsDataURL(card.image)) || card.image;
+	return card;
+}
+
+/** Any page that isn't a Medium story: see fetchWeb(). */
+async function pageCard(url, opts) {
+	// The page itself, for free: it says whether the link is a file, hints
+	// at what Firecrawl should ask, and is the card when Firecrawl can't be used.
+	let data = null;
+	let failed = null;
+	try {
+		data = await fetchPage(url);
+	} catch (e) {
+		failed = e;
+		// Not a page but a file: a picture, PDF or video card.
+		if (/^image\//.test(e.contentType)) return fetchImage(url);
+		// A picture sent as a plain download: its name says what it is.
+		if (/octet-stream|x-download/.test(e.contentType || "") && IMAGE_PATH_RE.test(new URL(url).pathname)) return fetchImage(url);
+		if (/pdf/.test(e.contentType)) return fetchPdf(url);
+		if (/^video\//.test(e.contentType)) return fetchVideo({ provider: "file", url });
+	}
+	// A short link (s.shopee.ph, s.lazada.com.ph) that led to a shop's product.
+	const landed = !opts.shop && shopLinkOf((data && data.url) || (failed && failed.url) || "");
+	if (landed) return shopFromPage(landed.url, landed, opts);
+	// No such page (404), or another kind of file: nothing to read, unless
+	// Firecrawl (which reads pages the server can't) gets a go first.
+	if (failed && failed.permanent && !failed.blocked && !opts.firecrawl) throw failed;
+	// A link that may use Firecrawl always goes to it, for the summary and tags.
+	if (opts.firecrawl) {
+		try {
+			opts.tried && opts.tried();
+			return await webFromFirecrawl(url, opts.shop ? "product" : data ? guessType(data) : "");
+		} catch (e) {
+			// No such page: the card stays a link. Anything else (credits low,
+			// a site Firecrawl won't read, a hiccup): the free ways below.
+			if (e.status === 404) throw new ArticleError("The page answered 404", true);
+			if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
+		}
+	}
+	// Without Firecrawl: a recipe or product the page describes in its own JSON-LD.
+	if (data) {
+		const own = await structuredCard(data);
+		if (own) return own;
+	}
+	if (!data) {
+		// A shop's product isn't in the Archive's copy: the link's own details do.
+		if (!failed.blocked || opts.shop) throw failed;
+		// The site turned the server away (a bot check): the Archive's copy of the page.
+		data = await fetchArchived(url);
+	}
+	return articleFromPage(data);
 }
 
 // ---- Recipes and products ---------------------------------------------------------

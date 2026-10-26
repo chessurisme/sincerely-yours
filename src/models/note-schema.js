@@ -135,7 +135,7 @@ export function normalizeArticle(a, createdAt) {
 		if (typeof a.originalImage === "string") out.originalImage = imageSrc(a.originalImage);
 		if (/^https:\/\//i.test(a.coverSource || "")) out.coverSource = a.coverSource;
 	}
-	if (["api", "firecrawl", "page", "file"].includes(a.via)) out.via = a.via;
+	if (["api", "firecrawl", "page", "file", "link", "saved-page"].includes(a.via)) out.via = a.via;
 	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
 	if (Array.isArray(a.pictures)) {
