@@ -29,6 +29,8 @@ export async function fetchPage(url) {
 			err.blocked = info.status === 403 || info.status === 429;
 			err.contentType = info.contentType || "";
 			err.size = info.size || 0;
+			// Where the link led before the page answered, when it got that far.
+			err.url = typeof info.url === "string" ? info.url : "";
 			throw err;
 		}
 		return await res.json();
