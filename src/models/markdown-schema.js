@@ -15,6 +15,7 @@ import markPlugin from "markdown-it-mark";
 import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, schema as baseSchema } from "prosemirror-markdown";
 import { Schema } from "prosemirror-model";
 import { tableNodes } from "prosemirror-tables";
+import { normalizeTasks } from "../utils/tasks.js";
 
 // ── Schema ────────────────────────────────────────────────────────────────
 
@@ -157,7 +158,7 @@ const parser = new MarkdownParser(schema, tokenizer, {
 // Fall back to the raw markdown as plain lines so nothing is lost.
 export function parseMarkdown(markdown) {
 	try {
-		return parser.parse(markdown || "");
+		return parser.parse(normalizeTasks(markdown || ""));
 	} catch (err) {
 		console.warn("Note body could not be parsed as markdown; opening as plain text.", err);
 		const lines = (markdown || "").split(/\r?\n/);

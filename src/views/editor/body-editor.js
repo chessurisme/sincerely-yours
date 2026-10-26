@@ -15,7 +15,7 @@ import { gapCursor } from "prosemirror-gapcursor";
 import { history, redo, undo } from "prosemirror-history";
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
-import { Fragment } from "prosemirror-model";
+import { Fragment, Slice } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
@@ -23,6 +23,7 @@ import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
+import { hasTaskLines } from "../../utils/tasks.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { menusPlugin } from "./menus.js";
@@ -184,8 +185,8 @@ function markRule(delim, type) {
 	});
 }
 
-// `[ ] ` or `[x] ` at the start of a line makes it a task item.
-const taskRule = new InputRule(/^\[([ xX]?)\]\s$/, (state, match, start, end) => {
+// `[ ] `, `[x] ` or `-[] ` at the start of a line makes it a task item.
+const taskRule = new InputRule(/^[-*+]?\[([ xX]?)\]\s$/, (state, match, start, end) => {
 	const checked = /x/i.test(match[1]);
 	const $start = state.doc.resolve(start);
 	const item = $start.depth >= 2 ? $start.node(-1) : null;
@@ -274,6 +275,29 @@ const imageDropPlugin = new Plugin({
 			event.preventDefault();
 			const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
 			insertImageFiles(view, files, pos);
+			return true;
+		},
+	},
+});
+
+// Text copied from another app with checkbox lines (`- [ ]`, `-[]`, `[x]`,
+// `☐`, ...) pastes as real checklist items instead of the literal brackets.
+const taskPastePlugin = new Plugin({
+	props: {
+		handlePaste(view, event) {
+			const text = event.clipboardData?.getData("text/plain");
+			if (!text || !hasTaskLines(text) || view.state.selection.$from.parent.type.spec.code) return false;
+			event.preventDefault();
+			const doc = parseMarkdown(text.replace(/\r\n?/g, "\n"));
+			const { $from } = view.state.selection;
+			let tr = view.state.tr;
+			// On an empty line the list takes that line's place.
+			if ($from.parent.type === nodes.paragraph && $from.parent.content.size === 0 && $from.depth === 1) {
+				tr = tr.replaceWith($from.before(), $from.after(), doc.content);
+			} else {
+				tr = tr.replaceSelection(new Slice(doc.content, 0, 0));
+			}
+			view.dispatch(tr.scrollIntoView());
 			return true;
 		},
 	},
@@ -408,6 +432,7 @@ export function createBodyEditor(root, { onDefine } = {}) {
 				tableEditing(),
 				placeholderPlugin(placeholder),
 				imageDropPlugin,
+				taskPastePlugin,
 				colorSwatchPlugin(),
 			],
 		});

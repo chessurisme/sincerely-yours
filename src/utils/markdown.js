@@ -3,6 +3,7 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
+import { normalizeTasks } from "./tasks.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -81,7 +82,7 @@ export function wikilinkTargets(md) {
 
 export function markdownToCardHTML(md) {
 	if (!md) return "";
-	const html = marked.parse(md);
+	const html = marked.parse(normalizeTasks(md));
 	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
 	return addColorSwatches(tidyBlocks(clean));
 }
@@ -142,6 +143,27 @@ function tidyBlocks(html) {
 	});
 	root.querySelectorAll("ul, ol").forEach((list) => {
 		if (!list.querySelector("li")) list.remove();
+	});
+	// A checklist item lays its box and text out in two columns; its words
+	// (and any bold or code in them) go in one span, so the grid sees one
+	// text item instead of putting each piece in its own cell.
+	root.querySelectorAll('li > input[type="checkbox"]').forEach((box) => {
+		const li = box.parentElement;
+		let span = null;
+		for (const node of Array.from(li.childNodes)) {
+			if (node === box || /^(UL|OL|P|DIV|PRE|BLOCKQUOTE|TABLE|FIGURE|H[1-6])$/.test(node.nodeName)) {
+				span = null;
+				continue;
+			}
+			if (!span) {
+				if (node.nodeType === 3 && !node.textContent.trim()) continue;
+				if (node.nodeType === 3) node.textContent = node.textContent.replace(/^\s+/, "");
+				span = document.createElement("span");
+				span.className = "task-text";
+				node.before(span);
+			}
+			span.append(node);
+		}
 	});
 	// A captioned picture (`![](src "caption")`, the editor's Caption button).
 	root.querySelectorAll("img[title]").forEach((img) => {
@@ -258,7 +280,7 @@ export function parseImageNote(md) {
 // (`![1.00]()`), an empty checklist item, a bare heading, `<br />` lines.
 export function isEmptyMarkdown(md) {
 	// An unfilled checklist item (`- [ ]`) renders as the literal "[ ]".
-	const body = trimMarkdown((md || "").replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
+	const body = trimMarkdown(normalizeTasks(md || "").replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
 	if (!body) return true;
 	// Any image with a source is content — and skips rendering megabytes of
 	// base64 on every keystroke.
@@ -306,7 +328,7 @@ export function dropEmptyItems(md) {
 // Empty items aren't shown (tidyBlocks), so they don't count.
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;
-	return md.replace(/^([ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/gm, (match, prefix, mark, spacing) => {
+	return normalizeTasks(md).replace(/^([ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/gm, (match, prefix, mark, spacing) => {
 		count++;
 		if (count !== index) return match;
 		return `${prefix}[${checked ? "x" : " "}]${spacing}`;
@@ -323,7 +345,7 @@ const TASK_RE = /^([ \t]*)[-*+][ \t]+\[([ xX])\]/;
  */
 export function isChecklistMarkdown(md) {
 	let tasks = 0;
-	for (const line of (md || "").split("\n")) {
+	for (const line of normalizeTasks(md).split("\n")) {
 		if (TASK_RE.test(line)) tasks++;
 		else if (line.trim() && !/^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|<br\s*\/?>\s*$)/i.test(line)) return false;
 	}
@@ -336,7 +358,7 @@ export function isChecklistMarkdown(md) {
  * along, and items otherwise keep their order.
  */
 export function sortChecklistMarkdown(md) {
-	const lines = (md || "").split("\n");
+	const lines = normalizeTasks(md).split("\n");
 	const indent = (line) => /^[ \t]*/.exec(line)[0].replace(/\t/g, "    ").length;
 	const sortRange = (from, to) => {
 		const out = [];
