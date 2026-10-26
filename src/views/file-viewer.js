@@ -4,6 +4,7 @@
 import * as att from "../models/attachments.js";
 import { findAttachment } from "../models/find-attachment.js";
 import { state } from "../models/state.js";
+import { isSubtitleName, parseSubtitles, subtitlesLength, timecode } from "../utils/subtitles.js";
 import { $ } from "./dom.js";
 
 export const fileview = $("#fileview");
@@ -23,6 +24,11 @@ export async function openFileView(id) {
 	$("#fileview-close").focus({ preventScroll: true });
 	const read = await att.readText(meta).catch(() => null);
 	if (fileviewMeta !== meta) return; // closed or switched meanwhile
+	const cues = read && isSubtitleName(meta.name) ? parseSubtitles(read.text, meta.name) : [];
+	if (cues.length) {
+		fileviewBody.append(subtitlesView(cues, read.text, meta));
+		return;
+	}
 	if (read) {
 		const pre = document.createElement("pre");
 		pre.className = "fileview__text";
@@ -56,6 +62,56 @@ export async function openFileView(id) {
 			: "This file isn't on this device.";
 	box.append(badge, name, info);
 	fileviewBody.append(box);
+}
+
+// Subtitles read as a script: each line under its timecode, in subtitle
+// type on a dark strip, with how many lines and how long at the top. "Raw"
+// shows the file as written.
+function subtitlesView(cues, raw, meta) {
+	const box = document.createElement("div");
+	box.className = "subs-view";
+	const head = document.createElement("div");
+	head.className = "subs-view__head";
+	const stats = document.createElement("p");
+	stats.className = "subs-view__stats";
+	stats.textContent = `${cues.length.toLocaleString()} lines · runs ${timecode(subtitlesLength(cues))}`;
+	const toggle = document.createElement("button");
+	toggle.type = "button";
+	toggle.className = "subs-view__toggle";
+	toggle.textContent = "Raw";
+	toggle.setAttribute("aria-pressed", "false");
+	head.append(stats, toggle);
+	const list = document.createElement("ol");
+	list.className = "subs-view__list";
+	list.tabIndex = 0;
+	list.setAttribute("aria-label", `Lines in ${meta.name}`);
+	for (const c of cues) {
+		const li = document.createElement("li");
+		li.className = "subs-view__cue";
+		const t = document.createElement("span");
+		t.className = "subs-view__time";
+		t.textContent = timecode(c.start);
+		t.title = `${timecode(c.start, { millis: true })} → ${timecode(c.end, { millis: true })}`;
+		const text = document.createElement("span");
+		text.className = "subs-view__text";
+		text.textContent = c.text;
+		li.append(t, text);
+		list.append(li);
+	}
+	const pre = document.createElement("pre");
+	pre.className = "fileview__text";
+	pre.tabIndex = 0;
+	pre.hidden = true;
+	pre.textContent = raw;
+	toggle.addEventListener("click", () => {
+		const rawOn = pre.hidden;
+		pre.hidden = !rawOn;
+		list.hidden = rawOn;
+		toggle.setAttribute("aria-pressed", String(rawOn));
+		toggle.textContent = rawOn ? "Lines" : "Raw";
+	});
+	box.append(head, list, pre);
+	return box;
 }
 
 export function closeFileView() {
