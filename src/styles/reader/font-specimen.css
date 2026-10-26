@@ -5,7 +5,11 @@
 	font-family: var(--f-sans);
 	hyphens: manual;
 }
-.reader__body .specimen__heading {
+.reader__body .specimen .specimen__heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
 	margin: var(--sp-lg) 0 var(--sp-sm);
 	color: var(--gray);
 	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
@@ -15,12 +19,25 @@
 .specimen__heading:first-child {
 	margin-top: 0;
 }
-.reader__body .specimen__pangram {
+/* Pangrams keep to one line, like code: slide sideways for the rest. */
+.reader__body .specimen .specimen__pangram {
 	margin: 0 0 0.4em;
+	padding-bottom: 4px;
 	font-family: var(--specimen-font);
 	line-height: 1.2;
-	overflow-wrap: break-word;
-	text-wrap: balance;
+	white-space: nowrap;
+	text-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: contain;
+	scrollbar-width: thin;
+	-webkit-overflow-scrolling: touch;
+}
+.reader__body .specimen .specimen__pangram:focus-visible,
+.reader__body .specimen .specimen__weight-line:focus-visible {
+	outline: 2px solid var(--teal-50);
+	outline-offset: 2px;
+	border-radius: 4px;
 }
 .specimen__pangram--0 {
 	font-size: 40px;
@@ -91,4 +108,73 @@
 	color: var(--black);
 	font-family: var(--specimen-font);
 	font-size: 26px;
+}
+
+/* A small pill beside a heading: Shuffle, Show all weights. */
+.reader__body .specimen .specimen__chip {
+	padding: 4px 11px;
+	border: 1.5px solid var(--sand);
+	border-radius: var(--r-pill);
+	background: var(--cream-light);
+	color: var(--teal);
+	font: 500 var(--fs-label) / 1.2 var(--f-sans);
+	letter-spacing: 0;
+	text-transform: none;
+	cursor: pointer;
+}
+.reader__body .specimen .specimen__chip:hover {
+	background: var(--menu-active);
+}
+
+/* A paragraph to read the face in. */
+.reader__body .specimen .specimen__paragraph {
+	margin: 0;
+	padding: var(--sp-md);
+	border-radius: 12px;
+	background: var(--white);
+	color: var(--black);
+	font-family: var(--specimen-font);
+	font-size: 18px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+.specimen__paragraph.is-new {
+	animation: specimen-new 0.5s var(--ease-expo);
+}
+@keyframes specimen-new {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+/* Every weight, each in a few words of its own, one line each. */
+.specimen__weights[hidden] {
+	display: none;
+}
+.specimen__weight-row {
+	padding: 8px 0;
+	border-bottom: 1px solid var(--line);
+}
+.specimen__weight-row:last-child {
+	border-bottom: 0;
+}
+.reader__body .specimen .specimen__weight-tag {
+	display: block;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	font-variant-numeric: tabular-nums;
+}
+.reader__body .specimen .specimen__weight-line {
+	margin: 2px 0 0;
+	padding-bottom: 4px;
+	color: var(--black);
+	font-family: var(--specimen-font);
+	font-size: 32px;
+	line-height: 1.2;
+	white-space: nowrap;
+	text-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: thin;
 }
