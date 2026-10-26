@@ -9,7 +9,7 @@ import { firecrawl, FirecrawlUnavailable } from "./firecrawl.js";
 import { imageAsDataURL } from "./image-data.js";
 import { fetchFreedium, fetchMedium, mediumStory } from "./medium.js";
 import { ArticleError, fetchPage } from "./page.js";
-import { shopCard, shopLinkOf } from "./shops.js";
+import { shopCard, shopLinkOf, shopShortLink } from "./shops.js";
 import { jsonLd, ldOf, productFromLd, recipeFromLd } from "./structured.js";
 import { escapeMd } from "./wikipedia.js";
 
@@ -101,6 +101,8 @@ const IMAGE_PATH_RE = /\.(jpe?g|png|gif|webp|avif|bmp|heic)$/i;
 export async function fetchWeb({ url }, opts = {}) {
 	const shop = shopLinkOf(url);
 	if (shop) return shopFromPage(url, shop, opts);
+	const short = shopShortLink(url);
+	if (short) return shortShopLink(url, short, opts);
 	const medium = mediumStory(url);
 	if (!medium) return pageCard(url, opts);
 	// Medium: Freedium first; if it's down, Medium's own feed (its latest
@@ -126,9 +128,30 @@ async function shopFromPage(url, shop, opts) {
 	try {
 		page = await pageCard(url, { ...opts, shop: true });
 	} catch (_) {}
+	return asShopCard(shop, page);
+}
+
+/**
+ * A shop's short link: wherever it leads, read as that product. When the
+ * shop won't say (a login or bot check in the way), it's still a product
+ * card of that shop, never a webpage of its sign-in page.
+ */
+async function shortShopLink(url, short, opts) {
+	let card;
+	try {
+		card = await pageCard(url, opts);
+	} catch (e) {
+		// No such link stays a link; offline or a hiccup tries again later.
+		if (!e.blocked) throw e;
+	}
+	return card && card.kind === "product" ? card : asShopCard(short, null);
+}
+
+/** A shop's product card from a page read some way (or null), with the link's own details filling the gaps. */
+async function asShopCard(shop, page) {
 	const card = shopCard(shop, page && page.kind === "product" ? page : null);
 	// The link's own picture, kept in the note when the shop lets us read it.
-	if (!page && card.image) card.image = (await imageAsDataURL(card.image)) || card.image;
+	if (card.via === "link" && card.image) card.image = (await imageAsDataURL(card.image)) || card.image;
 	return card;
 }
 
@@ -159,7 +182,11 @@ async function pageCard(url, opts) {
 	if (opts.firecrawl) {
 		try {
 			opts.tried && opts.tried();
-			return await webFromFirecrawl(url, opts.shop ? "product" : data ? guessType(data) : "");
+			const card = await webFromFirecrawl(url, opts.shop ? "product" : data ? guessType(data) : "");
+			// Firecrawl followed a short link the server couldn't (the shop
+			// turned it away) to a shop's product: a product card, not a webpage.
+			const shop = !opts.shop && shopLinkOf(card.url);
+			return shop ? asShopCard(shop, card) : card;
 		} catch (e) {
 			// No such page: the card stays a link. Anything else (credits low,
 			// a site Firecrawl won't read, a hiccup): the free ways below.
