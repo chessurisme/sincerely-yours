@@ -4,7 +4,9 @@
 // checks, so everything the card wants is in it: price, pictures, rating,
 // how many sold, the store and the description. Read here, on the device;
 // the file goes nowhere.
+import { uid } from "../../models/db.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
+import { downloadFile } from "./files.js";
 import { imageAsDataURL } from "./image-data.js";
 import { shopCard, shopLinkOf } from "./shops.js";
 import { escapeMd } from "./wikipedia.js";
@@ -127,6 +129,21 @@ function descriptionBody(lines) {
 	return kept.length ? kept.map(escapeMd).join("\n\n") : "";
 }
 
+/** A Lazada picture at the gallery's size ("…jpg_120x120q80.jpg_.webp" → 720 × 720). */
+const bigLazada = (src) => (src || "").replace(/_\d+x\d+q\d+\.(jpe?g|png)_\.webp$/i, "_720x720q80.$1_.webp");
+
+/** A Shopee picture's address without its size or thumbnail ending. */
+const bareShopee = (src) => (src || "").replace(/(?:_tn)?(?:@[\w,]+)?(?:\.webp)?$/, "");
+
+/**
+ * The options to pick from, as { name, picture }: names and pictures
+ * shown apart (Shopee's phone page) pair up only when they match one to one.
+ */
+function pairOptions(names, pictures) {
+	if (names.length === pictures.length) return names.map((name, i) => ({ name, picture: pictures[i] }));
+	return [...pictures.map((picture) => ({ name: "", picture })), ...names.map((name) => ({ name, picture: "" }))];
+}
+
 function readLazada(doc) {
 	const rating = /([\d.]+)\s*\((\d[\d,]*)\)/.exec(textOf(doc.querySelector(".rating-text")));
 	const reviews = /\((\d[\d,]*)\)/.exec(textOf([...doc.querySelectorAll("h2, h3, .pdp-mod-section-title")].find((h) => /ratings/i.test(h.textContent)))) || [];
@@ -143,6 +160,12 @@ function readLazada(doc) {
 		store: textOf(doc.querySelector(".pdp-seller-name-text, .seller-name__detail-name")),
 		brand: textOf(doc.querySelector(".pdp-product-brand__brand-link")).replace(/^no brand$/i, ""),
 		pictures,
+		// Colors, sizes, packs: each a picture with its name.
+		options: [...doc.querySelectorAll(".product-option-content-item-wrap")].map((wrap) => {
+			const img = wrap.querySelector("img");
+			return { name: (img && img.getAttribute("alt")) || textOf(wrap), picture: bigLazada(img && img.getAttribute("src")) };
+		}),
+		optionsMore: 0,
 		description,
 		body: detail ? descriptionBody([...detail.querySelectorAll("p, li")].map(textOf)) : "",
 	};
@@ -176,7 +199,20 @@ function readShopee(doc) {
 	// The gallery is every product picture above the shop's box.
 	const pictures = [...doc.querySelectorAll('img[src*="susercontent.com/file/"]')]
 		.filter((img) => !shopLink || img.compareDocumentPosition(shopLink) & Node.DOCUMENT_POSITION_FOLLOWING)
-		.map((img) => (img.getAttribute("src") || "").replace(/(?:_tn)?(?:@[\w,]+)?(?:\.webp)?$/, ""));
+		.map((img) => bareShopee(img.getAttribute("src")));
+	// The options: on the computer page, buttons with a name and often a
+	// picture; on the phone page, a strip of pictures under "8 Variations
+	// Available" and a row of the first few names, then "+7".
+	let options = [...doc.querySelectorAll("button.product-variation")].map((b) => ({ name: b.getAttribute("aria-label") || textOf(b), picture: bareShopee(b.querySelector("img")?.getAttribute("src")) }));
+	let optionsMore = 0;
+	if (!options.length) {
+		const label = words.find(({ w }) => /^\d+\s+Variations?\s+Available$/i.test(w));
+		const strip = label && label.el.nextElementSibling;
+		const stripPictures = strip ? [...strip.querySelectorAll('img[src*="susercontent.com/file/"]')].map((img) => bareShopee(img.getAttribute("src"))) : [];
+		const names = [...doc.querySelectorAll(".product-select-variation__button:not(.product-select-variation__button--more)")].map(textOf);
+		options = pairOptions(names, stripPictures);
+		optionsMore = count(textOf(doc.querySelector(".product-select-variation__button--more"))) || 0;
+	}
 	const heading = [...doc.querySelectorAll("h2")].find((h) => textOf(h) === "Description");
 	const box = heading && heading.parentElement && heading.parentElement.nextElementSibling;
 	return {
@@ -190,23 +226,52 @@ function readShopee(doc) {
 		store: textOf(shopLink && shopLink.querySelector("h3")),
 		brand: "",
 		pictures,
+		options,
+		optionsMore,
 		description: meta(doc, "og:description").replace(/^Buy .+? online today!\s*/, ""),
 		body: box ? descriptionBody([...box.querySelectorAll("p")].map((p) => p.textContent)) : "",
 	};
 }
 
-/** The saved copy of picture `src`, matched by the file's name (sizes differ), as a data URL; or "". */
-async function savedPicture(files, src) {
+/** The saved copy of picture `src` in the file, matched by the picture's name (sizes differ), or null. */
+function savedBlob(files, src) {
 	const key = (u) => (/\/file\/([\w-]+?)(?:_tn)?(?:@|\.|$)/.exec(u) || /\/([^/]+?)\.(?:jpe?g|png|webp)_/i.exec(u) || [])[1] || u;
 	const want = key(src);
-	for (const [where, blob] of files) {
-		if (key(where) === want) {
-			try {
-				return await fileToDataURL(new File([blob], "cover", { type: blob.type }));
-			} catch (_) {}
-		}
+	for (const [where, blob] of files) if (key(where) === want) return blob;
+	return null;
+}
+
+/** The saved copy of picture `src` as a data URL, or "". */
+async function savedPicture(files, src) {
+	const blob = savedBlob(files, src);
+	if (!blob) return "";
+	try {
+		return await fileToDataURL(new File([blob], "cover", { type: blob.type }));
+	} catch (_) {
+		return "";
 	}
-	return "";
+}
+
+/**
+ * The options as a carousel's slides, each picture kept in the note: the
+ * copy in the saved file, or else downloaded. A picture that can't be kept
+ * still shows from the shop while online. Returns { slides, files }.
+ */
+async function optionSlides(files, options) {
+	const shown = options.filter((o) => /^https:\/\//.test(o.picture)).slice(0, 30);
+	const kept = await Promise.all(shown.map((o) => savedBlob(files, o.picture) || downloadFile(o.picture).catch(() => null)));
+	const out = { slides: [], files: [] };
+	shown.forEach((o, i) => {
+		const blob = kept[i];
+		const slide = { src: o.picture, caption: o.name.slice(0, 300) };
+		if (blob && /^image\//.test(blob.type)) {
+			slide.fileId = uid();
+			const ext = blob.type.split("/")[1].replace("jpeg", "jpg");
+			out.files.push({ id: slide.fileId, file: new File([blob], `${(o.name || `Option ${i + 1}`).replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80)}.${ext}`, { type: blob.type }) });
+		}
+		out.slides.push(slide);
+	});
+	return out;
 }
 
 /**
@@ -248,6 +313,12 @@ export async function cardFromSavedPage(file, expected) {
 		...(got.originalPrice && got.originalPrice > (got.price || 0) ? { originalPrice: got.originalPrice } : {}),
 		...(got.store ? { store: got.store } : {}),
 	});
+	const options = got.options.filter((o) => o.name || o.picture).slice(0, 60);
+	if (options.length) {
+		card.product.options = options.map((o) => o.name).filter(Boolean);
+		if (got.optionsMore) card.product.optionsMore = got.optionsMore;
+	}
 	if (!card.title || card.product.price == null) throw new SavedPageError("No product details in that file");
+	Object.assign(card, await optionSlides(page.files, options));
 	return card;
 }

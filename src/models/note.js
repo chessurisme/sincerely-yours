@@ -90,7 +90,7 @@ export function isShopProduct(a) {
 	return !!(a && a.type === "product" && (a.source === "Shopee" || a.source === "Lazada"));
 }
 
-/** The pictures a cover can be chosen from: the site's cover first, then the article's own, then the page's, in order. */
+/** The pictures a cover can be chosen from: the site's cover first, then the article's own, a product's options, then the page's, in order. */
 export function coverCandidates(n) {
 	const a = n.article;
 	const srcs = [a.originalImage ?? a.image];
@@ -98,6 +98,7 @@ export function coverCandidates(n) {
 		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
 		if (/^(?:https?:|data:image\/)/i.test(src)) srcs.push(src);
 	}
+	if (a.type === "product" && Array.isArray(a.slides)) srcs.push(...a.slides.map((s) => s && s.src).filter((s) => /^https:\/\//.test(s || "")));
 	srcs.push(...(a.pictures || []));
 	return [...new Set(srcs.filter(Boolean))];
 }

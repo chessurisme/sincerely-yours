@@ -1,5 +1,6 @@
 // Filling a Shopee or Lazada card in from the product page the user saved
 // from their own browser (services/link-cards/saved-page.js).
+import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { session } from "../models/reader-session.js";
@@ -36,8 +37,24 @@ async function fillFromSavedPage(id, file) {
 	const cur = state.notes.find((x) => x.id === id);
 	if (!cur || !cur.article) return;
 	const now = new Date().toISOString();
-	const article = normalizeArticle({ ...card, body: undefined, link: cur.article.link, fetchedAt: now }, cur.createdAt);
+	const article = normalizeArticle({ ...card, body: undefined, files: undefined, link: cur.article.link, fetchedAt: now }, cur.createdAt);
 	if (!article) return toast("That card couldn't be kept");
+	// A cover the user picked stays; the shop's new one is what "the site's cover" goes back to.
+	if (cur.article.originalImage !== undefined) {
+		article.originalImage = article.image;
+		article.image = cur.article.image;
+		if (cur.article.coverSource) article.coverSource = cur.article.coverSource;
+	}
+	// The options' pictures are kept as the note's files; the last saved page's go.
+	const oldSlides = new Set((cur.article.slides || []).map((s) => s && s.fileId).filter(Boolean));
+	const metas = [];
+	for (const { id: fileId, file } of card.files || []) {
+		const meta = await att.describe(file, fileId);
+		await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
+		att.rememberBlob(meta.id, file);
+		metas.push(meta);
+	}
+	const attachments = [...(cur.attachments || []).filter((a) => !oldSlides.has(a.id)), ...metas];
 	const updated = {
 		...cur,
 		// The card's own title and text change with it; ones the user wrote stay.
@@ -46,6 +63,8 @@ async function fillFromSavedPage(id, file) {
 		article,
 		updatedAt: now,
 	};
+	if (attachments.length) updated.attachments = attachments;
+	else delete updated.attachments;
 	state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 	await db.putNote(updated);
 	markDirty({ now: true });

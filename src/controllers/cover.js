@@ -1,4 +1,5 @@
 // Changing a link card's cover picture.
+import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
 import { coverCandidates } from "../models/note.js";
 import { session } from "../models/reader-session.js";
@@ -41,9 +42,31 @@ export function chooseCover(n) {
 	candidates.forEach((src, i) => {
 		const img = imageEl({ src, alt: "" }, "cover-pick__image");
 		img.loading = "lazy";
-		grid.append(tile(i === 0 ? "The site's cover" : `Picture ${i} in the article`, img, () => setCover(n, src, i === 0 ? undefined : src), src === current));
+		// A product's option shows from the copy kept in the note, and says which it is.
+		const slide = slideFor(n, src);
+		if (slide && slide.fileId) att.urlFor(slide.fileId).then((url) => url && (img.src = url));
+		const label = i === 0 ? "The site's cover" : slide ? `Option: ${slide.caption || i}` : `Picture ${i} in the article`;
+		grid.append(tile(label, img, () => setCover(n, src, i === 0 ? undefined : src), src === current));
 	});
-	showSheet({ title: "Change Cover", text: "Pick a picture from the article, or one of your own.", content: grid });
+	const product = n.article.type === "product";
+	showSheet({ title: "Change Cover", text: product ? "Pick a picture of the product or one of its options, or one of your own." : "Pick a picture from the article, or one of your own.", content: grid });
+}
+
+/** The product option whose picture is `src`, or null. */
+function slideFor(n, src) {
+	return (Array.isArray(n.article.slides) && n.article.slides.find((s) => s && s.src === src)) || null;
+}
+
+/** A product option's picture from the copy kept in the note, as a data URL; or "". */
+async function slideDataURL(n, src) {
+	const slide = slideFor(n, src);
+	const blob = slide && slide.fileId ? await att.blobFor(slide.fileId) : null;
+	if (!blob) return "";
+	try {
+		return await fileToDataURL(new File([blob], "cover", { type: blob.type }));
+	} catch (_) {
+		return "";
+	}
 }
 
 function pickCoverFromDevice(n) {
@@ -63,7 +86,7 @@ async function setCover(n, src, source) {
 	if (!cur || !cur.article) return;
 	const original = cur.article.originalImage ?? cur.article.image;
 	// Kept in the note when the picture can be read, so the card shows offline.
-	const image = src === original || src.startsWith("data:") ? src : (await imageAsDataURL(src)) || src;
+	const image = src === original || src.startsWith("data:") ? src : (await slideDataURL(cur, src)) || (await imageAsDataURL(src)) || src;
 	const article = { ...cur.article, image, originalImage: original };
 	if (source) article.coverSource = source;
 	else delete article.coverSource;
