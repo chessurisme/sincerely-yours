@@ -175,7 +175,8 @@ function readShopee(doc) {
 	const h1 = doc.querySelector("h1");
 	// Shopee's class names change with every release, so it's read by what
 	// it says: the product's own "23 Sold" (the shop's other items say "sold"),
-	// and the prices just before it.
+	// and the prices just before it. The computer page splits it, "23" then
+	// "Sold", with the prices after it: "₱317 ₱634 -50%".
 	const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
 	const words = [];
 	for (let t = walker.nextNode(); t; t = walker.nextNode()) {
@@ -183,10 +184,23 @@ function readShopee(doc) {
 		if (w && !t.parentElement.closest("script, style, noscript")) words.push({ w, el: t.parentElement });
 	}
 	const soldAt = words.findIndex(({ w }) => /^\d[\d.,]*[kKmM]?\+?\s+Sold$/.test(w));
+	let sold = soldAt >= 0 ? count(words[soldAt].w) : null;
 	let price = null;
 	let priceMax = null;
 	let originalPrice = null;
-	if (soldAt >= 0) {
+	const splitAt = soldAt < 0 ? words.findIndex(({ w }, i) => w === "Sold" && i > 0 && /^\d[\d.,]*[kKmM]?\+?$/.test(words[i - 1].w)) : -1;
+	if (splitAt >= 0) {
+		sold = count(words[splitAt - 1].w);
+		const after = words.slice(splitAt + 1, splitAt + 8).map(({ w }) => w);
+		// The prices run up to the discount ("-50%") or the next section.
+		const end = after.findIndex((w) => !/₱|^-$|^-?\d+%$|^Report$/.test(w));
+		const near = after.slice(0, end < 0 ? after.length : end).join(" ");
+		const shown = /₱\s*([\d,.]+)(?:\s*-\s*₱\s*([\d,.]+))?/.exec(near);
+		if (shown) [price, priceMax] = [money(shown[1]), money(shown[2])];
+		// The struck-out price follows, shown with the discount.
+		const struck = shown && /-\d+%/.test(near) ? /₱\s*([\d,.]+)/.exec(near.slice(shown.index + shown[0].length)) : null;
+		originalPrice = struck ? money(struck[1]) : null;
+	} else if (soldAt >= 0) {
 		const before = words.slice(Math.max(0, soldAt - 12), soldAt);
 		const near = before.map(({ w }) => w).join(" ");
 		const range = /₱\s*([\d,.]+)\s*-\s*₱\s*([\d,.]+)/.exec(near);
@@ -222,7 +236,7 @@ function readShopee(doc) {
 		originalPrice,
 		rating: null,
 		reviews: null,
-		sold: soldAt >= 0 ? count(words[soldAt].w) : null,
+		sold,
 		store: textOf(shopLink && shopLink.querySelector("h3")),
 		brand: "",
 		pictures,
