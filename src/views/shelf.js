@@ -1,12 +1,14 @@
 // The shelf: the boxes, drawn as file boxes, and the cards inside one.
+import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
 import { escapeHTML } from "../utils/html.js";
-import { tileEl } from "./cards/card.js";
 import { $ } from "./dom.js";
-import { layoutDay } from "./thread/masonry.js";
+import { columnCount, layoutDay } from "./thread/masonry.js";
+import { dayGroups } from "./thread/thread.js";
 
 export const shelfPage = $('[data-page="shelf"]');
 export const shelfSearch = $("#shelf-search");
+const shelfSearchWrap = $("#shelf-search-wrap");
 export const shelfGrid = $("#shelf-grid");
 export const boxPage = $('[data-page="shelf/box"]');
 export const boxCards = $("#box-cards");
@@ -16,8 +18,8 @@ const boxCount = $("#box-count");
 // What's open, so a change elsewhere (a sync, a delete) can redraw it.
 let open = { shelf: false, boxId: "" };
 
-// The box's cards are a masonry like a day's; it re-lays itself as the page
-// or a card changes size (the window, a picture loading).
+// A box's cards are laid out as on the thread, one masonry per day; they
+// re-lay as the page or a card changes size (the window, a picture loading).
 let layoutFrame = 0;
 const boxResize = new ResizeObserver(() => {
 	cancelAnimationFrame(layoutFrame);
@@ -63,9 +65,16 @@ function countLabel(n) {
 	return `${n} card${n === 1 ? "" : "s"}`;
 }
 
+/** The shelf has as many boxes a row as the thread has cards (Display > Columns). */
+export function sizeShelf() {
+	shelfGrid.style.setProperty("--shelf-cols", columnCount());
+}
+
 export function renderShelf() {
 	open = { shelf: true, boxId: "" };
+	sizeShelf();
 	const q = shelfSearch.value;
+	shelfSearchWrap.classList.toggle("search--filled", !!q);
 	const boxes = boxesMatching(q);
 	if (!boxes.length) {
 		shelfGrid.innerHTML = `<p class="shelf__empty">${q.trim() ? "No box has that name." : "Your shelf is empty. Make a box to keep cards together."}</p>`;
@@ -88,27 +97,27 @@ export function renderBox(id) {
 	const box = findBox(id);
 	if (!box) return false;
 	open = { shelf: false, boxId: id };
-	const notes = boxNotes(box);
+	const notes = boxNotes(box).sort(byActivity);
 	boxTitle.innerHTML = nameHTML(box.name);
 	boxCount.textContent = countLabel(notes.length);
 	boxResize.disconnect();
 	boxCards.replaceChildren();
-	boxCards.style.height = "";
 	if (!notes.length) {
 		boxCards.innerHTML = `<div class="box__empty">${boxArt(0)}<p>Nothing in here yet. Hold a card on your notes and choose “Add to Box”.</p></div>`;
 		return true;
 	}
-	notes.forEach((n) => {
-		const tile = tileEl(n);
-		boxCards.appendChild(tile);
-		boxResize.observe(tile);
-	});
+	boxCards.append(dayGroups(notes, (tile) => boxResize.observe(tile)));
 	boxResize.observe(boxCards);
 	return true;
 }
 
 export function layoutBox() {
-	if (open.boxId && boxCards.querySelector(".tile")) layoutDay(boxCards);
+	if (!open.boxId) return;
+	boxCards.querySelectorAll(".day__cards").forEach((day) => {
+		layoutDay(day);
+		// Glide only after the first placement, as on the thread.
+		requestAnimationFrame(() => day.classList.add("day__cards--live"));
+	});
 }
 
 /** The page left the shelf: stop redrawing it. */

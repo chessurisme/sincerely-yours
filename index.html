@@ -30,6 +30,11 @@
 				<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
 				<path d="M10 12h4" />
 			</symbol>
+			<symbol id="i-playing-cards-fan" viewBox="0 0 24 24">
+				<path d="M12.65 7.65a2 2 0 012.629-1.046l5.51 2.374a2 2 0 011.046 2.628l-3.957 9.184a2 2 0 01-2.628 1.046l-5.51-2.374a2 2 0 01-1.046-2.628z" />
+				<path d="M18 7.777V4a2 2 0 00-2-2h-6a2 2 0 00-2 2v10a2 2 0 001.137 1.805" />
+				<path d="m8 4.389-4.364.809a2 2 0 00-1.602 2.33l1.822 9.833a2 2 0 002.331 1.602l2.542-.47" />
+			</symbol>
 			<symbol id="i-arrow-left" viewBox="0 0 24 24">
 				<path d="m12 19-7-7 7-7" />
 				<path d="M19 12H5" />
@@ -323,7 +328,7 @@
 							<svg class="icon icon--16"><use href="#i-x" /></svg>
 						</button>
 					</div>
-					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" aria-label="Open profile">
+					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
@@ -442,25 +447,38 @@
 
 			<!-- The shelf: named boxes of cards (views/shelf.js). -->
 			<section class="page shelf" tabindex="-1" data-page="shelf" aria-hidden="true">
-				<header class="page__bar shelf__bar">
-					<button class="iconbtn" type="button" data-nav="home" aria-label="Close shelf">
-						<svg class="icon icon--24"><use href="#i-x" /></svg>
+				<!-- The same bar as home; the cards button takes you back to them. -->
+				<header class="topbar shelf__topbar">
+					<button class="topbar__btn" type="button" data-nav="settings" aria-label="Open settings">
+						<svg class="icon icon--24"><use href="#i-menu" /></svg>
 					</button>
+					<button class="topbar__btn" type="button" data-nav="home" aria-label="Back to your cards" title="Cards">
+						<svg class="icon icon--24"><use href="#i-playing-cards-fan" /></svg>
+					</button>
+					<div class="search" id="shelf-search-wrap">
+						<label class="sr-only" for="shelf-search">Search boxes</label>
+						<input
+							class="search__input"
+							id="shelf-search"
+							type="search"
+							placeholder="Search boxes"
+							autocomplete="off"
+							enterkeyhint="search"
+						/>
+						<button class="search__clear" id="shelf-search-clear" type="button" aria-label="Clear search" tabindex="-1">
+							<svg class="icon icon--16"><use href="#i-x" /></svg>
+						</button>
+					</div>
+					<button class="topbar__btn topbar__btn--avatar" type="button" data-open-profile aria-label="Open profile">
+						<span class="avatar__letter" aria-hidden="true">&amp;</span>
+						<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
+					</button>
+				</header>
+				<div class="shelf__head">
+					<h1 class="page__title">Shelf</h1>
 					<button class="shelf__new" id="box-new" type="button">
 						<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
 					</button>
-				</header>
-				<h1 class="page__title">Shelf</h1>
-				<div class="search shelf__search">
-					<label class="sr-only" for="shelf-search">Search boxes</label>
-					<input
-						class="search__input"
-						id="shelf-search"
-						type="search"
-						placeholder="Search boxes"
-						autocomplete="off"
-						enterkeyhint="search"
-					/>
 				</div>
 				<div class="shelf__grid" id="shelf-grid"></div>
 			</section>
@@ -481,7 +499,7 @@
 				</header>
 				<h1 class="page__title box-page__title" id="box-title"></h1>
 				<p class="box-page__count" id="box-count"></p>
-				<div class="day__cards box-page__cards" id="box-cards"></div>
+				<div class="box-page__cards" id="box-cards"></div>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="profile" aria-hidden="true">

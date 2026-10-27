@@ -30,19 +30,32 @@
 	scale: 0.96;
 }
 
-.shelf__search {
+/* The shelf's bar is home's: it sits at the top of the page, edge to edge,
+   and stays there while the boxes scroll under it. */
+.shelf__topbar {
+	position: sticky;
+	top: calc(-1 * (var(--sp-md) + var(--safe-t))); /* sticks to the page's edge, not inside its padding */
 	flex: none;
-	margin-bottom: var(--sp-lg);
+	margin: calc(-1 * (var(--sp-md) + var(--safe-t))) calc(-1 * var(--sp-md)) 0;
 }
-.shelf__search .search__input {
-	padding-right: 13px;
+/* Home's bar tucks away as the thread scrolls; this one stays. */
+.app--scrolled .shelf__topbar {
+	translate: none;
+}
+.shelf__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-md);
+	margin-bottom: var(--sp-md);
 }
 
-/* Two boxes a row on phones, more as the window grows. */
+/* As many boxes a row as the thread has cards (Display > Columns): one on
+   phones, two from 640px, then the setting. --shelf-cols is set in views/shelf.js. */
 .shelf__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: var(--sp-lg) var(--sp-md);
+	grid-template-columns: repeat(var(--shelf-cols, 1), minmax(0, 1fr));
+	gap: var(--sp-xl) 12px;
 	align-content: start;
 }
 .shelf__empty {
@@ -75,7 +88,7 @@
 .box__art {
 	display: block;
 	width: 100%;
-	max-width: 180px;
+	max-width: 320px;
 	height: auto;
 	margin-bottom: var(--sp-xs);
 	overflow: visible;
@@ -88,15 +101,15 @@
 .box__name {
 	max-width: 100%;
 	overflow-wrap: anywhere;
-	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
-	letter-spacing: var(--ls-heading);
+	font: 400 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
 	text-wrap: balance;
 }
 .box__name em {
 	font-style: italic;
 }
 .box__count {
-	font-size: var(--fs-caption);
+	font-size: var(--fs-callout);
 	color: var(--gray);
 }
 /* The box's shadow is drawn in near-black: on a dark page it would read as a hole. */
@@ -120,13 +133,6 @@
 .box-page__cards {
 	flex: none;
 }
-/* Cards in a box only open or lift; their checkboxes and links work in the reader. */
-.box-page__cards .card__body {
-	pointer-events: none;
-}
-.box-page__cards > .tile {
-	transition: translate 0.7s var(--ease-expo);
-}
 .box__empty {
 	display: flex;
 	flex-direction: column;
@@ -138,7 +144,7 @@
 	text-wrap: balance;
 }
 .box__empty .box__art {
-	width: 140px;
+	width: 220px;
 }
 
 /* "Add to Box": the boxes, ticked where the card is. */

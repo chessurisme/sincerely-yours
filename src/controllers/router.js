@@ -140,5 +140,6 @@ export function initRouter() {
 		else go("home");
 	});
 	$("#btn-menu").addEventListener("click", () => go("settings"));
-	$("#btn-avatar").addEventListener("click", () => go("profile", { from: "home" }));
+	// The avatar in home's bar or the shelf's opens Profile as its own page.
+	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => go("profile", { from: "home" })));
 }

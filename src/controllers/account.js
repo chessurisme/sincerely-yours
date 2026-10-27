@@ -11,7 +11,7 @@ import * as drive from "../services/google/drive.js";
 import { setAvatar } from "../views/avatar.js";
 import { toast } from "../views/components/sheet.js";
 import { editor, editorBody, editorTitle } from "../views/composer/elements.js";
-import { avatarImg, avatarLetter } from "../views/elements.js";
+import { avatarImgs, avatarLetters } from "../views/elements.js";
 import { toggleDrive } from "../views/settings/data.js";
 import { profileLogin, renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
@@ -139,10 +139,12 @@ async function connectDrive() {
 }
 
 export function initAccount() {
-	avatarImg.addEventListener("error", () => {
-		avatarImg.hidden = true;
-		avatarLetter.hidden = false;
-	});
+	avatarImgs.forEach((img, i) =>
+		img.addEventListener("error", () => {
+			img.hidden = true;
+			avatarLetters[i].hidden = false;
+		}),
+	);
 
 	toggleDrive.addEventListener("click", async () => {
 		if (state.driveBackup) {

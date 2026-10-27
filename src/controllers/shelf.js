@@ -3,8 +3,7 @@
 import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, toggleCard } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
-import { lift } from "../views/lift-menu.js";
-import { boxCards, openBoxId, refreshShelf, renderShelf, shelfGrid, shelfSearch } from "../views/shelf.js";
+import { openBoxId, refreshShelf, renderShelf, shelfGrid, shelfSearch, sizeShelf } from "../views/shelf.js";
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";
 
@@ -113,6 +112,12 @@ export function initShelf() {
 	shelfSearch.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") shelfSearch.blur();
 	});
+	document.getElementById("shelf-search-clear").addEventListener("click", () => {
+		shelfSearch.value = "";
+		renderShelf();
+		shelfSearch.blur();
+	});
+	window.addEventListener("resize", sizeShelf);
 	shelfGrid.addEventListener("click", (e) => {
 		const box = e.target.closest("[data-box]");
 		if (box) go(`shelf/${box.dataset.box}`);
@@ -152,18 +157,5 @@ export function initShelf() {
 				{ label: "Cancel", style: "white" },
 			],
 		});
-	});
-
-	// A tap on a card in a box reads it; a long press opens the card menu (controllers/lift-menu.js).
-	boxCards.addEventListener("click", (e) => {
-		const tile = e.target.closest(".tile");
-		if (tile && lift.hidden) go(`note/${tile.dataset.id}`);
-	});
-	boxCards.addEventListener("keydown", (e) => {
-		const card = e.target.closest(".card");
-		if (card && e.key === "Enter") {
-			e.preventDefault();
-			go(`note/${card.dataset.id}`);
-		}
 	});
 }

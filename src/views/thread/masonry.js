@@ -12,7 +12,7 @@ import { reduceMotion } from "../media-queries.js";
 
 const CARD_GAP = 12;
 
-function columnCount() {
+export function columnCount() {
 	const w = window.innerWidth;
 	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
 }
