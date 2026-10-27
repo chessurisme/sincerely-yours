@@ -2,6 +2,14 @@
    Shelf: the boxes, and the cards in one box
    ========================================================================== */
 
+/* The shelf comes down from the top and goes back up; a box slides in from
+   the right over it, like the other sub-pages. */
+.page[data-page="shelf"] {
+	translate: 0 -100%;
+}
+.page[data-page="shelf"].page--open {
+	translate: 0 0;
+}
 .page[data-page="shelf/box"] {
 	z-index: 11;
 }
@@ -85,14 +93,55 @@
 .box:active {
 	scale: 0.97;
 }
+/* The drawing is a 290 x 284 stage scaled to the box's width (--box-scale,
+   set in views/shelf.js): the back of the box, the cards standing in it,
+   then the front and side over them. */
 .box__art {
-	display: block;
+	position: relative;
 	width: 100%;
 	max-width: 320px;
-	height: auto;
+	aspect-ratio: 290 / 284;
 	margin-bottom: var(--sp-xs);
-	overflow: visible;
 	transition: translate 0.35s var(--ease-pop);
+}
+.box__stage {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 290px;
+	height: 284px;
+	transform-origin: 0 0;
+	scale: var(--box-scale, 1);
+	pointer-events: none;
+}
+.box__layer,
+.box__cards {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+/* The cards stand inside the box: nothing of them shows below its bottom edges. */
+.box__cards {
+	clip-path: polygon(0 0, 290px 0, 272px 206px, 168px 256px, 16px 221px, 0 221px);
+}
+/* A real card, tilted like the box's front, outlined like the drawing. */
+.box__card {
+	position: absolute;
+	overflow: hidden;
+	background: var(--white);
+	border: 4px solid #0a1312;
+	border-radius: 9px;
+	transform: skewY(11deg);
+	transform-origin: 0 0;
+}
+.box__card > .card {
+	width: var(--card-zoom-w);
+	border: 0;
+	border-radius: 0;
+	scale: 0.5;
+	transform-origin: 0 0;
 }
 .box:hover .box__art,
 .box:focus-visible .box__art {
@@ -145,6 +194,7 @@
 }
 .box__empty .box__art {
 	width: 220px;
+	--box-scale: 0.7586; /* 220 / 290 */
 }
 
 /* "Add to Box": the boxes, ticked where the card is. */
@@ -168,4 +218,13 @@
 }
 .box-name {
 	margin-bottom: var(--sp-lg);
+}
+/* Typing a box's name to delete it, on the red sheet. */
+.box-name__input--danger,
+.box-name__input--danger:focus {
+	color: #fff;
+	border-bottom-color: rgba(255, 255, 255, 0.6);
+}
+.box-name__input--danger::placeholder {
+	color: rgba(255, 255, 255, 0.4);
 }

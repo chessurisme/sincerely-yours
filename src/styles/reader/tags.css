@@ -157,3 +157,16 @@
 	opacity: 0.4;
 	cursor: not-allowed;
 }
+
+/* The boxes on the shelf a card is in, at the end of its metadata. */
+.reader__boxes {
+	margin-top: var(--sp-md);
+	padding-top: var(--sp-md);
+	border-top: 1px solid var(--line);
+}
+.reader__boxes-label {
+	margin: 0 0 var(--sp-xs);
+	font-size: var(--fs-callout);
+	font-weight: 400;
+	line-height: var(--lh-ui);
+}

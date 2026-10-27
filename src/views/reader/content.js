@@ -23,7 +23,7 @@ import { fontViewerEl } from "./font-specimen.js";
 import { hideHlBar } from "./highlight-bar.js";
 import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
-import { fillSummary, fillTags } from "./tags.js";
+import { fillBoxes, fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
 
 export function renderReaderContent(title, body, day) {
@@ -196,6 +196,7 @@ export function fillReader(n) {
 	}
 	fillSummary(n);
 	fillTags(n);
+	fillBoxes(n);
 	rows.push(["ID", idChip(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);
