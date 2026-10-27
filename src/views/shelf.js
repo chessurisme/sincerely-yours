@@ -53,7 +53,8 @@ function boxCard(note, { x, y, w, h }) {
 
 /**
  * A file box, seen from the front left, with the newest of `notes` standing
- * in it. The drawing is a 290 × 284 stage, scaled to its width by
+ * in it. The handle is a hole in the front: the box's dark inside, and the
+ * cards in it, show through. The drawing is a 290 × 284 stage, scaled to its width by
  * --box-scale (set by views/shelf.js where it's shown).
  */
 export function boxArt(notes) {
@@ -63,14 +64,14 @@ export function boxArt(notes) {
 	const stroke = 'stroke="#0a1312" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
 	art.innerHTML = `<div class="box__stage" inert>
 		<svg class="box__layer" viewBox="0 -24 290 284" ${stroke}>
-			<path class="box__shadow" d="M24 206L176 242L282 190L282 198L178 252L22 214Z" fill="#0a1312" stroke="none" />
 			<path d="M15 100L120 48L272 75L170 130Z" fill="#0b3f42" />
+			<path d="M15 100L170 130L168 236L16 200Z" fill="#06292b" stroke="none" />
 		</svg>
 		<div class="box__cards"></div>
 		<svg class="box__layer" viewBox="0 -24 290 284" ${stroke}>
 			<path d="M170 130L272 75V185L168 236Z" fill="#2f9483" />
-			<path d="M15 100L170 130L168 236L16 200Z" fill="#ffffff" />
-			<rect transform="translate(70 148) skewY(11)" width="44" height="16" rx="8" fill="#0a1312" />
+			<path fill-rule="evenodd" fill="#ffffff" d="M15 100L170 130L168 236L16 200Z
+				M78 149.56L106 155C110.42 155.86 114 160.13 114 164.55C114 168.97 110.42 171.86 106 171L78 165.56C73.58 164.7 70 160.42 70 156C70 151.58 73.58 148.7 78 149.56Z" />
 		</svg>
 	</div>`;
 	const shown = notes.slice(0, SLOTS.length);

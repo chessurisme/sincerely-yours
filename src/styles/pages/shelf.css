@@ -161,10 +161,6 @@
 	font-size: var(--fs-callout);
 	color: var(--gray);
 }
-/* The box's shadow is drawn in near-black: on a dark page it would read as a hole. */
-:root[data-theme="dark"] .box__shadow {
-	opacity: 0;
-}
 
 /* One box's page: its name, how many cards, then the cards as on the thread. */
 .box-page__title {

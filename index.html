@@ -25,6 +25,12 @@
 	</head>
 	<body>
 		<svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+			<symbol id="i-a-large-small" viewBox="0 0 24 24">
+				<path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16" />
+				<path d="M15.697 14h5.606" />
+				<path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16" />
+				<path d="M3.304 13h6.392" />
+			</symbol>
 			<symbol id="i-archive" viewBox="0 0 24 24">
 				<rect width="20" height="5" x="2" y="3" rx="1" />
 				<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
@@ -665,9 +671,7 @@
 					</li>
 					<li>
 						<button class="row" type="button" data-nav="display/text-size">
-							<span class="row__icon-text" aria-hidden="true"
-								><span class="row__icon-text--lg">A</span><span class="row__icon-text--sm">a</span></span
-							><span class="row__label">Text Size</span
+							<svg class="icon icon--16"><use href="#i-a-large-small" /></svg><span class="row__label">Text Size</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
