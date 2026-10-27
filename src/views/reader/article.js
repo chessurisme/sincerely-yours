@@ -1,5 +1,5 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo } from "../../models/note.js";
+import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { imageEl, playBadge } from "../cards/media.js";
 import { $ } from "../dom.js";
@@ -14,7 +14,8 @@ export function fillArticleParts(n) {
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
 	// A conversation's description is its first message, which opens the bubbles anyway.
 	readerDesc.hidden = !(a && a.description) || isConversation(n);
-	readerLead.hidden = !(a && a.image) || video;
+	// A web article or product leaves its cover on the card: the page's pictures are in the text already.
+	readerLead.hidden = !(a && a.image) || video || isWebArticle(n) || a.type === "product";
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
 	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
 	readerVideo.hidden = !video;
