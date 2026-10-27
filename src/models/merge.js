@@ -2,10 +2,13 @@
 import { db } from "./db.js";
 import { gcFiles } from "./file-cleanup.js";
 import { wins } from "./note-schema.js";
+import { mergeBoxes } from "./shelf.js";
 import { state } from "./state.js";
 
-// Merge notes by id; the newer updatedAt wins (see wins()).
-export async function mergeNotes(incoming, onProgress, isCancelled = () => false) {
+// Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
+// the same way, before the notes.
+export async function mergeNotes(incoming, onProgress, isCancelled = () => false, boxes = []) {
+	await mergeBoxes(boxes, {});
 	const byId = new Map(state.notes.map((n) => [n.id, n]));
 	const toPut = [];
 	incoming.forEach((n) => {
@@ -24,8 +27,8 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 	}
 	state.notes = await db.allNotes();
 	// An explicit import brings notes back even if this device deleted them
-	// earlier; drop their tombstones so the next sync does not delete them again.
-	const revived = toPut.filter((n) => state.deleted[n.id]);
+	// earlier (boxes too); drop their tombstones so the next sync does not delete them again.
+	const revived = [...toPut, ...state.boxes].filter((n) => state.deleted[n.id]);
 	if (revived.length) {
 		state.deleted = { ...state.deleted };
 		revived.forEach((n) => delete state.deleted[n.id]);
@@ -81,9 +84,11 @@ export async function mergeRemote(remote) {
 	// is still writing is not overwritten by this merge.
 	state.notes = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 	state.deleted = deleted;
+	const shelf = await mergeBoxes(remote.boxes, deleted);
+	if (shelf.stale) remoteStale = true;
 	if (toPut.length) await db.putNotes(toPut);
 	for (const id of toDelete) await db.deleteNote(id);
 	await db.setSetting("deleted", deleted);
 	if (toPut.length || toDelete.length) await gcFiles();
-	return { changed: toPut.length + toDelete.length, remoteStale };
+	return { changed: toPut.length + toDelete.length + shelf.changed, remoteStale };
 }

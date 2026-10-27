@@ -1,5 +1,5 @@
-// Long press on a card: it lifts, and a menu offers edit, cover, date, copy,
-// share and delete.
+// Long press on a card (on the thread, or in a box on the shelf): it lifts,
+// and a menu offers edit, cover, add to box, date, copy, share and delete.
 import { db } from "../models/db.js";
 import { imageNote, isArticle, isVideo, isWebArticle, noteText } from "../models/note.js";
 import { state } from "../models/state.js";
@@ -8,11 +8,13 @@ import { cardHTML, fillCard } from "../views/cards/card.js";
 import { openDatePicker } from "../views/components/datepicker.js";
 import { toast } from "../views/components/sheet.js";
 import { thread } from "../views/elements.js";
+import { boxCards, boxPage } from "../views/shelf.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
+import { chooseBoxes } from "./shelf.js";
 import { markDirty } from "./sync.js";
 
 let pressTimer = 0;
@@ -82,8 +84,9 @@ function closeLift() {
 	lift.hidden = true;
 }
 
-export function initLiftMenu() {
-	thread.addEventListener("pointerdown", (e) => {
+/** Long press and right-click on the cards inside `root`, which scrolls in `scroller`. */
+function wirePress(root, scroller) {
+	root.addEventListener("pointerdown", (e) => {
 		const card = e.target.closest(".card");
 		if (!card || e.button !== 0) return;
 		if (e.target.closest('.card__body input[type="checkbox"], .card__body a[href]')) return;
@@ -99,12 +102,12 @@ export function initLiftMenu() {
 			cancelPress();
 		}, 450);
 	});
-	thread.addEventListener("pointermove", (e) => {
+	root.addEventListener("pointermove", (e) => {
 		if (pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 8) cancelPress();
 	});
-	["pointerup", "pointercancel", "pointerleave"].forEach((t) => thread.addEventListener(t, cancelPress));
-	thread.addEventListener("scroll", cancelPress, { passive: true });
-	thread.addEventListener("contextmenu", (e) => {
+	["pointerup", "pointercancel", "pointerleave"].forEach((t) => root.addEventListener(t, cancelPress));
+	scroller.addEventListener("scroll", cancelPress, { passive: true });
+	root.addEventListener("contextmenu", (e) => {
 		if (e.target.closest("img") && !e.target.closest(".card--image, .card--gallery")) {
 			e.preventDefault();
 			return;
@@ -115,6 +118,11 @@ export function initLiftMenu() {
 		const note = state.notes.find((n) => n.id === card.dataset.id);
 		if (note) openLift(note, card);
 	});
+}
+
+export function initLiftMenu() {
+	wirePress(thread, thread);
+	wirePress(boxCards, boxPage);
 
 	lift.addEventListener("pointerdown", (e) => {
 		if (e.target.closest("[data-lift-close]")) closeLift();
@@ -134,6 +142,7 @@ export function initLiftMenu() {
 		closeLift();
 		if (action === "edit" && !isArticle(note)) openEditor(note);
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
+		if (action === "box") chooseBoxes(note);
 		if (action === "date") {
 			openDatePicker({
 				date: new Date(note.createdAt),

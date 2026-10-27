@@ -2,7 +2,8 @@
 
 export const state = {
 	notes: [], // newest first
-	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device
+	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device (notes and boxes)
+	boxes: [], // the shelf: named boxes of cards, newest first (models/shelf.js)
 	query: "",
 	name: "",
 	driveBackup: false,

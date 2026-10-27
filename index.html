@@ -25,6 +25,11 @@
 	</head>
 	<body>
 		<svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+			<symbol id="i-archive" viewBox="0 0 24 24">
+				<rect width="20" height="5" x="2" y="3" rx="1" />
+				<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+				<path d="M10 12h4" />
+			</symbol>
 			<symbol id="i-arrow-left" viewBox="0 0 24 24">
 				<path d="m12 19-7-7 7-7" />
 				<path d="M19 12H5" />
@@ -300,6 +305,9 @@
 					<button class="topbar__btn" id="btn-menu" type="button" aria-label="Open settings">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
 					</button>
+					<button class="topbar__btn" id="btn-shelf" type="button" data-nav="shelf" aria-label="Open shelf" title="Shelf">
+						<svg class="icon icon--24"><use href="#i-archive" /></svg>
+					</button>
 					<div class="search" id="search-wrap">
 						<label class="sr-only" for="search">Search notes</label>
 						<input
@@ -430,6 +438,50 @@
 						</button>
 					</li>
 				</ul>
+			</section>
+
+			<!-- The shelf: named boxes of cards (views/shelf.js). -->
+			<section class="page shelf" tabindex="-1" data-page="shelf" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-nav="home" aria-label="Close shelf">
+						<svg class="icon icon--24"><use href="#i-x" /></svg>
+					</button>
+					<button class="shelf__new" id="box-new" type="button">
+						<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
+					</button>
+				</header>
+				<h1 class="page__title">Shelf</h1>
+				<div class="search shelf__search">
+					<label class="sr-only" for="shelf-search">Search boxes</label>
+					<input
+						class="search__input"
+						id="shelf-search"
+						type="search"
+						placeholder="Search boxes"
+						autocomplete="off"
+						enterkeyhint="search"
+					/>
+				</div>
+				<div class="shelf__grid" id="shelf-grid"></div>
+			</section>
+
+			<section class="page box-page" tabindex="-1" data-page="shelf/box" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+					<span class="shelf__tools">
+						<button class="iconbtn" id="box-rename" type="button" aria-label="Rename box" title="Rename box">
+							<svg class="icon icon--16"><use href="#i-pencil" /></svg>
+						</button>
+						<button class="iconbtn" id="box-delete" type="button" aria-label="Delete box" title="Delete box">
+							<svg class="icon icon--16"><use href="#i-trash" /></svg>
+						</button>
+					</span>
+				</header>
+				<h1 class="page__title box-page__title" id="box-title"></h1>
+				<p class="box-page__count" id="box-count"></p>
+				<div class="day__cards box-page__cards" id="box-cards"></div>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="profile" aria-hidden="true">
@@ -1024,6 +1076,11 @@
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="cover">
 							Change Cover<svg class="icon icon--16"><use href="#i-image" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="box">
+							Add to Box<svg class="icon icon--16"><use href="#i-archive" /></svg>
 						</button>
 					</li>
 					<li>

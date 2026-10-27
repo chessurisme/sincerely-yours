@@ -1,0 +1,165 @@
+/* ==========================================================================
+   Shelf: the boxes, and the cards in one box
+   ========================================================================== */
+
+.page[data-page="shelf/box"] {
+	z-index: 11;
+}
+
+.shelf__bar {
+	justify-content: space-between;
+}
+.shelf__tools {
+	display: flex;
+	gap: var(--sp-2xs);
+}
+.shelf__new {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-xs);
+	height: 36px;
+	padding: 0 var(--sp-md);
+	background: var(--sand);
+	border-radius: var(--r-pill);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	color: var(--black);
+	transition: scale 0.15s ease;
+}
+.shelf__new:active {
+	scale: 0.96;
+}
+
+.shelf__search {
+	flex: none;
+	margin-bottom: var(--sp-lg);
+}
+.shelf__search .search__input {
+	padding-right: 13px;
+}
+
+/* Two boxes a row on phones, more as the window grows. */
+.shelf__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: var(--sp-lg) var(--sp-md);
+	align-content: start;
+}
+.shelf__empty {
+	grid-column: 1 / -1;
+	padding: var(--sp-xl) var(--sp-2xs);
+	text-align: center;
+	color: var(--gray);
+	text-wrap: balance;
+}
+
+.box {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--sp-2xs);
+	padding: var(--sp-sm) var(--sp-xs) var(--sp-md);
+	border-radius: var(--r-card);
+	text-align: center;
+	color: var(--black);
+	transition:
+		background-color 0.2s ease,
+		scale 0.15s ease;
+}
+.box:hover {
+	background: var(--sand);
+}
+.box:active {
+	scale: 0.97;
+}
+.box__art {
+	display: block;
+	width: 100%;
+	max-width: 180px;
+	height: auto;
+	margin-bottom: var(--sp-xs);
+	overflow: visible;
+	transition: translate 0.35s var(--ease-pop);
+}
+.box:hover .box__art,
+.box:focus-visible .box__art {
+	translate: 0 -3px;
+}
+.box__name {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	font: 400 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	text-wrap: balance;
+}
+.box__name em {
+	font-style: italic;
+}
+.box__count {
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+/* The box's shadow is drawn in near-black: on a dark page it would read as a hole. */
+:root[data-theme="dark"] .box__shadow {
+	opacity: 0;
+}
+
+/* One box's page: its name, how many cards, then the cards as on the thread. */
+.box-page__title {
+	margin-bottom: 0;
+}
+.box-page__title em {
+	font-style: italic;
+}
+.box-page__count {
+	margin: var(--sp-2xs) 0 var(--sp-lg);
+	padding: 0 var(--sp-2xs);
+	font-size: var(--fs-callout);
+	color: var(--gray);
+}
+.box-page__cards {
+	flex: none;
+}
+/* Cards in a box only open or lift; their checkboxes and links work in the reader. */
+.box-page__cards .card__body {
+	pointer-events: none;
+}
+.box-page__cards > .tile {
+	transition: translate 0.7s var(--ease-expo);
+}
+.box__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--sp-md);
+	padding: var(--sp-xl) var(--sp-md);
+	text-align: center;
+	color: var(--gray);
+	text-wrap: balance;
+}
+.box__empty .box__art {
+	width: 140px;
+}
+
+/* "Add to Box": the boxes, ticked where the card is. */
+.box-pick {
+	max-height: 50vh;
+	margin-bottom: var(--sp-md);
+	overflow-y: auto;
+}
+.box-pick__check {
+	margin-left: auto;
+	color: var(--teal);
+	opacity: 0;
+	scale: 0.6;
+	transition:
+		opacity 0.2s ease,
+		scale 0.3s var(--ease-pop);
+}
+.box-pick__row[aria-pressed="true"] .box-pick__check {
+	opacity: 1;
+	scale: 1;
+}
+.box-name {
+	margin-bottom: var(--sp-lg);
+}

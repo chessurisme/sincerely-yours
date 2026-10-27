@@ -88,7 +88,7 @@ export function initSettingsImportExport() {
 			importFailed();
 			return;
 		}
-		const added = await mergeNotes(data.notes, (p) => ui.setProgress(0.1 + p * 0.9), () => importCancelled);
+		const added = await mergeNotes(data.notes, (p) => ui.setProgress(0.1 + p * 0.9), () => importCancelled, data.boxes);
 		if (!state.name && data.name) {
 			state.name = data.name;
 			await db.setSetting("name", state.name);

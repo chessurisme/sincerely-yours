@@ -7,6 +7,7 @@ import { dayLabel } from "../../utils/dates.js";
 import { tileEl } from "../cards/card.js";
 import { thread, threadInner } from "../elements.js";
 import { reader } from "../reader/elements.js";
+import { refreshShelf } from "../shelf.js";
 import { cardRects, cardResize, flipCards, layoutCards, markOverflow } from "./masonry.js";
 
 function star(cls, w, h) {
@@ -14,6 +15,8 @@ function star(cls, w, h) {
 }
 
 export function renderThread({ keepScroll = false } = {}) {
+	// The shelf shows the same cards: an open box redraws with the thread.
+	refreshShelf();
 	const q = state.query.trim().toLowerCase();
 	const prevTop = thread.scrollTop;
 	const before = cardRects();

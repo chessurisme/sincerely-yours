@@ -31,6 +31,7 @@
 @import "./pages/rows.css";
 @import "./pages/profile-picture.css";
 @import "./pages/reminders.css";
+@import "./pages/shelf.css";
 @import "./components/lift-menu.css";
 @import "./components/sheet.css";
 @import "./components/timepicker.css";

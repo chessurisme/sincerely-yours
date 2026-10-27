@@ -17,7 +17,8 @@ function columnCount() {
 	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
 }
 
-function layoutDay(box) {
+/** Lays out one masonry: a day's cards, or a box's (views/shelf.js). */
+export function layoutDay(box) {
 	const cards = Array.from(box.children); // tiles: card + title
 	const full = box.clientWidth;
 	const cols = columnCount();

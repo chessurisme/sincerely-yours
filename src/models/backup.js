@@ -1,6 +1,7 @@
 // The backup file: what's written out, and reading one back in.
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "../config/constants.js";
 import { normalizeNotes } from "./note-schema.js";
+import { normalizeBoxes } from "./shelf.js";
 import { state } from "./state.js";
 
 export function payload() {
@@ -10,6 +11,7 @@ export function payload() {
 		exportedAt: new Date().toISOString(),
 		name: state.name,
 		notes: state.notes,
+		boxes: state.boxes,
 		deleted: state.deleted,
 	};
 }
@@ -26,5 +28,5 @@ export function parseBackup(text) {
 	if (data.deleted && typeof data.deleted === "object") {
 		for (const [id, at] of Object.entries(data.deleted)) if (typeof at === "string") deleted[id] = at;
 	}
-	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), deleted };
+	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted };
 }

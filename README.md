@@ -128,6 +128,12 @@ icons and name live there.
   Share API, plain text), Delete. Long notes are clipped with a fade so the
   menu never leaves the screen.
 - **Search** looks through note text, titles and date labels.
+- **Shelf:** the box button next to the menu opens the shelf. **New box**
+  makes a named box; the search there finds boxes by name. Long-press a card
+  and choose **Add to Box** to put it in (or take it out of) any box. A box
+  shows a folder sticking out for each card, up to four. Tapping a box shows
+  its cards; the pencil renames it and the bin deletes it (the cards stay in
+  your notes). Boxes back up and sync with the notes.
 - **Google Drive backup:** turning the toggle on signs the user in (pop-up),
   merges in the backup if one exists, then syncs after every save while
   online. Offline saves are queued and sent when the connection returns.
