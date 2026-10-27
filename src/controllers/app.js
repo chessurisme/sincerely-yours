@@ -5,6 +5,7 @@ import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
 import { normalizeTextSize } from "../models/display.js";
 import * as rem from "../models/reminders.js";
+import { normalizeBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import * as bio from "../services/biometric.js";
 import { hasRefreshToken } from "../services/google/auth.js";
@@ -27,6 +28,7 @@ import { sync } from "./sync.js";
 async function loadState() {
 	state.notes = await db.allNotes();
 	state.deleted = await db.getSetting("deleted", {});
+	state.boxes = normalizeBoxes(await db.getSetting("boxes", []));
 	state.name = await db.getSetting("name", "");
 	state.driveBackup = await db.getSetting("driveBackup", false);
 	state.pendingBackup = await db.getSetting("pendingBackup", false);

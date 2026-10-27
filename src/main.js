@@ -43,6 +43,7 @@ import { initRouter } from "./controllers/router.js";
 import { initSavedPage } from "./controllers/saved-page.js";
 import { initSearchSuggestions } from "./controllers/search-suggestions.js";
 import { initSearch } from "./controllers/search.js";
+import { initShelf } from "./controllers/shelf.js";
 import { initSettingsData } from "./controllers/settings/data.js";
 import { initSettingsDisplay } from "./controllers/settings/display.js";
 import { initSettingsImportExport } from "./controllers/settings/import-export.js";
@@ -96,6 +97,7 @@ initFileRestore();
 initSync();
 initPullToSync();
 initSearch();
+initShelf();
 initLock();
 initKept();
 

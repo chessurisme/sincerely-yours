@@ -1,4 +1,5 @@
-// The home thread: taps, keys and checkboxes on cards, and scrolling.
+// The home thread: taps, keys and checkboxes on cards, and scrolling. A box
+// on the shelf shows the same cards and takes the same taps.
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../utils/markdown.js";
@@ -6,6 +7,7 @@ import { fillCard } from "../views/cards/card.js";
 import { showLinkConfirm } from "../views/dialogs.js";
 import { app, thread, threadInner } from "../views/elements.js";
 import { lift } from "../views/lift-menu.js";
+import { boxCards } from "../views/shelf.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
 import { attachmentClick } from "./attachments.js";
 import { openLift } from "./lift-menu.js";
@@ -36,7 +38,13 @@ export function initThread() {
 		},
 		{ passive: true },
 	);
-	thread.addEventListener("click", async (e) => {
+	wireCards(thread);
+	wireCards(boxCards);
+}
+
+/** Taps and keys on the cards inside `root`. */
+function wireCards(root) {
+	root.addEventListener("click", async (e) => {
 		if (attachmentClick(e)) return;
 		const checkbox = e.target.closest('.card__body input[type="checkbox"]');
 		if (checkbox) {
@@ -71,7 +79,7 @@ export function initThread() {
 		const tile = e.target.closest(".tile");
 		if (tile && lift.hidden) go(`note/${tile.dataset.id}`);
 	});
-	thread.addEventListener("keydown", (e) => {
+	root.addEventListener("keydown", (e) => {
 		const card = e.target.closest(".card");
 		if (!card) return;
 		if (e.key === "Enter") {

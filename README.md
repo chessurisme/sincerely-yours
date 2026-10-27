@@ -128,6 +128,18 @@ icons and name live there.
   Share API, plain text), Delete. Long notes are clipped with a fade so the
   menu never leaves the screen.
 - **Search** looks through note text, titles and date labels.
+- **Shelf:** the box button next to the menu opens the shelf, which comes
+  down from the top (and goes back up). It has home's bar, with a cards
+  button (playing cards) in place of the box one to go back; its search finds
+  boxes by name. Boxes sit in as many columns as the thread (Display >
+  Columns). **New box** makes a named box. Long-press a card and choose
+  **Add to Box**, or use **Boxes** at the end of a card's metadata in the
+  reader, to put it in (or take it out of) any number of boxes; the reader
+  lists the boxes it's in. A box shows its newest cards (up to four) standing
+  in it, drawn as on home. Tapping a box shows its cards exactly as home does
+  (by day, ticking and links work); the pencil renames it, and the bin
+  deletes it once you type its name (the cards stay in your notes). Boxes
+  back up and sync with the notes.
 - **Google Drive backup:** turning the toggle on signs the user in (pop-up),
   merges in the backup if one exists, then syncs after every save while
   online. Offline saves are queued and sent when the connection returns.

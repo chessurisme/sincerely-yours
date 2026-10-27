@@ -25,6 +25,22 @@
 	</head>
 	<body>
 		<svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+			<symbol id="i-a-large-small" viewBox="0 0 24 24">
+				<path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16" />
+				<path d="M15.697 14h5.606" />
+				<path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16" />
+				<path d="M3.304 13h6.392" />
+			</symbol>
+			<symbol id="i-archive" viewBox="0 0 24 24">
+				<rect width="20" height="5" x="2" y="3" rx="1" />
+				<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+				<path d="M10 12h4" />
+			</symbol>
+			<symbol id="i-playing-cards-fan" viewBox="0 0 24 24">
+				<path d="M12.65 7.65a2 2 0 012.629-1.046l5.51 2.374a2 2 0 011.046 2.628l-3.957 9.184a2 2 0 01-2.628 1.046l-5.51-2.374a2 2 0 01-1.046-2.628z" />
+				<path d="M18 7.777V4a2 2 0 00-2-2h-6a2 2 0 00-2 2v10a2 2 0 001.137 1.805" />
+				<path d="m8 4.389-4.364.809a2 2 0 00-1.602 2.33l1.822 9.833a2 2 0 002.331 1.602l2.542-.47" />
+			</symbol>
 			<symbol id="i-arrow-left" viewBox="0 0 24 24">
 				<path d="m12 19-7-7 7-7" />
 				<path d="M19 12H5" />
@@ -300,6 +316,9 @@
 					<button class="topbar__btn" id="btn-menu" type="button" aria-label="Open settings">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
 					</button>
+					<button class="topbar__btn" id="btn-shelf" type="button" data-nav="shelf" aria-label="Open shelf" title="Shelf">
+						<svg class="icon icon--24"><use href="#i-archive" /></svg>
+					</button>
 					<div class="search" id="search-wrap">
 						<label class="sr-only" for="search">Search notes</label>
 						<input
@@ -315,7 +334,7 @@
 							<svg class="icon icon--16"><use href="#i-x" /></svg>
 						</button>
 					</div>
-					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" aria-label="Open profile">
+					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
@@ -430,6 +449,63 @@
 						</button>
 					</li>
 				</ul>
+			</section>
+
+			<!-- The shelf: named boxes of cards (views/shelf.js). -->
+			<section class="page shelf" tabindex="-1" data-page="shelf" aria-hidden="true">
+				<!-- The same bar as home; the cards button takes you back to them. -->
+				<header class="topbar shelf__topbar">
+					<button class="topbar__btn" type="button" data-nav="settings" aria-label="Open settings">
+						<svg class="icon icon--24"><use href="#i-menu" /></svg>
+					</button>
+					<button class="topbar__btn" type="button" data-nav="home" aria-label="Back to your cards" title="Cards">
+						<svg class="icon icon--24"><use href="#i-playing-cards-fan" /></svg>
+					</button>
+					<div class="search" id="shelf-search-wrap">
+						<label class="sr-only" for="shelf-search">Search boxes</label>
+						<input
+							class="search__input"
+							id="shelf-search"
+							type="search"
+							placeholder="Search boxes"
+							autocomplete="off"
+							enterkeyhint="search"
+						/>
+						<button class="search__clear" id="shelf-search-clear" type="button" aria-label="Clear search" tabindex="-1">
+							<svg class="icon icon--16"><use href="#i-x" /></svg>
+						</button>
+					</div>
+					<button class="topbar__btn topbar__btn--avatar" type="button" data-open-profile aria-label="Open profile">
+						<span class="avatar__letter" aria-hidden="true">&amp;</span>
+						<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
+					</button>
+				</header>
+				<div class="shelf__head">
+					<h1 class="page__title">Shelf</h1>
+					<button class="shelf__new" id="box-new" type="button">
+						<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
+					</button>
+				</div>
+				<div class="shelf__grid" id="shelf-grid"></div>
+			</section>
+
+			<section class="page box-page" tabindex="-1" data-page="shelf/box" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+					<span class="shelf__tools">
+						<button class="iconbtn" id="box-rename" type="button" aria-label="Rename box" title="Rename box">
+							<svg class="icon icon--16"><use href="#i-pencil" /></svg>
+						</button>
+						<button class="iconbtn" id="box-delete" type="button" aria-label="Delete box" title="Delete box">
+							<svg class="icon icon--16"><use href="#i-trash" /></svg>
+						</button>
+					</span>
+				</header>
+				<h1 class="page__title box-page__title" id="box-title"></h1>
+				<p class="box-page__count" id="box-count"></p>
+				<div class="box-page__cards" id="box-cards"></div>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="profile" aria-hidden="true">
@@ -595,9 +671,7 @@
 					</li>
 					<li>
 						<button class="row" type="button" data-nav="display/text-size">
-							<span class="row__icon-text" aria-hidden="true"
-								><span class="row__icon-text--lg">A</span><span class="row__icon-text--sm">a</span></span
-							><span class="row__label">Text Size</span
+							<svg class="icon icon--16"><use href="#i-a-large-small" /></svg><span class="row__label">Text Size</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
@@ -1027,6 +1101,11 @@
 						</button>
 					</li>
 					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="box">
+							Add to Box<svg class="icon icon--16"><use href="#i-archive" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="date">
 							Change Date<svg class="icon icon--16"><use href="#i-calendar" /></svg>
 						</button>
@@ -1147,6 +1226,10 @@
 					<section class="reader__meta" aria-labelledby="reader-meta-label">
 						<h2 class="reader__meta-label" id="reader-meta-label">Metadata</h2>
 						<dl class="reader__meta-list" id="reader-meta"></dl>
+						<div class="reader__boxes">
+							<h3 class="reader__boxes-label" id="reader-boxes-label">Boxes</h3>
+							<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label"></ul>
+						</div>
 						<div class="reader__actions">
 							<button class="reader__action" type="button" data-reader-action="copy" aria-label="Copy text" title="Copy text">
 								<svg class="icon icon--16"><use href="#i-copy" /></svg>

@@ -42,23 +42,6 @@
 .row__arrow {
 	margin-left: auto;
 }
-.row__icon-text {
-	display: flex;
-	flex: none;
-	width: 16px;
-	align-items: baseline;
-	justify-content: center;
-	gap: 1px;
-	font-family: var(--f-sans);
-	font-weight: 700;
-	color: var(--black);
-}
-.row__icon-text--lg {
-	font-size: 14px;
-}
-.row__icon-text--sm {
-	font-size: 10px;
-}
 .row--danger {
 	color: var(--red);
 }

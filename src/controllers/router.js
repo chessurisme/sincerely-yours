@@ -8,6 +8,7 @@ import { $, $$ } from "../views/dom.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
+import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
 import { closeEditor } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/reader.js";
 import { renderData } from "./settings/data.js";
@@ -33,6 +34,10 @@ const PARENT = {
 	"display/text-size": "display",
 };
 
+// A box's page is one page for every box: shelf/<box id> opens "shelf/box".
+const pageOf = (p) => (p.startsWith("shelf/") ? "shelf/box" : p);
+const parentOf = (p) => (p.startsWith("shelf/") ? "shelf" : PARENT[p]);
+
 export function parseHash() {
 	const raw = location.hash.replace(/^#\/?/, "");
 	const [path, qs] = raw.split("?");
@@ -53,9 +58,9 @@ export function renderRoute() {
 	const open = new Set();
 	let p = path;
 	while (p && p !== "home") {
-		open.add(p);
+		open.add(pageOf(p));
 		if (from === "home" && p === "profile") break;
-		p = PARENT[p];
+		p = parentOf(p);
 	}
 	// Settings (opened from the hamburger) always slides to/from the left; every
 	// other page always slides to/from the right — a fixed property of which
@@ -73,6 +78,15 @@ export function renderRoute() {
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
+	if (path === "shelf") renderShelf();
+	else if (path.startsWith("shelf/")) {
+		// The box was deleted (here or on another device): back to the shelf.
+		if (!renderBox(path.slice(6))) {
+			history.replaceState(history.state, "", "#/shelf");
+			renderRoute();
+			return;
+		}
+	} else closeShelf();
 	if (path === "profile") renderProfile();
 	if (path === "profile/name") {
 		$("#name-input").value = state.name;
@@ -90,7 +104,7 @@ export function renderRoute() {
 	if (path === "usage") renderUsage();
 	if (path === "profile/logout") resetLogout();
 	if (path !== "home" && path !== "editor" && !readingId) {
-		const current = pages.find((el) => el.dataset.page === path);
+		const current = pages.find((el) => el.dataset.page === pageOf(path));
 		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
 	} else {
 		hideSheet(true);
@@ -126,5 +140,6 @@ export function initRouter() {
 		else go("home");
 	});
 	$("#btn-menu").addEventListener("click", () => go("settings"));
-	$("#btn-avatar").addEventListener("click", () => go("profile", { from: "home" }));
+	// The avatar in home's bar or the shelf's opens Profile as its own page.
+	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => go("profile", { from: "home" })));
 }
