@@ -1,5 +1,6 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
 import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo } from "../../models/note.js";
+import { carouselViewerEl } from "../cards/carousel.js";
 import { imageEl, playBadge } from "../cards/media.js";
 import { $ } from "../dom.js";
 import { readerDesc, readerFacts, readerLead, readerSource, readerVideo } from "./elements.js";
@@ -18,6 +19,7 @@ export function fillArticleParts(n) {
 	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
 	readerVideo.hidden = !video;
 	fillSavedPagePanel(a);
+	fillOptions(n);
 	readerVideo.classList.toggle("reader__video--short", isShort(n));
 	readerVideo.replaceChildren();
 	if (video) readerVideo.append(videoFacade(a));
@@ -30,6 +32,18 @@ export function fillArticleParts(n) {
 	else readerLead.removeAttribute("src");
 	readerFacts.replaceChildren(...articleFacts(articleDetails(n)).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
 	readerFacts.hidden = !readerFacts.children.length;
+}
+
+/** A product's options (colors, sizes, packs) as a carousel under its cover, each with its name. */
+function fillOptions(n) {
+	const box = $("#reader-options");
+	const slides = n.article && n.article.type === "product" && Array.isArray(n.article.slides) ? n.article.slides : [];
+	box.querySelector(".carousel")?.remove();
+	box.hidden = !slides.length;
+	if (!slides.length) return;
+	const label = slides.length === 1 ? "1 option" : `${slides.length} options`;
+	$("#reader-options-label").textContent = label;
+	box.append(carouselViewerEl(n, label));
 }
 
 /**

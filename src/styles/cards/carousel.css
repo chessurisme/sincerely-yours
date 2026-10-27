@@ -92,3 +92,24 @@
 	width: 22px;
 	background: var(--black);
 }
+
+/* A product's options (colors, sizes, packs) under its cover, each named. */
+.reader__options {
+	margin: 0 0 var(--sp-lg);
+}
+/* Each picture in its own shape (square, tall or wide), never cut or stretched. */
+.reader__options .carousel__image {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	height: auto;
+	max-height: 50dvh;
+	margin: 0 auto;
+	border-radius: 14px;
+}
+.reader__options .carousel__slide figcaption {
+	margin-top: var(--sp-xs);
+	color: var(--ink);
+	font: 500 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	text-align: center;
+}

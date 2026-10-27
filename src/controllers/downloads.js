@@ -106,7 +106,8 @@ export function initDownloads() {
 				toast("Could not copy on this browser");
 			}
 		}
-		if (btn.dataset.readerAction === "cover" && isWebArticle(n)) chooseCover(n);
+		// Web pages and products (a shop's options among their pictures).
+		if (btn.dataset.readerAction === "cover" && (isWebArticle(n) || (n.article && n.article.type === "product"))) chooseCover(n);
 		if (btn.dataset.readerAction === "download") chooseDownload(n);
 		if (btn.dataset.readerAction === "share") shareNote(n);
 		if (btn.dataset.readerAction === "delete") {

@@ -93,6 +93,8 @@ function typeMetaRows(a) {
 		add("Price", priceLabel(p));
 		add("Original Price", originalPriceLabel(p));
 		add("Store", cardText(p.store));
+		const options = cardStrings(p.options);
+		add("Options", options.length ? `${options.join(", ")}${cardCount(p.optionsMore) ? ` and ${cardCount(p.optionsMore)} more` : ""}` : "");
 		add("Availability", cardText(p.availability));
 		add("Rating", ratingLabel(p));
 		add("Reviews", cardCount(p.reviews) ? cardCount(p.reviews).toLocaleString() : "");

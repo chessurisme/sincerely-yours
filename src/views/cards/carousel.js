@@ -1,12 +1,19 @@
 // A carousel's slides: stacked on its card, side by side in the reader.
 import * as att from "../../models/attachments.js";
 
-/** A slide's picture, from the file kept in the note. */
+/** A slide that can be shown: its file is kept in the note, or it has an address to show from. */
+const showable = (s) => s && (typeof s.fileId === "string" || /^https:\/\//.test(s.src || ""));
+
+/** A slide's picture, from the file kept in the note (or from its address, when there's none). */
 function slideImage(slide, cls) {
 	const img = document.createElement("img");
 	img.className = cls;
 	img.alt = slide.caption || "";
 	img.draggable = false;
+	if (typeof slide.fileId !== "string") {
+		img.src = slide.src;
+		return img;
+	}
 	att.urlFor(slide.fileId).then((url) => {
 		if (url) return (img.src = url);
 		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
@@ -16,7 +23,7 @@ function slideImage(slide, cls) {
 }
 
 export function carouselCardEl(n) {
-	const slides = n.article.slides.filter((s) => s && typeof s.fileId === "string");
+	const slides = n.article.slides.filter(showable);
 	const wrap = document.createElement("div");
 	wrap.className = "carousel-card";
 	const stack = document.createElement("div");
@@ -33,15 +40,15 @@ export function carouselCardEl(n) {
 	return wrap;
 }
 
-/** A carousel in the reader: its slides side by side to swipe through, with dots that follow. */
-export function carouselViewerEl(n) {
-	const slides = n.article.slides.filter((s) => s && typeof s.fileId === "string");
+/** A carousel in the reader: its slides side by side to swipe through, with dots that follow. `label` names them ("7 options"). */
+export function carouselViewerEl(n, label = "") {
+	const slides = n.article.slides.filter(showable);
 	const wrap = document.createElement("div");
 	wrap.className = "carousel";
 	const track = document.createElement("div");
 	track.className = "carousel__track";
 	track.tabIndex = 0;
-	track.setAttribute("aria-label", `${slides.length} pictures`);
+	track.setAttribute("aria-label", label || `${slides.length} pictures`);
 	slides.forEach((s, i) => {
 		const fig = document.createElement("figure");
 		fig.className = "carousel__slide";
