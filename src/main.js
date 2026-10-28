@@ -59,6 +59,9 @@ import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
 import { initReaderPins } from "./controllers/reader/pins.js";
 
+// The styles are in (imported above): the page can show (index.html hides it until now).
+document.documentElement.classList.add("styled");
+
 initApp();
 initLucideIcons();
 initAccount();

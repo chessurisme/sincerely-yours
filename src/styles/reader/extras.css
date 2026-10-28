@@ -127,7 +127,8 @@
 	}
 }
 .pic-frame__full,
-.pin-add {
+.pin-add,
+.pins-toggle {
 	width: 34px;
 	height: 34px;
 	display: grid;
@@ -218,6 +219,14 @@
 	outline-offset: 3px;
 }
 .reader--placing-pin .pin-add[aria-label] {
+	background: var(--orange);
+}
+/* Pins hidden (the eye beside "Pin a comment here"): the dots go, but a pin
+   jumped to from its comment still shows. */
+.reader--pins-hidden .pin:not(.pin--flash) {
+	visibility: hidden;
+}
+.pins-toggle[aria-pressed="true"] {
 	background: var(--orange);
 }
 /* A pin, pointed at from its comment, or jumped to: it grows and pulses. */
@@ -378,24 +387,10 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--gray);
 }
-/* The page's pin button, top right, while the page is pointed at. */
-.pdf-page > .pin-add {
-	position: absolute;
-	top: 8px;
-	right: 8px;
-	z-index: 3;
-	opacity: 0;
-	transition: opacity 0.2s ease;
-}
-.pdf-page:hover > .pin-add,
-.pdf-page > .pin-add:focus-visible,
-.pdf-page:has(.pin-placing) > .pin-add {
+/* The page's buttons, top right, while the page is pointed at (as on a picture). */
+.pdf-page:hover > .pic-frame__tools,
+.pdf-page:has(.pin-placing) > .pic-frame__tools {
 	opacity: 1;
-}
-@media (hover: none) {
-	.pdf-page > .pin-add {
-		opacity: 0.85;
-	}
 }
 
 /* pdf.js's text layer (after its pdf_viewer.css): the page's words, in place

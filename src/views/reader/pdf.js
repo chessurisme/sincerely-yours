@@ -102,7 +102,11 @@ async function load(n, wrap, status) {
 		scroller.append(surface);
 		const num = Object.assign(document.createElement("figcaption"), { className: "pdf-page__num" });
 		num.dataset.say = `${i} / ${doc.numPages}`;
-		sheet.append(pinButton(), scroller, num);
+		// The page's buttons (pin a comment, hide the pins), top right, as on a picture.
+		const tools = document.createElement("span");
+		tools.className = "pic-frame__tools";
+		tools.append(pinButton());
+		sheet.append(tools, scroller, num);
 		wrap.append(sheet);
 		const p = { page, sheet, surface, canvas, width: vp.width, aspect: vp.width / vp.height, drawn: 0 };
 		fit(p);

@@ -22,6 +22,21 @@
 			href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;600&display=swap"
 			rel="stylesheet"
 		/>
+		<!-- Until the app's styles are in (src/main.js marks <html> "styled"), only
+		     the background shows: no flash of bare buttons and big icons. -->
+		<style>
+			html:not(.styled) {
+				background: #f3f7f6;
+			}
+			html:not(.styled) body {
+				visibility: hidden;
+			}
+			@media (prefers-color-scheme: dark) {
+				html:not(.styled) {
+					background: #0d1413;
+				}
+			}
+		</style>
 	</head>
 	<body>
 		<svg xmlns="http://www.w3.org/2000/svg" style="display: none">
