@@ -1,6 +1,6 @@
 /* The reader's calls to action, lyrics, picture frames and carousel arrows. */
 
-/* "Buy on Shopee", "Read the PDF", "Already read": at the foot of the card,
+/* "Buy on Shopee", "Already read": at the foot of the card,
    one under another, each as wide as the column and its label centered. */
 .reader__cta {
 	display: flex;
@@ -83,20 +83,51 @@
 	font: 400 var(--fs-body) / 1.6 var(--f-serif);
 }
 
-/* A picture in the reader, with a button (on hover) to see it whole. */
+/* A picture in the reader: buttons (on hover) to pin a comment on it and to
+   see it whole, over a box that scrolls a very long picture, with the
+   picture and its pins inside. */
 .pic-frame {
 	position: relative;
 	display: block;
 	max-width: 100%;
 }
-.pic-frame > img {
+.pic-frame__scroll {
+	display: block;
+	max-width: 100%;
+}
+.pic-surface {
+	position: relative;
+	display: block;
+	width: fit-content;
+	max-width: 100%;
 	margin-inline: auto;
 }
-.pic-frame__full {
+.pic-surface > img {
+	display: block;
+	margin-inline: auto;
+}
+.pic-frame__tools {
 	position: absolute;
 	top: 8px;
 	right: 8px;
-	z-index: 2;
+	z-index: 3;
+	display: flex;
+	gap: 6px;
+	opacity: 0;
+	transition: opacity 0.2s ease;
+}
+.pic-frame:hover > .pic-frame__tools,
+.pic-frame__tools:focus-within,
+.pic-frame:has(.pin-placing) > .pic-frame__tools {
+	opacity: 1;
+}
+@media (hover: none) {
+	.pic-frame__tools {
+		opacity: 0.85;
+	}
+}
+.pic-frame__full,
+.pin-add {
 	width: 34px;
 	height: 34px;
 	display: grid;
@@ -106,56 +137,127 @@
 	-webkit-backdrop-filter: blur(8px);
 	backdrop-filter: blur(8px);
 	color: #fff;
-	opacity: 0;
-	transition: opacity 0.2s ease;
-}
-.pic-frame:hover > .pic-frame__full,
-.pic-frame__full:focus-visible {
-	opacity: 1;
-}
-@media (hover: none) {
-	.pic-frame__full {
-		opacity: 0.85;
-	}
 }
 /* Very tall: the column's full width, scrolling down inside its frame. */
-.pic-frame--tall {
+.pic-frame--tall .pic-frame__scroll {
 	max-height: 80dvh;
 	overflow-y: auto;
 	border-radius: 8px;
 	overscroll-behavior: contain;
 }
-.pic-frame--tall > img,
-.reader__body .pic-frame--tall > img {
+.pic-frame--tall .pic-surface {
+	width: 100%;
+}
+.pic-frame--tall .pic-surface > img,
+.reader__body .pic-frame--tall .pic-surface > img {
 	width: 100%;
 	max-width: none;
 	max-height: none;
 	height: auto;
 	margin: 0;
 }
-.pic-frame--tall > .pic-frame__full {
-	position: sticky;
-	float: right;
-	margin: 8px 8px -42px 0;
-}
 /* Very wide: a good height, scrolling across. */
-.pic-frame--wide {
+.pic-frame--wide .pic-frame__scroll {
 	overflow-x: auto;
 	border-radius: 8px;
 	overscroll-behavior-x: contain;
 }
-.pic-frame--wide > img,
-.reader__body .pic-frame--wide > img {
+.pic-frame--wide .pic-surface {
+	max-width: none;
+}
+.pic-frame--wide .pic-surface > img,
+.reader__body .pic-frame--wide .pic-surface > img {
 	width: auto;
 	max-width: none;
 	height: min(50dvh, 360px);
 	max-height: none;
 	margin: 0;
 }
-.pic-frame--wide > .pic-frame__full {
-	position: sticky;
-	left: calc(100% - 42px);
-	top: 8px;
+
+/* Pins: numbered orange dots on a picture or a PDF page, where they were put. */
+.pins {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	pointer-events: none;
+}
+.pin {
+	position: absolute;
+	width: 26px;
+	height: 26px;
+	translate: -50% -50%;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	border: 2px solid #fff;
+	background: var(--orange);
+	color: #fff;
+	font: 700 12px / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 3px 8px rgba(10, 19, 18, 0.4);
+	pointer-events: auto;
+	cursor: pointer;
+	animation: pop 0.3s var(--ease-pop) both;
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pin::before {
+	content: attr(data-num);
+}
+@media (hover: hover) {
+	.pin:hover {
+		transform: scale(1.12);
+	}
+}
+/* Putting a pin down: the picture or page waits for a tap, with a crosshair. */
+.pin-placing,
+.pin-placing * {
+	cursor: crosshair !important;
+}
+.pin-placing {
+	outline: 2px dashed var(--orange);
+	outline-offset: 3px;
+}
+.reader--placing-pin .pin-add[aria-label] {
+	background: var(--orange);
+}
+/* A pin, pointed at from its comment, or jumped to: it grows and pulses. */
+.pin--hover {
+	transform: scale(1.15);
+}
+.pin--flash {
+	animation: pinFlash 0.9s var(--ease-expo) 2;
+}
+@keyframes pinFlash {
+	50% {
+		box-shadow:
+			0 0 0 8px color-mix(in srgb, var(--orange) 35%, transparent),
+			0 3px 8px rgba(10, 19, 18, 0.4);
+	}
+}
+/* In the comments pane, a pin's comment opens with its number and where it is, in place of a passage. */
+.comment__pin {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-left: 0;
+	border-left: 0;
+	font-family: var(--f-sans);
+	font-style: normal;
+	font-weight: 600;
+}
+.comment__pin-num {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--orange);
+	color: #fff;
+	font: 700 11px / 1 var(--f-sans);
+}
+.comment__pin-num::before {
+	content: attr(data-num);
 }
 
 /* A carousel's arrows: there while it's pointed at or focused. */
@@ -212,7 +314,8 @@
 }
 
 /* A PDF in the reader: its pages one under another, each a sheet of paper
-   as wide as the column, numbered underneath. */
+   as wide as the column, numbered underneath. The status and numbers are
+   drawn from attributes, so they aren't text a highlight could catch. */
 .pdf-pages {
 	display: flex;
 	flex-direction: column;
@@ -226,12 +329,17 @@
 	text-transform: uppercase;
 	color: var(--gray);
 }
+.pdf-pages__status::before,
+.pdf-page__num::before {
+	content: attr(data-say);
+}
 .pdf-pages__status--error {
 	text-transform: none;
 	letter-spacing: 0;
 	font-size: var(--fs-callout);
 }
 .pdf-page {
+	position: relative;
 	min-width: 0;
 	margin: 0;
 }
@@ -243,11 +351,13 @@
 	padding-bottom: 2px;
 	border-radius: 4px;
 }
-.pdf-page__canvas {
-	display: block;
+/* The page: its picture, its words over it (pdf.js sizes them by
+   --total-scale-factor, set by views/reader/pdf.js) and its pins. */
+.pdf-page__surface {
+	--scale-round-x: 1px;
+	--scale-round-y: 1px;
+	position: relative;
 	width: 100%;
-	max-width: none;
-	height: auto;
 	aspect-ratio: var(--ratio, 1 / 1.414);
 	border-radius: 4px;
 	background: #fff;
@@ -255,12 +365,89 @@
 		0 0 0 1px rgba(10, 19, 18, 0.06),
 		0 14px 30px -18px rgba(10, 19, 18, 0.45);
 }
+.pdf-page__canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 4px;
+}
 .pdf-page__num {
 	margin-top: var(--sp-xs);
 	text-align: center;
 	font: 500 var(--fs-caption) / 1 var(--f-sans);
 	font-variant-numeric: tabular-nums;
 	color: var(--gray);
+}
+/* The page's pin button, top right, while the page is pointed at. */
+.pdf-page > .pin-add {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 3;
+	opacity: 0;
+	transition: opacity 0.2s ease;
+}
+.pdf-page:hover > .pin-add,
+.pdf-page > .pin-add:focus-visible,
+.pdf-page:has(.pin-placing) > .pin-add {
+	opacity: 1;
+}
+@media (hover: none) {
+	.pdf-page > .pin-add {
+		opacity: 0.85;
+	}
+}
+
+/* pdf.js's text layer (after its pdf_viewer.css): the page's words, in place
+   and invisible, to select, highlight and comment on. */
+.textLayer {
+	position: absolute;
+	inset: 0;
+	overflow: clip;
+	line-height: 1;
+	text-align: initial;
+	letter-spacing: normal;
+	word-spacing: normal;
+	text-size-adjust: none;
+	forced-color-adjust: none;
+	transform-origin: 0 0;
+	z-index: 1;
+	--min-font-size: 1;
+	--text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+	--min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+	color: transparent;
+	position: absolute;
+	white-space: pre;
+	cursor: text;
+	transform-origin: 0% 0%;
+	user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+	z-index: 1;
+	--font-height: 0;
+	font-size: calc(var(--text-scale-factor) * var(--font-height));
+	--scale-x: 1;
+	--rotate: 0deg;
+	transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+	display: contents;
+}
+.textLayer ::selection {
+	background: rgba(14, 94, 99, 0.28);
+}
+/* Highlights and comments on a PDF: their colour laid over the page's ink.
+   The words layer blends as a whole (a mark alone would blend only with the
+   layer's clear backdrop and hide the ink under it). */
+.textLayer {
+	mix-blend-mode: multiply;
+}
+.textLayer mark,
+.textLayer .comment-mark {
+	color: transparent;
 }
 
 /* The details peek: a small tab at the foot of the screen, taking no room. */

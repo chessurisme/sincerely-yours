@@ -1,6 +1,7 @@
 // The notes pane beside a card: its Notes and Comments tabs, tucking it away
 // and back, and its More menu (copy, download, or make the notes a card of
 // their own).
+import { pinNumber, pinPlace } from "../../models/pins.js";
 import { db, uid } from "../../models/db.js";
 import { linkName } from "../../models/note-links.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -50,7 +51,9 @@ function notesMarkdown(n) {
 	const notes = (n.annotation || "").trim();
 	if (notes) parts.push(notes);
 	for (const c of commentOrder(n)) {
-		parts.push(c.quote.split("\n").map((l) => `> ${l}`).join("\n"));
+		// A pin has no passage: it says which pin and where.
+		if (c.pin) parts.push(`> Pin ${pinNumber(n, c.id)} · on ${pinPlace(c.pin)}`);
+		else if (c.quote) parts.push(c.quote.split("\n").map((l) => `> ${l}`).join("\n"));
 		if (c.text) parts.push(c.text);
 	}
 	return parts.join("\n\n");

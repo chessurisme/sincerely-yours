@@ -57,6 +57,7 @@ import { initThread } from "./controllers/thread.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
+import { initReaderPins } from "./controllers/reader/pins.js";
 
 initApp();
 initLucideIcons();
@@ -69,6 +70,7 @@ initLiftMenu();
 initReaderPictureColors();
 initReaderExtras();
 initReaderPeek();
+initReaderPins();
 initReader();
 initReaderChecklist();
 initReaderTags();

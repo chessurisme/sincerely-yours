@@ -129,7 +129,7 @@ export function initReader() {
 	readerLead.addEventListener("click", () => openViewer(readerLead));
 	// A product's options open in the viewer like any picture.
 	$("#reader-options").addEventListener("click", (e) => {
-		const img = e.target.closest(".pic-frame__full")?.parentElement.querySelector("img") || e.target.closest("img");
+		const img = e.target.closest(".pic-frame__full")?.closest(".pic-frame").querySelector("img") || e.target.closest("img");
 		if (img && img.src) openViewer(img);
 	});
 	readerAtts.addEventListener("click", (e) => {
@@ -142,7 +142,7 @@ export function initReader() {
 		// A picture's "show the whole picture" button.
 		const full = e.target.closest(".pic-frame__full");
 		if (full) {
-			openViewer(full.parentElement.querySelector("img"));
+			openViewer(full.closest(".pic-frame").querySelector("img"));
 			return;
 		}
 		const copy = e.target.closest(".swatch__copy");

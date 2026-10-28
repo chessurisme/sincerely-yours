@@ -1,6 +1,7 @@
 // Pictures in the reader: their main colors as circles in the corner, and a
 // frame that keeps very tall or very wide pictures at full width (or height),
-// scrolling, with a button to see the whole picture in the viewer.
+// scrolling, with buttons to pin a comment on them or see them whole.
+import { pictureKey } from "../../models/pins.js";
 import { colorName, imageColors } from "../../utils/palette.js";
 
 // A picture card's main colors, as overlapping circles in the picture's
@@ -47,10 +48,27 @@ export function addPictureColors(img) {
 const TALL = 2.2; // height over width
 const WIDE = 3; // width over height
 
+function toolButton(cls, label, icon) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = cls;
+	b.setAttribute("aria-label", label);
+	b.title = label;
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${icon}" /></svg>`;
+	return b;
+}
+
+/** The button that starts putting a pin on a picture or a PDF page. */
+export function pinButton() {
+	return toolButton("pin-add", "Pin a comment here", "message-square-plus");
+}
+
 /**
- * Each picture in `root` in a frame with a button (shown on hover) that opens
- * it whole in the viewer. A very tall picture keeps the column's width and
- * scrolls down in its frame; a very wide one keeps its height and scrolls across.
+ * Each picture in `root` in a frame, with buttons (shown on hover) to pin a
+ * comment on it and to see it whole in the viewer. A very tall picture keeps
+ * the column's width and scrolls down in its frame; a very wide one keeps its
+ * height and scrolls across. Pins sit on the picture itself, so they scroll
+ * with it (views/reader/pins.js).
  */
 export function framePictures(root) {
 	root.querySelectorAll("img").forEach((img) => {
@@ -58,13 +76,17 @@ export function framePictures(root) {
 		const frame = document.createElement("span");
 		frame.className = "pic-frame";
 		img.replaceWith(frame);
-		const full = document.createElement("button");
-		full.type = "button";
-		full.className = "pic-frame__full";
-		full.setAttribute("aria-label", "Show the whole picture");
-		full.title = "Show the whole picture";
-		full.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-maximize" /></svg>`;
-		frame.append(img, full);
+		const tools = document.createElement("span");
+		tools.className = "pic-frame__tools";
+		tools.append(pinButton(), toolButton("pic-frame__full", "Show the whole picture", "maximize"));
+		const scroll = document.createElement("span");
+		scroll.className = "pic-frame__scroll";
+		const surface = document.createElement("span");
+		surface.className = "pic-surface";
+		surface.dataset.pinTarget = img.dataset.pinKey || pictureKey(img.getAttribute("src") || "");
+		surface.append(img);
+		scroll.append(surface);
+		frame.append(tools, scroll);
 		const shape = () => {
 			const r = img.naturalHeight / Math.max(1, img.naturalWidth);
 			frame.classList.toggle("pic-frame--tall", r > TALL);

@@ -4,7 +4,7 @@ import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
 import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isVideo, isWebArticle, webArticleText } from "../../models/note.js";
-import { session } from "../../models/reader-session.js";
+import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
 import { fullDate, readingTime } from "../../utils/format.js";
@@ -24,6 +24,7 @@ import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
 import { resetPeek } from "./peek.js";
+import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
 import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
@@ -99,13 +100,28 @@ export function renderReaderBody(n) {
 	else if (n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) && n.article.slides.length) readerBody.replaceChildren(carouselViewerEl(n));
 	else if (n.article && ["music", "album", "playlist"].includes(n.article.type) && n.article.music) readerBody.replaceChildren(musicViewerEl(n));
 	else if (n.article && n.article.type === "font" && n.article.font) readerBody.replaceChildren(fontViewerEl(n));
-	// A PDF reads right here, its pages one under another, like an article.
-	else if (isDocument(n)) readerBody.replaceChildren(pdfPagesEl(n));
+	// A PDF reads right here, its pages one under another, like an article. Its
+	// words arrive a moment later; its marks and pins go on once they're in.
+	else if (isDocument(n)) {
+		const pages = pdfPagesEl(n, () => {
+			const cur = currentReaderNote();
+			if (!cur || cur.id !== n.id || !readerBody.contains(pages) || session.mode !== "read") return;
+			applyHighlights(readerBody, cur.highlights);
+			paintComments();
+			paintBookmarks();
+			paintPins(cur);
+		});
+		readerBody.replaceChildren(pages);
+		return;
+	}
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
 	framePictures(readerBody);
 	paintBookmarks();
+	paintPins(n);
+	// The comments list again, now the pictures its pins are on are in.
+	renderComments();
 }
 
 /**

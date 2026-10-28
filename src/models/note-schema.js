@@ -23,23 +23,28 @@ import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
 import { CARD_TYPES } from "./card-types.js";
 import { normalizeHighlights } from "./highlights.js";
+import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
 
 export const CONTEXT_CHARS = 32;
 
-// A comment marks a passage (`quote`); one the app left (a bump, see
-// models/duplicates.js) has no passage, only its text.
+// A comment marks a passage (`quote`), or a spot on a picture or PDF page
+// (`pin`, models/pins.js); one the app left (a bump, see models/duplicates.js)
+// has no passage, only its text.
 function validComment(c) {
 	if (c && c.from === "app") return typeof c.id === "string" && typeof c.text === "string" && typeof c.createdAt === "string";
+	if (c && normalizePin(c.pin)) return typeof c.id === "string" && typeof c.createdAt === "string";
 	return c && typeof c.id === "string" && typeof c.quote === "string" && c.quote && typeof c.createdAt === "string";
 }
 
 function normalizeComment(c) {
 	const str = (v) => (typeof v === "string" ? v : "");
+	const pin = normalizePin(c.pin);
 	return {
 		id: c.id,
-		quote: c.quote,
+		quote: pin ? "" : c.quote,
+		...(pin ? { pin } : {}),
 		prefix: str(c.prefix).slice(-CONTEXT_CHARS),
 		suffix: str(c.suffix).slice(0, CONTEXT_CHARS),
 		text: str(c.text),

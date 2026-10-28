@@ -10,6 +10,8 @@ function slideImage(slide, cls) {
 	const img = document.createElement("img");
 	img.className = cls;
 	img.alt = slide.caption || "";
+	// Pins on a slide know it by its file (its address changes each time it opens).
+	img.dataset.pinKey = `slide:${slide.fileId || slide.src || ""}`;
 	img.draggable = false;
 	if (typeof slide.fileId !== "string") {
 		img.src = slide.src;

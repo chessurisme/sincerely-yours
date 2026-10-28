@@ -1,11 +1,13 @@
 // Comments on passages: marking them in the card, and the list beside it.
 import { isAppComment } from "../../models/duplicates.js";
+import { isPin, pinNumber, pinPlace } from "../../models/pins.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { clockTime, shortDate } from "../../utils/format.js";
 import { $, $$, autosize } from "../dom.js";
 import { readerBody, readerComments } from "./elements.js";
 import { setNotesHint } from "./notes-pane.js";
 import { locate, markPassage } from "./passages.js";
+import { pinSurface } from "./pins.js";
 
 export const foundComments = new Set(); // ids whose passage is in the card as it reads now
 
@@ -13,7 +15,8 @@ export const foundComments = new Set(); // ids whose passage is in the card as i
 export function paintComments() {
 	foundComments.clear();
 	const n = currentReaderNote();
-	const comments = ((n && n.comments) || []).filter((c) => !isAppComment(c));
+	// Pins sit on their pictures (views/reader/pins.js), not on a passage.
+	const comments = ((n && n.comments) || []).filter((c) => !isAppComment(c) && !isPin(c));
 	if (comments.length && session.mode === "read") {
 		const full = readerBody.textContent;
 		const placed = comments.map((c) => ({ c, at: locate(full, c) })).filter((x) => x.at >= 0);
@@ -67,18 +70,29 @@ export function renderComments() {
 				li.append(from, text, foot);
 				return li;
 			}
-			li.className = "comment" + (foundComments.has(c.id) || session.mode !== "read" ? "" : " comment--lost");
+			// A pin's comment says which pin and where, in place of a passage.
+			const pinned = isPin(c);
+			const found = pinned ? !!pinSurface(c.pin.target) : foundComments.has(c.id);
+			li.className = "comment" + (pinned ? " comment--pin" : "") + (found || session.mode !== "read" ? "" : " comment--lost");
 			const quote = document.createElement("button");
 			quote.type = "button";
-			quote.className = "comment__quote";
-			quote.textContent = c.quote;
-			quote.title = foundComments.has(c.id) ? "Show the passage" : "This passage isn't in the card any more";
+			quote.className = pinned ? "comment__quote comment__pin" : "comment__quote";
+			if (pinned) {
+				const num = pinNumber(n, c.id);
+				quote.innerHTML = `<span class="comment__pin-num"></span><span></span>`;
+				quote.firstElementChild.dataset.num = String(num);
+				quote.lastElementChild.textContent = `Pin ${num} · on ${pinPlace(c.pin)}`;
+				quote.title = found ? "Show the pin" : "This picture isn't in the card any more";
+			} else {
+				quote.textContent = c.quote;
+				quote.title = found ? "Show the passage" : "This passage isn't in the card any more";
+			}
 			const text = document.createElement("textarea");
 			text.className = "comment__text";
 			text.rows = 1;
 			text.placeholder = "Write a comment";
 			text.value = c.text || "";
-			text.setAttribute("aria-label", `Comment on “${c.quote.slice(0, 60)}”`);
+			text.setAttribute("aria-label", pinned ? `Comment on pin ${pinNumber(n, c.id)}` : `Comment on “${c.quote.slice(0, 60)}”`);
 			const foot = document.createElement("div");
 			foot.className = "comment__foot";
 			const when = document.createElement("span");

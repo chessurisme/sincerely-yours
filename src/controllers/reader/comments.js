@@ -1,4 +1,4 @@
-// Comments on passages: adding, writing, deleting and finding them.
+// Comments on passages, and pins on pictures and PDF pages: adding, writing, deleting and finding them.
 import { db, uid } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
@@ -7,7 +7,8 @@ import { $$, autosize } from "../../views/dom.js";
 import { reduceMotion } from "../../views/media-queries.js";
 import { foundComments, renderComments } from "../../views/reader/comments.js";
 import { renderReaderBody } from "../../views/reader/content.js";
-import { readerBody, readerComments } from "../../views/reader/elements.js";
+import { reader, readerBody, readerComments } from "../../views/reader/elements.js";
+import { paintPins, showPin } from "../../views/reader/pins.js";
 import { setNotesOpen } from "../../views/reader/notes-pane.js";
 import { anchorFor } from "../../views/reader/passages.js";
 import { markDirty } from "../sync.js";
@@ -26,6 +27,8 @@ async function saveComments(comments) {
 	await db.putNote(updated);
 	markDirty();
 	syncSeparatedNotes(updated);
+	// A pin's dot says its comment when pointed at: keep it current.
+	paintPins(updated);
 }
 
 /** Write what's been typed into the comment boxes. */
@@ -59,6 +62,18 @@ export function addComment(range) {
 	openComment(c.id, { edit: true });
 }
 
+/** A pin on a picture or PDF page (`target`, at x/y from 0 to 1): a new comment, opened in the pane to write. */
+export async function addPinComment(target, x, y) {
+	flushComments();
+	const n = currentReaderNote();
+	const now = new Date().toISOString();
+	const c = { id: uid(), quote: "", pin: { target, x, y }, text: "", createdAt: now, updatedAt: now };
+	await saveComments([...((n && n.comments) || []), c]);
+	paintPins(session.note);
+	renderComments();
+	openComment(c.id, { edit: true });
+}
+
 function deleteComment(id) {
 	const n = currentReaderNote();
 	if (!n || !n.comments) return;
@@ -67,6 +82,8 @@ function deleteComment(id) {
 	$$(`.comment-mark[data-comment="${id}"]`, readerBody).forEach((m) => m.replaceWith(...m.childNodes));
 	readerBody.normalize();
 	foundComments.delete(id);
+	// A pin's dot goes, and the pins after it count down.
+	paintPins(session.note);
 	renderComments();
 	toast("Comment deleted");
 }
@@ -87,6 +104,12 @@ export function openComment(id, { edit = false } = {}) {
 		readerComments.scrollTo({ top: Math.max(0, top), behavior: reduceMotion.matches ? "auto" : "smooth" });
 	});
 	if (edit) setTimeout(() => li.querySelector(".comment__text").focus({ preventScroll: true }), 380);
+}
+
+/** Scroll the card to a pin's dot and make it pulse. */
+function showPinOf(id) {
+	if (!window.matchMedia("(min-width: 900px)").matches) setNotesOpen(false);
+	showPin(id);
 }
 
 /** Scroll the card to a comment's passage and make it blink. */
@@ -119,15 +142,17 @@ export function initReaderComments() {
 		const li = e.target.closest(".comment");
 		if (!li) return;
 		if (e.target.closest(".comment__delete")) deleteComment(li.dataset.comment);
+		else if (e.target.closest(".comment__pin")) showPinOf(li.dataset.comment);
 		else if (e.target.closest(".comment__quote")) showPassage(li.dataset.comment);
 	});
-	// Pointing at a comment lights up its passage.
+	// Pointing at a comment lights up its passage, or its pin.
 	readerComments.addEventListener("pointerover", (e) => {
 		const li = e.target.closest(".comment");
-		$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
+		$$(".comment-mark--hover, .pin--hover", reader).forEach((m) => m.classList.remove("comment-mark--hover", "pin--hover"));
 		if (li) $$(`.comment-mark[data-comment="${li.dataset.comment}"]`, readerBody).forEach((m) => m.classList.add("comment-mark--hover"));
+		if (li) reader.querySelector(`.pin[data-pin="${CSS.escape(li.dataset.comment)}"]`)?.classList.add("pin--hover");
 	});
-	readerComments.addEventListener("pointerleave", () => $$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover")));
+	readerComments.addEventListener("pointerleave", () => $$(".comment-mark--hover, .pin--hover", reader).forEach((m) => m.classList.remove("comment-mark--hover", "pin--hover")));
 	readerBody.addEventListener("keydown", (e) => {
 		const mark = e.target.closest(".comment-mark");
 		if (mark && (e.key === "Enter" || e.key === " ")) {
