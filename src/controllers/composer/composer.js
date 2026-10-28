@@ -46,7 +46,9 @@ export function openEditor(note = null) {
 
 export function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
 	if (!state.editing && !skipDraftSave) {
-		state.draft = { title: editorTitle.value, body: editorBody.getMarkdown(), files: state.draft.files };
+		// Nothing but blank lines or spaces is kept as no draft at all.
+		const body = editorBody.getMarkdown();
+		state.draft = { title: editorTitle.value.trim() ? editorTitle.value : "", body: isEmptyMarkdown(body) ? "" : body, files: state.draft.files };
 		saveDraftFiles();
 		refreshCollapsedHint();
 	}

@@ -209,6 +209,10 @@
 .atts--row .att--audio {
 	width: min(100%, 360px);
 }
+/* In the reader a recording spans the column, as wide as the buttons under it. */
+.reader__atts .att--audio {
+	width: 100%;
+}
 .atts--row .att--file {
 	width: auto;
 	max-width: 100%;
