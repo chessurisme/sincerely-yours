@@ -210,3 +210,97 @@
 	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
 	letter-spacing: 0;
 }
+
+/* A PDF in the reader: its pages one under another, each a sheet of paper
+   as wide as the column, numbered underneath. */
+.pdf-pages {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-lg);
+}
+.pdf-pages__status {
+	margin: 0;
+	text-align: center;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.pdf-pages__status--error {
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: var(--fs-callout);
+}
+.pdf-page {
+	min-width: 0;
+	margin: 0;
+}
+/* A page fills the column; a very wide one scrolls sideways inside it, as tables and code do. */
+.pdf-page__scroll {
+	max-width: 100%;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	padding-bottom: 2px;
+	border-radius: 4px;
+}
+.pdf-page__canvas {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: auto;
+	aspect-ratio: var(--ratio, 1 / 1.414);
+	border-radius: 4px;
+	background: #fff;
+	box-shadow:
+		0 0 0 1px rgba(10, 19, 18, 0.06),
+		0 14px 30px -18px rgba(10, 19, 18, 0.45);
+}
+.pdf-page__num {
+	margin-top: var(--sp-xs);
+	text-align: center;
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	color: var(--gray);
+}
+
+/* The details peek: a small tab at the foot of the screen, taking no room. */
+.reader__peek {
+	position: sticky;
+	bottom: calc(20px + var(--safe-b));
+	z-index: 6;
+	height: 0;
+	display: flex;
+	justify-content: center;
+	align-items: flex-end;
+	gap: 6px;
+	pointer-events: none;
+}
+.reader__peek[hidden] {
+	display: none;
+}
+.reader__peek > button {
+	pointer-events: auto;
+	animation: pop 0.35s var(--ease-pop) both;
+	box-shadow: 0 8px 20px -8px rgba(10, 19, 18, 0.5);
+}
+.reader__peek-go {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 38px;
+	padding: 0 14px 0 18px;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+}
+.reader__peek-x {
+	width: 30px;
+	height: 30px;
+	display: grid;
+	place-items: center;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: var(--white);
+	color: var(--ink);
+}

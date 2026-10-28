@@ -78,26 +78,48 @@
 	position: relative;
 	padding: var(--cd-pad);
 }
-/* The glare: a band of light across the disc, and a softer one opposite.
-   It sits over the disc (not on it), so it stays still while the disc turns. */
+/* The light on the disc, after a real one: two soft fans of yellow-green
+   glare on opposite sides, fading toward the middle, and a thin rainbow-white
+   rim. It sits over the disc (not on it), so it stays still while the disc turns. */
 .cd__glare {
 	position: absolute;
-	top: var(--cd-pad-y, var(--cd-pad));
+	/* A margin, not `top`: its % is of the width, as the padding the disc sits in is. */
+	top: 0;
+	margin-top: var(--cd-pad-y, var(--cd-pad));
 	left: var(--cd-pad);
 	right: var(--cd-pad);
 	aspect-ratio: 1;
 	border-radius: 50%;
-	background:
-		linear-gradient(125deg, transparent 28%, rgba(255, 255, 255, 0.6) 40%, rgba(255, 255, 255, 0.18) 47%, transparent 54%),
-		linear-gradient(125deg, transparent 62%, rgba(255, 255, 255, 0.28) 70%, transparent 77%);
-	-webkit-mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
-	mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
-	mix-blend-mode: screen;
 	pointer-events: none;
 }
-.cd--silver .cd__glare {
-	mix-blend-mode: normal;
-	opacity: 0.8;
+.cd__glare::before,
+.cd__glare::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+}
+.cd__glare::before {
+	background: conic-gradient(
+		from 0deg,
+		transparent 0deg 88deg,
+		rgba(214, 236, 150, 0.75) 118deg,
+		rgba(255, 220, 180, 0.5) 136deg,
+		transparent 160deg 268deg,
+		rgba(214, 236, 150, 0.78) 298deg,
+		rgba(255, 220, 180, 0.52) 316deg,
+		transparent 340deg
+	);
+	filter: blur(6px);
+	/* Strongest at mid-disc, gone near the hub. */
+	-webkit-mask: radial-gradient(circle closest-side, transparent 0 30%, #000 55%, #000 92%, transparent 100%);
+	mask: radial-gradient(circle closest-side, transparent 0 30%, #000 55%, #000 92%, transparent 100%);
+	opacity: 0.85;
+}
+.cd__glare::after {
+	background: conic-gradient(from 200deg, #fff, #c9d3ff 8%, #fff 18%, #ffd3e8 30%, #fff6c6 40%, #fff 52%, #cfe8ff 64%, #fff 76%, #f3d6ff 88%, #fff);
+	-webkit-mask: radial-gradient(circle closest-side, transparent 0 97%, #000 97.6% 100%, transparent 100%);
+	mask: radial-gradient(circle closest-side, transparent 0 97%, #000 97.6% 100%, transparent 100%);
 }
 .cd__disc {
 	position: relative;
@@ -131,32 +153,30 @@
 		rotate: 1turn;
 	}
 }
-/* The rainbow sheen at the rim, and the clear plastic hub around the hole. */
+/* A silver disc's own rainbow sheen, turning with it. */
 .cd__shine {
 	position: absolute;
 	inset: 0;
 	border-radius: 50%;
-	background:
-		radial-gradient(circle, transparent 0 96%, rgba(255, 255, 255, 0.85) 97.5%, transparent 99%),
-		conic-gradient(from 0deg, rgba(255, 120, 120, 0.22), rgba(255, 230, 120, 0.22), rgba(120, 255, 170, 0.22), rgba(120, 180, 255, 0.24), rgba(220, 120, 255, 0.22), rgba(255, 120, 120, 0.22));
-	-webkit-mask: radial-gradient(circle, transparent 0 82%, #000 92%);
-	mask: radial-gradient(circle, transparent 0 82%, #000 92%);
-	mix-blend-mode: screen;
 	pointer-events: none;
 }
 .cd--silver .cd__shine {
-	-webkit-mask: none;
-	mask: none;
-	opacity: 0.9;
+	background: conic-gradient(from 0deg, rgba(255, 120, 120, 0.2), rgba(255, 230, 120, 0.2), rgba(120, 255, 170, 0.2), rgba(120, 180, 255, 0.22), rgba(220, 120, 255, 0.2), rgba(255, 120, 120, 0.2));
+	mix-blend-mode: screen;
 }
+/* The hub round the hole: a pale ring, a thin rainbow line, then the grey
+   clear plastic out to its edge. */
 .cd__hub {
 	position: absolute;
-	inset: 34%;
+	inset: 33%;
 	border-radius: 50%;
 	background:
-		radial-gradient(circle, transparent 0 26%, rgba(255, 255, 255, 0.95) 27% 30%, rgba(236, 240, 245, 0.9) 31% 86%, transparent 87%),
-		conic-gradient(from 90deg, #ffd6d6, #fff3c4, #d4ffe0, #d3e6ff, #f0d6ff, #ffd6d6);
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+		radial-gradient(circle closest-side, transparent 0 39%, #e6eaf0 39.5%, #f3f5f8 70%, transparent 71%),
+		radial-gradient(circle closest-side, transparent 0 75%, rgba(118, 124, 134, 0.92) 76%, rgba(150, 156, 166, 0.88) 97%, rgba(210, 214, 220, 0.9) 100%),
+		conic-gradient(from 90deg, #ffb3b3, #fff0a8, #b8ffd0, #b3d4ff, #e6b8ff, #ffb3b3);
+	/* The hole goes through the hub too. */
+	-webkit-mask: radial-gradient(circle closest-side, transparent 0 39%, #000 39.5%);
+	mask: radial-gradient(circle closest-side, transparent 0 39%, #000 39.5%);
 	pointer-events: none;
 }
 .showcase--music .cd {

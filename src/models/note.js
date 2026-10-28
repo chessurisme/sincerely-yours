@@ -152,9 +152,12 @@ export function pdfFile(n) {
 	return (n && (n.attachments || []).find(isPdfFile)) || null;
 }
 
-/** Cards that preview in place on a double-click: videos and sounds. */
+/**
+ * Cards that preview in place on a double-click: videos and sounds. A song
+ * from YouTube or Spotify doesn't: it only opens, like any card.
+ */
 export function canPreview(n) {
-	return isVideo(n) || isLocalVideo(n) || isLocalAudio(n) || (isSongLink(n) && !!n.article.music);
+	return isVideo(n) || isLocalVideo(n) || isLocalAudio(n) || (isSongLink(n) && !!n.article.music && !/youtube|spotify/i.test(`${n.article.music.service || ""} ${n.article.source || ""}`));
 }
 
 /** A web article with neither a cover nor a picture inside: its card is a page of its text. */

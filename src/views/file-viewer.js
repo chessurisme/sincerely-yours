@@ -22,7 +22,6 @@ export async function openFileView(id) {
 	fileviewBody.replaceChildren();
 	fileview.hidden = false;
 	$("#fileview-close").focus({ preventScroll: true });
-	$("#fileview-download").hidden = false;
 	// A PDF reads right here, in the browser's own PDF reader.
 	if (meta.type === "application/pdf" || /\.pdf$/i.test(meta.name)) {
 		const url = await att.urlFor(meta.id);
@@ -93,19 +92,6 @@ function pdfFrame(src, name) {
 		box.prepend(note);
 	}
 	return box;
-}
-
-/** A PDF the card only links to (it was too big to keep): read from its address. */
-export function openPdfLink(url, name) {
-	if (!/^https?:\/\//.test(url || "")) return;
-	fileviewMeta = null;
-	fileviewReturnFocus = document.activeElement;
-	$("#fileview-ext").textContent = "PDF";
-	$("#fileview-name").textContent = name || "Document";
-	$("#fileview-download").hidden = true;
-	fileviewBody.replaceChildren(pdfFrame(url, name || "Document"));
-	fileview.hidden = false;
-	$("#fileview-close").focus({ preventScroll: true });
 }
 
 // Subtitles read as a script: each line under its timecode, in subtitle

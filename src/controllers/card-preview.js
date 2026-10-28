@@ -4,7 +4,7 @@
 // (a recording, or a song's preview) turning while it plays. A double-click
 // on a file inside a note plays that file. Only one thing plays at a time.
 import * as att from "../models/attachments.js";
-import { isLocalAudio, isLocalVideo, isSongLink, isVideo, soloFile } from "../models/note.js";
+import { canPreview, isLocalAudio, isLocalVideo, isSongLink, isVideo, soloFile } from "../models/note.js";
 import { state } from "../models/state.js";
 import { videoPlayerEl } from "../views/cards/media.js";
 import { toast } from "../views/components/sheet.js";
@@ -86,7 +86,9 @@ export async function previewCard(card, e) {
 		playSound(card, url);
 		return true;
 	}
-	if (isSongLink(n) && n.article.music) {
+	if (isSongLink(n)) {
+		// A song from YouTube or Spotify only opens (canPreview).
+		if (!canPreview(n)) return false;
 		const p = songPreview(n.article.music);
 		if (!p) return false;
 		if (p.audio) {

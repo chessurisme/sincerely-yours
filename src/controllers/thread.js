@@ -10,6 +10,7 @@ import { lift } from "../views/lift-menu.js";
 import { boxCards } from "../views/shelf.js";
 import { reduceMotion } from "../views/media-queries.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
+import { renderThread } from "../views/thread/thread.js";
 import { attachmentClick } from "./attachments.js";
 import { previewCard } from "./card-preview.js";
 
@@ -47,6 +48,13 @@ export function initThread() {
 		},
 		{ passive: true },
 	);
+	// The cork board's Hide / Show: remembered on this device.
+	threadInner.addEventListener("click", (e) => {
+		if (!e.target.closest("[data-board-toggle]")) return;
+		state.boardHidden = !state.boardHidden;
+		db.setSetting("boardHidden", state.boardHidden);
+		renderThread({ keepScroll: true });
+	});
 	toTop.addEventListener("click", () => {
 		thread.scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });
 		toTop.hidden = true;

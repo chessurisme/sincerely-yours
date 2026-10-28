@@ -18,3 +18,11 @@
 }
 
 /* A note that is only images, two or more: a two-column grid of square tiles. */
+
+/* On the thread, the shelf and the board, a tall picture is cropped to 3:4,
+   the height text cards stop at; the whole picture is a tap away. */
+.tile .card__body .card__image:not(.card__video-frame) {
+	max-height: calc(var(--card-w, 320px) * 4 / 3);
+	object-fit: cover;
+	object-position: center top;
+}

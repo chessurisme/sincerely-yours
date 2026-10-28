@@ -196,6 +196,3 @@
 	border-radius: 10px;
 	background: var(--white);
 }
-.fileview__download[hidden] {
-	display: none;
-}

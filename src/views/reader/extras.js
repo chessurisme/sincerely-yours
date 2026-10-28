@@ -1,8 +1,8 @@
 // The reader's calls to action and the lyrics. Under a card's details: "Already
-// read" (watched, listened to, bought) that ticks the card off, "Buy on
-// Shopee" for a product, "Read the PDF" for a document. A song or a recording
+// read" (watched, listened to, bought) that ticks the card off, and "Buy on
+// Shopee" for a product. A song or a recording
 // keeps its lyrics, written by the user.
-import { cardType, doneLabel, doneWords, isDocument, isLocalAudio, isSongLink, pdfFile } from "../../models/note.js";
+import { cardType, doneLabel, doneWords, isDocument, isLocalAudio, isSongLink } from "../../models/note.js";
 import { $ } from "../dom.js";
 
 const cta = $("#reader-cta");
@@ -27,7 +27,6 @@ export function fillExtras(n) {
 	const btns = [];
 	const a = n.article;
 	if (a && a.type === "product" && /^https?:\/\//.test(a.url || "")) btns.push(button("buy", `Buy on ${a.source}`, "shopping-bag", true));
-	if (isDocument(n) && (pdfFile(n) || (a && /^https?:\/\//.test(a.url || "")))) btns.push(button("read-pdf", "Read the PDF", "book-open", true));
 	if (canBeDone(n)) {
 		const done = button("done", n.doneAt ? doneLabel(n) : doneWords(n).ask, "check");
 		done.setAttribute("aria-pressed", String(!!n.doneAt));

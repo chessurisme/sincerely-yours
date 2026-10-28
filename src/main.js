@@ -56,6 +56,7 @@ import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
+import { initReaderPeek } from "./views/reader/peek.js";
 
 initApp();
 initLucideIcons();
@@ -67,6 +68,7 @@ initLiftMenu();
 // Before initReader: a tap on a color circle copies it and goes no further.
 initReaderPictureColors();
 initReaderExtras();
+initReaderPeek();
 initReader();
 initReaderChecklist();
 initReaderTags();
