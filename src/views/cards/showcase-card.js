@@ -3,12 +3,18 @@
 // product (with its price) and a record.
 import { priceLabel } from "../../utils/format.js";
 import { imageEl } from "./media.js";
+import { cdEl } from "./media-cards.js";
 
 export function showcaseCardEl(n) {
 	const a = n.article;
 	const title = n.title || a.title;
 	const wrap = document.createElement("div");
 	wrap.className = `showcase showcase--${a.type}`;
+	// A song is a CD with its cover printed on it (silver when it has none).
+	if (a.type === "music") {
+		wrap.append(cdEl(a.image));
+		return wrap;
+	}
 	const art = document.createElement("div");
 	art.className = "showcase__art";
 	if (a.image) art.append(imageEl({ src: a.image, alt: "" }, "showcase__image"));

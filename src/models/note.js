@@ -117,6 +117,69 @@ export function attachmentNote(n) {
 	return hasAttachments(n) && isEmptyMarkdown(n.body) ? n.attachments : null;
 }
 
+/** The one file a note is, when it's only that file (no text, nothing else). */
+export function soloFile(n) {
+	const files = attachmentNote(n);
+	return files && files.length === 1 ? files[0] : null;
+}
+
+const isPdfFile = (a) => !!a && (a.type === "application/pdf" || /\.pdf$/i.test(a.name || ""));
+
+/** A video kept in the note (a file from the device): its own card. */
+export function isLocalVideo(n) {
+	const f = soloFile(n);
+	return !!f && f.kind === "video";
+}
+
+/** A recording or song kept in the note: its own card, a CD. */
+export function isLocalAudio(n) {
+	const f = soloFile(n);
+	return !!f && f.kind === "audio";
+}
+
+/** A song link: drawn as a CD, like a recording kept in the note. */
+export function isSongLink(n) {
+	return !!(n && n.article && n.article.type === "music");
+}
+
+/** A PDF, linked or kept in the note: a document card. */
+export function isDocument(n) {
+	return !!(n && ((n.article && n.article.type === "pdf") || isPdfFile(soloFile(n))));
+}
+
+/** The PDF a note keeps, if any (a document card's, or one attached). */
+export function pdfFile(n) {
+	return (n && (n.attachments || []).find(isPdfFile)) || null;
+}
+
+/** Cards that preview in place on a double-click: videos and sounds. */
+export function canPreview(n) {
+	return isVideo(n) || isLocalVideo(n) || isLocalAudio(n) || (isSongLink(n) && !!n.article.music);
+}
+
+/** A web article with neither a cover nor a picture inside: its card is a page of its text. */
+export function isTextPage(n) {
+	return !!(n && n.article && n.article.kind === "web" && !n.article.image && n.article.type !== "product" && !/!\[[^\]]*\]\(/.test(n.body || "") && (n.body || "").trim().length > 80);
+}
+
+/**
+ * The reader's call to action for a card, by what it is: what the button
+ * says ("Already watched") and what it's marked once done ("Watched").
+ * A product also gets a "Buy on Shopee" button (views/reader/extras.js).
+ */
+export function doneWords(n) {
+	const type = cardType(n);
+	if (["video", "movies"].includes(type)) return { ask: "Already watched", done: "Watched" };
+	if (["music", "album", "playlist", "audio"].includes(type)) return { ask: "Already listened", done: "Listened" };
+	if (type === "product") return { ask: "Already bought", done: "Bought" };
+	return { ask: "Already read", done: "Read" };
+}
+
+export function doneLabel(n) {
+	const when = n.doneAt ? new Date(n.doneAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+	return `${doneWords(n).done}${when ? ` · ${when}` : ""}`;
+}
+
 /**
  * A card's type: a link card's own, or for a note written here "note" (any
  * text, plain or rich), "checklist" (mostly to-dos), or with only pictures in
@@ -126,6 +189,9 @@ export function attachmentNote(n) {
 export function cardType(n) {
 	const type = noteType(n);
 	if (type || !n) return type;
+	if (isLocalVideo(n)) return "video";
+	if (isLocalAudio(n)) return "audio";
+	if (isDocument(n)) return "pdf";
 	const pictures = imageNote(n) || attachmentNote(n);
 	if (pictures) {
 		if (!pictures.every((p) => !p.kind || p.kind === "image")) return "";

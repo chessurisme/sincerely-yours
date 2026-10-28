@@ -7,6 +7,8 @@ import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { cardLink } from "../services/link-cards/links.js";
 import { cardFromSavedPage, SavedPageError } from "../services/link-cards/saved-page.js";
+import { summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
+import { normalizeTags } from "../models/tags.js";
 import { toast } from "../views/components/sheet.js";
 import { reader } from "../views/reader/elements.js";
 import { fillReader } from "../views/reader/content.js";
@@ -34,6 +36,10 @@ async function fillFromSavedPage(id, file) {
 		toast(e instanceof SavedPageError ? e.message : "That file couldn't be read");
 		return;
 	}
+	// Sellers overdo their titles and descriptions: Gemini writes a plain
+	// title, a summary and tags; "COD" in the seller's title becomes a tag.
+	toast("Reading the page…");
+	card = withCodTag(await summarizeCard(card), card.title);
 	const cur = state.notes.find((x) => x.id === id);
 	if (!cur || !cur.article) return;
 	const now = new Date().toISOString();
@@ -63,6 +69,9 @@ async function fillFromSavedPage(id, file) {
 		article,
 		updatedAt: now,
 	};
+	// Tags Gemini (or the COD check) gave join the note's own.
+	const tags = normalizeTags([...(cur.tags || []), ...(card.tags || [])]);
+	if (tags.length) updated.tags = tags;
 	if (attachments.length) updated.attachments = attachments;
 	else delete updated.attachments;
 	state.notes = state.notes.map((x) => (x.id === id ? updated : x));

@@ -145,3 +145,36 @@
 .home--pull-release .thread__inner {
 	transition: translate 0.55s var(--ease-expo);
 }
+
+/* The type chip ("type:audio"), at the start of the search box; the text starts after it. */
+.search__type {
+	position: absolute;
+	top: 50%;
+	left: 8px;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 34px;
+	padding: 0 10px 0 10px;
+	translate: 0 -50%;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+	white-space: nowrap;
+	animation: pop 0.3s var(--ease-pop) both;
+}
+.search__type[hidden] {
+	display: none;
+}
+.search__type-icon {
+	width: 15px;
+	height: 15px;
+}
+.search__type .icon {
+	opacity: 0.7;
+}
+.search--typed .search__input {
+	padding-left: calc(8px + var(--type-w, 0px));
+}

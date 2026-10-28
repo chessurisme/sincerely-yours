@@ -43,7 +43,9 @@ const CARD_ZOOM = 2;
 function boxCard(note, { x, y, w, h }) {
 	const slot = document.createElement("div");
 	slot.className = "box__card";
-	slot.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;--card-zoom-w:${(w - 8) * CARD_ZOOM}px`;
+	// A card is only as tall as it is (up to its slot's height), standing on the
+	// slot's floor: `top` is the floor and the card is lifted by its own height.
+	slot.style.cssText = `left:${x}px;top:${y + h}px;width:${w}px;max-height:${h}px;--card-zoom-w:${(w - 8) * CARD_ZOOM}px`;
 	slot.innerHTML = cardHTML(note);
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");

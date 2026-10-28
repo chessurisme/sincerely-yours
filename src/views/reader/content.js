@@ -3,13 +3,14 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, conversationMessages, isArticle, isChecklist, isConversation, isFileCard, isVideo, isWebArticle, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isFileCard, isVideo, isWebArticle, webArticleText } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
 import { fullDate, readingTime } from "../../utils/format.js";
 import { markdownToCardHTML, parseImageNote, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
-import { colorName, imageColors, inkOn, parsePaletteNote } from "../../utils/palette.js";
+import { colorName, inkOn, parsePaletteNote } from "../../utils/palette.js";
+import { addPictureColors, framePictures } from "./pictures.js";
 import { labelCheckbox } from "../cards/card.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { $, $$ } from "../dom.js";
@@ -19,6 +20,7 @@ import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
 import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerSortBtn, readerTitle, readerTitleInput } from "./elements.js";
+import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { hideHlBar } from "./highlight-bar.js";
 import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
@@ -50,46 +52,6 @@ export function renderReaderContent(title, body, day) {
 	resolveWikilinks(readerBody);
 	buildToc();
 	if (session.preview < 0) paintComments();
-}
-
-// A picture card's main colors, as overlapping circles in the picture's
-// corner. Pointing at the picture fans them out; a tap copies one, and a
-// right-click (or long press) offers a palette card, a copy or a share
-// (controllers/reader/picture-colors.js).
-function addPictureColors(img) {
-	const wrap = document.createElement("span");
-	wrap.className = "pic";
-	img.replaceWith(wrap);
-	wrap.append(img);
-	const fill = () => {
-		const colors = imageColors(img, 5);
-		if (colors.length < 2) return;
-		const row = document.createElement("div");
-		row.className = "pic-colors";
-		row.setAttribute("role", "group");
-		row.setAttribute("aria-label", "Colors in this picture");
-		row.dataset.colors = colors.join(",");
-		colors.forEach((c, i) => {
-			const dot = document.createElement("button");
-			dot.type = "button";
-			dot.className = "pic-colors__dot";
-			dot.style.setProperty("--c", c);
-			dot.style.setProperty("--i", String(i));
-			dot.dataset.color = c;
-			dot.title = `Copy ${c}`;
-			dot.setAttribute("aria-label", `Copy ${c}`);
-			colorName(c)
-				.then((name) => {
-					dot.title = `${name} · ${c}`;
-					dot.setAttribute("aria-label", `Copy ${name}, ${c}`);
-				})
-				.catch(() => {});
-			row.append(dot);
-		});
-		wrap.append(row);
-	};
-	if (img.complete && img.naturalWidth) fill();
-	else img.addEventListener("load", fill, { once: true });
 }
 
 /** Big stripes for a palette note; each names itself and offers a copy drop on hover / tap. */
@@ -138,6 +100,7 @@ export function renderReaderBody(n) {
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
+	framePictures(readerBody);
 	paintBookmarks();
 }
 
@@ -163,6 +126,9 @@ export function syncSortButton(n) {
 	readerSortBtn.setAttribute("aria-pressed", String(!!n.sortChecked));
 }
 
+// The kinds of card whose title is big in the reader; the rest have a small one.
+const BIG_TITLE = ["", "note", "checklist", "article", "webpage", "recipe"];
+
 export function fillReader(n) {
 	fillArticleParts(n);
 	session.preview = -1;
@@ -178,6 +144,8 @@ export function fillReader(n) {
 	// language) and is read-only: the read/edit switch goes away.
 	const article = isArticle(n);
 	reader.classList.toggle("reader--article", article);
+	// Only articles and notes keep the big title; anything else gets a small one.
+	reader.classList.toggle("reader--small-title", !BIG_TITLE.includes(cardType(n)));
 	$("#reader-modes").hidden = article;
 	syncSortButton(n);
 	if (article && n.article.lang) readerBody.lang = n.article.lang;
@@ -197,6 +165,7 @@ export function fillReader(n) {
 	fillSummary(n);
 	fillTags(n);
 	fillBoxes(n);
+	fillExtras(n);
 	rows.push(["ID", idChip(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);

@@ -10,8 +10,20 @@ export function refreshSave() {
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
 
+// What the folded editor says when a draft is waiting, one picked at random each time.
+const DRAFT_LINES = [
+	"Your draft is still waiting for you...",
+	"A half-written letter is waiting...",
+	"Pick up where you left off...",
+	"Your words are waiting to be finished...",
+	"Something unsent is waiting, sincerely...",
+	"Your unfinished thought is still here...",
+	"A draft is keeping your place...",
+];
+
+/** The folded editor's line: "Start typing here...", or, with a draft waiting, a rainbow line saying so. */
 export function refreshCollapsedHint() {
-	const d = state.draft.body.trim() || state.draft.title.trim();
-	const n = state.draft.files.length;
-	editorHint.textContent = d ? d.split("\n")[0].slice(0, 80) : n ? `${n} file${n === 1 ? "" : "s"} attached` : "Start typing here...";
+	const waiting = !!(state.draft.body.trim() || state.draft.title.trim() || state.draft.files.length);
+	editorHint.classList.toggle("editor__hint-text--draft", waiting);
+	editorHint.textContent = waiting ? DRAFT_LINES[Math.floor(Math.random() * DRAFT_LINES.length)] : "Start typing here...";
 }

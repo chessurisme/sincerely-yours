@@ -1,0 +1,327 @@
+/* Cards that play or read: a video kept in the note, a CD, a document, a
+   page of an article's text; the hint over cards that preview; the done tick. */
+
+/* What a tap and a double-click do, over a card that previews. */
+.card__hint {
+	position: absolute;
+	left: 50%;
+	bottom: 10px;
+	translate: -50% 4px;
+	z-index: 3;
+	max-width: calc(100% - 20px);
+	padding: 4px 10px;
+	border-radius: var(--r-pill);
+	background: rgba(4, 10, 9, 0.66);
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	color: #fff;
+	font: 500 var(--fs-caption) / 1.3 var(--f-sans);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	opacity: 0;
+	pointer-events: none;
+	transition:
+		opacity 0.2s ease,
+		translate 0.2s var(--ease-expo);
+}
+@media (hover: hover) {
+	.card--media:not(.card--previewing):hover .card__hint {
+		opacity: 1;
+		translate: -50% 0;
+	}
+}
+.card--previewing .card__hint,
+.card--previewing .play-badge {
+	display: none;
+}
+
+/* A video kept in the note: its first frame at its own shape (16:9 at most this wide, 4:5 at most this tall). */
+.card__body .card__video--file .card__video-frame {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: var(--ratio, 16 / 9);
+	max-height: calc(var(--card-w, 320px) * 5 / 4);
+	object-fit: cover;
+	background: #10201e;
+	border-radius: calc(var(--r-card) - 2px);
+}
+/* Previewing in place: a link's player, or the file with its controls. */
+.card__body .card-preview__frame {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	border: 0;
+	border-radius: calc(var(--r-card) - 2px);
+	background: #000;
+}
+.card--short .card__body .card-preview__frame {
+	aspect-ratio: 9 / 16;
+}
+.card__body video.card-preview__frame {
+	height: auto;
+	aspect-ratio: var(--ratio, 16 / 9);
+	object-fit: contain;
+}
+
+/* A CD: the artwork printed on the disc, or silver; it turns slowly when pointed at or playing. */
+.card--cd {
+	padding: var(--sp-md);
+	background: none;
+}
+.card--cd:hover {
+	outline-color: transparent;
+}
+.cd {
+	--cd-pad: 4%;
+	position: relative;
+	padding: var(--cd-pad);
+}
+/* The glare: a band of light across the disc, and a softer one opposite.
+   It sits over the disc (not on it), so it stays still while the disc turns. */
+.cd__glare {
+	position: absolute;
+	top: var(--cd-pad-y, var(--cd-pad));
+	left: var(--cd-pad);
+	right: var(--cd-pad);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background:
+		linear-gradient(125deg, transparent 28%, rgba(255, 255, 255, 0.6) 40%, rgba(255, 255, 255, 0.18) 47%, transparent 54%),
+		linear-gradient(125deg, transparent 62%, rgba(255, 255, 255, 0.28) 70%, transparent 77%);
+	-webkit-mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
+	mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
+	mix-blend-mode: screen;
+	pointer-events: none;
+}
+.cd--silver .cd__glare {
+	mix-blend-mode: normal;
+	opacity: 0.8;
+}
+.cd__disc {
+	position: relative;
+	display: block;
+	width: 100%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background:
+		var(--art, none) center / cover,
+		conic-gradient(from 20deg, #e9edf2, #c9d1db, #f6f3ee, #b9c4cf, #eef1f5, #cfd6de, #e9edf2);
+	box-shadow:
+		0 0 0 1px rgba(10, 19, 18, 0.08),
+		0 14px 30px -14px rgba(10, 19, 18, 0.45);
+	/* The hole in the middle goes right through: the page shows. */
+	-webkit-mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
+	mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
+	animation: cdSpin 14s linear infinite paused;
+}
+@media (hover: hover) {
+	.card--cd:hover .cd__disc,
+	.showcase--music:hover .cd__disc {
+		animation-play-state: running;
+	}
+}
+.card--playing .cd__disc {
+	animation-play-state: running;
+	animation-duration: 5s;
+}
+@keyframes cdSpin {
+	to {
+		rotate: 1turn;
+	}
+}
+/* The rainbow sheen at the rim, and the clear plastic hub around the hole. */
+.cd__shine {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	background:
+		radial-gradient(circle, transparent 0 96%, rgba(255, 255, 255, 0.85) 97.5%, transparent 99%),
+		conic-gradient(from 0deg, rgba(255, 120, 120, 0.22), rgba(255, 230, 120, 0.22), rgba(120, 255, 170, 0.22), rgba(120, 180, 255, 0.24), rgba(220, 120, 255, 0.22), rgba(255, 120, 120, 0.22));
+	-webkit-mask: radial-gradient(circle, transparent 0 82%, #000 92%);
+	mask: radial-gradient(circle, transparent 0 82%, #000 92%);
+	mix-blend-mode: screen;
+	pointer-events: none;
+}
+.cd--silver .cd__shine {
+	-webkit-mask: none;
+	mask: none;
+	opacity: 0.9;
+}
+.cd__hub {
+	position: absolute;
+	inset: 34%;
+	border-radius: 50%;
+	background:
+		radial-gradient(circle, transparent 0 26%, rgba(255, 255, 255, 0.95) 27% 30%, rgba(236, 240, 245, 0.9) 31% 86%, transparent 87%),
+		conic-gradient(from 90deg, #ffd6d6, #fff3c4, #d4ffe0, #d3e6ff, #f0d6ff, #ffd6d6);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+	pointer-events: none;
+}
+.showcase--music .cd {
+	--cd-pad: 2%;
+}
+
+/* A document: a sheet of paper, its corner turned down. */
+.card--doc {
+	padding: var(--sp-sm) var(--sp-md) var(--sp-md);
+	background: none;
+}
+.card--doc:hover {
+	outline-color: transparent;
+}
+.doc-card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+	aspect-ratio: 1 / 1.3;
+	padding: 14% 12% 10%;
+	background: #fffdf8;
+	border-radius: 4px 22px 4px 4px;
+	box-shadow:
+		0 0 0 1px rgba(10, 19, 18, 0.07),
+		0 16px 30px -18px rgba(10, 19, 18, 0.55);
+	overflow: hidden;
+}
+.doc-card::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 22px;
+	height: 22px;
+	background: linear-gradient(225deg, var(--paper, #f3efe6) 50%, #e3ddd0 50%);
+	border-bottom-left-radius: 4px;
+	box-shadow: -2px 2px 4px rgba(10, 19, 18, 0.12);
+}
+.doc-card__title {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	color: var(--black);
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+.doc-card__lines {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	flex: 1;
+}
+.doc-card__lines i {
+	height: 5px;
+	border-radius: 3px;
+	background: #ebe6dc;
+}
+.doc-card__lines i:nth-child(3n) {
+	width: 72%;
+}
+.doc-card__lines i:nth-child(4n + 1) {
+	width: 88%;
+}
+.doc-card__foot {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.doc-card__badge {
+	flex: none;
+	padding: 2px 7px;
+	border-radius: 4px;
+	background: #c8372d;
+	color: #fff;
+	font: 700 var(--fs-caption) / 1.3 var(--f-sans);
+	letter-spacing: 0.04em;
+}
+.doc-card__from {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: 500 var(--fs-caption) / 1.3 var(--f-sans);
+	color: var(--gray);
+}
+
+/* An article with no pictures: a picture of its page, the text set small. */
+.card--page {
+	padding: 0;
+	overflow: hidden;
+}
+.text-page {
+	height: calc(var(--card-w, 320px) * 0.62);
+	padding: 14px 16px;
+	overflow: hidden;
+	font: 400 9.5px / 1.5 var(--f-serif);
+	color: var(--ink);
+	background: var(--white);
+	-webkit-mask: linear-gradient(to bottom, #000 72%, transparent);
+	mask: linear-gradient(to bottom, #000 72%, transparent);
+}
+.card__body .text-page :is(p, ul, ol, blockquote) {
+	margin: 0 0 6px;
+}
+.card__body .text-page :is(h1, h2, h3, h4, h5, h6) {
+	margin: 0 0 4px;
+	font-size: 12px;
+}
+.card__body .text-page em {
+	font-style: italic;
+}
+
+/* Read, watched or bought: a small tick in the top corner. */
+.card__done {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 4;
+	width: 22px;
+	height: 22px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--teal);
+	box-shadow: 0 2px 6px rgba(10, 19, 18, 0.25);
+}
+.card__done svg {
+	width: 13px;
+	height: 13px;
+	fill: none;
+	stroke: #fff;
+	stroke-width: 3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* On the thread, a file's play button doesn't play from a tap (the card opens);
+   a double-click previews it (controllers/card-preview.js). */
+.day__cards .att__play,
+.day__cards .att--audio:not(.att--playing) .att__track,
+.day__cards .att--video:not(.att--playing) {
+	pointer-events: none;
+}
+.day__cards .att--video:not(.att--playing) .att__play,
+.day__cards .att--audio:not(.att--playing) .att__play {
+	pointer-events: none;
+}
+.day__cards .att--audio.att--playing .att__play {
+	pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cd__disc {
+		animation: none;
+	}
+}
+
+/* A song previewing with its service's player, under the CD. */
+.card__body .card-preview__frame--music {
+	aspect-ratio: auto;
+	height: 152px;
+	margin-top: var(--sp-sm);
+	border-radius: 12px;
+}

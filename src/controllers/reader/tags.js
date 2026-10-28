@@ -32,7 +32,11 @@ async function setTags(id, fn) {
 
 /** Every note with this tag: back to the notes, with "#tag" in the search box. */
 function searchTag(tag) {
-	const q = `#${tag.replace(/\s+/g, "-")}`;
+	searchFor(`#${tag.replace(/\s+/g, "-")}`);
+}
+
+/** Back to the notes with `q` in the search box. */
+function searchFor(q) {
 	closeReader();
 	go("home");
 	searchHistory(q);
@@ -86,6 +90,7 @@ export function initReaderTags() {
 		const n = currentReaderNote();
 		if (!btn || !n) return;
 		if (btn.dataset.tagRemove !== undefined) setTags(n.id, (cur) => cur.filter((x) => x !== btn.dataset.tagRemove));
+		else if (btn.dataset.typeSearch !== undefined) searchFor(`type:${btn.dataset.typeSearch}`);
 		else if (btn.dataset.tagSearch !== undefined) searchTag(btn.dataset.tagSearch);
 		else if (btn.dataset.tagAdd !== undefined) openTagInput(n, btn.parentElement);
 	});

@@ -1,10 +1,11 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
 import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
 import { carouselViewerEl } from "../cards/carousel.js";
-import { imageEl, playBadge } from "../cards/media.js";
+import { imageEl, playBadge, videoPlayerEl } from "../cards/media.js";
 import { $ } from "../dom.js";
 import { readerDesc, readerFacts, readerLead, readerSource, readerVideo } from "./elements.js";
 import { articleFacts, sourceLinkParts } from "./metadata.js";
+import { framePictures } from "./pictures.js";
 
 export function fillArticleParts(n) {
 	const a = n.article;
@@ -14,8 +15,11 @@ export function fillArticleParts(n) {
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
 	// A conversation's description is its first message, which opens the bubbles anyway.
 	readerDesc.hidden = !(a && a.description) || isConversation(n);
-	// A web article or product leaves its cover on the card: the page's pictures are in the text already.
-	readerLead.hidden = !(a && a.image) || video || isWebArticle(n) || a.type === "product";
+	// A web article or product leaves its cover on the card when the page's
+	// pictures (or a product's options) are in it already; with none, the cover
+	// shows here too, at its own shape.
+	const pictured = isWebArticle(n) ? /!\[[^\]]*\]\(/.test(n.body || "") : a && a.type === "product" ? Array.isArray(a.slides) && a.slides.length > 0 : false;
+	readerLead.hidden = !(a && a.image) || video || pictured;
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
 	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
 	readerVideo.hidden = !video;
@@ -45,6 +49,7 @@ function fillOptions(n) {
 	const label = slides.length === 1 ? "1 option" : `${slides.length} options`;
 	$("#reader-options-label").textContent = label;
 	box.append(carouselViewerEl(n, label));
+	framePictures(box);
 }
 
 /**
@@ -74,29 +79,8 @@ function videoFacade(a) {
 	if (a.image) btn.append(imageEl({ src: a.image, alt: "" }, "reader__video-thumb"));
 	btn.append(playBadge());
 	btn.addEventListener("click", () => {
-		const m = a.media || {};
-		// A video file plays as it is, in the browser's own player.
-		if (m.provider === "file" && /^https?:\/\//.test(m.src || "")) {
-			const v = document.createElement("video");
-			v.className = "reader__video-frame";
-			v.src = m.src;
-			v.controls = true;
-			v.autoplay = true;
-			v.playsInline = true;
-			readerVideo.replaceChildren(v);
-			return;
-		}
-		const frame = document.createElement("iframe");
-		frame.className = "reader__video-frame";
-		// YouTube from youtube-nocookie.com; Vimeo, Dailymotion and TikTok from their own players.
-		const embed = /^https:\/\/(?:player\.vimeo\.com|www\.dailymotion\.com\/embed|www\.tiktok\.com\/embed)\//.test(m.embed || "") ? m.embed : "";
-		frame.src = a.videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0` : embed;
-		if (!frame.src) return;
-		frame.title = a.title;
-		frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-		frame.allowFullscreen = true;
-		frame.referrerPolicy = "strict-origin-when-cross-origin";
-		readerVideo.replaceChildren(frame);
+		const player = videoPlayerEl(a, "reader__video-frame");
+		if (player) readerVideo.replaceChildren(player);
 	});
 	return btn;
 }

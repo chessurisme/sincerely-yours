@@ -1,5 +1,6 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
 // and a menu offers edit, cover, add to box, date, copy, share and delete.
+import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
 import { imageNote, isArticle, isVideo, isWebArticle, noteText } from "../models/note.js";
 import { state } from "../models/state.js";
@@ -50,6 +51,7 @@ export function openLift(note, card = null) {
 	liftedNote = note;
 	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isArticle(note);
 	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
+	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
 	fillCard(liftCard, note);
 	liftCard.classList.remove("card--clipped");
@@ -107,12 +109,10 @@ function wirePress(root, scroller) {
 	});
 	["pointerup", "pointercancel", "pointerleave"].forEach((t) => root.addEventListener(t, cancelPress));
 	scroller.addEventListener("scroll", cancelPress, { passive: true });
+	// A right-click anywhere on a card (its pictures too) or the name under it opens the menu.
 	root.addEventListener("contextmenu", (e) => {
-		if (e.target.closest("img") && !e.target.closest(".card--image, .card--gallery")) {
-			e.preventDefault();
-			return;
-		}
-		const card = e.target.closest(".card");
+		const tile = e.target.closest(".tile");
+		const card = e.target.closest(".card") || (tile && tile.querySelector(".card"));
 		if (!card) return;
 		e.preventDefault();
 		const note = state.notes.find((n) => n.id === card.dataset.id);
@@ -143,6 +143,15 @@ export function initLiftMenu() {
 		if (action === "edit" && !isArticle(note)) openEditor(note);
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
 		if (action === "box") chooseBoxes(note);
+		if (action === "pin") {
+			const result = await togglePin(note);
+			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);
+			else {
+				renderThread({ keepScroll: true });
+				markDirty({ now: true });
+				toast(result === "pinned" ? "Pinned to the board" : "Taken off the board");
+			}
+		}
 		if (action === "date") {
 			openDatePicker({
 				date: new Date(note.createdAt),

@@ -2,8 +2,8 @@
 //
 //   { type, title, text, details, pictures: ["data:image/jpeg;base64,..."] }
 //     Asks Google's Gemini for a new link card's summary and tags (and a
-//     book's or film's plot), always in English. Answers
-//     { summary, plot, tags }.
+//     book's or film's plot) and a clean title, always in English. Answers
+//     { title, summary, plot, tags }.
 //
 // The key (GEMINI_API_KEY) never leaves the server, and the question is
 // written here, so the app can only ask for a card's summary, never a prompt
@@ -57,8 +57,11 @@ function question(type) {
 			? "a picture (or a set of pictures) saved from the web. Describe what it shows and what it's useful for, from the pictures and their text."
 			: "a saved web link. Say what it is about and why it matters.";
 	return [
-		`You write the summary and tags for a card in a personal notes app. This card is ${what}`,
+		`You write the title, summary and tags for a card in a personal notes app. This card is ${what}`,
 		"Always write in English, translating if the source is in another language.",
+		type === "product"
+			? "The title names the product plainly, the way a friend would: brand (if known), what it is, and its key variant, in at most 70 characters. Sellers stuff titles with keywords, sales talk, emoji, capitals, promo words (COD, free shipping, sale, hot, original, 2024, best seller), sizes lists and shop names: leave all of that out. Use title case."
+			: "The title is the card's title, cleaned up: at most 90 characters, without the site's name, separators like ' | Site' or ' - Site', clickbait, emoji or all-capitals. Keep the original wording when it's already clear.",
 		"The summary is one plain paragraph of 2 to 4 sentences, with no preamble like 'This page' or 'This product'.",
 		STORIES.includes(type) ? "The plot is one paragraph of 3 to 6 sentences." : "Leave the plot empty.",
 		"Tags: 3 to 6 short lowercase English topic tags, one or two words each, most specific first, without '#'. Don't use the card's type or the shop's or site's name as a tag.",
@@ -69,12 +72,13 @@ function question(type) {
 const SCHEMA = {
 	type: "OBJECT",
 	properties: {
+		title: { type: "STRING" },
 		summary: { type: "STRING" },
 		plot: { type: "STRING" },
 		tags: { type: "ARRAY", items: { type: "STRING" } },
 	},
-	required: ["summary", "plot", "tags"],
-	propertyOrdering: ["summary", "plot", "tags"],
+	required: ["title", "summary", "plot", "tags"],
+	propertyOrdering: ["title", "summary", "plot", "tags"],
 };
 
 async function ask(model, body) {
@@ -147,7 +151,8 @@ export default async function handler(req, res) {
 			.map((t) => t.toLowerCase().replace(/^#+/, "").replace(/\s+/g, " ").trim())
 			.filter((t) => t && t.length <= 40)
 			.slice(0, 6);
-		return res.status(200).json({ summary, plot: STORIES.includes(type) ? str(j.plot, 4000).trim() : "", tags });
+		const cleanTitle = str(j.title, 200).replace(/\s+/g, " ").trim();
+		return res.status(200).json({ title: cleanTitle, summary, plot: STORIES.includes(type) ? str(j.plot, 4000).trim() : "", tags });
 	} catch (_) {
 		return res.status(502).json({ error: "unreachable" });
 	} finally {

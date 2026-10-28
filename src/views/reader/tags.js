@@ -29,6 +29,8 @@ export function fillTags(n) {
 		const btn = tagButton(type, TYPE_LABEL[type]);
 		btn.insertAdjacentHTML("afterbegin", typeIcon(type, "tag__icon"));
 		btn.title = "This card's type";
+		// It searches as "type:audio", not as a tag.
+		btn.dataset.typeSearch = type;
 		li.append(btn);
 		items.push(li);
 	}

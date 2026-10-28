@@ -127,6 +127,11 @@ export function initReader() {
 		showLinkConfirm(link.href);
 	});
 	readerLead.addEventListener("click", () => openViewer(readerLead));
+	// A product's options open in the viewer like any picture.
+	$("#reader-options").addEventListener("click", (e) => {
+		const img = e.target.closest(".pic-frame__full")?.parentElement.querySelector("img") || e.target.closest("img");
+		if (img && img.src) openViewer(img);
+	});
 	readerAtts.addEventListener("click", (e) => {
 		if (attachmentClick(e)) return;
 		const img = e.target.closest(".att--image img");
@@ -134,6 +139,12 @@ export function initReader() {
 	});
 
 	readerBody.addEventListener("click", async (e) => {
+		// A picture's "show the whole picture" button.
+		const full = e.target.closest(".pic-frame__full");
+		if (full) {
+			openViewer(full.parentElement.querySelector("img"));
+			return;
+		}
 		const copy = e.target.closest(".swatch__copy");
 		if (copy) {
 			try {

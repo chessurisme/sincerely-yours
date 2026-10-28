@@ -7,7 +7,9 @@ import { dayLabel } from "../../utils/dates.js";
 import { tileEl } from "../cards/card.js";
 import { thread, threadInner } from "../elements.js";
 import { reader } from "../reader/elements.js";
+import { stopPreview } from "../../controllers/card-preview.js";
 import { refreshShelf } from "../shelf.js";
+import { boardEl } from "./board.js";
 import { cardRects, cardResize, flipCards, layoutCards, markOverflow } from "./masonry.js";
 
 function star(cls, w, h) {
@@ -63,6 +65,7 @@ export function renderThread({ keepScroll = false } = {}) {
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
 	if (!reader.classList.contains("reader--open")) att.stopAudio();
+	stopPreview();
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
 
@@ -85,6 +88,12 @@ export function renderThread({ keepScroll = false } = {}) {
 	}
 
 	const frag = dayGroups(visible, (tile) => cardResize.observe(tile));
+	// The cork board of pinned cards heads the thread (not while searching).
+	const board = q ? null : boardEl();
+	if (board) {
+		frag.prepend(board);
+		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
+	}
 	const end = document.createElement("div");
 	end.className = "end-mark";
 	end.innerHTML = `${star("end-mark__star", 79, 77)}<p>Nothing is here anymore!</p>`;

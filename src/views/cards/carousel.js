@@ -1,5 +1,6 @@
 // A carousel's slides: stacked on its card, side by side in the reader.
 import * as att from "../../models/attachments.js";
+import { addPictureColors } from "../reader/pictures.js";
 
 /** A slide that can be shown: its file is kept in the note, or it has an address to show from. */
 const showable = (s) => s && (typeof s.fileId === "string" || /^https:\/\//.test(s.src || ""));
@@ -53,10 +54,31 @@ export function carouselViewerEl(n, label = "") {
 		const fig = document.createElement("figure");
 		fig.className = "carousel__slide";
 		fig.setAttribute("aria-label", `Picture ${i + 1} of ${slides.length}`);
-		fig.append(slideImage(s, "carousel__image"));
+		const img = slideImage(s, "carousel__image");
+		fig.append(img);
+		// Each slide's colors, in its corner, to copy (as on a picture card).
+		addPictureColors(img);
 		if (s.caption && s.caption !== n.article.title) fig.append(Object.assign(document.createElement("figcaption"), { textContent: s.caption }));
 		track.append(fig);
 	});
+	// Arrows on either side, there while the carousel is pointed at (or focused).
+	const go = (dir) => {
+		const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + dir;
+		if (track.children[i]) track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+	};
+	const arrows = [-1, 1].map((dir) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = `carousel__arrow carousel__arrow--${dir < 0 ? "prev" : "next"}`;
+		b.setAttribute("aria-label", dir < 0 ? "Previous picture" : "Next picture");
+		b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-chevron-${dir < 0 ? "left" : "right"}" /></svg>`;
+		b.addEventListener("click", (e) => {
+			e.stopPropagation();
+			go(dir);
+		});
+		return b;
+	});
+	if (slides.length < 2) arrows.forEach((b) => (b.hidden = true));
 	const dots = document.createElement("div");
 	dots.className = "carousel__dots";
 	const dotEls = slides.map((_, i) => {
@@ -71,9 +93,14 @@ export function carouselViewerEl(n, label = "") {
 	const mark = () => {
 		const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
 		dotEls.forEach((d, j) => d.classList.toggle("carousel__dot--on", j === i));
+		arrows[0].disabled = i <= 0;
+		arrows[1].disabled = i >= slides.length - 1;
 	};
 	track.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
 	requestAnimationFrame(mark);
-	wrap.append(track, dots);
+	const stage = document.createElement("div");
+	stage.className = "carousel__stage";
+	stage.append(track, ...arrows);
+	wrap.append(stage, dots);
 	return wrap;
 }

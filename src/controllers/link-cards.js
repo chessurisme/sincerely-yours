@@ -13,7 +13,7 @@ import { cacheCard, cachedCard, mayUseFirecrawl } from "../services/link-cards/f
 import { cardLink, linkSourceName } from "../services/link-cards/links.js";
 import { mediumStory } from "../services/link-cards/medium.js";
 import { ArticleError } from "../services/link-cards/page.js";
-import { maySummarize, summarizeCard } from "../services/link-cards/summarize.js";
+import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { toast } from "../views/components/sheet.js";
 import { threadInner } from "../views/elements.js";
 import { fillReader } from "../views/reader/content.js";
@@ -50,7 +50,8 @@ export async function resolveArticle(id, { retry = false } = {}) {
 		const read = (firecrawl && (await cachedCard(link.url))) || (await fetchCard(link, { firecrawl, tried }));
 		if (read.via === "firecrawl") cacheCard(link.url, read);
 		// A new link's card gets Gemini's summary and tags in place of its long description.
-		const a = !retry && (await maySummarize(n)) ? await summarizeCard(read) : read;
+		// Gemini also gives it a plain title; a seller's "COD" becomes a tag either way.
+		const a = withCodTag(!retry && (await maySummarize(n)) ? await summarizeCard(read) : read, read.title);
 		const cur = state.notes.find((x) => x.id === id);
 		if (!cur || cur.body !== n.body) return; // edited or deleted while loading
 		const now = new Date().toISOString();

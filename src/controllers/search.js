@@ -1,7 +1,9 @@
 // The search box: filtering the thread, and Back to clear a search.
 import { state } from "../models/state.js";
 import { searchClear, searchInput } from "../views/elements.js";
-import { syncSearchState } from "../views/thread/search.js";
+import { typeNamed } from "../models/card-types.js";
+import { $ } from "../views/dom.js";
+import { searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
 import { parseHash } from "./router.js";
 
@@ -25,9 +27,39 @@ export function searchHistory(q) {
 	}
 }
 
+// "type:audio" in the box: the type goes into a chip and out of the text.
+// While typing it waits for the space after the word; Enter takes it as is.
+const TYPE_RE = /(?:^|\s)type:([^\s]+)(\s|$)/i;
+
+/** The whole search: the chip's type, then the text in the box. */
+function fullQuery() {
+	return [searchType() && `type:${searchType()}`, searchInput.value].filter(Boolean).join(" ");
+}
+
+/** Moves a finished "type:word" from the box into the chip; true when it did. */
+function pullType(final = false) {
+	const m = TYPE_RE.exec(searchInput.value);
+	if (!m || (!final && !m[2])) return false;
+	const type = typeNamed(m[1]);
+	if (!type) return false;
+	searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
+	setSearchType(type);
+	return true;
+}
+
+function runSearch() {
+	clearTimeout(searchTimer);
+	state.query = fullQuery();
+	searchHistory(state.query);
+	renderThread();
+}
+
 export function showSearch(q) {
 	clearTimeout(searchTimer);
-	searchInput.value = q;
+	const m = TYPE_RE.exec(q);
+	const type = m ? typeNamed(m[1]) : "";
+	searchInput.value = type ? q.replace(m[0], " ").trim() : q;
+	setSearchType(type);
 	state.query = q;
 	syncSearchState();
 	renderThread();
@@ -35,19 +67,31 @@ export function showSearch(q) {
 
 export function initSearch() {
 	searchInput.addEventListener("input", () => {
+		pullType();
 		syncSearchState();
 		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => {
-			state.query = searchInput.value;
-			searchHistory(state.query);
-			renderThread();
-		}, 120);
+		searchTimer = setTimeout(runSearch, 120);
 	});
 	searchInput.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") searchInput.blur();
+		if (e.key === "Enter") {
+			if (pullType(true)) runSearch();
+			searchInput.blur();
+		}
+		// Backspace at the start of the box takes the chip off.
+		if (e.key === "Backspace" && searchType() && searchInput.selectionStart === 0 && searchInput.selectionEnd === 0) {
+			e.preventDefault();
+			setSearchType("");
+			runSearch();
+		}
+	});
+	$("#search-type").addEventListener("click", () => {
+		setSearchType("");
+		runSearch();
+		searchInput.focus();
 	});
 	searchClear.addEventListener("click", () => {
 		searchInput.value = "";
+		setSearchType("");
 		state.query = "";
 		searchHistory("");
 		syncSearchState();

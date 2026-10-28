@@ -10,11 +10,16 @@
 	object-fit: cover;
 }
 
-/* Image viewer: download, top left. */
-.viewer__download {
+/* Image viewer: fit, color picker and download, top right beside the close
+   button (the picture count has the top left to itself). */
+.viewer__tools {
 	position: absolute;
 	top: calc(12px + var(--safe-t));
-	left: 12px;
+	right: calc(12px + 40px + 8px);
+	display: flex;
+	gap: 8px;
+}
+.viewer__tool {
 	height: 40px;
 	min-width: 40px;
 	display: grid;
@@ -26,11 +31,103 @@
 		background-color 0.15s ease,
 		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.viewer__download:active {
+.viewer__tool[hidden] {
+	display: none;
+}
+.viewer__tool:active {
 	transform: scale(0.97);
 }
+.viewer__tool[aria-pressed="true"] {
+	background: #fff;
+	color: #0a1312;
+}
 @media (hover: hover) and (pointer: fine) {
-	.viewer__download:hover {
+	.viewer__tool:hover {
 		background: rgba(255, 255, 255, 0.2);
+	}
+	.viewer__tool[aria-pressed="true"]:hover {
+		background: #fff;
+	}
+}
+/* Picking a color: a crosshair over the picture. */
+.viewer--picking .viewer__stage,
+.viewer--picking .viewer__img {
+	cursor: crosshair;
+}
+/* The color just picked: its swatch, name and value. */
+.viewer__picked {
+	position: absolute;
+	top: calc(12px + 40px + 10px + var(--safe-t));
+	right: 12px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 6px 12px 6px 6px;
+	border-radius: var(--r-pill);
+	background: rgba(4, 10, 9, 0.72);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	font: 500 var(--fs-callout) / 1.3 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+}
+.viewer__picked[hidden] {
+	display: none;
+}
+.viewer__picked-dot {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--c);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* A very tall (or very wide) picture: as wide (or as tall) as the screen,
+   scrolling, instead of shrunk to a sliver. "Show the whole picture" fits it. */
+.viewer--scroll .viewer__stage {
+	display: block;
+	overflow: auto;
+	touch-action: auto;
+	cursor: auto;
+	overscroll-behavior: contain;
+}
+.viewer--scroll.viewer--tall .viewer__img {
+	display: block;
+	width: min(100vw, 960px);
+	max-width: none;
+	height: auto;
+	max-height: none;
+	margin: 0 auto;
+	padding: calc(64px + var(--safe-t)) 0 calc(80px + var(--safe-b));
+	transform: none !important;
+}
+.viewer--scroll.viewer--wide .viewer__stage {
+	display: flex;
+	align-items: center;
+}
+.viewer--scroll.viewer--wide .viewer__img {
+	display: block;
+	flex: none;
+	width: auto;
+	max-width: none;
+	height: calc(100dvh - 160px - var(--safe-t) - var(--safe-b));
+	max-height: none;
+	padding: 0 16px;
+	transform: none !important;
+}
+.viewer--scroll .viewer__zoom {
+	display: none;
+}
+/* Arrows show while the picture is pointed at, on a computer. */
+@media (hover: hover) and (pointer: fine) {
+	.viewer__nav {
+		opacity: 0;
+		transition:
+			opacity 0.2s ease,
+			background-color 0.15s ease;
+	}
+	.viewer:hover .viewer__nav:not(:disabled),
+	.viewer__nav:focus-visible {
+		opacity: 1;
 	}
 }

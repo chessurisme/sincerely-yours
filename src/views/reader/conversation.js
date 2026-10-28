@@ -1,9 +1,10 @@
 // Conversations.
 //
-// An AI chat or a Reddit thread reads as bubbles: what was asked (or the
-// post) on the right, the answers and comments on the left beside the
-// service's logo. The first few show; the rest are a tap away. A long
-// message folds until it's opened.
+// A Reddit thread reads as bubbles: the post on the right, the comments on
+// the left beside the logo. An AI chat reads like Claude's: the questions in
+// bubbles on the right, the answers as plain text under the chatbot's logo,
+// all of it shown. In a Reddit thread the first few show and the rest are a
+// tap away, and a long comment folds until it's opened.
 import { conversationMessages } from "../../models/note.js";
 import { escapeHTML } from "../../utils/html.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
@@ -14,13 +15,17 @@ const CONVO_FIRST = 6;
 export function conversationEl(n) {
 	const a = n.article;
 	const msgs = conversationMessages(n);
+	// An AI chat reads like Claude's: only what was asked is a bubble; the
+	// answers are plain text across the page, under the chatbot's logo, and
+	// the whole chat shows, nothing folded.
+	const ai = a.type === "ai-chat";
 	const wrap = document.createElement("div");
-	wrap.className = "convo";
+	wrap.className = `convo${ai ? " convo--ai" : ""}`;
 	const rows = msgs.map((m, i) => {
 		const mine = m.role === "user" || m.role === "op";
 		const row = document.createElement("div");
 		row.className = `convo__row convo__row--${mine ? "mine" : "theirs"}`;
-		row.hidden = i >= CONVO_FIRST;
+		row.hidden = !ai && i >= CONVO_FIRST;
 		if (!mine) {
 			const face = document.createElement("span");
 			face.className = "convo__face";
@@ -47,6 +52,7 @@ export function conversationEl(n) {
 		return row;
 	});
 	wrap.append(...rows);
+	if (ai) return wrap;
 	if (msgs.length > CONVO_FIRST) {
 		const more = document.createElement("button");
 		more.type = "button";

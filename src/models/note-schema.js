@@ -182,6 +182,12 @@ export function normalizeNotes(arr) {
 		...(Number.isInteger(n.firecrawlTries) && n.firecrawlTries > 0 ? { firecrawlTries: Math.min(n.firecrawlTries, 9) } : {}),
 		...(n.linkChecked === true ? { linkChecked: true } : {}),
 		...(n.sortChecked === true ? { sortChecked: true } : {}),
+		// Pinned to the cork board on home (models/board.js), and when.
+		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
+		// "Already read / watched / bought" (the reader's CTA), and when.
+		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
+		// A song's or recording's lyrics, written by the user.
+		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)

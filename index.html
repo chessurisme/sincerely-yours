@@ -41,6 +41,35 @@
 				<path d="M18 7.777V4a2 2 0 00-2-2h-6a2 2 0 00-2 2v10a2 2 0 001.137 1.805" />
 				<path d="m8 4.389-4.364.809a2 2 0 00-1.602 2.33l1.822 9.833a2 2 0 002.331 1.602l2.542-.47" />
 			</symbol>
+			<symbol id="i-music-note" viewBox="0 0 24 24">
+				<path d="M9 18V5l12-2v13" />
+				<circle cx="6" cy="18" r="3" />
+				<circle cx="18" cy="16" r="3" />
+			</symbol>
+			<symbol id="i-pipette" viewBox="0 0 24 24">
+				<path d="m2 22 1-1h3l9-9" />
+				<path d="M3 21v-3l9-9" />
+				<path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+			</symbol>
+			<symbol id="i-maximize" viewBox="0 0 24 24">
+				<path d="M15 3h6v6" />
+				<path d="m21 3-7 7" />
+				<path d="m3 21 7-7" />
+				<path d="M9 21H3v-6" />
+			</symbol>
+			<symbol id="i-arrow-up" viewBox="0 0 24 24">
+				<path d="m5 12 7-7 7 7" />
+				<path d="M12 19V5" />
+			</symbol>
+			<symbol id="i-pin" viewBox="0 0 24 24">
+				<path d="M12 17v5" />
+				<path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+			</symbol>
+			<symbol id="i-shopping-bag" viewBox="0 0 24 24">
+				<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+				<path d="M3 6h18" />
+				<path d="M16 10a4 4 0 0 1-8 0" />
+			</symbol>
 			<symbol id="i-arrow-left" viewBox="0 0 24 24">
 				<path d="m12 19-7-7 7-7" />
 				<path d="M19 12H5" />
@@ -321,6 +350,8 @@
 					</button>
 					<div class="search" id="search-wrap">
 						<label class="sr-only" for="search">Search notes</label>
+						<!-- "type:audio" in the search becomes this chip; a tap (or Backspace) takes it off. -->
+						<button class="search__type" id="search-type" type="button" hidden></button>
 						<input
 							class="search__input"
 							id="search"
@@ -346,6 +377,10 @@
 				<div class="thread" id="thread">
 					<div class="thread__inner" id="thread-inner"></div>
 				</div>
+				<!-- Shows once the thread is scrolled far down; takes it back to the newest cards. -->
+				<button class="to-top" id="to-top" type="button" aria-label="Back to the top" title="Back to the top" hidden>
+					<svg class="icon icon--24"><use href="#i-arrow-up" /></svg>
+				</button>
 			</main>
 
 			<!-- ============ EDITOR (slides up over home) ============ -->
@@ -1101,6 +1136,11 @@
 						</button>
 					</li>
 					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="pin">
+							<span data-pin-label>Pin to Board</span><svg class="icon icon--16"><use href="#i-pin" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="box">
 							Add to Box<svg class="icon icon--16"><use href="#i-archive" /></svg>
 						</button>
@@ -1198,6 +1238,8 @@
 						<div class="reader__video" id="reader-video" hidden></div>
 						<div class="card__body reader__body" id="reader-body"></div>
 						<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
+						<!-- At the foot of the card: Buy on …, Read the PDF, Already read / watched (views/reader/extras.js). -->
+						<div class="reader__cta" id="reader-cta" hidden></div>
 						<textarea class="reader__title-input" id="reader-title-input" rows="1" placeholder="Title" aria-label="Title" hidden></textarea>
 						<div class="editor__body reader__edit-body" id="reader-edit-body" hidden></div>
 					</div>
@@ -1217,6 +1259,13 @@
 							<svg class="icon icon--12" aria-hidden="true"><use href="#i-book-open" /></svg>Plot
 						</h2>
 						<p class="reader__summary-text" id="reader-plot-text"></p>
+					</section>
+					<section class="reader__panel reader__lyrics" id="reader-lyrics" aria-labelledby="reader-lyrics-label" hidden>
+						<h2 class="reader__meta-label reader__lyrics-head" id="reader-lyrics-label">
+							<svg class="icon icon--12" aria-hidden="true"><use href="#i-music-note" /></svg>Lyrics
+							<button class="reader__lyrics-edit" id="reader-lyrics-edit" type="button">Add lyrics</button>
+						</h2>
+						<p class="reader__lyrics-text" id="reader-lyrics-text"></p>
 					</section>
 					<section class="reader__panel reader__tags" aria-labelledby="reader-tags-label">
 						<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
@@ -1320,9 +1369,19 @@
 			<button class="viewer__nav viewer__nav--next" id="viewer-next" type="button" aria-label="Next image" hidden>
 				<svg class="icon"><use href="#i-chevron-right" /></svg>
 			</button>
-			<button class="viewer__download" id="viewer-download" type="button" aria-label="Download image" title="Download image">
-				<svg class="icon"><use href="#i-download" /></svg>
-			</button>
+			<!-- Top right, before the close button: fit, pick a color, download. -->
+			<div class="viewer__tools">
+				<button class="viewer__tool" id="viewer-fit" type="button" aria-label="Show the whole picture" title="Show the whole picture" hidden>
+					<svg class="icon"><use href="#i-maximize" /></svg>
+				</button>
+				<button class="viewer__tool" id="viewer-dropper" type="button" aria-label="Pick a color from the picture" title="Pick a color" aria-pressed="false">
+					<svg class="icon"><use href="#i-pipette" /></svg>
+				</button>
+				<button class="viewer__tool viewer__download" id="viewer-download" type="button" aria-label="Download image" title="Download image">
+					<svg class="icon"><use href="#i-download" /></svg>
+				</button>
+			</div>
+			<p class="viewer__picked" id="viewer-picked" aria-live="polite" hidden></p>
 			<p class="viewer__caption" id="viewer-caption" hidden></p>
 			<div class="viewer__zoom">
 				<button class="viewer__btn" id="viewer-out" type="button" aria-label="Zoom out"><svg class="icon"><use href="#i-zoom-out" /></svg></button>

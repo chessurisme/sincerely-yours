@@ -22,6 +22,16 @@ export async function openFileView(id) {
 	fileviewBody.replaceChildren();
 	fileview.hidden = false;
 	$("#fileview-close").focus({ preventScroll: true });
+	$("#fileview-download").hidden = false;
+	// A PDF reads right here, in the browser's own PDF reader.
+	if (meta.type === "application/pdf" || /\.pdf$/i.test(meta.name)) {
+		const url = await att.urlFor(meta.id);
+		if (fileviewMeta !== meta) return;
+		if (url) {
+			fileviewBody.append(pdfFrame(url, meta.name));
+			return;
+		}
+	}
 	const read = await att.readText(meta).catch(() => null);
 	if (fileviewMeta !== meta) return; // closed or switched meanwhile
 	const cues = read && isSubtitleName(meta.name) ? parseSubtitles(read.text, meta.name) : [];
@@ -62,6 +72,40 @@ export async function openFileView(id) {
 			: "This file isn't on this device.";
 	box.append(badge, name, info);
 	fileviewBody.append(box);
+}
+
+/**
+ * A PDF in the browser's own reader. Phones whose browser has none show
+ * the way out instead: the download (or the page it came from).
+ */
+function pdfFrame(src, name) {
+	const box = document.createElement("div");
+	box.className = "fileview__pdf";
+	const frame = document.createElement("iframe");
+	frame.className = "fileview__pdf-frame";
+	frame.src = src;
+	frame.title = name;
+	box.append(frame);
+	if (!navigator.pdfViewerEnabled) {
+		const note = document.createElement("p");
+		note.className = "fileview__note";
+		note.textContent = "This browser can't show PDFs inside the app. Download it to read it in another app.";
+		box.prepend(note);
+	}
+	return box;
+}
+
+/** A PDF the card only links to (it was too big to keep): read from its address. */
+export function openPdfLink(url, name) {
+	if (!/^https?:\/\//.test(url || "")) return;
+	fileviewMeta = null;
+	fileviewReturnFocus = document.activeElement;
+	$("#fileview-ext").textContent = "PDF";
+	$("#fileview-name").textContent = name || "Document";
+	$("#fileview-download").hidden = true;
+	fileviewBody.replaceChildren(pdfFrame(url, name || "Document"));
+	fileview.hidden = false;
+	$("#fileview-close").focus({ preventScroll: true });
 }
 
 // Subtitles read as a script: each line under its timecode, in subtitle

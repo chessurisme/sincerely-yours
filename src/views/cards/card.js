@@ -2,7 +2,7 @@
 import * as att from "../../models/attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, hasAttachments, hasCover, imageNote, isConversation, isFileCard, isShort, isShowcase, isVideo } from "../../models/note.js";
+import { attachmentNote, canPreview, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
 import { priceLabel } from "../../utils/format.js";
 import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
@@ -12,6 +12,7 @@ import { carouselCardEl } from "./carousel.js";
 import { conversationCardEl } from "./conversation-card.js";
 import { fontCardEl } from "./font-card.js";
 import { captionedImage, galleryTiles, imageEl, playBadge } from "./media.js";
+import { cdEl, documentCardEl, localVideoEl, previewHint, textPageEl } from "./media-cards.js";
 import { paletteStrip } from "./palette.js";
 import { showcaseCaption, showcaseCardEl } from "./showcase-card.js";
 
@@ -34,7 +35,19 @@ export function tileEl(n) {
 	fillCard(tile.firstElementChild, n);
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 	// Videos, books, films, products and records have their name under the card, not on it.
-	const tileTitle = isVideo(n) ? n.title || n.article.title : isShowcase(n) ? showcaseCaption(n) : n.article ? "" : n.title;
+	// So do a page of an article's text, and a video or recording kept in the note.
+	const solo = soloFile(n);
+	const tileTitle = isVideo(n)
+		? n.title || n.article.title
+		: isShowcase(n)
+			? showcaseCaption(n)
+			: isTextPage(n)
+				? n.title || n.article.title
+				: isLocalVideo(n) || isLocalAudio(n)
+					? n.title || solo.name
+					: n.article
+						? ""
+						: n.title;
 	if (tileTitle) {
 		const t = document.createElement("p");
 		t.className = "tile__title";
@@ -46,8 +59,26 @@ export function tileEl(n) {
 }
 
 export function fillCard(el, n) {
+	fillFace(el, n);
+	// Cards that preview in place on a double-click (controllers/card-preview.js).
+	el.classList.toggle("card--media", canPreview(n));
+	el.classList.remove("card--previewing", "card--playing");
+	// Read, watched, listened to or bought: a small tick in the corner.
+	el.classList.toggle("card--done", !!n.doneAt);
+	el.querySelector(".card__done")?.remove();
+	if (n.doneAt) {
+		const done = document.createElement("span");
+		done.className = "card__done";
+		done.title = doneLabel(n);
+		done.setAttribute("aria-label", doneLabel(n));
+		done.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>`;
+		el.append(done);
+	}
+}
+
+function fillFace(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file");
 	if (n.article && n.article.type === "font" && n.article.font) {
 		el.classList.add("card--font");
 		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
@@ -74,7 +105,7 @@ export function fillCard(el, n) {
 		media.className = "card__video";
 		if (n.article.image) media.append(imageEl({ src: n.article.image, alt: "" }, "card__image"));
 		else media.append(Object.assign(document.createElement("div"), { className: "card__image card__video-blank" }));
-		media.append(playBadge());
+		media.append(playBadge(), previewHint());
 		el.querySelector(".card__body").replaceChildren(media);
 		el.setAttribute("aria-label", `${n.title || n.article.title}, video from ${n.article.description || n.article.source}`);
 		return;
@@ -86,11 +117,39 @@ export function fillCard(el, n) {
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${n.article.slides.length} pictures from ${n.article.source}`);
 		return;
 	}
+	// A PDF, linked or kept: a document.
+	if (isDocument(n)) {
+		el.classList.add("card--doc");
+		el.querySelector(".card__body").replaceChildren(documentCardEl(n));
+		el.setAttribute("aria-label", `${n.title || (n.article && n.article.title) || soloFile(n).name}, a document`);
+		return;
+	}
+	// A video kept in the note: its first frame, like a video link's thumbnail.
+	if (isLocalVideo(n)) {
+		el.classList.add("card--image", "card--video", "card--video-file");
+		el.querySelector(".card__body").replaceChildren(localVideoEl(n));
+		el.setAttribute("aria-label", `${n.title || soloFile(n).name}, a video`);
+		return;
+	}
+	// A recording kept in the note: a silver CD.
+	if (isLocalAudio(n)) {
+		el.classList.add("card--cd");
+		el.querySelector(".card__body").replaceChildren(cdEl());
+		el.setAttribute("aria-label", `${n.title || soloFile(n).name}, a recording`);
+		return;
+	}
 	// A picture or PDF kept in the note: shown like the file it is.
 	if (isFileCard(n) && hasAttachments(n)) {
 		el.classList.add("card--attachments");
 		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(n.attachments, "atts atts--stack"));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}`);
+		return;
+	}
+	// An article with no pictures at all: its text, as a picture of the page.
+	if (isTextPage(n)) {
+		el.classList.add("card--page");
+		el.querySelector(".card__body").replaceChildren(textPageEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, from ${n.article.source}`);
 		return;
 	}
 	if (n.article) {

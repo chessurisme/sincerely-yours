@@ -58,6 +58,8 @@
 @import "./reader/comments.css";
 @import "./reader/dictionary.css";
 @import "./cards/video.css";
+@import "./cards/media-cards.css";
+@import "./reader/extras.css";
 @import "./pages/usage.css";
 @import "./reader/palette-phone.css";
 @import "./base/scrollbars.css";

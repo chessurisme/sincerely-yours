@@ -5,7 +5,8 @@ import { session } from "../models/reader-session.js";
 import { downloadImage } from "../utils/image-compress.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
-import { applyView, clampView, closeViewer, gesture, pointers, stageCenter, stepViewer, view, viewer, viewerImg, viewerIndex, viewerLevel, viewerSet, viewerStage, zoomAt } from "../views/image-viewer.js";
+import { applyView, clampView, closeViewer, gesture, pointers, shapeViewer, stageCenter, stepViewer, toggleFitWhole, view, viewer, viewerImg, viewerIndex, viewerLevel, viewerSet, viewerStage, zoomAt } from "../views/image-viewer.js";
+import { colorName } from "../utils/palette.js";
 
 function endPointer(e) {
 	if (!pointers.has(e.pointerId)) return;
@@ -48,6 +49,69 @@ function endPointer(e) {
 	}
 }
 
+// ---- The color dropper ------------------------------------------------------
+//
+// Chrome and Edge have a dropper that picks from anywhere on screen; elsewhere
+// the next tap on the picture reads that pixel (pictures from another site
+// that won't share their pixels can't be read).
+
+function stopPicking() {
+	viewer.classList.remove("viewer--picking");
+	$("#viewer-dropper").setAttribute("aria-pressed", "false");
+}
+
+async function startPicking() {
+	if (window.EyeDropper) {
+		try {
+			const { sRGBHex } = await new window.EyeDropper().open();
+			showPicked(sRGBHex);
+		} catch (_) {
+			// Escape: nothing picked.
+		}
+		return;
+	}
+	const on = !viewer.classList.contains("viewer--picking");
+	viewer.classList.toggle("viewer--picking", on);
+	$("#viewer-dropper").setAttribute("aria-pressed", String(on));
+	if (on) toast("Tap the picture to pick a color");
+}
+
+/** The color of the picture's pixel under (x, y) on screen, as #rrggbb; "" if it can't be read. */
+function pixelAt(x, y) {
+	const r = viewerImg.getBoundingClientRect();
+	const px = Math.floor(((x - r.left) / r.width) * viewerImg.naturalWidth);
+	const py = Math.floor(((y - r.top) / r.height) * viewerImg.naturalHeight);
+	const canvas = document.createElement("canvas");
+	canvas.width = canvas.height = 1;
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	try {
+		ctx.drawImage(viewerImg, px, py, 1, 1, 0, 0, 1, 1);
+		const [red, green, blue] = ctx.getImageData(0, 0, 1, 1).data;
+		return `#${[red, green, blue].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+	} catch (_) {
+		return "";
+	}
+}
+
+/** Shows the picked color (swatch, name, value) and copies it. */
+async function showPicked(hex) {
+	hex = hex.toLowerCase();
+	const out = $("#viewer-picked");
+	out.innerHTML = `<span class="viewer__picked-dot"></span><span class="viewer__picked-text"></span>`;
+	out.firstElementChild.style.setProperty("--c", hex);
+	out.lastElementChild.textContent = hex;
+	out.hidden = false;
+	colorName(hex)
+		.then((name) => (out.lastElementChild.textContent = `${name} · ${hex}`))
+		.catch(() => {});
+	try {
+		await navigator.clipboard.writeText(hex);
+		toast(`Copied ${hex}`);
+	} catch (_) {
+		toast(hex);
+	}
+}
+
 export function initImageViewer() {
 	$("#viewer-close").addEventListener("click", closeViewer);
 	$("#viewer-download").addEventListener("click", () => {
@@ -68,7 +132,21 @@ export function initImageViewer() {
 	$("#viewer-in").addEventListener("click", () => zoomAt(view.scale * 1.5, ...stageCenter(), true));
 	$("#viewer-out").addEventListener("click", () => zoomAt(view.scale / 1.5, ...stageCenter(), true));
 	viewerLevel.addEventListener("click", () => zoomAt(1, ...stageCenter(), true));
-	viewerImg.addEventListener("load", () => applyView());
+	viewerImg.addEventListener("load", () => {
+		applyView();
+		shapeViewer();
+	});
+	$("#viewer-fit").addEventListener("click", toggleFitWhole);
+	$("#viewer-dropper").addEventListener("click", startPicking);
+	// Picking a color where the browser has no screen-wide dropper: a tap on the picture.
+	viewerImg.addEventListener("click", (e) => {
+		if (!viewer.classList.contains("viewer--picking")) return;
+		e.stopPropagation();
+		const hex = pixelAt(e.clientX, e.clientY);
+		stopPicking();
+		if (hex) showPicked(hex);
+		else toast("This picture's colors can't be read here");
+	});
 	$("#viewer-prev").addEventListener("click", () => stepViewer(-1));
 	$("#viewer-next").addEventListener("click", () => stepViewer(1));
 	document.addEventListener("keydown", (e) => {
@@ -80,6 +158,8 @@ export function initImageViewer() {
 	viewerStage.addEventListener(
 		"wheel",
 		(e) => {
+			// A long picture scrolls with the wheel, as a page does.
+			if (viewer.classList.contains("viewer--scroll")) return;
 			e.preventDefault();
 			// Trackpad pinch arrives as ctrl+wheel with small deltas; a mouse wheel as larger steps.
 			const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
@@ -89,6 +169,8 @@ export function initImageViewer() {
 	);
 
 	viewerStage.addEventListener("pointerdown", (e) => {
+		// A long picture scrolls natively; picking a color waits for the tap.
+		if (viewer.classList.contains("viewer--scroll") || viewer.classList.contains("viewer--picking")) return;
 		viewerStage.setPointerCapture(e.pointerId);
 		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		if (pointers.size === 2) {

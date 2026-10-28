@@ -48,6 +48,35 @@ export function galleryTiles(images) {
 	return tiles;
 }
 
+/**
+ * A video link's player, playing: a video file in the browser's own player,
+ * YouTube from youtube-nocookie.com, Vimeo, Dailymotion and TikTok from their
+ * own. Null when the card has nothing that plays.
+ */
+export function videoPlayerEl(a, cls) {
+	const m = a.media || {};
+	if (m.provider === "file" && /^https?:\/\//.test(m.src || "")) {
+		const v = document.createElement("video");
+		v.className = cls;
+		v.src = m.src;
+		v.controls = true;
+		v.autoplay = true;
+		v.playsInline = true;
+		return v;
+	}
+	const embed = /^https:\/\/(?:player\.vimeo\.com|www\.dailymotion\.com\/embed|www\.tiktok\.com\/embed)\//.test(m.embed || "") ? m.embed : "";
+	const src = a.videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0` : embed;
+	if (!src) return null;
+	const frame = document.createElement("iframe");
+	frame.className = cls;
+	frame.src = src;
+	frame.title = a.title;
+	frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+	frame.allowFullscreen = true;
+	frame.referrerPolicy = "strict-origin-when-cross-origin";
+	return frame;
+}
+
 export function playBadge() {
 	const badge = document.createElement("span");
 	badge.className = "play-badge";

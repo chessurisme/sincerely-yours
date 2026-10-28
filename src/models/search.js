@@ -1,19 +1,25 @@
 // Which notes match the search.
 import { dayLabel } from "../utils/dates.js";
-import { TYPE_LABEL } from "./card-types.js";
+import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardType } from "./note.js";
 
 /**
- * Whether a note matches the search. "#word" asks for a tag (a card's type
- * counts as one: "#recipe"); a tag with spaces is searched with dashes
- * ("#rainy-days"). The rest is looked for in the text, tags and summary.
+ * Whether a note matches the search. "type:audio" asks for a kind of card
+ * ("type:document" for PDFs, see typeNamed); "#word" asks for a tag, and a
+ * tag with spaces is searched with dashes ("#rainy-days"). The rest is
+ * looked for in the text, tags and summary.
  */
 export function matches(n, q) {
 	if (!q) return true;
 	const type = cardType(n);
-	const tags = [...(n.tags || []), ...(type ? [type, (TYPE_LABEL[type] || "").toLowerCase()] : [])].map((t) => t.replace(/\s+/g, "-"));
+	const tags = (n.tags || []).map((t) => t.replace(/\s+/g, "-"));
 	let text = q;
+	for (const m of q.matchAll(/(?:^|\s)type:([^\s]+)/gi)) {
+		const wanted = typeNamed(m[1]);
+		if (wanted && type !== wanted) return false;
+		if (wanted) text = text.replace(m[0], " ");
+	}
 	for (const m of q.matchAll(/(?:^|\s)#([^\s#]+)/g)) {
 		if (!tags.includes(m[1])) return false;
 		text = text.replace(m[0], " ");

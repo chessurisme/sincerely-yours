@@ -8,8 +8,15 @@ import { showLinkConfirm } from "../views/dialogs.js";
 import { app, thread, threadInner } from "../views/elements.js";
 import { lift } from "../views/lift-menu.js";
 import { boxCards } from "../views/shelf.js";
+import { reduceMotion } from "../views/media-queries.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
 import { attachmentClick } from "./attachments.js";
+import { previewCard } from "./card-preview.js";
+
+// How long a tap on a card that previews waits to see if a second one follows.
+const DOUBLE_CLICK_MS = 260;
+let openTimer = 0;
+const toTop = document.getElementById("to-top");
 import { openLift } from "./lift-menu.js";
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";
@@ -34,10 +41,16 @@ export function initThread() {
 				if (top < 24 || delta < -6) app.classList.remove("app--scrolled");
 				else if (delta > 6 && top > 60) app.classList.add("app--scrolled");
 				lastTop = top;
+				// Far enough down (two screens), the button back to the top shows.
+				toTop.hidden = top < thread.clientHeight * 2;
 			});
 		},
 		{ passive: true },
 	);
+	toTop.addEventListener("click", () => {
+		thread.scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });
+		toTop.hidden = true;
+	});
 	wireCards(thread);
 	wireCards(boxCards);
 }
@@ -77,7 +90,25 @@ function wireCards(root) {
 		}
 		// A plain tap reads the card (or its title); a long press (handled above) opens the menu.
 		const tile = e.target.closest(".tile");
-		if (tile && lift.hidden) go(`note/${tile.dataset.id}`);
+		if (!tile || !lift.hidden) return;
+		const card = tile.querySelector(".card");
+		// A card playing in place keeps taps on it for its player.
+		if (card.classList.contains("card--previewing") && e.target.closest(".card")) return;
+		// A card that previews, or holds a video or recording, waits a beat: a second tap previews it instead.
+		if (e.target.closest(".card") && (card.classList.contains("card--media") || card.querySelector(".att--video, .att--audio"))) {
+			clearTimeout(openTimer);
+			if (e.detail > 1) return;
+			openTimer = setTimeout(() => go(`note/${tile.dataset.id}`), DOUBLE_CLICK_MS);
+			return;
+		}
+		go(`note/${tile.dataset.id}`);
+	});
+	root.addEventListener("dblclick", async (e) => {
+		const card = e.target.closest(".card");
+		// A double-click on a playing video's own controls is the player's (full screen).
+		if (!card || e.target.closest("video")) return;
+		clearTimeout(openTimer);
+		if (await previewCard(card, e)) scheduleLayout();
 	});
 	root.addEventListener("keydown", (e) => {
 		const card = e.target.closest(".card");

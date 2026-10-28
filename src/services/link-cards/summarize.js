@@ -139,11 +139,20 @@ async function summarize(a) {
 	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
 	if (!res.ok || typeof data.summary !== "string" || !data.summary) return a;
 	const out = { ...a, summary: data.summary, tags: Array.isArray(data.tags) && data.tags.length ? data.tags : a.tags };
+	// Gemini's plain title in place of the page's (sellers' are stuffed with keywords).
+	if (typeof data.title === "string" && data.title.trim()) out.title = data.title.trim();
 	if (data.plot) out.plot = data.plot;
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;
 		if (LONG_DESCRIPTION.includes(type)) out.description = "";
 	}
-	return out;
+	return withCodTag(out, a.title);
+}
+
+/** A product whose seller's title offers cash on delivery keeps that as a "cod" tag. */
+export function withCodTag(card, sellerTitle) {
+	if (card.type !== "product" || !/\b(?:COD|C\.O\.D\.?|cash on delivery)\b/i.test(sellerTitle || "")) return card;
+	const tags = card.tags || [];
+	return tags.includes("cod") ? card : { ...card, tags: [...tags, "cod"] };
 }

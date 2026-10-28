@@ -199,3 +199,24 @@
 	color: var(--ink);
 	line-height: var(--note-leading);
 }
+
+/* A draft is waiting: the folded editor says so in a slow-moving rainbow. */
+.editor__hint-text--draft {
+	background: linear-gradient(90deg, #e8553f, #f2a33a, #d9c43c, #3fae7a, #2f8fd6, #8a5cd6, #d64f9a, #e8553f);
+	background-size: 300% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-weight: 600;
+	animation: draftRainbow 6s linear infinite;
+}
+@keyframes draftRainbow {
+	to {
+		background-position: 300% 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.editor__hint-text--draft {
+		animation: none;
+	}
+}

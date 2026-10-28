@@ -9,6 +9,7 @@
 import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
+import { sizeBoard } from "./board.js";
 
 const CARD_GAP = 12;
 
@@ -43,6 +44,8 @@ export function layoutDay(box) {
 }
 
 export function layoutCards() {
+	const board = threadInner.querySelector(".board");
+	if (board) sizeBoard(board);
 	threadInner.querySelectorAll(".day__cards").forEach(layoutDay);
 }
 
@@ -61,7 +64,7 @@ export const cardResize = new ResizeObserver(scheduleLayout);
 
 export function cardRects() {
 	const out = new Map();
-	threadInner.querySelectorAll(".tile").forEach((c) => out.set(c.dataset.id, c.getBoundingClientRect()));
+	threadInner.querySelectorAll(".day__cards > .tile").forEach((c) => out.set(c.dataset.id, c.getBoundingClientRect()));
 	return out;
 }
 
@@ -69,7 +72,7 @@ export function cardRects() {
 export function flipCards(before) {
 	if (!before.size || reduceMotion.matches) return;
 	const view = thread.getBoundingClientRect();
-	threadInner.querySelectorAll(".tile").forEach((c) => {
+	threadInner.querySelectorAll(".day__cards > .tile").forEach((c) => {
 		const now = c.getBoundingClientRect();
 		if (now.bottom < view.top || now.top > view.bottom) return; // off screen
 		const was = before.get(c.dataset.id);

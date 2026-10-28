@@ -67,13 +67,18 @@ function colorMenu(row) {
 }
 
 export function initReaderPictureColors() {
-	readerBody.addEventListener("click", (e) => {
+	// In the card's text, and on a product's options.
+	for (const root of [readerBody, document.getElementById("reader-options")]) wirePictureColors(root);
+}
+
+function wirePictureColors(root) {
+	root.addEventListener("click", (e) => {
 		const dot = e.target.closest(".pic-colors__dot");
 		if (!dot) return;
 		e.stopImmediatePropagation();
 		copy(dot.dataset.color, `Copied ${dot.dataset.color}`);
 	});
-	readerBody.addEventListener("contextmenu", (e) => {
+	root.addEventListener("contextmenu", (e) => {
 		// The circles, or the picture they belong to.
 		const row = e.target.closest(".pic-colors") || e.target.closest(".pic")?.querySelector(".pic-colors");
 		if (!row) return;
