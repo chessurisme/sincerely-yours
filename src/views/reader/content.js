@@ -3,7 +3,7 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isVideo, isWebArticle, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isVideo, isWebArticle, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -166,7 +166,8 @@ export function fillReader(n) {
 	reader.classList.toggle("reader--article", article);
 	// Only articles and notes keep the big title; anything else gets a small one.
 	reader.classList.toggle("reader--small-title", !BIG_TITLE.includes(cardType(n)));
-	$("#reader-modes").hidden = article;
+	// A PDF is read-only too.
+	$("#reader-modes").hidden = isReadOnly(n);
 	syncSortButton(n);
 	if (article && n.article.lang) readerBody.lang = n.article.lang;
 	else readerBody.removeAttribute("lang");

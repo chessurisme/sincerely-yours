@@ -3,7 +3,7 @@ import { state } from "../models/state.js";
 import { searchClear, searchInput } from "../views/elements.js";
 import { typeNamed } from "../models/card-types.js";
 import { $ } from "../views/dom.js";
-import { searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
+import { addSearchTag, popSearchChip, removeSearchChip, searchTags, searchType, setSearchChips, setSearchType, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
 import { parseHash } from "./router.js";
 
@@ -27,75 +27,89 @@ export function searchHistory(q) {
 	}
 }
 
-// "type:audio" in the box: the type goes into a chip and out of the text.
-// While typing it waits for the space after the word; Enter takes it as is.
+// "type:audio" and "#tag" in the box become chips and leave the text. While
+// typing, a word waits for the space after it; Enter takes it as it is.
 const TYPE_RE = /(?:^|\s)type:([^\s]+)(\s|$)/i;
+const TAG_RE = /(?:^|\s)#([^\s#]+)(\s|$)/;
 
-/** The whole search: the chip's type, then the text in the box. */
+/** The whole search: the chips (type, then tags), then the text in the box. */
 function fullQuery() {
-	return [searchType() && `type:${searchType()}`, searchInput.value].filter(Boolean).join(" ");
+	return [searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), searchInput.value].filter(Boolean).join(" ");
 }
 
-/** Moves a finished "type:word" from the box into the chip; true when it did. */
-function pullType(final = false) {
-	const m = TYPE_RE.exec(searchInput.value);
-	if (!m || (!final && !m[2])) return false;
-	const type = typeNamed(m[1]);
-	if (!type) return false;
-	searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
-	setSearchType(type);
-	return true;
+/** Moves finished "type:word" and "#tag" words from the box into chips; true when one moved. */
+function pullChips(final = false) {
+	let moved = false;
+	for (let m = TYPE_RE.exec(searchInput.value); m && (final || m[2]); m = TYPE_RE.exec(searchInput.value)) {
+		const type = typeNamed(m[1]);
+		if (!type) break;
+		searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
+		setSearchType(type);
+		moved = true;
+	}
+	for (let m = TAG_RE.exec(searchInput.value); m && (final || m[2]); m = TAG_RE.exec(searchInput.value)) {
+		searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
+		addSearchTag(m[1].toLowerCase());
+		moved = true;
+	}
+	return moved;
 }
 
-function runSearch() {
+/** Runs the search as the box and its chips now say. */
+export function runSearch() {
 	clearTimeout(searchTimer);
 	state.query = fullQuery();
 	searchHistory(state.query);
-	renderThread();
+	renderThread({ searching: true });
 }
 
 export function showSearch(q) {
 	clearTimeout(searchTimer);
 	const m = TYPE_RE.exec(q);
 	const type = m ? typeNamed(m[1]) : "";
-	searchInput.value = type ? q.replace(m[0], " ").trim() : q;
-	setSearchType(type);
+	let rest = type ? q.replace(m[0], " ") : q;
+	const tags = [...rest.matchAll(/(?:^|\s)#([^\s#]+)/g)].map((t) => t[1]);
+	rest = rest.replace(/(?:^|\s)#[^\s#]+/g, " ");
+	searchInput.value = rest.replace(/\s+/g, " ").trim();
+	setSearchChips(type, tags);
 	state.query = q;
 	syncSearchState();
-	renderThread();
+	renderThread({ searching: true });
 }
 
 export function initSearch() {
 	searchInput.addEventListener("input", () => {
-		pullType();
+		pullChips();
 		syncSearchState();
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(runSearch, 120);
 	});
 	searchInput.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
-			if (pullType(true)) runSearch();
+			if (pullChips(true)) runSearch();
 			searchInput.blur();
 		}
-		// Backspace at the start of the box takes the chip off.
-		if (e.key === "Backspace" && searchType() && searchInput.selectionStart === 0 && searchInput.selectionEnd === 0) {
+		// Backspace at the start of the box takes the last chip off.
+		if (e.key === "Backspace" && searchInput.selectionStart === 0 && searchInput.selectionEnd === 0 && popSearchChip()) {
 			e.preventDefault();
-			setSearchType("");
 			runSearch();
 		}
 	});
-	$("#search-type").addEventListener("click", () => {
-		setSearchType("");
+	// A tap on a chip takes it off.
+	$("#search-chips").addEventListener("click", (e) => {
+		const chip = e.target.closest(".search__chip");
+		if (!chip) return;
+		removeSearchChip(chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
 		runSearch();
 		searchInput.focus();
 	});
 	searchClear.addEventListener("click", () => {
 		searchInput.value = "";
-		setSearchType("");
+		setSearchChips("", []);
 		state.query = "";
 		searchHistory("");
 		syncSearchState();
-		renderThread();
+		renderThread({ searching: true });
 		searchInput.blur();
 	});
 	window.addEventListener("hashchange", () => (searchHref = location.href));

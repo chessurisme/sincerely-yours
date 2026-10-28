@@ -152,6 +152,11 @@ export function pdfFile(n) {
 	return (n && (n.attachments || []).find(isPdfFile)) || null;
 }
 
+/** Cards that can't be edited, only read: fetched articles and PDFs (linked or kept). */
+export function isReadOnly(n) {
+	return isArticle(n) || isDocument(n);
+}
+
 /**
  * Cards that preview in place on a double-click: videos and sounds. A song
  * from YouTube or Spotify doesn't: it only opens, like any card.

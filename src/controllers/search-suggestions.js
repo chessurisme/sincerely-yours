@@ -1,21 +1,104 @@
-// Typing "#" in the search box suggests tags; typing "type:" suggests the
-// kinds of card ("type:audio"), which become a chip once picked.
-import { CARD_TYPES, NOTE_TYPES } from "../models/card-types.js";
+// The search's suggestions (views/thread/search-suggest.js). While the box is
+// in use it offers the kinds of card there are and the tags, most used first.
+// What's being typed narrows them: "#…" asks for tags only, "type:…" for
+// kinds only, any other word for both. A kind or tag picked becomes a chip in
+// the box (views/thread/search.js). Arrow keys move between
+// them, Escape closes them.
+import { cardType } from "../models/note.js";
+import { state } from "../models/state.js";
 import { allTags } from "../models/tags.js";
-import { $ } from "../views/dom.js";
-import { searchInput } from "../views/elements.js";
+import { searchInput, searchWrap } from "../views/elements.js";
+import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
+import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
+import { runSearch } from "./search.js";
+
+const MAX_TAGS = 14;
+
+/** The word being typed (the last one in the box), and what it asks for. */
+function typing() {
+	const word = /(\S*)$/.exec(searchInput.value)[1];
+	if (word.startsWith("#")) return { word, mode: "tags", q: word.slice(1).toLowerCase() };
+	if (/^type:/i.test(word)) return { word, mode: "types", q: word.slice(5).toLowerCase() };
+	return { word, mode: "both", q: word.toLowerCase() };
+}
+
+/** The kinds of card the notes have, most first. */
+function presentTypes() {
+	const count = new Map();
+	for (const n of state.notes) {
+		const t = cardType(n);
+		if (t) count.set(t, (count.get(t) || 0) + 1);
+	}
+	return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
+}
+
+function update() {
+	if (document.activeElement !== searchInput && !suggestPanel.contains(document.activeElement)) return hideSuggestions();
+	const { mode, q } = typing();
+	const used = new Set(searchTags());
+	const types = mode === "tags" || searchType() ? [] : presentTypes().filter((t) => !q || t.startsWith(q) || typePlural(t).toLowerCase().startsWith(q));
+	const tags = mode === "types" ? [] : allTags().map((t) => t.replace(/\s+/g, "-")).filter((t) => !used.has(t) && (!q || t.includes(q))).slice(0, MAX_TAGS);
+	fillSuggestions(types, tags);
+}
+
+/** The box without the word being typed, when that word was only there to find a suggestion. */
+function withoutTyped() {
+	const { word, mode, q } = typing();
+	return mode !== "both" || q ? searchInput.value.slice(0, searchInput.value.length - word.length) : searchInput.value;
+}
+
+function pick(btn) {
+	if (btn.dataset.suggestType) {
+		searchInput.value = withoutTyped().replace(/\s+$/, "");
+		if (searchInput.value) searchInput.value += " ";
+		setSearchType(btn.dataset.suggestType);
+	} else {
+		searchInput.value = withoutTyped().replace(/\s+$/, "");
+		if (searchInput.value) searchInput.value += " ";
+		addSearchTag(btn.dataset.suggestTag);
+	}
+	syncSearchState();
+	runSearch();
+	searchInput.focus();
+	update();
+}
 
 export function initSearchSuggestions() {
-	searchInput.addEventListener("input", () => {
-		const v = searchInput.value;
-		let options = [];
-		if (/(?:^|\s)type:[^\s]*$/i.test(v)) {
-			const before = v.replace(/type:[^\s]*$/i, "");
-			options = [...CARD_TYPES, ...NOTE_TYPES, "document"].map((t) => `${before}type:${t} `);
-		} else if (v.includes("#")) {
-			const before = v.replace(/#[^\s#]*$/, "");
-			options = [...new Set(allTags().map((t) => t.replace(/\s+/g, "-")))].slice(0, 60).map((t) => `${before}#${t}`);
-		} else return;
-		$("#search-tags").replaceChildren(...options.map((value) => Object.assign(document.createElement("option"), { value })));
+	searchInput.addEventListener("focus", update);
+	searchInput.addEventListener("input", update);
+	// A chip coming or going changes what's offered.
+	document.getElementById("search-chips").addEventListener("click", () => setTimeout(update));
+	document.getElementById("search-clear").addEventListener("click", () => setTimeout(update));
+	// A press on a chip keeps the box focused, so the panel stays while it's picked.
+	suggestPanel.addEventListener("pointerdown", (e) => e.preventDefault());
+	suggestPanel.addEventListener("click", (e) => {
+		const btn = e.target.closest(".suggest-chip");
+		if (btn) pick(btn);
+	});
+	searchWrap.addEventListener("focusout", (e) => {
+		if (!searchWrap.contains(e.relatedTarget)) setTimeout(update);
+	});
+	// Down from the box goes into the chips; the arrows move along them; Escape closes them.
+	searchWrap.addEventListener("keydown", (e) => {
+		const chips = [...suggestPanel.querySelectorAll(".suggest-chip")];
+		if (e.key === "Escape" && !suggestPanel.hidden) {
+			e.stopPropagation();
+			hideSuggestions();
+			searchInput.focus();
+			return;
+		}
+		if (!chips.length || suggestPanel.hidden) return;
+		const i = chips.indexOf(document.activeElement);
+		if (e.key === "ArrowDown" && e.target === searchInput) {
+			e.preventDefault();
+			chips[0].focus();
+		} else if (i >= 0 && (e.key === "ArrowRight" || e.key === "ArrowDown")) {
+			e.preventDefault();
+			chips[Math.min(chips.length - 1, i + 1)].focus();
+		} else if (i >= 0 && (e.key === "ArrowLeft" || e.key === "ArrowUp")) {
+			e.preventDefault();
+			if (i === 0) searchInput.focus();
+			else chips[i - 1].focus();
+		}
 	});
 }

@@ -15,13 +15,16 @@ export function matches(n, q) {
 	const type = cardType(n);
 	const tags = (n.tags || []).map((t) => t.replace(/\s+/g, "-"));
 	let text = q;
-	for (const m of q.matchAll(/(?:^|\s)type:([^\s]+)/gi)) {
+	// "type:" still being typed ("type:aud") asks for nothing yet; nor does a lone "#".
+	for (const m of q.matchAll(/(?:^|\s)type:([^\s]*)/gi)) {
 		const wanted = typeNamed(m[1]);
 		if (wanted && type !== wanted) return false;
-		if (wanted) text = text.replace(m[0], " ");
+		text = text.replace(m[0], " ");
 	}
+	text = text.replace(/(?:^|\s)#(?=\s|$)/g, " ");
+	// A tag matches from its start, so "#gro" finds "groceries" while it's typed.
 	for (const m of q.matchAll(/(?:^|\s)#([^\s#]+)/g)) {
-		if (!tags.includes(m[1])) return false;
+		if (!tags.some((t) => t.startsWith(m[1]))) return false;
 		text = text.replace(m[0], " ");
 	}
 	text = text.trim();

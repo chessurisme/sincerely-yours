@@ -1,7 +1,7 @@
 // The reader's read / edit switch, and saving what's edited.
 import { db } from "../../models/db.js";
 import { wordCount } from "../../models/note-text.js";
-import { isArticle } from "../../models/note.js";
+import { isReadOnly } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { withVersion } from "../../models/versions.js";
@@ -18,7 +18,7 @@ import { markDirty } from "../sync.js";
 export async function enterEditMode({ focus = true } = {}) {
 	if (!session.note || session.mode === "edit" || session.preview >= 0) return;
 	const n = state.notes.find((x) => x.id === session.note.id) || session.note;
-	if (isArticle(n)) return;
+	if (isReadOnly(n)) return;
 	hideHlBar();
 	session.editVersioned = false;
 	setModeButtons("edit");

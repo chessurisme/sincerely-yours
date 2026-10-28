@@ -375,13 +375,12 @@
 					</button>
 					<div class="search" id="search-wrap">
 						<label class="sr-only" for="search">Search notes</label>
-						<!-- "type:audio" in the search becomes this chip; a tap (or Backspace) takes it off. -->
-						<button class="search__type" id="search-type" type="button" hidden></button>
+						<!-- The search's chips: a kind of card ("type:audio") and tags ("#travel"); a tap (or Backspace) takes one off. -->
+						<div class="search__chips" id="search-chips" hidden></div>
 						<input
 							class="search__input"
 							id="search"
 							type="search"
-							list="search-tags"
 							placeholder="Search"
 							autocomplete="off"
 							enterkeyhint="search"
@@ -389,6 +388,8 @@
 						<button class="search__clear" id="search-clear" type="button" aria-label="Clear search" tabindex="-1">
 							<svg class="icon icon--16"><use href="#i-x" /></svg>
 						</button>
+						<!-- Kinds of card and tags to search by, under the box while it's in use (controllers/search-suggestions.js). -->
+						<div class="search-suggest" id="search-suggest" hidden></div>
 					</div>
 					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
@@ -928,7 +929,6 @@
 				<input type="file" id="import-file" accept="application/json,.json" hidden />
 			</section>
 
-			<datalist id="search-tags"></datalist>
 			<section class="page" tabindex="-1" data-page="usage" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-back aria-label="Back">

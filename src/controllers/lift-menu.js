@@ -2,7 +2,7 @@
 // and a menu offers edit, cover, add to box, date, copy, share and delete.
 import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
-import { imageNote, isArticle, isVideo, isWebArticle, noteText } from "../models/note.js";
+import { imageNote, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
@@ -49,7 +49,7 @@ export function openLift(note, card = null) {
 	}
 	lift.classList.remove("is-closing");
 	liftedNote = note;
-	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isArticle(note);
+	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note);
 	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
 	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
@@ -140,7 +140,7 @@ export function initLiftMenu() {
 		const note = liftedNote;
 		const action = btn.dataset.action;
 		closeLift();
-		if (action === "edit" && !isArticle(note)) openEditor(note);
+		if (action === "edit" && !isReadOnly(note)) openEditor(note);
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
 		if (action === "box") chooseBoxes(note);
 		if (action === "pin") {
