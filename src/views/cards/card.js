@@ -35,19 +35,17 @@ export function tileEl(n) {
 	fillCard(tile.firstElementChild, n);
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 	// Videos, books, films, products and records have their name under the card, not on it.
-	// So do a page of an article's text, and a video or recording kept in the note.
+	// So does a video or recording kept in the note.
 	const solo = soloFile(n);
 	const tileTitle = isVideo(n)
 		? n.title || n.article.title
 		: isShowcase(n)
 			? showcaseCaption(n)
-			: isTextPage(n)
-				? n.title || n.article.title
-				: isLocalVideo(n) || isLocalAudio(n)
-					? n.title || solo.name
-					: n.article
-						? ""
-						: n.title;
+			: isLocalVideo(n) || isLocalAudio(n)
+				? n.title || solo.name
+				: n.article
+					? ""
+					: n.title;
 	if (tileTitle) {
 		const t = document.createElement("p");
 		t.className = "tile__title";
@@ -145,10 +143,11 @@ function fillFace(el, n) {
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}`);
 		return;
 	}
-	// An article with no pictures at all: its text, as a picture of the page.
+	// An article with no pictures at all: its text, as a picture of the page,
+	// over the title and source, as on an article card.
 	if (isTextPage(n)) {
-		el.classList.add("card--page");
-		el.querySelector(".card__body").replaceChildren(textPageEl(n));
+		el.classList.add("card--article", "card--page");
+		el.querySelector(".card__body").replaceChildren(textPageEl(n), articleCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, from ${n.article.source}`);
 		return;
 	}

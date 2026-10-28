@@ -6,19 +6,23 @@
 import { BOARD_SIZE, boardNotes } from "../../models/board.js";
 import { state } from "../../models/state.js";
 import { tileEl } from "../cards/card.js";
+import { threadInner } from "../elements.js";
+import { CARD_GAP, columnCount } from "./masonry.js";
 
 // A slight tilt for each spot on the board, so the cards look pinned by hand.
 const TILTS = [-1.6, 1.2, -0.8, 1.8, -1.3, 0.9];
 
-/** The board's small button: "Hide" on the board, "Show" on its folded strip. */
+/** The board's small round button: an eye to show it again on the folded strip, a crossed-out eye to hide it. */
 function toggleBtn(hidden) {
 	const b = document.createElement("button");
 	b.type = "button";
 	b.className = "board__toggle";
 	b.dataset.boardToggle = "";
 	b.setAttribute("aria-expanded", String(!hidden));
-	b.innerHTML = `<span></span><svg class="icon icon--12" aria-hidden="true"><use href="#i-chevron-${hidden ? "down" : "up"}" /></svg>`;
-	b.firstElementChild.textContent = hidden ? "Show" : "Hide";
+	const label = hidden ? "Show the board" : "Hide the board";
+	b.setAttribute("aria-label", label);
+	b.title = label;
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${hidden ? "eye" : "eye-off"}" /></svg>`;
 	return b;
 }
 
@@ -59,13 +63,20 @@ export function boardEl() {
 	return board;
 }
 
-/** Each pinned card is as wide as a card on the thread's columns would be (at most a sixth of the board, at least 150px). */
+/**
+ * A pinned card is a small copy of its card on home: laid out at the width
+ * home's columns give it (so its text, pictures and crop are the same), then
+ * zoomed down to a sixth of the board (at least 150px).
+ */
 export function sizeBoard(box) {
 	const row = box.querySelector(".board__cards");
 	if (!row) return;
-	const w = Math.max(150, Math.min(260, (row.clientWidth - 16 * (BOARD_SIZE - 1)) / BOARD_SIZE));
+	const mini = Math.max(150, Math.min(260, (row.clientWidth - 16 * (BOARD_SIZE - 1)) / BOARD_SIZE));
+	const cols = columnCount();
+	const home = Math.max(mini, (threadInner.clientWidth - CARD_GAP * (cols - 1)) / cols);
 	row.querySelectorAll(".board__tile").forEach((t) => {
-		t.style.width = `${w}px`;
-		t.style.setProperty("--card-w", `${w}px`);
+		t.style.width = `${home}px`;
+		t.style.setProperty("--card-w", `${home}px`);
+		t.style.setProperty("--mini", String(mini / home));
 	});
 }

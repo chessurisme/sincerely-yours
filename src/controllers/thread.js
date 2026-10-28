@@ -10,7 +10,7 @@ import { lift } from "../views/lift-menu.js";
 import { boxCards } from "../views/shelf.js";
 import { reduceMotion } from "../views/media-queries.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
-import { renderThread } from "../views/thread/thread.js";
+import { boardEl, sizeBoard } from "../views/thread/board.js";
 import { attachmentClick } from "./attachments.js";
 import { previewCard } from "./card-preview.js";
 
@@ -48,12 +48,24 @@ export function initThread() {
 		},
 		{ passive: true },
 	);
-	// The cork board's Hide / Show: remembered on this device.
+	// The cork board's hide / show, remembered on this device. The board is
+	// swapped for its other form and eases from the old height to the new
+	// one, so the cards under it glide up or down with it.
 	threadInner.addEventListener("click", (e) => {
-		if (!e.target.closest("[data-board-toggle]")) return;
+		const old = e.target.closest("[data-board-toggle]") && threadInner.querySelector(".board");
+		if (!old) return;
 		state.boardHidden = !state.boardHidden;
 		db.setSetting("boardHidden", state.boardHidden);
-		renderThread({ keepScroll: true });
+		const from = old.offsetHeight;
+		const next = boardEl();
+		old.replaceWith(next);
+		sizeBoard(next);
+		next.querySelector("[data-board-toggle]").focus({ preventScroll: true });
+		if (reduceMotion.matches) return;
+		const opts = { duration: 480, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
+		next.animate([{ height: `${from}px`, overflow: "hidden" }, { height: `${next.offsetHeight}px`, overflow: "hidden" }], opts);
+		for (const child of next.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { ...opts, duration: 320 });
+		markOverflow();
 	});
 	toTop.addEventListener("click", () => {
 		thread.scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });

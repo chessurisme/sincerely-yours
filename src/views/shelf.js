@@ -66,14 +66,14 @@ export function boxArt(notes) {
 	const stroke = 'stroke="#0a1312" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
 	art.innerHTML = `<div class="box__stage" inert>
 		<svg class="box__layer" viewBox="0 -24 290 284" ${stroke}>
-			<path d="M15 100L120 48L272 75L170 130Z" fill="#0b3f42" />
-			<path d="M15 100L170 130L168 236L16 200Z" fill="#06292b" stroke="none" />
+			<path d="M15 136L120 84L272 111L170 166Z" fill="#0b3f42" />
+			<path d="M15 136L170 166L168 236L16 200Z" fill="#06292b" stroke="none" />
 		</svg>
 		<div class="box__cards"></div>
 		<svg class="box__layer" viewBox="0 -24 290 284" ${stroke}>
-			<path d="M170 130L272 75V185L168 236Z" fill="#2f9483" />
-			<path fill-rule="evenodd" fill="#ffffff" d="M15 100L170 130L168 236L16 200Z
-				M78 149.56L106 155C110.42 155.86 114 160.13 114 164.55C114 168.97 110.42 171.86 106 171L78 165.56C73.58 164.7 70 160.42 70 156C70 151.58 73.58 148.7 78 149.56Z" />
+			<path d="M170 166L272 111V185L168 236Z" fill="#2f9483" />
+			<path fill-rule="evenodd" fill="#ffffff" d="M15 136L170 166L168 236L16 200Z
+				M78 173.56L106 179C110.42 179.86 114 184.13 114 188.55C114 192.97 110.42 195.86 106 195L78 189.56C73.58 188.7 70 184.42 70 180C70 175.58 73.58 172.7 78 173.56Z" />
 		</svg>
 	</div>`;
 	const shown = notes.slice(0, SLOTS.length);

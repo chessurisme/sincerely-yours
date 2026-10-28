@@ -272,6 +272,10 @@
 	padding: 0;
 	overflow: hidden;
 }
+/* Its title and source under the page, on the panel article cards use, a little tighter. */
+.card--page .card__article-panel {
+	padding-top: var(--sp-sm);
+}
 .text-page {
 	height: calc(var(--card-w, 320px) * 0.62);
 	padding: 14px 16px;

@@ -11,7 +11,7 @@ import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
 
-const CARD_GAP = 12;
+export const CARD_GAP = 12;
 
 export function columnCount() {
 	const w = window.innerWidth;
