@@ -45,7 +45,10 @@
 	border-radius: 0 0 var(--r-card) var(--r-card);
 }
 .menu {
-	width: 179px;
+	/* As wide as its longest item ("Unpin from Board"), never narrower than before. */
+	width: max-content;
+	min-width: 179px;
+	max-width: calc(100vw - 2 * var(--gutter));
 	margin-top: 11px;
 	background: var(--white);
 	border-radius: var(--r-card);
@@ -70,6 +73,11 @@
 	white-space: nowrap;
 	border-bottom: 1px solid var(--line);
 	transition: background-color 0.15s ease;
+}
+/* The focus ring inside the item: drawn outside, the menu's rounded edge cut it to a stray line. */
+.menu__item:focus-visible {
+	outline-offset: -2px;
+	border-radius: 6px;
 }
 .menu__item:active {
 	background: var(--menu-active);
