@@ -126,15 +126,17 @@
 .box__cards {
 	clip-path: polygon(0 0, 290px 0, 272px 206px, 168px 256px, 16px 221px, 0 221px);
 }
-/* A real card, tilted like the box's front, outlined like the drawing. It is
-   as tall as the card (never padded taller), up to its slot, and stands on
-   the slot's floor (views/shelf.js sets `top` to the floor). */
+/* A real card, tilted like the box's front: white with the app's rounded
+   corners and a soft shadow, no outline. It is as tall as the card (never
+   padded taller), and stands on the floor (views/shelf.js sets `top` to it). */
 .box__card {
 	position: absolute;
 	overflow: hidden;
 	background: var(--white);
-	border: 4px solid #0a1312;
-	border-radius: 9px;
+	border-radius: 6px;
+	box-shadow:
+		0 0 0 1px rgba(10, 19, 18, 0.06),
+		0 6px 14px -6px rgba(10, 19, 18, 0.35);
 	translate: 0 -100%;
 	transform: skewY(11deg);
 	transform-origin: 0 100%;

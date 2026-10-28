@@ -27,25 +27,29 @@ const boxResize = new ResizeObserver(() => {
 	layoutFrame = requestAnimationFrame(layoutBox);
 });
 
-// Where the cards that stick out of a box stand, back to front, in the
-// drawing's units (a 290 × 284 stage). A box shows its newest cards, up to
-// four; the newest stands at the front.
-const SLOTS = [
-	{ x: 176, y: 22, w: 82, h: 170, order: 3 },
-	{ x: 110, y: -14, w: 100, h: 210, order: 2 },
-	{ x: 52, y: 32, w: 110, h: 175, order: 1 },
-	{ x: 24, y: 58, w: 112, h: 165, order: 0 },
-];
+// The cards stand in a box like index cards in a file box: each as wide as
+// the box inside, parallel to its front, at its own height, filed close
+// together one behind another. A box shows its newest cards, up to four;
+// the newest stands at the front. In the drawing's units (a 290 × 284
+// stage): the floor's front edge starts at FRONT, and going one whole depth
+// back moves by DEPTH.
+const FRONT = { x: 20, y: 200 };
+const DEPTH = { x: 104, y: -51 };
+// How far back each card stands, front first (0 is the front, 1 the back).
+const FILED = [0.14, 0.3, 0.46, 0.62];
+const CARD_W = 144;
+// A card is never more than this much taller than wide (a long note is cut).
+const MAX_RATIO = 1.5;
 // Cards are drawn at twice the size and shrunk, so they read like home's cards.
 const CARD_ZOOM = 2;
 
 /** A real card, as on home, standing in the box (tilted like its front). */
-function boxCard(note, { x, y, w, h }) {
+function boxCard(note, { x, floor }) {
 	const slot = document.createElement("div");
 	slot.className = "box__card";
-	// A card is only as tall as it is (up to its slot's height), standing on the
-	// slot's floor: `top` is the floor and the card is lifted by its own height.
-	slot.style.cssText = `left:${x}px;top:${y + h}px;width:${w}px;max-height:${h}px;--card-zoom-w:${(w - 8) * CARD_ZOOM}px`;
+	// A card is only as tall as it is, standing on the floor: `top` is the
+	// floor and the card is lifted by its own height (styles/pages/shelf.css).
+	slot.style.cssText = `left:${x}px;top:${floor}px;width:${CARD_W}px;max-height:${CARD_W * MAX_RATIO}px;--card-zoom-w:${(CARD_W - 8) * CARD_ZOOM}px`;
 	slot.innerHTML = cardHTML(note);
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");
@@ -63,23 +67,26 @@ export function boxArt(notes) {
 	const art = document.createElement("div");
 	art.className = "box__art";
 	art.setAttribute("aria-hidden", "true");
-	const stroke = 'stroke="#0a1312" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
 	art.innerHTML = `<div class="box__stage" inert>
-		<svg class="box__layer" viewBox="0 -24 290 284" ${stroke}>
-			<path d="M15 136L120 84L272 111L170 166Z" fill="#0b3f42" />
-			<path d="M15 136L170 166L168 236L16 200Z" fill="#06292b" stroke="none" />
+		<svg class="box__layer" viewBox="0 -24 290 284">
+			<path d="M15 136L120 84L272 111L170 166Z" fill="#08393c" />
+			<path d="M15 136L170 166L168 236L16 200Z" fill="#052a2c" />
 		</svg>
 		<div class="box__cards"></div>
-		<svg class="box__layer" viewBox="0 -24 290 284" ${stroke}>
-			<path d="M170 166L272 111V185L168 236Z" fill="#2f9483" />
-			<path fill-rule="evenodd" fill="#ffffff" d="M15 136L170 166L168 236L16 200Z
+		<svg class="box__layer" viewBox="0 -24 290 284">
+			<path d="M170 166L272 111V185L168 236Z" fill="#0a474b" />
+			<path fill-rule="evenodd" fill="#0e5e63" d="M15 136L170 166L168 236L16 200Z
 				M78 173.56L106 179C110.42 179.86 114 184.13 114 188.55C114 192.97 110.42 195.86 106 195L78 189.56C73.58 188.7 70 184.42 70 180C70 175.58 73.58 172.7 78 173.56Z" />
 		</svg>
 	</div>`;
-	const shown = notes.slice(0, SLOTS.length);
+	const shown = notes.slice(0, FILED.length);
 	const cards = art.querySelector(".box__cards");
+	// The backmost first, so each card in front covers the one behind it.
 	// The drawing's y starts at -24; the stage's at 0.
-	for (const slot of SLOTS) if (slot.order < shown.length) cards.append(boxCard(shown[slot.order], { ...slot, y: slot.y + 24 }));
+	for (let i = shown.length - 1; i >= 0; i--) {
+		const t = FILED[i];
+		cards.append(boxCard(shown[i], { x: FRONT.x + DEPTH.x * t, floor: FRONT.y + DEPTH.y * t + 24 }));
+	}
 	return art;
 }
 

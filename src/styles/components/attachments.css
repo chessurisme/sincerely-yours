@@ -209,8 +209,11 @@
 .atts--row .att--audio {
 	width: min(100%, 360px);
 }
-/* In the reader a recording spans the column, as wide as the buttons under it. */
-.reader__atts .att--audio {
+/* In the reader a recording, a file (a PDF, or any file the app can't show)
+   and subtitles span the column, as wide as the buttons under them. */
+.reader__atts.atts--row .att--audio,
+.reader__atts.atts--row .att--file,
+.reader__atts.atts--row .att--subs {
 	width: 100%;
 }
 .atts--row .att--file {
