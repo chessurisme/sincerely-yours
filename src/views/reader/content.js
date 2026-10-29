@@ -158,7 +158,14 @@ export function fillReader(n) {
 	// A carousel's slides (a product's options too) are shown already: not again as files below.
 	const slideIds = n.article && Array.isArray(n.article.slides) ? new Set(n.article.slides.map((s) => s && s.fileId)) : null;
 	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)));
-	readerAtts.replaceChildren(...files.map(att.attachmentEl));
+	readerAtts.replaceChildren(
+		...files.map((meta) => {
+			const card = att.attachmentEl(meta);
+			// A very wide picture keeps a good height and scrolls across (styles/components/attachments.css).
+			if (meta.kind === "image" && meta.w && meta.h && meta.w / meta.h > 3) card.classList.add("att--wide");
+			return card;
+		}),
+	);
 	readerAtts.hidden = !files.length;
 	// A fetched article reads like a book (serif text, hyphenated in its own
 	// language) and is read-only: the read/edit switch goes away.
