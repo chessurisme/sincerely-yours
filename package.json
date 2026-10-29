@@ -42,8 +42,7 @@
     "prosemirror-state": "^1.4.4",
     "prosemirror-tables": "^1.8.5",
     "prosemirror-transform": "^1.12.2",
-    "prosemirror-view": "^1.42.6",
-    "tesseract.js": "^6.0.1"
+    "prosemirror-view": "^1.42.6"
   },
   "devDependencies": {
     "patch-package": "^6.0.7",

@@ -430,43 +430,65 @@
 	}
 }
 
-/* A PDF read as plain text (views/reader/pdf-text.js): its words page by
-   page, set like an article's, each page under a small number. */
+/* A PDF read as text (views/reader/pdf-text.js): Marker's Markdown page by
+   page, set like a note's, each page under a small number. While Marker
+   reads, a long skeleton of a few pages shimmers in its place. */
 .pdf-text {
 	display: flex;
 	flex-direction: column;
 	gap: var(--sp-lg);
 }
-.pdf-text__page {
-	display: flex;
-	flex-direction: column;
-	gap: var(--sp-sm);
+.pdf-text__skeleton .pdf-skeleton__line--head {
+	height: 16px;
+	margin: var(--sp-md) 0 4px;
+}
+.pdf-text__skeleton .pdf-skeleton__line--head:first-child {
+	margin-top: 0;
+}
+.pdf-text__why {
+	margin: 0;
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: var(--r-card);
+	background: var(--sand);
+	font: 400 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.pdf-text__copy {
+	align-self: center;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 34px;
+	padding: 0 14px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pdf-text__copy:active {
+	transform: scale(0.97);
 }
 .pdf-text__page + .pdf-text__page {
 	padding-top: var(--sp-lg);
 	border-top: 1px solid var(--line);
 }
-.reader__body .pdf-text__num {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin: 0;
+/* Drawn from an attribute, so "Page 2" isn't part of the text a highlight could catch. */
+.pdf-text__num {
+	margin: 0 0 var(--sp-sm);
 	font: 600 var(--fs-caption) / 1 var(--f-sans);
 	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 	color: var(--gray);
 }
-.pdf-text__ocr {
-	padding: 3px 7px;
-	border-radius: var(--r-pill);
-	background: var(--sand);
-	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: none;
+.pdf-text__num::before {
+	content: attr(data-say);
 }
-.pdf-text__page p {
+.pdf-text__md {
 	-webkit-user-select: text;
 	user-select: text;
+}
+.pdf-text__md > :first-child {
+	margin-top: 0;
 }
 .pdf-text__none {
 	color: var(--gray);

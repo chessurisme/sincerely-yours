@@ -147,12 +147,12 @@ function unwrapImageLinks(root) {
 	});
 }
 
-/** The "Read as plain text" button: on a PDF, pressed while its words are shown instead of its pages. */
+/** The "Read as text" button: on a PDF, pressed while its Markdown is shown instead of its pages. */
 export function syncTextButton(n) {
 	readerTextBtn.hidden = !isDocument(n) || session.preview >= 0;
 	const on = session.plainText === n.id;
 	readerTextBtn.setAttribute("aria-pressed", String(on));
-	const label = on ? "Show the pages" : "Read as plain text";
+	const label = on ? "Show the pages" : "Read as text";
 	readerTextBtn.setAttribute("aria-label", label);
 	readerTextBtn.title = label;
 }

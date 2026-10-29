@@ -3,8 +3,9 @@ import { VitePWA } from "vite-plugin-pwa";
 
 // `vite` alone does not run Vercel functions, so in dev the Google sign-in
 // return (POST /api/google-token) and link cards (POST /api/article,
-// /api/firecrawl, /api/summarize) would 404. Serve the same handlers here, with
-// GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / FIRECRAWL_API_KEY / GEMINI_API_KEY from the
+// /api/firecrawl, /api/summarize) and PDFs read as Markdown (/api/marker) would
+// 404. Serve the same handlers here, with GOOGLE_CLIENT_ID /
+// GOOGLE_CLIENT_SECRET / FIRECRAWL_API_KEY / GEMINI_API_KEY / DATALAB_API_KEY from the
 // gitignored .env. The secrets stay in this Node process; only VITE_* vars
 // reach the browser.
 function vercelDevApi() {
@@ -12,13 +13,16 @@ function vercelDevApi() {
 		name: "vercel-dev-api",
 		apply: "serve",
 		configureServer(server) {
-			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_"]);
+			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_", "DATALAB_"]);
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			for (const name of ["google-token", "article", "firecrawl", "summarize"]) {
+			for (const name of ["google-token", "article", "firecrawl", "summarize", "marker"]) {
 				server.middlewares.use(`/api/${name}`, async (req, res) => {
-					let raw = "";
-					for await (const chunk of req) raw += chunk;
-					req.body = raw;
+					// /api/marker reads the PDF's bytes itself, so its body is passed on untouched.
+					if (name !== "marker") {
+						let raw = "";
+						for await (const chunk of req) raw += chunk;
+						req.body = raw;
+					}
 					// A second dev server on another port (vite --port 8081) speaks for the usual one.
 					for (const h of ["origin", "referer"]) {
 						if (/^http:\/\/localhost:\d+/.test(req.headers[h] || "")) req.headers[h] = req.headers[h].replace(/^http:\/\/localhost:\d+/, "http://localhost:8080");
@@ -85,8 +89,6 @@ export default defineConfig({
 			},
 			injectManifest: {
 				globPatterns: ["**/*.{js,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
-				// The OCR engine (views/reader/pdf-text.js) is 4 MB: fetched only when a scanned PDF is read as text.
-				globIgnores: ["**/tesseract-core-*", "**/worker.min-*"],
 				additionalManifestEntries: [{ url: "/privacy.html", revision: null }],
 			},
 		}),

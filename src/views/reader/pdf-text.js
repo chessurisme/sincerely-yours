@@ -1,19 +1,142 @@
-// A PDF read as plain text: the reader's "Read as plain text" button swaps
-// its pages for their words, set as an article's paragraphs, page by page.
-// The words come from the PDF itself (pdf.js); a page that has none (a scan,
-// a photo of a page) is read by OCR: Tesseract.js (Apache-2.0), which runs
-// on the device and loads only the first time a page needs it; the page's
-// picture never leaves the device. What's read
-// is kept while the app is open, so going back and forth is instant.
+// A PDF read as text: the reader's "Read as plain text" button swaps its
+// pages for their words, as Markdown, page by page. Marker (Datalab's hosted
+// github.com/datalab-to/marker, through api/marker.js) reads the PDF, scanned
+// pages too (OCR), and writes it as Markdown: headings, lists and tables
+// kept. That takes a while, so what it writes is kept on the device (Cache
+// Storage, by the PDF's file or link): the next time, it shows at once, even
+// offline. When Marker can't be asked (not set up, offline, too big), the
+// PDF's own words are shown instead (pdf.js), which has no OCR.
+import { pdfFile } from "../../models/note.js";
+import * as att from "../../models/attachments.js";
+import { markdownToCardHTML } from "../../utils/markdown.js";
+import { toast } from "../components/sheet.js";
 import { pdfDoc } from "./pdf.js";
 
-// A page with fewer letters than this is taken for a picture of a page, and read by OCR.
-const MIN_LETTERS = 20;
-// How wide a page is drawn for OCR: big enough for small print.
-const OCR_WIDTH = 2000;
+// What api/marker.js takes (Vercel's own limit is 4.5 MB).
+const MAX_BYTES = 4 * 1024 * 1024;
+const POLL_MS = 2500;
+const GIVE_UP_MS = 5 * 60 * 1000;
+// Bump when what's kept changes shape, so old entries are ignored.
+const CACHE = "pdf-markdown-v1";
 
-// The text of the PDFs read so far, by card: [{ page, paragraphs, ocr }].
-const kept = new Map();
+// Reads in progress, by PDF, so a second press (or the same PDF on another card) waits for the first.
+const running = new Map();
+
+/** What a PDF is known by: its file kept in the note, or else its link. */
+function pdfKey(n) {
+	const file = pdfFile(n);
+	if (file) return `file:${file.id}`;
+	const a = n.article;
+	const url = a && ((a.media && a.media.src) || a.url);
+	return /^https?:\/\//.test(url || "") ? `url:${url}` : null;
+}
+
+const cacheRequest = (key) => new Request(`/__pdf-markdown/${encodeURIComponent(key)}`);
+
+async function cached(key) {
+	try {
+		const hit = await (await caches.open(CACHE)).match(cacheRequest(key));
+		return hit ? await hit.json() : null;
+	} catch (_) {
+		return null; // no Cache Storage here (a private window): read it again
+	}
+}
+
+async function keep(key, value) {
+	try {
+		await (await caches.open(CACHE)).put(cacheRequest(key), new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json" } }));
+	} catch (_) {
+		/* not kept; it's read again next time */
+	}
+}
+
+/** The PDF's bytes: the file kept in the note, or fetched from its link. */
+async function pdfBlob(n) {
+	const file = pdfFile(n);
+	const blob = file && (await att.blobFor(file.id));
+	if (blob) return blob;
+	const key = pdfKey(n);
+	if (!key || !key.startsWith("url:")) return null;
+	const res = await fetch(key.slice(4));
+	return res.ok ? res.blob() : null;
+}
+
+class MarkerError extends Error {}
+
+const WHY = {
+	not_configured: "Reading PDFs as Markdown isn't set up on this server yet.",
+	too_big: "This PDF is too big to send to Marker (over 4 MB).",
+	offline: "You're offline, and this PDF hasn't been read as Markdown before.",
+	slow_down: "Marker is busy. Try again in a minute.",
+	timeout: "Marker took too long with this PDF.",
+};
+
+/**
+ * Marker's Markdown split into pages. With paginate on, each page's Markdown
+ * is headed by a line like "{0}------------------------------------------------".
+ */
+export function splitPages(md) {
+	const parts = md.split(/\n*\{(\d+)\}-{20,}\n*/);
+	if (parts.length === 1) return [{ page: 1, markdown: md.trim() }];
+	const pages = [];
+	if (parts[0].trim()) pages.push({ page: 1, markdown: parts[0].trim() });
+	for (let i = 1; i < parts.length; i += 2) {
+		const page = pages.length ? pages.length + 1 : Number(parts[i]) + 1;
+		pages.push({ page, markdown: (parts[i + 1] || "").trim() });
+	}
+	return pages;
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Sends the PDF to Marker and waits for its Markdown. Throws a MarkerError saying why it couldn't. */
+async function askMarker(n, onStatus) {
+	if (!navigator.onLine) throw new MarkerError("offline");
+	const blob = await pdfBlob(n);
+	if (!blob) throw new MarkerError("offline");
+	if (blob.size > MAX_BYTES) throw new MarkerError("too_big");
+	onStatus("Sending the PDF to Marker…");
+	let res;
+	try {
+		res = await fetch("/api/marker", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: blob });
+	} catch (_) {
+		throw new MarkerError("offline");
+	}
+	const sent = await res.json().catch(() => ({}));
+	if (!res.ok || !sent.check) throw new MarkerError(sent.error || "failed");
+	const started = Date.now();
+	for (;;) {
+		const secs = Math.round((Date.now() - started) / 1000);
+		onStatus(`Marker is reading the PDF${secs >= 5 ? ` · ${secs}s` : "…"}`);
+		await wait(POLL_MS);
+		if (Date.now() - started > GIVE_UP_MS) throw new MarkerError("timeout");
+		let r;
+		try {
+			r = await fetch(`/api/marker?check=${encodeURIComponent(sent.check)}`);
+		} catch (_) {
+			continue; // a dropped connection: ask again
+		}
+		const out = await r.json().catch(() => ({}));
+		if (r.status === 429) {
+			await wait((out.retryAfter || 10) * 1000);
+			continue;
+		}
+		if (!r.ok) throw new MarkerError(out.error || "failed");
+		if (out.done) return out.markdown;
+	}
+}
+
+/** The PDF's own words (pdf.js), page by page, as Markdown paragraphs: no OCR. */
+async function ownWords(n) {
+	const doc = await pdfDoc(n);
+	const pages = [];
+	for (let i = 1; i <= doc.numPages; i++) {
+		const content = await (await doc.getPage(i)).getTextContent();
+		const escape = (t) => t.replace(/([\\`*_[\]#<>|])/g, "\\$1");
+		pages.push({ page: i, markdown: paragraphsOf(content.items).map(escape).join("\n\n") });
+	}
+	return pages;
+}
 
 /** Lines from pdf.js's text items, then paragraphs where the gap between lines is wide or the size changes. */
 function paragraphsOf(items) {
@@ -56,161 +179,113 @@ function paragraphsOf(items) {
 	return out;
 }
 
-/** OCR's text as paragraphs: blank lines part them, single line breaks are only wrapping. */
-function ocrParagraphs(text) {
-	return text
-		.split(/\n\s*\n/)
-		.map((p) => p.replace(/([A-Za-z])-\n/g, "$1").replace(/\s+/g, " ").trim())
-		.filter(Boolean);
-}
-
-// Whether this browser runs WebAssembly SIMD (the faster OCR engine): a tiny module that uses it, checked.
-const SIMD_TEST = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
-
 /**
- * An OCR worker reading English. Its script and engine come with the app (not
- * from a CDN), so they load from the app's own server; only the English
- * language data is fetched from Tesseract's CDN, once, and kept on the device.
+ * The PDF as Markdown: { pages: [{ page, markdown }], from: "marker" | "kept"
+ * | "pdf", why? }. Marker's reading is kept on the device; it runs on even if
+ * the view is closed meanwhile, so the next look is instant.
  */
-async function ocrWorker(onProgress) {
-	const simd = (() => {
-		try {
-			return WebAssembly.validate(SIMD_TEST);
-		} catch (_) {
-			return false;
-		}
-	})();
-	const [{ createWorker }, worker, core] = await Promise.all([
-		import("tesseract.js"),
-		import("tesseract.js/dist/worker.min.js?url"),
-		simd ? import("tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url") : import("tesseract.js-core/tesseract-core-lstm.wasm.js?url"),
-	]);
-	const abs = (u) => new URL(u, location.href).href;
-	return createWorker("eng", 1, {
-		workerPath: abs(worker.default),
-		corePath: abs(core.default),
-		logger: (m) => {
-			if (m.status === "recognizing text") onProgress(m.progress);
-		},
-	});
-}
-
-/** A page drawn on a canvas, wide enough for OCR to read. */
-async function pageCanvas(page) {
-	const base = page.getViewport({ scale: 1 });
-	const vp = page.getViewport({ scale: Math.min(4, OCR_WIDTH / base.width) });
-	const canvas = document.createElement("canvas");
-	canvas.width = Math.floor(vp.width);
-	canvas.height = Math.floor(vp.height);
-	const ctx = canvas.getContext("2d");
-	ctx.fillStyle = "#fff";
-	ctx.fillRect(0, 0, canvas.width, canvas.height);
-	await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
-	return canvas;
-}
-
-/**
- * Reads the card's PDF page by page. `onPage({ page, paragraphs, ocr })` runs
- * as each is ready; `onStatus(text)` says what's happening. Resolves with
- * every page, or throws when the PDF can't be opened.
- */
-export async function readPdfText(n, { onPage, onStatus, isCancelled = () => false }) {
-	const done = kept.get(n.id);
-	if (done) {
-		done.forEach(onPage);
-		return done;
+export async function readPdfMarkdown(n, onStatus) {
+	const key = pdfKey(n);
+	const hit = key && (await cached(key));
+	if (hit && Array.isArray(hit.pages)) return { pages: hit.pages, from: "kept" };
+	let job = key && running.get(key);
+	if (!job) {
+		job = askMarker(n, (s) => job.status(s)).then(async (markdown) => {
+			const pages = splitPages(markdown);
+			if (key) await keep(key, { pages, at: new Date().toISOString() });
+			return pages;
+		});
+		job.listeners = new Set();
+		job.status = (s) => job.listeners.forEach((f) => f(s));
+		job.finally(() => key && running.delete(key)).catch(() => {});
+		if (key) running.set(key, job);
 	}
-	onStatus("Opening the PDF…");
-	const doc = await pdfDoc(n);
-	const out = [];
-	let worker = null;
+	job.listeners.add(onStatus);
 	try {
-		for (let i = 1; i <= doc.numPages; i++) {
-			if (isCancelled()) return out;
-			onStatus(`Reading page ${i} of ${doc.numPages}…`);
-			const page = await doc.getPage(i);
-			const content = await page.getTextContent();
-			let paragraphs = paragraphsOf(content.items);
-			let ocr = false;
-			if (paragraphs.join("").replace(/[^\p{L}\p{N}]/gu, "").length < MIN_LETTERS) {
-				const say = (pct) => onStatus(`Scanning page ${i} of ${doc.numPages} for words${pct ? ` · ${Math.round(pct * 100)}%` : "…"}`);
-				say(0);
-				try {
-					if (!worker) worker = await ocrWorker((pct) => say(pct));
-					const { data } = await worker.recognize(await pageCanvas(page));
-					const read = ocrParagraphs(data.text || "");
-					if (read.length) {
-						paragraphs = read;
-						ocr = true;
-					}
-				} catch (_) {
-					// No OCR (offline the first time, an old browser): the page keeps what it had.
-				}
-			}
-			const p = { page: i, paragraphs, ocr };
-			out.push(p);
-			if (!isCancelled()) onPage(p);
-		}
+		return { pages: await job, from: "marker" };
+	} catch (e) {
+		const why = WHY[e instanceof MarkerError ? e.message : ""] || "Marker couldn't read this PDF.";
+		onStatus("Reading the PDF's own words…");
+		return { pages: await ownWords(n), from: "pdf", why };
 	} finally {
-		if (worker) worker.terminate().catch(() => {});
+		job.listeners.delete(onStatus);
 	}
-	kept.set(n.id, out);
-	// Only the last few PDFs are kept.
-	if (kept.size > 4) kept.delete(kept.keys().next().value);
-	return out;
 }
 
-/** The plain-text view: a status line, then each page's paragraphs under its number. */
+/** Long shimmering lines in the shape of a few pages of text, while Marker reads. */
+function longSkeleton() {
+	const box = document.createElement("div");
+	box.className = "pdf-text__skeleton";
+	box.setAttribute("aria-hidden", "true");
+	const widths = [96, 90, 94, 88, 72, 0, 92, 97, 85, 93, 60, 0, 94, 89, 95, 91, 78, 0, 90, 96, 87, 64];
+	for (let page = 0; page < 3; page++) {
+		const head = document.createElement("span");
+		head.className = "pdf-skeleton__line pdf-skeleton__line--head";
+		head.style.width = `${[46, 38, 52][page]}%`;
+		box.append(head);
+		for (const w of widths) {
+			const line = document.createElement("span");
+			line.className = w ? "pdf-skeleton__line" : "pdf-skeleton__gap";
+			if (w) line.style.width = `${w}%`;
+			box.append(line);
+		}
+	}
+	return box;
+}
+
+/** The text view: what it's read from, a Copy Markdown button, then each page under its number. */
 export function pdfTextEl(n) {
 	const wrap = document.createElement("div");
 	wrap.className = "pdf-text";
 	wrap.setAttribute("aria-busy", "true");
 	const status = document.createElement("p");
 	status.className = "pdf-pages__status";
-	wrap.append(status);
-	// Lines shimmer where the text will be, until the first page is in.
-	const skeleton = document.createElement("div");
-	skeleton.className = "pdf-text__skeleton";
-	skeleton.setAttribute("aria-hidden", "true");
-	for (const w of [96, 90, 94, 72, 0, 92, 88, 95, 60]) {
-		const line = document.createElement("span");
-		line.className = w ? "pdf-skeleton__line" : "pdf-skeleton__gap";
-		if (w) line.style.width = `${w}%`;
-		skeleton.append(line);
-	}
-	wrap.append(skeleton);
-	let found = 0;
-	// The view is put on the page right away; once it's taken off (back to the pages, another card), reading stops.
-	let live = false;
-	requestAnimationFrame(() => (live = true));
-	readPdfText(n, {
-		isCancelled: () => live && !wrap.isConnected,
-		onStatus: (text) => (status.dataset.say = text),
-		onPage: (p) => {
+	const skeleton = longSkeleton();
+	wrap.append(status, skeleton);
+	readPdfMarkdown(n, (text) => (status.dataset.say = text))
+		.then(({ pages, from, why }) => {
 			skeleton.remove();
-			const section = document.createElement("section");
-			section.className = "pdf-text__page";
-			section.setAttribute("aria-label", `Page ${p.page}`);
-			const head = document.createElement("h2");
-			head.className = "pdf-text__num";
-			head.textContent = `Page ${p.page}`;
-			if (p.ocr) {
-				const tag = document.createElement("span");
-				tag.className = "pdf-text__ocr";
-				tag.textContent = "Scanned";
-				tag.title = "These words were read from a picture of the page (OCR), so some may be wrong.";
-				head.append(tag);
+			const count = `${pages.length} page${pages.length === 1 ? "" : "s"}`;
+			status.dataset.say = from === "pdf" ? `${count} · the PDF's own words` : `${count} · Markdown`;
+			if (why) {
+				const note = document.createElement("p");
+				note.className = "pdf-text__why";
+				note.textContent = `${why} Scanned pages may show no words.`;
+				wrap.append(note);
 			}
-			section.append(head);
-			if (p.paragraphs.length) found++;
-			for (const text of p.paragraphs) section.append(Object.assign(document.createElement("p"), { textContent: text }));
-			if (!p.paragraphs.length) section.append(Object.assign(document.createElement("p"), { className: "pdf-text__none", textContent: "No words could be found on this page." }));
-			wrap.append(section);
-		},
-	})
-		.then((all) => {
-			status.dataset.say = `${all.length} page${all.length === 1 ? "" : "s"} · plain text`;
-			if (all.length && !found) status.dataset.say = "No words could be found in this PDF.";
+			const all = pages.map((p) => p.markdown).join("\n\n");
+			if (from !== "pdf" && all.trim()) {
+				const copy = document.createElement("button");
+				copy.type = "button";
+				copy.className = "pdf-text__copy";
+				copy.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-copy" /></svg><span>Copy Markdown</span>`;
+				copy.addEventListener("click", async () => {
+					try {
+						await navigator.clipboard.writeText(all);
+						toast("Copied as Markdown");
+					} catch (_) {
+						toast("Could not copy on this browser");
+					}
+				});
+				wrap.append(copy);
+			}
+			if (!all.trim()) {
+				status.dataset.say = "No words could be found in this PDF.";
+				return;
+			}
+			for (const p of pages) {
+				const section = document.createElement("section");
+				section.className = "pdf-text__page";
+				section.setAttribute("aria-label", `Page ${p.page}`);
+				const head = document.createElement("p");
+				head.className = "pdf-text__num";
+				head.dataset.say = `Page ${p.page}`;
+				const body = document.createElement("div");
+				body.className = "pdf-text__md";
+				body.innerHTML = p.markdown ? markdownToCardHTML(p.markdown) : `<p class="pdf-text__none">No words on this page.</p>`;
+				section.append(head, body);
+				wrap.append(section);
+			}
 		})
 		.catch(() => {
 			skeleton.remove();
