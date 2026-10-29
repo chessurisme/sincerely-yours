@@ -18,8 +18,8 @@ function chip(data, iconHTML, label, aria) {
 	b.type = "button";
 	b.className = "search__chip";
 	Object.assign(b.dataset, data);
-	b.innerHTML = `${iconHTML}<span></span><svg class="icon icon--12" aria-hidden="true"><use href="#i-x" /></svg>`;
-	b.querySelector("span").textContent = label;
+	b.innerHTML = `${iconHTML}<span class="search__chip-label"></span><svg class="icon icon--12" aria-hidden="true"><use href="#i-x" /></svg>`;
+	b.querySelector(".search__chip-label").textContent = label;
 	b.setAttribute("aria-label", aria);
 	return b;
 }

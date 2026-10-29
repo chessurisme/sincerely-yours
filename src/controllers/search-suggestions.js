@@ -65,7 +65,8 @@ function pick(btn) {
 
 export function initSearchSuggestions() {
 	searchInput.addEventListener("focus", update);
-	searchInput.addEventListener("input", update);
+	// After the search has turned a finished word into a chip (controllers/search.js).
+	searchInput.addEventListener("input", () => setTimeout(update));
 	// A chip coming or going changes what's offered.
 	document.getElementById("search-chips").addEventListener("click", () => setTimeout(update));
 	document.getElementById("search-clear").addEventListener("click", () => setTimeout(update));

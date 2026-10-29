@@ -2,11 +2,12 @@
 // license) for each. The icon marks the card type wherever a card shows up:
 // its type tag, wikilink capsules and the [[ picker. Link cards keep their
 // type in the note (CARD_TYPES); a note written in the app is a "note", a
-// "checklist" when it's mostly a to-do list, and only pictures an "image"
-// (one) or a "gallery" (several) (NOTE_TYPES, read from what's in it).
+// "checklist" when it's mostly a to-do list, a "palette" when it's only
+// colors, only pictures an "image" (one) or a "gallery" (several), and one
+// recording an "audio" (NOTE_TYPES, read from what's in it).
 
 export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
-export const NOTE_TYPES = ["note", "checklist", "gallery", "audio"];
+export const NOTE_TYPES = ["note", "checklist", "gallery", "audio", "palette"];
 
 export const TYPE_LABEL = {
 	"ai-chat": "AI chat",
@@ -30,6 +31,7 @@ export const TYPE_LABEL = {
 	checklist: "Checklist",
 	gallery: "Gallery",
 	audio: "Audio",
+	palette: "Palette",
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
@@ -63,6 +65,7 @@ const PATHS = {
 	"webpage": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>", // globe
 	"note": "<path d=\"M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z\"/><path d=\"M15 3v6h6\"/>", // sticky-note
 	"checklist": "<path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/><path d=\"M13 6h8\"/><path d=\"M13 12h8\"/><path d=\"M13 18h8\"/>", // list-checks
+	"palette": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>", // palette
 	"audio": "<path d=\"M2 10v3\"/><path d=\"M6 6v11\"/><path d=\"M10 3v18\"/><path d=\"M14 8v7\"/><path d=\"M18 5v13\"/><path d=\"M22 10v3\"/>", // audio-lines
 	"gallery": "<path d=\"M18 22H4a2 2 0 0 1-2-2V6\"/><path d=\"m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><rect width=\"16\" height=\"16\" x=\"6\" y=\"2\" rx=\"2\"/>", // images
 };

@@ -190,9 +190,10 @@ export function doneLabel(n) {
 
 /**
  * A card's type: a link card's own, or for a note written here "note" (any
- * text, plain or rich), "checklist" (mostly to-dos), or with only pictures in
- * it (in the text or attached) "image" for one and "gallery" for several.
- * Other files and palettes on their own are none of these.
+ * text, plain or rich), "checklist" (mostly to-dos), "palette" (only colors),
+ * or with only pictures in it (in the text or attached) "image" for one and
+ * "gallery" for several; a video, recording or PDF kept on its own is
+ * "video", "audio" or "pdf". Other files on their own are none of these.
  */
 export function cardType(n) {
 	const type = noteType(n);
@@ -205,7 +206,8 @@ export function cardType(n) {
 		if (!pictures.every((p) => !p.kind || p.kind === "image")) return "";
 		return pictures.length > 1 ? "gallery" : "image";
 	}
-	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "";
+	// A note that is only colors is a palette card.
+	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "palette";
 	return textType(n.body);
 }
 
