@@ -44,7 +44,7 @@
 
 	/* type */
 	--f-serif: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif;
-	--f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--f-sans: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--f-book: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif; /* fetched articles */
 	--f-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; /* text files in the file viewer */
 	--text-scale: 1; /* Display > Text Size: 1 (default, smallest) / 1.2 / 1.3 / 1.4 / 1.5 */

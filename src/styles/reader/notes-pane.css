@@ -205,7 +205,7 @@
 		padding: 0 28px 16px;
 	}
 	.reader__notes .pm-slash--dock {
-		margin-inline: 28px;
+		max-width: calc(100% - 56px);
 	}
 	.reader__annotation .pm-editor {
 		--editor-font-size: var(--fs-body);

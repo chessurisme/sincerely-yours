@@ -96,6 +96,58 @@ export function markdownToCardHTML(md) {
 //   - tables get a wrapper, so they can scroll sideways (Display > Wrap tables
 //     and code off) instead of squeezing.
 
+// A table cell's lines: once a line is past CELL_WRAP characters, the next
+// word starts a new one; a word that starts before then may still finish on
+// the line, up to CELL_GRACE more. A word longer than a whole line breaks
+// anywhere, as a long link does. The breaks are <br>s after the space, so the
+// cell's text (what highlights and comments are found in) doesn't change.
+const CELL_WRAP = 50;
+const CELL_GRACE = 10;
+
+function breakCellLines(cell) {
+	const max = CELL_WRAP + CELL_GRACE;
+	const doc = cell.ownerDocument;
+	const walker = doc.createTreeWalker(cell, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+	const texts = [];
+	for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+		if (n.nodeType === 1 && (n.tagName === "BR" || n.tagName === "PRE")) texts.push(n);
+		else if (n.nodeType === 3 && !n.parentElement.closest("pre")) texts.push(n);
+	}
+	let col = 0;
+	for (const node of texts) {
+		if (node.nodeType === 1) {
+			col = 0;
+			continue;
+		}
+		const parts = node.data.split(/(\s+)/);
+		const out = doc.createDocumentFragment();
+		let run = "";
+		for (const w of parts) {
+			if (!w) continue;
+			if (/^\s/.test(w)) {
+				run += w;
+				col += 1;
+				continue;
+			}
+			if (col > 0 && (col >= CELL_WRAP || col + w.length > max)) {
+				out.append(run, doc.createElement("br"));
+				run = "";
+				col = 0;
+			}
+			if (w.length > max) {
+				out.append(run, Object.assign(doc.createElement("span"), { className: "cell-long", textContent: w }));
+				run = "";
+				col = w.length % max;
+			} else {
+				run += w;
+				col += w.length;
+			}
+		}
+		out.append(run);
+		node.replaceWith(out);
+	}
+}
+
 // A typed marker: dotted numbers ("1.1." / "2.3.1"), roman numerals or a single
 // letter, closed by "." or ")". A lone "1." is markdown's own list already.
 const TYPED_MARKER_RE = /^\s*((?:\d+\.)+\d+\.|[ivxlcdm]{1,6}[.)]|[IVXLCDM]{1,6}[.)]|[a-zA-Z][.)])\s+(?=\S)/;
@@ -226,6 +278,7 @@ function tidyBlocks(html) {
 		if (names.includes(".pin-row") && table.querySelector("thead")) table.classList.add("table--pin-row");
 		if (names.includes(".pin-col") && names.includes(".header-col")) table.classList.add("table--pin-col");
 	});
+	root.querySelectorAll("th, td").forEach(breakCellLines);
 	root.querySelectorAll("table").forEach((table) => {
 		const wrap = document.createElement("div");
 		wrap.className = "table-wrap";

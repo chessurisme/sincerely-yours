@@ -208,6 +208,15 @@
 	white-space: nowrap;
 	overflow-wrap: normal;
 }
+/* A cell's lines break at about 50 characters (utils/markdown.js); a word
+   longer than a line breaks anywhere, as a long link does. */
+.table-wrap .cell-long {
+	display: inline-block;
+	max-width: 60ch;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	vertical-align: top;
+}
 .table-wrap:focus-visible,
 .reader__body pre:focus-visible {
 	outline: 2px solid var(--teal);

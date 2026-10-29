@@ -131,8 +131,9 @@
 }
 
 /* The "/" blocks docked above the notes pad and the note being written
-   (views/editor/menus.js): one row of buttons that stays in view while the
-   text scrolls under it, sideways when it's wider than the pane. Typing "/"
+   (views/editor/menus.js): one centered row of buttons that stays in view
+   while the text scrolls under it, and scrolls sideways when it's wider than
+   the pane. Typing "/"
    narrows it to what matches; the one Enter picks is marked. */
 .pm-dock {
 	position: sticky;
@@ -145,10 +146,12 @@
 	display: flex;
 	flex-direction: row;
 	gap: 2px;
-	width: auto;
+	/* As wide as its buttons and centered; when they don't all fit, it scrolls sideways. */
+	width: fit-content;
+	max-width: calc(100% - 36px);
 	max-height: none;
 	overflow-y: hidden;
-	margin: 0 18px 8px;
+	margin: 0 auto 8px;
 	padding: 4px;
 	border: 1px solid var(--line);
 	border-radius: 12px;
@@ -176,7 +179,8 @@
 }
 /* In the note being written, it spans the column. */
 .editor__box .pm-slash--dock {
-	margin: 0 0 var(--sp-xs);
+	max-width: 100%;
+	margin-bottom: var(--sp-xs);
 }
 /* The row's Heading button: H1 and a small arrow; its list drops down under it. */
 .pm-slash--dock .pm-dock__headings {
