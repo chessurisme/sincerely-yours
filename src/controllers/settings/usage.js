@@ -1,13 +1,14 @@
 // Settings > Usage: asks Drive and Firecrawl how much is used, at most once a
-// minute, and shows this device's Gemini summaries.
+// minute, and shows this device's Gemini summaries and Marker PDF reading.
 import { state } from "../../models/state.js";
 import { isNeedsSignIn } from "../../services/drive-sync.js";
 import { isSignedIn } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { accountUsage, deviceUsage } from "../../services/link-cards/firecrawl.js";
 import { summaryUsage } from "../../services/link-cards/summarize.js";
+import { markerUsage } from "../../services/marker-usage.js";
 import { $ } from "../../views/dom.js";
-import { driveUsage, paintDriveUsage, paintFirecrawlUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
+import { driveUsage, paintDriveUsage, paintFirecrawlUsage, paintMarkerUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
 import { parseHash } from "../router.js";
 import { showSignInNeeded } from "../sync.js";
 
@@ -45,6 +46,12 @@ export function renderUsage() {
 	renderDriveUsage();
 	renderFirecrawlUsage();
 	renderSummaryUsage();
+	renderMarkerUsage();
+}
+
+async function renderMarkerUsage() {
+	if (parseHash().path !== "usage") return;
+	paintMarkerUsage(await markerUsage());
 }
 
 async function renderSummaryUsage() {
@@ -73,4 +80,5 @@ export function initSettingsUsage() {
 		renderFirecrawlUsage();
 	});
 	window.addEventListener("sy-summary-usage", renderSummaryUsage);
+	window.addEventListener("sy-marker-usage", renderMarkerUsage);
 }

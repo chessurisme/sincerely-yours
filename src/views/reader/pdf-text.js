@@ -8,6 +8,7 @@
 // PDF's own words are shown instead (pdf.js), which has no OCR.
 import { pdfFile } from "../../models/note.js";
 import * as att from "../../models/attachments.js";
+import { countMarkerPages } from "../../services/marker-usage.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { toast } from "../components/sheet.js";
 import { pdfDoc } from "./pdf.js";
@@ -89,7 +90,7 @@ export function splitPages(md) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Sends the PDF to Marker and waits for its Markdown. Throws a MarkerError saying why it couldn't. */
+/** Sends the PDF to Marker and waits for { markdown, pages }. Throws a MarkerError saying why it couldn't. */
 async function askMarker(n, onStatus) {
 	if (!navigator.onLine) throw new MarkerError("offline");
 	const blob = await pdfBlob(n);
@@ -122,7 +123,7 @@ async function askMarker(n, onStatus) {
 			continue;
 		}
 		if (!r.ok) throw new MarkerError(out.error || "failed");
-		if (out.done) return out.markdown;
+		if (out.done) return out;
 	}
 }
 
@@ -190,8 +191,10 @@ export async function readPdfMarkdown(n, onStatus) {
 	if (hit && Array.isArray(hit.pages)) return { pages: hit.pages, from: "kept" };
 	let job = key && running.get(key);
 	if (!job) {
-		job = askMarker(n, (s) => job.status(s)).then(async (markdown) => {
-			const pages = splitPages(markdown);
+		job = askMarker(n, (s) => job.status(s)).then(async (out) => {
+			const pages = splitPages(out.markdown);
+			// Counted for the Usage page by what Datalab billed: its page count.
+			countMarkerPages(out.pages || pages.length).catch(() => {});
 			if (key) await keep(key, { pages, at: new Date().toISOString() });
 			return pages;
 		});

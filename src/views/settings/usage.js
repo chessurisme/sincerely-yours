@@ -1,6 +1,7 @@
-// Settings > Usage: Drive storage, Firecrawl credits and Gemini summaries.
+// Settings > Usage: Drive storage, Firecrawl credits, Gemini summaries and Marker PDF reading.
 import * as att from "../../models/attachments.js";
 import { DAILY } from "../../services/link-cards/summarize.js";
+import { FREE_DOLLARS, FREE_PAGES, PRICE_PER_PAGE } from "../../services/marker-usage.js";
 import { clockTime, credits } from "../../utils/format.js";
 import { $ } from "../dom.js";
 
@@ -112,4 +113,28 @@ export function paintSummaryUsage(u) {
 		: u.calls >= DAILY
 		? "This device used today's summaries. New cards keep their full descriptions until tomorrow."
 		: "Gemini writes an English summary and tags for each new link card, and a plot for books and films. When it can't, the card keeps its full description.";
+}
+
+// ---- Marker PDF reading -------------------------------------------------------------
+//
+// "Read as text" on a PDF has Datalab's Marker read it (api/marker.js), billed
+// by the page: $4 for 1,000, with $10 free each month (2,500 pages). Datalab
+// doesn't say what's left, so this shows what this device sent this month.
+
+const mkUsage = $("#marker-usage");
+const dollars = (v) => `$${v.toFixed(2)}`;
+
+export function paintMarkerUsage(u) {
+	const pct = Math.min(100, (u.pages / FREE_PAGES) * 100);
+	$("#marker-usage-pages").style.width = `${Math.max(u.pages ? 0.6 : 0, pct)}%`;
+	$("#marker-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct)));
+	$("#marker-usage-bar").setAttribute("aria-valuetext", `${dollars(u.dollars)} of ${dollars(FREE_DOLLARS)} free this month`);
+	$("#marker-usage-total").textContent = `${dollars(Math.max(0, FREE_DOLLARS - u.dollars))} left`;
+	$("#marker-usage-pages-text").textContent = `This month ${u.pages.toLocaleString()} of ${FREE_PAGES.toLocaleString()} pages`;
+	$("#marker-usage-pdfs-text").textContent = `${u.pdfs} PDF${u.pdfs === 1 ? "" : "s"} · ${dollars(u.dollars)}`;
+	const over = u.pages >= FREE_PAGES;
+	mkUsage.classList.toggle("usage--full", over);
+	$("#marker-usage-note").textContent = over
+		? `This device has used this month's free $${FREE_DOLLARS} of Marker reading. More pages are charged at $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 until the month turns.`
+		: `Read as text on a PDF has Marker turn it into Markdown, scanned pages too. Datalab charges $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 pages, with $${FREE_DOLLARS} free each month. A PDF read before opens from this device for free.`;
 }
