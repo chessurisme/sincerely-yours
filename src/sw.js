@@ -38,6 +38,11 @@ async function receiveShare(request) {
     const link = field('url');
     // Many apps put the link in both "text" and "url"; keep it once.
     if (link && !text.includes(link)) text = [text, link].filter(Boolean).join('\n\n');
+    // The Instagram extension says what kind of post it sent (carousel, video, picture).
+    let card = null;
+    try {
+      card = JSON.parse(field('card') || 'null');
+    } catch (_) {}
     // A share the page hasn't picked up yet (two in quick succession) is kept
     // and added to; one left over from a page that never finished is not.
     let prev = await db.getSetting('sharedDraft', null);
@@ -47,6 +52,8 @@ async function receiveShare(request) {
       title: title || (prev && prev.title) || '',
       text: [prev && prev.text, text].filter(Boolean).join('\n\n'),
       files: [...((prev && prev.files) || []), ...metas],
+      // Only a share of its own: added to another one, it's just files.
+      card: prev && (prev.text || (prev.files || []).length) ? null : card,
     });
   } catch (_) {
     /* nothing usable came through; still open the app */

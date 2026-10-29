@@ -61,7 +61,7 @@ function page(share) {
       t.objectStore("files").put({ id: id, name: f.name, type: f.type, size: bytes.length, blob: new File([bytes], f.name, { type: f.type }) });
       return meta;
     });
-    t.objectStore("settings").put({ key: "sharedDraft", value: { at: Date.now(), title: share.title, text: share.text, files: metas } });
+    t.objectStore("settings").put({ key: "sharedDraft", value: { at: Date.now(), title: share.title, text: share.text, files: metas, card: share.card } });
     t.oncomplete = go;
     t.onerror = t.onabort = go;
   };
@@ -81,7 +81,7 @@ export default async function handler(req, res) {
 	try {
 		form = await readForm(req);
 	} catch (_) {}
-	const share = { title: "", text: "", files: [], tooBig: !!(form && form.tooBig) };
+	const share = { title: "", text: "", files: [], card: null, tooBig: !!(form && form.tooBig) };
 	if (form && !form.tooBig) {
 		const field = (k) => (typeof form.get(k) === "string" ? form.get(k).trim() : "");
 		share.title = field("title");
@@ -89,6 +89,10 @@ export default async function handler(req, res) {
 		const link = field("url");
 		// Many apps put the link in both "text" and "url"; keep it once.
 		if (link && !share.text.includes(link)) share.text = [share.text, link].filter(Boolean).join("\n\n");
+		// The Instagram extension says what kind of post it sent (carousel, video, picture).
+		try {
+			share.card = JSON.parse(field("card") || "null");
+		} catch (_) {}
 		for (const f of form.getAll("files")) {
 			if (typeof f !== "object" || !f || !(f.size > 0)) continue;
 			share.files.push({ name: f.name || "Shared file", type: f.type || "", data: Buffer.from(await f.arrayBuffer()).toString("base64") });
