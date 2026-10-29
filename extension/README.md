@@ -16,20 +16,28 @@ and nothing goes to the app's server.
 1. Open `chrome://extensions` and turn on **Developer mode** (top right).
 2. Click **Load unpacked** and pick this `extension` folder.
 3. If your app isn't at `https://sincerely-yours-murex.vercel.app`, open the
-   extension's **Details → Extension options** and put in your address.
+   extension's **Details → Extension options** and put in your address. Also
+   add it to `externally_connectable` in `manifest.json` (that's how the app
+   tells the extension it's done), then reload the extension.
 4. Open Sincerely Yours in the same browser once, so it's ready to take posts.
 
 ## Use
 
-Open a post, reel or carousel on instagram.com (or scroll one to the middle of
-your feed) and click the extension's button, or press **Alt+Shift+S**. A tab
-opens, downloads the post, and hands it to the app, which shows the new card.
+On instagram.com, put the pointer on a post's picture: a **+ Save** button
+shows in its corner. Click it. Or, with a post open (or scrolled to the
+middle of your feed), click the extension's toolbar button or press
+**Alt+Shift+S**.
 
-The button shows a short sign when it can't save:
+A pop-up in the bottom right says how it went: **Saving…**, then **Saved**
+(or **Already saved**, when the post was saved before; its card moves to the
+top). **Open** shows the card in the app. You stay on Instagram: the app
+does the saving in a tab of its own, which closes when it's done. If it
+takes too long, that tab comes to the front so you can see why.
+
+The toolbar button shows a short sign when it can't save:
 
 - **IG?**: the tab isn't instagram.com.
 - **↻**: the tab was open before the extension was added. Reload it.
-- **!**: no post found. Hover the button to see why.
 
 ## Good to know
 

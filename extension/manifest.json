@@ -1,15 +1,65 @@
 {
   "manifest_version": 3,
   "name": "Sincerely Yours: Save from Instagram",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Saves the Instagram post you're looking at into Sincerely Yours: carousels as carousels, reels as videos, posts as pictures.",
-  "action": { "default_title": "Save this post to Sincerely Yours" },
-  "background": { "service_worker": "background.js" },
-  "content_scripts": [{ "matches": ["https://www.instagram.com/*"], "js": ["content.js"] }],
-  "permissions": ["storage"],
-  "host_permissions": ["https://*.cdninstagram.com/*", "https://*.fbcdn.net/*"],
+  "action": {
+    "default_title": "Save this post to Sincerely Yours",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "content.js"
+      ]
+    }
+  ],
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://*.cdninstagram.com/*",
+    "https://*.fbcdn.net/*"
+  ],
   "options_page": "options.html",
   "commands": {
-    "_execute_action": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Save this post" }
-  }
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Save this post"
+    }
+  },
+  "externally_connectable": {
+    "matches": [
+      "https://sincerely-yours-murex.vercel.app/*",
+      "http://localhost:8080/*"
+    ]
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon-48.png"
+      ],
+      "matches": [
+        "https://www.instagram.com/*"
+      ]
+    }
+  ]
 }
