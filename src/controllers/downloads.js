@@ -11,6 +11,7 @@ import { zipFiles } from "../utils/zip.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { printNote } from "../views/print.js";
+import { notePdfMarkdown } from "../views/reader/pdf-text.js";
 import { reader } from "../views/reader/elements.js";
 import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
@@ -96,9 +97,22 @@ async function downloadPdf(n) {
 
 function chooseDownload(n) {
 	const name = noteFileName(n);
-	// A PDF card downloads as its PDF, not as a page of its text.
+	// A PDF card downloads as its PDF, not as a page of its text; once Marker
+	// has read it, as its Markdown too.
 	if (isDocument(n)) {
-		downloadPdf(n);
+		const md = notePdfMarkdown(n);
+		if (!md) {
+			downloadPdf(n);
+			return;
+		}
+		showSheet({
+			title: "Download",
+			text: "Save the PDF itself, or the Markdown read from it.",
+			actions: [
+				{ label: "Markdown (.md)", style: "outline", onClick: () => saveFile(`${name}.md`, withAnnotation(n, n.title ? `# ${n.title}\n\n${md}` : md, "## Notes"), "text/markdown;charset=utf-8") },
+				{ label: "PDF", style: "dark", onClick: () => downloadPdf(n) },
+			],
+		});
 		return;
 	}
 	const files = keptFiles(n);
@@ -154,8 +168,10 @@ export function initDownloads() {
 		const n = session.note;
 		if (btn.dataset.readerAction === "copy") {
 			try {
-				await navigator.clipboard.writeText(noteText(n));
-				toast("Copied");
+				// A PDF Marker has read copies as its Markdown.
+				const md = isDocument(n) && notePdfMarkdown(n);
+				await navigator.clipboard.writeText(md || noteText(n));
+				toast(md ? "Copied as Markdown" : "Copied");
 			} catch (_) {
 				toast("Could not copy on this browser");
 			}

@@ -16,6 +16,7 @@ import { boot, initApp } from "./controllers/app.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
 import { initComposer } from "./controllers/composer/composer.js";
 import { initDownloads } from "./controllers/downloads.js";
+import { initDropUpload } from "./controllers/drop-upload.js";
 import { initFileRestore } from "./controllers/file-restore.js";
 import { initFileViewer } from "./controllers/file-viewer.js";
 import { initImageViewer } from "./controllers/image-viewer.js";
@@ -111,6 +112,7 @@ initSearch();
 initShelf();
 initLock();
 initKept();
+initDropUpload();
 
 boot();
 // A page restored from the back/forward cache skips boot; pick up a share there too.

@@ -38,6 +38,7 @@
 @import "./components/datepicker.css";
 @import "./components/toast.css";
 @import "./components/kept.css";
+@import "./components/drop-veil.css";
 @import "./base/motion.css";
 @import "./reader/reader.css";
 @import "./reader/palette.css";

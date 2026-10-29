@@ -8,7 +8,7 @@ export const editorOpenBtn = $("#editor-open");
 export const editorHint = $("#editor-hint-text");
 export const editorDate = $("#editor-date");
 export const editorTitle = $("#editor-title");
-export const editorBody = createBodyEditor($("#editor-body"), { onDefine: (w) => showDefinition(w) });
+export const editorBody = createBodyEditor($("#editor-body"), { onDefine: (w) => showDefinition(w), dock: true });
 export const editorSave = $("#editor-save");
 export const editorShuffle = $("#editor-shuffle");
 export const editorClose = $("#editor-close");

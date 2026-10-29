@@ -9,7 +9,7 @@ import { showLinkConfirm } from "../../views/dialogs.js";
 import { $, $$ } from "../../views/dom.js";
 import { closeViewer, openViewer, viewer } from "../../views/image-viewer.js";
 import { closeBookmarks } from "../../views/reader/bookmarks.js";
-import { fillReader, setModeButtons } from "../../views/reader/content.js";
+import { fillReader, opensAsText, setModeButtons } from "../../views/reader/content.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerSaved, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
 import { hideHlBar, hlBar, showHlBar } from "../../views/reader/highlight-bar.js";
 import { applyNotesHidden, closeNotesMenu, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
@@ -38,8 +38,8 @@ export function openReader(id) {
 	const wasOpen = reader.classList.contains("reader--open");
 	// Followed a link from one card to another: start the new one at its top.
 	if (wasOpen && session.note && session.note.id !== id) readerDoc.scrollTop = 0;
-	// A card opens as itself: a PDF shows its pages, not its plain text, until asked again.
-	if (!wasOpen || session.plainText !== id) session.plainText = null;
+	// A PDF opens as its pages, or as text once Marker has read it (its Markdown kept in the note).
+	if (!wasOpen || session.plainText !== id) session.plainText = opensAsText(n) ? id : null;
 	session.note = n;
 	hideHlBar();
 	closeToc();
@@ -131,7 +131,7 @@ export function initReader() {
 	readerLead.addEventListener("click", () => openViewer(readerLead));
 	// A product's options open in the viewer like any picture.
 	$("#reader-options").addEventListener("click", (e) => {
-		const img = e.target.closest(".pic-frame__full")?.closest(".pic-frame").querySelector("img") || e.target.closest("img");
+		const img = e.target.closest("img");
 		if (img && img.src) openViewer(img);
 	});
 	readerAtts.addEventListener("click", (e) => {
@@ -141,12 +141,6 @@ export function initReader() {
 	});
 
 	readerBody.addEventListener("click", async (e) => {
-		// A picture's "show the whole picture" button.
-		const full = e.target.closest(".pic-frame__full");
-		if (full) {
-			openViewer(full.closest(".pic-frame").querySelector("img"));
-			return;
-		}
 		const copy = e.target.closest(".swatch__copy");
 		if (copy) {
 			try {

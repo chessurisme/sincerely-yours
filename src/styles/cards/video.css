@@ -82,42 +82,6 @@
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
-/* A very tall (or very wide) picture: as wide (or as tall) as the screen,
-   scrolling, instead of shrunk to a sliver. "Show the whole picture" fits it. */
-.viewer--scroll .viewer__stage {
-	display: block;
-	overflow: auto;
-	touch-action: auto;
-	cursor: auto;
-	overscroll-behavior: contain;
-}
-.viewer--scroll.viewer--tall .viewer__img {
-	display: block;
-	width: min(100vw, 960px);
-	max-width: none;
-	height: auto;
-	max-height: none;
-	margin: 0 auto;
-	padding: calc(64px + var(--safe-t)) 0 calc(80px + var(--safe-b));
-	transform: none !important;
-}
-.viewer--scroll.viewer--wide .viewer__stage {
-	display: flex;
-	align-items: center;
-}
-.viewer--scroll.viewer--wide .viewer__img {
-	display: block;
-	flex: none;
-	width: auto;
-	max-width: none;
-	height: calc(100dvh - 160px - var(--safe-t) - var(--safe-b));
-	max-height: none;
-	padding: 0 16px;
-	transform: none !important;
-}
-.viewer--scroll .viewer__zoom {
-	display: none;
-}
 /* Arrows show while the picture is pointed at, on a computer. */
 @media (hover: hover) and (pointer: fine) {
 	.viewer__nav {

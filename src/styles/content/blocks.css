@@ -220,3 +220,39 @@
 	border-left: 3px solid var(--orange-soft);
 	color: var(--gray);
 }
+
+/* A code block's Copy button (views/code-copy.js), top right, shown while
+   the block is pointed at, or always where there's no pointer to hover. */
+.code-block {
+	position: relative;
+}
+.code-copy {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 0 0 1px var(--line);
+	opacity: 0;
+	transition:
+		opacity 0.15s ease,
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.code-block:hover > .code-copy,
+.code-copy:focus-visible {
+	opacity: 1;
+}
+.code-copy:active {
+	transform: scale(0.94);
+}
+@media (hover: none) {
+	.code-copy {
+		opacity: 1;
+	}
+}

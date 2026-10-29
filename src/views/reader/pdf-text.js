@@ -7,15 +7,17 @@
 // offline. A PDF too big to send at once (over 4 MB) is cut into parts on
 // the device (services/pdf-split.js), read a couple at a time, and put back
 // together in page order; each part is kept as it's done, so a read that
-// stops halfway doesn't pay for those pages again. When Marker can't be
-// asked (not set up, offline), the PDF's own words are shown instead
-// (pdf.js), which has no OCR.
+// stops halfway doesn't pay for those pages again. Once read, the Markdown
+// is kept in the note too (`pdfText`), so it goes to Drive with the note and
+// shows on the other devices without asking Marker again; a card that has it
+// opens as text. When Marker can't be asked (not set up, offline), the PDF's
+// own words are shown instead (pdf.js), which has no OCR.
 import { pdfFile } from "../../models/note.js";
 import * as att from "../../models/attachments.js";
 import { countMarkerPages } from "../../services/marker-usage.js";
 import { splitPdf } from "../../services/pdf-split.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
-import { toast } from "../components/sheet.js";
+import { addCodeCopy } from "../code-copy.js";
 import { pdfDoc } from "./pdf.js";
 
 // What api/marker.js takes (Vercel's own limit is 4.5 MB).
@@ -285,19 +287,42 @@ function paragraphsOf(items) {
 	return out;
 }
 
+// Keeps Marker's reading in the note (set by controllers/reader/plain-text.js).
+let keepInNote = () => {};
+export function onPdfRead(fn) {
+	keepInNote = fn;
+}
+
+/** The Markdown kept in the note, if Marker has read its PDF: [{ page, markdown }], or null. */
+export function notePdfPages(n) {
+	return n && n.pdfText && Array.isArray(n.pdfText.pages) && n.pdfText.pages.length ? n.pdfText.pages : null;
+}
+
+/** The whole PDF as one Markdown text, if Marker has read it (else ""). */
+export function notePdfMarkdown(n) {
+	const pages = notePdfPages(n);
+	return pages ? pages.map((p) => p.markdown).join("\n\n").trim() : "";
+}
+
 /**
  * The PDF as Markdown: { pages: [{ page, markdown }], from: "marker" | "kept"
- * | "pdf", why? }. Marker's reading is kept on the device; it runs on even if
- * the view is closed meanwhile, so the next look is instant.
+ * | "pdf", why? }. Marker's reading is kept in the note and on the device; it
+ * runs on even if the view is closed meanwhile, so the next look is instant.
  */
 export async function readPdfMarkdown(n, onStatus) {
+	const own = notePdfPages(n);
+	if (own) return { pages: own, from: "kept" };
 	const key = pdfKey(n);
 	const hit = key && (await cached(key));
-	if (hit && Array.isArray(hit.pages)) return { pages: hit.pages, from: "kept" };
+	if (hit && Array.isArray(hit.pages)) {
+		keepInNote(n.id, hit.pages);
+		return { pages: hit.pages, from: "kept" };
+	}
 	let job = key && running.get(key);
 	if (!job) {
 		job = askMarker(n, key, (s) => job.status(s)).then(async (pages) => {
 			if (key) await keep(key, { pages, at: new Date().toISOString() });
+			keepInNote(n.id, pages);
 			return pages;
 		});
 		job.listeners = new Set();
@@ -338,8 +363,21 @@ function longSkeleton() {
 	return box;
 }
 
-/** The text view: what it's read from, a Copy Markdown button, then each page under its number. */
-export function pdfTextEl(n) {
+// The text on show: which note, and when its words are in place. Kept while
+// the card is open, so marking a comment doesn't read the PDF again.
+let open = null; // { id, wrap, ready: Promise }
+
+/**
+ * The text view: what it's read from, then each page, its number small at
+ * its side (as on jw.org), hidden until the reader's page-number button asks
+ * for it. `onText` runs once the words are in, to mark highlights and comments.
+ */
+export function pdfTextEl(n, onText) {
+	if (open && open.id === n.id && open.wrap.querySelector(".pdf-text__page")) {
+		clearMarks(open.wrap);
+		open.ready.then(onText);
+		return open.wrap;
+	}
 	const wrap = document.createElement("div");
 	wrap.className = "pdf-text";
 	wrap.setAttribute("aria-busy", "true");
@@ -347,7 +385,7 @@ export function pdfTextEl(n) {
 	status.className = "pdf-pages__status";
 	const skeleton = longSkeleton();
 	wrap.append(status, skeleton);
-	readPdfMarkdown(n, (text) => (status.dataset.say = text))
+	const ready = readPdfMarkdown(n, (text) => (status.dataset.say = text))
 		.then(({ pages, from, why }) => {
 			skeleton.remove();
 			const count = `${pages.length} page${pages.length === 1 ? "" : "s"}`;
@@ -358,23 +396,7 @@ export function pdfTextEl(n) {
 				note.textContent = `${why} Scanned pages may show no words.`;
 				wrap.append(note);
 			}
-			const all = pages.map((p) => p.markdown).join("\n\n");
-			if (from !== "pdf" && all.trim()) {
-				const copy = document.createElement("button");
-				copy.type = "button";
-				copy.className = "pdf-text__copy";
-				copy.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-copy" /></svg><span>Copy Markdown</span>`;
-				copy.addEventListener("click", async () => {
-					try {
-						await navigator.clipboard.writeText(all);
-						toast("Copied as Markdown");
-					} catch (_) {
-						toast("Could not copy on this browser");
-					}
-				});
-				wrap.append(copy);
-			}
-			if (!all.trim()) {
+			if (!pages.some((p) => p.markdown.trim())) {
 				status.dataset.say = "No words could be found in this PDF.";
 				return;
 			}
@@ -382,13 +404,16 @@ export function pdfTextEl(n) {
 				const section = document.createElement("section");
 				section.className = "pdf-text__page";
 				section.setAttribute("aria-label", `Page ${p.page}`);
-				const head = document.createElement("p");
-				head.className = "pdf-text__num";
-				head.dataset.say = `Page ${p.page}`;
+				// Said in an attribute (drawn by the CSS), so it isn't part of the text marks are found in.
+				const num = document.createElement("span");
+				num.className = "pdf-text__num";
+				num.dataset.say = String(p.page);
+				num.setAttribute("aria-hidden", "true");
 				const body = document.createElement("div");
 				body.className = "pdf-text__md";
 				body.innerHTML = p.markdown ? markdownToCardHTML(p.markdown) : `<p class="pdf-text__none">No words on this page.</p>`;
-				section.append(head, body);
+				addCodeCopy(body);
+				section.append(num, body);
 				wrap.append(section);
 			}
 		})
@@ -398,5 +423,14 @@ export function pdfTextEl(n) {
 			status.classList.add("pdf-pages__status--error");
 		})
 		.finally(() => wrap.removeAttribute("aria-busy"));
+	open = { id: n.id, wrap, ready };
+	ready.then(onText);
 	return wrap;
+}
+
+/** Takes the marks off the words (highlights, comments, bookmarks), to be marked again. */
+function clearMarks(wrap) {
+	wrap.querySelectorAll("mark[data-hl], .comment-mark").forEach((m) => m.replaceWith(...m.childNodes));
+	wrap.querySelectorAll(".bookmark-pin").forEach((b) => b.remove());
+	wrap.normalize();
 }
