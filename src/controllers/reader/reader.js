@@ -38,6 +38,8 @@ export function openReader(id) {
 	const wasOpen = reader.classList.contains("reader--open");
 	// Followed a link from one card to another: start the new one at its top.
 	if (wasOpen && session.note && session.note.id !== id) readerDoc.scrollTop = 0;
+	// A card opens as itself: a PDF shows its pages, not its plain text, until asked again.
+	if (!wasOpen || session.plainText !== id) session.plainText = null;
 	session.note = n;
 	hideHlBar();
 	closeToc();

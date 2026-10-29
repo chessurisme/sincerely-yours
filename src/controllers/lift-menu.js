@@ -56,6 +56,7 @@ export function openLift(note, card = null) {
 	fillCard(liftCard, note);
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
+	lift.querySelector(".lift__stage").scrollTop = 0;
 	requestAnimationFrame(() => {
 		if (!imageNote(note) && !isVideo(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
 		// Let the overlay settle before focusing the first action; focusing during the
@@ -127,8 +128,10 @@ export function initLiftMenu() {
 	lift.addEventListener("pointerdown", (e) => {
 		if (e.target.closest("[data-lift-close]")) closeLift();
 	});
+	// The stage scrolls when the card and menu are taller than the screen, so it
+	// takes the touches: a tap on its empty part (not a swipe) closes it too.
 	lift.addEventListener("click", (e) => {
-		if (e.target.hasAttribute("data-lift-close")) closeLift();
+		if (e.target.hasAttribute("data-lift-close") || e.target.classList.contains("lift__stage")) closeLift();
 	});
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && !lift.hidden) closeLift();

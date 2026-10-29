@@ -1,6 +1,6 @@
 // The search's suggestions: under the box while it's in use, the kinds of card
-// there are (Images, Articles, Notes…, each with its icon) and the tags, as
-// chips to search by (controllers/search-suggestions.js).
+// there are (Images, Articles, Notes…, each with its icon) and then the tags,
+// as one row of chips to search by (controllers/search-suggestions.js).
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { $ } from "../dom.js";
 
@@ -35,6 +35,7 @@ export function fillSuggestions(types, tags) {
 	if (types.length) rows.push(row("Kinds of card", types.map((t) => chip("suggest-chip--type", typePlural(t), typeIcon(t, "suggest-chip__icon"), { suggestType: t }))));
 	if (tags.length) rows.push(row("Tags", tags.map((t) => chip("suggest-chip--tag", t, `<span class="suggest-chip__hash" aria-hidden="true">#</span>`, { suggestTag: t }))));
 	suggestPanel.replaceChildren(...rows);
+	suggestPanel.scrollLeft = 0;
 	suggestPanel.hidden = !rows.length;
 }
 

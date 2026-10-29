@@ -8,7 +8,8 @@
 // The key (GEMINI_API_KEY) never leaves the server, and the question is
 // written here, so the app can only ask for a card's summary, never a prompt
 // of its own. Only what a link card already fetched from a public page is
-// sent; never a note's own writing. Stores nothing, logs nothing.
+// sent, or a picture shared into the app without a title (to name it);
+// never a note's own writing. Stores nothing, logs nothing.
 
 const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 const API = "https://generativelanguage.googleapis.com/v1beta/models";

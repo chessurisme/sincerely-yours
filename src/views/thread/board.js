@@ -1,8 +1,10 @@
-// The cork board at the top of home (models/board.js): the pinned cards in a
-// row, each held up by a pushpin and tilted a little, as on a real board.
+// The cork board at the top of home (models/board.js): the pinned cards in
+// columns, each held up by a pushpin and tilted a little, as on a real board.
 // They're the same cards as on the thread, at their own height (never
-// stretched to match each other); a tap opens one, a right-click or long
-// press gives its menu ("Unpin from Board" among it).
+// stretched to match each other). A short card goes under the one before it
+// when there's room there, so the board's bottom isn't left empty beside a
+// tall card. A tap opens one, a right-click or long press gives its menu
+// ("Unpin from Board" among it).
 import { BOARD_SIZE, boardNotes } from "../../models/board.js";
 import { state } from "../../models/state.js";
 import { tileEl } from "../cards/card.js";
@@ -11,6 +13,8 @@ import { CARD_GAP, columnCount } from "./masonry.js";
 
 // A slight tilt for each spot on the board, so the cards look pinned by hand.
 const TILTS = [-1.6, 1.2, -0.8, 1.8, -1.3, 0.9];
+// The space between two cards in one column: room for the lower one's pin.
+const STACK_GAP = 24;
 
 /** The board's small round button: an eye to show it again on the folded strip, a crossed-out eye to hide it. */
 function toggleBtn(hidden) {
@@ -67,6 +71,11 @@ export function boardEl() {
  * A pinned card is a small copy of its card on home: laid out at the width
  * home's columns give it (so its text, pictures and crop are the same), then
  * zoomed down to a sixth of the board (at least 150px).
+ *
+ * Then the cards are packed: the tallest card sets the board's height, and
+ * each card goes under the first column that still has room for it, or
+ * starts a column of its own. The row is a grid of 1px rows, so a card's
+ * place is its column and the row its top is on.
  */
 export function sizeBoard(box) {
 	const row = box.querySelector(".board__cards");
@@ -74,9 +83,25 @@ export function sizeBoard(box) {
 	const mini = Math.max(150, Math.min(260, (row.clientWidth - 16 * (BOARD_SIZE - 1)) / BOARD_SIZE));
 	const cols = columnCount();
 	const home = Math.max(mini, (threadInner.clientWidth - CARD_GAP * (cols - 1)) / cols);
-	row.querySelectorAll(".board__tile").forEach((t) => {
+	const tiles = [...row.querySelectorAll(".board__tile")];
+	tiles.forEach((t) => {
 		t.style.width = `${home}px`;
 		t.style.setProperty("--card-w", `${home}px`);
 		t.style.setProperty("--mini", String(mini / home));
+	});
+	// offsetHeight is before the zoom; on the board a card is that times the zoom.
+	const heights = tiles.map((t) => Math.ceil(t.offsetHeight * (mini / home)));
+	const tallest = Math.max(0, ...heights);
+	const bottoms = [];
+	tiles.forEach((t, i) => {
+		let col = bottoms.findIndex((b) => b + STACK_GAP + heights[i] <= tallest);
+		if (col < 0) {
+			col = bottoms.length;
+			bottoms.push(-STACK_GAP);
+		}
+		const top = bottoms[col] + STACK_GAP;
+		t.style.gridColumn = String(col + 1);
+		t.style.gridRow = `${top + 1} / span ${Math.max(1, heights[i])}`;
+		bottoms[col] = top + heights[i];
 	});
 }

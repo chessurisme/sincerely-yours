@@ -3,7 +3,7 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isVideo, isWebArticle, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isVideo, isWebArticle, pdfFile, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -19,10 +19,11 @@ import { fillArticleParts } from "./article.js";
 import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
-import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerSortBtn, readerTitle, readerTitleInput } from "./elements.js";
+import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
 import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
+import { pdfTextEl } from "./pdf-text.js";
 import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
@@ -100,6 +101,11 @@ export function renderReaderBody(n) {
 	else if (n.article && n.article.type === "carousel" && Array.isArray(n.article.slides) && n.article.slides.length) readerBody.replaceChildren(carouselViewerEl(n));
 	else if (n.article && ["music", "album", "playlist"].includes(n.article.type) && n.article.music) readerBody.replaceChildren(musicViewerEl(n));
 	else if (n.article && n.article.type === "font" && n.article.font) readerBody.replaceChildren(fontViewerEl(n));
+	// A PDF read as plain text: its words page by page, scanned pages by OCR.
+	else if (isDocument(n) && session.plainText === n.id) {
+		readerBody.replaceChildren(pdfTextEl(n));
+		return;
+	}
 	// A PDF reads right here, its pages one under another, like an article. Its
 	// words arrive a moment later; its marks and pins go on once they're in.
 	else if (isDocument(n)) {
@@ -141,6 +147,16 @@ function unwrapImageLinks(root) {
 	});
 }
 
+/** The "Read as plain text" button: on a PDF, pressed while its words are shown instead of its pages. */
+export function syncTextButton(n) {
+	readerTextBtn.hidden = !isDocument(n) || session.preview >= 0;
+	const on = session.plainText === n.id;
+	readerTextBtn.setAttribute("aria-pressed", String(on));
+	const label = on ? "Show the pages" : "Read as plain text";
+	readerTextBtn.setAttribute("aria-label", label);
+	readerTextBtn.title = label;
+}
+
 export function syncSortButton(n) {
 	readerSortBtn.hidden = !isChecklist(n) || session.preview >= 0;
 	readerSortBtn.setAttribute("aria-pressed", String(!!n.sortChecked));
@@ -155,9 +171,12 @@ export function fillReader(n) {
 	delete reader.dataset.preview;
 	readerOld.hidden = true;
 	renderReaderBody(n);
-	// A carousel's slides (a product's options too) are shown already: not again as files below.
+	// A carousel's slides (a product's options too) are shown already: not again
+	// as files below. Nor is a PDF card's own PDF: its pages are the card, and
+	// the Download button under the metadata saves it.
 	const slideIds = n.article && Array.isArray(n.article.slides) ? new Set(n.article.slides.map((s) => s && s.fileId)) : null;
-	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)));
+	const ownPdf = isDocument(n) ? pdfFile(n) : null;
+	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)) && a !== ownPdf);
 	readerAtts.replaceChildren(
 		...files.map((meta) => {
 			const card = att.attachmentEl(meta);
@@ -176,6 +195,7 @@ export function fillReader(n) {
 	// A PDF is read-only too.
 	$("#reader-modes").hidden = isReadOnly(n);
 	syncSortButton(n);
+	syncTextButton(n);
 	if (article && n.article.lang) readerBody.lang = n.article.lang;
 	else readerBody.removeAttribute("lang");
 	const words = wordCount(n);
