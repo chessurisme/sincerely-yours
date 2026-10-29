@@ -4,17 +4,25 @@
 // pages too (OCR), and writes it as Markdown: headings, lists and tables
 // kept. That takes a while, so what it writes is kept on the device (Cache
 // Storage, by the PDF's file or link): the next time, it shows at once, even
-// offline. When Marker can't be asked (not set up, offline, too big), the
-// PDF's own words are shown instead (pdf.js), which has no OCR.
+// offline. A PDF too big to send at once (over 4 MB) is cut into parts on
+// the device (services/pdf-split.js), read a couple at a time, and put back
+// together in page order; each part is kept as it's done, so a read that
+// stops halfway doesn't pay for those pages again. When Marker can't be
+// asked (not set up, offline), the PDF's own words are shown instead
+// (pdf.js), which has no OCR.
 import { pdfFile } from "../../models/note.js";
 import * as att from "../../models/attachments.js";
 import { countMarkerPages } from "../../services/marker-usage.js";
+import { splitPdf } from "../../services/pdf-split.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { toast } from "../components/sheet.js";
 import { pdfDoc } from "./pdf.js";
 
 // What api/marker.js takes (Vercel's own limit is 4.5 MB).
 const MAX_BYTES = 4 * 1024 * 1024;
+// A big PDF's parts: at most this many pages each (shorter parts come back sooner), this many read at once.
+const PART_PAGES = 40;
+const AT_ONCE = 2;
 const POLL_MS = 2500;
 const GIVE_UP_MS = 5 * 60 * 1000;
 // Bump when what's kept changes shape, so old entries are ignored.
@@ -22,6 +30,9 @@ const CACHE = "pdf-markdown-v1";
 
 // Reads in progress, by PDF, so a second press (or the same PDF on another card) waits for the first.
 const running = new Map();
+// A big PDF's parts being read, by PDF and pages: a read started again (after
+// another part failed) waits for these instead of paying for them twice.
+const partsRunning = new Map();
 
 /** What a PDF is known by: its file kept in the note, or else its link. */
 function pdfKey(n) {
@@ -66,7 +77,7 @@ class MarkerError extends Error {}
 
 const WHY = {
 	not_configured: "Reading PDFs as Markdown isn't set up on this server yet.",
-	too_big: "This PDF is too big to send to Marker (over 4 MB).",
+	too_big: "A page of this PDF is too big to send to Marker, even made smaller.",
 	offline: "You're offline, and this PDF hasn't been read as Markdown before.",
 	slow_down: "Marker is busy. Try again in a minute.",
 	timeout: "Marker took too long with this PDF.",
@@ -90,25 +101,33 @@ export function splitPages(md) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Sends the PDF to Marker and waits for { markdown, pages }. Throws a MarkerError saying why it couldn't. */
-async function askMarker(n, onStatus) {
-	if (!navigator.onLine) throw new MarkerError("offline");
-	const blob = await pdfBlob(n);
-	if (!blob) throw new MarkerError("offline");
-	if (blob.size > MAX_BYTES) throw new MarkerError("too_big");
-	onStatus("Sending the PDF to Marker…");
-	let res;
-	try {
-		res = await fetch("/api/marker", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: blob });
-	} catch (_) {
-		throw new MarkerError("offline");
+/**
+ * Sends one PDF (or part of one) to Marker and waits for { markdown, pages }.
+ * `say(text)` tells how it's going. Throws a MarkerError saying why it couldn't.
+ */
+async function sendToMarker(blob, say) {
+	let sent;
+	for (;;) {
+		let res;
+		try {
+			res = await fetch("/api/marker", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: blob });
+		} catch (_) {
+			throw new MarkerError("offline");
+		}
+		sent = await res.json().catch(() => ({}));
+		// Many parts at once can go past the server's few a minute: wait, then send again.
+		if (res.status === 429) {
+			say("Waiting for Marker…");
+			await wait((sent.retryAfter || 30) * 1000);
+			continue;
+		}
+		if (!res.ok || !sent.check) throw new MarkerError(sent.error || "failed");
+		break;
 	}
-	const sent = await res.json().catch(() => ({}));
-	if (!res.ok || !sent.check) throw new MarkerError(sent.error || "failed");
 	const started = Date.now();
 	for (;;) {
 		const secs = Math.round((Date.now() - started) / 1000);
-		onStatus(`Marker is reading the PDF${secs >= 5 ? ` · ${secs}s` : "…"}`);
+		say(secs >= 5 ? `${secs}s` : "");
 		await wait(POLL_MS);
 		if (Date.now() - started > GIVE_UP_MS) throw new MarkerError("timeout");
 		let r;
@@ -125,6 +144,92 @@ async function askMarker(n, onStatus) {
 		if (!r.ok) throw new MarkerError(out.error || "failed");
 		if (out.done) return out;
 	}
+}
+
+/**
+ * Has Marker read the whole PDF: at once when it's small enough, else in
+ * parts. Resolves to its pages [{ page, markdown }], numbered as in the PDF.
+ */
+async function askMarker(n, key, onStatus) {
+	if (!navigator.onLine) throw new MarkerError("offline");
+	const blob = await pdfBlob(n);
+	if (!blob) throw new MarkerError("offline");
+	if (blob.size <= MAX_BYTES) {
+		onStatus("Sending the PDF to Marker…");
+		const out = await sendToMarker(blob, (t) => onStatus(t === "Waiting for Marker…" ? t : `Marker is reading the PDF${t ? ` · ${t}` : "…"}`));
+		const pages = splitPages(out.markdown);
+		// Counted for the Usage page by what Datalab billed: its page count.
+		countMarkerPages(out.pages || pages.length || 1).catch(() => {});
+		return pages;
+	}
+	let parts;
+	try {
+		parts = await splitPdf(blob, { maxBytes: MAX_BYTES, maxPages: PART_PAGES, pdfjsDoc: await pdfDoc(n), onStatus });
+	} catch (_) {
+		throw new MarkerError("too_big");
+	}
+	const total = parts[parts.length - 1].to;
+	const results = new Array(parts.length);
+	const progress = new Array(parts.length).fill("");
+	let done = 0;
+	const report = () => {
+		const reading = progress.map((t, i) => (t ? `pages ${parts[i].from}–${parts[i].to}` : "")).filter(Boolean);
+		onStatus(`${total} pages in ${parts.length} parts · ${done} done${reading.length ? ` · reading ${reading.join(", ")}` : "…"}`);
+	};
+	report();
+	// One part, read by Marker; kept as soon as it's done.
+	const sendPart = async (part, partKey, say) => {
+		const out = await sendToMarker(part.blob, say);
+		// Marker numbers a part's pages from its own first page: back to the PDF's numbers.
+		const pages = splitPages(out.markdown).map((p) => ({ page: part.from + p.page - 1, markdown: p.markdown }));
+		countMarkerPages(out.pages || part.to - part.from + 1, 0).catch(() => {});
+		if (partKey) await keep(partKey, { pages });
+		return pages;
+	};
+	// Each part is read on its own, a few at a time.
+	const readPart = async (i) => {
+		const part = parts[i];
+		const partKey = key && `${key}#${part.from}-${part.to}`;
+		const hit = partKey && (await cached(partKey));
+		if (hit && Array.isArray(hit.pages)) {
+			results[i] = hit.pages;
+		} else {
+			progress[i] = "…";
+			report();
+			const say = (t) => {
+				progress[i] = t || "…";
+				report();
+			};
+			let run = partKey && partsRunning.get(partKey);
+			if (!run) {
+				run = sendPart(part, partKey, say);
+				if (partKey) {
+					partsRunning.set(partKey, run);
+					run.finally(() => partsRunning.delete(partKey)).catch(() => {});
+				}
+			}
+			results[i] = await run;
+		}
+		progress[i] = "";
+		done++;
+		report();
+	};
+	// Once a part fails, no new part is started: the read stops, and what's done is kept.
+	let next = 0;
+	let failed = false;
+	const worker = async () => {
+		while (next < parts.length && !failed) {
+			try {
+				await readPart(next++);
+			} catch (e) {
+				failed = true;
+				throw e;
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(AT_ONCE, parts.length) }, worker));
+	countMarkerPages(0, 1).catch(() => {});
+	return results.flat();
 }
 
 /** The PDF's own words (pdf.js), page by page, as Markdown paragraphs: no OCR. */
@@ -191,10 +296,7 @@ export async function readPdfMarkdown(n, onStatus) {
 	if (hit && Array.isArray(hit.pages)) return { pages: hit.pages, from: "kept" };
 	let job = key && running.get(key);
 	if (!job) {
-		job = askMarker(n, (s) => job.status(s)).then(async (out) => {
-			const pages = splitPages(out.markdown);
-			// Counted for the Usage page by what Datalab billed: its page count.
-			countMarkerPages(out.pages || pages.length).catch(() => {});
+		job = askMarker(n, key, (s) => job.status(s)).then(async (pages) => {
 			if (key) await keep(key, { pages, at: new Date().toISOString() });
 			return pages;
 		});

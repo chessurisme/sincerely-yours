@@ -10,6 +10,7 @@ export const FREE_DOLLARS = 10; // a month
 export const FREE_PAGES = Math.round(FREE_DOLLARS / PRICE_PER_PAGE);
 
 const month = () => new Date().toISOString().slice(0, 7);
+let counting = Promise.resolve();
 
 /** This device's Marker reading this month: { month, pages, pdfs, dollars }. */
 export async function markerUsage() {
@@ -19,9 +20,14 @@ export async function markerUsage() {
 	return { month: month(), pages, pdfs: now ? u.pdfs || 0 : 0, dollars: pages * PRICE_PER_PAGE };
 }
 
-/** Counts one PDF Marker read, of `pages` pages. */
-export async function countMarkerPages(pages) {
-	const u = await markerUsage();
-	await db.setSetting("markerUsage", { month: u.month, pages: u.pages + Math.max(1, pages || 0), pdfs: u.pdfs + 1 });
-	window.dispatchEvent(new Event("sy-marker-usage"));
+/** Counts `pages` pages Marker read, and `pdfs` PDFs (a big PDF's parts count as one, once it's done). */
+export function countMarkerPages(pages, pdfs = 1) {
+	// One count at a time: two parts finishing together would otherwise each add to the same old total.
+	const run = counting.then(async () => {
+		const u = await markerUsage();
+		await db.setSetting("markerUsage", { month: u.month, pages: u.pages + Math.max(0, pages || 0), pdfs: u.pdfs + pdfs });
+		window.dispatchEvent(new Event("sy-marker-usage"));
+	});
+	counting = run.catch(() => {});
+	return run;
 }
