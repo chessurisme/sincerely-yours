@@ -13,6 +13,7 @@ export const session = {
 	editTimer: 0, // a save of the edited card, waiting for typing to pause
 	edited: false, // the card changed here; the thread re-renders on close
 	lastScroll: 0, // where the card was scrolled to, to tell scrolling up from down
+	plainText: null, // the id of the PDF card being read as plain text, if any
 };
 
 export const currentReaderNote = () => (session.note && state.notes.find((x) => x.id === session.note.id)) || session.note;

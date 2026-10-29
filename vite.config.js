@@ -85,6 +85,8 @@ export default defineConfig({
 			},
 			injectManifest: {
 				globPatterns: ["**/*.{js,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
+				// The OCR engine (views/reader/pdf-text.js) is 4 MB: fetched only when a scanned PDF is read as text.
+				globIgnores: ["**/tesseract-core-*", "**/worker.min-*"],
 				additionalManifestEntries: [{ url: "/privacy.html", revision: null }],
 			},
 		}),

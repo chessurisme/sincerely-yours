@@ -387,6 +387,92 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--gray);
 }
+/* While the PDF opens: grey sheets with shimmering lines where the pages
+   will be, and each page shimmers until its picture is drawn, so the reader
+   has a shape at once and nothing jumps. */
+.pdf-skeleton,
+.pdf-text__skeleton {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.pdf-skeleton {
+	aspect-ratio: 1 / 1.414;
+	padding: 12% 10%;
+	border-radius: 4px;
+	background: var(--white);
+	box-shadow: 0 0 0 1px rgba(10, 19, 18, 0.06);
+}
+.pdf-skeleton__line {
+	height: 10px;
+	border-radius: 5px;
+}
+.pdf-skeleton__gap {
+	height: 14px;
+}
+.pdf-skeleton__line,
+.pdf-page__surface--loading {
+	background: linear-gradient(100deg, var(--sand) 30%, color-mix(in srgb, var(--sand) 40%, var(--white)) 50%, var(--sand) 70%) 0 0 / 300% 100%;
+	animation: pdfShimmer 1.4s ease-in-out infinite;
+}
+@keyframes pdfShimmer {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pdf-skeleton__line,
+	.pdf-page__surface--loading {
+		animation: none;
+	}
+}
+
+/* A PDF read as plain text (views/reader/pdf-text.js): its words page by
+   page, set like an article's, each page under a small number. */
+.pdf-text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-lg);
+}
+.pdf-text__page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+}
+.pdf-text__page + .pdf-text__page {
+	padding-top: var(--sp-lg);
+	border-top: 1px solid var(--line);
+}
+.reader__body .pdf-text__num {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font: 600 var(--fs-caption) / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.pdf-text__ocr {
+	padding: 3px 7px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: none;
+}
+.pdf-text__page p {
+	-webkit-user-select: text;
+	user-select: text;
+}
+.pdf-text__none {
+	color: var(--gray);
+	font-style: italic;
+}
+
 /* The page's buttons, top right, while the page is pointed at (as on a picture). */
 .pdf-page:hover > .pic-frame__tools,
 .pdf-page:has(.pin-placing) > .pic-frame__tools {

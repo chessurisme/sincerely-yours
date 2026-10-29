@@ -37,6 +37,7 @@ export const readerCommentCount = $("#reader-comment-count");
 export const readerComments = $("#reader-comments");
 export const readerTocBtn = $("#reader-toc-btn");
 export const readerSortBtn = $("#reader-sort-btn");
+export const readerTextBtn = $("#reader-text-btn");
 export const readerToc = $("#reader-toc");
 export const readerTocList = $("#reader-toc-list");
 export const readerBookmarksBtn = $("#reader-bookmarks-btn");

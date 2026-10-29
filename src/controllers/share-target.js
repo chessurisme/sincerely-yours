@@ -11,10 +11,24 @@ import { toast } from "../views/components/sheet.js";
 import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
 import { showKept } from "./kept.js";
+import { titlePicture } from "../services/link-cards/summarize.js";
 import { resolveArticle } from "./link-cards.js";
 import { markDirty } from "./sync.js";
 
 let sharedSaving = null;
+
+// What apps put in the title when they have nothing to say ("Take a look! 📌"
+// from Pinterest): not a title for the card.
+const STOCK_TITLE = /^(?:take a look|check (?:this|it) out|look at this|look what i found|see this|have a look|shared? (?:from|via|with) .{0,40}|sent from .{0,40}|image|photo|picture|screenshot|untitled|img[_-]?\d*)$/i;
+
+/** The title an app shared, or "" when it's only a stock line (emoji and trailing marks aside). */
+function realTitle(t) {
+	const bare = (t || "")
+		.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
+		.replace(/[\s!.:…-]+$/u, "")
+		.trim();
+	return !bare || STOCK_TITLE.test(bare) ? "" : t.trim();
+}
 
 /** Save what another app shared straight away, as a new note of its own. */
 export function saveSharedNote() {
@@ -54,14 +68,16 @@ async function saveShared(shared) {
 		// A file the browser can't measure is still kept, as a plain file.
 		metas.push(await att.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
 	}
-	let title = (shared.title || "").trim();
+	let title = realTitle(shared.title);
 	let text = (shared.text || "").trim();
+	// Pinterest's whole text can be its stock line: nothing to keep.
+	if (!realTitle(text) && !/https?:\/\//.test(text)) text = "";
 	// Apps often share "Some headline https://link" as one piece of text. The
 	// link alone becomes the note (so a YouTube or Wikipedia link turns into
 	// its card) and the words before it its title.
 	const split = /^([^\n]{1,200}?)[\s:–—-]*\n*\s*(https?:\/\/\S+)$/.exec(text);
 	if (split && !/https?:\/\//.test(split[1])) {
-		if (!title) title = split[1].trim().replace(/^["“]|["”]$/g, "");
+		if (!title) title = realTitle(split[1].replace(/^["“]|["”]$/g, ""));
 		text = split[2];
 	}
 	if (title && title === text) title = "";
@@ -95,8 +111,24 @@ async function saveShared(shared) {
 		renderThread();
 		markDirty({ now: true });
 		resolveArticle(note.id);
+		// A picture shared with no title of its own gets one from what it shows.
+		const picture = metas.length === 1 && metas[0].kind === "image" ? metas[0] : null;
+		if (!title && picture && isEmptyMarkdown(note.body)) nameSharedPicture(note.id, picture.id);
 		// A locked app says only that it's saved; the full screen waits for no one.
 		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
 		else showKept(note.id);
 	}
+}
+
+/** Gives a shared picture's card the title Gemini sees in it, unless it got one meanwhile. */
+async function nameSharedPicture(noteId, fileId) {
+	const blob = await att.blobFor(fileId).catch(() => null);
+	const title = blob ? await titlePicture(blob) : "";
+	const cur = title && state.notes.find((n) => n.id === noteId);
+	if (!cur || cur.title) return;
+	const updated = { ...cur, title, updatedAt: new Date().toISOString() };
+	await db.putNote(updated);
+	state.notes = state.notes.map((n) => (n.id === noteId ? updated : n));
+	renderThread({ keepScroll: true });
+	markDirty();
 }

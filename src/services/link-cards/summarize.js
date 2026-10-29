@@ -150,6 +150,38 @@ async function summarize(a) {
 	return withCodTag(out, a.title);
 }
 
+/**
+ * A title for a picture shared into the app without one (Gemini's app shares
+ * only the picture; Pinterest only "Take a look! 📌"): Gemini looks at it and
+ * names what it shows. Resolves to the title, or "" when it can't be asked.
+ * Counted and rested like a card's summary.
+ */
+export function titlePicture(blob) {
+	const run = chain.then(() => askTitle(blob));
+	chain = run.catch(() => {});
+	return run.catch(() => "");
+}
+
+async function askTitle(blob) {
+	const u = await summaryUsage();
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return "";
+	const picture = await smallPicture(blob);
+	if (!picture) return "";
+	let res;
+	try {
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "image", title: "", text: "", details: "", pictures: [picture] }) });
+	} catch (_) {
+		return "";
+	}
+	const data = await res.json().catch(() => ({}));
+	if (res.status === 429 || res.status === 503) {
+		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
+		return "";
+	}
+	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
+	return res.ok && typeof data.title === "string" ? data.title.trim() : "";
+}
+
 /** A product whose seller's title offers cash on delivery keeps that as a "cod" tag. */
 export function withCodTag(card, sellerTitle) {
 	if (card.type !== "product" || !/\b(?:COD|C\.O\.D\.?|cash on delivery)\b/i.test(sellerTitle || "")) return card;

@@ -13,17 +13,26 @@
 	background: var(--dim);
 	animation: fade var(--t-fade) ease both;
 }
+/* The card and its menu. When they're taller than the screen (a long picture
+   on a short phone), they scroll, so the menu's last items can be reached; a
+   tap on the empty part of the stage closes it (controllers/lift-menu.js). */
 .lift__stage {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	max-width: var(--col);
 	margin: 0 auto;
-	padding: calc(112px + var(--safe-t)) var(--gutter) 0;
+	padding: calc(112px + var(--safe-t)) var(--gutter) calc(24px + var(--safe-b));
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
-	pointer-events: none;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	scrollbar-width: none;
+}
+.lift__stage > * {
+	flex: none;
 }
 .card--lifted {
 	width: 100%;

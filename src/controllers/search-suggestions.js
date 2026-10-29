@@ -1,5 +1,6 @@
 // The search's suggestions (views/thread/search-suggest.js). While the box is
-// in use it offers the kinds of card there are and the tags, most used first.
+// in use it offers the kinds of card there are and the tags, most used first,
+// in one row of chips that scrolls sideways.
 // What's being typed narrows them: "#…" asks for tags only, "type:…" for
 // kinds only, any other word for both. A kind or tag picked becomes a chip in
 // the box (views/thread/search.js). Arrow keys move between
@@ -70,6 +71,16 @@ export function initSearchSuggestions() {
 	// A chip coming or going changes what's offered.
 	document.getElementById("search-chips").addEventListener("click", () => setTimeout(update));
 	document.getElementById("search-clear").addEventListener("click", () => setTimeout(update));
+	// The chips are one row that scrolls sideways; a mouse wheel scrolls it too.
+	suggestPanel.addEventListener(
+		"wheel",
+		(e) => {
+			if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || suggestPanel.scrollWidth <= suggestPanel.clientWidth) return;
+			e.preventDefault();
+			suggestPanel.scrollLeft += e.deltaY;
+		},
+		{ passive: false },
+	);
 	// A press on a chip keeps the box focused, so the panel stays while it's picked.
 	suggestPanel.addEventListener("pointerdown", (e) => e.preventDefault());
 	suggestPanel.addEventListener("click", (e) => {

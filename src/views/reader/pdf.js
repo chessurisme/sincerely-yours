@@ -37,7 +37,23 @@ async function pdfSource(n) {
 }
 
 // The PDF on show: which note, its pages, and when their text is in place.
-let open = null; // { id, wrap, ready: Promise }
+let open = null; // { id, wrap, ready: Promise, doc: Promise }
+
+// Grey sheets with lines shimmering on them stand in for the pages while the PDF opens.
+const SKELETON_PAGES = 2;
+
+function skeletonEl() {
+	const sheet = document.createElement("div");
+	sheet.className = "pdf-skeleton";
+	sheet.setAttribute("aria-hidden", "true");
+	for (const w of [62, 92, 88, 95, 70, 0, 90, 84, 93, 56]) {
+		const line = document.createElement("span");
+		line.className = w ? "pdf-skeleton__line" : "pdf-skeleton__gap";
+		if (w) line.style.width = `${w}%`;
+		sheet.append(line);
+	}
+	return sheet;
+}
 
 /**
  * The pages of the card's PDF. `onText` runs once every page's words are in
@@ -51,18 +67,33 @@ export function pdfPagesEl(n, onText) {
 	}
 	const wrap = document.createElement("div");
 	wrap.className = "pdf-pages";
+	wrap.setAttribute("aria-busy", "true");
 	const status = document.createElement("p");
 	status.className = "pdf-pages__status";
 	// Said in an attribute (shown by the CSS), so it isn't part of the text marks are found in.
 	status.dataset.say = "Opening the PDF…";
 	wrap.append(status);
-	const ready = load(n, wrap, status).catch(() => {
-		status.dataset.say = "This PDF can't be shown here. Download it to read it.";
-		status.classList.add("pdf-pages__status--error");
-	});
-	open = { id: n.id, wrap, ready };
+	for (let i = 0; i < SKELETON_PAGES; i++) wrap.append(skeletonEl());
+	const doc = openDoc(n);
+	const ready = load(doc, wrap, status)
+		.catch(() => {
+			status.dataset.say = "This PDF can't be shown here. Download it to read it.";
+			status.classList.add("pdf-pages__status--error");
+		})
+		.finally(() => {
+			wrap.querySelectorAll(".pdf-skeleton").forEach((s) => s.remove());
+			wrap.removeAttribute("aria-busy");
+		});
+	open = { id: n.id, wrap, ready, doc };
 	ready.then(onText);
 	return wrap;
+}
+
+async function openDoc(n) {
+	const source = await pdfSource(n);
+	if (!source) throw new Error("no pdf");
+	const lib = await loadPdfjs();
+	return lib.getDocument(source).promise;
 }
 
 /** Takes the marks off the pages' words (highlights, comments, bookmarks), to be marked again. */
@@ -72,13 +103,23 @@ function clearMarks(wrap) {
 	wrap.normalize();
 }
 
-async function load(n, wrap, status) {
-	const source = await pdfSource(n);
-	if (!source) throw new Error("no pdf");
+async function load(docReady, wrap, status) {
 	const lib = await loadPdfjs();
-	const doc = await lib.getDocument(source).promise;
+	const doc = await docReady;
 	status.dataset.say = `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}`;
 	const pages = [];
+	// A page is drawn as it comes near: watched from the moment it's made, so
+	// the first pages show while the rest are still being laid out.
+	const seen = new IntersectionObserver(
+		(entries) => {
+			for (const e of entries) {
+				if (!e.isIntersecting) continue;
+				const p = pages.find((x) => x.sheet === e.target);
+				if (p) draw(p);
+			}
+		},
+		{ rootMargin: "800px 0px" },
+	);
 	for (let i = 1; i <= doc.numPages; i++) {
 		const page = await doc.getPage(i);
 		const vp = page.getViewport({ scale: 1 });
@@ -89,9 +130,10 @@ async function load(n, wrap, status) {
 		const scroller = document.createElement("div");
 		scroller.className = "pdf-page__scroll";
 		scroller.tabIndex = 0;
-		// The page itself: its picture, its words over it, and its pins.
+		// The page itself: its picture, its words over it, and its pins. It
+		// shimmers until its picture is drawn.
 		const surface = document.createElement("div");
-		surface.className = "pdf-page__surface";
+		surface.className = "pdf-page__surface pdf-page__surface--loading";
 		surface.dataset.pinTarget = `page:${i}`;
 		surface.style.setProperty("--ratio", `${vp.width} / ${vp.height}`);
 		const canvas = document.createElement("canvas");
@@ -107,24 +149,16 @@ async function load(n, wrap, status) {
 		tools.className = "pic-frame__tools";
 		tools.append(pinButton());
 		sheet.append(tools, scroller, num);
-		wrap.append(sheet);
+		// The real page takes the place of a stand-in, while there are any left.
+		const stand = wrap.querySelector(".pdf-skeleton");
+		if (stand) stand.replaceWith(sheet);
+		else wrap.append(sheet);
 		const p = { page, sheet, surface, canvas, width: vp.width, aspect: vp.width / vp.height, drawn: 0 };
 		fit(p);
 		pages.push(p);
+		seen.observe(sheet);
 		await new lib.TextLayer({ textContentSource: page.streamTextContent(), container: words, viewport: vp }).render().catch(() => {});
 	}
-	// A page is drawn as it comes near.
-	const seen = new IntersectionObserver(
-		(entries) => {
-			for (const e of entries) {
-				if (!e.isIntersecting) continue;
-				const p = pages.find((x) => x.sheet === e.target);
-				if (p) draw(p);
-			}
-		},
-		{ rootMargin: "800px 0px" },
-	);
-	pages.forEach((p) => seen.observe(p.sheet));
 	// The column changes width (the window, the notes pane): pages fit again, and those drawn are drawn again.
 	let lastWidth = wrap.clientWidth;
 	new ResizeObserver(() => {
@@ -158,4 +192,11 @@ async function draw(p) {
 	p.canvas.width = Math.floor(vp.width);
 	p.canvas.height = Math.floor(vp.height);
 	await p.page.render({ canvas: p.canvas, canvasContext: p.canvas.getContext("2d"), viewport: vp }).promise.catch(() => {});
+	p.surface.classList.remove("pdf-page__surface--loading");
+}
+
+
+/** The card's open PDF (pdf.js's document), the one on show if it's this card's. */
+export function pdfDoc(n) {
+	return open && open.id === n.id ? open.doc : openDoc(n);
 }

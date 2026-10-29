@@ -1,8 +1,10 @@
 // The reader's copy, download, print, share and delete buttons, and
-// downloading a card as text, a page or its pictures.
+// downloading a card: as the thing it is (a PDF card its PDF, a video or song
+// kept in the note its file, a picture card its pictures), or as text or a page.
+import * as att from "../models/attachments.js";
 import { noteImageBlobs, noteImageSources } from "../models/note-images.js";
 import { noteFileName, notePlainText, withAnnotation } from "../models/note-text.js";
-import { articleCredit, imageNote, isWebArticle, noteText } from "../models/note.js";
+import { articleCredit, attachmentNote, imageNote, isDocument, isFileCard, isWebArticle, noteText, pdfFile } from "../models/note.js";
 import { session } from "../models/reader-session.js";
 import { saveBlob, saveFile } from "../utils/download.js";
 import { zipFiles } from "../utils/zip.js";
@@ -10,6 +12,7 @@ import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { printNote } from "../views/print.js";
 import { reader } from "../views/reader/elements.js";
+import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { flushAnnotation } from "./reader/annotation.js";
@@ -56,18 +59,69 @@ async function downloadNoteImages(n) {
 	});
 }
 
+/** The files a card keeps that aren't pictures: a PDF, a video, a song, any other file. */
+const keptFiles = (n) => (n.attachments || []).filter((a) => a.kind !== "image");
+
+/** Saves files kept in the note as they are, with a short pause between them so none is dropped. */
+async function downloadKept(files) {
+	for (const [i, meta] of files.entries()) {
+		if (i) await new Promise((r) => setTimeout(r, 250));
+		await downloadAttachment(meta.id);
+	}
+}
+
+/**
+ * A PDF card saves its PDF: the one kept in the note, or else fetched from its
+ * link; when the site won't let it be fetched, the PDF opens where it lives,
+ * to be saved from there.
+ */
+async function downloadPdf(n) {
+	const file = pdfFile(n);
+	if (file && (await att.download(file))) return;
+	const a = n.article;
+	const url = a && ((a.media && a.media.src) || a.url);
+	if (!/^https?:\/\//.test(url || "")) {
+		if (file) await downloadAttachment(file.id);
+		else toast("This PDF isn't on this device");
+		return;
+	}
+	try {
+		const res = await fetch(url);
+		if (!res.ok) throw new Error(String(res.status));
+		saveBlob(`${noteFileName(n)}.pdf`, await res.blob());
+	} catch (_) {
+		window.open(url, "_blank", "noopener");
+	}
+}
+
 function chooseDownload(n) {
 	const name = noteFileName(n);
-	// A card that is only pictures downloads as the pictures themselves.
-	if (imageNote(n)) {
+	// A PDF card downloads as its PDF, not as a page of its text.
+	if (isDocument(n)) {
+		downloadPdf(n);
+		return;
+	}
+	const files = keptFiles(n);
+	const only = attachmentNote(n);
+	// A card that is only pictures (pasted, attached, or a picture or carousel
+	// saved from a link) downloads as the pictures themselves.
+	const pictureCard = isFileCard(n) && files.length === 0 && (n.attachments || []).length > 0;
+	if (imageNote(n) || pictureCard || (only && !files.length)) {
 		downloadNoteImages(n);
 		return;
 	}
+	// A card that is only its files (a video, a recording, a document) downloads them as they are.
+	if (only && files.length === only.length) {
+		downloadKept(files);
+		return;
+	}
 	const pictures = noteImageSources(n).length + (n.attachments || []).filter((a) => a.kind === "image").length;
+	const fileLabel = files.length === 1 ? `File (.${att.extensionOf(files[0].name, files[0].type).toLowerCase()})` : `Files (${files.length})`;
 	showSheet({
 		title: "Download",
 		text: "Choose a format for this card.",
 		actions: [
+			...(files.length ? [{ label: fileLabel, style: "outline", onClick: () => downloadKept(files) }] : []),
 			...(pictures ? [{ label: pictures === 1 ? "Image" : `Images (${pictures})`, style: "outline", onClick: () => downloadNoteImages(n) }] : []),
 			{
 				label: "Markdown (.md)",
