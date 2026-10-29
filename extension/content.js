@@ -91,7 +91,7 @@ const shadow = ui.attachShadow({ mode: "closed" });
 shadow.innerHTML = `<style>
 	:host { --bg: #fbfdfc; --ink: #17211f; --gray: #5f6d69; --line: #d9e3e1; --teal: #0e5e63; --orange: #e4570f; --red: #d22b24; }
 	@media (prefers-color-scheme: dark) { :host { --bg: #1d2423; --ink: #e2ebe9; --gray: #a7b3b0; --line: #2e3836; --teal: #7cc4c8; } }
-	* { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+	* { box-sizing: border-box; font-family: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 	.save { position: fixed; display: none; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 10px; border: 0; border-radius: 50px; background: var(--orange); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; pointer-events: auto; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
 	.save[data-on] { display: inline-flex; }
 	.save:hover { filter: brightness(1.08); }

@@ -1,7 +1,8 @@
-// The reader's calls to action and the lyrics. Under a card's details: "Already
-// read" (watched, listened to, bought) that ticks the card off, and "Buy on
-// Shopee" for a product. A song or a recording
-// keeps its lyrics, written by the user.
+// The reader's calls to action and the lyrics. Under a card's text: "Already
+// read" (watched, listened to, bought) that ticks the card off, "Buy on
+// Shopee" for a product, and "Listen on Spotify" (YouTube, the site) for a
+// song. A song or a recording keeps its lyrics, written by the user, shown
+// before these buttons and the summary.
 import { cardType, doneLabel, doneWords, isDocument, isLocalAudio, isSongLink } from "../../models/note.js";
 import { $ } from "../dom.js";
 
@@ -27,6 +28,11 @@ export function fillExtras(n) {
 	const btns = [];
 	const a = n.article;
 	if (a && a.type === "product" && /^https?:\/\//.test(a.url || "")) btns.push(button("buy", `Buy on ${a.source}`, "shopping-bag", true));
+	// A song, album or playlist: listen where it came from (Spotify, YouTube, the site).
+	if (a && ["music", "album", "playlist"].includes(a.type) && /^https?:\/\//.test(a.url || "")) {
+		const where = (a.music && typeof a.music.service === "string" && a.music.service) || a.source;
+		btns.push(button("listen", `Listen on ${where}`, "music-note", true));
+	}
 	if (canBeDone(n)) {
 		const done = button("done", n.doneAt ? doneLabel(n) : doneWords(n).ask, "check");
 		done.setAttribute("aria-pressed", String(!!n.doneAt));

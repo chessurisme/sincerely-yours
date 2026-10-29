@@ -59,6 +59,7 @@ export function initReaderExtras() {
 		const n = currentReaderNote();
 		if (!btn || !n) return;
 		if (btn.dataset.cta === "buy") showLinkConfirm(n.article.url);
+		if (btn.dataset.cta === "listen") showLinkConfirm(n.article.url);
 		if (btn.dataset.cta === "done") {
 			const updated = await change(({ doneAt, ...rest }) => (doneAt ? rest : { ...rest, doneAt: new Date().toISOString() }));
 			if (updated) toast(updated.doneAt ? "Ticked off" : "Not done yet, then");

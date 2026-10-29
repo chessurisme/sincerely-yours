@@ -24,6 +24,7 @@ import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { hasTaskLines } from "../../utils/tasks.js";
+import { codeCopyButton } from "../code-copy.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
@@ -226,7 +227,8 @@ function buildInputRules() {
 				(m) => ({ order: +m[1] }),
 				(m, node) => node.childCount + node.attrs.order === +m[1],
 			),
-			textblockTypeInputRule(/^```([\w-]*)\s$/, nodes.code_block, (m) => ({ params: m[1] || "" })),
+			// Three backticks start a code block at once.
+			textblockTypeInputRule(/^```$/, nodes.code_block),
 			dividerRule,
 			markRule("**", marks.strong),
 			markRule("*", marks.em),
@@ -428,6 +430,29 @@ class CalloutView {
 	}
 }
 
+// A code block with a Copy button at its corner, shown while pointed at.
+class CodeBlockView {
+	constructor(node) {
+		this.node = node;
+		this.dom = document.createElement("div");
+		this.dom.className = "code-block";
+		const pre = document.createElement("pre");
+		this.contentDOM = document.createElement("code");
+		pre.append(this.contentDOM);
+		this.dom.append(pre, codeCopyButton(() => this.node.textContent));
+	}
+
+	update(node) {
+		if (node.type !== this.node.type) return false;
+		this.node = node;
+		return true;
+	}
+
+	ignoreMutation(m) {
+		return !this.contentDOM.contains(m.target);
+	}
+}
+
 // A picture shows its caption underneath (set with the image bar's Caption
 // button); the caption itself is edited there, not typed in place.
 class ImageView {
@@ -472,9 +497,19 @@ class ImageView {
 
 // ── Editor ────────────────────────────────────────────────────────────────
 
-/** options.onDefine(word): the selection toolbar's Define button, shown for a single word. */
-export function createBodyEditor(root, { onDefine } = {}) {
+/**
+ * options.onDefine(word): the selection toolbar's Define button, shown for a
+ * single word. options.dock: the "/" blocks sit in a row above the editor,
+ * always in view, instead of in a menu that pops up at the cursor.
+ */
+export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) {
 	let view = null;
+	let dock = null;
+	if (docked) {
+		dock = document.createElement("div");
+		dock.className = "pm-dock";
+		root.before(dock);
+	}
 
 	let sortChecked = false;
 
@@ -489,7 +524,7 @@ export function createBodyEditor(root, { onDefine } = {}) {
 			plugins: [
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
 				wikilinkPlugin(),
-				menusPlugin({ toggleTaskItem, pickImages, onDefine }),
+				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock }),
 				buildInputRules(),
 				keymap(buildKeymap()),
 				keymap(baseKeymap),
@@ -509,6 +544,7 @@ export function createBodyEditor(root, { onDefine } = {}) {
 				list_item: (node, v, getPos) => new ListItemView(node, v, getPos, () => sortChecked),
 				image: (node) => new ImageView(node),
 				callout: (node, v, getPos) => new CalloutView(node, v, getPos),
+				code_block: (node) => new CodeBlockView(node),
 			},
 			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {

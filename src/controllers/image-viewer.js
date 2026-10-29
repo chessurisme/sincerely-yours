@@ -5,7 +5,7 @@ import { session } from "../models/reader-session.js";
 import { downloadImage } from "../utils/image-compress.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
-import { applyView, clampView, closeViewer, gesture, pointers, shapeViewer, stageCenter, stepViewer, toggleFitWhole, view, viewer, viewerImg, viewerIndex, viewerLevel, viewerSet, viewerStage, zoomAt } from "../views/image-viewer.js";
+import { applyView, clampView, closeViewer, gesture, pointers, shapeViewer, stageCenter, stepViewer, view, viewer, viewerImg, viewerIndex, viewerLevel, viewerSet, viewerStage, zoomAt } from "../views/image-viewer.js";
 import { colorName } from "../utils/palette.js";
 
 function endPointer(e) {
@@ -136,7 +136,6 @@ export function initImageViewer() {
 		applyView();
 		shapeViewer();
 	});
-	$("#viewer-fit").addEventListener("click", toggleFitWhole);
 	$("#viewer-dropper").addEventListener("click", startPicking);
 	// Picking a color where the browser has no screen-wide dropper: a tap on the picture.
 	viewerImg.addEventListener("click", (e) => {
@@ -158,8 +157,6 @@ export function initImageViewer() {
 	viewerStage.addEventListener(
 		"wheel",
 		(e) => {
-			// A long picture scrolls with the wheel, as a page does.
-			if (viewer.classList.contains("viewer--scroll")) return;
 			e.preventDefault();
 			// Trackpad pinch arrives as ctrl+wheel with small deltas; a mouse wheel as larger steps.
 			const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
@@ -169,8 +166,8 @@ export function initImageViewer() {
 	);
 
 	viewerStage.addEventListener("pointerdown", (e) => {
-		// A long picture scrolls natively; picking a color waits for the tap.
-		if (viewer.classList.contains("viewer--scroll") || viewer.classList.contains("viewer--picking")) return;
+		// Picking a color waits for the tap.
+		if (viewer.classList.contains("viewer--picking")) return;
 		viewerStage.setPointerCapture(e.pointerId);
 		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		if (pointers.size === 2) {

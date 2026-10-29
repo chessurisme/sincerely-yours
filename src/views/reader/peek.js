@@ -1,8 +1,8 @@
-// The details peek: on a PDF or an article, which run long, a small tab at the
+// The details peek: on a PDF, which runs long, a small tab at the
 // foot of the screen says the card's details (summary, tags, metadata) are
 // further down. A click takes you there; × puts it away for this card. It
 // goes by itself once the details are in sight.
-import { isArticle, isDocument } from "../../models/note.js";
+import { isDocument } from "../../models/note.js";
 import { $ } from "../dom.js";
 import { readerDoc } from "./elements.js";
 
@@ -28,9 +28,9 @@ function schedule() {
 	frame = requestAnimationFrame(update);
 }
 
-/** A card opened in the reader: it gets the peek if it's a PDF or an article. */
+/** A card opened in the reader: only a document card (a PDF) gets the peek. */
 export function resetPeek(n) {
-	wanted = isDocument(n) || isArticle(n);
+	wanted = isDocument(n);
 	dismissed = false;
 	peek.hidden = true;
 	// After the content has had a moment to lay out (a PDF's pages arrive later).

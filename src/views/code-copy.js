@@ -1,0 +1,38 @@
+// A code block's Copy button: top right, shown while the block is pointed at
+// (always on a touch screen). Used in the reader and in the editor.
+import { toast } from "./components/sheet.js";
+
+/** The button; `text()` is the code to copy, read when pressed. */
+export function codeCopyButton(text) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "code-copy";
+	b.contentEditable = "false";
+	b.title = "Copy code";
+	b.setAttribute("aria-label", "Copy code");
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-copy" /></svg>`;
+	// Pressing it doesn't move the editor's cursor or the reader's selection.
+	b.addEventListener("mousedown", (e) => e.preventDefault());
+	b.addEventListener("click", async (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		try {
+			await navigator.clipboard.writeText(text());
+			toast("Code copied");
+		} catch (_) {
+			toast("Could not copy on this browser");
+		}
+	});
+	return b;
+}
+
+/** Gives each code block in `root` its Copy button (once). */
+export function addCodeCopy(root) {
+	root.querySelectorAll("pre").forEach((pre) => {
+		if (pre.parentElement && pre.parentElement.classList.contains("code-block")) return;
+		const box = document.createElement("div");
+		box.className = "code-block";
+		pre.replaceWith(box);
+		box.append(pre, codeCopyButton(() => pre.textContent.replace(/\n$/, "")));
+	});
+}

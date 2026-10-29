@@ -13,17 +13,18 @@ import { colorName, inkOn, parsePaletteNote } from "../../utils/palette.js";
 import { addPictureColors, framePictures } from "./pictures.js";
 import { labelCheckbox } from "../cards/card.js";
 import { carouselViewerEl } from "../cards/carousel.js";
+import { addCodeCopy } from "../code-copy.js";
 import { $, $$ } from "../dom.js";
 import { resolveWikilinks } from "../note-links.js";
 import { fillArticleParts } from "./article.js";
 import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
-import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
+import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
 import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
-import { pdfTextEl } from "./pdf-text.js";
+import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
@@ -52,6 +53,7 @@ export function renderReaderContent(title, body, day) {
 		labelCheckbox(cb);
 	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));
+	addCodeCopy(readerBody);
 	if (pictures) readerBody.querySelectorAll("img").forEach(addPictureColors);
 	resolveWikilinks(readerBody);
 	buildToc();
@@ -103,7 +105,17 @@ export function renderReaderBody(n) {
 	else if (n.article && n.article.type === "font" && n.article.font) readerBody.replaceChildren(fontViewerEl(n));
 	// A PDF read as plain text: its words page by page, scanned pages by OCR.
 	else if (isDocument(n) && session.plainText === n.id) {
-		readerBody.replaceChildren(pdfTextEl(n));
+		const text = pdfTextEl(n, () => {
+			const cur = currentReaderNote();
+			if (!cur || cur.id !== n.id || !readerBody.contains(text) || session.mode !== "read") return;
+			applyHighlights(readerBody, cur.highlights);
+			paintComments();
+			paintBookmarks();
+			// The outline: the headings Marker found.
+			buildToc();
+		});
+		readerBody.replaceChildren(text);
+		buildToc();
 		return;
 	}
 	// A PDF reads right here, its pages one under another, like an article. Its
@@ -155,7 +167,22 @@ export function syncTextButton(n) {
 	const label = on ? "Show the pages" : "Read as text";
 	readerTextBtn.setAttribute("aria-label", label);
 	readerTextBtn.title = label;
+	syncPageNumsButton(n);
 }
+
+/** The page-number button: only while a PDF is read as text; pressed while the numbers show at the side. */
+export function syncPageNumsButton(n) {
+	const on = !!n && session.plainText === n.id;
+	readerPageNumsBtn.hidden = !on || session.preview >= 0;
+	readerPageNumsBtn.setAttribute("aria-pressed", String(session.pageNums));
+	const label = session.pageNums ? "Hide page numbers" : "Show page numbers";
+	readerPageNumsBtn.setAttribute("aria-label", label);
+	readerPageNumsBtn.title = label;
+	readerBody.classList.toggle("reader__body--page-nums", on && session.pageNums);
+}
+
+/** Whether a card opens as text: a PDF whose Markdown Marker has read and the note keeps. */
+export const opensAsText = (n) => isDocument(n) && !!notePdfPages(n);
 
 export function syncSortButton(n) {
 	readerSortBtn.hidden = !isChecklist(n) || session.preview >= 0;

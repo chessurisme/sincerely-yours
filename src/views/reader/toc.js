@@ -8,20 +8,26 @@ let tocHeads = [];
 
 export function buildToc() {
 	tocHeads = session.mode === "read" && session.preview < 0 ? $$("h1, h2, h3, h4, h5, h6", readerBody) : [];
+	// A PDF read as text with no headings to go by: its pages, then.
+	if (tocHeads.length < 2 && session.mode === "read" && session.preview < 0) {
+		const pages = $$(".pdf-text__page", readerBody);
+		if (pages.length > 1) tocHeads = pages;
+	}
 	if (tocHeads.length < 2) tocHeads = [];
 	readerTocBtn.hidden = !tocHeads.length;
 	closeToc();
-	const top = Math.min(...tocHeads.map((h) => Number(h.tagName[1])));
+	const level = (h) => (/^H\d$/.test(h.tagName) ? Number(h.tagName[1]) : 1);
+	const top = Math.min(...tocHeads.map(level));
 	readerTocList.replaceChildren(
 		...tocHeads.map((h, i) => {
 			h.id = `section-${i + 1}`;
 			const li = document.createElement("li");
-			li.style.setProperty("--level", String(Number(h.tagName[1]) - top));
+			li.style.setProperty("--level", String(level(h) - top));
 			const btn = document.createElement("button");
 			btn.type = "button";
 			btn.className = "toc__item";
 			btn.dataset.target = h.id;
-			btn.textContent = h.textContent.trim();
+			btn.textContent = h.classList.contains("pdf-text__page") ? h.getAttribute("aria-label") : h.textContent.trim();
 			li.append(btn);
 			return li;
 		}),

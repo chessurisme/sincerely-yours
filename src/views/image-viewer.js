@@ -67,42 +67,12 @@ export function zoomAt(next, cx, cy, animate = false) {
 	applyView(animate);
 }
 
-// A picture this much taller (or wider) than the screen scrolls at full width (or height).
-const EXTREME = 1.8;
-let fitWhole = false; // "Show the whole picture" was pressed for this one
-
 /**
- * A very tall picture (a long screenshot, an infographic) fills the screen's
- * width and scrolls down; a very wide one fills its height and scrolls across.
- * Any other fits whole. The fit button switches a long one between the two.
+ * Every picture opens whole, fitted to the screen, however tall or wide;
+ * pinch or zoom in to see it closer.
  */
 export function shapeViewer() {
-	const w = viewerImg.naturalWidth;
-	const h = viewerImg.naturalHeight;
-	if (!w || !h) return;
-	const sw = viewerStage.clientWidth || innerWidth;
-	const sh = viewerStage.clientHeight || innerHeight;
-	const tall = h / w > (sh / sw) * EXTREME;
-	const wide = w / h > (sw / sh) * EXTREME;
-	const scroll = (tall || wide) && !fitWhole;
-	viewer.classList.toggle("viewer--scroll", scroll);
-	viewer.classList.toggle("viewer--tall", tall);
-	viewer.classList.toggle("viewer--wide", wide);
-	const fit = $("#viewer-fit");
-	fit.hidden = !(tall || wide);
-	const label = scroll ? "Show the whole picture" : tall ? "Fill the width" : "Fill the height";
-	fit.setAttribute("aria-label", label);
-	fit.title = label;
-	fit.setAttribute("aria-pressed", String(!scroll));
 	viewerStage.scrollTo(0, 0);
-}
-
-export function toggleFitWhole() {
-	fitWhole = !fitWhole;
-	view.scale = 1;
-	view.x = view.y = 0;
-	applyView();
-	shapeViewer();
 }
 
 export function stageCenter() {
@@ -123,9 +93,6 @@ function readerImages() {
 /** Show image `i` of the set at 100%; `dir` (-1 / 1) slides it in from that side. */
 function showViewerImage(i, dir = 0) {
 	viewerIndex = i;
-	fitWhole = false;
-	viewer.classList.remove("viewer--scroll", "viewer--tall", "viewer--wide");
-	$("#viewer-fit").hidden = true;
 	const img = viewerSet[i];
 	viewerImg.src = img.src;
 	viewerImg.alt = img.alt || "";

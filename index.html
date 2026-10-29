@@ -19,7 +19,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;600&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Work+Sans:ital,wght@0,100..900;1,100..900&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;600&display=swap"
 			rel="stylesheet"
 		/>
 		<!-- Until the app's styles are in (src/main.js marks <html> "styled"), only
@@ -1242,6 +1242,9 @@
 					<button class="iconbtn reader__tool" id="reader-text-btn" type="button" aria-pressed="false" aria-label="Read as text" title="Read as text" hidden>
 						<svg class="icon icon--16"><use href="#i-scan-text" /></svg>
 					</button>
+					<button class="iconbtn reader__tool" id="reader-page-nums-btn" type="button" aria-pressed="false" aria-label="Show page numbers" title="Show page numbers" hidden>
+						<svg class="icon icon--16"><use href="#i-list-ordered" /></svg>
+					</button>
 					<button class="iconbtn reader__tool" id="reader-sort-btn" type="button" aria-pressed="false" aria-label="Checked items last" title="Checked items last" hidden>
 						<svg class="icon icon--16"><use href="#i-list-checks" /></svg>
 					</button>
@@ -1297,7 +1300,15 @@
 						<div class="reader__video" id="reader-video" hidden></div>
 						<div class="card__body reader__body" id="reader-body"></div>
 						<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
-						<!-- At the foot of the card: Buy on …, Read the PDF, Already read / watched (views/reader/extras.js). -->
+						<!-- A song's lyrics, before its buttons and summary (views/reader/extras.js). -->
+						<section class="reader__panel reader__lyrics" id="reader-lyrics" aria-labelledby="reader-lyrics-label" hidden>
+							<h2 class="reader__meta-label reader__lyrics-head" id="reader-lyrics-label">
+								<svg class="icon icon--12" aria-hidden="true"><use href="#i-music-note" /></svg>Lyrics
+								<button class="reader__lyrics-edit" id="reader-lyrics-edit" type="button">Add lyrics</button>
+							</h2>
+							<p class="reader__lyrics-text" id="reader-lyrics-text"></p>
+						</section>
+						<!-- At the foot of the card: Buy on …, Listen on …, Already read / watched (views/reader/extras.js). -->
 						<div class="reader__cta" id="reader-cta" hidden></div>
 						<textarea class="reader__title-input" id="reader-title-input" rows="1" placeholder="Title" aria-label="Title" hidden></textarea>
 						<div class="editor__body reader__edit-body" id="reader-edit-body" hidden></div>
@@ -1323,13 +1334,6 @@
 							<svg class="icon icon--12" aria-hidden="true"><use href="#i-book-open" /></svg>Plot
 						</h2>
 						<p class="reader__summary-text" id="reader-plot-text"></p>
-					</section>
-					<section class="reader__panel reader__lyrics" id="reader-lyrics" aria-labelledby="reader-lyrics-label" hidden>
-						<h2 class="reader__meta-label reader__lyrics-head" id="reader-lyrics-label">
-							<svg class="icon icon--12" aria-hidden="true"><use href="#i-music-note" /></svg>Lyrics
-							<button class="reader__lyrics-edit" id="reader-lyrics-edit" type="button">Add lyrics</button>
-						</h2>
-						<p class="reader__lyrics-text" id="reader-lyrics-text"></p>
 					</section>
 					<section class="reader__panel reader__tags" aria-labelledby="reader-tags-label">
 						<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
@@ -1433,11 +1437,8 @@
 			<button class="viewer__nav viewer__nav--next" id="viewer-next" type="button" aria-label="Next image" hidden>
 				<svg class="icon"><use href="#i-chevron-right" /></svg>
 			</button>
-			<!-- Top right, before the close button: fit, pick a color, download. -->
+			<!-- Top right, before the close button: pick a color, download. -->
 			<div class="viewer__tools">
-				<button class="viewer__tool" id="viewer-fit" type="button" aria-label="Show the whole picture" title="Show the whole picture" hidden>
-					<svg class="icon"><use href="#i-maximize" /></svg>
-				</button>
 				<button class="viewer__tool" id="viewer-dropper" type="button" aria-label="Pick a color from the picture" title="Pick a color" aria-pressed="false">
 					<svg class="icon"><use href="#i-pipette" /></svg>
 				</button>

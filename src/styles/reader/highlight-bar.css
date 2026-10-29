@@ -129,3 +129,73 @@
 .editor__shuffle:active {
 	rotate: 180deg;
 }
+
+/* The "/" blocks docked above the notes pad and the note being written
+   (views/editor/menus.js): one centered row of buttons that stays in view
+   while the text scrolls under it, and scrolls sideways when it's wider than
+   the pane. Typing "/"
+   narrows it to what matches; the one Enter picks is marked. */
+.pm-dock {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	flex: none;
+	background: inherit;
+}
+.pm-slash--dock {
+	display: flex;
+	flex-direction: row;
+	gap: 2px;
+	/* As wide as its buttons and centered; when they don't all fit, it scrolls sideways. */
+	width: fit-content;
+	max-width: calc(100% - 36px);
+	max-height: none;
+	overflow-y: hidden;
+	margin: 0 auto 8px;
+	padding: 4px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--white);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+.pm-slash--dock::-webkit-scrollbar {
+	display: none;
+}
+.pm-slash--dock .pm-slash__item {
+	flex: none;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+}
+.pm-slash--dock .pm-slash__item svg {
+	width: 16px;
+	height: 16px;
+}
+.pm-slash--dock.is-typing {
+	border-color: var(--teal);
+}
+/* In the note being written, it spans the column. */
+.editor__box .pm-slash--dock {
+	max-width: 100%;
+	margin-bottom: var(--sp-xs);
+}
+/* The row's Heading button: H1 and a small arrow; its list drops down under it. */
+.pm-slash--dock .pm-dock__headings {
+	width: auto;
+	gap: 1px;
+	padding: 0 4px 0 6px;
+}
+.pm-slash--dock .pm-dock__headings .pm-dock__chevron {
+	width: 12px;
+	height: 12px;
+}
+.pm-slash--dock .pm-dock__headings[aria-expanded="true"] {
+	background: var(--menu-active);
+	color: var(--teal);
+}
+.pm-headings {
+	width: 170px;
+}

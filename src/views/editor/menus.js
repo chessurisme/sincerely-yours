@@ -1,7 +1,9 @@
 // Floating UI for the body editor (body-editor.js):
 //   - a selection toolbar: bold, italic, strike, underline, highlight, link
 //   - a link tooltip when the cursor sits in a link: open, copy, edit, remove
-//   - a "/" slash menu on an empty line to change or insert a block
+//   - a "/" slash menu on an empty line to change or insert a block; given a
+//     `dock` (the notes pad, the note being written), it's a row of buttons
+//     there instead, always in view: typing "/" narrows it down
 //   - table controls while the cursor is in a table: add/remove rows/columns
 //   - an image bar when a picture is selected: download it, give it a caption
 //
@@ -259,8 +261,23 @@ class Menus {
 		});
 		this.linkInput.addEventListener("blur", () => setTimeout(() => this.update(), 0));
 
-		this.slash = el("div", "pm-menu pm-slash");
+		this.dock = options.dock || null;
+		this.slash = el("div", this.dock ? "pm-slash pm-slash--dock" : "pm-menu pm-slash");
 		this.slash.setAttribute("role", "listbox");
+		this.slash.setAttribute("aria-label", "Blocks");
+		if (this.dock) {
+			this.dock.replaceChildren(this.slash);
+			// The headings, one button in the row that opens their list.
+			this.headings = el("div", "pm-menu pm-slash pm-headings");
+			this.headings.setAttribute("role", "menu");
+			this.headings.setAttribute("aria-label", "Headings");
+			this.headings.hidden = true;
+			document.body.append(this.headings);
+			this.closeHeadings = (e) => {
+				if (!this.headings.hidden && !e.target.closest(".pm-headings, .pm-dock__headings")) this.toggleHeadings(false);
+			};
+			document.addEventListener("pointerdown", this.closeHeadings, true);
+		}
 
 		this.tableBar = el("div", "pm-menu pm-table-bar");
 		const tableCmd = (command) => () => {
@@ -305,12 +322,16 @@ class Menus {
 		this.tableOptsOpen = false;
 		this.tablePos = null;
 
-		this.all = [this.toolbar, this.linkTip, this.linkForm, this.slash, this.tableBar, this.imageBar, this.captionForm];
+		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.tableBar, this.imageBar, this.captionForm];
 		for (const node of this.all) {
 			node.hidden = true;
 			document.body.append(node);
 		}
-		this.reposition = () => this.update();
+		if (this.dock) this.renderDock(null);
+		this.reposition = () => {
+			if (this.dock) this.toggleHeadings(false);
+			this.update();
+		};
 		window.addEventListener("scroll", this.reposition, true);
 		window.addEventListener("resize", this.reposition);
 		this.update();
@@ -353,6 +374,10 @@ class Menus {
 
 		if (!view.hasFocus()) {
 			this.hideAll();
+			if (this.dock) {
+				this.renderDock(null);
+				this.toggleHeadings(false);
+			}
 			return;
 		}
 
@@ -372,15 +397,19 @@ class Menus {
 
 		const slash = slashMatch(state);
 		if (!slash || slash.from !== this.slashDismissed) this.slashDismissed = null;
-		if (slash && this.slashDismissed == null && this.renderSlash(slash.query)) {
+		if (this.dock) {
+			// The docked row stays; "/" narrows it down while the other menus go on as usual.
+			this.renderDock(slash && this.slashDismissed == null ? slash : null);
+		} else if (slash && this.slashDismissed == null && this.renderSlash(slash.query)) {
 			this.slashRange = slash;
 			this.hideAll(this.slash);
 			const at = view.coordsAtPos(slash.to);
 			place(this.slash, at.left, at.top, at.bottom, { below: true, start: true });
 			return;
+		} else {
+			this.slash.hidden = true;
+			this.slashRange = null;
 		}
-		this.slash.hidden = true;
-		this.slashRange = null;
 
 		const { selection } = state;
 		const inCode = selection.$from.parent.type.spec.code;
@@ -468,20 +497,101 @@ class Menus {
 		return true;
 	}
 
+	/**
+	 * The docked row: every block as a button, or those that match the "/"
+	 * typed (the one Enter picks marked). Drawn again only when that changes,
+	 * so a press isn't lost to a redraw.
+	 */
+	renderDock(slash) {
+		const query = slash ? slash.query : null;
+		const matches = slash ? this.items.filter((item) => !query || `${item.label} ${item.keys || ""}`.toLowerCase().includes(query)) : [];
+		const typing = slash && matches.length > 0;
+		this.slashRange = typing ? slash : null;
+		if (typing && this.slashQuery !== query) this.slashIndex = 0;
+		this.slashQuery = typing ? query : null;
+		this.slashIndex = typing ? Math.min(this.slashIndex, matches.length - 1) : 0;
+		this.slashMatches = typing ? matches : null;
+		// Not typing: the headings fold into one "Heading" button with a list.
+		const isHeading = (item) => /^Heading \d$/.test(item.label);
+		const shown = typing ? matches : this.items.filter((item, i, all) => !isHeading(item) || all.findIndex(isHeading) === i);
+		const key = `${typing ? query : ""}|${typing ? this.slashIndex : -1}|${shown.length}`;
+		if (this.dockKey === key) return;
+		this.dockKey = key;
+		this.slash.classList.toggle("is-typing", !!typing);
+		this.slash.replaceChildren(
+			...shown.map((item, i) => {
+				if (!typing && isHeading(item)) return this.headingsButton();
+				const b = el("button", "pm-slash__item", item.icon);
+				b.type = "button";
+				b.title = item.label;
+				b.setAttribute("aria-label", item.label);
+				b.setAttribute("role", "option");
+				b.setAttribute("aria-selected", String(!!typing && i === this.slashIndex));
+				b.addEventListener("mousedown", (e) => e.preventDefault());
+				b.addEventListener("click", () => this.runSlash(item));
+				return b;
+			}),
+		);
+		this.slash.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}
+
+	/** The row's "Heading" button: a list of Heading 1 to 6 drops down under it. */
+	headingsButton() {
+		const b = el("button", "pm-slash__item pm-dock__headings", `${h1Icon}<svg class="pm-dock__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+		b.type = "button";
+		b.title = "Heading";
+		b.setAttribute("aria-label", "Heading");
+		b.setAttribute("aria-haspopup", "menu");
+		b.setAttribute("aria-expanded", "false");
+		b.addEventListener("mousedown", (e) => e.preventDefault());
+		b.addEventListener("click", () => this.toggleHeadings(this.headings.hidden, b));
+		this.headingsBtn = b;
+		return b;
+	}
+
+	toggleHeadings(open, btn = this.headingsBtn) {
+		if (!this.headings) return;
+		if (btn) btn.setAttribute("aria-expanded", String(open));
+		if (!open) {
+			this.headings.hidden = true;
+			return;
+		}
+		this.headings.replaceChildren(
+			...this.items
+				.filter((item) => /^Heading \d$/.test(item.label))
+				.map((item) => {
+					const row = el("button", "pm-slash__item", `${item.icon}<span>${item.label}</span>`);
+					row.type = "button";
+					row.setAttribute("role", "menuitem");
+					row.addEventListener("mousedown", (e) => e.preventDefault());
+					row.addEventListener("click", () => {
+						this.toggleHeadings(false);
+						this.runSlash(item);
+					});
+					return row;
+				}),
+		);
+		const r = btn.getBoundingClientRect();
+		place(this.headings, r.left, r.top, r.bottom, { below: true, start: true });
+	}
+
 	runSlash(item) {
 		const range = this.slashRange;
-		if (!range) return;
-		this.view.dispatch(this.view.state.tr.delete(range.from, range.to));
+		// Docked, a button works on the line the cursor is on, "/" typed or not.
+		if (!range && !this.dock) return;
+		if (range) this.view.dispatch(this.view.state.tr.delete(range.from, range.to));
 		item.run(this.view);
 		this.view.focus();
 	}
 
 	handleKey(event) {
+		if (this.dock && !this.slashRange) return false;
 		if (this.slash.hidden || !this.slashMatches) return false;
 		const count = this.slashMatches.length;
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 			this.slashIndex = (this.slashIndex + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
-			this.renderSlash(this.slashQuery);
+			if (this.dock) this.renderDock(this.slashRange);
+			else this.renderSlash(this.slashQuery);
 			return true;
 		}
 		if (event.key === "Enter" || event.key === "Tab") {
@@ -577,6 +687,11 @@ class Menus {
 		window.removeEventListener("scroll", this.reposition, true);
 		window.removeEventListener("resize", this.reposition);
 		for (const node of this.all) node.remove();
+		if (this.dock) {
+			this.slash.remove();
+			this.headings.remove();
+			document.removeEventListener("pointerdown", this.closeHeadings, true);
+		}
 	}
 }
 

@@ -78,7 +78,7 @@ export function framePictures(root) {
 		img.replaceWith(frame);
 		const tools = document.createElement("span");
 		tools.className = "pic-frame__tools";
-		tools.append(pinButton(), toolButton("pic-frame__full", "Show the whole picture", "maximize"));
+		tools.append(pinButton());
 		const scroll = document.createElement("span");
 		scroll.className = "pic-frame__scroll";
 		const surface = document.createElement("span");

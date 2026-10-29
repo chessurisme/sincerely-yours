@@ -58,7 +58,27 @@ async function saveSharedOnce() {
 	gcFiles().catch(() => {});
 }
 
-async function saveShared(shared) {
+/**
+ * Files dropped on the app (controllers/drop-upload.js): each saved straight
+ * away as a card of its own, as a share would be. Resolves to how many were saved.
+ */
+export async function saveDroppedFiles(files) {
+	let saved = 0;
+	for (const file of files) {
+		const id = uid();
+		try {
+			await db.putFile({ id, name: file.name, type: file.type, size: file.size, blob: file });
+			await saveShared({ files: [{ id, name: file.name, type: file.type }] }, { announce: files.length === 1 });
+			saved++;
+		} catch (_) {
+			/* the others still go in */
+		}
+	}
+	gcFiles().catch(() => {});
+	return saved;
+}
+
+async function saveShared(shared, { announce = true } = {}) {
 	const metas = [];
 	for (const f of shared.files || []) {
 		const blob = await att.blobFor(f.id).catch(() => null);
@@ -96,7 +116,7 @@ async function saveShared(shared) {
 			state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
 			renderThread();
 			markDirty({ now: true });
-			if (!lockWall.hidden) toast("Already saved, so it moved to the top");
+			if (!lockWall.hidden || !announce) toast("Already saved, so it moved to the top");
 			else showKept(bumped.id);
 			return;
 		}
@@ -120,7 +140,7 @@ async function saveShared(shared) {
 		if (!title && picture && isEmptyMarkdown(note.body)) nameSharedPicture(note.id, picture.id);
 		// A locked app says only that it's saved; the full screen waits for no one.
 		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
-		else showKept(note.id);
+		else if (announce) showKept(note.id);
 	}
 }
 

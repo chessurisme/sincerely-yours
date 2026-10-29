@@ -168,6 +168,17 @@ export function wins(a, b) {
 	return !!a.article && !b.article;
 }
 
+/** A PDF's Markdown, page by page: { pages: [{ page, markdown }], at }, or null. */
+function normalizePdfText(t) {
+	if (!t || typeof t !== "object" || !Array.isArray(t.pages)) return null;
+	const pages = t.pages
+		.filter((p) => p && Number.isInteger(p.page) && p.page > 0 && typeof p.markdown === "string")
+		.slice(0, 5000)
+		.map((p) => ({ page: p.page, markdown: p.markdown.slice(0, 200000) }));
+	if (!pages.length) return null;
+	return { pages, at: typeof t.at === "string" && !isNaN(Date.parse(t.at)) ? t.at : "" };
+}
+
 export function normalizeNotes(arr) {
 	return arr.filter(validNote).map((n) => ({
 		id: n.id,
@@ -193,6 +204,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
 		// A song's or recording's lyrics, written by the user.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
+		// A PDF card's pages as Markdown, read by Marker (views/reader/pdf-text.js).
+		...(normalizePdfText(n.pdfText) ? { pdfText: normalizePdfText(n.pdfText) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)
