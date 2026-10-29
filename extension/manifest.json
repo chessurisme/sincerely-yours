@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Sincerely Yours: Save from Instagram",
+  "version": "1.0.0",
+  "description": "Saves the Instagram post you're looking at into Sincerely Yours: carousels as carousels, reels as videos, posts as pictures.",
+  "action": { "default_title": "Save this post to Sincerely Yours" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://www.instagram.com/*"], "js": ["content.js"] }],
+  "permissions": ["storage"],
+  "host_permissions": ["https://*.cdninstagram.com/*", "https://*.fbcdn.net/*"],
+  "options_page": "options.html",
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Save this post" }
+  }
+}

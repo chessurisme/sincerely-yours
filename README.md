@@ -49,6 +49,7 @@ npm run preview    # serve dist/ on port 8080 to test the built app
 index.html            all screens, overlays and sheets (one page)
 vite.config.js        dev server on 8080, PWA plugin (manifest + service worker)
 api/                  Vercel functions: Google sign-in, link cards, shares
+extension/            Chrome extension that saves Instagram posts into the app (its own README)
 public/assets/        logo.svg, star.svg, app icons (served as-is at /assets/...)
 src/
   main.js             entry point: runs every init in order, then boots

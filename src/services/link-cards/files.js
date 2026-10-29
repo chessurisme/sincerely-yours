@@ -3,7 +3,8 @@
 // TikTok, or a video file, played in place) and carousels (Pinterest pins
 // with several pictures, each saved). Saved files become the note's
 // attachments, so they work offline and back up with it. Instagram doesn't
-// let apps read posts, so its links stay links.
+// let apps read posts, so its links stay links (extension/ saves them from
+// the browser instead, through the share target).
 import { uid } from "../../models/db.js";
 import { sniffType } from "../../models/attachments.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
@@ -316,7 +317,7 @@ function arrayAfter(html, key) {
  */
 export async function fetchCarousel(link) {
 	if (link.provider === "Instagram") {
-		throw Object.assign(new ArticleError("Instagram doesn't let apps read posts", true), { hint: "Instagram doesn't let apps read posts. Share the pictures into a note to keep them." });
+		throw Object.assign(new ArticleError("Instagram doesn't let apps read posts", true), { hint: "Instagram doesn't let apps read posts. Save it with the Instagram extension, or share the pictures into a note." });
 	}
 	let data = await fetchPage(link.url);
 	// Pinterest sometimes sends a page without the slides (a shared link's

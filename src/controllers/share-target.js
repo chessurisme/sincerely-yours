@@ -2,6 +2,7 @@
 // in): saved straight away as a note of its own.
 import * as att from "../models/attachments.js";
 import { db, uid } from "../models/db.js";
+import { normalizeArticle } from "../models/note-schema.js";
 import { bumpNote, findDuplicate } from "../models/duplicates.js";
 import { gcFiles } from "../models/file-cleanup.js";
 import { state } from "../models/state.js";
@@ -68,6 +69,8 @@ async function saveShared(shared) {
 		// A file the browser can't measure is still kept, as a plain file.
 		metas.push(await att.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
 	}
+	// A post sent by the Instagram extension: its own kind of card.
+	if (instagramPost(shared.card) && metas.length) return saveInstagram(shared, metas);
 	let title = realTitle(shared.title);
 	let text = (shared.text || "").trim();
 	// Pinterest's whole text can be its stock line: nothing to keep.
@@ -118,6 +121,66 @@ async function saveShared(shared) {
 		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
 		else showKept(note.id);
 	}
+}
+
+/** The Instagram extension's word on what it sent, when it's well formed: { type, url, author, caption }. */
+function instagramPost(c) {
+	if (!c || c.from !== "instagram" || !["carousel", "video", "image"].includes(c.type)) return null;
+	if (!/^https:\/\/www\.instagram\.com\/(?:p|reel)\/[\w-]+\/$/.test(c.url || "")) return null;
+	return c;
+}
+
+/**
+ * An Instagram post the extension sent (extension/): a carousel stays a
+ * carousel, a reel is the video kept in the note, a post is a picture card.
+ * The same post sent again moves its card to the top.
+ */
+async function saveInstagram(shared, metas) {
+	const post = instagramPost(shared.card);
+	const caption = typeof post.caption === "string" ? post.caption.trim().slice(0, 4000) : "";
+	const author = typeof post.author === "string" ? post.author.replace(/[^\w.]/g, "").slice(0, 30) : "";
+	const title = realTitle(shared.title) || (author ? `@${author} on Instagram` : "Instagram post");
+	const now = new Date();
+	const twin = state.notes.find((n) => (n.article && n.article.url === post.url) || (n.annotation || "").includes(post.url));
+	if (twin) {
+		const bumped = bumpNote(twin, now);
+		await db.putNote(bumped);
+		state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+		renderThread();
+		markDirty({ now: true });
+		if (!lockWall.hidden) toast("Already saved, so it moved to the top");
+		else showKept(bumped.id);
+		return;
+	}
+	const pictures = metas.filter((m) => m.kind === "image");
+	const video = metas.find((m) => m.kind === "video");
+	const note = { id: uid(), title, body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+	const card = { source: "Instagram", provider: "Instagram", license: "", title, description: caption, url: post.url, link: post.url, image: "", fetchedAt: now.toISOString() };
+	if (post.type === "video" && video) {
+		// The video alone, so it's a video card; the caption and link go in the note on it.
+		note.attachments = [video];
+		note.annotation = [caption, `[See it on Instagram](${post.url})`].filter(Boolean).join("\n\n");
+	} else if (post.type === "carousel" && pictures.length > 1) {
+		note.article = normalizeArticle({ ...card, kind: "carousel", type: "carousel", via: "page", slides: pictures.map((m) => ({ fileId: m.id, src: "", caption: "" })) }, note.createdAt);
+		note.attachments = pictures;
+		note.body = caption;
+	} else if (pictures.length) {
+		const p = pictures[0];
+		note.article = normalizeArticle({ ...card, kind: "image", type: "image", via: "file", media: { fileId: p.id, src: "", mime: p.type, bytes: p.size, width: p.w || 0, height: p.h || 0, exif: {}, credit: author ? `@${author}` : "" } }, note.createdAt);
+		note.attachments = [p];
+		note.body = caption;
+	} else {
+		// Nothing that could be shown (a file the browser can't open): kept as files.
+		note.attachments = metas;
+		note.annotation = `[See it on Instagram](${post.url})`;
+	}
+	if (!note.article) delete note.article;
+	await db.putNote(note);
+	state.notes.unshift(note);
+	renderThread();
+	markDirty({ now: true });
+	if (!lockWall.hidden) toast("Saved from Instagram");
+	else showKept(note.id);
 }
 
 /** Gives a shared picture's card the title Gemini sees in it, unless it got one meanwhile. */
