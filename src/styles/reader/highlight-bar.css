@@ -178,3 +178,20 @@
 .editor__box .pm-slash--dock {
 	margin: 0 0 var(--sp-xs);
 }
+/* The row's Heading button: H1 and a small arrow; its list drops down under it. */
+.pm-slash--dock .pm-dock__headings {
+	width: auto;
+	gap: 1px;
+	padding: 0 4px 0 6px;
+}
+.pm-slash--dock .pm-dock__headings .pm-dock__chevron {
+	width: 12px;
+	height: 12px;
+}
+.pm-slash--dock .pm-dock__headings[aria-expanded="true"] {
+	background: var(--menu-active);
+	color: var(--teal);
+}
+.pm-headings {
+	width: 170px;
+}

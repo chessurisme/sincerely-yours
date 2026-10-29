@@ -265,7 +265,19 @@ class Menus {
 		this.slash = el("div", this.dock ? "pm-slash pm-slash--dock" : "pm-menu pm-slash");
 		this.slash.setAttribute("role", "listbox");
 		this.slash.setAttribute("aria-label", "Blocks");
-		if (this.dock) this.dock.replaceChildren(this.slash);
+		if (this.dock) {
+			this.dock.replaceChildren(this.slash);
+			// The headings, one button in the row that opens their list.
+			this.headings = el("div", "pm-menu pm-slash pm-headings");
+			this.headings.setAttribute("role", "menu");
+			this.headings.setAttribute("aria-label", "Headings");
+			this.headings.hidden = true;
+			document.body.append(this.headings);
+			this.closeHeadings = (e) => {
+				if (!this.headings.hidden && !e.target.closest(".pm-headings, .pm-dock__headings")) this.toggleHeadings(false);
+			};
+			document.addEventListener("pointerdown", this.closeHeadings, true);
+		}
 
 		this.tableBar = el("div", "pm-menu pm-table-bar");
 		const tableCmd = (command) => () => {
@@ -316,7 +328,10 @@ class Menus {
 			document.body.append(node);
 		}
 		if (this.dock) this.renderDock(null);
-		this.reposition = () => this.update();
+		this.reposition = () => {
+			if (this.dock) this.toggleHeadings(false);
+			this.update();
+		};
 		window.addEventListener("scroll", this.reposition, true);
 		window.addEventListener("resize", this.reposition);
 		this.update();
@@ -359,7 +374,10 @@ class Menus {
 
 		if (!view.hasFocus()) {
 			this.hideAll();
-			if (this.dock) this.renderDock(null);
+			if (this.dock) {
+				this.renderDock(null);
+				this.toggleHeadings(false);
+			}
 			return;
 		}
 
@@ -493,13 +511,16 @@ class Menus {
 		this.slashQuery = typing ? query : null;
 		this.slashIndex = typing ? Math.min(this.slashIndex, matches.length - 1) : 0;
 		this.slashMatches = typing ? matches : null;
-		const shown = typing ? matches : this.items;
+		// Not typing: the headings fold into one "Heading" button with a list.
+		const isHeading = (item) => /^Heading \d$/.test(item.label);
+		const shown = typing ? matches : this.items.filter((item, i, all) => !isHeading(item) || all.findIndex(isHeading) === i);
 		const key = `${typing ? query : ""}|${typing ? this.slashIndex : -1}|${shown.length}`;
 		if (this.dockKey === key) return;
 		this.dockKey = key;
 		this.slash.classList.toggle("is-typing", !!typing);
 		this.slash.replaceChildren(
 			...shown.map((item, i) => {
+				if (!typing && isHeading(item)) return this.headingsButton();
 				const b = el("button", "pm-slash__item", item.icon);
 				b.type = "button";
 				b.title = item.label;
@@ -512,6 +533,46 @@ class Menus {
 			}),
 		);
 		this.slash.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}
+
+	/** The row's "Heading" button: a list of Heading 1 to 6 drops down under it. */
+	headingsButton() {
+		const b = el("button", "pm-slash__item pm-dock__headings", `${h1Icon}<svg class="pm-dock__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+		b.type = "button";
+		b.title = "Heading";
+		b.setAttribute("aria-label", "Heading");
+		b.setAttribute("aria-haspopup", "menu");
+		b.setAttribute("aria-expanded", "false");
+		b.addEventListener("mousedown", (e) => e.preventDefault());
+		b.addEventListener("click", () => this.toggleHeadings(this.headings.hidden, b));
+		this.headingsBtn = b;
+		return b;
+	}
+
+	toggleHeadings(open, btn = this.headingsBtn) {
+		if (!this.headings) return;
+		if (btn) btn.setAttribute("aria-expanded", String(open));
+		if (!open) {
+			this.headings.hidden = true;
+			return;
+		}
+		this.headings.replaceChildren(
+			...this.items
+				.filter((item) => /^Heading \d$/.test(item.label))
+				.map((item) => {
+					const row = el("button", "pm-slash__item", `${item.icon}<span>${item.label}</span>`);
+					row.type = "button";
+					row.setAttribute("role", "menuitem");
+					row.addEventListener("mousedown", (e) => e.preventDefault());
+					row.addEventListener("click", () => {
+						this.toggleHeadings(false);
+						this.runSlash(item);
+					});
+					return row;
+				}),
+		);
+		const r = btn.getBoundingClientRect();
+		place(this.headings, r.left, r.top, r.bottom, { below: true, start: true });
 	}
 
 	runSlash(item) {
@@ -626,7 +687,11 @@ class Menus {
 		window.removeEventListener("scroll", this.reposition, true);
 		window.removeEventListener("resize", this.reposition);
 		for (const node of this.all) node.remove();
-		if (this.dock) this.slash.remove();
+		if (this.dock) {
+			this.slash.remove();
+			this.headings.remove();
+			document.removeEventListener("pointerdown", this.closeHeadings, true);
+		}
 	}
 }
 
