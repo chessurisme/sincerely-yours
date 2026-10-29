@@ -29,6 +29,7 @@
     "markdown-it-ins": "^4.0.0",
     "markdown-it-mark": "^4.0.0",
     "marked": "^18.0.14",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.4.299",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",
