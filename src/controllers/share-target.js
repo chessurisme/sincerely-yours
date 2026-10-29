@@ -49,6 +49,7 @@ async function saveSharedOnce() {
 		await saveShared(shared);
 	} catch (_) {
 		toast("Could not save what was shared");
+		tellExtension(shared.card, { ok: false });
 	}
 	// Cleared even when saving failed, so a bad share isn't retried (and
 	// merged into the next one) on every open.
@@ -150,6 +151,7 @@ async function saveInstagram(shared, metas) {
 		markDirty({ now: true });
 		if (!lockWall.hidden) toast("Already saved, so it moved to the top");
 		else showKept(bumped.id);
+		tellExtension(post, { ok: true, already: true, noteId: bumped.id });
 		return;
 	}
 	const pictures = metas.filter((m) => m.kind === "image");
@@ -181,6 +183,20 @@ async function saveInstagram(shared, metas) {
 	markDirty({ now: true });
 	if (!lockWall.hidden) toast("Saved from Instagram");
 	else showKept(note.id);
+	tellExtension(post, { ok: true, already: false, noteId: note.id });
+}
+
+/**
+ * Tells the extension that sent a post how saving went, so it can close the
+ * tab it saved in and say so on Instagram. Chrome lets this page reach only
+ * an extension that lists the app's address (its externally_connectable).
+ */
+function tellExtension(card, result) {
+	const ext = card && card.ext;
+	if (!/^[a-p]{32}$/.test(ext || "") || !(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return;
+	try {
+		chrome.runtime.sendMessage(ext, { type: "saved", key: String(card.key || ""), ...result }, () => void chrome.runtime.lastError);
+	} catch (_) {}
 }
 
 /** Gives a shared picture's card the title Gemini sees in it, unless it got one meanwhile. */

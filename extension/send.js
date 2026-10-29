@@ -7,9 +7,12 @@ const status = document.getElementById("status");
 const detail = document.getElementById("detail");
 const form = document.getElementById("form");
 
+let key = "";
 const fail = (what, why) => {
 	status.textContent = what;
 	detail.textContent = why || "";
+	// Saving in a hidden tab: the pop-up on Instagram says so, and this tab closes.
+	chrome.runtime.sendMessage({ type: "failed", key, error: why ? `${what}. ${why}` : what }).catch(() => {});
 };
 
 /** A short title: the caption's first line, or who posted it. */
@@ -23,7 +26,7 @@ function titleOf(post) {
 const extOf = (type, kind) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "video/mp4": "mp4" })[type] || (kind === "video" ? "mp4" : "jpg");
 
 async function run() {
-	const key = location.hash.slice(1);
+	key = location.hash.slice(1);
 	const post = (await chrome.storage.session.get(key))[key];
 	await chrome.storage.session.remove(key);
 	if (!post) return fail("Nothing to save", "Go back to Instagram and press the button again.");
@@ -49,7 +52,7 @@ async function run() {
 	form.elements.files.files = dt.files;
 	form.elements.title.value = titleOf(post);
 	form.elements.url.value = post.url;
-	form.elements.card.value = JSON.stringify({ from: "instagram", type: post.type, url: post.url, author: post.author, caption: post.caption });
+	form.elements.card.value = JSON.stringify({ from: "instagram", type: post.type, url: post.url, author: post.author, caption: post.caption, ext: chrome.runtime.id, key });
 	form.action = `${app.replace(/\/+$/, "")}/share-target`;
 	status.textContent = "Opening Sincerely Yours…";
 	if (post.partial) detail.textContent = "Instagram didn't answer, so only the slides already on the page were saved.";
