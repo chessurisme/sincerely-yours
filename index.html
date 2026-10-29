@@ -993,6 +993,28 @@
 					</p>
 				</div>
 				<p class="page__note" id="summary-usage-note"></p>
+				<div class="usage" id="marker-usage">
+					<div class="usage__head">
+						<svg class="icon icon--16"><use href="#i-scan-text" /></svg>
+						<span class="usage__label">Marker PDF reading</span>
+						<span class="usage__total" id="marker-usage-total"></span>
+					</div>
+					<div
+						class="usage__bar"
+						id="marker-usage-bar"
+						role="progressbar"
+						aria-label="Datalab's free monthly pages used on this device"
+						aria-valuemin="0"
+						aria-valuemax="100"
+					>
+						<span class="usage__fill usage__fill--app" id="marker-usage-pages"></span>
+					</div>
+					<p class="usage__legend">
+						<span class="usage__item"><span class="usage__key usage__key--app"></span><span id="marker-usage-pages-text"></span></span>
+						<span class="usage__item"><span class="usage__key usage__key--other"></span><span id="marker-usage-pdfs-text"></span></span>
+					</p>
+				</div>
+				<p class="page__note" id="marker-usage-note"></p>
 				<h2 class="rows-group__title">Backup</h2>
 				<div class="usage usage--first" id="drive-usage" hidden>
 					<div class="usage__head">
@@ -1217,7 +1239,7 @@
 					<button class="iconbtn reader__tool" id="reader-bookmarks-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="reader-bookmarks" aria-label="Bookmarks" title="Bookmarks" hidden>
 						<svg class="icon icon--16"><use href="#i-bookmark" /></svg>
 					</button>
-					<button class="iconbtn reader__tool" id="reader-text-btn" type="button" aria-pressed="false" aria-label="Read as plain text" title="Read as plain text" hidden>
+					<button class="iconbtn reader__tool" id="reader-text-btn" type="button" aria-pressed="false" aria-label="Read as text" title="Read as text" hidden>
 						<svg class="icon icon--16"><use href="#i-scan-text" /></svg>
 					</button>
 					<button class="iconbtn reader__tool" id="reader-sort-btn" type="button" aria-pressed="false" aria-label="Checked items last" title="Checked items last" hidden>
