@@ -55,3 +55,8 @@ export async function pushFiles() {
 export function isNeedsSignIn(e) {
 	return !!e && e.message === "needs_sign_in";
 }
+
+/** The request never got an answer: a failed fetch, here or while renewing the token (services/google/auth.js). */
+export function isNetworkError(e) {
+	return e instanceof TypeError || (!!e && /^Could not reach Google/.test(e.message));
+}

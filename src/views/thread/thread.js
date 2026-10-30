@@ -7,6 +7,7 @@ import { dayLabel } from "../../utils/dates.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { tileEl } from "../cards/card.js";
 import { thread, threadInner } from "../elements.js";
+import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
@@ -105,11 +106,15 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 		frag.prepend(board);
 		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
 	}
+	// Shown once a picture couldn't load offline (views/offline.js).
+	const more = Object.assign(document.createElement("p"), { className: "offline-more", textContent: "Some older pictures are waiting. Go online to see them.", hidden: true });
 	const end = document.createElement("div");
 	end.className = "end-mark";
 	end.innerHTML = `${star("end-mark__star", 79, 77)}<p>Nothing is here anymore!</p>`;
-	frag.appendChild(end);
+	frag.append(more, end);
 	threadInner.appendChild(frag);
+	paintSyncMarks();
+	paintPicturesWaiting();
 
 	layoutCards();
 	thread.scrollTop = keepScroll ? prevTop : 0;

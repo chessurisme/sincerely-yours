@@ -1,9 +1,11 @@
 // Merging notes from Drive or an import with the ones on this device.
 import { db } from "./db.js";
 import { gcFiles } from "./file-cleanup.js";
+import { combineNotes } from "./note-combine.js";
 import { wins } from "./note-schema.js";
 import { mergeBoxes } from "./shelf.js";
 import { state } from "./state.js";
+import { changedOnBoth } from "./sync-status.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
 // the same way, before the notes.
@@ -55,9 +57,11 @@ export async function mergeRemote(remote) {
 	remote.notes.forEach((n) => {
 		if (isDead(n)) return;
 		const cur = byId.get(n.id);
-		if (!cur || wins(n, cur)) {
-			byId.set(n.id, n);
-			toPut.push(n);
+		// Changed on both sides since the last sync: keep what each one wrote.
+		const next = cur && changedOnBoth(cur, n) ? combineNotes(cur, n) : !cur || wins(n, cur) ? n : cur;
+		if (next !== cur) {
+			byId.set(n.id, next);
+			toPut.push(next);
 		}
 	});
 	for (const n of byId.values()) {

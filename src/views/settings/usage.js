@@ -1,5 +1,6 @@
 // Settings > Usage: Drive storage, Firecrawl credits, Gemini summaries and Marker PDF reading.
 import * as att from "../../models/attachments.js";
+import { state } from "../../models/state.js";
 import { DAILY } from "../../services/link-cards/summarize.js";
 import { FREE_DOLLARS, FREE_PAGES, PRICE_PER_PAGE } from "../../services/marker-usage.js";
 import { clockTime, credits } from "../../utils/format.js";
@@ -22,6 +23,7 @@ export function usageLoading(card, word) {
 }
 
 const bytes = (n) => att.sizeLabel(n) || "0 B";
+const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 
 export function paintDriveUsage(usage) {
 	const { limit, usage: used, app } = usage;
@@ -39,6 +41,9 @@ export function paintDriveUsage(usage) {
 	$("#drive-usage-app-text").textContent = `Sincerely Yours ${bytes(app)}`;
 	$("#drive-usage-other-text").textContent = `Other files ${bytes(Math.max(0, total - app))}`;
 	driveUsage.classList.toggle("usage--full", !!limit && total / limit > 0.9);
+	const asOf = $("#drive-usage-asof");
+	asOf.hidden = !state.offline || !usage.at;
+	asOf.textContent = usage.at ? `As of ${shortDate(usage.at)}` : "";
 }
 
 // ---- Firecrawl credits --------------------------------------------------------------
@@ -52,13 +57,13 @@ const fcUsage = $("#firecrawl-usage");
 export function paintFirecrawlUsage(device, account, failed) {
 	const note = $("#firecrawl-usage-note");
 	const a = account;
-	const waiting = !a && navigator.onLine && !failed;
+	const waiting = !a && !state.offline && !failed;
 	fcUsage.hidden = !a && !waiting;
 	usageLoading(fcUsage, waiting && "Tallying…");
 	if (!a) {
 		note.textContent = waiting
 			? ""
-			: navigator.onLine
+			: !state.offline
 			? "Firecrawl didn't answer just now. Open this page again to try once more."
 			: "Firecrawl credits show here when you're online.";
 		return;
@@ -86,6 +91,7 @@ export function paintFirecrawlUsage(device, account, failed) {
 	else if (device.pausedUntil > Date.now()) lines.push(`Many cards were read just now, so Firecrawl is resting until ${clockTime(new Date(device.pausedUntil).toISOString())}. New cards use free sources meanwhile.`);
 	else lines.push(`Firecrawl reads pages for new link cards and writes their summaries. Each card uses about 5 credits${renews ? `; credits renew on ${renews}` : ""}.`);
 	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
+	if (state.offline && a.at) lines.push(`Credits as of ${shortDate(a.at)}.`);
 	note.textContent = lines.join(" ");
 }
 

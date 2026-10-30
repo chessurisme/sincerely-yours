@@ -128,6 +128,9 @@ function showPassage(id) {
 }
 
 export function initReaderComments() {
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) flushComments();
+	});
 	readerComments.addEventListener("input", (e) => {
 		if (!e.target.matches(".comment__text")) return;
 		autosize(e.target);

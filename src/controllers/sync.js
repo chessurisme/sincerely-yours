@@ -7,13 +7,21 @@ import { payload } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
-import { isNeedsSignIn, pullRemote, pushFiles, seenRemote } from "../services/drive-sync.js";
+import { recordSynced, syncSnapshot } from "../models/sync-status.js";
+import { isNeedsSignIn, isNetworkError, pullRemote, pushFiles, seenRemote } from "../services/drive-sync.js";
 import { isSignedIn } from "../services/google/auth.js";
 import * as drive from "../services/google/drive.js";
+import { toast } from "../views/components/sheet.js";
+import { paintSyncMarks } from "../views/offline.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
 import { fetchFiles } from "./file-restore.js";
+import { setOffline } from "./network.js";
+import { warmNewestCards } from "./offline-cards.js";
+import { explainDashes } from "./offline-notice.js";
 import { renderData } from "./settings/data.js";
+
+const RETRY_MS = 60 * 1000;
 
 export let syncTimer = 0;
 let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
@@ -29,6 +37,8 @@ export async function markDirty({ now = false } = {}) {
 	await db.setSetting("pendingBackup", true);
 	clearTimeout(syncTimer);
 	syncTimer = setTimeout(sync, now ? 0 : 1200);
+	paintSyncMarks();
+	explainDashes();
 }
 
 /** Resolves to { ok, changed }. Runs one at a time; a call that arrives
@@ -57,6 +67,7 @@ async function syncOnce() {
 		return { ok: false, changed: 0 };
 	}
 	let changed = 0;
+	const dashed = paintSyncMarks();
 	try {
 		// This runs unattended and never shows Google's UI: tokens renew
 		// quietly through /api/google-token. If that is no longer possible it
@@ -70,12 +81,15 @@ async function syncOnce() {
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
 		let missing = [];
+		let filesUp = true;
 		try {
 			missing = await pushFiles();
 		} catch (e) {
 			if (isNeedsSignIn(e)) throw e;
 			/* the notes still sync; files are tried again next time */
+			filesUp = false;
 		}
+		const snapshot = syncSnapshot(state.notes);
 		if (remoteStale || state.pendingBackup) {
 			const gen = dirtyGen;
 			const saved = await drive.uploadBackup(payload());
@@ -85,14 +99,22 @@ async function syncOnce() {
 				await db.setSetting("pendingBackup", false);
 			}
 		} else if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		await recordSynced(snapshot, { keepFiles: !filesUp });
+		state.syncStuck = !filesUp;
+		setOffline(false);
+		if (dashed && !paintSyncMarks()) toast("Everything you saved offline is on Google Drive now");
 		// Files this device lacks come down in the background; the next sync
 		// (a save, say) doesn't wait for them.
 		fetchFiles(missing);
+		warmNewestCards();
 		renderData();
 		return { ok: true, changed };
 	} catch (e) {
 		// Stay pending; we'll try again when back online, on the next save or pull.
 		if (isNeedsSignIn(e)) showSignInNeeded();
+		else if (isNetworkError(e)) setOffline(true);
+		else state.syncStuck = true;
+		paintSyncMarks();
 		renderData();
 		return { ok: false, changed };
 	}
@@ -107,6 +129,15 @@ export function showSignInNeeded() {
 
 export function initSync() {
 	window.addEventListener("online", sync);
+	window.addEventListener("sy-network", () => {
+		paintSyncMarks();
+		renderData();
+	});
+	// Wi-Fi with no internet behind it never says when it's back: keep asking
+	// while something is waiting.
+	setInterval(() => {
+		if (state.driveBackup && navigator.onLine && !document.hidden && isSignedIn() && (state.offline || state.syncStuck || state.pendingBackup)) sync();
+	}, RETRY_MS);
 	// Coming back to the app (switching tabs, reopening the PWA) picks up changes
 	// made on other devices.
 	document.addEventListener("visibilitychange", () => {

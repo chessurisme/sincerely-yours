@@ -46,5 +46,9 @@ export function initReaderAnnotation() {
 		if (!readerAnnotation.contains(e.relatedTarget)) flushAnnotation();
 	});
 	window.addEventListener("pagehide", flushAnnotation);
+	// A phone can close the app in the background without any pagehide.
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) flushAnnotation();
+	});
 	readerNotesToggle.addEventListener("click", () => setNotesOpen(!readerNotes.classList.contains("reader__notes--open")));
 }

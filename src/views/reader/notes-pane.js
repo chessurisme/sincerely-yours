@@ -12,7 +12,9 @@ import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, rea
 /** The tick in the notes header: shown once the note is saved, gone while there's typing to save. */
 export function setNoteSaved(saved) {
 	readerSaved.classList.toggle("notes-saved--on", saved);
-	readerSaved.lastElementChild.textContent = saved ? "Saved" : "";
+	const label = state.offline ? "Saved on this device" : "Saved";
+	if (saved) readerSaved.children[1].textContent = label; // the word stays while the tick fades out
+	readerSaved.lastElementChild.textContent = saved ? label : "";
 }
 
 export function setNotesHint() {

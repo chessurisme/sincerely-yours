@@ -3,8 +3,10 @@
 // A song, album or playlist: the service's own player (it loads only when
 // asked for), then the tracks, each with its 30-second preview where the
 // service gives one.
+import { state } from "../../models/state.js";
 import { cardCount, cardText, clock } from "../../utils/format.js";
 import { escapeHTML } from "../../utils/html.js";
+import { toast } from "../components/sheet.js";
 import { logo } from "../icons/logos.js";
 
 // Only these players are ever put on the page.
@@ -21,6 +23,7 @@ export function musicViewerEl(n) {
 		play.className = "music__open";
 		play.innerHTML = `${logo(m.service === "Spotify" ? "" : "", "music__logo")}<svg class="icon icon--16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Play on ${escapeHTML(m.service || n.article.source)}</span>`;
 		play.addEventListener("click", () => {
+			if (state.offline) return toast("Go online to play this");
 			const frame = document.createElement("iframe");
 			frame.className = `music__player${n.article.type === "music" && m.service === "Spotify" ? " music__player--short" : ""}`;
 			frame.src = m.embed;

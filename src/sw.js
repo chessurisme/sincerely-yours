@@ -68,7 +68,10 @@ self.addEventListener('fetch', (e) => {
   }
 });
 
-self.skipWaiting();
+// A new version waits until the page says it's a quiet moment (controllers/app.js).
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
 clientsClaim();
 cleanupOutdatedCaches();
 // Vite injects the list of built files here at build time.
@@ -102,16 +105,51 @@ registerRoute(
 
 // Pictures inside link cards (Wikipedia's, a README's, an article's) stay on
 // their own servers; keep the ones you've opened so the card reads offline.
-registerRoute(
-  ({ request, url }) => request.destination === 'image' && url.origin !== self.location.origin,
-  new CacheFirst({
-    cacheName: 'card-images',
-    plugins: [
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({ maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 180, purgeOnQuotaError: true }),
-    ],
-  }),
-);
+const cardImages = new CacheFirst({
+  cacheName: 'card-images',
+  matchOptions: { ignoreVary: true },
+  plugins: [
+    new CacheableResponsePlugin({ statuses: [0, 200] }),
+    new ExpirationPlugin({ maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 180, purgeOnQuotaError: true }),
+  ],
+});
+registerRoute(({ request, url }) => request.destination === 'image' && url.origin !== self.location.origin, cardImages);
+
+// A font card's typeface, from Fontsource (services/link-cards/font.js).
+const cardFonts = new CacheFirst({
+  cacheName: 'card-fonts',
+  plugins: [
+    new CacheableResponsePlugin({ statuses: [200] }),
+    new ExpirationPlugin({ maxEntries: 300, purgeOnQuotaError: true }),
+  ],
+});
+registerRoute(({ url }) => url.origin === 'https://cdn.jsdelivr.net' && url.pathname.startsWith('/fontsource/'), cardFonts);
+
+/* ---- the newest cards, ready before they're needed ------------------------- */
+
+// The page sends what the newest cards show (controllers/offline-cards.js).
+// Going through the same strategies keeps these at the fresh end of the cache,
+// so it's older pictures that expire first. An opaque response counts for
+// several MB against the quota, so cors is tried first.
+async function keep(strategy, url, event) {
+  try {
+    await strategy.handle({ event, request: new Request(url, { mode: 'cors', credentials: 'omit' }) });
+  } catch (_) {
+    await strategy.handle({ event, request: new Request(url, { mode: 'no-cors' }) }).catch(() => {});
+  }
+}
+
+async function warmCards({ images = [], fonts = [] }, event) {
+  const jobs = [...images.map((url) => [cardImages, url]), ...fonts.map((url) => [cardFonts, url])];
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) await keep(job[0], job[1], event);
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'WARM_CARDS') e.waitUntil(warmCards(e.data, e));
+});
 
 /* ---- reminders in the background (Chromium, installed PWA) ---------------- */
 

@@ -30,7 +30,7 @@ function markFetching(id, source) {
 /** `retry`: try a link that failed for good before (linkChecked), say since the app learned to read it. */
 export async function resolveArticle(id, { retry = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
-	if (!n || n.article || (n.linkChecked && !retry) || articleInFlight.has(id) || !navigator.onLine) return;
+	if (!n || n.article || (n.linkChecked && !retry) || articleInFlight.has(id) || state.offline) return;
 	const link = cardLink(n.body);
 	if (!link) return;
 	const sourceName = linkSourceName(link);
@@ -119,7 +119,7 @@ export async function resolvePendingArticles() {
 		await resolveArticle(n.id);
 	}
 	// Medium links that stayed links before Medium could be read: once per device.
-	if (navigator.onLine && !(await db.getSetting("retriedMediumLinks"))) {
+	if (!state.offline && !(await db.getSetting("retriedMediumLinks"))) {
 		await db.setSetting("retriedMediumLinks", true);
 		const medium = state.notes.filter((x) => !x.article && x.linkChecked && cardLink(x.body) && mediumStory(cardLink(x.body).url));
 		for (const n of medium) await resolveArticle(n.id, { retry: true });
@@ -127,5 +127,7 @@ export async function resolvePendingArticles() {
 }
 
 export function initLinkCards() {
-	window.addEventListener("online", resolvePendingArticles);
+	window.addEventListener("sy-network", () => {
+		if (!state.offline) resolvePendingArticles();
+	});
 }
