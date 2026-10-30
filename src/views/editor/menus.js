@@ -16,7 +16,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-sta
 import { schema } from "../../models/markdown-schema.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
+import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
 
 const { nodes, marks } = schema;
 const GAP = 8;
@@ -39,6 +39,31 @@ function button(icon, label, onRun) {
 	b.addEventListener("mousedown", (e) => e.preventDefault());
 	b.addEventListener("click", onRun);
 	return b;
+}
+
+// The text styles Clear formatting takes off; a link stays, it's not a style.
+const STYLE_MARKS = ["strong", "em", "strike", "underline", "highlight", "code"];
+
+/**
+ * Takes the text styles off the selection, or, with nothing selected, off
+ * what's typed next. A command: false when there's nothing to take off.
+ */
+function clearFormatting(state, dispatch) {
+	const types = STYLE_MARKS.map((name) => marks[name]).filter(Boolean);
+	const { from, to, empty, $from } = state.selection;
+	if (empty) {
+		const current = state.storedMarks || $from.marks();
+		if (!current.some((m) => types.includes(m.type))) return false;
+		if (dispatch) dispatch(state.tr.setStoredMarks(current.filter((m) => !types.includes(m.type))));
+		return true;
+	}
+	if (!types.some((type) => state.doc.rangeHasMark(from, to, type))) return false;
+	if (dispatch) {
+		const tr = state.tr;
+		for (const type of types) tr.removeMark(from, to, type);
+		dispatch(tr);
+	}
+	return true;
 }
 
 // A button in the docked row (menus.js docks the "/" blocks over the editor).
@@ -283,8 +308,8 @@ class Menus {
 				if (!this.headings.hidden && !e.target.closest(".pm-headings, .pm-dock__headings")) this.toggleHeadings(false);
 			};
 			document.addEventListener("pointerdown", this.closeHeadings, true);
-			// Docked, the text styles, link and define sit at the end of the row
-			// too, in place of the toolbar over a selection.
+			// Docked, the text styles, clear formatting, link and define lead the
+			// row, in place of the toolbar over a selection.
 			const mark = ([type, icon, label]) => {
 				const b = dockButton(icon, label, () => {
 					toggleMark(type)(this.view.state, this.view.dispatch);
@@ -309,7 +334,11 @@ class Menus {
 				const word = this.selectedWord();
 				if (word && options.onDefine) options.onDefine(word);
 			});
-			this.dockFormat = [el("span", "pm-dock__sep"), ...this.dockMarks, this.dockLink, ...(options.onDefine ? [this.dockDefine] : [])];
+			this.dockClear = dockButton(removeFormattingIcon, "Clear formatting", () => {
+				clearFormatting(this.view.state, this.view.dispatch);
+				this.view.focus();
+			});
+			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
 		}
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
@@ -478,6 +507,8 @@ class Menus {
 		this.dockKey = key;
 		this.slash.classList.toggle("is-typing", !!typing);
 		this.slash.replaceChildren(
+			// The text styles lead, except while "/" narrows the row down to blocks.
+			...(typing ? [] : this.dockFormat),
 			...shown.map((item, i) => {
 				if (!typing && isHeading(item)) return this.headingsButton();
 				const b = el("button", "pm-slash__item", item.icon);
@@ -490,8 +521,6 @@ class Menus {
 				b.addEventListener("click", () => this.runSlash(item));
 				return b;
 			}),
-			// The text styles follow the blocks, except while "/" narrows the row down.
-			...(typing ? [] : this.dockFormat),
 		);
 		this.slash.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
 		this.syncDockFormat();
@@ -510,6 +539,7 @@ class Menus {
 			b.classList.toggle("is-active", text && markActive(state, b.markType));
 			b.disabled = !text;
 		}
+		this.dockClear.disabled = !text || !clearFormatting(state);
 		this.dockLink.classList.toggle("is-active", text && markActive(state, marks.link));
 		this.dockLink.disabled = !text || (selection.empty && !linkAround(state));
 		this.dockDefine.disabled = !this.selectedWord();

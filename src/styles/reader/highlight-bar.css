@@ -174,9 +174,9 @@
 	width: 16px;
 	height: 16px;
 }
-/* The text styles, link and define at the row's end (in place of the toolbar
-   over a selection): a style the selection has is lit; a button with
-   nothing to work on is dimmed. */
+/* The text styles, clear formatting, link and define lead the row (in place
+   of the toolbar over a selection), a divider before the blocks: a style the
+   selection has is lit; a button with nothing to work on is dimmed. */
 .pm-slash--dock .pm-dock__sep {
 	flex: none;
 	align-self: center;
