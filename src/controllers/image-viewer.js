@@ -166,8 +166,8 @@ export function initImageViewer() {
 	);
 
 	viewerStage.addEventListener("pointerdown", (e) => {
-		// Picking a color waits for the tap.
-		if (viewer.classList.contains("viewer--picking")) return;
+		// Picking a color, or a spot for a pin, waits for the tap.
+		if (viewer.classList.contains("viewer--picking") || viewer.classList.contains("viewer--pinning")) return;
 		viewerStage.setPointerCapture(e.pointerId);
 		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		if (pointers.size === 2) {

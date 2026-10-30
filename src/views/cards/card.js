@@ -2,7 +2,7 @@
 import * as att from "../../models/attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, canPreview, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
 import { priceLabel } from "../../utils/format.js";
 import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
@@ -12,7 +12,7 @@ import { carouselCardEl } from "./carousel.js";
 import { conversationCardEl } from "./conversation-card.js";
 import { fontCardEl } from "./font-card.js";
 import { captionedImage, galleryTiles, imageEl, playBadge } from "./media.js";
-import { cdEl, documentCardEl, localVideoEl, previewHint, textPageEl } from "./media-cards.js";
+import { cdEl, documentCardEl, localVideoEl, textPageEl } from "./media-cards.js";
 import { paletteStrip } from "./palette.js";
 import { showcaseCaption, showcaseCardEl } from "./showcase-card.js";
 
@@ -58,9 +58,6 @@ export function tileEl(n) {
 
 export function fillCard(el, n) {
 	fillFace(el, n);
-	// Cards that preview in place on a double-click (controllers/card-preview.js).
-	el.classList.toggle("card--media", canPreview(n));
-	el.classList.remove("card--previewing", "card--playing");
 	// Read, watched, listened to or bought: a small tick in the corner.
 	el.classList.toggle("card--done", !!n.doneAt);
 	el.querySelector(".card__done")?.remove();
@@ -103,7 +100,7 @@ function fillFace(el, n) {
 		media.className = "card__video";
 		if (n.article.image) media.append(imageEl({ src: n.article.image, alt: "" }, "card__image"));
 		else media.append(Object.assign(document.createElement("div"), { className: "card__image card__video-blank" }));
-		media.append(playBadge(), previewHint());
+		media.append(playBadge());
 		el.querySelector(".card__body").replaceChildren(media);
 		el.setAttribute("aria-label", `${n.title || n.article.title}, video from ${n.article.description || n.article.source}`);
 		return;

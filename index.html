@@ -1438,8 +1438,14 @@
 			<button class="viewer__nav viewer__nav--next" id="viewer-next" type="button" aria-label="Next image" hidden>
 				<svg class="icon"><use href="#i-chevron-right" /></svg>
 			</button>
-			<!-- Top right, before the close button: pick a color, download. -->
+			<!-- Top right, before the close button: pin a comment, show or hide the pins, pick a color, download. -->
 			<div class="viewer__tools">
+				<button class="viewer__tool" id="viewer-pin" type="button" aria-label="Pin a comment here" title="Pin a comment here" aria-pressed="false" hidden>
+					<svg class="icon"><use href="#i-message-square-plus" /></svg>
+				</button>
+				<button class="viewer__tool" id="viewer-pins-eye" type="button" aria-label="Show the pins" title="Show the pins" hidden>
+					<svg class="icon"><use href="#i-eye" /></svg>
+				</button>
 				<button class="viewer__tool" id="viewer-dropper" type="button" aria-label="Pick a color from the picture" title="Pick a color" aria-pressed="false">
 					<svg class="icon"><use href="#i-pipette" /></svg>
 				</button>

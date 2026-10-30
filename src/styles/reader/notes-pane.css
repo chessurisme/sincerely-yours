@@ -17,6 +17,9 @@
 
 .reader__notes {
 	position: fixed;
+	/* Over everything in the card it slides up over: a PDF's words (1), pins
+	   (2), page buttons and the bar (3), the details peek (6). */
+	z-index: 10;
 	left: 0;
 	right: 0;
 	bottom: 0;

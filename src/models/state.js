@@ -23,5 +23,5 @@ export const state = {
 	wrap: false, // Display > Wrap tables and code (Alt+Z); off: they keep their lines and scroll sideways
 	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
 	boardHidden: false, // the cork board on home is folded to a thin strip (views/thread/board.js)
-	pinsHidden: false, // pins on pictures and PDF pages are hidden in the reader (views/reader/pins.js)
+	pinsHidden: true, // pins on pictures and PDF pages are hidden in the reader until shown (views/reader/pins.js)
 };

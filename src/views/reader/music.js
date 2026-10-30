@@ -9,15 +9,7 @@ import { logo } from "../icons/logos.js";
 
 // Only these players are ever put on the page.
 const PLAYER_RE = /^https:\/\/(?:open\.spotify\.com\/embed\/|embed\.music\.apple\.com\/|widget\.deezer\.com\/widget\/|w\.soundcloud\.com\/player\/|www\.youtube-nocookie\.com\/embed\/)/;
-const PREVIEW_RE = /^https:\/\/(?:p\.scdn\.co|audio-ssl\.itunes\.apple\.com|[\w-]+\.dzcdn\.net|cdns-preview-[\w-]+\.dzcdn\.net)\//;
 let previewAudio = null;
-
-/** What a song's card can preview: a track's 30-second clip, or else the service's player. */
-export function songPreview(m) {
-	const track = (Array.isArray(m.tracks) ? m.tracks : []).find((t) => t && PREVIEW_RE.test(t.preview || ""));
-	if (track) return { audio: track.preview };
-	return PLAYER_RE.test(m.embed || "") ? { embed: m.embed } : null;
-}
 
 export function musicViewerEl(n) {
 	const m = n.article.music;

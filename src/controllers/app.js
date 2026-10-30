@@ -40,7 +40,8 @@ async function loadState() {
 	state.textSize = normalizeTextSize(await db.getSetting("textSize", "1"));
 	state.showDates = await db.getSetting("showDates", true);
 	state.boardHidden = (await db.getSetting("boardHidden", false)) === true;
-	state.pinsHidden = (await db.getSetting("pinsHidden", false)) === true;
+	// Pins start hidden; the eye beside them shows them.
+	state.pinsHidden = (await db.getSetting("pinsHidden", true)) !== false;
 	state.readerNotesHidden = await db.getSetting("readerNotesHidden", false);
 	state.wrap = await db.getSetting("wrap", false);
 	const columns = await db.getSetting("columns", 3);

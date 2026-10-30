@@ -384,9 +384,6 @@
 .board__tile--sleeve {
 	transform-origin: 50% calc(4% + 9px / var(--mini, 1));
 }
-.board__tile--sleeve .card__hint {
-	z-index: 4;
-}
 
 /* The board's hide / show: a small round eye in its top right corner. */
 .board__toggle {

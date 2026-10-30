@@ -126,6 +126,7 @@
 		opacity: 0.85;
 	}
 }
+.pic-frame__full,
 .pin-add,
 .pins-toggle {
 	width: 34px;
@@ -485,10 +486,23 @@
 }
 
 /* The page's buttons, top right, while the page is pointed at (as on a picture). */
-.pdf-page:hover > .pic-frame__tools,
+/* A PDF page's buttons, top right: hidden until the page is pointed at (on a
+   computer) or long-pressed (controllers/reader/pins.js). */
+.pdf-page > .pic-frame__tools {
+	pointer-events: none;
+}
+.pdf-page--tools > .pic-frame__tools,
 .pdf-page:has(.pin-placing) > .pic-frame__tools {
 	opacity: 1;
+	pointer-events: auto;
 }
+@media (hover: hover) {
+	.pdf-page:hover > .pic-frame__tools {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
 
 /* pdf.js's text layer (after its pdf_viewer.css): the page's words, in place
    and invisible, to select, highlight and comment on. */

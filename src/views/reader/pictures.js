@@ -1,6 +1,6 @@
 // Pictures in the reader: their main colors as circles in the corner, and a
-// frame that keeps very tall or very wide pictures at full width (or height),
-// scrolling, with buttons to pin a comment on them or see them whole.
+// frame that shows every picture whole at the column's width; and the pin
+// button a PDF page has.
 import { pictureKey } from "../../models/pins.js";
 import { colorName, imageColors } from "../../utils/palette.js";
 
@@ -64,11 +64,11 @@ export function pinButton() {
 }
 
 /**
- * Each picture in `root` in a frame, with buttons (shown on hover) to pin a
- * comment on it and to see it whole in the viewer. A very tall picture keeps
- * the column's width and scrolls down in its frame; a very wide one keeps its
- * height and scrolls across. Pins sit on the picture itself, so they scroll
- * with it (views/reader/pins.js).
+ * Each picture in `root` in a frame, shown whole: a very tall or very wide
+ * picture takes the column's full width, never a scrollbox of its own. Pins
+ * sit on the picture itself, so they move with it
+ * (views/reader/pins.js); they're put down from the viewer a tap on the
+ * picture opens, where its tools are.
  */
 export function framePictures(root) {
 	root.querySelectorAll("img").forEach((img) => {
@@ -76,9 +76,6 @@ export function framePictures(root) {
 		const frame = document.createElement("span");
 		frame.className = "pic-frame";
 		img.replaceWith(frame);
-		const tools = document.createElement("span");
-		tools.className = "pic-frame__tools";
-		tools.append(pinButton());
 		const scroll = document.createElement("span");
 		scroll.className = "pic-frame__scroll";
 		const surface = document.createElement("span");
@@ -86,7 +83,7 @@ export function framePictures(root) {
 		surface.dataset.pinTarget = img.dataset.pinKey || pictureKey(img.getAttribute("src") || "");
 		surface.append(img);
 		scroll.append(surface);
-		frame.append(tools, scroll);
+		frame.append(scroll);
 		const shape = () => {
 			const r = img.naturalHeight / Math.max(1, img.naturalWidth);
 			frame.classList.toggle("pic-frame--tall", r > TALL);

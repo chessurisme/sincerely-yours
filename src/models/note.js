@@ -157,14 +157,6 @@ export function isReadOnly(n) {
 	return isArticle(n) || isDocument(n);
 }
 
-/**
- * Cards that preview in place on a double-click: videos and sounds. A song
- * from YouTube or Spotify doesn't: it only opens, like any card.
- */
-export function canPreview(n) {
-	return isVideo(n) || isLocalVideo(n) || isLocalAudio(n) || (isSongLink(n) && !!n.article.music && !/youtube|spotify/i.test(`${n.article.music.service || ""} ${n.article.source || ""}`));
-}
-
 /** A web article with neither a cover nor a picture inside: its card is a page of its text. */
 export function isTextPage(n) {
 	return !!(n && n.article && n.article.kind === "web" && !n.article.image && n.article.type !== "product" && !/!\[[^\]]*\]\(/.test(n.body || "") && (n.body || "").trim().length > 80);

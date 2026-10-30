@@ -5,6 +5,7 @@
 // drag pans once zoomed. Transform is translate + scale from the top-left corner.
 // When the card has more than one image, the viewer is a carousel: swipe (at
 // 100%), the side arrows or the arrow keys step through them in reading order.
+import { state } from "../models/state.js";
 import { $, $$ } from "./dom.js";
 import { readerAtts, readerBody, readerLead } from "./reader/elements.js";
 
@@ -93,6 +94,7 @@ function readerImages() {
 /** Show image `i` of the set at 100%; `dir` (-1 / 1) slides it in from that side. */
 function showViewerImage(i, dir = 0) {
 	viewerIndex = i;
+	syncPinTools(viewerSet[i]);
 	const img = viewerSet[i];
 	viewerImg.src = img.src;
 	viewerImg.alt = img.alt || "";
@@ -148,11 +150,32 @@ export function openViewer(img) {
 export function closeViewer() {
 	if (viewer.hidden) return;
 	viewer.hidden = true;
-	viewer.classList.remove("viewer--picking");
+	viewer.classList.remove("viewer--picking", "viewer--pinning");
 	$("#viewer-dropper").setAttribute("aria-pressed", "false");
 	$("#viewer-picked").hidden = true;
 	viewerImg.removeAttribute("src");
 	viewerSet = [];
 	if (viewerReturnFocus && viewerReturnFocus.isConnected) viewerReturnFocus.focus({ preventScroll: true });
 	viewerReturnFocus = null;
+}
+
+/**
+ * The viewer's pin tools, for a picture that can take pins (its frame in the
+ * reader is a pin surface): "Pin a comment here", and the eye that shows or
+ * hides the pins when this picture has some (controllers/reader/pins.js).
+ */
+export function syncPinTools(img) {
+	const surface = img && img.closest && img.closest("[data-pin-target]");
+	viewer.dataset.pinTarget = surface ? surface.dataset.pinTarget : "";
+	viewer.classList.remove("viewer--pinning");
+	const pin = $("#viewer-pin");
+	pin.hidden = !surface;
+	pin.setAttribute("aria-pressed", "false");
+	const eye = $("#viewer-pins-eye");
+	eye.hidden = !(surface && surface.querySelector(".pin"));
+	const label = state.pinsHidden ? "Show the pins" : "Hide the pins";
+	eye.setAttribute("aria-label", label);
+	eye.title = label;
+	eye.setAttribute("aria-pressed", String(!state.pinsHidden));
+	eye.querySelector("use").setAttribute("href", state.pinsHidden ? "#i-eye" : "#i-eye-off");
 }

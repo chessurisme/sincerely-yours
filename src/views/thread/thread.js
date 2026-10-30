@@ -8,7 +8,6 @@ import { articleInFlight } from "../../models/link-fetches.js";
 import { tileEl } from "../cards/card.js";
 import { thread, threadInner } from "../elements.js";
 import { reader } from "../reader/elements.js";
-import { stopPreview } from "../../controllers/card-preview.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
 import { cardRects, cardResize, flipCards, layoutCards, markOverflow } from "./masonry.js";
@@ -78,7 +77,6 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
 	if (!reader.classList.contains("reader--open")) att.stopAudio();
-	stopPreview();
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
 

@@ -95,3 +95,11 @@
 		opacity: 1;
 	}
 }
+/* Choosing the spot for a pin: a crosshair over the picture. */
+.viewer--pinning .viewer__stage,
+.viewer--pinning .viewer__img {
+	cursor: crosshair;
+}
+.viewer__tool[hidden] {
+	display: none;
+}

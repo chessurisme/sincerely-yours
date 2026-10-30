@@ -1,21 +1,11 @@
 // Cards for things that play or read: a video kept in the note, a CD for a
 // song or a recording, a document for a PDF, and a page of text for an
-// article with no pictures. Videos and sounds don't play from the card on a
-// tap (that opens it); a double-click previews them in place
-// (controllers/card-preview.js), as the hint over them says.
+// article with no pictures. Videos and sounds don't play from the card: a
+// tap opens them, as it opens any card.
 import * as att from "../../models/attachments.js";
 import { soloFile } from "../../models/note.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { playBadge } from "./media.js";
-
-/** The layer over a card that can preview: what a tap and a double-click do. */
-export function previewHint() {
-	const hint = document.createElement("span");
-	hint.className = "card__hint";
-	hint.setAttribute("aria-hidden", "true");
-	hint.textContent = "Click to open · Double-click to preview";
-	return hint;
-}
 
 /** A video kept in the note: its first frame with the play mark, at its own shape. */
 export function localVideoEl(n) {
@@ -34,13 +24,13 @@ export function localVideoEl(n) {
 		if (url) video.src = url + "#t=0.1";
 		else att.whenHere(meta.id, video, (later) => later && (video.src = later + "#t=0.1"));
 	});
-	media.append(video, playBadge(), previewHint());
+	media.append(video, playBadge());
 	return media;
 }
 
 /**
  * A CD: the artwork printed on the disc (a song's cover), or a plain silver
- * disc. It turns slowly while pointed at, and while it plays.
+ * disc. It turns slowly while pointed at.
  */
 export function cdEl(art = "") {
 	const wrap = document.createElement("div");
@@ -51,7 +41,7 @@ export function cdEl(art = "") {
 	disc.append(Object.assign(document.createElement("span"), { className: "cd__shine" }), Object.assign(document.createElement("span"), { className: "cd__hub" }));
 	// The light's glare stays put while the disc turns under it.
 	const glare = Object.assign(document.createElement("span"), { className: "cd__glare" });
-	wrap.append(disc, glare, previewHint());
+	wrap.append(disc, glare);
 	return wrap;
 }
 
