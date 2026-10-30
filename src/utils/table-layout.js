@@ -1,0 +1,71 @@
+// A table's merged cells and colors, kept on the `{: …}` line under a
+// markdown table (models/markdown-schema.js writes it). Shared by the editor
+// and the card renderer (utils/markdown.js):
+//   `.merge-R-C-ROWS-COLS`  the cell at row R, column C covers ROWS x COLS
+//   `.row-R-blue`           every cell in row R is blue
+//   `.col-C-blue`           every cell in column C is blue (over a row's color)
+//   `.cell-R-C-blue`        that one cell (over both)
+// R and C count from 0 over the table's own rows; an all-empty header row
+// (a table without one) isn't counted.
+
+/** A table cell's colors (styles: [data-color] on th/td). */
+export const TABLE_COLORS = ["gray", "orange", "yellow", "green", "blue", "purple", "pink"];
+
+/** `{: .header-col .pin-row}` under a table: its options. */
+export const TABLE_OPTIONS_RE = /^\{:\s*((?:\.[a-z0-9-]+\s*)+)\}$/;
+
+/** A table's merges and colors from its option names (`.merge-0-0-1-2`, `.row-1-blue`, …). */
+export function readTableLayout(names) {
+	const layout = { merges: [], rows: {}, cols: {}, cells: {} };
+	for (const name of names) {
+		let m = /^\.merge-(\d+)-(\d+)-(\d+)-(\d+)$/.exec(name);
+		if (m) {
+			const [r, c, h, w] = m.slice(1).map(Number);
+			if (h >= 1 && w >= 1 && h * w > 1) layout.merges.push({ r, c, h, w });
+			continue;
+		}
+		m = /^\.(row|col)-(\d+)-([a-z]+)$/.exec(name);
+		if (m && TABLE_COLORS.includes(m[3])) {
+			layout[m[1] === "row" ? "rows" : "cols"][m[2]] = m[3];
+			continue;
+		}
+		m = /^\.cell-(\d+)-(\d+)-([a-z]+)$/.exec(name);
+		if (m && TABLE_COLORS.includes(m[3])) layout.cells[`${m[1]}-${m[2]}`] = m[3];
+	}
+	return layout;
+}
+
+/** Whether a layout changes anything. */
+export function hasTableLayout({ merges, rows, cols, cells }) {
+	return merges.length > 0 || Object.keys(rows).length > 0 || Object.keys(cols).length > 0 || Object.keys(cells).length > 0;
+}
+
+/**
+ * Lays the merges over a `height` x `width` grid: `owner[r][c]` is the merge
+ * ({ r, c, h, w }) covering that spot, or null. Merges that run off the grid
+ * are cut to fit; one that overlaps an earlier merge is dropped.
+ */
+export function mergeOwners({ merges }, height, width) {
+	const owner = Array.from({ length: height }, () => Array(width).fill(null));
+	for (const merge of merges) {
+		const { r, c } = merge;
+		if (r >= height || c >= width) continue;
+		const h = Math.min(merge.h, height - r);
+		const w = Math.min(merge.w, width - c);
+		if (h * w < 2) continue;
+		let free = true;
+		for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (owner[y][x]) free = false;
+		if (!free) continue;
+		const span = { r, c, h, w };
+		for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) owner[y][x] = span;
+	}
+	return owner;
+}
+
+/** The color of the cell at (r, c) covering h x w spots: its own, else its column's, else its row's. */
+export function layoutColor({ rows, cols, cells }, r, c, h = 1, w = 1) {
+	if (cells[`${r}-${c}`]) return cells[`${r}-${c}`];
+	for (let x = c; x < c + w; x++) if (cols[x]) return cols[x];
+	for (let y = r; y < r + h; y++) if (rows[y]) return rows[y];
+	return null;
+}

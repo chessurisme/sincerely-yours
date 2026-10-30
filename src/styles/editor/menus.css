@@ -41,35 +41,3 @@
 	width: 16px;
 	height: 16px;
 }
-
-/* The table bar's Headers panel: header row / column and whether each stays
-   pinned in view. It opens as a second row of the bar. */
-.pm-table-bar {
-	flex-wrap: wrap;
-	justify-content: center;
-	max-width: calc(100vw - 16px);
-}
-.pm-table-opts {
-	display: none;
-	flex-basis: 100%;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 2px;
-	padding: 0 0 4px;
-	border-top: 1px solid var(--line);
-}
-.pm-table-bar.is-open {
-	border-radius: 18px;
-}
-.pm-table-bar.is-open .pm-table-opts {
-	display: flex;
-}
-.pm-table-opts__toggle[aria-pressed="true"] {
-	color: var(--teal);
-	background: var(--menu-active);
-	box-shadow: inset 0 0 0 1.5px var(--teal-50);
-}
-.pm-table-opts__toggle:disabled {
-	opacity: 0.4;
-	cursor: default;
-}

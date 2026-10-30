@@ -26,6 +26,7 @@
 @import "./composer/composer.css";
 @import "./editor/body-editor.css";
 @import "./editor/menus.css";
+@import "./editor/table-controls.css";
 @import "./reader/highlight-bar.css";
 @import "./pages/pages.css";
 @import "./pages/rows.css";

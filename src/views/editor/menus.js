@@ -4,8 +4,8 @@
 //   - a "/" slash menu on an empty line to change or insert a block; given a
 //     `dock` (the notes pad, the note being written), it's a row of buttons
 //     there instead, always in view: typing "/" narrows it down
-//   - table controls while the cursor is in a table: add/remove rows/columns
 //   - an image bar when a picture is selected: download it, give it a caption
+// (A table's handles and menus live in table-controls.js.)
 //
 // Each is a `position: fixed` element on <body>, placed from the editor's
 // own coordinates: the note sheets animate with transforms, which would
@@ -13,8 +13,7 @@
 import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
-import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, isInTable, toggleHeader } from "prosemirror-tables";
-import { schema, tableHeaders } from "../../models/markdown-schema.js";
+import { schema } from "../../models/markdown-schema.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
@@ -92,7 +91,7 @@ function place(node, x, top, bottom, { below = false, start = false } = {}) {
 	node.style.top = `${Math.round(y)}px`;
 }
 
-// A new table is plain: no header row or column until the table bar adds one.
+// A new table is plain: no header row or column until its row or column menu adds one.
 function createTable(rows = 3, cols = 3) {
 	const row = () => nodes.table_row.create(null, Array.from({ length: cols }, () => nodes.table_cell.createAndFill()));
 	return nodes.table.create(null, Array.from({ length: rows }, row));
@@ -279,50 +278,7 @@ class Menus {
 			document.addEventListener("pointerdown", this.closeHeadings, true);
 		}
 
-		this.tableBar = el("div", "pm-menu pm-table-bar");
-		const tableCmd = (command) => () => {
-			command(this.view.state, this.view.dispatch);
-			this.view.focus();
-		};
-		this.tableBar.append(
-			button("<span>+ Row</span>", "Add row below", tableCmd(addRowAfter)),
-			button("<span>+ Col</span>", "Add column right", tableCmd(addColumnAfter)),
-			button("<span>− Row</span>", "Delete row", tableCmd(deleteRow)),
-			button("<span>− Col</span>", "Delete column", tableCmd(deleteColumn)),
-			button(trashIcon, "Delete table", tableCmd(deleteTable)),
-		);
-		// Headers: a header row and a header column, each of which can be
-		// pinned (kept in view while the table scrolls). All off to start.
-		this.tableOptsBtn = button("<span>Headers</span>", "Header row and column", () => {
-			this.tableOptsOpen = !this.tableOptsOpen;
-			this.update();
-		});
-		this.tableBar.append(this.tableOptsBtn);
-		this.tableOpts = el("div", "pm-table-opts");
-		const toggle = (label, run) => {
-			const b = button(`<span>${label}</span>`, label, () => {
-				run();
-				this.view.focus();
-			});
-			b.classList.add("pm-table-opts__toggle");
-			b.setAttribute("aria-pressed", "false");
-			this.tableOpts.append(b);
-			return b;
-		};
-		const setPin = (key) => {
-			const at = this.tablePos;
-			const table = at != null && this.view.state.doc.nodeAt(at);
-			if (table && table.type === nodes.table) this.view.dispatch(this.view.state.tr.setNodeMarkup(at, null, { ...table.attrs, [key]: !table.attrs[key] }));
-		};
-		this.headerRowBtn = toggle("Header row", () => toggleHeader("row")(this.view.state, this.view.dispatch));
-		this.pinRowBtn = toggle("Pin row", () => setPin("pinRow"));
-		this.headerColBtn = toggle("Header column", () => toggleHeader("column")(this.view.state, this.view.dispatch));
-		this.pinColBtn = toggle("Pin column", () => setPin("pinCol"));
-		this.tableBar.append(this.tableOpts);
-		this.tableOptsOpen = false;
-		this.tablePos = null;
-
-		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.tableBar, this.imageBar, this.captionForm];
+		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
 		for (const node of this.all) {
 			node.hidden = true;
 			document.body.append(node);
@@ -436,39 +392,6 @@ class Menus {
 			return;
 		}
 		this.linkTip.hidden = true;
-
-		if (isInTable(state)) {
-			this.hideAll(this.tableBar);
-			const $cell = selection.$from;
-			let tablePos = null;
-			for (let d = $cell.depth; d > 0; d--) if ($cell.node(d).type === nodes.table) tablePos = $cell.before(d);
-			this.tablePos = tablePos;
-			const table = tablePos != null && state.doc.nodeAt(tablePos);
-			if (table) {
-				const { headerRow, headerCol } = tableHeaders(table);
-				const press = (b, on, enabled = true) => {
-					b.setAttribute("aria-pressed", String(on));
-					b.classList.toggle("is-active", on);
-					b.disabled = !enabled;
-				};
-				press(this.headerRowBtn, headerRow);
-				press(this.headerColBtn, headerCol);
-				press(this.pinRowBtn, headerRow && table.attrs.pinRow, headerRow);
-				press(this.pinColBtn, headerCol && table.attrs.pinCol, headerCol);
-			}
-			this.tableBar.classList.toggle("is-open", this.tableOptsOpen);
-			this.tableOptsBtn.classList.toggle("is-active", this.tableOptsOpen);
-			this.tableOptsBtn.setAttribute("aria-expanded", String(this.tableOptsOpen));
-			const dom = tablePos != null && view.nodeDOM(tablePos);
-			if (dom) {
-				const rect = dom.getBoundingClientRect();
-				// With its Headers panel open the bar is taller: under the table, clear of the top bar.
-				place(this.tableBar, rect.left + Math.min(rect.width, view.dom.clientWidth) / 2, rect.top, rect.bottom, { below: this.tableOptsOpen });
-			}
-			return;
-		}
-		this.tableBar.hidden = true;
-		this.tableOptsOpen = false;
 	}
 
 	renderSlash(query) {
@@ -700,8 +623,11 @@ const menusKey = new PluginKey("bodyEditorMenus");
 export function menusPlugin(options) {
 	let menus = null;
 	// Focus changes don't produce a transaction, so refresh the menus after
-	// the browser has settled where focus went.
-	const refresh = () => setTimeout(() => menus?.update(), 0);
+	// the browser has settled where focus went. Returns nothing: a truthy
+	// return would mark the event handled and keep it from other plugins.
+	const refresh = () => {
+		setTimeout(() => menus?.update(), 0);
+	};
 	return new Plugin({
 		key: menusKey,
 		view(view) {

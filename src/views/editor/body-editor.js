@@ -5,7 +5,7 @@
 //
 // The document model and the markdown it reads and writes live in
 // models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
-// menu and table controls live in menus.js.
+// menu live in menus.js, the table handles and menus in table-controls.js.
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "prosemirror-tables/style/tables.css";
@@ -30,6 +30,7 @@ import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { menusPlugin } from "./menus.js";
+import { tableControlsPlugin } from "./table-controls.js";
 import { wikilinkPlugin } from "./wikilinks.js";
 
 const { nodes, marks } = schema;
@@ -251,7 +252,8 @@ function placeholderPlugin(text) {
 				const { doc, selection } = state;
 				let target = null;
 				if (doc.childCount === 1 && doc.firstChild.isTextblock && doc.firstChild.content.size === 0) target = 0;
-				else if (selection.empty && selection.$from.parent.type === nodes.paragraph && selection.$from.parent.content.size === 0) {
+				// Not in a table cell: an empty cell stays blank.
+				else if (selection.empty && selection.$from.parent.type === nodes.paragraph && selection.$from.parent.content.size === 0 && !selection.$from.node(-1).type.spec.tableRole) {
 					target = selection.$from.before();
 				}
 				if (target == null) return null;
@@ -525,6 +527,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) 
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
 				wikilinkPlugin(),
 				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock }),
+				tableControlsPlugin(),
 				buildInputRules(),
 				keymap(buildKeymap()),
 				keymap(baseKeymap),

@@ -11,7 +11,10 @@
 //   `| a | b |` GFM tables    ``` fenced code
 //                An all-empty header row means the table has none; a
 //                `{: .header-col .pin-row .pin-col}` line under a table
-//                makes its first column a header and pins the headers
+//                makes its first column a header and pins the headers;
+//                the same line keeps merged cells and cell colors
+//                (utils/table-layout.js): a merged cell's text sits in its
+//                top-left spot, the spots it covers are left empty
 //   `> [!pencil]` a callout: a quote whose first line names its icon, a
 //                Lucide icon name (kebab-case) or an emoji
 import MarkdownIt from "markdown-it";
@@ -19,7 +22,9 @@ import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
 import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, schema as baseSchema } from "prosemirror-markdown";
 import { Schema } from "prosemirror-model";
-import { tableNodes } from "prosemirror-tables";
+import { TableMap, tableNodes } from "prosemirror-tables";
+import { Transform } from "prosemirror-transform";
+import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 
 // ── Schema ────────────────────────────────────────────────────────────────
@@ -70,7 +75,8 @@ const callout = {
 export const CALLOUT_MARK_RE = /^\[!([^\]\s]{1,40})\][ \t]*(?:\r?\n|$)/;
 
 // GFM tables hold one line of inline text per cell, so a cell is a paragraph.
-// `align` carries the column's `:---:` alignment through a round trip.
+// `align` carries the column's `:---:` alignment through a round trip;
+// `background` is the cell's color, one of TABLE_COLORS.
 const tables = tableNodes({
 	tableGroup: "block",
 	cellContent: "paragraph+",
@@ -80,6 +86,13 @@ const tables = tableNodes({
 			getFromDOM: (dom) => dom.style.textAlign || null,
 			setDOMAttr: (value, attrs) => {
 				if (value) attrs.style = `${attrs.style || ""}text-align: ${value};`;
+			},
+		},
+		background: {
+			default: null,
+			getFromDOM: (dom) => (TABLE_COLORS.includes(dom.getAttribute("data-color")) ? dom.getAttribute("data-color") : null),
+			setDOMAttr: (value, attrs) => {
+				if (value) attrs["data-color"] = value;
 			},
 		},
 	},
@@ -102,8 +115,6 @@ tables.table = {
 	},
 };
 
-/** `{: .header-col .pin-row}` under a table: its options. */
-export const TABLE_OPTIONS_RE = /^\{:\s*((?:\.[a-z-]+\s*)+)\}$/;
 
 // Lists made in the editor start tight (no blank line between items when
 // saved); a loose list read from markdown keeps its own `tight: false`.
@@ -190,8 +201,12 @@ function calloutRule(state) {
 // `{: …}` line under it marks a header column and pinned headers.
 function tableOptionsRule(state) {
 	const tokens = state.tokens;
+	// Every table's option names, in document order, for applyTableLayouts.
+	const layouts = (state.env.tableLayouts = []);
 	for (let i = 0; i < tokens.length; i++) {
 		if (tokens[i].type !== "table_open") continue;
+		const layout = [];
+		layouts.push(layout);
 		let close = i + 1;
 		while (close < tokens.length && tokens[close].type !== "table_close") close++;
 		if (close >= tokens.length) break;
@@ -207,6 +222,7 @@ function tableOptionsRule(state) {
 		const opts = tokens[close + 2]?.type === "inline" && tokens[close + 1].type === "paragraph_open" ? TABLE_OPTIONS_RE.exec(tokens[close + 2].content.trim()) : null;
 		if (!opts) continue;
 		const names = opts[1].split(/\s+/).filter(Boolean);
+		layout.push(...names);
 		const has = (n) => names.includes(`.${n}`);
 		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col") };
 		tokens.splice(close + 1, 3);
@@ -274,7 +290,9 @@ const parser = new MarkdownParser(schema, tokenizer, {
 // Fall back to the raw markdown as plain lines so nothing is lost.
 export function parseMarkdown(markdown) {
 	try {
-		return parser.parse(normalizeTasks(markdown || ""));
+		const env = {};
+		const doc = parser.parse(normalizeTasks(markdown || ""), env);
+		return applyTableLayouts(doc, env.tableLayouts || []);
 	} catch (err) {
 		console.warn("Note body could not be parsed as markdown; opening as plain text.", err);
 		const lines = (markdown || "").split(/\r?\n/);
@@ -284,6 +302,52 @@ export function parseMarkdown(markdown) {
 			lines.map((line) => schema.node("paragraph", null, line ? [schema.text(line)] : [])),
 		);
 	}
+}
+
+// Markdown tables are plain grids: this merges the cells and colors them as
+// the line under each table says. A merged cell keeps any text written in
+// the cells it covers.
+function applyTableLayouts(doc, layouts) {
+	const found = [];
+	doc.descendants((node, pos) => {
+		if (node.type !== schema.nodes.table) return true;
+		found.push({ node, pos, layout: readTableLayout(layouts[found.length] || []) });
+		return false;
+	});
+	const tr = new Transform(doc);
+	for (const { node, pos, layout } of found.reverse()) {
+		if (!hasTableLayout(layout)) continue;
+		const grid = [];
+		node.forEach((row) => {
+			const line = [];
+			row.forEach((cell) => line.push(cell));
+			grid.push(line);
+		});
+		const height = grid.length;
+		const width = Math.max(...grid.map((line) => line.length));
+		const owner = mergeOwners(layout, height, width);
+		const newRows = grid.map((line, r) => {
+			const out = [];
+			for (let c = 0; c < width; c++) {
+				const span = owner[r][c];
+				if (span && (span.r !== r || span.c !== c)) continue;
+				const h = span ? span.h : 1;
+				const w = span ? span.w : 1;
+				const cell = line[c] || schema.nodes.table_cell.createAndFill();
+				let content = cell.content;
+				// The covered cells' text, if any, joins the merged cell.
+				for (let y = r; y < r + h; y++)
+					for (let x = c; x < c + w; x++) {
+						const other = (y !== r || x !== c) && grid[y][x];
+						if (other && other.textContent.trim()) content = content.append(other.content);
+					}
+				out.push(cell.type.create({ ...cell.attrs, colspan: w, rowspan: h, background: layoutColor(layout, r, c, h, w) }, content));
+			}
+			return node.child(r).type.create(node.child(r).attrs, out);
+		});
+		tr.replaceWith(pos, pos + node.nodeSize, node.type.create(node.attrs, newRows));
+	}
+	return tr.doc;
 }
 
 // ── Document → markdown ───────────────────────────────────────────────────
@@ -325,16 +389,46 @@ const serializer = new MarkdownSerializer(
 			});
 		},
 		table(state, node) {
+			// One entry per spot of the grid: a merged cell's text sits in its
+			// top-left spot and the spots it covers stay empty.
+			const map = TableMap.get(node);
+			const { width, height } = map;
 			const rows = [];
-			node.forEach((row) => {
-				const cells = [];
-				row.forEach((cell) => cells.push(cellMarkdown(cell)));
-				rows.push(cells);
-			});
-			const width = Math.max(...rows.map((r) => r.length));
 			const aligns = [];
-			node.firstChild.forEach((cell) => aligns.push(ALIGN_RULE[cell.attrs.align] || "---"));
-			while (aligns.length < width) aligns.push("---");
+			const merges = [];
+			const colors = [];
+			const anchors = [];
+			for (let r = 0; r < height; r++) {
+				const line = [];
+				const tint = [];
+				for (let c = 0; c < width; c++) {
+					const pos = map.map[r * width + c];
+					const cell = node.nodeAt(pos);
+					const rect = map.findCell(pos);
+					const anchor = rect.top === r && rect.left === c;
+					line.push(anchor ? cellMarkdown(cell) : "");
+					tint.push(cell.attrs.background || null);
+					if (r === 0) aligns.push(ALIGN_RULE[cell.attrs.align] || "---");
+					if (!anchor) continue;
+					anchors.push({ r, c, rect, color: cell.attrs.background });
+					if (rect.bottom - rect.top > 1 || rect.right - rect.left > 1) merges.push(`.merge-${r}-${c}-${rect.bottom - rect.top}-${rect.right - rect.left}`);
+				}
+				rows.push(line);
+				colors.push(tint);
+			}
+			// A row or column all of one color is written once; any other
+			// colored cell on its own.
+			const same = (list) => (list[0] && list.every((x) => x === list[0]) ? list[0] : null);
+			const rowColor = colors.map(same);
+			const colColor = Array.from({ length: width }, (_, c) => same(colors.map((tint) => tint[c])));
+			const tints = [...rowColor.map((x, r) => x && `.row-${r}-${x}`), ...colColor.map((x, c) => x && `.col-${c}-${x}`)].filter(Boolean);
+			for (const { r, c, rect, color } of anchors) {
+				if (!color) continue;
+				let covered = false;
+				for (let y = rect.top; y < rect.bottom; y++) if (rowColor[y]) covered = true;
+				for (let x = rect.left; x < rect.right; x++) if (colColor[x]) covered = true;
+				if (!covered) tints.push(`.cell-${r}-${c}-${color}`);
+			}
 			const line = (cells) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
 			const { headerRow, headerCol } = tableHeaders(node);
 			// GFM always has a header row: a table without one gets an empty one.
@@ -343,7 +437,7 @@ const serializer = new MarkdownSerializer(
 				state.write(text);
 				state.ensureNewLine();
 			}
-			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col"].filter(Boolean);
+			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", ...merges, ...tints].filter(Boolean);
 			if (opts.length) {
 				state.write("\n");
 				state.write(`{: ${opts.join(" ")}}`);
@@ -364,13 +458,15 @@ const serializer = new MarkdownSerializer(
 
 /** Whether a table's first row, and its first column (below a header row), are header cells. */
 export function tableHeaders(table) {
+	// Read off the grid, so a merged cell counts for every row and column it covers.
 	const header = schema.nodes.table_header;
-	const headerRow = table.childCount > 0 && table.firstChild.childCount > 0 && Array.from({ length: table.firstChild.childCount }, (_, i) => table.firstChild.child(i)).every((c) => c.type === header);
-	let headerCol = table.childCount > (headerRow ? 1 : 0);
-	table.forEach((row, _o, r) => {
-		if (headerRow && r === 0) return;
-		if (!row.firstChild || row.firstChild.type !== header) headerCol = false;
-	});
+	const map = TableMap.get(table);
+	const isHeader = (r, c) => table.nodeAt(map.map[r * map.width + c]).type === header;
+	if (!map.width || !map.height) return { headerRow: false, headerCol: false };
+	let headerRow = true;
+	for (let c = 0; c < map.width; c++) if (!isHeader(0, c)) headerRow = false;
+	let headerCol = map.height > (headerRow ? 1 : 0);
+	for (let r = headerRow ? 1 : 0; r < map.height; r++) if (!isHeader(r, 0)) headerCol = false;
 	return { headerRow, headerCol };
 }
 

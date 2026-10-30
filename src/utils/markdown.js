@@ -3,6 +3,7 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
+import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
@@ -184,6 +185,34 @@ function typedLines(p) {
 	return items.length ? items : null;
 }
 
+// Merges and colors a rendered table's cells, as the editor does
+// (models/markdown-schema.js). A merged cell keeps any text from the cells
+// it covers.
+function applyTableLayout(table, layout) {
+	if (!hasTableLayout(layout)) return;
+	const grid = Array.from(table.rows, (tr) => Array.from(tr.cells));
+	const width = Math.max(0, ...grid.map((line) => line.length));
+	const owner = mergeOwners(layout, grid.length, width);
+	grid.forEach((line, r) => {
+		for (let c = 0; c < line.length; c++) {
+			const span = owner[r][c];
+			const cell = line[c];
+			if (span && (span.r !== r || span.c !== c)) {
+				const anchor = grid[span.r][span.c];
+				if (anchor && cell.textContent.trim()) anchor.append(" ", ...cell.childNodes);
+				cell.remove();
+				continue;
+			}
+			if (span) {
+				cell.rowSpan = span.h;
+				cell.colSpan = span.w;
+			}
+			const color = layoutColor(layout, r, c, span ? span.h : 1, span ? span.w : 1);
+			if (color) cell.dataset.color = color;
+		}
+	});
+}
+
 function tidyBlocks(html) {
 	if (!/<li|<p|<table|<blockquote/i.test(html)) return html;
 	const tpl = document.createElement("template");
@@ -254,12 +283,13 @@ function tidyBlocks(html) {
 	});
 	// A table's options (models/markdown-schema.js): an all-empty header row
 	// is no header; `{: .header-col .pin-row .pin-col}` under it marks a
-	// header column and which headers stay in view as it scrolls.
+	// header column and which headers stay in view as it scrolls, and keeps
+	// its merged cells and colors (utils/table-layout.js).
 	root.querySelectorAll("table").forEach((table) => {
 		const head = table.querySelector("thead");
 		if (head && !head.textContent.trim() && !head.querySelector("img")) head.remove();
 		const next = table.nextElementSibling;
-		const m = next && next.tagName === "P" ? /^\{:\s*((?:\.[a-z-]+\s*)+)\}$/.exec(next.textContent.trim()) : null;
+		const m = next && next.tagName === "P" ? TABLE_OPTIONS_RE.exec(next.textContent.trim()) : null;
 		if (!m) return;
 		next.remove();
 		const names = m[1].split(/\s+/).filter(Boolean);
@@ -277,6 +307,8 @@ function tidyBlocks(html) {
 		}
 		if (names.includes(".pin-row") && table.querySelector("thead")) table.classList.add("table--pin-row");
 		if (names.includes(".pin-col") && names.includes(".header-col")) table.classList.add("table--pin-col");
+		// Last: the header column above counts on each row's first cell being column 0.
+		applyTableLayout(table, readTableLayout(names));
 	});
 	root.querySelectorAll("th, td").forEach(breakCellLines);
 	root.querySelectorAll("table").forEach((table) => {

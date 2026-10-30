@@ -143,6 +143,37 @@
 .table-wrap tbody th {
 	background: color-mix(in srgb, var(--sand) 60%, transparent);
 }
+/* Cell colors, from the row, column and cell menus in the editor
+   (utils/table-layout.js). Opaque, so a pinned header still hides what
+   scrolls under it. */
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="gray"],
+.pm-table-swatch[data-color="gray"] {
+	background: color-mix(in srgb, var(--gray) 18%, var(--white));
+}
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="orange"],
+.pm-table-swatch[data-color="orange"] {
+	background: var(--hl-orange);
+}
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="yellow"],
+.pm-table-swatch[data-color="yellow"] {
+	background: var(--hl-yellow);
+}
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="green"],
+.pm-table-swatch[data-color="green"] {
+	background: var(--hl-green);
+}
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="blue"],
+.pm-table-swatch[data-color="blue"] {
+	background: var(--hl-blue);
+}
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="purple"],
+.pm-table-swatch[data-color="purple"] {
+	background: var(--hl-purple);
+}
+:is(.table-wrap, .pm-editor .ProseMirror) :is(td, th)[data-color="pink"],
+.pm-table-swatch[data-color="pink"] {
+	background: var(--hl-pink);
+}
 /* Pinned headers stay in view while the table scrolls under them, like a
    spreadsheet: a pinned row needs the table to scroll inside its own box. */
 .table-wrap:has(> .table--pin-row),

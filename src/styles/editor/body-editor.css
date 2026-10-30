@@ -170,23 +170,32 @@
 	outline: 2px solid var(--teal);
 	outline-offset: 2px;
 }
-.pm-editor .ProseMirror .tableWrapper {
+/* A table fills the column, and once its columns can't fit at a readable
+   width it scrolls sideways rather than squeezing them: the <table> is the
+   scrolling box, its <tbody> the grid. */
+.pm-editor .ProseMirror table {
+	display: block;
+	max-width: 100%;
 	margin: 0.5em 0;
 	overflow-x: auto;
+	overscroll-behavior-x: contain;
 }
-.pm-editor .ProseMirror table {
-	border-collapse: collapse;
+.pm-editor .ProseMirror tbody {
+	display: table;
 	width: 100%;
-	table-layout: fixed;
-	overflow: hidden;
+	border-collapse: collapse;
 }
 .pm-editor .ProseMirror :is(td, th) {
 	position: relative;
-	min-width: 60px;
 	padding: 4px 8px;
 	border: 1px solid var(--line);
 	vertical-align: top;
 	text-align: left;
+}
+/* A cell's text sets its column's narrowest width (min-width on the cell
+   itself is ignored by table layout). */
+.pm-editor .ProseMirror :is(td, th) > p {
+	min-width: 7em;
 }
 .pm-editor .ProseMirror th {
 	background: var(--sand);
@@ -199,9 +208,10 @@
 .pm-editor .ProseMirror table.table--pin-col tr > th:first-child {
 	border-right: 2px solid var(--teal-50);
 }
+/* Selected cells get a faint tint inside their outline (table-controls.css). */
 .pm-editor .ProseMirror .selectedCell::after {
 	background: var(--teal-50);
-	opacity: 0.25;
+	opacity: 0.12;
 }
 .pm-editor .ProseMirror .is-empty::before {
 	content: attr(data-placeholder);
