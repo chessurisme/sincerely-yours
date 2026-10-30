@@ -56,17 +56,11 @@
 	border-radius: 0;
 }
 
-/* The bar, title and box all share the note measure so their edges line up,
-   the same column a card is edited in (.reader__article). --note-measure is
-   on :root. */
+/* The bar (close, title, date, Save) and the "/" toolbar under it span the
+   window; the text is set in the note measure, the same column a card is
+   edited in (.reader__article). --note-measure is on :root. */
 #editor {
 	--editor-width: var(--note-measure);
-}
-.editor__title,
-.editor__box {
-	width: 100%;
-	max-width: var(--editor-width);
-	margin-inline: auto;
 }
 
 .editor--open .editor__body {
@@ -108,18 +102,20 @@
 		visibility 0s;
 }
 
+/* One row: close, the title, the date and Save. */
 .editor__bar {
 	display: flex;
 	align-items: center;
-	height: 36px;
-	/* Bleeds 6px past the box edges so icon buttons optically align; centered
-	   at the box width once the panel is wider than it. */
-	margin: 0 max(-6px, calc((100% - var(--editor-width)) / 2 - 6px));
+	gap: var(--sp-sm);
+	min-height: 40px;
+	/* Bleeds 6px past the edges so the icon button optically aligns. */
+	margin: 0 -6px var(--sp-xs) -6px;
 }
 /* Set like the card's date (.reader__eyebrow). */
 .editor__date {
-	flex: 1;
-	text-align: center;
+	flex: none;
+	padding: 4px 6px;
+	white-space: nowrap;
 	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
 	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
@@ -131,6 +127,7 @@
 	opacity: 0.6;
 }
 .editor__save {
+	flex: none;
 	width: 59px;
 	height: 35px;
 	border-radius: var(--r-card);
@@ -150,54 +147,59 @@
 	scale: 1;
 }
 
-/* The title and body are set like a card in edit mode
-   (.reader__title-input / .reader__edit-body): a centered serif title over a
-   dashed rule, and the text straight on the page with no box around it. */
+/* The title sits in the bar, small and quiet, so the page is the text's. It
+   wraps onto a second line rather than hiding a long title. */
 .editor__title {
-	display: block;
-	width: 100%;
-	margin: var(--sp-sm) auto 0;
-	padding: var(--sp-2xs) 0;
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	padding: 6px 0;
 	border: 0;
-	border-bottom: 1px dashed var(--line);
 	background: transparent;
 	resize: none;
-	text-align: center;
-	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
-	letter-spacing: var(--ls-title);
+	text-align: left;
+	font: 600 var(--fs-heading) / 1.35 var(--f-serif);
 	color: var(--black);
 	overflow: hidden;
 }
 .editor__title:focus {
 	outline: none;
-	border-bottom-color: var(--teal);
 }
 .editor__title::placeholder {
 	color: var(--gray-light);
 }
-@media (min-width: 900px) {
-	.editor__title {
-		font-size: var(--fs-title1);
-	}
-}
 
+/* The box runs edge to edge, so the "/" toolbar's rule spans the window and
+   the text scrolls with its scrollbar at the window's right edge. */
 .editor__box {
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	margin-top: var(--sp-md);
+	margin-inline: calc(-1 * var(--gutter));
 	display: flex;
 	flex-direction: column;
+}
+.editor__box > .pm-dock {
+	padding: 6px var(--gutter);
+	border-bottom: 1px solid var(--line);
 }
 .editor__body {
 	flex: 1;
 	min-height: 0;
 	width: 100%;
-	padding: 0 0 44px;
+	padding: var(--sp-md) var(--gutter) 44px;
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
 	color: var(--ink);
 	line-height: var(--note-leading);
+}
+.editor__body > .pm-editor,
+.editor__atts {
+	max-width: var(--editor-width);
+	margin-inline: auto;
+}
+.editor__atts {
+	width: calc(100% - 2 * var(--gutter));
 }
 
 /* A draft is waiting: the folded editor says so in a slow-moving rainbow. */

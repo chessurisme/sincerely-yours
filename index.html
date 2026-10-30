@@ -427,16 +427,17 @@
 					<button class="iconbtn" id="editor-close" type="button" aria-label="Close editor">
 						<svg class="icon icon--24"><use href="#i-chevron-down" /></svg>
 					</button>
+					<textarea
+						class="editor__title"
+						id="editor-title"
+						rows="1"
+						placeholder="Title"
+						aria-label="Title"
+						autocomplete="off"
+					></textarea>
 					<button class="editor__date" id="editor-date" type="button" aria-label="Change date"></button>
 					<button class="editor__save" id="editor-save" type="button" disabled>Save</button>
 				</header>
-				<textarea
-					class="editor__title"
-					id="editor-title"
-					rows="1"
-					placeholder="Title"
-					autocomplete="off"
-				></textarea>
 				<div class="editor__box">
 					<div class="editor__body" id="editor-body"></div>
 					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>

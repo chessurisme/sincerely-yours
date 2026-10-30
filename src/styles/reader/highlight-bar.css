@@ -177,10 +177,17 @@
 .pm-slash--dock.is-typing {
 	border-color: var(--teal);
 }
-/* In the note being written, it spans the column. */
+/* In the note being written, it's a plain strip of buttons starting where
+   the text starts, the left edge of the note's column, over a rule across
+   the window (composer.css). */
 .editor__box .pm-slash--dock {
-	max-width: 100%;
-	margin-bottom: var(--sp-xs);
+	width: 100%;
+	max-width: var(--editor-width);
+	margin: 0 auto;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
 }
 /* The row's Heading button: H1 and a small arrow; its list drops down under it. */
 .pm-slash--dock .pm-dock__headings {

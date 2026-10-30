@@ -60,12 +60,28 @@
 .reader__notes--open .reader__notes-chevron {
 	rotate: 180deg;
 }
+/* The "/" toolbar over the note: a plain strip of buttons starting where the
+   text starts, over a rule across the pane, as in the note being written
+   (composer.css). */
+.notes-pane > .pm-dock {
+	padding: 6px 18px;
+	border-bottom: 1px solid var(--line);
+}
+.reader__notes .pm-slash--dock {
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+}
 /* The note is a body editor too (ProseMirror, see views/editor/body-editor.js). */
 .reader__annotation {
 	flex: 1;
 	min-height: 0;
 	width: 100%;
-	padding: 0 18px 12px;
+	padding: 12px 18px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	-webkit-overflow-scrolling: touch;
@@ -202,10 +218,10 @@
 		overflow: hidden;
 	}
 	.reader__annotation {
-		padding: 0 28px 16px;
+		padding: 16px 28px;
 	}
-	.reader__notes .pm-slash--dock {
-		max-width: calc(100% - 56px);
+	.notes-pane > .pm-dock {
+		padding-inline: 28px;
 	}
 	.reader__annotation .pm-editor {
 		--editor-font-size: var(--fs-body);
