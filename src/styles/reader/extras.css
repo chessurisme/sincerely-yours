@@ -138,39 +138,36 @@
 	backdrop-filter: blur(8px);
 	color: #fff;
 }
-/* Very tall: the column's full width, scrolling down inside its frame. */
-.pic-frame--tall .pic-frame__scroll {
-	max-height: 80dvh;
-	overflow-y: auto;
-	border-radius: 8px;
-	overscroll-behavior: contain;
+/* Every picture shows whole, never in a scrollbox: it fits the column's
+   width and keeps its shape, however long or wide it is. */
+.pic-frame__scroll,
+.pic-frame--tall .pic-frame__scroll,
+.pic-frame--wide .pic-frame__scroll {
+	overflow: visible;
+	max-height: none;
 }
+.pic-surface > img,
+.reader__body .pic-surface > img {
+	max-width: 100%;
+	max-height: none;
+	height: auto;
+}
+/* Very tall: the column's full width, read top to bottom with the page. */
 .pic-frame--tall .pic-surface {
 	width: 100%;
 }
 .pic-frame--tall .pic-surface > img,
 .reader__body .pic-frame--tall .pic-surface > img {
 	width: 100%;
-	max-width: none;
-	max-height: none;
-	height: auto;
 	margin: 0;
 }
-/* Very wide: a good height, scrolling across. */
-.pic-frame--wide .pic-frame__scroll {
-	overflow-x: auto;
-	border-radius: 8px;
-	overscroll-behavior-x: contain;
-}
+/* Very wide: the column's full width, as tall as that makes it. */
 .pic-frame--wide .pic-surface {
-	max-width: none;
+	width: 100%;
 }
 .pic-frame--wide .pic-surface > img,
 .reader__body .pic-frame--wide .pic-surface > img {
-	width: auto;
-	max-width: none;
-	height: min(50dvh, 360px);
-	max-height: none;
+	width: 100%;
 	margin: 0;
 }
 

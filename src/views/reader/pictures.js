@@ -44,7 +44,7 @@ export function addPictureColors(img) {
 	else img.addEventListener("load", fill, { once: true });
 }
 
-// How far past the screen's shape a picture has to be to scroll in its frame.
+// How far past the screen's shape a picture has to be to fill the column's width.
 const TALL = 2.2; // height over width
 const WIDE = 3; // width over height
 
