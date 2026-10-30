@@ -1,6 +1,7 @@
 // Renders a note's markdown body to sanitized HTML for the card view, so
 // bullets, checklists, and images show as themselves rather than raw syntax.
 import DOMPurify from "dompurify";
+import { pictureWidth } from "./picture-width.js";
 import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
@@ -65,8 +66,9 @@ marked.use({
 	],
 });
 
-// `[[…]]` in saved markdown: brackets may carry the editor's escapes.
-const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\\[\]\n])+?)\\?\]\\?\]/;
+// `[[…]]` in saved markdown: brackets may carry the editor's escapes. With an
+// address after it, it's a plain link whose words have brackets (`[\[2\]](…)`).
+const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\\[\]\n])+?)\\?\]\\?\](?!\()/;
 const unescapeMd = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1");
 const ATTR_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escapeAttr = (s) => s.replace(/[&<>"]/g, (c) => ATTR_ESCAPES[c]);
@@ -225,6 +227,23 @@ function tidyBlocks(html) {
 	root.querySelectorAll("ul, ol").forEach((list) => {
 		if (!list.querySelector("li")) list.remove();
 	});
+	// A footnote mark (`[1](#fn-1)`) is a button in the reader (views/reader/
+	// footnotes.js), its note the first item of the last numbered list; a mark
+	// whose note is gone is just its number.
+	const notes = [...root.children].filter((el) => el.tagName === "OL").at(-1);
+	root.querySelectorAll('a[href^="#fn-"]').forEach((a) => {
+		const n = /^#fn-(\d+)$/.exec(a.getAttribute("href"))?.[1];
+		const note = n && notes?.children[n - 1];
+		if (!note) return a.replaceWith(a.textContent);
+		note.dataset.note = n;
+		const mark = document.createElement("button");
+		mark.type = "button";
+		mark.className = "footnote-ref";
+		mark.dataset.footnote = n;
+		mark.setAttribute("aria-label", `Note ${n}`);
+		mark.textContent = n;
+		a.replaceWith(mark);
+	});
 	// A checklist item lays its box and text out in two columns; its words
 	// (and any bold or code in them) go in one span, so the grid sees one
 	// text item instead of putting each piece in its own cell.
@@ -268,6 +287,11 @@ function tidyBlocks(html) {
 		body.append(...quote.childNodes);
 		box.append(icon, body);
 		quote.replaceWith(box);
+	});
+	// A picture at the width its site showed it (utils/picture-width.js).
+	root.querySelectorAll('img[src*="#width="]').forEach((img) => {
+		const width = pictureWidth(img.getAttribute("src"));
+		if (width) img.setAttribute("width", width);
 	});
 	// A captioned picture (`![](src "caption")`, the editor's Caption button).
 	root.querySelectorAll("img[title]").forEach((img) => {

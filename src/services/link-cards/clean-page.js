@@ -5,6 +5,7 @@
 // cleanContent() takes out what both can leave behind: ads, "read next" and
 // "related" lists, share and subscribe boxes, the site's header and footer,
 // and lines like "Advertisement" or "Skip to content".
+import { withWidth } from "../../utils/picture-width.js";
 
 /**
  * The article Defuddle finds on a page: { content (HTML), title, author,
@@ -19,10 +20,12 @@ export async function defuddle(html, url) {
 		const base = doc.createElement("base");
 		base.href = url;
 		doc.head.prepend(base);
+		keepPictureWidths(doc);
+		const shared = sharedNotes(doc);
 		const r = new Defuddle(doc, { url, useAsync: false, includeReplies: false }).parse();
 		if (!r || !r.content) return null;
 		return {
-			content: r.content,
+			content: shared ? linkSharedNotes(r.content, shared) : r.content,
 			title: (r.title || "").trim(),
 			author: (r.author || "").trim(),
 			published: r.published && !isNaN(Date.parse(r.published)) ? r.published : "",
@@ -35,6 +38,71 @@ export async function defuddle(html, url) {
 	} catch (_) {
 		return null;
 	}
+}
+
+// Defuddle takes off inline styles, and with them the size a site sets on a
+// picture; a pixel width stays on the picture's address (utils/picture-width.js).
+function keepPictureWidths(doc) {
+	doc.querySelectorAll("img[src][style]").forEach((img) => {
+		const width = /^([\d.]+)px$/.exec(img.style.width)?.[1];
+		const src = img.getAttribute("src");
+		if (Number(width) >= 1 && !src.startsWith("data:")) img.setAttribute("src", withWidth(src, Math.round(width)));
+	});
+}
+
+const NOTE_MARK = /^[[(]?(\d{1,4})[\])]?$/;
+const HEADING = /^H[1-6]$/;
+
+/** The list that `el` (a heading, or a box around the list) starts, if any. */
+function listAfter(el) {
+	if (!el || el.closest("li")) return null;
+	const inside = (box) => (box.matches("ol, ul") ? box : box.querySelector("ol, ul"));
+	if (!HEADING.test(el.tagName)) return inside(el);
+	for (let next = el.nextElementSibling; next && !HEADING.test(next.tagName); next = next.nextElementSibling) {
+		const list = inside(next);
+		if (list) return list;
+	}
+	return null;
+}
+
+// Some sites point every footnote mark at one "References" heading, and keep
+// the list outside the article, where Defuddle leaves it. Taken before Defuddle
+// reads the page: the marks' shared address, and a copy of the list.
+function sharedNotes(doc) {
+	const marks = [...doc.querySelectorAll('sup a[href^="#"]')].filter((a) => NOTE_MARK.test(a.textContent.trim()));
+	for (const href of new Set(marks.map((a) => a.getAttribute("href")))) {
+		const list = listAfter(doc.getElementById(href.slice(1)));
+		if (list) return { href, list: list.cloneNode(true) };
+	}
+	return null;
+}
+
+// The list back in the article, in the shape Defuddle gives footnotes: each
+// mark links to its own note (`#fn:2` in a `#footnotes` box).
+function linkSharedNotes(html, { href, list }) {
+	const box = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html").body.firstElementChild;
+	const items = [...list.children].filter((el) => el.matches("li"));
+	const marks = [...box.querySelectorAll("sup a[href]")].filter((a) => a.getAttribute("href").endsWith(href));
+	let linked = false;
+	marks.forEach((a) => {
+		const n = NOTE_MARK.exec(a.textContent.trim())?.[1];
+		if (!items[n - 1]) return;
+		a.setAttribute("href", `#fn:${n}`);
+		linked = true;
+	});
+	if (!linked) return html;
+	const already = [...box.querySelectorAll("ol, ul")].find((el) => said(el) === said(list));
+	const notes = box.ownerDocument.createElement("div");
+	notes.id = "footnotes";
+	const ol = box.ownerDocument.createElement("ol");
+	items.forEach((li, i) => {
+		li.id = `fn:${i + 1}`;
+		ol.append(li);
+	});
+	notes.append(ol);
+	if (already) already.replaceWith(notes);
+	else box.append(notes);
+	return box.innerHTML;
 }
 
 // The page's own parts, never its article.

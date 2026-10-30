@@ -11,6 +11,7 @@ import { closeViewer, openViewer, viewer } from "../../views/image-viewer.js";
 import { closeBookmarks } from "../../views/reader/bookmarks.js";
 import { fillReader, opensAsText, setModeButtons } from "../../views/reader/content.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
+import { showFootnote } from "../../views/reader/footnotes.js";
 import { hideHlBar, hlBar, showHlBar } from "../../views/reader/highlight-bar.js";
 import { applyNotesHidden, closeNotesMenu, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { scheduleReaderProgress } from "../../views/reader/progress.js";
@@ -168,6 +169,11 @@ export function initReader() {
 		const commented = e.target.closest(".comment-mark");
 		if (commented && window.getSelection().isCollapsed) {
 			openComment(commented.dataset.comment);
+			return;
+		}
+		const footnote = e.target.closest(".footnote-ref");
+		if (footnote) {
+			showFootnote(footnote);
 			return;
 		}
 		const img = e.target.closest("img");

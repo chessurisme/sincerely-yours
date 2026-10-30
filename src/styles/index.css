@@ -54,6 +54,7 @@
 @import "./content/blocks.css";
 @import "./content/wikilinks.css";
 @import "./content/callout.css";
+@import "./content/footnotes.css";
 @import "./reader/contents.css";
 @import "./reader/bookmarks.css";
 @import "./reader/notes-tabs.css";

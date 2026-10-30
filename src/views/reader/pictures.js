@@ -44,10 +44,6 @@ export function addPictureColors(img) {
 	else img.addEventListener("load", fill, { once: true });
 }
 
-// How far past the screen's shape a picture has to be to fill the column's width.
-const TALL = 2.2; // height over width
-const WIDE = 3; // width over height
-
 function toolButton(cls, label, icon) {
 	const b = document.createElement("button");
 	b.type = "button";
@@ -64,9 +60,9 @@ export function pinButton() {
 }
 
 /**
- * Each picture in `root` in a frame, shown whole: a very tall or very wide
- * picture takes the column's full width, never a scrollbox of its own. Pins
- * sit on the picture itself, so they move with it
+ * Each picture in `root` in a frame, shown whole: never wider than the column
+ * or than its own size, never a scrollbox of its own. Pins sit on the picture
+ * itself, so they move with it
  * (views/reader/pins.js); they're put down from the viewer a tap on the
  * picture opens, where its tools are.
  */
@@ -84,12 +80,5 @@ export function framePictures(root) {
 		surface.append(img);
 		scroll.append(surface);
 		frame.append(scroll);
-		const shape = () => {
-			const r = img.naturalHeight / Math.max(1, img.naturalWidth);
-			frame.classList.toggle("pic-frame--tall", r > TALL);
-			frame.classList.toggle("pic-frame--wide", 1 / r > WIDE);
-		};
-		if (img.complete && img.naturalWidth) shape();
-		else img.addEventListener("load", shape, { once: true });
 	});
 }

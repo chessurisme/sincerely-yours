@@ -2,6 +2,7 @@
 // and picture, read by Firecrawl or for free.
 import { DOMParser as PMDOMParser } from "prosemirror-model";
 import { schema, serializeMarkdown } from "../../models/markdown-schema.js";
+import { bareSrc } from "../../utils/picture-width.js";
 import { splitByline, SUBSTACK_CHROME, trimLeftovers } from "../../utils/article-text.js";
 import { cleanContent, defuddle, textLength, trimEdges } from "./clean-page.js";
 import { fetchImage, fetchPdf, fetchVideo } from "./files.js";
@@ -29,6 +30,32 @@ export function metaContent(doc, ...names) {
 	return "";
 }
 
+const NOTES_HEADING = /^(?:foot\s*notes?|end\s*notes?|notes?|references?|sources?)$/i;
+
+/**
+ * Links within the page mean nothing in a note. A footnote's mark becomes
+ * `[1](#fn-1)` and its note an item of a numbered list under a heading
+ * (utils/markdown.js shows the two as a footnote); the rest go, keeping their words.
+ */
+function tidyPageLinks(box) {
+	const notes = box.querySelector("#footnotes");
+	const items = notes ? [...notes.querySelectorAll(":scope > ol > li")] : [];
+	const numbers = new Map(items.map((li, i) => [li.id, i + 1]));
+	box.querySelectorAll('a[href^="#"]').forEach((a) => {
+		if (notes?.contains(a)) return a.remove(); // The ↩ back to the mark.
+		const n = numbers.get(a.getAttribute("href").slice(1));
+		if (!n) return a.replaceWith(...a.childNodes);
+		a.setAttribute("href", `#fn-${n}`);
+		a.textContent = n;
+	});
+	if (!items.length) return;
+	const heads = [...box.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter((h) => h.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING);
+	if (NOTES_HEADING.test(heads.at(-1)?.textContent.trim())) return;
+	const heading = box.ownerDocument.createElement("h2");
+	heading.textContent = "References";
+	notes.before(heading);
+}
+
 /**
  * An article's HTML (from Defuddle or Readability) as the editor's markdown, through the editor's
  * own schema, so what a note can't hold (scripts, embeds, styles) never gets
@@ -47,6 +74,7 @@ export function articleHTMLToMarkdown(html, baseUrl) {
 		if (img && cap) img.setAttribute("title", cap.textContent.replace(/\s+/g, " ").trim());
 		if (cap) cap.remove();
 	});
+	tidyPageLinks(box);
 	const abs = (v) => {
 		try {
 			const u = new URL(v, baseUrl).href;
@@ -60,7 +88,7 @@ export function articleHTMLToMarkdown(html, baseUrl) {
 		if (src) img.setAttribute("src", src);
 		else img.remove();
 	});
-	box.querySelectorAll("a[href]").forEach((a) => {
+	box.querySelectorAll('a[href]:not([href^="#fn-"])').forEach((a) => {
 		const href = abs(a.getAttribute("href"));
 		if (href) a.setAttribute("href", href);
 		else a.removeAttribute("href");
@@ -293,7 +321,7 @@ function picturesIn(html, baseUrl) {
 	for (const img of box.querySelectorAll("img")) {
 		const raw = img.getAttribute("src") || img.getAttribute("data-src") || "";
 		try {
-			const src = new URL(raw, baseUrl).href;
+			const src = bareSrc(new URL(raw, baseUrl).href);
 			// Tracking pixels and icons aren't pictures anyone would pick.
 			const w = Number(img.getAttribute("width")) || 0;
 			if (/^https:\/\//.test(src) && !/\.svg(\?|$)|pixel|spacer|1x1/i.test(src) && !(w && w < 80) && !out.includes(src)) out.push(src);

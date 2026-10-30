@@ -1,0 +1,24 @@
+/* ==========================================================================
+   A footnote's mark in the text, and its note in the reader's sheet.
+   ========================================================================== */
+.footnote-ref {
+	font: inherit;
+	font-size: 0.72em;
+	font-weight: 600;
+	line-height: 0;
+	vertical-align: super;
+	padding-inline: 2px;
+	color: var(--teal);
+}
+.card__body:not(.reader__body) .footnote-ref {
+	color: inherit;
+	pointer-events: none;
+}
+.footnote-text {
+	white-space: normal;
+}
+.footnote-text a {
+	color: var(--teal);
+	text-decoration: underline;
+	overflow-wrap: anywhere;
+}

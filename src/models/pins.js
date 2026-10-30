@@ -4,9 +4,11 @@
 // quote. `target` names the picture or page ("page:3", "slide:<file id>",
 // "img:<hash of its address>"); x and y are where on it, from 0 to 1, so a
 // pin stays put at any size. Pins are numbered in the order they were made.
+import { bareSrc } from "../utils/picture-width.js";
 
 /** A short, stable name for a picture from its address (a data: address can be long). */
-export function pictureKey(src) {
+export function pictureKey(address) {
+	const src = bareSrc(address);
 	let h = 5381;
 	for (let i = 0; i < src.length; i++) h = ((h << 5) + h + src.charCodeAt(i)) | 0;
 	return `img:${(h >>> 0).toString(36)}`;

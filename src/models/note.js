@@ -3,6 +3,7 @@ import { splitByline, trimLeftovers } from "../utils/article-text.js";
 import { dayKey } from "../utils/dates.js";
 import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
+import { bareSrc } from "../utils/picture-width.js";
 import { noteType, textType } from "./card-types.js";
 
 // Pasted images live in the markdown as base64 data URLs. They are pulled
@@ -95,7 +96,7 @@ export function coverCandidates(n) {
 	const a = n.article;
 	const srcs = [a.originalImage ?? a.image];
 	for (const m of (n.body || "").matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/g)) {
-		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+		const src = bareSrc(m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1"));
 		if (/^(?:https?:|data:image\/)/i.test(src)) srcs.push(src);
 	}
 	if (a.type === "product" && Array.isArray(a.slides)) srcs.push(...a.slides.map((s) => s && s.src).filter((s) => /^https:\/\//.test(s || "")));
