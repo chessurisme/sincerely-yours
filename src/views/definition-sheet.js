@@ -1,4 +1,5 @@
 // A word's definition, in a sheet (from the editor or a highlight).
+import { state } from "../models/state.js";
 import { definitionEl, lookUp } from "../services/dictionary.js";
 import { isSheetOpen, showSheet } from "./components/sheet.js";
 import { showLinkConfirm } from "./dialogs.js";
@@ -8,7 +9,7 @@ let defineAsk = 0;
 export async function showDefinition(word) {
 	if (!word) return;
 	const ask = ++defineAsk;
-	if (!navigator.onLine) {
+	if (state.offline) {
 		showSheet({ title: word, text: "You're offline. Connect to the internet to look words up." });
 		return;
 	}

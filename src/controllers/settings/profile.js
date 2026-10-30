@@ -46,7 +46,7 @@ export function resetLogout() {
 /** Waits for link cards still loading (up to 20s), then syncs. True once nothing is left to back up. */
 async function backUpBeforeLogout() {
 	const until = Date.now() + 20000;
-	while (articleInFlight.size && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+	while (articleInFlight.size && !state.offline && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
 	clearTimeout(syncTimer);
 	await sync();
 	return !state.pendingBackup;
@@ -106,6 +106,11 @@ export function initSettingsProfile() {
 
 	$("#delete-account").addEventListener("click", async () => {
 		const btn = $("#delete-account");
+		// Offline, the Drive backup would stay behind while this device was wiped.
+		if (state.offline && isSignedIn()) {
+			toast("Connect to the internet first, so your Drive backup is deleted too.", 4000);
+			return;
+		}
 		btn.disabled = true;
 		try {
 			if (isSignedIn()) {

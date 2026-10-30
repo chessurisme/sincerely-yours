@@ -4,6 +4,7 @@ import { registerSW } from "virtual:pwa-register";
 import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
 import { normalizeTextSize } from "../models/display.js";
+import { session } from "../models/reader-session.js";
 import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
@@ -13,6 +14,7 @@ import { firecrawlSince } from "../services/link-cards/firecrawl.js";
 import { setAvatar } from "../views/avatar.js";
 import { showSheet } from "../views/components/sheet.js";
 import { refreshCollapsedHint } from "../views/composer/composer.js";
+import { editor } from "../views/composer/elements.js";
 import { lockWall } from "../views/elements.js";
 import { applyBlocks, applyTextSize, applyTheme } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
@@ -20,10 +22,11 @@ import { renderThread } from "../views/thread/thread.js";
 import { restoreDraft, resumeGoogleSignIn } from "./account.js";
 import { resolvePendingArticles } from "./link-cards.js";
 import { BIO_UNLOCKED_KEY } from "./lock.js";
+import { warmNewestCards } from "./offline-cards.js";
 import { refreshFromDrive } from "./pull-to-sync.js";
 import { renderRoute } from "./router.js";
 import { saveSharedNote } from "./share-target.js";
-import { sync } from "./sync.js";
+import { sync, syncRun } from "./sync.js";
 
 async function loadState() {
 	state.notes = await db.allNotes();
@@ -32,6 +35,8 @@ async function loadState() {
 	state.name = await db.getSetting("name", "");
 	state.driveBackup = await db.getSetting("driveBackup", false);
 	state.pendingBackup = await db.getSetting("pendingBackup", false);
+	state.synced = await db.getSetting("synced", null);
+	state.dashNoticeSeen = await db.getSetting("dashNoticeSeen", false);
 	state.googleLinked = await db.getSetting("googleLinked", false);
 	state.remoteSeen = await db.getSetting("remoteSeen", "");
 	state.avatar = await db.getSetting("avatar", "");
@@ -52,6 +57,17 @@ async function loadState() {
 	applyTheme();
 	applyTextSize();
 	applyBlocks();
+}
+
+/** A new version reloads the page, so it waits until nobody's looking and nothing is unsaved. */
+const isQuiet = () => document.hidden && !editor.classList.contains("editor--open") && !session.annotationTimer && !session.editTimer && !syncRun;
+
+function startServiceWorker() {
+	let waiting = false;
+	const update = registerSW({ immediate: true, onNeedRefresh: () => (waiting = true) });
+	document.addEventListener("visibilitychange", () => {
+		if (waiting && isQuiet()) update();
+	});
 }
 
 export async function boot() {
@@ -78,7 +94,10 @@ export async function boot() {
 		if (state.driveBackup && navigator.onLine) refreshFromDrive({ onOpen: true });
 		else sync();
 	});
-	registerSW({ immediate: true });
+	startServiceWorker();
+	// Ask the browser not to clear this site's storage when space runs low.
+	if (state.notes.length) navigator.storage?.persist?.().catch(() => {});
+	warmNewestCards();
 	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";
 	if (state.biometricEnabled && state.bioSupported && !alreadyUnlocked) lockWall.hidden = false;
 }

@@ -3,6 +3,7 @@ import * as att from "../../models/attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { showsUnsynced } from "../../models/sync-status.js";
 import { priceLabel } from "../../utils/format.js";
 import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
@@ -34,6 +35,7 @@ export function tileEl(n) {
 	tile.innerHTML = cardHTML(n);
 	fillCard(tile.firstElementChild, n);
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
+	if (showsUnsynced(n)) tile.classList.add("tile--unsynced");
 	// Videos, books, films, products and records have their name under the card, not on it.
 	// So does a video or recording kept in the note.
 	const solo = soloFile(n);

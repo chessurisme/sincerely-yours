@@ -43,6 +43,11 @@ npm run preview    # serve dist/ on port 8080 to test the built app
 
 `vercel.json` keeps `sw.js` uncached so updates reach users quickly.
 
+`npm run build` ends with `scripts/check-precache.js`, which stops the build if
+the service worker lists a file that isn't in `dist/`: one missing entry fails
+the whole install, silently, and the app loses offline. `vite preview` can't
+show this, because it answers unknown paths with `index.html`.
+
 ## What's where
 
 ```
@@ -53,7 +58,7 @@ extension/            Chrome extension that saves Instagram posts into the app (
 public/assets/        logo.svg, star.svg, app icons (served as-is at /assets/...)
 src/
   main.js             entry point: runs every init in order, then boots
-  sw.js               offline precache (Workbox) + background reminder check + notification click
+  sw.js               offline precache and card pictures (Workbox), shares, background reminder check, notification click
   config/             public Client ID, scopes, backup file name; the 365 questions
   models/             the notes and settings, and the rules about them (no DOM)
   views/              what's on screen: elements, and the functions that draw them
@@ -152,6 +157,24 @@ icons and name live there.
   backup) so an older copy on another device cannot bring a note back. Sync
   runs on open, after each save, when the app comes back to the foreground,
   and when you **pull down** on the thread (phone).
+- **Conflicts:** when a note changed on both sides since the last sync, the
+  newer copy wins, but comments, highlights, bookmarks and notes-pad text from
+  both are kept (`models/note-combine.js`).
+- **Offline:** everything opens with no connection (`state.offline`, set in
+  `controllers/network.js`; a sync that can't get through counts as offline
+  too, for Wi-Fi with no internet behind it). The app's fonts ship with it.
+  Every card shows; the newest 50 keep their remote pictures and typefaces
+  (`controllers/offline-cards.js`), and an older picture that isn't kept is a
+  quiet blank with a note to go online. Sign-in and deleting the backup or
+  account wait for a connection.
+- **Dashed cards:** while changes can't reach Drive, a card that hasn't synced
+  has a dashed edge (`models/sync-status.js`), with backup on only. A good sync
+  records each note's `updatedAt`, so nothing at the save sites has to report in.
+  The first offline save explains it once (`controllers/offline-notice.js`);
+  closed within two seconds it doesn't count, and comes back on the next
+  offline save. It never opens while something is being typed.
+- **Updates** wait for a quiet moment (app hidden, nothing open or unsaved)
+  rather than reloading the page mid-sentence (`controllers/app.js`).
 - **Download / Import:** one JSON file. Import merges by note id (newer wins)
   and refuses files that were not made by this app.
 - **Avatar:** an ampersand until the user signs in with Google; then their

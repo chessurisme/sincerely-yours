@@ -39,6 +39,10 @@ export function initSettingsData() {
 
 	// Delete backup
 	$("#row-delete-backup").addEventListener("click", () => {
+		if (state.offline) {
+			toast("Connect to the internet to delete the backup");
+			return;
+		}
 		showSheet({
 			tone: "danger",
 			title: "Delete Backup",

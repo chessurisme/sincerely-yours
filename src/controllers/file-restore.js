@@ -40,7 +40,7 @@ function nextFile() {
 async function fileWorker() {
 	fileWorkers++;
 	try {
-		while (fileQueue.size && navigator.onLine && state.driveBackup) {
+		while (fileQueue.size && !state.offline && state.driveBackup) {
 			const id = nextFile();
 			const { driveId, meta } = fileQueue.get(id);
 			fileQueue.delete(id);

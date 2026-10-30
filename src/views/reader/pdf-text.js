@@ -14,6 +14,7 @@
 // own words are shown instead (pdf.js), which has no OCR.
 import { pdfFile } from "../../models/note.js";
 import * as att from "../../models/attachments.js";
+import { state } from "../../models/state.js";
 import { countMarkerPages } from "../../services/marker-usage.js";
 import { splitPdf } from "../../services/pdf-split.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
@@ -154,7 +155,7 @@ async function sendToMarker(blob, say) {
  * parts. Resolves to its pages [{ page, markdown }], numbered as in the PDF.
  */
 async function askMarker(n, key, onStatus) {
-	if (!navigator.onLine) throw new MarkerError("offline");
+	if (state.offline) throw new MarkerError("offline");
 	const blob = await pdfBlob(n);
 	if (!blob) throw new MarkerError("offline");
 	if (blob.size <= MAX_BYTES) {

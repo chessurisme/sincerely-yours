@@ -1,7 +1,9 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
 import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
+import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { imageEl, playBadge, videoPlayerEl } from "../cards/media.js";
+import { toast } from "../components/sheet.js";
 import { $ } from "../dom.js";
 import { readerDesc, readerFacts, readerLead, readerSource, readerVideo } from "./elements.js";
 import { articleFacts, sourceLinkParts } from "./metadata.js";
@@ -79,6 +81,7 @@ function videoFacade(a) {
 	if (a.image) btn.append(imageEl({ src: a.image, alt: "" }, "reader__video-thumb"));
 	btn.append(playBadge());
 	btn.addEventListener("click", () => {
+		if (state.offline) return toast("Go online to play this");
 		const player = videoPlayerEl(a, "reader__video-frame");
 		if (player) readerVideo.replaceChildren(player);
 	});

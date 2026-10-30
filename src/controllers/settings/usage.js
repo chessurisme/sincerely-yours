@@ -1,5 +1,6 @@
 // Settings > Usage: asks Drive and Firecrawl how much is used, at most once a
 // minute, and shows this device's Gemini summaries and Marker PDF reading.
+import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
 import { isNeedsSignIn } from "../../services/drive-sync.js";
 import { isSignedIn } from "../../services/google/auth.js";
@@ -17,17 +18,20 @@ let usage = null;
 
 export async function renderDriveUsage() {
 	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
-	const waiting = show && !usage && navigator.onLine;
+	// The last figures are kept, so offline they still show, with their date.
+	if (show && !usage) usage = await db.getSetting("driveUsage", null);
+	const waiting = show && !usage && !state.offline;
 	driveUsage.hidden = !show || (!usage && !waiting);
 	usageLoading(driveUsage, waiting && "Measuring…");
 	$("#drive-usage-off").hidden = show;
 	if (!show || parseHash().path !== "usage") return;
 	if (usage) paintDriveUsage(usage);
-	if (Date.now() - usageAt < 60000 || !navigator.onLine) return;
+	if (Date.now() - usageAt < 60000 || state.offline) return;
 	usageAt = Date.now();
 	try {
 		const [quota, app] = await Promise.all([drive.storageQuota(), drive.appDataBytes()]);
-		usage = { ...quota, app };
+		usage = { ...quota, app, at: new Date().toISOString() };
+		db.setSetting("driveUsage", usage);
 		paintDriveUsage(usage);
 	} catch (e) {
 		usageAt = 0;
@@ -61,12 +65,14 @@ async function renderSummaryUsage() {
 
 async function renderFirecrawlUsage() {
 	if (parseHash().path !== "usage") return;
+	if (!fcAccount) fcAccount = await db.getSetting("firecrawlUsage", null);
 	paintFirecrawlUsage(await deviceUsage(), fcAccount, fcFailed);
-	if (Date.now() - fcAt < 30000 || !navigator.onLine) return;
+	if (Date.now() - fcAt < 30000 || state.offline) return;
 	fcAt = Date.now();
 	fcFailed = false;
 	try {
-		fcAccount = await accountUsage();
+		fcAccount = { ...(await accountUsage()), at: new Date().toISOString() };
+		db.setSetting("firecrawlUsage", fcAccount);
 	} catch (_) {
 		fcAt = 0;
 		fcFailed = true;

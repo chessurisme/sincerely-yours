@@ -1,11 +1,13 @@
 /* Every style in the app, one file per part. CSS lets a later rule win a
    tie, so the files are imported in the order they were written: keep it. */
 
+@import "./base/fonts.css";
 @import "./base/tokens.css";
 @import "./base/theme.css";
 @import "./base/text-size.css";
 @import "./base/elements.css";
 @import "./home/home.css";
+@import "./home/offline.css";
 @import "./home/pull-to-sync.css";
 @import "./home/thread.css";
 @import "./cards/marks.css";

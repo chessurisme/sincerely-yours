@@ -48,6 +48,11 @@ export async function setGoogleLinked(on) {
 const DRAFT_KEY = "sy:draft-before-sign-in";
 
 async function signInWithGoogle() {
+	// Sign-in leaves the page for Google, which would strand the app on an error page.
+	if (state.offline) {
+		toast("Connect to the internet to sign in");
+		return false;
+	}
 	// Already signed in on this device (e.g. backup switched off and on
 	// again): no need to leave the page.
 	if (state.googleLinked && !state.needsSignIn && isSignedIn()) return connectDrive();

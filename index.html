@@ -16,12 +16,6 @@
 		<meta name="apple-mobile-web-app-title" content="Sincerely Yours" />
 		<link rel="icon" href="/assets/app-icons/icon-192.png" />
 		<link rel="apple-touch-icon" href="/assets/app-icons/apple-touch-icon.png" />
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link
-			href="https://fonts.googleapis.com/css2?family=Work+Sans:ital,wght@0,100..900;1,100..900&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;600&display=swap"
-			rel="stylesheet"
-		/>
 		<!-- Until the app's styles are in (src/main.js marks <html> "styled"), only
 		     the background shows: no flash of bare buttons and big icons. -->
 		<style>
@@ -404,6 +398,7 @@
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
+					<span class="offline-pill" id="offline-pill" role="status" hidden>Offline</span>
 				</header>
 
 				<div class="pull" id="pull" aria-hidden="true">
@@ -1037,6 +1032,7 @@
 					<p class="usage__legend">
 						<span class="usage__item"><span class="usage__key usage__key--app"></span><span id="drive-usage-app-text"></span></span>
 						<span class="usage__item"><span class="usage__key usage__key--other"></span><span id="drive-usage-other-text"></span></span>
+						<span class="usage__item" id="drive-usage-asof" hidden></span>
 					</p>
 				</div>
 				<p class="page__note" id="drive-usage-off">Turn on Google Drive backup in Security & Data to see your Drive storage here.</p>

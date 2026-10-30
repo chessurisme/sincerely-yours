@@ -54,14 +54,19 @@ export default defineConfig({
 	server: { port: 8080, strictPort: true },
 	preview: { port: 8080, strictPort: true },
 	// Hashed bundles go to dist/build/ so they never collide with public/assets/.
-	build: { target: "es2020", assetsDir: "build" },
+	// privacy.html is a real page of its own, so it's built alongside the app.
+	build: {
+		target: "es2020",
+		assetsDir: "build",
+		rollupOptions: { input: { main: "index.html", privacy: "privacy.html" } },
+	},
 	plugins: [
 		vercelDevApi(),
 		VitePWA({
 			strategies: "injectManifest", // we keep our own service worker (src/sw.js)
 			srcDir: "src",
 			filename: "sw.js",
-			registerType: "autoUpdate",
+			registerType: "prompt", // a new version waits for a quiet moment (controllers/app.js), never mid-sentence
 			injectRegister: false, // controllers/app.js calls registerSW() itself
 			devOptions: { enabled: true, type: "module" },
 			manifest: {
@@ -88,8 +93,9 @@ export default defineConfig({
 				],
 			},
 			injectManifest: {
-				globPatterns: ["**/*.{js,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
-				additionalManifestEntries: [{ url: "/privacy.html", revision: null }],
+				// mjs: the PDF worker. Every entry must exist in dist/: one 404 fails the
+				// whole install (scripts/check-precache.js stops the build if one doesn't).
+				globPatterns: ["**/*.{js,mjs,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
 			},
 		}),
 	],

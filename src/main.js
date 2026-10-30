@@ -24,8 +24,11 @@ import { initKept } from "./controllers/kept.js";
 import { initLiftMenu } from "./controllers/lift-menu.js";
 import { initLinkCards } from "./controllers/link-cards.js";
 import { initLock } from "./controllers/lock.js";
+import { initNetwork } from "./controllers/network.js";
 import { initNoZoom } from "./controllers/no-zoom.js";
 import { initNoteLinks } from "./controllers/note-links.js";
+import { initOfflineCards } from "./controllers/offline-cards.js";
+import { initOfflinePictures } from "./controllers/offline-pictures.js";
 import { initPullToSync } from "./controllers/pull-to-sync.js";
 import { initReaderAnnotation } from "./controllers/reader/annotation.js";
 import { initReaderBookmarks } from "./controllers/reader/bookmarks.js";
@@ -65,6 +68,10 @@ import { initReaderPins } from "./controllers/reader/pins.js";
 document.documentElement.classList.add("styled");
 
 initApp();
+// First: its "online" listener runs before anyone else's asks whether we're online.
+initNetwork();
+initOfflinePictures();
+initOfflineCards();
 initLucideIcons();
 initAccount();
 initNoteLinks();

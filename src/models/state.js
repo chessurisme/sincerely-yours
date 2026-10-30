@@ -8,6 +8,10 @@ export const state = {
 	name: "",
 	driveBackup: false,
 	pendingBackup: false,
+	offline: false, // no internet: the browser says so, or a sync couldn't get through (controllers/network.js)
+	syncStuck: false, // changes can't reach Drive right now; set offline and on a failed sync, cleared by a good one
+	synced: null, // id -> updatedAt as last on Drive (models/sync-status.js); null until the first good sync
+	dashNoticeSeen: false, // the dashed edge has been explained, and the explanation stayed open long enough to read
 	googleLinked: false, // true after a successful Google sign-in until log out / delete
 	needsSignIn: false, // Google can no longer renew access quietly; show the sign-in button
 	avatar: "", // Google profile picture (data URL) once signed in; empty shows the &
