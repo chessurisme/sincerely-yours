@@ -23,7 +23,8 @@
 	left: 0;
 	right: 0;
 	bottom: 0;
-	height: min(60dvh, 460px);
+	/* --notes-h: the height its header was dragged to (controllers/reader/divider.js). */
+	height: var(--notes-h, min(60dvh, 460px));
 	display: flex;
 	flex-direction: column;
 	padding-bottom: var(--safe-b);
@@ -35,6 +36,31 @@
 }
 .reader__notes--open {
 	translate: 0 0;
+}
+.reader__notes--dragging {
+	transition: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+/* On a narrow screen, the header pulls the drawer up or down; a small grip says so. */
+@media (max-width: 899px) {
+	.reader__notes::before {
+		content: "";
+		position: absolute;
+		top: 6px;
+		left: 50%;
+		width: 36px;
+		height: 4px;
+		border-radius: var(--r-pill);
+		background: var(--line);
+		translate: -50% 0;
+		pointer-events: none;
+	}
+	.reader__notes-bar,
+	.reader__notes-head {
+		touch-action: none;
+		cursor: ns-resize;
+	}
 }
 .reader__notes-bar {
 	flex: none;

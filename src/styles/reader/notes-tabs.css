@@ -62,14 +62,17 @@
 	height: 32px;
 	color: var(--gray);
 }
-/* The note's saved tick: it keeps its place in the header and only fades, so
+/* "Saved" with a tick: it keeps its place in the header and only fades, so
    nothing moves while you write. */
 .notes-saved {
-	width: 24px;
 	height: 32px;
-	display: grid;
-	place-items: center;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-right: 4px;
 	color: var(--teal);
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	white-space: nowrap;
 	opacity: 0;
 	transition: opacity 0.25s ease;
 }

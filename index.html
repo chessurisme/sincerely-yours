@@ -1384,9 +1384,11 @@
 						</button>
 					</div>
 					<div class="notes-head__tools">
-						<!-- A tick while the note is saved; it fades out as you type and back once it's saved. -->
-						<span class="notes-saved" id="reader-saved" role="status" title="Saved">
-							<svg class="icon icon--16" aria-hidden="true"><use href="#i-check" /></svg><span class="sr-only"></span>
+						<!-- "Saved" and a tick while the note is saved; it fades out as you type and back once it's saved. -->
+						<span class="notes-saved" id="reader-saved">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-check" /></svg>
+							<span aria-hidden="true">Saved</span>
+							<span class="sr-only" role="status"></span>
 						</span>
 						<button class="iconbtn notes-head__btn" id="reader-notes-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="reader-notes-menu" aria-label="More" title="More">
 							<svg class="icon icon--16"><use href="#i-ellipsis" /></svg>
