@@ -17,6 +17,7 @@ import * as att from "../../models/attachments.js";
 import { countMarkerPages } from "../../services/marker-usage.js";
 import { splitPdf } from "../../services/pdf-split.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
+import { joinBrokenPages } from "../../utils/page-joins.js";
 import { addCodeCopy } from "../code-copy.js";
 import { pdfDoc } from "./pdf.js";
 
@@ -301,7 +302,7 @@ export function notePdfPages(n) {
 /** The whole PDF as one Markdown text, if Marker has read it (else ""). */
 export function notePdfMarkdown(n) {
 	const pages = notePdfPages(n);
-	return pages ? pages.map((p) => p.markdown).join("\n\n").trim() : "";
+	return pages ? joinBrokenPages(pages).map((p) => p.markdown).filter(Boolean).join("\n\n").trim() : "";
 }
 
 /**
@@ -400,7 +401,8 @@ export function pdfTextEl(n, onText) {
 				status.dataset.say = "No words could be found in this PDF.";
 				return;
 			}
-			for (const p of pages) {
+			// Text a page break cut in two reads whole, on the page it starts on.
+			for (const p of joinBrokenPages(pages)) {
 				const section = document.createElement("section");
 				section.className = "pdf-text__page";
 				section.setAttribute("aria-label", `Page ${p.page}`);
@@ -411,7 +413,8 @@ export function pdfTextEl(n, onText) {
 				num.setAttribute("aria-hidden", "true");
 				const body = document.createElement("div");
 				body.className = "pdf-text__md";
-				body.innerHTML = p.markdown ? markdownToCardHTML(p.markdown) : `<p class="pdf-text__none">No words on this page.</p>`;
+				// A page whose only words went up to the page before has nothing of its own: not "no words".
+				body.innerHTML = p.markdown ? markdownToCardHTML(p.markdown) : p.joined ? "" : `<p class="pdf-text__none">No words on this page.</p>`;
 				addCodeCopy(body);
 				section.append(num, body);
 				wrap.append(section);
