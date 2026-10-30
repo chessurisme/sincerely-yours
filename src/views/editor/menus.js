@@ -41,6 +41,13 @@ function button(icon, label, onRun) {
 	return b;
 }
 
+// A button in the docked row (menus.js docks the "/" blocks over the editor).
+function dockButton(icon, label, onRun) {
+	const b = button(icon, label, onRun);
+	b.className = "pm-slash__item";
+	return b;
+}
+
 function markActive(state, type) {
 	const { from, to, empty, $from } = state.selection;
 	if (empty) return !!type.isInSet(state.storedMarks || $from.marks());
@@ -276,6 +283,33 @@ class Menus {
 				if (!this.headings.hidden && !e.target.closest(".pm-headings, .pm-dock__headings")) this.toggleHeadings(false);
 			};
 			document.addEventListener("pointerdown", this.closeHeadings, true);
+			// Docked, the text styles, link and define sit at the end of the row
+			// too, in place of the toolbar over a selection.
+			const mark = ([type, icon, label]) => {
+				const b = dockButton(icon, label, () => {
+					toggleMark(type)(this.view.state, this.view.dispatch);
+					this.view.focus();
+				});
+				b.markType = type;
+				return b;
+			};
+			this.dockMarks = [
+				[marks.strong, boldIcon, "Bold"],
+				[marks.em, italicIcon, "Italic"],
+				[marks.strike, strikethroughIcon, "Strikethrough"],
+				[marks.underline, underlineIcon, "Underline"],
+				[marks.highlight, highlighterIcon, "Highlight"],
+			].map(mark);
+			this.dockLink = dockButton(linkIcon, "Link", () => {
+				const { selection } = this.view.state;
+				if (selection.empty) this.openLinkEdit(linkAround(this.view.state));
+				else this.onLinkButton();
+			});
+			this.dockDefine = dockButton(bookAIcon, "Define", () => {
+				const word = this.selectedWord();
+				if (word && options.onDefine) options.onDefine(word);
+			});
+			this.dockFormat = [el("span", "pm-dock__sep"), ...this.dockMarks, this.dockLink, ...(options.onDefine ? [this.dockDefine] : [])];
 		}
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
@@ -369,7 +403,9 @@ class Menus {
 
 		const { selection } = state;
 		const inCode = selection.$from.parent.type.spec.code;
-		if (!selection.empty && selection instanceof TextSelection && !inCode) {
+		if (this.dock) this.syncDockFormat();
+		// Docked, the row has these buttons: no toolbar pops up over a selection.
+		if (!this.dock && !selection.empty && selection instanceof TextSelection && !inCode) {
 			this.hideAll(this.toolbar);
 			for (const b of this.toolbarButtons) b.classList.toggle("is-active", markActive(state, b.markType));
 			this.linkButton.classList.toggle("is-active", markActive(state, marks.link));
@@ -454,8 +490,29 @@ class Menus {
 				b.addEventListener("click", () => this.runSlash(item));
 				return b;
 			}),
+			// The text styles follow the blocks, except while "/" narrows the row down.
+			...(typing ? [] : this.dockFormat),
 		);
 		this.slash.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+		this.syncDockFormat();
+	}
+
+	/**
+	 * The docked text-style buttons, marked for the selection's styles. Link
+	 * needs some text selected, or the cursor in a link; Define a single word.
+	 */
+	syncDockFormat() {
+		const { state } = this.view;
+		const { selection } = state;
+		const inCode = selection.$from.parent.type.spec.code;
+		const text = selection instanceof TextSelection && !inCode;
+		for (const b of this.dockMarks) {
+			b.classList.toggle("is-active", text && markActive(state, b.markType));
+			b.disabled = !text;
+		}
+		this.dockLink.classList.toggle("is-active", text && markActive(state, marks.link));
+		this.dockLink.disabled = !text || (selection.empty && !linkAround(state));
+		this.dockDefine.disabled = !this.selectedWord();
 	}
 
 	/** The row's "Heading" button: a list of Heading 1 to 6 drops down under it. */
