@@ -62,6 +62,20 @@
 	height: 32px;
 	color: var(--gray);
 }
+/* The note's saved tick: it keeps its place in the header and only fades, so
+   nothing moves while you write. */
+.notes-saved {
+	width: 24px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	color: var(--teal);
+	opacity: 0;
+	transition: opacity 0.25s ease;
+}
+.notes-saved--on {
+	opacity: 1;
+}
 .notes-head__btn[aria-expanded="true"] {
 	background: var(--sand);
 	color: var(--teal);

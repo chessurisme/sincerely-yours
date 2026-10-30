@@ -132,13 +132,6 @@
 	-webkit-user-select: text;
 	user-select: text;
 }
-.reader__saved {
-	flex: none;
-	min-height: 18px;
-	padding: 0 18px 10px;
-	font-size: var(--fs-caption);
-	color: var(--gray);
-}
 
 /* Wide screens: split — the card on the left, the note always open on the right. */
 @media (min-width: 900px) {
@@ -228,8 +221,5 @@
 	}
 	.reader__annotation .pm-editor {
 		--editor-font-size: var(--fs-body);
-	}
-	.reader__saved {
-		padding: 0 28px 18px;
 	}
 }

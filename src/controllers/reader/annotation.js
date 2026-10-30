@@ -4,8 +4,8 @@ import { session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { fullDate } from "../../utils/format.js";
 import { trimMarkdown } from "../../utils/markdown.js";
-import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNotesToggle, readerSaved } from "../../views/reader/elements.js";
-import { setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
+import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNotesToggle } from "../../views/reader/elements.js";
+import { setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { syncSeparatedNotes } from "./notes-pane.js";
 
@@ -24,7 +24,7 @@ async function saveAnnotation() {
 	markDirty();
 	syncSeparatedNotes(updated);
 	if (session.note && session.note.id === updated.id) {
-		readerSaved.textContent = "Saved";
+		setNoteSaved(true);
 		readerMeta.children[3].textContent = fullDate(updated.updatedAt);
 	}
 }
@@ -35,7 +35,7 @@ export function flushAnnotation() {
 
 export function onAnnotationInput() {
 	setNotesHint();
-	readerSaved.textContent = "";
+	setNoteSaved(false);
 	clearTimeout(session.annotationTimer);
 	session.annotationTimer = setTimeout(saveAnnotation, 600);
 }

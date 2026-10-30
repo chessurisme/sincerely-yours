@@ -10,9 +10,9 @@ import { $, $$ } from "../../views/dom.js";
 import { closeViewer, openViewer, viewer } from "../../views/image-viewer.js";
 import { closeBookmarks } from "../../views/reader/bookmarks.js";
 import { fillReader, opensAsText, setModeButtons } from "../../views/reader/content.js";
-import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerSaved, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
+import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
 import { hideHlBar, hlBar, showHlBar } from "../../views/reader/highlight-bar.js";
-import { applyNotesHidden, closeNotesMenu, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
+import { applyNotesHidden, closeNotesMenu, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { scheduleReaderProgress } from "../../views/reader/progress.js";
 import { closeToc } from "../../views/reader/toc.js";
 import { closeVersions } from "../../views/reader/versions.js";
@@ -50,7 +50,7 @@ export function openReader(id) {
 	fillReader(n);
 	if (isChecklist(n)) enterEditMode({ focus: false });
 	annotationEditor.mount(n.annotation || "", { onChange: onAnnotationInput, placeholder: "Add note", label: "Your note on this card" });
-	readerSaved.textContent = "";
+	setNoteSaved(false);
 	setNotesHint();
 	setNotesOpen(false);
 	if (!wasOpen) {

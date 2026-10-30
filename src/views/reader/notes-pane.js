@@ -7,7 +7,13 @@
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
-import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, readerNotes, readerNotesHint, readerNotesToggle, readerShowComments, readerShowNotes } from "./elements.js";
+import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, readerNotes, readerNotesHint, readerNotesToggle, readerSaved, readerShowComments, readerShowNotes } from "./elements.js";
+
+/** The tick in the notes header: shown once the note is saved, gone while there's typing to save. */
+export function setNoteSaved(saved) {
+	readerSaved.classList.toggle("notes-saved--on", saved);
+	readerSaved.lastElementChild.textContent = saved ? "Saved" : "";
+}
 
 export function setNotesHint() {
 	const first = annotationEditor.getText().split("\n").find((l) => l.trim())?.trim() || "";
