@@ -1391,6 +1391,8 @@
 							<svg class="icon icon--16"><use href="#i-message-square" /></svg><span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
 					</div>
+					<!-- The notes' pages: each a clean sheet; + starts another. Shown on the Notes tab. -->
+					<div class="notes-pages" id="notes-pages" role="tablist" aria-label="Note pages"></div>
 					<div class="notes-head__tools">
 						<!-- "Saved" and a tick while the note is saved; it fades out as you type and back once it's saved. -->
 						<span class="notes-saved" id="reader-saved">
@@ -1413,6 +1415,11 @@
 							<li>
 								<button class="menu__item" type="button" role="menuitem" data-notes-action="download">
 									Download<svg class="icon icon--16"><use href="#i-download" /></svg>
+								</button>
+							</li>
+							<li>
+								<button class="menu__item" type="button" role="menuitem" data-notes-action="delete-page" id="notes-delete-page">
+									Delete this page<svg class="icon icon--16"><use href="#i-trash" /></svg>
 								</button>
 							</li>
 							<li>

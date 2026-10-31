@@ -4,9 +4,10 @@ import { noteFileName } from "../../models/note-text.js";
 import { saveFile } from "../../utils/download.js";
 import { showSheet } from "../../views/components/sheet.js";
 import { commentOrder } from "../../views/reader/comments.js";
+import { allNotesText } from "../../models/annotation-pages.js";
 
 function notesExport(n, format) {
-	const notes = (n.annotation || "").trim();
+	const notes = allNotesText(n);
 	const comments = commentOrder(n);
 	const name = noteLabel(n);
 	if (format === "json") {

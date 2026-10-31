@@ -27,7 +27,7 @@ export function combineNotes(a, b) {
 	const [winner, loser] = wins(a, b) ? [a, b] : [b, a];
 	const annotation = combineAnnotations(winner.annotation, loser.annotation);
 	const lists = {};
-	for (const key of ["comments", "highlights", "bookmarks"]) {
+	for (const key of ["comments", "highlights", "bookmarks", "annotationPages"]) {
 		const mine = winner[key] || [];
 		const list = unionById(mine, loser[key] || []);
 		if (JSON.stringify(list) !== JSON.stringify(ordered(mine))) lists[key] = list;

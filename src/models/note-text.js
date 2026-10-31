@@ -1,6 +1,7 @@
 // A note as plain text: for copying, downloading and counting words.
 import { markdownToCardHTML } from "../utils/markdown.js";
 import { DATA_IMAGE_RE, noteText } from "./note.js";
+import { allNotesText } from "./annotation-pages.js";
 
 export function wordCount(n) {
 	const text = noteText(n).replace(/!\[[^\]]*\]\([^)]*\)/g, "");
@@ -49,7 +50,7 @@ export function notePlainText(n) {
 /** The card's text with its notes and comments after it ("## Notes" heading: markdown). */
 export function withAnnotation(n, text, heading) {
 	const md = heading.startsWith("#");
-	const a = (n.annotation || "").trim();
+	const a = allNotesText(n);
 	let out = a ? `${text}\n\n${heading}\n\n${a}` : text;
 	const comments = (n.comments || []).filter((c) => c.quote);
 	if (comments.length) {

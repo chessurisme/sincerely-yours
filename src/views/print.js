@@ -5,12 +5,13 @@ import { dayLabel } from "../utils/dates.js";
 import { fullDate } from "../utils/format.js";
 import { escapeHTML } from "../utils/html.js";
 import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../utils/markdown.js";
+import { allNotesText } from "../models/annotation-pages.js";
 
 /** PDF through the browser's own print dialog ("Save as PDF"), no library needed. */
 export function printNote(n) {
 	const quote = parseQuoteNote(n.body);
 	const body = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(n.body);
-	const a = (n.annotation || "").trim();
+	const a = allNotesText(n);
 	const frame = document.createElement("iframe");
 	frame.setAttribute("aria-hidden", "true");
 	frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";

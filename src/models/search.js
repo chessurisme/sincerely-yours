@@ -3,6 +3,7 @@ import { dayLabel } from "../utils/dates.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
+import { allNotesText } from "./annotation-pages.js";
 
 /**
  * The search, read once. "type:audio" asks for a kind of card
@@ -41,7 +42,7 @@ function record(n) {
 	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : "";
 	const body = (n.body || "").replace(DATA_IMAGE_RE, " ");
 	r = {
-		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${n.annotation || ""}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}`.toLowerCase(),
+		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
 		type: undefined, // worked out when a search first asks for a kind
 	};
