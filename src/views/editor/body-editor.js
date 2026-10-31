@@ -30,6 +30,7 @@ import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
+import { mathGhostPlugin } from "./math-ghost.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
 import { wikilinkPlugin } from "./wikilinks.js";
@@ -546,6 +547,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) 
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
 				wikilinkPlugin(),
 				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock }),
+				// Before the keymaps, so Tab and → fill in an answer on offer.
+				mathGhostPlugin(),
 				tableControlsPlugin(),
 				buildInputRules(),
 				keymap(buildKeymap()),
