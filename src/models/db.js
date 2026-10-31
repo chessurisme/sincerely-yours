@@ -86,6 +86,11 @@ export const db = {
     const row = await tx('settings', 'readonly', (s) => s.get(key));
     return row ? row.value : fallback;
   },
+  /** Every setting in one read: key -> value. */
+  async allSettings() {
+    const rows = await tx('settings', 'readonly', (s) => s.getAll());
+    return new Map(rows.map((r) => [r.key, r.value]));
+  },
   setSetting(key, value) { return tx('settings', 'readwrite', (s) => s.put({ key, value })); },
   clearSettings() { return tx('settings', 'readwrite', (s) => s.clear()); },
 

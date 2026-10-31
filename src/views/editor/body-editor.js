@@ -29,6 +29,8 @@ import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
+import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
+import { mathGhostPlugin } from "./math-ghost.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
 import { wikilinkPlugin } from "./wikilinks.js";
@@ -147,6 +149,22 @@ function withSortedTasks(tr) {
 
 // ── Keys and typing shortcuts ─────────────────────────────────────────────
 
+// Mod-E: inline code on the selected words. Turning it on leaves a space
+// after them, so the words typed next aren't code.
+function inlineCode(state, dispatch) {
+	const { from, to, empty } = state.selection;
+	const adding = !empty && !state.doc.rangeHasMark(from, to, marks.code);
+	return toggleMark(marks.code)(
+		state,
+		dispatch &&
+			((tr) => {
+				// The words stay selected; the space goes after them.
+				if (adding) addSpaceAfterCode(tr, to).setSelection(TextSelection.create(tr.doc, from, to));
+				dispatch(tr);
+			}),
+	);
+}
+
 function buildKeymap() {
 	const keys = {
 		"Mod-z": undo,
@@ -158,7 +176,7 @@ function buildKeymap() {
 		"Mod-u": toggleMark(marks.underline),
 		"Mod-Shift-x": toggleMark(marks.strike),
 		"Mod-Shift-h": toggleMark(marks.highlight),
-		"Mod-e": toggleMark(marks.code),
+		"Mod-e": inlineCode,
 		"Shift-Enter": insertHardBreak,
 		"Mod-Enter": exitCode,
 		Enter: splitItem,
@@ -185,6 +203,8 @@ function markRule(delim, type) {
 		const textEnd = textStart + inner.length;
 		const tr = state.tr.delete(textEnd, end).delete(start, textStart);
 		tr.addMark(start, start + inner.length, type.create()).removeStoredMark(type);
+		// `code` gets a space after it, so what's typed next is plain text.
+		if (type === marks.code) addSpaceAfterCode(tr, start + inner.length);
 		return tr;
 	});
 }
@@ -219,7 +239,7 @@ function buildInputRules() {
 		rules: [
 			textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (m) => ({ level: m[1].length })),
 			// `> ` starts a callout with the pencil; the slash menu still has Quote.
-			wrappingInputRule(/^\s*>\s$/, nodes.callout, { icon: "pencil" }),
+			lineAfterRule(wrappingInputRule(/^\s*>\s$/, nodes.callout, { icon: "pencil" }), nodes.callout),
 			taskRule,
 			wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list),
 			wrappingInputRule(
@@ -229,7 +249,7 @@ function buildInputRules() {
 				(m, node) => node.childCount + node.attrs.order === +m[1],
 			),
 			// Three backticks start a code block at once.
-			textblockTypeInputRule(/^```$/, nodes.code_block),
+			lineAfterRule(textblockTypeInputRule(/^```$/, nodes.code_block), nodes.code_block),
 			dividerRule,
 			markRule("**", marks.strong),
 			markRule("*", marks.em),
@@ -527,6 +547,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) 
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
 				wikilinkPlugin(),
 				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock }),
+				// Before the keymaps, so Tab and → fill in an answer on offer.
+				mathGhostPlugin(),
 				tableControlsPlugin(),
 				buildInputRules(),
 				keymap(buildKeymap()),

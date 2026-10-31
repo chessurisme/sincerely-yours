@@ -1,6 +1,6 @@
 // Bringing files down from Drive.
 //
-// A device coming back may need hundreds of files. They come down four at a
+// A device coming back may need hundreds of files. They come down six at a
 // time: the newest notes first (attachmentIndex follows the thread's order),
 // and any card that scrolls near the screen jumps the queue. Each card fills
 // in place as its file lands. Every file is saved as soon as it's in, so if
@@ -13,7 +13,7 @@ import * as drive from "../services/google/drive.js";
 import { toast } from "../views/components/sheet.js";
 import { showSignInNeeded } from "./sync.js";
 
-const FILE_WORKERS = 4;
+const FILE_WORKERS = 6;
 const fileQueue = new Map(); // attachment id -> { driveId, meta }
 const fileSoon = new Set(); // ids whose cards are near the screen
 let fileWorkers = 0;

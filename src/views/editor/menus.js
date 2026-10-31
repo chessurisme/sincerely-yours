@@ -10,10 +10,11 @@
 // Each is a `position: fixed` element on <body>, placed from the editor's
 // own coordinates: the note sheets animate with transforms, which would
 // otherwise trap a fixed element inside them.
-import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import { wrapInList } from "prosemirror-schema-list";
+import { toggleMark } from "prosemirror-commands";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { schema } from "../../models/markdown-schema.js";
+import { applyBlock } from "./block-switch.js";
+import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
@@ -123,58 +124,30 @@ function place(node, x, top, bottom, { below = false, start = false } = {}) {
 	node.style.top = `${Math.round(y)}px`;
 }
 
-// A new table is plain: no header row or column until its row or column menu adds one.
-function createTable(rows = 3, cols = 3) {
-	const row = () => nodes.table_row.create(null, Array.from({ length: cols }, () => nodes.table_cell.createAndFill()));
-	return nodes.table.create(null, Array.from({ length: rows }, row));
-}
-
-// Replaces the current (empty) line with `blocks` and puts the cursor at
-// `offset` inside the first of them.
-function replaceLine(view, blocks, offset) {
-	const { $from } = view.state.selection;
-	const start = $from.before();
-	const tr = view.state.tr.replaceWith(start, $from.after(), blocks);
-	tr.setSelection(TextSelection.near(tr.doc.resolve(start + offset)));
-	view.dispatch(tr.scrollIntoView());
-}
-
 // ── Slash menu items ──────────────────────────────────────────────────────
 
 function slashItems({ toggleTaskItem, pickImages }) {
-	const cmd = (command) => (view) => command(view.state, view.dispatch);
-	const items = [
-		{ group: "Text", label: "Text", icon: typeIcon, run: cmd(setBlockType(nodes.paragraph)) },
+	// Every block turns the cursor's line into itself (block-switch.js).
+	const block = (kind) => (view) => applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfter });
+	return [
+		{ group: "Text", label: "Text", icon: typeIcon, run: block("paragraph") },
 		...[h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon].map((icon, i) => ({
 			group: "Text",
 			label: `Heading ${i + 1}`,
 			keys: `h${i + 1}`,
 			icon,
-			run: cmd(setBlockType(nodes.heading, { level: i + 1 })),
+			run: block(`heading${i + 1}`),
 		})),
-		{ group: "Text", label: "Callout", keys: "note tip box idea", icon: pencilIcon, run: cmd(wrapIn(nodes.callout, { icon: "pencil" })) },
-		{ group: "Text", label: "Quote", keys: "blockquote", icon: quoteIcon, run: cmd(wrapIn(nodes.blockquote)) },
-		{
-			group: "Text",
-			label: "Divider",
-			keys: "hr line rule",
-			icon: dividerIcon,
-			run: (view) => replaceLine(view, [nodes.horizontal_rule.create(), nodes.paragraph.create()], 2),
-		},
-		{ group: "List", label: "Bullet list", keys: "ul unordered", icon: bulletListIcon, run: cmd(wrapInList(nodes.bullet_list)) },
-		{ group: "List", label: "Numbered list", keys: "ol ordered", icon: orderedListIcon, run: cmd(wrapInList(nodes.ordered_list)) },
-		{ group: "List", label: "Task list", keys: "todo checkbox", icon: todoListIcon, run: cmd(toggleTaskItem) },
-		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: (view) => pickImages(view) },
-		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: cmd(setBlockType(nodes.code_block)) },
-		{
-			group: "Advanced",
-			label: "Table",
-			keys: "grid",
-			icon: tableIcon,
-			run: (view) => replaceLine(view, [createTable(), nodes.paragraph.create()], 4),
-		},
+		{ group: "Text", label: "Callout", keys: "note tip box idea", icon: pencilIcon, run: block("callout") },
+		{ group: "Text", label: "Quote", keys: "blockquote", icon: quoteIcon, run: block("quote") },
+		{ group: "Text", label: "Divider", keys: "hr line rule", icon: dividerIcon, run: block("divider") },
+		{ group: "List", label: "Bullet list", keys: "ul unordered", icon: bulletListIcon, run: block("bullet") },
+		{ group: "List", label: "Numbered list", keys: "ol ordered", icon: orderedListIcon, run: block("ordered") },
+		{ group: "List", label: "Task list", keys: "todo checkbox", icon: todoListIcon, run: block("task") },
+		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: block("image") },
+		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: block("code") },
+		{ group: "Advanced", label: "Table", keys: "grid", icon: tableIcon, run: block("table") },
 	];
-	return items;
 }
 
 // The "/query" typed at the start of an otherwise empty paragraph.
@@ -499,8 +472,8 @@ class Menus {
 		this.slashQuery = typing ? query : null;
 		this.slashIndex = typing ? Math.min(this.slashIndex, matches.length - 1) : 0;
 		this.slashMatches = typing ? matches : null;
-		// Not typing: the headings fold into one "Heading" button with a list.
-		const isHeading = (item) => /^Heading \d$/.test(item.label);
+		// Not typing: Text and the headings fold into one "Heading" button with a list.
+		const isHeading = (item) => /^Heading \d$/.test(item.label) || item.label === "Text";
 		const shown = typing ? matches : this.items.filter((item, i, all) => !isHeading(item) || all.findIndex(isHeading) === i);
 		const key = `${typing ? query : ""}|${typing ? this.slashIndex : -1}|${shown.length}`;
 		if (this.dockKey === key) return;
@@ -545,7 +518,7 @@ class Menus {
 		this.dockDefine.disabled = !this.selectedWord();
 	}
 
-	/** The row's "Heading" button: a list of Heading 1 to 6 drops down under it. */
+	/** The row's "Heading" button: a list of Text and Heading 1 to 6 drops down under it. */
 	headingsButton() {
 		const b = el("button", "pm-slash__item pm-dock__headings", `${h1Icon}<svg class="pm-dock__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
 		b.type = "button";
@@ -568,7 +541,7 @@ class Menus {
 		}
 		this.headings.replaceChildren(
 			...this.items
-				.filter((item) => /^Heading \d$/.test(item.label))
+				.filter((item) => /^Heading \d$/.test(item.label) || item.label === "Text")
 				.map((item) => {
 					const row = el("button", "pm-slash__item", `${item.icon}<span>${item.label}</span>`);
 					row.type = "button";

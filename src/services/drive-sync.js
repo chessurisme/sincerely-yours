@@ -38,18 +38,41 @@ export async function pushFiles() {
 	const onDrive = new Map(remote.map((f) => [f.name.slice(drive.FILE_PREFIX.length), f]));
 	const here = new Set(await db.fileIds());
 	const missing = [];
+	const toUpload = [];
 	for (const [id, meta] of wanted) {
 		const r = onDrive.get(id);
-		if (here.has(id) && !r) {
-			const blob = await att.blobFor(id);
-			if (blob) await drive.uploadAttachmentFile(id, blob, meta.type);
-		} else if (!here.has(id) && r) missing.push([id, { driveId: r.id, meta }]);
+		if (here.has(id) && !r) toUpload.push([id, meta]);
+		else if (!here.has(id) && r) missing.push([id, { driveId: r.id, meta }]);
 	}
+	// A few at a time, not one after another: many new cards' files go up much sooner.
+	await inParallel(toUpload, UPLOADS_AT_ONCE, async ([id, meta]) => {
+		const blob = await att.blobFor(id);
+		if (blob) await drive.uploadAttachmentFile(id, blob, meta.type);
+	});
 	const DAY = 24 * 60 * 60 * 1000;
-	for (const [id, f] of onDrive) {
-		if (!wanted.has(id) && Date.now() - Date.parse(f.createdTime) > DAY) await drive.deleteAttachmentFile(f.id).catch(() => {});
-	}
+	const leftovers = [...onDrive].filter(([id, f]) => !wanted.has(id) && Date.now() - Date.parse(f.createdTime) > DAY);
+	await inParallel(leftovers, UPLOADS_AT_ONCE, ([, f]) => drive.deleteAttachmentFile(f.id).catch(() => {}));
 	return missing;
+}
+
+const UPLOADS_AT_ONCE = 4;
+
+/** Runs `fn` on every item, `limit` at a time. Rejects with the first error, once the running ones settle. */
+async function inParallel(items, limit, fn) {
+	let next = 0;
+	let failed = null;
+	const worker = async () => {
+		while (next < items.length && !failed) {
+			const item = items[next++];
+			try {
+				await fn(item);
+			} catch (e) {
+				failed = failed || e;
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+	if (failed) throw failed;
 }
 
 export function isNeedsSignIn(e) {

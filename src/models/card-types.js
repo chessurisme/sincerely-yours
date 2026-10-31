@@ -6,6 +6,8 @@
 // colors, only pictures an "image" (one) or a "gallery" (several), and one
 // recording an "audio" (NOTE_TYPES, read from what's in it).
 
+import { normalizeTasks } from "../utils/tasks.js";
+
 export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
 export const NOTE_TYPES = ["note", "checklist", "gallery", "audio", "palette"];
 
@@ -92,7 +94,8 @@ const SPACER_LINE = /^(?:<br\s*\/?>|\\)$/i;
 export function textType(md) {
 	let tasks = 0;
 	let other = 0;
-	for (const line of (md || "").split(/\r?\n/)) {
+	// `[] eggs`, `☐ eggs`, ... count as to-dos too.
+	for (const line of normalizeTasks(md || "").split(/\r?\n/)) {
 		const t = line.trim();
 		if (!t || SPACER_LINE.test(t)) continue;
 		if (TASK_LINE.test(line)) tasks++;

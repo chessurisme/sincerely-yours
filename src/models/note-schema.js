@@ -26,6 +26,7 @@ import { normalizeHighlights } from "./highlights.js";
 import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
+import { normalizePages } from "./annotation-pages.js";
 
 export const CONTEXT_CHARS = 32;
 
@@ -188,6 +189,8 @@ export function normalizeNotes(arr) {
 		updatedAt: typeof n.updatedAt === "string" ? n.updatedAt : n.createdAt,
 		dayKey: typeof n.dayKey === "string" ? n.dayKey : dayKey(new Date(n.createdAt)),
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
+		// The reader's notes past the first page (models/annotation-pages.js).
+		...(normalizePages(n.annotationPages).length ? { annotationPages: normalizePages(n.annotationPages) } : {}),
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
 		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
 		...(Array.isArray(n.comments) && n.comments.some(validComment) ? { comments: n.comments.filter(validComment).map(normalizeComment) } : {}),

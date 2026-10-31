@@ -6,6 +6,7 @@ export const session = {
 	note: null,
 	returnFocus: null, // what had focus before the reader opened; it gets it back on close
 	annotationTimer: 0, // a save of the notes pad, waiting for typing to pause
+	annotationPage: "first", // the notes page in the pad (models/annotation-pages.js)
 	notesTab: "notes", // the pane's open tab while notes and comments are separate
 	preview: -1, // index into the card's versions being looked at; -1 is the current text
 	editVersioned: false, // this edit session already saved the "before" version

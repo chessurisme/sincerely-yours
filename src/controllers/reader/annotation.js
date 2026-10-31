@@ -1,13 +1,31 @@
-// The reader's notes pad: saving what's typed in it.
-import { db } from "../../models/db.js";
-import { session } from "../../models/reader-session.js";
+// The reader's notes pad: saving what's typed in it, and its pages. Each page
+// is a clean sheet (models/annotation-pages.js); their numbers sit in the
+// pane's header, with + for a new one.
+import { FIRST_PAGE, notePages, withNewPage, withoutPage, withPageBody } from "../../models/annotation-pages.js";
+import { db, uid } from "../../models/db.js";
+import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { fullDate } from "../../utils/format.js";
 import { trimMarkdown } from "../../utils/markdown.js";
+import { $ } from "../../views/dom.js";
 import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNotesToggle } from "../../views/reader/elements.js";
-import { setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
+import { renderNotePages, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { syncSeparatedNotes } from "./notes-pane.js";
+
+/** The page open in the pad, as one of the note's pages (the first if it's gone). */
+function openPage(n) {
+	const pages = notePages(n);
+	return pages.find((p) => p.id === session.annotationPage) || pages[0];
+}
+
+async function saveNote(updated) {
+	session.note = updated;
+	state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+	await db.putNote(updated);
+	markDirty();
+	syncSeparatedNotes(updated);
+}
 
 async function saveAnnotation() {
 	clearTimeout(session.annotationTimer);
@@ -15,16 +33,15 @@ async function saveAnnotation() {
 	if (!session.note) return;
 	const annotation = trimMarkdown(annotationEditor.getMarkdown());
 	// Build on the stored copy: a sync may have changed the card since it opened.
-	const base = state.notes.find((n) => n.id === session.note.id) || session.note;
-	if (annotation === (base.annotation || "")) return;
-	const updated = { ...base, annotation, updatedAt: new Date().toISOString() };
-	session.note = updated;
-	state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
-	await db.putNote(updated);
-	markDirty();
-	syncSeparatedNotes(updated);
+	const base = currentReaderNote();
+	const page = openPage(base);
+	if (annotation === page.body) return;
+	const now = new Date().toISOString();
+	const updated = { ...withPageBody(base, page.id, annotation, now), updatedAt: now };
+	await saveNote(updated);
 	if (session.note && session.note.id === updated.id) {
 		setNoteSaved(true);
+		renderNotePages();
 		readerMeta.children[3].textContent = fullDate(updated.updatedAt);
 	}
 }
@@ -40,6 +57,75 @@ export function onAnnotationInput() {
 	session.annotationTimer = setTimeout(saveAnnotation, 600);
 }
 
+/** Puts page `id` of the open card in the pad. */
+export function mountAnnotation(n, id = FIRST_PAGE) {
+	session.annotationPage = id;
+	const page = openPage(n);
+	session.annotationPage = page.id;
+	const pages = notePages(n);
+	const number = pages.findIndex((p) => p.id === page.id) + 1;
+	annotationEditor.mount(page.body, {
+		onChange: onAnnotationInput,
+		placeholder: number > 1 ? `Page ${number}: a clean page` : "Add note",
+		label: pages.length > 1 ? `Your note on this card, page ${number} of ${pages.length}` : "Your note on this card",
+	});
+	renderNotePages();
+}
+
+/** Leaving a page: one that was added and never written on goes away again. */
+async function leavePage() {
+	await saveAnnotation();
+	const n = currentReaderNote();
+	const page = openPage(n);
+	if (page.id !== FIRST_PAGE && !page.body.trim()) await saveNote({ ...withoutPage(n, page.id), updatedAt: new Date().toISOString() });
+}
+
+export async function showPage(id, { focus = true } = {}) {
+	if (!session.note || id === session.annotationPage) return;
+	await leavePage();
+	mountAnnotation(currentReaderNote(), id);
+	setNoteSaved(false);
+	setNotesHint();
+	if (focus) annotationEditor.focus();
+}
+
+/** A clean page after the last one, opened in the pad. */
+export async function addPage() {
+	if (!session.note) return;
+	await leavePage();
+	const n = currentReaderNote();
+	const last = notePages(n).at(-1);
+	// The last page is still empty: that's the clean page.
+	if (last.id !== FIRST_PAGE && !last.body.trim()) {
+		mountAnnotation(n, last.id);
+	} else {
+		const id = uid();
+		const now = new Date().toISOString();
+		await saveNote({ ...withNewPage(n, id, now), updatedAt: now });
+		mountAnnotation(currentReaderNote(), id);
+	}
+	setNoteSaved(false);
+	setNotesHint();
+	annotationEditor.focus();
+}
+
+/** Deletes the page in the pad (the first page is cleared instead), and opens the one before it. */
+export async function deletePage() {
+	if (!session.note) return;
+	clearTimeout(session.annotationTimer);
+	session.annotationTimer = 0;
+	const n = currentReaderNote();
+	const pages = notePages(n);
+	const at = pages.findIndex((p) => p.id === openPage(n).id);
+	const now = new Date().toISOString();
+	const updated = { ...withoutPage(n, pages[at].id), updatedAt: now };
+	await saveNote(updated);
+	const left = notePages(updated);
+	mountAnnotation(updated, left[Math.max(0, Math.min(at - 1, left.length - 1))].id);
+	setNoteSaved(false);
+	setNotesHint();
+}
+
 export function initReaderAnnotation() {
 	// Leaving the note (not just moving to one of its menus) saves it right away.
 	readerAnnotation.addEventListener("focusout", (e) => {
@@ -51,4 +137,21 @@ export function initReaderAnnotation() {
 		if (document.hidden) flushAnnotation();
 	});
 	readerNotesToggle.addEventListener("click", () => setNotesOpen(!readerNotes.classList.contains("reader__notes--open")));
+
+	const strip = $("#notes-pages");
+	strip.addEventListener("click", (e) => {
+		const btn = e.target.closest("[data-page], [data-page-add]");
+		if (!btn) return;
+		if (btn.dataset.pageAdd != null) addPage();
+		else showPage(btn.dataset.page);
+	});
+	strip.addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+		const pages = notePages(currentReaderNote());
+		const at = pages.findIndex((p) => p.id === session.annotationPage);
+		const next = pages[at + (e.key === "ArrowRight" ? 1 : -1)];
+		if (!next) return;
+		e.preventDefault();
+		showPage(next.id, { focus: false }).then(() => strip.querySelector(`[data-page="${next.id}"]`)?.focus());
+	});
 }

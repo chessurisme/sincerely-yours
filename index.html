@@ -1391,6 +1391,8 @@
 							<svg class="icon icon--16"><use href="#i-message-square" /></svg><span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
 					</div>
+					<!-- The notes' pages: each a clean sheet; + starts another. Shown on the Notes tab. -->
+					<div class="notes-pages" id="notes-pages" role="tablist" aria-label="Note pages"></div>
 					<div class="notes-head__tools">
 						<!-- "Saved" and a tick while the note is saved; it fades out as you type and back once it's saved. -->
 						<span class="notes-saved" id="reader-saved">
@@ -1413,6 +1415,11 @@
 							<li>
 								<button class="menu__item" type="button" role="menuitem" data-notes-action="download">
 									Download<svg class="icon icon--16"><use href="#i-download" /></svg>
+								</button>
+							</li>
+							<li>
+								<button class="menu__item" type="button" role="menuitem" data-notes-action="delete-page" id="notes-delete-page">
+									Delete this page<svg class="icon icon--16"><use href="#i-trash" /></svg>
 								</button>
 							</li>
 							<li>
@@ -1541,11 +1548,26 @@
 					<svg class="icon icon--24"><use href="#i-x" /></svg>
 				</button>
 			</header>
-			<div class="wheel wheel--date" id="date-wheel">
-				<div class="wheel__col wheel__col--date" id="wheel-date" tabindex="0" aria-label="Date"></div>
-				<div class="wheel__col" id="wheel-date-hours" tabindex="0" aria-label="Hour"></div>
-				<div class="wheel__col" id="wheel-date-minutes" tabindex="0" aria-label="Minute"></div>
-				<div class="wheel__band" aria-hidden="true"></div>
+			<div class="cal" id="date-cal">
+				<div class="cal__nav">
+					<button class="iconbtn cal__step" id="cal-prev" type="button" aria-label="Previous month">
+						<svg class="icon icon--20"><use href="#i-chevron-left" /></svg>
+					</button>
+					<p class="cal__month" id="cal-month" aria-live="polite"></p>
+					<button class="iconbtn cal__step" id="cal-next" type="button" aria-label="Next month">
+						<svg class="icon icon--20"><use href="#i-chevron-right" /></svg>
+					</button>
+				</div>
+				<div class="cal__week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+				<div class="cal__days" id="cal-days" role="grid" aria-labelledby="cal-month"></div>
+			</div>
+			<div class="cal__time">
+				<span class="cal__time-label">Time</span>
+				<div class="wheel wheel--time" id="date-wheel">
+					<div class="wheel__col" id="wheel-date-hours" tabindex="0" aria-label="Hour"></div>
+					<div class="wheel__col" id="wheel-date-minutes" tabindex="0" aria-label="Minute"></div>
+					<div class="wheel__band" aria-hidden="true"></div>
+				</div>
 			</div>
 			<div class="sheet__actions sheet__actions--row">
 				<button class="btn btn--outline" id="date-picker-cancel" type="button">Cancel</button>

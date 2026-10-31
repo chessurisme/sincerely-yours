@@ -1,12 +1,91 @@
-/* The date picker. */
+/* The date picker: a month calendar, then the time wheels. Nothing in it
+   wraps, so a long month name or date never spills onto a neighbour. */
 
-/* date picker (Change Date) */
-.wheel--date {
+.cal {
 	width: 100%;
-	max-width: 280px;
-	grid-template-columns: 1.6fr 1fr 1fr;
+	max-width: 320px;
+	margin: 20px auto 0;
 }
-.wheel__col--date {
-	text-align: left;
-	padding-left: 8px;
+.cal__nav {
+	display: grid;
+	grid-template-columns: 36px 1fr 36px;
+	align-items: center;
+	margin-bottom: 8px;
+}
+.cal__step .icon {
+	width: 20px;
+	height: 20px;
+}
+.cal__step:disabled {
+	opacity: 0.25;
+	cursor: default;
+}
+.cal__month {
+	margin: 0;
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font: 600 var(--fs-body) / var(--lh-ui) var(--f-sans);
+	color: var(--ink);
+}
+.cal__week,
+.cal__days {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 2px;
+}
+.cal__week {
+	margin-bottom: 4px;
+	text-align: center;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.cal__day {
+	height: 38px;
+	border-radius: 10px;
+	color: var(--ink);
+	font: 400 var(--fs-callout) / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+@media (hover: hover) {
+	.cal__day:not(:disabled):hover {
+		background: var(--menu-active);
+	}
+}
+.cal__day--today {
+	color: var(--teal);
+	font-weight: 600;
+}
+.cal__day[aria-pressed="true"] {
+	background: var(--teal-fill);
+	color: #fff; /* fixed white-on-teal, readable in both themes */
+	font-weight: 600;
+}
+.cal__day:disabled {
+	color: var(--gray-light);
+	cursor: default;
+}
+
+/* The time: a label beside the hour and minute wheels. */
+.cal__time {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	margin-top: 20px;
+}
+.cal__time-label {
+	font: 500 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.wheel.wheel--time {
+	width: 120px;
+	margin: 0;
+}
+.sheet--datepicker .sheet__actions {
+	margin-top: 24px;
 }

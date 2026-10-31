@@ -1,0 +1,66 @@
+/* Placeholder cards while the notes come down from Google Drive
+   (views/thread/thread.js). Same gap and corners as the real cards, so the
+   thread doesn't jump when they arrive. */
+
+.skeleton {
+	color: var(--gray);
+	animation: fade 0.3s ease both;
+}
+.skeleton__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+	margin-bottom: var(--sp-sm);
+	height: calc(var(--fs-callout) * var(--lh-ui));
+}
+.skeleton__label {
+	width: 72px;
+	height: 0.8em;
+	border-radius: 4px;
+	background: var(--line);
+}
+/* Columns of uneven cards, like the masonry. */
+.skeleton__cards {
+	columns: var(--skeleton-cols, 1);
+	column-gap: 12px;
+}
+.skeleton__card {
+	display: grid;
+	align-content: end;
+	gap: var(--sp-xs);
+	break-inside: avoid;
+	margin-bottom: 12px;
+	padding: var(--sp-md);
+	border-radius: var(--r-card);
+	background: var(--white);
+	position: relative;
+	overflow: hidden;
+}
+.skeleton__line {
+	height: 10px;
+	border-radius: 5px;
+	background: var(--line);
+}
+.skeleton__line--short {
+	width: 60%;
+}
+/* A soft shine sweeping across. */
+.skeleton__card::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--line) 55%, transparent) 50%, transparent 70%);
+	translate: -100% 0;
+	animation: skeleton-shine 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shine {
+	to {
+		translate: 100% 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.skeleton__card::after {
+		animation: none;
+		display: none;
+	}
+}

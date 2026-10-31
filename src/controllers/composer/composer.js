@@ -9,7 +9,7 @@ import { gcFiles } from "../../models/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
-import { dayKey, dayLabel } from "../../utils/dates.js";
+import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
@@ -25,6 +25,13 @@ import { go, parseHash } from "../router.js";
 import { markDirty } from "../sync.js";
 import { saveDraftFiles } from "./attachments.js";
 
+/** The title bar's date: a calendar chip with the short date ("Oct 31"); the full one is its label. */
+function showDate(when) {
+	editorDate.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-calendar" /></svg><span>${dayChipLabel(when)}</span>`;
+	editorDate.title = dayLabel(when);
+	editorDate.setAttribute("aria-label", `Change date, ${dayLabel(when)}`);
+}
+
 export function openEditor(note = null) {
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
@@ -32,7 +39,7 @@ export function openEditor(note = null) {
 	}
 	state.editing = note;
 	composer.when = note ? new Date(note.createdAt) : new Date();
-	editorDate.textContent = dayLabel(composer.when);
+	showDate(composer.when);
 	editorTitle.value = note ? note.title || "" : state.draft.title;
 	autosize(editorTitle);
 	const ready = editorBody.mount(note ? note.body : state.draft.body, { onChange: refreshSave });
@@ -164,7 +171,7 @@ export function initComposer() {
 			date: composer.when,
 			onSave: (when) => {
 				composer.when = when;
-				editorDate.textContent = dayLabel(when);
+				showDate(when);
 				refreshSave();
 			},
 		});

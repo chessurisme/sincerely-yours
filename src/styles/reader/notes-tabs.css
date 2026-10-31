@@ -51,7 +51,53 @@
 .notes-tabs__count:empty {
 	display: none;
 }
+/* The notes' pages: numbered buttons and a +. Many pages scroll sideways
+   rather than wrap; the strip takes what room the tools leave. */
+.notes-pages {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+.notes-pages::-webkit-scrollbar {
+	display: none;
+}
+.notes-pages[hidden] {
+	display: none;
+}
+.notes-pages__page,
+.notes-pages__add {
+	flex: none;
+	display: grid;
+	place-items: center;
+	min-width: 28px;
+	height: 28px;
+	padding: 0 6px;
+	border-radius: 8px;
+	color: var(--gray);
+	font: 500 calc(12px * var(--text-scale)) / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+.notes-pages__page[aria-selected="true"] {
+	background: var(--menu-active);
+	color: var(--teal);
+	font-weight: 700;
+}
+@media (hover: hover) {
+	.notes-pages__page:hover,
+	.notes-pages__add:hover {
+		color: var(--teal);
+	}
+}
 .notes-head__tools {
+	flex: none;
 	position: relative;
 	display: flex;
 	gap: 2px;

@@ -11,7 +11,7 @@ import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
-import { cardRects, cardResize, flipCards, layoutCards, markOverflow } from "./masonry.js";
+import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow } from "./masonry.js";
 
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
@@ -26,6 +26,45 @@ const tiles = new WeakMap();
 // cards again (more letters of a word already found) leaves the thread as it is.
 let drawn = null;
 
+/** The notes by day (`activityDay`), newest day first; one unlabelled group (key null) with dates hidden. */
+function groupByDay(notes) {
+	const days = new Map();
+	if (!state.showDates) return days.set(null, notes);
+	notes.forEach((n) => {
+		const key = activityDay(n);
+		if (!days.has(key)) days.set(key, []);
+		days.get(key).push(n);
+	});
+	return days;
+}
+
+function daySection(key) {
+	const day = document.createElement("section");
+	day.className = "day";
+	day.dataset.day = key ?? "";
+	if (key === null) {
+		day.innerHTML = `<div class="day__cards"></div>`;
+	} else {
+		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
+		day.querySelector(".day__label").textContent = dayLabel(key);
+	}
+	return day;
+}
+
+// Newest first; layoutDay() places them round the columns.
+function addTiles(cards, group, onTile, { keep, reuse }) {
+	group.forEach((n) => {
+		const kept = reuse && tiles.get(n);
+		const tile = kept || tileEl(n);
+		// A kept card says whether its link is still loading now, not when it was made.
+		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
+		else if (kept) delete tile.dataset.fetching;
+		if (keep) tiles.set(n, tile);
+		cards.appendChild(tile);
+		onTile(tile);
+	});
+}
+
 /**
  * The cards grouped by day, newest day first; inside a day, newest note first.
  * With dates hidden (Display > Show dates), everything is one group with no
@@ -34,42 +73,70 @@ let drawn = null;
  * (`keep`), and reuses them (`reuse`) while searching.
  */
 export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
-	const days = new Map();
-	if (state.showDates) {
-		notes.forEach((n) => {
-			const key = activityDay(n);
-			if (!days.has(key)) days.set(key, []);
-			days.get(key).push(n);
-		});
-	} else {
-		days.set(null, notes);
-	}
-
 	const frag = document.createDocumentFragment();
-	for (const [key, group] of days) {
-		const day = document.createElement("section");
-		day.className = "day";
-		if (key === null) {
-			day.innerHTML = `<div class="day__cards"></div>`;
-		} else {
-			day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
-			day.querySelector(".day__label").textContent = dayLabel(key);
-		}
-		// Newest first; layoutDay() places them round the columns.
-		const cards = day.querySelector(".day__cards");
-		group.forEach((n) => {
-			const kept = reuse && tiles.get(n);
-			const tile = kept || tileEl(n);
-			// A kept card says whether its link is still loading now, not when it was made.
-			if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
-			else if (kept) delete tile.dataset.fetching;
-			if (keep) tiles.set(n, tile);
-			cards.appendChild(tile);
-			onTile(tile);
-		});
+	for (const [key, group] of groupByDay(notes)) {
+		const day = daySection(key);
+		addTiles(day.querySelector(".day__cards"), group, onTile, { keep, reuse });
 		frag.appendChild(day);
 	}
 	return frag;
+}
+
+/* With hundreds of cards, building every one before showing any makes the
+   thread slow to appear (after signing in, say). So the first cards go in
+   at once and the rest follow a batch at a time while the browser is idle.
+   A newer draw cancels the batches still waiting. */
+const FIRST_CARDS = 24;
+const MORE_CARDS = 40;
+let drawGen = 0;
+
+const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 200 }) : setTimeout(fn, 16));
+
+/** Adds cards to the end of the thread: into the last day if they belong to it, else in new days. */
+function appendCards(notes, opts) {
+	const anchor = threadInner.querySelector(".offline-more");
+	for (const [key, group] of groupByDay(notes)) {
+		const days = threadInner.querySelectorAll(":scope > .day");
+		const last = days[days.length - 1];
+		let day = last && last.dataset.day === (key ?? "") ? last : null;
+		if (!day) {
+			day = daySection(key);
+			threadInner.insertBefore(day, anchor);
+		}
+		const cards = day.querySelector(".day__cards");
+		// No glide for cards that are only now arriving: they'd fly in from the corner.
+		cards.classList.remove("day__cards--live");
+		addTiles(cards, group, (tile) => cardResize.observe(tile), opts);
+		layoutDay(cards);
+		requestAnimationFrame(() => requestAnimationFrame(() => cards.classList.add("day__cards--live")));
+	}
+}
+
+function drawRest(gen, notes, from, opts) {
+	if (from >= notes.length) return;
+	whenIdle(() => {
+		if (gen !== drawGen) return;
+		const to = Math.min(notes.length, from + MORE_CARDS);
+		appendCards(notes.slice(from, to), opts);
+		paintPicturesWaiting();
+		markOverflow();
+		drawRest(gen, notes, to, opts);
+	});
+}
+
+/** Grey shapes where cards will be, while the notes are on their way from Drive. */
+function skeletonHTML() {
+	const cols = columnCount();
+	const heights = [180, 120, 240, 150, 210, 130, 170, 230, 140, 190, 160, 220];
+	const count = cols === 1 ? 4 : cols * 3;
+	const cards = heights
+		.slice(0, count)
+		.map((h) => `<div class="skeleton__card" style="height:${h}px"><span class="skeleton__line"></span><span class="skeleton__line skeleton__line--short"></span></div>`)
+		.join("");
+	return `<div class="skeleton" role="status" aria-label="Loading your notes">
+      <div class="skeleton__head"><span class="skeleton__label"></span><span class="day__line"></span></div>
+      <div class="skeleton__cards" style="--skeleton-cols:${cols}">${cards}</div>
+    </div>`;
 }
 
 /** Draws the thread. `searching`: a search was typed; the cards already built are reused and don't animate. */
@@ -87,6 +154,7 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 		// (A search changes no notes, so it leaves the shelf alone.)
 		refreshShelf();
 	}
+	const gen = ++drawGen;
 	const prevTop = thread.scrollTop;
 	const before = searching ? new Map() : cardRects();
 	cardResize.disconnect();
@@ -94,6 +162,11 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	if (!reader.classList.contains("reader--open")) att.stopAudio();
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
+
+	if (!state.notes.length && state.loadingNotes) {
+		threadInner.innerHTML = skeletonHTML();
+		return;
+	}
 
 	if (!state.notes.length) {
 		threadInner.classList.add("thread__inner--empty");
@@ -112,7 +185,9 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 		return;
 	}
 
-	const frag = dayGroups(visible, (tile) => cardResize.observe(tile), { keep: true, reuse: searching });
+	const opts = { keep: true, reuse: searching };
+	let shown = Math.min(visible.length, FIRST_CARDS);
+	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
 	// The cork board of pinned cards heads the thread (not while searching).
 	const board = q ? null : boardEl();
 	if (board) {
@@ -130,10 +205,17 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	paintPicturesWaiting();
 
 	layoutCards();
+	// Staying where the reader was: draw enough cards to reach that far down first.
+	while (keepScroll && shown < visible.length && thread.scrollHeight < prevTop + thread.clientHeight * 2) {
+		const to = Math.min(visible.length, shown + MORE_CARDS);
+		appendCards(visible.slice(shown, to), opts);
+		shown = to;
+	}
 	thread.scrollTop = keepScroll ? prevTop : 0;
 	flipCards(before);
 	// Turn the glide on only after the first placement, so fresh cards
 	// don't fly in from the corner.
 	requestAnimationFrame(() => threadInner.querySelectorAll(".day__cards").forEach((b) => b.classList.add("day__cards--live")));
 	markOverflow();
+	drawRest(gen, visible, shown, opts);
 }

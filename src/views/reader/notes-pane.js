@@ -4,6 +4,7 @@
 // free-form pad, and Comments, each tied to a passage. The pane's X tucks it
 // away; the bar then shows a note and a comment button to bring it back on
 // either one.
+import { notePages } from "../../models/annotation-pages.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
@@ -51,10 +52,59 @@ export function applyNotesTab() {
 		t.tabIndex = on ? 0 : -1;
 	});
 	$("#pane-notes").hidden = session.notesTab !== "notes";
+	$("#notes-pages").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";
 }
 
 export function closeNotesMenu() {
 	notesMenu.hidden = true;
 	notesMore.setAttribute("aria-expanded", "false");
+}
+
+/** A page's name for its button's tooltip: its first line, or "Page 2". */
+function pageName(page, number) {
+	const first = page.body
+		.split("\n")
+		.map((l) => l.replace(/^[#>*\-\s]+|\[[ xX]\]\s*/g, "").trim())
+		.find(Boolean);
+	return first ? `Page ${number}: ${first.length > 40 ? `${first.slice(0, 39)}…` : first}` : `Page ${number}`;
+}
+
+/** The notes' page buttons in the pane's header (1 2 3 …, and + for a clean page). */
+export function renderNotePages() {
+	const strip = $("#notes-pages");
+	const n = currentReaderNote();
+	if (!n) return;
+	const pages = notePages(n);
+	const buttons = [];
+	if (pages.length > 1) {
+		pages.forEach((page, i) => {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.className = "notes-pages__page";
+			b.dataset.page = page.id;
+			b.textContent = String(i + 1);
+			const on = page.id === session.annotationPage;
+			b.setAttribute("role", "tab");
+			b.setAttribute("aria-selected", String(on));
+			b.tabIndex = on ? 0 : -1;
+			b.title = pageName(page, i + 1);
+			b.setAttribute("aria-label", b.title);
+			buttons.push(b);
+		});
+	}
+	const add = document.createElement("button");
+	add.type = "button";
+	add.className = "notes-pages__add";
+	add.dataset.pageAdd = "";
+	add.title = "New page";
+	add.setAttribute("aria-label", "New page");
+	add.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-plus" /></svg>`;
+	buttons.push(add);
+	strip.replaceChildren(...buttons);
+	// Keep the open page's number in view (the strip scrolls sideways; the reader doesn't move).
+	const on = strip.querySelector('[aria-selected="true"]');
+	if (on && (on.offsetLeft < strip.scrollLeft || on.offsetLeft + on.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = on.offsetLeft - 8;
+	// Deleting is for a page among others; the only page is just cleared by hand.
+	$("#notes-delete-page").parentElement.hidden = pages.length < 2;
 }

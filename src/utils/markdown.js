@@ -497,17 +497,26 @@ export function setCheckboxInMarkdown(md, index, checked) {
 
 const TASK_RE = /^([ \t]*)[-*+][ \t]+\[([ xX])\]/;
 
+// A few lines of plain text may sit above the checkboxes, saying what the
+// list is for ("Things I should buy today:"), when more checkboxes follow.
+const INTRO_LINES = 3;
+const TASKS_AFTER_INTRO = 3;
+
 /**
  * A checklist note: it has checkboxes, and every other line is a heading, a
- * plain bullet or blank. A journal entry with one checkbox in it isn't one.
+ * plain bullet or blank, apart from a short line or two at the very top
+ * above several checkboxes. A journal entry with one checkbox in it isn't one.
  */
 export function isChecklistMarkdown(md) {
 	let tasks = 0;
+	let intro = 0;
 	for (const line of normalizeTasks(md).split("\n")) {
 		if (TASK_RE.test(line)) tasks++;
-		else if (line.trim() && !/^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|<br\s*\/?>\s*$)/i.test(line)) return false;
+		else if (!line.trim() || /^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|<br\s*\/?>\s*$)/i.test(line)) continue;
+		else if (tasks === 0 && intro < INTRO_LINES) intro++;
+		else return false;
 	}
-	return tasks > 0;
+	return intro ? tasks >= TASKS_AFTER_INTRO && tasks > intro : tasks > 0;
 }
 
 /**

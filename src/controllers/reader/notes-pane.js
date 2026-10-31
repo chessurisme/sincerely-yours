@@ -13,9 +13,10 @@ import { commentOrder } from "../../views/reader/comments.js";
 import { notesMenu, notesMore, readerBody, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
 import { applyNotesHidden, applyNotesTab, closeNotesMenu, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
-import { flushAnnotation } from "./annotation.js";
+import { deletePage, flushAnnotation } from "./annotation.js";
 import { flushComments } from "./comments.js";
 import { chooseNotesDownload } from "./notes-download.js";
+import { allNotesText } from "../../models/annotation-pages.js";
 
 function setNotesTab(tab, { focus = false } = {}) {
 	session.notesTab = tab;
@@ -48,7 +49,7 @@ function hideNotesPane() {
 /** The notes, then each comment under its passage, as markdown. */
 function notesMarkdown(n) {
 	const parts = [];
-	const notes = (n.annotation || "").trim();
+	const notes = allNotesText(n);
 	if (notes) parts.push(notes);
 	for (const c of commentOrder(n)) {
 		// A pin has no passage: it says which pin and where.
@@ -136,6 +137,7 @@ export function initReaderNotesPane() {
 		const action = btn.dataset.notesAction;
 		if (action === "download") chooseNotesDownload(n);
 		if (action === "extract") notesToNote(n);
+		if (action === "delete-page") deletePage();
 		if (action === "copy") {
 			const text = notesMarkdown(n);
 			if (!text) {

@@ -21,7 +21,7 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
 import { go } from "../router.js";
-import { flushAnnotation, onAnnotationInput } from "./annotation.js";
+import { flushAnnotation, mountAnnotation } from "./annotation.js";
 import { confirmRemoveBookmark } from "./bookmarks.js";
 import { openComment } from "./comments.js";
 import { enterEditMode, leaveEditMode } from "./edit-mode.js";
@@ -50,7 +50,9 @@ export function openReader(id) {
 	setModeButtons("read");
 	fillReader(n);
 	if (isChecklist(n)) enterEditMode({ focus: false });
-	annotationEditor.mount(n.annotation || "", { onChange: onAnnotationInput, placeholder: "Add note", label: "Your note on this card" });
+	// The same card again (a sync redrew it) keeps its page; another starts on page 1.
+	mountAnnotation(n, wasOpen && session.lastNoteId === id ? session.annotationPage : undefined);
+	session.lastNoteId = id;
 	setNoteSaved(false);
 	setNotesHint();
 	setNotesOpen(false);
