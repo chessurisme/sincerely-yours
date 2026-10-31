@@ -14,6 +14,7 @@ import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { wrapInList } from "prosemirror-schema-list";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { schema } from "../../models/markdown-schema.js";
+import { addLineAfter, withLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
@@ -131,11 +132,13 @@ function createTable(rows = 3, cols = 3) {
 
 // Replaces the current (empty) line with `blocks` and puts the cursor at
 // `offset` inside the first of them.
-function replaceLine(view, blocks, offset) {
+// `lineAfter`: the block type that gets an empty line after it (unless one is there).
+function replaceLine(view, blocks, offset, lineAfter) {
 	const { $from } = view.state.selection;
 	const start = $from.before();
 	const tr = view.state.tr.replaceWith(start, $from.after(), blocks);
 	tr.setSelection(TextSelection.near(tr.doc.resolve(start + offset)));
+	if (lineAfter) addLineAfter(tr, lineAfter);
 	view.dispatch(tr.scrollIntoView());
 }
 
@@ -152,7 +155,7 @@ function slashItems({ toggleTaskItem, pickImages }) {
 			icon,
 			run: cmd(setBlockType(nodes.heading, { level: i + 1 })),
 		})),
-		{ group: "Text", label: "Callout", keys: "note tip box idea", icon: pencilIcon, run: cmd(wrapIn(nodes.callout, { icon: "pencil" })) },
+		{ group: "Text", label: "Callout", keys: "note tip box idea", icon: pencilIcon, run: cmd(withLineAfter(wrapIn(nodes.callout, { icon: "pencil" }), nodes.callout)) },
 		{ group: "Text", label: "Quote", keys: "blockquote", icon: quoteIcon, run: cmd(wrapIn(nodes.blockquote)) },
 		{
 			group: "Text",
@@ -165,13 +168,13 @@ function slashItems({ toggleTaskItem, pickImages }) {
 		{ group: "List", label: "Numbered list", keys: "ol ordered", icon: orderedListIcon, run: cmd(wrapInList(nodes.ordered_list)) },
 		{ group: "List", label: "Task list", keys: "todo checkbox", icon: todoListIcon, run: cmd(toggleTaskItem) },
 		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: (view) => pickImages(view) },
-		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: cmd(setBlockType(nodes.code_block)) },
+		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: cmd(withLineAfter(setBlockType(nodes.code_block), nodes.code_block)) },
 		{
 			group: "Advanced",
 			label: "Table",
 			keys: "grid",
 			icon: tableIcon,
-			run: (view) => replaceLine(view, [createTable(), nodes.paragraph.create()], 4),
+			run: (view) => replaceLine(view, [createTable()], 4, nodes.table),
 		},
 	];
 	return items;
