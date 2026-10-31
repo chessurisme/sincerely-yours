@@ -215,6 +215,15 @@
 	animation: pop 0.25s var(--ease-pop) both;
 	transform-origin: top center;
 }
+/* On a phone the row spans the whole bar, buttons and all, not just the box:
+   it reaches past the two buttons on the left (52px and an 8px gap each) and
+   the avatar on the right. */
+@media (max-width: 639px) {
+	.search-suggest {
+		left: -120px;
+		right: -60px;
+	}
+}
 .search-suggest::-webkit-scrollbar {
 	display: none;
 }

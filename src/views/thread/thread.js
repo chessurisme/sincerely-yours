@@ -1,7 +1,7 @@
 // The home thread: every note's card, grouped by day.
 import * as att from "../../models/attachments.js";
 import { activityDay, byActivity } from "../../models/note.js";
-import { matches } from "../../models/search.js";
+import { searchNotes } from "../../models/search.js";
 import { state } from "../../models/state.js";
 import { dayLabel } from "../../utils/dates.js";
 import { articleInFlight } from "../../models/link-fetches.js";
@@ -21,6 +21,10 @@ function star(cls, w, h) {
 // the thread reuses them instead of building every card again (and its
 // pictures stay loaded), which keeps the search quick with many cards.
 const tiles = new WeakMap();
+
+// What the last search drew: the notes, in order. A search that finds the same
+// cards again (more letters of a word already found) leaves the thread as it is.
+let drawn = null;
 
 /**
  * The cards grouped by day, newest day first; inside a day, newest note first.
@@ -70,9 +74,19 @@ export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
 
 /** Draws the thread. `searching`: a search was typed; the cards already built are reused and don't animate. */
 export function renderThread({ keepScroll = false, searching = false } = {}) {
-	// The shelf shows the same cards: an open box redraws with the thread.
-	refreshShelf();
 	const q = state.query.trim().toLowerCase();
+	const visible = searchNotes(state.notes, q).sort(byActivity);
+	if (searching) {
+		const key = `${q ? "?" : ""}${visible.map((n) => n.id).join(" ")}`;
+		// The same cards, and the board shown or not as before: nothing to draw.
+		if (drawn && drawn.notes === state.notes && drawn.key === key) return;
+		drawn = { notes: state.notes, key };
+	} else {
+		drawn = null;
+		// The shelf shows the same cards: an open box redraws with the thread.
+		// (A search changes no notes, so it leaves the shelf alone.)
+		refreshShelf();
+	}
 	const prevTop = thread.scrollTop;
 	const before = searching ? new Map() : cardRects();
 	cardResize.disconnect();
@@ -92,7 +106,6 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 		return;
 	}
 
-	const visible = state.notes.filter((n) => matches(n, q)).sort(byActivity);
 	if (!visible.length) {
 		threadInner.classList.add("thread__inner--empty");
 		threadInner.innerHTML = `<div class="empty">${star("empty__star", 79, 77)}<p>Nothing matches that search.</p></div>`;
