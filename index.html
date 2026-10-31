@@ -683,8 +683,20 @@
 					When you delete your account, all of your notes and data will be deleted and cannot be undone. Back up your
 					data before deleting your account. When you delete your account, your data will be lost forever.
 				</p>
+				<label class="page__text confirm-label" for="delete-confirm-input">
+					To delete, type <strong>Delete my all data</strong> below.
+				</label>
+				<input
+					class="confirm-input"
+					id="delete-confirm-input"
+					type="text"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+					placeholder="Delete my all data"
+				/>
 				<div class="stack">
-					<button class="btn btn--ghost" id="delete-account" type="button">Skip and delete account</button>
+					<button class="btn btn--ghost" id="delete-account" type="button" disabled>Skip and delete account</button>
 					<button class="btn btn--white" id="delete-backup-first" type="button">Back up data</button>
 				</div>
 			</section>

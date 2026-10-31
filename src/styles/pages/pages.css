@@ -69,6 +69,30 @@
 	color: var(--cream-light);
 }
 
+/* the phrase typed to unlock Delete Account */
+.confirm-label {
+	display: block;
+	margin-top: var(--sp-lg);
+}
+.confirm-input {
+	width: 100%;
+	margin-top: var(--sp-xs);
+	padding: var(--sp-xs) var(--sp-2xs);
+	border: 0;
+	border-bottom: 2px solid var(--cream-light);
+	background: transparent;
+	font: inherit;
+	color: var(--white);
+}
+.confirm-input::placeholder {
+	color: var(--cream-light);
+	opacity: 0.5;
+}
+.confirm-input:focus {
+	outline: 0;
+	border-bottom-color: var(--white);
+}
+
 .lock-wall {
 	position: fixed;
 	inset: 0;

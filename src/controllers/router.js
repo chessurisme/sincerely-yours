@@ -13,7 +13,7 @@ import { closeEditor } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/reader.js";
 import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
-import { renderPicturePage, resetLogout } from "./settings/profile.js";
+import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";
 import { renderUsage } from "./settings/usage.js";
 
 const pages = $$(".page");
@@ -103,6 +103,7 @@ export function renderRoute() {
 	if (path === "data") renderData();
 	if (path === "usage") renderUsage();
 	if (path === "profile/logout") resetLogout();
+	if (path === "profile/delete") resetDeleteConfirm();
 	if (path !== "home" && path !== "editor" && !readingId) {
 		const current = pages.find((el) => el.dataset.page === pageOf(path));
 		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);

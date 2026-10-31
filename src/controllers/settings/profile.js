@@ -37,6 +37,16 @@ async function handlePictureFile(e) {
 }
 let logoutAnyway = false;
 
+// Deleting an account cannot be undone, so the button stays locked until
+// this phrase is typed. Case and extra spaces don't matter.
+const DELETE_PHRASE = "delete my all data";
+const typedDeletePhrase = () => $("#delete-confirm-input").value.trim().replace(/\s+/g, " ").toLowerCase() === DELETE_PHRASE;
+
+export function resetDeleteConfirm() {
+	$("#delete-confirm-input").value = "";
+	$("#delete-account").disabled = true;
+}
+
 export function resetLogout() {
 	logoutAnyway = false;
 	logoutYes.disabled = false;
@@ -104,8 +114,16 @@ export function initSettingsProfile() {
 
 	$("#delete-backup-first").addEventListener("click", () => exportData());
 
+	$("#delete-confirm-input").addEventListener("input", () => {
+		$("#delete-account").disabled = !typedDeletePhrase();
+	});
+	$("#delete-confirm-input").addEventListener("keydown", (e) => {
+		if (e.key === "Enter" && typedDeletePhrase()) $("#delete-account").click();
+	});
+
 	$("#delete-account").addEventListener("click", async () => {
 		const btn = $("#delete-account");
+		if (!typedDeletePhrase()) return;
 		// Offline, the Drive backup would stay behind while this device was wiped.
 		if (state.offline && isSignedIn()) {
 			toast("Connect to the internet first, so your Drive backup is deleted too.", 4000);
@@ -133,7 +151,7 @@ export function initSettingsProfile() {
 			}
 			location.replace(location.pathname);
 		} catch (e) {
-			btn.disabled = false;
+			btn.disabled = !typedDeletePhrase();
 			toast("Could not finish deleting. Try again.");
 		}
 	});
