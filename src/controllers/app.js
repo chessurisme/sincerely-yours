@@ -9,7 +9,7 @@ import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import * as bio from "../services/biometric.js";
-import { hasRefreshToken } from "../services/google/auth.js";
+import { hasRefreshToken, isSignInReturn } from "../services/google/auth.js";
 import { firecrawlSince } from "../services/link-cards/firecrawl.js";
 import { setAvatar } from "../views/avatar.js";
 import { showSheet } from "../views/components/sheet.js";
@@ -29,29 +29,32 @@ import { saveSharedNote } from "./share-target.js";
 import { sync, syncRun } from "./sync.js";
 
 async function loadState() {
-	state.notes = await db.allNotes();
-	state.deleted = await db.getSetting("deleted", {});
-	state.boxes = normalizeBoxes(await db.getSetting("boxes", []));
-	state.name = await db.getSetting("name", "");
-	state.driveBackup = await db.getSetting("driveBackup", false);
-	state.pendingBackup = await db.getSetting("pendingBackup", false);
-	state.synced = await db.getSetting("synced", null);
-	state.dashNoticeSeen = await db.getSetting("dashNoticeSeen", false);
-	state.googleLinked = await db.getSetting("googleLinked", false);
-	state.remoteSeen = await db.getSetting("remoteSeen", "");
-	state.avatar = await db.getSetting("avatar", "");
-	state.biometricEnabled = await db.getSetting("biometricEnabled", false);
-	state.theme = await db.getSetting("theme", "system");
-	state.textSize = normalizeTextSize(await db.getSetting("textSize", "1"));
-	state.showDates = await db.getSetting("showDates", true);
-	state.boardHidden = (await db.getSetting("boardHidden", false)) === true;
+	// One read for the notes and one for every setting, side by side.
+	const [notes, settings] = await Promise.all([db.allNotes(), db.allSettings()]);
+	const setting = (key, fallback) => (settings.has(key) ? settings.get(key) : fallback);
+	state.notes = notes;
+	state.deleted = setting("deleted", {});
+	state.boxes = normalizeBoxes(setting("boxes", []));
+	state.name = setting("name", "");
+	state.driveBackup = setting("driveBackup", false);
+	state.pendingBackup = setting("pendingBackup", false);
+	state.synced = setting("synced", null);
+	state.dashNoticeSeen = setting("dashNoticeSeen", false);
+	state.googleLinked = setting("googleLinked", false);
+	state.remoteSeen = setting("remoteSeen", "");
+	state.avatar = setting("avatar", "");
+	state.biometricEnabled = setting("biometricEnabled", false);
+	state.theme = setting("theme", "system");
+	state.textSize = normalizeTextSize(setting("textSize", "1"));
+	state.showDates = setting("showDates", true);
+	state.boardHidden = setting("boardHidden", false) === true;
 	// Pins start hidden; the eye beside them shows them.
-	state.pinsHidden = (await db.getSetting("pinsHidden", true)) !== false;
-	state.readerNotesHidden = await db.getSetting("readerNotesHidden", false);
-	state.wrap = await db.getSetting("wrap", false);
-	const columns = await db.getSetting("columns", 3);
+	state.pinsHidden = setting("pinsHidden", true) !== false;
+	state.readerNotesHidden = setting("readerNotesHidden", false);
+	state.wrap = setting("wrap", false);
+	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
-	state.draft.files = att.normalizeAttachments(await db.getSetting("draftFiles", []));
+	state.draft.files = att.normalizeAttachments(setting("draftFiles", []));
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
 	applyTheme();
@@ -81,6 +84,9 @@ export async function boot() {
 	setAvatar();
 	refreshCollapsedHint();
 	renderProfile();
+	// Nothing here yet but notes are coming from Drive: placeholder cards, not "Start writing".
+	const signInReturn = isSignInReturn();
+	state.loadingNotes = !state.notes.length && navigator.onLine && (signInReturn || state.driveBackup);
 	renderThread();
 	renderRoute();
 	saveSharedNote();
@@ -89,17 +95,25 @@ export async function boot() {
 	// Coming back from Google's sign-in syncs as part of connecting; any
 	// other fresh open refreshes from Drive (with the pull-to-sync spinner)
 	// to pick up what was saved on other devices.
-	resumeGoogleSignIn().then((wasSignIn) => {
-		if (wasSignIn) return;
-		if (state.driveBackup && navigator.onLine) refreshFromDrive({ onOpen: true });
-		else sync();
-	});
+	resumeGoogleSignIn()
+		.then((wasSignIn) => {
+			if (wasSignIn) return;
+			if (state.driveBackup && navigator.onLine) return refreshFromDrive({ onOpen: true });
+			return sync();
+		})
+		.finally(stopLoadingNotes);
 	startServiceWorker();
 	// Ask the browser not to clear this site's storage when space runs low.
 	if (state.notes.length) navigator.storage?.persist?.().catch(() => {});
 	warmNewestCards();
 	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";
 	if (state.biometricEnabled && state.bioSupported && !alreadyUnlocked) lockWall.hidden = false;
+}
+
+function stopLoadingNotes() {
+	if (!state.loadingNotes) return;
+	state.loadingNotes = false;
+	if (!state.notes.length) renderThread();
 }
 
 export function initApp() {

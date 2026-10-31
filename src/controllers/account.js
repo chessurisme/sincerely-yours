@@ -96,39 +96,55 @@ export async function resumeGoogleSignIn() {
 	return true;
 }
 
+/** The name and picture from the Google profile (optional: failures are ignored). */
+async function loadProfile() {
+	try {
+		const prof = await drive.fetchProfile();
+		if (!prof) return;
+		if (!state.name && prof.given_name) {
+			state.name = prof.given_name;
+			await db.setSetting("name", state.name);
+		}
+		if (prof.picture) await setAvatarSource(await drive.fetchAvatar(prof.picture));
+	} catch (_) {
+		/* profile is optional */
+	}
+}
+
 /** After sign-in: link the account, load the profile picture, merge with the
- *  Drive copy and switch backup on. */
+ *  Drive copy and switch backup on. The notes come first: the profile loads
+ *  alongside them, and placeholder cards show while an empty thread waits. */
 async function connectDrive() {
+	if (!state.notes.length && !state.loadingNotes) {
+		state.loadingNotes = true;
+		renderThread();
+	}
 	try {
 		await setGoogleLinked(true);
-		try {
-			const prof = await drive.fetchProfile();
-			if (prof) {
-				if (!state.name && prof.given_name) {
-					state.name = prof.given_name;
-					await db.setSetting("name", state.name);
-				}
-				if (prof.picture) await setAvatarSource(await drive.fetchAvatar(prof.picture));
-			}
-		} catch (_) {
-			/* profile is optional */
-		}
+		const profile = loadProfile();
 		const remote = await pullRemote({ always: true });
+		let remoteStale = true;
 		if (remote) {
-			const { changed } = await mergeRemote(remote);
-			if (!state.name && remote.name) {
-				state.name = remote.name;
-				await db.setSetting("name", state.name);
-				setAvatar();
-			}
+			let changed;
+			({ changed, remoteStale } = await mergeRemote(remote));
 			if (changed) {
+				state.loadingNotes = false;
 				renderThread();
 				toast(`Restored ${changed} note${changed === 1 ? "" : "s"} from Google Drive`);
 			}
 		}
+		stopLoadingNotes();
+		await profile;
+		if (remote && !state.name && remote.name) {
+			state.name = remote.name;
+			await db.setSetting("name", state.name);
+			setAvatar();
+		}
 		state.driveBackup = true;
 		await db.setSetting("driveBackup", true);
-		await seenRemote((await drive.uploadBackup(payload()))?.modifiedTime);
+		// Drive already has everything this device has: no need to send it all back.
+		if (remoteStale || !remote || remote.name !== state.name) await seenRemote((await drive.uploadBackup(payload()))?.modifiedTime);
+		else await seenRemote(remote.modifiedTime);
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
 		toast("Backed up to Google Drive");
@@ -136,11 +152,19 @@ async function connectDrive() {
 		sync();
 		return true;
 	} catch (e) {
+		stopLoadingNotes();
 		state.driveBackup = false;
 		await db.setSetting("driveBackup", false);
 		toast(e.message || "Could not connect to Google Drive");
 		return false;
 	}
+}
+
+/** The placeholder cards give way to the notes (or to the empty thread if there are none). */
+function stopLoadingNotes() {
+	if (!state.loadingNotes) return;
+	state.loadingNotes = false;
+	renderThread();
 }
 
 export function initAccount() {

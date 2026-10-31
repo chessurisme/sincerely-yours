@@ -25,6 +25,7 @@
 @import "./components/file-viewer.css";
 @import "./cards/quote.css";
 @import "./home/empty.css";
+@import "./home/skeleton.css";
 @import "./composer/composer.css";
 @import "./editor/body-editor.css";
 @import "./editor/menus.css";

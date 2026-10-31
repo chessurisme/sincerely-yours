@@ -105,6 +105,12 @@ export async function startGoogleSignIn() {
 	return new Promise(() => {});
 }
 
+/** This page load is Google sending the user back (checked before finishGoogleSignIn cleans the address). */
+export function isSignInReturn() {
+	const p = new URL(location.href).searchParams;
+	return p.has("code") || p.has("error");
+}
+
 /** On page load: if Google just sent the user back, clean the address bar,
  *  check "state", and trade the code for tokens. Resolves to false when this
  *  load is not a sign-in return, true when sign-in finished; throws an Error
