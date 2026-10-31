@@ -1541,11 +1541,26 @@
 					<svg class="icon icon--24"><use href="#i-x" /></svg>
 				</button>
 			</header>
-			<div class="wheel wheel--date" id="date-wheel">
-				<div class="wheel__col wheel__col--date" id="wheel-date" tabindex="0" aria-label="Date"></div>
-				<div class="wheel__col" id="wheel-date-hours" tabindex="0" aria-label="Hour"></div>
-				<div class="wheel__col" id="wheel-date-minutes" tabindex="0" aria-label="Minute"></div>
-				<div class="wheel__band" aria-hidden="true"></div>
+			<div class="cal" id="date-cal">
+				<div class="cal__nav">
+					<button class="iconbtn cal__step" id="cal-prev" type="button" aria-label="Previous month">
+						<svg class="icon icon--20"><use href="#i-chevron-left" /></svg>
+					</button>
+					<p class="cal__month" id="cal-month" aria-live="polite"></p>
+					<button class="iconbtn cal__step" id="cal-next" type="button" aria-label="Next month">
+						<svg class="icon icon--20"><use href="#i-chevron-right" /></svg>
+					</button>
+				</div>
+				<div class="cal__week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+				<div class="cal__days" id="cal-days" role="grid" aria-labelledby="cal-month"></div>
+			</div>
+			<div class="cal__time">
+				<span class="cal__time-label">Time</span>
+				<div class="wheel wheel--time" id="date-wheel">
+					<div class="wheel__col" id="wheel-date-hours" tabindex="0" aria-label="Hour"></div>
+					<div class="wheel__col" id="wheel-date-minutes" tabindex="0" aria-label="Minute"></div>
+					<div class="wheel__band" aria-hidden="true"></div>
+				</div>
 			</div>
 			<div class="sheet__actions sheet__actions--row">
 				<button class="btn btn--outline" id="date-picker-cancel" type="button">Cancel</button>

@@ -81,10 +81,17 @@
 	text-align: left;
 	cursor: pointer;
 }
-.pm-slash__item[aria-selected="true"],
-.pm-slash__item:hover {
+.pm-slash__item[aria-selected="true"] {
 	background: var(--menu-active);
 	color: var(--teal);
+}
+/* Hover only with a real pointer: a tap leaves a phone "hovering" the button,
+   which would look like a style still switched on. */
+@media (hover: hover) {
+	.pm-slash__item:hover {
+		background: var(--menu-active);
+		color: var(--teal);
+	}
 }
 
 .editor__actions {
@@ -185,7 +192,17 @@
 	margin: 0 6px;
 	background: var(--line);
 }
-.pm-slash--dock .pm-slash__item.is-active {
+/* In the row, hovering a button only greys it: teal means a style is on, so
+   a style just switched off doesn't look on while the pointer is still over it. */
+@media (hover: hover) {
+	.pm-slash--dock .pm-slash__item:hover {
+		background: color-mix(in srgb, var(--line) 60%, transparent);
+		color: var(--ink);
+	}
+}
+.pm-slash--dock .pm-slash__item.is-active,
+.pm-slash--dock .pm-slash__item.is-active:hover,
+.pm-slash--dock .pm-slash__item[aria-selected="true"] {
 	background: var(--menu-active);
 	color: var(--teal);
 }

@@ -32,8 +32,17 @@
 	font: inherit;
 	cursor: pointer;
 }
-.pm-menu__btn:hover,
-.pm-menu__btn.is-active {
+/* Teal means a style is on. Hovering only greys a button, and only with a
+   real pointer (a phone keeps "hovering" what was tapped), so a style just
+   switched off never looks on. */
+@media (hover: hover) {
+	.pm-menu__btn:hover {
+		color: var(--ink);
+		background: color-mix(in srgb, var(--line) 60%, transparent);
+	}
+}
+.pm-menu__btn.is-active,
+.pm-menu__btn.is-active:hover {
 	color: var(--teal);
 	background: var(--menu-active);
 }

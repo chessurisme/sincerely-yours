@@ -39,7 +39,13 @@ export function dayLabel(dateOrKey) {
 	return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${ordinal(d.getDate())}`;
 }
 
-// "Sun Sep 20, 2026" — for the date picker wheel.
+// "Oct 31", or "Oct 31, 2024" in another year: short enough for the editor's title bar.
+export function dayChipLabel(date) {
+	const label = `${MONTHS_SHORT[date.getMonth()]} ${date.getDate()}`;
+	return date.getFullYear() === new Date().getFullYear() ? label : `${label}, ${date.getFullYear()}`;
+}
+
+// "Sun Sep 20, 2026".
 export function dayShortLabel(date) {
 	return `${DAYS_SHORT[date.getDay()]} ${MONTHS_SHORT[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }

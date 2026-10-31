@@ -112,9 +112,14 @@
 	margin: 0 -6px var(--sp-xs) -6px;
 }
 /* Set like the card's date (.reader__eyebrow). */
+/* A calendar chip with the short date ("Oct 31"): small enough that the
+   title keeps the room it needs, and it never wraps. */
 .editor__date {
 	flex: none;
-	padding: 4px 6px;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 6px 8px;
 	white-space: nowrap;
 	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
 	letter-spacing: var(--ls-caps);
@@ -125,6 +130,16 @@
 }
 .editor__date:active {
 	opacity: 0.6;
+}
+.editor__date .icon {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}
+@media (hover: hover) {
+	.editor__date:hover {
+		background: var(--menu-active);
+	}
 }
 .editor__save {
 	flex: none;

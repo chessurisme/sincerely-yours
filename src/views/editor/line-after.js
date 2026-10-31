@@ -23,11 +23,6 @@ export function addLineAfter(tr, type) {
 	return tr;
 }
 
-/** A command that, when it runs, also leaves an empty line after the `type` block it made. */
-export function withLineAfter(command, type) {
-	return (state, dispatch, view) => command(state, dispatch && ((tr) => dispatch(addLineAfter(tr, type))), view);
-}
-
 /** The same input rule, with an empty line after the `type` block it made. */
 export function lineAfterRule(rule, type) {
 	return new InputRule(rule.match, (state, match, start, end) => {

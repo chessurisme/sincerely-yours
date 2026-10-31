@@ -1,9 +1,13 @@
-// "Change Date" sheet: a date + hour + minute wheel picker.
-import { dayShortLabel } from "../../utils/dates.js";
+// "Change Date" sheet: a month calendar to tap a day on, and hour + minute
+// wheels for the time. Days run from about three years back up to today
+// (a note can't be dated in the future).
 
 const picker = document.getElementById("date-picker");
 const backdrop = document.getElementById("sheet-backdrop");
-const dateCol = document.getElementById("wheel-date");
+const monthLabel = document.getElementById("cal-month");
+const daysGrid = document.getElementById("cal-days");
+const prevBtn = document.getElementById("cal-prev");
+const nextBtn = document.getElementById("cal-next");
 const hoursCol = document.getElementById("wheel-date-hours");
 const minsCol = document.getElementById("wheel-date-minutes");
 const saveBtn = document.getElementById("date-picker-save");
@@ -12,34 +16,84 @@ const closeBtn = document.getElementById("date-picker-close");
 
 const ROW = 20;
 const DAYS_BACK = 1095; // ~3 years
-const DAYS_FWD = 0; // Present day is the latest selectable date.
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 let built = false;
-let anchor = startOfDay(new Date());
 let handlers = {};
+let chosen = startOfDay(new Date()); // the day picked
+let shown = monthOf(chosen); // the first of the month on screen
 
 function startOfDay(d) {
 	const x = new Date(d);
 	x.setHours(0, 0, 0, 0);
 	return x;
 }
+function monthOf(d) {
+	return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-function dateAt(i) {
-	const d = new Date(anchor);
-	d.setDate(d.getDate() + (i - DAYS_BACK));
-	return d;
+function limits() {
+	const last = startOfDay(new Date());
+	const first = new Date(last);
+	first.setDate(first.getDate() - DAYS_BACK);
+	return { first, last };
 }
 
-function buildDateCol() {
-	dateCol.innerHTML = "";
-	const total = DAYS_BACK + DAYS_FWD + 1;
-	for (let i = 0; i < total; i++) {
-		const d = document.createElement("div");
-		d.className = "wheel__item";
-		d.textContent = dayShortLabel(dateAt(i));
-		dateCol.appendChild(d);
+// ── The calendar ──────────────────────────────────────────────────────────
+
+function renderMonth({ focus = false } = {}) {
+	const { first, last } = limits();
+	monthLabel.textContent = `${MONTHS[shown.getMonth()]} ${shown.getFullYear()}`;
+	prevBtn.disabled = shown <= monthOf(first);
+	nextBtn.disabled = shown >= monthOf(last);
+	const today = startOfDay(new Date());
+	const lead = shown.getDay(); // blank cells before the 1st (weeks start on Sunday)
+	const count = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
+	const cells = [];
+	for (let i = 0; i < lead; i++) cells.push(Object.assign(document.createElement("span"), { className: "cal__blank" }));
+	for (let day = 1; day <= count; day++) {
+		const d = new Date(shown.getFullYear(), shown.getMonth(), day);
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "cal__day";
+		b.textContent = String(day);
+		b.dataset.day = String(day);
+		b.setAttribute("aria-label", d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }));
+		const on = sameDay(d, chosen);
+		b.setAttribute("aria-pressed", String(on));
+		b.tabIndex = on ? 0 : -1;
+		if (sameDay(d, today)) b.classList.add("cal__day--today");
+		b.disabled = d < first || d > last;
+		cells.push(b);
 	}
+	daysGrid.replaceChildren(...cells);
+	if (focus) (daysGrid.querySelector('[aria-pressed="true"]') || daysGrid.querySelector(".cal__day:not(:disabled)"))?.focus();
 }
+
+function choose(d, opts) {
+	const { first, last } = limits();
+	if (d < first || d > last) return;
+	chosen = startOfDay(d);
+	shown = monthOf(chosen);
+	renderMonth(opts);
+}
+
+function step(months) {
+	shown = new Date(shown.getFullYear(), shown.getMonth() + months, 1);
+	renderMonth();
+}
+
+function onDayKey(e) {
+	const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+	if (!(e.key in moves)) return;
+	e.preventDefault();
+	const d = new Date(chosen);
+	d.setDate(d.getDate() + moves[e.key]);
+	choose(d, { focus: true });
+}
+
+// ── The time wheels ───────────────────────────────────────────────────────
 
 function buildNumCol(col, count) {
 	col.innerHTML = "";
@@ -56,7 +110,7 @@ function indexOf(col) {
 }
 
 function paint() {
-	[dateCol, hoursCol, minsCol].forEach((col) => {
+	[hoursCol, minsCol].forEach((col) => {
 		const i = indexOf(col);
 		Array.from(col.children).forEach((c, k) => c.classList.toggle("wheel__item--on", k === i));
 	});
@@ -66,25 +120,17 @@ function scrollTo(col, i, smooth) {
 	col.scrollTo({ top: i * ROW, behavior: smooth ? "smooth" : "auto" });
 }
 
-function onScroll() {
-	paint();
-}
-
 function keyNudge(col) {
 	return (e) => {
-		if (e.key === "ArrowUp") {
+		if (e.key === "ArrowUp" || e.key === "ArrowDown") {
 			e.preventDefault();
-			scrollTo(col, indexOf(col) - 1, true);
-		}
-		if (e.key === "ArrowDown") {
-			e.preventDefault();
-			scrollTo(col, indexOf(col) + 1, true);
+			scrollTo(col, indexOf(col) + (e.key === "ArrowUp" ? -1 : 1), true);
 		}
 	};
 }
 
 function currentValue() {
-	const d = dateAt(indexOf(dateCol));
+	const d = new Date(chosen);
 	d.setHours(indexOf(hoursCol), indexOf(minsCol), 0, 0);
 	return d;
 }
@@ -93,10 +139,17 @@ function ensureBuilt() {
 	if (built) return;
 	buildNumCol(hoursCol, 24);
 	buildNumCol(minsCol, 60);
-	[dateCol, hoursCol, minsCol].forEach((col) => {
-		col.addEventListener("scroll", onScroll, { passive: true });
+	[hoursCol, minsCol].forEach((col) => {
+		col.addEventListener("scroll", paint, { passive: true });
 		col.addEventListener("keydown", keyNudge(col));
 	});
+	daysGrid.addEventListener("click", (e) => {
+		const b = e.target.closest(".cal__day");
+		if (b && !b.disabled) choose(new Date(shown.getFullYear(), shown.getMonth(), Number(b.dataset.day)), { focus: true });
+	});
+	daysGrid.addEventListener("keydown", onDayKey);
+	prevBtn.addEventListener("click", () => step(-1));
+	nextBtn.addEventListener("click", () => step(1));
 	saveBtn.addEventListener("click", () => {
 		const v = currentValue();
 		closeDatePicker({ immediate: true });
@@ -115,21 +168,21 @@ export function openDatePicker({ date = new Date(), onSave } = {}) {
 	backdrop.classList.remove("is-closing");
 	handlers = { onSave };
 
-	anchor = startOfDay(new Date());
-	buildDateCol();
-	const dayIndex = Math.round((startOfDay(date) - anchor) / 86400000) + DAYS_BACK;
-	const clampedDay = Math.max(0, Math.min(dateCol.children.length - 1, dayIndex));
+	const { first, last } = limits();
+	const day = startOfDay(date);
+	chosen = day < first ? first : day > last ? last : day;
+	shown = monthOf(chosen);
+	renderMonth();
 
 	picker.hidden = false;
 	backdrop.hidden = false;
 	backdrop.onclick = () => closeDatePicker();
 	// Layout has to exist before scrollTop sticks.
 	requestAnimationFrame(() => {
-		scrollTo(dateCol, clampedDay, false);
 		scrollTo(hoursCol, date.getHours(), false);
 		scrollTo(minsCol, date.getMinutes(), false);
 		paint();
-		dateCol.focus({ preventScroll: true });
+		daysGrid.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
 	});
 }
 
