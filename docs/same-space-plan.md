@@ -1,0 +1,207 @@
+# Same Space — plan
+
+Like mymind's "Same Vibes": open any card, tap the **galaxy** icon, and the
+cards that feel closest to it come floating in. It works for every kind of
+card: notes, checklists, links, pictures, songs, PDFs, palettes.
+
+## The one big rule: your writing stays on your phone
+
+`api/summarize.js` already promises that a note's own writing is never sent
+anywhere. Same Space keeps that promise. **The AI that reads your cards runs
+inside the app, on your device.** No server sees your notes, and it works
+offline once it's set up.
+
+The only thing that may still go to Gemini is what already goes today: a link
+card's public page, when it is first saved (see "Vibe words" below).
+
+## How it works, in plain words
+
+1. **Every card gets a "star position".** A small AI model reads the card and
+   turns it into a list of numbers (an *embedding*). Cards about similar
+   things get similar numbers, so they sit near each other in "space".
+2. **Every card keeps a pool of its nearest neighbors.** We save the 24
+   closest cards for each card, with *why* they are close. That pool is the
+   card's set of "threads".
+3. **Opening Same Space just reads the pool.** No waiting. The card sits in
+   the middle and its neighbors drift in, closest first.
+
+## What makes two cards "close" (the threads)
+
+One number alone feels flat. We blend six signals, and each one can explain
+itself in a small chip under a card:
+
+| Thread | What it checks | Chip says |
+| --- | --- | --- |
+| Meaning | Text embedding of title, text, summary, tags | "Same idea" |
+| Look | Picture embedding (phase 2) | "Looks alike" |
+| Color | The picture colors the app already finds (`controllers/reader/picture-colors.js`), palette cards too | "Same colors" |
+| Tags | Shared tags, rare tags count more | "#rainy-days" |
+| Links | `[[wikilinks]]` both ways, same box | "Linked" / "Same box" |
+| Time | Saved the same week, or same day another year | "Same week" |
+
+Score = a weighted mix (starting weights: meaning 0.45, look 0.2, color 0.1,
+tags 0.1, links 0.1, time 0.05). Weights live in `config/constants.js` so we
+can tune them by feel.
+
+## The AI part (indexing)
+
+**Library:** Transformers.js (`@huggingface/transformers`), run in a Web
+Worker so the page never freezes. It uses WebGPU when the browser has it, and
+WebAssembly when it doesn't.
+
+**Models (all small, all on device):**
+
+- **Phase 1, text:** `multilingual-e5-small` (384 numbers per card, works in
+  many languages like the summaries do). Quantized to keep the download small.
+- **Phase 2, pictures:** MobileCLIP (or CLIP ViT-B/32 if MobileCLIP falls
+  short). CLIP puts pictures *and* words in the same space, so a sunset photo
+  can sit next to a note that says "golden hour".
+
+Exact download sizes get measured in the first spike (step 0) before we
+commit; the goal is under ~60 MB for phase 1 + 2 together.
+
+**What text a card gives the model:** title + `notePlainText` (from
+`models/note-text.js`) + summary + tags, cut to the first ~500 words. Long
+articles and PDFs use the summary first so the point of the page leads.
+
+**Vibe words (a small free boost):** `/api/summarize` already asks Gemini for
+a link card's summary and tags. We add one more field to that same call:
+3–5 *mood* words ("cozy", "minimal", "melancholy"). No extra call, no extra
+cost, and only for public link pages. They are added to the card's text
+before it's embedded.
+
+### When indexing runs
+
+- **New or edited card:** placed a few seconds after save, when the app is
+  idle (`requestIdleCallback`).
+- **First time:** all old cards are placed in the background, newest first,
+  a small batch at a time. A quiet line in Settings shows progress.
+- **Unchanged cards are skipped:** each card stores a short hash of its
+  input. Same hash, no work.
+- **Model updated:** a version number on each entry. New version → cards are
+  placed again in the background.
+- **Sync:** cards that arrive from Drive are queued like new ones. Positions
+  are *not* backed up; each device builds its own (they can always be rebuilt,
+  and it keeps the backup file small).
+
+### Where it's kept
+
+A new IndexedDB store, `space` (bump `DB_VERSION`):
+
+```
+{ id, v, hash,
+  text:  Int8Array(384),   // meaning
+  image: Int8Array(512),   // look (phase 2, pictures only)
+  colors: [...],           // a few Lab colors
+  pool:  [{ id, score, why: ["meaning","color"] }, ...24] }
+```
+
+Numbers are squeezed to 1 byte each, so 5,000 cards take about 5 MB.
+
+### Keeping the pools fresh
+
+- A new card is compared to **every** card (plain math, a few milliseconds
+  even for 10,000 cards, so no fancy search index is needed).
+- It takes its own top 24, **and** it joins any other card's pool where it
+  beats that pool's weakest neighbor. So old cards learn about new ones.
+- A deleted card is removed from every pool, and those pools refill from the
+  next-best cards.
+
+## The screen
+
+**Entry points**
+
+- Reader: a galaxy button in the actions row (next to Copy / Download /
+  Share), and a "Same Space" line at the end of the metadata.
+- Long-press menu: **Same Space**.
+- Search: `space:3f2a9c1d` (a card's short ID) shows its neighbors as the
+  thread does.
+
+**What you see**
+
+The card in the middle on a soft, dark star field. Its neighbors fill a
+masonry around it, closest first, each with its "why" chips. Tap a neighbor to
+open it; tap its galaxy to **hop** there.
+
+The icon: Lucide's `galaxy`, added as `<symbol id="i-galaxy">` in the sprite in
+`index.html`. Motion uses the app's panel curve
+(`cubic-bezier(0.16, 1, 0.3, 1)`, 0.7s): cards drift in from the edges,
+closer cards first.
+
+## The surprises
+
+1. **Constellation view.** A toggle swaps the masonry for a map: the card is
+   a bright star, its neighbors are smaller stars at their real distance, and
+   thin lines show the threads between them (also neighbor-to-neighbor). Pinch
+   to zoom, drag to travel.
+2. **Hop trail.** Every hop leaves a breadcrumb of tiny stars along the top.
+   Tap one to go back. **"Keep this trail"** saves the cards you visited as a
+   new Box, named after the first card.
+3. **Pull of the stars (vibe dial).** One small dial leans the mix toward
+   *Meaning*, *Look* or *Color*. Same card, a totally different set of
+   neighbors.
+4. **Describe a vibe.** In Same Space, type words ("rainy window, warm
+   light") and the CLIP text side finds pictures that match, even pictures
+   with no words at all. All on device.
+5. **Lost star.** Once a day, the home board can show one *old* card that
+   sits close to what you saved today: "From your space, 2 years ago".
+6. **Nebulas.** Settings can show tight groups of cards that aren't in a box
+   yet and offer: "These 9 cards feel alike. Make a box?"
+
+## Settings and limits
+
+- **Settings > Same Space:** on/off, "Download on Wi-Fi only", progress
+  ("1,203 of 1,240 cards placed"), model size, and **Rebuild**.
+- **Usage page:** space used by the `space` store and the models.
+- The models download only after the user turns it on (with the size shown),
+  and are cached so they work offline.
+- Phones with little memory: picture model is off by default; text still
+  works.
+- Locked app (biometric lock): nothing changes; the store is local like the
+  notes.
+
+## Where the code goes (following the README's layers)
+
+```
+config/constants.js            model names, version, pool size, weights
+models/space.js                scoring, pool insert/remove, "why" chips (pure, testable)
+models/db.js                   new `space` store
+services/space/worker.js       Transformers.js: text and picture embeddings
+services/space/index.js        queue, hashing, batches, talks to the worker
+controllers/same-space.js      initSameSpace(): open, hop, trail, dial
+controllers/space-indexer.js   initSpaceIndexer(): listens for save, edit, delete, sync
+views/same-space/sheet.js      masonry view and chips
+views/same-space/constellation.js  the star map (canvas)
+styles/same-space.css          imported from styles/index.css
+api/summarize.js               + `vibe` field (link cards only)
+tests/space.test.js            scoring and pools
+```
+
+## Steps
+
+0. **Spike (1–2 days).** Load the text model in a worker on a real phone.
+   Measure download size, time per card, memory. Go / no-go on models.
+1. **Store + indexer.** `space` store, queue, hash, background backfill,
+   progress in Settings.
+2. **Scoring + pools.** `models/space.js` with tests: blend, top 24,
+   incremental updates, deletes.
+3. **Same Space sheet.** Galaxy button, long-press item, masonry with chips,
+   hop.
+4. **Vibe words** in `/api/summarize`.
+5. **Pictures (phase 2).** CLIP image side; "Looks alike" thread.
+6. **Surprises,** in this order: hop trail → vibe dial → constellation →
+   describe a vibe → lost star → nebulas.
+
+## How we'll know it's good
+
+- Opening Same Space feels instant (under 100 ms; it only reads the pool).
+- Saving a card never feels slower (indexing waits for idle time).
+- Hand check on a real library: of the top 6 neighbors, most should feel
+  "yes, that fits". Tune the weights until they do.
+- Turning it off frees all the space it used.
+
+## Open questions
+
+- Should the "Lost star" be on by default, or a setting?
+- Is a ~60 MB one-time download OK for phone users, or text-only first?
+- Should pools for cards inside a box lean toward that box's other cards?
