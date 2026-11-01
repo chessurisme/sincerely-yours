@@ -1,6 +1,6 @@
 // Smart math in the editor: type a sum and "=" ("2+2=", "sqrt(81)=",
-// "(x+x)(2x-x)=") and its answer shows after the cursor in grey, not yet
-// typed. A swipe across the note, Tab, the right arrow or a tap on the
+// "(x+x)(2x-x)=", "x(x²+6)=" with the 2 as superscript) and its answer
+// shows after the cursor in grey, not yet typed. A swipe across the note, Tab, the right arrow or a tap on the
 // answer types it in; anything else typed carries on as usual, and Escape
 // hides it. Not in code.
 import { Plugin, PluginKey } from "prosemirror-state";
@@ -10,6 +10,30 @@ import { answerFor } from "../../utils/smart-math.js";
 
 const key = new PluginKey("mathGhost");
 const SWIPE = 40; // px across, and mostly sideways
+
+const LOWER = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉" };
+
+/**
+ * The line's text up to `end`, with raised and lowered text spelled out for
+ * the sum: superscript "2" after x reads "x^(2)", subscript "1" reads "x₁".
+ */
+export function lineText(block, end) {
+	let text = "";
+	block.content.cut(0, end).forEach((node) => {
+		if (!node.isText) {
+			text += " ";
+			return;
+		}
+		if (schema.marks.sup.isInSet(node.marks)) {
+			// An "=" typed while still raised still ends the sum.
+			const [, raised, eq] = /^(.*?)(\s*=?\s*)$/s.exec(node.text);
+			text += (raised.trim() ? `^(${raised})` : raised) + eq;
+		}
+		else if (schema.marks.sub.isInSet(node.marks)) text += node.text.replace(/\d/g, (d) => LOWER[d]);
+		else text += node.text;
+	});
+	return text;
+}
 
 /** The answer on offer at the cursor: { pos, text }, or null. */
 function offerAt(state) {
@@ -21,7 +45,7 @@ function offerAt(state) {
 	// Only at the end of the line, right after the "=".
 	if (parent.textBetween($from.parentOffset, parent.content.size, "", "").trim()) return null;
 	if (schema.marks.code.isInSet(state.storedMarks || $from.marks())) return null;
-	const before = parent.textBetween(0, $from.parentOffset, "\n", " ").split("\n").pop();
+	const before = lineText(parent, $from.parentOffset);
 	if (!/=\s*$/.test(before)) return null;
 	const answer = answerFor(before);
 	if (!answer) return null;

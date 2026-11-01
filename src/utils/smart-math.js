@@ -30,6 +30,11 @@ const FUNCS = {
 };
 const CONSTS = { pi: Math.PI, π: Math.PI, e: Math.E };
 
+const SUPER = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+const FROM_SUPER = Object.fromEntries([...Object.entries(SUPER).map(([d, s]) => [s, d]), ["⁺", "+"], ["⁻", "-"]]);
+// One letter, maybe lowered digits after it: x, y, x₁, a₁₂.
+const VARIABLE = /\p{L}[₀-₉]*/gu;
+
 class MathError extends Error {}
 const fail = (why = "not math") => {
 	throw new MathError(why);
@@ -43,7 +48,8 @@ function tokenize(src) {
 		.replace(/[×·]/g, "*")
 		.replace(/÷/g, "/")
 		.replace(/\*\*/g, "^")
-		.replace(/[²³]/g, (m) => (m === "²" ? "^2" : "^3"));
+		// Raised digits are a power: x² → x^2, x¹⁰ → x^(10), x⁻¹ → x^(-1).
+		.replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (m) => `^(${[...m].map((d) => FROM_SUPER[d]).join("")})`);
 	const out = [];
 	let i = 0;
 	let space = false;
@@ -59,7 +65,8 @@ function tokenize(src) {
 			out.push({ t: "num", v: Number(num[0].replace(/,/g, "")), space });
 			i += num[0].length;
 		} else if (/[\p{L}π]/u.test(c)) {
-			const word = /^[\p{L}π][\p{L}\d]*/u.exec(s.slice(i))[0];
+			// Lowered digits stay with their letter: x₁ is one variable.
+			const word = /^[\p{L}π][\p{L}\d₀-₉]*/u.exec(s.slice(i))[0];
 			const prev = out[out.length - 1];
 			// Letters written right after a number or bracket are variables ("6xy").
 			const glued = !space && !!prev && (prev.t === "num" || prev.t === ")");
@@ -272,8 +279,8 @@ function parse(tokens) {
 			if (w in CONSTS) return num(CONSTS[w]);
 			// A single letter is a variable, and so is each letter of "xy" in "6xy";
 			// a whole word on its own isn't math.
-			if (tok.v.length === 1) return variable(tok.v);
-			if (tok.glued && /^\p{L}+$/u.test(tok.v)) return [...tok.v].reduce((acc, v) => mul(acc, variable(v)), num(1));
+			if (/^\p{L}[₀-₉]*$/u.test(tok.v)) return variable(tok.v);
+			if (tok.glued && /^(?:\p{L}[₀-₉]*)+$/u.test(tok.v)) return tok.v.match(VARIABLE).reduce((acc, v) => mul(acc, variable(v)), num(1));
 			fail("a word");
 		}
 		return fail("unexpected");
@@ -286,7 +293,6 @@ function parse(tokens) {
 
 // ── Writing the answer ────────────────────────────────────────────────────
 
-const SUPER = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
 const superscript = (n) => String(n).replace(/\d/g, (d) => SUPER[d]);
 
 /** 12 significant digits at most, no float noise: 0.1+0.2 → 0.3. */
@@ -349,8 +355,10 @@ export function answerFor(line) {
 	const starts = [0];
 	for (let i = 1; i < before.length; i++) if (/\s/.test(before[i - 1]) && !/\s/.test(before[i])) starts.push(i);
 	for (const s of starts) {
-		const answer = evaluate(before.slice(s));
-		if (answer != null) return answer;
+		const sum = before.slice(s);
+		const answer = evaluate(sum);
+		// Written tight ("x(x²+6)=") gets a tight answer ("x³+6x").
+		if (answer != null) return /\s/.test(line.slice(s).trim()) ? answer : answer.replace(/\s/g, "");
 	}
 	return null;
 }
