@@ -123,7 +123,9 @@ async function summarize(a) {
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return a;
 	const type = a.type || a.kind;
-	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a) };
+	// Written in the device's language (the server knows which it can write).
+	const lang = (navigator.language || "en").split("-")[0];
+	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a), lang };
 	if (!input.text && !input.pictures.length && !input.details) return a;
 	let res;
 	try {
@@ -169,7 +171,7 @@ async function askTitle(blob) {
 	if (!picture) return "";
 	let res;
 	try {
-		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "image", title: "", text: "", details: "", pictures: [picture] }) });
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "image", title: "", text: "", details: "", pictures: [picture], lang: (navigator.language || "en").split("-")[0] }) });
 	} catch (_) {
 		return "";
 	}

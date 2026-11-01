@@ -17,6 +17,8 @@
 // copy of the page (storeInCache: false). Stores nothing, logs nothing.
 import { schemaFor } from "./_firecrawl-schemas.js";
 
+import { allowCall } from "./_per-caller.js";
+
 const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 const API = "https://api.firecrawl.dev/v2";
 
@@ -25,6 +27,7 @@ const PER_MINUTE = 10; // calls; the free plan's own limit
 const AT_ONCE = 3;
 const PER_HOUR = 60; // credits
 const PER_DAY = 300;
+const PER_CALLER_DAY = 25; // calls one caller may make a day (api/_per-caller.js)
 const USAGE_TTL = 60000;
 // The whole page is left out past this, to stay under Vercel's 4.5 MB answer.
 const MAX_RAW = 2.5 * 1024 * 1024;
@@ -146,6 +149,8 @@ export default async function handler(req, res) {
 	}
 	const no = refusal(u);
 	if (no) return res.status(no.status).json(no);
+	// This caller's own share of the day, counted here rather than in their browser.
+	if (!allowCall("firecrawl", req, PER_CALLER_DAY)) return res.status(429).json({ status: 429, error: "daily_limit", retryAfter: Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000) });
 
 	running++;
 	calls.push(Date.now());
