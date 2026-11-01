@@ -1,4 +1,4 @@
-// The shelf: the boxes, drawn as file boxes, and the cards inside one.
+// The shelf: the boxes, each drawn as a stack of its cards, and the cards in one.
 import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
 import { escapeHTML } from "../utils/html.js";
@@ -27,29 +27,28 @@ const boxResize = new ResizeObserver(() => {
 	layoutFrame = requestAnimationFrame(layoutBox);
 });
 
-// The cards stand in a box like index cards in a file box: each as wide as
-// the box inside, parallel to its front, at its own height, filed close
-// together one behind another. A box shows its newest cards, up to four;
-// the newest stands at the front. In the drawing's units (a 290 × 284
-// stage): the floor's front edge starts at FRONT, and going one whole depth
-// back moves by DEPTH.
-const FRONT = { x: 20, y: 200 };
-const DEPTH = { x: 104, y: -51 };
-// How far back each card stands, front first (0 is the front, 1 the back).
-const FILED = [0.14, 0.3, 0.46, 0.62];
-const CARD_W = 144;
-// A card is never more than this much taller than wide (a long note is cut).
-const MAX_RATIO = 1.5;
+// A box on the shelf is its cards, stacked like a small deck: the newest on
+// top, up to three more peeking out behind it, each turned a little. In the
+// drawing's units (a 290 × 284 stage, scaled by --box-scale).
+const CARD_W = 168;
+// Every card in the stack has one shape, like a deck: a short note leaves
+// room under it, a long one is cut (and fades out).
+const CARD_RATIO = 1.25;
 // Cards are drawn at twice the size and shrunk, so they read like home's cards.
 const CARD_ZOOM = 2;
+// How each card in the stack sits, top first: turned (deg) and moved (px).
+const STACK = [
+	{ r: 0, x: 0, y: 0 },
+	{ r: -5, x: -14, y: 6 },
+	{ r: 6, x: 14, y: 8 },
+	{ r: -9, x: -6, y: 14 },
+];
 
-/** A real card, as on home, standing in the box (tilted like its front). */
-function boxCard(note, { x, floor }) {
+/** A real card, as on home, in the stack. */
+function stackCard(note, { r, x, y }) {
 	const slot = document.createElement("div");
 	slot.className = "box__card";
-	// A card is only as tall as it is, standing on the floor: `top` is the
-	// floor and the card is lifted by its own height (styles/pages/shelf.css).
-	slot.style.cssText = `left:${x}px;top:${floor}px;width:${CARD_W}px;max-height:${CARD_W * MAX_RATIO}px;--card-zoom-w:${(CARD_W - 8) * CARD_ZOOM}px`;
+	slot.style.cssText = `width:${CARD_W}px;height:${CARD_W * CARD_RATIO}px;--card-zoom-w:${(CARD_W - 8) * CARD_ZOOM}px;--r:${r}deg;--x:${x}px;--y:${y}px`;
 	slot.innerHTML = cardHTML(note);
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");
@@ -58,35 +57,26 @@ function boxCard(note, { x, floor }) {
 }
 
 /**
- * A file box, seen from the front left, with the newest of `notes` standing
- * in it. The handle is a hole in the front: the box's dark inside, and the
- * cards in it, show through. The drawing is a 290 × 284 stage, scaled to its width by
+ * The newest of `notes`, stacked like cards on a table; with none, an empty
+ * dashed card. The drawing is a 290 × 284 stage, scaled to its width by
  * --box-scale (set by views/shelf.js where it's shown).
  */
 export function boxArt(notes) {
 	const art = document.createElement("div");
 	art.className = "box__art";
 	art.setAttribute("aria-hidden", "true");
-	art.innerHTML = `<div class="box__stage" inert>
-		<svg class="box__layer" viewBox="0 -24 290 284">
-			<path d="M15 136L120 84L272 111L170 166Z" fill="#08393c" />
-			<path d="M15 136L170 166L168 236L16 200Z" fill="#052a2c" />
-		</svg>
-		<div class="box__cards"></div>
-		<svg class="box__layer" viewBox="0 -24 290 284">
-			<path d="M170 166L272 111V185L168 236Z" fill="#0a474b" />
-			<path fill-rule="evenodd" fill="#0e5e63" d="M15 136L170 166L168 236L16 200Z
-				M78 173.56L106 179C110.42 179.86 114 184.13 114 188.55C114 192.97 110.42 195.86 106 195L78 189.56C73.58 188.7 70 184.42 70 180C70 175.58 73.58 172.7 78 173.56Z" />
-		</svg>
-	</div>`;
-	const shown = notes.slice(0, FILED.length);
+	art.innerHTML = `<div class="box__stage" inert><div class="box__cards"></div></div>`;
 	const cards = art.querySelector(".box__cards");
-	// The backmost first, so each card in front covers the one behind it.
-	// The drawing's y starts at -24; the stage's at 0.
-	for (let i = shown.length - 1; i >= 0; i--) {
-		const t = FILED[i];
-		cards.append(boxCard(shown[i], { x: FRONT.x + DEPTH.x * t, floor: FRONT.y + DEPTH.y * t + 24 }));
+	const shown = notes.slice(0, STACK.length);
+	if (!shown.length) {
+		const empty = document.createElement("div");
+		empty.className = "box__card box__card--empty";
+		empty.style.cssText = `width:${CARD_W}px;height:${CARD_W * CARD_RATIO}px`;
+		cards.append(empty);
+		return art;
 	}
+	// The bottom card first, so each one above covers it.
+	for (let i = shown.length - 1; i >= 0; i--) cards.append(stackCard(shown[i], STACK[i]));
 	return art;
 }
 
