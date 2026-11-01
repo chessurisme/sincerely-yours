@@ -2,14 +2,8 @@
    Shelf: the boxes, and the cards in one box
    ========================================================================== */
 
-/* The shelf comes down from the top and goes back up; a box slides in from
-   the right over it, like the other sub-pages. */
-.page[data-page="shelf"] {
-	translate: 0 -100%;
-}
-.page[data-page="shelf"].page--open {
-	translate: 0 0;
-}
+/* Shelf is the tab right of Cards, so it slides in from the right, and a
+   box slides in over it the same way, like the other sub-pages. */
 .page[data-page="shelf/box"] {
 	z-index: 11;
 }

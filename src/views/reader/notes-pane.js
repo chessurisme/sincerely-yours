@@ -1,6 +1,6 @@
 // The notes pane: Notes and Comments.
 //
-// Two things sit beside a card, each behind its own icon tab: Notes, a
+// Two things sit beside a card, each behind its own tab (Note, Comment): Notes, a
 // free-form pad, and Comments, each tied to a passage. The pane's X tucks it
 // away; the bar then shows a note and a comment button to bring it back on
 // either one.
@@ -10,7 +10,7 @@ import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, readerNotes, readerNotesHint, readerNotesToggle, readerSaved, readerShowComments, readerShowNotes } from "./elements.js";
 
-/** The tick in the notes header: shown once the note is saved, gone while there's typing to save. */
+/** The tick in the notes footer: shown once the note is saved, gone while there's typing to save. */
 export function setNoteSaved(saved) {
 	readerSaved.classList.toggle("notes-saved--on", saved);
 	const label = state.offline ? "Saved on this device" : "Saved";
@@ -52,7 +52,8 @@ export function applyNotesTab() {
 		t.tabIndex = on ? 0 : -1;
 	});
 	$("#pane-notes").hidden = session.notesTab !== "notes";
-	$("#notes-pages").hidden = session.notesTab !== "notes";
+	// The footer (pages, "Saved") belongs to the note.
+	$("#reader-notes-foot").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";
 }
 
@@ -70,7 +71,7 @@ function pageName(page, number) {
 	return first ? `Page ${number}: ${first.length > 40 ? `${first.slice(0, 39)}…` : first}` : `Page ${number}`;
 }
 
-/** The notes' page buttons in the pane's header (1 2 3 …, and + for a clean page). */
+/** The notes' page buttons in the pane's footer (1 2 3 …, and + for a clean page). */
 export function renderNotePages() {
 	const strip = $("#notes-pages");
 	const n = currentReaderNote();

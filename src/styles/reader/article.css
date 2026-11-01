@@ -193,6 +193,17 @@
 .reader__title-input::placeholder {
 	color: var(--gray-light);
 }
+/* Editing a saved card: the styles and blocks row sits over the text and
+   stays just under the reader's bar while the card scrolls. */
+.reader__edit-dock {
+	top: calc(var(--reader-bar-h, 56px) - var(--doc-pad-t, 0px));
+	margin: 0 0 var(--sp-sm);
+	padding: 6px 0;
+	background: var(--cream);
+}
+.reader__edit-dock[hidden] {
+	display: none;
+}
 .reader__edit-body {
 	flex: none;
 	padding: 0;

@@ -18,15 +18,31 @@ let usage = null;
 
 export async function renderDriveUsage() {
 	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
-	// The last figures are kept, so offline they still show, with their date.
-	if (show && !usage) usage = await db.getSetting("driveUsage", null);
-	const waiting = show && !usage && !state.offline;
-	driveUsage.hidden = !show || (!usage && !waiting);
-	usageLoading(driveUsage, waiting && "Measuring…");
 	$("#drive-usage-off").hidden = show;
-	if (!show || parseHash().path !== "usage") return;
-	if (usage) paintDriveUsage(usage);
-	if (Date.now() - usageAt < 60000 || state.offline) return;
+	if (!show) {
+		driveUsage.hidden = true;
+		usageLoading(driveUsage, false);
+		return;
+	}
+	const onPage = parseHash().path === "usage";
+	const fetching = onPage && !state.offline && Date.now() - usageAt >= 60000;
+	// The skeleton shows at once, before anything is read, so the card never
+	// pops in late: while the first figures load, and while fresh ones are asked for.
+	if (fetching || !usage) {
+		driveUsage.hidden = false;
+		usageLoading(driveUsage, state.offline ? false : "Measuring…");
+	}
+	// The last figures are kept, so offline they still show, with their date.
+	if (!usage) usage = await db.getSetting("driveUsage", null);
+	if (!onPage) return;
+	if (!fetching) {
+		if (usage) paintDriveUsage(usage);
+		else {
+			driveUsage.hidden = true;
+			usageLoading(driveUsage, false);
+		}
+		return;
+	}
 	usageAt = Date.now();
 	try {
 		const [quota, app] = await Promise.all([drive.storageQuota(), drive.appDataBytes()]);
@@ -35,7 +51,8 @@ export async function renderDriveUsage() {
 		paintDriveUsage(usage);
 	} catch (e) {
 		usageAt = 0;
-		if (!usage) {
+		if (usage) paintDriveUsage(usage);
+		else {
 			driveUsage.hidden = true;
 			usageLoading(driveUsage, false);
 		}
@@ -65,14 +82,14 @@ async function renderSummaryUsage() {
 
 async function renderFirecrawlUsage() {
 	if (parseHash().path !== "usage") return;
-	if (!fcAccount) fcAccount = await db.getSetting("firecrawlUsage", null);
+	if (!fcAccount) fcAccount = await db.getSetting("firecrawlAccount", null);
 	paintFirecrawlUsage(await deviceUsage(), fcAccount, fcFailed);
 	if (Date.now() - fcAt < 30000 || state.offline) return;
 	fcAt = Date.now();
 	fcFailed = false;
 	try {
 		fcAccount = { ...(await accountUsage()), at: new Date().toISOString() };
-		db.setSetting("firecrawlUsage", fcAccount);
+		db.setSetting("firecrawlAccount", fcAccount);
 	} catch (_) {
 		fcAt = 0;
 		fcFailed = true;

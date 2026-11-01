@@ -27,6 +27,23 @@ function markFetching(id, source) {
 	else delete tile.dataset.fetching;
 }
 
+// A link that failed for a hiccup (no answer, a server timing out) is tried
+// again on its own, a little later each time, instead of waiting for the app
+// to be opened again or come back online.
+const RETRY_AFTER = [8000, 30000, 120000];
+const retries = new Map(); // note id → { tries, timer }
+
+function retrySoon(id) {
+	const r = retries.get(id) || { tries: 0, timer: 0 };
+	if (r.timer || r.tries >= RETRY_AFTER.length) return;
+	r.timer = setTimeout(() => {
+		r.timer = 0;
+		resolveArticle(id);
+	}, RETRY_AFTER[r.tries]);
+	r.tries++;
+	retries.set(id, r);
+}
+
 /** `retry`: try a link that failed for good before (linkChecked), say since the app learned to read it. */
 export async function resolveArticle(id, { retry = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
@@ -83,6 +100,7 @@ export async function resolveArticle(id, { retry = false } = {}) {
 		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 		await db.putNote(updated);
 		markDirty({ now: true });
+		retries.delete(id);
 		if (session.note && session.note.id === id && session.mode === "read" && session.preview < 0) {
 			session.note = updated;
 			fillReader(updated);
@@ -91,7 +109,9 @@ export async function resolveArticle(id, { retry = false } = {}) {
 		// A page that isn't there stays a plain link card for good; being offline
 		// or a Wikipedia hiccup leaves it to try again later.
 		const cur = state.notes.find((x) => x.id === id);
+		if (!e.permanent && cur && cur.body === n.body && !cur.article) retrySoon(id);
 		if (e.permanent && cur && cur.body === n.body && !cur.linkChecked) {
+			retries.delete(id);
 			const updated = { ...cur, linkChecked: true, updatedAt: new Date().toISOString() };
 			// A picture's link the app couldn't keep a copy of (the site won't
 			// hand it over, or it's too big) still shows as the picture.

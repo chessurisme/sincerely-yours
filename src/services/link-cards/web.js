@@ -206,6 +206,8 @@ async function pageCard(url, opts) {
 	// No such page (404), or another kind of file: nothing to read, unless
 	// Firecrawl (which reads pages the server can't) gets a go first.
 	if (failed && failed.permanent && !failed.blocked && !opts.firecrawl) throw failed;
+	// Whether Firecrawl, or the page itself, failed only for a hiccup on the way.
+	let hiccup = !!(failed && failed.transient);
 	// A link that may use Firecrawl always goes to it, for the summary and tags.
 	if (opts.firecrawl) {
 		try {
@@ -220,8 +222,21 @@ async function pageCard(url, opts) {
 			// a site Firecrawl won't read, a hiccup): the free ways below.
 			if (e.status === 404) throw new ArticleError("The page answered 404", true);
 			if (!(e instanceof FirecrawlUnavailable) && e instanceof ArticleError && e.permanent) throw e;
+			if (!(e instanceof FirecrawlUnavailable) && (e.status === 0 || e.status >= 500 || e.status === 408) && e.message !== "No article on the page") hiccup = true;
 		}
 	}
+	try {
+		return await freeCard(url, data, failed, opts);
+	} catch (e) {
+		// Firecrawl (or the page) didn't answer this time, and the free way found
+		// nothing: that's no reason to keep it as a link for good. It's tried again.
+		if (hiccup && e instanceof ArticleError && e.permanent) throw Object.assign(new ArticleError(e.message, false), { transient: true });
+		throw e;
+	}
+}
+
+/** The card a page gives for free (no Firecrawl): see pageCard(). */
+async function freeCard(url, data, failed, opts) {
 	// Without Firecrawl: a recipe or product the page describes in its own JSON-LD.
 	if (data) {
 		const own = await structuredCard(data);

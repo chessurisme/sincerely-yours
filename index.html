@@ -373,9 +373,6 @@
 					<button class="topbar__btn" id="btn-menu" type="button" aria-label="Open settings">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
 					</button>
-					<button class="topbar__btn" id="btn-shelf" type="button" data-nav="shelf" aria-label="Open shelf" title="Shelf">
-						<svg class="icon icon--24"><use href="#i-archive" /></svg>
-					</button>
 					<div class="search" id="search-wrap">
 						<label class="sr-only" for="search">Search notes</label>
 						<!-- The search's chips: a kind of card ("type:audio") and tags ("#travel"); a tap (or Backspace) takes one off. -->
@@ -399,6 +396,15 @@
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
 					<span class="offline-pill" id="offline-pill" role="status" hidden>Offline</span>
+					<!-- Cards and Shelf, side by side: a tap switches between them. -->
+					<nav class="tabs" aria-label="Cards or shelf">
+						<button class="tabs__tab tabs__tab--on" aria-current="page" type="button" data-nav="home">
+							<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
+						</button>
+						<button class="tabs__tab" type="button" data-nav="shelf">
+							<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+						</button>
+					</nav>
 				</header>
 
 				<div class="pull" id="pull" aria-hidden="true">
@@ -519,13 +525,10 @@
 
 			<!-- The shelf: named boxes of cards (views/shelf.js). -->
 			<section class="page shelf" tabindex="-1" data-page="shelf" aria-hidden="true">
-				<!-- The same bar as home; the cards button takes you back to them. -->
+				<!-- The same bar as home; the Cards tab takes you back to them. -->
 				<header class="topbar shelf__topbar">
 					<button class="topbar__btn" type="button" data-nav="settings" aria-label="Open settings">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
-					</button>
-					<button class="topbar__btn" type="button" data-nav="home" aria-label="Back to your cards" title="Cards">
-						<svg class="icon icon--24"><use href="#i-playing-cards-fan" /></svg>
 					</button>
 					<div class="search" id="shelf-search-wrap">
 						<label class="sr-only" for="shelf-search">Search boxes</label>
@@ -545,6 +548,15 @@
 						<span class="avatar__letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
+					<!-- Cards and Shelf, side by side: a tap switches between them. -->
+					<nav class="tabs" aria-label="Cards or shelf">
+						<button class="tabs__tab" type="button" data-nav="home">
+							<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
+						</button>
+						<button class="tabs__tab tabs__tab--on" aria-current="page" type="button" data-nav="shelf">
+							<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+						</button>
+					</nav>
 				</header>
 				<div class="shelf__head">
 					<h1 class="page__title">Shelf</h1>
@@ -1382,56 +1394,48 @@
 					<span class="reader__notes-hint" id="reader-notes-hint">Add note</span>
 					<svg class="icon icon--16 reader__notes-chevron"><use href="#i-chevron-down" /></svg>
 				</button>
+				<!-- Note and Comment, as words, and the X that hides them. -->
 				<header class="reader__notes-head">
 					<div class="notes-tabs" id="notes-tabs" role="tablist" aria-label="Notes and comments">
-						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="true" aria-controls="pane-notes" data-tab="notes" aria-label="Notes" title="Notes">
-							<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
-						</button>
-						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments" aria-label="Comments" title="Comments">
-							<svg class="icon icon--16"><use href="#i-message-square" /></svg><span class="notes-tabs__count" id="tab-comments-count"></span>
+						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="true" aria-controls="pane-notes" data-tab="notes">Note</button>
+						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments">
+							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
 					</div>
-					<!-- The notes' pages: each a clean sheet; + starts another. Shown on the Notes tab. -->
-					<div class="notes-pages" id="notes-pages" role="tablist" aria-label="Note pages"></div>
-					<div class="notes-head__tools">
-						<!-- "Saved" and a tick while the note is saved; it fades out as you type and back once it's saved. -->
-						<span class="notes-saved" id="reader-saved">
-							<svg class="icon icon--16" aria-hidden="true"><use href="#i-check" /></svg>
-							<span aria-hidden="true">Saved</span>
-							<span class="sr-only" role="status"></span>
-						</span>
-						<button class="iconbtn notes-head__btn" id="reader-notes-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="reader-notes-menu" aria-label="More" title="More">
-							<svg class="icon icon--16"><use href="#i-ellipsis" /></svg>
-						</button>
-						<button class="iconbtn notes-head__btn" id="reader-notes-close" type="button" aria-label="Hide notes and comments" title="Hide">
-							<svg class="icon icon--16"><use href="#i-x" /></svg>
-						</button>
-						<ul class="menu notes-menu" id="reader-notes-menu" role="menu" hidden>
-							<li>
-								<button class="menu__item" type="button" role="menuitem" data-notes-action="copy">
-									Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
-								</button>
-							</li>
-							<li>
-								<button class="menu__item" type="button" role="menuitem" data-notes-action="download">
-									Download<svg class="icon icon--16"><use href="#i-download" /></svg>
-								</button>
-							</li>
-							<li>
-								<button class="menu__item" type="button" role="menuitem" data-notes-action="delete-page" id="notes-delete-page">
-									Delete this page<svg class="icon icon--16"><use href="#i-trash" /></svg>
-								</button>
-							</li>
-							<li>
-								<button class="menu__item" type="button" role="menuitem" data-notes-action="extract">
-									Make a separate note<svg class="icon icon--16"><use href="#i-file-output" /></svg>
-								</button>
-							</li>
-						</ul>
-					</div>
+					<button class="iconbtn notes-head__btn notes-head__close" id="reader-notes-close" type="button" aria-label="Hide notes and comments" title="Hide">
+						<svg class="icon icon--16"><use href="#i-x" /></svg>
+					</button>
 				</header>
 				<div class="reader__notes-panes" id="reader-notes-panes">
 					<section class="notes-pane notes-pane--notes" id="pane-notes" role="tabpanel" aria-labelledby="tab-notes">
+						<!-- More options: placed at the very end of the note's toolbar, after a line (views/reader/elements.js). -->
+						<div class="notes-head__tools" id="reader-notes-tools">
+							<button class="iconbtn notes-head__btn" id="reader-notes-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="reader-notes-menu" aria-label="More" title="More">
+								<svg class="icon icon--16"><use href="#i-ellipsis" /></svg>
+							</button>
+							<ul class="menu notes-menu" id="reader-notes-menu" role="menu" hidden>
+								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="copy">
+										Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
+									</button>
+								</li>
+								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="download">
+										Download<svg class="icon icon--16"><use href="#i-download" /></svg>
+									</button>
+								</li>
+								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="delete-page" id="notes-delete-page">
+										Delete this page<svg class="icon icon--16"><use href="#i-trash" /></svg>
+									</button>
+								</li>
+								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="extract">
+										Make a separate note<svg class="icon icon--16"><use href="#i-file-output" /></svg>
+									</button>
+								</li>
+							</ul>
+						</div>
 						<div class="reader__annotation" id="reader-annotation"></div>
 					</section>
 					<section class="notes-pane notes-pane--comments" id="pane-comments" role="tabpanel" aria-labelledby="tab-comments" hidden>
@@ -1439,6 +1443,17 @@
 						<ol class="comments" id="reader-comments"></ol>
 					</section>
 				</div>
+				<!-- The note's pages on the left; "Saved" with a tick on the right. -->
+				<footer class="reader__notes-foot" id="reader-notes-foot">
+					<!-- The notes' pages: each a clean sheet; + starts another. -->
+					<div class="notes-pages" id="notes-pages" role="tablist" aria-label="Note pages"></div>
+					<!-- "Saved" and a tick while the note is saved; it fades out as you type and back once it's saved. -->
+					<span class="notes-saved" id="reader-saved">
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-check" /></svg>
+						<span aria-hidden="true">Saved</span>
+						<span class="sr-only" role="status"></span>
+					</span>
+				</footer>
 			</aside>
 
 		</div>

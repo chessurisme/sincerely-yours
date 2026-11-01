@@ -8,6 +8,7 @@
 //     (pausedUntil) and cards use the free ways in the meantime.
 // Credits spent here are counted per month for the Usage page.
 import { db } from "../../models/db.js";
+import { withRetries } from "./page.js";
 import { shopLinkOf, shopShortLink } from "./shops.js";
 
 const DAILY = 20;
@@ -71,7 +72,14 @@ let chain = Promise.resolve();
  * `status` (404: no such page; 415: a site Firecrawl won't read).
  */
 export function firecrawl(url, { formats = ["html"], json } = {}) {
-	const run = chain.then(() => scrape(url, formats, json));
+	// No answer, or the server timing out: one more go before giving up.
+	const run = chain.then(() =>
+		withRetries(
+			() => scrape(url, formats, json),
+			(e) => !(e instanceof FirecrawlUnavailable) && (e.status === 0 || [408, 500, 502, 504].includes(e.status)),
+			2,
+		),
+	);
 	chain = run.catch(() => {});
 	return run;
 }

@@ -70,6 +70,23 @@
 .reader__body ol ol ol {
 	list-style-type: lower-roman;
 }
+/* A list saved as `a.` / `A.` / `i.` / `I.` counts that way at any depth. */
+.card__body ol[data-kind="lower-alpha"],
+.reader__body ol[data-kind="lower-alpha"] {
+	list-style-type: lower-alpha;
+}
+.card__body ol[data-kind="upper-alpha"],
+.reader__body ol[data-kind="upper-alpha"] {
+	list-style-type: upper-alpha;
+}
+.card__body ol[data-kind="lower-roman"],
+.reader__body ol[data-kind="lower-roman"] {
+	list-style-type: lower-roman;
+}
+.card__body ol[data-kind="upper-roman"],
+.reader__body ol[data-kind="upper-roman"] {
+	list-style-type: upper-roman;
+}
 /* Markers typed at the start of a line ("1.1.", "ii.", "b)"): kept as typed,
    hung in their own column so the text lines up. */
 .card__body .typed-list,

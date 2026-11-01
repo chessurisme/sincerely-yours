@@ -40,4 +40,8 @@ export const clockTime = (iso) => {
 	return time12(d.getHours(), d.getMinutes()).replace(" ", "");
 };
 
-export const credits = (n) => `${Math.max(0, Math.round(n)).toLocaleString()} credit${Math.round(n) === 1 ? "" : "s"}`;
+/** "1,234 credits"; a number that isn't one (missing, NaN) shows as "? credits". */
+export const credits = (n) =>
+	Number.isFinite(Number(n)) && n !== null && n !== ""
+		? `${Math.max(0, Math.round(n)).toLocaleString()} credit${Math.round(n) === 1 ? "" : "s"}`
+		: "? credits";

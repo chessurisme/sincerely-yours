@@ -217,23 +217,39 @@
 	width: calc(100% - 2 * var(--gutter));
 }
 
-/* A draft is waiting: the folded editor says so in a slow-moving rainbow. */
-.editor__hint-text--draft {
-	background: linear-gradient(90deg, #e8553f, #f2a33a, #d9c43c, #3fae7a, #2f8fd6, #8a5cd6, #d64f9a, #e8553f);
-	background-size: 300% 100%;
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	font-weight: 600;
-	animation: draftRainbow 6s linear infinite;
+/* A draft is waiting: the folded editor wears a slow-turning rainbow border;
+   its line stays plain text. The ring is the border box's own background,
+   with the cream laid over the padding box, so it follows the rounded corners. */
+@property --draft-spin {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
 }
-@keyframes draftRainbow {
+#editor.editor--draft:not(.editor--open) {
+	border-color: transparent;
+	background:
+		linear-gradient(var(--cream-light), var(--cream-light)) padding-box,
+		conic-gradient(
+				from var(--draft-spin),
+				#e8553f,
+				#f2a33a,
+				#d9c43c,
+				#3fae7a,
+				#2f8fd6,
+				#8a5cd6,
+				#d64f9a,
+				#e8553f
+			)
+			border-box;
+	animation: draftSpin 6s linear infinite;
+}
+@keyframes draftSpin {
 	to {
-		background-position: 300% 0;
+		--draft-spin: 360deg;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.editor__hint-text--draft {
+	#editor.editor--draft:not(.editor--open) {
 		animation: none;
 	}
 }

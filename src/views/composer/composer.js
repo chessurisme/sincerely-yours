@@ -23,11 +23,12 @@ const DRAFT_LINES = [
 
 /**
  * The folded editor's line: "Start typing here...", or, with a draft waiting,
- * a rainbow line saying so. Only something written counts: blank lines,
+ * a line saying so in plain text, with a rainbow border round the folded editor. Only something written counts: blank lines,
  * spaces or an empty bullet left behind are no draft (the Save button's rule).
  */
 export function refreshCollapsedHint() {
 	const waiting = !!(!isEmptyMarkdown(state.draft.body) || state.draft.title.trim() || state.draft.files.length);
 	editorHint.classList.toggle("editor__hint-text--draft", waiting);
+	document.getElementById("editor")?.classList.toggle("editor--draft", waiting);
 	editorHint.textContent = waiting ? DRAFT_LINES[Math.floor(Math.random() * DRAFT_LINES.length)] : "Start typing here...";
 }

@@ -19,6 +19,7 @@
 	right: 0;
 	z-index: 2;
 	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
 	padding: calc(var(--gutter) + var(--safe-t)) var(--gutter) var(--gutter);
 	background: var(--cream);
@@ -27,6 +28,47 @@
 }
 .app--scrolled .topbar {
 	translate: 0 -110%;
+}
+
+/* Cards | Shelf: a row of two tabs under the bar's buttons. The one you're on
+   is filled; the other is a tap away. */
+.tabs {
+	flex: 1 0 100%;
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+	background: var(--sand);
+	border-radius: var(--r-pill);
+}
+.tabs__tab {
+	flex: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 32px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease,
+		scale 0.15s ease;
+}
+.tabs__tab:active {
+	scale: 0.97;
+}
+.tabs__tab--on {
+	background: var(--cream-light);
+	color: var(--black);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+	pointer-events: none;
+}
+@media (hover: hover) {
+	.tabs__tab:not(.tabs__tab--on):hover {
+		color: var(--black);
+	}
 }
 
 .topbar__btn {

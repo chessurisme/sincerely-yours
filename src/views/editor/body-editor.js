@@ -22,6 +22,7 @@ import { goToNextCell, tableEditing } from "prosemirror-tables";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
+import { readMarker } from "../../utils/letter-lists.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { hasTaskLines } from "../../utils/tasks.js";
 import { codeCopyButton } from "../code-copy.js";
@@ -30,9 +31,11 @@ import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
+import { insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
+import { tableTouchSelectPlugin } from "./table-touch-select.js";
 import { wikilinkPlugin } from "./wikilinks.js";
 
 const { nodes, marks } = schema;
@@ -75,6 +78,34 @@ function splitItem(state, dispatch) {
 	}
 	return false;
 }
+
+// Space on an empty list item (a bullet, number, letter or task just made
+// with Enter) indents it, as Tab does, instead of typing a space. The first
+// item of a list can't go in further, so there it's a space as usual.
+function emptyItemDepth(state) {
+	const { selection } = state;
+	if (!selection.empty) return -1;
+	const { $from } = selection;
+	if ($from.parent.type !== nodes.paragraph || $from.parent.content.size !== 0 || $from.depth < 2) return -1;
+	const item = $from.node(-1);
+	if (item.type !== nodes.list_item || $from.index(-1) !== 0) return -1;
+	return $from.depth - 1;
+}
+
+export function indentEmptyItem(state, dispatch) {
+	if (emptyItemDepth(state) < 0) return false;
+	return sinkListItem(nodes.list_item)(state, dispatch);
+}
+
+// Through typed text, so it works with phone keyboards too, which don't send key presses.
+const spaceIndentPlugin = new Plugin({
+	props: {
+		handleTextInput(view, from, to, text) {
+			if (text !== " " || from !== to) return false;
+			return indentEmptyItem(view.state, view.dispatch);
+		},
+	},
+});
 
 const insertHardBreak = chainCommands(exitCode, (state, dispatch) => {
 	if (dispatch) dispatch(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
@@ -175,6 +206,9 @@ function buildKeymap() {
 		"Mod-i": toggleMark(marks.em),
 		"Mod-u": toggleMark(marks.underline),
 		"Mod-Shift-x": toggleMark(marks.strike),
+		"Mod-.": toggleMark(marks.sup),
+		"Mod-,": toggleMark(marks.sub),
+		"Mod-Alt-f": insertFootnote,
 		"Mod-Shift-h": toggleMark(marks.highlight),
 		"Mod-e": inlineCode,
 		"Shift-Enter": insertHardBreak,
@@ -193,10 +227,11 @@ function buildKeymap() {
 
 // `**bold**`, `==highlight==`, ... — wraps the text between the delimiters in
 // the mark once the closing delimiter is typed.
-function markRule(delim, type) {
+// `afterWord`: the mark may follow a word straight on (`mc^2^`, `H~2~O`).
+function markRule(delim, type, { afterWord = false } = {}) {
 	const d = delim.replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
 	const c = delim[0].replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
-	const re = new RegExp(`(?<![\\w${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${d}$`);
+	const re = new RegExp(`(?<![${afterWord ? "" : "\\w"}${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${d}$`);
 	return new InputRule(re, (state, match, start, end) => {
 		const inner = match[1];
 		const textStart = start + delim.length;
@@ -227,6 +262,33 @@ const taskRule = new InputRule(/^[-*+]?\[([ xX]?)\]\s$/, (state, match, start, e
 	);
 });
 
+// `a. `, `A. `, `i. ` or `I. ` at the start of a line starts a lettered or
+// Roman list, just as `1. ` starts a numbered one; the next letter typed
+// under a list of that kind carries it on.
+const letterListRule = new InputRule(/^([a-zA-Z]{1,2}|[ivxlcdmIVXLCDM]{1,7})\.\s$/, (state, match, start, end) => {
+	const $start = state.doc.resolve(start);
+	if ($start.parent.type !== nodes.paragraph) return null;
+	const readings = readMarker(match[1]);
+	if (!readings.length) return null;
+	// Carrying on the list just above?
+	const before = $start.depth >= 1 && $start.index($start.depth - 1) > 0 ? $start.node($start.depth - 1).child($start.index($start.depth - 1) - 1) : null;
+	const next = before?.type === nodes.ordered_list && before.attrs.kind ? before.childCount + before.attrs.order : 0;
+	const hit = (next && readings.find((r) => r.kind === before.attrs.kind && r.n === next)) || readings.find((r) => r.n === 1);
+	if (!hit) return null;
+	const joins = !!next && hit.kind === before.attrs.kind && hit.n === next;
+	const tr = state.tr.delete(start, end);
+	const range = tr.doc.resolve(start).blockRange();
+	const wrapping = range && findWrapping(range, nodes.ordered_list, { order: hit.n, tight: true, kind: hit.kind });
+	if (!wrapping) return null;
+	tr.wrap(range, wrapping);
+	if (joins) {
+		const joinAt = start - 1;
+		const $join = tr.doc.resolve(joinAt);
+		if ($join.nodeBefore?.type === nodes.ordered_list && $join.nodeAfter?.type === nodes.ordered_list) tr.join(joinAt);
+	}
+	return tr;
+});
+
 const dividerRule = new InputRule(/^(?:---|___|\*\*\*)$/, (state, _match, start, end) => {
 	const $start = state.doc.resolve(start);
 	if ($start.parent.type !== nodes.paragraph || $start.depth === 0) return null;
@@ -246,8 +308,9 @@ function buildInputRules() {
 				/^(\d+)\.\s$/,
 				nodes.ordered_list,
 				(m) => ({ order: +m[1] }),
-				(m, node) => node.childCount + node.attrs.order === +m[1],
+				(m, node) => !node.attrs.kind && node.childCount + node.attrs.order === +m[1],
 			),
+			letterListRule,
 			// Three backticks start a code block at once.
 			lineAfterRule(textblockTypeInputRule(/^```$/, nodes.code_block), nodes.code_block),
 			dividerRule,
@@ -256,6 +319,8 @@ function buildInputRules() {
 			markRule("~~", marks.strike),
 			markRule("==", marks.highlight),
 			markRule("++", marks.underline),
+			markRule("^", marks.sup, { afterWord: true }),
+			markRule("~", marks.sub, { afterWord: true }),
 			markRule("`", marks.code),
 		],
 	});
@@ -522,14 +587,17 @@ class ImageView {
 /**
  * options.onDefine(word): the selection toolbar's Define button, shown for a
  * single word. options.dock: the "/" blocks sit in a row above the editor,
- * always in view, instead of in a menu that pops up at the cursor.
+ * always in view, instead of in a menu that pops up at the cursor;
+ * options.dockEnd: an element of the page's own put at the row's very end.
  */
-export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) {
+export function createBodyEditor(root, { onDefine, dock: docked = false, dockClass = "", dockWhileEditing = false, dockEnd = null } = {}) {
 	let view = null;
 	let dock = null;
 	if (docked) {
 		dock = document.createElement("div");
-		dock.className = "pm-dock";
+		dock.className = `pm-dock${dockClass ? ` ${dockClass}` : ""}`;
+		// dockWhileEditing: the row shows only while there's a note to edit.
+		if (dockWhileEditing) dock.hidden = true;
 		root.before(dock);
 	}
 
@@ -546,10 +614,11 @@ export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) 
 			plugins: [
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
 				wikilinkPlugin(),
-				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock }),
+				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock, dockEnd }),
 				// Before the keymaps, so Tab and → fill in an answer on offer.
 				mathGhostPlugin(),
 				tableControlsPlugin(),
+				tableTouchSelectPlugin(),
 				buildInputRules(),
 				keymap(buildKeymap()),
 				keymap(baseKeymap),
@@ -560,9 +629,11 @@ export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) 
 				placeholderPlugin(placeholder),
 				imageDropPlugin,
 				taskPastePlugin,
+				spaceIndentPlugin,
 				colorSwatchPlugin(),
 			],
 		});
+		if (dock && dockWhileEditing) dock.hidden = false;
 		view = new EditorView(host, {
 			state,
 			nodeViews: {
@@ -603,6 +674,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false } = {}) 
 			view = null;
 		}
 		root.innerHTML = "";
+		if (dock && dockWhileEditing) dock.hidden = true;
 	}
 
 	// Commands from the composer's own buttons. Focus goes back through the

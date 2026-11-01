@@ -15,7 +15,32 @@ export class ArticleError extends Error {
  * the server away (a bot check), not that the page is missing; `contentType`
  * says what a link that isn't a page is (a picture, a PDF).
  */
-export async function fetchPage(url) {
+// A hiccup on the way (no answer, the server timing out or overloaded) is
+// tried again a moment later, up to TRIES times in all, before it counts.
+const TRIES = 3;
+const RETRY_STATUS = [408, 500, 502, 503, 504];
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Runs `fn` again after a short wait while `again(error)` says the failure was a hiccup. */
+export async function withRetries(fn, again, tries = TRIES) {
+	for (let i = 1; ; i++) {
+		try {
+			return await fn(i);
+		} catch (e) {
+			if (i >= tries || !again(e) || (typeof navigator !== "undefined" && navigator.onLine === false)) throw e;
+			await wait(600 * 2 ** i + Math.random() * 400);
+		}
+	}
+}
+
+export function fetchPage(url) {
+	return withRetries(
+		() => fetchPageOnce(url),
+		(e) => e.transient,
+	);
+}
+
+async function fetchPageOnce(url) {
 	try {
 		const res = await fetch("/api/article", {
 			method: "POST",
@@ -31,12 +56,14 @@ export async function fetchPage(url) {
 			err.size = info.size || 0;
 			// Where the link led before the page answered, when it got that far.
 			err.url = typeof info.url === "string" ? info.url : "";
+			// Our own server timing out or failing, not the page saying no.
+			err.transient = RETRY_STATUS.includes(res.status) && !info.status;
 			throw err;
 		}
 		return await res.json();
 	} catch (e) {
 		if (e instanceof ArticleError) throw e;
-		throw new ArticleError("Could not reach the page", false);
+		throw Object.assign(new ArticleError("Could not reach the page", false), { transient: true });
 	}
 }
 

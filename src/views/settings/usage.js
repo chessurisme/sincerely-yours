@@ -56,36 +56,27 @@ const fcUsage = $("#firecrawl-usage");
 
 export function paintFirecrawlUsage(device, account, failed) {
 	const note = $("#firecrawl-usage-note");
-	const a = account;
-	const waiting = !a && !state.offline && !failed;
-	fcUsage.hidden = !a && !waiting;
+	const waiting = !account && !state.offline && !failed;
+	fcUsage.hidden = false;
 	usageLoading(fcUsage, waiting && "Tallying…");
-	if (!a) {
-		note.textContent = waiting
-			? ""
-			: !state.offline
+	if (waiting) {
+		note.textContent = "";
+		return;
+	}
+	// No figures yet (offline, or Firecrawl didn't answer): the card still
+	// shows, with "?" where the numbers go.
+	const a = account || {};
+	if (!account) {
+		paintFirecrawlFigures(a, device);
+		fcUsage.classList.remove("usage--full");
+		note.textContent = !state.offline
 			? "Firecrawl didn't answer just now. Open this page again to try once more."
 			: "Firecrawl credits show here when you're online.";
 		return;
 	}
-	// Bonus credits can leave more than the plan's own; the bar is out of whichever is bigger.
-	const used = Math.max(0, a.plan - a.remaining);
-	const size = Math.max(1, used + a.remaining);
-	const mine = Math.min(used, device.credits);
-	const pct = (v) => Math.min(100, (v / size) * 100);
-	$("#firecrawl-usage-device").style.width = `${Math.max(mine ? 0.6 : 0, pct(mine))}%`;
-	$("#firecrawl-usage-other").style.width = `${pct(used - mine)}%`;
-	$("#firecrawl-usage-reserve").style.width = `${pct(Math.min(a.reserve, a.remaining))}%`;
-	$("#firecrawl-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct(used))));
-	$("#firecrawl-usage-bar").setAttribute("aria-valuetext", `${credits(a.remaining)} left`);
-	$("#firecrawl-usage-total").textContent = `${credits(a.remaining)} left`;
-	$("#firecrawl-usage-device-text").textContent = `This device ${credits(device.credits)} this month`;
-	$("#firecrawl-usage-other-text").textContent = `Used ${credits(used)}`;
-	// With bonus credits on top of the plan, nothing counts as used yet.
-	$("#firecrawl-usage-other-text").parentElement.hidden = !used;
-	$("#firecrawl-usage-reserve-text").textContent = `Reserve ${credits(a.reserve)}`;
+	paintFirecrawlFigures(a, device);
 	const renews = a.periodEnd ? new Date(a.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "";
-	fcUsage.classList.toggle("usage--full", a.off);
+	fcUsage.classList.toggle("usage--full", !!a.off);
 	const lines = [];
 	if (a.off) lines.push(`Credits are down to the reserve, so new link cards use free sources only${renews ? ` until they renew on ${renews}` : ""}.`);
 	else if (device.pausedUntil > Date.now()) lines.push(`Many cards were read just now, so Firecrawl is resting until ${clockTime(new Date(device.pausedUntil).toISOString())}. New cards use free sources meanwhile.`);
@@ -93,6 +84,33 @@ export function paintFirecrawlUsage(device, account, failed) {
 	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
 	if (state.offline && a.at) lines.push(`Credits as of ${shortDate(a.at)}.`);
 	note.textContent = lines.join(" ");
+}
+
+/** The bar, total and legend; a figure that's missing reads "?". */
+function paintFirecrawlFigures(a, device) {
+	// A figure Firecrawl didn't send shows as "?" instead of NaN.
+	const num = (v) => (v === null || v === "" || !Number.isFinite(Number(v)) ? NaN : Number(v));
+	const remaining = num(a.remaining);
+	const plan = num(a.plan);
+	const reserve = num(a.reserve);
+	const devCredits = num(device.credits) || 0;
+	// Bonus credits can leave more than the plan's own; the bar is out of whichever is bigger.
+	const known = Number.isFinite(remaining) && Number.isFinite(plan);
+	const used = known ? Math.max(0, plan - remaining) : NaN;
+	const size = known ? Math.max(1, used + remaining) : 1;
+	const mine = known ? Math.min(used, devCredits) : 0;
+	const pct = (v) => (Number.isFinite(v) ? Math.min(100, (v / size) * 100) : 0);
+	$("#firecrawl-usage-device").style.width = `${Math.max(mine ? 0.6 : 0, pct(mine))}%`;
+	$("#firecrawl-usage-other").style.width = `${pct(used - mine)}%`;
+	$("#firecrawl-usage-reserve").style.width = `${known ? pct(Math.min(reserve, remaining)) : 0}%`;
+	$("#firecrawl-usage-bar").setAttribute("aria-valuenow", String(Math.round(pct(used))));
+	$("#firecrawl-usage-bar").setAttribute("aria-valuetext", `${credits(remaining)} left`);
+	$("#firecrawl-usage-total").textContent = `${credits(remaining)} left`;
+	$("#firecrawl-usage-device-text").textContent = `This device ${credits(devCredits)} this month`;
+	$("#firecrawl-usage-other-text").textContent = `Used ${credits(used)}`;
+	// With bonus credits on top of the plan, nothing counts as used yet.
+	$("#firecrawl-usage-other-text").parentElement.hidden = used === 0;
+	$("#firecrawl-usage-reserve-text").textContent = `Reserve ${credits(reserve)}`;
 }
 
 // ---- Gemini summaries ---------------------------------------------------------------
