@@ -246,6 +246,40 @@ Under the hood the query is `space:3f2a9c1d` (the card's short ID from
 - **Hop:** open a neighbor, tap its rainbow button, and the chip now points
   to that card. Back goes to the card before.
 
+### Needs 50 cards
+
+Same Space turns on once you have **at least 50 cards**. With fewer, there
+isn't enough in your space for the nearest cards to feel close; most would
+just be "the other cards you have".
+
+- **What counts:** every card you have, of any kind (notes, links,
+  pictures, checklists…). Deleted cards don't count. Cards that came from
+  your backup do.
+- **Under 50:** the rainbow button and the menu item still show, but faded
+  (no shimmer). A tap opens a small sheet:
+
+  > **Same Space opens at 50 cards**
+  > You have 32. Save 18 more and your cards start finding each other.
+  > ████████████░░░░░░░  32 of 50
+  > [OK]
+
+- **The rule lives in one place:** `SPACE_MIN_CARDS = 50` in
+  `config/constants.js`, and `spaceReady()` in `models/space.js` (the count
+  is `state.notes.length`).
+- **The AI can still get ready early.** You can download the model and the
+  cards are placed in the background before 50. So when card 50 is saved,
+  Same Space works right away.
+- **At card 50:** the button gets its rainbow back with one shimmer, and a
+  small one-time note says: "Same Space is open. Your cards can find each
+  other now."
+- **If you drop below 50** (by deleting cards), it goes back to faded. The
+  saved lists are kept, so it works again the moment you're back at 50.
+- **A `space:` search** typed by hand under 50 shows the same sheet.
+- **Settings > AI** shows it too: "Same Space opens at 50 cards (you have
+  32)". The download is allowed anyway.
+- **Only images:** at 50 cards you might still have only a few pictures.
+  The toggle then shows the pictures there are, even if that's fewer than 24.
+
 ### Before the AI is downloaded
 
 The rainbow button and the menu item are always there. If the AI model isn't
@@ -370,7 +404,7 @@ Same Space works for a card as soon as that card is placed.
 ## Where the code goes (following the README's layers)
 
 ```
-config/constants.js            model names, version, pool size, weights
+config/constants.js            model names, version, pool size, weights, SPACE_MIN_CARDS = 50
 models/space.js                scoring, list insert/remove, "why" chips (pure, testable)
 models/space-cache.js          the connections in memory: load once, get(id), back-index, batched writes
 models/db.js                   new `space` (connections) and `space-vectors` stores
@@ -416,6 +450,8 @@ tests/space.test.js            scoring, lists, cache updates, backup merge
 
 ## How we'll know it's good
 
+- With 49 cards the button is faded and says how many to go; saving card 50
+  opens Same Space right away.
 - Opening Same Space feels instant (under 100 ms; it only reads the cache).
 - A new device with a backup shows Same Space before the model is
   downloaded.
@@ -438,6 +474,7 @@ tests/space.test.js            scoring, lists, cache updates, backup merge
   images** toggle, on by default.
 - **The starting card:** left out of the results.
 - **How many:** 24 neighbors for now.
+- **Starts at 50 cards.** Under 50, the button is faded and shows how many to go.
 - **Done cards:** still shown.
 - **Cache:** every card keeps its connections saved, loaded into memory on
   start, so Same Space just pulls the list. Connections are backed up;
