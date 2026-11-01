@@ -138,6 +138,19 @@ export function initReaderNotesPane() {
 		if (action === "download") chooseNotesDownload(n);
 		if (action === "extract") notesToNote(n);
 		if (action === "delete-page") deletePage();
+		if (action === "highlights") {
+			// Every highlight on the card, in the order they're in the text, as quotes.
+			const list = [...(n.highlights || [])].sort((a, b) => (a.start || 0) - (b.start || 0));
+			if (!list.length) return toast("No highlights on this card yet");
+			const title = n.title || (n.article && n.article.title) || "";
+			const text = [title && `# Highlights from ${title}`, ...list.map((h) => `> ${h.text.replace(/\n+/g, " ")}`)].filter(Boolean).join("\n\n");
+			try {
+				await navigator.clipboard.writeText(text);
+				toast(`Copied ${list.length} highlight${list.length === 1 ? "" : "s"}`);
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+		}
 		if (action === "copy") {
 			const text = notesMarkdown(n);
 			if (!text) {

@@ -322,3 +322,26 @@
 	color: var(--ink);
 	font: calc(13px * var(--text-scale)) / 1.5 var(--f-sans);
 }
+
+/* More, over the comments while the Comment tab is open. */
+.comments-tools {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0 10px 4px;
+}
+.comments-tools:empty {
+	display: none;
+}
+/* "Delete this page" is for the note's pages only. */
+.notes-menu li.is-off {
+	display: none;
+}
+/* A small dot on the Note tab when there's a note to open. */
+.notes-tabs__tab--filled::after {
+	content: "";
+	width: 6px;
+	height: 6px;
+	margin-left: 2px;
+	border-radius: 50%;
+	background: var(--orange);
+}

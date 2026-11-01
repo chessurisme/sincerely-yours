@@ -1318,6 +1318,7 @@
 						<a class="reader__source" id="reader-source" href="#" hidden></a>
 						<p class="reader__old" id="reader-old" hidden>
 							<span>Viewing the version from <span id="reader-old-when"></span>.</span>
+							<button type="button" class="reader__old-btn" id="reader-old-diff" aria-pressed="false">Show changes</button>
 							<button type="button" class="reader__old-btn" id="reader-old-restore">Restore it</button>
 							<button type="button" class="reader__old-btn" id="reader-old-current">Back to current</button>
 						</p>
@@ -1431,6 +1432,11 @@
 									</button>
 								</li>
 								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="highlights">
+										Copy highlights<svg class="icon icon--16"><use href="#i-highlighter" /></svg>
+									</button>
+								</li>
+								<li>
 									<button class="menu__item" type="button" role="menuitem" data-notes-action="download">
 										Download<svg class="icon icon--16"><use href="#i-download" /></svg>
 									</button>
@@ -1450,6 +1456,8 @@
 						<div class="reader__annotation" id="reader-annotation"></div>
 					</section>
 					<section class="notes-pane notes-pane--comments" id="pane-comments" role="tabpanel" aria-labelledby="tab-comments" hidden>
+						<!-- The same More as on the Note tab, moved here while Comment is open (views/reader/notes-pane.js). -->
+						<div class="comments-tools" id="comments-tools"></div>
 						<p class="comments__empty" id="reader-comments-empty">Select a passage in the card, then choose Comment.</p>
 						<ol class="comments" id="reader-comments"></ol>
 					</section>

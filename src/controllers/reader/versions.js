@@ -4,6 +4,7 @@ import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { withVersion } from "../../models/versions.js";
 import { dayKey } from "../../utils/dates.js";
+import { diffWords } from "../../utils/word-diff.js";
 import { clockTime, shortDate } from "../../utils/format.js";
 import { toast } from "../../views/components/sheet.js";
 import { $, $$ } from "../../views/dom.js";
@@ -23,8 +24,46 @@ function previewVersion(i) {
 	session.preview = i;
 	reader.dataset.preview = "";
 	renderReaderContent(v.title, v.body, dayKey(new Date(v.savedAt)));
+	showingDiff = false;
+	$("#reader-old-diff").setAttribute("aria-pressed", "false");
+	$("#reader-old-diff").textContent = "Show changes";
 	$("#reader-old-when").textContent = `${shortDate(v.savedAt)}, ${clockTime(v.savedAt)}`;
 	readerOld.hidden = false;
+}
+
+let showingDiff = false;
+
+/**
+ * The version on view against the card as it is now: words taken out since
+ * in red and struck through, words added since in green. Plain text, so
+ * every change shows, formatting marks too. Tapped again, back to the version.
+ */
+function toggleDiff() {
+	const n = currentReaderNote();
+	const v = n && n.versions && n.versions[session.preview];
+	if (!v) return;
+	showingDiff = !showingDiff;
+	const btn = $("#reader-old-diff");
+	btn.setAttribute("aria-pressed", String(showingDiff));
+	btn.textContent = showingDiff ? "Hide changes" : "Show changes";
+	if (!showingDiff) {
+		renderReaderContent(v.title, v.body, dayKey(new Date(v.savedAt)));
+		return;
+	}
+	const box = document.createElement("div");
+	box.className = "version-diff";
+	const parts = diffWords(v.body, n.body);
+	if (parts.every((p) => p.type === "same")) {
+		box.textContent = "The text is the same as now.";
+		box.classList.add("version-diff--same");
+	} else {
+		for (const p of parts) {
+			const el = document.createElement(p.type === "add" ? "ins" : p.type === "del" ? "del" : "span");
+			el.textContent = p.text;
+			box.append(el);
+		}
+	}
+	$("#reader-body").replaceChildren(box);
 }
 
 async function restoreVersion() {
@@ -67,5 +106,6 @@ export function initReaderVersions() {
 		if (!readerVersions.hidden && !e.target.closest(".reader__when")) closeVersions();
 	});
 	$("#reader-old-restore").addEventListener("click", restoreVersion);
+	$("#reader-old-diff").addEventListener("click", toggleDiff);
 	$("#reader-old-current").addEventListener("click", () => fillReader(currentReaderNote()));
 }

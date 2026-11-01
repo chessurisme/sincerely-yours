@@ -4,7 +4,7 @@
 // free-form pad, and Comments, each tied to a passage. The pane's X tucks it
 // away; the bar then shows a note and a comment button to bring it back on
 // either one.
-import { notePages } from "../../models/annotation-pages.js";
+import { allNotesText, notePages } from "../../models/annotation-pages.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
@@ -25,6 +25,8 @@ export function setNotesHint() {
 	const comments = count ? `${count} comment${count === 1 ? "" : "s"}` : "";
 	readerNotesHint.textContent = [first, comments].filter(Boolean).join(" · ") || "Add note";
 	readerNotesHint.classList.toggle("reader__notes-hint--filled", !!(first || count));
+	// A dot on the Note tab when there's a note, since the folded drawer no longer shows its first line.
+	$("#tab-notes").classList.toggle("notes-tabs__tab--filled", !!(first || (n && allNotesText(n).trim())));
 	readerCommentCount.textContent = count ? String(count) : "";
 	$("#tab-comments-count").textContent = count ? String(count) : "";
 	readerShowComments.setAttribute("aria-label", count ? `Show comments (${count})` : "Show comments");
@@ -52,6 +54,15 @@ export function applyNotesTab() {
 		t.tabIndex = on ? 0 : -1;
 	});
 	$("#pane-notes").hidden = session.notesTab !== "notes";
+	// More (Copy, Download, …) works on both tabs: on Comment it sits over the
+	// comments; on Note, back at the end of the note's toolbar.
+	const tools = $("#reader-notes-tools");
+	if (session.notesTab === "comments") $("#comments-tools").append(tools);
+	else {
+		const dock = $("#pane-notes > .pm-dock");
+		if (dock && tools.parentElement !== dock) dock.append(tools);
+	}
+	$("#notes-delete-page").parentElement.classList.toggle("is-off", session.notesTab !== "notes");
 	// The footer (pages, "Saved") belongs to the note.
 	$("#reader-notes-foot").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";
