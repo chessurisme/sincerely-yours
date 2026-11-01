@@ -245,8 +245,10 @@
 .to-top:active {
 	transform: scale(0.94);
 }
+/* The folded editor slides away on scroll, but the Cards / Shelf bar (and the
+   select bar over it) stays, so the button sits just above that bar. */
 .app--scrolled .to-top {
-	bottom: calc(16px + var(--safe-b));
+	bottom: calc(var(--tabbar-h) + 16px + var(--safe-b));
 }
 
 /* The cork board: pinned cards, up to six, at the top of home. Each card is

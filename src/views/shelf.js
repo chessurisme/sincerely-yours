@@ -50,7 +50,7 @@ const STACK = [
 function stackCard(note, { r, x, y }) {
 	const slot = document.createElement("div");
 	slot.className = "box__card";
-	slot.style.cssText = `width:${CARD_W}px;height:${CARD_W * CARD_RATIO}px;--card-zoom-w:${(CARD_W - 8) * CARD_ZOOM}px;--r:${r}deg;--x:${x}px;--y:${y}px`;
+	slot.style.cssText = `width:${CARD_W}px;height:${CARD_W * CARD_RATIO}px;--card-zoom-w:${CARD_W * CARD_ZOOM}px;--card-zoom-h:${CARD_W * CARD_RATIO * CARD_ZOOM}px;--r:${r}deg;--x:${x}px;--y:${y}px`;
 	slot.innerHTML = cardHTML(note);
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");
