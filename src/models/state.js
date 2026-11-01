@@ -4,6 +4,8 @@ export const state = {
 	notes: [], // newest first
 	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device (notes and boxes)
 	boxes: [], // the shelf: named boxes of cards, newest first (models/shelf.js)
+	usageByDevice: {}, // each device's use this month, from the backup (models/usage-share.js)
+	shelfSort: "newest", // how the shelf is sorted: newest | name | recent (models/shelf.js)
 	loadingNotes: false, // the notes are on their way from Drive and none are here yet: the thread shows placeholder cards
 	query: "",
 	name: "",
@@ -23,6 +25,7 @@ export const state = {
 	showDates: true, // false: no day labels, every card in one grid
 	editing: null, // note being edited, or null for a new one
 	draft: { title: "", body: "", files: [] }, // files: attachment metadata; the blobs are already in IndexedDB
+	drafts: [], // drafts put aside, newest first (models/drafts.js)
 	lastQuestion: -1,
 	readerNotesHidden: false, // reader: the note pane / bar is tucked away
 	wrap: false, // Display > Wrap tables and code (Alt+Z); off: they keep their lines and scroll sideways

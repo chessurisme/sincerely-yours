@@ -216,3 +216,16 @@
 		animation: none;
 	}
 }
+
+/* Settings' search box, and what it finds. */
+.page .settings-search {
+	flex: none;
+	margin: 0 0 var(--sp-md);
+}
+.page .settings-results {
+	flex: none;
+}
+.settings-results__none {
+	padding: var(--sp-md) var(--sp-2xs);
+	color: var(--gray);
+}

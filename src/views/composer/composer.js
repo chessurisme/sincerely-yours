@@ -4,8 +4,14 @@ import { state } from "../../models/state.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
 import { editorBody, editorHint, editorSave, editorShuffle, editorTitle } from "./elements.js";
 
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+
 export function refreshSave() {
 	const bodyText = trimMarkdown(editorBody.getMarkdown());
+	// The word count in the corner, like the reader's; nothing while it's empty.
+	const words = (editorBody.getText().match(WORD_RE) || []).length;
+	const count = document.getElementById("editor-words");
+	if (count) count.textContent = words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"}` : "";
 	editorSave.disabled = isEmptyMarkdown(bodyText) && !composer.files.length;
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
@@ -23,11 +29,12 @@ const DRAFT_LINES = [
 
 /**
  * The folded editor's line: "Start typing here...", or, with a draft waiting,
- * a rainbow line saying so. Only something written counts: blank lines,
+ * a line saying so in plain text, with a rainbow border round the folded editor. Only something written counts: blank lines,
  * spaces or an empty bullet left behind are no draft (the Save button's rule).
  */
 export function refreshCollapsedHint() {
 	const waiting = !!(!isEmptyMarkdown(state.draft.body) || state.draft.title.trim() || state.draft.files.length);
 	editorHint.classList.toggle("editor__hint-text--draft", waiting);
+	document.getElementById("editor")?.classList.toggle("editor--draft", waiting);
 	editorHint.textContent = waiting ? DRAFT_LINES[Math.floor(Math.random() * DRAFT_LINES.length)] : "Start typing here...";
 }

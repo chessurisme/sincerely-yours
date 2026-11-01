@@ -5,7 +5,7 @@
    ========================================================================== */
 
 .reader {
-	--notes-bar: 52px;
+	--notes-bar: 68px; /* the notes head: 20 + 38 (tabs) + 10 */
 	--doc-pad-t: calc(20px + var(--safe-t));
 	--reader-bar-h: calc(56px + var(--safe-t)); /* 10 + 36 + 10 */
 	position: fixed;
@@ -249,4 +249,28 @@
 .reader[data-preview] .reader__mode[data-mode="edit"] {
 	opacity: 0.4;
 	pointer-events: none;
+}
+
+/* A version against the card now (controllers/reader/versions.js). */
+.version-diff {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-family: var(--f-sans);
+	line-height: 1.7;
+}
+.version-diff ins {
+	background: color-mix(in srgb, #2fa86b 22%, transparent);
+	color: var(--ink);
+	text-decoration: none;
+	border-radius: 3px;
+}
+.version-diff del {
+	background: color-mix(in srgb, #e2487d 18%, transparent);
+	color: var(--gray);
+	text-decoration: line-through;
+	border-radius: 3px;
+}
+.version-diff--same {
+	color: var(--gray);
+	font-style: italic;
 }

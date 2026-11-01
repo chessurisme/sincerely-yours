@@ -21,7 +21,8 @@ function onNetwork() {
 	}
 	document.querySelectorAll("img.pic-offline").forEach((img) => {
 		img.classList.remove("pic-offline");
-		img.src = img.src; // asks for it again
+		// eslint-disable-next-line no-self-assign -- setting it again asks for it again
+		img.src = img.src;
 	});
 	paintPicturesWaiting();
 }

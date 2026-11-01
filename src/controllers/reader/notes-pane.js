@@ -10,7 +10,7 @@ import { dayKey } from "../../utils/dates.js";
 import { toast } from "../../views/components/sheet.js";
 import { $, $$ } from "../../views/dom.js";
 import { commentOrder } from "../../views/reader/comments.js";
-import { notesMenu, notesMore, readerBody, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
+import { notesMenu, notesMore, readerBody, readerNotes, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
 import { applyNotesHidden, applyNotesTab, closeNotesMenu, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { deletePage, flushAnnotation } from "./annotation.js";
@@ -138,6 +138,19 @@ export function initReaderNotesPane() {
 		if (action === "download") chooseNotesDownload(n);
 		if (action === "extract") notesToNote(n);
 		if (action === "delete-page") deletePage();
+		if (action === "highlights") {
+			// Every highlight on the card, in the order they're in the text, as quotes.
+			const list = [...(n.highlights || [])].sort((a, b) => (a.start || 0) - (b.start || 0));
+			if (!list.length) return toast("No highlights on this card yet");
+			const title = n.title || (n.article && n.article.title) || "";
+			const text = [title && `# Highlights from ${title}`, ...list.map((h) => `> ${h.text.replace(/\n+/g, " ")}`)].filter(Boolean).join("\n\n");
+			try {
+				await navigator.clipboard.writeText(text);
+				toast(`Copied ${list.length} highlight${list.length === 1 ? "" : "s"}`);
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+		}
 		if (action === "copy") {
 			const text = notesMarkdown(n);
 			if (!text) {
@@ -152,9 +165,19 @@ export function initReaderNotesPane() {
 			}
 		}
 	});
+	// On a phone the tabs are what shows of the folded drawer: a tap opens it
+	// on that tab, and a tap on the open tab folds it back down.
 	$("#notes-tabs").addEventListener("click", (e) => {
 		const tab = e.target.closest("[data-tab]");
-		if (tab) setNotesTab(tab.dataset.tab);
+		if (!tab) return;
+		const narrow = !window.matchMedia("(min-width: 900px)").matches;
+		const open = readerNotes.classList.contains("reader__notes--open");
+		if (narrow && open && tab.dataset.tab === session.notesTab) {
+			setNotesOpen(false);
+			return;
+		}
+		setNotesTab(tab.dataset.tab);
+		if (narrow && !open) setNotesOpen(true, { focus: tab.dataset.tab === "notes" });
 	});
 	$("#notes-tabs").addEventListener("keydown", (e) => {
 		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;

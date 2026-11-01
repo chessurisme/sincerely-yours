@@ -87,3 +87,14 @@ export const pinIcon = svg(
 	'<path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />',
 );
 export const removeFormattingIcon = svg('<path d="M4 7V4h16v3" /><path d="M5 20h6" /><path d="M13 4 8 20" /><path d="m15 15 5 5" /><path d="m20 15-5 5" />');
+export const superscriptIcon = svg(
+	'<path d="m4 19 8-8" /><path d="m12 19-8-8" /><path d="M20 12h-4c0-1.5.442-2 1.5-2.5S20 8.334 20 7.002c0-.472-.17-.93-.484-1.29a2.105 2.105 0 0 0-2.617-.436c-.42.239-.738.614-.899 1.06" />',
+);
+export const subscriptIcon = svg(
+	'<path d="m4 5 8 8" /><path d="m12 5-8 8" /><path d="M20 19h-4c0-1.5.44-2 1.5-2.5S20 15.33 20 14c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07" />',
+);
+// A footnote: a small asterisk.
+export const footnoteIcon = svg('<path d="M12 5v14" /><path d="m18.065 8.496-12.125 7" /><path d="m5.94 8.504 12.125 7" />');
+export const searchIcon = svg('<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />');
+export const chevronUpIcon = svg('<path d="m18 15-6-6-6 6" />');
+export const chevronDownIcon = svg('<path d="m6 9 6 6 6-6" />');

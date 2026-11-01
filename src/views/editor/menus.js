@@ -17,6 +17,9 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
+import { footnoteIcon, searchIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
+import { openFind } from "./find.js";
+import { insertFootnote } from "./footnote.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
 
 const { nodes, marks } = schema;
@@ -43,7 +46,7 @@ function button(icon, label, onRun) {
 }
 
 // The text styles Clear formatting takes off; a link stays, it's not a style.
-const STYLE_MARKS = ["strong", "em", "strike", "underline", "highlight", "code"];
+const STYLE_MARKS = ["strong", "em", "strike", "underline", "highlight", "sup", "sub", "code"];
 
 /**
  * Takes the text styles off the selection, or, with nothing selected, off
@@ -178,6 +181,8 @@ class Menus {
 			[marks.strike, strikethroughIcon, "Strikethrough"],
 			[marks.underline, underlineIcon, "Underline"],
 			[marks.highlight, highlighterIcon, "Highlight"],
+			[marks.sup, superscriptIcon, "Superscript"],
+			[marks.sub, subscriptIcon, "Subscript"],
 		].map(([type, icon, label]) => {
 			const b = button(icon, label, () => {
 				toggleMark(type)(this.view.state, this.view.dispatch);
@@ -192,7 +197,12 @@ class Menus {
 			const word = this.selectedWord();
 			if (word && options.onDefine) options.onDefine(word);
 		});
-		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.defineButton);
+		// A footnote goes in after the selected words.
+		this.footnoteButton = button(footnoteIcon, "Footnote", () => {
+			insertFootnote(this.view.state, this.view.dispatch);
+			this.view.focus();
+		});
+		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.footnoteButton, this.defineButton);
 
 		this.imageBar = el("div", "pm-menu pm-image-bar");
 		this.imageBar.append(
@@ -270,7 +280,11 @@ class Menus {
 		this.slash.setAttribute("role", "listbox");
 		this.slash.setAttribute("aria-label", "Blocks");
 		if (this.dock) {
-			this.dock.replaceChildren(this.slash);
+			// Something of the page's own at the very end of the row, after a
+			// line (the notes pad's More), kept outside the row's sideways scroll.
+			const end = options.dockEnd ? [el("span", "pm-dock__sep pm-dock__end-sep"), options.dockEnd] : [];
+			this.dock.classList.toggle("pm-dock--end", !!options.dockEnd);
+			this.dock.replaceChildren(this.slash, ...end);
 			// The headings, one button in the row that opens their list.
 			this.headings = el("div", "pm-menu pm-slash pm-headings");
 			this.headings.setAttribute("role", "menu");
@@ -297,7 +311,13 @@ class Menus {
 				[marks.strike, strikethroughIcon, "Strikethrough"],
 				[marks.underline, underlineIcon, "Underline"],
 				[marks.highlight, highlighterIcon, "Highlight"],
+				[marks.sup, superscriptIcon, "Superscript"],
+				[marks.sub, subscriptIcon, "Subscript"],
 			].map(mark);
+			this.dockFootnote = dockButton(footnoteIcon, "Footnote", () => {
+				insertFootnote(this.view.state, this.view.dispatch);
+				this.view.focus();
+			});
 			this.dockLink = dockButton(linkIcon, "Link", () => {
 				const { selection } = this.view.state;
 				if (selection.empty) this.openLinkEdit(linkAround(this.view.state));
@@ -311,7 +331,8 @@ class Menus {
 				clearFormatting(this.view.state, this.view.dispatch);
 				this.view.focus();
 			});
-			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
+			this.dockFind = dockButton(searchIcon, "Find and replace", () => openFind(this.view));
+			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
 		}
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];

@@ -26,13 +26,14 @@
 	cursor: inherit;
 }
 
-/* Notes pane tabs: the same small pill as the reader's Read / Edit switch. */
+/* Notes pane tabs: the same small pill as the reader's Read / Edit switch,
+   each tab its word ("Note", "Comment"). */
 .notes-tabs__tab {
 	position: relative;
-	width: 34px;
+	width: auto;
 	min-width: 0;
 	height: 28px;
-	padding: 0;
+	padding: 0 14px;
 }
 .notes-tabs__count {
 	position: absolute;

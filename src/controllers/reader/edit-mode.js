@@ -75,6 +75,13 @@ export function saveEdit() {
 }
 
 export function initReaderEditMode() {
+	// The editing row sticks just under the reader's bar, however tall that is.
+	const bar = document.querySelector("#reader .reader__bar");
+	if (bar && "ResizeObserver" in window) {
+		new ResizeObserver(() => {
+			document.getElementById("reader")?.style.setProperty("--reader-bar-h", `${bar.offsetHeight}px`);
+		}).observe(bar);
+	}
 	$("#reader-modes").addEventListener("click", (e) => {
 		const btn = e.target.closest("[data-mode]");
 		if (!btn) return;

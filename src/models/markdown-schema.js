@@ -6,6 +6,9 @@
 // The markdown this writes stays the same dialect notes have always been
 // saved in, so cards (utils/markdown.js) and older notes keep working:
 //   `==text==`   highlight      `++text++`   underline     `~~text~~` strike
+//   `^text^`     superscript    `~text~`     subscript
+//   `[1](#fn-1)` a footnote mark; its note is item 1 of the last numbered list
+//   `a. item`    a lettered list (`A.` capitals); `i. item` Roman numerals (`I.`)
 //   `- [ ] item` task item      `<br />`     an empty line (blank paragraph)
 //   `![alt](data:... "caption")` images, kept as base64 data URLs
 //   `| a | b |` GFM tables    ``` fenced code
@@ -20,12 +23,13 @@
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
-import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, schema as baseSchema } from "prosemirror-markdown";
+import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, MarkdownSerializerState, schema as baseSchema } from "prosemirror-markdown";
 import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
+import { listMarker, readLetterLists } from "../utils/letter-lists.js";
 
 // ── Schema ────────────────────────────────────────────────────────────────
 
@@ -57,6 +61,17 @@ const extraMarks = {
 	underline: {
 		parseDOM: [{ tag: "u" }, { tag: "ins" }, { style: "text-decoration=underline" }],
 		toDOM: () => ["u", 0],
+	},
+	// Raised and lowered text; a piece of text is one or the other, not both.
+	sup: {
+		excludes: "sup sub",
+		parseDOM: [{ tag: "sup" }, { style: "vertical-align=super" }],
+		toDOM: () => ["sup", 0],
+	},
+	sub: {
+		excludes: "sup sub",
+		parseDOM: [{ tag: "sub" }, { style: "vertical-align=sub" }],
+		toDOM: () => ["sub", 0],
 	},
 };
 
@@ -123,11 +138,43 @@ const tightList = (name) => {
 	return { ...spec, attrs: { ...spec.attrs, tight: { default: true } } };
 };
 
+// A numbered list counts in numbers, letters or Roman numerals: `kind` is
+// null (1, 2, 3), "lower-alpha" (a, b, c), "upper-alpha" (A, B, C),
+// "lower-roman" (i, ii, iii) or "upper-roman" (I, II, III).
+export const LIST_KINDS = ["lower-alpha", "upper-alpha", "lower-roman", "upper-roman"];
+const OL_TYPE = { "lower-alpha": "a", "upper-alpha": "A", "lower-roman": "i", "upper-roman": "I" };
+const orderedList = (() => {
+	const spec = tightList("ordered_list");
+	return {
+		...spec,
+		attrs: { ...spec.attrs, kind: { default: null } },
+		parseDOM: [
+			{
+				tag: "ol",
+				getAttrs: (dom) => {
+					const type = dom.getAttribute("type");
+					const kind = LIST_KINDS.includes(dom.dataset.kind) ? dom.dataset.kind : Object.keys(OL_TYPE).find((k) => OL_TYPE[k] === type) || null;
+					return { order: dom.hasAttribute("start") ? +dom.getAttribute("start") : 1, tight: true, kind };
+				},
+			},
+		],
+		toDOM: (node) => {
+			const attrs = {};
+			if (node.attrs.order !== 1) attrs.start = node.attrs.order;
+			if (node.attrs.kind) {
+				attrs.type = OL_TYPE[node.attrs.kind];
+				attrs["data-kind"] = node.attrs.kind;
+			}
+			return ["ol", attrs, 0];
+		},
+	};
+})();
+
 export const schema = new Schema({
 	nodes: baseSchema.spec.nodes
 		.update("list_item", listItem)
 		.update("bullet_list", tightList("bullet_list"))
-		.update("ordered_list", tightList("ordered_list"))
+		.update("ordered_list", orderedList)
 		.addBefore("code_block", "callout", callout)
 		.append(tables),
 	marks: baseSchema.spec.marks.append(extraMarks),
@@ -257,6 +304,51 @@ function tableCellParagraphRule(state) {
 	}
 }
 
+// `^raised^` and `~lowered~`: one character for each, so `~~strike~~`
+// stays a strike. The text inside can't start or end with a space, or run
+// over a line.
+function raisedRule(ch, name) {
+	const code = ch.charCodeAt(0);
+	return (state, silent) => {
+		const { src, pos: start, posMax: max } = state;
+		if (src.charCodeAt(start) !== code || src.charCodeAt(start + 1) === code || start + 2 > max) return false;
+		if (/\s/.test(src[start + 1] || "")) return false;
+		let end = start + 1;
+		while (end < max) {
+			const c = src.charCodeAt(end);
+			if (c === 0x0a) return false;
+			if (c === 0x5c) {
+				end += 2; // a backslash escapes the next character
+				continue;
+			}
+			if (c === code) break;
+			end++;
+		}
+		if (end >= max || src.charCodeAt(end + 1) === code || src.charCodeAt(end - 1) === code) return false;
+		if (/\s/.test(src[end - 1])) return false;
+		if (silent) return true;
+		state.posMax = end;
+		state.pos = start + 1;
+		state.push(`${name}_open`, name, 1).markup = ch;
+		state.md.inline.tokenize(state);
+		state.push(`${name}_close`, name, -1).markup = ch;
+		state.pos = end + 1;
+		state.posMax = max;
+		return true;
+	};
+}
+
+// Marks each numbered list that began as `a.` / `i.` lines with its kind.
+function letterListRule(state) {
+	const kinds = state.env.listKinds;
+	if (!kinds?.size) return;
+	for (const tok of state.tokens) {
+		if (tok.type !== "ordered_list_open" || !tok.map) continue;
+		const kind = kinds.get(tok.map[0]);
+		if (kind) tok.meta = { ...tok.meta, kind };
+	}
+}
+
 const cellAttrs = (tok) => ({ align: /text-align:\s*(\w+)/.exec(tok.attrGet("style") || "")?.[1] || null });
 
 const tokenizer = MarkdownIt("default", { html: false, breaks: true, linkify: false })
@@ -267,6 +359,9 @@ tokenizer.core.ruler.before("inline", "callout", calloutRule);
 tokenizer.core.ruler.after("inline", "task_list", taskListRule);
 tokenizer.core.ruler.after("task_list", "table_options", tableOptionsRule);
 tokenizer.core.ruler.push("table_cell_paragraph", tableCellParagraphRule);
+tokenizer.core.ruler.after("block", "letter_lists", letterListRule);
+tokenizer.inline.ruler.after("emphasis", "sup", raisedRule("^", "sup"));
+tokenizer.inline.ruler.after("emphasis", "sub", raisedRule("~", "sub"));
 
 const parser = new MarkdownParser(schema, tokenizer, {
 	...defaultMarkdownParser.tokens,
@@ -275,6 +370,12 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	s: { mark: "strike" },
 	mark: { mark: "highlight" },
 	ins: { mark: "underline" },
+	sup: { mark: "sup" },
+	sub: { mark: "sub" },
+	ordered_list: {
+		block: "ordered_list",
+		getAttrs: (tok, tokens, i) => ({ ...defaultMarkdownParser.tokens.ordered_list.getAttrs(tok, tokens, i), kind: tok.meta?.kind || null }),
+	},
 	// A single newline inside a paragraph is a line break, the same as cards
 	// show it (marked runs with `breaks: true`).
 	softbreak: { node: "hard_break" },
@@ -290,8 +391,9 @@ const parser = new MarkdownParser(schema, tokenizer, {
 // Fall back to the raw markdown as plain lines so nothing is lost.
 export function parseMarkdown(markdown) {
 	try {
-		const env = {};
-		const doc = parser.parse(normalizeTasks(markdown || ""), env);
+		const { text, kinds } = readLetterLists(normalizeTasks(markdown || ""));
+		const env = { listKinds: kinds };
+		const doc = parser.parse(text, env);
 		return applyTableLayouts(doc, env.tableLayouts || []);
 	} catch (err) {
 		console.warn("Note body could not be parsed as markdown; opening as plain text.", err);
@@ -372,6 +474,21 @@ const serializer = new MarkdownSerializer(
 		bullet_list(state, node) {
 			state.renderList(node, "  ", () => "- ");
 		},
+		// `1.`, or `a.` / `i.` for a lettered or Roman list, lined up so the
+		// text of every item starts in the same column.
+		ordered_list(state, node) {
+			const start = node.attrs.order ?? 1;
+			const kind = node.attrs.kind;
+			const marks = Array.from({ length: node.childCount }, (_, i) => listMarker(kind, start + i));
+			const maxW = Math.max(...marks.map((m) => m.length));
+			const space = state.repeat(" ", maxW + 2);
+			state.renderList(node, space, (i) => {
+				const m = marks[i];
+				if (!kind) return state.repeat(" ", maxW - m.length) + m + ". ";
+				// Letters pad after the dot (at most four spaces, or it reads as code).
+				return `${m}.${state.repeat(" ", Math.min(4, maxW - m.length + 1))}`;
+			});
+		},
 		paragraph(state, node, parent, index) {
 			if (parent.type === schema.nodes.list_item && index === 0 && parent.attrs.checked != null) {
 				state.write(parent.attrs.checked ? "[x] " : "[ ] ");
@@ -451,10 +568,21 @@ const serializer = new MarkdownSerializer(
 		strike: { open: "~~", close: "~~", mixable: true, expelEnclosingWhitespace: true },
 		highlight: { open: "==", close: "==", mixable: true, expelEnclosingWhitespace: true },
 		underline: { open: "++", close: "++", mixable: true, expelEnclosingWhitespace: true },
+		sup: { open: "^", close: "^", mixable: true, expelEnclosingWhitespace: true },
+		sub: { open: "~", close: "~", mixable: true, expelEnclosingWhitespace: true },
 	},
-	// Typed `==` / `++` must stay text, not turn into a mark on the next load.
-	{ escapeExtraCharacters: /==|\+\+/g },
+	// Typed `==`, `++` and `^` must stay text, not turn into a mark on the next load.
+	{ escapeExtraCharacters: /==|\+\+|\^/g },
 );
+
+// A paragraph that starts "a. " or "iv. " as text (not a list) keeps its dot
+// escaped, so it isn't read back as a lettered list.
+const baseEsc = MarkdownSerializerState.prototype.esc;
+MarkdownSerializerState.prototype.esc = function (str, startOfLine = false) {
+	let out = baseEsc.call(this, str, startOfLine);
+	if (startOfLine) out = out.replace(/^(\s*(?:[a-zA-Z]{1,2}|[ivxlcdmIVXLCDM]{1,7}))\.(\s)/, "$1\\.$2");
+	return out;
+};
 
 /** Whether a table's first row, and its first column (below a header row), are header cells. */
 export function tableHeaders(table) {

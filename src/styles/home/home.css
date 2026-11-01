@@ -29,6 +29,65 @@
 	translate: 0 -110%;
 }
 
+/* Cards | Shelf: a bar at the foot of the screen, over the shelf and under
+   the folded editor. The tab you're on is filled; the other is a tap away. */
+.tabbar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 12;
+	padding: 8px var(--gutter) calc(8px + var(--safe-b));
+	background: var(--cream);
+	border-top: 1px solid var(--line);
+}
+.tabbar[hidden] {
+	display: none;
+}
+@media (min-width: 520px) {
+	.tabbar .tabs {
+		max-width: calc(var(--col) - 2 * var(--gutter));
+		margin-inline: auto;
+	}
+}
+.tabs {
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+	background: var(--sand);
+	border-radius: var(--r-pill);
+}
+.tabs__tab {
+	flex: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 32px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease,
+		scale 0.15s ease;
+}
+.tabs__tab:active {
+	scale: 0.97;
+}
+.tabs__tab--on {
+	background: var(--cream-light);
+	color: var(--black);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+	pointer-events: none;
+}
+@media (hover: hover) {
+	.tabs__tab:not(.tabs__tab--on):hover {
+		color: var(--black);
+	}
+}
+
 .topbar__btn {
 	width: 52px;
 	height: 52px;
@@ -139,7 +198,7 @@
 
 .thread__inner {
 	margin-top: auto; /* short threads sit at the bottom */
-	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--editor-peek) + var(--gutter) + var(--safe-b));
+	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--editor-peek) + var(--tabbar-h) + var(--gutter) + var(--safe-b));
 	translate: 0 var(--pull, 0px);
 }
 .home--pull-release .thread__inner {
@@ -278,4 +337,137 @@
 .suggest-chip--tag {
 	height: 32px;
 	padding: 0 12px;
+}
+
+/* Search: the words found, marked on the cards (views/thread/search-marks.js). */
+::highlight(search) {
+	background-color: color-mix(in srgb, var(--orange) 30%, transparent);
+	color: inherit;
+}
+/* Only close matches were found (a spelling slip forgiven). */
+.search-close {
+	margin: 0 0 var(--sp-sm);
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: var(--sand);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+	text-align: center;
+}
+
+/* On this day: what was written on today's date in other years, a row of chips. */
+.onthisday {
+	margin: 0 0 var(--sp-lg);
+}
+.onthisday__title {
+	margin: 0 0 var(--sp-xs);
+	color: var(--gray);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.onthisday__list {
+	display: flex;
+	gap: 8px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding-bottom: 2px;
+}
+.onthisday__list::-webkit-scrollbar {
+	display: none;
+}
+.onthisday__item {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	max-width: 240px;
+	padding: 10px 14px;
+	border-radius: var(--r-card);
+	background: var(--white);
+	box-shadow: 0 0 0 1px var(--line);
+	text-align: left;
+	transition: scale 0.15s ease;
+}
+.onthisday__item:active {
+	scale: 0.97;
+}
+.onthisday__when {
+	color: var(--orange-ink);
+	font-size: var(--fs-caption);
+	font-weight: 600;
+}
+.onthisday__name {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+}
+
+/* Picking many cards (controllers/select-cards.js): picked cards get a teal
+   ring and a tick; the bar at the foot covers the Cards / Shelf bar. */
+.is-selecting .tile .card {
+	cursor: pointer;
+}
+.tile--selected .card {
+	box-shadow: 0 0 0 3px var(--teal);
+}
+.tile--selected {
+	position: relative;
+}
+.tile--selected::after {
+	content: "";
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 2;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") no-repeat center / 14px;
+	pointer-events: none;
+}
+.select-bar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 14;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px var(--gutter) calc(8px + var(--safe-b));
+	background: var(--cream-light);
+	border-top: 1px solid var(--line);
+	box-shadow: 0 -6px 18px rgba(6, 22, 21, 0.08);
+}
+.select-bar[hidden] {
+	display: none;
+}
+.select-bar__count {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
+	color: var(--ink);
+}
+.select-bar__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--black);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+}
+.select-bar__btn:disabled {
+	opacity: 0.4;
+}
+.select-bar__btn--danger {
+	color: var(--red, #c0392b);
 }

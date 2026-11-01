@@ -4,6 +4,7 @@ import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
 import { showsUnsynced } from "../../models/sync-status.js";
+import { cardLink } from "../../services/link-cards/links.js";
 import { priceLabel } from "../../utils/format.js";
 import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
@@ -60,6 +61,23 @@ export function tileEl(n) {
 
 export function fillCard(el, n) {
 	fillFace(el, n);
+	// A link that couldn't be read: say so and why, with a way to try again
+	// (controllers/link-cards.js listens for the button).
+	el.querySelector(".card__linkfail")?.remove();
+	if (!n.article && n.linkChecked && cardLink(n.body)) {
+		const fail = document.createElement("div");
+		fail.className = "card__linkfail";
+		const why = document.createElement("span");
+		why.className = "card__linkfail-text";
+		why.textContent = n.linkReason || "This page couldn't be read";
+		const retry = document.createElement("button");
+		retry.type = "button";
+		retry.className = "card__linkfail-btn";
+		retry.dataset.linkRetry = n.id;
+		retry.textContent = "Try again";
+		fail.append(why, retry);
+		el.append(fail);
+	}
 	// Read, watched, listened to or bought: a small tick in the corner.
 	el.classList.toggle("card--done", !!n.doneAt);
 	el.querySelector(".card__done")?.remove();

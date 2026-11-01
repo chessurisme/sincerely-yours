@@ -8,9 +8,10 @@ import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
-import { isNeedsSignIn, isNetworkError, pullRemote, pushFiles, seenRemote } from "../services/drive-sync.js";
+import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, seenRemote } from "../services/drive-sync.js";
+import { LockedBackupError } from "../services/backup-crypto.js";
+import { askBackupPassword } from "./settings/backup-lock.js";
 import { isSignedIn } from "../services/google/auth.js";
-import * as drive from "../services/google/drive.js";
 import { toast } from "../views/components/sheet.js";
 import { paintSyncMarks } from "../views/offline.js";
 import { renderProfile } from "../views/settings/profile.js";
@@ -92,7 +93,7 @@ async function syncOnce() {
 		const snapshot = syncSnapshot(state.notes);
 		if (remoteStale || state.pendingBackup) {
 			const gen = dirtyGen;
-			const saved = await drive.uploadBackup(payload());
+			const saved = await pushBackup(payload());
 			await seenRemote(saved && saved.modifiedTime);
 			if (gen === dirtyGen) {
 				state.pendingBackup = false;
@@ -107,11 +108,16 @@ async function syncOnce() {
 		// (a save, say) doesn't wait for them.
 		fetchFiles(missing);
 		warmNewestCards();
+		// For Security & Data: when the backup last went up.
+		await db.setSetting("lastBackupAt", new Date().toISOString());
+		window.dispatchEvent(new Event("sy-backup-done"));
 		renderData();
 		return { ok: true, changed };
 	} catch (e) {
 		// Stay pending; we'll try again when back online, on the next save or pull.
 		if (isNeedsSignIn(e)) showSignInNeeded();
+		// Locked with a password on another device: ask for it, then sync again.
+		else if (e instanceof LockedBackupError) askBackupPassword(e.envelope, () => sync());
 		else if (isNetworkError(e)) setOffline(true);
 		else state.syncStuck = true;
 		paintSyncMarks();

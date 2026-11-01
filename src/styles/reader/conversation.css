@@ -105,7 +105,7 @@
 	opacity: 0.6;
 }
 .tile[data-fetching] .card::before {
-	content: "Loading from " attr(data-fetching) "…";
+	content: attr(data-fetching); /* "Reading Wikipedia…", then "Writing a summary…" (controllers/link-cards.js) */
 	display: block;
 	margin-bottom: var(--sp-xs);
 	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
@@ -194,4 +194,30 @@
 }
 .convo--ai .convo__row--mine .convo__bubble a {
 	color: var(--teal);
+}
+
+/* A link that couldn't be read: why, and Try again (views/cards/card.js). */
+.card__linkfail {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin: 0 var(--sp-sm) var(--sp-sm);
+	padding: 6px 6px 6px 10px;
+	border-radius: 10px;
+	background: var(--orange-soft);
+	color: var(--orange-ink);
+	font-size: var(--fs-caption);
+}
+.card__linkfail-btn {
+	flex: none;
+	padding: 4px 10px;
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--orange-ink);
+	font-weight: 600;
+	font-size: var(--fs-caption);
+}
+.card__linkfail-btn:active {
+	scale: 0.96;
 }

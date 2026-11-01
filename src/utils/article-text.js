@@ -55,7 +55,7 @@ function isName(text) {
 	if (!words.length || words.length > 6 || NAME_PARTICLES.test(words[0])) return false;
 	// A sentence's full stop, but not an initial's ("Jane Q.").
 	if (/[.!?]$/.test(text) && !/(?:^|\s)\p{Lu}\.$/u.test(text)) return false;
-	return words.every((w) => NAME_PARTICLES.test(w) || /^@?\p{Lu}[\p{L}\p{M}'’.\-]*$/u.test(w));
+	return words.every((w) => NAME_PARTICLES.test(w) || /^@?\p{Lu}[\p{L}\p{M}'’.-]*$/u.test(w));
 }
 
 /** A date written out ("March 3, 2024", "3 March 2024", "2024-03-03") as ISO, or "". */

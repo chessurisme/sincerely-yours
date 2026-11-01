@@ -103,6 +103,7 @@
 	--col: 480px;
 	--gutter: 16px;
 	--bar-h: 84px; /* 16 + 52 + 16 */
+	--tabbar-h: 56px; /* the Cards / Shelf bar at the foot: 8 + 40 + 8, plus the safe area */
 	--editor-peek: 95px; /* how much of the collapsed editor shows (Figma: 640 - 545) */
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);

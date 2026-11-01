@@ -4,6 +4,8 @@ import { parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import * as drive from "./google/drive.js";
+import { openBackup, sealBackup, sealFile } from "./backup-crypto.js";
+import { EXPORT_SIGNATURE } from "../config/constants.js";
 
 /** Download and parse the Drive copy: null if there is none yet, "same" if it
  *  hasn't changed since this device last saw it (nothing to download).
@@ -12,9 +14,24 @@ export async function pullRemote({ always = false } = {}) {
 	const existing = await drive.findBackup();
 	if (!existing) return null;
 	if (!always && existing.modifiedTime && existing.modifiedTime === state.remoteSeen) return "same";
-	const remote = parseBackup(await drive.downloadBackup(existing.id));
+	// A locked backup is opened with this device's key (or throws LockedBackupError).
+	const remote = parseBackup(await openBackup(await drive.downloadBackup(existing.id)));
 	if (remote) remote.modifiedTime = existing.modifiedTime;
 	return remote;
+}
+
+/**
+ * Sends the backup up: locked with the password when this device has the
+ * lock on; plain otherwise, saying when the lock was taken off (so other
+ * devices take theirs off too).
+ */
+export async function pushBackup(data) {
+	const unlockedAt = await db.getSetting("backupUnlockedAt", "");
+	const plain = unlockedAt ? { ...data, unlockedAt } : data;
+	const text = await sealBackup(JSON.stringify(plain), EXPORT_SIGNATURE);
+	// Its size, for Security & Data (before Drive's own packing).
+	db.setSetting("lastBackupSize", text.length);
+	return drive.uploadBackup(text);
 }
 
 /** Drive's copy as of `modifiedTime` is one this device has merged. */
@@ -47,7 +64,11 @@ export async function pushFiles() {
 	// A few at a time, not one after another: many new cards' files go up much sooner.
 	await inParallel(toUpload, UPLOADS_AT_ONCE, async ([id, meta]) => {
 		const blob = await att.blobFor(id);
-		if (blob) await drive.uploadAttachmentFile(id, blob, meta.type);
+		// Scrambled first while the backup is locked.
+		if (blob) {
+			const sealed = await sealFile(blob);
+			await drive.uploadAttachmentFile(id, sealed, sealed === blob ? meta.type : "application/octet-stream");
+		}
 	});
 	const DAY = 24 * 60 * 60 * 1000;
 	const leftovers = [...onDrive].filter(([id, f]) => !wanted.has(id) && Date.now() - Date.parse(f.createdTime) > DAY);

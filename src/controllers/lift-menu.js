@@ -1,5 +1,7 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
 // and a menu offers edit, cover, add to box, date, copy, share and delete.
+import { refreshCard } from "./link-cards.js";
+import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
 import { imageNote, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
@@ -51,6 +53,8 @@ export function openLift(note, card = null) {
 	liftedNote = note;
 	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note);
 	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
+	// A card made from a link can read it again (prices, a page that changed).
+	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url));
 	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
 	fillCard(liftCard, note);
@@ -146,6 +150,8 @@ export function initLiftMenu() {
 		if (action === "edit" && !isReadOnly(note)) openEditor(note);
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
 		if (action === "box") chooseBoxes(note);
+		if (action === "refresh") refreshCard(note.id);
+		if (action === "select") startSelecting(note.id);
 		if (action === "pin") {
 			const result = await togglePin(note);
 			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);

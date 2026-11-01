@@ -9,8 +9,9 @@ import { accountUsage, deviceUsage } from "../../services/link-cards/firecrawl.j
 import { summaryUsage } from "../../services/link-cards/summarize.js";
 import { markerUsage } from "../../services/marker-usage.js";
 import { $ } from "../../views/dom.js";
-import { driveUsage, paintDriveUsage, paintFirecrawlUsage, paintMarkerUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
+import { driveUsage, paintAllDevices, paintDriveUsage, paintFirecrawlUsage, paintMarkerUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
 import { parseHash } from "../router.js";
+import { recordOwnUsage, usageAcrossDevices } from "../../models/usage-share.js";
 import { showSignInNeeded } from "../sync.js";
 
 let usageAt = 0;
@@ -18,15 +19,31 @@ let usage = null;
 
 export async function renderDriveUsage() {
 	const show = state.driveBackup && !state.needsSignIn && isSignedIn();
-	// The last figures are kept, so offline they still show, with their date.
-	if (show && !usage) usage = await db.getSetting("driveUsage", null);
-	const waiting = show && !usage && !state.offline;
-	driveUsage.hidden = !show || (!usage && !waiting);
-	usageLoading(driveUsage, waiting && "Measuring…");
 	$("#drive-usage-off").hidden = show;
-	if (!show || parseHash().path !== "usage") return;
-	if (usage) paintDriveUsage(usage);
-	if (Date.now() - usageAt < 60000 || state.offline) return;
+	if (!show) {
+		driveUsage.hidden = true;
+		usageLoading(driveUsage, false);
+		return;
+	}
+	const onPage = parseHash().path === "usage";
+	const fetching = onPage && !state.offline && Date.now() - usageAt >= 60000;
+	// The skeleton shows at once, before anything is read, so the card never
+	// pops in late: while the first figures load, and while fresh ones are asked for.
+	if (fetching || !usage) {
+		driveUsage.hidden = false;
+		usageLoading(driveUsage, state.offline ? false : "Measuring…");
+	}
+	// The last figures are kept, so offline they still show, with their date.
+	if (!usage) usage = await db.getSetting("driveUsage", null);
+	if (!onPage) return;
+	if (!fetching) {
+		if (usage) paintDriveUsage(usage);
+		else {
+			driveUsage.hidden = true;
+			usageLoading(driveUsage, false);
+		}
+		return;
+	}
 	usageAt = Date.now();
 	try {
 		const [quota, app] = await Promise.all([drive.storageQuota(), drive.appDataBytes()]);
@@ -35,7 +52,8 @@ export async function renderDriveUsage() {
 		paintDriveUsage(usage);
 	} catch (e) {
 		usageAt = 0;
-		if (!usage) {
+		if (usage) paintDriveUsage(usage);
+		else {
 			driveUsage.hidden = true;
 			usageLoading(driveUsage, false);
 		}
@@ -46,11 +64,15 @@ let fcAccount = null;
 let fcAt = 0;
 let fcFailed = false; // the last ask for credits got no answer
 
-export function renderUsage() {
+export async function renderUsage() {
 	renderDriveUsage();
 	renderFirecrawlUsage();
 	renderSummaryUsage();
 	renderMarkerUsage();
+	// This device's figures go into the backup; the page adds up every device's.
+	const [s, m, f] = await Promise.all([summaryUsage(), markerUsage(), deviceUsage()]);
+	await recordOwnUsage({ summaries: s.cards, markerPages: m.pages, firecrawlCredits: f.credits });
+	paintAllDevices(usageAcrossDevices());
 }
 
 async function renderMarkerUsage() {
@@ -65,14 +87,14 @@ async function renderSummaryUsage() {
 
 async function renderFirecrawlUsage() {
 	if (parseHash().path !== "usage") return;
-	if (!fcAccount) fcAccount = await db.getSetting("firecrawlUsage", null);
+	if (!fcAccount) fcAccount = await db.getSetting("firecrawlAccount", null);
 	paintFirecrawlUsage(await deviceUsage(), fcAccount, fcFailed);
 	if (Date.now() - fcAt < 30000 || state.offline) return;
 	fcAt = Date.now();
 	fcFailed = false;
 	try {
 		fcAccount = { ...(await accountUsage()), at: new Date().toISOString() };
-		db.setSetting("firecrawlUsage", fcAccount);
+		db.setSetting("firecrawlAccount", fcAccount);
 	} catch (_) {
 		fcAt = 0;
 		fcFailed = true;

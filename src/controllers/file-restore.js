@@ -5,6 +5,7 @@
 // and any card that scrolls near the screen jumps the queue. Each card fills
 // in place as its file lands. Every file is saved as soon as it's in, so if
 // the app closes midway the next sync just asks for what's still missing.
+import { openFile } from "../services/backup-crypto.js";
 import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
@@ -46,7 +47,8 @@ async function fileWorker() {
 			fileQueue.delete(id);
 			let ok = false;
 			try {
-				const blob = await drive.downloadAttachmentFile(driveId);
+				// Opened again if it went up scrambled (a locked backup).
+				const blob = await openFile(await drive.downloadAttachmentFile(driveId), meta.type);
 				await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
 				ok = true;
 			} catch (e) {

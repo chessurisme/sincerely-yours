@@ -1,13 +1,17 @@
 /* The notes pane's tabs and parts. */
 
-/* Notes pane head: tabs (or one title when merged), options and the X. */
+/* Notes pane head: the Note and Comment tabs, as words, and the X at the far end. */
 .reader__notes-head {
 	flex: none;
 	position: relative;
 	display: flex;
 	align-items: center;
+	justify-content: space-between;
 	gap: 8px;
 	padding: 0 10px 8px 18px;
+}
+.notes-head__close {
+	margin-left: auto;
 }
 .notes-tabs {
 	display: flex;
@@ -26,11 +30,14 @@
 	padding: 0 10px;
 	border-radius: var(--r-pill);
 	color: var(--gray);
-	font-size: calc(12px * var(--text-scale));
-	font-weight: 500;
+	font-size: calc(13px * var(--text-scale));
+	font-weight: 600;
 	transition:
 		background-color 0.15s ease,
 		color 0.15s ease;
+}
+.notes-tabs__tab {
+	padding: 0 14px;
 }
 .notes-tabs__tab[aria-selected="true"] {
 	background: var(--white);
@@ -102,6 +109,49 @@
 	display: flex;
 	gap: 2px;
 	margin-left: auto;
+}
+/* The note's toolbar ends with More, after a line; the row's buttons scroll
+   sideways before it, so More always stays in view. */
+.pm-dock--end {
+	display: flex;
+	align-items: center;
+	gap: 0;
+}
+.pm-dock--end > .pm-slash--dock {
+	flex: 1;
+	min-width: 0;
+}
+.pm-dock--end > .pm-dock__end-sep {
+	flex: none;
+	align-self: center;
+	width: 1px;
+	height: 20px;
+	margin: 0 6px;
+	background: var(--line);
+}
+.pm-dock--end > .notes-head__tools {
+	margin-left: 0;
+}
+/* Under the note: its pages on the left, "Saved" on the right. */
+.reader__notes-foot {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 40px;
+	padding: 4px 14px 4px 14px;
+	border-top: 1px solid var(--line);
+}
+.reader__notes-foot[hidden] {
+	display: none;
+}
+.reader__notes-foot .notes-pages {
+	flex: 1;
+}
+.reader__notes-foot .notes-saved {
+	flex: none;
+	margin: 0 0 0 auto;
 }
 .notes-head__btn {
 	width: 32px;
@@ -271,4 +321,27 @@
 	margin: 0 0 4px;
 	color: var(--ink);
 	font: calc(13px * var(--text-scale)) / 1.5 var(--f-sans);
+}
+
+/* More, over the comments while the Comment tab is open. */
+.comments-tools {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0 10px 4px;
+}
+.comments-tools:empty {
+	display: none;
+}
+/* "Delete this page" is for the note's pages only. */
+.notes-menu li.is-off {
+	display: none;
+}
+/* A small dot on the Note tab when there's a note to open. */
+.notes-tabs__tab--filled::after {
+	content: "";
+	width: 6px;
+	height: 6px;
+	margin-left: 2px;
+	border-radius: 50%;
+	background: var(--orange);
 }

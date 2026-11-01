@@ -1,5 +1,6 @@
 // Start-up: loads what's saved, shows the notes, picks up a share or a
 // return from Google's sign-in, and starts syncing.
+import { loadDrafts } from "../models/drafts.js";
 import { registerSW } from "virtual:pwa-register";
 import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
@@ -55,6 +56,9 @@ async function loadState() {
 	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
 	state.draft.files = att.normalizeAttachments(setting("draftFiles", []));
+	loadDrafts(setting);
+	state.usageByDevice = setting("usageByDevice", {}) || {};
+	state.shelfSort = ["newest", "name", "recent"].includes(setting("shelfSort", "newest")) ? setting("shelfSort", "newest") : "newest";
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
 	applyTheme();

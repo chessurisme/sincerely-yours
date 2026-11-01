@@ -1,5 +1,6 @@
 // The editor at the bottom of the home screen (the composer): opening it for
 // a new note or an edit, saving, and its buttons and keys.
+import { saveCurrentDraft } from "../../models/drafts.js";
 import { QUESTIONS } from "../../config/questions.js";
 import * as att from "../../models/attachments.js";
 import { composer } from "../../models/composer-session.js";
@@ -24,6 +25,7 @@ import { resolveArticle } from "../link-cards.js";
 import { go, parseHash } from "../router.js";
 import { markDirty } from "../sync.js";
 import { saveDraftFiles } from "./attachments.js";
+import { initDrafts, scheduleDraftSave, syncDraftsButton } from "./drafts.js";
 
 /** The title bar's date: a calendar chip with the short date ("Oct 31"); the full one is its label. */
 function showDate(when) {
@@ -42,7 +44,13 @@ export function openEditor(note = null) {
 	showDate(composer.when);
 	editorTitle.value = note ? note.title || "" : state.draft.title;
 	autosize(editorTitle);
-	const ready = editorBody.mount(note ? note.body : state.draft.body, { onChange: refreshSave });
+	const ready = editorBody.mount(note ? note.body : state.draft.body, {
+		onChange: () => {
+			refreshSave();
+			scheduleDraftSave();
+		},
+	});
+	syncDraftsButton();
 	composer.files = [...((note ? note.attachments : state.draft.files) || [])];
 	renderComposerFiles();
 	app.classList.remove("app--scrolled");
@@ -57,6 +65,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false } = {})
 		const body = editorBody.getMarkdown();
 		state.draft = { title: editorTitle.value.trim() ? editorTitle.value : "", body: isEmptyMarkdown(body) ? "" : body, files: state.draft.files };
 		saveDraftFiles();
+		saveCurrentDraft();
 		refreshCollapsedHint();
 	}
 	if (!fromHistory && parseHash().path === "editor") {
@@ -112,6 +121,7 @@ export async function saveNote() {
 		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
 		state.draft = { title: "", body: "", files: [] };
 		db.setSetting("draftFiles", []);
+		saveCurrentDraft();
 		refreshCollapsedHint();
 		await db.putNote(note);
 		editorTitle.value = "";
@@ -132,6 +142,7 @@ export async function saveNote() {
 		state.notes.unshift(note);
 		state.draft = { title: "", body: "", files: [] };
 		db.setSetting("draftFiles", []);
+		saveCurrentDraft();
 		refreshCollapsedHint();
 	}
 	if (files.length) note.attachments = files;
@@ -164,6 +175,7 @@ export function initComposer() {
 	});
 
 	editorOpenBtn.addEventListener("click", () => openEditor(null));
+	initDrafts(() => openEditor(null));
 	editorClose.addEventListener("click", closeEditor);
 	editorSave.addEventListener("click", saveNote);
 	editorDate.addEventListener("click", () => {
@@ -179,6 +191,7 @@ export function initComposer() {
 	editorTitle.addEventListener("input", () => {
 		autosize(editorTitle);
 		refreshSave();
+		scheduleDraftSave();
 	});
 	editorTitle.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {

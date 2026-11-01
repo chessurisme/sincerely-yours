@@ -4,7 +4,7 @@
 //   `☐ a`  `☑ a`  `☒ a`  `✅ a`  `✓ a`  `✔ a`  `□ a`
 // `[x](url)` at the start of a line is a link, not a checkbox, so it stays.
 
-const BRACKET_RE = /^([ \t]*)(?:[-*+•◦▪‣][ \t]*)?\[([ xX✓✔]?)\](?![(:\[])[ \t]*(.*)$/;
+const BRACKET_RE = /^([ \t]*)(?:[-*+•◦▪‣][ \t]*)?\[([ xX✓✔]?)\](?![(:[])[ \t]*(.*)$/;
 const SYMBOL_RE = /^([ \t]*)(?:[-*+•][ \t]*)?([☐□❏❑☑☒✅✓✔])[ \t]+(\S.*)$/;
 const DONE_SYMBOLS = /[☑☒✅✓✔]/;
 

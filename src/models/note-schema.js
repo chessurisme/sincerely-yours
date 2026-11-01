@@ -200,6 +200,8 @@ export function normalizeNotes(arr) {
 		...(normalizeTags(n.tags).length ? { tags: normalizeTags(n.tags) } : {}),
 		...(Number.isInteger(n.firecrawlTries) && n.firecrawlTries > 0 ? { firecrawlTries: Math.min(n.firecrawlTries, 9) } : {}),
 		...(n.linkChecked === true ? { linkChecked: true } : {}),
+		// Why the link couldn't be read, in a few plain words (shown on the card).
+		...(n.linkChecked === true && typeof n.linkReason === "string" && n.linkReason ? { linkReason: n.linkReason.slice(0, 120) } : {}),
 		...(n.sortChecked === true ? { sortChecked: true } : {}),
 		// Pinned to the cork board on home (models/board.js), and when.
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),

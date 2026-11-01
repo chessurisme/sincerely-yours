@@ -6,6 +6,7 @@ import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
+import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -41,6 +42,25 @@ marked.use({
 				return `<u>${this.parser.parseInline(token.tokens)}</u>`;
 			},
 		},
+		// `^raised^` and `~lowered~` (models/markdown-schema.js); one character
+		// each, so `~~strike~~` stays a strike.
+		...[
+			["sup", "^"],
+			["sub", "~"],
+		].map(([tag, ch]) => ({
+			name: tag,
+			level: "inline",
+			start: (src) => src.indexOf(ch),
+			tokenizer(src) {
+				const e = ch === "^" ? "\\^" : "~";
+				const match = new RegExp(`^${e}(?!${e})((?:\\\\.|[^${e}\\s\\\\])(?:(?:\\\\.|[^${e}\\n\\\\])*?(?:\\\\.|[^${e}\\s\\\\]))?)${e}(?!${e})`).exec(src);
+				if (!match) return;
+				return { type: tag, raw: match[0], tokens: this.lexer.inlineTokens(match[1]) };
+			},
+			renderer(token) {
+				return `<${tag}>${this.parser.parseInline(token.tokens)}</${tag}>`;
+			},
+		})),
 		{
 			// `[[Note title]]` (or `[[note id]]`) links to another note. The editor
 			// saves the brackets escaped (`\[\[Note]]`), so either form matches.
@@ -68,7 +88,7 @@ marked.use({
 
 // `[[…]]` in saved markdown: brackets may carry the editor's escapes. With an
 // address after it, it's a plain link whose words have brackets (`[\[2\]](…)`).
-const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\\[\]\n])+?)\\?\]\\?\](?!\()/;
+const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\[\]\n])+?)\\?\]\\?\](?!\()/;
 const unescapeMd = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1");
 const ATTR_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escapeAttr = (s) => s.replace(/[&<>"]/g, (c) => ATTR_ESCAPES[c]);
@@ -85,7 +105,7 @@ export function wikilinkTargets(md) {
 
 export function markdownToCardHTML(md) {
 	if (!md) return "";
-	const html = marked.parse(normalizeTasks(md));
+	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
 	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
 	return addColorSwatches(tidyBlocks(clean));
 }
@@ -220,6 +240,24 @@ function tidyBlocks(html) {
 	const tpl = document.createElement("template");
 	tpl.innerHTML = html;
 	const root = tpl.content;
+	// A lettered or Roman list (utils/letter-lists.js): its items carry a tag
+	// saying how it counts; the list takes that as its type.
+	if (html.includes(LIST_TAG)) {
+		root.querySelectorAll("ol > li").forEach((li) => {
+			const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+			for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+				if (!t.data.trim() && !t.data.includes(LIST_TAG)) continue;
+				const m = LIST_TAG_RE.exec(t.data.replace(/^\s+/, ""));
+				if (m) {
+					const kind = { a: "lower-alpha", A: "upper-alpha", i: "lower-roman", I: "upper-roman" }[m[1]];
+					li.parentElement.setAttribute("type", m[1]);
+					li.parentElement.dataset.kind = kind;
+					t.data = t.data.replace(/^\s*\uE000[aAiI]/, "");
+				}
+				break;
+			}
+		});
+	}
 	// Deepest first, so a list emptied of its items goes too.
 	Array.from(root.querySelectorAll("li")).reverse().forEach((li) => {
 		if (emptyItem(li)) li.remove();

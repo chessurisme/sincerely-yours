@@ -2,14 +2,12 @@
    Shelf: the boxes, and the cards in one box
    ========================================================================== */
 
-/* The shelf comes down from the top and goes back up; a box slides in from
-   the right over it, like the other sub-pages. */
+/* Room under the boxes for the Cards / Shelf bar. */
 .page[data-page="shelf"] {
-	translate: 0 -100%;
+	padding-bottom: calc(var(--sp-lg) + var(--tabbar-h) + var(--safe-b));
 }
-.page[data-page="shelf"].page--open {
-	translate: 0 0;
-}
+/* Shelf is the tab right of Cards, so it slides in from the right, and a
+   box slides in over it the same way, like the other sub-pages. */
 .page[data-page="shelf/box"] {
 	z-index: 11;
 }
@@ -94,8 +92,7 @@
 	scale: 0.97;
 }
 /* The drawing is a 290 x 284 stage scaled to the box's width (--box-scale,
-   set in views/shelf.js): the back of the box, the cards standing in it,
-   then the front and side over them. */
+   set in views/shelf.js): the box's cards stacked in the middle of it. */
 .box__art {
 	position: relative;
 	width: 100%;
@@ -114,39 +111,55 @@
 	scale: var(--box-scale, 1);
 	pointer-events: none;
 }
-.box__layer,
 .box__cards {
 	position: absolute;
 	inset: 0;
-	width: 100%;
-	height: 100%;
-	overflow: visible;
 }
-/* The cards stand inside the box: nothing of them shows below its bottom edges. */
-.box__cards {
-	clip-path: polygon(0 0, 290px 0, 272px 206px, 168px 256px, 16px 221px, 0 221px);
-}
-/* A real card, tilted like the box's front: white with the app's rounded
-   corners and a soft shadow, no outline. It is as tall as the card (never
-   padded taller), and stands on the floor (views/shelf.js sets `top` to it). */
+/* A real card in the stack: white with the app's rounded corners and a soft
+   shadow, turned and moved a little (--r, --x, --y) around the middle. */
 .box__card {
 	position: absolute;
+	top: 50%;
+	left: 50%;
 	overflow: hidden;
 	background: var(--white);
-	border-radius: 6px;
+	border-radius: 10px;
 	box-shadow:
 		0 0 0 1px rgba(10, 19, 18, 0.06),
-		0 6px 14px -6px rgba(10, 19, 18, 0.35);
-	translate: 0 -100%;
-	transform: skewY(11deg);
-	transform-origin: 0 100%;
+		0 8px 18px -8px rgba(10, 19, 18, 0.35);
+	translate: calc(-50% + var(--x, 0px)) calc(-50% + var(--y, 0px));
+	rotate: var(--r, 0deg);
+	transition: rotate 0.35s var(--ease-pop), translate 0.35s var(--ease-pop);
 }
-/* Drawn at twice the size and zoomed down, so the box measures its real height. */
+/* Fanning out a little more on hover, like a deck picked up. */
+.box:hover .box__card,
+.box:focus-visible .box__card {
+	rotate: calc(var(--r, 0deg) * 1.6);
+}
+/* A long note fades out at the card's foot instead of stopping on a cut line. */
+.box__card:not(.box__card--empty)::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 36px;
+	background: linear-gradient(transparent, var(--white));
+	pointer-events: none;
+}
+/* A box with nothing in it: a dashed outline where its cards will go. */
+.box__card--empty {
+	background: transparent;
+	border: 2px dashed var(--line);
+	box-shadow: none;
+}
+/* Drawn a bit larger and zoomed down (views/shelf.js CARD_ZOOM = 1.4), so
+   the text on the top card is big enough to read. */
 .box__card > .card {
 	width: var(--card-zoom-w);
 	border: 0;
 	border-radius: 0;
-	zoom: 0.5;
+	zoom: 0.7143;
 }
 .box:hover .box__art,
 .box:focus-visible .box__art {
@@ -228,4 +241,32 @@
 }
 .box-name__input--danger::placeholder {
 	color: rgba(255, 255, 255, 0.4);
+}
+
+/* A pinned box: a small pin before its name. */
+.box__pin {
+	display: inline-block;
+	margin-right: 6px;
+	vertical-align: -1px;
+	color: var(--orange);
+}
+/* The shelf's sort: Newest, Name, Last changed. */
+.shelf__head-tools {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-xs);
+}
+.shelf__sort {
+	height: 36px;
+	padding: 0 28px 0 12px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--sand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23697a78' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+	appearance: none;
+	-webkit-appearance: none;
+}
+#box-pin[aria-pressed="true"] {
+	color: var(--orange);
 }

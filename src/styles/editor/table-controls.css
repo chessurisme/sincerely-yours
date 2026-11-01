@@ -272,3 +272,16 @@
 .pm-editor .ProseMirror .cell-sel--r::before {
 	border-right-width: 2px;
 }
+
+/* Picking cells with a held finger (views/editor/table-touch-select.js): no
+   word selection or callout from the phone while the finger slides. */
+.pm-editor .ProseMirror.pm-picking-cells,
+.pm-editor .ProseMirror.pm-picking-cells * {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+/* Cells in a table don't offer the phone's own callout on a long press. */
+.pm-editor .ProseMirror :is(td, th) {
+	-webkit-touch-callout: none;
+}
