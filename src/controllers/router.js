@@ -78,6 +78,18 @@ export function renderRoute() {
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
+	// The Cards / Shelf bar: only on those two, with the one you're on filled.
+	const tabbar = document.getElementById("tabbar");
+	if (tabbar) {
+		const tab = path === "home" || path === "editor" ? "home" : path === "shelf" ? "shelf" : "";
+		tabbar.hidden = !tab;
+		tabbar.querySelectorAll("[data-tab-path]").forEach((b) => {
+			const on = b.dataset.tabPath === tab;
+			b.classList.toggle("tabs__tab--on", on);
+			if (on) b.setAttribute("aria-current", "page");
+			else b.removeAttribute("aria-current");
+		});
+	}
 	if (path === "shelf") renderShelf();
 	else if (path.startsWith("shelf/")) {
 		// The box was deleted (here or on another device): back to the shelf.

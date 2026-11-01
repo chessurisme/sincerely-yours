@@ -19,7 +19,6 @@
 	right: 0;
 	z-index: 2;
 	display: flex;
-	flex-wrap: wrap;
 	gap: 8px;
 	padding: calc(var(--gutter) + var(--safe-t)) var(--gutter) var(--gutter);
 	background: var(--cream);
@@ -30,10 +29,28 @@
 	translate: 0 -110%;
 }
 
-/* Cards | Shelf: a row of two tabs under the bar's buttons. The one you're on
-   is filled; the other is a tap away. */
+/* Cards | Shelf: a bar at the foot of the screen, over the shelf and under
+   the folded editor. The tab you're on is filled; the other is a tap away. */
+.tabbar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 12;
+	padding: 8px var(--gutter) calc(8px + var(--safe-b));
+	background: var(--cream);
+	border-top: 1px solid var(--line);
+}
+.tabbar[hidden] {
+	display: none;
+}
+@media (min-width: 520px) {
+	.tabbar .tabs {
+		max-width: calc(var(--col) - 2 * var(--gutter));
+		margin-inline: auto;
+	}
+}
 .tabs {
-	flex: 1 0 100%;
 	display: flex;
 	gap: 4px;
 	padding: 4px;
@@ -181,7 +198,7 @@
 
 .thread__inner {
 	margin-top: auto; /* short threads sit at the bottom */
-	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--editor-peek) + var(--gutter) + var(--safe-b));
+	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--editor-peek) + var(--tabbar-h) + var(--gutter) + var(--safe-b));
 	translate: 0 var(--pull, 0px);
 }
 .home--pull-release .thread__inner {

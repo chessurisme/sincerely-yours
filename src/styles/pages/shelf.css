@@ -2,6 +2,10 @@
    Shelf: the boxes, and the cards in one box
    ========================================================================== */
 
+/* Room under the boxes for the Cards / Shelf bar. */
+.page[data-page="shelf"] {
+	padding-bottom: calc(var(--sp-lg) + var(--tabbar-h) + var(--safe-b));
+}
 /* Shelf is the tab right of Cards, so it slides in from the right, and a
    box slides in over it the same way, like the other sub-pages. */
 .page[data-page="shelf/box"] {

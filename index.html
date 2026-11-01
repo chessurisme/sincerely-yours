@@ -396,15 +396,6 @@
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
 					<span class="offline-pill" id="offline-pill" role="status" hidden>Offline</span>
-					<!-- Cards and Shelf, side by side: a tap switches between them. -->
-					<nav class="tabs" aria-label="Cards or shelf">
-						<button class="tabs__tab tabs__tab--on" aria-current="page" type="button" data-nav="home">
-							<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
-						</button>
-						<button class="tabs__tab" type="button" data-nav="shelf">
-							<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
-						</button>
-					</nav>
 				</header>
 
 				<div class="pull" id="pull" aria-hidden="true">
@@ -418,6 +409,18 @@
 					<svg class="icon icon--24"><use href="#i-arrow-up" /></svg>
 				</button>
 			</main>
+
+			<!-- Cards and Shelf: one bar at the foot of the screen, shown on both (controllers/router.js). -->
+			<nav class="tabbar" id="tabbar" aria-label="Cards or shelf">
+				<div class="tabs">
+					<button class="tabs__tab tabs__tab--on" type="button" data-nav="home" data-tab-path="home" aria-current="page">
+						<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
+					</button>
+					<button class="tabs__tab" type="button" data-nav="shelf" data-tab-path="shelf">
+						<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+					</button>
+				</div>
+			</nav>
 
 			<!-- ============ EDITOR (slides up over home) ============ -->
 			<section class="editor" id="editor" aria-label="Note editor">
@@ -525,7 +528,7 @@
 
 			<!-- The shelf: named boxes of cards (views/shelf.js). -->
 			<section class="page shelf" tabindex="-1" data-page="shelf" aria-hidden="true">
-				<!-- The same bar as home; the Cards tab takes you back to them. -->
+				<!-- The same bar as home; the Cards tab at the bottom takes you back to them. -->
 				<header class="topbar shelf__topbar">
 					<button class="topbar__btn" type="button" data-nav="settings" aria-label="Open settings">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
@@ -548,15 +551,6 @@
 						<span class="avatar__letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
-					<!-- Cards and Shelf, side by side: a tap switches between them. -->
-					<nav class="tabs" aria-label="Cards or shelf">
-						<button class="tabs__tab" type="button" data-nav="home">
-							<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
-						</button>
-						<button class="tabs__tab tabs__tab--on" aria-current="page" type="button" data-nav="shelf">
-							<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
-						</button>
-					</nav>
 				</header>
 				<div class="shelf__head">
 					<h1 class="page__title">Shelf</h1>
