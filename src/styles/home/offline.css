@@ -13,6 +13,12 @@
 	color: var(--gray);
 	font-size: 0.75rem;
 	pointer-events: none;
+	transition: opacity 0.3s ease;
+}
+/* The top bar slides away on scroll; the pill goes with it rather than
+   peeking out from under it, half hidden behind the cards. */
+.app--scrolled .offline-pill {
+	opacity: 0;
 }
 
 /* The edge .card keeps free for the long-press border, so nothing moves. It

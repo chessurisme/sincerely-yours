@@ -161,6 +161,44 @@
 	border-radius: 0;
 	zoom: 0.7143;
 }
+/* A picture, a link's cover or a video fills the whole card, edge to edge,
+   so it doesn't leave a white strip under it (the card is taller than the
+   picture's own shape). Its title panel stays at the foot. */
+.box__card > .card:is(.card--cover, .card--image, .card--video) {
+	height: var(--card-zoom-h);
+}
+.box__card > .card:is(.card--cover, .card--image, .card--video) > .card__body,
+.box__card .card--cover .card__article-media,
+.box__card .card--video .card__video,
+.box__card .card--image .card__figure {
+	height: 100%;
+	aspect-ratio: auto;
+}
+.box__card .card--video .card__video {
+	background: #10201e;
+}
+.box__card .card--image .card__figure {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+}
+.box__card .card--image .card__figure .card__image {
+	flex: 1;
+	min-height: 0;
+}
+.box__card .card:is(.card--cover, .card--image, .card--video) .card__body :is(.card__article-image, .card__image) {
+	width: 100%;
+	height: 100%;
+	max-height: none;
+	aspect-ratio: auto;
+	object-fit: cover;
+	object-position: center;
+	border-radius: 0;
+}
+/* Nothing is cut off on these, so no white fade at the foot. */
+.box__card:has(> .card:is(.card--cover, .card--image, .card--video))::after {
+	display: none;
+}
 .box:hover .box__art,
 .box:focus-visible .box__art {
 	translate: 0 -3px;

@@ -412,8 +412,13 @@
 .is-selecting .tile .card {
 	cursor: pointer;
 }
-.tile--selected .card {
-	box-shadow: 0 0 0 3px var(--teal);
+/* The ring is the card's own edge (kept free for the long-press border) plus
+   1px outside it, so it hugs a photo instead of leaving a white frame
+   between the ring and the picture. Solid, even on a card not yet synced. */
+.tile.tile--selected > .card.card {
+	border-style: solid;
+	border-color: var(--teal);
+	box-shadow: 0 0 0 1px var(--teal);
 }
 .tile--selected {
 	position: relative;
