@@ -22,8 +22,8 @@ card's public page, when it is first saved (see "Vibe words" below).
 2. **Every card keeps a pool of its nearest neighbors.** We save the 24
    closest cards for each card, with *why* they are close. That pool is the
    card's set of "threads".
-3. **Opening Same Space just reads the pool.** No waiting. The card sits in
-   the middle and its neighbors drift in, closest first.
+3. **Opening Same Space just reads the pool.** No waiting. The neighbors
+   drift in, closest first.
 
 ## What makes two cards "close" (the threads)
 
@@ -36,11 +36,19 @@ itself in a small chip under a card:
 | Look | Picture embedding (phase 2) | "Looks alike" |
 | Color | The picture colors the app already finds (`controllers/reader/picture-colors.js`), palette cards too | "Same colors" |
 | Tags | Shared tags, rare tags count more | "#rainy-days" |
-| Links | `[[wikilinks]]` both ways, same box | "Linked" / "Same box" |
+| Links | `[[wikilinks]]` both ways | "Linked" |
+| Box | In the same box (more shared boxes, more pull) | "Same box" |
 | Time | Saved the same week, or same day another year | "Same week" |
 
-Score = a weighted mix (starting weights: meaning 0.45, look 0.2, color 0.1,
-tags 0.1, links 0.1, time 0.05). Weights live in `config/constants.js` so we
+Score = a weighted mix (starting weights: meaning 0.4, look 0.2, color 0.1,
+tags 0.1, box 0.1, links 0.05, time 0.05).
+
+**Cards in the same box pull closer.** Putting cards in a box is you saying
+"these go together", so it counts as its own thread. When a card goes into
+or out of a box, the pools of the cards in that box are worked out again.
+
+**Done cards stay in.** A card you've marked read, watched or bought still
+shows in Same Space like any other card. Weights live in `config/constants.js` so we
 can tune them by feel.
 
 ## The AI part (indexing)
@@ -93,8 +101,14 @@ A new IndexedDB store, `space` (bump `DB_VERSION`):
   text:  Int8Array(384),   // meaning
   image: Int8Array(512),   // look (phase 2, pictures only)
   colors: [...],           // a few Lab colors
-  pool:  [{ id, score, why: ["meaning","color"] }, ...24] }
+  pool:  [{ id, score, why: ["meaning","color"] }, ...24],
+  imagePool: [{ id, score, why }, ...24] }   // picture cards only
 ```
+
+**Two pools for picture cards.** A picture's 24 nearest cards might be
+mostly notes, so a picture card also keeps a second pool of its 24 nearest
+*picture* cards (`imagePool`). That way the "Only images" toggle (below)
+always has a full 24 to show.
 
 Numbers are squeezed to 1 byte each, so 5,000 cards take about 5 MB.
 
@@ -137,11 +151,25 @@ search runs.
 2. A **rainbow chip** appears in the search bar, first in line before any
    type or tag chips: galaxy icon + **"Same Space"** + the ×. Its label for
    screen readers: "Cards like *(card name)*. Remove".
-3. The thread shows the card's neighbors as **one masonry, closest first**
-   (no day labels, like **Show dates** off). The card itself comes first with
-   a soft rainbow glow, so you know where you started.
+3. The thread shows the card's **24 neighbors** as **one masonry, closest
+   first** (no day labels, like **Show dates** off). The card you started
+   from is **left out**; you only see the cards near it.
 4. Each neighbor shows its small "why" chips at the foot ("Same colors",
    "#rainy-days").
+
+### "Only images" toggle (for picture cards)
+
+When you start Same Space from a **picture card** (an image, a gallery, a
+carousel, or a link card that is a picture), a small toggle shows next to
+the rainbow chip: **Only images**.
+
+- It's **on** by default, so you see pictures near your picture.
+- Turn it off to see everything near it: notes, links, PDFs, any card. A
+  note about a beach trip can be near a beach photo too.
+- On: the thread uses `imagePool`. Off: it uses the normal `pool`.
+- It's only there for picture cards. Other cards show everything, always.
+- The query says it too, `space:3f2a9c1d+images`, so Back and hop keep the
+  toggle as it was.
 
 Under the hood the query is `space:3f2a9c1d` (the card's short ID from
 `shortId`). It works just like `type:` and `#tag` do today
@@ -160,6 +188,16 @@ Under the hood the query is `space:3f2a9c1d` (the card's short ID from
   since the search is already in the history (`controllers/router.js`).
 - **Hop:** open a neighbor, tap its rainbow button, and the chip now points
   to that card. Back goes to the card before.
+
+### Before the AI is downloaded
+
+The rainbow button and the menu item are always there. If the AI model isn't
+downloaded yet, a tap opens a small sheet:
+
+> **Same Space needs its AI**
+> A one-time download of about 60 MB. It runs on your device, and your
+> notes never leave it.
+> **[Go to AI settings]**  [Not now]
 
 ### The rainbow
 
@@ -202,18 +240,73 @@ masonry closest first.
    words at all. All on device.
 5. **Lost star.** Once a day, the home board can show one *old* card that
    sits close to what you saved today: "From your space, 2 years ago".
+   A setting in **Settings > AI**, **off** by default.
 6. **Nebulas.** Settings can show tight groups of cards that aren't in a box
    yet and offer: "These 9 cards feel alike. Make a box?"
 
-## Settings and limits
+## Settings > AI (new page)
 
-- **Settings > Same Space:** on/off, "Download on Wi-Fi only", progress
-  ("1,203 of 1,240 cards placed"), model size, and **Rebuild**.
-- **Usage page:** space used by the `space` store and the models.
-- The models download only after the user turns it on (with the size shown),
-  and are cached so they work offline.
-- Phones with little memory: picture model is off by default; text still
-  works.
+A new **AI** page in Settings, between Display and Security & Data. It's
+where the model is downloaded and where Same Space is turned on.
+
+```
+AI
+──────────────────────────────────────────────
+Same Space model                        ~60 MB
+Runs on this device. Your notes never leave it.
+
+[ Download ]
+
+  Downloading…  ████████████░░░░░░  38 of 60 MB
+  About 1 minute left                  [Cancel]
+
+Placing your cards
+  ██████████████████░░  1,203 of 1,240 cards
+
+──────────────────────────────────────────────
+Download on Wi-Fi only                     (●)
+Lost star on home                          ( )
+──────────────────────────────────────────────
+Rebuild Same Space
+Delete the model                (frees 60 MB)
+```
+
+**The download bar**
+
+- One bar for the whole download, in MB, even though the model is a few
+  files. Transformers.js tells us how much of each file has come in
+  (`progress_callback`); we add them up into one number.
+- It shows "38 of 60 MB" and a time left, worked out from the speed so far.
+- **Cancel** stops it. Files that already finished are kept, so the next
+  **Download** starts where it stopped, not from zero.
+- If the connection drops, the bar says "Waiting for a connection…" and
+  goes on when it's back (`state.offline`, `controllers/network.js`).
+- When it's done, the bar turns into a check: "Downloaded · 60 MB".
+- The download keeps going if you leave the page. A small bar at the top of
+  the Settings list (and on the AI row) shows it's still going.
+
+**The second bar: placing your cards.** Right after the download, the AI
+reads your old cards. A second bar counts them: "1,203 of 1,240 cards".
+Same Space works for a card as soon as that card is placed.
+
+**Other settings on the page**
+
+- **Download on Wi-Fi only:** on by default. Where the browser can't tell
+  Wi-Fi from mobile data (`navigator.connection` isn't everywhere), it asks
+  once before it starts.
+- **Lost star on home:** off by default.
+- **Rebuild Same Space:** places every card again (after a model update or
+  if results feel off).
+- **Delete the model:** frees the space. Same Space goes back to asking for
+  the download.
+
+**Also**
+
+- **Settings search** gets an "AI" row (`controllers/settings/search.js`),
+  found by words like "ai model download same space galaxy".
+- **Usage page:** shows the space the model and the `space` store take.
+- Phones with little memory: the picture model is off by default; text
+  still works.
 - Locked app (biometric lock): nothing changes; the store is local like the
   notes.
 
@@ -229,6 +322,8 @@ controllers/same-space.js      initSameSpace(): rainbow button + menu item -> se
 controllers/space-indexer.js   initSpaceIndexer(): listens for save, edit, delete, sync
 controllers/search.js          + SPACE_RE, the space: part of fullQuery() / showSearch()
 controllers/lift-menu.js       + data-action="space"
+controllers/settings/ai.js     the AI page: download, Cancel, bars, toggles, Rebuild, Delete
+views/settings/ai.js           draws the AI page and its two progress bars
 models/search.js               + parseQuery() reads space:, thread keeps the pool in order
 views/thread/search.js         + the rainbow "Same Space" chip, first in line
 views/reader/extras.js         + the rainbow button under the CTA (#reader-space)
@@ -243,16 +338,18 @@ tests/space.test.js            scoring and pools
 
 0. **Spike (1–2 days).** Load the text model in a worker on a real phone.
    Measure download size, time per card, memory. Go / no-go on models.
-1. **Store + indexer.** `space` store, queue, hash, background backfill,
-   progress in Settings.
-2. **Scoring + pools.** `models/space.js` with tests: blend, top 24,
-   incremental updates, deletes.
-3. **Button, menu and chip.** Rainbow button under the CTA, **Same Space**
+1. **Settings > AI.** Download with the progress bar, Cancel and resume,
+   Wi-Fi only, Delete the model.
+2. **Store + indexer.** `space` store, queue, hash, background backfill,
+   the "placing your cards" bar.
+3. **Scoring + pools.** `models/space.js` with tests: blend, box pull, top 24,
+   the picture pool, incremental updates, deletes.
+4. **Button, menu and chip.** Rainbow button under the CTA, **Same Space**
    in more options, the `space:` search with its rainbow chip, closest-first
-   masonry, "why" chips, hop.
-4. **Vibe words** in `/api/summarize`.
-5. **Pictures (phase 2).** CLIP image side; "Looks alike" thread.
-6. **Surprises,** in this order: hop trail → vibe dial → constellation →
+   masonry, "why" chips, hop, the "Only images" toggle.
+5. **Vibe words** in `/api/summarize`.
+6. **Pictures (phase 2).** CLIP image side; "Looks alike" thread.
+7. **Surprises,** in this order: hop trail → vibe dial → constellation →
    describe a vibe → lost star → nebulas.
 
 ## How we'll know it's good
@@ -263,10 +360,17 @@ tests/space.test.js            scoring and pools
   long-press and right-click.
 - Hand check on a real library: of the top 6 neighbors, most should feel
   "yes, that fits". Tune the weights until they do.
-- Turning it off frees all the space it used.
+- The download bar moves smoothly and its MB matches the real size.
+- Cancel, then Download again, picks up where it stopped.
+- Deleting the model frees all the space it used.
 
-## Open questions
+## Decisions
 
-- Should the "Lost star" be on by default, or a setting?
-- Is a ~60 MB one-time download OK for phone users, or text-only first?
-- Should pools for cards inside a box lean toward that box's other cards?
+- **Lost star:** a setting, off by default.
+- **Download:** one-time download is fine. It lives in a new **Settings >
+  AI** page with a progress bar.
+- **Boxes:** cards in the same box pull closer. Picture cards get an **Only
+  images** toggle, on by default.
+- **The starting card:** left out of the results.
+- **How many:** 24 neighbors for now.
+- **Done cards:** still shown.
