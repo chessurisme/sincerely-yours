@@ -22,7 +22,7 @@ card's public page, when it is first saved (see "Vibe words" below).
 2. **Every card keeps a pool of its nearest neighbors.** We save the 24
    closest cards for each card, with *why* they are close. That pool is the
    card's set of "threads".
-3. **Opening Same Space just reads the pool.** No waiting. The neighbors
+3. **Opening Same Space just reads the saved list.** No waiting. The neighbors
    drift in, closest first.
 
 ## What makes two cards "close" (the threads)
@@ -45,7 +45,7 @@ tags 0.1, box 0.1, links 0.05, time 0.05).
 
 **Cards in the same box pull closer.** Putting cards in a box is you saying
 "these go together", so it counts as its own thread. When a card goes into
-or out of a box, the pools of the cards in that box are worked out again.
+or out of a box, the lists of the cards in that box are worked out again.
 
 **Done cards stay in.** A card you've marked read, watched or bought still
 shows in Same Space like any other card. Weights live in `config/constants.js` so we
@@ -88,38 +88,95 @@ before it's embedded.
   input. Same hash, no work.
 - **Model updated:** a version number on each entry. New version → cards are
   placed again in the background.
-- **Sync:** cards that arrive from Drive are queued like new ones. Positions
-  are *not* backed up; each device builds its own (they can always be rebuilt,
-  and it keeps the backup file small).
+- **Sync:** cards that arrive from Drive are queued like new ones. The AI's
+  numbers (vectors) are *not* backed up; each device makes its own. But each
+  card's **connections** are backed up (see "Connections saved in each card").
 
-### Where it's kept
+### Connections saved in each card (the cache)
 
-A new IndexedDB store, `space` (bump `DB_VERSION`):
+Every card keeps its own list of connections, saved and ready. Same Space
+never has to "think" when you tap it: it just **pulls the list**.
+
+There are two kinds of data, kept apart on purpose:
+
+| | **Vectors** (the AI's numbers) | **Connections** (the cache) |
+| --- | --- | --- |
+| What | 384 + 512 numbers per card | The card's 24 nearest cards, with scores and reasons |
+| Used for | Working out new connections | Showing Same Space |
+| Where | IndexedDB store `space-vectors` | IndexedDB store `space` + in memory |
+| Size | ~1 KB a card | ~0.4 KB a card |
+| Backed up to Drive | No (each device makes its own) | **Yes** |
+| Needs the model | Yes | **No** |
+
+**One card's connections:**
 
 ```
-{ id, v, hash,
-  text:  Int8Array(384),   // meaning
-  image: Int8Array(512),   // look (phase 2, pictures only)
-  colors: [...],           // a few Lab colors
-  pool:  [{ id, score, why: ["meaning","color"] }, ...24],
-  imagePool: [{ id, score, why }, ...24] }   // picture cards only
+space store, one row per card:
+{ id: "3f2a9c1d-…",          // the card
+  at: "2026-11-01T09:12:00Z", // when this list was last worked out
+  v: 1,                      // model version that made it
+  all: [                     // 24 nearest cards of any kind, closest first
+    { to: "8b1e44a0", s: 92, why: ["meaning", "box"],
+      parts: [88, 0, 40, 30, 100, 0, 0] },  // each thread's own score, 0–100
+    …
+  ],
+  images: [ … ],              // 24 nearest pictures (picture cards only)
+  stale: false }              // true when it needs to be worked out again
 ```
 
-**Two pools for picture cards.** A picture's 24 nearest cards might be
-mostly notes, so a picture card also keeps a second pool of its 24 nearest
-*picture* cards (`imagePool`). That way the "Only images" toggle (below)
-always has a full 24 to show.
+- `to` is the other card's short ID (8 letters), to keep it small.
+- `s` is the blended score, 0–100.
+- `parts` holds each thread's own score (meaning, look, color, tags, box,
+  links, time). That lets the **vibe dial** re-sort the 24 right away,
+  without the AI.
 
-Numbers are squeezed to 1 byte each, so 5,000 cards take about 5 MB.
+**Pulling (what a tap does):**
 
-### Keeping the pools fresh
+1. On start, the app reads the whole `space` store **once** into memory, a
+   `Map` from card ID to its lists (`models/space-cache.js`). 5,000 cards
+   take about 2 MB.
+2. A tap on Same Space: `spaceCache.get(id)` → its `all` (or `images`) list
+   → those cards, in that order. It's a lookup, not a search, so it's
+   instant.
+3. Cards in the list that were deleted since are skipped on the way out.
 
-- A new card is compared to **every** card (plain math, a few milliseconds
-  even for 10,000 cards, so no fancy search index is needed).
-- It takes its own top 24, **and** it joins any other card's pool where it
-  beats that pool's weakest neighbor. So old cards learn about new ones.
-- A deleted card is removed from every pool, and those pools refill from the
-  next-best cards.
+**Keeping it fresh:**
+
+| What happened | What changes in the cache |
+| --- | --- |
+| New card saved | It gets its own list. It's added to any other card's list where it beats the weakest one there. |
+| Card edited | Same as new, but only if its text, tags or pictures changed (the hash). A new title alone is enough; a ticked checkbox is not. |
+| Card deleted | Taken out of every list. Those lists are marked `stale` and refilled from the next-best cards in the background. |
+| Card put in a box (or taken out) | The lists of the cards in that box are marked `stale`, then worked out again. This is only math on the saved vectors, so the AI model isn't needed. |
+| Model updated | Every list is marked `stale` and rebuilt in the background. The old lists keep working until then. |
+
+- A `stale` list still shows when you tap. Then it's quietly worked out
+  again, and the thread updates if anything moved.
+- To find "who has this card in their list" fast (for deletes and edits),
+  the cache also keeps a back-index in memory: card → the cards that list it.
+- Writes are batched: many list changes from one save go into **one**
+  IndexedDB write.
+
+**Backed up and synced:**
+
+- The backup file gets one more part, `space: { id: { at, all, images } }`,
+  next to `notes`, `boxes` and `deleted` (`models/backup.js`). It's saved
+  **outside** the notes, so working out connections never changes a note's
+  `updatedAt` and never makes a card look unsynced (no dashed edge).
+- When syncing, each card's list is merged on its own: the newer `at` wins.
+- If you lock the backup with a password, this part is locked too.
+- **The best part:** a new phone gets Same Space **right away** from the
+  backup, even before the AI model is downloaded. Only cards saved on that
+  phone wait for the model.
+
+**Picture cards keep two lists.** A picture's 24 nearest cards might be
+mostly notes, so a picture card also keeps its 24 nearest *pictures*
+(`images`). That way the "Only images" toggle (below) always has a full 24
+to show.
+
+**Working out a list:** a card is compared to **every** card (plain math, a
+few milliseconds even for 10,000 cards, so no special search index is
+needed). This runs in the worker, so the page never slows down.
 
 ## The screen
 
@@ -166,7 +223,7 @@ the rainbow chip: **Only images**.
 - It's **on** by default, so you see pictures near your picture.
 - Turn it off to see everything near it: notes, links, PDFs, any card. A
   note about a beach trip can be near a beach photo too.
-- On: the thread uses `imagePool`. Off: it uses the normal `pool`.
+- On: the thread uses the card's `images` list. Off: it uses its `all` list.
 - It's only there for picture cards. Other cards show everything, always.
 - The query says it too, `space:3f2a9c1d+images`, so Back and hop keep the
   toggle as it was.
@@ -178,7 +235,7 @@ Under the hood the query is `space:3f2a9c1d` (the card's short ID from
 - `SPACE_RE` is pulled out of the box into the chip, like `TYPE_RE`.
 - `fullQuery()` puts `space:…` first, then the type, then the tags.
 - `parseQuery()` in `models/search.js` returns `space: "3f2a9c1d"`; the
-  thread then keeps only the card and its pool, in pool order.
+  thread then shows the cards in that card's cached list, in order.
 - Only one Same Space chip at a time. A new one takes the old one's place.
 - **It mixes with the other chips.** Same Space + `type:image` = the closest
   pictures. Same Space + typed words = neighbors that also have those words.
@@ -314,8 +371,10 @@ Same Space works for a card as soon as that card is placed.
 
 ```
 config/constants.js            model names, version, pool size, weights
-models/space.js                scoring, pool insert/remove, "why" chips (pure, testable)
-models/db.js                   new `space` store
+models/space.js                scoring, list insert/remove, "why" chips (pure, testable)
+models/space-cache.js          the connections in memory: load once, get(id), back-index, batched writes
+models/db.js                   new `space` (connections) and `space-vectors` stores
+models/backup.js               + the `space` part of the backup, merged per card (newer `at` wins)
 services/space/worker.js       Transformers.js: text and picture embeddings
 services/space/index.js        queue, hashing, batches, talks to the worker
 controllers/same-space.js      initSameSpace(): rainbow button + menu item -> search, hop, trail, dial
@@ -324,14 +383,14 @@ controllers/search.js          + SPACE_RE, the space: part of fullQuery() / show
 controllers/lift-menu.js       + data-action="space"
 controllers/settings/ai.js     the AI page: download, Cancel, bars, toggles, Rebuild, Delete
 views/settings/ai.js           draws the AI page and its two progress bars
-models/search.js               + parseQuery() reads space:, thread keeps the pool in order
+models/search.js               + parseQuery() reads space:, thread shows the cached list in order
 views/thread/search.js         + the rainbow "Same Space" chip, first in line
 views/reader/extras.js         + the rainbow button under the CTA (#reader-space)
 views/same-space/why.js        the small "why" chips on each neighbor
 views/same-space/constellation.js  the star map (canvas)
 styles/same-space.css          imported from styles/index.css
 api/summarize.js               + `vibe` field (link cards only)
-tests/space.test.js            scoring and pools
+tests/space.test.js            scoring, lists, cache updates, backup merge
 ```
 
 ## Steps
@@ -340,10 +399,13 @@ tests/space.test.js            scoring and pools
    Measure download size, time per card, memory. Go / no-go on models.
 1. **Settings > AI.** Download with the progress bar, Cancel and resume,
    Wi-Fi only, Delete the model.
-2. **Store + indexer.** `space` store, queue, hash, background backfill,
-   the "placing your cards" bar.
+2. **Stores, cache + indexer.** `space` and `space-vectors` stores, the
+   in-memory cache, queue, hash, background backfill, the "placing your
+   cards" bar.
 3. **Scoring + pools.** `models/space.js` with tests: blend, box pull, top 24,
-   the picture pool, incremental updates, deletes.
+   the picture list, updates on save, edit, delete and box changes, stale
+   lists.
+   Then the `space` part of the backup and its merge.
 4. **Button, menu and chip.** Rainbow button under the CTA, **Same Space**
    in more options, the `space:` search with its rainbow chip, closest-first
    masonry, "why" chips, hop, the "Only images" toggle.
@@ -354,7 +416,10 @@ tests/space.test.js            scoring and pools
 
 ## How we'll know it's good
 
-- Opening Same Space feels instant (under 100 ms; it only reads the pool).
+- Opening Same Space feels instant (under 100 ms; it only reads the cache).
+- A new device with a backup shows Same Space before the model is
+  downloaded.
+- Working out connections never makes a card look unsynced.
 - Saving a card never feels slower (indexing waits for idle time).
 - The rainbow button is on every kind of card, and the menu item is there on
   long-press and right-click.
@@ -374,3 +439,6 @@ tests/space.test.js            scoring and pools
 - **The starting card:** left out of the results.
 - **How many:** 24 neighbors for now.
 - **Done cards:** still shown.
+- **Cache:** every card keeps its connections saved, loaded into memory on
+  start, so Same Space just pulls the list. Connections are backed up;
+  the AI's numbers are not.
