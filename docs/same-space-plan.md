@@ -159,10 +159,10 @@ space store, one row per card:
 
 **Backed up and synced:**
 
-- The backup file gets one more part, `space: { id: { at, all, images } }`,
-  next to `notes`, `boxes` and `deleted` (`models/backup.js`). It's saved
-  **outside** the notes, so working out connections never changes a note's
-  `updatedAt` and never makes a card look unsynced (no dashed edge).
+- The connections go in their **own small file** in the same hidden Drive
+  folder, not in the notes backup (see "Making it fast and light"). They're
+  saved **outside** the notes, so working out connections never changes a
+  note's `updatedAt` and never makes a card look unsynced (no dashed edge).
 - When syncing, each card's list is merged on its own: the newer `at` wins.
 - If you lock the backup with a password, this part is locked too.
 - **The best part:** a new phone gets Same Space **right away** from the
@@ -312,6 +312,124 @@ The icon: Lucide's `galaxy`, added as `<symbol id="i-galaxy">` in the sprite in
 (`cubic-bezier(0.16, 1, 0.3, 1)`, 0.7s): the neighbors drift into the
 masonry closest first.
 
+## Making it fast and light
+
+Same Space must never make the app feel slower. Here's the budget, and the
+tricks that keep it there.
+
+### The budget
+
+| What | Goal |
+| --- | --- |
+| App start | **No slower** than today. Nothing from Same Space runs before the first cards show. |
+| Tap Same Space | Under **100 ms** to show the 24 cards |
+| Save a card | **No slower.** Placing it waits for idle time. |
+| Place one card (text) | Under ~150 ms on a mid-range phone (measured in the spike) |
+| Memory while idle | Model **not** in memory; just the cache (~2 MB for 5,000 cards) |
+| Normal sync | **No bigger** than today (connections go in their own file) |
+| Install / offline update | **No bigger** (the model and its code aren't precached) |
+
+### 1. Smaller download
+
+- **Squeeze the model more.** Try 4-bit (`q4`) versions of the text model in
+  the spike. Keep them if the nearest cards still feel right; that can take
+  the download down by about half. Use `q8` if `q4` feels off.
+- **The picture model comes only when needed.** It downloads only if you
+  have picture cards. Text-only users never get it.
+- **Not in the service worker's precache.** Transformers.js and its model
+  files load as their own chunk on first use (like `lucide-set.js` does
+  today), and are kept out of `globPatterns` in `vite.config.js`. Otherwise
+  every app update would make every user download 60 MB again.
+  `scripts/check-precache.js` gets a check that no model file sneaks in.
+- **Kept in Cache Storage** under its own name (`sy-space-models`), so
+  clearing the app's other caches doesn't throw it away.
+
+### 2. Light on the phone (CPU, memory, battery)
+
+- **One worker, loaded only when there's work.** The model loads when cards
+  need placing, and the worker **closes itself after 30 seconds of nothing**,
+  so the memory comes back.
+- **WebGPU first,** WebAssembly (with SIMD and threads where allowed) when
+  there's no WebGPU.
+- **Batches of 8 cards** at a time. It's much faster per card than one by one.
+- **Pictures are shrunk before the AI sees them,** to 224 px (what the model
+  uses anyway), with `createImageBitmap` in the worker. It reuses the small
+  pictures the app already keeps for offline cards when it can.
+- **Colors aren't worked out twice.** They come from what
+  `picture-colors.js` already finds.
+- **Backfill is polite:**
+  - It runs only while the app is open and idle (`requestIdleCallback`),
+    newest cards first.
+  - It pauses while you type, scroll or the editor is open, and between
+    batches.
+  - It pauses when the battery is low and not charging (where the browser
+    says).
+  - It saves its place, so closing the app never loses work.
+
+### 3. Fewer cards to place again
+
+- **Hash check:** a card is placed again only if its words, tags or pictures
+  changed. A ticked checkbox, a new comment or a date change doesn't count.
+- **Pictures by ID:** a picture is only read again if the picture itself
+  changed (its file ID or link), not when the card's text did.
+- **Debounced saves:** typing and saving 5 times in a minute places the card
+  once, 3 seconds after the last save.
+
+### 4. Faster math
+
+- **Vectors are stored normalized,** so "how close" is a plain dot product.
+- **Int8 numbers** (1 byte each), in one `Int8Array` for all cards, so the
+  worker runs one tight loop. 10,000 cards × 384 numbers is a few
+  milliseconds.
+- **For very big libraries (over 20,000 cards):** a quick first pass with
+  1-bit versions of the vectors (48 bytes a card) picks the best 200, then
+  only those are checked exactly. It's not needed before then.
+- **Tag rarity** (rare tags count more) is counted once and updated when
+  tags change, not on every compare.
+
+### 5. Smarter cache
+
+- **Keep 8 spares.** Each card saves its 24 closest **plus 8 next-best**
+  (32 in all, only 24 shown). When a card is deleted, the list fills the gap
+  from its spares right away, with no AI and no compare. It's only worked
+  out again when the spares run out.
+- **Box changes are only math.** The box score is changed for the cards in
+  that box, and their lists are re-sorted using the saved `parts`. Nothing
+  is compared again.
+- **The vibe dial re-sorts the saved 32** with its own weights, using the
+  saved `parts`. Instant, no AI.
+- **Loaded after the first paint.** The cache is read from IndexedDB once
+  the thread is on screen and the app is idle, not at start. If you tap
+  Same Space before then, just that one card's list is read first.
+- **The back-index is built only when needed** (the first delete or edit),
+  not at start.
+- **Packed small.** Each connection is saved as one short string,
+  `"8b1e44a0:92:mb"` (card, score, reasons as letters: m = meaning,
+  b = box…), with `parts` as a tiny `Uint8Array`. About 0.3 KB per card.
+- **Writes are grouped:** all list changes from 2 seconds go into one
+  IndexedDB write.
+
+### 6. Light sync
+
+- **Its own file on Drive** (`space.json` in the hidden folder, next to the
+  notes backup), so a normal note sync stays the same size as today.
+- **Sent less often:** at most once every 30 minutes, and when the app goes
+  to the background. Never after every save.
+- **Only when something changed** since the last upload (a changed flag).
+- **Gzipped** with the browser's `CompressionStream` before upload. Lists of
+  short IDs squeeze very well.
+- Locked with the same password as the backup, when the backup is locked.
+
+### 7. Smooth screen
+
+- **Only 24 cards to draw,** in the masonry the app already has.
+- **Pre-warm on open:** when you open a card in the reader, its list (and
+  the first pictures in it) are read in the background, so the tap is
+  instant.
+- **The rainbow shimmer moves `background-position` once,** then stops.
+  Nothing animates forever, and nothing at all with reduced motion.
+- **The faded button under 50 cards** is just CSS (no extra work).
+
 ## The surprises
 
 1. **Constellation view.** While the Same Space chip is on, a small toggle by
@@ -404,11 +522,12 @@ Same Space works for a card as soon as that card is placed.
 ## Where the code goes (following the README's layers)
 
 ```
-config/constants.js            model names, version, pool size, weights, SPACE_MIN_CARDS = 50
+config/constants.js            model names, version, pool size (24 + 8 spares), weights, SPACE_MIN_CARDS = 50,
+                               batch size, idle close time, sync interval
 models/space.js                scoring, list insert/remove, "why" chips (pure, testable)
 models/space-cache.js          the connections in memory: load once, get(id), back-index, batched writes
 models/db.js                   new `space` (connections) and `space-vectors` stores
-models/backup.js               + the `space` part of the backup, merged per card (newer `at` wins)
+services/space/sync.js         space.json on Drive: gzip, lock, upload at most every 30 min, merge per card
 services/space/worker.js       Transformers.js: text and picture embeddings
 services/space/index.js        queue, hashing, batches, talks to the worker
 controllers/same-space.js      initSameSpace(): rainbow button + menu item -> search, hop, trail, dial
@@ -424,7 +543,8 @@ views/same-space/why.js        the small "why" chips on each neighbor
 views/same-space/constellation.js  the star map (canvas)
 styles/same-space.css          imported from styles/index.css
 api/summarize.js               + `vibe` field (link cards only)
-tests/space.test.js            scoring, lists, cache updates, backup merge
+tests/space.test.js            scoring, lists, spares, cache updates, packing, sync merge
+scripts/check-precache.js      + no model files in the precache
 ```
 
 ## Steps
@@ -439,7 +559,7 @@ tests/space.test.js            scoring, lists, cache updates, backup merge
 3. **Scoring + pools.** `models/space.js` with tests: blend, box pull, top 24,
    the picture list, updates on save, edit, delete and box changes, stale
    lists.
-   Then the `space` part of the backup and its merge.
+   Then `space.json` on Drive and its merge.
 4. **Button, menu and chip.** Rainbow button under the CTA, **Same Space**
    in more options, the `space:` search with its rainbow chip, closest-first
    masonry, "why" chips, hop, the "Only images" toggle.
@@ -452,6 +572,8 @@ tests/space.test.js            scoring, lists, cache updates, backup merge
 
 - With 49 cards the button is faded and says how many to go; saving card 50
   opens Same Space right away.
+- Every line of the budget in "Making it fast and light" holds on a
+  mid-range phone.
 - Opening Same Space feels instant (under 100 ms; it only reads the cache).
 - A new device with a backup shows Same Space before the model is
   downloaded.
@@ -479,3 +601,6 @@ tests/space.test.js            scoring, lists, cache updates, backup merge
 - **Cache:** every card keeps its connections saved, loaded into memory on
   start, so Same Space just pulls the list. Connections are backed up;
   the AI's numbers are not.
+- **Optimised:** model and code never precached, worker closes when idle,
+  8 spare connections per card, connections in their own small gzipped
+  Drive file.
