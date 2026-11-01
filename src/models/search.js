@@ -11,22 +11,57 @@ import { allNotesText } from "./annotation-pages.js";
  * tag with spaces is searched with dashes ("#rainy-days"). Every other word
  * is looked for on its own in the text, tags and summary, so "pie apple"
  * finds "apple pie". A "type:" still being typed ("type:aud") asks for
- * nothing yet; nor does a lone "#".
+ * nothing yet; nor does a lone "#". "has:comment" (or highlight, note,
+ * bookmark, file, link, pin, done) asks for cards that have one.
  */
 export function parseQuery(q) {
 	const types = [];
 	const tags = [];
 	const words = [];
+	const has = [];
 	for (const word of q.toLowerCase().split(/\s+/)) {
 		if (!word || word === "#") continue;
-		if (word.startsWith("type:")) {
+		if (word.startsWith("has:")) {
+			const what = HAS_ALIASES[word.slice(4)];
+			if (what) has.push(what);
+		} else if (word.startsWith("type:")) {
 			const type = typeNamed(word.slice(5));
 			if (type) types.push(type);
 		} else if (word.startsWith("#")) tags.push(word.slice(1));
 		else words.push(word);
 	}
-	return { types, tags, words };
+	return { types, tags, words, has };
 }
+
+// What "has:" can ask for, by the words people type for it.
+const HAS_ALIASES = {
+	comment: "comment",
+	comments: "comment",
+	highlight: "highlight",
+	highlights: "highlight",
+	note: "note",
+	notes: "note",
+	bookmark: "bookmark",
+	bookmarks: "bookmark",
+	file: "file",
+	files: "file",
+	link: "link",
+	links: "link",
+	pin: "pin",
+	pinned: "pin",
+	done: "done",
+};
+
+const HAS = {
+	comment: (n) => (n.comments || []).some((c) => c.from !== "app"),
+	highlight: (n) => !!(n.highlights || []).length,
+	note: (n) => !!allNotesText(n).trim(),
+	bookmark: (n) => !!(n.bookmarks || []).length,
+	file: (n) => !!(n.attachments || []).length,
+	link: (n) => !!n.article,
+	pin: (n) => !!n.pinnedAt,
+	done: (n) => !!n.doneAt,
+};
 
 // What the search looks through in each note, made the first time the note
 // is searched. A note changed is a new object, so what's kept here is always
@@ -51,8 +86,9 @@ function record(n) {
 }
 
 /** Whether a note matches a search read by parseQuery. The quick checks go first. */
-export function matches(n, { types, tags, words }) {
+export function matches(n, { types, tags, words, has = [] }) {
 	const r = record(n);
+	for (const what of has) if (!HAS[what](n)) return false;
 	// A tag matches from its start, so "#gro" finds "groceries" while it's typed.
 	for (const tag of tags) if (!r.tags.some((t) => t.startsWith(tag))) return false;
 	if (types.length) {
@@ -70,10 +106,62 @@ export function matches(n, { types, tags, words }) {
  */
 function narrows(prev, next) {
 	return (
+		(prev.has || []).every((h) => (next.has || []).includes(h)) &&
 		prev.types.every((t) => next.types.includes(t)) &&
 		prev.tags.every((t) => next.tags.some((n) => n.startsWith(t))) &&
 		prev.words.every((w) => next.words.some((n) => n.includes(w)))
 	);
+}
+
+// ── Close matches ─────────────────────────────────────────────────────────
+//
+// When nothing has every word exactly, the search tries again forgiving a
+// slip: a word of 4 letters or more may be one letter off (a letter missing,
+// extra, changed or two swapped), one of 8 or more two letters off.
+
+/** How many letters apart two words are, up to `max` (more is max + 1). */
+export function editDistance(a, b, max = 2) {
+	if (Math.abs(a.length - b.length) > max) return max + 1;
+	let prev2 = null;
+	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+	for (let i = 1; i <= a.length; i++) {
+		const cur = [i];
+		let best = i;
+		for (let j = 1; j <= b.length; j++) {
+			const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+			let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+			if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+			cur.push(v);
+			if (v < best) best = v;
+		}
+		if (best > max) return max + 1;
+		prev2 = prev;
+		prev = cur;
+	}
+	return prev[b.length];
+}
+
+const slack = (w) => (w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0);
+
+function closeTo(r, word) {
+	if (r.text.includes(word)) return true;
+	const max = slack(word);
+	if (!max) return false;
+	if (!r.words) r.words = [...new Set(r.text.match(/[\p{L}\p{N}]+/gu) || [])];
+	// A word in the note, or the start of one ("recip" for "recipes"), close enough.
+	return r.words.some((w) => editDistance(word, w, max) <= max || (w.length > word.length && editDistance(word, w.slice(0, word.length), max) <= max));
+}
+
+function matchesClosely(n, query) {
+	if (!matches(n, { ...query, words: [] })) return false;
+	const r = record(n);
+	return query.words.every((w) => closeTo(r, w));
+}
+
+let fuzzy = false;
+/** Whether the last search found only close matches (a spelling slip forgiven). */
+export function lastSearchWasClose() {
+	return fuzzy;
 }
 
 // The last search, to narrow from while typing goes on.
@@ -83,6 +171,7 @@ let last = null;
 export function searchNotes(notes, q) {
 	if (!q.trim()) {
 		last = null;
+		fuzzy = false;
 		return notes.slice();
 	}
 	const query = parseQuery(q);
@@ -90,7 +179,15 @@ export function searchNotes(notes, q) {
 	// list, or a longer one) and a search that only grew.
 	const same = last && last.notes === notes && last.count === notes.length;
 	const pool = same && narrows(last.query, query) ? last.found : notes;
-	const found = pool.filter((n) => matches(n, query));
+	let found = pool.filter((n) => matches(n, query));
+	fuzzy = false;
+	if (!found.length && query.words.some((w) => slack(w))) {
+		found = notes.filter((n) => matchesClosely(n, query));
+		fuzzy = found.length > 0;
+		// Close matches can't be narrowed from: the next search starts over.
+		last = null;
+		return found;
+	}
 	last = { notes, count: notes.length, query, found: found.slice() };
 	return found;
 }

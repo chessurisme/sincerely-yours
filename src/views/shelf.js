@@ -1,6 +1,7 @@
 // The shelf: the boxes, each drawn as a stack of its cards, and the cards in one.
 import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
+import { state } from "../models/state.js";
 import { escapeHTML } from "../utils/html.js";
 import { cardHTML, fillCard } from "./cards/card.js";
 import { $ } from "./dom.js";
@@ -34,8 +35,9 @@ const CARD_W = 168;
 // Every card in the stack has one shape, like a deck: a short note leaves
 // room under it, a long one is cut (and fades out).
 const CARD_RATIO = 1.25;
-// Cards are drawn at twice the size and shrunk, so they read like home's cards.
-const CARD_ZOOM = 2;
+// Cards are drawn a bit larger and shrunk, so they read like home's cards,
+// with text big enough to make out (styles/pages/shelf.css: zoom 1 / CARD_ZOOM).
+const CARD_ZOOM = 1.4;
 // How each card in the stack sits, top first: turned (deg) and moved (px).
 const STACK = [
 	{ r: 0, x: 0, y: 0 },
@@ -104,23 +106,27 @@ shelfResize.observe(shelfGrid);
 
 export function renderShelf() {
 	open = { shelf: true, boxId: "" };
+	$("#shelf-sort").value = state.shelfSort;
 	sizeShelf();
 	const q = shelfSearch.value;
 	shelfSearchWrap.classList.toggle("search--filled", !!q);
 	const boxes = boxesMatching(q);
 	if (!boxes.length) {
-		shelfGrid.innerHTML = `<p class="shelf__empty">${q.trim() ? "No box has that name." : "Your shelf is empty. Make a box to keep cards together."}</p>`;
+		shelfGrid.innerHTML = `<p class="shelf__empty">${q.trim() ? "No box has that name, or a card like that." : "Your shelf is empty. Make a box to keep cards together."}</p>`;
 		return;
 	}
 	shelfGrid.replaceChildren(
-		...boxes.map((b) => {
+		...boxes.map(({ box: b, found }) => {
 			const notes = boxNotes(b);
 			const btn = document.createElement("button");
 			btn.className = "box";
 			btn.type = "button";
 			btn.dataset.box = b.id;
-			btn.setAttribute("aria-label", `${b.name}, ${countLabel(notes.length)}`);
-			btn.innerHTML = `<span class="box__name">${nameHTML(b.name)}</span><span class="box__count">${countLabel(notes.length)}</span>`;
+			// Found by the cards in it: how many of them match.
+			const count = found ? `${found} of ${countLabel(notes.length)} match` : countLabel(notes.length);
+			btn.setAttribute("aria-label", `${b.name}${b.pinnedAt ? ", pinned" : ""}, ${count}`);
+			const pin = b.pinnedAt ? `<svg class="icon icon--16 box__pin" aria-hidden="true"><use href="#i-pin" /></svg>` : "";
+			btn.innerHTML = `<span class="box__name">${pin}${nameHTML(b.name)}</span><span class="box__count">${count}</span>`;
 			btn.prepend(boxArt(notes));
 			return btn;
 		}),
@@ -136,6 +142,9 @@ export function renderBox(id) {
 	const notes = boxNotes(box).sort(byActivity);
 	boxTitle.innerHTML = nameHTML(box.name);
 	boxCount.textContent = countLabel(notes.length);
+	const pin = $("#box-pin");
+	pin.setAttribute("aria-pressed", String(!!box.pinnedAt));
+	pin.setAttribute("aria-label", box.pinnedAt ? "Unpin from the front of the shelf" : "Pin to the front of the shelf");
 	boxResize.disconnect();
 	boxCards.replaceChildren();
 	if (!notes.length) {

@@ -1,6 +1,7 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
 // and a menu offers edit, cover, add to box, date, copy, share and delete.
 import { refreshCard } from "./link-cards.js";
+import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
 import { imageNote, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
@@ -150,6 +151,7 @@ export function initLiftMenu() {
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
 		if (action === "box") chooseBoxes(note);
 		if (action === "refresh") refreshCard(note.id);
+		if (action === "select") startSelecting(note.id);
 		if (action === "pin") {
 			const result = await togglePin(note);
 			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);

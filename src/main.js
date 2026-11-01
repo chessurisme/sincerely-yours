@@ -10,6 +10,7 @@
 //   config/       fixed values
 // Each controller (and a few views) wires its events in an init function;
 // they run here in a fixed order, then the app boots.
+import { initSelectCards } from "./controllers/select-cards.js";
 import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
 import { boot, initApp } from "./controllers/app.js";
@@ -76,6 +77,7 @@ initLucideIcons();
 initAccount();
 initNoteLinks();
 initFileViewer();
+initSelectCards(); // before initThread: a tap while picking only picks
 initThread();
 initLiftMenu();
 // Before initReader: a tap on a color circle copies it and goes no further.

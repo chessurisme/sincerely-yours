@@ -416,6 +416,23 @@
 				</button>
 			</main>
 
+			<!-- Picking many cards: how many, and what to do with them (controllers/select-cards.js). -->
+			<div class="select-bar" id="select-bar" role="toolbar" aria-label="Selected cards" hidden>
+				<button class="iconbtn select-bar__close" id="select-cancel" type="button" aria-label="Stop selecting" title="Done">
+					<svg class="icon icon--16"><use href="#i-x" /></svg>
+				</button>
+				<span class="select-bar__count" id="select-count" aria-live="polite">1 selected</span>
+				<button class="select-bar__btn" type="button" data-select-action="box">
+					<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Box</span>
+				</button>
+				<button class="select-bar__btn" type="button" data-select-action="tag">
+					<span aria-hidden="true">#</span><span>Tag</span>
+				</button>
+				<button class="select-bar__btn select-bar__btn--danger" type="button" data-select-action="delete">
+					<svg class="icon icon--16"><use href="#i-trash" /></svg><span>Delete</span>
+				</button>
+			</div>
+
 			<!-- Cards and Shelf: one bar at the foot of the screen, shown on both (controllers/router.js). -->
 			<nav class="tabbar" id="tabbar" aria-label="Cards or shelf">
 				<div class="tabs">
@@ -551,7 +568,7 @@
 							class="search__input"
 							id="shelf-search"
 							type="search"
-							placeholder="Search boxes"
+							placeholder="Search boxes and cards"
 							autocomplete="off"
 							enterkeyhint="search"
 						/>
@@ -566,9 +583,17 @@
 				</header>
 				<div class="shelf__head">
 					<h1 class="page__title">Shelf</h1>
-					<button class="shelf__new" id="box-new" type="button">
-						<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
-					</button>
+					<div class="shelf__head-tools">
+						<label class="sr-only" for="shelf-sort">Sort boxes</label>
+						<select class="shelf__sort" id="shelf-sort">
+							<option value="newest">Newest</option>
+							<option value="name">Name</option>
+							<option value="recent">Last changed</option>
+						</select>
+						<button class="shelf__new" id="box-new" type="button">
+							<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
+						</button>
+					</div>
 				</div>
 				<div class="shelf__grid" id="shelf-grid"></div>
 			</section>
@@ -579,6 +604,9 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 					<span class="shelf__tools">
+						<button class="iconbtn" id="box-pin" type="button" aria-pressed="false" aria-label="Pin to the front of the shelf" title="Pin to the front">
+							<svg class="icon icon--16"><use href="#i-pin" /></svg>
+						</button>
 						<button class="iconbtn" id="box-rename" type="button" aria-label="Rename box" title="Rename box">
 							<svg class="icon icon--16"><use href="#i-pencil" /></svg>
 						</button>
@@ -1221,6 +1249,11 @@
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="cover">
 							Change Cover<svg class="icon icon--16"><use href="#i-image" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="select">
+							Select Cards<svg class="icon icon--16"><use href="#i-check" /></svg>
 						</button>
 					</li>
 					<li>

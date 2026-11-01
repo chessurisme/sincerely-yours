@@ -1,7 +1,8 @@
 // The home thread: every note's card, grouped by day.
 import * as att from "../../models/attachments.js";
 import { activityDay, byActivity } from "../../models/note.js";
-import { searchNotes } from "../../models/search.js";
+import { lastSearchWasClose, parseQuery, searchNotes } from "../../models/search.js";
+import { markSearchWords } from "./search-marks.js";
 import { state } from "../../models/state.js";
 import { dayLabel } from "../../utils/dates.js";
 import { articleInFlight } from "../../models/link-fetches.js";
@@ -11,6 +12,7 @@ import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
+import { onThisDay, shortName } from "../../models/on-this-day.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow } from "./masonry.js";
 
 function star(cls, w, h) {
@@ -119,6 +121,7 @@ function drawRest(gen, notes, from, opts) {
 		const to = Math.min(notes.length, from + MORE_CARDS);
 		appendCards(notes.slice(from, to), opts);
 		paintPicturesWaiting();
+		markSearchWords(threadInner, searchWords);
 		markOverflow();
 		drawRest(gen, notes, to, opts);
 	});
@@ -140,11 +143,17 @@ function skeletonHTML() {
 }
 
 /** Draws the thread. `searching`: a search was typed; the cards already built are reused and don't animate. */
+// The words of the search on show, marked on the cards (search-marks.js).
+let searchWords = [];
+
 export function renderThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	const visible = searchNotes(state.notes, q).sort(byActivity);
+	const close = !!q && lastSearchWasClose();
+	// Close matches don't hold the words as typed: nothing to mark.
+	searchWords = q && !close ? parseQuery(q).words : [];
 	if (searching) {
-		const key = `${q ? "?" : ""}${visible.map((n) => n.id).join(" ")}`;
+		const key = `${q ? "?" : ""}${close ? "~" : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
 		// The same cards, and the board shown or not as before: nothing to draw.
 		if (drawn && drawn.notes === state.notes && drawn.key === key) return;
 		drawn = { notes: state.notes, key };
@@ -186,10 +195,46 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	}
 
 	const opts = { keep: true, reuse: searching };
+	// A spelling slip was forgiven: say so over the cards.
+	if (close) {
+		const note = document.createElement("p");
+		note.className = "search-close";
+		note.setAttribute("role", "status");
+		note.textContent = "Nothing has those exact words. Here are close matches.";
+		threadInner.append(note);
+	}
 	let shown = Math.min(visible.length, FIRST_CARDS);
 	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
 	// The cork board of pinned cards heads the thread (not while searching).
 	const board = q ? null : boardEl();
+	// Above it, what was written on this day in other years.
+	const past = q ? [] : onThisDay();
+	if (past.length) {
+		const box = document.createElement("section");
+		box.className = "onthisday";
+		box.setAttribute("aria-label", "On this day");
+		const head = document.createElement("h2");
+		head.className = "onthisday__title";
+		head.textContent = "On this day";
+		const list = document.createElement("div");
+		list.className = "onthisday__list";
+		for (const { note, years } of past) {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.className = "onthisday__item";
+			b.dataset.nav = `note/${note.id}`;
+			const when = document.createElement("span");
+			when.className = "onthisday__when";
+			when.textContent = years === 1 ? "A year ago" : `${years} years ago`;
+			const name = document.createElement("span");
+			name.className = "onthisday__name";
+			name.textContent = shortName(note);
+			b.append(when, name);
+			list.append(b);
+		}
+		box.append(head, list);
+		frag.prepend(box);
+	}
 	if (board) {
 		frag.prepend(board);
 		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
@@ -217,5 +262,6 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	// don't fly in from the corner.
 	requestAnimationFrame(() => threadInner.querySelectorAll(".day__cards").forEach((b) => b.classList.add("day__cards--live")));
 	markOverflow();
+	markSearchWords(threadInner, searchWords);
 	drawRest(gen, visible, shown, opts);
 }

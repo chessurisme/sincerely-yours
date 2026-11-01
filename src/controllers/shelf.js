@@ -1,7 +1,8 @@
 // The shelf: making, naming, searching and deleting boxes, and putting
 // cards in them (from the long-press menu's "Add to Box", or the boxes line
 // at the end of a card in the reader).
-import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, toggleCard } from "../models/shelf.js";
+import { db } from "../models/db.js";
+import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, toggleCard, togglePinBox } from "../models/shelf.js";
 import { currentReaderNote } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
@@ -146,6 +147,19 @@ export function initShelf() {
 		if (box) go(`shelf/${box.dataset.box}`);
 	});
 	document.getElementById("box-new").addEventListener("click", () => newBox());
+	document.getElementById("shelf-sort").addEventListener("change", (e) => {
+		state.shelfSort = e.target.value;
+		db.setSetting("shelfSort", state.shelfSort);
+		renderShelf();
+	});
+	document.getElementById("box-pin").addEventListener("click", async () => {
+		const box = findBox(openBoxId());
+		if (!box) return;
+		const pinned = await togglePinBox(box);
+		markDirty({ now: true });
+		refreshShelf();
+		toast(pinned ? "Pinned to the front of the shelf" : "Unpinned");
+	});
 
 	document.getElementById("box-rename").addEventListener("click", () => {
 		const box = findBox(openBoxId());

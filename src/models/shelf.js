@@ -4,6 +4,7 @@
 // merge the same way: the most recent change to a box wins, and a deleted
 // box leaves a tombstone in state.deleted so an older copy can't bring it back.
 import { db, uid } from "./db.js";
+import { parseQuery, matches } from "./search.js";
 import { state } from "./state.js";
 
 export const MAX_BOX_NAME = 40;
@@ -21,7 +22,15 @@ export function normalizeBoxes(list) {
 		const name = cleanBoxName(b.name);
 		if (!name) continue;
 		const cards = Array.isArray(b.cards) ? [...new Set(b.cards.filter((id) => typeof id === "string"))] : [];
-		out.push({ id: b.id, name, cards, createdAt: b.createdAt, updatedAt: typeof b.updatedAt === "string" ? b.updatedAt : b.createdAt });
+		out.push({
+			id: b.id,
+			name,
+			cards,
+			createdAt: b.createdAt,
+			updatedAt: typeof b.updatedAt === "string" ? b.updatedAt : b.createdAt,
+			// Pinned to the front of the shelf, and when.
+			...(typeof b.pinnedAt === "string" && b.pinnedAt ? { pinnedAt: b.pinnedAt } : {}),
+		});
 	}
 	return out;
 }
@@ -41,10 +50,50 @@ export function boxNameTaken(name, exceptId = "") {
 	return state.boxes.some((b) => b.id !== exceptId && b.name.toLowerCase() === key);
 }
 
-/** The boxes whose name has the search in it. */
+// How the shelf is sorted (state.shelfSort): pinned boxes always come first.
+export const SHELF_SORTS = { newest: "Newest", name: "Name", recent: "Last changed" };
+
+/** The boxes in the shelf's order: pinned first (newest pin first), then by `sort`. */
+export function orderBoxes(list, sort = state.shelfSort) {
+	const by =
+		sort === "name"
+			? (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })
+			: sort === "recent"
+				? (a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)
+				: (a, b) => (a.createdAt < b.createdAt ? 1 : -1);
+	return [...list].sort((a, b) => {
+		if (!!a.pinnedAt !== !!b.pinnedAt) return a.pinnedAt ? -1 : 1;
+		if (a.pinnedAt && b.pinnedAt && a.pinnedAt !== b.pinnedAt) return a.pinnedAt < b.pinnedAt ? 1 : -1;
+		return by(a, b);
+	});
+}
+
+/**
+ * The boxes the search finds, in the shelf's order: by name, or by the cards
+ * inside them. Each as { box, found } — found: how many of its cards match,
+ * when it's found by its cards rather than its name (0 otherwise).
+ */
 export function boxesMatching(query) {
 	const q = query.trim().toLowerCase();
-	return q ? state.boxes.filter((b) => b.name.toLowerCase().includes(q)) : state.boxes;
+	const boxes = orderBoxes(state.boxes);
+	if (!q) return boxes.map((box) => ({ box, found: 0 }));
+	const out = [];
+	for (const box of boxes) {
+		if (box.name.toLowerCase().includes(q)) out.push({ box, found: 0 });
+		else {
+			const found = boxNotes(box).filter((n) => matches(n, parseQuery(q))).length;
+			if (found) out.push({ box, found });
+		}
+	}
+	return out;
+}
+
+/** Pins the box to the front of the shelf, or takes it off. Returns whether it's pinned now. */
+export async function togglePinBox(box) {
+	const now = new Date().toISOString();
+	const { pinnedAt, ...rest } = box;
+	await putBox(pinnedAt ? { ...rest, updatedAt: now } : { ...rest, pinnedAt: now, updatedAt: now });
+	return !pinnedAt;
 }
 
 /** The notes in a box that still exist, in the box's order. */
@@ -82,6 +131,14 @@ export async function deleteBox(box) {
 	state.deleted = { ...state.deleted, [box.id]: new Date().toISOString() };
 	await saveBoxes();
 	await db.setSetting("deleted", state.deleted);
+}
+
+/** Puts every card of `noteIds` in the box (those already there stay); returns how many went in. */
+export async function addCards(box, noteIds) {
+	const fresh = noteIds.filter((id) => !box.cards.includes(id));
+	if (!fresh.length) return 0;
+	await putBox({ ...box, cards: [...fresh, ...box.cards], updatedAt: new Date().toISOString() });
+	return fresh.length;
 }
 
 /** Puts the card in the box, or takes it out; returns whether it's in now. */

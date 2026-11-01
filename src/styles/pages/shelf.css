@@ -153,12 +153,13 @@
 	border: 2px dashed var(--line);
 	box-shadow: none;
 }
-/* Drawn at twice the size and zoomed down, so the stack measures its real height. */
+/* Drawn a bit larger and zoomed down (views/shelf.js CARD_ZOOM = 1.4), so
+   the text on the top card is big enough to read. */
 .box__card > .card {
 	width: var(--card-zoom-w);
 	border: 0;
 	border-radius: 0;
-	zoom: 0.5;
+	zoom: 0.7143;
 }
 .box:hover .box__art,
 .box:focus-visible .box__art {
@@ -240,4 +241,32 @@
 }
 .box-name__input--danger::placeholder {
 	color: rgba(255, 255, 255, 0.4);
+}
+
+/* A pinned box: a small pin before its name. */
+.box__pin {
+	display: inline-block;
+	margin-right: 6px;
+	vertical-align: -1px;
+	color: var(--orange);
+}
+/* The shelf's sort: Newest, Name, Last changed. */
+.shelf__head-tools {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-xs);
+}
+.shelf__sort {
+	height: 36px;
+	padding: 0 28px 0 12px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--sand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23697a78' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+	appearance: none;
+	-webkit-appearance: none;
+}
+#box-pin[aria-pressed="true"] {
+	color: var(--orange);
 }
