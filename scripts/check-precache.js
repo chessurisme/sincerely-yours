@@ -18,4 +18,11 @@ if (missing.length) {
 	missing.forEach((u) => console.error(`  ${u}`));
 	process.exit(1);
 }
+// Same Space's AI must never be precached: every update would download it again.
+const ai = urls.filter((u) => /^space\/|ai-worker-|\.onnx$|\.wasm$/.test(u));
+if (ai.length) {
+	console.error("check-precache: Same Space's AI is in the precache, every user would download it on every update:");
+	ai.forEach((u) => console.error(`  ${u}`));
+	process.exit(1);
+}
 console.log(`check-precache: all ${urls.length} entries are in ${dist}/`);

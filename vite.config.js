@@ -1,3 +1,5 @@
+import { createReadStream, existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -49,6 +51,37 @@ function vercelDevApi() {
 	};
 }
 
+// Same Space's AI engine (ONNX Runtime): served from the app's own site at
+// /space/ort/, since the app's security rules only run scripts from here.
+// In dev straight from node_modules; in a build copied into dist/. Never in
+// the service worker's precache (globIgnores below): it's 14 MB, and only
+// people who turn Same Space on download it (services/space/ai-worker.js).
+const ORT_DIR = "node_modules/onnxruntime-web/dist";
+const ORT_FILES = ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"];
+function spaceEngine() {
+	return {
+		name: "space-engine",
+		configureServer(server) {
+			server.middlewares.use("/space/ort/", (req, res, next) => {
+				const name = (req.url || "").split("?")[0].replace(/^\//, "");
+				if (!ORT_FILES.includes(name)) return next();
+				res.setHeader("Content-Type", name.endsWith(".wasm") ? "application/wasm" : "text/javascript");
+				createReadStream(join(ORT_DIR, name)).pipe(res);
+			});
+		},
+		generateBundle() {
+			for (const name of ORT_FILES) this.emitFile({ type: "asset", fileName: `space/ort/${name}`, source: readFileSync(join(ORT_DIR, name)) });
+		},
+		// The engine's library also brings its 27 MB WebGPU build along, which
+		// the app never asks for (the worker hands it the one above): left out.
+		closeBundle() {
+			const dir = "dist/build";
+			if (!existsSync(dir)) return;
+			for (const f of readdirSync(dir)) if (/^ort-wasm-.*\.wasm$/.test(f)) unlinkSync(join(dir, f));
+		},
+	};
+}
+
 export default defineConfig({
 	// Port 8080 matches the "Authorized JavaScript origin" on the Google OAuth client.
 	server: { port: 8080, strictPort: true },
@@ -60,8 +93,11 @@ export default defineConfig({
 		assetsDir: "build",
 		rollupOptions: { input: { main: "index.html", privacy: "privacy.html" } },
 	},
+	// Same Space's workers are modules (the AI engine loads more of itself as it runs).
+	worker: { format: "es" },
 	plugins: [
 		vercelDevApi(),
+		spaceEngine(),
 		VitePWA({
 			strategies: "injectManifest", // we keep our own service worker (src/sw.js)
 			srcDir: "src",
@@ -96,6 +132,10 @@ export default defineConfig({
 				// mjs: the PDF worker. Every entry must exist in dist/: one 404 fails the
 				// whole install (scripts/check-precache.js stops the build if one doesn't).
 				globPatterns: ["**/*.{js,mjs,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
+				// Same Space's AI (its worker and engine) comes down only for people who turn it on.
+				globIgnores: ["space/**", "build/ai-worker-*.js"],
+				// The AI worker is over the default 2 MB limit; it isn't precached anyway.
+				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},
 		}),
 	],
