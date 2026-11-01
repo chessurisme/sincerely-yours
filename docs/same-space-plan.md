@@ -109,40 +109,97 @@ Numbers are squeezed to 1 byte each, so 5,000 cards take about 5 MB.
 
 ## The screen
 
-**Entry points**
+Same Space has no screen of its own. It is a **search**: the home thread
+shows the card's neighbors, and a rainbow chip in the search bar says so.
 
-- Reader: a galaxy button in the actions row (next to Copy / Download /
-  Share), and a "Same Space" line at the end of the metadata.
-- Long-press menu: **Same Space**.
-- Search: `space:3f2a9c1d` (a card's short ID) shows its neighbors as the
-  thread does.
+### Where the button is
 
-**What you see**
+1. **Reader, under the CTA.** A full-width **rainbow button** with the galaxy
+   icon and the words "Same Space", right below `#reader-cta` (Buy on …,
+   Listen on …, Already read). It gets its own spot,
+   `<div class="reader__space" id="reader-space">`, so **every** card has it,
+   even cards with no CTA buttons (then `#reader-cta` stays hidden and the
+   rainbow button sits there alone). It's drawn in
+   `views/reader/extras.js` next to `fillExtras`, with
+   `data-cta="space"`, so the reader's controller already hears the tap.
+2. **More options (long-press on phones, right-click on computers).** A new
+   **Same Space** item in the lift menu in `index.html`, with
+   `data-action="space"` and the galaxy icon, placed after **Add to Box**.
+   It's handled in `controllers/lift-menu.js` like the other items.
 
-The card in the middle on a soft, dark star field. Its neighbors fill a
-masonry around it, closest first, each with its "why" chips. Tap a neighbor to
-open it; tap its galaxy to **hop** there.
+While the card isn't placed yet (the AI is still working through old cards),
+the button still works: that one card is placed first, right away, then the
+search runs.
+
+### What a tap does
+
+1. The reader (or menu) closes, and the search opens on home.
+2. A **rainbow chip** appears in the search bar, first in line before any
+   type or tag chips: galaxy icon + **"Same Space"** + the ×. Its label for
+   screen readers: "Cards like *(card name)*. Remove".
+3. The thread shows the card's neighbors as **one masonry, closest first**
+   (no day labels, like **Show dates** off). The card itself comes first with
+   a soft rainbow glow, so you know where you started.
+4. Each neighbor shows its small "why" chips at the foot ("Same colors",
+   "#rainy-days").
+
+Under the hood the query is `space:3f2a9c1d` (the card's short ID from
+`shortId`). It works just like `type:` and `#tag` do today
+(`controllers/search.js`, `views/thread/search.js`):
+
+- `SPACE_RE` is pulled out of the box into the chip, like `TYPE_RE`.
+- `fullQuery()` puts `space:…` first, then the type, then the tags.
+- `parseQuery()` in `models/search.js` returns `space: "3f2a9c1d"`; the
+  thread then keeps only the card and its pool, in pool order.
+- Only one Same Space chip at a time. A new one takes the old one's place.
+- **It mixes with the other chips.** Same Space + `type:image` = the closest
+  pictures. Same Space + typed words = neighbors that also have those words.
+  Same Space + `#travel` = neighbors with that tag.
+- Tap the chip (or Backspace at the start of the box) to take it off, and
+  the thread goes back to normal. The phone's Back button does the same,
+  since the search is already in the history (`controllers/router.js`).
+- **Hop:** open a neighbor, tap its rainbow button, and the chip now points
+  to that card. Back goes to the card before.
+
+### The rainbow
+
+One rainbow, used by both the button and the chip, kept in
+`styles/same-space.css`:
+
+```css
+--space-rainbow: linear-gradient(90deg,
+  #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5);
+```
+
+- **Button:** the rainbow as a soft fill with dark text in light mode, and a
+  rainbow edge on a dark fill in dark mode, so the words always read clearly.
+- **Chip:** a thin rainbow edge (a 1.5px gradient border) and the galaxy icon
+  in rainbow, so it stands out from the plain type and tag chips.
+- A slow shimmer moves the colors across once when the chip shows up, and
+  none at all with `prefers-reduced-motion`.
 
 The icon: Lucide's `galaxy`, added as `<symbol id="i-galaxy">` in the sprite in
 `index.html`. Motion uses the app's panel curve
-(`cubic-bezier(0.16, 1, 0.3, 1)`, 0.7s): cards drift in from the edges,
-closer cards first.
+(`cubic-bezier(0.16, 1, 0.3, 1)`, 0.7s): the neighbors drift into the
+masonry closest first.
 
 ## The surprises
 
-1. **Constellation view.** A toggle swaps the masonry for a map: the card is
+1. **Constellation view.** While the Same Space chip is on, a small toggle by
+   the search bar swaps the masonry for a map: the card is
    a bright star, its neighbors are smaller stars at their real distance, and
    thin lines show the threads between them (also neighbor-to-neighbor). Pinch
    to zoom, drag to travel.
-2. **Hop trail.** Every hop leaves a breadcrumb of tiny stars along the top.
+2. **Hop trail.** Every hop leaves a tiny star inside the rainbow chip (up to five).
    Tap one to go back. **"Keep this trail"** saves the cards you visited as a
    new Box, named after the first card.
 3. **Pull of the stars (vibe dial).** One small dial leans the mix toward
    *Meaning*, *Look* or *Color*. Same card, a totally different set of
    neighbors.
-4. **Describe a vibe.** In Same Space, type words ("rainy window, warm
-   light") and the CLIP text side finds pictures that match, even pictures
-   with no words at all. All on device.
+4. **Describe a vibe.** Type `space:` and then words ("space: rainy window,
+   warm light"). The rainbow chip then reads **Same Space · rainy window…**,
+   and the CLIP text side finds pictures that match, even pictures with no
+   words at all. All on device.
 5. **Lost star.** Once a day, the home board can show one *old* card that
    sits close to what you saved today: "From your space, 2 years ago".
 6. **Nebulas.** Settings can show tight groups of cards that aren't in a box
@@ -168,9 +225,14 @@ models/space.js                scoring, pool insert/remove, "why" chips (pure, t
 models/db.js                   new `space` store
 services/space/worker.js       Transformers.js: text and picture embeddings
 services/space/index.js        queue, hashing, batches, talks to the worker
-controllers/same-space.js      initSameSpace(): open, hop, trail, dial
+controllers/same-space.js      initSameSpace(): rainbow button + menu item -> search, hop, trail, dial
 controllers/space-indexer.js   initSpaceIndexer(): listens for save, edit, delete, sync
-views/same-space/sheet.js      masonry view and chips
+controllers/search.js          + SPACE_RE, the space: part of fullQuery() / showSearch()
+controllers/lift-menu.js       + data-action="space"
+models/search.js               + parseQuery() reads space:, thread keeps the pool in order
+views/thread/search.js         + the rainbow "Same Space" chip, first in line
+views/reader/extras.js         + the rainbow button under the CTA (#reader-space)
+views/same-space/why.js        the small "why" chips on each neighbor
 views/same-space/constellation.js  the star map (canvas)
 styles/same-space.css          imported from styles/index.css
 api/summarize.js               + `vibe` field (link cards only)
@@ -185,8 +247,9 @@ tests/space.test.js            scoring and pools
    progress in Settings.
 2. **Scoring + pools.** `models/space.js` with tests: blend, top 24,
    incremental updates, deletes.
-3. **Same Space sheet.** Galaxy button, long-press item, masonry with chips,
-   hop.
+3. **Button, menu and chip.** Rainbow button under the CTA, **Same Space**
+   in more options, the `space:` search with its rainbow chip, closest-first
+   masonry, "why" chips, hop.
 4. **Vibe words** in `/api/summarize`.
 5. **Pictures (phase 2).** CLIP image side; "Looks alike" thread.
 6. **Surprises,** in this order: hop trail → vibe dial → constellation →
@@ -196,6 +259,8 @@ tests/space.test.js            scoring and pools
 
 - Opening Same Space feels instant (under 100 ms; it only reads the pool).
 - Saving a card never feels slower (indexing waits for idle time).
+- The rainbow button is on every kind of card, and the menu item is there on
+  long-press and right-click.
 - Hand check on a real library: of the top 6 neighbors, most should feel
   "yes, that fits". Tune the weights until they do.
 - Turning it off frees all the space it used.
