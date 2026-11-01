@@ -16,6 +16,8 @@ let importCancelled = false;
 // ---- Export -------------------------------------------------------------------
 
 export function exportData() {
+	// The weekly offer to keep a copy (controllers/export-nudge.js) waits a week from now.
+	db.setSetting("lastExportAt", new Date().toISOString());
 	const blob = new Blob([JSON.stringify(payload(), null, 2)], { type: "application/json" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");

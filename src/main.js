@@ -10,6 +10,9 @@
 //   config/       fixed values
 // Each controller (and a few views) wires its events in an init function;
 // they run here in a fixed order, then the app boots.
+import { initErrorLog } from "./controllers/error-log.js";
+import { maybeNudgeExport } from "./controllers/export-nudge.js";
+import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
 import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
@@ -68,6 +71,7 @@ import { initReaderPins } from "./controllers/reader/pins.js";
 // The styles are in (imported above): the page can show (index.html hides it until now).
 document.documentElement.classList.add("styled");
 
+initErrorLog(); // first, so it hears about anything that goes wrong after
 initApp();
 // First: its "online" listener runs before anyone else's asks whether we're online.
 initNetwork();
@@ -114,6 +118,7 @@ initSettingsUsage();
 initSettingsData();
 initSettingsImportExport();
 initSettingsDisplay();
+initSettingsSearch();
 initFileRestore();
 initSync();
 initPullToSync();
@@ -123,7 +128,7 @@ initLock();
 initKept();
 initDropUpload();
 
-boot();
+boot().then(() => setTimeout(maybeNudgeExport, 4000));
 // A page restored from the back/forward cache skips boot; pick up a share there too.
 window.addEventListener("pageshow", (e) => {
 	if (e.persisted) saveSharedNote();

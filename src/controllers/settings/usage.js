@@ -9,8 +9,9 @@ import { accountUsage, deviceUsage } from "../../services/link-cards/firecrawl.j
 import { summaryUsage } from "../../services/link-cards/summarize.js";
 import { markerUsage } from "../../services/marker-usage.js";
 import { $ } from "../../views/dom.js";
-import { driveUsage, paintDriveUsage, paintFirecrawlUsage, paintMarkerUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
+import { driveUsage, paintAllDevices, paintDriveUsage, paintFirecrawlUsage, paintMarkerUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
 import { parseHash } from "../router.js";
+import { recordOwnUsage, usageAcrossDevices } from "../../models/usage-share.js";
 import { showSignInNeeded } from "../sync.js";
 
 let usageAt = 0;
@@ -63,11 +64,15 @@ let fcAccount = null;
 let fcAt = 0;
 let fcFailed = false; // the last ask for credits got no answer
 
-export function renderUsage() {
+export async function renderUsage() {
 	renderDriveUsage();
 	renderFirecrawlUsage();
 	renderSummaryUsage();
 	renderMarkerUsage();
+	// This device's figures go into the backup; the page adds up every device's.
+	const [s, m, f] = await Promise.all([summaryUsage(), markerUsage(), deviceUsage()]);
+	await recordOwnUsage({ summaries: s.cards, markerPages: m.pages, firecrawlCredits: f.credits });
+	paintAllDevices(usageAcrossDevices());
 }
 
 async function renderMarkerUsage() {

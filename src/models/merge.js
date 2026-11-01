@@ -5,6 +5,7 @@ import { combineNotes } from "./note-combine.js";
 import { wins } from "./note-schema.js";
 import { mergeBoxes } from "./shelf.js";
 import { state } from "./state.js";
+import { mergeUsage } from "./usage-share.js";
 import { changedOnBoth } from "./sync-status.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
@@ -44,6 +45,7 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 // Returns how many notes changed here and whether Drive is missing anything
 // this device has (so the caller knows to upload).
 export async function mergeRemote(remote) {
+	if (remote.usage) await mergeUsage(remote.usage);
 	const deleted = { ...state.deleted };
 	for (const [id, at] of Object.entries(remote.deleted)) {
 		if (at > (deleted[id] || "")) deleted[id] = at;

@@ -57,6 +57,7 @@ async function loadState() {
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
 	state.draft.files = att.normalizeAttachments(setting("draftFiles", []));
 	loadDrafts(setting);
+	state.usageByDevice = setting("usageByDevice", {}) || {};
 	state.shelfSort = ["newest", "name", "recent"].includes(setting("shelfSort", "newest")) ? setting("shelfSort", "newest") : "newest";
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();

@@ -3,6 +3,7 @@ import { EXPORT_SIGNATURE, EXPORT_VERSION } from "../config/constants.js";
 import { normalizeNotes } from "./note-schema.js";
 import { normalizeBoxes } from "./shelf.js";
 import { state } from "./state.js";
+import { normalizeUsage } from "./usage-share.js";
 
 export function payload() {
 	return {
@@ -13,6 +14,8 @@ export function payload() {
 		notes: state.notes,
 		boxes: state.boxes,
 		deleted: state.deleted,
+		// Each device's use of the shared services this month (models/usage-share.js).
+		usage: state.usageByDevice,
 	};
 }
 
@@ -28,5 +31,5 @@ export function parseBackup(text) {
 	if (data.deleted && typeof data.deleted === "object") {
 		for (const [id, at] of Object.entries(data.deleted)) if (typeof at === "string") deleted[id] = at;
 	}
-	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted };
+	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted, usage: normalizeUsage(data.usage) };
 }

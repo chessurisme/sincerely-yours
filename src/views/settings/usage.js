@@ -82,6 +82,7 @@ export function paintFirecrawlUsage(device, account, failed) {
 	else if (device.pausedUntil > Date.now()) lines.push(`Many cards were read just now, so Firecrawl is resting until ${clockTime(new Date(device.pausedUntil).toISOString())}. New cards use free sources meanwhile.`);
 	else lines.push(`Firecrawl reads pages for new link cards and writes their summaries. Each card uses about 5 credits${renews ? `; credits renew on ${renews}` : ""}.`);
 	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
+	lines.push("Your fair share: up to 25 Firecrawl cards and 150 summaries a day, counted on the server for everyone who uses the app.");
 	if (state.offline && a.at) lines.push(`Credits as of ${shortDate(a.at)}.`);
 	note.textContent = lines.join(" ");
 }
@@ -161,4 +162,16 @@ export function paintMarkerUsage(u) {
 	$("#marker-usage-note").textContent = over
 		? `This device has used this month's free $${FREE_DOLLARS} of Marker reading. More pages are charged at $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 until the month turns.`
 		: `Read as text on a PDF has Marker turn it into Markdown, scanned pages too. Datalab charges $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 pages, with $${FREE_DOLLARS} free each month. A PDF read before opens from this device for free.`;
+}
+
+// ---- All your devices -------------------------------------------------------------
+//
+// The figures above are this device's; with backup on, every device puts its
+// own in the backup (models/usage-share.js), and this line adds them up.
+
+export function paintAllDevices(all) {
+	const el = $("#usage-all-devices");
+	el.hidden = all.devices < 2;
+	if (all.devices < 2) return;
+	el.textContent = `On all your ${all.devices} devices this month: ${all.summaries.toLocaleString()} summaries, ${all.markerPages.toLocaleString()} PDF pages read, ${credits(all.firecrawlCredits)} of Firecrawl.`;
 }

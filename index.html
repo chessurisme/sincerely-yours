@@ -360,6 +360,10 @@
 				<path d="M5 12h14" />
 				<path d="M12 5v14" />
 			</symbol>
+			<symbol id="i-lock" viewBox="0 0 24 24">
+				<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+				<path d="M7 11V7a5 5 0 0 1 10 0v4" />
+			</symbol>
 			<symbol id="i-refresh" viewBox="0 0 24 24">
 				<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
 				<path d="M21 3v5h-5" />
@@ -506,7 +510,13 @@
 					</button>
 				</header>
 				<h1 class="page__title">Settings</h1>
-				<ul class="rows rows--top-line">
+				<!-- Find a setting by name (controllers/settings/search.js). -->
+				<div class="search settings-search" id="settings-search-wrap">
+					<label class="sr-only" for="settings-search">Search settings</label>
+					<input class="search__input" id="settings-search" type="search" placeholder="Search settings" autocomplete="off" enterkeyhint="search" />
+				</div>
+				<ul class="rows rows--top-line settings-results" id="settings-results" hidden></ul>
+				<ul class="rows rows--top-line" id="settings-rows">
 					<li>
 						<button class="row" type="button" data-nav="profile">
 							<svg class="icon icon--16"><use href="#i-user-round" /></svg><span class="row__label">Profile</span
@@ -759,6 +769,10 @@
 					Reminders only work once the app is on your home screen. Open your browser menu and choose “Add to Home
 					Screen” (iPhone) or “Install app” (Android).
 				</p>
+				<p class="page__note" id="ios-reminder-note" hidden>
+					On iPhone and iPad, a reminder only comes while the app is open or was used a moment ago. When the app is fully
+					closed, iOS doesn't let it wake up to remind you.
+				</p>
 				<div class="row row--static">
 					<svg class="icon icon--16"><use href="#i-bell" /></svg>
 					<span class="row__label">Daily Reminder</span>
@@ -947,6 +961,10 @@
 				<p class="page__note" id="biometric-note" hidden>
 					Biometric authentication isn't available on this device or browser.
 				</p>
+				<p class="page__note">
+					This lock asks for your face or fingerprint before the app opens. It covers the screen only: the notes kept in this browser
+					aren't scrambled. To keep your backup private on Google Drive, use Lock backup with a password below.
+				</p>
 
 				<h2 class="rows-group__title">Data</h2>
 				<ul class="rows rows--top-line">
@@ -961,6 +979,22 @@
 								role="switch"
 								aria-checked="false"
 								aria-label="Google Drive backup"
+							>
+								<span class="toggle__knob"></span>
+							</button>
+						</div>
+					</li>
+					<li>
+						<div class="row row--static">
+							<svg class="icon icon--16"><use href="#i-lock" /></svg
+							><span class="row__label">Lock backup with a password</span
+							><button
+								class="toggle"
+								id="toggle-backup-lock"
+								type="button"
+								role="switch"
+								aria-checked="false"
+								aria-label="Lock backup with a password"
 							>
 								<span class="toggle__knob"></span>
 							</button>
@@ -989,6 +1023,12 @@
 					</li>
 				</ul>
 				<p class="page__note" id="drive-status" hidden></p>
+				<p class="page__note" id="backup-health" hidden></p>
+				<p class="page__note" id="backup-lock-note">
+					With the lock on, your notes are scrambled with your password before they go to Google Drive, so only someone with the password
+					can read the backup. Your other devices ask for it once. If you forget it, the backup can't be opened, so keep it somewhere safe.
+					Files added before the lock stay as they were.
+				</p>
 				<input type="file" id="import-file" accept="application/json,.json" hidden />
 			</section>
 
@@ -999,6 +1039,7 @@
 					</button>
 				</header>
 				<h1 class="page__title">Usage</h1>
+				<p class="page__note" id="usage-all-devices" hidden></p>
 				<h2 class="rows-group__title">Link cards</h2>
 				<div class="usage usage--first" id="firecrawl-usage">
 					<div class="usage__head">
@@ -1213,6 +1254,8 @@
 				</div>
 				<div class="page__foot">
 					<a class="btn btn--dark" href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours">Contact Developer</a>
+					<!-- Shown once something went wrong on this device (controllers/error-log.js). -->
+					<button class="btn btn--outline" id="copy-error-log" type="button" hidden>Copy error log</button>
 				</div>
 			</section>
 		</div>
