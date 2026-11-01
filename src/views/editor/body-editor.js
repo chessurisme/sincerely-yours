@@ -98,6 +98,29 @@ export function indentEmptyItem(state, dispatch) {
 	return sinkListItem(nodes.list_item)(state, dispatch);
 }
 
+// Enter on an Android phone keyboard isn't a key press: the browser makes the
+// new line itself and the editor reads it back after. On an empty list item
+// Chrome moves the item out of its list in its own way (a list straight
+// inside a list), which reads back as the sub-list becoming an item of its
+// own: "1. … 2. [a. b.] 3." instead of "1. [a. b.] 2.". So the editor's own
+// Enter runs first, and the browser's is stopped.
+const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+const androidEnterPlugin = new Plugin({
+	props: {
+		handleDOMEvents: {
+			beforeinput(view, e) {
+				if (!isAndroid || e.inputType !== "insertParagraph" || view.composing) return false;
+				// Anything typed just before has to be in the editor first.
+				view.domObserver?.flush?.();
+				const enter = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true });
+				if (!view.someProp("handleKeyDown", (f) => f(view, enter))) return false;
+				e.preventDefault();
+				return true;
+			},
+		},
+	},
+});
+
 // Through typed text, so it works with phone keyboards too, which don't send key presses.
 const spaceIndentPlugin = new Plugin({
 	props: {
@@ -631,6 +654,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				imageDropPlugin,
 				taskPastePlugin,
 				spaceIndentPlugin,
+				androidEnterPlugin,
 				footnotePlugin(),
 				findPlugin(),
 				colorSwatchPlugin(),
