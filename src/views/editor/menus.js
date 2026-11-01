@@ -17,7 +17,8 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { footnoteIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
+import { footnoteIcon, searchIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
+import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
 
@@ -330,7 +331,8 @@ class Menus {
 				clearFormatting(this.view.state, this.view.dispatch);
 				this.view.focus();
 			});
-			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockFootnote, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
+			this.dockFind = dockButton(searchIcon, "Find and replace", () => openFind(this.view));
+			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
 		}
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];

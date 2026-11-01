@@ -31,7 +31,8 @@ import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
-import { insertFootnote } from "./footnote.js";
+import { findPlugin } from "./find.js";
+import { footnotePlugin, insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
@@ -630,6 +631,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				imageDropPlugin,
 				taskPastePlugin,
 				spaceIndentPlugin,
+				footnotePlugin(),
+				findPlugin(),
 				colorSwatchPlugin(),
 			],
 		});

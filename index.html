@@ -439,6 +439,10 @@
 						aria-label="Title"
 						autocomplete="off"
 					></textarea>
+					<!-- Drafts put aside, and starting a new one (controllers/composer/drafts.js). -->
+					<button class="iconbtn editor__drafts" id="editor-drafts" type="button" aria-label="Drafts" title="Drafts">
+						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span class="editor__drafts-count" id="editor-drafts-count"></span>
+					</button>
 					<button class="editor__date" id="editor-date" type="button" aria-label="Change date"></button>
 					<button class="editor__save" id="editor-save" type="button" disabled>Save</button>
 				</header>
@@ -446,6 +450,8 @@
 					<div class="editor__body" id="editor-body"></div>
 					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>
 					<input class="sr-only" id="editor-file" type="file" multiple tabindex="-1" aria-hidden="true" />
+					<!-- How many words so far (views/composer/composer.js). -->
+					<span class="editor__words" id="editor-words" aria-live="off"></span>
 					<div class="editor__actions">
 						<button class="editor__action" id="editor-checkbox" type="button" aria-label="Insert checklist item">
 							<svg class="icon icon--16"><use href="#i-square-check" /></svg>

@@ -4,8 +4,14 @@ import { state } from "../../models/state.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
 import { editorBody, editorHint, editorSave, editorShuffle, editorTitle } from "./elements.js";
 
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+
 export function refreshSave() {
 	const bodyText = trimMarkdown(editorBody.getMarkdown());
+	// The word count in the corner, like the reader's; nothing while it's empty.
+	const words = (editorBody.getText().match(WORD_RE) || []).length;
+	const count = document.getElementById("editor-words");
+	if (count) count.textContent = words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"}` : "";
 	editorSave.disabled = isEmptyMarkdown(bodyText) && !composer.files.length;
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }

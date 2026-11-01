@@ -95,3 +95,6 @@ export const subscriptIcon = svg(
 );
 // A footnote: a small asterisk.
 export const footnoteIcon = svg('<path d="M12 5v14" /><path d="m18.065 8.496-12.125 7" /><path d="m5.94 8.504 12.125 7" />');
+export const searchIcon = svg('<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />');
+export const chevronUpIcon = svg('<path d="m18 15-6-6-6 6" />');
+export const chevronDownIcon = svg('<path d="m6 9 6 6 6-6" />');

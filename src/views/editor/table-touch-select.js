@@ -1,7 +1,8 @@
 // Picking several table cells on a phone, the way a mouse drag does on a
 // computer: press and hold on a cell until it's picked, then slide the finger
 // over the others. Letting go keeps them picked, ready for the table menu
-// (table-controls.js): color, merge, clear, delete.
+// (table-controls.js), which opens on its own when the finger lifts: color,
+// merge, clear, delete.
 //
 // A short press still places the cursor, and a quick swipe still scrolls.
 import { Plugin } from "prosemirror-state";
@@ -102,6 +103,8 @@ class TouchCellSelect {
 		this.reset();
 		// The lift that ends a pick isn't a tap that moves the cursor.
 		if (was && e.cancelable) e.preventDefault();
+		// What can be done with them, right away: merge, color, clear, delete.
+		if (was) setTimeout(() => !this.view.isDestroyed && this.view.dom.tableControls?.openCellMenu(), 0);
 	}
 
 	onMenu(e) {

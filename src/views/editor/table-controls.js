@@ -260,6 +260,8 @@ const canHover = () => window.matchMedia("(hover: hover)").matches;
 
 class TableControls {
 	constructor(view) {
+		// So a finger's pick of cells (table-touch-select.js) can open the cells' menu.
+		view.dom.tableControls = this;
 		this.view = view;
 		this.hover = null; // { tableEl, x, y } while the pointer is over a table
 		this.overControls = false;
@@ -627,6 +629,19 @@ class TableControls {
 			{ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable, divided: true },
 		);
 		return items;
+	}
+
+	/** Opens the menu for the selected cells (after picking them with a finger). */
+	openCellMenu() {
+		const { state } = this.view;
+		if (!isInTable(state)) return;
+		// From the picked cells themselves: the editor may not have focus after a touch.
+		const rect = selectedRect(state);
+		const sel = { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right };
+		const target = { tablePos: rect.tableStart - 1, row: rect.top, col: rect.left, sel };
+		this.hover = null;
+		this.target = target;
+		this.openMenu("cell", target);
 	}
 
 	openMenu(kind, target) {

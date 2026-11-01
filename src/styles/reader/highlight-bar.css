@@ -94,6 +94,20 @@
 	}
 }
 
+/* The word count, quiet in the corner beside the buttons; only while writing. */
+.editor__words {
+	position: absolute;
+	right: var(--gutter);
+	bottom: calc(18px + var(--safe-b));
+	z-index: 1;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+#editor:not(.editor--open) .editor__words {
+	display: none;
+}
 .editor__actions {
 	position: absolute;
 	left: 50%;

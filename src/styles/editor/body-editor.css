@@ -83,7 +83,14 @@
 .pm-editor .ProseMirror ol {
 	list-style-type: decimal;
 }
-/* Lettered and Roman lists (`a.`, `A.`, `i.`, `I.`). */
+/* Lists inside numbered lists count as on cards (content/blocks.css): 1. → a. → i. */
+.pm-editor .ProseMirror ol ol {
+	list-style-type: lower-alpha;
+}
+.pm-editor .ProseMirror ol ol ol {
+	list-style-type: lower-roman;
+}
+/* Lettered and Roman lists (`a.`, `A.`, `i.`, `I.`), at any depth. */
 .pm-editor .ProseMirror ol[data-kind="lower-alpha"] {
 	list-style-type: lower-alpha;
 }
@@ -258,4 +265,61 @@
 	-webkit-user-select: none;
 	user-select: none;
 	white-space: pre;
+}
+
+/* Find and replace (views/editor/find.js): the matches marked, the current one stronger. */
+.pm-editor .ProseMirror .pm-find-match {
+	background: color-mix(in srgb, var(--orange) 22%, transparent);
+	border-radius: 2px;
+}
+.pm-editor .ProseMirror .pm-find-match--current {
+	background: color-mix(in srgb, var(--orange) 55%, transparent);
+}
+.pm-find {
+	position: fixed;
+	z-index: 40;
+	display: grid;
+	grid-template-columns: 1fr auto auto auto auto;
+	align-items: center;
+	gap: 4px;
+	width: min(340px, calc(100vw - 16px));
+	padding: 6px;
+}
+.pm-find[hidden] {
+	display: none;
+}
+.pm-find__input {
+	min-width: 0;
+	height: 32px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--cream-light);
+	color: var(--ink);
+	font-size: 16px; /* no iOS zoom on focus */
+}
+.pm-find__input:focus {
+	outline: none;
+	border-color: var(--teal);
+}
+.pm-find__replace {
+	grid-column: 1 / 4;
+}
+.pm-find__count {
+	min-width: 44px;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+.pm-find__text-btn {
+	height: 32px;
+	padding: 0 10px;
+	border-radius: 8px;
+	color: var(--teal);
+	font-size: var(--fs-callout);
+	font-weight: 600;
+}
+.pm-find__text-btn:hover {
+	background: var(--menu-active);
 }

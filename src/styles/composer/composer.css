@@ -256,3 +256,56 @@
 		animation: none;
 	}
 }
+
+/* The Drafts button in the editor's bar, with how many are put aside. */
+.editor__drafts {
+	position: relative;
+	flex: none;
+	color: var(--teal);
+}
+.editor__drafts[hidden] {
+	display: none;
+}
+.editor__drafts-count {
+	position: absolute;
+	top: 2px;
+	right: 0;
+	min-width: 15px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--orange);
+	color: #fff;
+	font-size: 9px;
+	font-weight: 700;
+	line-height: 15px;
+	text-align: center;
+}
+.editor__drafts-count:empty {
+	display: none;
+}
+/* The Drafts sheet: a row per draft, a bin beside it. */
+.draft-pick {
+	max-height: 50vh;
+	margin-bottom: var(--sp-md);
+	overflow-y: auto;
+}
+.draft-pick__item {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.draft-pick__row {
+	flex: 1;
+	min-width: 0;
+}
+.draft-pick__row .row__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.draft-pick__delete {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	color: var(--gray);
+}

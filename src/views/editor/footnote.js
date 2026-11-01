@@ -1,5 +1,5 @@
 // A footnote in the body editor (body-editor.js, and its toolbar in menus.js).
-import { TextSelection } from "prosemirror-state";
+import { Plugin, TextSelection } from "prosemirror-state";
 import { schema } from "../../models/markdown-schema.js";
 
 const { nodes, marks } = schema;
@@ -28,12 +28,8 @@ export function insertFootnote(state, dispatch) {
 	let tr = state.tr.insert(selection.to, schema.text(String(n), [mark])).removeStoredMark(marks.link);
 	const { doc } = tr;
 	// The notes: the last numbered list at the top level, once there's a footnote.
-	let notes = -1;
-	if (max > 0) {
-		doc.forEach((node, offset) => {
-			if (node.type === nodes.ordered_list && !node.attrs.kind) notes = offset;
-		});
-	}
+	const list = max > 0 ? notesList(doc) : null;
+	const notes = list ? list.pos : -1;
 	const note = nodes.list_item.create(null, nodes.paragraph.create());
 	let at;
 	if (notes >= 0) {
@@ -57,4 +53,119 @@ export function insertFootnote(state, dispatch) {
 	tr.setSelection(TextSelection.create(tr.doc, at));
 	dispatch(tr.scrollIntoView());
 	return true;
+}
+
+// ── Keeping footnotes in order ────────────────────────────────────────────
+//
+// Footnote marks are numbered by where they stand in the text (1, 2, 3 from
+// the top), and their notes follow the same order. Adding a footnote between
+// two others, or deleting one, renumbers the rest; a note whose mark was just
+// deleted goes with it. Notes that never had a mark are left alone.
+
+const FN_RE = /^#fn-(\d+)$/;
+
+/** Every footnote mark in the text, top to bottom: { from, to, n, node }. */
+function footnoteRefs(doc, notesPos) {
+	const refs = [];
+	doc.descendants((node, pos) => {
+		if (notesPos != null && pos >= notesPos) return false;
+		const link = node.isText && marks.link.isInSet(node.marks);
+		const m = link && FN_RE.exec(link.attrs.href || "");
+		if (m) refs.push({ from: pos, to: pos + node.nodeSize, n: +m[1], node, link });
+		return true;
+	});
+	return refs;
+}
+
+/** The footnotes' list: the last numbered list at the top level, right under a line. */
+function notesList(doc) {
+	let found = null;
+	let prev = null;
+	doc.forEach((node, offset) => {
+		if (node.type === nodes.ordered_list && !node.attrs.kind && prev?.type === nodes.horizontal_rule) found = { node, pos: offset };
+		if (node.type !== nodes.paragraph || node.content.size) prev = node;
+	});
+	return found;
+}
+
+export function renumberFootnotes(oldState, newState) {
+	const notes = notesList(newState.doc);
+	const refs = footnoteRefs(newState.doc, notes ? notes.pos : null);
+	// Notes with no footnotes before or after: someone's own list under a line, left alone.
+	const before = new Set(footnoteRefs(oldState.doc, notesList(oldState.doc)?.pos).map((r) => r.n));
+	if (!refs.length && !before.size) return null;
+	// Old number → new, by first appearance.
+	const order = [];
+	for (const r of refs) if (!order.includes(r.n)) order.push(r.n);
+	const renumber = new Map(order.map((n, i) => [n, i + 1]));
+	const marksMove = refs.some((r) => renumber.get(r.n) !== r.n);
+	let listChanged = false;
+	let newItems = null;
+	let selItem = -1;
+	if (notes) {
+		const start = notes.node.attrs.order || 1;
+		const items = [];
+		notes.node.forEach((item) => items.push(item));
+		const used = new Set();
+		const placed = [];
+		for (const n of order) {
+			const i = n - start;
+			if (i >= 0 && i < items.length && !used.has(i)) {
+				used.add(i);
+				placed.push(i);
+			}
+		}
+		const rest = items.map((_, i) => i).filter((i) => !used.has(i) && !(before.has(i + start) && !renumber.has(i + start)));
+		const finalOrder = [...placed, ...rest];
+		listChanged = finalOrder.length !== items.length || finalOrder.some((i, k) => i !== k) || start !== 1;
+		if (listChanged) {
+			newItems = finalOrder.map((i) => items[i]);
+			// Where the cursor was among the notes, so it stays in the same one.
+			const { from } = newState.selection;
+			if (from > notes.pos && from < notes.pos + notes.node.nodeSize) {
+				let p = notes.pos + 1;
+				items.forEach((item, i) => {
+					if (from >= p && from <= p + item.nodeSize) selItem = finalOrder.indexOf(i);
+					p += item.nodeSize;
+				});
+			}
+		}
+	}
+	if (!marksMove && !listChanged) return null;
+	const tr = newState.tr;
+	if (listChanged) {
+		if (newItems.length) {
+			tr.replaceWith(notes.pos, notes.pos + notes.node.nodeSize, nodes.ordered_list.create({ ...notes.node.attrs, order: 1 }, newItems));
+			if (selItem >= 0) {
+				let p = notes.pos + 1;
+				for (let i = 0; i < selItem; i++) p += newItems[i].nodeSize;
+				const end = p + newItems[selItem].firstChild.nodeSize; // the end of the note's first line
+				tr.setSelection(TextSelection.create(tr.doc, Math.min(end, tr.doc.content.size)));
+			}
+		} else {
+			// No notes left: the list goes, and the line over it.
+			const line = tr.doc.resolve(notes.pos).nodeBefore;
+			const from = line && line.type === nodes.horizontal_rule ? notes.pos - line.nodeSize : notes.pos;
+			tr.delete(from, notes.pos + notes.node.nodeSize);
+		}
+	}
+	// The marks, last first, so earlier positions don't move.
+	for (const r of [...refs].reverse()) {
+		const n = renumber.get(r.n);
+		if (n === r.n) continue;
+		const link = marks.link.create({ ...r.link.attrs, href: `#fn-${n}` });
+		const kept = r.node.marks.filter((m) => m.type !== marks.link);
+		tr.replaceWith(r.from, r.to, schema.text(String(n), link.addToSet(kept)));
+	}
+	return tr.setMeta("addToHistory", true);
+}
+
+/** Renumbers footnotes after any change to the text (see renumberFootnotes). */
+export function footnotePlugin() {
+	return new Plugin({
+		appendTransaction(trs, oldState, newState) {
+			if (!trs.some((tr) => tr.docChanged)) return null;
+			return renumberFootnotes(oldState, newState);
+		},
+	});
 }
