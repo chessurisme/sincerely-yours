@@ -7,6 +7,8 @@
 	background: var(--white);
 }
 .card__body .card__image {
+	/* A block, not a letter in a line of text: no gap under the picture. */
+	display: block;
 	width: 100%;
 	height: auto;
 	margin: 0;
