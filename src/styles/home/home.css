@@ -275,11 +275,11 @@
 	transform-origin: top center;
 }
 /* On a phone the row spans the whole bar, buttons and all, not just the box:
-   it reaches past the two buttons on the left (52px and an 8px gap each) and
-   the avatar on the right. */
+   it reaches past the menu button on the left and the avatar on the right
+   (each 52px, and the bar's 8px gap). */
 @media (max-width: 639px) {
 	.search-suggest {
-		left: -120px;
+		left: -60px;
 		right: -60px;
 	}
 }
