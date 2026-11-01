@@ -62,6 +62,24 @@
 		cursor: ns-resize;
 	}
 }
+/* The old folded bar (first line and a chevron) is gone: the Note and
+   Comment tabs are what shows while the drawer is folded down. */
+.reader__notes-bar {
+	display: none !important;
+}
+@media (max-width: 899px) {
+	.reader__notes .reader__notes-head {
+		min-height: var(--notes-bar);
+		padding-top: 20px;
+		padding-bottom: 10px;
+	}
+	/* Bigger, so they're easy to see and tap at the foot of the card. */
+	.reader__notes .notes-tabs__tab {
+		height: 32px;
+		padding: 0 18px;
+		font-size: calc(14px * var(--text-scale));
+	}
+}
 .reader__notes-bar {
 	flex: none;
 	height: var(--notes-bar);

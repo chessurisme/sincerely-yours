@@ -9,18 +9,20 @@ const CLOSE_BELOW = 140; // dragged this low, the drawer folds away
 
 function startDrawerDrag(e, handle) {
 	if (e.button !== 0 || window.matchMedia("(min-width: 900px)").matches) return;
-	// The header's own buttons (tabs, More, close) are left to work as buttons.
-	if (handle !== readerNotesToggle && e.target.closest("button, a, [role='menu']")) return;
+	// The header's own buttons (close) are left to work as buttons; the Note
+	// and Comment tabs can be dragged by, and still work when tapped.
+	if (handle !== readerNotesToggle && e.target.closest("button, a, [role='menu']") && !e.target.closest(".notes-tabs")) return;
 	const startY = e.clientY;
 	const grab = startY - readerNotes.getBoundingClientRect().top;
 	const before = reader.style.getPropertyValue("--notes-h");
 	let dragging = false;
 	let height = 0;
-	handle.setPointerCapture(e.pointerId);
 	const move = (ev) => {
 		if (!dragging && Math.abs(ev.clientY - startY) < DRAG_START) return;
 		if (!dragging) {
 			dragging = true;
+			// Held only once it's a drag, so a tap still reaches the tab under it.
+			handle.setPointerCapture?.(ev.pointerId);
 			readerNotes.classList.add("reader__notes--dragging");
 			setNotesOpen(true, { focus: false });
 		}
@@ -39,10 +41,10 @@ function startDrawerDrag(e, handle) {
 			if (before) reader.style.setProperty("--notes-h", before);
 			else reader.style.removeProperty("--notes-h");
 		}
-		// The press that ends a drag isn't a tap on the bar.
+		// The press that ends a drag isn't a tap on the bar or a tab.
 		const swallow = (ev) => ev.stopImmediatePropagation();
-		readerNotesToggle.addEventListener("click", swallow, { capture: true, once: true });
-		setTimeout(() => readerNotesToggle.removeEventListener("click", swallow, true), 50);
+		readerNotes.addEventListener("click", swallow, { capture: true, once: true });
+		setTimeout(() => readerNotes.removeEventListener("click", swallow, true), 50);
 	};
 	handle.addEventListener("pointermove", move);
 	handle.addEventListener("pointerup", up);

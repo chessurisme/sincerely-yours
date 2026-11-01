@@ -5,7 +5,7 @@
    ========================================================================== */
 
 .reader {
-	--notes-bar: 52px;
+	--notes-bar: 68px; /* the notes head: 20 + 38 (tabs) + 10 */
 	--doc-pad-t: calc(20px + var(--safe-t));
 	--reader-bar-h: calc(56px + var(--safe-t)); /* 10 + 36 + 10 */
 	position: fixed;
