@@ -88,7 +88,7 @@ marked.use({
 
 // `[[…]]` in saved markdown: brackets may carry the editor's escapes. With an
 // address after it, it's a plain link whose words have brackets (`[\[2\]](…)`).
-const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\\[\]\n])+?)\\?\]\\?\](?!\()/;
+const WIKILINK_MD_RE = /^\\?\[\\?\[((?:\\.|[^\\[\]\n])+?)\\?\]\\?\](?!\()/;
 const unescapeMd = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1");
 const ATTR_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escapeAttr = (s) => s.replace(/[&<>"]/g, (c) => ATTR_ESCAPES[c]);

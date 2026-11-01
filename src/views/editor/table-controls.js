@@ -190,7 +190,7 @@ function moveProblem(t, axis, index, gap) {
 function moveLine(state, tablePos, axis, index, gap) {
 	const t = tableAt(state.doc, tablePos);
 	if (!t || moveProblem(t, axis, index, gap)) return null;
-	const { table, map, tableStart } = t;
+	const { table, map } = t;
 	const to = gap > index ? gap - 1 : gap;
 	if (to === index) return null;
 	const order = Array.from({ length: axis === "row" ? map.height : map.width }, (_, i) => i);
