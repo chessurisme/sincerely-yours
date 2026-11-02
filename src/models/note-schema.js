@@ -19,7 +19,8 @@
 //   via (api | firecrawl | page | file), provider, summary, plot (a book's
 //   or film's, by Gemini), vibe[] (a few mood words by Gemini, for Same
 //   Space), pictures[]
-//   and one object of details named after the type (DETAIL_KEYS).
+//   and one object of details named after the type (DETAIL_KEYS); a
+//   Substack Note keeps its author, text and pictures in `post`.
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
 import { CARD_TYPES } from "./card-types.js";
@@ -73,7 +74,7 @@ function articleKind(a) {
 const SOURCE_BY_KIND = { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub" };
 const TYPE_BY_KIND = { wikipedia: "article", youtube: "video", github: "repo", web: "article" };
 // The details object each type keeps (its fields are checked when shown).
-const DETAIL_KEYS = ["chat", "thread", "media", "product", "music", "font", "slides", "recipe", "book", "movie", "page"];
+const DETAIL_KEYS = ["chat", "thread", "post", "media", "product", "music", "font", "slides", "recipe", "book", "movie", "page"];
 
 /**
  * A card's details as plain JSON: strings, numbers, booleans, arrays and

@@ -2,7 +2,7 @@
 import * as att from "../../models/attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isSubstackNote, isTextPage, isVideo, soloFile } from "../../models/note.js";
 import { showsUnsynced } from "../../models/sync-status.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { priceLabel } from "../../utils/format.js";
@@ -17,6 +17,7 @@ import { captionedImage, galleryTiles, imageEl, playBadge } from "./media.js";
 import { cdEl, documentCardEl, localVideoEl, textPageEl } from "./media-cards.js";
 import { paletteStrip } from "./palette.js";
 import { showcaseCaption, showcaseCardEl } from "./showcase-card.js";
+import { substackNoteCardEl } from "./substack-note-card.js";
 
 function imageCardClass(images) {
 	if (!images) return "";
@@ -38,9 +39,9 @@ export function tileEl(n) {
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 	if (showsUnsynced(n)) tile.classList.add("tile--unsynced");
 	// Videos, books, films, products and records have their name under the card, not on it.
-	// So does a video or recording kept in the note.
+	// So do a video or recording kept in the note, and a Substack Note.
 	const solo = soloFile(n);
-	const tileTitle = isVideo(n)
+	const tileTitle = isVideo(n) || isSubstackNote(n)
 		? n.title || n.article.title
 		: isShowcase(n)
 			? showcaseCaption(n)
@@ -93,7 +94,7 @@ export function fillCard(el, n) {
 
 function fillFace(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote");
 	if (n.article && n.article.type === "font" && n.article.font) {
 		el.classList.add("card--font");
 		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
@@ -104,6 +105,12 @@ function fillFace(el, n) {
 		el.classList.add("card--showcase");
 		el.querySelector(".card__body").replaceChildren(showcaseCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}${priceLabel(n.article.product) ? `, ${priceLabel(n.article.product)}` : ""}`);
+		return;
+	}
+	if (isSubstackNote(n)) {
+		el.classList.add("card--snote");
+		el.querySelector(".card__body").replaceChildren(substackNoteCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, a Substack Note${n.article.byline ? ` by ${n.article.byline}` : ""}`);
 		return;
 	}
 	if (isConversation(n)) {

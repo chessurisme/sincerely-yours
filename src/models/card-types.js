@@ -8,7 +8,7 @@
 
 import { normalizeTasks } from "../utils/tasks.js";
 
-export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
+export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
 export const NOTE_TYPES = ["note", "checklist", "gallery", "audio", "palette"];
 
 export const TYPE_LABEL = {
@@ -18,6 +18,7 @@ export const TYPE_LABEL = {
 	video: "Video",
 	pdf: "Document",
 	reddit: "Reddit",
+	"substack-note": "Substack Note",
 	product: "Product",
 	music: "Music",
 	album: "Album",
@@ -37,7 +38,7 @@ export const TYPE_LABEL = {
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
-const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio" };
+const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note" };
 
 /** The type a word names ("document" → "pdf"), or "" when it names none. */
 export function typeNamed(word) {
@@ -54,6 +55,7 @@ const PATHS = {
 	"video": "<path d=\"M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z\"/><path d=\"m6.2 5.3 3.1 3.9\"/><path d=\"m12.4 3.4 3.1 4\"/><path d=\"M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z\"/>", // clapperboard
 	"pdf": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>", // file-text
 	"reddit": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>", // message-circle
+	"substack-note": "<path d=\"M13 21h8\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/>", // pen-line
 	"product": "<path d=\"M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z\"/><path d=\"M3 6h18\"/><path d=\"M16 10a4 4 0 0 1-8 0\"/>", // shopping-bag
 	"music": "<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>", // music
 	"album": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M6 12c0-1.7.7-3.2 1.8-4.2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M18 12c0 1.7-.7 3.2-1.8 4.2\"/>", // disc-3

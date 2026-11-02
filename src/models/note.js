@@ -83,7 +83,7 @@ export function isShowcase(n) {
 
 /** Whether a card's cover can be changed: any card that shows a picture, but not videos, repositories or Wikipedia. */
 export function canChangeCover(n) {
-	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit"].includes(n.article.type));
+	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit", "substack-note"].includes(n.article.type));
 }
 
 /** Whether a card is a Shopee or Lazada product, which can be filled in from a saved page. */
@@ -222,6 +222,11 @@ export function activityDay(n) {
 	return activityAt(n) === n.createdAt ? n.dayKey : dayKey(new Date(n.editedAt));
 }
 export const byActivity = (a, b) => (activityAt(a) < activityAt(b) ? 1 : -1);
+
+/** A Substack Note: its words and pictures on a card of their own. */
+export function isSubstackNote(n) {
+	return !!(n && n.article && n.article.type === "substack-note" && n.article.post && typeof n.article.post === "object");
+}
 
 /** An AI chat or a Reddit thread: a card of messages. */
 export function isConversation(n) {
