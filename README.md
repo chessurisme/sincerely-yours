@@ -196,10 +196,12 @@ icons and name live there.
   calls to action in the reader, and **Same Space** is in a card's menu
   (long-press, right-click). Either opens a search, `space:<card ID>`, shown
   as a rainbow chip in the search bar: the card's 24 nearest cards, closest
-  first, each saying why in small chips ("Same idea", "#rainy-days", "Same
-  box"). A picture card shows only pictures (**Only images**, on by default).
+  first. A picture card shows only pictures (**Only images**, on by default).
+  The button shows in reading mode only, not while a card is edited.
   The bar over the cards has a dial (Mix, Meaning, Look, Color), a
-  constellation map, and **Keep this trail** after hopping from card to card
+  constellation map (stars float and can be dragged, pulling their threads;
+  a layered, parallax sky; names on hover or tap; a tap focuses a star and
+  Recenter brings the whole map back), and **Keep this trail** after hopping from card to card
   (each hop leaves a star in the chip; Back goes one hop back).
   `space: rainy window` finds cards that fit some words.
   - It opens at **50 cards** (`SPACE_MIN_CARDS`); before then the button and
@@ -218,7 +220,9 @@ icons and name live there.
     new device has Same Space before its model is downloaded.
   - **Lost star** (Settings > AI, off by default): once a day, an old card
     close to what you saved today, at the top of home. **Nebulas**: groups
-    of cards that feel alike and aren't in a box, made into a box in a tap.
+    of cards that feel alike and aren't in a box. Review one card by card,
+    leave out the ones that don't fit, name the box and make it.
+  - Deleting the model asks for **Delete this model** to be typed first.
 
 ## Motion
 

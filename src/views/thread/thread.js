@@ -15,7 +15,7 @@ import { boardEl } from "./board.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow } from "./masonry.js";
 import { lostStarEl } from "./lost-star.js";
-import { spaceBarEl, spaceEmptyText, spaceResults, spaceView, whyEl } from "./space.js";
+import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
 
 function star(cls, w, h) {
@@ -31,10 +31,8 @@ const tiles = new WeakMap();
 // cards again (more letters of a word already found) leaves the thread as it is.
 let drawn = null;
 
-// While Same Space is on: the cards in one grid, closest first (no days), and
-// why each is close (a note -> its reasons).
+// While Same Space is on: the cards in one grid, closest first (no days).
 let flat = false;
-let whyFor = null;
 
 /** The notes by day (`activityDay`), newest day first; one unlabelled group (key null) with dates hidden. */
 function groupByDay(notes) {
@@ -69,9 +67,6 @@ function addTiles(cards, group, onTile, { keep, reuse }) {
 		// A kept card says whether its link is still loading now, not when it was made.
 		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 		else if (kept) delete tile.dataset.fetching;
-		// Same Space's reasons are for this search only.
-		tile.querySelector(":scope > .space-why")?.remove();
-		if (whyFor && whyFor.has(n) && whyFor.get(n).length) tile.append(whyEl(whyFor.get(n)));
 		if (keep) tiles.set(n, tile);
 		cards.appendChild(tile);
 		onTile(tile);
@@ -162,7 +157,6 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	// Same Space: the cards near a card, in their order (views/thread/space.js).
 	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
 	flat = !!space;
-	whyFor = space ? space.why : null;
 	const visible = space ? space.notes : searchNotes(state.notes, q).sort(byActivity);
 	const close = !!q && !space && lastSearchWasClose();
 	// Close matches don't hold the words as typed: nothing to mark.

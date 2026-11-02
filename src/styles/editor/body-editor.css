@@ -32,6 +32,11 @@
 .pm-editor .ProseMirror p {
 	margin: 0;
 }
+/* Bold is semibold: 700 reads too heavy in a note. The note when read matches. */
+.pm-editor .ProseMirror :is(strong, b),
+.card__body :is(strong, b) {
+	font-weight: 600;
+}
 .pm-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
 	margin: 1.272em 0 0.382em;
 	font-family: var(--f-serif);
