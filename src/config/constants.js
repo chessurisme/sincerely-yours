@@ -22,7 +22,7 @@ export const DB_VERSION = 4; // 2-3: attachment files store; 4: Same Space store
 export const SPACE_MIN_CARDS = 50; // Same Space opens once there are this many cards
 export const SPACE_SHOWN = 24; // neighbors shown
 export const SPACE_KEPT = 32; // neighbors kept per card: the 24 shown plus 8 spares
-export const SPACE_VERSION = 1; // bump when the models or the text a card gives them change
+export const SPACE_VERSION = 2; // bump when the models or what a card gives them change (2: pictures' colors without the picture model)
 // The models. Text: what a card is about (384 numbers). Pictures: what a
 // picture looks like, in the same space as short text (512 numbers).
 export const SPACE_TEXT_MODEL = 'Xenova/all-MiniLM-L6-v2';

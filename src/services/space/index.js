@@ -224,24 +224,22 @@ export async function placeCards(notes) {
 	const texts = notes.map((n) => spaceText(n) || "(empty)");
 	const meaning = await ai.call("texts", { texts });
 	const rows = notes.map((n, i) => ({ id: shortId(n), ...inputOf(n), v: SPACE_VERSION, t: meaning[i], l: null, pic: false, lk: models.picture, c: paletteColors(n) }));
+	// Every card's first picture: its colors always (no model needed), and how
+	// it looks when the picture model is here.
+	const items = [];
+	for (const [i, n] of notes.entries()) {
+		const src = pictureSources(n)[0];
+		const blob = src && (await pictureBlob(src).catch(() => null));
+		if (blob) items.push({ id: i, src: blob });
+	}
+	if (items.length) {
+		const seen = await ai.call(models.picture ? "pictures" : "colors", { items });
+		for (const { id, look, colors } of seen) {
+			if (look) Object.assign(rows[id], { l: look, pic: true });
+			if (colors && colors.length && !rows[id].c) rows[id].c = colors;
+		}
+	}
 	if (models.picture) {
-		const withPicture = [];
-		for (const [i, n] of notes.entries()) {
-			const src = pictureSources(n)[0];
-			if (src) withPicture.push({ i, src });
-		}
-		if (withPicture.length) {
-			const items = [];
-			for (const { i, src } of withPicture) {
-				const blob = await pictureBlob(src).catch(() => null);
-				if (blob) items.push({ id: i, src: blob });
-			}
-			const seen = items.length ? await ai.call("pictures", { items }) : [];
-			for (const { id, look, colors } of seen) {
-				if (look) Object.assign(rows[id], { l: look, pic: true });
-				if (colors && colors.length && !rows[id].c) rows[id].c = colors;
-			}
-		}
 		// Cards without a picture, or whose picture wouldn't load: a few of their words instead.
 		const wordsFor = rows.map((_, i) => i).filter((i) => !rows[i].l);
 		if (wordsFor.length) {

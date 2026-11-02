@@ -181,6 +181,19 @@ function colorsOf(canvas) {
 		.map((b) => toLab([b[0] / b[3], b[1] / b[3], b[2] / b[3]]));
 }
 
+/** Just the colors of pictures: no model, so they count before the picture model is here. */
+async function picturesColors(items) {
+	const out = [];
+	for (const { id, src } of items) {
+		try {
+			out.push({ id, look: null, colors: colorsOf(await smallPicture(src)) });
+		} catch (_) {
+			out.push({ id, look: null, colors: null });
+		}
+	}
+	return out;
+}
+
 async function embedPictures(items) {
 	const { vision, processor } = await loadPicture();
 	const out = [];
@@ -222,6 +235,9 @@ const OPS = {
 	},
 	async pictures({ items }) {
 		return embedPictures(items);
+	},
+	async colors({ items }) {
+		return picturesColors(items);
 	},
 };
 
