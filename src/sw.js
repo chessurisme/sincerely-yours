@@ -125,6 +125,18 @@ const cardFonts = new CacheFirst({
 });
 registerRoute(({ url }) => url.origin === 'https://cdn.jsdelivr.net' && url.pathname.startsWith('/fontsource/'), cardFonts);
 
+// Same Space's AI code (its worker, and the engine's loader) isn't precached:
+// only people who turn Same Space on need it. Kept once it has run, so it
+// works offline. The engine's 14 MB (.wasm) and the models are kept by the
+// worker itself (services/space/ai-worker.js), not here.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && (url.pathname.startsWith('/build/ai-worker-') || (url.pathname.startsWith('/space/ort/') && url.pathname.endsWith('.mjs'))),
+  new CacheFirst({
+    cacheName: 'sy-space-code',
+    plugins: [new CacheableResponsePlugin({ statuses: [200] }), new ExpirationPlugin({ maxEntries: 6, purgeOnQuotaError: true })],
+  }),
+);
+
 /* ---- the newest cards, ready before they're needed ------------------------- */
 
 // The page sends what the newest cards show (controllers/offline-cards.js).

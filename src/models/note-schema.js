@@ -17,7 +17,8 @@
 // cards saved before types existed get theirs from their kind. Cards of the
 // newer types keep their kind equal to their type, and carry:
 //   via (api | firecrawl | page | file), provider, summary, plot (a book's
-//   or film's, by Gemini), pictures[]
+//   or film's, by Gemini), vibe[] (a few mood words by Gemini, for Same
+//   Space), pictures[]
 //   and one object of details named after the type (DETAIL_KEYS).
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
@@ -146,6 +147,10 @@ export function normalizeArticle(a, createdAt) {
 	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
 	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);
+	if (Array.isArray(a.vibe)) {
+		const vibe = a.vibe.filter((w) => typeof w === "string" && w.trim()).map((w) => w.trim().toLowerCase().slice(0, 30)).slice(0, 5);
+		if (vibe.length) out.vibe = vibe;
+	}
 	if (Array.isArray(a.pictures)) {
 		const pics = a.pictures.filter((p) => typeof p === "string" && /^https:\/\//i.test(p)).slice(0, 60);
 		if (pics.length) out.pictures = pics;

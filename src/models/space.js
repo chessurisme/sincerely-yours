@@ -1,0 +1,166 @@
+// Same Space: what each card gives the AI, and the rules about when Same
+// Space is open. No DOM, so the tests can use it.
+//
+// Each card is "placed" once: the text model reads `spaceText(n)` and the
+// picture model looks at `pictureSources(n)[0]` (or reads `lookText(n)` for
+// a card without pictures). A card is placed again only when what it gives
+// changes, which `spaceHash` tells: ticking a checkbox, a comment or a new
+// date doesn't change it.
+import { SPACE_MIN_CARDS } from "../config/constants.js";
+import { wikilinkTargets } from "../utils/markdown.js";
+import { parsePaletteNote } from "../utils/palette.js";
+import { toLab } from "./space-score.js";
+import { cardType, DATA_IMAGE_RE } from "./note.js";
+
+// Cards that are a picture: what the "Only images" toggle keeps.
+export const PICTURE_TYPES = ["image", "gallery", "carousel"];
+
+export function isPictureCard(n) {
+	return PICTURE_TYPES.includes(cardType(n));
+}
+
+/** Whether Same Space is open: there are SPACE_MIN_CARDS cards or more. */
+export function spaceReady(count) {
+	return count >= SPACE_MIN_CARDS;
+}
+
+/** How many more cards until Same Space opens (0 once it's open). */
+export function cardsToGo(count) {
+	return Math.max(0, SPACE_MIN_CARDS - count);
+}
+
+const MAX_TEXT = 2000; // characters; the text model reads about the first 200 words anyway
+const MAX_LOOK_WORDS = 30; // the picture model's words are short
+
+/** Markdown as plain words: no pictures, link addresses, marks or checkboxes. */
+export function plainWords(md) {
+	return (md || "")
+		.replace(DATA_IMAGE_RE, " ")
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+		.replace(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, "$1")
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+		.replace(/^\s*>\s*\[![^\]]*\]/gm, " ")
+		.replace(/^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]/gm, " ")
+		.replace(/[☐☑☒✓✔]/g, " ")
+		.replace(/<[^>]+>/g, " ")
+		.replace(/\{:[^}]*\}/g, " ")
+		.replace(/https?:\/\/\S+/g, " ")
+		.replace(/[#>*_~`|\\]+/g, " ")
+		.replace(/^\s*[-=]{3,}\s*$/gm, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/** What the text model reads for a card: its name, summary, mood words, text and tags. */
+export function spaceText(n) {
+	const a = n.article || {};
+	const body = plainWords(n.body);
+	const lines = [
+		(n.title || "").trim(),
+		a.title && a.title !== n.title ? a.title : "",
+		a.summary || "",
+		Array.isArray(a.vibe) ? a.vibe.join(", ") : "",
+		a.plot || "",
+		// A long article's point is in its summary: its text comes after.
+		body || (typeof a.description === "string" ? a.description : ""),
+		(n.tags || []).join(", "),
+		(n.attachments || []).map((f) => f.name).join(", "),
+	];
+	return lines
+		.map((l) => String(l).trim())
+		.filter(Boolean)
+		.join("\n")
+		.slice(0, MAX_TEXT);
+}
+
+/** A few words for the picture model to put a card without pictures beside pictures. */
+export function lookText(n) {
+	const a = n.article || {};
+	const text = [n.title || a.title || "", a.summary || plainWords(n.body)].filter(Boolean).join(". ");
+	return text.split(/\s+/).slice(0, MAX_LOOK_WORDS).join(" ");
+}
+
+/** The card's pictures, best first: a file kept in the note ("file:<id>"), a pasted one, or a link. */
+export function pictureSources(n) {
+	const a = n.article || {};
+	const out = [];
+	for (const f of n.attachments || []) if (f.kind === "image") out.push(`file:${f.id}`);
+	for (const m of (n.body || "").matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/g)) {
+		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+		if (/^(?:https:|data:image\/)/i.test(src)) out.push(src);
+	}
+	if (a.image) out.push(a.image);
+	if (Array.isArray(a.slides)) for (const s of a.slides) if (s && s.src) out.push(s.src);
+	return [...new Set(out.filter((s) => typeof s === "string" && /^(?:file:|https:|data:image\/)/.test(s)))];
+}
+
+/** A short fingerprint of a string (FNV-1a), to tell when a card's input changed. */
+export function spaceHash(text) {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < text.length; i++) {
+		h ^= text.charCodeAt(i);
+		h = Math.imul(h, 0x01000193);
+	}
+	return (h >>> 0).toString(36);
+}
+
+/** What the picture model would see: the first picture's source, fingerprinted (a pasted picture is long). */
+export function pictureHash(n) {
+	const first = pictureSources(n)[0];
+	return first ? spaceHash(first) : "";
+}
+
+/** A palette card's colors as Lab, for the color thread (null for other cards). */
+export function paletteColors(n) {
+	if (n.article || (n.attachments && n.attachments.length)) return null;
+	const found = parsePaletteNote(n.body);
+	if (!found) return null;
+	const hex = found.map((c) => cssToHex(c.css)).filter(Boolean);
+	return hex.length ? hex.slice(0, 6).map(toLab) : null;
+}
+
+function cssToHex(css) {
+	const c = (css || "").trim().toLowerCase();
+	let m = /^#([0-9a-f]{3})$/.exec(c);
+	if (m) return `#${m[1].split("").map((x) => x + x).join("")}`;
+	m = /^#([0-9a-f]{6})/.exec(c);
+	if (m) return `#${m[1]}`;
+	m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(c);
+	if (m) return `#${[m[1], m[2], m[3]].map((v) => Math.min(255, Number(v)).toString(16).padStart(2, "0")).join("")}`;
+	return "";
+}
+
+/** The [[links]] in a card's text, as written (resolved to cards by the caller). */
+export function linkTargets(n) {
+	return wikilinkTargets(n.body || "");
+}
+
+/** Days since 1970 for a card's day ("2026-11-01"). */
+export function dayNumber(n) {
+	const t = Date.parse(`${n.dayKey || (n.createdAt || "").slice(0, 10)}T00:00:00Z`);
+	return Number.isFinite(t) ? Math.round(t / 86400000) : NaN;
+}
+
+// ---- The search -------------------------------------------------------------------
+//
+// Same Space is a search: "space:3f2a9c1d" shows the cards near the card with
+// that short ID, "space:3f2a9c1d+images" only the pictures near it, and
+// "space:" followed by words ("space: rainy window") the pictures and cards
+// that look like those words.
+
+export const SPACE_RE = /(?:^|\s)space:([a-z0-9]{6,16})(\+images)?(?=\s|$)/i;
+export const VIBE_RE = /(?:^|\s)space:\s+(.+)$/i;
+
+/** "space:…" read from a search: { id, images } or { words }, or null. */
+export function parseSpace(q) {
+	const m = SPACE_RE.exec(q || "");
+	if (m) return { id: m[1].toLowerCase(), images: !!m[2] };
+	const v = VIBE_RE.exec(q || "");
+	if (v && v[1].trim()) return { words: v[1].trim() };
+	return null;
+}
+
+/** The search's words with "space:…" taken out. */
+export function withoutSpace(q) {
+	return (q || "").replace(SPACE_RE, " ").replace(VIBE_RE, " ").replace(/\s+/g, " ").trim();
+}

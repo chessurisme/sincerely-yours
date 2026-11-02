@@ -14,6 +14,9 @@ import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow } from "./masonry.js";
+import { lostStarEl } from "./lost-star.js";
+import { spaceBarEl, spaceEmptyText, spaceResults, spaceView, whyEl } from "./space.js";
+import { searchSpace } from "./search.js";
 
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
@@ -28,10 +31,15 @@ const tiles = new WeakMap();
 // cards again (more letters of a word already found) leaves the thread as it is.
 let drawn = null;
 
+// While Same Space is on: the cards in one grid, closest first (no days), and
+// why each is close (a note -> its reasons).
+let flat = false;
+let whyFor = null;
+
 /** The notes by day (`activityDay`), newest day first; one unlabelled group (key null) with dates hidden. */
 function groupByDay(notes) {
 	const days = new Map();
-	if (!state.showDates) return days.set(null, notes);
+	if (!state.showDates || flat) return days.set(null, notes);
 	notes.forEach((n) => {
 		const key = activityDay(n);
 		if (!days.has(key)) days.set(key, []);
@@ -61,6 +69,9 @@ function addTiles(cards, group, onTile, { keep, reuse }) {
 		// A kept card says whether its link is still loading now, not when it was made.
 		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 		else if (kept) delete tile.dataset.fetching;
+		// Same Space's reasons are for this search only.
+		tile.querySelector(":scope > .space-why")?.remove();
+		if (whyFor && whyFor.has(n) && whyFor.get(n).length) tile.append(whyEl(whyFor.get(n)));
 		if (keep) tiles.set(n, tile);
 		cards.appendChild(tile);
 		onTile(tile);
@@ -148,12 +159,16 @@ let searchWords = [];
 
 export function renderThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
-	const visible = searchNotes(state.notes, q).sort(byActivity);
-	const close = !!q && lastSearchWasClose();
+	// Same Space: the cards near a card, in their order (views/thread/space.js).
+	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
+	flat = !!space;
+	whyFor = space ? space.why : null;
+	const visible = space ? space.notes : searchNotes(state.notes, q).sort(byActivity);
+	const close = !!q && !space && lastSearchWasClose();
 	// Close matches don't hold the words as typed: nothing to mark.
 	searchWords = q && !close ? parseQuery(q).words : [];
 	if (searching) {
-		const key = `${q ? "?" : ""}${close ? "~" : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
+		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
 		// The same cards, and the board shown or not as before: nothing to draw.
 		if (drawn && drawn.notes === state.notes && drawn.key === key) return;
 		drawn = { notes: state.notes, key };
@@ -190,7 +205,9 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 
 	if (!visible.length) {
 		threadInner.classList.add("thread__inner--empty");
-		threadInner.innerHTML = `<div class="empty">${star("empty__star", 79, 77)}<p>Nothing matches that search.</p></div>`;
+		threadInner.innerHTML = `<div class="empty">${star("empty__star", 79, 77)}<p></p></div>`;
+		threadInner.querySelector(".empty p").textContent = space ? spaceEmptyText(space) : "Nothing matches that search.";
+		if (space) threadInner.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
 		return;
 	}
 
@@ -207,6 +224,11 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
 	// The cork board of pinned cards heads the thread (not while searching).
 	const board = q ? null : boardEl();
+	// Same Space's bar over its cards.
+	if (space) {
+		threadInner.classList.add("thread__inner--space");
+		frag.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
+	}
 	// Above it, what was written on this day in other years.
 	const past = q ? [] : onThisDay();
 	if (past.length) {
@@ -239,6 +261,9 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 		frag.prepend(board);
 		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
 	}
+	// Today's lost star (Settings > AI): an old card close to what was saved today.
+	const lost = q ? null : lostStarEl();
+	if (lost) frag.prepend(lost);
 	// Shown once a picture couldn't load offline (views/offline.js).
 	const more = Object.assign(document.createElement("p"), { className: "offline-more", textContent: "Some older pictures are waiting. Go online to see them.", hidden: true });
 	const end = document.createElement("div");

@@ -1,11 +1,14 @@
-// IndexedDB wrapper. Three stores: notes (by id), settings (key/value) and
-// files (attachment blobs by id: { id, name, type, size, blob }). Shared by
-// the page and the service worker, which stores files shared into the app.
+// IndexedDB wrapper. Five stores: notes (by id), settings (key/value),
+// files (attachment blobs by id: { id, name, type, size, blob }), and for
+// Same Space each card's nearest cards (space) and the AI's numbers for it
+// (space-vectors), both by the card's short ID. Shared by the page, the
+// service worker (which stores files shared into the app) and the Same
+// Space workers.
 import { DB_NAME, DB_VERSION } from "../config/constants.js";
 
 let dbPromise = null;
 
-const STORES = ['notes', 'settings', 'files'];
+const STORES = ['notes', 'settings', 'files', 'space', 'space-vectors'];
 
 function open() {
   if (dbPromise) return dbPromise;
@@ -30,6 +33,9 @@ function openAt(version) {
       }
       if (!db.objectStoreNames.contains('files')) {
         db.createObjectStore('files', { keyPath: 'id' });
+      }
+      for (const name of ['space', 'space-vectors']) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => {
@@ -114,10 +120,23 @@ export const db = {
   deleteFile(id) { return tx('files', 'readwrite', (s) => s.delete(id)); },
   fileIds() { return tx('files', 'readonly', (s) => s.getAllKeys()); },
 
+  // Same Space's stores ('space', 'space-vectors'): rows by a card's short ID.
+  allRows(store) { return tx(store, 'readonly', (s) => s.getAll()); },
+  getRow(store, id) { return tx(store, 'readonly', (s) => s.get(id)); },
+  putRows(store, rows) {
+    return tx(store, 'readwrite', (s) => { rows.forEach((r) => s.put(r)); return true; });
+  },
+  deleteRows(store, ids) {
+    return tx(store, 'readwrite', (s) => { ids.forEach((id) => s.delete(id)); return true; });
+  },
+  clearRows(store) { return tx(store, 'readwrite', (s) => s.clear()); },
+
   async wipe() {
     await this.clearNotes();
     await this.clearSettings();
     await tx('files', 'readwrite', (s) => s.clear());
+    await this.clearRows('space');
+    await this.clearRows('space-vectors');
   },
 };
 

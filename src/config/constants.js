@@ -13,4 +13,30 @@ export const BACKUP_FILE_NAME = 'sincerely-yours-backup.json';
 export const EXPORT_SIGNATURE = 'sincerely-yours';
 export const EXPORT_VERSION = 1;
 export const DB_NAME = 'sincerely-yours';
-export const DB_VERSION = 3; // 2-3: attachment files store
+export const DB_VERSION = 4; // 2-3: attachment files store; 4: Same Space stores
+
+// ---- Same Space (models/space.js, services/space/) ------------------------
+// Cards that feel close to a card, worked out on this device by small AI
+// models (Transformers.js). Nothing a note says ever leaves the device: only
+// the models come down, once, from Hugging Face.
+export const SPACE_MIN_CARDS = 50; // Same Space opens once there are this many cards
+export const SPACE_SHOWN = 24; // neighbors shown
+export const SPACE_KEPT = 32; // neighbors kept per card: the 24 shown plus 8 spares
+export const SPACE_VERSION = 2; // bump when the models or what a card gives them change (2: pictures' colors without the picture model)
+// The models. Text: what a card is about (384 numbers). Pictures: what a
+// picture looks like, in the same space as short text (512 numbers).
+export const SPACE_TEXT_MODEL = 'Xenova/all-MiniLM-L6-v2';
+export const SPACE_IMAGE_MODEL = 'Xenova/mobileclip_s0';
+export const SPACE_DTYPE = 'q8';
+// Rough download sizes in MB, shown before the real ones are known.
+export const SPACE_TEXT_MB = 23;
+export const SPACE_IMAGE_MB = 55;
+export const SPACE_MODEL_CACHE = 'sy-space-models'; // Cache Storage name for the models and the AI engine
+export const SPACE_ENGINE_PATH = '/space/ort/'; // the AI engine's files, served by the app (vite.config.js)
+// How much each thread counts (they add up to 1).
+export const SPACE_WEIGHTS = { meaning: 0.4, look: 0.2, color: 0.1, tags: 0.1, box: 0.1, links: 0.05, time: 0.05 };
+export const SPACE_BATCH = 8; // cards per AI batch
+export const SPACE_IDLE_CLOSE_MS = 30 * 1000; // a worker with nothing to do closes after this
+export const SPACE_SAVE_WAIT_MS = 3000; // a changed card is placed this long after its last save
+export const SPACE_SYNC_EVERY_MS = 30 * 60 * 1000; // space.json goes to Drive at most this often
+export const SPACE_FILE_NAME = 'sincerely-yours-space.json';

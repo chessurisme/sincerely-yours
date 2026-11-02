@@ -1,6 +1,6 @@
 // Google Drive appDataFolder backup. Sign-in and tokens live in
 // auth.js; every request here asks it for a fresh access token.
-import { BACKUP_FILE_NAME } from "../../config/constants.js";
+import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
 import { dropAccessToken, getAccessToken } from "./auth.js";
 
 async function send(path, { method, headers, body, signal }) {
@@ -106,9 +106,48 @@ export async function downloadBackup(fileId) {
 }
 
 export async function deleteBackups() {
-  const files = [...(await listBackups()), ...(await listAttachmentFiles())];
+  const space = await findAppFile(SPACE_FILE_NAME);
+  const files = [...(await listBackups()), ...(await listAttachmentFiles()), ...(space ? [space] : [])];
   for (const f of files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE', raw: true });
   return files.length;
+}
+
+/* ---- other files of the app's own -------------------------------------------
+   Same Space's connections (services/space/sync.js) live in a file of their
+   own next to the backup, gzipped like it, so a note's sync never carries them. */
+
+export async function findAppFile(name) {
+  const q = encodeURIComponent(`name = '${name}' and trashed = false`);
+  const out = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime,size)&pageSize=10`);
+  return (out.files || [])[0] || null;
+}
+
+/** Writes `text` to the app's file `name` (made the first time). Resolves to { id, modifiedTime }. */
+export async function uploadAppFile(name, text) {
+  const packed = await gzip(text);
+  const type = packed ? 'application/gzip' : 'application/json';
+  const content = packed || text;
+  const existing = await findAppFile(name);
+  if (existing) {
+    return api(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`, {
+      method: 'PATCH', headers: { 'Content-Type': type }, body: content,
+    });
+  }
+  const boundary = 'sy-' + Date.now();
+  const meta = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: type });
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,
+    content,
+    `\r\n--${boundary}--`,
+  ]);
+  return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
+    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
+  });
+}
+
+/** An app file's text, unpacked if it was gzipped. */
+export async function downloadAppFile(fileId) {
+  return readBackup(await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true }));
 }
 
 /* ---- attachment files -------------------------------------------------------

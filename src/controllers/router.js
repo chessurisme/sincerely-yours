@@ -15,6 +15,7 @@ import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
 import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";
 import { renderUsage } from "./settings/usage.js";
+import { openAi, paintSpaceUsage } from "./settings/ai.js";
 
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
@@ -22,6 +23,7 @@ const PARENT = {
 	profile: "settings",
 	notifications: "settings",
 	display: "settings",
+	ai: "settings",
 	data: "settings",
 	usage: "settings",
 	privacy: "settings",
@@ -113,7 +115,11 @@ export function renderRoute() {
 		renderBlockOptions();
 	}
 	if (path === "data") renderData();
-	if (path === "usage") renderUsage();
+	if (path === "usage") {
+		renderUsage();
+		paintSpaceUsage();
+	}
+	if (path === "ai") openAi();
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();
 	if (path !== "home" && path !== "editor" && !readingId) {

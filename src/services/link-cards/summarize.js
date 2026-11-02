@@ -144,6 +144,8 @@ async function summarize(a) {
 	// Gemini's plain title in place of the page's (sellers' are stuffed with keywords).
 	if (typeof data.title === "string" && data.title.trim()) out.title = data.title.trim();
 	if (data.plot) out.plot = data.plot;
+	// A few mood words, for Same Space to read with the card (models/space.js).
+	if (Array.isArray(data.vibe) && data.vibe.length) out.vibe = data.vibe.filter((w) => typeof w === "string").slice(0, 5);
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;

@@ -18,6 +18,7 @@ import { openEditor } from "./composer/composer.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { chooseBoxes } from "./shelf.js";
+import { openSameSpace, spaceOpen } from "./same-space.js";
 import { markDirty } from "./sync.js";
 
 let pressTimer = 0;
@@ -56,6 +57,8 @@ export function openLift(note, card = null) {
 	// A card made from a link can read it again (prices, a page that changed).
 	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url));
 	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
+	// Same Space looks faded until there are 50 cards (a tap says how many to go).
+	liftMenu.querySelector('[data-action="space"]').classList.toggle("menu__item--locked", !spaceOpen());
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
 	fillCard(liftCard, note);
 	liftCard.classList.remove("card--clipped");
@@ -150,6 +153,7 @@ export function initLiftMenu() {
 		if (action === "edit" && !isReadOnly(note)) openEditor(note);
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
 		if (action === "box") chooseBoxes(note);
+		if (action === "space") openSameSpace(note);
 		if (action === "refresh") refreshCard(note.id);
 		if (action === "select") startSelecting(note.id);
 		if (action === "pin") {
