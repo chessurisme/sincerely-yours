@@ -134,6 +134,7 @@ export async function downloadModels({ picture = false } = {}) {
 		return true;
 	} catch (e) {
 		// Cancel stops the worker on purpose: not an error. Files that finished are kept.
+		if (!/stopped|idle/.test(e.message)) console.warn("Same Space: the download stopped:", e.message);
 		if (!/stopped|idle/.test(e.message)) models.error = navigator.onLine ? "The download stopped. Try again." : "Waiting for a connection…";
 		return false;
 	} finally {

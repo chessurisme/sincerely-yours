@@ -4,9 +4,24 @@
 // song. A song or a recording keeps its lyrics, written by the user, shown
 // before these buttons and the summary.
 import { cardType, doneLabel, doneWords, isDocument, isLocalAudio, isSongLink } from "../../models/note.js";
+import { cardsToGo, spaceReady } from "../../models/space.js";
+import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
 
 const cta = $("#reader-cta");
+const spaceBox = $("#reader-space");
+
+/** The rainbow Same Space button, on every card. Faded (no shimmer) until there are 50 cards. */
+function fillSpace() {
+	const b = document.createElement("button");
+	b.type = "button";
+	const open = spaceReady(state.notes.length);
+	b.className = `reader__space-btn${open ? "" : " reader__space-btn--locked"}`;
+	b.dataset.spaceOpen = "";
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-galaxy" /></svg><span>Same Space</span>`;
+	b.setAttribute("aria-label", open ? "Same Space: cards that feel close to this one" : `Same Space opens at 50 cards, ${cardsToGo(state.notes.length)} to go`);
+	spaceBox.replaceChildren(b);
+}
 const lyrics = $("#reader-lyrics");
 
 function button(action, label, icon, primary = false) {
@@ -41,6 +56,7 @@ export function fillExtras(n) {
 	}
 	cta.replaceChildren(...btns);
 	cta.hidden = !btns.length;
+	fillSpace();
 
 	lyrics.hidden = !(isSongLink(n) || isLocalAudio(n) || (a && a.type === "album"));
 	$("#reader-lyrics-text").textContent = n.lyrics || "";

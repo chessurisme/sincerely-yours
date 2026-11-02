@@ -4,6 +4,7 @@ import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
 import { allNotesText } from "./annotation-pages.js";
+import { withoutSpace } from "./space.js";
 
 /**
  * The search, read once. "type:audio" asks for a kind of card
@@ -19,7 +20,8 @@ export function parseQuery(q) {
 	const tags = [];
 	const words = [];
 	const has = [];
-	for (const word of q.toLowerCase().split(/\s+/)) {
+	// Same Space ("space:…") isn't a word to look for: views/thread/space.js reads it.
+	for (const word of withoutSpace(q).toLowerCase().split(/\s+/)) {
 		if (!word || word === "#") continue;
 		if (word.startsWith("has:")) {
 			const what = HAS_ALIASES[word.slice(4)];

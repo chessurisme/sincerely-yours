@@ -19,6 +19,7 @@ import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCach
 import { dayNumber, isPictureCard, linkTargets } from "../models/space.js";
 import { state } from "../models/state.js";
 import * as space from "../services/space/index.js";
+import { setKeptStar } from "../views/thread/lost-star.js";
 
 const CHECK_EVERY_MS = 3000;
 const START_AFTER_MS = 2500;
@@ -261,10 +262,13 @@ async function loadSettings() {
 	spaceSettings.wifiOnly = await db.getSetting("spaceWifiOnly", true);
 	spaceSettings.lostStar = await db.getSetting("spaceLostStar", false);
 	spaceSettings.dataOk = await db.getSetting("spaceDataOk", false);
+	state.spaceLostStar = spaceSettings.lostStar;
+	setKeptStar(await db.getSetting("lostStarToday", null));
 }
 
 export async function setSpaceSetting(key, value) {
 	spaceSettings[key] = value;
+	if (key === "lostStar") state.spaceLostStar = value;
 	const name = { wifiOnly: "spaceWifiOnly", lostStar: "spaceLostStar", dataOk: "spaceDataOk" }[key];
 	if (name) await db.setSetting(name, value);
 	window.dispatchEvent(new Event("sy-space-settings"));

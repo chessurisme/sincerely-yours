@@ -1,0 +1,632 @@
+/* ==========================================================================
+   Same Space: the rainbow (button, chip, bars), the bar over its cards and
+   the "why" chips, Settings > AI, the lost star, nebulas and the
+   constellation map.
+   ========================================================================== */
+
+:root {
+	--space-rainbow: linear-gradient(90deg, #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5);
+	--space-rainbow-soft: linear-gradient(90deg, #ffd6d6, #ffe9d1, #fff6c9, #d3fbe0, #d1f2ff, #e4d6ff, #ffd6f3);
+	--space-ink: #1d1530;
+	--space-sky: #0b0a1a;
+}
+
+/* A fill in the rainbow, for every Same Space progress bar. */
+.space-fill {
+	display: block;
+	height: 100%;
+	background: var(--space-rainbow);
+	transition: width 0.6s var(--ease-expo);
+}
+
+@keyframes space-shimmer {
+	from {
+		background-position: 0% 50%;
+	}
+	to {
+		background-position: 100% 50%;
+	}
+}
+
+/* ---- The reader's rainbow button, under the calls to action ---------------- */
+.reader__space {
+	margin: var(--sp-xs) 0 0;
+}
+.reader__cta[hidden] + .reader__space {
+	margin-top: var(--sp-lg);
+}
+.reader__space-btn {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	width: 100%;
+	height: 46px;
+	padding: 0 16px;
+	border-radius: var(--r-pill);
+	background: var(--space-rainbow-soft);
+	background-size: 200% 100%;
+	color: var(--space-ink);
+	font: 600 var(--fs-body) / 1 var(--f-sans);
+	animation: space-shimmer 2.4s var(--ease-soft) 0.3s 1 both;
+	transition:
+		transform 0.2s var(--ease-pop),
+		opacity 0.2s ease;
+}
+/* A rainbow edge, drawn as a ring under the fill. */
+.reader__space-btn::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1.5px;
+	border-radius: inherit;
+	background: var(--space-rainbow);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+}
+.reader__space-btn:active {
+	transform: scale(0.97);
+}
+.reader__space-btn--locked,
+.menu__item--locked {
+	opacity: 0.45;
+	animation: none;
+	filter: saturate(0.4);
+}
+:root[data-theme="dark"] .reader__space-btn {
+	background: #16132a;
+	color: #f3efff;
+}
+:root[data-theme="dark"] .reader__space-btn .icon {
+	color: #ffd56b;
+}
+/* Card 50: the button gets its rainbow back, with one shimmer. */
+.space-just-opened .reader__space-btn {
+	animation: space-shimmer 1.6s var(--ease-soft) 1 both;
+}
+
+/* ---- More options: the menu's Same Space item ------------------------------- */
+.menu__item--space .menu__space-label {
+	background: var(--space-rainbow);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-weight: 600;
+	filter: saturate(1.4) brightness(0.8);
+}
+:root[data-theme="dark"] .menu__item--space .menu__space-label {
+	filter: none;
+}
+.menu__space-icon {
+	color: #9b6bff;
+}
+
+/* ---- The search bar's rainbow chip ---------------------------------------- */
+.search__chip--space {
+	position: relative;
+	background: var(--space-ink);
+	color: #fff;
+	isolation: isolate;
+}
+.search__chip--space::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	padding: 1.5px;
+	border-radius: inherit;
+	background: var(--space-rainbow);
+	background-size: 200% 100%;
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	animation: space-shimmer 1.8s var(--ease-soft) 1 both;
+}
+:root[data-theme="dark"] .search__chip--space {
+	background: #1d1736;
+	color: #fff;
+}
+.search__chip-galaxy {
+	color: #ffd56b;
+	opacity: 1 !important;
+}
+.search__chip-trail {
+	display: inline-flex;
+	gap: 3px;
+}
+.search__chip-trail:empty {
+	display: none;
+}
+.search__chip-star {
+	width: 4px;
+	height: 4px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 4px #ffe66b;
+}
+
+/* ---- The bar over Same Space's cards ------------------------------------------ */
+.space-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-xs) var(--sp-sm);
+	margin: 0 0 var(--sp-md);
+}
+.space-bar__title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	color: var(--ink);
+	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+}
+.space-bar__title span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.space-bar__title .icon {
+	flex: none;
+	color: #9b6bff;
+}
+.space-bar__tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-xs);
+}
+.space-bar__toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 32px;
+	padding: 0 12px 0 6px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--ink);
+	font: 600 var(--fs-label) / 1 var(--f-sans);
+}
+.space-bar__switch {
+	position: relative;
+	width: 30px;
+	height: 18px;
+	border-radius: var(--r-pill);
+	background: var(--gray-light);
+	transition: background-color 0.2s ease;
+}
+.space-bar__switch span {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.25s var(--ease-knob);
+}
+.space-bar__toggle[aria-checked="true"] .space-bar__switch {
+	background: var(--space-rainbow);
+}
+.space-bar__toggle[aria-checked="true"] .space-bar__switch span {
+	transform: translateX(12px);
+}
+.space-bar__dial {
+	display: inline-flex;
+	padding: 2px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.space-bar__lean {
+	height: 28px;
+	padding: 0 10px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font: 600 var(--fs-label) / 1 var(--f-sans);
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease;
+}
+.space-bar__lean[aria-checked="true"] {
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.space-bar__btn {
+	display: inline-grid;
+	place-items: center;
+	min-width: 32px;
+	height: 32px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--ink);
+}
+.space-bar__btn--text {
+	padding: 0 12px;
+	font: 600 var(--fs-label) / 1 var(--f-sans);
+}
+
+/* Why a card is close: small chips at its foot. */
+.space-why {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 6px 2px 0;
+}
+.space-why__chip {
+	padding: 3px 8px;
+	border-radius: var(--r-pill);
+	background: var(--space-rainbow-soft);
+	color: var(--space-ink);
+	font: 600 var(--fs-caption) / 1.2 var(--f-sans);
+}
+:root[data-theme="dark"] .space-why__chip {
+	background: #221c3d;
+	color: #e9e3ff;
+}
+
+/* ---- The 50-card sheet ------------------------------------------------------- */
+.space-locked__bar {
+	height: 10px;
+	margin: var(--sp-sm) 0 6px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	overflow: hidden;
+}
+.space-locked__count {
+	margin: 0 0 var(--sp-sm);
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 1 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+/* ---- Settings > AI ----------------------------------------------------------- */
+.space-model__icon {
+	color: #9b6bff;
+}
+.space-model__text,
+.space-model__count {
+	margin: 0 0 var(--sp-sm);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.space-model__count {
+	color: var(--ink);
+}
+.space-model__progress {
+	margin: 0 0 var(--sp-sm);
+}
+.space-model__progress[hidden],
+.space-model__done[hidden],
+.space-model__error[hidden] {
+	display: none;
+}
+.space-model__legend {
+	justify-content: space-between;
+}
+.space-model__done {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 var(--sp-sm);
+	color: var(--teal);
+	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+}
+.space-model__error {
+	margin: 0 0 var(--sp-sm);
+	color: var(--orange-ink);
+	font-size: var(--fs-callout);
+}
+.space-model__actions {
+	display: flex;
+	gap: var(--sp-xs);
+}
+.space-model__actions:not(:has(button:not([hidden]))) {
+	display: none;
+}
+.space-model__btn {
+	flex: 1;
+}
+.space-model__btn[hidden] {
+	display: none;
+}
+.space-placing {
+	margin-top: var(--sp-sm);
+}
+.space-rows {
+	margin-top: var(--sp-lg);
+}
+#ai-row-value:empty {
+	display: none;
+}
+
+/* ---- Nebulas ------------------------------------------------------------------ */
+.nebulas {
+	display: grid;
+	gap: var(--sp-sm);
+	max-height: 55vh;
+	overflow-y: auto;
+}
+.nebula {
+	padding: 12px 14px;
+	border-radius: 14px;
+	background: var(--sand);
+}
+.nebula__head {
+	margin: 0 0 4px;
+	font-weight: 600;
+}
+.nebula__names {
+	margin: 0 0 10px;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.nebula__btn {
+	width: 100%;
+}
+
+/* ---- The lost star at the top of home --------------------------------------------- */
+.lost-star {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 var(--sp-lg);
+	padding: 4px 4px 4px 0;
+	border-radius: 16px;
+	background: linear-gradient(120deg, #17142d, #251b45 60%, #2b1e3d);
+	color: #f6f2ff;
+}
+.lost-star__open {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 10px 6px 10px 14px;
+	color: inherit;
+	text-align: left;
+}
+.lost-star__spark {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow:
+		0 0 8px 2px #ffe66b,
+		0 0 18px 6px rgba(155, 107, 255, 0.6);
+	animation: lost-star-twinkle 3s ease-in-out infinite alternate;
+}
+@keyframes lost-star-twinkle {
+	from {
+		opacity: 0.7;
+	}
+	to {
+		opacity: 1;
+	}
+}
+.lost-star__text {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+.lost-star__when {
+	color: #c9b8ff;
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.lost-star__name {
+	overflow: hidden;
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.lost-star__near {
+	overflow: hidden;
+	color: #b6abd6;
+	font-size: var(--fs-caption);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.lost-star__near:empty {
+	display: none;
+}
+.lost-star__hide {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	color: #b6abd6;
+}
+
+/* ---- The constellation map ----------------------------------------------------------- */
+.constellation {
+	position: fixed;
+	inset: 0;
+	z-index: 90;
+	display: flex;
+	flex-direction: column;
+	background: var(--space-sky);
+	color: #f2efff;
+	opacity: 0;
+	transition: opacity 0.4s var(--ease-expo);
+}
+.constellation--open {
+	opacity: 1;
+}
+.constellation--closing {
+	opacity: 0;
+	transition-duration: 0.25s;
+}
+.constellation__sky {
+	position: absolute;
+	inset: 0;
+	background:
+		radial-gradient(ellipse 60% 45% at 30% 35%, rgba(155, 107, 255, 0.22), transparent 70%),
+		radial-gradient(ellipse 50% 40% at 75% 70%, rgba(107, 213, 255, 0.16), transparent 70%),
+		radial-gradient(ellipse 40% 30% at 60% 20%, rgba(255, 107, 213, 0.12), transparent 70%);
+	pointer-events: none;
+}
+.constellation__bar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	padding: max(12px, env(safe-area-inset-top)) 16px 4px;
+}
+.constellation__title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+}
+.constellation__title span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.constellation__close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	color: #f2efff;
+}
+.constellation__map {
+	position: relative;
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+	touch-action: none;
+	cursor: grab;
+}
+.constellation__map:active {
+	cursor: grabbing;
+}
+.constellation__dust circle {
+	fill: #fff;
+}
+.constellation__line {
+	stroke: #b9a6ff;
+	stroke-width: 0.35;
+	vector-effect: non-scaling-stroke;
+}
+.constellation__line--near {
+	stroke: #ffe66b;
+	stroke-width: 0.6;
+}
+.constellation__star {
+	cursor: pointer;
+	outline: none;
+	animation: star-in 0.7s var(--ease-expo) both;
+	animation-delay: calc(var(--i) * 25ms);
+}
+@keyframes star-in {
+	from {
+		opacity: 0;
+	}
+}
+.constellation__glow {
+	fill: rgba(185, 166, 255, 0.18);
+}
+.constellation__dot {
+	fill: #fff;
+}
+.constellation__star--middle .constellation__glow {
+	fill: rgba(255, 230, 107, 0.3);
+}
+.constellation__star--middle .constellation__dot {
+	fill: #ffe66b;
+}
+.constellation__star--chosen .constellation__glow,
+.constellation__star:focus-visible .constellation__glow {
+	fill: rgba(107, 213, 255, 0.45);
+}
+.constellation__label {
+	fill: #d9d0ff;
+	font: 600 4px var(--f-sans);
+	text-anchor: middle;
+	pointer-events: none;
+	opacity: 0.85;
+}
+.constellation__hint {
+	position: relative;
+	margin: 0;
+	padding: 0 16px 8px;
+	color: #9d93c4;
+	font-size: var(--fs-caption);
+	text-align: center;
+}
+.constellation__card {
+	position: relative;
+	margin: 0 16px max(16px, env(safe-area-inset-bottom));
+	padding: 14px 16px;
+	border-radius: 18px;
+	background: rgba(32, 26, 64, 0.92);
+	backdrop-filter: blur(10px);
+}
+.constellation__card[hidden] {
+	display: none;
+}
+.constellation__name {
+	margin: 0 0 2px;
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+}
+.constellation__why {
+	margin: 0 0 12px;
+	color: #b6abd6;
+	font-size: var(--fs-caption);
+}
+.constellation__actions {
+	display: flex;
+	gap: var(--sp-xs);
+}
+.constellation__actions .btn {
+	flex: 1;
+}
+.constellation__actions .btn--dark {
+	background: #f2efff;
+	color: var(--space-ink);
+}
+.constellation__hop {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: var(--space-rainbow);
+	color: var(--space-ink);
+}
+.constellation__hop[hidden] {
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.reader__space-btn,
+	.search__chip--space::before,
+	.space-just-opened .reader__space-btn,
+	.lost-star__spark,
+	.constellation__star {
+		animation: none;
+	}
+	.constellation {
+		transition: none;
+	}
+}

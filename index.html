@@ -374,6 +374,12 @@
 				<path d="M18 6 6 18" />
 				<path d="m6 6 12 12" />
 			</symbol>
+			<symbol id="i-wifi" viewBox="0 0 24 24">
+				<path d="M12 20h.01" />
+				<path d="M2 8.82a15 15 0 0 1 20 0" />
+				<path d="M5 12.859a10 10 0 0 1 14 0" />
+				<path d="M8.5 16.429a5 5 0 0 1 7 0" />
+			</symbol>
 			<!-- Same Space (Lucide "galaxy" and "orbit", ISC license). -->
 			<symbol id="i-galaxy" viewBox="0 0 24 24">
 				<path d="M16.005 15.108a5.041 6.52 28.25 00-8.008-6.217 5.041 6.52 28.25 008.008 6.217A11.884 7.288-60.76 014.029 7.001" />
@@ -547,6 +553,13 @@
 					<li>
 						<button class="row" type="button" data-nav="display">
 							<svg class="icon icon--16"><use href="#i-monitor" /></svg><span class="row__label">Display</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row" type="button" data-nav="ai">
+							<svg class="icon icon--16"><use href="#i-galaxy" /></svg><span class="row__label">AI</span
+							><span class="row__value" id="ai-row-value"></span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
@@ -947,6 +960,92 @@
 				</ul>
 			</section>
 
+			<!-- Settings > AI: Same Space's model, downloaded and run on this device (controllers/settings/ai.js). -->
+			<section class="page" tabindex="-1" data-page="ai" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">AI</h1>
+				<div class="usage usage--first space-model" id="space-model">
+					<div class="usage__head">
+						<svg class="icon icon--16 space-model__icon"><use href="#i-galaxy" /></svg>
+						<span class="usage__label">Same Space model</span>
+						<span class="usage__total" id="space-model-size"></span>
+					</div>
+					<p class="space-model__text">Runs on this device. Your notes never leave it.</p>
+					<p class="space-model__count" id="space-model-count" hidden></p>
+					<div class="space-model__progress" id="space-download" hidden>
+						<div class="usage__bar" id="space-download-bar" role="progressbar" aria-label="Downloading the Same Space model" aria-valuemin="0" aria-valuemax="100">
+							<span class="usage__fill space-fill" id="space-download-fill"></span>
+						</div>
+						<p class="usage__legend space-model__legend"><span id="space-download-text"></span><span id="space-download-time"></span></p>
+					</div>
+					<p class="space-model__done" id="space-model-done" hidden>
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-check" /></svg><span id="space-model-done-text"></span>
+					</p>
+					<p class="space-model__error" id="space-model-error" role="status" hidden></p>
+					<div class="space-model__actions">
+						<button class="btn btn--dark space-model__btn" type="button" id="space-download-btn">Download</button>
+						<button class="btn btn--outline space-model__btn" type="button" id="space-cancel-btn" hidden>Cancel</button>
+					</div>
+				</div>
+				<div class="usage space-placing" id="space-placing" hidden>
+					<div class="usage__head">
+						<svg class="icon icon--16"><use href="#i-orbit" /></svg>
+						<span class="usage__label">Placing your cards</span>
+						<span class="usage__total" id="space-placing-total"></span>
+					</div>
+					<div class="usage__bar" id="space-placing-bar" role="progressbar" aria-label="Cards placed" aria-valuemin="0" aria-valuemax="100">
+						<span class="usage__fill space-fill" id="space-placing-fill"></span>
+					</div>
+					<p class="usage__legend" id="space-placing-text"></p>
+				</div>
+				<ul class="rows rows--top-line space-rows">
+					<li>
+						<div class="row row--static">
+							<svg class="icon icon--16"><use href="#i-wifi" /></svg
+							><span class="row__label">Download on Wi-Fi only</span
+							><button class="toggle" id="toggle-space-wifi" type="button" role="switch" aria-checked="true" aria-label="Download on Wi-Fi only">
+								<span class="toggle__knob"></span>
+							</button>
+						</div>
+					</li>
+					<li>
+						<div class="row row--static">
+							<svg class="icon icon--16"><use href="#i-sparkles" /></svg
+							><span class="row__label">Lost star on home</span
+							><button class="toggle" id="toggle-space-star" type="button" role="switch" aria-checked="false" aria-label="Lost star on home">
+								<span class="toggle__knob"></span>
+							</button>
+						</div>
+					</li>
+				</ul>
+				<p class="page__note">Lost star: once a day, an old card close to what you saved today, at the top of home.</p>
+				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" type="button" id="space-nebulas-btn">
+							<svg class="icon icon--16"><use href="#i-archive" /></svg><span class="row__label">Nebulas</span
+							><span class="row__value" id="space-nebulas-value"></span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row" type="button" id="space-rebuild-btn">
+							<svg class="icon icon--16"><use href="#i-orbit" /></svg><span class="row__label">Rebuild Same Space</span>
+						</button>
+					</li>
+					<li>
+						<button class="row row--danger" type="button" id="space-delete-btn">
+							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Delete the model</span
+							><span class="row__value" id="space-delete-value"></span>
+						</button>
+					</li>
+				</ul>
+				<p class="page__note">Nebulas: groups of cards that feel alike and aren't in a box yet. Same Space works offline once the model is here.</p>
+			</section>
+
 			<section class="page" tabindex="-1" data-page="data" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
@@ -1325,6 +1424,11 @@
 						</button>
 					</li>
 					<li>
+						<button class="menu__item menu__item--space" type="button" role="menuitem" data-action="space">
+							<span class="menu__space-label">Same Space</span><svg class="icon icon--16 menu__space-icon"><use href="#i-galaxy" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="date">
 							Change Date<svg class="icon icon--16"><use href="#i-calendar" /></svg>
 						</button>
@@ -1434,6 +1538,8 @@
 						</section>
 						<!-- At the foot of the card: Buy on …, Listen on …, Already read / watched (views/reader/extras.js). -->
 						<div class="reader__cta" id="reader-cta" hidden></div>
+						<!-- Under them, on every card: Same Space, the cards that feel closest (controllers/same-space.js). -->
+						<div class="reader__space" id="reader-space"></div>
 						<textarea class="reader__title-input" id="reader-title-input" rows="1" placeholder="Title" aria-label="Title" hidden></textarea>
 						<div class="editor__body reader__edit-body" id="reader-edit-body" hidden></div>
 					</div>

@@ -47,10 +47,12 @@ export function cosine(a, b) {
 }
 
 // Raw closeness means different things for different models and pairs, so
-// each is spread out from "unrelated" (0) to "very alike" (1). Measured by
-// eye on real cards; tune here.
-const MEANING_FROM = 0.15;
-const MEANING_SPAN = 0.55;
+// each is spread out from "unrelated" (0) to "very alike" (1). Tune here.
+// Meaning, measured on 63 short notes in 8 topics with the text model: two
+// notes on the same topic are usually 0.12-0.37 apart (half above 0.19),
+// two on different topics -0.02-0.18 (97% below 0.24).
+const MEANING_FROM = 0.05;
+const MEANING_SPAN = 0.35;
 const LOOK_PICTURES_FROM = 0.45; // picture beside picture
 const LOOK_PICTURES_SPAN = 0.45;
 const LOOK_WORDS_FROM = 0.12; // picture beside a note's words

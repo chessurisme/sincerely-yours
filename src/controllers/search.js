@@ -3,9 +3,12 @@ import { state } from "../models/state.js";
 import { searchClear, searchInput } from "../views/elements.js";
 import { typeNamed } from "../models/card-types.js";
 import { $ } from "../views/dom.js";
-import { addSearchTag, popSearchChip, removeSearchChip, searchTags, searchType, setSearchChips, setSearchType, syncSearchState } from "../views/thread/search.js";
+import { noteByShort } from "../models/space-cache.js";
+import { parseSpace, SPACE_RE, VIBE_RE } from "../models/space.js";
+import { shortName } from "../models/on-this-day.js";
+import { addSearchTag, popSearchChip, removeSearchChip, searchSpace, searchTags, searchType, setSearchChips, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
-import { parseHash } from "./router.js";
+import { parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
 
@@ -32,14 +35,37 @@ export function searchHistory(q) {
 const TYPE_RE = /(?:^|\s)type:([^\s]+)(\s|$)/i;
 const TAG_RE = /(?:^|\s)#([^\s#]+)(\s|$)/;
 
-/** The whole search: the chips (type, then tags), then the text in the box. */
+/** The whole search: the chips (Same Space, type, then tags), then the text in the box. Same Space's words ("space: …") go last: they run to the end. */
 function fullQuery() {
-	return [searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), searchInput.value].filter(Boolean).join(" ");
+	const s = searchSpace();
+	const parts = [s && !s.words && spaceQuery(s), searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), searchInput.value];
+	if (s && s.words) parts.push(spaceQuery(s));
+	return parts.filter(Boolean).join(" ");
+}
+
+/** The Same Space chip for a "space:…" search, with the card's name (and the trail kept when it's the same hop). */
+export function spaceChipFor(sp, trail) {
+	if (!sp) return null;
+	if (sp.words) return { words: sp.words };
+	const n = noteByShort(sp.id);
+	return { id: sp.id, images: sp.images, label: n ? shortName(n) : "", trail: trail || (searchSpace() && searchSpace().trail) || [] };
 }
 
 /** Moves finished "type:word" and "#tag" words from the box into chips; true when one moved. */
 function pullChips(final = false) {
 	let moved = false;
+	// "space:3f2a9c1d" typed: the rainbow chip. "space: words" waits for Enter.
+	for (let m = SPACE_RE.exec(searchInput.value); m && (final || /\s$/.test(searchInput.value)); m = SPACE_RE.exec(searchInput.value)) {
+		searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
+		setSearchSpace(spaceChipFor({ id: m[1].toLowerCase(), images: !!m[2] }, []));
+		moved = true;
+	}
+	const v = final && VIBE_RE.exec(searchInput.value);
+	if (v && v[1].trim()) {
+		searchInput.value = searchInput.value.replace(v[0], "").trim();
+		setSearchSpace({ words: v[1].trim() });
+		moved = true;
+	}
 	for (let m = TYPE_RE.exec(searchInput.value); m && (final || m[2]); m = TYPE_RE.exec(searchInput.value)) {
 		const type = typeNamed(m[1]);
 		if (!type) break;
@@ -63,18 +89,35 @@ export function runSearch() {
 	renderThread({ searching: true });
 }
 
-export function showSearch(q) {
+export function showSearch(q, { trail } = {}) {
 	clearTimeout(searchTimer);
+	const sp = parseSpace(q);
+	q = q.replace(SPACE_RE, " ").replace(VIBE_RE, " ");
 	const m = TYPE_RE.exec(q);
 	const type = m ? typeNamed(m[1]) : "";
 	let rest = type ? q.replace(m[0], " ") : q;
 	const tags = [...rest.matchAll(/(?:^|\s)#([^\s#]+)/g)].map((t) => t[1]);
 	rest = rest.replace(/(?:^|\s)#[^\s#]+/g, " ");
 	searchInput.value = rest.replace(/\s+/g, " ").trim();
-	setSearchChips(type, tags);
-	state.query = q;
+	setSearchChips(type, tags, spaceChipFor(sp, trail));
+	state.query = fullQuery();
 	syncSearchState();
 	renderThread({ searching: true });
+}
+
+/**
+ * Opens a Same Space search ("space:…") on home as its own step in the
+ * history: Back goes to wherever it was opened from (the card before, on a
+ * hop). `replace` takes the place of the step it's opened from (the reader).
+ */
+export function openSpaceSearch(q, { trail = [], replace = false } = {}) {
+	const url = location.pathname + location.search;
+	const st = { search: q, trail };
+	if (replace) history.replaceState(st, "", url);
+	else history.pushState(st, "", url);
+	searchHref = location.href;
+	renderRoute();
+	showSearch(q, { trail });
 }
 
 export function initSearch() {
@@ -99,13 +142,13 @@ export function initSearch() {
 	$("#search-chips").addEventListener("click", (e) => {
 		const chip = e.target.closest(".search__chip");
 		if (!chip) return;
-		removeSearchChip(chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
+		removeSearchChip("chipSpace" in chip.dataset ? { space: true } : chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
 		runSearch();
 		searchInput.focus();
 	});
 	searchClear.addEventListener("click", () => {
 		searchInput.value = "";
-		setSearchChips("", []);
+		setSearchChips("", [], null);
 		state.query = "";
 		searchHistory("");
 		syncSearchState();
@@ -126,6 +169,6 @@ export function initSearch() {
 		if (parseHash().path !== "home") return; // the search waits under the open page
 		const q = (history.state && history.state.search) || "";
 		// Coming home from another page keeps the search, unless this step has its own.
-		if (q !== state.query && (samePage || q)) showSearch(q);
+		if (q !== state.query && (samePage || q)) showSearch(q, { trail: (history.state && history.state.trail) || [] });
 	});
 }
