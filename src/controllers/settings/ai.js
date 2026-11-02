@@ -3,6 +3,7 @@
 // Rebuild and Delete the model.
 import { addCards, boxNameTaken, cleanBoxName, createBox } from "../../models/shelf.js";
 import { nebulas } from "../../models/space-groups.js";
+import { cacheSize } from "../../models/space-cache.js";
 import { isPictureCard, spaceReady } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
 import { state } from "../../models/state.js";
@@ -87,7 +88,8 @@ export async function startDownload() {
 	if (!(await networkOk())) return;
 	waiting = false;
 	const ok = await downloadModels({ picture: wantPicture() });
-	if (!ok) {
+	// The text model alone is enough for Same Space to start.
+	if (!ok && !models.text) {
 		// Lost the connection on the way: it goes on by itself when it's back.
 		waiting = !navigator.onLine && !!models.error;
 		renderAi();
@@ -201,6 +203,21 @@ export function initSettingsAi() {
 		models.error = "";
 		startDownload();
 	});
+}
+
+/** Settings > Usage: what Same Space takes on this device. */
+export async function paintSpaceUsage() {
+	const el = $("#space-usage-note");
+	const model = await modelBytes();
+	const placed = spaceProgress().placed;
+	if (!model && !cacheSize()) {
+		el.hidden = true;
+		return;
+	}
+	// About 1 KB of numbers and 0.4 KB of connections a card.
+	const lists = Math.max(placed, cacheSize()) * 1400;
+	el.hidden = false;
+	el.textContent = `Same Space: the model takes ${Math.round(model / 1e6)} MB on this device, and the connections of ${cacheSize().toLocaleString()} cards about ${Math.max(1, Math.round(lists / 1e6))} MB.`;
 }
 
 /** Settings > AI was opened. */

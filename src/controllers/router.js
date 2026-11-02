@@ -15,7 +15,7 @@ import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
 import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";
 import { renderUsage } from "./settings/usage.js";
-import { openAi } from "./settings/ai.js";
+import { openAi, paintSpaceUsage } from "./settings/ai.js";
 
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
@@ -115,7 +115,10 @@ export function renderRoute() {
 		renderBlockOptions();
 	}
 	if (path === "data") renderData();
-	if (path === "usage") renderUsage();
+	if (path === "usage") {
+		renderUsage();
+		paintSpaceUsage();
+	}
 	if (path === "ai") openAi();
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();

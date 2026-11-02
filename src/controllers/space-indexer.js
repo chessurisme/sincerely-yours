@@ -19,6 +19,7 @@ import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCach
 import { dayNumber, isPictureCard, linkTargets } from "../models/space.js";
 import { state } from "../models/state.js";
 import * as space from "../services/space/index.js";
+import { syncSpace } from "../services/space/sync.js";
 import { setKeptStar } from "../views/thread/lost-star.js";
 
 const CHECK_EVERY_MS = 3000;
@@ -297,9 +298,11 @@ export function initSpaceIndexer() {
 	}, CHECK_EVERY_MS);
 	window.addEventListener("scroll", () => (lastScroll = Date.now()), { capture: true, passive: true });
 	document.addEventListener("visibilitychange", () => {
-		if (document.hidden) flushCache();
+		if (document.hidden) flushCache().then(() => syncSpace({ soon: true }));
 		else pump();
 	});
+	// After a sync of the notes: the connections too (at most every 30 minutes).
+	window.addEventListener("sy-backup-done", () => syncSpace());
 	window.addEventListener("pagehide", () => flushCache());
 	window.addEventListener("online", () => maybeGetPictureModel());
 	if (navigator.getBattery)

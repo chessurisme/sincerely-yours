@@ -191,6 +191,35 @@ icons and name live there.
   (iOS 16.4+). Nothing fires while the app is fully closed on iOS — that
   would need a push server.
 
+- **Same Space** (the galaxy, `docs/same-space-plan.md`): the cards that feel
+  closest to a card. A rainbow **Same Space** button sits under a card's
+  calls to action in the reader, and **Same Space** is in a card's menu
+  (long-press, right-click). Either opens a search, `space:<card ID>`, shown
+  as a rainbow chip in the search bar: the card's 24 nearest cards, closest
+  first, each saying why in small chips ("Same idea", "#rainy-days", "Same
+  box"). A picture card shows only pictures (**Only images**, on by default).
+  The bar over the cards has a dial (Mix, Meaning, Look, Color), a
+  constellation map, and **Keep this trail** after hopping from card to card
+  (each hop leaves a star in the chip; Back goes one hop back).
+  `space: rainy window` finds cards that fit some words.
+  - It opens at **50 cards** (`SPACE_MIN_CARDS`); before then the button and
+    menu item are faded and say how many to go.
+  - The AI runs **on the device** (Transformers.js in a worker,
+    `services/space/`): a text model and, once there are picture cards, a
+    picture model, downloaded once from Hugging Face in **Settings > AI**
+    (with a progress bar, Cancel, Wi-Fi only). No note leaves the device.
+    The AI engine (`/space/ort/`) is served by the app and never precached.
+  - Every card keeps its nearest cards (32: the 24 shown and 8 spares) in
+    IndexedDB (`space`, `models/space-cache.js`), so opening Same Space is a
+    lookup. Cards are placed in the background when the app is idle
+    (`controllers/space-indexer.js`); a deleted card's spares fill its gap.
+  - The lists back up to Drive in their own small file
+    (`sincerely-yours-space.json`, gzipped, locked with the backup), so a
+    new device has Same Space before its model is downloaded.
+  - **Lost star** (Settings > AI, off by default): once a day, an old card
+    close to what you saved today, at the top of home. **Nebulas**: groups
+    of cards that feel alike and aren't in a box, made into a box in a tap.
+
 ## Motion
 
 Transitions follow mymind's curves: `cubic-bezier(0.16, 1, 0.3, 1)` over

@@ -4,6 +4,25 @@ Like mymind's "Same Vibes": open any card, tap the **galaxy** icon, and the
 cards that feel closest to it come floating in. It works for every kind of
 card: notes, checklists, links, pictures, songs, PDFs, palettes.
 
+> **Built** (branch `ccr-bf06fd1c-q0x503`). What changed on the way, and what
+> still needs a real phone:
+>
+> - The text model is `Xenova/all-MiniLM-L6-v2` (quantized). It reads
+>   English best; a multilingual one was over 100 MB. The picture model is
+>   `Xenova/mobileclip_s0`. Both are in `config/constants.js`.
+> - The AI runs on WebAssembly (one thread), not WebGPU: the small quantized
+>   models are quick there and the download stays small. The engine is 14 MB.
+> - Downloads: about 37 MB for text (engine included). The picture model
+>   (estimated 55 MB) comes only once there are picture cards.
+> - The meaning thread was measured on real embeddings: same-topic notes are
+>   usually 0.12-0.37 apart, different topics under 0.24.
+> - Tested in a browser end to end with the text model: download with its bar,
+>   63 cards placed in about 4 seconds, Same Space, describe a vibe, Only
+>   images, hops, Keep this trail, the map, lost star, nebulas, the 50-card
+>   lock. Not tested here: the picture model (Hugging Face was out of reach),
+>   Drive sync of `sincerely-yours-space.json` and Gemini's vibe words
+>   (both need a signed-in account).
+
 ## The one big rule: your writing stays on your phone
 
 `api/summarize.js` already promises that a note's own writing is never sent

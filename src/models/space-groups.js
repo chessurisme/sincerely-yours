@@ -10,7 +10,7 @@ import { state } from "./state.js";
 // ---- Nebulas --------------------------------------------------------------------
 
 const NEBULA_NEAR = 8; // two cards must each be in the other's 8 nearest
-const NEBULA_SCORE = 55; // and this close
+const NEBULA_SCORE = 45; // and this close (most cards' 8th nearest is 20-57)
 const NEBULA_MIN = 5;
 const NEBULA_MAX = 12;
 

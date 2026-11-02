@@ -153,6 +153,10 @@
 }
 
 /* ---- The bar over Same Space's cards ------------------------------------------ */
+/* Closest first reads from the top: a short list doesn't sink to the editor like the thread does. */
+.thread__inner--space {
+	margin-top: 0;
+}
 .space-bar {
 	display: flex;
 	flex-wrap: wrap;

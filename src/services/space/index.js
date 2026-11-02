@@ -120,22 +120,34 @@ export function downloadProgress() {
 	return { loaded, total: Math.max(total, loaded), startedAt: d.startedAt };
 }
 
-/** Downloads the models (the picture one too when `picture`). Resolves true when done. */
+/**
+ * Downloads the text model, then (with `picture`) the picture model. The
+ * text model works on its own: if only the picture model fails, Same Space
+ * still runs. Resolves true when everything asked for is here.
+ */
 export async function downloadModels({ picture = false } = {}) {
 	if (models.download) return false;
-	models.download = { picture, files: new Map(), startedAt: Date.now() };
+	models.download = { picture: picture && !models.picture, files: new Map(), startedAt: Date.now() };
 	models.error = "";
 	tell();
 	try {
-		await ai.call("download", { picture });
-		models.text = true;
-		if (picture) models.picture = true;
-		await db.setSetting("spaceModelAt", new Date().toISOString());
+		if (!models.text) {
+			await ai.call("download", { picture: false });
+			models.text = true;
+			await db.setSetting("spaceModelAt", new Date().toISOString());
+			tell();
+		}
+		if (picture && !models.picture) {
+			await ai.call("download", { picture: true });
+			models.picture = true;
+		}
 		return true;
 	} catch (e) {
 		// Cancel stops the worker on purpose: not an error. Files that finished are kept.
-		if (!/stopped|idle/.test(e.message)) console.warn("Same Space: the download stopped:", e.message);
-		if (!/stopped|idle/.test(e.message)) models.error = navigator.onLine ? "The download stopped. Try again." : "Waiting for a connection…";
+		if (!/stopped|idle/.test(e.message)) {
+			console.warn("Same Space: the download stopped:", e.message);
+			models.error = !navigator.onLine ? "Waiting for a connection…" : models.text ? "The picture model didn't download. Same Space works without it; try again for pictures." : "The download stopped. Try again.";
+		}
 		return false;
 	} finally {
 		models.download = null;

@@ -138,3 +138,20 @@ test("the space: search", () => {
 	assert.equal(parseSpace("type:image"), null);
 	assert.equal(withoutSpace("space:3f2a9c1d+images #rain"), "#rain");
 });
+
+import { packSpace, unpackSpace } from "../src/models/space-pack.js";
+
+test("the Drive file: lists packed and read back, junk left out", () => {
+	const rows = new Map([
+		["aaaa1111", { id: "aaaa1111", at: "2026-11-01T00:00:00.000Z", all: [entry("bbbb2222", [0.9, NONE, NONE, 0, 0, 0, 0])], images: [entry("cccc3333", [0.5, 0.8, 0.4, 0, 0, 0, 0])] }],
+		["bbbb2222", { id: "bbbb2222", at: "2026-11-01T00:00:00.000Z", all: [] }],
+	]);
+	const data = JSON.parse(JSON.stringify(packSpace([...rows.keys()], (id) => rows.get(id))));
+	assert.deepEqual(Object.keys(data.cards), ["aaaa1111"]);
+	const back = unpackSpace(data);
+	assert.equal(back.length, 1);
+	assert.deepEqual(back[0].all, rows.get("aaaa1111").all);
+	assert.deepEqual(back[0].images, rows.get("aaaa1111").images);
+	assert.deepEqual(unpackSpace({ app: "other", cards: {} }), []);
+	assert.deepEqual(unpackSpace({ ...data, cards: { "BAD ID": data.cards.aaaa1111, ok123: ["x", ["nope"]] } }), []);
+});
