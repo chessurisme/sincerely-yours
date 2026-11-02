@@ -8,7 +8,8 @@ import { isPictureCard, spaceReady } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
 import { state } from "../../models/state.js";
 import { cancelDownload, checkModels, downloadModels, expectedMB, modelBytes, models, onMobileData } from "../../services/space/index.js";
-import { showSheet, toast } from "../../views/components/sheet.js";
+import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
+import { tileEl } from "../../views/cards/card.js";
 import { $ } from "../../views/dom.js";
 import { renderAiPage } from "../../views/settings/ai.js";
 import { forgetSpace, rebuildSpace, setSpaceSetting, spaceProgress, spaceSettings, startSpace } from "../space-indexer.js";
@@ -112,24 +113,43 @@ function confirmRebuild() {
 	});
 }
 
+const DELETE_PHRASE = "Delete this model";
+const typed = (v) => v.trim().replace(/\s+/g, " ").toLowerCase() === DELETE_PHRASE.toLowerCase();
+
+/** Deleting the model asks for "Delete this model" typed out first. */
 function confirmDelete() {
+	const box = document.createElement("div");
+	box.className = "space-confirm";
+	box.innerHTML = `<label class="space-confirm__label" for="space-delete-input">To delete, type <strong></strong> below.</label>
+		<input class="space-confirm__input" id="space-delete-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+		<div class="sheet__actions">
+			<button class="btn btn--white" type="button" data-delete-go disabled>Delete</button>
+			<button class="btn btn--outline" type="button" data-delete-cancel>Cancel</button>
+		</div>`;
+	box.querySelector("strong").textContent = DELETE_PHRASE;
+	const input = box.querySelector("input");
+	const go = box.querySelector("[data-delete-go]");
+	input.placeholder = DELETE_PHRASE;
+	const run = async () => {
+		if (!typed(input.value)) return;
+		hideSheet();
+		await forgetSpace();
+		await measure();
+		toast("The model is deleted");
+	};
+	input.addEventListener("input", () => (go.disabled = !typed(input.value)));
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") run();
+	});
+	go.addEventListener("click", run);
+	box.querySelector("[data-delete-cancel]").addEventListener("click", () => hideSheet());
 	showSheet({
 		title: "Delete the model?",
 		text: "This frees its space on this device. Same Space stops until you download the model again. Your cards stay as they are.",
 		tone: "danger",
-		actions: [
-			{
-				label: "Delete",
-				style: "white",
-				onClick: async () => {
-					await forgetSpace();
-					await measure();
-					toast("The model is deleted");
-				},
-			},
-			{ label: "Cancel", style: "outline" },
-		],
+		content: box,
 	});
+	setTimeout(() => input.focus({ preventScroll: true }), 50);
 }
 
 /** A name for a nebula's box: its most shared tag, else its first card's name. */
@@ -142,6 +162,18 @@ function nebulaName(notes) {
 	return name;
 }
 
+/** A card as it looks on the thread, small, that can't be opened from here. */
+function previewTile(n) {
+	const tile = tileEl(n);
+	tile.classList.add("nebula-pick__tile");
+	tile.querySelectorAll("[tabindex], a, button, input, video, audio").forEach((x) => {
+		x.setAttribute("tabindex", "-1");
+		if (x.matches("video, audio")) x.removeAttribute("controls");
+	});
+	return tile;
+}
+
+/** The list of nebulas: each one shows its first cards, and Review. */
 function showNebulas() {
 	const groups = nebulas();
 	if (!groups.length) return toast("No nebulas right now");
@@ -152,31 +184,97 @@ function showNebulas() {
 		item.className = "nebula";
 		const head = document.createElement("p");
 		head.className = "nebula__head";
-		head.textContent = `These ${g.notes.length} cards feel alike.`;
-		const names = document.createElement("p");
-		names.className = "nebula__names";
-		names.textContent = g.notes
-			.slice(0, 5)
-			.map(shortName)
-			.join(" · ")
-			.concat(g.notes.length > 5 ? ` · and ${g.notes.length - 5} more` : "");
-		const make = document.createElement("button");
-		make.type = "button";
-		make.className = "btn btn--dark nebula__btn";
-		make.textContent = "Make a box";
-		make.addEventListener("click", async () => {
-			const box = await createBox(nebulaName(g.notes));
-			await addCards(box, g.notes.map((n) => n.id));
-			markDirty({ now: true });
-			make.disabled = true;
-			make.textContent = `In “${box.name}”`;
-			toast(`Box “${box.name}” made`);
-			renderAi();
-		});
-		item.append(head, names, make);
+		head.textContent = `These ${g.notes.length} cards feel alike`;
+		const peek = document.createElement("div");
+		peek.className = "nebula__peek";
+		peek.setAttribute("aria-hidden", "true");
+		for (const n of g.notes.slice(0, 4)) peek.append(previewTile(n));
+		const review = document.createElement("button");
+		review.type = "button";
+		review.className = "btn btn--dark nebula__btn";
+		review.textContent = "Review the cards";
+		review.addEventListener("click", () => reviewNebula(g));
+		item.append(head, peek, review);
 		list.append(item);
 	}
-	showSheet({ title: "Nebulas", content: list, actions: [{ label: "Done", style: "white" }] });
+	showSheet({ title: "Nebulas", text: "Cards that feel alike and aren't in a box yet. Review one to keep the cards you want in a new box.", content: list, actions: [{ label: "Done", style: "white" }] });
+}
+
+/** One nebula, card by card: tap to leave a card out or take it back, name the box, make it. */
+function reviewNebula(g) {
+	const picked = new Set(g.notes.map((n) => n.id));
+	const box = document.createElement("div");
+	box.className = "nebula-review";
+	box.innerHTML = `<label class="nebula-review__label" for="nebula-name">Box name</label>
+		<input class="nebula-review__name" id="nebula-name" type="text" maxlength="60" autocomplete="off" />
+		<div class="nebula-review__tools">
+			<p class="nebula-review__count" aria-live="polite"></p>
+			<button class="nebula-review__all" type="button"></button>
+		</div>
+		<div class="nebula-review__grid" role="group" aria-label="Cards in this nebula"></div>
+		<div class="sheet__actions">
+			<button class="btn btn--dark" type="button" data-nebula-make></button>
+			<button class="btn btn--white" type="button" data-nebula-back>Back</button>
+		</div>`;
+	const name = box.querySelector("#nebula-name");
+	name.value = nebulaName(g.notes);
+	const grid = box.querySelector(".nebula-review__grid");
+	const count = box.querySelector(".nebula-review__count");
+	const all = box.querySelector(".nebula-review__all");
+	const make = box.querySelector("[data-nebula-make]");
+	const paint = () => {
+		const k = picked.size;
+		count.textContent = `${k} of ${g.notes.length} chosen`;
+		all.textContent = k === g.notes.length ? "Unselect all" : "Select all";
+		make.textContent = k ? `Make a box with ${k} card${k === 1 ? "" : "s"}` : "Choose some cards";
+		make.disabled = !k || !cleanBoxName(name.value);
+		grid.querySelectorAll(".nebula-pick").forEach((p) => p.setAttribute("aria-checked", String(picked.has(p.dataset.id))));
+	};
+	for (const n of g.notes) {
+		const pick = document.createElement("div");
+		pick.className = "nebula-pick";
+		pick.dataset.id = n.id;
+		pick.setAttribute("role", "checkbox");
+		pick.setAttribute("tabindex", "0");
+		pick.setAttribute("aria-label", shortName(n));
+		pick.innerHTML = `<span class="nebula-pick__check" aria-hidden="true"><svg class="icon icon--12"><use href="#i-check" /></svg></span>`;
+		pick.prepend(previewTile(n));
+		const toggle = () => {
+			if (picked.has(n.id)) picked.delete(n.id);
+			else picked.add(n.id);
+			paint();
+		};
+		pick.addEventListener("click", toggle);
+		pick.addEventListener("keydown", (e) => {
+			if (e.key === " " || e.key === "Enter") {
+				e.preventDefault();
+				toggle();
+			}
+		});
+		grid.append(pick);
+	}
+	all.addEventListener("click", () => {
+		if (picked.size === g.notes.length) picked.clear();
+		else g.notes.forEach((n) => picked.add(n.id));
+		paint();
+	});
+	name.addEventListener("input", paint);
+	make.addEventListener("click", async () => {
+		let boxName = cleanBoxName(name.value);
+		if (!picked.size || !boxName) return;
+		for (let i = 2; boxNameTaken(boxName); i++) boxName = cleanBoxName(`${cleanBoxName(name.value)} ${i}`);
+		make.disabled = true;
+		const made = await createBox(boxName);
+		await addCards(made, g.notes.filter((n) => picked.has(n.id)).map((n) => n.id));
+		markDirty({ now: true });
+		toast(`Box “${made.name}” made with ${picked.size} card${picked.size === 1 ? "" : "s"}`);
+		renderAi();
+		if (nebulas().length) showNebulas();
+		else hideSheet();
+	});
+	box.querySelector("[data-nebula-back]").addEventListener("click", showNebulas);
+	paint();
+	showSheet({ title: `${g.notes.length} cards feel alike`, text: "Tap a card to leave it out. Tap it again to take it back.", content: box });
 }
 
 export function initSettingsAi() {

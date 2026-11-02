@@ -1,6 +1,6 @@
 /* ==========================================================================
    Same Space: the rainbow (button, chip, bars), the bar over its cards and
-   the "why" chips, Settings > AI, the lost star, nebulas and the
+   Settings > AI, the lost star, nebulas and the
    constellation map.
    ========================================================================== */
 
@@ -34,6 +34,10 @@
 }
 .reader__cta[hidden] + .reader__space {
 	margin-top: var(--sp-lg);
+}
+/* Reading mode only: it stays out of the way while the card is edited. */
+.reader[data-mode="edit"] .reader__space {
+	display: none;
 }
 .reader__space-btn {
 	position: relative;
@@ -259,25 +263,6 @@
 	font: 600 var(--fs-label) / 1 var(--f-sans);
 }
 
-/* Why a card is close: small chips at its foot. */
-.space-why {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	padding: 6px 2px 0;
-}
-.space-why__chip {
-	padding: 3px 8px;
-	border-radius: var(--r-pill);
-	background: var(--space-rainbow-soft);
-	color: var(--space-ink);
-	font: 600 var(--fs-caption) / 1.2 var(--f-sans);
-}
-:root[data-theme="dark"] .space-why__chip {
-	background: #221c3d;
-	color: #e9e3ff;
-}
-
 /* ---- The 50-card sheet ------------------------------------------------------- */
 .space-locked__bar {
 	height: 10px;
@@ -354,6 +339,34 @@
 	display: none;
 }
 
+/* ---- Delete the model: "Delete this model" typed first ------------------------- */
+.space-confirm__label {
+	display: block;
+	margin: var(--sp-sm) 0 4px;
+	font-size: var(--fs-callout);
+}
+.space-confirm__label strong {
+	font-weight: 600;
+}
+.space-confirm__input {
+	width: 100%;
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-xs) var(--sp-2xs);
+	border: 0;
+	border-bottom: 2px solid color-mix(in srgb, var(--cream-light) 60%, transparent);
+	background: transparent;
+	color: var(--white);
+	font: inherit;
+}
+.space-confirm__input::placeholder {
+	color: var(--cream-light);
+	opacity: 0.5;
+}
+.space-confirm__input:focus {
+	outline: 0;
+	border-bottom-color: var(--white);
+}
+
 /* ---- Nebulas ------------------------------------------------------------------ */
 .nebulas {
 	display: grid;
@@ -367,16 +380,149 @@
 	background: var(--sand);
 }
 .nebula__head {
-	margin: 0 0 4px;
+	margin: 0 0 8px;
 	font-weight: 600;
-}
-.nebula__names {
-	margin: 0 0 10px;
-	color: var(--gray);
-	font-size: var(--fs-callout);
 }
 .nebula__btn {
 	width: 100%;
+}
+/* The first cards of a nebula, side by side, cut short. */
+.nebula__peek {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+	margin: 0 0 10px;
+	pointer-events: none;
+}
+.nebula__peek .nebula-pick__tile {
+	font-size: 0.62em;
+}
+.nebula__peek .nebula-pick__tile .card {
+	max-height: 84px;
+}
+.nebula__peek .tile__title {
+	display: none;
+}
+/* A card shown small: as on the thread, cut at the bottom with a fade. */
+.nebula-pick__tile {
+	--card-w: 160px;
+	position: relative;
+	font-size: 0.8em;
+	pointer-events: none;
+}
+.nebula-pick__tile .card {
+	max-height: 170px;
+	margin: 0;
+	overflow: hidden;
+	-webkit-mask: linear-gradient(#000 70%, transparent);
+	mask: linear-gradient(#000 70%, transparent);
+}
+.nebula-pick__tile .tile__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Reviewing one nebula: the box's name, then the cards to choose. */
+.nebula-review__label {
+	display: block;
+	margin: var(--sp-sm) 0 4px;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.nebula-review__name {
+	width: 100%;
+	height: 44px;
+	padding: 0 12px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--white);
+	color: var(--ink);
+	font: 600 var(--fs-body) / 1 var(--f-sans);
+}
+.nebula-review__name:focus {
+	outline: 2px solid #9b6bff;
+	outline-offset: 1px;
+}
+.nebula-review__tools {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	margin: var(--sp-sm) 0 var(--sp-xs);
+}
+.nebula-review__count {
+	margin: 0;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.nebula-review__all {
+	height: 32px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--ink);
+	font: 600 var(--fs-label) / 1 var(--f-sans);
+}
+.nebula-review__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+	gap: 10px;
+	max-height: 48vh;
+	margin: 0 0 var(--sp-md);
+	padding: 2px;
+	overflow-y: auto;
+}
+.nebula-pick {
+	position: relative;
+	border-radius: 14px;
+	cursor: pointer;
+	outline: 2px solid transparent;
+	outline-offset: 2px;
+	transition:
+		opacity 0.2s ease,
+		filter 0.2s ease,
+		outline-color 0.2s ease,
+		transform 0.2s var(--ease-pop);
+}
+.nebula-pick:active {
+	transform: scale(0.97);
+}
+.nebula-pick[aria-checked="true"] {
+	outline-color: #9b6bff;
+}
+.nebula-pick[aria-checked="false"] {
+	opacity: 0.4;
+	filter: grayscale(0.8);
+}
+.nebula-pick:focus-visible {
+	outline-color: var(--ink);
+}
+.nebula-pick__check {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.25);
+	color: #fff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.nebula-pick__check .icon {
+	opacity: 0;
+}
+.nebula-pick[aria-checked="true"] .nebula-pick__check {
+	border-color: #9b6bff;
+	background: #9b6bff;
+}
+.nebula-pick[aria-checked="true"] .nebula-pick__check .icon {
+	opacity: 1;
 }
 
 /* ---- The lost star at the top of home --------------------------------------------- */
@@ -505,7 +651,12 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.constellation__close {
+.constellation__tools {
+	display: flex;
+	flex: none;
+	gap: 4px;
+}
+.constellation__tool {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -513,6 +664,15 @@
 	height: 44px;
 	border-radius: 50%;
 	color: #f2efff;
+	transition: background-color 0.2s ease;
+}
+.constellation__tool:active {
+	background: rgba(255, 255, 255, 0.12);
+}
+@media (hover: hover) {
+	.constellation__tool:hover {
+		background: rgba(255, 255, 255, 0.08);
+	}
 }
 .constellation__map {
 	position: relative;
@@ -521,25 +681,64 @@
 	min-height: 0;
 	touch-action: none;
 	cursor: grab;
+	user-select: none;
+	-webkit-user-select: none;
 }
-.constellation__map:active {
+.constellation__map:active,
+.constellation--dragging .constellation__map {
 	cursor: grabbing;
 }
-.constellation__dust circle {
-	fill: #fff;
+/* The sky's layers: far stars twinkle now and then. */
+.constellation__twinkle {
+	animation: sky-twinkle 4s ease-in-out infinite alternate;
 }
+@keyframes sky-twinkle {
+	from {
+		opacity: 0.15;
+	}
+	to {
+		opacity: 0.95;
+	}
+}
+/* Threads: a faint line, and light running along it from the middle out. */
 .constellation__line {
+	fill: none;
 	stroke: #b9a6ff;
-	stroke-width: 0.35;
+	stroke-width: 0.8;
 	vector-effect: non-scaling-stroke;
+	transition:
+		opacity 0.3s ease,
+		stroke 0.3s ease;
 }
 .constellation__line--near {
 	stroke: #ffe66b;
-	stroke-width: 0.6;
+}
+.constellation__pulse {
+	fill: none;
+	stroke: #e9e3ff;
+	stroke-width: 0.45;
+	stroke-linecap: round;
+	stroke-dasharray: 1.4 9;
+	opacity: 0.55;
+	animation: thread-flow 2.6s linear infinite;
+	transition: opacity 0.3s ease;
+}
+.constellation__pulse--near {
+	stroke: #fff3b0;
+	opacity: 0.4;
+	animation-duration: 3.6s;
+}
+@keyframes thread-flow {
+	to {
+		stroke-dashoffset: -20.8;
+	}
 }
 .constellation__star {
 	cursor: pointer;
 	outline: none;
+	transition: opacity 0.3s ease;
+}
+.constellation__star > * {
 	animation: star-in 0.7s var(--ease-expo) both;
 	animation-delay: calc(var(--i) * 25ms);
 }
@@ -548,14 +747,18 @@
 		opacity: 0;
 	}
 }
+.constellation__hit {
+	fill: transparent;
+}
 .constellation__glow {
-	fill: rgba(185, 166, 255, 0.18);
+	fill: rgba(185, 166, 255, 0.16);
+	transition: fill 0.25s ease;
 }
 .constellation__dot {
 	fill: #fff;
 }
 .constellation__star--middle .constellation__glow {
-	fill: rgba(255, 230, 107, 0.3);
+	fill: rgba(255, 230, 107, 0.28);
 }
 .constellation__star--middle .constellation__dot {
 	fill: #ffe66b;
@@ -564,12 +767,40 @@
 .constellation__star:focus-visible .constellation__glow {
 	fill: rgba(107, 213, 255, 0.45);
 }
+/* Names stay hidden; a hover or a tap shows one, the same size at any zoom. */
 .constellation__label {
-	fill: #d9d0ff;
-	font: 600 4px var(--f-sans);
+	fill: #ece6ff;
+	font: 600 calc(7px / var(--k, 1)) var(--f-sans);
+	dominant-baseline: hanging;
 	text-anchor: middle;
 	pointer-events: none;
-	opacity: 0.85;
+	opacity: 0;
+	paint-order: stroke;
+	stroke: var(--space-sky);
+	stroke-width: calc(1.6px / var(--k, 1));
+	transition: opacity 0.2s ease;
+}
+.constellation__star:hover .constellation__label,
+.constellation__star:focus-visible .constellation__label,
+.constellation__star--chosen .constellation__label {
+	opacity: 1;
+}
+/* A star in focus: it and the stars it's tied to stay bright, the rest fade back. */
+.constellation--focus .constellation__star:not(.constellation__star--chosen, .constellation__star--lit) {
+	opacity: 0.28;
+}
+.constellation--focus .constellation__line:not(.constellation__line--lit) {
+	opacity: 0.06;
+}
+.constellation--focus .constellation__pulse:not(.constellation__pulse--lit) {
+	opacity: 0;
+}
+.constellation__line--lit {
+	opacity: 0.9;
+	stroke: #6bd5ff;
+}
+.constellation__pulse--lit {
+	opacity: 0.95;
 }
 .constellation__hint {
 	position: relative;
@@ -627,7 +858,9 @@
 	.search__chip--space::before,
 	.space-just-opened .reader__space-btn,
 	.lost-star__spark,
-	.constellation__star {
+	.constellation__star > *,
+	.constellation__twinkle,
+	.constellation__pulse {
 		animation: none;
 	}
 	.constellation {

@@ -1,11 +1,10 @@
 // Same Space on the home thread: a "space:…" search shows the cards nearest a
 // card, closest first, read from the cache (models/space-cache.js), or the
-// cards that fit some words ("space: rainy window", asked of the AI). Each
-// card says why it's close in small chips at its foot, and a bar over the
-// cards holds Only images, the vibe dial, the map and the trail.
+// cards that fit some words ("space: rainy window", asked of the AI). A bar
+// over the cards holds Only images, the vibe dial, the map and the trail.
 import { SPACE_SHOWN, SPACE_WEIGHTS } from "../../config/constants.js";
 import { searchNotes } from "../../models/search.js";
-import { entryWhy, resort } from "../../models/space-score.js";
+import { resort } from "../../models/space-score.js";
 import { noteByShort, rowFor } from "../../models/space-cache.js";
 import { isPictureCard, parseSpace, withoutSpace } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
@@ -23,26 +22,10 @@ export const LEAN_LABEL = { mix: "Mix", meaning: "Meaning", look: "Look", color:
 // What the screen is set to, for this visit: the dial, and the cards hopped through.
 export const spaceView = { lean: "mix" };
 
-export const WHY_LABEL = { meaning: "Same idea", look: "Looks alike", color: "Same colors", tags: "Same tags", box: "Same box", links: "Linked", time: "Same week" };
-
 const vibes = new Map(); // words -> entries | "pending" | "failed"
 
-function sharedTag(a, b) {
-	return (a.tags || []).find((t) => (b.tags || []).includes(t)) || "";
-}
-
-/** The label for a reason: "Same tags" says which tag ("#rainy-days"). */
-export function whyLabel(k, from, to) {
-	if (k === "tags" && from && to) {
-		const t = sharedTag(from, to);
-		if (t) return `#${t.replace(/\s+/g, "-")}`;
-	}
-	if (k === "time" && from && to && Math.abs(Date.parse(from.createdAt) - Date.parse(to.createdAt)) > 300 * 86400000) return "This day, another year";
-	return WHY_LABEL[k];
-}
-
 /**
- * What a "space:…" search shows: { sp, notes, why: Map(note -> labels),
+ * What a "space:…" search shows: { sp, notes,
  * start (the card it's near), status } with status "ok", "empty" (nothing
  * near yet), "pending" (the AI is looking), "unplaced" (the card isn't placed
  * yet) or "nomodel" (words need the model). Null when the search isn't one.
@@ -52,10 +35,9 @@ export function spaceResults(q, redraw) {
 	const sp = parseSpace(q);
 	if (!sp) return null;
 	const rest = withoutSpace(q);
-	const why = new Map();
 	const keep = (notes) => (rest ? searchNotes(notes, rest) : notes);
 	if (sp.words) {
-		if (!models.text) return { sp, notes: [], why, start: null, status: "nomodel" };
+		if (!models.text) return { sp, notes: [], start: null, status: "nomodel" };
 		const got = vibes.get(sp.words);
 		if (!got) {
 			vibes.set(sp.words, "pending");
@@ -64,46 +46,30 @@ export function spaceResults(q, redraw) {
 				.catch(() => vibes.set(sp.words, "failed"))
 				.finally(redraw);
 		}
-		if (!Array.isArray(got)) return { sp, notes: [], why, start: null, status: got === "failed" ? "empty" : "pending" };
+		if (!Array.isArray(got)) return { sp, notes: [], start: null, status: got === "failed" ? "empty" : "pending" };
 		const notes = keep(got.map((e) => noteByShort(e.to)).filter(Boolean)).slice(0, SPACE_SHOWN);
-		return { sp, notes, why, start: null, status: notes.length ? "ok" : "empty" };
+		return { sp, notes, start: null, status: notes.length ? "ok" : "empty" };
 	}
 	const start = noteByShort(sp.id);
 	const row = rowFor(sp.id);
-	if (!row) return { sp, notes: [], why, start, status: start ? "unplaced" : "empty" };
+	if (!row) return { sp, notes: [], start, status: start ? "unplaced" : "empty" };
 	const images = sp.images && start && isPictureCard(start);
 	const weights = LEANS[spaceView.lean] || SPACE_WEIGHTS;
 	let list = (images ? row.images : row.all) || [];
 	if (spaceView.lean !== "mix") list = resort(list, weights);
-	const byNote = new Map();
 	const notes = [];
 	for (const e of list) {
 		const n = noteByShort(e.to);
 		if (!n || n === start) continue;
-		byNote.set(n, e);
 		notes.push(n);
 	}
 	const shown = keep(notes).slice(0, SPACE_SHOWN);
-	for (const n of shown) why.set(n, entryWhy(byNote.get(n), weights).map((k) => whyLabel(k, start, n)));
-	return { sp, notes: shown, why, start, status: shown.length ? "ok" : "empty", images };
+	return { sp, notes: shown, start, status: shown.length ? "ok" : "empty", images };
 }
 
 /** Forgets the AI's answers for words (the cards changed). */
 export function forgetVibes() {
 	vibes.clear();
-}
-
-/** The small "why" chips at a card's foot. */
-export function whyEl(labels) {
-	const box = document.createElement("div");
-	box.className = "space-why";
-	for (const l of labels) {
-		const c = document.createElement("span");
-		c.className = "space-why__chip";
-		c.textContent = l;
-		box.append(c);
-	}
-	return box;
 }
 
 /** What to say when there's nothing to show. */
