@@ -228,6 +228,17 @@ export function isSubstackNote(n) {
 	return !!(n && n.article && n.article.type === "substack-note" && n.article.post && typeof n.article.post === "object");
 }
 
+/** A Substack Note's words for the reader: its pictures left out (they show as a carousel, substackNoteSlides). */
+export function substackNoteText(n) {
+	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** A Substack Note's pictures as carousel slides ({ src }), or [] when it has none. */
+export function substackNoteSlides(n) {
+	const imgs = isSubstackNote(n) && Array.isArray(n.article.post.images) ? n.article.post.images : [];
+	return imgs.filter((x) => x && /^https:\/\//i.test(x.src || "")).map((x) => ({ src: x.src }));
+}
+
 /** An AI chat or a Reddit thread: a card of messages. */
 export function isConversation(n) {
 	return !!(n && n.article && (n.article.type === "ai-chat" || n.article.type === "reddit"));

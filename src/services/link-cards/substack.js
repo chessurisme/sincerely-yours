@@ -170,8 +170,8 @@ function plainWords(md) {
 
 /**
  * A Substack Note as a substack-note card: its text, pictures, author and
- * date, with the text and pictures as the note's body so the reader shows
- * them (and they can be highlighted). Throws ArticleError.
+ * date, with the text as the note's body so the reader shows it (and it
+ * can be highlighted); the pictures show there as a carousel. Throws ArticleError.
  */
 export async function fetchSubstackNote(link) {
 	const noteUrl = link.handle ? `https://substack.com/@${link.handle}/note/c-${link.id}` : `https://substack.com/note/c-${link.id}`;
@@ -226,7 +226,8 @@ export async function fetchSubstackNote(link) {
 
 	const text = plainWords(md);
 	const author = name || (handle ? `@${handle}` : "");
-	const body = [md, ...images.map((p) => `![](${substackImage(p.src, 1456)})`), ...links.map((l) => `[${escapeMd(l.title)}](<${l.url}>)`)].filter(Boolean).join("\n\n");
+	// The pictures stay out of the body: the reader shows them as a carousel.
+	const body = [md, ...links.map((l) => `[${escapeMd(l.title)}](<${l.url}>)`)].filter(Boolean).join("\n\n");
 	const lead = images[0] ? substackImage(images[0].src, 600) : "";
 	return {
 		kind: "substack-note",

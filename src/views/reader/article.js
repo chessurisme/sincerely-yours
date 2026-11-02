@@ -1,5 +1,5 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
+import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { imageEl, playBadge, videoPlayerEl } from "../cards/media.js";
@@ -15,13 +15,16 @@ export function fillArticleParts(n) {
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
-	// A conversation's description is its first message, which opens the bubbles anyway.
-	readerDesc.hidden = !(a && a.description) || isConversation(n);
+	// A conversation's description is its first message, which opens the bubbles anyway;
+	// a Substack Note's is its own words, just below.
+	const snote = isSubstackNote(n);
+	readerDesc.hidden = !(a && a.description) || isConversation(n) || snote;
 	// A web article or product leaves its cover on the card when the page's
 	// pictures (or a product's options) are in it already; with none, the cover
 	// shows here too, at its own shape.
 	const pictured = isWebArticle(n) ? /!\[[^\]]*\]\(/.test(n.body || "") : a && a.type === "product" ? Array.isArray(a.slides) && a.slides.length > 0 : false;
-	readerLead.hidden = !(a && a.image) || video || pictured;
+	// A Substack Note's pictures are its carousel, so its cover isn't shown again.
+	readerLead.hidden = !(a && a.image) || video || pictured || snote;
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
 	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
 	readerVideo.hidden = !video;
