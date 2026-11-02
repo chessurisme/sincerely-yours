@@ -5,6 +5,7 @@ import { fontLinkOf } from "./font.js";
 import { bookLinkOf, movieLinkOf } from "./media.js";
 import { mediumStory } from "./medium.js";
 import { musicLinkOf } from "./music.js";
+import { substackNoteLinkOf } from "./substack.js";
 
 const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\/([^?#\s]+)|w\/index\.php\?(?:[^#\s]*&)?title=([^&#\s]+))/i;
 
@@ -89,7 +90,7 @@ function webLink(md) {
 
 /** Whichever kind of card a lone link in the note can become, or null. */
 export function cardLink(md) {
-	return wikipediaLink(md) || musicLink(md) || youtubeLink(md) || githubLink(md) || bitbucketLink(md) || chatLink(md) || redditLink(md) || mediaLink(md) || fontLink(md) || bookLink(md) || movieLink(md) || webLink(md);
+	return wikipediaLink(md) || musicLink(md) || youtubeLink(md) || githubLink(md) || bitbucketLink(md) || chatLink(md) || redditLink(md) || substackNoteLink(md) || mediaLink(md) || fontLink(md) || bookLink(md) || movieLink(md) || webLink(md);
 }
 
 /** A song, album or playlist (Spotify, Apple Music, Deezer, SoundCloud, Bandcamp, YouTube Music) a note is nothing but a link to; otherwise null. */
@@ -139,6 +140,12 @@ function redditLink(md) {
 	return m ? { kind: "reddit", subreddit: m[1] || "", id: (m[2] || m[3]).toLowerCase(), url: text } : null;
 }
 
+/** A Substack Note (not an article) a note is nothing but a link to; otherwise null. */
+function substackNoteLink(md) {
+	const text = loneUrl(md);
+	return text ? substackNoteLinkOf(text) : null;
+}
+
 /** Where a card is loading from, for "Loading from …". */
 export function linkSourceName(link) {
 	if (link.kind === "ai-chat") return link.name;
@@ -147,5 +154,5 @@ export function linkSourceName(link) {
 	if (link.kind === "font") return "Fontsource";
 	if (link.kind === "bitbucket") return "Bitbucket";
 	if (["book", "movies", "file", "video"].includes(link.kind)) return new URL(link.url).hostname.replace(/^www\./, "");
-	return { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub", reddit: "Reddit" }[link.kind] || (mediumStory(link.url) ? "Medium" : link.host);
+	return { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub", reddit: "Reddit", "substack-note": "Substack" }[link.kind] || (mediumStory(link.url) ? "Medium" : link.host);
 }

@@ -21,6 +21,7 @@ export function articleFacts(a) {
 	if (a.type === "product" && a.product) return [cardText(a.product.brand), priceLabel(a.product), cardText(a.product.availability), ratingLabel(a.product), soldLabel(a.product)].filter(Boolean);
 	if (a.type === "recipe" && a.recipe) return [cardText(a.recipe.totalTime) || [cardText(a.recipe.prepTime), cardText(a.recipe.cookTime)].filter(Boolean).join(" + "), cardText(a.recipe.servings) ? `Serves ${cardText(a.recipe.servings)}` : "", a.byline].filter(Boolean);
 	if (a.type === "reddit") return [a.provider, a.byline].filter(Boolean);
+	if (a.type === "substack-note") return [a.byline, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
 	return [];
 }
 
@@ -54,7 +55,7 @@ export function articleMetaRows(a) {
 		if (!isNaN(Date.parse(r.pushedAt))) rows.push([bitbucket ? "Last Update" : "Last Push", fullDate(r.pushedAt)]);
 	}
 	if (!["youtube", "github", "wikipedia"].includes(a.kind)) {
-		if (a.byline) rows.push([a.type === "reddit" ? "Posted By" : "Author", a.byline]);
+		if (a.byline) rows.push([a.type === "reddit" || a.type === "substack-note" ? "Posted By" : "Author", a.byline]);
 		if (a.publication) rows.push(["Publication", a.publication]);
 		if (a.publishedAt && !isNaN(new Date(a.publishedAt))) rows.push(["Published", fullDate(a.publishedAt)]);
 	}
@@ -159,6 +160,14 @@ function typeMetaRows(a) {
 	if (a.type === "reddit" && a.thread) {
 		add("Community", cardText(a.provider));
 		add("Comments Kept", Math.max(0, (a.thread.messages || []).length - 1).toLocaleString());
+	}
+	if (a.type === "substack-note" && a.post) {
+		const p = a.post;
+		add("Handle", cardText(p.handle) ? `@${cardText(p.handle)}` : "");
+		add("Pictures", Array.isArray(p.images) && p.images.length ? p.images.length.toLocaleString() : "");
+		add("Likes", cardCount(p.likes) ? cardCount(p.likes).toLocaleString() : "");
+		add("Restacks", cardCount(p.restacks) ? cardCount(p.restacks).toLocaleString() : "");
+		add("Replies", cardCount(p.replies) ? cardCount(p.replies).toLocaleString() : "");
 	}
 	return rows;
 }

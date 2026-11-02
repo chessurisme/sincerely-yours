@@ -12,7 +12,7 @@
 //     Readability), or for a page that isn't an article, its title,
 //     description and picture. (web.js, medium.js)
 //   - And the kinds in their own files: music, fonts, books, films, pictures,
-//     PDFs, videos, AI chats and Reddit threads.
+//     PDFs, videos, AI chats, Reddit threads and Substack Notes.
 // Wikipedia, YouTube and GitHub are asked straight from the browser (they
 // allow it); other pages go through /api/article, since sites don't let a
 // browser read them from another origin. Everything is kept in the note, so
@@ -23,6 +23,7 @@ import { fetchFont } from "./font.js";
 import { fetchBook, fetchMovie } from "./media.js";
 import { fetchMusic } from "./music.js";
 import { fetchBitbucket, fetchGitHub } from "./repos.js";
+import { fetchSubstackNote } from "./substack.js";
 import { fetchWeb } from "./web.js";
 import { fetchWikipedia } from "./wikipedia.js";
 import { fetchYouTube } from "./youtube.js";
@@ -37,6 +38,7 @@ export function fetchCard(link, opts = {}) {
 	if (link.kind === "github") return fetchGitHub(link);
 	if (link.kind === "ai-chat") return fetchChat(link, opts);
 	if (link.kind === "reddit") return fetchReddit(link);
+	if (link.kind === "substack-note") return fetchSubstackNote(link);
 	if (link.kind === "book") return fetchBook(link);
 	if (link.kind === "movies") return fetchMovie(link);
 	if (link.kind === "file") return link.as === "commons" ? fetchCommons(link) : link.as === "pdf" ? fetchPdf(link.url) : fetchImage(link.url);
