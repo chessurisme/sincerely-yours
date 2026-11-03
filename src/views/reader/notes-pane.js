@@ -13,6 +13,8 @@ import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, rea
 
 /** The tick in the notes footer: shown once the note is saved, gone while there's typing to save. */
 export function setNoteSaved(saved) {
+	// Already showing nothing: typing doesn't touch the page on every key.
+	if (!saved && !readerSaved.classList.contains("notes-saved--on") && !readerSaved.lastElementChild.textContent) return;
 	readerSaved.classList.toggle("notes-saved--on", saved);
 	const label = state.offline ? "Saved on this device" : "Saved";
 	if (saved) readerSaved.children[1].textContent = label; // the word stays while the tick fades out

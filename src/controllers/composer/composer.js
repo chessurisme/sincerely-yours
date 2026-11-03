@@ -15,7 +15,7 @@ import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
-import { refreshCollapsedHint, refreshSave } from "../../views/composer/composer.js";
+import { refreshCollapsedHint, refreshSave, scheduleRefreshSave } from "../../views/composer/composer.js";
 import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorTitle } from "../../views/composer/elements.js";
 import { autosize } from "../../views/dom.js";
 import { app } from "../../views/elements.js";
@@ -46,7 +46,7 @@ export function openEditor(note = null) {
 	autosize(editorTitle);
 	const ready = editorBody.mount(note ? note.body : state.draft.body, {
 		onChange: () => {
-			refreshSave();
+			scheduleRefreshSave();
 			scheduleDraftSave();
 		},
 	});
@@ -190,7 +190,7 @@ export function initComposer() {
 	});
 	editorTitle.addEventListener("input", () => {
 		autosize(editorTitle);
-		refreshSave();
+		scheduleRefreshSave();
 		scheduleDraftSave();
 	});
 	editorTitle.addEventListener("keydown", (e) => {

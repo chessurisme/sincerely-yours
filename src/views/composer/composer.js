@@ -6,7 +6,11 @@ import { editorBody, editorHint, editorSave, editorShuffle, editorTitle } from "
 
 const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 
+let refreshTimer = 0;
+
 export function refreshSave() {
+	clearTimeout(refreshTimer);
+	refreshTimer = 0;
 	const bodyText = trimMarkdown(editorBody.getMarkdown());
 	// The word count in the corner, like the reader's; nothing while it's empty.
 	const words = (editorBody.getText().match(WORD_RE) || []).length;
@@ -14,6 +18,20 @@ export function refreshSave() {
 	if (count) count.textContent = words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"}` : "";
 	editorSave.disabled = isEmptyMarkdown(bodyText) && !composer.files.length;
 	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
+}
+
+/**
+ * refreshSave while typing: it reads the whole note, so it waits for a short
+ * pause rather than running on every key. While the note is still empty it
+ * runs at once, so Save lights up with the first word.
+ */
+export function scheduleRefreshSave() {
+	if (editorSave.disabled) {
+		refreshSave();
+		return;
+	}
+	clearTimeout(refreshTimer);
+	refreshTimer = setTimeout(refreshSave, 150);
 }
 
 // What the folded editor says when a draft is waiting, one picked at random each time.
