@@ -195,10 +195,11 @@ export function syncSortButton(n) {
 // The kinds of card whose title is big in the reader; the rest have a small one.
 const BIG_TITLE = ["", "note", "checklist", "article", "webpage", "recipe"];
 
-// The kinds of card that are mainly something to see, play or flip through:
+// The kinds of card that are mainly something to see, play or flip through
+// (or a quote, set large on its own):
 // it opens whole, and the date, source, title and facts wait under it (above
 // the buttons and metadata). Articles and other cards to read keep them on top.
-const MEDIA_FIRST = ["video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "product", "pdf", "audio"];
+const MEDIA_FIRST = ["quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "product", "pdf", "audio"];
 
 /** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. Editing always has it on top. */
 export function placeReaderHead(n) {

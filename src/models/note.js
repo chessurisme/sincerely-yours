@@ -1,7 +1,7 @@
 // What kind of note a note is, and facts about it the views need.
 import { splitByline, trimLeftovers } from "../utils/article-text.js";
 import { dayKey } from "../utils/dates.js";
-import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote } from "../utils/markdown.js";
+import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote, parseQuoteNote } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { bareSrc } from "../utils/picture-width.js";
 import { noteType, textType } from "./card-types.js";
@@ -191,6 +191,7 @@ export function doneLabel(n) {
 /**
  * A card's type: a link card's own, or for a note written here "note" (any
  * text, plain or rich), "checklist" (mostly to-dos), "palette" (only colors),
+ * "quote" (a quotation, maybe with who said it),
  * or with only pictures in it (in the text or attached) "image" for one and
  * "gallery" for several; a video, recording or PDF kept on its own is
  * "video", "audio" or "pdf". Other files on their own are none of these.
@@ -208,6 +209,8 @@ export function cardType(n) {
 	}
 	// A note that is only colors is a palette card.
 	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "palette";
+	// A note that is only a quotation ("…" — someone) is a quote card.
+	if (!hasAttachments(n) && parseQuoteNote(n.body)) return "quote";
 	return textType(n.body);
 }
 

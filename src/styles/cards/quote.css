@@ -19,3 +19,32 @@
 	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-serif);
 	color: var(--orange-ink);
 }
+
+/* A quote card in the reader: the whole quote, large, in the middle of the
+   first screen. Its date, buttons and Same Space come with the next swipe
+   (views/reader/content.js MEDIA_FIRST). */
+.reader__body.card__body--quote {
+	min-height: calc(100dvh - var(--reader-bar-h) - var(--sp-xl));
+	align-content: center;
+	gap: var(--sp-md);
+	padding: var(--sp-lg) var(--sp-md);
+}
+.reader__body.card__body--quote .card__quote-text {
+	font-size: var(--fs-title1);
+	line-height: 1.3;
+}
+.reader__body.card__body--quote .card__quote-text--long {
+	font-size: var(--fs-title2);
+	line-height: 1.4;
+}
+.reader__body.card__body--quote .card__quote-author {
+	font-size: var(--fs-title3);
+}
+@media (max-width: 600px) {
+	.reader__body.card__body--quote .card__quote-text {
+		font-size: var(--fs-title2);
+	}
+	.reader__body.card__body--quote .card__quote-text--long {
+		font-size: var(--fs-title3);
+	}
+}
