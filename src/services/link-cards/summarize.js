@@ -176,6 +176,8 @@ async function summarize(a) {
 	// The top emotions from the mood meter's list, for the search (models/search.js).
 	const emotions = cleanEmotions(data.emotions);
 	if (emotions.length) out.emotions = emotions;
+	// The words written in its pictures (handwriting too), for the search.
+	if (typeof data.words === "string" && data.words.trim()) out.words = data.words.trim();
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;
@@ -202,13 +204,34 @@ export function titlePictureStatus(blob) {
 }
 
 async function askTitle(blob) {
-	const none = (status) => ({ title: "", status });
+	const { title, status } = await askPicture([blob]);
+	return title ? { title, status: "ok" } : { title: "", status: status === "ok" ? "failed" : status };
+}
+
+// Pictures go a little bigger to be read than to be named: small handwriting must stay legible.
+const READ_SIDE = 1280;
+
+/**
+ * Gemini looks at a card's pictures (at most 3): their title, and every
+ * word written in them (printed or handwritten). Counted and rested like a
+ * summary. Resolves { title, words, status: "ok" | "busy" | "offline" |
+ * "failed" | "empty" }.
+ */
+export function readPictures(blobs) {
+	const run = chain.then(() => askPicture(blobs, READ_SIDE));
+	chain = run.catch(() => {});
+	return run.catch(() => ({ title: "", words: "", status: "failed" }));
+}
+
+async function askPicture(blobs, side = PICTURE_SIDE) {
+	const none = (status) => ({ title: "", words: "", status });
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return none("busy");
-	const picture = await smallPicture(blob);
-	if (!picture) return none("empty");
-	const input = { type: "image", title: "", text: "", details: "", pictures: [picture], lang: (navigator.language || "en").split("-")[0] };
-	const small = [await smallPicture(blob, HISTORY_SIDE, 0.6)].filter(Boolean);
+	const list = blobs.filter(Boolean).slice(0, 3);
+	const pictures = (await Promise.all(list.map((b) => smallPicture(b, side)))).filter(Boolean);
+	if (!pictures.length) return none("empty");
+	const input = { type: "image", title: "", text: "", details: "", pictures, lang: (navigator.language || "en").split("-")[0] };
+	const small = (await Promise.all(list.map((b) => smallPicture(b, HISTORY_SIDE, 0.6)))).filter(Boolean);
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
@@ -223,8 +246,10 @@ async function askTitle(blob) {
 		return none("busy");
 	}
 	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
-	const title = res.ok && typeof data.title === "string" ? data.title.trim() : "";
-	return title ? { title, status: "ok" } : none("failed");
+	if (!res.ok) return none("failed");
+	const title = typeof data.title === "string" ? data.title.trim() : "";
+	const words = typeof data.words === "string" ? data.words.trim() : "";
+	return title || words ? { title, words, status: "ok" } : none("failed");
 }
 
 /** A product whose seller's title offers cash on delivery keeps that as a "cod" tag. */

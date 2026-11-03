@@ -66,7 +66,7 @@ const AI_SAID = {
 	offline: "No connection. Try again when you're online",
 	failed: "That didn't work. Try again later",
 };
-const FILLED = { summary: "a summary", tags: "tags", title: "a title", feelings: "feelings" };
+const FILLED = { summary: "a summary", tags: "tags", title: "a title", words: "the words in its pictures", feelings: "feelings" };
 
 /** "a summary, tags and feelings" */
 function listed(parts) {
@@ -85,12 +85,18 @@ async function sendToAi(id) {
 	if (!n || n.aiLocked) return;
 	const { filled, patch, status } = await fillMissing(n);
 	const cur = state.notes.find((x) => x.id === id);
-	if (cur && (patch.article || patch.tags || patch.title)) {
+	if (cur && (patch.article || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
 		const updated = { ...cur, updatedAt: new Date().toISOString() };
 		if (patch.article && cur.article) updated.article = normalizeArticle({ ...cur.article, ...patch.article }, cur.createdAt) || cur.article;
 		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
 		// A title typed meanwhile wins.
 		if (patch.title && !(cur.title || "").trim()) updated.title = patch.title;
+		// The words read in its pictures (kept beside its text, for the search).
+		if (patch.pictureTextFor !== undefined) {
+			updated.pictureTextFor = patch.pictureTextFor;
+			if (patch.pictureText) updated.pictureText = patch.pictureText;
+			else delete updated.pictureText;
+		}
 		// Saved even when the card was closed while the AI worked.
 		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
 		await db.putNote(updated);

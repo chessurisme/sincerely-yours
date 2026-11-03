@@ -12,7 +12,8 @@ import { toast } from "../views/components/sheet.js";
 import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
 import { showKept } from "./kept.js";
-import { titlePicture } from "../services/link-cards/summarize.js";
+import { picturesKey } from "../services/fill-card.js";
+import { readPictures } from "../services/link-cards/summarize.js";
 import { resolveArticle } from "./link-cards.js";
 import { markDirty } from "./sync.js";
 
@@ -219,13 +220,23 @@ function tellExtension(card, result) {
 	} catch (_) {}
 }
 
-/** Gives a shared picture's card the title Gemini sees in it, unless it got one meanwhile. */
+/**
+ * Gives a shared picture's card the title Gemini sees in it, unless it got
+ * one meanwhile, and the words written in it (handwriting too), for the
+ * search: one look at the picture gives both.
+ */
 async function nameSharedPicture(noteId, fileId) {
 	const blob = await att.blobFor(fileId).catch(() => null);
-	const title = blob ? await titlePicture(blob) : "";
-	const cur = title && state.notes.find((n) => n.id === noteId);
-	if (!cur || cur.title) return;
-	const updated = { ...cur, title, updatedAt: new Date().toISOString() };
+	if (!blob) return;
+	const { title, words, status } = await readPictures([blob]);
+	const cur = status === "ok" && state.notes.find((n) => n.id === noteId);
+	if (!cur || (cur.title && cur.pictureTextFor)) return;
+	const updated = { ...cur, updatedAt: new Date().toISOString() };
+	if (!cur.title && title) updated.title = title;
+	if (!cur.pictureTextFor) {
+		updated.pictureTextFor = picturesKey(cur);
+		if (words) updated.pictureText = words;
+	}
 	await db.putNote(updated);
 	state.notes = state.notes.map((n) => (n.id === noteId ? updated : n));
 	renderThread({ keepScroll: true });

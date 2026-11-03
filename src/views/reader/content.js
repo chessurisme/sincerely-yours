@@ -28,7 +28,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
-import { aiButton, articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
+import { aiButton, articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
@@ -134,6 +134,10 @@ export function renderReaderBody(n) {
 	}
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
+	// Nor does any other link card (a book, a film, a product…) whose text is
+	// only its own link: the card shows what it is, and Source in its
+	// metadata opens the page.
+	else if (n.article && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
 	// A Substack Note's pictures: under its words, to swipe through like a carousel's.
 	const slides = substackNoteSlides(n);
@@ -259,6 +263,7 @@ export function fillReader(n) {
 	fillBoxes(n);
 	fillExtras(n);
 	resetPeek(n);
+	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
 	rows.push(["ID", idChip(n)], ["AI", aiButton(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);

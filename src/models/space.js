@@ -80,7 +80,7 @@ const MAX_FEELING_TEXT = 1500; // characters of a card sent to find its feelings
 /** What a card's feelings are found from: its name, its words, its summary and tags. Its own feelings left out. */
 export function feelingText(n) {
 	const a = n.article || {};
-	return [(n.title || "").trim(), a.title && a.title !== n.title ? a.title : "", a.summary || "", plainWords(n.body) || (typeof a.description === "string" ? a.description : ""), (n.tags || []).join(", ")]
+	return [(n.title || "").trim(), a.title && a.title !== n.title ? a.title : "", a.summary || "", plainWords(n.body) || (typeof a.description === "string" ? a.description : ""), n.pictureText || "", (n.tags || []).join(", ")]
 		.map((l) => String(l).trim())
 		.filter(Boolean)
 		.join("\n")
