@@ -1538,10 +1538,11 @@
 						people feel less alone with their thoughts.
 					</p>
 				</div>
-				<div class="page__foot">
+				<div class="page__foot page__foot--stack">
 					<a class="btn btn--dark" href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours">Contact Developer</a>
-					<!-- Shown once something went wrong on this device (controllers/error-log.js). -->
-					<button class="btn btn--outline" id="copy-error-log" type="button" hidden>Copy error log</button>
+					<!-- Copies the debug report (with the error log), then opens an email to paste it into (controllers/debug.js). -->
+					<button class="btn btn--outline" id="report-problem" type="button">Report a problem</button>
+					<p class="page__foot-note">Report a problem copies what the app was doing, never your notes.</p>
 				</div>
 			</section>
 		</div>

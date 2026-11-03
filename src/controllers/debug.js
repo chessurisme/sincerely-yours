@@ -16,6 +16,7 @@ import { escapeHTML } from "../utils/html.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { CARD_GAP, columnCount, gridWidth } from "../views/thread/masonry.js";
+import { errorLog } from "./error-log.js";
 
 const root = $("#debug-root");
 const TABS = [
@@ -543,12 +544,30 @@ export function initDebug() {
 	root.addEventListener("pointermove", onSparkHover);
 	root.addEventListener("pointerleave", onSparkHover);
 	$("#debug-copy").addEventListener("click", async () => {
-		const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, trash: state.trash.length, sync: syncLabel() }), null, 2);
-		try {
-			await navigator.clipboard.writeText(text);
-			toast("Debug report copied. It has no note text in it");
-		} catch (_) {
-			toast("Couldn't copy on this browser");
-		}
+		toast((await copyReport()) ? "Debug report copied. It has no note text in it" : "Couldn't copy on this browser");
 	});
+	// About > Report a problem: the same report, then an email to paste it into.
+	$("#report-problem").addEventListener("click", async () => {
+		if (!(await copyReport())) return toast("Couldn't copy on this browser. Open /debug in the search to see the report");
+		toast("Report copied. Paste it into the email", 4000);
+		setTimeout(() => (location.href = REPORT_MAIL), 700);
+	});
+}
+
+const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("Sincerely Yours: a problem")}&body=${encodeURIComponent("What happened, and what were you doing?\n\n\n\nThe report (paste it here):\n\n")}`;
+
+/**
+ * The whole debug report, as the Debug page knows it, with this device's
+ * error log (controllers/error-log.js): no note's text, only counts,
+ * timings, kinds of card and short ids. Copies it; resolves whether it could.
+ */
+export async function copyReport() {
+	if (!device) device = await deviceId().catch(() => "");
+	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, trash: state.trash.length, sync: syncLabel(), errors: errorLog() }), null, 2);
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch (_) {
+		return false;
+	}
 }

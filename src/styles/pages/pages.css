@@ -196,6 +196,18 @@
 	margin-top: auto;
 	padding-top: var(--sp-lg);
 }
+/* More than one button at the foot (About): room between them, and a quiet line under. */
+.page__foot--stack {
+	display: grid;
+	gap: var(--sp-sm);
+}
+.page__foot-note {
+	margin: 2px 0 0;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	text-align: center;
+	text-wrap: balance;
+}
 .stack {
 	display: grid;
 	gap: var(--sp-xs);
