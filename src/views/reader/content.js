@@ -20,7 +20,7 @@ import { fillArticleParts } from "./article.js";
 import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
-import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
+import { reader, readerAtts, readerHead, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
 import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
@@ -195,7 +195,22 @@ export function syncSortButton(n) {
 // The kinds of card whose title is big in the reader; the rest have a small one.
 const BIG_TITLE = ["", "note", "checklist", "article", "webpage", "recipe"];
 
+// The kinds of card that are mainly something to see, play or flip through:
+// it opens whole, and the date, source, title and facts wait under it (above
+// the buttons and metadata). Articles and other cards to read keep them on top.
+const MEDIA_FIRST = ["video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "product", "pdf", "audio"];
+
+/** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. Editing always has it on top. */
+export function placeReaderHead(n) {
+	const below = !!n && session.mode !== "edit" && MEDIA_FIRST.includes(cardType(n));
+	reader.classList.toggle("reader--media-first", below);
+	if (below) {
+		if (readerHead.previousElementSibling !== readerAtts) readerAtts.after(readerHead);
+	} else if (readerHead.nextElementSibling !== $("#reader-lead-box")) $("#reader-lead-box").before(readerHead);
+}
+
 export function fillReader(n) {
+	placeReaderHead(n);
 	fillArticleParts(n);
 	session.preview = -1;
 	delete reader.dataset.preview;

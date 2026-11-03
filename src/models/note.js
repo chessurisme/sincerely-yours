@@ -158,9 +158,16 @@ export function isReadOnly(n) {
 	return isArticle(n) || isDocument(n);
 }
 
-/** A web article with neither a cover nor a picture inside: its card is a page of its text. */
+/**
+ * A card that is a page of its text: any article with no picture on its card
+ * (Medium, Wikipedia, a web article without a cover, even with pictures
+ * inside), and any other web page with neither a cover nor a picture inside.
+ */
 export function isTextPage(n) {
-	return !!(n && n.article && n.article.kind === "web" && !n.article.image && n.article.type !== "product" && !/!\[[^\]]*\]\(/.test(n.body || "") && (n.body || "").trim().length > 80);
+	const a = n && n.article;
+	if (!a || hasCover(n) || a.type === "product" || (n.body || "").trim().length <= 80) return false;
+	if (a.type === "article") return true;
+	return a.kind === "web" && !a.image && !/!\[[^\]]*\]\(/.test(n.body || "");
 }
 
 /**

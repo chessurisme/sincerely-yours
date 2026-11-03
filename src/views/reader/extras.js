@@ -7,6 +7,7 @@ import { cardType, doneLabel, doneWords, isDocument, isLocalAudio, isSongLink } 
 import { cardsToGo, spaceReady } from "../../models/space.js";
 import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
+import { hasMusicPlayer } from "./music.js";
 
 const cta = $("#reader-cta");
 const spaceBox = $("#reader-space");
@@ -43,8 +44,9 @@ export function fillExtras(n) {
 	const btns = [];
 	const a = n.article;
 	if (a && a.type === "product" && /^https?:\/\//.test(a.url || "")) btns.push(button("buy", `Buy on ${a.source}`, "shopping-bag", true));
-	// A song, album or playlist: listen where it came from (Spotify, YouTube, the site).
-	if (a && ["music", "album", "playlist"].includes(a.type) && /^https?:\/\//.test(a.url || "")) {
+	// A song, album or playlist: listen where it came from (Spotify, YouTube, the
+	// site), unless its player is on the card already ("Play on SoundCloud").
+	if (a && ["music", "album", "playlist"].includes(a.type) && /^https?:\/\//.test(a.url || "") && !hasMusicPlayer(a)) {
 		const where = (a.music && typeof a.music.service === "string" && a.music.service) || a.source;
 		btns.push(button("listen", `Listen on ${where}`, "music-note", true));
 	}

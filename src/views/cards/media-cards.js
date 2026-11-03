@@ -70,7 +70,13 @@ export function textPageEl(n) {
 	page.className = "text-page";
 	page.setAttribute("aria-hidden", "true");
 	// Enough of the text to fill the card; headings and lists keep their look.
-	const text = (n.body || "").slice(0, 2400).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+	// Pictures are left out first, so a long run of them doesn't crowd out the words.
+	const text = (n.body || "")
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+		.replace(/\n{3,}/g, "\n\n")
+		.trim()
+		.slice(0, 2400)
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 	page.innerHTML = markdownToCardHTML(text);
 	page.querySelectorAll("a, img, input, iframe").forEach((x) => x.replaceWith(...(x.tagName === "A" ? x.childNodes : [])));
 	return page;

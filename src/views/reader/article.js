@@ -1,5 +1,5 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import { articleDetails, canChangeCover, isConversation, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
+import { articleDetails, canChangeCover, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { imageEl, playBadge, videoPlayerEl } from "../cards/media.js";
@@ -15,10 +15,11 @@ export function fillArticleParts(n) {
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
-	// A conversation's description is its first message, which opens the bubbles anyway;
-	// a Substack Note's is its own words, just below.
+	// Only an article has a subheading (its standfirst). Other cards' descriptions
+	// repeat what's on them (a chat's first message, a song's artist), or are in
+	// the summary and metadata below.
 	const snote = isSubstackNote(n);
-	readerDesc.hidden = !(a && a.description) || isConversation(n) || snote;
+	readerDesc.hidden = !(a && a.description) || a.type !== "article";
 	// A web article or product leaves its cover on the card when the page's
 	// pictures (or a product's options) are in it already; with none, the cover
 	// shows here too, at its own shape.

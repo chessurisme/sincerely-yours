@@ -9,7 +9,7 @@ import { cardLink } from "../../services/link-cards/links.js";
 import { fullDate, readingTime } from "../../utils/format.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
 import { $, autosize } from "../../views/dom.js";
-import { fillReader, setModeButtons, syncSortButton } from "../../views/reader/content.js";
+import { fillReader, placeReaderHead, setModeButtons, syncSortButton } from "../../views/reader/content.js";
 import { readerEditor, readerMeta, readerTitleInput } from "../../views/reader/elements.js";
 import { hideHlBar } from "../../views/reader/highlight-bar.js";
 import { resolveArticle } from "../link-cards.js";
@@ -22,6 +22,7 @@ export async function enterEditMode({ focus = true } = {}) {
 	hideHlBar();
 	session.editVersioned = false;
 	setModeButtons("edit");
+	placeReaderHead(n);
 	readerTitleInput.value = n.title || "";
 	autosize(readerTitleInput);
 	await readerEditor.mount(n.body, { onChange: scheduleEdit, sortChecked: !!n.sortChecked });

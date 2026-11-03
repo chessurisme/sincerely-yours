@@ -1513,6 +1513,8 @@
 				</div>
 				<article class="reader__article">
 					<div class="reader__content">
+						<!-- The date, source, title and facts: above the card's text, or under a video, song, picture… so it shows whole first (views/reader/content.js placeReaderHead). -->
+						<div class="reader__head" id="reader-head">
 						<div class="reader__when">
 							<button class="reader__eyebrow" id="reader-eyebrow" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="reader-versions">
 								<span id="reader-eyebrow-text"></span>
@@ -1531,6 +1533,7 @@
 						<p class="reader__desc" id="reader-desc" hidden></p>
 						<p class="reader__readtime" id="reader-readtime" hidden></p>
 						<ul class="reader__facts" id="reader-facts" hidden></ul>
+						</div>
 						<div class="reader__lead-box" id="reader-lead-box"><img class="reader__lead" id="reader-lead" alt="" draggable="false" hidden /></div>
 						<section class="reader__options" id="reader-options" aria-labelledby="reader-options-label" hidden>
 							<h2 class="reader__meta-label" id="reader-options-label"></h2>
