@@ -23,10 +23,11 @@ export async function loadFeelings() {
 	tell();
 }
 
-/** The cards still to ask about: no feelings yet, or new words since. [{ note, text, hash }] */
+/** The cards still to ask about: no feelings yet, or new words since, and not locked. [{ note, text, hash }] */
 export function cardsToFeel(notes) {
 	const out = [];
 	for (const n of notes) {
+		if (n.aiLocked) continue; // locked: never sent
 		if (n.article && Array.isArray(n.article.emotions) && n.article.emotions.length) continue;
 		const text = feelingText(n);
 		if (!text) continue;
@@ -105,9 +106,10 @@ export const sendingCard = (id) => sendingOne.has(id);
 /**
  * What a card's "Send to AI" button can do: "send" (its words haven't gone,
  * or changed since), "sent" (it has its feelings), "sending", or "empty"
- * (no words to send).
+ * (no words to send) or "locked" (never to be sent).
  */
 export function cardAiState(n) {
+	if (n.aiLocked) return "locked";
 	if (sendingOne.has(n.id)) return "sending";
 	if (cardsToFeel([n]).length) return "send";
 	return feelingText(n) ? "sent" : "empty";
