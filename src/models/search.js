@@ -85,7 +85,8 @@ const HAS = {
 // What the search looks through in each note, made the first time the note
 // is searched. A note changed is a new object, so what's kept here is always
 // current for its note. Pictures kept in the text (data: links) are left out:
-// they're long and nobody searches for them.
+// they're long and nobody searches for them. The words the AI read in them
+// (pictureText: a photo of handwriting, a screenshot) are searched.
 const records = new WeakMap();
 
 function record(n) {
@@ -98,7 +99,7 @@ function record(n) {
 	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : "";
 	const body = (n.body || "").replace(DATA_IMAGE_RE, " ");
 	r = {
-		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${emotions.join("\n")}`.toLowerCase(),
+		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${n.pictureText || ""}\n${emotions.join("\n")}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
 		emotions,
 		fv: feelingsVersion(),

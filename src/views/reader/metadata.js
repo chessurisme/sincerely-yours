@@ -214,7 +214,7 @@ export function idChip(n) {
 }
 
 const AI_LABEL = { send: "Send to AI", sending: "Sending…", sent: "Sent", empty: "Nothing to send", locked: "Locked" };
-const PART_NAME = { summary: "summary and tags", title: "a title", feelings: "feelings" };
+const PART_NAME = { summary: "summary and tags", title: "a title", words: "the words in its pictures", feelings: "feelings" };
 // A tap on Send to AI waits this long first, so a slip of the finger can be undone.
 const COUNTDOWN = 5;
 // The cards counting down to being sent, by ID: { left, timer }.
@@ -352,6 +352,23 @@ window.addEventListener("sy-feelings", () => {
 		if (n) paintAiButton(w, n);
 	});
 });
+
+/**
+ * The words the AI read in a card's pictures (handwriting too), in the
+ * metadata: folded to a count, opened to read them. They're what the
+ * search finds the card by.
+ */
+export function pictureWordsEl(text) {
+	const box = document.createElement("details");
+	box.className = "reader__picture-words";
+	const head = document.createElement("summary");
+	const count = text.split(/\s+/).filter(Boolean).length;
+	head.textContent = `${count.toLocaleString()} word${count === 1 ? "" : "s"}`;
+	const body = document.createElement("p");
+	body.textContent = text;
+	box.append(head, body);
+	return box;
+}
 
 /** The note a card was made from, as a link that opens it. */
 export function fromLink(id) {

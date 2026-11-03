@@ -180,6 +180,17 @@
 	background: var(--sand);
 }
 
+/* The words read in a card's pictures, in the metadata: a count that opens. */
+.reader__picture-words summary {
+	color: var(--teal);
+	cursor: pointer;
+}
+.reader__picture-words p {
+	margin: 6px 0 0;
+	white-space: pre-line;
+	font-style: italic;
+}
+
 /* The note a card was made from, in the metadata: tap to open it. */
 .reader__from {
 	padding: 0;

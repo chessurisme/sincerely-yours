@@ -35,9 +35,26 @@ test("summarize still asks Gemini and cleans its answer", async () => {
 	const r = res();
 	await summarize(req({ type: "product", title: "LINEN THROW COD", text: "Soft linen." }), r);
 	assert.equal(r.code, 200);
-	assert.deepEqual(r.body, { title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["linen", "home decor"], vibe: ["cozy"], emotions: ["relaxed", "comfortable"], provider: "Google's Gemini" });
+	assert.deepEqual(r.body, { title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["linen", "home decor"], vibe: ["cozy"], emotions: ["relaxed", "comfortable"], words: "", provider: "Google's Gemini" });
 	assert.match(asked[0].url, /generativelanguage\.googleapis\.com/);
 	assert.equal(asked[0].body.generationConfig.responseSchema.type, "OBJECT");
+});
+
+test("summarize reads the words written in pictures, and only when there are pictures", async () => {
+	process.env.GEMINI_API_KEY = "test";
+	const poem = "I waited on the edge\r\nUnwilling to go inside my mind\n\n\n\nFor once I entered";
+	const answer = { title: "A Handwritten Poem", summary: "A poem in purple ink.", plot: "", tags: ["poem"], vibe: ["wistful"], emotions: ["wistful"], words: poem };
+	const asked = fakeGemini(answer);
+	const r = res();
+	await summarize(req({ type: "image", pictures: ["data:image/jpeg;base64,AAAA"] }), r);
+	assert.equal(r.code, 200);
+	assert.equal(r.body.words, "I waited on the edge\nUnwilling to go inside my mind\n\nFor once I entered");
+	// A picture's words need room.
+	assert.equal(asked[0].body.generationConfig.maxOutputTokens, 4096);
+	fakeGemini(answer);
+	const noPictures = res();
+	await summarize(req({ type: "link", title: "A page", text: "Words." }), noPictures);
+	assert.equal(noPictures.body.words, "");
 });
 
 test("summarize rests when Gemini is over its limit", async () => {

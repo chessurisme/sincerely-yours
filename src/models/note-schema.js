@@ -225,6 +225,10 @@ export function normalizeNotes(arr) {
 		...(typeof n.lyrics === "string" && n.lyrics.trim() && n.lyricsFrom === "LRCLIB" ? { lyricsFrom: "LRCLIB" } : {}),
 		// A PDF card's pages as Markdown, read by Marker (views/reader/pdf-text.js).
 		...(normalizePdfText(n.pdfText) ? { pdfText: normalizePdfText(n.pdfText) } : {}),
+		// The words read in its pictures by the AI (handwriting too), for the
+		// search, and which pictures they were read from.
+		...(typeof n.pictureText === "string" && n.pictureText.trim() ? { pictureText: n.pictureText.slice(0, 20000) } : {}),
+		...(typeof n.pictureTextFor === "string" && n.pictureTextFor ? { pictureTextFor: n.pictureTextFor.slice(0, 64) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)
