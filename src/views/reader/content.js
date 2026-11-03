@@ -28,7 +28,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
-import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
+import { aiButton, articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
@@ -259,7 +259,7 @@ export function fillReader(n) {
 	fillBoxes(n);
 	fillExtras(n);
 	resetPeek(n);
-	rows.push(["ID", idChip(n)]);
+	rows.push(["ID", idChip(n)], ["AI", aiButton(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);
 	if (linked) rows.push(["Linked From", `${linked} note${linked === 1 ? "" : "s"}`]);

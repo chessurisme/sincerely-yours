@@ -100,6 +100,24 @@
 	transform: scale(0.97);
 }
 
+/* "Send to AI" in the metadata: a small pill like the ID; greyed once sent. */
+.reader__ai {
+	padding: 0 6px;
+	border-radius: 6px;
+	background: var(--white);
+	color: var(--teal);
+	font: 600 0.9em/1.6 var(--f-sans);
+}
+.reader__ai:active:not(:disabled) {
+	transform: scale(0.97);
+}
+.reader__ai:disabled {
+	background: transparent;
+	color: var(--gray);
+	font-weight: 500;
+	cursor: default;
+}
+
 /* The note a card was made from, in the metadata: tap to open it. */
 .reader__from {
 	padding: 0;

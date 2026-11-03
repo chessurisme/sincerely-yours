@@ -2,6 +2,7 @@
 import * as att from "../../models/attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { state } from "../../models/state.js";
+import { cardAiState, cardEmotions, sendCard } from "../../services/feelings.js";
 import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
 
@@ -210,6 +211,55 @@ export function idChip(n) {
 	});
 	return b;
 }
+
+const AI_LABEL = { send: "Send to AI", sending: "Sending…", sent: "Sent", empty: "Nothing to send" };
+const AI_SAID = {
+	busy: "The AI is busy or out of calls for today. Try again later",
+	off: "Feelings are turned off on the server (FEELINGS_ENABLED)",
+	offline: "No connection. Try again when you're online",
+	failed: "That didn't work. Try again later",
+};
+
+/** Shows what the card's AI button can do now (it's off once the card has gone). */
+function paintAiButton(b, n) {
+	const now = cardAiState(n);
+	b.dataset.ai = now;
+	b.textContent = AI_LABEL[now];
+	b.disabled = now !== "send";
+	const feels = cardEmotions(n);
+	b.title = now === "sent" ? (feels.length ? `Sent. Its feelings: ${feels.join(", ")}` : "Sent") : now === "send" ? "Send this card's words to the AI to find its feelings" : "";
+}
+
+/**
+ * The card's "Send to AI" button, in the metadata: its words go to the AI
+ * (services/feelings.js sendCard) to find its top feelings, shown in Sent to
+ * AI like every call. Off once sent, until its words change.
+ */
+export function aiButton(n) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "reader__ai";
+	b.dataset.aiNote = n.id;
+	paintAiButton(b, n);
+	b.addEventListener("click", async () => {
+		// The card as it is now (it may have been edited since the drawer opened).
+		const cur = state.notes.find((x) => x.id === n.id) || n;
+		const result = await sendCard(cur);
+		if (result === "ok") {
+			const feels = cardEmotions(cur);
+			toast(feels.length ? `Sent. Its feelings: ${feels.join(", ")}` : "Sent to the AI");
+		} else if (result !== "sent") toast(AI_SAID[result] || AI_SAID.failed);
+	});
+	return b;
+}
+
+// A card sent (here or from Settings) turns its button off wherever it shows.
+window.addEventListener("sy-feelings", () => {
+	document.querySelectorAll(".reader__ai[data-ai-note]").forEach((b) => {
+		const n = state.notes.find((x) => x.id === b.dataset.aiNote);
+		if (n) paintAiButton(b, n);
+	});
+});
 
 /** The note a card was made from, as a link that opens it. */
 export function fromLink(id) {
