@@ -171,3 +171,12 @@
 	outline: 0;
 	border-bottom-color: var(--teal);
 }
+
+/* The build stamp under the settings rows. */
+.app-version {
+	margin-top: var(--sp-lg);
+	padding: 0 var(--sp-2xs);
+	font: var(--fs-caption) / var(--lh-ui) var(--f-mono);
+	color: var(--gray);
+	user-select: text;
+}

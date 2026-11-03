@@ -76,6 +76,15 @@ import { initReaderPins } from "./controllers/reader/pins.js";
 document.documentElement.classList.add("styled");
 
 initErrorLog(); // first, so it hears about anything that goes wrong after
+// Which build is running, at the bottom of Settings (vite.config.js stamps it).
+{
+	const { version, commit, builtAt } = __APP_VERSION__;
+	const built = new Date(builtAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	const label = [`v${version}`, commit, import.meta.env.DEV ? "dev" : built].filter(Boolean).join(" · ");
+	document.getElementById("app-version").textContent = label;
+	console.info(`Sincerely Yours ${label}`);
+}
+
 initApp();
 // First: its "online" listener runs before anyone else's asks whether we're online.
 initNetwork();

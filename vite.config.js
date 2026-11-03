@@ -1,7 +1,22 @@
+import { execSync } from "node:child_process";
 import { createReadStream, existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+// What the bottom of Settings says, so a refresh shows which build is running:
+// package.json's version, the commit it was built from (Vercel names it; locally
+// git does) and when it was built.
+function appVersion() {
+	const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+	let commit = process.env.VERCEL_GIT_COMMIT_SHA || "";
+	if (!commit) {
+		try {
+			commit = execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+		} catch {}
+	}
+	return { version, commit: commit.slice(0, 7), builtAt: new Date().toISOString() };
+}
 
 // `vite` alone does not run Vercel functions, so in dev the Google sign-in
 // return (POST /api/google-token) and link cards (POST /api/article,
@@ -83,6 +98,7 @@ function spaceEngine() {
 }
 
 export default defineConfig({
+	define: { __APP_VERSION__: JSON.stringify(appVersion()) },
 	// Port 8080 matches the "Authorized JavaScript origin" on the Google OAuth client.
 	server: { port: 8080, strictPort: true },
 	preview: { port: 8080, strictPort: true },
