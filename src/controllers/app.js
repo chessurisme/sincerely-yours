@@ -9,6 +9,7 @@ import { session } from "../models/reader-session.js";
 import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
+import { normalizeTrash } from "../models/trash.js";
 import * as bio from "../services/biometric.js";
 import { hasRefreshToken, isSignInReturn } from "../services/google/auth.js";
 import { firecrawlSince } from "../services/link-cards/firecrawl.js";
@@ -35,6 +36,7 @@ async function loadState() {
 	const setting = (key, fallback) => (settings.has(key) ? settings.get(key) : fallback);
 	state.notes = notes;
 	state.deleted = setting("deleted", {});
+	state.trash = normalizeTrash(setting("trash", []), { check: false });
 	state.boxes = normalizeBoxes(setting("boxes", []));
 	state.name = setting("name", "");
 	state.driveBackup = setting("driveBackup", false);

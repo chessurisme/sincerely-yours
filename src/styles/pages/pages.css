@@ -49,8 +49,15 @@
 .page[data-page="notifications"],
 .page[data-page="display"],
 .page[data-page="data"],
-.page[data-page="about"] {
+.page[data-page="about"],
+.page[data-page="legal"],
+.page[data-page="trash"],
+.page[data-page="debug"] {
 	z-index: 11;
+}
+.page[data-page="privacy"],
+.page[data-page="terms"] {
+	z-index: 12;
 }
 .page[data-page^="profile/"],
 .page[data-page^="display/"] {

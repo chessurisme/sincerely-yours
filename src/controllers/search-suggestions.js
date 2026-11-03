@@ -11,7 +11,7 @@ import { allTags } from "../models/tags.js";
 import { searchInput, searchWrap } from "../views/elements.js";
 import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
 import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
-import { runSearch } from "./search.js";
+import { openCommandPage, runSearch } from "./search.js";
 
 const MAX_TAGS = 14;
 
@@ -39,7 +39,10 @@ function update() {
 	const used = new Set(searchTags());
 	const types = mode === "tags" || searchType() ? [] : presentTypes().filter((t) => !q || t.startsWith(q) || typePlural(t).toLowerCase().startsWith(q));
 	const tags = mode === "types" ? [] : allTags().map((t) => t.replace(/\s+/g, "-")).filter((t) => !used.has(t) && (!q || t.includes(q))).slice(0, MAX_TAGS);
-	fillSuggestions(types, tags);
+	// Typing "trash" offers the Trash page (Enter opens it too: controllers/search.js).
+	const v = searchInput.value.trim().toLowerCase();
+	const pages = v.length >= 3 && "trash".startsWith(v) && !searchType() && !used.size ? [{ page: "trash", icon: "i-trash", label: state.trash.length ? `Open Trash · ${state.trash.length}` : "Open Trash" }] : [];
+	fillSuggestions(types, tags, pages);
 }
 
 /** The box without the word being typed, when that word was only there to find a suggestion. */
@@ -49,6 +52,11 @@ function withoutTyped() {
 }
 
 function pick(btn) {
+	if (btn.dataset.suggestPage) {
+		hideSuggestions();
+		openCommandPage(btn.dataset.suggestPage);
+		return;
+	}
 	if (btn.dataset.suggestType) {
 		searchInput.value = withoutTyped().replace(/\s+$/, "");
 		if (searchInput.value) searchInput.value += " ";

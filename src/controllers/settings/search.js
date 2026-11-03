@@ -18,7 +18,9 @@ const SETTINGS = [
 	{ label: "Download my data", path: "data", where: "Security & Data", keys: "export download save json" },
 	{ label: "Import data", path: "data", where: "Security & Data", keys: "import restore upload json" },
 	{ label: "Usage", path: "usage", where: "Usage", keys: "firecrawl gemini marker credits storage limits" },
-	{ label: "Privacy", path: "privacy", where: "Privacy", keys: "privacy data policy" },
+	{ label: "Legal", path: "legal", where: "Legal", keys: "legal privacy terms conditions policy rules shield" },
+	{ label: "Privacy Policy", path: "privacy", where: "Legal", keys: "privacy data policy" },
+	{ label: "Terms and Conditions", path: "terms", where: "Legal", keys: "terms conditions rules agreement tos" },
 	{ label: "About", path: "about", where: "About", keys: "about contact developer error log" },
 ];
 

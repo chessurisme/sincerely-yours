@@ -8,7 +8,7 @@ import { parseSpace, SPACE_RE, VIBE_RE } from "../models/space.js";
 import { shortName } from "../models/on-this-day.js";
 import { addSearchTag, popSearchChip, removeSearchChip, searchSpace, searchTags, searchType, setSearchChips, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
-import { parseHash, renderRoute } from "./router.js";
+import { go, parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
 
@@ -81,6 +81,35 @@ function pullChips(final = false) {
 	return moved;
 }
 
+// Words that open a page instead of searching: "/debug" and "/trash" as soon
+// as they're typed, a plain "trash" on Enter (so a search for "trashcan" still works).
+const COMMANDS = { "/debug": "debug", "/trash": "trash" };
+
+function runCommand(enter) {
+	const v = searchInput.value.trim().toLowerCase();
+	const bare = !searchType() && !searchTags().length && !searchSpace();
+	const page = bare && (COMMANDS[v] || (enter && v === "trash" ? "trash" : ""));
+	if (!page) return false;
+	openCommandPage(page);
+	return true;
+}
+
+/** Empties the search and opens `page` in its place, so Back goes to the notes as they were. */
+export function openCommandPage(page) {
+	clearTimeout(searchTimer);
+	searchInput.value = "";
+	setSearchChips("", [], null);
+	state.query = "";
+	syncSearchState();
+	renderThread({ searching: true });
+	searchInput.blur();
+	if (history.state && history.state.search) {
+		history.replaceState(null, "", `#/${page}`);
+		searchHref = location.href;
+		renderRoute();
+	} else go(page);
+}
+
 /** Runs the search as the box and its chips now say. */
 export function runSearch() {
 	clearTimeout(searchTimer);
@@ -122,6 +151,7 @@ export function openSpaceSearch(q, { trail = [], replace = false } = {}) {
 
 export function initSearch() {
 	searchInput.addEventListener("input", () => {
+		if (runCommand(false)) return;
 		pullChips();
 		syncSearchState();
 		clearTimeout(searchTimer);
@@ -129,6 +159,7 @@ export function initSearch() {
 	});
 	searchInput.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
+			if (runCommand(true)) return;
 			if (pullChips(true)) runSearch();
 			searchInput.blur();
 		}

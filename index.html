@@ -235,6 +235,19 @@
 				<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
 				<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
 			</symbol>
+			<symbol id="i-shield" viewBox="0 0 24 24">
+				<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+			</symbol>
+			<symbol id="i-scroll-text" viewBox="0 0 24 24">
+				<path d="M15 12h-5" />
+				<path d="M15 8h-5" />
+				<path d="M19 17V5a2 2 0 0 0-2-2H4" />
+				<path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" />
+			</symbol>
+			<symbol id="i-rotate-ccw" viewBox="0 0 24 24">
+				<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+				<path d="M3 3v5h5" />
+			</symbol>
 			<symbol id="i-camera" viewBox="0 0 24 24">
 				<path
 					d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
@@ -592,11 +605,8 @@
 						</button>
 					</li>
 					<li>
-						<button class="row" type="button" data-nav="privacy">
-							<svg class="icon icon--16" viewBox="0 0 24 24" aria-hidden="true">
-								<rect x="5" y="10" width="14" height="10" rx="2" />
-								<path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
-							><span class="row__label">Privacy</span
+						<button class="row" type="button" data-nav="legal">
+							<svg class="icon icon--16"><use href="#i-shield" /></svg><span class="row__label">Legal</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
@@ -1271,6 +1281,34 @@
 				<p class="page__note" id="drive-usage-off">Turn on Google Drive backup in Security & Data to see your Drive storage here.</p>
 			</section>
 
+			<!-- Legal: the Privacy Policy and the Terms and Conditions, one row each. -->
+			<section class="page" tabindex="-1" data-page="legal" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Legal</h1>
+				<p class="page__text">The rules for using Sincerely Yours, and how your data is kept safe.</p>
+				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" type="button" data-nav="privacy">
+							<svg class="icon icon--16" viewBox="0 0 24 24" aria-hidden="true">
+								<rect x="5" y="10" width="14" height="10" rx="2" />
+								<path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+							><span class="row__label">Privacy Policy</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row" type="button" data-nav="terms">
+							<svg class="icon icon--16"><use href="#i-scroll-text" /></svg><span class="row__label">Terms and Conditions</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+				</ul>
+			</section>
+
 			<section class="page" tabindex="-1" data-page="privacy" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
@@ -1359,6 +1397,111 @@
 						<a href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours%20privacy">chessurisme@gmail.com</a>
 					</p>
 				</div>
+			</section>
+
+			<section class="page" tabindex="-1" data-page="terms" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Terms and Conditions</h1>
+				<div class="page__text about__text">
+					<p style="color: var(--gray)">Last updated: November 3, 2026</p>
+
+					<p>
+						Thank you for using Sincerely Yours. These terms are the simple rules for using the app. By using it, you agree
+						to them. If you do not agree, please do not use the app.
+					</p>
+
+					<h2>What the app is</h2>
+					<p>
+						Sincerely Yours is a private journal. You can write notes, save links, pictures and files, and keep them on
+						your device. You can also choose to back them up to your own Google Drive.
+					</p>
+
+					<h2>Your words belong to you</h2>
+					<p>
+						Everything you write or save is yours. We do not own it, and we do not ask for any rights to it. The app only
+						keeps it so you can read it again.
+					</p>
+
+					<h2>Using the app well</h2>
+					<ul>
+						<li>Use the app only for things that are legal where you live.</li>
+						<li>Do not try to break, overload or misuse the app or the small servers that help it (like link cards).</li>
+						<li>Only save things you have the right to save, like your own writing or links you are allowed to keep.</li>
+					</ul>
+
+					<h2>Keeping your notes safe</h2>
+					<p>
+						Your notes live in your browser. If you clear your browser's data, lose your device or delete your account,
+						your notes can be lost. Turn on Google Drive backup or download your data from Security &amp; Data to keep a
+						copy. Deleted cards wait in the Trash for 30 days, then they are gone for good.
+					</p>
+
+					<h2>Other services</h2>
+					<p>
+						Some features use other services, like Google Drive for backup, or helpers that read a link to make a card.
+						Their own terms apply when you use them. Your use of Google Drive also follows
+						<a href="https://policies.google.com/terms" target="_blank" rel="noopener">Google's Terms of Service</a>.
+					</p>
+
+					<h2>No promises it is perfect</h2>
+					<p>
+						The app is given to you "as is". We work hard to keep it safe and working, but we cannot promise it will always
+						work, never have a bug, or never lose data. As far as the law allows, we are not responsible for any loss that
+						comes from using the app.
+					</p>
+
+					<h2>Changes</h2>
+					<p>
+						The app and these terms may change over time. If the terms change, the new version will be posted here with a
+						new date. Using the app after that means you agree to the new terms.
+					</p>
+
+					<h2>Contact</h2>
+					<p>
+						Questions about these terms:
+						<a href="mailto:chessurisme@gmail.com?subject=Sincerely%20Yours%20terms">chessurisme@gmail.com</a>
+					</p>
+				</div>
+			</section>
+
+			<!-- The Trash: deleted cards wait here for 30 days. Type "trash" in the search (controllers/trash.js). -->
+			<section class="page trash-page" tabindex="-1" data-page="trash" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+					<span class="shelf__tools">
+						<button class="shelf__new" id="trash-restore-all" type="button" hidden>
+							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg>Restore all
+						</button>
+						<button class="shelf__new trash__empty-btn" id="trash-empty" type="button" hidden>
+							<svg class="icon icon--16"><use href="#i-trash" /></svg>Empty Trash
+						</button>
+					</span>
+				</header>
+				<h1 class="page__title box-page__title">Trash</h1>
+				<p class="box-page__count" id="trash-count"></p>
+				<div class="box-page__cards" id="trash-cards"></div>
+			</section>
+
+			<!-- Debug: type "/debug" in the search (controllers/debug.js). No note text is shown here. -->
+			<section class="page debug-page" tabindex="-1" data-page="debug" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+					<span class="shelf__tools">
+						<button class="shelf__new" id="debug-copy" type="button">
+							<svg class="icon icon--16"><use href="#i-copy" /></svg>Copy report
+						</button>
+					</span>
+				</header>
+				<h1 class="page__title debug-page__title">Debug</h1>
+				<div class="debug" id="debug-root"></div>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="about" aria-hidden="true">

@@ -67,6 +67,8 @@ import { initSettingsAi } from "./controllers/settings/ai.js";
 import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
+import { initTrash } from "./controllers/trash.js";
+import { initDebug } from "./controllers/debug.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
@@ -76,6 +78,7 @@ import { initReaderPins } from "./controllers/reader/pins.js";
 document.documentElement.classList.add("styled");
 
 initErrorLog(); // first, so it hears about anything that goes wrong after
+initDebug(); // the Debug page starts watching early, so its logs begin at the start
 // Which build is running, at the bottom of Settings (vite.config.js stamps it).
 {
 	const { version, commit, builtAt } = __APP_VERSION__;
@@ -143,6 +146,7 @@ initSpaceIndexer();
 initSameSpace();
 initLock();
 initKept();
+initTrash();
 initDropUpload();
 
 boot().then(() => setTimeout(maybeNudgeExport, 4000));

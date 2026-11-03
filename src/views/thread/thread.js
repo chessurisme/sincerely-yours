@@ -17,6 +17,7 @@ import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, 
 import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
+import { alert, log, metric } from "../../models/telemetry.js";
 
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
@@ -152,7 +153,25 @@ function skeletonHTML() {
 // The words of the search on show, marked on the cards (search-marks.js).
 let searchWords = [];
 
-export function renderThread({ keepScroll = false, searching = false } = {}) {
+/** Draws the thread, and times it for the Debug page (models/telemetry.js). */
+export function renderThread(opts = {}) {
+	const t0 = performance.now();
+	try {
+		drawThread(opts);
+	} finally {
+		const ms = performance.now() - t0;
+		if (opts.searching) {
+			metric("Search ms", ms);
+			log("Search", `${threadInner.querySelectorAll(".tile").length} cards shown in ${Math.round(ms)}ms`);
+		} else {
+			metric("Thread draw ms", ms);
+			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`);
+		}
+		if (ms > 1000) alert("warning", "Cards were slow to draw", `Drawing took ${Math.round(ms)}ms`);
+	}
+}
+
+function drawThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	// Same Space: the cards near a card, in their order (views/thread/space.js).
 	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
