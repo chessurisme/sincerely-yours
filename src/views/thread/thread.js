@@ -99,6 +99,9 @@ export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
    at once and the rest follow a batch at a time while the browser is idle.
    A newer draw cancels the batches still waiting. */
 const FIRST_CARDS = 24;
+// The first cards are only what fills the screen: one column (a phone) needs
+// far fewer than 24, and every card more made the opening freeze longer.
+const FIRST_PER_COLUMN = 8;
 const MORE_CARDS = 40;
 // While idle, cards go in a few at a time and stop when the idle time is up,
 // so a slow phone never freezes for long between taps.
@@ -243,7 +246,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		note.textContent = "Nothing has those exact words. Here are close matches.";
 		threadInner.append(note);
 	}
-	let shown = Math.min(visible.length, FIRST_CARDS);
+	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
 	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
 	// The cork board of pinned cards heads the thread (not while searching).
 	const board = q ? null : boardEl();
