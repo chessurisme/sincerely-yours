@@ -172,10 +172,12 @@
 	border-bottom-color: var(--teal);
 }
 
-/* The build stamp under the settings rows. */
+/* The build stamp, at the very bottom of Settings: the page is a column
+   (pages.css), so `auto` takes all the room left above it. A long list (the
+   search's results) still keeps it a gap below. */
 .app-version {
-	margin-top: var(--sp-lg);
-	padding: 0 var(--sp-2xs);
+	margin-top: auto;
+	padding: var(--sp-lg) var(--sp-2xs) 0;
 	font: var(--fs-caption) / var(--lh-ui) var(--f-mono);
 	color: var(--gray);
 	user-select: text;

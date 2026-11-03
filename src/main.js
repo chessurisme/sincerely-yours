@@ -64,6 +64,7 @@ import { initSettingsProfile } from "./controllers/settings/profile.js";
 import { initSettingsReminders } from "./controllers/settings/reminders.js";
 import { initSettingsUsage } from "./controllers/settings/usage.js";
 import { initSettingsAi } from "./controllers/settings/ai.js";
+import { initHelp } from "./controllers/help.js";
 import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
@@ -133,6 +134,7 @@ initSettingsProfile();
 initSettingsReminders();
 initSettingsUsage();
 initSettingsAi();
+initHelp(); // the ⓘ beside settings (config/help.js)
 initSettingsData();
 initSettingsImportExport();
 initSettingsDisplay();

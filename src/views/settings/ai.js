@@ -1,6 +1,6 @@
 // Settings > AI: the Same Space model (download, its bar, done), placing
 // the cards (the second bar), and the settings under them.
-import { SPACE_IMAGE_MB, SPACE_MIN_CARDS, SPACE_TEXT_MB } from "../../config/constants.js";
+import { SPACE_MIN_CARDS } from "../../config/constants.js";
 import { cardsToGo, spaceReady } from "../../models/space.js";
 import { downloadProgress, expectedMB, models } from "../../services/space/index.js";
 import { $ } from "../dom.js";
@@ -34,9 +34,6 @@ export function renderAiPage(info) {
 	const p = downloadProgress();
 	const ready = models.text && (!info.wantPicture || models.picture);
 	$("#space-model-size").textContent = ready && info.bytes ? `${mb(info.bytes)} MB` : `~${expectedMB(info.wantPicture)} MB`;
-
-	// Which models, so nobody has to guess what reads their cards.
-	$("#space-model-names").textContent = `Words: all-MiniLM-L6-v2 (${SPACE_TEXT_MB} MB). Pictures: MobileCLIP S0 by Apple (${SPACE_IMAGE_MB} MB). Downloaded once from Hugging Face, then they work offline.`;
 
 	const count = $("#space-model-count");
 	count.hidden = spaceReady(info.cards);
