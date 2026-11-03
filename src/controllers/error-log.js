@@ -35,7 +35,11 @@ function paint() {
 }
 
 export function initErrorLog() {
-	window.addEventListener("error", (e) => record(e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : ""));
+	window.addEventListener("error", (e) => {
+		// The browser's note that a resize report waited a frame: harmless, not a bug.
+		if (/ResizeObserver loop/i.test(e.message || "")) return;
+		record(e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : "");
+	});
 	window.addEventListener("unhandledrejection", (e) => {
 		const r = e.reason;
 		// Being offline isn't a bug.
