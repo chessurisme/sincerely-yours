@@ -40,7 +40,8 @@ export function cardsToFeel(notes) {
 
 /**
  * Sends one batch ([{ note, text, hash }]) to the AI, logs it in "Sent to
- * AI", and keeps the feelings it found. Resolves "ok", "busy", "off",
+ * AI", and keeps the feelings it found. Resolves "ok", "busy", "off" (the
+ * server's FEELINGS_ENABLED isn't "1"), "nokey" (no AI key on the server),
  * "failed" or "offline".
  */
 async function sendBatch(batch) {
@@ -54,7 +55,8 @@ async function sendBatch(batch) {
 		res = null;
 	}
 	const answers = new Map((res && res.ok && Array.isArray(data.cards) ? data.cards : []).map((c) => [c.id, c.emotions]));
-	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 ? "busy" : res.status === 503 ? "off" : "failed";
+	// A 503 says why: the switch is off, no AI key is set, or the AI itself is down.
+	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 ? "busy" : res.status === 503 ? (data.error === "not_enabled" ? "off" : data.error === "not_configured" ? "nokey" : "busy") : "failed";
 	await logAiCall({
 		what: "feelings",
 		card: `${batch.length} card${batch.length === 1 ? "" : "s"}`,

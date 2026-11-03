@@ -215,7 +215,8 @@ export function idChip(n) {
 const AI_LABEL = { send: "Send to AI", sending: "Sending…", sent: "Sent", empty: "Nothing to send", locked: "Locked" };
 const AI_SAID = {
 	busy: "The AI is busy or out of calls for today. Try again later",
-	off: "Feelings are turned off on the server (FEELINGS_ENABLED)",
+	off: "Feelings are switched off on the server. Set FEELINGS_ENABLED to 1 in Vercel",
+	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
 	offline: "No connection. Try again when you're online",
 	failed: "That didn't work. Try again later",
 };
