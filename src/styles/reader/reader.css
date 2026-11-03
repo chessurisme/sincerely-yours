@@ -281,6 +281,22 @@
 .reader--media-first .reader__content {
 	padding-top: var(--sp-md);
 }
+/* The card's own content fills the first screen, in its middle, so nothing
+   of the date or the buttons peeks in under it. */
+.reader--media-first .reader__stage {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: calc(100dvh - var(--reader-bar-h) - var(--sp-md));
+}
+.reader--media-first .reader__stage > :last-child {
+	margin-bottom: 0;
+}
+/* A picture note's pictures stand whole on the screen too. */
+.reader--media-first .reader__body--pictures .pic-surface > img {
+	max-height: calc(100dvh - var(--reader-bar-h) - 2 * var(--sp-md));
+	width: auto;
+}
 .reader--media-first .reader__head {
 	margin-top: var(--sp-lg);
 }

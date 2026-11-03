@@ -205,9 +205,11 @@ const MEDIA_FIRST = ["quote", "video", "carousel", "image", "gallery", "music", 
 export function placeReaderHead(n) {
 	const below = !!n && session.mode !== "edit" && MEDIA_FIRST.includes(cardType(n));
 	reader.classList.toggle("reader--media-first", below);
+	// Under the stage (the card's own content), which then fills the first screen.
+	const stage = $("#reader-stage");
 	if (below) {
-		if (readerHead.previousElementSibling !== readerAtts) readerAtts.after(readerHead);
-	} else if (readerHead.nextElementSibling !== $("#reader-lead-box")) $("#reader-lead-box").before(readerHead);
+		if (readerHead.previousElementSibling !== stage) stage.after(readerHead);
+	} else if (readerHead.nextElementSibling !== stage) stage.before(readerHead);
 }
 
 export function fillReader(n) {
@@ -224,12 +226,8 @@ export function fillReader(n) {
 	const ownPdf = isDocument(n) ? pdfFile(n) : null;
 	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)) && a !== ownPdf);
 	readerAtts.replaceChildren(
-		...files.map((meta) => {
-			const card = att.attachmentEl(meta);
-			// A very wide picture keeps a good height and scrolls across (styles/components/attachments.css).
-			if (meta.kind === "image" && meta.w && meta.h && meta.w / meta.h > 3) card.classList.add("att--wide");
-			return card;
-		}),
+		// A picture shows whole at its own shape (styles/components/attachments.css).
+		...files.map((meta) => att.attachmentEl(meta)),
 	);
 	readerAtts.hidden = !files.length;
 	// A fetched article reads like a book (serif text, hyphenated in its own

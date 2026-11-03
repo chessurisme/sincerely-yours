@@ -37,6 +37,56 @@
 	opacity: 0.55;
 }
 
+/* A picture before it's in: a skeleton with a soft shine sweeping across,
+   and the picture itself hidden (so no broken-image icon or file name).
+   Not here, or won't open: the skeleton stays still with a picture mark. */
+.att--image .att__img {
+	opacity: 0;
+	transition: opacity 0.25s ease;
+}
+.att--image.att--loaded .att__img {
+	opacity: 1;
+}
+.att--image:not(.att--loaded, .att--coming) {
+	background: var(--sand);
+}
+.att--image:not(.att--loaded, .att--missing, .att--broken)::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--white) 60%, transparent) 50%, transparent 70%);
+	translate: -100% 0;
+	animation: skeleton-shine 1.4s ease-in-out infinite;
+	pointer-events: none;
+}
+.att__none {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 32px;
+	height: 32px;
+	translate: -50% -50%;
+	color: var(--gray-light);
+	opacity: 0;
+	pointer-events: none;
+}
+.att--missing .att__none,
+.att--broken .att__none {
+	opacity: 1;
+}
+.att--coming .att__none {
+	opacity: 0;
+}
+.att--missing.att--image {
+	opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+	.att--image::before {
+		animation: none !important;
+		display: none;
+	}
+}
+
 /* ImageCard / VideoCard: the picture is the card — rounded, no frame. Width
    follows the aspect ratio (--ratio) at the card's height. */
 .att--image,
@@ -209,37 +259,35 @@
 .atts--row .att--audio {
 	width: min(100%, 360px);
 }
-/* In the reader a picture or video fills the column at its own shape; one
-   taller than the screen keeps the width and scrolls down in its frame, and
-   a very wide one (att--wide) keeps a good height and scrolls across. */
+/* In the reader a picture shows whole, at its own shape, never cut: a wide
+   one fills the column's width, a tall one stands the screen's height (and
+   narrower), in the middle. A tap opens it larger in the viewer. While it
+   loads, its skeleton keeps its shape (or 4:3) at the column's width. */
+.reader__atts.atts--row {
+	justify-content: center;
+	--pic-max-h: calc(100dvh - var(--reader-bar-h) - 2 * var(--sp-md));
+}
 .reader__atts.atts--row .att--image,
 .reader__atts.atts--row .att--video {
-	width: 100%;
+	width: min(100%, calc(var(--pic-max-h) * var(--ratio, 4 / 3)));
 	height: auto;
-	max-height: 80dvh;
+	max-height: var(--pic-max-h);
 }
-.reader__atts.atts--row .att--image {
-	overflow-y: auto;
-	overscroll-behavior: contain;
+.reader__atts.atts--row .att--image.att--loaded {
+	width: fit-content;
+	max-width: 100%;
+	max-height: none;
+	aspect-ratio: auto;
 }
-.reader__atts.atts--row .att--image .att__img {
+.reader__atts.atts--row .att--image.att--loaded .att__img {
+	width: auto;
+	max-width: 100%;
 	height: auto;
+	max-height: var(--pic-max-h);
 	object-fit: contain;
 }
 .reader__atts.atts--row .att--video .att__video {
 	object-fit: contain;
-}
-.reader__atts.atts--row .att--image.att--wide {
-	aspect-ratio: auto;
-	max-height: none;
-	overflow-x: auto;
-	overflow-y: hidden;
-	overscroll-behavior-x: contain;
-}
-.reader__atts.atts--row .att--wide .att__img {
-	width: auto;
-	max-width: none;
-	height: min(50dvh, 360px);
 }
 /* In the reader a recording, a file (a PDF, or any file the app can't show)
    and subtitles span the column, as wide as the buttons under them. */

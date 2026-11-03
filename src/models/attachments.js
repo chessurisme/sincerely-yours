@@ -416,10 +416,28 @@ export async function landed(id, ok) {
 	for (const { node, fn } of list) if (node.isConnected) fn(url);
 }
 
+// A picture that isn't here (not on this device yet, or it won't open): a
+// quiet picture mark on the card, never the browser's broken-image icon.
+const NO_PICTURE = '<svg class="att__none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>';
+
+/**
+ * A picture's card. The picture stays hidden until it has loaded, over a
+ * skeleton that shines while it loads (att--loaded once it's in, att--broken
+ * if it won't open); a picture whose shape wasn't known takes its own once in.
+ */
 function imageCard(meta) {
 	const card = el("figure", "att att--image");
 	if (meta.w && meta.h) card.style.setProperty("--ratio", `${meta.w} / ${meta.h}`);
 	const img = el("img", "att__img", { alt: meta.name, draggable: "false" });
+	img.addEventListener("load", () => {
+		card.classList.remove("att--broken");
+		card.classList.add("att--loaded");
+		if (!(meta.w && meta.h) && img.naturalWidth && img.naturalHeight) card.style.setProperty("--ratio", `${img.naturalWidth} / ${img.naturalHeight}`);
+	});
+	img.addEventListener("error", () => {
+		if (img.getAttribute("src")) card.classList.add("att--broken");
+	});
+	card.insertAdjacentHTML("beforeend", NO_PICTURE);
 	card.append(img);
 	withURL(card, meta, (url) => (img.src = url));
 	return card;
