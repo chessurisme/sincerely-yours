@@ -134,6 +134,10 @@ export function renderReaderBody(n) {
 	}
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
+	// Nor does any other link card (a book, a film, a product…) whose text is
+	// only its own link: the card shows what it is, and Source in its
+	// metadata opens the page.
+	else if (n.article && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
 	// A Substack Note's pictures: under its words, to swipe through like a carousel's.
 	const slides = substackNoteSlides(n);
