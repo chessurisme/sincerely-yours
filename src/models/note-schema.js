@@ -18,9 +18,11 @@
 // newer types keep their kind equal to their type, and carry:
 //   via (api | firecrawl | page | file), provider, summary, plot (a book's
 //   or film's, by Gemini), vibe[] (a few mood words by Gemini, for Same
-//   Space), pictures[]
+//   Space), emotions[] (its top feelings from config/emotions.js, by
+//   Gemini, for the search), pictures[]
 //   and one object of details named after the type (DETAIL_KEYS); a
 //   Substack Note keeps its author, text and pictures in `post`.
+import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
 import { CARD_TYPES } from "./card-types.js";
@@ -152,6 +154,8 @@ export function normalizeArticle(a, createdAt) {
 		const vibe = a.vibe.filter((w) => typeof w === "string" && w.trim()).map((w) => w.trim().toLowerCase().slice(0, 30)).slice(0, 5);
 		if (vibe.length) out.vibe = vibe;
 	}
+	const emotions = cleanEmotions(a.emotions);
+	if (emotions.length) out.emotions = emotions;
 	if (Array.isArray(a.pictures)) {
 		const pics = a.pictures.filter((p) => typeof p === "string" && /^https:\/\//i.test(p)).slice(0, 60);
 		if (pics.length) out.pictures = pics;

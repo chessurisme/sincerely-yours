@@ -51,7 +51,7 @@ export function plainWords(md) {
 		.trim();
 }
 
-/** What the text model reads for a card: its name, summary, mood words, text and tags. */
+/** What the text model reads for a card: its name, summary, mood words, emotions, text and tags. */
 export function spaceText(n) {
 	const a = n.article || {};
 	const body = plainWords(n.body);
@@ -60,6 +60,7 @@ export function spaceText(n) {
 		a.title && a.title !== n.title ? a.title : "",
 		a.summary || "",
 		Array.isArray(a.vibe) ? a.vibe.join(", ") : "",
+		Array.isArray(a.emotions) && a.emotions.length ? `Feels ${a.emotions.join(", ")}` : "",
 		a.plot || "",
 		// A long article's point is in its summary: its text comes after.
 		body || (typeof a.description === "string" ? a.description : ""),

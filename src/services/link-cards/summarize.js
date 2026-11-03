@@ -8,6 +8,7 @@
 //   - When the server says it's busy or over the free limit, it rests
 //     (pausedUntil) and cards keep their descriptions in the meantime.
 // Cards summarized are counted per day and month for the Usage page.
+import { cleanEmotions } from "../../config/emotions.js";
 import { db } from "../../models/db.js";
 
 export const DAILY = 100;
@@ -146,6 +147,9 @@ async function summarize(a) {
 	if (data.plot) out.plot = data.plot;
 	// A few mood words, for Same Space to read with the card (models/space.js).
 	if (Array.isArray(data.vibe) && data.vibe.length) out.vibe = data.vibe.filter((w) => typeof w === "string").slice(0, 5);
+	// The top emotions from the mood meter's list, for the search (models/search.js).
+	const emotions = cleanEmotions(data.emotions);
+	if (emotions.length) out.emotions = emotions;
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;
