@@ -20,7 +20,8 @@ export function paintFeelings() {
 
 const SAID = {
 	busy: "The AI is busy or out of calls for today. Try again later; it goes on from here",
-	off: "Feelings are turned off on the server (FEELINGS_ENABLED)",
+	off: "Feelings are switched off on the server. Set FEELINGS_ENABLED to 1 in Vercel",
+	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
 	offline: "No connection. Try again when you're online",
 	failed: "That didn't work. Try again later",
 };

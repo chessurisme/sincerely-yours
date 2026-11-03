@@ -112,6 +112,13 @@ export function initReader() {
 	// The bar away: a tap along the top of the screen brings it back (and does nothing else,
 	// so it doesn't also open the picture under it), as does pulling down or scrolling up at the top.
 	const showBar = () => reader.classList.remove("reader--bar-away");
+	// The chevron in the bar tucks it away at once, for the whole screen to read on.
+	$("#reader-hide-bar").addEventListener("click", (e) => {
+		reader.classList.add("reader--bar-away");
+		// Focus left on it would bring the bar back for a keyboard; it moves to the card.
+		e.currentTarget.blur();
+		readerDoc.focus({ preventScroll: true });
+	});
 	const barAway = () => reader.classList.contains("reader--bar-away") && session.mode !== "edit";
 	readerDoc.addEventListener(
 		"click",

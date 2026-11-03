@@ -40,7 +40,8 @@ export function cardsToFeel(notes) {
 
 /**
  * Sends one batch ([{ note, text, hash }]) to the AI, logs it in "Sent to
- * AI", and keeps the feelings it found. Resolves "ok", "busy", "off",
+ * AI", and keeps the feelings it found. Resolves "ok", "busy", "off" (the
+ * server's FEELINGS_ENABLED isn't "1"), "nokey" (no AI key on the server),
  * "failed" or "offline".
  */
 async function sendBatch(batch) {
@@ -54,7 +55,8 @@ async function sendBatch(batch) {
 		res = null;
 	}
 	const answers = new Map((res && res.ok && Array.isArray(data.cards) ? data.cards : []).map((c) => [c.id, c.emotions]));
-	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 ? "busy" : res.status === 503 ? "off" : "failed";
+	// A 503 says why: the switch is off, no AI key is set, or the AI itself is down.
+	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 ? "busy" : res.status === 503 ? (data.error === "not_enabled" ? "off" : data.error === "not_configured" ? "nokey" : "busy") : "failed";
 	await logAiCall({
 		what: "feelings",
 		card: `${batch.length} card${batch.length === 1 ? "" : "s"}`,
@@ -99,39 +101,16 @@ export async function findAllFeelings(notes, { onProgress } = {}) {
 	}
 }
 
-// The cards being sent one at a time (the button in a card's metadata), by ID.
-const sendingOne = new Set();
-export const sendingCard = (id) => sendingOne.has(id);
-
 /**
- * What a card's "Send to AI" button can do: "send" (its words haven't gone,
- * or changed since), "sent" (it has its feelings), "sending", or "empty"
- * (no words to send) or "locked" (never to be sent).
- */
-export function cardAiState(n) {
-	if (n.aiLocked) return "locked";
-	if (sendingOne.has(n.id)) return "sending";
-	if (cardsToFeel([n]).length) return "send";
-	return feelingText(n) ? "sent" : "empty";
-}
-
-/**
- * Sends one card's words to the AI for its feelings (a card's own button,
- * so not held back by FEELINGS_FOR_ALL, which is for all of them at once).
- * Resolves "ok", "sent" (nothing to do), "busy", "off", "failed" or "offline".
+ * Sends one card's words to the AI for its feelings (its "Send to AI"
+ * button, services/fill-card.js; not held back by FEELINGS_FOR_ALL, which is
+ * for all of them at once). Resolves "ok", "sent" (nothing to do), "busy",
+ * "off", "nokey", "failed" or "offline".
  */
 export async function sendCard(n) {
 	const todo = cardsToFeel([n]);
 	if (!todo.length) return "sent";
-	if (sendingOne.has(n.id)) return "busy";
-	sendingOne.add(n.id);
-	tell();
-	try {
-		return await sendBatch(todo);
-	} finally {
-		sendingOne.delete(n.id);
-		tell();
-	}
+	return sendBatch(todo);
 }
 
 export { cardEmotions };
