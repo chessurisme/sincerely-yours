@@ -50,9 +50,13 @@ export function flushAnnotation() {
 	if (session.annotationTimer) saveAnnotation();
 }
 
+let hintTimer = 0;
+
 export function onAnnotationInput() {
-	setNotesHint();
 	setNoteSaved(false);
+	// The hint reads the whole pad, so it waits for a short pause in the typing.
+	clearTimeout(hintTimer);
+	hintTimer = setTimeout(setNotesHint, 250);
 	clearTimeout(session.annotationTimer);
 	session.annotationTimer = setTimeout(saveAnnotation, 600);
 }

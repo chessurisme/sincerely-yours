@@ -1,6 +1,7 @@
 // A footnote in the body editor (body-editor.js, and its toolbar in menus.js).
-import { Plugin, TextSelection } from "prosemirror-state";
+import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { schema } from "../../models/markdown-schema.js";
+import { changedRanges } from "./changed-blocks.js";
 
 const { nodes, marks } = schema;
 
@@ -160,11 +161,38 @@ export function renumberFootnotes(oldState, newState) {
 	return tr.setMeta("addToHistory", true);
 }
 
+// Whether a footnote mark is in `node` between `from` and `to` (all of it by default).
+function hasFootnoteMark(node, from = 0, to = node.content.size) {
+	let found = false;
+	node.nodesBetween(from, to, (child) => {
+		if (found) return false;
+		const link = child.isText && marks.link.isInSet(child.marks);
+		if (link && FN_RE.test(link.attrs.href || "")) found = true;
+		return !found;
+	});
+	return found;
+}
+
+const footnoteKey = new PluginKey("footnotes");
+
 /** Renumbers footnotes after any change to the text (see renumberFootnotes). */
 export function footnotePlugin() {
 	return new Plugin({
+		key: footnoteKey,
+		// Whether the note has any footnote. Most have none: then a key press
+		// only looks at what it typed, not the whole note, to keep it so.
+		state: {
+			init: (_, state) => hasFootnoteMark(state.doc),
+			apply(tr, had) {
+				if (!tr.docChanged) return had;
+				if (had) return hasFootnoteMark(tr.doc);
+				const size = tr.doc.content.size;
+				return changedRanges(tr).some(([from, to]) => to > from && hasFootnoteMark(tr.doc, Math.max(0, from), Math.min(size, to)));
+			},
+		},
 		appendTransaction(trs, oldState, newState) {
 			if (!trs.some((tr) => tr.docChanged)) return null;
+			if (!footnoteKey.getState(oldState) && !footnoteKey.getState(newState)) return null;
 			return renumberFootnotes(oldState, newState);
 		},
 	});

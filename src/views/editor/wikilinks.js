@@ -7,6 +7,7 @@
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { typeIcon } from "../../models/card-types.js";
+import { changedRanges, redoBlocks, textblocksIn } from "./changed-blocks.js";
 
 // What controllers/note-links.js plugs in: the notes that can be linked, and how to make one.
 let provider = {
@@ -46,10 +47,12 @@ function capsule(label, missing, type) {
 	return span;
 }
 
-function decorations(doc, selection) {
+/** The capsules (or raw text, under the cursor) for the links in one textblock. */
+function blockDecorations(block, blockPos, selection) {
 	const decos = [];
-	doc.descendants((node, pos) => {
-		if (!node.isText) return;
+	block.forEach((node, offset) => {
+		if (!node.isText || !node.text.includes("[[")) return;
+		const pos = blockPos + 1 + offset;
 		for (const m of node.text.matchAll(LINK_RE)) {
 			const from = pos + m.index;
 			const to = from + m[0].length;
@@ -64,7 +67,31 @@ function decorations(doc, selection) {
 			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}` }));
 		}
 	});
+	return decos;
+}
+
+function decorations(doc, selection) {
+	const decos = [];
+	doc.descendants((node, pos) => {
+		if (!node.isTextblock) return true;
+		decos.push(...blockDecorations(node, pos, selection));
+		return false;
+	});
 	return DecorationSet.create(doc, decos);
+}
+
+/**
+ * The decorations after `tr`: only the lines it changed, and the lines the
+ * cursor left and went to (a capsule opens or closes there), are done again.
+ */
+function nextDecorations(tr, old, prev, state) {
+	if (tr.getMeta(key)) return decorations(state.doc, state.selection);
+	if (!tr.docChanged && !tr.selectionSet) return old;
+	const { selection } = state;
+	const ranges = tr.docChanged ? changedRanges(tr) : [];
+	ranges.push([tr.mapping.map(prev.selection.from, -1), tr.mapping.map(prev.selection.to, 1)], [selection.from, selection.to]);
+	const set = tr.docChanged ? old.map(tr.mapping, tr.doc) : old;
+	return redoBlocks(set, state.doc, textblocksIn(state.doc, ranges), (node, pos) => blockDecorations(node, pos, selection));
 }
 
 // ---- The `[[` picker ----------------------------------------------------------
@@ -237,7 +264,7 @@ export function wikilinkPlugin() {
 		key,
 		state: {
 			init: (_, state) => decorations(state.doc, state.selection),
-			apply: (tr, old, _prev, state) => (tr.docChanged || tr.selectionSet || tr.getMeta(key) ? decorations(state.doc, state.selection) : old),
+			apply: nextDecorations,
 		},
 		props: {
 			decorations: (state) => key.getState(state),
