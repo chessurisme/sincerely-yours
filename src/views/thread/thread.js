@@ -68,6 +68,9 @@ function addTiles(cards, group, onTile, { keep, reuse }) {
 		// A kept card says whether its link is still loading now, not when it was made.
 		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 		else if (kept) delete tile.dataset.fetching;
+		// Same Space's "Started here" ring belongs to one drawing; the thread
+		// adds it again below when it should still be there.
+		if (kept) tile.classList.remove("tile--space-start");
 		if (keep) tiles.set(n, tile);
 		cards.appendChild(tile);
 		onTile(tile);
@@ -247,8 +250,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	// Same Space's bar over its cards.
 	if (space) {
 		threadInner.classList.add("thread__inner--space");
-		// The card it was opened from, first, ringed (a reused tile may carry an old ring).
-		frag.querySelectorAll(".tile--space-start").forEach((t) => t.classList.remove("tile--space-start"));
+		// The card it was opened from, first, ringed.
 		if (space.start && visible[0] === space.start) frag.querySelector(`.tile[data-id="${CSS.escape(space.start.id)}"]`)?.classList.add("tile--space-start");
 		frag.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
 	}
