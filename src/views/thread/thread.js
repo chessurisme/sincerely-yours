@@ -247,6 +247,9 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	// Same Space's bar over its cards.
 	if (space) {
 		threadInner.classList.add("thread__inner--space");
+		// The card it was opened from, first, ringed (a reused tile may carry an old ring).
+		frag.querySelectorAll(".tile--space-start").forEach((t) => t.classList.remove("tile--space-start"));
+		if (space.start && visible[0] === space.start) frag.querySelector(`.tile[data-id="${CSS.escape(space.start.id)}"]`)?.classList.add("tile--space-start");
 		frag.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
 	}
 	// Above it, what was written on this day in other years.

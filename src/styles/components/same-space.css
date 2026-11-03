@@ -944,3 +944,34 @@
 .ai-history__never {
 	margin: 0;
 }
+
+/* ---- The card Same Space was opened from, first in its cards ------------------------- */
+/* Tiles are already placed (position: absolute, views/thread/masonry.js).
+   A rainbow ring only: the middle is cut out, so the card and its title show as they are. */
+.tile--space-start::before {
+	content: "";
+	position: absolute;
+	inset: -6px;
+	padding: 3px;
+	border-radius: calc(var(--r-card) + 6px);
+	background: var(--space-rainbow);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+}
+.tile--space-start::after {
+	content: "Started here";
+	position: absolute;
+	top: -12px;
+	left: 12px;
+	z-index: 1;
+	padding: 2px 8px;
+	border-radius: var(--r-pill);
+	background: var(--ink);
+	color: var(--white);
+	font: 600 var(--fs-caption) / 1.4 var(--f-sans);
+	pointer-events: none;
+}

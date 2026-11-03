@@ -25,8 +25,8 @@ export const spaceView = { lean: "mix" };
 const vibes = new Map(); // words -> entries | "pending" | "failed"
 
 /**
- * What a "space:…" search shows: { sp, notes,
- * start (the card it's near), status } with status "ok", "empty" (nothing
+ * What a "space:…" search shows: { sp, notes (the card it's near first,
+ * then its nearest), start (the card it's near), status } with status "ok", "empty" (nothing
  * near yet), "pending" (the AI is looking), "unplaced" (the card isn't placed
  * yet) or "nomodel" (words need the model). Null when the search isn't one.
  * `redraw` is called when an answer that was pending comes in.
@@ -63,8 +63,11 @@ export function spaceResults(q, redraw) {
 		if (!n || n === start) continue;
 		notes.push(n);
 	}
-	const shown = keep(notes).slice(0, SPACE_SHOWN);
-	return { sp, notes: shown, start, status: shown.length ? "ok" : "empty", images };
+	const near = keep(notes).slice(0, SPACE_SHOWN);
+	// The card Same Space was opened from heads its cards, so what they're
+	// near is always in sight. With nothing near it yet, the empty note shows instead.
+	const shown = near.length && start ? [start, ...near] : near;
+	return { sp, notes: shown, start, status: near.length ? "ok" : "empty", images };
 }
 
 /** Forgets the AI's answers for words (the cards changed). */
