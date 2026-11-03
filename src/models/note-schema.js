@@ -217,6 +217,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
+		// Never sent to the AI (the lock in its metadata's AI button).
+		...(n.aiLocked === true ? { aiLocked: true } : {}),
 		// A song's or recording's lyrics, written by the user.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
 		// Where they came from, when not the user: "LRCLIB" (services/lyrics.js), credited under them.

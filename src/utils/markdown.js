@@ -505,13 +505,41 @@ export function parseImageNote(md) {
 // True when a body would show nothing on its card: no text and no image with
 // a source. Catches what a plain trim misses — an image block never filled
 // (`![1.00]()`), an empty checklist item, a bare heading, `<br />` lines.
+//
+// It's asked about every card many times over (what kind of card it is, the
+// search's suggestions on each letter typed), and rendering a body is slow:
+// with hundreds of cards it froze the page. So the answer for each body is
+// remembered, and a body with plain words in it is known not to be empty
+// without rendering it at all.
+const emptyKnown = new Map();
+const EMPTY_KNOWN_MAX = 5000;
+
+// Markup that may show nothing: tags, entities, pictures, links' addresses.
+const QUIET_MARKUP_RE = /<[^>]*>|&#?\w+;|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)/g;
+// What the quick look can't judge (a link definition and a comment show
+// nothing, though they hold words): those are rendered to be sure.
+const UNSURE_RE = /^[ \t]*\[[^\]]+\]:|<!--/m;
+
 export function isEmptyMarkdown(md) {
+	md = md || "";
+	let empty = emptyKnown.get(md);
+	if (empty === undefined) {
+		empty = checkEmpty(md);
+		if (emptyKnown.size >= EMPTY_KNOWN_MAX) emptyKnown.clear();
+		emptyKnown.set(md, empty);
+	}
+	return empty;
+}
+
+function checkEmpty(md) {
 	// An unfilled checklist item (`- [ ]`) renders as the literal "[ ]".
-	const body = trimMarkdown(normalizeTasks(md || "").replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
+	const body = trimMarkdown(normalizeTasks(md).replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
 	if (!body) return true;
 	// Any image with a source is content — and skips rendering megabytes of
 	// base64 on every keystroke.
 	if (/!\[[^\]]*\]\(\s*<?[^)\s>]/.test(body)) return false;
+	// A letter or number left once the quiet markup is gone is text on the card.
+	if (!UNSURE_RE.test(body) && /[\p{L}\p{N}]/u.test(body.replace(QUIET_MARKUP_RE, " "))) return false;
 	const doc = new DOMParser().parseFromString(markdownToCardHTML(body), "text/html");
 	if (doc.body.textContent.trim()) return false;
 	return !Array.from(doc.querySelectorAll("img")).some((img) => img.getAttribute("src"));

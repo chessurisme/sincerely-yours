@@ -23,10 +23,11 @@ export async function loadFeelings() {
 	tell();
 }
 
-/** The cards still to ask about: no feelings yet, or new words since. [{ note, text, hash }] */
+/** The cards still to ask about: no feelings yet, or new words since, and not locked. [{ note, text, hash }] */
 export function cardsToFeel(notes) {
 	const out = [];
 	for (const n of notes) {
+		if (n.aiLocked) continue; // locked: never sent
 		if (n.article && Array.isArray(n.article.emotions) && n.article.emotions.length) continue;
 		const text = feelingText(n);
 		if (!text) continue;
@@ -35,6 +36,38 @@ export function cardsToFeel(notes) {
 		out.push({ note: n, text, hash });
 	}
 	return out;
+}
+
+/**
+ * Sends one batch ([{ note, text, hash }]) to the AI, logs it in "Sent to
+ * AI", and keeps the feelings it found. Resolves "ok", "busy", "off",
+ * "failed" or "offline".
+ */
+async function sendBatch(batch) {
+	const cards = batch.map((c, k) => ({ id: String(k + 1), text: c.text }));
+	let res;
+	let data = {};
+	try {
+		res = await fetch("/api/feelings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cards }) });
+		data = await res.json().catch(() => ({}));
+	} catch (_) {
+		res = null;
+	}
+	const answers = new Map((res && res.ok && Array.isArray(data.cards) ? data.cards : []).map((c) => [c.id, c.emotions]));
+	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 ? "busy" : res.status === 503 ? "off" : "failed";
+	await logAiCall({
+		what: "feelings",
+		card: `${batch.length} card${batch.length === 1 ? "" : "s"}`,
+		provider: data.provider || "",
+		sent: { cards: batch.map((c) => ({ title: shortName(c.note), text: c.text })) },
+		got: result === "ok" ? { ...answerOf({}), cards: batch.map((c, k) => ({ title: shortName(c.note), emotions: answers.get(String(k + 1)) || [] })) } : null,
+		result,
+	});
+	if (result !== "ok") return result;
+	batch.forEach((c, k) => setFeelings(c.note.id, answers.get(String(k + 1)), c.hash));
+	await db.setSetting(KEY, feelingsData());
+	tell();
+	return "ok";
 }
 
 let running = false;
@@ -55,37 +88,49 @@ export async function findAllFeelings(notes, { onProgress } = {}) {
 	try {
 		for (let i = 0; i < todo.length; i += FEELINGS_BATCH) {
 			const batch = todo.slice(i, i + FEELINGS_BATCH);
-			const cards = batch.map((c, k) => ({ id: String(k + 1), text: c.text }));
-			let res;
-			let data = {};
-			try {
-				res = await fetch("/api/feelings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cards }) });
-				data = await res.json().catch(() => ({}));
-			} catch (_) {
-				res = null;
-			}
-			const answers = new Map((res && res.ok && Array.isArray(data.cards) ? data.cards : []).map((c) => [c.id, c.emotions]));
-			await logAiCall({
-				what: "feelings",
-				card: `${batch.length} card${batch.length === 1 ? "" : "s"}`,
-				provider: data.provider || "",
-				sent: { cards: batch.map((c) => ({ title: shortName(c.note), text: c.text })) },
-				got: res && res.ok ? { ...answerOf({}), cards: batch.map((c, k) => ({ title: shortName(c.note), emotions: answers.get(String(k + 1)) || [] })) } : null,
-				result: !res ? "offline" : res.ok ? "ok" : res.status === 429 ? "busy" : res.status === 503 ? "off" : "failed",
-			});
-			if (!res) return { status: "offline", done, total };
-			if (res.status === 429) return { status: "busy", done, total };
-			if (res.status === 503) return { status: "off", done, total };
-			if (!res.ok) return { status: "failed", done, total };
-			batch.forEach((c, k) => setFeelings(c.note.id, answers.get(String(k + 1)), c.hash));
-			await db.setSetting(KEY, feelingsData());
+			const status = await sendBatch(batch);
+			if (status !== "ok") return { status, done, total };
 			done += batch.length;
-			tell();
 			if (onProgress) onProgress(done, total);
 		}
 		return { status: "done", done, total };
 	} finally {
 		running = false;
+	}
+}
+
+// The cards being sent one at a time (the button in a card's metadata), by ID.
+const sendingOne = new Set();
+export const sendingCard = (id) => sendingOne.has(id);
+
+/**
+ * What a card's "Send to AI" button can do: "send" (its words haven't gone,
+ * or changed since), "sent" (it has its feelings), "sending", or "empty"
+ * (no words to send) or "locked" (never to be sent).
+ */
+export function cardAiState(n) {
+	if (n.aiLocked) return "locked";
+	if (sendingOne.has(n.id)) return "sending";
+	if (cardsToFeel([n]).length) return "send";
+	return feelingText(n) ? "sent" : "empty";
+}
+
+/**
+ * Sends one card's words to the AI for its feelings (a card's own button,
+ * so not held back by FEELINGS_FOR_ALL, which is for all of them at once).
+ * Resolves "ok", "sent" (nothing to do), "busy", "off", "failed" or "offline".
+ */
+export async function sendCard(n) {
+	const todo = cardsToFeel([n]);
+	if (!todo.length) return "sent";
+	if (sendingOne.has(n.id)) return "busy";
+	sendingOne.add(n.id);
+	tell();
+	try {
+		return await sendBatch(todo);
+	} finally {
+		sendingOne.delete(n.id);
+		tell();
 	}
 }
 

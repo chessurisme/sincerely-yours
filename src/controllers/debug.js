@@ -480,6 +480,9 @@ async function checkStorage() {
 	if (pct > 0.8) alert("warning", "Storage is almost full", `${round(pct * 100)}% of this browser's space for the app is used`);
 }
 
+// How long after the page starts a long task still counts as the app opening.
+const OPENING_MS = 3000;
+
 export function initDebug() {
 	log("App", `Started · ${browser()} on ${platform()} · ${innerWidth}x${innerHeight}`);
 	window.addEventListener("focus", () => log("App", "focused"));
@@ -497,7 +500,11 @@ export function initDebug() {
 		new PerformanceObserver((list) => {
 			for (const e of list.getEntries()) {
 				metric("Long task ms", e.duration);
-				if (e.duration > 300) alert("warning", "The page froze for a moment", `A task took ${Math.round(e.duration)}ms`);
+				if (e.duration <= 300) continue;
+				// The first seconds are the app starting (its code and styles
+				// loading), which every open has: noted, not a warning.
+				if (e.startTime < OPENING_MS) log("App", `Opening took ${Math.round(e.duration)}ms in one go`);
+				else alert("warning", "The page froze for a moment", `A task took ${Math.round(e.duration)}ms`);
 			}
 		}).observe({ type: "longtask", buffered: true });
 	} catch (_) {}

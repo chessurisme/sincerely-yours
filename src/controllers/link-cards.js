@@ -85,7 +85,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		if (read.via === "firecrawl") cacheCard(link.url, read);
 		// A new link's card gets Gemini's summary and tags in place of its long description.
 		// Gemini also gives it a plain title; a seller's "COD" becomes a tag either way.
-		const summarize = (!retry || manual) && (await maySummarize(n));
+		// A card locked from the AI (its metadata's AI button) never goes.
+		const summarize = (!retry || manual) && !n.aiLocked && (await maySummarize(n));
 		if (summarize) markFetching(id, "Writing a summary…");
 		const a = withCodTag(summarize ? await summarizeCard(read) : read, read.title);
 		const cur = state.notes.find((x) => x.id === id);

@@ -1087,6 +1087,10 @@
 		space-start-in 0.8s var(--ease-expo) both,
 		space-spin 6s linear infinite;
 }
+/* A card of only files is its picture: the ring takes the picture's rounder corners. */
+.tile--space-start:not([data-fetching]) > .card--attachments::before {
+	border-radius: 16px;
+}
 .tile--space-start > .card {
 	animation: space-glow 9s ease-in-out infinite;
 }
