@@ -161,13 +161,14 @@
 	border-radius: 0;
 	zoom: 0.7143;
 }
-/* A picture, a link's cover or a video fills the whole card, edge to edge,
-   so it doesn't leave a white strip under it (the card is taller than the
-   picture's own shape). Its title panel stays at the foot. */
-.box__card > .card:is(.card--cover, .card--image, .card--video) {
+/* A picture, a link's cover, a video or a color palette fills the whole
+   card, edge to edge, so it doesn't leave a white strip under it (the card
+   is taller than the picture's own shape). Its title panel stays at the foot. */
+.box__card > .card:is(.card--cover, .card--image, .card--video, .card--palette) {
 	height: var(--card-zoom-h);
 }
-.box__card > .card:is(.card--cover, .card--image, .card--video) > .card__body,
+.box__card > .card:is(.card--cover, .card--image, .card--video, .card--palette) > .card__body,
+.box__card .card--palette .palette,
 .box__card .card--cover .card__article-media,
 .box__card .card--video .card__video,
 .box__card .card--image .card__figure {
@@ -196,7 +197,7 @@
 	border-radius: 0;
 }
 /* Nothing is cut off on these, so no white fade at the foot. */
-.box__card:has(> .card:is(.card--cover, .card--image, .card--video))::after {
+.box__card:has(> .card:is(.card--cover, .card--image, .card--video, .card--palette))::after {
 	display: none;
 }
 .box:hover .box__art,
