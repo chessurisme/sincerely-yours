@@ -265,7 +265,7 @@
    loads, its skeleton keeps its shape (or 4:3) at the column's width. */
 .reader__atts.atts--row {
 	justify-content: center;
-	--pic-max-h: calc(100dvh - var(--reader-bar-h) - 2 * var(--sp-md));
+	--pic-max-h: var(--screen-fit, calc(100dvh - var(--reader-bar-h) - 2 * var(--sp-md)));
 }
 .reader__atts.atts--row .att--image,
 .reader__atts.atts--row .att--video {

@@ -2,6 +2,7 @@
 import { articleDetails, canChangeCover, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
+import { cdEl } from "../cards/media-cards.js";
 import { imageEl, playBadge, videoPlayerEl } from "../cards/media.js";
 import { toast } from "../components/sheet.js";
 import { $ } from "../dom.js";
@@ -28,6 +29,14 @@ export function fillArticleParts(n) {
 	readerLead.hidden = !(a && a.image) || video || pictured || snote;
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
 	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
+	// Music is a CD, as on its card: the cover printed on the disc (silver with none).
+	const box = readerLead.parentElement;
+	box.querySelector(".cd")?.remove();
+	if (a && a.type === "music") {
+		readerLead.hidden = true;
+		box.dataset.shape = "cd";
+		box.append(cdEl(a.image));
+	}
 	readerVideo.hidden = !video;
 	fillSavedPagePanel(a);
 	fillOptions(n);

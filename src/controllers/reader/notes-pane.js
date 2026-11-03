@@ -182,6 +182,9 @@ export function initReaderNotesPane() {
 	$("#notes-tabs").addEventListener("keydown", (e) => {
 		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
 		e.preventDefault();
-		setNotesTab(session.notesTab === "notes" ? "comments" : "notes", { focus: true });
+		// Round the tabs there are (Lyrics only on songs, albums and recordings).
+		const tabs = [...$("#notes-tabs").querySelectorAll("[data-tab]:not([hidden])")].map((t) => t.dataset.tab);
+		const i = tabs.indexOf(session.notesTab);
+		setNotesTab(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length], { focus: true });
 	});
 }

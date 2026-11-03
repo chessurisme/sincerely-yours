@@ -42,6 +42,7 @@ import { initReaderComments } from "./controllers/reader/comments.js";
 import { initReaderDivider } from "./controllers/reader/divider.js";
 import { initReaderEditMode } from "./controllers/reader/edit-mode.js";
 import { initReaderExtras } from "./controllers/reader/extras.js";
+import { initReaderLyrics } from "./controllers/reader/lyrics.js";
 import { initReaderHighlights } from "./controllers/reader/highlights.js";
 import { initReaderNotesPane } from "./controllers/reader/notes-pane.js";
 import { initReaderPictureColors } from "./controllers/reader/picture-colors.js";
@@ -90,6 +91,7 @@ initLiftMenu();
 // Before initReader: a tap on a color circle copies it and goes no further.
 initReaderPictureColors();
 initReaderExtras();
+initReaderLyrics();
 initReaderPeek();
 initReaderPins();
 initReader();

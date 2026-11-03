@@ -345,3 +345,86 @@
 	border-radius: 50%;
 	background: var(--orange);
 }
+
+/* The Lyrics tab (views/reader/lyrics.js): the words line by line, as
+   written, with where they came from and Edit / Copy under them; while
+   they're looked for, a few shining lines; when none are found, a way to
+   search for them and paste them in. */
+.notes-pane--lyrics {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.lyrics {
+	padding: 4px 18px 18px;
+}
+.lyrics__text {
+	margin: 0;
+	white-space: pre-wrap;
+	font: 400 var(--fs-body) / 1.8 var(--f-serif);
+	color: var(--ink);
+	-webkit-user-select: text;
+	user-select: text;
+}
+.lyrics__from {
+	margin: var(--sp-md) 0 0;
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+.lyrics__from a {
+	color: inherit;
+}
+.lyrics__say {
+	margin: 4px 0 var(--sp-sm);
+	font: 400 var(--fs-callout) / 1.5 var(--f-sans);
+	color: var(--gray);
+}
+.lyrics__btns {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: var(--sp-sm);
+}
+.lyrics__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	font: 600 var(--fs-callout) / 1.2 var(--f-sans);
+	color: var(--ink);
+	cursor: pointer;
+}
+.lyrics__btn--primary {
+	border-color: var(--black);
+	background: var(--black);
+	color: var(--white);
+}
+@media (hover: hover) {
+	.lyrics__btn:not(.lyrics__btn--primary):hover {
+		border-color: var(--gray-light);
+	}
+}
+.lyrics__finding {
+	display: grid;
+	gap: 12px;
+	margin-top: 8px;
+}
+.lyrics__finding span {
+	height: 10px;
+	border-radius: 5px;
+	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
+	animation: usageShimmer 1.4s linear infinite;
+}
+.lyrics__finding span:nth-child(2n) {
+	width: 72%;
+}
+.lyrics__finding span:nth-child(3n) {
+	width: 86%;
+}
+@media (prefers-reduced-motion: reduce) {
+	.lyrics__finding span {
+		animation: none;
+	}
+}

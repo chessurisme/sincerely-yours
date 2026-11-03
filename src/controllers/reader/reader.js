@@ -3,6 +3,8 @@
 import * as att from "../../models/attachments.js";
 import { isChecklist } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
+import { hasLyricsTab } from "../../views/reader/lyrics.js";
+import { findLyricsFor } from "./lyrics.js";
 import { state } from "../../models/state.js";
 import { isSheetOpen, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
@@ -41,6 +43,8 @@ export function openReader(id) {
 	if (wasOpen && session.note && session.note.id !== id) readerDoc.scrollTop = 0;
 	// A PDF opens as its pages, or as text once Marker has read it (its Markdown kept in the note).
 	if (!wasOpen || session.plainText !== id) session.plainText = opensAsText(n) ? id : null;
+	// A song, album or recording opens on its Lyrics tab; other cards never do.
+	if (session.lastNoteId !== id) session.notesTab = hasLyricsTab(n) ? "lyrics" : session.notesTab === "lyrics" ? "notes" : session.notesTab;
 	session.note = n;
 	hideHlBar();
 	closeToc();
@@ -53,6 +57,7 @@ export function openReader(id) {
 	// The same card again (a sync redrew it) keeps its page; another starts on page 1.
 	mountAnnotation(n, wasOpen && session.lastNoteId === id ? session.annotationPage : undefined);
 	session.lastNoteId = id;
+	findLyricsFor(n);
 	setNoteSaved(false);
 	setNotesHint();
 	setNotesOpen(false);
@@ -111,7 +116,8 @@ export function initReader() {
 	readerDoc.addEventListener(
 		"click",
 		(e) => {
-			if (!barAway()) return;
+			// A real tap only (a key's "click" has no place on the screen), and never one on a button.
+			if (!barAway() || e.detail === 0 || e.target.closest(".reader__bar button, .reader__bar a")) return;
 			const top = readerDoc.getBoundingClientRect().top;
 			if (e.clientY - top > $(".reader__bar").offsetHeight) return;
 			e.preventDefault();
