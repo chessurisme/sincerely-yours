@@ -946,32 +946,99 @@
 }
 
 /* ---- The card Same Space was opened from, first in its cards ------------------------- */
-/* Tiles are already placed (position: absolute, views/thread/masonry.js).
-   A rainbow ring only: the middle is cut out, so the card and its title show as they are. */
+/* Tiles are already placed (position: absolute, views/thread/masonry.js), so
+   everything here hangs off the tile without moving it:
+     ::before  the ring: the rainbow, turning slowly around the card (the
+               middle cut out, so the card and its title show as they are)
+     .card     a soft glow under it, drifting through the rainbow's colors
+     ::after   the "Started here" label, with a light sweeping across it now and then
+   All of it comes in once, softly, and stands still for reduced motion. */
+@property --space-spin {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
 .tile--space-start::before {
 	content: "";
 	position: absolute;
 	inset: -6px;
 	padding: 3px;
 	border-radius: calc(var(--r-card) + 6px);
-	background: var(--space-rainbow);
+	/* The rainbow around a circle, ending where it starts, so the turn has no seam. */
+	background: conic-gradient(from var(--space-spin), #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
 	-webkit-mask:
 		linear-gradient(#000 0 0) content-box,
 		linear-gradient(#000 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
 	pointer-events: none;
+	animation:
+		space-start-in 0.8s var(--ease-expo) both,
+		space-spin 6s linear infinite;
+}
+.tile--space-start > .card {
+	animation: space-glow 9s ease-in-out infinite;
 }
 .tile--space-start::after {
-	content: "Started here";
+	content: "✦ Started here";
 	position: absolute;
 	top: -12px;
 	left: 12px;
 	z-index: 1;
-	padding: 2px 8px;
+	padding: 2px 10px 2px 8px;
 	border-radius: var(--r-pill);
-	background: var(--ink);
+	/* The ink, with a band of light that sweeps across it. */
+	background:
+		linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%) 150% 0 / 250% 100% no-repeat,
+		var(--ink);
 	color: var(--white);
 	font: 600 var(--fs-caption) / 1.4 var(--f-sans);
 	pointer-events: none;
+	box-shadow: 0 2px 10px -2px rgb(155 107 255 / 0.45);
+	animation:
+		space-start-in 0.8s var(--ease-expo) 0.1s both,
+		space-sheen 4.5s var(--ease-soft) 1s infinite;
+}
+@keyframes space-spin {
+	to {
+		--space-spin: 360deg;
+	}
+}
+@keyframes space-start-in {
+	from {
+		opacity: 0;
+		transform: scale(0.97);
+	}
+}
+@keyframes space-glow {
+	0%,
+	100% {
+		box-shadow: 0 6px 28px -6px rgb(155 107 255 / 0.45);
+	}
+	33% {
+		box-shadow: 0 6px 28px -6px rgb(107 213 255 / 0.45);
+	}
+	66% {
+		box-shadow: 0 6px 28px -6px rgb(255 107 213 / 0.45);
+	}
+}
+/* The light crosses the label in the first part, then rests. */
+@keyframes space-sheen {
+	0% {
+		background-position: 150% 0, 0 0;
+	}
+	35%,
+	100% {
+		background-position: -50% 0, 0 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.tile--space-start::before,
+	.tile--space-start::after,
+	.tile--space-start > .card {
+		animation: none;
+	}
+	.tile--space-start > .card {
+		box-shadow: 0 6px 28px -6px rgb(155 107 255 / 0.4);
+	}
 }
