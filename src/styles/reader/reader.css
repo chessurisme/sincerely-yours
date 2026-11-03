@@ -70,6 +70,15 @@
 .reader--bar-away:not([data-mode="edit"]) .reader__bar .reader__progress {
 	bottom: 0;
 }
+/* Reading, the bar floats over the card instead of taking room above it, so a
+   card opened with the bar away starts right at the top of the screen. While
+   editing it keeps its room (the tools stay under it). */
+.reader:not([data-mode="edit"]) .reader__bar {
+	margin-bottom: calc(-1 * var(--reader-bar-h));
+}
+.reader:not([data-mode="edit"]) .reader__content {
+	padding-top: calc(var(--safe-t) + var(--sp-lg));
+}
 @media (prefers-reduced-motion: reduce) {
 	.reader__bar {
 		transition: box-shadow 0.2s ease;
@@ -288,6 +297,11 @@
 	flex-direction: column;
 	justify-content: center;
 	min-height: calc(100dvh - var(--reader-bar-h) - var(--sp-md));
+}
+/* Reading, the bar floats (below), so the stage is the whole screen under
+   the content's top space: nothing below it shows until the reader scrolls. */
+.reader--media-first:not([data-mode="edit"]) .reader__stage {
+	min-height: calc(100dvh - var(--safe-t) - var(--sp-lg));
 }
 .reader--media-first .reader__stage > :last-child {
 	margin-bottom: 0;

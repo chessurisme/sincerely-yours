@@ -6,8 +6,9 @@ import { session } from "../../models/reader-session.js";
 import { reader, readerDoc, readerProgress, readerTocBtn } from "./elements.js";
 import { markTocSection } from "./toc.js";
 
-// The bar itself slides away while reading on (scrolling down) and comes back
-// on any scroll up, leaving only the progress line at the top.
+// The bar itself starts tucked away when a card opens (controllers/reader/
+// reader.js), slides away while reading on (scrolling down) and comes back on
+// any scroll up, leaving only the progress line at the top.
 
 let progressFrame = 0;
 
@@ -16,9 +17,10 @@ function updateReaderProgress() {
 	const max = readerDoc.scrollHeight - readerDoc.clientHeight;
 	const top = readerDoc.scrollTop;
 	const delta = top - session.lastScroll;
-	if (top < 80 || delta < -6) reader.classList.remove("reader--bar-away");
+	// Only a scroll the reader makes moves the bar: not a picture coming in, or the page growing.
+	if (delta < -6) reader.classList.remove("reader--bar-away");
 	else if (delta > 6) reader.classList.add("reader--bar-away");
-	if (Math.abs(delta) > 6 || top < 80) session.lastScroll = top;
+	if (Math.abs(delta) > 6) session.lastScroll = top;
 	reader.classList.toggle("reader--scrolled", top > 4);
 	reader.classList.toggle("reader--long", max > readerDoc.clientHeight * 1.5);
 	readerProgress.style.setProperty("--progress", max > 0 ? Math.min(1, readerDoc.scrollTop / max).toFixed(4) : "0");
