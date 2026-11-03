@@ -1831,6 +1831,15 @@
 
 		<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+		<!-- A new version is downloaded and waiting (controllers/app.js). -->
+		<div class="update-bar" id="update-bar" role="status" aria-live="polite" hidden>
+			<span class="update-bar__text">A new version is ready</span>
+			<button class="update-bar__go" id="update-go" type="button">Refresh</button>
+			<button class="update-bar__x" id="update-x" type="button" aria-label="Not now">
+				<svg class="icon icon--16"><use href="#i-x" /></svg>
+			</button>
+		</div>
+
 		<!-- Shown when another app shares something in: it's already a card. -->
 		<div class="kept" id="kept" role="status" aria-live="polite" hidden>
 			<div class="kept__glow" aria-hidden="true"><span class="kept__blob kept__blob--a"></span><span class="kept__blob kept__blob--b"></span><span class="kept__blob kept__blob--c"></span></div>
