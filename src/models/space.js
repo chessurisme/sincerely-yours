@@ -10,6 +10,7 @@ import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { wikilinkTargets } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { toLab } from "./space-score.js";
+import { cardEmotions } from "./feelings.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
 
 // Cards that are a picture: what the "Only images" toggle keeps.
@@ -60,7 +61,7 @@ export function spaceText(n) {
 		a.title && a.title !== n.title ? a.title : "",
 		a.summary || "",
 		Array.isArray(a.vibe) ? a.vibe.join(", ") : "",
-		Array.isArray(a.emotions) && a.emotions.length ? `Feels ${a.emotions.join(", ")}` : "",
+		cardEmotions(n).length ? `Feels ${cardEmotions(n).join(", ")}` : "",
 		a.plot || "",
 		// A long article's point is in its summary: its text comes after.
 		body || (typeof a.description === "string" ? a.description : ""),
@@ -72,6 +73,18 @@ export function spaceText(n) {
 		.filter(Boolean)
 		.join("\n")
 		.slice(0, MAX_TEXT);
+}
+
+const MAX_FEELING_TEXT = 1500; // characters of a card sent to find its feelings (api/feelings.js)
+
+/** What a card's feelings are found from: its name, its words, its summary and tags. Its own feelings left out. */
+export function feelingText(n) {
+	const a = n.article || {};
+	return [(n.title || "").trim(), a.title && a.title !== n.title ? a.title : "", a.summary || "", plainWords(n.body) || (typeof a.description === "string" ? a.description : ""), (n.tags || []).join(", ")]
+		.map((l) => String(l).trim())
+		.filter(Boolean)
+		.join("\n")
+		.slice(0, MAX_FEELING_TEXT);
 }
 
 /** A few words for the picture model to put a card without pictures beside pictures. */

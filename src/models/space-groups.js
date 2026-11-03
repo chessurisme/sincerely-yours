@@ -4,6 +4,7 @@
 //   - Lost star: once a day, an old card close to what was saved today.
 import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { dayKey } from "../utils/dates.js";
+import { cardEmotions } from "./feelings.js";
 import { shortId } from "./note-links.js";
 import { shortName } from "./on-this-day.js";
 import { noteByShort, rowFor } from "./space-cache.js";
@@ -127,7 +128,7 @@ export function nebulaTitle(notes) {
 		const both = b && b[1] >= need && `${a[0]} & ${b[0]}`.length <= 32 ? `${a[0]} & ${b[0]}` : a[0];
 		return titleCase(both);
 	}
-	const moods = shared(notes.map((n) => [...((n.article && n.article.emotions) || []), ...((n.article && n.article.vibe) || [])]), need);
+	const moods = shared(notes.map((n) => [...cardEmotions(n), ...((n.article && n.article.vibe) || [])]), need);
 	if (moods.length) return titleCase(moods[0][0]);
 	const titleWords = notes.map((n) => ((n.title || (n.article && n.article.title) || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length >= 3 && !PLAIN.has(w) && !/^\d+$/.test(w)));
 	const words = shared(titleWords, need);

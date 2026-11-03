@@ -40,3 +40,10 @@ export const SPACE_IDLE_CLOSE_MS = 30 * 1000; // a worker with nothing to do clo
 export const SPACE_SAVE_WAIT_MS = 3000; // a changed card is placed this long after its last save
 export const SPACE_SYNC_EVERY_MS = 30 * 60 * 1000; // space.json goes to Drive at most this often
 export const SPACE_FILE_NAME = 'sincerely-yours-space.json';
+
+// FLAGGED, off for now: feelings for EVERY card, own notes included, found by
+// the server's AI (api/feelings.js, which also needs FEELINGS_ENABLED=1 in
+// Vercel). It sends a note's own writing off the device, so before turning it
+// on for anyone but the owner: say so in privacy.html, and move to a paid AI
+// plan whose terms keep the text out of training.
+export const FEELINGS_FOR_ALL = false;

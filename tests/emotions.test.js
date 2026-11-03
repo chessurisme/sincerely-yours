@@ -47,3 +47,17 @@ test("an emotion on its own is a word the search finds", () => {
 test("Same Space reads a card's emotions", () => {
 	assert.match(spaceText(cards[0]), /Feels nostalgic, wistful/);
 });
+
+test("feelings found for a note are searched and read like a card's own", async () => {
+	const { loadFeelingsData, cardEmotions } = await import("../src/models/feelings.js");
+	const journal = { id: "j", body: "Walked past our old school.", title: "", createdAt: at, updatedAt: at, dayKey: "2026-01-01" };
+	assert.deepEqual(ids(searchNotes([journal], "mood:blue")), []);
+	loadFeelingsData({ j: { e: ["Nostalgic", "bogus"], h: "x" } });
+	assert.deepEqual(cardEmotions(journal), ["nostalgic"]);
+	assert.deepEqual(ids(searchNotes([journal], "mood:blue")), ["j"]);
+	assert.deepEqual(ids(searchNotes([journal], "nostalgic")), ["j"]);
+	// A link card's own feelings come first.
+	loadFeelingsData({ letters: { e: ["happy"], h: "x" } });
+	assert.deepEqual(cardEmotions(cards[0]), ["nostalgic", "wistful"]);
+	loadFeelingsData({});
+});

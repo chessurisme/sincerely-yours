@@ -1074,6 +1074,13 @@
 				</ul>
 				<p class="page__note">Nebulas: groups of cards that feel alike and aren't in a box yet. Same Space works offline once the model is here.</p>
 				<ul class="rows rows--top-line">
+					<li id="feelings-row" hidden>
+						<button class="row" type="button" id="feelings-btn">
+							<svg class="icon icon--16"><use href="#i-sparkles" /></svg><span class="row__label">Feelings for every card</span
+							><span class="row__value" id="feelings-value"></span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
 					<li>
 						<button class="row" type="button" id="ai-history-btn">
 							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Sent to AI</span
@@ -1082,7 +1089,7 @@
 						</button>
 					</li>
 				</ul>
-				<p class="page__note">Sent to AI: every time a link card went to Google's Gemini for its summary, tags and feelings, exactly what went and what came back. Kept on this device only.</p>
+				<p class="page__note">Sent to AI: every time a card went to the AI off this device (Google's Gemini), exactly what went and what came back. Kept on this device only.</p>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="data" aria-hidden="true">

@@ -2,6 +2,7 @@
 // going on when the connection comes back), Wi-Fi only, Lost star, Nebulas,
 // Rebuild and Delete the model.
 import { initAiHistory } from "./ai-history.js";
+import { initFeelings, paintFeelings } from "./feelings.js";
 import { addCards, boxNameTaken, cleanBoxName, createBox } from "../../models/shelf.js";
 import { nebulas, nebulaTitle } from "../../models/space-groups.js";
 import { cacheSize } from "../../models/space-cache.js";
@@ -47,6 +48,7 @@ export function renderAi() {
 			bytes,
 			waiting,
 		});
+		if (onPage) paintFeelings();
 	});
 }
 
@@ -291,6 +293,7 @@ export function initSettingsAi() {
 	$("#space-delete-btn").addEventListener("click", confirmDelete);
 	$("#space-nebulas-btn").addEventListener("click", showNebulas);
 	initAiHistory();
+	initFeelings();
 	for (const ev of ["sy-space-model", "sy-space-progress", "sy-space-settings", "sy-space-ready"]) window.addEventListener(ev, renderAi);
 	window.addEventListener("sy-space-ready", measure);
 	// The connection is back: a download that stopped for it goes on.

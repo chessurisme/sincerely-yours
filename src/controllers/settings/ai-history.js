@@ -14,7 +14,7 @@ async function showHistory() {
 	const entries = await aiHistory();
 	showSheet({
 		title: "Sent to AI",
-		text: `What went to Google's Gemini, newest first (the last ${AI_HISTORY_MAX}). Same Space runs on this device and sends nothing, so it isn't here.`,
+		text: `What went to the AI off this device (Google's Gemini), newest first (the last ${AI_HISTORY_MAX}). Same Space runs on this device and sends nothing, so it isn't here.`,
 		content: aiHistoryList(entries),
 		actions: entries.length
 			? [

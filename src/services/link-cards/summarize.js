@@ -114,7 +114,7 @@ async function cardPictures(a, side) {
 async function remember(what, input, res, data, small) {
 	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
 	const { pictures, ...rest } = input;
-	await logAiCall({ what, card: input.title || "A picture", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result });
+	await logAiCall({ what, card: input.title || "A picture", provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result });
 }
 
 let chain = Promise.resolve();

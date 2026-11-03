@@ -1,13 +1,15 @@
 // What this device sent to an AI off the device, and what came back: the
-// "Sent to AI" history in Settings > AI. Only Gemini (api/summarize.js) is
-// off the device; Same Space runs here and sends nothing, so it isn't kept.
+// "Sent to AI" history in Settings > AI. Only the server's AI (Gemini,
+// api/_ai.js) is off the device; Same Space runs here and sends nothing, so it isn't kept.
 // Kept on this device only (the settings store isn't in the backup), the
 // newest AI_HISTORY_MAX calls.
 //
-// An entry: { at, what ("summary" | "title"), card (its title),
-//   sent: { type, title, details, text, lang, pictures (small copies) },
-//   got: { title, summary, plot, tags, vibe, emotions } | null,
-//   result ("ok" | "busy" | "failed" | "offline") }
+// An entry: { at, what ("summary" | "title" | "feelings"), card (its title,
+//   or how many cards), provider (the AI's name, from the server),
+//   sent: { type, title, details, text, lang, pictures (small copies) }
+//         or, for feelings, { cards: [{ title, text }] },
+//   got: { title, summary, plot, tags, vibe, emotions, cards? } | null,
+//   result ("ok" | "busy" | "failed" | "offline" | "off") }
 import { db } from "./db.js";
 
 export const AI_HISTORY_MAX = 100;
