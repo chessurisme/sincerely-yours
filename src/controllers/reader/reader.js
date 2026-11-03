@@ -60,7 +60,9 @@ export function openReader(id) {
 		session.returnFocus = document.activeElement;
 		readerDoc.scrollTop = 0;
 		session.lastScroll = 0;
-		reader.classList.remove("reader--bar-away");
+		// A card opens with its bar tucked away, so the card has the whole
+		// screen; a tap at the top or a scroll up brings it back.
+		reader.classList.add("reader--bar-away");
 		reader.style.removeProperty("--notes-w");
 		session.edited = false;
 		reader.setAttribute("aria-hidden", "false");
@@ -99,7 +101,29 @@ export function closeReader() {
 export function initReader() {
 	readerDoc.addEventListener("scroll", scheduleReaderProgress, { passive: true });
 	// Tabbing to close or read/edit brings the bar back.
-	$(".reader__bar").addEventListener("focusin", () => reader.classList.remove("reader--bar-away"));
+	// Only a keyboard's focus: the reader puts focus on Close as it opens, which
+	// shouldn't bring back the bar it opened with tucked away.
+	$(".reader__bar").addEventListener("focusin", (e) => e.target.matches(":focus-visible") && reader.classList.remove("reader--bar-away"));
+	// The bar away: a tap along the top of the screen brings it back (and does nothing else,
+	// so it doesn't also open the picture under it), as does pulling down or scrolling up at the top.
+	const showBar = () => reader.classList.remove("reader--bar-away");
+	const barAway = () => reader.classList.contains("reader--bar-away") && session.mode !== "edit";
+	readerDoc.addEventListener(
+		"click",
+		(e) => {
+			if (!barAway()) return;
+			const top = readerDoc.getBoundingClientRect().top;
+			if (e.clientY - top > $(".reader__bar").offsetHeight) return;
+			e.preventDefault();
+			e.stopPropagation();
+			showBar();
+		},
+		true,
+	);
+	readerDoc.addEventListener("wheel", (e) => e.deltaY < -2 && readerDoc.scrollTop <= 0 && barAway() && showBar(), { passive: true });
+	let touchY = null;
+	readerDoc.addEventListener("touchstart", (e) => (touchY = readerDoc.scrollTop <= 0 ? e.touches[0].clientY : null), { passive: true });
+	readerDoc.addEventListener("touchmove", (e) => touchY !== null && e.touches[0].clientY - touchY > 24 && barAway() && showBar(), { passive: true });
 	window.addEventListener("resize", scheduleReaderProgress);
 	// New content, late images and edits change the card's length.
 	new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));

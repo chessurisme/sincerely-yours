@@ -267,3 +267,12 @@
 		--editor-font-size: var(--fs-body);
 	}
 }
+
+/* Phones: while the reader's bar is tucked away (a card just opened, or
+   reading on), the notes drawer's tab tucks away below the screen too, so
+   the card has it all; it comes back with the bar. An open drawer stays. */
+@media (max-width: 899px) {
+	.reader--bar-away:not([data-mode="edit"]) .reader__notes:not(.reader__notes--open, .reader__notes--dragging) {
+		translate: 0 100%;
+	}
+}
