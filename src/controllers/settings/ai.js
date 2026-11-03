@@ -2,7 +2,7 @@
 // going on when the connection comes back), Wi-Fi only, Lost star, Nebulas,
 // Rebuild and Delete the model.
 import { addCards, boxNameTaken, cleanBoxName, createBox } from "../../models/shelf.js";
-import { nebulas } from "../../models/space-groups.js";
+import { nebulas, nebulaTitle } from "../../models/space-groups.js";
 import { cacheSize } from "../../models/space-cache.js";
 import { isPictureCard, spaceReady } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
@@ -152,12 +152,9 @@ function confirmDelete() {
 	setTimeout(() => input.focus({ preventScroll: true }), 50);
 }
 
-/** A name for a nebula's box: its most shared tag, else its first card's name. */
+/** A name for a nebula's box (models/space-groups.js), not one a box already has. */
 function nebulaName(notes) {
-	const count = new Map();
-	for (const n of notes) for (const t of n.tags || []) count.set(t, (count.get(t) || 0) + 1);
-	const [tag, times] = [...count].sort((a, b) => b[1] - a[1])[0] || [];
-	let name = cleanBoxName(tag && times >= 2 ? tag[0].toUpperCase() + tag.slice(1) : shortName(notes[0]));
+	let name = cleanBoxName(nebulaTitle(notes));
 	for (let i = 2; boxNameTaken(name); i++) name = cleanBoxName(`${name.replace(/ \d+$/, "")} ${i}`);
 	return name;
 }
@@ -184,7 +181,7 @@ function showNebulas() {
 		item.className = "nebula";
 		const head = document.createElement("p");
 		head.className = "nebula__head";
-		head.textContent = `These ${g.notes.length} cards feel alike`;
+		head.textContent = `${nebulaTitle(g.notes)} · ${g.notes.length} cards that feel alike`;
 		const peek = document.createElement("div");
 		peek.className = "nebula__peek";
 		peek.setAttribute("aria-hidden", "true");
