@@ -1,5 +1,5 @@
-// The reader's calls to action and lyrics (views/reader/extras.js): ticking a
-// card off, buying a product, and writing a song's lyrics.
+// The reader's calls to action (views/reader/extras.js): ticking a card off,
+// buying a product; and writing a song's lyrics (the Lyrics tab, ./lyrics.js).
 import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
@@ -11,7 +11,7 @@ import { renderThread } from "../../views/thread/thread.js";
 import { markDirty } from "../sync.js";
 
 /** Saves a change to the open card (`fn(note) -> note`) and shows it. */
-async function change(fn) {
+export async function change(fn) {
 	const cur = currentReaderNote();
 	if (!cur) return null;
 	const updated = { ...fn(cur), updatedAt: new Date().toISOString() };
@@ -25,7 +25,8 @@ async function change(fn) {
 	return updated;
 }
 
-function editLyrics() {
+/** The sheet to write or paste a song's lyrics in. */
+export function editLyrics() {
 	const n = currentReaderNote();
 	if (!n) return;
 	const area = document.createElement("textarea");
@@ -43,7 +44,8 @@ function editLyrics() {
 				style: "dark",
 				onClick: async () => {
 					const text = area.value.replace(/\s+$/, "");
-					await change(({ lyrics: _old, ...rest }) => (text.trim() ? { ...rest, lyrics: text } : rest));
+					// Changed by hand, they're the user's own: no longer credited to LRCLIB.
+					await change(({ lyrics: old, lyricsFrom, ...rest }) => (text.trim() ? { ...rest, lyrics: text, ...(lyricsFrom && text === old ? { lyricsFrom } : {}) } : rest));
 					toast(text.trim() ? "Lyrics saved" : "Lyrics removed");
 				},
 			},
@@ -65,5 +67,4 @@ export function initReaderExtras() {
 			if (updated) toast(updated.doneAt ? "Ticked off" : "Not done yet, then");
 		}
 	});
-	$("#reader-lyrics-edit").addEventListener("click", editLyrics);
 }

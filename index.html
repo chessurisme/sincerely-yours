@@ -132,6 +132,14 @@
 				<rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
 				<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
 			</symbol>
+			<!-- clipboard-paste (Lucide): paste a song's lyrics -->
+			<symbol id="i-clipboard" viewBox="0 0 24 24">
+				<path d="M11 14h10" />
+				<path d="M16 4h2a2 2 0 0 1 2 2v1.344" />
+				<path d="m17 18 4-4-4-4" />
+				<path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113" />
+				<rect x="8" y="2" width="8" height="4" rx="1" />
+			</symbol>
 			<symbol id="i-sparkles" viewBox="0 0 24 24">
 				<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
 				<path d="M20 3v4" /><path d="M22 5h-4" /><path d="M4 17v2" /><path d="M5 18H3" />
@@ -1544,14 +1552,6 @@
 						<div class="card__body reader__body" id="reader-body"></div>
 						<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
 						</div>
-						<!-- A song's lyrics, before its buttons and summary (views/reader/extras.js). -->
-						<section class="reader__panel reader__lyrics" id="reader-lyrics" aria-labelledby="reader-lyrics-label" hidden>
-							<h2 class="reader__meta-label reader__lyrics-head" id="reader-lyrics-label">
-								<svg class="icon icon--12" aria-hidden="true"><use href="#i-music-note" /></svg>Lyrics
-								<button class="reader__lyrics-edit" id="reader-lyrics-edit" type="button">Add lyrics</button>
-							</h2>
-							<p class="reader__lyrics-text" id="reader-lyrics-text"></p>
-						</section>
 						<!-- At the foot of the card: Buy on …, Listen on …, Already read / watched (views/reader/extras.js). -->
 						<div class="reader__cta" id="reader-cta" hidden></div>
 						<!-- Under them, on every card: Same Space, the cards that feel closest (controllers/same-space.js). -->
@@ -1622,6 +1622,8 @@
 				<!-- Note and Comment, as words, and the X that hides them. -->
 				<header class="reader__notes-head">
 					<div class="notes-tabs" id="notes-tabs" role="tablist" aria-label="Notes and comments">
+						<!-- A song's or recording's lyrics: the first tab on those cards, open when they open (views/reader/lyrics.js). -->
+						<button class="notes-tabs__tab" id="tab-lyrics" type="button" role="tab" aria-selected="false" aria-controls="pane-lyrics" data-tab="lyrics" hidden>Lyrics</button>
 						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="true" aria-controls="pane-notes" data-tab="notes">Note</button>
 						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments">
 							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
@@ -1667,6 +1669,9 @@
 							</ul>
 						</div>
 						<div class="reader__annotation" id="reader-annotation"></div>
+					</section>
+					<section class="notes-pane notes-pane--lyrics" id="pane-lyrics" role="tabpanel" aria-labelledby="tab-lyrics" hidden>
+						<div class="lyrics" id="lyrics"></div>
 					</section>
 					<section class="notes-pane notes-pane--comments" id="pane-comments" role="tabpanel" aria-labelledby="tab-comments" hidden>
 						<!-- The same More as on the Note tab, moved here while Comment is open (views/reader/notes-pane.js). -->

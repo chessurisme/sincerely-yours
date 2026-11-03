@@ -1,7 +1,8 @@
 // The notes pane: Notes and Comments.
 //
 // Two things sit beside a card, each behind its own tab (Note, Comment): Notes, a
-// free-form pad, and Comments, each tied to a passage. The pane's X tucks it
+// free-form pad, and Comments, each tied to a passage. A song, album or
+// recording has a third, first and open by default: its Lyrics (./lyrics.js). The pane's X tucks it
 // away; the bar then shows a note and a comment button to bring it back on
 // either one.
 import { allNotesText, notePages } from "../../models/annotation-pages.js";
@@ -54,11 +55,12 @@ export function applyNotesTab() {
 		t.tabIndex = on ? 0 : -1;
 	});
 	$("#pane-notes").hidden = session.notesTab !== "notes";
+	$("#pane-lyrics").hidden = session.notesTab !== "lyrics";
 	// More (Copy, Download, …) works on both tabs: on Comment it sits over the
 	// comments; on Note, back at the end of the note's toolbar.
 	const tools = $("#reader-notes-tools");
 	if (session.notesTab === "comments") $("#comments-tools").append(tools);
-	else {
+	else if (session.notesTab === "notes") {
 		const dock = $("#pane-notes > .pm-dock");
 		if (dock && tools.parentElement !== dock) dock.append(tools);
 	}

@@ -224,7 +224,7 @@ async function youtube(link, opts) {
 	}
 	const cover = o.thumbnail_url || (page && page.image) || (tracks[0] ? `https://i.ytimg.com/vi/${tracks[0].videoId}/hqdefault.jpg` : "");
 	return {
-		title: o.title || (page && page.title) || (link.what === "album" ? "Album" : list ? "Playlist" : "Song"),
+		title: o.title || (page && page.title) || (link.what === "album" ? "Album" : list ? "Playlist" : "Music"),
 		artist: (o.author_name || (page && page.owner) || "").replace(/\s*-\s*Topic$/, ""),
 		image: await youtubeThumb(cover),
 		tracks,
@@ -242,7 +242,8 @@ export async function fetchMusic(link, opts = {}) {
 	const r = await get(link, opts);
 	if (!r.title) throw new ArticleError("Nothing found for that link", true);
 	const type = link.what;
-	const label = { music: "Song", album: "Album", playlist: "Playlist" }[type];
+	// Music, not "Song": a track isn't always a song (a score, a mix, a beat).
+	const label = { music: "Music", album: "Album", playlist: "Playlist" }[type];
 	return {
 		kind: type,
 		type,

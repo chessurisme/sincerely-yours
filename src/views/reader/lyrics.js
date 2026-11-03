@@ -1,0 +1,81 @@
+// The Lyrics tab beside a song, an album or a recording kept in a note: the
+// first tab on those cards, open when they open. It shows the lyrics kept
+// in the note (found on LRCLIB, pasted or written by the user); while
+// they're looked for, a few shining lines; when none are found, a way to
+// search Google for them and paste them in (controllers/reader/lyrics.js).
+import { isLocalAudio, isSongLink, soloFile } from "../../models/note.js";
+import { lyricsSearchUrl } from "../../services/lyrics.js";
+import { $ } from "../dom.js";
+
+const box = $("#lyrics");
+
+// What the open card's lyrics are doing, by note id, for this session:
+// "finding", "none" (LRCLIB has none), "instrumental", "unreachable".
+export const lyricsStatus = new Map();
+
+/** Whether a card has a Lyrics tab: a song, an album, or a recording kept in the note. */
+export function hasLyricsTab(n) {
+	return !!n && (isSongLink(n) || isLocalAudio(n) || (!!n.article && n.article.type === "album"));
+}
+
+/** The song's name and who it's by, for looking its lyrics up. */
+export function songOf(n) {
+	const a = n.article;
+	const file = !a && soloFile(n);
+	const title = n.title || (a && a.title) || (file ? file.name.replace(/\.[^.]+$/, "") : "");
+	const artist = (a && a.music && typeof a.music.artist === "string" && a.music.artist) || "";
+	return { title, artist };
+}
+
+function button(action, label, icon, primary = false) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = `lyrics__btn${primary ? " lyrics__btn--primary" : ""}`;
+	b.dataset.lyrics = action;
+	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${icon}" /></svg><span></span>`;
+	b.lastElementChild.textContent = label;
+	return b;
+}
+
+const say = (text) => Object.assign(document.createElement("p"), { className: "lyrics__say", textContent: text });
+const btns = (...list) => {
+	const row = document.createElement("div");
+	row.className = "lyrics__btns";
+	row.append(...list);
+	return row;
+};
+
+/** Draws the Lyrics tab for card `n`. */
+export function fillLyrics(n) {
+	$("#tab-lyrics").hidden = !hasLyricsTab(n);
+	if (!hasLyricsTab(n)) return box.replaceChildren();
+	if (n.lyrics) {
+		const text = Object.assign(document.createElement("p"), { className: "lyrics__text", textContent: n.lyrics });
+		const parts = [text];
+		if (n.lyricsFrom === "LRCLIB") {
+			const from = document.createElement("p");
+			from.className = "lyrics__from";
+			from.innerHTML = 'Lyrics from <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">LRCLIB</a>';
+			parts.push(from);
+		}
+		parts.push(btns(button("copy", "Copy", "copy"), button("edit", "Edit", "pencil")));
+		return box.replaceChildren(...parts);
+	}
+	const status = lyricsStatus.get(n.id);
+	const google = Object.assign(button("google", "Search on Google", "search", true), { title: "Opens Google in a new tab: copy the lyrics there, then Paste lyrics here" });
+	google.dataset.url = lyricsSearchUrl(songOf(n).title, songOf(n).artist);
+	const paste = button("paste", "Paste lyrics", "clipboard");
+	const write = button("edit", "Write them", "pencil");
+	if (status === "finding") {
+		const lines = document.createElement("div");
+		lines.className = "lyrics__finding";
+		lines.setAttribute("aria-hidden", "true");
+		for (let i = 0; i < 6; i++) lines.append(document.createElement("span"));
+		return box.replaceChildren(say("Looking for the lyrics…"), lines);
+	}
+	if (status === "instrumental") return box.replaceChildren(say("This one is an instrumental: it has no lyrics."), btns(write));
+	if (status === "unreachable") return box.replaceChildren(say("The lyrics couldn't be looked up just now."), btns(button("find", "Try again", "refresh", true), google, paste));
+	// Not found, or a card that isn't looked up by itself (an album, a recording).
+	const words = status === "none" ? "No lyrics found for this one. Search for them, copy them, then paste them here." : "Search for the lyrics, copy them, then paste them here.";
+	return box.replaceChildren(say(words), btns(google, paste, write));
+}

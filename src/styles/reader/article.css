@@ -36,8 +36,18 @@
 	border-radius: 14px;
 	cursor: zoom-in;
 }
-.reader__lead-box:has(> .reader__lead[hidden]) {
+.reader__lead-box:not([data-shape="cd"]):has(> .reader__lead[hidden]) {
 	display: none;
+}
+/* Music: a CD, as on its card, as large as fits, turning slowly while pointed at. */
+.reader__lead-box[data-shape="cd"] {
+	width: min(100%, 440px, var(--screen-fit, 440px));
+	margin: 0 auto var(--sp-md);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.reader__lead-box[data-shape="cd"]:hover .cd__disc {
+		animation-play-state: running;
+	}
 }
 /* A book's or film's cover is tall: shown whole (never cut to the column's
    shape), in the middle, drawn the way its card draws it. */

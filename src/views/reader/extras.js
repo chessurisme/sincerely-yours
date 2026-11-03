@@ -1,12 +1,13 @@
 // The reader's calls to action and the lyrics. Under a card's text: "Already
 // read" (watched, listened to, bought) that ticks the card off, "Buy on
 // Shopee" for a product, and "Listen on Spotify" (YouTube, the site) for a
-// song. A song or a recording keeps its lyrics, written by the user, shown
-// before these buttons and the summary.
-import { cardType, doneLabel, doneWords, isDocument, isLocalAudio, isSongLink } from "../../models/note.js";
+// song. A song's or a recording's lyrics are in the Lyrics tab beside the
+// card (./lyrics.js).
+import { cardType, doneLabel, doneWords, isDocument, isLocalAudio } from "../../models/note.js";
 import { cardsToGo, spaceReady } from "../../models/space.js";
 import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
+import { fillLyrics } from "./lyrics.js";
 import { hasMusicPlayer } from "./music.js";
 
 const cta = $("#reader-cta");
@@ -23,7 +24,6 @@ function fillSpace() {
 	b.setAttribute("aria-label", open ? "Same Space: cards that feel close to this one" : `Same Space opens at 50 cards, ${cardsToGo(state.notes.length)} to go`);
 	spaceBox.replaceChildren(b);
 }
-const lyrics = $("#reader-lyrics");
 
 function button(action, label, icon, primary = false) {
 	const b = document.createElement("button");
@@ -60,8 +60,5 @@ export function fillExtras(n) {
 	cta.hidden = !btns.length;
 	fillSpace();
 
-	lyrics.hidden = !(isSongLink(n) || isLocalAudio(n) || (a && a.type === "album"));
-	$("#reader-lyrics-text").textContent = n.lyrics || "";
-	$("#reader-lyrics-text").hidden = !n.lyrics;
-	$("#reader-lyrics-edit").textContent = n.lyrics ? "Edit" : "Add lyrics";
+	fillLyrics(n);
 }

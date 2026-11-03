@@ -215,6 +215,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
 		// A song's or recording's lyrics, written by the user.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
+		// Where they came from, when not the user: "LRCLIB" (services/lyrics.js), credited under them.
+		...(typeof n.lyrics === "string" && n.lyrics.trim() && n.lyricsFrom === "LRCLIB" ? { lyricsFrom: "LRCLIB" } : {}),
 		// A PDF card's pages as Markdown, read by Marker (views/reader/pdf-text.js).
 		...(normalizePdfText(n.pdfText) ? { pdfText: normalizePdfText(n.pdfText) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
