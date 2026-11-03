@@ -1003,6 +1003,7 @@
 						<span class="usage__total" id="space-model-size"></span>
 					</div>
 					<p class="space-model__text">Runs on this device. Your notes never leave it.</p>
+					<p class="space-model__names" id="space-model-names"></p>
 					<p class="space-model__count" id="space-model-count" hidden></p>
 					<div class="space-model__progress" id="space-download" hidden>
 						<div class="usage__bar" id="space-download-bar" role="progressbar" aria-label="Downloading the Same Space model" aria-valuemin="0" aria-valuemax="100">
@@ -1072,6 +1073,16 @@
 					</li>
 				</ul>
 				<p class="page__note">Nebulas: groups of cards that feel alike and aren't in a box yet. Same Space works offline once the model is here.</p>
+				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" type="button" id="ai-history-btn">
+							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Sent to AI</span
+							><span class="row__value" id="ai-history-value"></span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+				</ul>
+				<p class="page__note">Sent to AI: every time a link card went to Google's Gemini for its summary, tags and feelings, exactly what went and what came back. Kept on this device only.</p>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="data" aria-hidden="true">
