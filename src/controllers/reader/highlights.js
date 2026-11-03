@@ -7,6 +7,7 @@ import { state } from "../../models/state.js";
 import { singleWord } from "../../services/dictionary.js";
 import { dayKey } from "../../utils/dates.js";
 import { fullDate } from "../../utils/format.js";
+import { parseQuoteNote, quoteNoteMarkdown } from "../../utils/markdown.js";
 import { toast } from "../../views/components/sheet.js";
 import { showDefinition } from "../../views/definition-sheet.js";
 import { $$ } from "../../views/dom.js";
@@ -51,12 +52,29 @@ const asQuote = (text) =>
 		.map((l) => `> ${l.trim()}`)
 		.join("\n>\n");
 
-/** A new card of the passage: a pull-quote naming where it came from, or a quote block if it runs over several paragraphs. */
+// Quote marks left at a passage's ends (a quote card draws its own “ ”, so a
+// selection of it often starts or ends with one).
+const EDGE_QUOTES = /^["“”„‟«»‹›「」『』\s]+|["“”„‟«»‹›「」『』\s]+$/g;
+
+/**
+ * A new card of the passage: a quote card naming who said it (or where it
+ * came from), or a quote block if it runs over several paragraphs. A passage
+ * from a quote card keeps that quote's author, and its quote marks aren't
+ * doubled.
+ */
 async function extractToNote(text) {
 	const from = currentReaderNote();
 	const source = (from.title || (from.article && from.article.title) || "").trim();
-	const oneLine = !/\n/.test(text);
-	const body = oneLine ? `"${text}"${source ? `\n— ${source}` : ""}` : `${asQuote(text)}${source ? `\n\n— ${source}` : ""}`;
+	const fromQuote = parseQuoteNote(from.body);
+	// The passage may be a whole quotation already: its marks, maybe its "— who".
+	const own = parseQuoteNote(text);
+	const oneLine = !/\n/.test(text.trim());
+	let body;
+	if (own || oneLine) {
+		const quote = (own ? own.quote : text).replace(EDGE_QUOTES, "");
+		const who = (own && own.author) || (fromQuote && fromQuote.author) || source;
+		body = quoteNoteMarkdown(quote, who);
+	} else body = `${asQuote(text)}${source ? `\n\n— ${source}` : ""}`;
 	const now = new Date();
 	const note = { id: uid(), title: "", body, createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now), from: from.id };
 	state.notes.unshift(note);

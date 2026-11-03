@@ -274,3 +274,16 @@
 	color: var(--gray);
 	font-style: italic;
 }
+
+/* A video, song, picture, carousel… opens whole: its date, source, title and
+   facts come under it (views/reader/content.js placeReaderHead), set a little
+   apart, with the buttons and metadata after them. */
+.reader--media-first .reader__content {
+	padding-top: var(--sp-md);
+}
+.reader--media-first .reader__head {
+	margin-top: var(--sp-lg);
+}
+.reader--media-first .reader__readtime {
+	display: none;
+}

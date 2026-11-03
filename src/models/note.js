@@ -1,7 +1,7 @@
 // What kind of note a note is, and facts about it the views need.
 import { splitByline, trimLeftovers } from "../utils/article-text.js";
 import { dayKey } from "../utils/dates.js";
-import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote } from "../utils/markdown.js";
+import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote, parseQuoteNote } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { bareSrc } from "../utils/picture-width.js";
 import { noteType, textType } from "./card-types.js";
@@ -158,9 +158,16 @@ export function isReadOnly(n) {
 	return isArticle(n) || isDocument(n);
 }
 
-/** A web article with neither a cover nor a picture inside: its card is a page of its text. */
+/**
+ * A card that is a page of its text: any article with no picture on its card
+ * (Medium, Wikipedia, a web article without a cover, even with pictures
+ * inside), and any other web page with neither a cover nor a picture inside.
+ */
 export function isTextPage(n) {
-	return !!(n && n.article && n.article.kind === "web" && !n.article.image && n.article.type !== "product" && !/!\[[^\]]*\]\(/.test(n.body || "") && (n.body || "").trim().length > 80);
+	const a = n && n.article;
+	if (!a || hasCover(n) || a.type === "product" || (n.body || "").trim().length <= 80) return false;
+	if (a.type === "article") return true;
+	return a.kind === "web" && !a.image && !/!\[[^\]]*\]\(/.test(n.body || "");
 }
 
 /**
@@ -184,6 +191,7 @@ export function doneLabel(n) {
 /**
  * A card's type: a link card's own, or for a note written here "note" (any
  * text, plain or rich), "checklist" (mostly to-dos), "palette" (only colors),
+ * "quote" (a quotation, maybe with who said it),
  * or with only pictures in it (in the text or attached) "image" for one and
  * "gallery" for several; a video, recording or PDF kept on its own is
  * "video", "audio" or "pdf". Other files on their own are none of these.
@@ -201,6 +209,8 @@ export function cardType(n) {
 	}
 	// A note that is only colors is a palette card.
 	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "palette";
+	// A note that is only a quotation ("…" — someone) is a quote card.
+	if (!hasAttachments(n) && parseQuoteNote(n.body)) return "quote";
 	return textType(n.body);
 }
 
@@ -226,6 +236,17 @@ export const byActivity = (a, b) => (activityAt(a) < activityAt(b) ? 1 : -1);
 /** A Substack Note: its words and pictures on a card of their own. */
 export function isSubstackNote(n) {
 	return !!(n && n.article && n.article.type === "substack-note" && n.article.post && typeof n.article.post === "object");
+}
+
+/** A Substack Note's words for the reader: its pictures left out (they show as a carousel, substackNoteSlides). */
+export function substackNoteText(n) {
+	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** A Substack Note's pictures as carousel slides ({ src }), or [] when it has none. */
+export function substackNoteSlides(n) {
+	const imgs = isSubstackNote(n) && Array.isArray(n.article.post.images) ? n.article.post.images : [];
+	return imgs.filter((x) => x && /^https:\/\//i.test(x.src || "")).map((x) => ({ src: x.src }));
 }
 
 /** An AI chat or a Reddit thread: a card of messages. */

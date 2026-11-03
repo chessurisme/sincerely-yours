@@ -421,27 +421,58 @@ function tidyBlocks(html) {
 	return tpl.innerHTML;
 }
 
-// A note whose whole body is one quoted line — optionally followed by a
-// "-Author" / "–Author" / "—Author" line — renders as a pull-quote instead
-// of plain markdown. Matches the entire trimmed body, so it only kicks in
-// when the quote marks bookend the note, not just a quoted phrase inside it.
-const QUOTE_NOTE_RE = /^"([\s\S]*)"[ \t]*(?:\r?\n[ \t]*[-–—][ \t]*(.+))?$/;
+// A quote card: a note whose whole body is a quotation, smart or lazy
+//   "I love you!"        “I love you!”        „Ich liebe dich!“   «Je t'aime!»
+// optionally followed by a line naming who said it, after any dash, with or
+// without a space:
+//   —Kyle   — Kyle   – Kyle   -Kyle   - Kyle   --Kyle   ―Kyle
+// It renders as a pull-quote instead of plain markdown. The quote marks must
+// bookend the note, not just a quoted phrase inside it. Marks doubled up
+// (““…””, as a quote copied out of a quote card and quoted again) count once.
+const OPEN_QUOTES = "\"“”„‟«»‹›「『";
+const CLOSE_QUOTES = "\"“”‟«»‹›」』";
+// A line that only spaces things out: blank, "<br />", or the editor's lone "\".
+const SPACER = /^(?:<br\s*\/?>|\\|&nbsp;|&#x20;)?$/i;
+// "—Kyle", "- Kyle", "--Kyle" (the editor may have saved a leading "-" as "\-").
+const AUTHOR_LINE = /^\\?(?:[-‐‑‒–—―−]{1,3}|~)[ \t]*(\S.*)$/;
 
+/** The quote and who said it, when the whole note is a quotation; otherwise null. */
 export function parseQuoteNote(md) {
 	if (!md) return null;
-	const m = QUOTE_NOTE_RE.exec(md.trim());
-	if (!m) return null;
-	const quote = m[1].trim();
-	if (!quote) return null;
-	return { quote, author: m[2] ? m[2].trim() : "" };
+	const lines = md
+		.trim()
+		.split(/\r?\n/)
+		// The editor's hard breaks ("…\" or "…<br />" at a line's end), and a "\" it put before a quote mark.
+		.map((l) => l.replace(/(?:\\|<br\s*\/?>)\s*$/i, "").replace(/\\(["“”])/g, "$1").trim())
+		.filter((l) => !SPACER.test(l));
+	if (!lines.length) return null;
+	let author = "";
+	const by = lines.length > 1 && AUTHOR_LINE.exec(lines[lines.length - 1]);
+	if (by) {
+		author = by[1].trim();
+		lines.pop();
+	}
+	let quote = lines.join("\n");
+	if (!OPEN_QUOTES.includes(quote[0]) || !CLOSE_QUOTES.includes(quote[quote.length - 1])) return null;
+	while (quote.length >= 2 && OPEN_QUOTES.includes(quote[0]) && CLOSE_QUOTES.includes(quote[quote.length - 1])) quote = quote.slice(1, -1).trim();
+	// Two quoted lines one under the other ("Hi" / "Bye") are a note of quotes, not one quote.
+	if (!quote || /["“”«»„]\s*\n\s*["“”«»„]/.test(quote)) return null;
+	return { quote, author };
+}
+
+/** A quotation as a note's markdown: "the quote", then "— who" when someone said it. */
+export function quoteNoteMarkdown(quote, author = "") {
+	return `"${quote.trim()}"${author ? `\n— ${author.trim()}` : ""}`;
 }
 
 export function quoteNoteToCardHTML({ quote, author }) {
 	const quoteHTML = DOMPurify.sanitize(marked.parseInline(quote));
 	const authorHTML = author ? DOMPurify.sanitize(marked.parseInline(author)) : "";
+	// A long quote is set a size smaller in the reader, so it still fits the screen.
+	const long = quote.length > 220 ? " card__quote-text--long" : "";
 	return addColorSwatches(
 		[
-			`<p class="card__quote-text">“${quoteHTML}”</p>`,
+			`<p class="card__quote-text${long}">“${quoteHTML}”</p>`,
 			authorHTML ? `<p class="card__quote-author">— ${authorHTML}</p>` : "",
 		].join(""),
 	);

@@ -31,8 +31,9 @@
 }
 /* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
    and fade out where they're cut; the full note opens on tap. Image and
-   gallery cards, and the books, films and products on show, keep their own height. */
-.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+   gallery cards, the books, films and products on show, and Substack Notes
+   (their words are cut at ten lines already) keep their own height. */
+.day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase, .card--snote) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
 }
@@ -326,7 +327,7 @@
 	color: #fff6e6;
 }
 /* Text cards on the board stop at 3:4, as on the thread. */
-.board__tile .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+.board__tile .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase, .card--snote) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
 }

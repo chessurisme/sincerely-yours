@@ -13,11 +13,16 @@ import { logo } from "../icons/logos.js";
 const PLAYER_RE = /^https:\/\/(?:open\.spotify\.com\/embed\/|embed\.music\.apple\.com\/|widget\.deezer\.com\/widget\/|w\.soundcloud\.com\/player\/|www\.youtube-nocookie\.com\/embed\/)/;
 let previewAudio = null;
 
+/** Whether a song, album or playlist plays right on its card in the reader (its "Play on …" button). */
+export function hasMusicPlayer(a) {
+	return !!(a && a.music && PLAYER_RE.test(a.music.embed || ""));
+}
+
 export function musicViewerEl(n) {
 	const m = n.article.music;
 	const wrap = document.createElement("div");
 	wrap.className = "music";
-	if (PLAYER_RE.test(m.embed || "")) {
+	if (hasMusicPlayer(n.article)) {
 		const play = document.createElement("button");
 		play.type = "button";
 		play.className = "music__open";

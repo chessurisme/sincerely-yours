@@ -3,7 +3,7 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isVideo, isWebArticle, pdfFile, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isSubstackNote, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -20,7 +20,7 @@ import { fillArticleParts } from "./article.js";
 import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
-import { reader, readerAtts, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
+import { reader, readerAtts, readerHead, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
 import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
@@ -92,7 +92,7 @@ function swatchesEl(colors) {
 
 /** The card's current text, with its highlights marked. */
 export function renderReaderBody(n) {
-	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : n.body, activityDay(n));
+	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : isSubstackNote(n) ? substackNoteText(n) : n.body, activityDay(n));
 	if (isConversation(n) && conversationMessages(n).length) {
 		readerBody.replaceChildren(conversationEl(n));
 		resolveWikilinks(readerBody);
@@ -135,6 +135,9 @@ export function renderReaderBody(n) {
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
+	// A Substack Note's pictures: under its words, to swipe through like a carousel's.
+	const slides = substackNoteSlides(n);
+	if (slides.length) readerBody.append(carouselViewerEl({ article: { title: n.article.title, slides } }));
 	framePictures(readerBody);
 	paintBookmarks();
 	paintPins(n);
@@ -192,7 +195,23 @@ export function syncSortButton(n) {
 // The kinds of card whose title is big in the reader; the rest have a small one.
 const BIG_TITLE = ["", "note", "checklist", "article", "webpage", "recipe"];
 
+// The kinds of card that are mainly something to see, play or flip through
+// (or a quote, set large on its own):
+// it opens whole, and the date, source, title and facts wait under it (above
+// the buttons and metadata). Articles and other cards to read keep them on top.
+const MEDIA_FIRST = ["quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "product", "pdf", "audio"];
+
+/** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. Editing always has it on top. */
+export function placeReaderHead(n) {
+	const below = !!n && session.mode !== "edit" && MEDIA_FIRST.includes(cardType(n));
+	reader.classList.toggle("reader--media-first", below);
+	if (below) {
+		if (readerHead.previousElementSibling !== readerAtts) readerAtts.after(readerHead);
+	} else if (readerHead.nextElementSibling !== $("#reader-lead-box")) $("#reader-lead-box").before(readerHead);
+}
+
 export function fillReader(n) {
+	placeReaderHead(n);
 	fillArticleParts(n);
 	session.preview = -1;
 	delete reader.dataset.preview;

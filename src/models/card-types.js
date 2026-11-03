@@ -3,13 +3,14 @@
 // its type tag, wikilink capsules and the [[ picker. Link cards keep their
 // type in the note (CARD_TYPES); a note written in the app is a "note", a
 // "checklist" when it's mostly a to-do list, a "palette" when it's only
-// colors, only pictures an "image" (one) or a "gallery" (several), and one
-// recording an "audio" (NOTE_TYPES, read from what's in it).
+// colors, a "quote" when it's a quotation ("…" — someone), only pictures an
+// "image" (one) or a "gallery" (several), and one recording an "audio"
+// (NOTE_TYPES, read from what's in it).
 
 import { normalizeTasks } from "../utils/tasks.js";
 
 export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
-export const NOTE_TYPES = ["note", "checklist", "gallery", "audio", "palette"];
+export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette"];
 
 export const TYPE_LABEL = {
 	"ai-chat": "AI chat",
@@ -31,6 +32,7 @@ export const TYPE_LABEL = {
 	repo: "Repository",
 	webpage: "Webpage",
 	note: "Note",
+	quote: "Quote",
 	checklist: "Checklist",
 	gallery: "Gallery",
 	audio: "Audio",
@@ -38,7 +40,7 @@ export const TYPE_LABEL = {
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
-const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note" };
+const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote" };
 
 /** The type a word names ("document" → "pdf"), or "" when it names none. */
 export function typeNamed(word) {
@@ -68,6 +70,7 @@ const PATHS = {
 	"repo": "<path d=\"M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5\"/><circle cx=\"13\" cy=\"12\" r=\"2\"/><path d=\"M18 19c-2.8 0-5-2.2-5-5v8\"/><circle cx=\"20\" cy=\"19\" r=\"2\"/>", // folder-git-2
 	"webpage": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>", // globe
 	"note": "<path d=\"M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z\"/><path d=\"M15 3v6h6\"/>", // sticky-note
+	"quote": "<path d=\"M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z\"/><path d=\"M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z\"/>", // quote
 	"checklist": "<path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/><path d=\"M13 6h8\"/><path d=\"M13 12h8\"/><path d=\"M13 18h8\"/>", // list-checks
 	"palette": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>", // palette
 	"audio": "<path d=\"M2 10v3\"/><path d=\"M6 6v11\"/><path d=\"M10 3v18\"/><path d=\"M14 8v7\"/><path d=\"M18 5v13\"/><path d=\"M22 10v3\"/>", // audio-lines
