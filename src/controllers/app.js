@@ -66,14 +66,55 @@ async function loadState() {
 	applyBlocks();
 }
 
-/** A new version reloads the page, so it waits until nobody's looking and nothing is unsaved. */
-const isQuiet = () => document.hidden && !editor.classList.contains("editor--open") && !session.annotationTimer && !session.editTimer && !syncRun;
+/** No autosave or sync is in flight, so a reload loses nothing. */
+const isSettled = () => !session.annotationTimer && !session.editTimer && !syncRun;
+/** A new version reloads the page, so on its own it waits until nobody's looking and nothing is unsaved. */
+const isQuiet = () => document.hidden && !editor.classList.contains("editor--open") && isSettled();
+
+const UPDATE_CHECK_MS = 30 * 60 * 1000;
 
 function startServiceWorker() {
 	let waiting = false;
-	const update = registerSW({ immediate: true, onNeedRefresh: () => (waiting = true) });
+	let dismissed = false;
+	const bar = document.getElementById("update-bar");
+	const go = document.getElementById("update-go");
+	// Never over the editor: what's typed there doesn't survive a reload.
+	const showBar = () => (bar.hidden = !waiting || dismissed || editor.classList.contains("editor--open"));
+	const update = registerSW({
+		immediate: true,
+		onNeedRefresh: () => {
+			waiting = true;
+			showBar();
+		},
+		// An app left open for days still hears about new versions.
+		onRegisteredSW: (_url, reg) => {
+			if (!reg) return;
+			const check = () => navigator.onLine && reg.update().catch(() => {});
+			setInterval(check, UPDATE_CHECK_MS);
+			document.addEventListener("visibilitychange", () => !document.hidden && check());
+		},
+	});
+	// The plugin only reloads when this page was already controlled at load
+	// (not on a first visit), so reload ourselves once the new version takes over.
+	const apply = () => {
+		navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+		update();
+	};
+	new MutationObserver(showBar).observe(editor, { attributes: true, attributeFilter: ["class"] });
+	go.addEventListener("click", () => {
+		go.disabled = true;
+		go.textContent = "Refreshing…";
+		// Let an autosave or sync finish, but never wait more than a few seconds.
+		const until = Date.now() + 5000;
+		const run = () => (isSettled() || Date.now() > until ? apply() : setTimeout(run, 200));
+		run();
+	});
+	document.getElementById("update-x").addEventListener("click", () => {
+		dismissed = true;
+		showBar();
+	});
 	document.addEventListener("visibilitychange", () => {
-		if (waiting && isQuiet()) update();
+		if (waiting && isQuiet()) apply();
 	});
 }
 

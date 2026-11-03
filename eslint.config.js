@@ -11,7 +11,8 @@ export default [
 			ecmaVersion: 2024,
 			sourceType: "module",
 			// `chrome`: the Chrome extension's API, used only where it exists.
-			globals: { ...globals.browser, ...globals.serviceworker, chrome: "readonly" },
+			// `__APP_VERSION__`: filled in at build time by `define` in vite.config.js.
+			globals: { ...globals.browser, ...globals.serviceworker, chrome: "readonly", __APP_VERSION__: "readonly" },
 		},
 		rules: {
 			"no-unused-vars": ["error", { args: "none", caughtErrors: "none", varsIgnorePattern: "^_", ignoreRestSiblings: true }],
