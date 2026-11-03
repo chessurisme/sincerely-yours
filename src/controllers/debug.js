@@ -15,8 +15,7 @@ import { deviceId } from "../models/usage-share.js";
 import { escapeHTML } from "../utils/html.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
-import { threadInner } from "../views/elements.js";
-import { CARD_GAP, columnCount } from "../views/thread/masonry.js";
+import { CARD_GAP, columnCount, gridWidth } from "../views/thread/masonry.js";
 
 const root = $("#debug-root");
 const TABS = [
@@ -160,7 +159,7 @@ function info() {
 		["platform", platform()],
 		["environment", import.meta.env.DEV ? "Development" : "Production"],
 		["viewport", `${innerWidth}x${innerHeight} @${round(devicePixelRatio, 2)}x`],
-		["grid", `Columns=${columnCount()} | Width=${threadInner.clientWidth} | Gap=${CARD_GAP}`],
+		["grid", `Columns=${columnCount()} | Width=${gridWidth()} | Gap=${CARD_GAP}`],
 		["network", `${navigator.onLine && !state.offline ? "Online" : "Offline"}${conn?.effectiveType ? ` · ${conn.effectiveType}` : ""}`],
 		["service worker", navigator.serviceWorker?.controller ? "Active" : "Not running"],
 		["drive sync", syncLabel()],
@@ -191,38 +190,91 @@ function kpis() {
 		.join("")}</div>`;
 }
 
-function tabs() {
-	const badge = { logs: logs.length, traces: traces.length, alerts: openAlerts().length };
+function tabsHTML() {
 	return `<div class="debug-tabs" role="tablist" aria-label="Debug views">${TABS.map(
-		(t) =>
-			`<button class="debug-tab${view.tab === t.id ? " debug-tab--on" : ""}" type="button" role="tab" aria-selected="${view.tab === t.id}" data-debug-tab="${t.id}">${t.label}${badge[t.id] ? `<span class="debug-tab__count${t.id === "alerts" ? " debug-tab__count--alert" : ""}">${badge[t.id]}</span>` : ""}</button>`,
+		(t) => `<button class="debug-tab" type="button" role="tab" data-debug-tab="${t.id}">${t.label}<span class="debug-tab__count${t.id === "alerts" ? " debug-tab__count--alert" : ""}" hidden></span></button>`,
 	).join("")}</div>`;
 }
 
-function logsPanel() {
+/** The tabs stay put (so a row swiped sideways keeps its place); only which is on and the counts change. */
+function paintTabs(bar) {
+	const badge = { logs: logs.length, traces: traces.length, alerts: openAlerts().length };
+	bar.querySelectorAll("[data-debug-tab]").forEach((b) => {
+		const id = b.dataset.debugTab;
+		const on = view.tab === id;
+		b.classList.toggle("debug-tab--on", on);
+		b.setAttribute("aria-selected", String(on));
+		const c = b.querySelector(".debug-tab__count");
+		const text = badge[id] ? String(badge[id]) : "";
+		if (c.textContent !== text) c.textContent = text;
+		c.hidden = !text;
+	});
+}
+
+const logMatches = () => {
 	const find = view.find.toLowerCase();
-	const list = logs.filter((l) => (view.level === "all" || l.level === view.level) && (!view.cid || l.cid === view.cid) && (!find || `${l.tag} ${l.msg}`.toLowerCase().includes(find)));
+	return logs.filter((l) => (view.level === "all" || l.level === view.level) && (!view.cid || l.cid === view.cid) && (!find || `${l.tag} ${l.msg}`.toLowerCase().includes(find))).slice(-LOG_ROWS);
+};
+const LOG_ROWS = 300;
+
+function logRow(l) {
+	return `<div class="debug-log__row debug-log__row--${l.level}"><span class="debug-log__time">${time(l.t)}</span><span class="debug-log__msg"><b>[${esc(l.tag)}]</b> ${esc(l.msg)}</span>${l.cid ? `<button class="debug-cid" type="button" data-debug-cid="${esc(l.cid)}" title="Show only this job">${esc(l.cid)}</button>` : ""}</div>`;
+}
+
+function logTools() {
 	const levels = ["all", "info", "warn", "error"]
 		.map((lv) => `<button class="debug-chip${view.level === lv ? " debug-chip--on" : ""}" type="button" data-debug-level="${lv}">${lv === "all" ? "All" : lv[0].toUpperCase() + lv.slice(1)}</button>`)
 		.join("");
 	return `<div class="debug-tools">
 		${levels}
-		<input class="debug-find" id="debug-find" type="search" placeholder="Filter logs" value="${esc(view.find)}" aria-label="Filter logs" />
+		<input class="debug-find" id="debug-find" type="search" placeholder="Filter logs" aria-label="Filter logs" />
 		${view.cid ? `<button class="debug-chip debug-chip--cid" type="button" data-debug-cid="">${esc(view.cid)} ✕</button>` : ""}
 		<button class="debug-chip" type="button" data-debug-act="pause" aria-pressed="${view.paused}">${view.paused ? "Resume" : "Pause"}</button>
 		<button class="debug-chip" type="button" data-debug-act="clear">Clear</button>
-	</div>
-	<div class="debug-log" id="debug-log" role="log" aria-live="off">${
-		list.length
-			? list
-					.slice(-300)
-					.map(
-						(l) =>
-							`<div class="debug-log__row debug-log__row--${l.level}"><span class="debug-log__time">${time(l.t)}</span><span class="debug-log__msg"><b>[${esc(l.tag)}]</b> ${esc(l.msg)}</span>${l.cid ? `<button class="debug-cid" type="button" data-debug-cid="${esc(l.cid)}" title="Show only this job">${esc(l.cid)}</button>` : ""}</div>`,
-					)
-					.join("")
-			: `<p class="debug-none">No logs match.</p>`
-	}</div>`;
+	</div>`;
+}
+
+// The log list as drawn: which filter, and the rows on show, so new lines are
+// added at the end instead of drawing all 300 again (and the scroll stays put).
+let shownKey = "";
+let shown = [];
+
+function paintLogs(panel) {
+	const tools = logTools();
+	const toolsBox = panel.querySelector("[data-part=tools]");
+	if (toolsBox.dataset.html !== tools) {
+		const findFocused = document.activeElement?.id === "debug-find";
+		const caret = findFocused ? document.activeElement.selectionStart : 0;
+		toolsBox.innerHTML = tools;
+		toolsBox.dataset.html = tools;
+		const f = toolsBox.querySelector("#debug-find");
+		f.value = view.find;
+		if (findFocused) {
+			f.focus();
+			f.setSelectionRange(caret, caret);
+		}
+	}
+	const box = panel.querySelector("#debug-log");
+	const list = logMatches();
+	const key = `${view.level}|${view.cid}|${view.find}`;
+	const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+	const last = shown[shown.length - 1];
+	const from = key === shownKey && last ? list.lastIndexOf(last) : -1;
+	if (!list.length) {
+		box.innerHTML = `<p class="debug-none">No logs match.</p>`;
+	} else if (from >= 0 && box.querySelector(".debug-log__row")) {
+		const fresh = list.slice(from + 1);
+		if (!fresh.length) return;
+		box.insertAdjacentHTML("beforeend", fresh.map(logRow).join(""));
+		const extra = box.children.length - list.length;
+		for (let i = 0; i < extra; i++) box.firstElementChild.remove();
+	} else {
+		box.innerHTML = list.map(logRow).join("");
+		if (key !== shownKey) box.scrollTop = box.scrollHeight;
+	}
+	shownKey = key;
+	shown = list;
+	if (nearBottom) box.scrollTop = box.scrollHeight;
 }
 
 const TREND_UNITS = { "Thread draw ms": "ms", "Grid layout ms": "ms", "Search ms": "ms", "Sync ms": "ms", "Page open ms": "ms", "Long task ms": "ms", "Heap MB": " MB", "DOM nodes": "" };
@@ -319,32 +371,53 @@ function slosPanel() {
 	}).join("")}</div>`;
 }
 
-const PANELS = { logs: logsPanel, trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
+const PANELS = { trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
 
-function paint() {
-	if (!isOpen) return;
-	const logBox = $("#debug-log");
-	const nearBottom = !logBox || logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40;
-	const findFocused = document.activeElement?.id === "debug-find";
-	const caret = findFocused ? document.activeElement.selectionStart : 0;
-	series.clear();
-	root.innerHTML = `${health()}${info()}${kpis()}${tabs()}<div class="debug-panel" role="tabpanel">${PANELS[view.tab]()}</div><div class="debug-tip" id="debug-tip" hidden></div>`;
-	const nextLog = $("#debug-log");
-	if (nextLog && nearBottom) nextLog.scrollTop = nextLog.scrollHeight;
-	if (findFocused) {
-		const f = $("#debug-find");
-		f.focus();
-		f.setSelectionRange(caret, caret);
-	}
+/** Sets a part's HTML only when it changed, so what didn't change isn't drawn again. */
+function setPart(name, html) {
+	const el = root.querySelector(`[data-part=${name}]`);
+	if (el.dataset.html === html) return;
+	el.innerHTML = html;
+	el.dataset.html = html;
 }
 
-/** Paints soon, at most about four times a second. */
+let shellTab = "";
+function paint() {
+	if (!isOpen) return;
+	if (!root.querySelector("[data-part=health]")) {
+		root.innerHTML = `<div data-part="health"></div><div data-part="info"></div><div data-part="kpis"></div>${tabsHTML()}<div class="debug-panel" role="tabpanel" data-part="panel"></div><div class="debug-tip" id="debug-tip" hidden></div>`;
+		shellTab = "";
+	}
+	series.clear();
+	setPart("health", health());
+	setPart("info", info());
+	setPart("kpis", kpis());
+	paintTabs(root.querySelector(".debug-tabs"));
+	const panel = root.querySelector("[data-part=panel]");
+	if (shellTab !== view.tab) {
+		shellTab = view.tab;
+		delete panel.dataset.html;
+		shownKey = "";
+		shown = [];
+		panel.innerHTML = view.tab === "logs" ? `<div data-part="tools"></div><div class="debug-log" id="debug-log" role="log" aria-live="off"></div>` : "";
+	}
+	if (view.tab === "logs") paintLogs(panel);
+	else setPart("panel", PANELS[view.tab]());
+}
+
+// Not while a finger or wheel is moving something here: a paint waits until
+// the scroll is over, so scrolling the logs or the tabs never stutters.
+let scrollingUntil = 0;
+
+/** Paints soon, at most about twice a second, and never mid-scroll. */
 function schedulePaint() {
 	if (!isOpen || paintTimer || (view.paused && view.tab === "logs")) return;
+	const wait = Math.max(500, scrollingUntil - Date.now());
 	paintTimer = setTimeout(() => {
 		paintTimer = 0;
+		if (Date.now() < scrollingUntil) return schedulePaint();
 		paint();
-	}, 250);
+	}, wait);
 }
 
 async function refreshFacts() {
@@ -463,6 +536,10 @@ export function initDebug() {
 		view.find = e.target.value;
 		paint();
 	});
+	const busy = () => (scrollingUntil = Date.now() + 400);
+	root.addEventListener("scroll", busy, { capture: true, passive: true });
+	root.addEventListener("touchmove", busy, { passive: true });
+	root.addEventListener("wheel", busy, { passive: true });
 	root.addEventListener("pointermove", onSparkHover);
 	root.addEventListener("pointerleave", onSparkHover);
 	$("#debug-copy").addEventListener("click", async () => {
