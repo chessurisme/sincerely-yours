@@ -3,9 +3,13 @@
 import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
+import { normalizeArticle } from "../../models/note-schema.js";
+import { normalizeTags } from "../../models/tags.js";
+import { fillMissing } from "../../services/fill-card.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
 import { $ } from "../../views/dom.js";
+import { fillReader } from "../../views/reader/content.js";
 import { fillExtras } from "../../views/reader/extras.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { markDirty } from "../sync.js";
@@ -55,7 +59,58 @@ export function editLyrics() {
 	setTimeout(() => area.focus(), 350);
 }
 
+const AI_SAID = {
+	busy: "The AI is busy or out of calls for today. Try again later",
+	off: "Feelings are switched off on the server. Set FEELINGS_ENABLED to 1 in Vercel",
+	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
+	offline: "No connection. Try again when you're online",
+	failed: "That didn't work. Try again later",
+};
+const FILLED = { summary: "a summary", tags: "tags", title: "a title", feelings: "feelings" };
+
+/** "a summary, tags and feelings" */
+function listed(parts) {
+	const words = parts.map((p) => FILLED[p]);
+	return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0] || "";
+}
+
+/**
+ * A card's "Send to AI" (views/reader/metadata.js): asks the AI for what
+ * the card is missing (services/fill-card.js), then puts it on the card:
+ * the summary on its link card, the AI's tags with its own, a picture's
+ * title. (Feelings are kept beside the cards, by services/feelings.js.)
+ */
+async function sendToAi(id) {
+	const n = state.notes.find((x) => x.id === id);
+	if (!n || n.aiLocked) return;
+	const { filled, patch, status } = await fillMissing(n);
+	const cur = state.notes.find((x) => x.id === id);
+	if (cur && (patch.article || patch.tags || patch.title)) {
+		const updated = { ...cur, updatedAt: new Date().toISOString() };
+		if (patch.article && cur.article) updated.article = normalizeArticle({ ...cur.article, ...patch.article }, cur.createdAt) || cur.article;
+		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
+		// A title typed meanwhile wins.
+		if (patch.title && !(cur.title || "").trim()) updated.title = patch.title;
+		// Saved even when the card was closed while the AI worked.
+		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
+		await db.putNote(updated);
+		markDirty({ now: true });
+		renderThread({ keepScroll: true });
+		// Open and only being read: the summary and title show at once (not mid-edit).
+		if (session.note && session.note.id === id) {
+			session.note = updated;
+			if (session.mode !== "edit") fillReader(updated);
+		}
+	}
+	window.dispatchEvent(new Event("sy-feelings"));
+	if (status === "sent") return toast("Nothing is missing on this card");
+	if (filled.length && status === "ok") return toast(`Filled in ${listed(filled)}`);
+	if (filled.length) return toast(`Filled in ${listed(filled)}. ${AI_SAID[status] || AI_SAID.failed}`, 5000);
+	toast(AI_SAID[status] || AI_SAID.failed);
+}
+
 export function initReaderExtras() {
+	window.addEventListener("sy-ai-send", (e) => sendToAi(e.detail && e.detail.id));
 	// The lock in a card's AI button (views/reader/metadata.js): kept on the card, so it syncs.
 	window.addEventListener("sy-ai-lock", async (e) => {
 		const { id, locked } = e.detail || {};

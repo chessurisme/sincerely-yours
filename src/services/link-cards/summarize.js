@@ -60,6 +60,11 @@ async function saveUsage(u) {
 	window.dispatchEvent(new Event("sy-summary-usage"));
 }
 
+/** Whether a card has anything for Gemini to summarize (words, details, or pictures to look at). */
+export function canSummarize(a) {
+	return !!a && !!(cardText(a) || cardDetails(a) || ((a.type === "image" || a.type === "carousel") && Array.isArray(a.files) && a.files.length));
+}
+
 /** A card's text for Gemini: its description and body, pictures and links left out. */
 function cardText(a) {
 	const body = (a.body || "")
@@ -124,35 +129,44 @@ let chain = Promise.resolve();
  * dropped; or the card as it was when Gemini can't be asked.
  */
 export function summarizeCard(a) {
+	return summarizeCardStatus(a).then((r) => r.card);
+}
+
+/**
+ * The same, with how it went: { card, status: "ok" | "busy" | "offline" |
+ * "failed" | "empty" (nothing to summarize) }.
+ */
+export function summarizeCardStatus(a) {
 	const run = chain.then(() => summarize(a));
 	chain = run.catch(() => {});
-	return run.catch(() => a);
+	return run.catch(() => ({ card: a, status: "failed" }));
 }
 
 async function summarize(a) {
+	const keep = (status) => ({ card: a, status });
 	const u = await summaryUsage();
-	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return a;
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
 	const type = a.type || a.kind;
 	// Written in the device's language (the server knows which it can write).
 	const lang = (navigator.language || "en").split("-")[0];
 	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a), lang };
-	if (!input.text && !input.pictures.length && !input.details) return a;
+	if (!input.text && !input.pictures.length && !input.details) return keep("empty");
 	const small = input.pictures.length ? await cardPictures(a, HISTORY_SIDE) : [];
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 	} catch (_) {
 		await remember("summary", input, null, null, small);
-		return a;
+		return keep("offline");
 	}
 	const data = await res.json().catch(() => ({}));
 	await remember("summary", input, res, data, small);
 	if (res.status === 429 || res.status === 503) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
-		return a;
+		return keep("busy");
 	}
 	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
-	if (!res.ok || typeof data.summary !== "string" || !data.summary) return a;
+	if (!res.ok || typeof data.summary !== "string" || !data.summary) return keep("failed");
 	const out = { ...a, summary: data.summary, tags: Array.isArray(data.tags) && data.tags.length ? data.tags : a.tags };
 	// Gemini's plain title in place of the page's (sellers' are stuffed with keywords).
 	if (typeof data.title === "string" && data.title.trim()) out.title = data.title.trim();
@@ -167,7 +181,7 @@ async function summarize(a) {
 		out.body = null;
 		if (LONG_DESCRIPTION.includes(type)) out.description = "";
 	}
-	return withCodTag(out, a.title);
+	return { card: withCodTag(out, a.title), status: "ok" };
 }
 
 /**
@@ -177,16 +191,22 @@ async function summarize(a) {
  * Counted and rested like a card's summary.
  */
 export function titlePicture(blob) {
+	return titlePictureStatus(blob).then((r) => r.title);
+}
+
+/** The same, with how it went: { title, status: "ok" | "busy" | "offline" | "failed" | "empty" }. */
+export function titlePictureStatus(blob) {
 	const run = chain.then(() => askTitle(blob));
 	chain = run.catch(() => {});
-	return run.catch(() => "");
+	return run.catch(() => ({ title: "", status: "failed" }));
 }
 
 async function askTitle(blob) {
+	const none = (status) => ({ title: "", status });
 	const u = await summaryUsage();
-	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return "";
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return none("busy");
 	const picture = await smallPicture(blob);
-	if (!picture) return "";
+	if (!picture) return none("empty");
 	const input = { type: "image", title: "", text: "", details: "", pictures: [picture], lang: (navigator.language || "en").split("-")[0] };
 	const small = [await smallPicture(blob, HISTORY_SIDE, 0.6)].filter(Boolean);
 	let res;
@@ -194,16 +214,17 @@ async function askTitle(blob) {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 	} catch (_) {
 		await remember("title", input, null, null, small);
-		return "";
+		return none("offline");
 	}
 	const data = await res.json().catch(() => ({}));
 	await remember("title", input, res, data, small);
 	if (res.status === 429 || res.status === 503) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
-		return "";
+		return none("busy");
 	}
 	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
-	return res.ok && typeof data.title === "string" ? data.title.trim() : "";
+	const title = res.ok && typeof data.title === "string" ? data.title.trim() : "";
+	return title ? { title, status: "ok" } : none("failed");
 }
 
 /** A product whose seller's title offers cash on delivery keeps that as a "cod" tag. */

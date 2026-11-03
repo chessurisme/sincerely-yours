@@ -2,7 +2,8 @@
 import * as att from "../../models/attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { state } from "../../models/state.js";
-import { cardAiState, cardEmotions, sendCard } from "../../services/feelings.js";
+import { cardEmotions } from "../../services/feelings.js";
+import { cardAiState, missingParts } from "../../services/fill-card.js";
 import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
 
@@ -213,13 +214,7 @@ export function idChip(n) {
 }
 
 const AI_LABEL = { send: "Send to AI", sending: "Sending…", sent: "Sent", empty: "Nothing to send", locked: "Locked" };
-const AI_SAID = {
-	busy: "The AI is busy or out of calls for today. Try again later",
-	off: "Feelings are switched off on the server. Set FEELINGS_ENABLED to 1 in Vercel",
-	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
-	offline: "No connection. Try again when you're online",
-	failed: "That didn't work. Try again later",
-};
+const PART_NAME = { summary: "summary and tags", title: "a title", feelings: "feelings" };
 // A tap on Send to AI waits this long first, so a slip of the finger can be undone.
 const COUNTDOWN = 5;
 // The cards counting down to being sent, by ID: { left, timer }.
@@ -248,7 +243,7 @@ function paintAiButton(wrap, n) {
 	const feels = cardEmotions(n);
 	main.title =
 		now === "sent" ? (feels.length ? `Sent. Its feelings: ${feels.join(", ")}` : "Sent") :
-		now === "send" ? "Send this card's words to the AI to find its feelings" :
+		now === "send" ? `Send to the AI to fill in: ${missingParts(n).map((p) => PART_NAME[p]).join(", ")}` :
 		now === "locked" ? "Locked: this card is never sent to the AI" : "";
 	// The menu can't change a card while it's on its way.
 	caret.disabled = now === "sending";
@@ -271,21 +266,16 @@ document.addEventListener("keydown", (e) => {
 	if (e.key === "Escape") closeAiMenus();
 });
 
-async function sendNow(id, fallback) {
-	const cur = current(id, fallback);
-	if (cur.aiLocked) return;
-	const result = await sendCard(cur);
-	if (result === "ok") {
-		const feels = cardEmotions(cur);
-		toast(feels.length ? `Sent. Its feelings: ${feels.join(", ")}` : "Sent to the AI");
-	} else if (result !== "sent") toast(AI_SAID[result] || AI_SAID.failed);
+// The sending itself, and saving what comes back, is controllers/reader/extras.js's.
+function sendNow(id) {
+	window.dispatchEvent(new CustomEvent("sy-ai-send", { detail: { id } }));
 }
 
 /**
- * The card's "Send to AI" button, in the metadata: its words go to the AI
- * (services/feelings.js sendCard) to find its top feelings, shown in Sent to
- * AI like every call. A tap counts down from 5 first (a second tap cancels).
- * Off once sent, until its words change. Its ▾ menu locks the card: then it
+ * The card's "Send to AI" button, in the metadata: the AI fills in what the
+ * card is missing (services/fill-card.js: a summary and tags, a picture's
+ * title, its feelings), shown in Sent to AI like every call. A tap counts down from 5 first (a second tap cancels).
+ * Off once nothing is missing (new words bring it back). Its ▾ menu locks the card: then it
  * never goes to the AI, from here or anywhere (controllers/reader/extras.js
  * saves the lock on the card, so it syncs).
  */
@@ -332,7 +322,7 @@ export function aiButton(n) {
 			c.left--;
 			if (c.left > 0) return repaintAi();
 			stopCountdown(n.id);
-			sendNow(n.id, n);
+			if (!current(n.id, n).aiLocked) sendNow(n.id);
 		}, 1000);
 		counting.set(n.id, c);
 		repaintAi();
