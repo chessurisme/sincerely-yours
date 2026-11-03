@@ -18,10 +18,16 @@ const cards = $("#trash-cards");
 const count = $("#trash-count");
 let isOpen = false;
 
+// Waits for the next frame: placing cards changes sizes, and doing that
+// inside the resize report makes the browser warn of a loop.
+let relayoutFrame = 0;
 const relayout = new ResizeObserver(() => {
-	if (!isOpen) return;
-	const box = cards.querySelector(".day__cards");
-	if (box) layoutDay(box);
+	if (!isOpen || relayoutFrame) return;
+	relayoutFrame = requestAnimationFrame(() => {
+		relayoutFrame = 0;
+		const box = isOpen && cards.querySelector(".day__cards");
+		if (box) layoutDay(box);
+	});
 });
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

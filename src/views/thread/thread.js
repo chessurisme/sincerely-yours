@@ -97,9 +97,12 @@ export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
    A newer draw cancels the batches still waiting. */
 const FIRST_CARDS = 24;
 const MORE_CARDS = 40;
+// While idle, cards go in a few at a time and stop when the idle time is up,
+// so a slow phone never freezes for long between taps.
+const IDLE_CARDS = 8;
 let drawGen = 0;
 
-const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 200 }) : setTimeout(fn, 16));
+const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn(null), 16));
 
 /** Adds cards to the end of the thread: into the last day if they belong to it, else in new days. */
 function appendCards(notes, opts) {
@@ -123,10 +126,14 @@ function appendCards(notes, opts) {
 
 function drawRest(gen, notes, from, opts) {
 	if (from >= notes.length) return;
-	whenIdle(() => {
+	whenIdle((deadline) => {
 		if (gen !== drawGen) return;
-		const to = Math.min(notes.length, from + MORE_CARDS);
-		appendCards(notes.slice(from, to), opts);
+		let to = from;
+		do {
+			const next = Math.min(notes.length, to + IDLE_CARDS);
+			appendCards(notes.slice(to, next), opts);
+			to = next;
+		} while (to < notes.length && deadline && !deadline.didTimeout && deadline.timeRemaining() > 10);
 		paintPicturesWaiting();
 		markSearchWords(threadInner, searchWords);
 		markOverflow();

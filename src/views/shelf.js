@@ -101,7 +101,17 @@ export function sizeShelf() {
 	if (art && art.clientWidth) shelfGrid.style.setProperty("--box-scale", art.clientWidth / 290);
 }
 // The boxes grow and shrink with their column; their drawings scale along.
-const shelfResize = new ResizeObserver(sizeShelf);
+// Only a change of width counts (sizing the drawings changes the height),
+// and the work waits for the next frame, so this never loops.
+let shelfWidth = 0;
+let shelfFrame = 0;
+const shelfResize = new ResizeObserver(([e]) => {
+	const w = e.contentRect.width;
+	if (Math.abs(w - shelfWidth) < 1) return;
+	shelfWidth = w;
+	cancelAnimationFrame(shelfFrame);
+	shelfFrame = requestAnimationFrame(sizeShelf);
+});
 shelfResize.observe(shelfGrid);
 
 export function renderShelf() {

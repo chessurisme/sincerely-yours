@@ -19,6 +19,10 @@ export function columnCount() {
 	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
 }
 
+// The height each tile had when it was last placed, so a resize report that
+// changes nothing (every newly watched tile sends one) costs nothing.
+const laidHeight = new WeakMap();
+
 /** Lays out one masonry: a day's cards, or a box's (views/shelf.js). */
 export function layoutDay(box) {
 	const cards = Array.from(box.children); // tiles: card + title
@@ -32,6 +36,7 @@ export function layoutDay(box) {
 		c.style.setProperty("--card-w", colW + "px");
 	});
 	const heights = cards.map((c) => c.offsetHeight);
+	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const inner = cards.map((c) => c.querySelector(".card"));
 	const clipped = inner.map((c) => c.scrollHeight > c.clientHeight + 2);
 	inner.forEach((c, i) => c.classList.toggle("card--clipped", clipped[i]));
@@ -59,17 +64,61 @@ export function layoutCards() {
 }
 
 let layoutFrame = 0;
+let layoutAll = false;
+const dirtyDays = new Set();
+function flushLayout() {
+	layoutFrame = 0;
+	if (layoutAll) layoutCards();
+	else {
+		const t0 = performance.now();
+		let n = 0;
+		dirtyDays.forEach((box) => {
+			if (!box.isConnected) return;
+			layoutDay(box);
+			n += box.children.length;
+		});
+		if (n) {
+			const ms = performance.now() - t0;
+			metric("Grid layout ms", ms);
+			log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`);
+		}
+	}
+	layoutAll = false;
+	dirtyDays.clear();
+	markOverflow();
+}
 export function scheduleLayout() {
-	if (layoutFrame) return;
-	layoutFrame = requestAnimationFrame(() => {
-		layoutFrame = 0;
-		layoutCards();
-		markOverflow();
-	});
+	layoutAll = true;
+	if (!layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
 }
 
 // Card sizes change with the window, the text size and late-loading images.
-export const cardResize = new ResizeObserver(scheduleLayout);
+// Only the day a card sits in is placed again, and only if the card really
+// changed height; the whole thread is placed again when its width changes.
+let threadWidth = 0;
+export const cardResize = new ResizeObserver((entries) => {
+	for (const e of entries) {
+		const el = e.target;
+		const size = e.borderBoxSize?.[0];
+		if (el === threadInner) {
+			const w = size ? size.inlineSize : e.contentRect.width;
+			if (Math.abs(w - threadWidth) >= 1) {
+				threadWidth = w;
+				layoutAll = true;
+			}
+			continue;
+		}
+		const day = el.parentElement;
+		if (!day || !day.classList.contains("day__cards")) {
+			layoutAll = true; // the cork board, or anything else
+			continue;
+		}
+		const h = size ? size.blockSize : el.offsetHeight;
+		const was = laidHeight.get(el);
+		if (was === undefined || Math.abs(h - was) > 1) dirtyDays.add(day);
+	}
+	if ((layoutAll || dirtyDays.size) && !layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
+});
 
 export function cardRects() {
 	const out = new Map();
