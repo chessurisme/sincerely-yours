@@ -8,6 +8,8 @@
 //   - When the server says it's busy or over the free limit, it rests
 //     (pausedUntil) and cards keep their descriptions in the meantime.
 // Cards summarized are counted per day and month for the Usage page.
+import { cleanEmotions } from "../../config/emotions.js";
+import { answerOf, logAiCall } from "../../models/ai-history.js";
 import { db } from "../../models/db.js";
 
 export const DAILY = 100;
@@ -18,6 +20,7 @@ const TRIMMED = ["product", "book", "movies", "image", "carousel"];
 const LONG_DESCRIPTION = ["product", "image", "carousel"];
 const MAX_TEXT = 12000;
 const PICTURE_SIDE = 768;
+const HISTORY_SIDE = 160; // the small copy of a sent picture kept in the "Sent to AI" history
 
 let since = null;
 
@@ -84,27 +87,34 @@ function cardDetails(a) {
 	return out.filter(Boolean).join("\n");
 }
 
-/** A picture made small enough to send, as a JPEG data: address, or "". */
-async function smallPicture(blob) {
+/** A picture made small enough to send (or, `side` smaller, to keep in the history), as a JPEG data: address, or "". */
+async function smallPicture(blob, side = PICTURE_SIDE, quality = 0.8) {
 	try {
 		const bmp = await createImageBitmap(blob);
-		const scale = Math.min(1, PICTURE_SIDE / Math.max(bmp.width, bmp.height));
+		const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
 		const canvas = document.createElement("canvas");
 		canvas.width = Math.max(1, Math.round(bmp.width * scale));
 		canvas.height = Math.max(1, Math.round(bmp.height * scale));
 		canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
 		bmp.close && bmp.close();
-		return canvas.toDataURL("image/jpeg", 0.8);
+		return canvas.toDataURL("image/jpeg", quality);
 	} catch (_) {
 		return "";
 	}
 }
 
 /** The pictures a picture or carousel card shows, for Gemini to look at. */
-async function cardPictures(a) {
+async function cardPictures(a, side) {
 	if (a.type !== "image" && a.type !== "carousel") return [];
 	const files = (Array.isArray(a.files) ? a.files : []).slice(0, 3);
-	return (await Promise.all(files.map((f) => smallPicture(f.file)))).filter(Boolean);
+	return (await Promise.all(files.map((f) => smallPicture(f.file, side, side ? 0.6 : 0.8)))).filter(Boolean);
+}
+
+/** Puts a call to Gemini in the "Sent to AI" history: what went, and what came back. */
+async function remember(what, input, res, data, small) {
+	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
+	const { pictures, ...rest } = input;
+	await logAiCall({ what, card: input.title || "A picture", provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result });
 }
 
 let chain = Promise.resolve();
@@ -127,13 +137,16 @@ async function summarize(a) {
 	const lang = (navigator.language || "en").split("-")[0];
 	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a), lang };
 	if (!input.text && !input.pictures.length && !input.details) return a;
+	const small = input.pictures.length ? await cardPictures(a, HISTORY_SIDE) : [];
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 	} catch (_) {
+		await remember("summary", input, null, null, small);
 		return a;
 	}
 	const data = await res.json().catch(() => ({}));
+	await remember("summary", input, res, data, small);
 	if (res.status === 429 || res.status === 503) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
 		return a;
@@ -146,6 +159,9 @@ async function summarize(a) {
 	if (data.plot) out.plot = data.plot;
 	// A few mood words, for Same Space to read with the card (models/space.js).
 	if (Array.isArray(data.vibe) && data.vibe.length) out.vibe = data.vibe.filter((w) => typeof w === "string").slice(0, 5);
+	// The top emotions from the mood meter's list, for the search (models/search.js).
+	const emotions = cleanEmotions(data.emotions);
+	if (emotions.length) out.emotions = emotions;
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;
@@ -171,13 +187,17 @@ async function askTitle(blob) {
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return "";
 	const picture = await smallPicture(blob);
 	if (!picture) return "";
+	const input = { type: "image", title: "", text: "", details: "", pictures: [picture], lang: (navigator.language || "en").split("-")[0] };
+	const small = [await smallPicture(blob, HISTORY_SIDE, 0.6)].filter(Boolean);
 	let res;
 	try {
-		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "image", title: "", text: "", details: "", pictures: [picture], lang: (navigator.language || "en").split("-")[0] }) });
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 	} catch (_) {
+		await remember("title", input, null, null, small);
 		return "";
 	}
 	const data = await res.json().catch(() => ({}));
+	await remember("title", input, res, data, small);
 	if (res.status === 429 || res.status === 503) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
 		return "";

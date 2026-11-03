@@ -1,7 +1,9 @@
 // Which notes match the search.
+import { emotionNamed, moodOf, MOODS } from "../config/emotions.js";
 import { dayLabel } from "../utils/dates.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
+import { cardEmotions, feelingsVersion } from "./feelings.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
 import { allNotesText } from "./annotation-pages.js";
 import { withoutSpace } from "./space.js";
@@ -14,25 +16,40 @@ import { withoutSpace } from "./space.js";
  * finds "apple pie". A "type:" still being typed ("type:aud") asks for
  * nothing yet; nor does a lone "#". "has:comment" (or highlight, note,
  * bookmark, file, link, pin, done) asks for cards that have one.
+ * "mood:blue" (or yellow, green, red) asks for cards whose top emotions are
+ * in that color; "mood:nostalgic" for cards that feel that way, with dashes
+ * for spaces ("mood:burned-out"). A word on its own finds an emotion too.
  */
 export function parseQuery(q) {
 	const types = [];
 	const tags = [];
 	const words = [];
 	const has = [];
+	const moods = [];
 	// Same Space ("space:…") isn't a word to look for: views/thread/space.js reads it.
 	for (const word of withoutSpace(q).toLowerCase().split(/\s+/)) {
 		if (!word || word === "#") continue;
 		if (word.startsWith("has:")) {
 			const what = HAS_ALIASES[word.slice(4)];
 			if (what) has.push(what);
+		} else if (word.startsWith("mood:")) {
+			// Still being typed ("mood:nost"): a start of an emotion is enough.
+			const what = word.slice(5).replace(/-/g, " ");
+			if (what) moods.push(what);
 		} else if (word.startsWith("type:")) {
 			const type = typeNamed(word.slice(5));
 			if (type) types.push(type);
 		} else if (word.startsWith("#")) tags.push(word.slice(1));
 		else words.push(word);
 	}
-	return { types, tags, words, has };
+	return { types, tags, words, has, moods };
+}
+
+/** Whether a card's emotions answer one "mood:": a color, an emotion, or the start of one. */
+function feels(emotions, mood) {
+	if (MOODS[mood]) return emotions.some((e) => moodOf(e) === mood);
+	const exact = emotionNamed(mood);
+	return emotions.some((e) => (exact ? e === exact : e.startsWith(mood)));
 }
 
 // What "has:" can ask for, by the words people type for it.
@@ -73,14 +90,18 @@ const records = new WeakMap();
 
 function record(n) {
 	let r = records.get(n);
-	if (r) return r;
+	// Feelings found since (models/feelings.js) are new words to search.
+	if (r && r.fv === feelingsVersion()) return r;
 	const files = (n.attachments || []).map((a) => a.name).join("\n");
 	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
+	const emotions = cardEmotions(n);
 	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : "";
 	const body = (n.body || "").replace(DATA_IMAGE_RE, " ");
 	r = {
-		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}`.toLowerCase(),
+		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${emotions.join("\n")}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
+		emotions,
+		fv: feelingsVersion(),
 		type: undefined, // worked out when a search first asks for a kind
 	};
 	records.set(n, r);
@@ -88,9 +109,10 @@ function record(n) {
 }
 
 /** Whether a note matches a search read by parseQuery. The quick checks go first. */
-export function matches(n, { types, tags, words, has = [] }) {
+export function matches(n, { types, tags, words, has = [], moods = [] }) {
 	const r = record(n);
 	for (const what of has) if (!HAS[what](n)) return false;
+	for (const mood of moods) if (!feels(r.emotions, mood)) return false;
 	// A tag matches from its start, so "#gro" finds "groceries" while it's typed.
 	for (const tag of tags) if (!r.tags.some((t) => t.startsWith(tag))) return false;
 	if (types.length) {
@@ -109,6 +131,8 @@ export function matches(n, { types, tags, words, has = [] }) {
 function narrows(prev, next) {
 	return (
 		(prev.has || []).every((h) => (next.has || []).includes(h)) &&
+		// A color isn't the start of its emotions: only the same color narrows.
+		(prev.moods || []).every((m) => (next.moods || []).some((n) => n === m || (!MOODS[m] && !MOODS[n] && n.startsWith(m)))) &&
 		prev.types.every((t) => next.types.includes(t)) &&
 		prev.tags.every((t) => next.tags.some((n) => n.startsWith(t))) &&
 		prev.words.every((w) => next.words.some((n) => n.includes(w)))

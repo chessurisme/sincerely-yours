@@ -60,7 +60,7 @@ export function paintFirecrawlUsage(device, account, failed) {
 	fcUsage.hidden = false;
 	usageLoading(fcUsage, waiting && "Tallying…");
 	if (waiting) {
-		note.textContent = "";
+		setNote(note, "");
 		return;
 	}
 	// No figures yet (offline, or Firecrawl didn't answer): the card still
@@ -69,22 +69,25 @@ export function paintFirecrawlUsage(device, account, failed) {
 	if (!account) {
 		paintFirecrawlFigures(a, device);
 		fcUsage.classList.remove("usage--full");
-		note.textContent = !state.offline
-			? "Firecrawl didn't answer just now. Open this page again to try once more."
-			: "Firecrawl credits show here when you're online.";
+		setNote(note, !state.offline ? "Firecrawl didn't answer just now. Open this page again to try once more." : "Firecrawl credits show here when you're online.");
 		return;
 	}
 	paintFirecrawlFigures(a, device);
 	const renews = a.periodEnd ? new Date(a.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "";
 	fcUsage.classList.toggle("usage--full", !!a.off);
+	// What's true right now; what Firecrawl is waits behind its ⓘ (config/help.js).
 	const lines = [];
-	if (a.off) lines.push(`Credits are down to the reserve, so new link cards use free sources only${renews ? ` until they renew on ${renews}` : ""}.`);
-	else if (device.pausedUntil > Date.now()) lines.push(`Many cards were read just now, so Firecrawl is resting until ${clockTime(new Date(device.pausedUntil).toISOString())}. New cards use free sources meanwhile.`);
-	else lines.push(`Firecrawl reads pages for new link cards and writes their summaries. Each card uses about 5 credits${renews ? `; credits renew on ${renews}` : ""}.`);
-	lines.push(`${device.calls} of 20 Firecrawl cards used today on this device. Links saved before this feature never use it.`);
-	lines.push("Your fair share: up to 25 Firecrawl cards and 150 summaries a day, counted on the server for everyone who uses the app.");
+	if (a.off) lines.push(`Credits are low, so new link cards use free sources${renews ? ` until they renew on ${renews}` : ""}.`);
+	else if (device.pausedUntil > Date.now()) lines.push(`Resting until ${clockTime(new Date(device.pausedUntil).toISOString())} after many cards at once. New cards use free sources meanwhile.`);
+	lines.push(`${device.calls} of 20 cards used today on this device${renews && !a.off ? ` · renews ${renews}` : ""}.`);
 	if (state.offline && a.at) lines.push(`Credits as of ${shortDate(a.at)}.`);
-	note.textContent = lines.join(" ");
+	setNote(note, lines.join(" "));
+}
+
+/** A note under a card: shown with its words, hidden when it has none. */
+function setNote(el, text) {
+	el.textContent = text;
+	el.hidden = !text;
 }
 
 /** The bar, total and legend; a figure that's missing reads "?". */
@@ -133,11 +136,15 @@ export function paintSummaryUsage(u) {
 	$("#summary-usage-month-text").textContent = `This month ${u.cards} card${u.cards === 1 ? "" : "s"}`;
 	const resting = u.pausedUntil > Date.now();
 	sumUsage.classList.toggle("usage--full", resting || u.calls >= DAILY);
-	$("#summary-usage-note").textContent = resting
-		? `Gemini's free limit was reached, so it's resting until ${clockTime(new Date(u.pausedUntil).toISOString())}. New cards keep their full descriptions meanwhile.`
-		: u.calls >= DAILY
-		? "This device used today's summaries. New cards keep their full descriptions until tomorrow."
-		: "Gemini writes an English summary and tags for each new link card, and a plot for books and films. When it can't, the card keeps its full description.";
+	// Only what's true right now shows; what Gemini does waits behind its ⓘ.
+	setNote(
+		$("#summary-usage-note"),
+		resting
+			? `Resting until ${clockTime(new Date(u.pausedUntil).toISOString())}: Gemini's free limit was reached. New cards keep their full descriptions meanwhile.`
+			: u.calls >= DAILY
+			? "Today's summaries are used up. New cards keep their full descriptions until tomorrow."
+			: "",
+	);
 }
 
 // ---- Marker PDF reading -------------------------------------------------------------
@@ -159,9 +166,7 @@ export function paintMarkerUsage(u) {
 	$("#marker-usage-pdfs-text").textContent = `${u.pdfs} PDF${u.pdfs === 1 ? "" : "s"} · ${dollars(u.dollars)}`;
 	const over = u.pages >= FREE_PAGES;
 	mkUsage.classList.toggle("usage--full", over);
-	$("#marker-usage-note").textContent = over
-		? `This device has used this month's free $${FREE_DOLLARS} of Marker reading. More pages are charged at $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 until the month turns.`
-		: `Read as text on a PDF has Marker turn it into Markdown, scanned pages too. Datalab charges $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 pages, with $${FREE_DOLLARS} free each month. A PDF read before opens from this device for free.`;
+	setNote($("#marker-usage-note"), over ? `This month's free $${FREE_DOLLARS} is used up. More pages cost $${(PRICE_PER_PAGE * 1000).toFixed(0)} per 1,000 until next month.` : "");
 }
 
 // ---- All your devices -------------------------------------------------------------
