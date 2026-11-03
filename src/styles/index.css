@@ -68,6 +68,7 @@
 @import "./cards/media-cards.css";
 @import "./reader/extras.css";
 @import "./pages/usage.css";
+@import "./pages/trash-debug.css";
 @import "./components/same-space.css";
 @import "./reader/palette-phone.css";
 @import "./base/scrollbars.css";

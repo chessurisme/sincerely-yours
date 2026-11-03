@@ -2,6 +2,8 @@
 // broke (the error's message and where in the app's code), never any note's
 // text. It stays in this browser; About shows "Copy error log" once there is
 // one, to paste into an email to the developer.
+import { alert } from "../models/telemetry.js";
+
 const KEY = "sy-error-log";
 const MAX = 30;
 
@@ -14,6 +16,7 @@ function read() {
 }
 
 function record(message, where) {
+	alert("critical", "Something broke", `${String(message || "Unknown error").slice(0, 160)}${where ? ` at ${String(where).replace(/^https?:\/\/[^/]+/, "")}` : ""}`);
 	const list = read();
 	const entry = { at: new Date().toISOString(), message: String(message || "Unknown error").slice(0, 200), where: String(where || "").replace(/^https?:\/\/[^/]+/, "").slice(0, 160) };
 	// The same error again only counts once in a row.

@@ -30,8 +30,9 @@ function row(label, chips) {
 }
 
 /** Shows `types` (card types) and `tags` as chips; hides the panel when there are none. */
-export function fillSuggestions(types, tags) {
+export function fillSuggestions(types, tags, pages = []) {
 	const rows = [];
+	if (pages.length) rows.push(row("Open a page", pages.map((p) => chip("suggest-chip--page", p.label, `<svg class="icon icon--16 suggest-chip__icon" aria-hidden="true"><use href="#${p.icon}"/></svg>`, { suggestPage: p.page }))));
 	if (types.length) rows.push(row("Kinds of card", types.map((t) => chip("suggest-chip--type", typePlural(t), typeIcon(t, "suggest-chip__icon"), { suggestType: t }))));
 	if (tags.length) rows.push(row("Tags", tags.map((t) => chip("suggest-chip--tag", t, `<span class="suggest-chip__hash" aria-hidden="true">#</span>`, { suggestTag: t }))));
 	suggestPanel.replaceChildren(...rows);

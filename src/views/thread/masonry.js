@@ -10,6 +10,7 @@ import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
+import { log, metric } from "../../models/telemetry.js";
 
 export const CARD_GAP = 12;
 
@@ -44,9 +45,17 @@ export function layoutDay(box) {
 }
 
 export function layoutCards() {
+	const t0 = performance.now();
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
-	threadInner.querySelectorAll(".day__cards").forEach(layoutDay);
+	const days = threadInner.querySelectorAll(".day__cards");
+	days.forEach(layoutDay);
+	// For the Debug page (models/telemetry.js).
+	const n = threadInner.querySelectorAll(".day__cards > .tile").length;
+	if (!n) return;
+	const ms = performance.now() - t0;
+	metric("Grid layout ms", ms);
+	log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`);
 }
 
 let layoutFrame = 0;

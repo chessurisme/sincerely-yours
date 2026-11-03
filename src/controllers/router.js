@@ -16,6 +16,9 @@ import { setTextSize, setTheme } from "./settings/display.js";
 import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";
 import { renderUsage } from "./settings/usage.js";
 import { openAi, paintSpaceUsage } from "./settings/ai.js";
+import { closeTrash, renderTrash } from "./trash.js";
+import { closeDebug, renderDebug } from "./debug.js";
+import { log, metric } from "../models/telemetry.js";
 
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
@@ -26,7 +29,9 @@ const PARENT = {
 	ai: "settings",
 	data: "settings",
 	usage: "settings",
-	privacy: "settings",
+	legal: "settings",
+	privacy: "legal",
+	terms: "legal",
 	about: "settings",
 	"profile/name": "profile",
 	"profile/picture": "profile",
@@ -52,6 +57,18 @@ export function go(path, { from = "" } = {}) {
 }
 
 export function renderRoute() {
+	const t0 = performance.now();
+	try {
+		drawRoute();
+	} finally {
+		const ms = performance.now() - t0;
+		const { path } = parseHash();
+		metric("Page open ms", ms);
+		log("Router", `${path.startsWith("note/") ? "note" : path} opened in ${Math.round(ms)}ms`);
+	}
+}
+
+function drawRoute() {
 	const { path, from } = parseHash();
 	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
 	const readingId = path.startsWith("note/") ? path.slice(5) : "";
@@ -97,10 +114,14 @@ export function renderRoute() {
 		// The box was deleted (here or on another device): back to the shelf.
 		if (!renderBox(path.slice(6))) {
 			history.replaceState(history.state, "", "#/shelf");
-			renderRoute();
+			drawRoute();
 			return;
 		}
 	} else closeShelf();
+	if (path === "trash") renderTrash();
+	else closeTrash();
+	if (path === "debug") renderDebug();
+	else closeDebug();
 	if (path === "profile") renderProfile();
 	if (path === "profile/name") {
 		$("#name-input").value = state.name;

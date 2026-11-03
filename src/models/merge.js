@@ -7,6 +7,7 @@ import { mergeBoxes } from "./shelf.js";
 import { state } from "./state.js";
 import { mergeUsage } from "./usage-share.js";
 import { changedOnBoth } from "./sync-status.js";
+import { mergeTrash, sameTrash } from "./trash.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
 // the same way, before the notes.
@@ -90,11 +91,18 @@ export async function mergeRemote(remote) {
 	// is still writing is not overwritten by this merge.
 	state.notes = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 	state.deleted = deleted;
+	// The trash, joined with Drive's: an entry stays while its own tombstone does.
+	const remoteTrash = remote.trash || [];
+	const trash = mergeTrash(state.trash, remoteTrash, deleted, new Set(byId.keys()));
+	const trashChanged = !sameTrash(trash, state.trash);
+	if (!sameTrash(trash, remoteTrash)) remoteStale = true;
+	state.trash = trash;
 	const shelf = await mergeBoxes(remote.boxes, deleted);
 	if (shelf.stale) remoteStale = true;
 	if (toPut.length) await db.putNotes(toPut);
 	for (const id of toDelete) await db.deleteNote(id);
 	await db.setSetting("deleted", deleted);
-	if (toPut.length || toDelete.length) await gcFiles();
-	return { changed: toPut.length + toDelete.length + shelf.changed, remoteStale };
+	if (trashChanged) await db.setSetting("trash", trash);
+	if (toPut.length || toDelete.length || trashChanged) await gcFiles();
+	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), remoteStale };
 }
