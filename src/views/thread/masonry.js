@@ -96,6 +96,8 @@ export function scheduleLayout() {
 // Only the day a card sits in is placed again, and only if the card really
 // changed height; the whole thread is placed again when its width changes.
 let threadWidth = 0;
+/** The thread's width as last measured (for the Debug page, without measuring again). */
+export const gridWidth = () => Math.round(threadWidth);
 export const cardResize = new ResizeObserver((entries) => {
 	for (const e of entries) {
 		const el = e.target;

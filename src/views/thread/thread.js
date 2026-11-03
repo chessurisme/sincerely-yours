@@ -310,3 +310,19 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	markSearchWords(threadInner, searchWords);
 	drawRest(gen, visible, shown, opts);
 }
+
+/**
+ * Puts the lost star in place, or takes it away, without drawing every card
+ * again (Same Space getting ready after a start or a sync, or the setting
+ * turned on or off). Only on home with no search on.
+ */
+export function refreshLostStar() {
+	if (state.query || threadInner.classList.contains("thread__inner--empty") || !threadInner.querySelector(".day")) return;
+	const old = threadInner.querySelector(":scope > .lost-star");
+	const next = lostStarEl();
+	if (next) {
+		if (old) old.replaceWith(next);
+		else threadInner.prepend(next);
+	} else old?.remove();
+	markOverflow();
+}
