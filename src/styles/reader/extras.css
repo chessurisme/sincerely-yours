@@ -300,6 +300,10 @@
 	position: relative;
 	min-width: 0;
 	margin: 0;
+	/* A page out of sight isn't laid out or painted, however many words it
+	   holds; it keeps its height (set by views/reader/pdf.js), so nothing jumps. */
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 800px;
 }
 /* A page fills the column; a very wide one scrolls sideways inside it, as tables and code do. */
 .pdf-page__scroll {
