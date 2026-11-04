@@ -8,7 +8,9 @@ import { state } from "../../models/state.js";
 import { fullDate } from "../../utils/format.js";
 import { trimMarkdown } from "../../utils/markdown.js";
 import { $ } from "../../views/dom.js";
+import { seekReaderVideo } from "../../views/reader/article.js";
 import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNotesToggle } from "../../views/reader/elements.js";
+import { setTimeSeeker } from "../../views/editor/timecodes.js";
 import { renderNotePages, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { syncSeparatedNotes } from "./notes-pane.js";
@@ -72,6 +74,7 @@ export function mountAnnotation(n, id = FIRST_PAGE) {
 		onChange: onAnnotationInput,
 		placeholder: number > 1 ? `Page ${number}: a clean page` : "Add note",
 		label: pages.length > 1 ? `Your note on this card, page ${number} of ${pages.length}` : "Your note on this card",
+		timecodes: true,
 	});
 	renderNotePages();
 }
@@ -131,6 +134,8 @@ export async function deletePage() {
 }
 
 export function initReaderAnnotation() {
+	// A time in the pad (0:45) moves the reader's video to it.
+	setTimeSeeker(seekReaderVideo);
 	// Leaving the note (not just moving to one of its menus) saves it right away.
 	readerAnnotation.addEventListener("focusout", (e) => {
 		if (!readerAnnotation.contains(e.relatedTarget)) flushAnnotation();

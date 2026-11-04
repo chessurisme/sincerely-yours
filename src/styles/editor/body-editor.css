@@ -328,3 +328,11 @@
 .pm-find__text-btn:hover {
 	background: var(--menu-active);
 }
+
+/* A time in the notes pad (0:45): tinted and underlined; a click moves the reader's video to it. */
+.pm-editor .timecode {
+	color: var(--teal);
+	text-decoration: underline dotted;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
