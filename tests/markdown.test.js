@@ -3,7 +3,7 @@
 // they're edited. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
+import { parseMarkdown, schema, serializeMarkdown } from "../src/models/markdown-schema.js";
 
 // The app trims the ends when it saves (utils/markdown.js trimMarkdown).
 const roundTrip = (md) => serializeMarkdown(parseMarkdown(md)).trimEnd();
@@ -27,6 +27,11 @@ const STABLE = {
 	table: "| a | b |\n| --- | --- |\n| 1 | 2 |",
 	"escaped marker": "a\\. not a list",
 	"escaped caret": "2\\^10",
+	"math in a line": "Energy $E = mc^2$ here",
+	"math block": "$$\n\\frac{a}{b}\n$$",
+	"math in a table": "| a | b |\n| --- | --- |\n| $x^2$ | 2 |",
+	"prices stay text": "Costs $5 and $10, or $5-$6",
+	"escaped dollars": "I paid \\$5 then 6\\$",
 };
 
 for (const [name, md] of Object.entries(STABLE)) {
@@ -55,4 +60,23 @@ test("a letter alone that doesn't start a list stays text", () => {
 test("nothing is lost from unreadable markdown", () => {
 	const doc = parseMarkdown("just text");
 	assert.equal(doc.textContent, "just text");
+});
+
+test("LaTeX math reads as math", () => {
+	const inline = parseMarkdown("Area $\\pi r^2$").firstChild.lastChild;
+	assert.equal(inline.type.name, "math_inline");
+	assert.equal(inline.attrs.tex, "\\pi r^2");
+	const block = parseMarkdown("$$\na \\\\\nb\n$$").firstChild;
+	assert.equal(block.type.name, "math_block");
+	assert.equal(block.textContent, "a \\\\\nb");
+	assert.equal(parseMarkdown("$$x+y$$").firstChild.type.name, "math_block");
+});
+
+test("dollars typed as text don't turn into math", () => {
+	const doc = schema.node("doc", null, [schema.node("paragraph", null, [schema.text("I paid $5 then 6$")]), schema.node("paragraph", null, [schema.text("$$ not math")])]);
+	const back = parseMarkdown(serializeMarkdown(doc));
+	assert.equal(back.childCount, 2);
+	assert.equal(back.firstChild.textContent, "I paid $5 then 6$");
+	assert.equal(back.lastChild.textContent, "$$ not math");
+	assert.equal(back.firstChild.childCount, 1);
 });

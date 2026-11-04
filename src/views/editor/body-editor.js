@@ -1,7 +1,8 @@
 // The note body editor: a WYSIWYG markdown editor built directly on
 // ProseMirror. Images are stored as base64 data URLs (there is no server to
 // host them); text styles cover bold, italic, strike, underline, highlight,
-// code, links, headings, lists, task lists, quotes, code blocks and tables.
+// code, links, headings, lists, task lists, quotes, code blocks, tables and
+// LaTeX math (math.js).
 //
 // The document model and the markdown it reads and writes live in
 // models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
@@ -34,6 +35,7 @@ import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
 import { findPlugin } from "./find.js";
 import { footnotePlugin, insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
+import { blockMathRule, enterBlockMath, inlineMathRule, insertInlineMath, MathBlockView, mathEditingPlugin, MathInlineView, unwrapInlineMath } from "./math.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
 import { timecodesPlugin } from "./timecodes.js";
@@ -226,7 +228,8 @@ function buildKeymap() {
 		"Mod-z": undo,
 		"Shift-Mod-z": redo,
 		"Mod-y": redo,
-		Backspace: undoInputRule,
+		Backspace: chainCommands(undoInputRule, unwrapInlineMath),
+		"Mod-Shift-m": insertInlineMath,
 		"Mod-b": toggleMark(marks.strong),
 		"Mod-i": toggleMark(marks.em),
 		"Mod-u": toggleMark(marks.underline),
@@ -238,7 +241,7 @@ function buildKeymap() {
 		"Mod-e": inlineCode,
 		"Shift-Enter": insertHardBreak,
 		"Mod-Enter": exitCode,
-		Enter: splitItem,
+		Enter: chainCommands(enterBlockMath, splitItem),
 		Tab: chainCommands(goToNextCell(1), sinkListItem(nodes.list_item)),
 		"Shift-Tab": chainCommands(goToNextCell(-1), liftListItem(nodes.list_item)),
 		"Mod-[": liftListItem(nodes.list_item),
@@ -258,6 +261,8 @@ function markRule(delim, type, { afterWord = false } = {}) {
 	const c = delim[0].replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
 	const re = new RegExp(`(?<![${afterWord ? "" : "\\w"}${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${d}$`);
 	return new InputRule(re, (state, match, start, end) => {
+		// Inside `$…` math still being typed, `^` and `_` are TeX, not marks.
+		if (inOpenMath(state, start)) return null;
 		const inner = match[1];
 		const textStart = start + delim.length;
 		const textEnd = textStart + inner.length;
@@ -267,6 +272,17 @@ function markRule(delim, type, { afterWord = false } = {}) {
 		if (type === marks.code) addSpaceAfterCode(tr, start + inner.length);
 		return tr;
 	});
+}
+
+/**
+ * Whether `pos` is after a `$` that opens math not yet closed, on its line:
+ * an odd number of dollars before it, the last one followed by TeX (not a
+ * space, and not a digit, as a price like "$5" is).
+ */
+function inOpenMath(state, pos) {
+	const $pos = state.doc.resolve(pos);
+	const parts = $pos.parent.textBetween(0, $pos.parentOffset, null, " ").replace(/\\\$/g, "").split("$");
+	return parts.length % 2 === 0 && /^[^\s\d$]/.test(parts[parts.length - 1]);
 }
 
 // `[ ] `, `[x] ` or `-[] ` at the start of a line makes it a task item.
@@ -339,6 +355,8 @@ function buildInputRules() {
 			// Three backticks start a code block at once.
 			lineAfterRule(textblockTypeInputRule(/^```$/, nodes.code_block), nodes.code_block),
 			dividerRule,
+			blockMathRule,
+			inlineMathRule,
 			markRule("**", marks.strong),
 			markRule("*", marks.em),
 			markRule("~~", marks.strike),
@@ -659,6 +677,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				footnotePlugin(),
 				findPlugin(),
 				colorSwatchPlugin(),
+				mathEditingPlugin(),
 				// Times like 0:45 jump the reader's video (the notes pad only).
 				...(timecodes ? [timecodesPlugin()] : []),
 			],
@@ -671,6 +690,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				image: (node) => new ImageView(node),
 				callout: (node, v, getPos) => new CalloutView(node, v, getPos),
 				code_block: (node) => new CodeBlockView(node),
+				math_inline: (node, v, getPos) => new MathInlineView(node, v, getPos),
+				math_block: (node, v, getPos) => new MathBlockView(node, v, getPos),
 			},
 			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {

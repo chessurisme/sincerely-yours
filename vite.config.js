@@ -149,7 +149,8 @@ export default defineConfig({
 				// whole install (scripts/check-precache.js stops the build if one doesn't).
 				globPatterns: ["**/*.{js,mjs,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
 				// Same Space's AI (its worker and engine) comes down only for people who turn it on.
-				globIgnores: ["space/**", "build/ai-worker-*.js"],
+				// KaTeX's older font formats (woff, ttf) are only for browsers without woff2: not kept offline.
+				globIgnores: ["space/**", "build/ai-worker-*.js", "**/KaTeX_*.woff", "**/KaTeX_*.ttf"],
 				// The AI worker is over the default 2 MB limit; it isn't precached anyway.
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},

@@ -20,6 +20,7 @@ import { splitPdf } from "../../services/pdf-split.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { joinBrokenPages } from "../../utils/page-joins.js";
 import { addCodeCopy } from "../code-copy.js";
+import { openPagePeek } from "./page-peek.js";
 import { pdfDoc } from "./pdf.js";
 import { PdfComing, waitForPdfFile } from "./pdf-wait.js";
 
@@ -372,8 +373,8 @@ let open = null; // { id, wrap, ready: Promise }
 
 /**
  * The text view: what it's read from, then each page, its number small at
- * its side (as on jw.org), hidden until the reader's page-number button asks
- * for it. `onText` runs once the words are in, to mark highlights and comments.
+ * its side (as on jw.org), shown unless the reader's page-number button hides
+ * them; tapping one peeks at that page as it looks in the PDF. `onText` runs once the words are in, to mark highlights and comments.
  */
 export function pdfTextEl(n, onText) {
 	if (open && open.id === n.id && open.wrap.querySelector(".pdf-text__page")) {
@@ -416,10 +417,14 @@ function fillText(n, wrap, onText) {
 				section.className = "pdf-text__page";
 				section.setAttribute("aria-label", `Page ${p.page}`);
 				// Said in an attribute (drawn by the CSS), so it isn't part of the text marks are found in.
-				const num = document.createElement("span");
+				// Tapping it peeks at the page as it looks in the PDF (views/reader/page-peek.js).
+				const num = document.createElement("button");
+				num.type = "button";
 				num.className = "pdf-text__num";
 				num.dataset.say = String(p.page);
-				num.setAttribute("aria-hidden", "true");
+				num.setAttribute("aria-label", `Peek at page ${p.page}`);
+				num.title = `Peek at page ${p.page}`;
+				num.addEventListener("click", () => openPagePeek(n, p.page, pages.length));
 				const body = document.createElement("div");
 				body.className = "pdf-text__md";
 				// A page whose only words went up to the page before has nothing of its own: not "no words".

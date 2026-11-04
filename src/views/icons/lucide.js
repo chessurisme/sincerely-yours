@@ -98,3 +98,6 @@ export const footnoteIcon = svg('<path d="M12 5v14" /><path d="m18.065 8.496-12.
 export const searchIcon = svg('<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />');
 export const chevronUpIcon = svg('<path d="m18 15-6-6-6 6" />');
 export const chevronDownIcon = svg('<path d="m6 9 6 6 6-6" />');
+export const chevronLeftIcon = svg('<path d="m15 18-6-6 6-6" />');
+export const sigmaIcon = svg('<path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2" />');
+export const radicalIcon = svg('<path d="M3 12h3.28a1 1 0 0 1 .948.684l2.298 7.934a.5.5 0 0 0 .96-.044L13.82 4.771A1 1 0 0 1 14.792 4H21" />');

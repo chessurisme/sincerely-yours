@@ -8,6 +8,7 @@ import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
+import { INLINE_MATH_RE, texToHTML } from "./tex.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -17,6 +18,40 @@ marked.use({
 	gfm: true,
 	breaks: true,
 	extensions: [
+		// LaTeX math (models/markdown-schema.js): `$$` … `$$` on lines of its
+		// own, and `$x^2$` in a line. Drawn by KaTeX (utils/tex.js).
+		{
+			name: "mathBlock",
+			level: "block",
+			start: (src) => {
+				const m = /(?:^|\n)[ \t]{0,3}\$\$/.exec(src);
+				return m ? m.index + (m[0].startsWith("\n") ? 1 : 0) : -1;
+			},
+			tokenizer(src) {
+				const match = /^ {0,3}\$\$([\s\S]*?)\$\$[ \t]*(?:\n+|$)/.exec(src);
+				if (!match || !match[1].trim()) return;
+				return { type: "mathBlock", raw: match[0], tex: match[1].trim() };
+			},
+			renderer(token) {
+				return `<div class="math-block" data-tex="${escapeAttr(token.tex)}"></div>\n`;
+			},
+		},
+		{
+			name: "mathInline",
+			level: "inline",
+			start: (src) => {
+				const m = /(?<![\\$])\$(?!\$)/.exec(src);
+				return m ? m.index : -1;
+			},
+			tokenizer(src) {
+				const match = INLINE_MATH_RE.exec(src);
+				if (!match) return;
+				return { type: "mathInline", raw: match[0], tex: match[1] };
+			},
+			renderer(token) {
+				return `<span class="math-inline" data-tex="${escapeAttr(token.tex)}"></span>`;
+			},
+		},
 		{
 			name: "highlight",
 			level: "inline",
@@ -108,7 +143,20 @@ export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
 	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
-	return addColorSwatches(tidyBlocks(clean));
+	return drawMath(addColorSwatches(tidyBlocks(clean)));
+}
+
+// Math goes in last, after the HTML is cleaned and tidied: KaTeX's own markup
+// (its MathML especially) is more than the cleaner lets through, and it's
+// made here from the TeX alone, never from the note's HTML.
+const MATH_SPOT_RE = /<(span|div) class="math-(inline|block)" data-tex="([^"]*)"><\/\1>/g;
+const ATTR_UNESCAPES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+function drawMath(html) {
+	if (!html.includes('data-tex="')) return html;
+	return html.replace(MATH_SPOT_RE, (_, tag, kind, attr) => {
+		const tex = attr.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ATTR_UNESCAPES[e]);
+		return `<${tag} class="math-${kind}" data-tex="${attr}">${texToHTML(tex, kind === "block")}</${tag}>`;
+	});
 }
 
 // ---- Lists and wide blocks ------------------------------------------------------
