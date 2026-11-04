@@ -59,7 +59,9 @@ function moodChips(mode, q) {
 		.filter((g) => !q || g.startsWith(q))
 		.map((g) => ({ value: `mood:${g}`, label: MOOD_GROUPS[g].label }));
 	if (mode === "both" && q.length < 3) return [...colors, ...groups];
+	// "pleasant" is both a feeling and a group: its chip is the group, so the feeling's own chip is left out.
 	const feelings = presentEmotions()
+		.filter((e) => !MOOD_GROUPS[e] && !MOODS[e])
 		.filter((e) => !q || e.startsWith(q))
 		.slice(0, MAX_MOODS)
 		.map((e) => ({ value: `mood:${e.replace(/\s+/g, "-")}`, label: e[0].toUpperCase() + e.slice(1) }));
