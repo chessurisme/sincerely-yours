@@ -1,5 +1,6 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
 // and a menu offers edit, cover, add to box, date, copy, share and delete.
+import { isSocialPost } from "../models/social.js";
 import { refreshCard } from "./link-cards.js";
 import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
@@ -55,7 +56,8 @@ export function openLift(note, card = null) {
 	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note);
 	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
 	// A card made from a link can read it again (prices, a page that changed).
-	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url));
+	// A social post was read on its site by the extension: the app can't read it again.
+	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url)) || isSocialPost(note);
 	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
 	// Same Space looks faded until there are 50 cards (a tap says how many to go).
 	liftMenu.querySelector('[data-action="space"]').classList.toggle("menu__item--locked", !spaceOpen());

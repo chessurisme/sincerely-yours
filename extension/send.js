@@ -1,8 +1,12 @@
-// Downloads the post's pictures or video and sends them to the app's
-// share door (/share-target, the same one the phone's Share button uses).
-// The app's service worker keeps them on the device and opens the new card.
+// Hands what was saved to the app's share door (/share-target, the same one
+// the phone's Share button uses). A social post's pictures, and a video's
+// thumbnail, are downloaded first and go along as files (the sites' picture
+// addresses stop working after a while); the video itself stays on its site.
+// A web page goes as its link: the app reads it (with Firecrawl) into a card.
+// The app's service worker keeps the files on the device and opens the new card.
 
 const DEFAULT_APP = "https://sincerely-yours-murex.vercel.app";
+const MAX_PICTURES = 10;
 const status = document.getElementById("status");
 const detail = document.getElementById("detail");
 const form = document.getElementById("form");
@@ -11,51 +15,80 @@ let key = "";
 const fail = (what, why) => {
 	status.textContent = what;
 	detail.textContent = why || "";
-	// Saving in a hidden tab: the pop-up on Instagram says so, and this tab closes.
+	// Saving in a hidden tab: the pop-up on the page says so, and this tab closes.
 	chrome.runtime.sendMessage({ type: "failed", key, error: why ? `${what}. ${why}` : what }).catch(() => {});
 };
 
-/** A short title: the caption's first line, or who posted it. */
-function titleOf(post) {
-	const line = (post.caption || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-	const words = line.replace(/(?:\s*#[\p{L}\p{N}_]+)+\s*$/u, "").trim();
-	if (words) return words.length > 100 ? `${words.slice(0, 99).trimEnd()}…` : words;
-	return post.author ? `@${post.author} on Instagram` : "";
-}
+const extOf = (type) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/heic": "heic" })[type] || "jpg";
 
-const extOf = (type, kind) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "video/mp4": "mp4" })[type] || (kind === "video" ? "mp4" : "jpg");
+/** A picture's file, or null when it won't come down. */
+async function download(url, name) {
+	try {
+		const res = await fetch(url, { credentials: "omit" });
+		if (!res.ok) return null;
+		const blob = await res.blob();
+		const type = /^image\//.test(blob.type) ? blob.type : "image/jpeg";
+		return new File([blob], `${name}.${extOf(type)}`, { type });
+	} catch (_) {
+		return null;
+	}
+}
 
 async function run() {
 	key = location.hash.slice(1);
-	const post = (await chrome.storage.session.get(key))[key];
+	const item = (await chrome.storage.session.get(key))[key];
 	await chrome.storage.session.remove(key);
-	if (!post) return fail("Nothing to save", "Go back to Instagram and press the button again.");
+	if (!item) return fail("Nothing to save", "Go back to the page and press the button again.");
 	const { app = DEFAULT_APP } = await chrome.storage.sync.get("app");
+	form.action = `${app.replace(/\/+$/, "")}/share-target`;
 
+	// Any other page: its link, for the app to read.
+	if (item.kind === "web") {
+		status.textContent = "Saving the page…";
+		form.elements.title.value = item.title || "";
+		form.elements.url.value = item.url;
+		form.elements.card.value = JSON.stringify({ from: "web", ext: chrome.runtime.id, key });
+		status.textContent = "Opening Sincerely Yours…";
+		return form.submit();
+	}
+
+	const post = item.post;
+	const wanted = [
+		...(post.video && post.video.thumbnail ? [{ url: post.video.thumbnail, role: "thumbnail" }] : []),
+		...(post.images || []).slice(0, MAX_PICTURES).map((url) => ({ url, role: "picture" })),
+	];
 	const files = [];
-	for (const [i, m] of post.media.entries()) {
-		status.textContent = post.media.length > 1 ? `Saving ${i + 1} of ${post.media.length}…` : m.kind === "video" ? "Saving the video…" : "Saving the picture…";
-		try {
-			const res = await fetch(m.url, { credentials: "omit" });
-			if (!res.ok) throw new Error(res.status);
-			const blob = await res.blob();
-			const type = blob.type && blob.type !== "application/octet-stream" ? blob.type : m.kind === "video" ? "video/mp4" : "image/jpeg";
-			files.push(new File([blob], `instagram-${post.code}-${i + 1}.${extOf(type, m.kind)}`, { type }));
-		} catch (_) {
-			// One piece that won't come down is left out; the rest still make the card.
+	const roles = [];
+	for (const [i, w] of wanted.entries()) {
+		status.textContent = w.role === "thumbnail" ? "Saving the video's thumbnail…" : wanted.length > 1 ? `Saving picture ${i + 1} of ${wanted.length}…` : "Saving the picture…";
+		const file = await download(w.url, `${post.platform}-${i + 1}`);
+		// One piece that won't come down is left out; the rest still make the card.
+		if (file) {
+			files.push(file);
+			roles.push(w.role);
 		}
 	}
-	if (!files.length) return fail("Couldn't download the post", "Instagram didn't hand over its pictures. Reload the post and try again.");
+	if (!files.length && !post.text) return fail("Couldn't download the post", "The site didn't hand over its pictures. Reload the page and try again.");
 
 	const dt = new DataTransfer();
 	files.forEach((f) => dt.items.add(f));
 	form.elements.files.files = dt.files;
-	form.elements.title.value = titleOf(post);
-	form.elements.url.value = post.url;
-	form.elements.card.value = JSON.stringify({ from: "instagram", type: post.type, url: post.url, author: post.author, caption: post.caption, ext: chrome.runtime.id, key });
-	form.action = `${app.replace(/\/+$/, "")}/share-target`;
+	form.elements.url.value = "";
+	form.elements.card.value = JSON.stringify({
+		from: "social",
+		platform: post.platform,
+		url: post.url,
+		author: post.author || "",
+		handle: post.handle || "",
+		text: post.text || "",
+		publishedAt: post.publishedAt || "",
+		video: !!post.video,
+		roles,
+		ext: chrome.runtime.id,
+		key,
+	});
 	status.textContent = "Opening Sincerely Yours…";
-	if (post.partial) detail.textContent = "Instagram didn't answer, so only the slides already on the page were saved.";
+	if (post.partial) detail.textContent = "The site didn't answer, so only the pictures already on the page were saved.";
 	form.submit();
 }
 

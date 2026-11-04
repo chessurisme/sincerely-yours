@@ -3,7 +3,7 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isSubstackNote, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -92,7 +92,7 @@ function swatchesEl(colors) {
 
 /** The card's current text, with its highlights marked. */
 export function renderReaderBody(n) {
-	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : isSubstackNote(n) ? substackNoteText(n) : n.body, activityDay(n));
+	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : isPostCard(n) ? substackNoteText(n) : n.body, activityDay(n));
 	if (isConversation(n) && conversationMessages(n).length) {
 		readerBody.replaceChildren(conversationEl(n));
 		resolveWikilinks(readerBody);
@@ -139,7 +139,7 @@ export function renderReaderBody(n) {
 	// metadata opens the page.
 	else if (n.article && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
-	// A Substack Note's pictures: under its words, to swipe through like a carousel's.
+	// A Substack Note's (or social post's) pictures: under its words, to swipe through like a carousel's.
 	const slides = substackNoteSlides(n);
 	if (slides.length) readerBody.append(carouselViewerEl({ article: { title: n.article.title, slides } }));
 	framePictures(readerBody);

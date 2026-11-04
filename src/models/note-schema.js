@@ -21,7 +21,8 @@
 //   Space), emotions[] (its top feelings from config/emotions.js, by
 //   Gemini, for the search), pictures[]
 //   and one object of details named after the type (DETAIL_KEYS); a
-//   Substack Note keeps its author, text and pictures in `post`.
+//   Substack Note keeps its author, text and pictures in `post`, and so does
+//   a social post (models/social.js; its pictures as files, by fileId).
 import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
