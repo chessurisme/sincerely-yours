@@ -175,10 +175,10 @@ export function renderThread(opts = {}) {
 		const ms = performance.now() - t0;
 		if (opts.searching) {
 			metric("Search ms", ms);
-			log("Search", `${threadInner.querySelectorAll(".tile").length} cards shown in ${Math.round(ms)}ms`);
+			log("Search", `${threadInner.querySelectorAll(".tile").length} cards shown in ${Math.round(ms)}ms`, { level: "routine" });
 		} else {
 			metric("Thread draw ms", ms);
-			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`);
+			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
 		}
 		if (ms > 1000) alert("warning", "Cards were slow to draw", `Drawing took ${Math.round(ms)}ms`);
 	}

@@ -64,7 +64,7 @@ export function renderRoute() {
 		const ms = performance.now() - t0;
 		const { path } = parseHash();
 		metric("Page open ms", ms);
-		log("Router", `${path.startsWith("note/") ? "note" : path} opened in ${Math.round(ms)}ms`);
+		log("Router", `${path.startsWith("note/") ? "note" : path} opened in ${Math.round(ms)}ms`, { level: "routine" });
 	}
 }
 

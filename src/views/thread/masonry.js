@@ -60,7 +60,7 @@ export function layoutCards() {
 	if (!n) return;
 	const ms = performance.now() - t0;
 	metric("Grid layout ms", ms);
-	log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`);
+	log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`, { level: "routine" });
 }
 
 let layoutFrame = 0;
@@ -80,7 +80,7 @@ function flushLayout() {
 		if (n) {
 			const ms = performance.now() - t0;
 			metric("Grid layout ms", ms);
-			log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`);
+			log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`, { level: "routine" });
 		}
 	}
 	layoutAll = false;

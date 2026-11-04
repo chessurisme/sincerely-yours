@@ -80,9 +80,9 @@ async function syncOnce() {
 	const dashed = paintSyncMarks();
 	// One trace per sync for the Debug page; its correlation id ties its logs together.
 	const trace = startTrace("Sync", { tag: "Synchronizer" });
-	const tlog = (msg, level) => log("Synchronizer", msg, { cid: trace.cid, level });
+	const tlog = (msg, level = "info") => log("Synchronizer", msg, { cid: trace.cid, level });
 	try {
-		tlog(`Checking changes since ${state.remoteSeen ? Date.parse(state.remoteSeen) * 1e6 : "the start"}`);
+		tlog(`Checking changes since ${state.remoteSeen ? Date.parse(state.remoteSeen) * 1e6 : "the start"}`, "routine");
 		// This runs unattended and never shows Google's UI: tokens renew
 		// quietly through /api/google-token. If that is no longer possible it
 		// throws "needs_sign_in" and local changes stay queued until sign-in.
@@ -96,7 +96,7 @@ async function syncOnce() {
 			({ changed, remoteStale } = await mergeRemote(remote));
 			endSpan();
 		}
-		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes");
+		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");
 		// Notes first: show what came in before any file moves.
 		if (changed) renderThread({ keepScroll: true });
 		// Files go up before the notes that point at them, so another device
@@ -133,7 +133,7 @@ async function syncOnce() {
 			const endPush = trace.span("Upload backup");
 			const saved = await pushBackup(payload());
 			endPush();
-			tlog("Backup uploaded");
+			tlog("Backup uploaded", "routine");
 			await seenRemote(saved && saved.modifiedTime);
 			if (gen === dirtyGen) {
 				state.pendingBackup = false;
@@ -156,7 +156,7 @@ async function syncOnce() {
 		window.dispatchEvent(new Event("sy-backup-done"));
 		renderData();
 		metric("Sync ok", 1);
-		trace.end(true, `${changed} in`);
+		trace.end(true, `${changed} in`, { quiet: !changed });
 		return { ok: true, changed };
 	} catch (e) {
 		// Stay pending; we'll try again when back online, on the next save or pull.
