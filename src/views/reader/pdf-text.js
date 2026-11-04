@@ -397,7 +397,7 @@ function fillText(n, wrap, onText) {
 	const skeleton = longSkeleton();
 	wrap.append(status, skeleton);
 	const ready = readPdfMarkdown(n, (text) => (status.dataset.say = text))
-		.then(({ pages, from, why }) => {
+		.then(async ({ pages, from, why }) => {
 			skeleton.remove();
 			const count = `${pages.length} page${pages.length === 1 ? "" : "s"}`;
 			status.dataset.say = from === "pdf" ? `${count} · the PDF's own words` : `${count} · Markdown`;
@@ -412,7 +412,17 @@ function fillText(n, wrap, onText) {
 				return;
 			}
 			// Text a page break cut in two reads whole, on the page it starts on.
+			// A long PDF (a scanned book read by OCR runs to hundreds of pages)
+			// goes in a few pages at a time, with a pause between, so the first
+			// pages show at once and the reader never freezes while the rest come.
+			let slice = performance.now();
 			for (const p of joinBrokenPages(pages)) {
+				if (performance.now() - slice > SLICE_MS) {
+					await breather();
+					// The view was closed or swapped meanwhile: the rest isn't wanted.
+					if (open?.wrap !== wrap) return;
+					slice = performance.now();
+				}
 				const section = document.createElement("section");
 				section.className = "pdf-text__page";
 				section.setAttribute("aria-label", `Page ${p.page}`);
@@ -431,6 +441,10 @@ function fillText(n, wrap, onText) {
 				body.innerHTML = p.markdown ? markdownToCardHTML(p.markdown) : p.joined ? "" : `<p class="pdf-text__none">No words on this page.</p>`;
 				addCodeCopy(body);
 				section.append(num, body);
+				// Out of sight, a page isn't laid out or painted (styles:
+				// content-visibility); till it's first shown, it holds about the
+				// height its words will take, so the scrollbar and jumps stay near right.
+				section.style.containIntrinsicBlockSize = `auto ${estimatedHeight(p.markdown)}px`;
 				wrap.append(section);
 			}
 		})
@@ -444,6 +458,19 @@ function fillText(n, wrap, onText) {
 	open = { id: n.id, wrap, ready };
 	ready.then(onText);
 	return ready;
+}
+
+// How long the text view works before letting a frame through, while it fills in.
+const SLICE_MS = 12;
+
+/** A pause, so what's waiting (a tap, a scroll, a frame) goes first. */
+const breather = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+
+/** About how tall a page of Markdown is once shown: its lines at the column's width, its paragraphs' gaps. */
+function estimatedHeight(markdown) {
+	if (!markdown) return 40;
+	const lines = markdown.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 80)), 0);
+	return Math.min(20000, Math.round(lines * 18 + 40));
 }
 
 /** Takes the marks off the words (highlights, comments, bookmarks), to be marked again. */
