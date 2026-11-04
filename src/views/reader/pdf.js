@@ -69,6 +69,21 @@ export function pdfPagesEl(n, onText) {
 	}
 	const wrap = document.createElement("div");
 	wrap.className = "pdf-pages";
+	fillPages(n, wrap, onText);
+	return wrap;
+}
+
+/** A PDF whose file is still coming down to this device from Drive. */
+class PdfComing extends Error {
+	constructor(fileId) {
+		super("The PDF is still syncing to this device.");
+		this.fileId = fileId;
+	}
+}
+
+/** Loads the card's PDF into `wrap` (its pages, or a note that it's syncing). */
+function fillPages(n, wrap, onText) {
+	wrap.replaceChildren();
 	wrap.setAttribute("aria-busy", "true");
 	const status = document.createElement("p");
 	status.className = "pdf-pages__status";
@@ -77,8 +92,11 @@ export function pdfPagesEl(n, onText) {
 	wrap.append(status);
 	for (let i = 0; i < SKELETON_PAGES; i++) wrap.append(skeletonEl());
 	const doc = openDoc(n);
+	// A PDF still syncing rejects here, before load() waits for it: handled below, so it isn't an unhandled error.
+	doc.catch(() => {});
 	const ready = load(doc, wrap, status)
-		.catch(() => {
+		.catch((e) => {
+			if (e instanceof PdfComing) return waitForFile(n, e.fileId, wrap, onText);
 			status.dataset.say = "This PDF can't be shown here. Download it to read it.";
 			status.classList.add("pdf-pages__status--error");
 		})
@@ -93,7 +111,24 @@ export function pdfPagesEl(n, onText) {
 		resumeAt(n.id, wrap);
 		watchPosition(n.id, wrap);
 	});
-	return wrap;
+	return ready;
+}
+
+/** Waits, on screen, for the file to come down; then loads the PDF into the same place. */
+function waitForFile(n, fileId, wrap, onText) {
+	wrap.querySelectorAll(".pdf-skeleton").forEach((s) => s.remove());
+	wrap.removeAttribute("aria-busy");
+	const status = wrap.querySelector(".pdf-pages__status");
+	status.dataset.say = "Syncing the PDF… it will show here in a moment.";
+	return new Promise((resolve) => {
+		const listen = () =>
+			att.whenHere(fileId, wrap, (url) => {
+				// Not here yet (the sync gave up for now): keep waiting while the card is on screen.
+				if (!url) return listen();
+				resolve(fillPages(n, wrap, onText));
+			});
+		listen();
+	});
 }
 
 // Where the reader left off in each PDF: the page at the top, and how far down
@@ -149,7 +184,11 @@ async function resumeAt(id, wrap) {
 
 async function openDoc(n) {
 	const source = await pdfSource(n);
-	if (!source) throw new Error("no pdf");
+	if (!source) {
+		const file = pdfFile(n);
+		if (file) throw new PdfComing(file.id);
+		throw new Error("no pdf");
+	}
 	const lib = await loadPdfjs();
 	return lib.getDocument(source).promise;
 }
