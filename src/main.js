@@ -14,6 +14,7 @@ import { initErrorLog } from "./controllers/error-log.js";
 import { maybeNudgeExport } from "./controllers/export-nudge.js";
 import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
+import "katex/dist/katex.min.css";
 import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
 import { boot, initApp } from "./controllers/app.js";

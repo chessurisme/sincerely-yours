@@ -140,6 +140,7 @@ function currentKind(state) {
 	const parent = $from.parent;
 	if (parent.type === nodes.heading) return `heading${parent.attrs.level}`;
 	if (parent.type === nodes.code_block) return "code";
+	if (parent.type === nodes.math_block) return "math";
 	const wrapper = around($from, WRAPPERS);
 	if (wrapper && !around($from, [nodes.list_item])) return wrapper.node.type === nodes.callout ? "callout" : "quote";
 	return "";
@@ -181,6 +182,8 @@ function makeCommand(kind, toggleTaskItem) {
 			return toggleTaskItem;
 		case "code":
 			return setBlockType(nodes.code_block);
+		case "math":
+			return setBlockType(nodes.math_block);
 		case "divider":
 			return placeBlocks([nodes.horizontal_rule.create(), nodes.paragraph.create()], 2);
 		case "table":
@@ -191,11 +194,11 @@ function makeCommand(kind, toggleTaskItem) {
 }
 
 // The blocks that get an empty line after them when made (line-after.js).
-const LINE_AFTER = { callout: () => nodes.callout, code: () => nodes.code_block };
+const LINE_AFTER = { callout: () => nodes.callout, code: () => nodes.code_block, math: () => nodes.math_block };
 
 /**
  * Turns the cursor's line into `kind`: "paragraph", "heading1".."heading6",
- * "callout", "quote", "bullet", "ordered", "task", "code", "divider",
+ * "callout", "quote", "bullet", "ordered", "task", "code", "math", "divider",
  * "table" or "image" (which then calls `pickImages`).
  */
 export function applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfter } = {}) {

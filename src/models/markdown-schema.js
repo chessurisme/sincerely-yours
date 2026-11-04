@@ -20,6 +20,9 @@
 //                top-left spot, the spots it covers are left empty
 //   `> [!pencil]` a callout: a quote whose first line names its icon, a
 //                Lucide icon name (kebab-case) or an emoji
+//   `$x^2$`      LaTeX math in a line    `$$` … `$$` a block of math
+//                (drawn by KaTeX, utils/tex.js); a `$` that would read as
+//                math but was typed as text is saved escaped (`\$`)
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
@@ -30,6 +33,7 @@ import { Transform } from "prosemirror-transform";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
+import { INLINE_MATH_RE } from "../utils/tex.js";
 
 // ── Schema ────────────────────────────────────────────────────────────────
 
@@ -88,6 +92,26 @@ const callout = {
 
 /** `[!icon]` at the start of a quote's first line: the callout's icon. */
 export const CALLOUT_MARK_RE = /^\[!([^\]\s]{1,40})\][ \t]*(?:\r?\n|$)/;
+
+// LaTeX math. In a line, one piece the cursor steps over, its TeX in `tex`;
+// as a block, a code-like block of TeX, typed straight in.
+const mathInline = {
+	group: "inline",
+	inline: true,
+	atom: true,
+	attrs: { tex: { default: "" } },
+	parseDOM: [{ tag: "span.math-inline", getAttrs: (dom) => ({ tex: dom.getAttribute("data-tex") || "" }) }],
+	toDOM: (node) => ["span", { class: "math-inline", "data-tex": node.attrs.tex }, node.attrs.tex],
+};
+const mathBlock = {
+	content: "text*",
+	marks: "",
+	group: "block",
+	code: true,
+	defining: true,
+	parseDOM: [{ tag: "div.math-block", preserveWhitespace: "full" }],
+	toDOM: () => ["div", { class: "math-block" }, ["pre", 0]],
+};
 
 // GFM tables hold one line of inline text per cell, so a cell is a paragraph.
 // `align` carries the column's `:---:` alignment through a round trip;
@@ -176,7 +200,9 @@ export const schema = new Schema({
 		.update("bullet_list", tightList("bullet_list"))
 		.update("ordered_list", orderedList)
 		.addBefore("code_block", "callout", callout)
-		.append(tables),
+		.addBefore("code_block", "math_block", mathBlock)
+		.append(tables)
+		.append({ math_inline: mathInline }),
 	marks: baseSchema.spec.marks.append(extraMarks),
 });
 
@@ -338,6 +364,56 @@ function raisedRule(ch, name) {
 	};
 }
 
+// `$x^2$` in a line (INLINE_MATH_RE). A `$$` in the middle of a line stays text.
+function inlineMathRule(state, silent) {
+	const { src, pos } = state;
+	if (src.charCodeAt(pos) !== 0x24 || src.charCodeAt(pos + 1) === 0x24) return false;
+	if (pos > 0 && src.charCodeAt(pos - 1) === 0x24) return false;
+	const m = INLINE_MATH_RE.exec(src.slice(pos, state.posMax));
+	if (!m) return false;
+	if (!silent) state.push("math_inline", "math", 0).content = m[1];
+	state.pos += m[0].length;
+	return true;
+}
+
+// `$$` at the start of a line starts a block of math, up to the line that
+// ends with `$$` (or `$$x$$` all on one line).
+function blockMathRule(state, startLine, endLine, silent) {
+	if (state.sCount[startLine] - state.blkIndent >= 4) return false;
+	const first = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]);
+	if (!first.startsWith("$$")) return false;
+	const rest = first.slice(2).trimEnd();
+	const lines = [];
+	let line = startLine;
+	let closed = false;
+	if (rest.length >= 2 && rest.endsWith("$$")) {
+		lines.push(rest.slice(0, -2));
+		closed = true;
+	} else {
+		if (rest.trim()) lines.push(rest);
+		while (++line < endLine) {
+			const start = state.bMarks[line] + state.tShift[line];
+			// A line less indented than the block ends it (it's out of the list item).
+			if (state.sCount[line] < state.blkIndent && start < state.eMarks[line]) break;
+			const text = state.src.slice(state.bMarks[line] + Math.min(state.tShift[line], state.blkIndent), state.eMarks[line]).trimEnd();
+			if (text.endsWith("$$")) {
+				if (text.slice(0, -2).trim()) lines.push(text.slice(0, -2));
+				closed = true;
+				break;
+			}
+			lines.push(text);
+		}
+	}
+	if (!closed) return false;
+	if (silent) return true;
+	const tok = state.push("math_block", "math", 0);
+	tok.block = true;
+	tok.content = lines.join("\n").trim();
+	tok.map = [startLine, line + 1];
+	state.line = line + 1;
+	return true;
+}
+
 // Marks each numbered list that began as `a.` / `i.` lines with its kind.
 function letterListRule(state) {
 	const kinds = state.env.listKinds;
@@ -362,6 +438,8 @@ tokenizer.core.ruler.push("table_cell_paragraph", tableCellParagraphRule);
 tokenizer.core.ruler.after("block", "letter_lists", letterListRule);
 tokenizer.inline.ruler.after("emphasis", "sup", raisedRule("^", "sup"));
 tokenizer.inline.ruler.after("emphasis", "sub", raisedRule("~", "sub"));
+tokenizer.inline.ruler.after("escape", "math_inline", inlineMathRule);
+tokenizer.block.ruler.before("fence", "math_block", blockMathRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
 
 const parser = new MarkdownParser(schema, tokenizer, {
 	...defaultMarkdownParser.tokens,
@@ -372,6 +450,8 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	ins: { mark: "underline" },
 	sup: { mark: "sup" },
 	sub: { mark: "sub" },
+	math_inline: { node: "math_inline", getAttrs: (tok) => ({ tex: tok.content }) },
+	math_block: { block: "math_block", noCloseToken: true },
 	ordered_list: {
 		block: "ordered_list",
 		getAttrs: (tok, tokens, i) => ({ ...defaultMarkdownParser.tokens.ordered_list.getAttrs(tok, tokens, i), kind: tok.meta?.kind || null }),
@@ -498,6 +578,16 @@ const serializer = new MarkdownSerializer(
 			else state.renderInline(node);
 			state.closeBlock(node);
 		},
+		math_block(state, node) {
+			state.write("$$\n");
+			state.text(node.textContent, false);
+			state.ensureNewLine();
+			state.write("$$");
+			state.closeBlock(node);
+		},
+		math_inline(state, node) {
+			state.write(`$${node.attrs.tex}$`);
+		},
 		callout(state, node) {
 			state.wrapBlock("> ", null, node, () => {
 				state.write(`[!${node.attrs.icon}]`);
@@ -578,9 +668,14 @@ const serializer = new MarkdownSerializer(
 // A paragraph that starts "a. " or "iv. " as text (not a list) keeps its dot
 // escaped, so it isn't read back as a lettered list.
 const baseEsc = MarkdownSerializerState.prototype.esc;
+const TEXT_MATH_RE = new RegExp(INLINE_MATH_RE.source.slice(1), "g");
 MarkdownSerializerState.prototype.esc = function (str, startOfLine = false) {
 	let out = baseEsc.call(this, str, startOfLine);
 	if (startOfLine) out = out.replace(/^(\s*(?:[a-zA-Z]{1,2}|[ivxlcdmIVXLCDM]{1,7}))\.(\s)/, "$1\\.$2");
+	// Dollars typed as text that would read back as math (`$5 and 6$`), or a
+	// `$$` that would start a block of it, keep a backslash before them.
+	out = out.replace(TEXT_MATH_RE, (m) => `\\$${m.slice(1, -1)}\\$`);
+	if (startOfLine) out = out.replace(/^(\s*)\$\$/, "$1\\$\\$");
 	return out;
 };
 

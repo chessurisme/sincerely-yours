@@ -1,0 +1,124 @@
+/* LaTeX math (utils/tex.js, drawn by KaTeX): in a line, sized with the text
+   around it; as a block, centered on a line of its own, and scrolling
+   sideways when it's wider than the column. */
+.math-inline .katex {
+	font-size: 1.05em;
+}
+.math-block {
+	margin: 0 0 1em;
+}
+.math-block .katex-display {
+	margin: 0;
+	padding: 0.4em 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+/* TeX KaTeX can't read: the TeX itself, in red, so it can be fixed. */
+.math-error,
+.katex .katex-error {
+	font-family: var(--f-mono);
+	font-size: 0.9em;
+	color: var(--red, #d22b24);
+}
+
+/* In the editor. Math in a line is one piece: tapped, it's outlined and a
+   box under it takes its TeX (views/editor/math.js). */
+.pm-editor .math-inline {
+	padding: 0 2px;
+	border-radius: 4px;
+	cursor: pointer;
+}
+.pm-editor .math-inline:hover {
+	background: var(--sand);
+}
+.pm-editor .math-inline.ProseMirror-selectednode {
+	outline: none;
+	background: var(--menu-active, var(--sand));
+	box-shadow: 0 0 0 1.5px var(--teal);
+}
+.pm-editor .math-inline--empty {
+	font: italic 500 0.85em / 1 var(--f-sans);
+	color: var(--gray);
+}
+.math-edit {
+	position: fixed;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: min(360px, calc(100vw - 16px));
+	padding: 6px 6px 6px 10px;
+	border-radius: var(--r-card);
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 10px 28px -12px rgba(10, 19, 18, 0.4);
+}
+.math-edit__input {
+	flex: 1;
+	min-width: 0;
+	padding: 6px 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	font: 400 14px / 1.4 var(--f-mono);
+	color: var(--ink);
+}
+.math-edit__hint {
+	flex: none;
+	padding: 3px 6px;
+	border-radius: 6px;
+	background: var(--sand);
+	font: 500 11px / 1 var(--f-sans);
+	color: var(--gray);
+}
+
+/* A block of math in the editor: its TeX shows while the cursor is in it
+   (.is-editing), the math drawn under it; otherwise just the math. */
+.pm-editor .math-block {
+	position: relative;
+	border-radius: var(--r-card);
+	transition: background-color 0.15s ease;
+}
+.pm-editor .math-block:not(.is-editing):hover {
+	background: var(--sand);
+	cursor: pointer;
+}
+.pm-editor .math-block__tex {
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: var(--r-card) var(--r-card) 0 0;
+	background: var(--sand);
+	font: 400 14px / 1.5 var(--f-mono);
+	white-space: pre-wrap;
+	color: var(--ink);
+}
+.pm-editor .math-block__tex code {
+	font: inherit;
+	background: none;
+	padding: 0;
+}
+/* Out of sight but still there, so the arrow keys can step into it. */
+.pm-editor .math-block:not(.is-editing):not(.math-block--empty) .math-block__tex {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	opacity: 0;
+	pointer-events: none;
+}
+.pm-editor .math-block.is-editing .math-block__math {
+	border: 1px solid var(--sand);
+	border-top: 0;
+	border-radius: 0 0 var(--r-card) var(--r-card);
+}
+.pm-editor .math-block__math {
+	min-height: 1.5em;
+	padding: 0 12px;
+}
+.pm-editor .math-block--empty .math-block__math {
+	padding: 8px 12px;
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}

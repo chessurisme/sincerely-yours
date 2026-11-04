@@ -15,7 +15,7 @@ export const session = {
 	edited: false, // the card changed here; the thread re-renders on close
 	lastScroll: 0, // where the card was scrolled to, to tell scrolling up from down
 	plainText: null, // the id of the PDF card being read as plain text, if any
-	pageNums: false, // a PDF read as text shows its page numbers at the side
+	pageNums: true, // a PDF read as text shows its page numbers at the side (on until hidden)
 };
 
 export const currentReaderNote = () => (session.note && state.notes.find((x) => x.id === session.note.id)) || session.note;

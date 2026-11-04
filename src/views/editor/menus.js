@@ -17,9 +17,10 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { footnoteIcon, searchIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
+import { footnoteIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
 import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
+import { insertInlineMath } from "./math.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
 
 const { nodes, marks } = schema;
@@ -149,6 +150,7 @@ function slashItems({ toggleTaskItem, pickImages }) {
 		{ group: "List", label: "Task list", keys: "todo checkbox", icon: todoListIcon, run: block("task") },
 		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: block("image") },
 		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: block("code") },
+		{ group: "Advanced", label: "Math", keys: "latex tex equation formula katex", icon: sigmaIcon, run: block("math") },
 		{ group: "Advanced", label: "Table", keys: "grid", icon: tableIcon, run: block("table") },
 	];
 }
@@ -202,7 +204,12 @@ class Menus {
 			insertFootnote(this.view.state, this.view.dispatch);
 			this.view.focus();
 		});
-		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.footnoteButton, this.defineButton);
+		// The selected words become math (LaTeX, views/editor/math.js).
+		this.mathButton = button(radicalIcon, "Math", () => {
+			insertInlineMath(this.view.state, this.view.dispatch);
+			this.view.focus();
+		});
+		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.mathButton, this.footnoteButton, this.defineButton);
 
 		this.imageBar = el("div", "pm-menu pm-image-bar");
 		this.imageBar.append(
@@ -332,7 +339,11 @@ class Menus {
 				this.view.focus();
 			});
 			this.dockFind = dockButton(searchIcon, "Find and replace", () => openFind(this.view));
-			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
+			this.dockMath = dockButton(radicalIcon, "Math", () => {
+				insertInlineMath(this.view.state, this.view.dispatch);
+				this.view.focus();
+			});
+			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockMath, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
 		}
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
@@ -537,6 +548,7 @@ class Menus {
 		this.dockLink.classList.toggle("is-active", text && markActive(state, marks.link));
 		this.dockLink.disabled = !text || (selection.empty && !linkAround(state));
 		this.dockDefine.disabled = !this.selectedWord();
+		this.dockMath.disabled = !text || !insertInlineMath(state);
 	}
 
 	/** The row's "Heading" button: a list of Text and Heading 1 to 6 drops down under it. */
