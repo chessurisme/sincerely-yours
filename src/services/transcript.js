@@ -3,11 +3,14 @@
 
 /** Why a transcript couldn't be had, in a few plain words. */
 export class TranscriptError extends Error {
-	constructor(reason) {
-		super(reason);
+	constructor(reason, detail = "") {
+		super(detail ? `${reason}: ${detail}` : reason);
 		// "none" (the video has no captions), "blocked" (YouTube said no to the
-		// server), "busy" (too many asks today), "unreachable".
+		// server), "busy" (too many asks today), "forbidden" (this copy of the
+		// app may not ask the server), "unreachable".
 		this.reason = reason;
+		// What each way of asking YouTube said, for the error log.
+		this.detail = detail;
 	}
 }
 
@@ -34,8 +37,10 @@ export async function fetchTranscript(videoId, lang = "", auto = null) {
 		// Not JSON: the server isn't there (an old copy of the app) or broke.
 	}
 	if (res.ok && Array.isArray(data.cues) && data.cues.length) return data;
-	if (res.status === 404 && data.error === "none") throw new TranscriptError("none");
+	const detail = typeof data.detail === "string" ? data.detail.slice(0, 400) : "";
+	if (res.status === 404 && data.error === "none") throw new TranscriptError("none", detail);
 	if (res.status === 429) throw new TranscriptError("busy");
-	if (data.error === "blocked") throw new TranscriptError("blocked");
-	throw new TranscriptError("unreachable");
+	if (res.status === 403 && data.error === "forbidden") throw new TranscriptError("forbidden");
+	if (data.error === "blocked") throw new TranscriptError("blocked", detail);
+	throw new TranscriptError("unreachable", `HTTP ${res.status}`);
 }

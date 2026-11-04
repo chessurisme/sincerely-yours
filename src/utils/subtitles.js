@@ -215,3 +215,27 @@ export function paragraphsOf(cues, { pause = 2, words = 55, most = 110 } = {}) {
 	if (cur.length) out.push(cur);
 	return out;
 }
+
+/**
+ * A subtitle file's bytes as text. Subtitles are often not UTF-8: UTF-16
+ * (with its byte-order mark, as Windows tools save them), or an older
+ * Windows encoding, read as Windows-1252 so accents aren't lost.
+ */
+export function decodeSubtitleBytes(buffer) {
+	const b = new Uint8Array(buffer);
+	if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b.subarray(2));
+	if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b.subarray(2));
+	// UTF-16 without its mark: every other byte of plain text is zero.
+	const head = b.subarray(0, 200);
+	const zeros = (from) => head.filter((x, i) => i % 2 === from && x === 0).length;
+	if (head.length >= 8 && zeros(1) > head.length / 3) return new TextDecoder("utf-16le").decode(b);
+	if (head.length >= 8 && zeros(0) > head.length / 3) return new TextDecoder("utf-16be").decode(b);
+	try {
+		return new TextDecoder("utf-8", { fatal: true }).decode(b).replace(/^﻿/, "");
+	} catch (_) {
+		return new TextDecoder("windows-1252").decode(b);
+	}
+}
+
+/** What the transcript's file picker takes: subtitle files, and plain text or XML that may hold them. */
+export const SUBTITLE_ACCEPT = [...SUBTITLE_EXTS, "xml", "txt"].map((e) => `.${e}`).join(",");

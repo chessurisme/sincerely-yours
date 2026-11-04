@@ -1,18 +1,20 @@
 // The transcript under the reader's video (views/reader/transcript.js): the
 // video's time, followed so the line said now is marked; its transcript
 // found on YouTube the first time the video plays (once a session, kept in
-// the note), again on Find again, or read from a subtitle file (Load SRT).
+// the note), again on Find again, or read from a subtitle file: picked
+// (Load subtitles), dropped on it, or already attached to the note.
 // Opening a card still doesn't reach YouTube: only playing it, or a press.
+import * as att from "../../models/attachments.js";
 import { db } from "../../models/db.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { fetchTranscript } from "../../services/transcript.js";
-import { isSubtitleName, parseSubtitles, SUBTITLE_EXTS } from "../../utils/subtitles.js";
+import { decodeSubtitleBytes, isSubtitleName, parseSubtitles, SUBTITLE_ACCEPT } from "../../utils/subtitles.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { seekReaderVideo } from "../../views/reader/article.js";
 import { readerVideo } from "../../views/reader/elements.js";
-import { canFindTranscript, fillTranscript, hasTranscript, inParagraphs, isFollowing, markTranscriptTime, setFollow, setTranscriptFolded, transcriptStatus, transcriptText, transcriptTracks } from "../../views/reader/transcript.js";
+import { canFindTranscript, fillTranscript, hasTranscript, inParagraphs, isFollowing, itemText, markTranscriptTime, setFollow, setTranscriptFolded, transcriptStatus, transcriptText, transcriptTracks } from "../../views/reader/transcript.js";
 import { change } from "./extras.js";
 
 const YT_ORIGIN = "https://www.youtube-nocookie.com";
@@ -58,6 +60,8 @@ async function findTranscript(n, { force = false, lang = "", auto = null } = {})
 		// Closed (or another card opened) while looking: try again next time it plays.
 		if (!cur) return transcriptStatus.delete(n.id);
 		transcriptStatus.set(n.id, reason);
+		// What each way of asking YouTube said, in the browser's console, to see why.
+		if (e && e.detail) console.warn(`Transcript: ${reason} (${e.detail})`);
 		// Lines kept from before stay; a toast says this try didn't work.
 		if (cur.transcript) {
 			toast(reason === "none" ? "No captions on YouTube for this one" : reason === "busy" ? "Too many tries today" : "Couldn't get the transcript just now");
@@ -71,22 +75,48 @@ async function findTranscript(n, { force = false, lang = "", auto = null } = {})
 	if (force) toast("Transcript updated");
 }
 
-/** A subtitle file the user picked, read into the open video's transcript. */
+/** A subtitle file's lines, whatever its format and text encoding; [] when it has none. */
+async function readSubtitles(blob, name) {
+	const text = decodeSubtitleBytes(await blob.arrayBuffer());
+	return parseSubtitles(text, isSubtitleName(name) ? name : "");
+}
+
+/** A subtitle file the user picked or dropped, read into the open video's transcript. */
 async function loadFile(file) {
 	const n = currentReaderNote();
 	if (!file || !n || !hasTranscript(n)) return;
 	if (file.size > MAX_FILE) return toast("That file is too big for subtitles");
-	let text = "";
+	let cues = [];
 	try {
-		text = await file.text();
+		cues = await readSubtitles(file, file.name);
 	} catch (_) {
 		return toast("Couldn't read that file");
 	}
-	const cues = parseSubtitles(text, isSubtitleName(file.name) ? file.name : "");
-	if (!cues.length) return toast("No timed lines found in that file");
+	if (!cues.length) return toast("No timed lines in that file. Try .srt, .vtt, .ass, .sbv, .lrc, .sub or .ttml");
 	transcriptStatus.delete(n.id);
 	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name } }));
 	toast("Transcript loaded");
+}
+
+/**
+ * When a video card opens without a transcript but with a subtitle file
+ * attached to the note, that file becomes its transcript (on the device;
+ * nothing is fetched).
+ */
+export async function transcriptFor(n) {
+	if (!n || n.transcript || !hasTranscript(n)) return;
+	const file = (n.attachments || []).find((a) => isSubtitleName(a.name));
+	if (!file) return;
+	let cues = [];
+	try {
+		const blob = await att.blobFor(file.id);
+		if (blob && blob.size <= MAX_FILE) cues = await readSubtitles(blob, file.name);
+	} catch (_) {
+		return;
+	}
+	const cur = stillOpen(n.id);
+	if (!cues.length || !cur || cur.transcript) return;
+	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name } }));
 }
 
 // ---- The video's time ----------------------------------------------------------
@@ -165,7 +195,36 @@ export function initReaderTranscript() {
 	const box = $("#reader-transcript");
 	const list = $("#transcript-list");
 	const fileInput = $("#transcript-file");
-	fileInput.accept = [...SUBTITLE_EXTS].map((e) => `.${e}`).join(",");
+	fileInput.accept = SUBTITLE_ACCEPT;
+
+	// On a touch screen there's no hovering: ⋯ brings the bar up, and puts it away.
+	const more = $("#transcript-more");
+	const showBar = (on) => {
+		box.classList.toggle("transcript--bar", on);
+		more.setAttribute("aria-expanded", String(on));
+	};
+	more.addEventListener("click", () => showBar(!box.classList.contains("transcript--bar")));
+	document.addEventListener("pointerdown", (e) => {
+		if (box.classList.contains("transcript--bar") && !box.contains(e.target)) showBar(false);
+	});
+
+	// A subtitle file dropped on it is loaded, like one picked.
+	box.addEventListener("dragover", (e) => {
+		if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+		e.preventDefault();
+		box.classList.add("transcript--drop");
+	});
+	box.addEventListener("dragleave", (e) => {
+		if (!box.contains(e.relatedTarget)) box.classList.remove("transcript--drop");
+	});
+	box.addEventListener("drop", (e) => {
+		const file = e.dataTransfer?.files?.[0];
+		box.classList.remove("transcript--drop");
+		if (!file) return;
+		e.preventDefault();
+		e.stopPropagation();
+		loadFile(file);
+	});
 
 	$("#transcript-toggle").addEventListener("click", () => {
 		const n = currentReaderNote();
@@ -189,6 +248,18 @@ export function initReaderTranscript() {
 			return;
 		}
 		if (e.target.closest("#transcript-follow")) return setFollow(true);
+		const copyOne = e.target.closest(".transcript__copy");
+		if (copyOne) {
+			try {
+				await navigator.clipboard.writeText(itemText(copyOne.closest("li")));
+				copyOne.classList.add("transcript__copy--done");
+				setTimeout(() => copyOne.classList.remove("transcript__copy--done"), 1200);
+				toast("Copied");
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+			return;
+		}
 		const btn = e.target.closest("button[data-transcript]");
 		if (!btn) return;
 		const what = btn.dataset.transcript;
@@ -232,7 +303,7 @@ export function initReaderTranscript() {
 		const sel = getSelection();
 		if (!sel || !sel.rangeCount || sel.isCollapsed || !e.clipboardData) return;
 		const frag = sel.getRangeAt(0).cloneContents();
-		frag.querySelectorAll(".transcript__time").forEach((x) => x.remove());
+		frag.querySelectorAll(".transcript__time, .transcript__copy").forEach((x) => x.remove());
 		const tidy = (s) => s.replace(/\s+/g, " ").trim();
 		const items = [...frag.querySelectorAll("li")];
 		const text = items.length ? items.map((li) => tidy(li.textContent)).filter(Boolean).join(inParagraphs() ? "\n\n" : "\n") : tidy(frag.textContent);
@@ -244,7 +315,7 @@ export function initReaderTranscript() {
 	// Scrolling or selecting in the list stops it following the video until
 	// "Back to now" is pressed (or a time is).
 	const stopFollowing = (e) => {
-		if (e.target.closest && e.target.closest(".transcript__time")) return;
+		if (e.target.closest && e.target.closest(".transcript__time, .transcript__copy")) return;
 		if (isFollowing()) setFollow(false);
 	};
 	list.addEventListener("wheel", stopFollowing, { passive: true });
