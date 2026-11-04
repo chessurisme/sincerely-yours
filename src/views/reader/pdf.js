@@ -15,6 +15,7 @@ import { db } from "../../models/db.js";
 import { pdfFile } from "../../models/note.js";
 import { readerDoc } from "./elements.js";
 import { pinButton } from "./pictures.js";
+import { PdfComing, waitForPdfFile } from "./pdf-wait.js";
 
 // A page wider than this (width over height) is drawn wider than the column and scrolls.
 const WIDE_PAGE = 1.6;
@@ -73,14 +74,6 @@ export function pdfPagesEl(n, onText) {
 	return wrap;
 }
 
-/** A PDF whose file is still coming down to this device from Drive. */
-class PdfComing extends Error {
-	constructor(fileId) {
-		super("The PDF is still syncing to this device.");
-		this.fileId = fileId;
-	}
-}
-
 /** Loads the card's PDF into `wrap` (its pages, or a note that it's syncing). */
 function fillPages(n, wrap, onText) {
 	wrap.replaceChildren();
@@ -118,17 +111,7 @@ function fillPages(n, wrap, onText) {
 function waitForFile(n, fileId, wrap, onText) {
 	wrap.querySelectorAll(".pdf-skeleton").forEach((s) => s.remove());
 	wrap.removeAttribute("aria-busy");
-	const status = wrap.querySelector(".pdf-pages__status");
-	status.dataset.say = "Syncing the PDF… it will show here in a moment.";
-	return new Promise((resolve) => {
-		const listen = () =>
-			att.whenHere(fileId, wrap, (url) => {
-				// Not here yet (the sync gave up for now): keep waiting while the card is on screen.
-				if (!url) return listen();
-				resolve(fillPages(n, wrap, onText));
-			});
-		listen();
-	});
+	return waitForPdfFile(fileId, wrap, wrap.querySelector(".pdf-pages__status"), () => fillPages(n, wrap, onText));
 }
 
 // Where the reader left off in each PDF: the page at the top, and how far down
