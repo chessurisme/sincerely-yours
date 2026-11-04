@@ -74,7 +74,8 @@ export function mountAnnotation(n, id = FIRST_PAGE) {
 		onChange: onAnnotationInput,
 		placeholder: number > 1 ? `Page ${number}: a clean page` : "Add note",
 		label: pages.length > 1 ? `Your note on this card, page ${number} of ${pages.length}` : "Your note on this card",
-		timecodes: true,
+		// Times are links only on a YouTube card: the reader's video is the one they move.
+		timecodes: !!(n.article && n.article.kind === "youtube"),
 	});
 	renderNotePages();
 }
