@@ -2,6 +2,7 @@
 // is a clean sheet (models/annotation-pages.js); their numbers sit in the
 // pane's header, with + for a new one.
 import { FIRST_PAGE, notePages, withNewPage, withoutPage, withPageBody } from "../../models/annotation-pages.js";
+import { withCopyBack } from "../../models/note-guard.js";
 import { db, uid } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
@@ -21,10 +22,10 @@ function openPage(n) {
 	return pages.find((p) => p.id === session.annotationPage) || pages[0];
 }
 
-async function saveNote(updated) {
+async function saveNote(updated, source = "notes pad") {
 	session.note = updated;
 	state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
-	await db.putNote(updated);
+	await db.putNote(updated, { source });
 	markDirty();
 	syncSeparatedNotes(updated);
 }
@@ -74,7 +75,8 @@ export function mountAnnotation(n, id = FIRST_PAGE) {
 		onChange: onAnnotationInput,
 		placeholder: number > 1 ? `Page ${number}: a clean page` : "Add note",
 		label: pages.length > 1 ? `Your note on this card, page ${number} of ${pages.length}` : "Your note on this card",
-		timecodes: true,
+		// Times are links only on a YouTube card: the reader's video is the one they move.
+		timecodes: !!(n.article && n.article.kind === "youtube"),
 	});
 	renderNotePages();
 }
@@ -131,6 +133,24 @@ export async function deletePage() {
 	mountAnnotation(updated, left[Math.max(0, Math.min(at - 1, left.length - 1))].id);
 	setNoteSaved(false);
 	setNotesHint();
+}
+
+/**
+ * Brings an earlier safety copy of the open card's notes back (models/note-guard.js):
+ * what's missing comes back, and nothing written now is replaced. Resolves to how many
+ * pages came back.
+ */
+export async function bringBackCopy(copy) {
+	if (!session.note) return 0;
+	await saveAnnotation();
+	const now = new Date().toISOString();
+	const { note, added } = withCopyBack(currentReaderNote(), copy, now, uid);
+	if (!added) return 0;
+	await saveNote(note, "restore");
+	mountAnnotation(currentReaderNote(), session.annotationPage);
+	setNoteSaved(true);
+	setNotesHint();
+	return added;
 }
 
 export function initReaderAnnotation() {

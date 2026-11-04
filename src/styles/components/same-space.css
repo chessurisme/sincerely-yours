@@ -11,8 +11,19 @@
 	   full width (space-flow), they flow forever with no seam. */
 	--space-rainbow-loop: linear-gradient(90deg, #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
 	--space-rainbow-soft-loop: linear-gradient(90deg, #ffd6d6, #ffe9d1, #fff6c9, #d3fbe0, #d1f2ff, #e4d6ff, #ffd6f3, #ffd6d6);
+	/* A deeper rainbow for words on a light page: the bright one's yellow and green can't be read on white. */
+	--space-rainbow-ink-loop: linear-gradient(90deg, #e0444f, #e07b1f, #b98600, #1f9d55, #1f86d1, #7a4fe0, #cc3c9f, #e0444f);
+	--space-rainbow-words: var(--space-rainbow-ink-loop);
 	--space-ink: #1d1530;
 	--space-sky: #0b0a1a;
+}
+:root[data-theme="dark"] {
+	--space-rainbow-words: var(--space-rainbow-loop);
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--space-rainbow-words: var(--space-rainbow-loop);
+	}
 }
 
 /* A fill in the rainbow, for every Same Space progress bar. */
@@ -80,20 +91,38 @@
 	height: 46px;
 	padding: 0 16px;
 	border-radius: var(--r-pill);
-	background: var(--space-rainbow-soft-loop) 0 50% / 200% 100%;
+	/* No fill: the rainbow is only its edge and its words. */
+	background: transparent;
 	color: var(--space-ink);
 	font: 600 var(--fs-body) / 1 var(--f-sans);
-	animation: space-flow 8s linear infinite;
+	letter-spacing: 0.01em;
 	transition:
 		transform 0.2s var(--ease-pop),
+		background-color 0.2s ease,
 		opacity 0.2s ease;
 }
-/* A rainbow edge, drawn as a ring under the fill. */
+.reader__space-btn > span {
+	background: var(--space-rainbow-words) 0 50% / 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	animation: space-flow 6s linear infinite;
+}
+.reader__space-btn .icon {
+	color: #9b6bff;
+	animation: space-hue 8s ease-in-out infinite;
+}
+@media (hover: hover) {
+	.reader__space-btn:hover {
+		background: color-mix(in srgb, #9b6bff 7%, transparent);
+	}
+}
+/* The rainbow edge: a ring, the only rainbow around the words. */
 .reader__space-btn::before {
 	content: "";
 	position: absolute;
 	inset: 0;
-	padding: 1.5px;
+	padding: 2px;
 	border-radius: inherit;
 	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
 	-webkit-mask:
@@ -106,6 +135,7 @@
 }
 .reader__space-btn:active {
 	transform: scale(0.97);
+	background: color-mix(in srgb, #9b6bff 10%, transparent);
 }
 .reader__space-btn--locked,
 .menu__item--locked {
@@ -115,22 +145,17 @@
 }
 /* Locked (under 50 cards): everything holds still. */
 .reader__space-btn--locked::before,
+.reader__space-btn--locked > span,
+.reader__space-btn--locked .icon,
 .menu__item--locked .menu__space-label,
 .menu__item--locked .menu__space-icon {
 	animation: none;
 }
-:root[data-theme="dark"] .reader__space-btn {
-	background: #16132a;
-	color: #f3efff;
-}
-:root[data-theme="dark"] .reader__space-btn .icon {
-	color: #ffd56b;
-}
-/* Card 50: the button gets its rainbow back, with a quick shimmer before it settles into its flow. */
-.space-just-opened .reader__space-btn {
+/* Card 50: the words get their rainbow back, with a quick shimmer before they settle into their flow. */
+.space-just-opened .reader__space-btn > span {
 	animation:
 		space-shimmer 1.6s var(--ease-soft) 1 both,
-		space-flow 8s linear 1.6s infinite;
+		space-flow 6s linear 1.6s infinite;
 }
 
 /* ---- More options: the menu's Same Space item ------------------------------- */
@@ -154,9 +179,18 @@
 /* ---- The search bar's rainbow chip ---------------------------------------- */
 .search__chip--space {
 	position: relative;
-	background: var(--space-ink);
-	color: #fff;
+	/* As the reader's button: no fill, a rainbow edge and rainbow words. */
+	background: transparent;
+	color: var(--space-ink);
 	isolation: isolate;
+}
+.search__chip--space .search__chip-label {
+	background: var(--space-rainbow-words) 0 50% / 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-weight: 600;
+	animation: space-flow 6s linear infinite;
 }
 .search__chip--space::before {
 	content: "";
@@ -174,11 +208,13 @@
 	animation: space-flow 3s linear infinite;
 }
 :root[data-theme="dark"] .search__chip--space {
-	background: #1d1736;
-	color: #fff;
+	color: #f3efff;
+}
+:root[data-theme="dark"] .search__chip-galaxy {
+	color: #ffd56b;
 }
 .search__chip-galaxy {
-	color: #ffd56b;
+	color: #7a4fe0;
 	opacity: 1 !important;
 	animation: space-twinkle 2.4s ease-in-out infinite alternate;
 }
@@ -963,7 +999,10 @@
 	.constellation__hop,
 	.nebula::before,
 	.reader__space-btn,
+	.reader__space-btn > span,
+	.reader__space-btn .icon,
 	.search__chip--space::before,
+	.search__chip--space .search__chip-label,
 	.space-just-opened .reader__space-btn,
 	.lost-star__spark,
 	.constellation__star > *,
