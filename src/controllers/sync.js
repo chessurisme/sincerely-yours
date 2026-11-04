@@ -26,6 +26,9 @@ import { renderData } from "./settings/data.js";
 const RETRY_MS = 60 * 1000;
 // A sync that finds Drive changed under it runs again, this many times at most (then the next save or pull does).
 const MAX_RUNS = 3;
+// Coming back to the app syncs at most this often (switching tabs fires it again and again).
+const FOREGROUND_GAP_MS = 30 * 1000;
+let lastStartedAt = 0;
 
 export let syncTimer = 0;
 let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
@@ -72,6 +75,7 @@ async function syncOnce() {
 		renderData();
 		return { ok: false, changed: 0 };
 	}
+	lastStartedAt = Date.now();
 	let changed = 0;
 	const dashed = paintSyncMarks();
 	// One trace per sync for the Debug page; its correlation id ties its logs together.
@@ -192,6 +196,6 @@ export function initSync() {
 	// Coming back to the app (switching tabs, reopening the PWA) picks up changes
 	// made on other devices.
 	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "visible" && isSignedIn()) sync();
+		if (document.visibilityState === "visible" && isSignedIn() && Date.now() - lastStartedAt > FOREGROUND_GAP_MS) sync();
 	});
 }
