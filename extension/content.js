@@ -1,89 +1,17 @@
-// Runs on instagram.com. Reads the post on screen the way the page itself
-// does: with Instagram's own web API, as the person who's signed in. No
-// login or cookie leaves the page; only the post's media addresses and
-// caption go back to the extension.
+// Runs on every web page. Saves what's on screen into Sincerely Yours:
+//   - on a social site (sites.js), the post on screen, as a social post card:
+//     its words, pictures, and a video's thumbnail (the video plays on its site);
+//   - anywhere else, the page's link, which the app reads (with Firecrawl).
+// A post is read the way the site's own page reads it, as the person who's
+// signed in. No login or cookie leaves the page; only the post (or the
+// link) goes back to the extension.
 
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-const CODE_RE = /\/(?:p|reels?|tv)\/([\w-]+)/;
-
-/** A post's number, from the code in its address (the first 11 letters; a private link has more). */
-function mediaId(code) {
-	let id = 0n;
-	for (const c of code.slice(0, 11)) id = id * 64n + BigInt(ALPHABET.indexOf(c));
-	return id.toString();
-}
-
-/** The post on screen: the one in the address, or else the feed post nearest the middle. */
-function codeOnScreen() {
-	const here = CODE_RE.exec(location.pathname);
-	if (here) return here[1];
-	const middle = innerHeight / 2;
-	let best = null;
-	for (const art of document.querySelectorAll("article")) {
-		const r = art.getBoundingClientRect();
-		if (r.bottom < 0 || r.top > innerHeight) continue;
-		const d = Math.abs((r.top + r.bottom) / 2 - middle);
-		const a = [...art.querySelectorAll("a[href]")].find((x) => CODE_RE.test(x.getAttribute("href")));
-		if (a && (!best || d < best.d)) best = { d, code: CODE_RE.exec(a.getAttribute("href"))[1] };
-	}
-	return best && best.code;
-}
-
-const biggest = (list) => (list || []).slice().sort((a, b) => b.width * b.height - a.width * a.height)[0];
-const picture = (m) => biggest(m.image_versions2 && m.image_versions2.candidates);
-
-/** One piece of a post: a video's file, or a picture's. A video in a carousel comes as its cover picture (carousels show pictures). */
-function mediaOf(m, asPicture) {
-	const v = !asPicture && biggest(m.video_versions);
-	if (v) return { kind: "video", url: v.url };
-	const p = picture(m);
-	return p ? { kind: "image", url: p.url } : null;
-}
-
-async function fromApi(code) {
-	const res = await fetch(`/api/v1/media/${mediaId(code)}/info/`, {
-		credentials: "include",
-		headers: { "X-IG-App-ID": "936619743392459", "X-Requested-With": "XMLHttpRequest" },
-	});
-	if (!res.ok) throw new Error(`Instagram answered ${res.status}`);
-	const item = ((await res.json()).items || [])[0];
-	if (!item) throw new Error("Instagram sent no post");
-	const type = item.media_type === 8 ? "carousel" : item.media_type === 2 ? "video" : "image";
-	const media = type === "carousel" ? (item.carousel_media || []).map((m) => mediaOf(m, true)) : [mediaOf(item, false)];
-	return {
-		type,
-		code: item.code || code,
-		author: (item.user && item.user.username) || "",
-		caption: (item.caption && item.caption.text) || "",
-		media: media.filter(Boolean),
-	};
-}
-
-/** When the API won't answer: the post's pictures already drawn on the page (only the slides loaded so far; no video). */
-function fromPage(code) {
-	const box = document.querySelector('div[role="dialog"] article') || document.querySelector("main article") || document.querySelector("main");
-	const urls = [];
-	for (const img of (box || document).querySelectorAll("img")) {
-		const best = (img.srcset || "").split(",").map((s) => s.trim().split(/\s+/)).sort((a, b) => parseInt(b[1]) - parseInt(a[1]))[0];
-		const url = (best && best[0]) || img.currentSrc || img.src;
-		// Profile pictures live under "…-19/"; the post's own are everything else.
-		if (/^https:\/\/[^/]*(?:cdninstagram\.com|fbcdn\.net)\//.test(url) && !/-19\//.test(url) && !urls.includes(url)) urls.push(url);
-	}
-	if (!urls.length) throw new Error("No pictures found on this page");
-	const user = /^\/([\w.]+)\/(?:p|reel)\//.exec(location.pathname);
-	return { type: urls.length > 1 ? "carousel" : "image", code, author: user ? user[1] : "", caption: "", media: urls.map((url) => ({ kind: "image", url })), partial: true };
-}
-
-/** The post, read from Instagram (or from the page when that fails), with its link. */
-async function readPost(code) {
-	const post = await fromApi(code).catch(() => fromPage(code));
-	if (!post.media.length) throw new Error("That post has nothing to save");
-	post.url = `https://www.instagram.com/${post.type === "video" ? "reel" : "p"}/${post.code}/`;
-	return post;
-}
+// Only once per page, even when the toolbar button had to add this script.
+if (!globalThis.__syContent) {
+globalThis.__syContent = true;
 
 // ---- The pop-up --------------------------------------------------------------------
-// Bottom right of the page, in a shadow root so Instagram's styles don't reach it.
+// Bottom right of the page, in a shadow root so the site's styles don't reach it.
 
 const ui = document.createElement("div");
 ui.style.cssText = "all: initial; position: fixed; z-index: 2147483647; inset: 0; pointer-events: none;";
@@ -154,81 +82,109 @@ pop.querySelector(".open").addEventListener("click", () => {
 
 // ---- Saving ------------------------------------------------------------------------
 
-const saving = new Set(); // posts on their way, so a double click saves once
-const KIND = { carousel: "carousel", video: "reel", image: "post" };
+const saving = new Set(); // what's on its way, so a double click saves once
+const HOMES = /^\/(?:|home|feed\/?|foryou|following|explore\/?|dashboard|notifications|search.*)$/;
 
-async function savePost(code) {
-	if (!code) return popUp("error", "No post here", "Open a post, reel or carousel first.");
-	if (saving.has(code)) return;
-	saving.add(code);
-	popUp("saving", "Saving to Sincerely Yours…");
+/** A page's own address: its canonical link when it's on the same site, without tracking. */
+function pageUrl() {
+	let url = location.href;
+	const canonical = document.querySelector('link[rel="canonical"]');
 	try {
-		const post = await readPost(code);
-		popUp("saving", `Saving the ${KIND[post.type]}…`, post.partial ? "Only the slides already on the page" : "");
-		const result = await chrome.runtime.sendMessage({ type: "save", post });
-		if (!result || result.error) throw new Error((result && result.error) || "Couldn't save it");
-		popUp("saved", result.already ? "Already saved" : "Saved to Sincerely Yours", result.already ? "It moved to the top." : post.partial ? "Only the slides already on the page." : "", result.noteId);
-	} catch (e) {
-		popUp("error", "Couldn't save it", e.message);
-	} finally {
-		saving.delete(code);
+		const c = canonical && new URL(canonical.href, location.href);
+		if (c && c.protocol === "https:" && c.hostname.replace(/^www\./, "") === location.hostname.replace(/^www\./, "")) url = c.href;
+		const u = new URL(url);
+		for (const k of [...u.searchParams.keys()]) if (/^(?:utm_|fbclid$|gclid$|mc_eid$|mc_cid$|igshid$|si$)/.test(k)) u.searchParams.delete(k);
+		u.hash = "";
+		return u.href;
+	} catch (_) {
+		return location.href;
 	}
 }
 
-// ---- The Save button on pictures -------------------------------------------------
+/**
+ * What to save: { kind: "social", post } for a post on a social site, or
+ * { kind: "web", url, title } for any other page. On a social site's feed
+ * with no post on screen, it says so instead.
+ */
+async function whatsOnScreen(read) {
+	const site = SYSites.here();
+	if (site) {
+		const post = await (read || site.read)();
+		if (post) return { kind: "social", site: site.name, post };
+		if (HOMES.test(location.pathname)) throw Object.assign(new Error(`Scroll a ${site.name} post to the middle, or open one.`), { title: "No post here" });
+	}
+	if (!/^https?:$/.test(location.protocol)) throw new Error("Only web pages can be saved.");
+	return { kind: "web", url: pageUrl(), title: document.title.trim().slice(0, 300) };
+}
+
+async function saveOnScreen(read, key = location.href) {
+	if (saving.has(key)) return;
+	saving.add(key);
+	popUp("saving", "Saving to Sincerely Yours…");
+	try {
+		const item = await whatsOnScreen(read);
+		if (item.kind === "social") {
+			if (!item.post.text && !item.post.images.length && !(item.post.video && item.post.video.thumbnail)) throw new Error("That post has nothing to save");
+			popUp("saving", `Saving the ${item.site} post…`, item.post.video ? "The video stays on its site; its thumbnail is saved." : item.post.partial ? "Only the pictures already on the page" : "");
+		} else popUp("saving", "Saving this page…", "The app will read it and make its card.");
+		const result = await chrome.runtime.sendMessage({ type: "save", item });
+		if (!result || result.error) throw new Error((result && result.error) || "Couldn't save it");
+		const done = item.kind === "social" ? `${item.site} post saved` : "Page saved";
+		popUp("saved", result.already ? "Already saved" : done, result.already ? "It moved to the top." : item.post && item.post.partial ? "Only the pictures already on the page." : "", result.noteId);
+	} catch (e) {
+		popUp("error", e.title || "Couldn't save it", e.message);
+	} finally {
+		saving.delete(key);
+	}
+}
+
+// ---- The Save button on Instagram pictures --------------------------------------
 // Shown on a post's picture while the pointer is on it. Instagram lays a
 // clear layer over its pictures, so the picture is found under the pointer.
 
-const isPostPicture = (el) => el instanceof HTMLImageElement && /^https:\/\/[^/]*(?:cdninstagram\.com|fbcdn\.net)\//.test(el.currentSrc || el.src) && !/-19\//.test(el.currentSrc || el.src) && el.clientWidth >= 200 && el.clientHeight >= 150;
-
-/** The post a picture belongs to: its link (grids), its post's link (feed), or the open post. */
-function codeOf(img) {
-	const a = img.closest("a[href]");
-	if (a && CODE_RE.test(a.getAttribute("href"))) return CODE_RE.exec(a.getAttribute("href"))[1];
-	const art = img.closest("article");
-	const link = art && [...art.querySelectorAll("a[href]")].find((x) => CODE_RE.test(x.getAttribute("href")));
-	if (link) return CODE_RE.exec(link.getAttribute("href"))[1];
-	const here = CODE_RE.exec(location.pathname);
-	return here ? here[1] : null;
+if (SYSites.here() && SYSites.here().id === "instagram") {
+	const ig = SYSites.instagram;
+	let target = null;
+	let frame = 0;
+	const place = (img) => {
+		const r = img.getBoundingClientRect();
+		saveBtn.style.top = `${Math.max(8, r.bottom - 34 - 14)}px`;
+		saveBtn.style.left = `${Math.max(8, r.right - saveBtn.offsetWidth - 14)}px`;
+	};
+	const hideButton = () => {
+		target = null;
+		saveBtn.removeAttribute("data-on");
+	};
+	document.addEventListener(
+		"mousemove",
+		(e) => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				// On the button itself (the page sees only its shadow host): keep it.
+				if (e.target === ui) return;
+				const img = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof HTMLImageElement);
+				if (!img || !ig.isPicture(img) || !ig.codeOf(img)) return hideButton();
+				if (img === target) return;
+				target = img;
+				saveBtn.toggleAttribute("data-on", true);
+				place(img);
+			});
+		},
+		{ passive: true },
+	);
+	addEventListener("scroll", () => target && place(target), { passive: true, capture: true });
+	saveBtn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		const code = target && ig.codeOf(target);
+		if (code) saveOnScreen(() => ig.read(code), code);
+		hideButton();
+	});
 }
-
-let target = null;
-let frame = 0;
-function place(img) {
-	const r = img.getBoundingClientRect();
-	saveBtn.style.top = `${Math.max(8, r.bottom - 34 - 14)}px`;
-	saveBtn.style.left = `${Math.max(8, r.right - saveBtn.offsetWidth - 14)}px`;
-}
-function hideButton() {
-	target = null;
-	saveBtn.removeAttribute("data-on");
-}
-document.addEventListener(
-	"mousemove",
-	(e) => {
-		if (frame) return;
-		frame = requestAnimationFrame(() => {
-			frame = 0;
-			// On the button itself (the page sees only its shadow host): keep it.
-			if (e.target === ui) return;
-			const img = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof HTMLImageElement);
-			if (!img || !isPostPicture(img) || !codeOf(img)) return hideButton();
-			if (img === target) return;
-			target = img;
-			saveBtn.toggleAttribute("data-on", true);
-			place(img);
-		});
-	},
-	{ passive: true },
-);
-addEventListener("scroll", () => target && place(target), { passive: true, capture: true });
-saveBtn.addEventListener("click", (e) => {
-	e.stopPropagation();
-	if (target) savePost(codeOf(target));
-	hideButton();
-});
 
 // The toolbar button and Alt+Shift+S (background.js).
 chrome.runtime.onMessage.addListener((msg) => {
-	if (msg && msg.type === "save-on-screen") savePost(codeOnScreen());
+	if (msg && msg.type === "save-on-screen") saveOnScreen();
 });
+
+}

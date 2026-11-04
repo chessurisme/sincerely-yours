@@ -132,6 +132,23 @@
 .reader__video-play:active .play-badge {
 	transform: scale(0.97);
 }
+/* A social post's video plays on its own site: the button says which. */
+a.reader__video-play {
+	display: block;
+	color: #fff;
+	text-decoration: none;
+}
+.reader__video-site {
+	position: absolute;
+	left: 50%;
+	bottom: 16px;
+	translate: -50% 0;
+	padding: 6px 14px;
+	border-radius: var(--r-pill);
+	background: rgba(4, 10, 9, 0.62);
+	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	white-space: nowrap;
+}
 .reader__video-frame {
 	position: absolute;
 	inset: 0;

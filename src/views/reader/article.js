@@ -1,5 +1,7 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import { articleDetails, canChangeCover, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
+import * as att from "../../models/attachments.js";
+import { articleDetails, canChangeCover, isPostCard, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
+import { isSocialPost, SOCIAL } from "../../models/social.js";
 import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { cdEl } from "../cards/media-cards.js";
@@ -23,7 +25,9 @@ export function fillArticleParts(n) {
 	// Only an article has a subheading (its standfirst). Other cards' descriptions
 	// repeat what's on them (a chat's first message, a song's artist), or are in
 	// the summary and metadata below.
-	const snote = isSubstackNote(n);
+	const snote = isPostCard(n);
+	// A social post's video: its thumbnail, which plays the video on its own site.
+	const siteVideo = isSocialPost(n) && n.article.post.video && typeof n.article.post.video === "object" ? n.article.post.video : null;
 	readerDesc.hidden = !(a && a.description) || a.type !== "article";
 	// A web article or product leaves its cover on the card when the page's
 	// pictures (or a product's options) are in it already; with none, the cover
@@ -41,12 +45,13 @@ export function fillArticleParts(n) {
 		box.dataset.shape = "cd";
 		box.append(cdEl(a.image));
 	}
-	readerVideo.hidden = !video;
+	readerVideo.hidden = !video && !siteVideo;
 	fillSavedPagePanel(a);
 	fillOptions(n);
-	readerVideo.classList.toggle("reader__video--short", isShort(n));
+	readerVideo.classList.toggle("reader__video--short", isShort(n) || !!(siteVideo && siteVideo.height > siteVideo.width));
 	readerVideo.replaceChildren();
 	if (video) readerVideo.append(videoFacade(a));
+	else if (siteVideo) readerVideo.append(siteVideoLink(a, siteVideo));
 	if (!a) return;
 	readerSource.replaceChildren(...sourceLinkParts(a));
 	readerSource.href = a.url;
@@ -103,6 +108,33 @@ function videoFacade(a) {
 		if (player) readerVideo.replaceChildren(player);
 	});
 	return btn;
+}
+
+/**
+ * A social post's video: its thumbnail and a play button that opens the post
+ * on its own site, where it plays. The video itself isn't kept in the note.
+ */
+function siteVideoLink(a, v) {
+	const site = (SOCIAL[a.post.platform] || {}).name || a.source;
+	const link = document.createElement("a");
+	link.className = "reader__video-play";
+	link.href = a.url;
+	link.target = "_blank";
+	link.rel = "noopener noreferrer";
+	link.setAttribute("aria-label", `Play it on ${site}`);
+	link.title = `Play it on ${site}`;
+	if (typeof v.fileId === "string" && v.fileId) {
+		const img = imageEl({ src: "", alt: "" }, "reader__video-thumb");
+		img.removeAttribute("src");
+		att.urlFor(v.fileId).then((url) => url && (img.src = url));
+		link.append(img);
+	}
+	link.append(playBadge());
+	const label = document.createElement("span");
+	label.className = "reader__video-site";
+	label.textContent = `Play on ${site}`;
+	link.append(label);
+	return link;
 }
 
 /**

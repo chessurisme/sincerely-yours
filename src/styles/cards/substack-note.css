@@ -1,13 +1,68 @@
-/* Substack Note cards: an orange rule along the top, the note's words, its
-   pictures, and "by" its author at the foot. */
+/* Post cards: a Substack Note, or a social post saved by the extension. A
+   colored rule along the top (Substack's orange, or the site's own color),
+   the post's words, its pictures, and "by" its author at the foot. */
 /* The rule is painted on the card's own background (its ::after is the fade
    on a long card), from the outer edge so the reserved border doesn't gap it. */
 .card--snote {
+	--snote-rule: linear-gradient(var(--orange), var(--orange));
+	--snote-site: var(--orange-ink, var(--orange));
 	overflow: hidden;
 	padding-top: calc(var(--sp-md) + 4px);
 	background:
-		linear-gradient(var(--orange), var(--orange)) top / 100% 5px no-repeat border-box,
+		var(--snote-rule) top / 100% 5px no-repeat border-box,
 		var(--white);
+}
+/* Each site's own color. Instagram and TikTok are their gradients; X and
+   Threads are black, turned light on the dark theme (as are the darker blues). */
+.card--snote[data-social="instagram"] {
+	--snote-rule: linear-gradient(90deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5);
+	--snote-site: #d62976;
+}
+.card--snote[data-social="facebook"] {
+	--snote-rule: linear-gradient(#0866ff, #0866ff);
+	--snote-site: #0866ff;
+}
+.card--snote[data-social="mastodon"] {
+	--snote-rule: linear-gradient(#6364ff, #6364ff);
+	--snote-site: #6364ff;
+}
+.card--snote[data-social="bluesky"] {
+	--snote-rule: linear-gradient(#0085ff, #0085ff);
+	--snote-site: #0085ff;
+}
+.card--snote[data-social="x"],
+.card--snote[data-social="threads"] {
+	--snote-rule: linear-gradient(#000, #000);
+	--snote-site: #000;
+}
+.card--snote[data-social="linkedin"] {
+	--snote-rule: linear-gradient(#0a66c2, #0a66c2);
+	--snote-site: #0a66c2;
+}
+.card--snote[data-social="tiktok"] {
+	--snote-rule: linear-gradient(90deg, #25f4ee, #fe2c55);
+	--snote-site: #fe2c55;
+}
+.card--snote[data-social="tumblr"] {
+	--snote-rule: linear-gradient(#001935, #001935);
+	--snote-site: #001935;
+}
+:root[data-theme="dark"] .card--snote:is([data-social="x"], [data-social="threads"]) {
+	--snote-rule: linear-gradient(#e7e9ea, #e7e9ea);
+	--snote-site: #e7e9ea;
+}
+:root[data-theme="dark"] .card--snote[data-social="tumblr"] {
+	--snote-rule: linear-gradient(#00b8ff, #00b8ff);
+	--snote-site: #00b8ff;
+}
+:root[data-theme="dark"] .card--snote[data-social="linkedin"] {
+	--snote-site: #71b7fb;
+}
+:root[data-theme="dark"] .card--snote[data-social="facebook"] {
+	--snote-site: #4d8fff;
+}
+:root[data-theme="dark"] .card--snote[data-social="mastodon"] {
+	--snote-site: #8c8dff;
 }
 .card__snote {
 	display: flex;
@@ -85,4 +140,25 @@
 	margin: 0;
 	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
 	color: var(--gray);
+}
+/* The site a social post is from, after its author ("by Jane · Bluesky"). */
+.card__snote-site {
+	color: var(--snote-site);
+}
+.card__snote-site--after::before {
+	content: "·";
+	margin: 0 6px;
+	color: var(--gray);
+}
+/* A video post: its thumbnail with the play mark (it plays on its own site). */
+.card__snote-video {
+	position: relative;
+}
+.card__body .card__snote-video .card__snote-pic {
+	aspect-ratio: auto;
+	max-height: 420px;
+}
+.card__snote-video .card__video-blank {
+	aspect-ratio: 9 / 16;
+	max-height: 320px;
 }
