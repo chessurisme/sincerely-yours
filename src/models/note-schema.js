@@ -195,8 +195,9 @@ function normalizePdfText(t) {
 
 /**
  * A video's transcript, shown under it in the reader (views/reader/transcript.js):
- * { cues: [{ start, end, text }], from: "YouTube" | "file", lang, name, auto },
- * or null. `name` is the subtitle file's name, or the track's language.
+ * { cues: [{ start, end, text }], from: "YouTube" | "file", lang, name, auto, at },
+ * or null. `name` is the subtitle file's name, or the track's language; `at`
+ * when it was loaded, so a sync keeps the newer one (models/note-guard.js).
  */
 export function normalizeTranscript(t) {
 	if (!t || typeof t !== "object" || !Array.isArray(t.cues)) return null;
@@ -211,6 +212,7 @@ export function normalizeTranscript(t) {
 		...(typeof t.lang === "string" && /^[\w-]{1,20}$/.test(t.lang) ? { lang: t.lang } : {}),
 		...(typeof t.name === "string" && t.name.trim() ? { name: t.name.trim().slice(0, 120) } : {}),
 		...(t.auto === true ? { auto: true } : {}),
+		...(typeof t.at === "string" && !isNaN(Date.parse(t.at)) ? { at: t.at } : {}),
 	};
 }
 

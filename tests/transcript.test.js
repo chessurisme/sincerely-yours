@@ -112,3 +112,33 @@ test("lines become paragraphs at a pause, a new speaker, or a long run that ends
 	assert.ok(groups.every((g) => g.length <= 11));
 	assert.deepEqual(paragraphsOf([]), []);
 });
+
+test("a sync keeps a loaded transcript: from the copy that has one, or the newer", async () => {
+	const { keepWriting } = await import("../src/models/note-guard.js");
+	const tA = { cues: [{ start: 0, end: 1, text: "older" }], from: "file", name: "a.srt", at: "2026-11-01T00:00:00.000Z" };
+	const tB = { cues: [{ start: 0, end: 1, text: "newer" }], from: "file", name: "b.srt", at: "2026-11-02T00:00:00.000Z" };
+	const base = { id: "v", title: "", body: "x", createdAt: "2026-10-01T00:00:00.000Z" };
+	// The other device (or an older copy of the app) edited the note and has no transcript.
+	const incoming = { ...base, annotation: "my note", updatedAt: "2026-11-03T00:00:00.000Z" };
+	const here = { ...base, transcript: tA, updatedAt: "2026-11-01T00:00:00.000Z" };
+	const kept = keepWriting(incoming, here);
+	assert.equal(kept.transcript, tA);
+	assert.equal(kept.annotation, "my note");
+	assert.ok(kept.updatedAt > incoming.updatedAt, "newer, so it goes back up to Drive");
+	// Both have one: the one loaded later.
+	assert.equal(keepWriting({ ...incoming, transcript: tA }, { ...here, transcript: tB }).transcript, tB);
+	// Nothing to keep: the incoming copy itself.
+	const same = { ...incoming, transcript: tB };
+	assert.equal(keepWriting(same, { ...here, transcript: tA }), same);
+	// The time it was loaded survives the note's schema.
+	assert.equal(normalizeTranscript(tB).at, tB.at);
+});
+
+test("a transcript goes up in the Drive backup and comes back whole", async () => {
+	const { parseBackup } = await import("../src/models/backup.js");
+	const { EXPORT_SIGNATURE } = await import("../src/config/constants.js");
+	const transcript = { cues: [{ start: 1, end: 2.5, text: "Café, line one" }], from: "file", name: "talk.srt", at: "2026-11-04T01:00:00.000Z" };
+	const note = { id: "v1", title: "Talk", body: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-04T01:00:00.000Z", transcript };
+	const back = parseBackup(JSON.stringify({ app: EXPORT_SIGNATURE, version: 1, notes: [note] }));
+	assert.deepEqual(back.notes[0].transcript, transcript);
+});

@@ -1,6 +1,8 @@
 // A footnote in the body editor (body-editor.js, and its toolbar in menus.js).
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema } from "../../models/markdown-schema.js";
+import { footnotesToggleEl } from "../footnotes-toggle.js";
 import { changedRanges } from "./changed-blocks.js";
 
 const { nodes, marks } = schema;
@@ -161,6 +163,33 @@ export function renumberFootnotes(oldState, newState) {
 	return tr.setMeta("addToHistory", true);
 }
 
+// ── Notes at the very bottom ───────────────────────────────────────────────
+//
+// The notes (the line and the list under it) stay the last thing in the
+// note: anything written after them moves up above the line, so they're
+// always at the very bottom. Only when the note has footnote marks, so
+// someone's own list under a line is left where it is.
+
+/** `tr` with the notes moved back to the end if something was written after them. */
+export function keepNotesLast(tr) {
+	const notes = notesList(tr.doc);
+	if (!notes || !footnoteRefs(tr.doc, notes.pos).length) return tr;
+	const end = notes.pos + notes.node.nodeSize;
+	// Only empty lines after them: nothing to move.
+	let written = false;
+	tr.doc.forEach((node, offset) => {
+		if (offset >= end && !(node.type === nodes.paragraph && !node.content.size)) written = true;
+	});
+	if (!written) return tr;
+	const line = tr.doc.resolve(notes.pos).nodeBefore;
+	const from = line && line.type === nodes.horizontal_rule ? notes.pos - line.nodeSize : notes.pos;
+	const block = tr.doc.slice(from, end).content;
+	tr.delete(from, end);
+	// The trailing empty lines stay at the end of the writing, above the notes.
+	tr.insert(tr.doc.content.size, block);
+	return tr;
+}
+
 // Whether a footnote mark is in `node` between `from` and `to` (all of it by default).
 function hasFootnoteMark(node, from = 0, to = node.content.size) {
 	let found = false;
@@ -193,7 +222,30 @@ export function footnotePlugin() {
 		appendTransaction(trs, oldState, newState) {
 			if (!trs.some((tr) => tr.docChanged)) return null;
 			if (!footnoteKey.getState(oldState) && !footnoteKey.getState(newState)) return null;
-			return renumberFootnotes(oldState, newState);
+			const tr = renumberFootnotes(oldState, newState) || newState.tr;
+			keepNotesLast(tr);
+			return tr.docChanged ? tr.setMeta("addToHistory", true) : null;
+		},
+		props: {
+			// The notes in small type under a short line, with "Notes" over
+			// them to fold them (views/footnotes-fold.js). Folded, they still
+			// open while the caret is in them (a footnote just added, say).
+			decorations(state) {
+				if (!footnoteKey.getState(state)) return null;
+				const notes = notesList(state.doc);
+				if (!notes || !footnoteRefs(state.doc, notes.pos).length) return null;
+				const end = notes.pos + notes.node.nodeSize;
+				const { from, to } = state.selection;
+				const inside = from > notes.pos && to < end;
+				const count = notes.node.childCount;
+				const decos = [
+					Decoration.node(notes.pos, end, { class: `footnotes${inside ? " footnotes--open" : ""}` }),
+					Decoration.widget(notes.pos, () => footnotesToggleEl(count), { side: -1, key: `fn-toggle-${count}`, ignoreSelection: true, stopEvent: () => true }),
+				];
+				const line = state.doc.resolve(notes.pos).nodeBefore;
+				if (line && line.type === nodes.horizontal_rule) decos.push(Decoration.node(notes.pos - line.nodeSize, notes.pos, { class: "footnotes-rule" }));
+				return DecorationSet.create(state.doc, decos);
+			},
 		},
 	});
 }

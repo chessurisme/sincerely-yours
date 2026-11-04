@@ -1,9 +1,10 @@
 // The transcript under a video in the reader: what is said, as paragraphs
 // (or line by line), with the words said now marked and kept in sight. It
 // sits under the video, not in a tab beside the notes, so the notes stay
-// open while it's read. Only the words show: its bar of tools (paragraphs,
-// times, copy, find again, load subtitles, fold) comes up when the pointer
-// is over it, or with its ⋯ button on a touch screen. Each line or
+// open while it's read. Only the words show: its bar of tools under them
+// (paragraphs, times, copy, find again, load subtitles, fold; each named in
+// its tooltip) comes up when the pointer is over it, or with its ⋯ button on
+// a touch screen. Back to now sits in that bar, and shows by itself. Each line or
 // paragraph has its own copy button; a copy never takes the times. The
 // lines come from YouTube (through /api/transcript) or a subtitle file
 // (controllers/reader/transcript.js).
@@ -134,6 +135,7 @@ function timeEl(start) {
 	time.dataset.t = String(start);
 	time.dataset.time = timecode(start);
 	time.setAttribute("aria-label", `Play from ${timecode(start)}`);
+	time.title = `Play from ${timecode(start)}`;
 	return time;
 }
 

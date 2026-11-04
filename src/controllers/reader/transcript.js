@@ -71,9 +71,16 @@ async function findTranscript(n, { force = false, lang = "", auto = null } = {})
 	transcriptStatus.delete(n.id);
 	if (Array.isArray(found.tracks)) transcriptTracks.set(n.id, found.tracks);
 	if (!stillOpen(n.id)) return;
-	await change((x) => ({ ...x, transcript: { cues: found.cues, from: "YouTube", lang: found.lang, name: found.name, auto: !!found.auto } }));
-	if (force) toast("Transcript updated");
+	await change((x) => ({ ...x, transcript: { cues: found.cues, from: "YouTube", lang: found.lang, name: found.name, auto: !!found.auto, at: new Date().toISOString() } }));
+	if (force) toast(synced("Transcript updated"));
 }
+
+/**
+ * What a saved transcript says: it's kept in the note, so with Google Drive
+ * backup on (controllers/sync.js uploads the change right away) the other
+ * devices get it on their next sync.
+ */
+const synced = (words) => (state.googleLinked ? `${words}. Saving to Drive for your other devices` : words);
 
 /** A subtitle file's lines, whatever its format and text encoding; [] when it has none. */
 async function readSubtitles(blob, name) {
@@ -94,8 +101,8 @@ async function loadFile(file) {
 	}
 	if (!cues.length) return toast("No timed lines in that file. Try .srt, .vtt, .ass, .sbv, .lrc, .sub or .ttml");
 	transcriptStatus.delete(n.id);
-	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name } }));
-	toast("Transcript loaded");
+	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name, at: new Date().toISOString() } }));
+	toast(synced("Transcript loaded"));
 }
 
 /**
@@ -116,7 +123,7 @@ export async function transcriptFor(n) {
 	}
 	const cur = stillOpen(n.id);
 	if (!cues.length || !cur || cur.transcript) return;
-	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name } }));
+	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name, at: new Date().toISOString() } }));
 }
 
 // ---- The video's time ----------------------------------------------------------
