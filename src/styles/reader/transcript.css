@@ -1,7 +1,8 @@
 /* The transcript under the reader's video (views/reader/transcript.js): a
    bar that folds it away, then the lines in a box of their own that scrolls
-   by itself to keep the line playing now in sight. Its words can be selected
-   and copied; the times beside them can't, so a copy is just the words. */
+   by itself to keep the line playing now in sight, one line at a time or as
+   paragraphs, with or without times. Its words can be selected and copied;
+   the times are drawn from data-time, so a copy is just the words. */
 .transcript {
 	margin: calc(var(--sp-lg) * -0.5) 0 var(--sp-lg);
 	border: 1px solid var(--line);
@@ -86,6 +87,11 @@
 .transcript__btn:disabled {
 	opacity: 0.5;
 	cursor: default;
+}
+.transcript__btn--switch[aria-pressed="true"] {
+	border-color: var(--teal);
+	background: var(--menu-active);
+	color: var(--teal);
 }
 .transcript__btn--primary {
 	border-color: var(--black);
@@ -179,9 +185,37 @@
 		background-color 150ms ease,
 		border-color 150ms ease;
 }
-.transcript__line--now {
+.transcript__line.transcript__now {
 	border-left-color: var(--orange);
 	background: var(--orange-soft);
+}
+/* As paragraphs: a little space between them, and the words said now marked inside. */
+.transcript__line--para {
+	padding-block: 8px;
+}
+.transcript__line--para + .transcript__line--para {
+	margin-top: 4px;
+}
+.transcript__line--para .transcript__text {
+	margin: 0;
+}
+.transcript__cue {
+	border-radius: 3px;
+	transition: background-color 150ms ease;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+.transcript__cue.transcript__now {
+	background: var(--orange-soft);
+	box-shadow: 0 0 0 2px var(--orange-soft);
+	color: var(--black);
+}
+/* Times hidden: just the words. */
+.transcript--no-times .transcript__time {
+	display: none;
+}
+.transcript--no-times .transcript__line {
+	padding-left: 16px;
 }
 .transcript__time {
 	flex: none;
@@ -197,6 +231,9 @@
 	cursor: pointer;
 	-webkit-user-select: none;
 	user-select: none;
+}
+.transcript__time::before {
+	content: attr(data-time);
 }
 @media (hover: hover) {
 	.transcript__time:hover {
@@ -214,7 +251,7 @@
 	user-select: text;
 	cursor: text;
 }
-.transcript__line--now .transcript__text {
+.transcript__line.transcript__now .transcript__text {
 	color: var(--black);
 }
 .transcript__follow {

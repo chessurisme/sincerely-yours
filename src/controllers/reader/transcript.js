@@ -12,7 +12,7 @@ import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { seekReaderVideo } from "../../views/reader/article.js";
 import { readerVideo } from "../../views/reader/elements.js";
-import { canFindTranscript, fillTranscript, hasTranscript, isFollowing, markTranscriptTime, setFollow, setTranscriptFolded, transcriptStatus, transcriptText, transcriptTracks } from "../../views/reader/transcript.js";
+import { canFindTranscript, fillTranscript, hasTranscript, inParagraphs, isFollowing, markTranscriptTime, setFollow, setTranscriptFolded, transcriptStatus, transcriptText, transcriptTracks } from "../../views/reader/transcript.js";
 import { change } from "./extras.js";
 
 const YT_ORIGIN = "https://www.youtube-nocookie.com";
@@ -192,13 +192,18 @@ export function initReaderTranscript() {
 		const btn = e.target.closest("button[data-transcript]");
 		if (!btn) return;
 		const what = btn.dataset.transcript;
-		if (what === "load") fileInput.click();
+		if (what === "paragraphs" || what === "times") {
+			const key = what === "paragraphs" ? "transcriptParagraphs" : "transcriptTimes";
+			state[key] = !state[key];
+			db.setSetting(key, state[key]);
+			fillTranscript(n);
+		} else if (what === "load") fileInput.click();
 		else if (what === "find") {
 			const t = n.transcript;
 			findTranscript(n, { force: true, lang: t && t.from === "YouTube" ? t.lang || "" : "", auto: t && t.from === "YouTube" ? !!t.auto : null });
 		} else if (what === "copy") {
 			try {
-				await navigator.clipboard.writeText(transcriptText(n.transcript));
+				await navigator.clipboard.writeText(transcriptText(n.transcript, inParagraphs()));
 				toast("Transcript copied");
 			} catch (_) {
 				toast("Could not copy on this browser");
@@ -218,6 +223,22 @@ export function initReaderTranscript() {
 		const file = fileInput.files && fileInput.files[0];
 		fileInput.value = "";
 		loadFile(file);
+	});
+
+	// What's selected is copied as words alone: no times, one line of speech
+	// per line (or a blank line between paragraphs), whatever the browser
+	// would have made of the list's layout.
+	list.addEventListener("copy", (e) => {
+		const sel = getSelection();
+		if (!sel || !sel.rangeCount || sel.isCollapsed || !e.clipboardData) return;
+		const frag = sel.getRangeAt(0).cloneContents();
+		frag.querySelectorAll(".transcript__time").forEach((x) => x.remove());
+		const tidy = (s) => s.replace(/\s+/g, " ").trim();
+		const items = [...frag.querySelectorAll("li")];
+		const text = items.length ? items.map((li) => tidy(li.textContent)).filter(Boolean).join(inParagraphs() ? "\n\n" : "\n") : tidy(frag.textContent);
+		if (!text) return;
+		e.clipboardData.setData("text/plain", text);
+		e.preventDefault();
 	});
 
 	// Scrolling or selecting in the list stops it following the video until

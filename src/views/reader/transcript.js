@@ -1,12 +1,13 @@
 // The transcript under a video in the reader: what is said, line by line,
 // with the line playing now marked and kept in sight. It sits under the
 // video, not in a tab beside the notes, so the notes stay open while it's
-// read. Its text can be selected and copied; its bar folds it away (kept
-// for the next video). The lines come from YouTube (through /api/transcript)
+// read. It reads line by line or as paragraphs, with or without times; its
+// text can be selected and copied (never the times); its bar folds it away
+// (all kept for the next video). The lines come from YouTube (through /api/transcript)
 // or from a subtitle file the user loads (controllers/reader/transcript.js).
 import { isVideo } from "../../models/note.js";
 import { state } from "../../models/state.js";
-import { cueAt, timecode } from "../../utils/subtitles.js";
+import { cueAt, paragraphsOf, timecode } from "../../utils/subtitles.js";
 import { $ } from "../dom.js";
 
 const box = $("#reader-transcript");
@@ -36,10 +37,21 @@ export const canFindTranscript = (n) => !!(n && n.article && n.article.videoId);
 
 // What is drawn now, so a redraw for another reason (a tag added) leaves the
 // list, its scroll and the marked line alone.
-let drawn = { id: null, cues: null };
+let drawn = { id: null, cues: null, paragraphs: false };
 let cues = [];
+// Each cue's own element: its line, or its words inside a paragraph.
+let cueEls = [];
 let active = -1;
 let follow = true;
+
+/** A switch in the tools, pressed while it's on. */
+function toggleBtn(action, label, icon, on, title) {
+	const b = button(action, label, icon);
+	b.classList.add("transcript__btn--switch");
+	b.setAttribute("aria-pressed", String(on));
+	b.title = title;
+	return b;
+}
 
 function button(action, label, icon, primary = false) {
 	const b = document.createElement("button");
@@ -102,20 +114,46 @@ function statusParts(n) {
 	return [say("Play the video to find its transcript, or load a subtitle file (.srt)."), row(button("find", "Find transcript", "search", true), load)];
 }
 
+// A time that plays from there. Its digits are drawn by the stylesheet (from
+// data-time), not written in the page, so a selection never copies them.
+function timeEl(start) {
+	const time = document.createElement("button");
+	time.type = "button";
+	time.className = "transcript__time";
+	time.dataset.t = String(start);
+	time.dataset.time = timecode(start);
+	time.setAttribute("aria-label", `Play from ${timecode(start)}`);
+	return time;
+}
+
 function lineEl(c, i) {
 	const li = document.createElement("li");
 	li.className = "transcript__line";
 	li.dataset.i = String(i);
-	const time = document.createElement("button");
-	time.type = "button";
-	time.className = "transcript__time";
-	time.dataset.t = String(c.start);
-	time.textContent = timecode(c.start);
-	time.setAttribute("aria-label", `Play from ${timecode(c.start)}`);
 	const text = document.createElement("span");
 	text.className = "transcript__text";
 	text.textContent = c.text;
-	li.append(time, text);
+	li.append(timeEl(c.start), text);
+	cueEls.push(li);
+	return li;
+}
+
+// A paragraph: its first time, then its lines run together as one text.
+function paragraphEl(group) {
+	const li = document.createElement("li");
+	li.className = "transcript__line transcript__line--para";
+	const text = document.createElement("p");
+	text.className = "transcript__text";
+	group.forEach((i, k) => {
+		const span = document.createElement("span");
+		span.className = "transcript__cue";
+		span.dataset.i = String(i);
+		span.textContent = cues[i].text.replace(/\s*\n+\s*/g, " ");
+		if (k) text.append(" ");
+		text.append(span);
+		cueEls[i] = span;
+	});
+	li.append(timeEl(cues[group[0]].start), text);
 	return li;
 }
 
@@ -124,8 +162,9 @@ export function fillTranscript(n) {
 	const show = !!n && hasTranscript(n);
 	box.hidden = !show;
 	if (!show) {
-		drawn = { id: null, cues: null };
+		drawn = { id: null, cues: null, paragraphs: false };
 		cues = [];
+		cueEls = [];
 		active = -1;
 		return list.replaceChildren();
 	}
@@ -136,14 +175,23 @@ export function fillTranscript(n) {
 	toggle.setAttribute("aria-label", hidden ? "Show transcript" : "Hide transcript");
 	toggle.title = hidden ? "Show transcript" : "Hide transcript";
 	panel.hidden = hidden;
+	const paragraphs = state.transcriptParagraphs;
+	box.classList.toggle("transcript--paragraphs", paragraphs);
+	box.classList.toggle("transcript--no-times", !state.transcriptTimes);
 	from.textContent = fromLabel(t);
 	const finding = transcriptStatus.get(n.id) === "finding";
-	// The tools, once there are lines: the language, Copy, Find again, Load SRT.
+	// The tools, once there are lines: Paragraphs, Times, the language, Copy, Find again, Load SRT.
 	tools.replaceChildren();
 	if (t && !hidden) {
+		tools.append(
+			toggleBtn("paragraphs", "Paragraphs", "wrap-text", paragraphs, paragraphs ? "Show one line at a time" : "Join the lines into paragraphs"),
+			toggleBtn("times", "Times", "list-ordered", state.transcriptTimes, state.transcriptTimes ? "Hide the times" : "Show the times"),
+		);
 		const lang = languageMenu(n);
 		if (lang) tools.append(lang);
-		tools.append(button("copy", "Copy", "copy"));
+		const copy = button("copy", "Copy", "copy");
+		copy.title = "Copy the whole transcript, without the times";
+		tools.append(copy);
 		if (canFindTranscript(n)) {
 			const again = button("find", "Find again", "refresh");
 			again.disabled = finding;
@@ -162,21 +210,30 @@ export function fillTranscript(n) {
 	status.hidden = !status.children.length;
 	list.hidden = !t;
 	if (!t) {
-		drawn = { id: n.id, cues: null };
+		drawn = { id: n.id, cues: null, paragraphs };
 		cues = [];
+		cueEls = [];
 		active = -1;
 		list.replaceChildren();
 		return;
 	}
-	if (drawn.id === n.id && drawn.cues === t.cues) return;
-	// New lines (another card, another language, a file loaded): from the top, following the video.
-	drawn = { id: n.id, cues: t.cues };
+	if (drawn.id === n.id && drawn.cues === t.cues && drawn.paragraphs === paragraphs) return;
+	const relaid = drawn.id === n.id && drawn.cues === t.cues;
+	drawn = { id: n.id, cues: t.cues, paragraphs };
 	cues = t.cues;
+	cueEls = [];
+	const was = active;
 	active = -1;
-	list.replaceChildren(...cues.map(lineEl));
+	list.replaceChildren(...(paragraphs ? paragraphsOf(cues).map(paragraphEl) : cues.map(lineEl)));
+	// Only the layout changed: the line playing stays marked and in sight.
+	if (relaid && was >= 0) return markAt(was, false);
+	// New lines (another card, another language, a file loaded): from the top, following the video.
 	list.scrollTop = 0;
 	setFollow(true);
 }
+
+/** Whether the lines read as paragraphs now. */
+export const inParagraphs = () => drawn.paragraphs;
 
 /** Folds the transcript to its bar, or opens it. */
 export function setTranscriptFolded(n, folded) {
@@ -195,7 +252,7 @@ export function setFollow(on) {
 export const isFollowing = () => follow;
 
 function keepInSight(i, smooth) {
-	const li = list.children[i];
+	const li = cueEls[i];
 	if (!li || panel.hidden) return;
 	// The line sits a third of the way down, so what was just said stays above it.
 	const top = li.offsetTop - list.clientHeight / 3;
@@ -207,23 +264,33 @@ function keepInSight(i, smooth) {
 export function markTranscriptTime(t) {
 	if (!cues.length || box.hidden) return;
 	const i = cueAt(cues, t);
-	if (i === active) return;
-	const prev = list.children[active];
+	if (i !== active) markAt(i, true);
+}
+
+function markAt(i, smooth) {
+	const prev = cueEls[active];
 	if (prev) {
-		prev.classList.remove("transcript__line--now");
+		prev.classList.remove("transcript__now");
 		prev.removeAttribute("aria-current");
 	}
 	active = i;
-	const li = list.children[i];
-	if (!li) {
+	const el = cueEls[i];
+	if (!el) {
 		followBtn.hidden = true;
 		return;
 	}
-	li.classList.add("transcript__line--now");
-	li.setAttribute("aria-current", "true");
-	if (follow) keepInSight(i, true);
+	el.classList.add("transcript__now");
+	el.setAttribute("aria-current", "true");
+	if (follow) keepInSight(i, smooth);
 	else followBtn.hidden = false;
 }
 
-/** The transcript as plain text: one line of speech per line. */
-export const transcriptText = (t) => (t && Array.isArray(t.cues) ? t.cues.map((c) => c.text.replace(/\n+/g, " ")).join("\n") : "");
+/** The transcript as plain text, without times: one line of speech per line, or its paragraphs with a blank line between. */
+export function transcriptText(t, paragraphs = false) {
+	if (!t || !Array.isArray(t.cues)) return "";
+	const one = (c) => c.text.replace(/\s*\n+\s*/g, " ");
+	if (!paragraphs) return t.cues.map(one).join("\n");
+	return paragraphsOf(t.cues)
+		.map((g) => g.map((i) => one(t.cues[i])).join(" "))
+		.join("\n\n");
+}

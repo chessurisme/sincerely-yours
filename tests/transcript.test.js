@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captionTracks, parseTimedText, pickTrack, xmlText } from "../api/_youtube-captions.js";
 import { normalizeTranscript } from "../src/models/note-schema.js";
-import { cueAt } from "../src/utils/subtitles.js";
+import { cueAt, paragraphsOf } from "../src/utils/subtitles.js";
 
 test("the plain caption shape is read, its markup escaped twice", () => {
 	const xml = `<?xml version="1.0" encoding="utf-8" ?><transcript>
@@ -98,4 +98,17 @@ test("a note keeps a tidy transcript, or none", () => {
 		auto: true,
 	});
 	assert.deepEqual(normalizeTranscript({ cues: [{ start: 0, end: 2, text: "x" }], from: "elsewhere", lang: "bad lang!" }), { cues: [{ start: 0, end: 2, text: "x" }], from: "file" });
+});
+
+test("lines become paragraphs at a pause, a new speaker, or a long run that ends a sentence", () => {
+	const cue = (start, text, end = start + 1) => ({ start, end, text });
+	assert.deepEqual(paragraphsOf([cue(0, "Hello there."), cue(1, "How are you?"), cue(5, "After a pause."), cue(6, ">> Someone else.")]), [[0, 1], [2], [3]]);
+	// Automatic captions: no full stops, no pauses; cut once very long.
+	const words = "one two three four five six seven eight nine ten";
+	const auto = Array.from({ length: 30 }, (_, i) => cue(i, words, i + 1));
+	const groups = paragraphsOf(auto);
+	assert.ok(groups.length > 1);
+	assert.deepEqual(groups.flat(), auto.map((_, i) => i));
+	assert.ok(groups.every((g) => g.length <= 11));
+	assert.deepEqual(paragraphsOf([]), []);
 });

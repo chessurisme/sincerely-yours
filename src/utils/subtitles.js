@@ -186,3 +186,32 @@ export function cueAt(cues, t) {
 	if (hit >= 0 && cues[hit + 1] == null && cues[hit].end > cues[hit].start && t > cues[hit].end + 5) return -1;
 	return hit;
 }
+
+/**
+ * Lines grouped into paragraphs, as lists of cue indexes: a new one starts
+ * after a pause, at a new speaker (">>", "- ", "[Music]"), or once one is
+ * long and a sentence ends (automatic captions have no full stops, so a very
+ * long one is cut anyway).
+ */
+export function paragraphsOf(cues, { pause = 2, words = 55, most = 110 } = {}) {
+	const out = [];
+	let cur = [];
+	let count = 0;
+	cues.forEach((c, i) => {
+		const prev = cues[i - 1];
+		if (cur.length && prev) {
+			const gap = c.start - Math.max(prev.start, prev.end || 0);
+			const ended = /[.!?…]["'”’)\]]?$/.test(prev.text.trim());
+			const speaker = /^(>>|[-–—]\s|\[|\()/.test(c.text.trim());
+			if (gap >= pause || speaker || (count >= words && ended) || count >= most) {
+				out.push(cur);
+				cur = [];
+				count = 0;
+			}
+		}
+		cur.push(i);
+		count += c.text.split(/\s+/).filter(Boolean).length;
+	});
+	if (cur.length) out.push(cur);
+	return out;
+}
