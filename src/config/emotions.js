@@ -23,6 +23,38 @@ export const MOODS = {
 	},
 };
 
+// Groups across the colors, for the search: energy (high or low) and how pleasant.
+// "mood:pleasant" finds yellow and green; "mood:high" yellow and red; and so on.
+export const MOOD_GROUPS = {
+	pleasant: { label: "Pleasant", colors: ["yellow", "green"], says: "pleasant feelings, high or low energy" },
+	unpleasant: { label: "Unpleasant", colors: ["blue", "red"], says: "unpleasant feelings, high or low energy" },
+	high: { label: "High energy", colors: ["yellow", "red"], says: "high energy, pleasant or unpleasant" },
+	low: { label: "Low energy", colors: ["green", "blue"], says: "low energy, pleasant or unpleasant" },
+};
+
+/**
+ * What a search chip's mood means, for its explanation: a color, a group, or
+ * one feeling ("angry", "awe"). Returns { title, text } or null for no mood.
+ */
+export function moodExplained(key) {
+	const word = String(key || "").toLowerCase().replace(/-/g, " ");
+	if (MOODS[word]) {
+		const m = MOODS[word];
+		const sample = m.words.slice(0, 8).join(", ");
+		return { title: `${word[0].toUpperCase()}${word.slice(1)}`, text: `${m.label}. Cards whose top feelings are in this color, such as ${sample}.` };
+	}
+	if (MOOD_GROUPS[word]) {
+		const g = MOOD_GROUPS[word];
+		const parts = g.colors.map((c) => `${c[0].toUpperCase()}${c.slice(1)} (${MOODS[c].label.toLowerCase()})`).join(" and ");
+		return { title: g.label, text: `Groups two colors: ${parts}. Cards whose top feelings are in either one show up.` };
+	}
+	const feeling = emotionNamed(word);
+	if (!feeling) return null;
+	const color = moodOf(feeling);
+	const cap = `${feeling[0].toUpperCase()}${feeling.slice(1)}`;
+	return { title: cap, text: `A feeling in the ${color} color (${MOODS[color].label.toLowerCase()}). Cards whose top feelings include ${feeling} show up.` };
+}
+
 /** How many emotions a card keeps, top first. */
 export const MAX_EMOTIONS = 3;
 

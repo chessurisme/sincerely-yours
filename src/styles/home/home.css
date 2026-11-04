@@ -338,6 +338,12 @@
 	height: 32px;
 	padding: 0 12px;
 }
+.suggest-chip__dot {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+}
 
 /* Search: the words found, marked on the cards (views/thread/search-marks.js). */
 ::highlight(search) {

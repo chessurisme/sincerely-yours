@@ -11,7 +11,9 @@
 // it again.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import * as att from "../../models/attachments.js";
+import { db } from "../../models/db.js";
 import { pdfFile } from "../../models/note.js";
+import { readerDoc } from "./elements.js";
 import { pinButton } from "./pictures.js";
 
 // A page wider than this (width over height) is drawn wider than the column and scrolls.
@@ -86,7 +88,63 @@ export function pdfPagesEl(n, onText) {
 		});
 	open = { id: n.id, wrap, ready, doc };
 	ready.then(onText);
+	// Once its pages are in: back to where the reader left off, then keep track of where it is.
+	ready.then(() => {
+		resumeAt(n.id, wrap);
+		watchPosition(n.id, wrap);
+	});
 	return wrap;
+}
+
+// Where the reader left off in each PDF: the page at the top, and how far down
+// it. Kept on this device (settings, by note ID; the newest KEEP_POSITIONS).
+const POSITIONS = "pdfPositions";
+const KEEP_POSITIONS = 100;
+let saveTimer = 0;
+let watching = null;
+
+async function savedPositions() {
+	try {
+		return (await db.getSetting(POSITIONS, {})) || {};
+	} catch (_) {
+		return {};
+	}
+}
+
+/** The page at the top of the reader, and how far down that page the top is. */
+function topPosition(wrap) {
+	const top = readerDoc.getBoundingClientRect().top + 40;
+	const sheets = [...wrap.querySelectorAll(".pdf-page")];
+	const at = sheets.findIndex((s) => s.getBoundingClientRect().bottom > top);
+	if (at < 0) return null;
+	const r = sheets[at].getBoundingClientRect();
+	return { page: at + 1, offset: Math.min(1, Math.max(0, (top - r.top) / r.height)) };
+}
+
+/** Scrolling in this PDF saves its place (after a short pause), while it's on show. */
+function watchPosition(id, wrap) {
+	if (watching) readerDoc.removeEventListener("scroll", watching);
+	watching = () => {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(async () => {
+			const pos = wrap.isConnected ? topPosition(wrap) : null;
+			if (!pos) return;
+			const all = await savedPositions();
+			const next = { ...all, [id]: { ...pos, at: Date.now() } };
+			const kept = Object.fromEntries(Object.entries(next).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP_POSITIONS));
+			await db.setSetting(POSITIONS, kept).catch(() => {});
+		}, 400);
+	};
+	readerDoc.addEventListener("scroll", watching, { passive: true });
+}
+
+/** Scrolls the reader to the place saved for this PDF, if there is one. */
+async function resumeAt(id, wrap) {
+	const pos = (await savedPositions())[id];
+	const sheet = pos && wrap.querySelectorAll(".pdf-page")[pos.page - 1];
+	if (!sheet || !wrap.isConnected) return;
+	const r = sheet.getBoundingClientRect();
+	readerDoc.scrollTop += r.top - readerDoc.getBoundingClientRect().top + pos.offset * r.height - 40;
 }
 
 async function openDoc(n) {

@@ -5,21 +5,26 @@
 // kinds only, any other word for both. A kind or tag picked becomes a chip in
 // the box (views/thread/search.js). Arrow keys move between
 // them, Escape closes them.
+import { MOOD_GROUPS, moodExplained, MOODS } from "../config/emotions.js";
+import { cardEmotions } from "../models/feelings.js";
 import { cardType } from "../models/note.js";
 import { state } from "../models/state.js";
 import { allTags } from "../models/tags.js";
 import { searchInput, searchWrap } from "../views/elements.js";
+import { showSheet } from "../views/components/sheet.js";
 import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
 import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
 import { openCommandPage, runSearch } from "./search.js";
 
 const MAX_TAGS = 14;
+const MAX_MOODS = 8;
 
 /** The word being typed (the last one in the box), and what it asks for. */
 function typing() {
 	const word = /(\S*)$/.exec(searchInput.value)[1];
 	if (word.startsWith("#")) return { word, mode: "tags", q: word.slice(1).toLowerCase() };
 	if (/^type:/i.test(word)) return { word, mode: "types", q: word.slice(5).toLowerCase() };
+	if (/^mood:/i.test(word)) return { word, mode: "moods", q: word.slice(5).toLowerCase() };
 	return { word, mode: "both", q: word.toLowerCase() };
 }
 
@@ -33,6 +38,34 @@ function presentTypes() {
 	return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
 }
 
+/** The feelings the notes have, most used first (one word each, as kept on the cards). */
+function presentEmotions() {
+	const count = new Map();
+	for (const n of state.notes) for (const e of cardEmotions(n)) count.set(e, (count.get(e) || 0) + 1);
+	return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
+}
+
+/**
+ * The mood chips: the four colors (blue, red…) and the feelings in the notes,
+ * for what's typed. Typing "mood:" shows them all; any other word shows the
+ * ones that start the same way.
+ */
+function moodChips(mode, q) {
+	if (mode === "tags" || mode === "types" || searchType()) return [];
+	const colors = Object.keys(MOODS)
+		.filter((c) => !q || c.startsWith(q))
+		.map((c) => ({ value: `mood:${c}`, label: c[0].toUpperCase() + c.slice(1), color: c }));
+	const groups = Object.keys(MOOD_GROUPS)
+		.filter((g) => !q || g.startsWith(q))
+		.map((g) => ({ value: `mood:${g}`, label: MOOD_GROUPS[g].label }));
+	if (mode === "both" && q.length < 3) return [...colors, ...groups];
+	const feelings = presentEmotions()
+		.filter((e) => !q || e.startsWith(q))
+		.slice(0, MAX_MOODS)
+		.map((e) => ({ value: `mood:${e.replace(/\s+/g, "-")}`, label: e[0].toUpperCase() + e.slice(1) }));
+	return [...colors, ...groups, ...feelings];
+}
+
 function update() {
 	if (document.activeElement !== searchInput && !suggestPanel.contains(document.activeElement)) return hideSuggestions();
 	const { mode, q } = typing();
@@ -42,7 +75,7 @@ function update() {
 	// Typing "trash" offers the Trash page (Enter opens it too: controllers/search.js).
 	const v = searchInput.value.trim().toLowerCase();
 	const pages = v.length >= 3 && "trash".startsWith(v) && !searchType() && !used.size ? [{ page: "trash", icon: "i-trash", label: state.trash.length ? `Open Trash · ${state.trash.length}` : "Open Trash" }] : [];
-	fillSuggestions(types, tags, pages);
+	fillSuggestions(types, tags, pages, moodChips(mode, q));
 }
 
 /** The box without the word being typed, when that word was only there to find a suggestion. */
@@ -51,10 +84,39 @@ function withoutTyped() {
 	return mode !== "both" || q ? searchInput.value.slice(0, searchInput.value.length - word.length) : searchInput.value;
 }
 
+/** Puts a mood in the box ("mood:blue") and searches by it. */
+function applyMood(value) {
+	searchInput.value = withoutTyped().replace(/\s+$/, "");
+	searchInput.value += `${searchInput.value ? " " : ""}${value} `;
+	syncSearchState();
+	runSearch();
+	searchInput.focus();
+	update();
+}
+
+/** A mood chip's tap: a sheet saying what the chip means, and a Search button to use it. */
+function explainMood(value) {
+	const key = value.slice(5);
+	const info = moodExplained(key);
+	if (!info) return applyMood(value);
+	showSheet({
+		title: info.title,
+		text: `${info.text} Search by ${info.title.toLowerCase()}?`,
+		actions: [
+			{ label: "Search", style: "dark", onClick: () => applyMood(value) },
+			{ label: "Cancel", style: "light" },
+		],
+	});
+}
+
 function pick(btn) {
 	if (btn.dataset.suggestPage) {
 		hideSuggestions();
 		openCommandPage(btn.dataset.suggestPage);
+		return;
+	}
+	if (btn.dataset.suggestMood) {
+		explainMood(btn.dataset.suggestMood);
 		return;
 	}
 	if (btn.dataset.suggestType) {

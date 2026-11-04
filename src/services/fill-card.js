@@ -78,13 +78,15 @@ async function summaryInput(n) {
 	return { ...n.article, body: n.body || "", files: await keptPictures(n) };
 }
 
-/** What the AI could still fill in on a card: some of "summary", "title", "words", "feelings". */
+/** What the AI could still fill in on a card: some of "summary", "tidy" (its tags, title and facts), "title", "words", "feelings". */
 export function missingParts(n) {
 	if (!n || n.aiLocked) return [];
 	const out = [];
 	const a = n.article;
 	// The picture count is left out here (it needs the files); a picture card is summarized when it's sent.
 	if (a && !a.summary && (canSummarize({ ...a, body: n.body }) || a.type === "image" || a.type === "carousel")) out.push("summary");
+	// A card with a summary the AI never tidied (no facts list yet): its title, tags and facts are looked at once.
+	else if (a && a.summary && a.facts === undefined && canSummarize({ ...a, body: n.body })) out.push("tidy");
 	if (!a && !(n.title || "").trim() && pictureOf(n)) out.push("title");
 	const key = picturesKey(n);
 	if (key && n.pictureTextFor !== key) out.push("words");
@@ -127,12 +129,17 @@ export async function fillMissing(n) {
 	let status = "ok";
 	const miss = (why) => (status = status === "ok" ? why : worse(why, status));
 	try {
-		if (parts.includes("summary")) {
+		if (parts.includes("summary") || parts.includes("tidy")) {
 			const { card, status: got } = await summarizeCardStatus(await summaryInput(n));
 			if (got === "ok") {
-				const { summary, plot, vibe, emotions } = card;
-				patch.article = { summary, ...(plot ? { plot } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}) };
-				filled.push("summary");
+				const { summary, plot, vibe, emotions, facts } = card;
+				patch.article = { summary, ...(plot ? { plot } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}), ...(Array.isArray(facts) ? { facts } : {}) };
+				// The cleaned title (the AI's, in English or the card's own language), when it changed.
+				if (card.title && card.title !== n.article.title) {
+					patch.article.title = card.title;
+					filled.push("title");
+				}
+				if (parts.includes("summary")) filled.push("summary");
 				if (Array.isArray(card.tags) && card.tags.length) {
 					patch.tags = card.tags;
 					filled.push("tags");
@@ -145,6 +152,8 @@ export async function fillMissing(n) {
 					if (card.words) filled.push("words");
 				}
 			} else if (got !== "empty") miss(got);
+			// Nothing to read in a tidy-only card: its facts list is kept empty, so it isn't asked again.
+			else if (!parts.includes("summary")) patch.article = { facts: [] };
 		}
 		// One look at the pictures gives both a title and the words in them.
 		const needTitle = parts.includes("title");

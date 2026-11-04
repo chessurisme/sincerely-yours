@@ -37,6 +37,12 @@ export async function pushBackup(data) {
 	return drive.uploadBackup(sealed);
 }
 
+/** When Drive's copy was last written (null when there is none): checked just before an upload. */
+export async function remoteVersion() {
+	const existing = await drive.findBackup();
+	return existing ? existing.modifiedTime || "" : null;
+}
+
 /** Drive's copy as of `modifiedTime` is one this device has merged. */
 export async function seenRemote(modifiedTime) {
 	state.remoteSeen = modifiedTime || "";

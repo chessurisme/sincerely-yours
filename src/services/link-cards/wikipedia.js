@@ -104,7 +104,8 @@ export async function fetchWikipedia({ lang, title }) {
 		description: page.description || "",
 		url: page.fullurl || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`,
 		lang,
-		image: "", // the pictures are in the text, each with its caption
+		// The article's main picture is the card's cover (the rest are in the text, each with its caption).
+		image: page.thumbnail && /^https:\/\//.test(page.thumbnail.source || "") ? page.thumbnail.source : "",
 		body,
 	};
 }

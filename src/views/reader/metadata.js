@@ -8,7 +8,12 @@ import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural,
 import { toast } from "../components/sheet.js";
 
 /** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
+/** A card's facts for its reader: its own (by kind), then the ones the AI found in its text. */
 export function articleFacts(a) {
+	return [...kindFacts(a), ...(Array.isArray(a.facts) ? a.facts : [])];
+}
+
+function kindFacts(a) {
 	if ((a.kind === "github" || a.type === "repo") && a.repo) {
 		const r = a.repo;
 		// Bitbucket has no stars.

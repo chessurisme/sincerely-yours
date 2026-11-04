@@ -9,7 +9,7 @@ import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { alert, log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
-import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, seenRemote } from "../services/drive-sync.js";
+import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
 import { LockedBackupError } from "../services/backup-crypto.js";
 import { askBackupPassword } from "./settings/backup-lock.js";
 import { isSignedIn } from "../services/google/auth.js";
@@ -24,6 +24,8 @@ import { explainDashes } from "./offline-notice.js";
 import { renderData } from "./settings/data.js";
 
 const RETRY_MS = 60 * 1000;
+// A sync that finds Drive changed under it runs again, this many times at most (then the next save or pull does).
+const MAX_RUNS = 3;
 
 export let syncTimer = 0;
 let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
@@ -52,10 +54,12 @@ export function sync() {
 	}
 	syncRun = (async () => {
 		let result;
+		let runs = 0;
 		do {
 			syncAgain = false;
 			result = await syncOnce();
-		} while (syncAgain);
+			runs++;
+		} while (syncAgain && runs < MAX_RUNS);
 		return result;
 	})().finally(() => {
 		syncRun = null;
@@ -106,9 +110,22 @@ async function syncOnce() {
 			filesUp = false;
 			tlog("Files could not go up; trying again next time", "warn");
 		}
-		const snapshot = syncSnapshot(state.notes);
+		let snapshot;
 		if (remoteStale || state.pendingBackup) {
+			// Another device may have uploaded since this sync pulled: merge that first,
+			// rather than overwrite it with this device's copy.
+			const seen = remote === "same" ? state.remoteSeen : remote ? remote.modifiedTime : null;
+			const now = await remoteVersion();
+			if ((now ?? null) !== (seen ?? null)) {
+				tlog("Drive changed during this sync; syncing again", "warn");
+				syncAgain = true;
+				trace.end(false, "Drive changed; syncing again");
+				renderData();
+				return { ok: false, changed };
+			}
 			const gen = dirtyGen;
+			// The snapshot and the upload are taken at the same moment, so they match.
+			snapshot = syncSnapshot(state.notes);
 			const endPush = trace.span("Upload backup");
 			const saved = await pushBackup(payload());
 			endPush();
@@ -118,7 +135,10 @@ async function syncOnce() {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
 			}
-		} else if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		} else {
+			snapshot = syncSnapshot(state.notes);
+			if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		}
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		setOffline(false);

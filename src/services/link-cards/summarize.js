@@ -147,9 +147,7 @@ async function summarize(a) {
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
 	const type = a.type || a.kind;
-	// Written in the device's language (the server knows which it can write).
-	const lang = (navigator.language || "en").split("-")[0];
-	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a), lang };
+	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a) };
 	if (!input.text && !input.pictures.length && !input.details) return keep("empty");
 	const small = input.pictures.length ? await cardPictures(a, HISTORY_SIDE) : [];
 	let res;
@@ -176,6 +174,8 @@ async function summarize(a) {
 	// The top emotions from the mood meter's list, for the search (models/search.js).
 	const emotions = cleanEmotions(data.emotions);
 	if (emotions.length) out.emotions = emotions;
+	// The facts its own text gives ("Author: …"), kept even when none: the card is then tidied once.
+	out.facts = Array.isArray(data.metadata) ? data.metadata : [];
 	// The words written in its pictures (handwriting too), for the search.
 	if (typeof data.words === "string" && data.words.trim()) out.words = data.words.trim();
 	// A book or film keeps its own plot text unless Gemini wrote one.
@@ -230,7 +230,7 @@ async function askPicture(blobs, side = PICTURE_SIDE) {
 	const list = blobs.filter(Boolean).slice(0, 3);
 	const pictures = (await Promise.all(list.map((b) => smallPicture(b, side)))).filter(Boolean);
 	if (!pictures.length) return none("empty");
-	const input = { type: "image", title: "", text: "", details: "", pictures, lang: (navigator.language || "en").split("-")[0] };
+	const input = { type: "image", title: "", text: "", details: "", pictures };
 	const small = (await Promise.all(list.map((b) => smallPicture(b, HISTORY_SIDE, 0.6)))).filter(Boolean);
 	let res;
 	try {
