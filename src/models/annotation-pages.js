@@ -41,14 +41,17 @@ export function withoutPage(n, id) {
 	return pages.length ? { ...rest, annotationPages: pages } : rest;
 }
 
-/** Pages kept from a backup or another device: well-formed, at most 50. */
+/**
+ * Pages kept from a backup or another device: well-formed. Every page is kept
+ * whole, as the first page is: a cap here silently dropped pages (and text)
+ * the next time a copy was read from Drive.
+ */
 export function normalizePages(list) {
 	if (!Array.isArray(list)) return [];
 	return list
 		.filter((p) => p && typeof p.id === "string" && p.id && p.id !== FIRST_PAGE && typeof p.body === "string")
-		.slice(0, 50)
 		.map((p) => {
 			const createdAt = typeof p.createdAt === "string" ? p.createdAt : "";
-			return { id: p.id, body: p.body.slice(0, 200000), createdAt, updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : createdAt };
+			return { id: p.id, body: p.body, createdAt, updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : createdAt };
 		});
 }
