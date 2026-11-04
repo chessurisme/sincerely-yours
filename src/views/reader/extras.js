@@ -8,6 +8,7 @@ import { cardsToGo, spaceReady } from "../../models/space.js";
 import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
 import { fillLyrics } from "./lyrics.js";
+import { fillTranscript } from "./transcript.js";
 import { hasMusicPlayer } from "./music.js";
 
 const cta = $("#reader-cta");
@@ -61,4 +62,5 @@ export function fillExtras(n) {
 	fillSpace();
 
 	fillLyrics(n);
+	fillTranscript(n);
 }

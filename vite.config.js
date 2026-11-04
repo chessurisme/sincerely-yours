@@ -20,7 +20,7 @@ function appVersion() {
 
 // `vite` alone does not run Vercel functions, so in dev the Google sign-in
 // return (POST /api/google-token) and link cards (POST /api/article,
-// /api/firecrawl, /api/summarize) and PDFs read as Markdown (/api/marker) would
+// /api/firecrawl, /api/summarize), video transcripts (/api/transcript) and PDFs read as Markdown (/api/marker) would
 // 404. Serve the same handlers here, with GOOGLE_CLIENT_ID /
 // GOOGLE_CLIENT_SECRET / FIRECRAWL_API_KEY / GEMINI_API_KEY / DATALAB_API_KEY from the
 // gitignored .env. The secrets stay in this Node process; only VITE_* vars
@@ -32,7 +32,7 @@ function vercelDevApi() {
 		configureServer(server) {
 			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_", "DATALAB_"]);
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			for (const name of ["google-token", "article", "firecrawl", "summarize", "marker"]) {
+			for (const name of ["google-token", "article", "firecrawl", "summarize", "marker", "transcript"]) {
 				server.middlewares.use(`/api/${name}`, async (req, res) => {
 					// /api/marker reads the PDF's bytes itself, so its body is passed on untouched.
 					if (name !== "marker") {

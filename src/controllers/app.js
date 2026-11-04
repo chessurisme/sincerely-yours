@@ -54,6 +54,9 @@ async function loadState() {
 	// Pins start hidden; the eye beside them shows them.
 	state.pinsHidden = setting("pinsHidden", true) !== false;
 	state.readerNotesHidden = setting("readerNotesHidden", false);
+	state.transcriptHidden = setting("transcriptHidden", false) === true;
+	state.transcriptParagraphs = setting("transcriptParagraphs", false) === true;
+	state.transcriptTimes = setting("transcriptTimes", true) !== false;
 	state.wrap = setting("wrap", false);
 	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;

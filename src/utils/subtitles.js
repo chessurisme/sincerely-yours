@@ -169,3 +169,49 @@ export function timecode(seconds, { millis = false } = {}) {
 
 /** How long the subtitles run, from the first line to the last. */
 export const subtitlesLength = (cues) => (cues.length ? Math.max(...cues.map((c) => c.end || c.start)) : 0);
+
+/** The cue playing at `t` seconds: the last that began by then (until the next one begins), or -1. */
+export function cueAt(cues, t) {
+	let lo = 0;
+	let hi = cues.length - 1;
+	let hit = -1;
+	while (lo <= hi) {
+		const mid = (lo + hi) >> 1;
+		if (cues[mid].start <= t + 0.05) {
+			hit = mid;
+			lo = mid + 1;
+		} else hi = mid - 1;
+	}
+	// Well after the last line ends (the credits, the outro), none is marked.
+	if (hit >= 0 && cues[hit + 1] == null && cues[hit].end > cues[hit].start && t > cues[hit].end + 5) return -1;
+	return hit;
+}
+
+/**
+ * Lines grouped into paragraphs, as lists of cue indexes: a new one starts
+ * after a pause, at a new speaker (">>", "- ", "[Music]"), or once one is
+ * long and a sentence ends (automatic captions have no full stops, so a very
+ * long one is cut anyway).
+ */
+export function paragraphsOf(cues, { pause = 2, words = 55, most = 110 } = {}) {
+	const out = [];
+	let cur = [];
+	let count = 0;
+	cues.forEach((c, i) => {
+		const prev = cues[i - 1];
+		if (cur.length && prev) {
+			const gap = c.start - Math.max(prev.start, prev.end || 0);
+			const ended = /[.!?…]["'”’)\]]?$/.test(prev.text.trim());
+			const speaker = /^(>>|[-–—]\s|\[|\()/.test(c.text.trim());
+			if (gap >= pause || speaker || (count >= words && ended) || count >= most) {
+				out.push(cur);
+				cur = [];
+				count = 0;
+			}
+		}
+		cur.push(i);
+		count += c.text.split(/\s+/).filter(Boolean).length;
+	});
+	if (cur.length) out.push(cur);
+	return out;
+}

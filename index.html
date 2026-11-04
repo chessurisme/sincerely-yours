@@ -1709,6 +1709,24 @@
 							<h2 class="reader__meta-label" id="reader-options-label"></h2>
 						</section>
 						<div class="reader__video" id="reader-video" hidden></div>
+						<!-- Under a video, not in a tab beside the notes: what's said, line by line, the line playing now marked (views/reader/transcript.js). -->
+						<section class="transcript" id="reader-transcript" aria-label="Transcript" hidden>
+							<div class="transcript__bar">
+								<button class="transcript__toggle" id="transcript-toggle" type="button" aria-expanded="true" aria-controls="transcript-panel">
+									<svg class="icon icon--16" aria-hidden="true"><use href="#i-scroll-text" /></svg>
+									<span class="transcript__title">Transcript</span>
+									<span class="transcript__from" id="transcript-from"></span>
+									<svg class="icon icon--16 transcript__chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+								</button>
+								<div class="transcript__tools" id="transcript-tools" hidden></div>
+							</div>
+							<div class="transcript__panel" id="transcript-panel">
+								<div class="transcript__status" id="transcript-status" aria-live="polite"></div>
+								<ol class="transcript__list" id="transcript-list" tabindex="0" aria-label="Transcript lines" hidden></ol>
+								<button class="transcript__follow" id="transcript-follow" type="button" hidden><svg class="icon icon--16" aria-hidden="true"><use href="#i-locate" /></svg><span>Back to now</span></button>
+							</div>
+							<input type="file" id="transcript-file" hidden />
+						</section>
 						<div class="card__body reader__body" id="reader-body"></div>
 						<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
 						</div>

@@ -193,6 +193,27 @@ function normalizePdfText(t) {
 	return { pages, at: typeof t.at === "string" && !isNaN(Date.parse(t.at)) ? t.at : "" };
 }
 
+/**
+ * A video's transcript, shown under it in the reader (views/reader/transcript.js):
+ * { cues: [{ start, end, text }], from: "YouTube" | "file", lang, name, auto },
+ * or null. `name` is the subtitle file's name, or the track's language.
+ */
+export function normalizeTranscript(t) {
+	if (!t || typeof t !== "object" || !Array.isArray(t.cues)) return null;
+	const cues = t.cues
+		.filter((c) => c && Number.isFinite(c.start) && c.start >= 0 && typeof c.text === "string" && c.text.trim())
+		.slice(0, 8000)
+		.map((c) => ({ start: Math.round(c.start * 1000) / 1000, end: Math.round((Number.isFinite(c.end) && c.end >= c.start ? c.end : c.start) * 1000) / 1000, text: c.text.trim().slice(0, 600) }));
+	if (!cues.length) return null;
+	return {
+		cues,
+		from: t.from === "YouTube" ? "YouTube" : "file",
+		...(typeof t.lang === "string" && /^[\w-]{1,20}$/.test(t.lang) ? { lang: t.lang } : {}),
+		...(typeof t.name === "string" && t.name.trim() ? { name: t.name.trim().slice(0, 120) } : {}),
+		...(t.auto === true ? { auto: true } : {}),
+	};
+}
+
 export function normalizeNotes(arr) {
 	return arr.filter(validNote).map((n) => ({
 		id: n.id,
@@ -229,6 +250,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
 		// Where they came from, when not the user: "LRCLIB" (services/lyrics.js), credited under them.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() && n.lyricsFrom === "LRCLIB" ? { lyricsFrom: "LRCLIB" } : {}),
+		// A video's transcript, from YouTube or a subtitle file the user loaded.
+		...(normalizeTranscript(n.transcript) ? { transcript: normalizeTranscript(n.transcript) } : {}),
 		// A PDF card's pages as Markdown, read by Marker (views/reader/pdf-text.js).
 		...(normalizePdfText(n.pdfText) ? { pdfText: normalizePdfText(n.pdfText) } : {}),
 		// The words read in its pictures by the AI (handwriting too), for the
