@@ -1,5 +1,5 @@
 // Which notes match the search.
-import { emotionNamed, moodOf, MOODS } from "../config/emotions.js";
+import { emotionNamed, MOOD_GROUPS, moodOf, MOODS } from "../config/emotions.js";
 import { dayLabel } from "../utils/dates.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
@@ -45,9 +45,10 @@ export function parseQuery(q) {
 	return { types, tags, words, has, moods };
 }
 
-/** Whether a card's emotions answer one "mood:": a color, an emotion, or the start of one. */
+/** Whether a card's emotions answer one "mood:": a color, a group (pleasant, high…), an emotion, or the start of one. */
 function feels(emotions, mood) {
 	if (MOODS[mood]) return emotions.some((e) => moodOf(e) === mood);
+	if (MOOD_GROUPS[mood]) return emotions.some((e) => MOOD_GROUPS[mood].colors.includes(moodOf(e)));
 	const exact = emotionNamed(mood);
 	return emotions.some((e) => (exact ? e === exact : e.startsWith(mood)));
 }

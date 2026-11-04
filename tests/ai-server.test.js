@@ -31,11 +31,11 @@ test("a plain JSON Schema becomes Gemini's", () => {
 
 test("summarize still asks Gemini and cleans its answer", async () => {
 	process.env.GEMINI_API_KEY = "test";
-	const asked = fakeGemini({ title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["#Linen", "Home Decor"], vibe: ["Cozy!"], emotions: ["Relaxed", "not-a-feeling", "comfortable"] });
+	const asked = fakeGemini({ title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["#Linen", "Home Decor"], vibe: ["Cozy!"], emotions: ["Relaxed", "not-a-feeling", "comfortable"], metadata: ["Material: linen", "  ", "Price:   40 EUR"] });
 	const r = res();
 	await summarize(req({ type: "product", title: "LINEN THROW COD", text: "Soft linen." }), r);
 	assert.equal(r.code, 200);
-	assert.deepEqual(r.body, { title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["linen", "home decor"], vibe: ["cozy"], emotions: ["relaxed", "comfortable"], words: "", provider: "Google's Gemini" });
+	assert.deepEqual(r.body, { title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["linen", "home decor"], vibe: ["cozy"], emotions: ["relaxed", "comfortable"], metadata: ["Material: linen", "Price: 40 EUR"], words: "", provider: "Google's Gemini" });
 	assert.match(asked[0].url, /generativelanguage\.googleapis\.com/);
 	assert.equal(asked[0].body.generationConfig.responseSchema.type, "OBJECT");
 });

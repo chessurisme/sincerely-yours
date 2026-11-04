@@ -456,6 +456,13 @@
 }
 
 
+/* On a phone a PDF page has no pin button: comments on its words still work. */
+@media (max-width: 899px) {
+	.pdf-page .pin-add {
+		display: none;
+	}
+}
+
 /* pdf.js's text layer (after its pdf_viewer.css): the page's words, in place
    and invisible, to select, highlight and comment on. */
 .textLayer {

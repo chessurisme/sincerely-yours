@@ -27,7 +27,12 @@ const TABS = [
 	{ id: "alerts", label: "Alerts" },
 	{ id: "slos", label: "SLOs" },
 ];
-const view = { tab: "logs", level: "all", cid: "", find: "", paused: false };
+const view = { tab: "logs", level: "all", cid: "", find: "", paused: false, routine: false };
+// Long tasks: several in a minute make one alert; each one is logged as routine.
+const FREEZE_COUNT = 5;
+const FREEZE_WINDOW_MS = 60 * 1000;
+const freezes = [];
+const seenTasks = new Set();
 let isOpen = false;
 let device = "";
 let lastBackupAt = "";
@@ -214,7 +219,8 @@ function paintTabs(bar) {
 
 const logMatches = () => {
 	const find = view.find.toLowerCase();
-	return logs.filter((l) => (view.level === "all" || l.level === view.level) && (!view.cid || l.cid === view.cid) && (!find || `${l.tag} ${l.msg}`.toLowerCase().includes(find))).slice(-LOG_ROWS);
+	// Routine lines (focus, sync checks, drawing times) stay out of "All" unless asked for.
+	return logs.filter((l) => (view.level === "all" ? view.routine || l.level !== "routine" : l.level === view.level) && (!view.cid || l.cid === view.cid) && (!find || `${l.tag} ${l.msg}`.toLowerCase().includes(find))).slice(-LOG_ROWS);
 };
 const LOG_ROWS = 300;
 
@@ -226,8 +232,10 @@ function logTools() {
 	const levels = ["all", "info", "warn", "error"]
 		.map((lv) => `<button class="debug-chip${view.level === lv ? " debug-chip--on" : ""}" type="button" data-debug-level="${lv}">${lv === "all" ? "All" : lv[0].toUpperCase() + lv.slice(1)}</button>`)
 		.join("");
+	const routine = `<button class="debug-chip${view.routine ? " debug-chip--on" : ""}" type="button" data-debug-act="routine" aria-pressed="${view.routine}">Routine</button>`;
 	return `<div class="debug-tools">
 		${levels}
+		${routine}
 		<input class="debug-find" id="debug-find" type="search" placeholder="Filter logs" aria-label="Filter logs" />
 		${view.cid ? `<button class="debug-chip debug-chip--cid" type="button" data-debug-cid="">${esc(view.cid)} ✕</button>` : ""}
 		<button class="debug-chip" type="button" data-debug-act="pause" aria-pressed="${view.paused}">${view.paused ? "Resume" : "Pause"}</button>
@@ -485,26 +493,36 @@ const OPENING_MS = 3000;
 
 export function initDebug() {
 	log("App", `Started · ${browser()} on ${platform()} · ${innerWidth}x${innerHeight}`);
-	window.addEventListener("focus", () => log("App", "focused"));
-	window.addEventListener("blur", () => log("App", "blurred"));
-	document.addEventListener("visibilitychange", () => log("App", document.hidden ? "hidden" : "visible"));
-	window.addEventListener("online", () => log("Network", "Back online"));
-	window.addEventListener("offline", () => alert("warning", "Offline", "The browser says there is no internet"));
+	window.addEventListener("focus", () => log("App", "focused", { level: "routine" }));
+	window.addEventListener("blur", () => log("App", "blurred", { level: "routine" }));
+	document.addEventListener("visibilitychange", () => log("App", document.hidden ? "hidden" : "visible", { level: "routine" }));
+	window.addEventListener("online", () => log("Network", "Back online", { level: "routine" }));
+	window.addEventListener("offline", () => log("Network", "The browser says there is no internet", { level: "warn" }));
 	let resizeTimer = 0;
 	window.addEventListener("resize", () => {
 		clearTimeout(resizeTimer);
-		resizeTimer = setTimeout(() => log("Viewport", `${innerWidth}x${innerHeight} · ${columnCount()} columns`), 300);
+		resizeTimer = setTimeout(() => log("Viewport", `${innerWidth}x${innerHeight} · ${columnCount()} columns`, { level: "routine" }), 300);
 	});
 	// Long tasks freeze the page; the browser reports them (Chromium only).
 	try {
 		new PerformanceObserver((list) => {
 			for (const e of list.getEntries()) {
 				metric("Long task ms", e.duration);
-				if (e.duration <= 300) continue;
+				if (e.duration <= 300 || seenTasks.has(e.startTime)) continue;
+				seenTasks.add(e.startTime);
+				if (seenTasks.size > 200) seenTasks.delete(seenTasks.values().next().value);
 				// The first seconds are the app starting (its code and styles
 				// loading), which every open has: noted, not a warning.
-				if (e.startTime < OPENING_MS) log("App", `Opening took ${Math.round(e.duration)}ms in one go`);
-				else alert("warning", "The page froze for a moment", `A task took ${Math.round(e.duration)}ms`);
+				if (e.startTime < OPENING_MS) {
+					log("App", `Opening took ${Math.round(e.duration)}ms in one go`);
+					continue;
+				}
+				// One slow moment is routine; several in a minute are a problem worth an alert.
+				log("App", `A task took ${Math.round(e.duration)}ms`, { level: "routine" });
+				const now = Date.now();
+				freezes.push(now);
+				while (freezes.length && now - freezes[0] > FREEZE_WINDOW_MS) freezes.shift();
+				if (freezes.length >= FREEZE_COUNT) alert("warning", "The page froze several times", `${freezes.length} slow moments in the last minute`);
 			}
 		}).observe({ type: "longtask", buffered: true });
 	} catch (_) {}
@@ -535,6 +553,7 @@ export function initDebug() {
 		}
 		const act = e.target.closest("[data-debug-act]")?.dataset.debugAct;
 		if (act === "pause") view.paused = !view.paused;
+		if (act === "routine") view.routine = !view.routine;
 		if (act === "clear") logs.splice(0, logs.length);
 		if (act === "ack") ackAlerts();
 		if (act) paint();

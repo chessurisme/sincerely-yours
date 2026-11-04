@@ -81,9 +81,9 @@ export function isShowcase(n) {
 // original cover, or a picture from the device. The site's own cover is kept
 // (article.originalImage), so it stays on offer after a change.
 
-/** Whether a card's cover can be changed: any card that shows a picture, but not videos, repositories or Wikipedia. */
+/** Whether a card's cover can be changed: any card that shows a picture, but not videos or repositories. */
 export function canChangeCover(n) {
-	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit", "substack-note"].includes(n.article.type));
+	return !!(n && n.article && !["youtube", "github"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit", "substack-note"].includes(n.article.type));
 }
 
 /** Whether a card is a Shopee or Lazada product, which can be filled in from a saved page. */

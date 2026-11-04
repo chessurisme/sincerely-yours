@@ -21,6 +21,7 @@ import { markdownToCardHTML } from "../../utils/markdown.js";
 import { joinBrokenPages } from "../../utils/page-joins.js";
 import { addCodeCopy } from "../code-copy.js";
 import { pdfDoc } from "./pdf.js";
+import { PdfComing, waitForPdfFile } from "./pdf-wait.js";
 
 // What api/marker.js takes (Vercel's own limit is 4.5 MB).
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -382,6 +383,13 @@ export function pdfTextEl(n, onText) {
 	}
 	const wrap = document.createElement("div");
 	wrap.className = "pdf-text";
+	fillText(n, wrap, onText);
+	return wrap;
+}
+
+/** The PDF's text, page by page, into `wrap` (or, while its file is still syncing, a wait for it). */
+function fillText(n, wrap, onText) {
+	wrap.replaceChildren();
 	wrap.setAttribute("aria-busy", "true");
 	const status = document.createElement("p");
 	status.className = "pdf-pages__status";
@@ -421,15 +429,16 @@ export function pdfTextEl(n, onText) {
 				wrap.append(section);
 			}
 		})
-		.catch(() => {
+		.catch((e) => {
 			skeleton.remove();
+			if (e instanceof PdfComing) return waitForPdfFile(e.fileId, wrap, status, () => fillText(n, wrap, onText));
 			status.dataset.say = "This PDF can't be read here.";
 			status.classList.add("pdf-pages__status--error");
 		})
 		.finally(() => wrap.removeAttribute("aria-busy"));
 	open = { id: n.id, wrap, ready };
 	ready.then(onText);
-	return wrap;
+	return ready;
 }
 
 /** Takes the marks off the words (highlights, comments, bookmarks), to be marked again. */

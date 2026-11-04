@@ -36,6 +36,7 @@ import { footnotePlugin, insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
+import { timecodesPlugin } from "./timecodes.js";
 import { tableTouchSelectPlugin } from "./table-touch-select.js";
 import { wikilinkPlugin } from "./wikilinks.js";
 
@@ -627,7 +628,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 
 	let sortChecked = false;
 
-	async function mount(markdown, { onChange, placeholder = "Start typing here...", label, sortChecked: sort = false } = {}) {
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label, sortChecked: sort = false, timecodes = false } = {}) {
 		sortChecked = sort;
 		destroy();
 		const host = document.createElement("div");
@@ -658,6 +659,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				footnotePlugin(),
 				findPlugin(),
 				colorSwatchPlugin(),
+				// Times like 0:45 jump the reader's video (the notes pad only).
+				...(timecodes ? [timecodesPlugin()] : []),
 			],
 		});
 		if (dock && dockWhileEditing) dock.hidden = false;

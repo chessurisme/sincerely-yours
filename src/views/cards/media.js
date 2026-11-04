@@ -53,7 +53,7 @@ export function galleryTiles(images) {
  * YouTube from youtube-nocookie.com, Vimeo, Dailymotion and TikTok from their
  * own. Null when the card has nothing that plays.
  */
-export function videoPlayerEl(a, cls) {
+export function videoPlayerEl(a, cls, start = 0) {
 	const m = a.media || {};
 	if (m.provider === "file" && /^https?:\/\//.test(m.src || "")) {
 		const v = document.createElement("video");
@@ -65,7 +65,9 @@ export function videoPlayerEl(a, cls) {
 		return v;
 	}
 	const embed = /^https:\/\/(?:player\.vimeo\.com|www\.dailymotion\.com\/embed|www\.tiktok\.com\/embed)\//.test(m.embed || "") ? m.embed : "";
-	const src = a.videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0` : embed;
+	// enablejsapi lets the reader send it seekTo (a time typed in a note); start is where it begins.
+	const from = start > 0 ? `&start=${Math.floor(start)}` : "";
+	const src = a.videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0&enablejsapi=1${from}` : embed;
 	if (!src) return null;
 	const frame = document.createElement("iframe");
 	frame.className = cls;

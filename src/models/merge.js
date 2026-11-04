@@ -97,12 +97,15 @@ export async function mergeRemote(remote) {
 	const trashChanged = !sameTrash(trash, state.trash);
 	if (!sameTrash(trash, remoteTrash)) remoteStale = true;
 	state.trash = trash;
-	const shelf = await mergeBoxes(remote.boxes, deleted);
-	if (shelf.stale) remoteStale = true;
+	// The database is written before anything else awaits: a note saved while
+	// this merge runs is written after it, so it isn't overwritten by the
+	// merged copy. (Settings are written as they are now, not as merged.)
 	if (toPut.length) await db.putNotes(toPut);
 	for (const id of toDelete) await db.deleteNote(id);
-	await db.setSetting("deleted", deleted);
-	if (trashChanged) await db.setSetting("trash", trash);
+	await db.setSetting("deleted", state.deleted);
+	if (trashChanged) await db.setSetting("trash", state.trash);
+	const shelf = await mergeBoxes(remote.boxes, deleted);
+	if (shelf.stale) remoteStale = true;
 	if (toPut.length || toDelete.length || trashChanged) await gcFiles();
 	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), remoteStale };
 }

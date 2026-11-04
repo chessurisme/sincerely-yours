@@ -84,7 +84,7 @@ export function startTrace(name, { tag = name } = {}) {
 	const cid = newCid();
 	const trace = { cid, name, start: performance.now(), at: Date.now(), end: 0, ok: true, spans: [] };
 	push(traces, trace, MAX_TRACES);
-	log(tag, `${name} started`, { cid });
+	log(tag, `${name} started`, { cid, level: "routine" });
 	return {
 		cid,
 		span(spanName) {
@@ -96,13 +96,14 @@ export function startTrace(name, { tag = name } = {}) {
 				notify();
 			};
 		},
-		end(ok = true, note = "") {
+		end(ok = true, note = "", { quiet = false } = {}) {
 			trace.end = performance.now();
 			trace.ok = ok;
 			trace.spans.forEach((s) => s.end || (s.end = trace.end));
 			const ms = Math.round(trace.end - trace.start);
 			metric(`${name} ms`, ms);
-			log(tag, `${name} ${ok ? "finished" : "failed"} in ${ms}ms${note ? ` · ${note}` : ""}`, { level: ok ? "info" : "error", cid });
+			// A routine job that went fine (nothing came in) is routine; a failure is always an error.
+			log(tag, `${name} ${ok ? "finished" : "failed"} in ${ms}ms${note ? ` · ${note}` : ""}`, { level: !ok ? "error" : quiet ? "routine" : "info", cid });
 		},
 	};
 }

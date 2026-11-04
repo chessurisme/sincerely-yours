@@ -10,9 +10,13 @@ import { readerDesc, readerFacts, readerLead, readerSource, readerVideo } from "
 import { articleFacts, sourceLinkParts } from "./metadata.js";
 import { framePictures } from "./pictures.js";
 
+// The video card showing in the reader, for seekReaderVideo.
+let videoCard = null;
+
 export function fillArticleParts(n) {
 	const a = n.article;
 	const video = isVideo(n);
+	videoCard = video ? a : null;
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
@@ -99,4 +103,40 @@ function videoFacade(a) {
 		if (player) readerVideo.replaceChildren(player);
 	});
 	return btn;
+}
+
+/**
+ * Moves the reader's video to `seconds` (a time written in a note). A video
+ * that isn't playing yet starts at that time. True when it moved; false for a
+ * video the app can't steer (Vimeo, Dailymotion, TikTok) or none here.
+ */
+export function seekReaderVideo(seconds) {
+	const a = videoCard;
+	if (!a || readerVideo.hidden) return false;
+	const isFile = !!(a.media && a.media.provider === "file");
+	if (!isFile && !a.videoId) return false;
+	if (state.offline) {
+		toast("Go online to play this");
+		return true;
+	}
+	const current = readerVideo.querySelector("video, iframe");
+	if (current && current.tagName === "VIDEO") {
+		current.currentTime = seconds;
+		current.play().catch(() => {});
+		return true;
+	}
+	if (current) {
+		// The YouTube player takes its commands as messages (enablejsapi=1 in its link).
+		const command = (func, args = []) => current.contentWindow && current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube-nocookie.com");
+		command("seekTo", [seconds, true]);
+		command("playVideo");
+		return true;
+	}
+	// Still a picture with a play button: the player starts at that time.
+	const player = videoPlayerEl(a, "reader__video-frame", seconds);
+	if (!player) return false;
+	// A video file can't be given a start time in its link: it jumps once its length is known.
+	if (player.tagName === "VIDEO") player.addEventListener("loadedmetadata", () => (player.currentTime = seconds), { once: true });
+	readerVideo.replaceChildren(player);
+	return true;
 }
