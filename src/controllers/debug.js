@@ -4,7 +4,7 @@
 // Everything comes from models/telemetry.js and stays on this device. It never
 // shows a note's text: only counts, timings, kinds of card and short ids.
 import { TYPE_LABEL } from "../models/card-types.js";
-import { db } from "../models/db.js";
+import { db, onWritingChange } from "../models/db.js";
 import { shortId } from "../models/note-links.js";
 import { cardType } from "../models/note.js";
 import { state } from "../models/state.js";
@@ -37,6 +37,7 @@ let isOpen = false;
 let device = "";
 let lastBackupAt = "";
 let storage = null;
+let safetyCount = null; // { cards, copies } kept in the safety store (models/db.js)
 let paintTimer = 0;
 
 // ── Little helpers ─────────────────────────────────────────────────────────
@@ -331,7 +332,13 @@ function changesPanel() {
 		.sort((a, b) => ((a.updatedAt || "") < (b.updatedAt || "") ? 1 : -1))
 		.slice(0, 15);
 	const stateLogs = logs.filter((l) => l.tag === "State" || l.tag === "Trash").slice(-40).reverse();
+	const guardLogs = logs.filter((l) => l.tag === "Data guard").slice(-20).reverse();
+	const kept = safetyCount ? `${safetyCount.copies} earlier cop${safetyCount.copies === 1 ? "y" : "ies"} of ${safetyCount.cards} card${safetyCount.cards === 1 ? "" : "s"} kept on this device` : "…";
 	return `<div class="debug-cols">
+		<section><h2 class="debug-h">Data guard</h2>
+			<p class="debug-none">${esc(kept)}</p>
+			${guardLogs.length ? `<ul class="debug-list">${guardLogs.map((l) => `<li class="debug-log__row--${l.level}"><span class="debug-log__time">${time(l.t)}</span> ${esc(l.msg)}</li>`).join("")}</ul>` : `<p class="debug-none">No notes have changed since this page opened.</p>`}
+		</section>
 		<section><h2 class="debug-h">State changes</h2>
 			${stateLogs.length ? `<ul class="debug-list">${stateLogs.map((l) => `<li><span class="debug-log__time">${time(l.t)}</span> <b>[${esc(l.tag)}]</b> ${esc(l.msg)}</li>`).join("")}</ul>` : `<p class="debug-none">Nothing has changed since this page opened.</p>`}
 		</section>
@@ -491,7 +498,24 @@ async function checkStorage() {
 // How long after the page starts a long task still counts as the app opening.
 const OPENING_MS = 3000;
 
+/** Where each card's writing goes: every change logged with what made it; writing removed without a mark is an alert. */
+function watchWriting() {
+	const refresh = () => db.safetyCount().then((c) => (safetyCount = c)).catch(() => {});
+	refresh();
+	onWritingChange((e) => {
+		const n = state.notes.find((x) => x.id === e.id);
+		const card = n ? shortId(n) : e.id.slice(0, 6);
+		const move = `${e.before.pages}→${e.after.pages} pages, ${e.before.chars}→${e.after.chars} characters`;
+		if (e.lost.any) {
+			log("Data guard", `Writing removed from card ${card} by ${e.source} (${move}). A copy was kept.`, { level: "warn" });
+			alert("warning", "Writing was removed from a card", `Card ${card}, by ${e.source}. A copy was kept: open the card, then the notes' ⋯ menu > Earlier copies.`);
+		} else log("Data guard", `Card ${card}: notes saved by ${e.source} (${move})`, { level: "routine" });
+		refresh();
+	});
+}
+
 export function initDebug() {
+	watchWriting();
 	log("App", `Started · ${browser()} on ${platform()} · ${innerWidth}x${innerHeight}`);
 	window.addEventListener("focus", () => log("App", "focused", { level: "routine" }));
 	window.addEventListener("blur", () => log("App", "blurred", { level: "routine" }));

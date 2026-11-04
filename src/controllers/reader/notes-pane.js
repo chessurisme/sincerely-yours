@@ -14,6 +14,7 @@ import { notesMenu, notesMore, readerBody, readerNotes, readerShowComments, read
 import { applyNotesHidden, applyNotesTab, closeNotesMenu, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { deletePage, flushAnnotation } from "./annotation.js";
+import { showEarlierCopies } from "./earlier-copies.js";
 import { flushComments } from "./comments.js";
 import { chooseNotesDownload } from "./notes-download.js";
 import { allNotesText } from "../../models/annotation-pages.js";
@@ -138,6 +139,7 @@ export function initReaderNotesPane() {
 		if (action === "download") chooseNotesDownload(n);
 		if (action === "extract") notesToNote(n);
 		if (action === "delete-page") deletePage();
+		if (action === "copies") showEarlierCopies(n);
 		if (action === "highlights") {
 			// Every highlight on the card, in the order they're in the text, as quotes.
 			const list = [...(n.highlights || [])].sort((a, b) => (a.start || 0) - (b.start || 0));

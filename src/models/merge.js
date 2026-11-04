@@ -7,6 +7,8 @@ import { mergeBoxes } from "./shelf.js";
 import { state } from "./state.js";
 import { mergeUsage } from "./usage-share.js";
 import { changedOnBoth } from "./sync-status.js";
+import { keepWriting } from "./note-guard.js";
+import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
@@ -18,14 +20,16 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 	incoming.forEach((n) => {
 		const cur = byId.get(n.id);
 		if (!cur || wins(n, cur)) {
-			byId.set(n.id, n);
-			toPut.push(n);
+			// What was written here and not in the imported copy stays (unless removed on purpose).
+			const next = cur ? keepWriting(n, cur) : n;
+			byId.set(n.id, next);
+			toPut.push(next);
 		}
 	});
 	const CHUNK = 25;
 	for (let i = 0; i < toPut.length; i += CHUNK) {
 		if (isCancelled()) break;
-		await db.putNotes(toPut.slice(i, i + CHUNK));
+		await db.putNotes(toPut.slice(i, i + CHUNK), { source: "import" });
 		onProgress && onProgress(Math.min(1, (i + CHUNK) / Math.max(1, toPut.length)));
 		await new Promise((r) => setTimeout(r, 40)); // let the bar breathe
 	}
@@ -57,16 +61,21 @@ export async function mergeRemote(remote) {
 	const remoteById = new Map(remote.notes.map((n) => [n.id, n]));
 	const toPut = [];
 	const toDelete = [];
+	let kept = 0;
 	remote.notes.forEach((n) => {
 		if (isDead(n)) return;
 		const cur = byId.get(n.id);
 		// Changed on both sides since the last sync: keep what each one wrote.
 		const next = cur && changedOnBoth(cur, n) ? combineNotes(cur, n) : !cur || wins(n, cur) ? n : cur;
-		if (next !== cur) {
-			byId.set(n.id, next);
-			toPut.push(next);
+		// Whichever copy won, writing only the other one has stays, unless it was removed on purpose.
+		const safe = cur ? keepWriting(next, next === cur ? n : cur) : next;
+		if (safe !== next) kept++;
+		if (safe !== cur) {
+			byId.set(n.id, safe);
+			toPut.push(safe);
 		}
 	});
+	if (kept) log("Data guard", `Sync kept writing on ${kept} card${kept === 1 ? "" : "s"} that the other copy was missing`, { level: "warn" });
 	for (const n of byId.values()) {
 		if (isDead(n)) {
 			byId.delete(n.id);
@@ -100,8 +109,8 @@ export async function mergeRemote(remote) {
 	// The database is written before anything else awaits: a note saved while
 	// this merge runs is written after it, so it isn't overwritten by the
 	// merged copy. (Settings are written as they are now, not as merged.)
-	if (toPut.length) await db.putNotes(toPut);
-	for (const id of toDelete) await db.deleteNote(id);
+	if (toPut.length) await db.putNotes(toPut, { source: "sync" });
+	for (const id of toDelete) await db.deleteNote(id, { source: "sync" });
 	await db.setSetting("deleted", state.deleted);
 	if (trashChanged) await db.setSetting("trash", state.trash);
 	const shelf = await mergeBoxes(remote.boxes, deleted);

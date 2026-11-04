@@ -30,7 +30,7 @@ import { normalizeHighlights } from "./highlights.js";
 import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
-import { normalizePages } from "./annotation-pages.js";
+import { normalizePages, normalizeTombstones } from "./annotation-pages.js";
 
 export const CONTEXT_CHARS = 32;
 
@@ -203,6 +203,9 @@ export function normalizeNotes(arr) {
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
 		// The reader's notes past the first page (models/annotation-pages.js).
 		...(normalizePages(n.annotationPages).length ? { annotationPages: normalizePages(n.annotationPages) } : {}),
+		// Marks of writing removed on purpose, so a sync keeps it removed (models/note-guard.js).
+		...(Object.keys(normalizeTombstones(n.pagesDeleted)).length ? { pagesDeleted: normalizeTombstones(n.pagesDeleted) } : {}),
+		...(typeof n.annotationClearedAt === "string" && !isNaN(Date.parse(n.annotationClearedAt)) ? { annotationClearedAt: n.annotationClearedAt } : {}),
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
 		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
 		...(Array.isArray(n.comments) && n.comments.some(validComment) ? { comments: n.comments.filter(validComment).map(normalizeComment) } : {}),
