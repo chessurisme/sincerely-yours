@@ -1,7 +1,8 @@
 /* The transcript under the reader's video (views/reader/transcript.js).
    Only the words show, set like a page: no box, no buttons. Its bar of
-   small round tools floats in over its top when the pointer is over it (or
-   it has focus), or with its ⋯ button on a touch screen. Each line or
+   small round tools sits under them, in its own room so nothing moves, and
+   comes up when the pointer is over it (or it has focus), with its ⋯ button
+   on a touch screen, or by itself while Back to now (in it) is wanted. Each line or
    paragraph shows its own copy button on hover. Times are drawn from
    data-time, so a copy is just the words. */
 .transcript {
@@ -21,14 +22,13 @@
 	justify-content: safe center;
 }
 
-/* ---- The bar: hidden until wanted -------------------------------------------- */
+/* ---- The bar, under the words: hidden until wanted ------------------------------- */
 .transcript__bar {
-	position: absolute;
+	position: relative;
 	z-index: 2;
-	top: 0;
-	right: 0;
-	left: 0;
 	display: flex;
+	min-height: 40px;
+	margin-top: 2px;
 	align-items: center;
 	gap: 4px;
 	padding: 4px 4px 4px 12px;
@@ -39,14 +39,15 @@
 	backdrop-filter: blur(10px);
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 	opacity: 0;
-	translate: 0 -4px;
+	translate: 0 4px;
 	pointer-events: none;
 	transition:
 		opacity 160ms ease,
 		translate 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .transcript:focus-within .transcript__bar,
-.transcript--bar .transcript__bar {
+.transcript--bar .transcript__bar,
+.transcript__bar:has(> .transcript__follow:not([hidden])) {
 	opacity: 1;
 	translate: 0 0;
 	pointer-events: auto;
@@ -58,10 +59,9 @@
 		pointer-events: auto;
 	}
 }
-/* Folded, or with nothing to read yet: the bar is all there is, so it stays,
-   quiet and in the flow. */
+/* Folded: the bar is all there is, so it stays, quiet. */
 .transcript--folded .transcript__bar {
-	position: static;
+	margin-top: 0;
 	border-color: transparent;
 	background: none;
 	box-shadow: none;
@@ -163,8 +163,8 @@
 .transcript__more {
 	position: absolute;
 	z-index: 3;
-	top: 2px;
-	right: 2px;
+	right: 5px;
+	bottom: 5px;
 	display: none;
 	place-items: center;
 	width: 30px;
@@ -179,8 +179,8 @@
 	.transcript:not(.transcript--folded, .transcript--empty) .transcript__more {
 		display: grid;
 	}
-	/* The bar's own fold button sits where ⋯ is: ⋯ makes room for it. */
-	.transcript--bar .transcript__bar {
+	/* ⋯ sits at the bar's right end: the bar keeps room for it. */
+	.transcript:not(.transcript--folded) .transcript__bar {
 		padding-right: 36px;
 	}
 }
@@ -371,28 +371,28 @@
 	opacity: 1;
 	color: var(--teal);
 }
-/* Back to now: under the words, at the right. */
+/* Back to now: in the bar, black, before the tools. */
 .transcript__follow {
-	position: absolute;
-	right: 0;
-	bottom: 6px;
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	gap: 6px;
-	padding: 6px 12px;
+	height: 30px;
+	padding: 0 12px 0 10px;
 	border: 0;
 	border-radius: var(--r-pill);
 	background: var(--black);
 	color: var(--white);
-	font: 600 var(--fs-caption) / 1.2 var(--f-sans);
-	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+	font: 600 var(--fs-caption) / 1 var(--f-sans);
+	white-space: nowrap;
 	cursor: pointer;
 }
-.transcript__follow[hidden] {
-	display: none;
+.transcript__follow:active {
+	scale: 0.97;
 }
-.transcript__panel:has(> .transcript__follow:not([hidden])) .transcript__list {
-	padding-bottom: 48px;
+.transcript__follow[hidden],
+.transcript--folded .transcript__follow {
+	display: none;
 }
 /* A subtitle file held over it: it says it will take it. */
 .transcript--drop {
@@ -411,5 +411,14 @@
 	}
 	.transcript__lang {
 		max-width: 6.5em;
+	}
+	/* Just its icon, so the tools still fit beside it. */
+	.transcript__follow {
+		width: 30px;
+		padding: 0;
+		justify-content: center;
+	}
+	.transcript__follow > span {
+		display: none;
 	}
 }
