@@ -169,3 +169,20 @@ export function timecode(seconds, { millis = false } = {}) {
 
 /** How long the subtitles run, from the first line to the last. */
 export const subtitlesLength = (cues) => (cues.length ? Math.max(...cues.map((c) => c.end || c.start)) : 0);
+
+/** The cue playing at `t` seconds: the last that began by then (until the next one begins), or -1. */
+export function cueAt(cues, t) {
+	let lo = 0;
+	let hi = cues.length - 1;
+	let hit = -1;
+	while (lo <= hi) {
+		const mid = (lo + hi) >> 1;
+		if (cues[mid].start <= t + 0.05) {
+			hit = mid;
+			lo = mid + 1;
+		} else hi = mid - 1;
+	}
+	// Well after the last line ends (the credits, the outro), none is marked.
+	if (hit >= 0 && cues[hit + 1] == null && cues[hit].end > cues[hit].start && t > cues[hit].end + 5) return -1;
+	return hit;
+}
