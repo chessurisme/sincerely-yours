@@ -1,10 +1,12 @@
-// The transcript under a video in the reader: what is said, line by line,
-// with the line playing now marked and kept in sight. It sits under the
-// video, not in a tab beside the notes, so the notes stay open while it's
-// read. It reads line by line or as paragraphs, with or without times; its
-// text can be selected and copied (never the times); its bar folds it away
-// (all kept for the next video). The lines come from YouTube (through /api/transcript)
-// or from a subtitle file the user loads (controllers/reader/transcript.js).
+// The transcript under a video in the reader: what is said, as paragraphs
+// (or line by line), with the words said now marked and kept in sight. It
+// sits under the video, not in a tab beside the notes, so the notes stay
+// open while it's read. Only the words show: its bar of tools (paragraphs,
+// times, copy, find again, load subtitles, fold) comes up when the pointer
+// is over it, or with its ⋯ button on a touch screen. Each line or
+// paragraph has its own copy button; a copy never takes the times. The
+// lines come from YouTube (through /api/transcript) or a subtitle file
+// (controllers/reader/transcript.js).
 import { isVideo } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { cueAt, paragraphsOf, timecode } from "../../utils/subtitles.js";
@@ -20,7 +22,7 @@ const toggle = $("#transcript-toggle");
 const followBtn = $("#transcript-follow");
 
 // What the open video's transcript is doing, by note id, for this session:
-// "finding", "none" (no captions), "blocked", "busy", "unreachable".
+// "finding", "none" (no captions), "blocked", "busy", "forbidden", "unreachable".
 export const transcriptStatus = new Map();
 // The caption tracks YouTube has for a video, by note id, for the language menu.
 export const transcriptTracks = new Map();
@@ -36,7 +38,7 @@ export function hasTranscript(n) {
 export const canFindTranscript = (n) => !!(n && n.article && n.article.videoId);
 
 // What is drawn now, so a redraw for another reason (a tag added) leaves the
-// list, its scroll and the marked line alone.
+// list, its scroll and the marked words alone.
 let drawn = { id: null, cues: null, paragraphs: false };
 let cues = [];
 // Each cue's own element: its line, or its words inside a paragraph.
@@ -44,22 +46,28 @@ let cueEls = [];
 let active = -1;
 let follow = true;
 
-/** A switch in the tools, pressed while it's on. */
-function toggleBtn(action, label, icon, on, title) {
-	const b = button(action, label, icon);
-	b.classList.add("transcript__btn--switch");
-	b.setAttribute("aria-pressed", String(on));
-	b.title = title;
+const icon = (name, size = 16) => `<svg class="icon icon--${size}" aria-hidden="true"><use href="#i-${name}" /></svg>`;
+
+/** A small round button in the bar, its name in its tooltip. */
+function iconBtn(action, label, name, pressed = null) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "transcript__icon";
+	b.dataset.transcript = action;
+	b.innerHTML = icon(name);
+	b.setAttribute("aria-label", label);
+	b.title = label;
+	if (pressed != null) b.setAttribute("aria-pressed", String(pressed));
 	return b;
 }
 
-function button(action, label, icon, primary = false) {
+/** A quiet word to press, for the empty and error states. */
+function wordBtn(action, label) {
 	const b = document.createElement("button");
 	b.type = "button";
-	b.className = `transcript__btn${primary ? " transcript__btn--primary" : ""}`;
+	b.className = "transcript__word";
 	b.dataset.transcript = action;
-	b.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${icon}" /></svg><span></span>`;
-	b.lastElementChild.textContent = label;
+	b.textContent = label;
 	return b;
 }
 
@@ -70,6 +78,7 @@ function languageMenu(n) {
 	sel.className = "transcript__lang";
 	sel.dataset.transcript = "lang";
 	sel.setAttribute("aria-label", "Language");
+	sel.title = "Language";
 	for (const t of tracks) {
 		const o = document.createElement("option");
 		o.value = `${t.lang}|${t.auto ? "auto" : ""}`;
@@ -87,31 +96,33 @@ function fromLabel(t) {
 	return `YouTube${lang}${t.auto ? " (auto)" : ""}`;
 }
 
+/** The words shown while there are no lines: looking, or why not, and what to do. */
 function statusParts(n) {
 	const s = transcriptStatus.get(n.id);
-	const say = (text) => Object.assign(document.createElement("p"), { className: "transcript__say", textContent: text });
-	const row = (...btns) => {
-		const r = document.createElement("div");
-		r.className = "transcript__btns";
-		r.append(...btns.filter(Boolean));
-		return r;
-	};
-	const find = canFindTranscript(n);
-	const load = button("load", "Load SRT", "paperclip", !find);
 	if (s === "finding") {
 		const lines = document.createElement("div");
 		lines.className = "transcript__finding";
-		lines.setAttribute("aria-hidden", "true");
-		for (let i = 0; i < 4; i++) lines.append(document.createElement("span"));
-		return [say("Looking for the transcript…"), lines];
+		lines.setAttribute("aria-label", "Looking for the transcript");
+		lines.setAttribute("role", "status");
+		for (let i = 0; i < 3; i++) lines.append(document.createElement("span"));
+		return [lines];
 	}
-	const again = find && button("find", "Try again", "refresh", true);
-	if (s === "none") return [say("This video has no captions on YouTube. You can load a subtitle file (.srt) instead."), row(load)];
-	if (s === "blocked") return [say("YouTube didn't let the app read the captions just now. Try again later, or load a subtitle file (.srt)."), row(again, load)];
-	if (s === "busy") return [say("That's a lot of tries for today. Try again tomorrow, or load a subtitle file (.srt)."), row(load)];
-	if (s === "unreachable") return [say("The transcript couldn't be reached. Check that you're online, then try again."), row(again, load)];
-	if (!find) return [say("Load a subtitle file (.srt, .vtt) to read along under the video."), row(load)];
-	return [say("Play the video to find its transcript, or load a subtitle file (.srt)."), row(button("find", "Find transcript", "search", true), load)];
+	const find = canFindTranscript(n);
+	const words =
+		{
+			none: "No captions on YouTube for this video.",
+			blocked: "YouTube wouldn't share the captions just now.",
+			busy: "That's a lot of tries for today.",
+			forbidden: "This copy of the app can't ask for transcripts.",
+			unreachable: "The transcript couldn't be reached.",
+		}[s] || (find ? "No transcript yet." : "Add subtitles to read along.");
+	const p = document.createElement("p");
+	p.className = "transcript__say";
+	p.append(words, " ");
+	const again = !s ? "Find it" : s !== "none" && s !== "busy" ? "Try again" : "";
+	if (find && again) p.append(wordBtn("find", again), " · ");
+	p.append(wordBtn("load", "Load subtitles"));
+	return [p];
 }
 
 // A time that plays from there. Its digits are drawn by the stylesheet (from
@@ -126,6 +137,16 @@ function timeEl(start) {
 	return time;
 }
 
+function copyEl(label) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "transcript__copy";
+	b.innerHTML = icon("copy", 12);
+	b.setAttribute("aria-label", label);
+	b.title = label;
+	return b;
+}
+
 function lineEl(c, i) {
 	const li = document.createElement("li");
 	li.className = "transcript__line";
@@ -133,7 +154,7 @@ function lineEl(c, i) {
 	const text = document.createElement("span");
 	text.className = "transcript__text";
 	text.textContent = c.text;
-	li.append(timeEl(c.start), text);
+	li.append(timeEl(c.start), text, copyEl("Copy this line"));
 	cueEls.push(li);
 	return li;
 }
@@ -153,8 +174,27 @@ function paragraphEl(group) {
 		text.append(span);
 		cueEls[i] = span;
 	});
-	li.append(timeEl(cues[group[0]].start), text);
+	li.append(timeEl(cues[group[0]].start), text, copyEl("Copy this paragraph"));
 	return li;
+}
+
+function fillTools(n, t) {
+	tools.replaceChildren();
+	if (!t) return;
+	const paragraphs = state.transcriptParagraphs;
+	tools.append(
+		iconBtn("paragraphs", paragraphs ? "Show line by line" : "Show as paragraphs", "wrap-text", paragraphs),
+		iconBtn("times", state.transcriptTimes ? "Hide times" : "Show times", "list-ordered", state.transcriptTimes),
+		iconBtn("copy", "Copy all (without times)", "copy"),
+	);
+	const lang = languageMenu(n);
+	if (lang) tools.append(lang);
+	if (canFindTranscript(n)) {
+		const again = iconBtn("find", "Find on YouTube again", "refresh");
+		again.disabled = transcriptStatus.get(n.id) === "finding";
+		tools.append(again);
+	}
+	tools.append(iconBtn("load", "Load subtitles (.srt, .vtt, .ass, .sbv…)", "paperclip"));
 }
 
 /** Draws the transcript box for card `n` (or hides it). */
@@ -169,45 +209,21 @@ export function fillTranscript(n) {
 		return list.replaceChildren();
 	}
 	const t = n.transcript || null;
-	const hidden = state.transcriptHidden;
-	box.classList.toggle("transcript--folded", hidden);
-	toggle.setAttribute("aria-expanded", String(!hidden));
-	toggle.setAttribute("aria-label", hidden ? "Show transcript" : "Hide transcript");
-	toggle.title = hidden ? "Show transcript" : "Hide transcript";
-	panel.hidden = hidden;
-	const paragraphs = state.transcriptParagraphs;
-	box.classList.toggle("transcript--paragraphs", paragraphs);
-	box.classList.toggle("transcript--no-times", !state.transcriptTimes);
-	from.textContent = fromLabel(t);
+	const folded = state.transcriptHidden;
 	const finding = transcriptStatus.get(n.id) === "finding";
-	// The tools, once there are lines: Paragraphs, Times, the language, Copy, Find again, Load SRT.
-	tools.replaceChildren();
-	if (t && !hidden) {
-		tools.append(
-			toggleBtn("paragraphs", "Paragraphs", "wrap-text", paragraphs, paragraphs ? "Show one line at a time" : "Join the lines into paragraphs"),
-			toggleBtn("times", "Times", "list-ordered", state.transcriptTimes, state.transcriptTimes ? "Hide the times" : "Show the times"),
-		);
-		const lang = languageMenu(n);
-		if (lang) tools.append(lang);
-		const copy = button("copy", "Copy", "copy");
-		copy.title = "Copy the whole transcript, without the times";
-		tools.append(copy);
-		if (canFindTranscript(n)) {
-			const again = button("find", "Find again", "refresh");
-			again.disabled = finding;
-			again.title = "Look for the transcript on YouTube again";
-			tools.append(again);
-		}
-		const load = button("load", "Load SRT", "paperclip");
-		load.title = "Use a subtitle file instead (.srt, .vtt, .ass, .sbv, .lrc)";
-		tools.append(load);
-	}
-	tools.hidden = !tools.children.length;
-	// While looking again, the lines found before stay readable under a word that says so.
-	if (!t) status.replaceChildren(...statusParts(n));
-	else if (finding) status.replaceChildren(Object.assign(document.createElement("p"), { className: "transcript__say", textContent: "Looking for the transcript again…" }));
-	else status.replaceChildren();
+	box.classList.toggle("transcript--folded", folded);
+	box.classList.toggle("transcript--empty", !t);
+	box.classList.toggle("transcript--finding", finding);
+	box.classList.toggle("transcript--no-times", !state.transcriptTimes);
+	toggle.setAttribute("aria-expanded", String(!folded));
+	toggle.setAttribute("aria-label", folded ? "Show transcript" : "Hide transcript");
+	toggle.title = folded ? "Show transcript" : "Hide transcript";
+	panel.hidden = folded;
+	from.textContent = fromLabel(t);
+	fillTools(n, t);
+	status.replaceChildren(...(t ? [] : statusParts(n)));
 	status.hidden = !status.children.length;
+	const paragraphs = state.transcriptParagraphs;
 	list.hidden = !t;
 	if (!t) {
 		drawn = { id: n.id, cues: null, paragraphs };
@@ -225,7 +241,7 @@ export function fillTranscript(n) {
 	const was = active;
 	active = -1;
 	list.replaceChildren(...(paragraphs ? paragraphsOf(cues).map(paragraphEl) : cues.map(lineEl)));
-	// Only the layout changed: the line playing stays marked and in sight.
+	// Only the layout changed: the words playing stay marked and in sight.
 	if (relaid && was >= 0) return markAt(was, false);
 	// New lines (another card, another language, a file loaded): from the top, following the video.
 	list.scrollTop = 0;
@@ -242,7 +258,7 @@ export function setTranscriptFolded(n, folded) {
 	if (!folded && active >= 0) keepInSight(active, false);
 }
 
-/** Whether the list keeps the line playing now in sight; off while the user scrolls it themselves. */
+/** Whether the list keeps the words playing now in sight; off while the user scrolls it themselves. */
 export function setFollow(on) {
 	follow = on;
 	followBtn.hidden = on || !cues.length || active < 0;
@@ -252,15 +268,15 @@ export function setFollow(on) {
 export const isFollowing = () => follow;
 
 function keepInSight(i, smooth) {
-	const li = cueEls[i];
-	if (!li || panel.hidden) return;
-	// The line sits a third of the way down, so what was just said stays above it.
-	const top = li.offsetTop - list.clientHeight / 3;
+	const el = cueEls[i];
+	if (!el || panel.hidden) return;
+	// The words sit a third of the way down, so what was just said stays above them.
+	const top = el.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - list.clientHeight / 3;
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	list.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? "smooth" : "auto" });
 }
 
-/** Marks the line playing at `t` seconds (the video's time), and keeps it in sight. */
+/** Marks the words playing at `t` seconds (the video's time), and keeps them in sight. */
 export function markTranscriptTime(t) {
 	if (!cues.length || box.hidden) return;
 	const i = cueAt(cues, t);
@@ -293,4 +309,10 @@ export function transcriptText(t, paragraphs = false) {
 	return paragraphsOf(t.cues)
 		.map((g) => g.map((i) => one(t.cues[i])).join(" "))
 		.join("\n\n");
+}
+
+/** The words of one line or paragraph of the list (its copy button's), without its time. */
+export function itemText(li) {
+	const text = li && li.querySelector(".transcript__text");
+	return text ? text.textContent.replace(/\s+/g, " ").trim() : "";
 }

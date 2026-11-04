@@ -55,7 +55,7 @@ async function loadState() {
 	state.pinsHidden = setting("pinsHidden", true) !== false;
 	state.readerNotesHidden = setting("readerNotesHidden", false);
 	state.transcriptHidden = setting("transcriptHidden", false) === true;
-	state.transcriptParagraphs = setting("transcriptParagraphs", false) === true;
+	state.transcriptParagraphs = setting("transcriptParagraphs", true) !== false;
 	state.transcriptTimes = setting("transcriptTimes", true) !== false;
 	state.wrap = setting("wrap", false);
 	const columns = setting("columns", 3);

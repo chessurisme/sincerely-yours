@@ -5,6 +5,7 @@ import { isChecklist } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
 import { hasLyricsTab } from "../../views/reader/lyrics.js";
 import { findLyricsFor } from "./lyrics.js";
+import { transcriptFor } from "./transcript.js";
 import { state } from "../../models/state.js";
 import { isSheetOpen, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
@@ -58,6 +59,7 @@ export function openReader(id) {
 	mountAnnotation(n, wasOpen && session.lastNoteId === id ? session.annotationPage : undefined);
 	session.lastNoteId = id;
 	findLyricsFor(n);
+	transcriptFor(n);
 	setNoteSaved(false);
 	setNotesHint();
 	setNotesOpen(false);

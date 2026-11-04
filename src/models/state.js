@@ -30,7 +30,7 @@ export const state = {
 	lastQuestion: -1,
 	readerNotesHidden: false, // reader: the note pane / bar is tucked away
 	transcriptHidden: false, // reader: the transcript under a video is folded to its bar (views/reader/transcript.js)
-	transcriptParagraphs: false, // …its lines read as paragraphs, not one line each
+	transcriptParagraphs: true, // …its lines read as paragraphs, not one line each
 	transcriptTimes: true, // …with their times beside them
 	wrap: false, // Display > Wrap tables and code (Alt+Z); off: they keep their lines and scroll sideways
 	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
