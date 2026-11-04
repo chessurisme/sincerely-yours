@@ -3,7 +3,9 @@
 //   - keepWriting(incoming, other): when one copy of a note replaces another
 //     (a sync, an import), any page or first-page text the incoming copy lacks
 //     is kept from the other one, unless it was removed on purpose (its mark in
-//     models/annotation-pages.js). Pages removed on purpose stay removed.
+//     models/annotation-pages.js). Pages removed on purpose stay removed. A
+//     video's transcript is kept too: the newer of the two, or the only one
+//     (a copy from a device whose app predates transcripts has none).
 //   - lostWriting(before, after): what a save removes without such a mark: the
 //     database keeps a safety copy then (models/db.js) and the Debug page says so.
 //   - withCopyBack(note, copy): an earlier safety copy brought back, adding what
@@ -41,6 +43,14 @@ export function sameWriting(a, b) {
 	const x = writingOf(a);
 	const y = writingOf(b);
 	return x.annotation === y.annotation && JSON.stringify(x.pages.map((p) => [p.id, p.body])) === JSON.stringify(y.pages.map((p) => [p.id, p.body]));
+}
+
+/** Of two copies' transcripts, the one to keep: the only one, or the one loaded later (`incoming`'s on a tie). */
+function newerTranscript(mine, theirs) {
+	const has = (t) => !!(t && Array.isArray(t.cues) && t.cues.length);
+	if (!has(theirs)) return mine;
+	if (!has(mine)) return theirs;
+	return (theirs.at || "") > (mine.at || "") ? theirs : mine;
 }
 
 /**
@@ -81,12 +91,16 @@ export function keepWriting(incoming, other) {
 		annotation = otherText;
 		changed = true;
 	}
+	// A transcript is never removed on purpose: the one copy that has it, or the newer.
+	const transcript = newerTranscript(incoming.transcript, other.transcript);
+	if (transcript !== incoming.transcript) changed = true;
 	const tombsChanged = JSON.stringify(tombs) !== JSON.stringify(incoming.pagesDeleted || {});
 	const clearChanged = cleared !== (incoming.annotationClearedAt || "");
 	if (!changed && !tombsChanged && !clearChanged) return incoming;
 	const { annotationPages, annotation: _a, pagesDeleted, annotationClearedAt, ...rest } = incoming;
 	const pages = ordered([...byId.values()]);
 	const out = { ...rest };
+	if (transcript) out.transcript = transcript;
 	if (annotation) out.annotation = annotation;
 	if (pages.length) out.annotationPages = pages;
 	if (Object.keys(tombs).length) out.pagesDeleted = tombs;
