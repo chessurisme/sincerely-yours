@@ -1,6 +1,7 @@
 // Renders a note's markdown body to sanitized HTML for the card view, so
 // bullets, checklists, and images show as themselves rather than raw syntax.
 import DOMPurify from "dompurify";
+import { footnotesToggleEl } from "../views/footnotes-toggle.js";
 import { pictureWidth } from "./picture-width.js";
 import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
@@ -269,11 +270,13 @@ function tidyBlocks(html) {
 	// footnotes.js), its note the first item of the last numbered list; a mark
 	// whose note is gone is just its number.
 	const notes = [...root.children].filter((el) => el.tagName === "OL").at(-1);
+	let footnotes = 0;
 	root.querySelectorAll('a[href^="#fn-"]').forEach((a) => {
 		const n = /^#fn-(\d+)$/.exec(a.getAttribute("href"))?.[1];
 		const note = n && notes?.children[n - 1];
 		if (!note) return a.replaceWith(a.textContent);
 		note.dataset.note = n;
+		footnotes++;
 		const mark = document.createElement("button");
 		mark.type = "button";
 		mark.className = "footnote-ref";
@@ -282,6 +285,19 @@ function tidyBlocks(html) {
 		mark.textContent = n;
 		a.replaceWith(mark);
 	});
+	// The notes themselves: small, under a short line, with the switch that
+	// folds them (views/footnotes-fold.js). Moved to the very end if anything
+	// was written after them.
+	if (footnotes) {
+		const rule = notes.previousElementSibling?.tagName === "HR" ? notes.previousElementSibling : null;
+		notes.classList.add("footnotes");
+		const toggle = footnotesToggleEl(notes.children.length, root.ownerDocument);
+		if (rule) {
+			rule.classList.add("footnotes-rule");
+			rule.after(toggle);
+		} else notes.before(toggle);
+		if (notes.nextElementSibling) root.append(...[rule, toggle, notes].filter(Boolean));
+	}
 	// A checklist item lays its box and text out in two columns; its words
 	// (and any bold or code in them) go in one span, so the grid sees one
 	// text item instead of putting each piece in its own cell.

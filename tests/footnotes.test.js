@@ -47,3 +47,19 @@ test("a numbered list under a line, with no footnotes, is left alone", () => {
 	state = state.apply(state.tr.insertText("!", 1));
 	assert.equal(md(state), "!Intro\n\n---\n\n3. three\n4. four");
 });
+
+test("writing after the notes moves them back to the very bottom", () => {
+	let state = stateOf("A[1](#fn-1) end\n\n---\n\n1. one");
+	// A paragraph written after the notes.
+	state = state.apply(state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create(null, state.schema.text("Later words"))));
+	assert.equal(md(state), "A[1](#fn-1) end\n\nLater words\n\n---\n\n1. one");
+});
+
+test("an empty line after the notes, or a list under a line with no marks, stays", () => {
+	let state = stateOf("A[1](#fn-1) end\n\n---\n\n1. one");
+	state = state.apply(state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create()));
+	assert.equal(md(state).startsWith("A[1](#fn-1) end\n\n---\n\n1. one"), true);
+	let own = stateOf("Intro\n\n---\n\n1. mine");
+	own = own.apply(own.tr.insert(own.doc.content.size, own.schema.nodes.paragraph.create(null, own.schema.text("After"))));
+	assert.equal(md(own), "Intro\n\n---\n\n1. mine\n\nAfter");
+});

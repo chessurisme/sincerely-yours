@@ -29,6 +29,7 @@ export const state = {
 	drafts: [], // drafts put aside, newest first (models/drafts.js)
 	lastQuestion: -1,
 	readerNotesHidden: false, // reader: the note pane / bar is tucked away
+	footnotesHidden: false, // footnotes folded under their "Notes" switch, wherever they show (views/footnotes-fold.js)
 	transcriptHidden: false, // reader: the transcript under a video is folded to its bar (views/reader/transcript.js)
 	transcriptParagraphs: true, // …its lines read as paragraphs, not one line each
 	transcriptTimes: true, // …with their times beside them

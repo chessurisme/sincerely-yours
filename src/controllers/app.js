@@ -18,6 +18,7 @@ import { showSheet } from "../views/components/sheet.js";
 import { refreshCollapsedHint } from "../views/composer/composer.js";
 import { editor } from "../views/composer/elements.js";
 import { lockWall } from "../views/elements.js";
+import { applyFootnotesHidden } from "../views/footnotes-fold.js";
 import { applyBlocks, applyTextSize, applyTheme } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
@@ -55,6 +56,8 @@ async function loadState() {
 	state.pinsHidden = setting("pinsHidden", true) !== false;
 	state.readerNotesHidden = setting("readerNotesHidden", false);
 	state.transcriptHidden = setting("transcriptHidden", false) === true;
+	state.footnotesHidden = setting("footnotesHidden", false) === true;
+	applyFootnotesHidden();
 	state.transcriptParagraphs = setting("transcriptParagraphs", true) !== false;
 	state.transcriptTimes = setting("transcriptTimes", true) !== false;
 	state.wrap = setting("wrap", false);
