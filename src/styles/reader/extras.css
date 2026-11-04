@@ -408,6 +408,13 @@
 }
 .pdf-text__page {
 	display: flow-root;
+	/* A page out of sight isn't laid out or painted: a long OCR'd PDF scrolls
+	   smoothly. Its height till first shown is set by views/reader/pdf-text.js. */
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 600px;
+	/* Room for the page number, which sits a little past the words' edge (a skipped page clips what sticks out). */
+	margin-right: -10px;
+	padding-right: 10px;
 }
 /* Each page's number, small and grey at the side where the page starts, as
    jw.org marks a printed page's number in the text. Shown unless the
