@@ -7,7 +7,7 @@ import { platformOfType, SOCIAL } from "../../models/social.js";
 import { showsUnsynced } from "../../models/sync-status.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { priceLabel } from "../../utils/format.js";
-import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
+import { cardMarkdown, markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
 import { resolveWikilinks } from "../note-links.js";
 import { articleCardEl } from "./article-card.js";
@@ -219,7 +219,7 @@ function fillFace(el, n) {
 	const body = el.querySelector(".card__body");
 	const quoteNote = parseQuoteNote(n.body);
 	body.classList.toggle("card__body--quote", !!quoteNote);
-	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(n.body);
+	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(cardMarkdown(n.body));
 	body.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
 		cb.disabled = false;
 		cb.dataset.checkboxIndex = String(i);
