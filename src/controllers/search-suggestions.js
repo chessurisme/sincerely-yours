@@ -28,11 +28,20 @@ function typing() {
 	return { word, mode: "both", q: word.toLowerCase() };
 }
 
+// Each card's kind, by note: working it out reads the whole note, and the
+// row is filled again on every key. A note changed is a new object.
+const kinds = new WeakMap();
+function kindOf(n) {
+	let t = kinds.get(n);
+	if (t === undefined) kinds.set(n, (t = cardType(n)));
+	return t;
+}
+
 /** The kinds of card the notes have, most first. */
 function presentTypes() {
 	const count = new Map();
 	for (const n of state.notes) {
-		const t = cardType(n);
+		const t = kindOf(n);
 		if (t) count.set(t, (count.get(t) || 0) + 1);
 	}
 	return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));

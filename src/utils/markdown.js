@@ -139,6 +139,37 @@ export function wikilinkTargets(md) {
 	return out;
 }
 
+// A card shows only its top (a long one is cut off with a fade), yet a note
+// can be a whole book read from a PDF. Building every word of it made every
+// draw of that card slow (a search that found it, too), so a card gets the
+// start of a long note: far more than any card can show.
+export const CARD_TEXT_MAX = 8000;
+const FENCE_RE = /^\s{0,3}(`{3,}|~{3,}|\$\$)/;
+const LINK_DEF_RE = /^\s{0,3}\[[^\]]+\]:\s*\S/;
+
+/** The start of a long note's markdown, cut at a line break, for its card. Short notes are as they are. */
+export function cardMarkdown(md, max = CARD_TEXT_MAX) {
+	if (!md || md.length <= max) return md;
+	// At a blank line if there's one near the end of the part kept, else at a line break.
+	let cut = md.lastIndexOf("\n\n", max);
+	if (cut < max / 2) cut = md.lastIndexOf("\n", max);
+	if (cut < max / 2) cut = max;
+	let head = md.slice(0, cut);
+	// A code or math block cut open is closed again, the way it began.
+	const open = [];
+	for (const line of head.split("\n")) {
+		const m = FENCE_RE.exec(line);
+		if (!m) continue;
+		const mark = m[1].startsWith("$") ? "$$" : m[1];
+		if (open.length && mark[0] === open[0][0] && mark.length >= open[0].length) open.pop();
+		else if (!open.length) open.push(mark);
+	}
+	if (open.length) head += `\n${open[0]}`;
+	// Links written as [words][1] find their address further down: keep those lines.
+	const defs = md.slice(cut).split("\n").filter((l) => LINK_DEF_RE.test(l));
+	return defs.length ? `${head}\n\n${defs.join("\n")}` : head;
+}
+
 export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);

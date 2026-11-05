@@ -8,6 +8,7 @@ import { parseSpace, SPACE_RE, VIBE_RE } from "../models/space.js";
 import { shortName } from "../models/on-this-day.js";
 import { addSearchTag, popSearchChip, removeSearchChip, searchSpace, searchTags, searchType, setSearchChips, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
+import { prepareSearch } from "../models/search.js";
 import { go, parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
@@ -149,7 +150,23 @@ export function openSpaceSearch(q, { trail = [], replace = false } = {}) {
 	showSearch(q, { trail });
 }
 
+// Close matches read every word in every note. That's done once, a little at a
+// time while the browser is idle, as soon as the box is used, so the first
+// slip typed doesn't freeze the page.
+let preparing = false;
+function prepareWhenIdle() {
+	if (preparing) return;
+	preparing = true;
+	const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8, didTimeout: false }), 16));
+	const step = (deadline) => {
+		if (prepareSearch(state.notes, () => deadline.timeRemaining())) preparing = false;
+		else idle(step, { timeout: 1000 });
+	};
+	idle(step, { timeout: 1000 });
+}
+
 export function initSearch() {
+	searchInput.addEventListener("focus", prepareWhenIdle);
 	searchInput.addEventListener("input", () => {
 		if (runCommand(false)) return;
 		pullChips();
