@@ -6,6 +6,11 @@
 // can: YouTube, SoundCloud and Spotify go on by themselves. Apple Music and
 // Deezer don't say, so there Next is a tap.
 //
+// The bar can be dragged by its handle anywhere on the screen, and it stays
+// there. It can be tucked away off the side of the screen while the music goes
+// on: then a small disc floats in its place. Drag the disc anywhere (it rests
+// against the nearer side); tap it to bring the bar back.
+//
 // The reader asks for a song with a "music:play" or "music:toggle" event (its
 // views can't reach this controller), with the note's id.
 import { nowPlaying } from "../models/now-playing.js";
@@ -13,7 +18,7 @@ import { state } from "../models/state.js";
 import { cdEl } from "../views/cards/media-cards.js";
 import { toast } from "../views/components/sheet.js";
 import { hasMusicPlayer } from "../views/reader/music.js";
-import { openReader } from "./reader/reader.js";
+import { go, parseHash } from "./router.js";
 
 const MUSIC_TYPES = ["music", "album", "playlist"];
 const ORIGINS = {
@@ -28,6 +33,8 @@ let service = "";
 let listenTimer = 0;
 let heard = false;
 let endCheck = 0;
+let fab = null;
+let tucked = false;
 
 /** Every saved song, album and playlist that plays here, newest first (the thread's order). */
 function queue() {
@@ -63,6 +70,7 @@ const ICONS = {
 	prev: '<path d="M17 18 9 12l8-6z" fill="currentColor"/><path d="M7 6v12"/>',
 	next: '<path d="m7 18 8-6-8-6z" fill="currentColor"/><path d="M17 6v12"/>',
 	close: '<path d="M18 6 6 18M6 6l12 12"/>',
+	hide: '<path d="m9 6 6 6-6 6"/>',
 };
 function iconButton(name, label, onClick) {
 	const btn = document.createElement("button");
@@ -81,6 +89,8 @@ function buildPlayer() {
 	player.hidden = true;
 	player.setAttribute("role", "region");
 	player.setAttribute("aria-label", "Music player");
+	const grip = Object.assign(document.createElement("div"), { className: "player__grip", title: "Drag to move" });
+	grip.setAttribute("aria-hidden", "true");
 	const stage = Object.assign(document.createElement("div"), { className: "player__stage" });
 	const row = Object.assign(document.createElement("div"), { className: "player__row" });
 	const info = document.createElement("button");
@@ -88,10 +98,21 @@ function buildPlayer() {
 	info.className = "player__info";
 	info.setAttribute("aria-label", "Open what's playing");
 	info.append(Object.assign(document.createElement("span"), { className: "player__cd" }), Object.assign(document.createElement("span"), { className: "player__words" }));
-	info.addEventListener("click", () => nowPlaying.id && openReader(nowPlaying.id));
-	row.append(info, iconButton("prev", "Previous", () => step(-1)), iconButton("next", "Next", () => step(1)), iconButton("close", "Stop and close the player", stop));
-	player.append(stage, row);
+	// Through the address, as a card in the thread opens, so the card's Close
+	// (and the back button) can take you back to where you were.
+	info.addEventListener("click", () => nowPlaying.id && parseHash().path !== `note/${nowPlaying.id}` && go(`note/${nowPlaying.id}`));
+	row.append(info, iconButton("prev", "Previous", () => step(-1)), iconButton("next", "Next", () => step(1)), iconButton("hide", "Hide the player", tuck), iconButton("close", "Stop and close the player", stop));
+	player.append(grip, stage, row);
 	document.body.append(player);
+	// Measured before it's ever moved: how high it sits off the bottom (above the tabs).
+	player.hidden = false;
+	floorPx = parseFloat(getComputedStyle(player).bottom) || 0;
+	player.hidden = true;
+	dragBar(grip, row);
+	window.addEventListener("resize", () => {
+		placeBar();
+		if (tucked) placeFab();
+	});
 }
 
 /** The discs of what's playing turn (its cards, the reader's, the player's own); the rest stand still. */
@@ -139,8 +160,16 @@ export function playMusic(id) {
 	player.querySelector(".player__btn--prev").disabled = !many;
 	player.querySelector(".player__btn--next").disabled = !many;
 
+	if (fab) {
+		const disc = cdEl(a.image);
+		disc.dataset.musicId = n.id;
+		fab.replaceChildren(disc);
+		fab.setAttribute("aria-label", `Show the player: ${a.title || n.title || "Music"}`);
+	}
+
 	nowPlaying.id = n.id;
 	player.hidden = false;
+	placeBar(); // each service's player is its own height
 	document.documentElement.classList.add("has-player");
 	syncDiscs();
 }
@@ -159,12 +188,213 @@ export function stop() {
 	clearTimeout(endCheck);
 	nowPlaying.id = "";
 	frame = null;
+	untuck(false);
 	if (player) {
 		player.hidden = true;
 		player.querySelector(".player__stage").replaceChildren();
 	}
 	document.documentElement.classList.remove("has-player");
 	syncDiscs();
+}
+
+// ---- Moving the bar ----------------------------------------------------------
+
+const BAR_KEY = "sy:player-spot";
+let floorPx = 0;
+
+/** Where the bar was left: how far across and down the screen (each 0 to 1), or null for its corner. */
+function savedBarSpot() {
+	try {
+		const s = JSON.parse(localStorage.getItem(BAR_KEY) || "null");
+		if (s && s.x >= 0 && s.x <= 1 && s.y >= 0 && s.y <= 1) return s;
+	} catch (_) {
+		/* no storage: its corner */
+	}
+	return null;
+}
+
+/** Puts the bar where it was left, kept on the screen; or, never moved, in its corner. */
+function placeBar(spot = savedBarSpot()) {
+	if (!player || !spot) return;
+	const [x0, x1] = xRange(player.offsetWidth);
+	const [y0, y1] = yRange(player.offsetHeight);
+	Object.assign(player.style, { left: `${x0 + spot.x * (x1 - x0)}px`, top: `${y0 + spot.y * (y1 - y0)}px`, right: "auto", bottom: "auto" });
+}
+
+/** Drag by the handle (or the bar's empty edges). The song's own player can't be a handle: it's another site's. */
+function dragBar(grip, row) {
+	let start = null;
+	player.addEventListener("pointerdown", (e) => {
+		if (e.button !== 0 || tucked) return;
+		if (!(e.target === grip || e.target === player || e.target === row)) return;
+		e.preventDefault();
+		const r = player.getBoundingClientRect();
+		start = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+		player.setPointerCapture(e.pointerId);
+		player.classList.add("is-dragging");
+	});
+	player.addEventListener("pointermove", (e) => {
+		if (!start) return;
+		const [x0, x1] = xRange(player.offsetWidth);
+		const [y0, y1] = yRange(player.offsetHeight);
+		const x = Math.min(Math.max(e.clientX - start.dx, x0), x1);
+		const y = Math.min(Math.max(e.clientY - start.dy, y0), y1);
+		Object.assign(player.style, { left: `${x}px`, top: `${y}px`, right: "auto", bottom: "auto" });
+	});
+	const drop = () => {
+		if (!start) return;
+		start = null;
+		player.classList.remove("is-dragging");
+		const r = player.getBoundingClientRect();
+		const [x0, x1] = xRange(r.width);
+		const [y0, y1] = yRange(r.height);
+		const spot = { x: x1 > x0 ? (r.left - x0) / (x1 - x0) : 1, y: y1 > y0 ? (r.top - y0) / (y1 - y0) : 1 };
+		try {
+			localStorage.setItem(BAR_KEY, JSON.stringify(spot));
+		} catch (_) {
+			/* fine: it just won't be remembered */
+		}
+	};
+	player.addEventListener("pointerup", drop);
+	player.addEventListener("pointercancel", drop);
+}
+
+// ---- Tucking the bar away, and the floating disc ----------------------------
+
+const FAB_SIZE = 56;
+const FAB_KEY = "sy:player-disc";
+
+/** Where the disc rests: a side, and how far down the screen (0 to 1). */
+function savedSpot() {
+	try {
+		const s = JSON.parse(localStorage.getItem(FAB_KEY) || "null");
+		if (s && (s.side === "left" || s.side === "right") && s.y >= 0 && s.y <= 1) return s;
+	} catch (_) {
+		/* no storage: the default spot */
+	}
+	return null;
+}
+function saveSpot(spot) {
+	try {
+		localStorage.setItem(FAB_KEY, JSON.stringify(spot));
+	} catch (_) {
+		/* fine: it just won't be remembered */
+	}
+}
+
+function gutter() {
+	return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gutter")) || 16;
+}
+/** The highest and lowest a thing this tall may sit: clear of the top, and no lower than the bar first sits (above the tabs). */
+function yRange(height = FAB_SIZE) {
+	const g = gutter();
+	return [g, Math.max(g, window.innerHeight - height - (floorPx || g))];
+}
+/** The leftmost and rightmost a thing this wide may sit. */
+function xRange(width) {
+	const g = gutter();
+	return [g, Math.max(g, window.innerWidth - width - g)];
+}
+
+/** Puts the disc against a side at its saved height (by default where the bar was). */
+function placeFab(spot = savedSpot()) {
+	if (!fab) return;
+	const g = gutter();
+	const [top, bottom] = yRange();
+	const s = spot || { side: "right", y: 1 };
+	fab.style.left = `${s.side === "left" ? g : window.innerWidth - FAB_SIZE - g}px`;
+	fab.style.top = `${top + s.y * (bottom - top)}px`;
+}
+
+function buildFab() {
+	fab = document.createElement("button");
+	fab.type = "button";
+	fab.className = "player-fab";
+	fab.hidden = true;
+	let start = null;
+	let moved = false;
+	fab.addEventListener("pointerdown", (e) => {
+		if (e.button !== 0) return;
+		const r = fab.getBoundingClientRect();
+		start = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top };
+		moved = false;
+		fab.setPointerCapture(e.pointerId);
+	});
+	fab.addEventListener("pointermove", (e) => {
+		if (!start) return;
+		if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+		moved = true;
+		fab.classList.add("is-dragging");
+		const [top, bottom] = yRange();
+		const x = Math.min(Math.max(e.clientX - start.dx, 0), window.innerWidth - FAB_SIZE);
+		const y = Math.min(Math.max(e.clientY - start.dy, top), bottom);
+		fab.style.left = `${x}px`;
+		fab.style.top = `${y}px`;
+	});
+	const drop = () => {
+		if (!start) return;
+		start = null;
+		fab.classList.remove("is-dragging");
+		if (!moved) return;
+		// It rests against the nearer side, at the height it was let go.
+		const r = fab.getBoundingClientRect();
+		const [top, bottom] = yRange();
+		const spot = {
+			side: r.left + FAB_SIZE / 2 < window.innerWidth / 2 ? "left" : "right",
+			y: bottom > top ? (r.top - top) / (bottom - top) : 1,
+		};
+		saveSpot(spot);
+		placeFab(spot);
+	};
+	fab.addEventListener("pointerup", drop);
+	fab.addEventListener("pointercancel", drop);
+	// A tap brings the bar back; a drag only moves the disc.
+	fab.addEventListener("click", (e) => {
+		if (moved) {
+			moved = false;
+			e.preventDefault();
+			return;
+		}
+		untuck(true);
+	});
+	document.body.append(fab);
+	window.addEventListener("resize", () => tucked && placeFab());
+}
+
+/** Slides the bar off the side (the music goes on) and shows the floating disc. */
+function tuck() {
+	if (!player || !nowPlaying.id) return;
+	if (!fab) buildFab();
+	const n = state.notes.find((x) => x.id === nowPlaying.id);
+	const a = n && n.article;
+	const disc = cdEl(a ? a.image : "");
+	disc.dataset.musicId = nowPlaying.id;
+	fab.replaceChildren(disc);
+	fab.setAttribute("aria-label", `Show the player: ${(a && a.title) || (n && n.title) || "Music"}`);
+	tucked = true;
+	// It slides off the side it's nearer, and the disc (unless moved before) waits on that side, level with the bar's foot.
+	const r = player.getBoundingClientRect();
+	const left = r.left + r.width / 2 < window.innerWidth / 2;
+	player.style.translate = `${left ? -(r.right + 24) : window.innerWidth - r.left + 24}px 0`;
+	player.classList.add("player--tucked");
+	player.inert = true;
+	const [top, bottom] = yRange();
+	const y = Math.min(Math.max(r.bottom - FAB_SIZE, top), bottom);
+	placeFab(savedSpot() || { side: left ? "left" : "right", y: bottom > top ? (y - top) / (bottom - top) : 1 });
+	fab.hidden = false;
+	fab.focus({ preventScroll: true });
+	syncDiscs();
+}
+
+/** Brings the bar back and puts the disc away. */
+function untuck(focus) {
+	tucked = false;
+	if (fab) fab.hidden = true;
+	if (!player) return;
+	player.classList.remove("player--tucked");
+	player.style.translate = "";
+	player.inert = false;
+	if (focus) player.querySelector(".player__btn--hide").focus({ preventScroll: true });
 }
 
 // ---- Hearing when a song ends ------------------------------------------------

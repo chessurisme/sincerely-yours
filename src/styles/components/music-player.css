@@ -17,9 +17,92 @@
 		11px 11px 22px rgba(0, 0, 0, 0.14);
 	animation: pop 0.38s var(--ease-pop) both;
 	transform-origin: bottom right;
+	transition:
+		translate 0.32s var(--ease-out),
+		opacity 0.32s var(--ease-out);
 }
 .player[hidden] {
 	display: none;
+}
+/* Its handle: drag it (or the bar's empty edges) to move the bar anywhere. */
+.player__grip {
+	display: grid;
+	place-items: center;
+	height: 14px;
+	margin: -4px 0 4px;
+	cursor: grab;
+	touch-action: none;
+}
+.player__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--gray);
+	opacity: 0.35;
+	pointer-events: none;
+}
+.player.is-dragging {
+	cursor: grabbing;
+	user-select: none;
+}
+.player.is-dragging .player__grip {
+	cursor: grabbing;
+}
+/* The song's player would catch the pointer as the bar passes under it. */
+.player.is-dragging .player__frame {
+	pointer-events: none;
+}
+/* Tucked away: slid off the nearer side (how far is set as it goes), still
+   there, so the music goes on. */
+.player--tucked {
+	translate: calc(100% + var(--gutter) + 24px) 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* The floating disc that stands in for a tucked-away bar. Drag it anywhere;
+   tap it to bring the bar back. */
+.player-fab {
+	position: fixed;
+	z-index: 28;
+	width: 56px;
+	height: 56px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	/* Tight under the disc, so its edge stays sharp. */
+	box-shadow:
+		0 1px 2px rgba(0, 0, 0, 0.22),
+		0 4px 10px -3px rgba(0, 0, 0, 0.22);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	animation: pop 0.38s var(--ease-pop) both;
+	transition:
+		left 0.28s var(--ease-out),
+		top 0.28s var(--ease-out),
+		scale 0.15s ease;
+}
+.player-fab[hidden] {
+	display: none;
+}
+.player-fab .cd {
+	pointer-events: none;
+}
+.player-fab:active {
+	scale: 0.96;
+}
+.player-fab.is-dragging {
+	cursor: grabbing;
+	scale: 1.06;
+	transition: scale 0.15s ease;
+}
+.player-fab:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
 }
 .player__frame {
 	display: block;
@@ -66,8 +149,13 @@
 	flex: none;
 	width: 40px;
 }
-.player__cd .cd {
+/* The player's small discs (in the bar, and floating): a big disc's soft
+   shadow and glare would blur their edge, so theirs are small and tight. */
+.player__cd .cd,
+.player-fab .cd {
 	--cd-pad: 0%;
+	--cd-glare-blur: 1.5px;
+	--cd-shadow: 0 0 0 0.5px rgba(10, 19, 18, 0.14);
 }
 .player__words {
 	display: flex;
