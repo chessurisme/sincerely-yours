@@ -21,10 +21,10 @@
 	outline-offset: -3px;
 	transition:
 		outline-color 0.15s ease,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		scale var(--t-press) var(--ease-out);
 }
 .cover-pick__tile:active {
-	transform: scale(0.97);
+	scale: var(--press);
 }
 .cover-pick__tile--current {
 	outline-color: var(--orange-ink);

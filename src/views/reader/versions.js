@@ -6,6 +6,7 @@ import { activityAt } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { clockTime, shortDate } from "../../utils/format.js";
 import { readerEyebrow, readerVersions } from "./elements.js";
+import { stagger } from "../../utils/motion.js";
 
 export function openVersions() {
 	const n = currentReaderNote();
@@ -31,6 +32,7 @@ export function openVersions() {
 		}),
 	);
 	readerVersions.hidden = false;
+	stagger(readerVersions); // the versions arrive one after the next
 	readerEyebrow.setAttribute("aria-expanded", "true");
 	readerVersions.querySelector('[aria-selected="true"]').focus({ preventScroll: true });
 }

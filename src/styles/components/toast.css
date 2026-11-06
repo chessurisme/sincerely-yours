@@ -17,10 +17,10 @@
 	box-shadow: 11px 11px 44px rgba(81, 88, 99, 0.3);
 	max-width: calc(100% - 32px);
 	text-align: center;
-	animation: toastIn 0.35s var(--ease-soft) both;
+	animation: toastIn 0.35s var(--ease-out) both;
 }
 .toast.is-closing {
-	animation: toastIn 0.25s ease reverse both;
+	animation: toastOut 0.28s var(--ease-out) both; /* 20% quicker than it came */
 }
 
 /* The new-version bar: a toast that stays until it is answered. Top of the
@@ -44,7 +44,7 @@
 	color: var(--cream);
 	box-shadow: 11px 11px 44px rgba(81, 88, 99, 0.3);
 	white-space: nowrap;
-	animation: updateIn 0.35s var(--ease-soft) both;
+	animation: updateIn 0.35s var(--ease-out) both;
 }
 .update-bar__text {
 	overflow: hidden;

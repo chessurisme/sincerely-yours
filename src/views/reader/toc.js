@@ -3,6 +3,7 @@ import { session } from "../../models/reader-session.js";
 import { $$ } from "../dom.js";
 import { closeBookmarks } from "./bookmarks.js";
 import { readerBody, readerDoc, readerToc, readerTocBtn, readerTocList } from "./elements.js";
+import { stagger } from "../../utils/motion.js";
 
 let tocHeads = [];
 
@@ -38,6 +39,7 @@ export function openToc() {
 	closeBookmarks();
 	readerToc.hidden = false;
 	readerTocBtn.setAttribute("aria-expanded", "true");
+	stagger(readerTocList); // the sections arrive one after the next
 	markTocSection();
 	const current = readerTocList.querySelector('[aria-current="true"]') || readerTocList.querySelector("button");
 	if (current) {

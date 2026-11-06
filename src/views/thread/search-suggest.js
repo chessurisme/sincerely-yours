@@ -3,6 +3,7 @@
 // as one row of chips to search by (controllers/search-suggestions.js).
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { $ } from "../dom.js";
+import { stagger } from "../../utils/motion.js";
 
 export const suggestPanel = $("#search-suggest");
 
@@ -39,9 +40,11 @@ export function fillSuggestions(types, tags, pages = [], moods = []) {
 	if (types.length) rows.push(row("Kinds of card", types.map((t) => chip("suggest-chip--type", typePlural(t), typeIcon(t, "suggest-chip__icon"), { suggestType: t }))));
 	if (tags.length) rows.push(row("Tags", tags.map((t) => chip("suggest-chip--tag", t, `<span class="suggest-chip__hash" aria-hidden="true">#</span>`, { suggestTag: t }))));
 	if (moods.length) rows.push(row("Moods", moods.map((m) => chip("suggest-chip--mood", m.label, m.color ? `<span class="suggest-chip__dot" aria-hidden="true" style="background:${MOOD_DOT[m.color]}"></span>` : "", { suggestMood: m.value }))));
+	const opening = suggestPanel.hidden;
 	suggestPanel.replaceChildren(...rows);
 	suggestPanel.scrollLeft = 0;
 	suggestPanel.hidden = !rows.length;
+	if (opening && rows.length) stagger(suggestPanel);
 }
 
 export function hideSuggestions() {

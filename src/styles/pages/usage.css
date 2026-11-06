@@ -47,7 +47,7 @@
 }
 .usage__fill {
 	height: 100%;
-	transition: width 0.6s var(--ease-expo);
+	transition: width 0.6s var(--ease-in-out);
 }
 .usage__fill--app {
 	background: var(--teal);

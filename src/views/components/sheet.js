@@ -1,4 +1,5 @@
 // Bottom sheets (modals) and the toast.
+import { pulse } from '../../utils/motion.js';
 
 const backdrop = document.getElementById('sheet-backdrop');
 const sheet = document.getElementById('sheet');
@@ -88,7 +89,7 @@ export function hideSheet(silent) {
     backdrop.hidden = true;
     sheet.classList.remove('is-closing');
     backdrop.classList.remove('is-closing');
-  }, 320);
+  }, 480); // --t-sheet-out: 0.6s less 20%
   if (!silent) document.dispatchEvent(new CustomEvent('sheet:closed'));
 }
 
@@ -96,14 +97,19 @@ export function isSheetOpen() { return !sheet.hidden; }
 
 let toastTimer = 0;
 let toastOut = 0;
+// Words that mean something just worked: the button pressed for it pulses.
+const SUCCESS = /^(copied|saved|kept|done|added|restored|downloaded|shared)\b|\b(copied|saved)\b/i;
+
 export function toast(msg, ms = 1800) {
+  const by = document.activeElement;
+  if (SUCCESS.test(msg) && by && by !== document.body && by.matches('button, [role="button"], .btn')) pulse(by);
   clearTimeout(toastTimer); clearTimeout(toastOut);
   toastEl.classList.remove('is-closing');
   toastEl.textContent = msg;
   toastEl.hidden = false;
   toastTimer = setTimeout(() => {
     toastEl.classList.add('is-closing');
-    toastOut = setTimeout(() => { toastEl.hidden = true; toastEl.classList.remove('is-closing'); }, 260);
+    toastOut = setTimeout(() => { toastEl.hidden = true; toastEl.classList.remove('is-closing'); }, 280);
   }, ms);
 }
 

@@ -134,7 +134,7 @@
 	cursor: default;
 }
 .transcript__icon:active:not(:disabled) {
-	scale: 0.94;
+	scale: var(--press);
 }
 @media (hover: hover) {
 	.transcript__icon:hover:not(:disabled) {
@@ -388,7 +388,7 @@
 	cursor: pointer;
 }
 .transcript__follow:active {
-	scale: 0.97;
+	scale: var(--press);
 }
 .transcript__follow[hidden],
 .transcript--folded .transcript__follow {

@@ -148,7 +148,7 @@
 	margin-left: 3px;
 }
 .att__play--round:active {
-	scale: 0.94;
+	scale: var(--press);
 }
 .att--playing .att__play--round {
 	display: none;

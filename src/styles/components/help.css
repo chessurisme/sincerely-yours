@@ -13,7 +13,7 @@
 	transition:
 		background-color 0.2s ease,
 		color 0.2s ease,
-		transform 0.2s var(--ease-pop, ease);
+		scale var(--t-press) var(--ease-out);
 }
 .info-btn:hover,
 .info-btn:focus-visible {
@@ -21,7 +21,7 @@
 	color: var(--teal);
 }
 .info-btn:active {
-	transform: scale(0.9);
+	scale: var(--press);
 }
 
 /* In a row (a switch or choices after it): the ⓘ sits right after the label's words. */

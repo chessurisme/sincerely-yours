@@ -88,7 +88,7 @@
 	background: #fff; /* the knob stays white in both themes, like a native switch */
 	translate: 0 0;
 	transition:
-		translate 0.4s var(--ease-knob),
+		translate 0.3s var(--ease-knob),
 		background-color 0.3s ease;
 	will-change: translate;
 }
@@ -120,7 +120,7 @@
 		opacity 0.2s ease;
 }
 .btn:active {
-	scale: 0.985;
+	scale: var(--press);
 }
 .btn:disabled {
 	opacity: 0.45;

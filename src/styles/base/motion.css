@@ -1,5 +1,19 @@
 /* ==========================================================================
    Motion
+   ==========================================================================
+   The app's animation rules, in one place. Timings and curves are tokens in
+   base/tokens.css; the helpers that need script are in utils/motion.js.
+
+    1. Entrances ease out.               11. Popovers grow from their trigger…
+    2. Dropdowns take 150–250ms.         12. …and shrink back into it.
+    3. List rows arrive 30ms apart.      13. Nothing everyday bounces.
+    4. Pressed buttons sink to 0.97.     14. Nothing tweens while held.
+    5. A moving knob stretches 12%.      15. Exits are 20% shorter.
+    6. Details settle in one by one.     16. Old and new states overlap.
+    7. Objects travel on arcs.           17. Reveals and colour use masks.
+    8. Success gives a pulse.            18. Icons crossfade with a blur.
+    9. Moves on screen ease in and out.  19. Drags rubber-band past the ends.
+   10. Popovers start at 0.95.           20. One element, one identity, moved.
    ========================================================================== */
 
 @keyframes fade {
@@ -8,6 +22,11 @@
 	}
 	to {
 		opacity: 1;
+	}
+}
+@keyframes fadeOut {
+	to {
+		opacity: 0;
 	}
 }
 @keyframes rise {
@@ -36,14 +55,28 @@
 		opacity: 1;
 	}
 }
+/* Popovers and menus (rule 10): from 0.95, not from nothing. Their
+   transform-origin points at the button that opened them (rule 11), set by
+   originFrom() in utils/motion.js or by the element's own rule. */
 @keyframes pop {
 	from {
-		scale: 0;
+		scale: var(--pop-from);
 		opacity: 0;
 	}
 	to {
 		scale: 1;
 		opacity: 1;
+	}
+}
+/* …and back into the trigger on the way out (rule 12). */
+@keyframes popOut {
+	from {
+		scale: 1;
+		opacity: 1;
+	}
+	to {
+		scale: var(--pop-from);
+		opacity: 0;
 	}
 }
 @keyframes toastIn {
@@ -56,14 +89,220 @@
 		opacity: 1;
 	}
 }
-@keyframes cardBounce {
+@keyframes toastOut {
+	from {
+		translate: -50% 0;
+		opacity: 1;
+	}
+	to {
+		translate: -50% 24px;
+		opacity: 0;
+	}
+}
+/* A list row arriving (rule 3): a small rise and a fade, delayed by its
+   place in the list: --i × 30ms. */
+@keyframes rowIn {
+	from {
+		translate: 0 6px;
+		opacity: 0;
+	}
+	to {
+		translate: 0 0;
+		opacity: 1;
+	}
+}
+/* Success (rule 8): one soft swell and back, no wobble. */
+@keyframes pulse {
 	0% {
 		scale: 1;
 	}
-	50% {
-		scale: 0.96;
+	40% {
+		scale: 1.06;
 	}
 	100% {
 		scale: 1;
+	}
+}
+@keyframes pulseRing {
+	from {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse-color, var(--teal)) 45%, transparent);
+	}
+	to {
+		box-shadow: 0 0 0 10px color-mix(in srgb, var(--pulse-color, var(--teal)) 0%, transparent);
+	}
+}
+/* An icon swapped for another (rule 18): the old one blurs and shrinks
+   away while the new one sharpens in, both at once (rule 16). */
+@keyframes iconIn {
+	from {
+		opacity: 0;
+		scale: 0.25;
+		filter: blur(4px);
+	}
+	to {
+		opacity: 1;
+		scale: 1;
+		filter: blur(0);
+	}
+}
+@keyframes iconOut {
+	from {
+		opacity: 1;
+		scale: 1;
+		filter: blur(0);
+	}
+	to {
+		opacity: 0;
+		scale: 0.25;
+		filter: blur(4px);
+	}
+}
+/* A reveal through a mask (rule 17): the content is uncovered, top down,
+   rather than faded or slid. */
+@keyframes maskReveal {
+	from {
+		clip-path: inset(0 0 100% 0 round var(--r-card));
+	}
+	to {
+		clip-path: inset(0 0 0 0 round var(--r-card));
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Press (rule 4): every button sinks to 0.97 while it's held, and eases
+   back when let go. Zero specificity, so a part's own rules still win.
+   -------------------------------------------------------------------------- */
+:where(button, [role="button"], .btn, summary) {
+	transition: scale var(--t-press) var(--ease-out);
+}
+:where(button, [role="button"], .btn, summary):where(:not(:disabled, [aria-disabled="true"], .menu__item)):active {
+	scale: var(--press);
+}
+
+/* --------------------------------------------------------------------------
+   Stagger (rules 3 and 6). A list marked .stagger brings its rows in one
+   after the next; the first twelve are spaced, the rest come with the
+   twelfth so a long list never keeps anyone waiting. Details inside a
+   panel marked .settle arrive the same way, a beat after the panel itself.
+   -------------------------------------------------------------------------- */
+.stagger > * {
+	animation: rowIn 0.3s var(--ease-out) both;
+	animation-delay: calc(min(var(--i, 0), 12) * var(--t-stagger));
+}
+.settle > * {
+	animation: rowIn 0.4s var(--ease-out) both;
+	animation-delay: calc(80ms + min(var(--i, 0), 8) * var(--t-stagger) * 2);
+}
+
+/* Success pulse, added for one run by pulse() in utils/motion.js. */
+.is-pulsing {
+	animation:
+		pulse 0.36s var(--ease-in-out),
+		pulseRing 0.6s var(--ease-out);
+}
+
+/* The crossfading icon stack swapIcon() builds: old and new share a cell. */
+.icon-swap {
+	display: inline-grid;
+	place-items: center;
+	vertical-align: middle;
+}
+.icon-swap > * {
+	grid-area: 1 / 1;
+}
+.icon-swap > .icon-swap__out {
+	animation: iconOut 0.16s var(--ease-out) both;
+	pointer-events: none;
+}
+.icon-swap > .icon-swap__in {
+	animation: iconIn 0.2s var(--ease-out) both;
+}
+
+/* A sliding pill behind the selected tab (slidePill() in utils/motion.js). */
+.has-slide-pill {
+	position: relative;
+}
+.has-slide-pill > :not(.slide-pill) {
+	position: relative;
+}
+.slide-pill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	border-radius: var(--r-pill);
+	background: var(--white);
+	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+	pointer-events: none;
+	transition:
+		translate 0.35s var(--ease-in-out),
+		width 0.35s var(--ease-in-out),
+		opacity 0.2s var(--ease-out);
+}
+
+/* A switch's knob stretches 12% as it slides, then settles (rule 5). Every
+   knob takes the same 0.3s to cross, easing in and out. */
+@keyframes knobStretch {
+	50% {
+		scale: var(--knob-stretch) 1;
+	}
+}
+.knob-stretch .toggle__knob,
+.knob-stretch .space-bar__switch span,
+.pm-table-menu__switch.knob-stretch::after {
+	animation: knobStretch 0.3s var(--ease-in-out);
+}
+
+/* Masked reveal for anything that opens downwards in place. */
+.mask-reveal {
+	animation: maskReveal 0.35s var(--ease-out) both;
+}
+
+/* Shared-element moves (rule 20) through the View Transitions API: one
+   element, one name, eased from its old place to its new one. */
+::view-transition-group(*) {
+	animation-duration: 0.4s;
+	animation-timing-function: var(--ease-in-out);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+	animation-timing-function: var(--ease-out);
+}
+/* The colour theme changing is revealed through a growing circle (rule 17),
+   from where it was asked for (utils/motion.js: maskedSwap). */
+html.vt-mask::view-transition-old(root) {
+	animation: none;
+}
+html.vt-mask::view-transition-new(root) {
+	animation: vtMask 0.5s var(--ease-out) both;
+}
+@keyframes vtMask {
+	from {
+		clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%));
+	}
+	to {
+		clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 50%));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.stagger > *,
+	.settle > *,
+	.is-pulsing,
+	.icon-swap > *,
+	.mask-reveal,
+	.knob-stretch *,
+	.knob-stretch::after {
+		animation: none;
+	}
+	.slide-pill {
+		transition: none;
+	}
+	:where(button, [role="button"], .btn, summary):active {
+		scale: 1;
+	}
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
 	}
 }

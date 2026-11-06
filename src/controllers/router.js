@@ -19,6 +19,7 @@ import { openAi, paintSpaceUsage } from "./settings/ai.js";
 import { closeTrash, renderTrash } from "./trash.js";
 import { closeDebug, renderDebug } from "./debug.js";
 import { log, metric } from "../models/telemetry.js";
+import { settle } from "../utils/motion.js";
 
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
@@ -87,8 +88,11 @@ function drawRoute() {
 	// the direction can't go stale from a previous navigation.
 	pages.forEach((el) => {
 		const on = open.has(el.dataset.page);
+		const opening = on && !el.classList.contains("page--open");
 		el.classList.toggle("page--left", el.dataset.page === "settings");
 		el.classList.toggle("page--open", on);
+		// A page that's just arriving: its rows settle in one by one behind it.
+		if (opening) settle(el);
 		el.setAttribute("aria-hidden", String(!on));
 	});
 	pageBackdrop.classList.toggle("page-backdrop--visible", path !== "home" && path !== "editor" && !readingId);

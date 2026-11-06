@@ -11,6 +11,7 @@ import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
 import { log, metric } from "../../models/telemetry.js";
+import { arcFrom, EASE_OUT } from "../../utils/motion.js";
 
 export const CARD_GAP = 12;
 
@@ -136,15 +137,13 @@ export function flipCards(before) {
 		const now = c.getBoundingClientRect();
 		if (now.bottom < view.top || now.top > view.bottom) return; // off screen
 		const was = before.get(c.dataset.id);
-		const opts = { duration: 700, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
 		if (!was) {
-			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], opts);
+			// New: it arrives, easing out, a beat after the cards around it make room.
+			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 120, easing: EASE_OUT, fill: "backwards" });
 			return;
 		}
-		const dx = was.left - now.left;
-		const dy = was.top - now.top;
-		if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-		c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], opts);
+		// Already here: it travels to its new place on a gentle arc, in and out.
+		arcFrom(c, was, { duration: 600 });
 	});
 }
 

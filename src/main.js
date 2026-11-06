@@ -77,10 +77,12 @@ import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
 import { initReaderPins } from "./controllers/reader/pins.js";
+import { initMotion } from "./utils/motion.js";
 
 // The styles are in (imported above): the page can show (index.html hides it until now).
 document.documentElement.classList.add("styled");
 
+initMotion(); // switches stretch their knobs, everywhere
 initErrorLog(); // first, so it hears about anything that goes wrong after
 initDebug(); // the Debug page starts watching early, so its logs begin at the start
 // Which build is running, at the bottom of Settings (vite.config.js stamps it).

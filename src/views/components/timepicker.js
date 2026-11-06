@@ -97,7 +97,7 @@ export function closePicker() {
     backdrop.hidden = true;
     picker.classList.remove('is-closing');
     backdrop.classList.remove('is-closing');
-  }, 320);
+  }, 480);
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !picker.hidden) closePicker(); });
