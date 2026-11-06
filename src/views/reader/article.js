@@ -1,5 +1,6 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
 import { articleDetails, canChangeCover, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
+import { nowPlaying } from "../../models/now-playing.js";
 import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { cdEl } from "../cards/media-cards.js";
@@ -8,6 +9,7 @@ import { toast } from "../components/sheet.js";
 import { $ } from "../dom.js";
 import { readerDesc, readerFacts, readerLead, readerSource, readerVideo } from "./elements.js";
 import { articleFacts, sourceLinkParts } from "./metadata.js";
+import { hasMusicPlayer } from "./music.js";
 import { framePictures } from "./pictures.js";
 
 export function fillArticleParts(n) {
@@ -35,7 +37,25 @@ export function fillArticleParts(n) {
 	if (a && a.type === "music") {
 		readerLead.hidden = true;
 		box.dataset.shape = "cd";
-		box.append(cdEl(a.image));
+		const cd = cdEl(a.image);
+		// With a player, the disc is its play button: a tap plays (or stops) the
+		// song in the app's music player, and it turns while that plays.
+		if (hasMusicPlayer(a)) {
+			cd.classList.add("cd--playable");
+			cd.dataset.musicId = n.id;
+			cd.classList.toggle("cd--playing", nowPlaying.id === n.id);
+			cd.setAttribute("role", "button");
+			cd.tabIndex = 0;
+			cd.setAttribute("aria-label", `Play or stop ${a.title || "this song"}`);
+			const toggle = () => document.dispatchEvent(new CustomEvent("music:toggle", { detail: { id: n.id } }));
+			cd.addEventListener("click", toggle);
+			cd.addEventListener("keydown", (e) => {
+				if (e.key !== "Enter" && e.key !== " ") return;
+				e.preventDefault();
+				toggle();
+			});
+		}
+		box.append(cd);
 	}
 	readerVideo.hidden = !video;
 	fillSavedPagePanel(a);

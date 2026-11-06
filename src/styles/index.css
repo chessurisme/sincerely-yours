@@ -20,6 +20,7 @@
 @import "./cards/conversation.css";
 @import "./cards/substack-note.css";
 @import "./reader/music.css";
+@import "./components/music-player.css";
 @import "./reader/font-specimen.css";
 @import "./reader/conversation.css";
 @import "./components/attachments.css";
