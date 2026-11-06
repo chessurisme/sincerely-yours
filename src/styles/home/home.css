@@ -216,6 +216,9 @@
 	position: absolute;
 	inset: 0;
 	overflow-y: auto;
+	/* Never sideways: a playing song's CD turns, and its square box, turned,
+	   reaches past a full-width card's edge (styles/cards/media-cards.css). */
+	overflow-x: hidden;
 	display: flex;
 	flex-direction: column;
 	-webkit-overflow-scrolling: touch;
