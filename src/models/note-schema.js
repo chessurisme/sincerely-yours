@@ -257,6 +257,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
 		// Where they came from, when not the user: "LRCLIB" (services/lyrics.js), credited under them.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() && n.lyricsFrom === "LRCLIB" ? { lyricsFrom: "LRCLIB" } : {}),
+		// The same lyrics timed (LRC, from LRCLIB), so the Lyrics tab can follow the song as it plays.
+		...(typeof n.lyrics === "string" && n.lyrics.trim() && typeof n.lyricsSynced === "string" && n.lyricsSynced.trim() ? { lyricsSynced: n.lyricsSynced.slice(0, 40000) } : {}),
 		// A video's transcript, from YouTube or a subtitle file the user loaded.
 		...(normalizeTranscript(n.transcript) ? { transcript: normalizeTranscript(n.transcript) } : {}),
 		// A PDF card's pages as Markdown, read by Marker (views/reader/pdf-text.js).

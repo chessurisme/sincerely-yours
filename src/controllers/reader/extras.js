@@ -49,7 +49,8 @@ export function editLyrics() {
 				onClick: async () => {
 					const text = area.value.replace(/\s+$/, "");
 					// Changed by hand, they're the user's own: no longer credited to LRCLIB.
-					await change(({ lyrics: old, lyricsFrom, ...rest }) => (text.trim() ? { ...rest, lyrics: text, ...(lyricsFrom && text === old ? { lyricsFrom } : {}) } : rest));
+					// Their timing goes too: it no longer matches the words.
+					await change(({ lyrics: old, lyricsFrom, lyricsSynced, ...rest }) => (text.trim() ? { ...rest, lyrics: text, ...(text === old ? { ...(lyricsFrom ? { lyricsFrom } : {}), ...(lyricsSynced ? { lyricsSynced } : {}) } : {}) } : rest));
 					toast(text.trim() ? "Lyrics saved" : "Lyrics removed");
 				},
 			},

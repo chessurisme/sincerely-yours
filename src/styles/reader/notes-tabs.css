@@ -370,6 +370,51 @@
 	-webkit-user-select: text;
 	user-select: text;
 }
+/* Timed lyrics: one line each. While the song plays they follow it, as in a
+   music app: the line being sung bright and a touch larger, the ones sung
+   dimmed, the ones to come soft; a line can be tapped to go there. */
+.lyrics__text--timed {
+	white-space: normal;
+}
+.lyrics__line {
+	display: block;
+	padding: 3px 0;
+	transform-origin: left center;
+	transition:
+		color 0.35s ease,
+		opacity 0.35s ease,
+		transform 0.35s ease;
+}
+.lyrics.is-following .lyrics__hint {
+	display: none;
+}
+.lyrics.is-following .lyrics__line {
+	color: var(--gray);
+	opacity: 0.75;
+	cursor: pointer;
+}
+.lyrics.is-following .lyrics__line.is-past {
+	opacity: 0.45;
+}
+.lyrics.is-following .lyrics__line.is-now {
+	color: var(--ink);
+	opacity: 1;
+	font-weight: 700;
+	transform: scale(1.04);
+}
+@media (hover: hover) {
+	.lyrics.is-following .lyrics__line:hover {
+		opacity: 1;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.lyrics__line {
+		transition: none;
+	}
+	.lyrics.is-following .lyrics__line.is-now {
+		transform: none;
+	}
+}
 .lyrics__from {
 	margin: var(--sp-md) 0 0;
 	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);

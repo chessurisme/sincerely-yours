@@ -13,7 +13,7 @@
 //
 // The reader asks for a song with a "music:play" or "music:toggle" event (its
 // views can't reach this controller), with the note's id.
-import { nowPlaying } from "../models/now-playing.js";
+import { forgetTime, heardTime, nowPlaying, playingTime } from "../models/now-playing.js";
 import { state } from "../models/state.js";
 import { cdEl } from "../views/cards/media-cards.js";
 import { toast } from "../views/components/sheet.js";
@@ -168,6 +168,8 @@ export function playMusic(id) {
 	}
 
 	nowPlaying.id = n.id;
+	forgetTime();
+	timeChanged();
 	player.hidden = false;
 	placeBar(); // each service's player is its own height
 	document.documentElement.classList.add("has-player");
@@ -187,6 +189,8 @@ export function stop() {
 	clearInterval(listenTimer);
 	clearTimeout(endCheck);
 	nowPlaying.id = "";
+	forgetTime();
+	timeChanged();
 	frame = null;
 	untuck(false);
 	if (player) {
@@ -397,7 +401,24 @@ function untuck(focus) {
 	if (focus) player.querySelector(".player__btn--hide").focus({ preventScroll: true });
 }
 
-// ---- Hearing when a song ends ------------------------------------------------
+// ---- Hearing when a song ends, and where it is -------------------------------
+// Where it is lets the Lyrics tab follow the song, line by line (views/reader/lyrics.js).
+
+/** Tells the reader where the song is now (a "music:time" event). */
+function timeChanged() {
+	document.dispatchEvent(new CustomEvent("music:time", { detail: { id: nowPlaying.id } }));
+}
+
+/** Jumps the song to `seconds`, where its player lets us. */
+function seek(seconds) {
+	if (!frame || !Number.isFinite(seconds)) return;
+	if (service === "youtube") send(frame, { event: "command", func: "seekTo", args: [seconds, true] });
+	else if (service === "soundcloud") send(frame, { method: "seekTo", value: Math.round(seconds * 1000) });
+	else if (service === "spotify") send(frame, { command: "seek", timestamp: seconds });
+	else return;
+	heardTime(seconds);
+	timeChanged();
+}
 
 function send(target, msg) {
 	if (target.contentWindow) target.contentWindow.postMessage(typeof msg === "string" ? msg : JSON.stringify(msg), ORIGINS[service]);
@@ -440,13 +461,29 @@ function onMessage(e) {
 		heard = true;
 		const info = d.info && typeof d.info === "object" ? d.info : null;
 		const playerState = d.event === "onStateChange" ? d.info : info && info.playerState;
+		if (info && typeof info.currentTime === "number") {
+			heardTime(info.currentTime, typeof playerState === "number" ? playerState !== 1 : undefined);
+			timeChanged();
+		} else if (typeof playerState === "number" && nowPlaying.known) {
+			heardTime(playingTime(), playerState !== 1);
+			timeChanged();
+		}
 		if (playerState !== 0) return;
 		// A playlist goes on by itself: it has ended only after its last video.
 		if (info && Array.isArray(info.playlist) && info.playlist.length && info.playlistIndex < info.playlist.length - 1) return;
 		ended();
 	}
 	if (service === "soundcloud") {
-		if (d.method === "ready") send(frame, { method: "addEventListener", value: "finish" });
+		if (d.method === "ready") for (const value of ["finish", "playProgress", "pause", "play"]) send(frame, { method: "addEventListener", value });
+		if (d.method === "playProgress" && d.value && typeof d.value.currentPosition === "number") {
+			heardTime(d.value.currentPosition / 1000, false);
+			timeChanged();
+		}
+		if (d.method === "pause" || d.method === "play") {
+			const at = d.value && typeof d.value.currentPosition === "number" ? d.value.currentPosition / 1000 : Math.max(0, playingTime());
+			heardTime(at, d.method === "pause");
+			timeChanged();
+		}
 		// A set goes on to its next track by itself; it has ended when, a moment later, nothing plays.
 		if (d.method === "finish") {
 			clearTimeout(endCheck);
@@ -456,6 +493,10 @@ function onMessage(e) {
 	}
 	if (service === "spotify" && d.type === "playback_update" && d.payload) {
 		const { isPaused, position, duration } = d.payload;
+		if (typeof position === "number") {
+			heardTime(position / 1000, !!isPaused);
+			timeChanged();
+		}
 		const n = state.notes.find((x) => x.id === nowPlaying.id);
 		// Only a song: an album or playlist goes on by itself, and its end can't be told apart.
 		if (n && n.article.type === "music" && isPaused && duration > 0 && position >= duration - 1500) ended();
@@ -472,4 +513,6 @@ export function initMusicPlayer() {
 	});
 	// A newly drawn reader asks for its disc and button to show what's playing.
 	document.addEventListener("music:sync", syncDiscs);
+	// A tapped line of the lyrics: the song goes there.
+	document.addEventListener("music:seek", (e) => e.detail && e.detail.id === nowPlaying.id && seek(e.detail.seconds));
 }

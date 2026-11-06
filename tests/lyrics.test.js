@@ -2,7 +2,7 @@
 // Google search offered when none are found. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lyricsQueries, lyricsSearchUrl, tidyTitle } from "../src/services/lyrics.js";
+import { findLyrics, isTimed, lineAt, lyricsQueries, lyricsSearchUrl, tidyTitle, timedLines } from "../src/services/lyrics.js";
 
 test("titles lose what video sites add", () => {
 	assert.equal(tidyTitle("Bohemian Rhapsody (Official Video Remastered)"), "Bohemian Rhapsody");
@@ -25,4 +25,46 @@ test("a YouTube 'Topic' channel is the artist", () => {
 test("the Google search", () => {
 	assert.equal(lyricsSearchUrl("Daughter - Medicine", "SOUND REMEDY"), "https://www.google.com/search?q=Daughter%20Medicine%20lyrics");
 	assert.equal(lyricsSearchUrl("Bohemian Rhapsody (Official Video)", "Queen - Topic"), "https://www.google.com/search?q=Queen%20Bohemian%20Rhapsody%20lyrics");
+});
+
+test("timed lyrics become lines, each with its time", () => {
+	const lrc = "[00:01.00] First\n[00:03.50]Second\n[00:05.00]\n[00:12.00] Third";
+	assert.ok(isTimed(lrc));
+	assert.ok(!isTimed("Just words\nno times"));
+	assert.deepEqual(
+		timedLines(lrc).map((l) => [l.start, l.text]),
+		[
+			[1, "First"],
+			[3.5, "Second"],
+			[12, "Third"],
+		],
+	);
+});
+
+test("the line being sung, and none in a pause", () => {
+	const lines = timedLines("[00:01.00]a\n[00:03.50]b\n[00:05.00]\n[00:12.00]c");
+	assert.equal(lineAt(lines, 0.5), -1); // before the first
+	assert.equal(lineAt(lines, 2), 0);
+	assert.equal(lineAt(lines, 4), 1);
+	assert.equal(lineAt(lines, 8), -1); // the empty line: a pause
+	assert.equal(lineAt(lines, 13), 2);
+	assert.equal(lineAt(lines, 40), -1); // long after the last
+});
+
+test("timed lyrics are kept when LRCLIB has them", async () => {
+	const real = globalThis.fetch;
+	globalThis.fetch = async () => ({
+		ok: true,
+		json: async () => [
+			{ id: 1, plainLyrics: "Untimed", syncedLyrics: null },
+			{ id: 2, plainLyrics: "Timed\nwords", syncedLyrics: "[00:01.00]Timed\r\n[00:02.00]words" },
+		],
+	});
+	try {
+		const found = await findLyrics("Song", "Artist");
+		assert.equal(found.text, "Timed\nwords");
+		assert.equal(found.synced, "[00:01.00]Timed\n[00:02.00]words");
+	} finally {
+		globalThis.fetch = real;
+	}
 });
