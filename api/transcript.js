@@ -16,9 +16,9 @@
 import { captionTracks, parseTimedText, pickTrack } from "./_youtube-captions.js";
 import { allowCall } from "./_per-caller.js";
 import { parseSubtitles } from "../src/utils/subtitles.js";
+import { ALLOWED_ORIGIN } from "./_origin.js";
 
 // Only the app may call this: the live site, its preview builds on Vercel, and local dev.
-const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 const PREVIEW_ORIGIN = /^https:\/\/sincerely-yours-[a-z0-9-]+-chessurismes-projects\.vercel\.app$/;
 const allowed = (origin) => ALLOWED_ORIGIN.includes(origin) || PREVIEW_ORIGIN.test(origin || "");
 

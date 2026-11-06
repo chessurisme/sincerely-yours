@@ -24,7 +24,7 @@ import { withVersion } from "../models/versions.js";
 /** What the card says while it loads: a step, like "Reading Wikipedia…". */
 function markFetching(id, step) {
 	if (step) articleInFlight.set(id, step);
-	const tile = threadInner.querySelector(`.tile[data-id="${id}"]`);
+	const tile = threadInner.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
 	if (!tile) return;
 	if (step) tile.dataset.fetching = step;
 	else delete tile.dataset.fetching;

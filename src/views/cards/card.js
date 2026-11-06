@@ -7,6 +7,7 @@ import { platformOfType, SOCIAL } from "../../models/social.js";
 import { showsUnsynced } from "../../models/sync-status.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { priceLabel } from "../../utils/format.js";
+import { escapeHTML } from "../../utils/html.js";
 import { cardMarkdown, markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
 import { resolveWikilinks } from "../note-links.js";
@@ -27,7 +28,7 @@ function imageCardClass(images) {
 
 export function cardHTML(n) {
 	const cls = `card ${imageCardClass(imageNote(n))}`.trim();
-	return `<article class="${cls}" data-id="${n.id}" tabindex="0"><div class="card__body"></div></article>`;
+	return `<article class="${cls}" data-id="${escapeHTML(String(n.id))}" tabindex="0"><div class="card__body"></div></article>`;
 }
 
 /** A card plus its title underneath — the unit the masonry places. */

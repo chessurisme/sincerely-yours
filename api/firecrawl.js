@@ -18,8 +18,8 @@
 import { schemaFor } from "./_firecrawl-schemas.js";
 
 import { allowCall } from "./_per-caller.js";
+import { ALLOWED_ORIGIN } from "./_origin.js";
 
-const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 const API = "https://api.firecrawl.dev/v2";
 
 const RESERVE = 100; // credits left that are never spent
