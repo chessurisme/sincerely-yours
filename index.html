@@ -60,6 +60,13 @@
 				<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
 				<path d="m2 2 20 20" />
 			</symbol>
+			<!-- Play and Stop, for a song in the long-press menu (Lucide "play" and "square", ISC license). -->
+			<symbol id="i-play" viewBox="0 0 24 24">
+				<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+			</symbol>
+			<symbol id="i-stop" viewBox="0 0 24 24">
+				<rect width="18" height="18" x="3" y="3" rx="2" />
+			</symbol>
 			<symbol id="i-music-note" viewBox="0 0 24 24">
 				<path d="M9 18V5l12-2v13" />
 				<circle cx="6" cy="18" r="3" />
@@ -1561,6 +1568,12 @@
 			<div class="lift__stage">
 				<article class="card card--lifted" id="lift-card"></article>
 				<ul class="menu" id="lift-menu" role="menu">
+					<!-- A song, album or playlist plays in the music player without opening its card. -->
+					<li hidden>
+						<button class="menu__item" type="button" role="menuitem" data-action="play">
+							<span data-play-label>Play</span><svg class="icon icon--16"><use data-play-icon href="#i-play" /></svg>
+						</button>
+					</li>
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="edit">
 							Edit<svg class="icon icon--16"><use href="#i-square-pen" /></svg>
