@@ -4,10 +4,8 @@
 // device, for a short-lived access token. It holds the client secret (from
 // Vercel env vars GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET) and nothing
 // else: it stores nothing and logs nothing.
-
-// Only the live app may call this. For local testing with `vercel dev`, add
-// "http://localhost:8080" here, and remove it again before you deploy.
-const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
+// Only the live app may call this (and local dev, off Vercel: _origin.js).
+import { ALLOWED_ORIGIN } from "./_origin.js";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 

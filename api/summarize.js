@@ -21,8 +21,8 @@
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
 import { allowCall } from "./_per-caller.js";
+import { ALLOWED_ORIGIN } from "./_origin.js";
 
-const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 const PER_CALLER_DAY = 150; // summaries one caller may ask for a day (api/_per-caller.js)
 const MAX_TEXT = 12000; // characters of the card's text
 const MAX_PICTURES = 3;

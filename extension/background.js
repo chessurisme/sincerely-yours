@@ -74,6 +74,16 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 	}
 });
 
+// The app, in the hidden tab: did this extension really send what came in?
+// Any website can post to the app's share door, so the app asks before it
+// saves without a question. Only a save that's waiting here, in that same
+// tab, is ours.
+chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
+	if (!msg || msg.type !== "check") return;
+	const p = pending.get(String(msg.key || ""));
+	reply({ mine: !!(p && sender.tab && sender.tab.id === p.tabId) });
+});
+
 // The app, in the hidden tab: it's saved (or it couldn't be).
 chrome.runtime.onMessageExternal.addListener((msg, sender) => {
 	if (!msg || msg.type !== "saved" || !pending.has(msg.key)) return;

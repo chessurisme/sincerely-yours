@@ -12,8 +12,8 @@
 // (DATALAB_API_KEY) never leaves the server, and it's only ever sent to
 // Datalab's own address. Only a PDF the person asked to read as text is sent
 // (views/reader/pdf-text.js). Stores nothing, logs nothing.
+import { ALLOWED_ORIGIN } from "./_origin.js";
 
-const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
 const API = "https://www.datalab.to/api/v1/convert";
 const DATALAB_HOSTS = ["www.datalab.to", "datalab.to", "api.datalab.to"];
 

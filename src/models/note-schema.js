@@ -60,8 +60,13 @@ function normalizeComment(c) {
 	};
 }
 
+// What uid() (models/db.js) makes: a UUID, or "n-<time>-<random>". Anything
+// else (a backup or synced copy someone edited) is turned away, since a note's
+// id is written into the page's HTML and CSS selectors.
+const SAFE_ID = /^[\w-]{1,100}$/;
+
 function validNote(n) {
-	return n && typeof n.id === "string" && typeof n.body === "string" && typeof n.createdAt === "string";
+	return n && typeof n.id === "string" && SAFE_ID.test(n.id) && typeof n.body === "string" && typeof n.createdAt === "string";
 }
 
 /** Which kind of link card a stored article is, judged by its URL; null if none. */

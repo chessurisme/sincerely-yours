@@ -1,5 +1,5 @@
 // Shared into the app (the manifest's share_target; sw.js stores what came
-// in): saved straight away as a note of its own.
+// in): saved as a note of its own once the person says it was them.
 import * as att from "../models/attachments.js";
 import { db, uid } from "../models/db.js";
 import { normalizeArticle } from "../models/note-schema.js";
@@ -9,7 +9,7 @@ import { socialArticle, socialPostOf } from "../models/social.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../utils/markdown.js";
-import { toast } from "../views/components/sheet.js";
+import { showSheet, toast } from "../views/components/sheet.js";
 import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
 import { showKept } from "./kept.js";
@@ -49,12 +49,21 @@ async function saveSharedOnce() {
 	const shared = await db.getSetting("sharedDraft", null).catch(() => null);
 	if (!shared) return;
 	toTell = null;
-	try {
-		await saveShared(shared);
-	} catch (_) {
-		toast("Could not save what was shared");
-		tellExtension(shared.card, { ok: false });
-	}
+	// Any website can POST a form to /share-target, so nothing is saved until
+	// the person says it was them. Left unanswered (the page closed), it's
+	// asked again on the next open.
+	// The browser extension saves in a hidden tab, so it's asked instead: only
+	// the real extension knows the save it's waiting on.
+	const answer = (await sentByExtension(shared.card)) ? "save" : await askToSave(shared);
+	if (answer === "later") return;
+	if (answer === "save") {
+		try {
+			await saveShared(shared);
+		} catch (_) {
+			toast("Could not save what was shared");
+			tellExtension(shared.card, { ok: false });
+		}
+	} else tellExtension(shared.card, { ok: false, declined: true });
 	// Cleared even when saving failed, so a bad share isn't retried (and
 	// merged into the next one) on every open.
 	await db.setSetting("sharedDraft", null);
@@ -64,6 +73,67 @@ async function saveSharedOnce() {
 	toTell = null;
 	// A share that bumped a card already saved leaves its copies behind.
 	gcFiles().catch(() => {});
+}
+
+/** Whether the extension named in `card` says it sent this share (extension/background.js). */
+function sentByExtension(card) {
+	const ext = card && card.ext;
+	if (!/^[a-p]{32}$/.test(ext || "") || !card.key || !(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return Promise.resolve(false);
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve(false), 3000);
+		try {
+			chrome.runtime.sendMessage(ext, { type: "check", key: String(card.key) }, (r) => {
+				void chrome.runtime.lastError;
+				clearTimeout(timer);
+				resolve(!!(r && r.mine === true));
+			});
+		} catch (_) {
+			clearTimeout(timer);
+			resolve(false);
+		}
+	});
+}
+
+/**
+ * Asks whether to save what came in through the share door, showing what it
+ * is. Resolves "save", "discard", or "later" (the page went away unanswered).
+ */
+function askToSave(shared) {
+	return new Promise((resolve) => {
+		const content = document.createElement("div");
+		content.className = "share-ask";
+		const title = (shared.title || "").trim();
+		const text = (shared.text || "").trim();
+		const files = (shared.files || []).length;
+		const line = (t) => {
+			const p = document.createElement("p");
+			p.className = "sheet__text";
+			p.textContent = t;
+			content.appendChild(p);
+		};
+		if (title) line(title.slice(0, 200));
+		if (text) line(text.length > 280 ? `${text.slice(0, 280)}…` : text);
+		if (files) line(`${files} file${files === 1 ? "" : "s"}`);
+		let done = false;
+		const finish = (v) => {
+			if (done) return;
+			done = true;
+			window.removeEventListener("pagehide", away);
+			resolve(v);
+		};
+		const away = () => finish("later");
+		window.addEventListener("pagehide", away);
+		showSheet({
+			title: "Save what was shared?",
+			text: "Only save it if you shared it just now.",
+			content,
+			actions: [
+				{ label: "Save", style: "dark", onClick: () => finish("save") },
+				{ label: "Don't save", style: "outline", onClick: () => finish("discard") },
+			],
+			onDismiss: () => finish("discard"),
+		});
+	});
 }
 
 /**
