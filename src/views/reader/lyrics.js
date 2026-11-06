@@ -13,6 +13,8 @@ import { nowPlaying, playingTime } from "../../models/now-playing.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { lineAt, lyricsSearchUrl, timedLines } from "../../services/lyrics.js";
 import { $ } from "../dom.js";
+import { isSyncing, stopSyncing } from "./lyrics-sync.js";
+import { hasMusicPlayer } from "./music.js";
 
 const box = $("#lyrics");
 
@@ -23,6 +25,11 @@ export const lyricsStatus = new Map();
 /** Whether a card has a Lyrics tab: a song, an album, or a recording kept in the note. */
 export function hasLyricsTab(n) {
 	return !!n && (isSongLink(n) || isLocalAudio(n) || (!!n.article && n.article.type === "album"));
+}
+
+/** Whether a card's lyrics can be synced to its song: a song link that plays in the app's player. */
+export function canSync(n) {
+	return isSongLink(n) && !!n.lyrics && hasMusicPlayer(n.article);
 }
 
 /** The song's name and who it's by, for looking its lyrics up. */
@@ -54,6 +61,9 @@ const btns = (...list) => {
 
 /** Draws the Lyrics tab for card `n`. */
 export function fillLyrics(n) {
+	// Being synced by hand (./lyrics-sync.js): left as it is until saved or cancelled.
+	if (n && isSyncing(n.id)) return;
+	stopSyncing();
 	$("#tab-lyrics").hidden = !hasLyricsTab(n);
 	if (!hasLyricsTab(n)) return box.replaceChildren();
 	if (n.lyrics) {
@@ -67,7 +77,10 @@ export function fillLyrics(n) {
 			from.innerHTML = 'Lyrics from <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">LRCLIB</a>';
 			parts.push(from);
 		}
-		parts.push(btns(button("copy", "Copy", "copy"), button("edit", "Edit", "pencil")));
+		const row = btns(button("copy", "Copy", "copy"), button("edit", "Edit", "pencil"));
+		// The timing, by hand: only where the song plays here, so the lyrics can follow it.
+		if (canSync(n)) row.append(Object.assign(button("sync", lines.length ? "Fix timing" : "Sync", "music-note"), { title: "Set when each line begins, so the lyrics follow the song" }));
+		parts.push(row);
 		box.replaceChildren(...parts);
 		followSong(n);
 		return;

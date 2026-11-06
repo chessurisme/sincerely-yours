@@ -2,7 +2,7 @@
 // Google search offered when none are found. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findLyrics, isTimed, lineAt, lyricsQueries, lyricsSearchUrl, tidyTitle, timedLines } from "../src/services/lyrics.js";
+import { findLyrics, isTimed, lineAt, lrcTime, lyricsQueries, lyricsSearchUrl, readTime, tidyTitle, timedLines, toLrc } from "../src/services/lyrics.js";
 
 test("titles lose what video sites add", () => {
 	assert.equal(tidyTitle("Bohemian Rhapsody (Official Video Remastered)"), "Bohemian Rhapsody");
@@ -97,4 +97,29 @@ test("untimed lyrics are still kept when no reading finds them timed", async () 
 	} finally {
 		globalThis.fetch = real;
 	}
+});
+
+test("times written and read the way LRC and the user write them", () => {
+	assert.equal(lrcTime(62.345), "01:02.35");
+	assert.equal(lrcTime(0), "00:00.00");
+	assert.equal(readTime("1:02.35"), 62.35);
+	assert.equal(readTime("1:02"), 62);
+	assert.equal(readTime("62.4"), 62.4);
+	assert.ok(Number.isNaN(readTime("1:75")));
+	assert.ok(Number.isNaN(readTime("soon")));
+});
+
+test("lines timed by hand become timed lyrics that read back the same", () => {
+	const lrc = toLrc([
+		{ start: 3, text: "Second" },
+		{ start: 1.5, text: "First" },
+	]);
+	assert.equal(lrc, "[00:01.50]First\n[00:03.00]Second");
+	assert.deepEqual(
+		timedLines(lrc).map((l) => [l.start, l.text]),
+		[
+			[1.5, "First"],
+			[3, "Second"],
+		],
+	);
 });

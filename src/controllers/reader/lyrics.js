@@ -11,7 +11,8 @@ import { state } from "../../models/state.js";
 import { findLyrics } from "../../services/lyrics.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { fillLyrics, followSong, lyricsStatus, songOf } from "../../views/reader/lyrics.js";
+import { canSync, fillLyrics, followSong, lyricsStatus, songOf } from "../../views/reader/lyrics.js";
+import { syncLyrics } from "../../views/reader/lyrics-sync.js";
 import { refreshLyricsOf } from "../lyrics-refresh.js";
 import { change, editLyrics } from "./extras.js";
 
@@ -79,6 +80,17 @@ export function initReaderLyrics() {
 		if (!btn || !n) return;
 		const what = btn.dataset.lyrics;
 		if (what === "edit") editLyrics();
+		else if (what === "sync" && canSync(n)) {
+			syncLyrics(n, {
+				canPlay: true,
+				onSave: async (lrc) => {
+					// The user's own timing: kept with the words, and never looked up again.
+					await change((x) => ({ ...x, lyricsSynced: lrc }));
+					toast("Timing saved");
+				},
+				onCancel: () => fillLyrics(currentReaderNote()),
+			});
+		}
 		else if (what === "paste") pasteLyrics();
 		else if (what === "google") window.open(btn.dataset.url, "_blank", "noopener,noreferrer");
 		else if (what === "find") {

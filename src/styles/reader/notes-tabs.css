@@ -415,6 +415,97 @@
 		transform: none;
 	}
 }
+/* Syncing the lyrics by hand (views/reader/lyrics-sync.js): each line with
+   its time to type and − / + to move it; the line to mark next in orange,
+   the one playing (by the times set) in ink; Mark and Save stay in reach. */
+.lyrics-sync__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: var(--sp-sm) 0;
+}
+.lyrics-sync__clock {
+	min-width: 7ch;
+	font: 600 var(--fs-callout) / 1.2 var(--f-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
+}
+.lyrics-sync__lines {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.lyrics-sync__line {
+	display: grid;
+	grid-template-columns: 9ch minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px;
+	border-radius: 8px;
+	transition: background-color 0.2s ease;
+}
+.lyrics-sync__line.is-now {
+	background: var(--sand);
+}
+.lyrics-sync__line.is-next {
+	box-shadow: inset 3px 0 0 var(--orange);
+	background: var(--orange-soft);
+}
+.lyrics-sync__time {
+	width: 100%;
+	min-width: 0;
+	padding: 4px 6px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--white);
+	font: 500 var(--fs-caption) / 1.2 var(--f-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
+}
+.lyrics-sync__time.is-wrong {
+	border-color: var(--orange);
+}
+.lyrics-sync__words {
+	min-width: 0;
+	padding: 4px 0;
+	border: 0;
+	background: none;
+	text-align: left;
+	font: 400 var(--fs-callout) / 1.4 var(--f-serif);
+	color: var(--ink);
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.lyrics-sync__nudge {
+	min-width: 28px;
+	height: 28px;
+	padding: 0 6px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	font: 600 var(--fs-caption) / 1 var(--f-sans);
+	color: var(--ink);
+	cursor: pointer;
+}
+.lyrics-sync__nudge--wide {
+	padding: 0 10px;
+}
+.lyrics-sync__foot {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px;
+	margin: var(--sp-sm) -18px -18px;
+	padding: 10px 18px 14px;
+	border-top: 1px solid var(--line);
+	background: var(--white);
+}
+.lyrics-sync__foot .lyrics__btns {
+	margin: 0;
+}
 .lyrics__from {
 	margin: var(--sp-md) 0 0;
 	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);

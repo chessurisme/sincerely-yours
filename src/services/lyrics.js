@@ -132,6 +132,33 @@ export function lineAt(lines, t) {
 	return hit;
 }
 
+/** A time in seconds as LRC writes it: "01:02.35". */
+export function lrcTime(seconds) {
+	const cs = Math.max(0, Math.round((seconds || 0) * 100));
+	const m = Math.floor(cs / 6000);
+	const s = Math.floor((cs % 6000) / 100);
+	return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
+}
+
+/** A time the user typed ("1:02.35", "62.4", "1:02") in seconds, or NaN. */
+export function readTime(text) {
+	const t = String(text || "").trim();
+	let m = /^(\d{1,3}):(\d{1,2})(?:[.,](\d{1,3}))?$/.exec(t);
+	if (m && Number(m[2]) < 60) return Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(`0.${m[3]}`) : 0);
+	m = /^(\d{1,4})(?:[.,](\d{1,3}))?$/.exec(t);
+	if (m) return Number(m[1]) + (m[2] ? Number(`0.${m[2]}`) : 0);
+	return NaN;
+}
+
+/** Lines with their times ({ start, text }) as timed lyrics (LRC), in time order. */
+export function toLrc(lines) {
+	return [...lines]
+		.filter((l) => Number.isFinite(l.start) && l.text)
+		.sort((a, b) => a.start - b.start)
+		.map((l) => `[${lrcTime(l.start)}]${l.text}`)
+		.join("\n");
+}
+
 /** A Google search for a song's lyrics. */
 export function lyricsSearchUrl(title, artist) {
 	const t = tidyTitle(title);
