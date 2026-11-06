@@ -24,10 +24,8 @@ export function articleCardEl(n) {
 	title.title = title.textContent; // the whole title, when it's cut short
 	const source = document.createElement("p");
 	source.className = "card__article-source";
-	const r = n.article.recipe;
-	// A recipe says how long it takes, next to where it's from.
-	const time = r && (r.totalTime || [r.prepTime, r.cookTime].filter(Boolean).join(" + "));
-	source.textContent = time ? `${n.article.source} · ${time}` : n.article.source;
+	// Only where it's from: a recipe's time is inside, with its ingredients.
+	source.textContent = n.article.source;
 	if (n.article.repo) source.insertAdjacentHTML("afterbegin", logo(n.article.repo.host === "Bitbucket" ? "bitbucket" : "github", "card__article-logo"));
 	panel.append(title, source);
 	frag.append(panel);
