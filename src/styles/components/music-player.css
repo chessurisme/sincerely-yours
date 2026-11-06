@@ -17,9 +17,62 @@
 		11px 11px 22px rgba(0, 0, 0, 0.14);
 	animation: pop 0.38s var(--ease-pop) both;
 	transform-origin: bottom right;
+	transition:
+		translate 0.32s var(--ease-out),
+		opacity 0.32s var(--ease-out);
 }
 .player[hidden] {
 	display: none;
+}
+/* Tucked away: slid off the right side, still there (so the music goes on). */
+.player--tucked {
+	translate: calc(100% + var(--gutter) + 24px) 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* The floating disc that stands in for a tucked-away bar. Drag it anywhere;
+   tap it to bring the bar back. */
+.player-fab {
+	position: fixed;
+	z-index: 28;
+	width: 56px;
+	height: 56px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	box-shadow:
+		-3px -3px 12px rgba(0, 0, 0, 0.05),
+		6px 6px 16px rgba(0, 0, 0, 0.2);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	animation: pop 0.38s var(--ease-pop) both;
+	transition:
+		left 0.28s var(--ease-out),
+		top 0.28s var(--ease-out),
+		scale 0.15s ease;
+}
+.player-fab[hidden] {
+	display: none;
+}
+.player-fab .cd {
+	--cd-pad: 0%;
+	pointer-events: none;
+}
+.player-fab:active {
+	scale: 0.96;
+}
+.player-fab.is-dragging {
+	cursor: grabbing;
+	scale: 1.06;
+	transition: scale 0.15s ease;
+}
+.player-fab:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
 }
 .player__frame {
 	display: block;
