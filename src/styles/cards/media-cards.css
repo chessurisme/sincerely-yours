@@ -58,7 +58,8 @@
 		rgba(255, 220, 180, 0.52) 316deg,
 		transparent 340deg
 	);
-	filter: blur(6px);
+	/* A small disc (the music player's) sets a smaller blur, or the glare smears over it. */
+	filter: blur(var(--cd-glare-blur, 6px));
 	/* Strongest at mid-disc, gone near the hub. */
 	-webkit-mask: radial-gradient(circle closest-side, transparent 0 30%, #000 55%, #000 92%, transparent 100%);
 	mask: radial-gradient(circle closest-side, transparent 0 30%, #000 55%, #000 92%, transparent 100%);
@@ -78,9 +79,11 @@
 	background:
 		var(--art, none) center / cover,
 		conic-gradient(from 20deg, #e9edf2, #c9d1db, #f6f3ee, #b9c4cf, #eef1f5, #cfd6de, #e9edf2);
-	box-shadow:
+	box-shadow: var(
+		--cd-shadow,
 		0 0 0 1px rgba(10, 19, 18, 0.08),
-		0 14px 30px -14px rgba(10, 19, 18, 0.45);
+		0 14px 30px -14px rgba(10, 19, 18, 0.45)
+	);
 	/* The hole in the middle goes right through: the page shows. */
 	-webkit-mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);
 	mask: radial-gradient(circle, transparent 0 9%, #000 9.4%);

@@ -24,7 +24,37 @@
 .player[hidden] {
 	display: none;
 }
-/* Tucked away: slid off the right side, still there (so the music goes on). */
+/* Its handle: drag it (or the bar's empty edges) to move the bar anywhere. */
+.player__grip {
+	display: grid;
+	place-items: center;
+	height: 14px;
+	margin: -4px 0 4px;
+	cursor: grab;
+	touch-action: none;
+}
+.player__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--gray);
+	opacity: 0.35;
+	pointer-events: none;
+}
+.player.is-dragging {
+	cursor: grabbing;
+	user-select: none;
+}
+.player.is-dragging .player__grip {
+	cursor: grabbing;
+}
+/* The song's player would catch the pointer as the bar passes under it. */
+.player.is-dragging .player__frame {
+	pointer-events: none;
+}
+/* Tucked away: slid off the nearer side (how far is set as it goes), still
+   there, so the music goes on. */
 .player--tucked {
 	translate: calc(100% + var(--gutter) + 24px) 0;
 	opacity: 0;
@@ -42,9 +72,10 @@
 	border: 0;
 	border-radius: 50%;
 	background: none;
+	/* Tight under the disc, so its edge stays sharp. */
 	box-shadow:
-		-3px -3px 12px rgba(0, 0, 0, 0.05),
-		6px 6px 16px rgba(0, 0, 0, 0.2);
+		0 1px 2px rgba(0, 0, 0, 0.22),
+		0 4px 10px -3px rgba(0, 0, 0, 0.22);
 	cursor: grab;
 	touch-action: none;
 	user-select: none;
@@ -59,7 +90,6 @@
 	display: none;
 }
 .player-fab .cd {
-	--cd-pad: 0%;
 	pointer-events: none;
 }
 .player-fab:active {
@@ -119,8 +149,13 @@
 	flex: none;
 	width: 40px;
 }
-.player__cd .cd {
+/* The player's small discs (in the bar, and floating): a big disc's soft
+   shadow and glare would blur their edge, so theirs are small and tight. */
+.player__cd .cd,
+.player-fab .cd {
 	--cd-pad: 0%;
+	--cd-glare-blur: 1.5px;
+	--cd-shadow: 0 0 0 0.5px rgba(10, 19, 18, 0.14);
 }
 .player__words {
 	display: flex;
