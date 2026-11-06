@@ -29,8 +29,9 @@
 	translate: 0 -110%;
 }
 
-/* Cards | Shelf: a bar at the foot of the screen, over the shelf and under
-   the folded editor. The tab you're on is filled; the other is a tap away. */
+/* Cards | Shelf: a bar at the foot of the screen, under the folded editor.
+   Both tabs are home, under the same top bar (styles/pages/shelf.css). The
+   tab you're on is filled; the other is a tap away. */
 .tabbar {
 	position: fixed;
 	left: 0;
@@ -209,7 +210,9 @@
 	pointer-events: auto;
 }
 
-.thread {
+/* Home's scroller, and the shelf's: it fills the screen under the bar. */
+.thread,
+.shelf__scroll {
 	position: absolute;
 	inset: 0;
 	overflow-y: auto;
@@ -218,7 +221,8 @@
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
 }
-.thread::-webkit-scrollbar {
+.thread::-webkit-scrollbar,
+.shelf__scroll::-webkit-scrollbar {
 	display: none;
 }
 

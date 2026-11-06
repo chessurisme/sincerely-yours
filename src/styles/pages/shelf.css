@@ -2,14 +2,45 @@
    Shelf: the boxes, and the cards in one box
    ========================================================================== */
 
-/* Room under the boxes for the Cards / Shelf bar. */
-.page[data-page="shelf"] {
-	padding-bottom: calc(var(--sp-lg) + var(--tabbar-h) + var(--safe-b));
+/* The Shelf tab lives on home (index.html #shelf): the same bar, with the
+   thread swapped for the boxes in place, no page sliding in. .app--shelf is
+   set by controllers/router.js. The thread keeps its place (it's hidden, not
+   taken out), so going back to Cards finds it where it was. */
+.shelf__scroll,
+.shelf-search,
+.app--shelf .thread,
+.app--shelf .pull,
+.app--shelf #search-wrap {
+	visibility: hidden;
 }
-/* Shelf is the tab right of Cards, so it slides in from the right, and a
-   box slides in over it the same way, like the other sub-pages. */
-.page[data-page="shelf/box"] {
-	z-index: 11;
+.app--shelf .shelf__scroll {
+	visibility: visible;
+}
+.shelf-search,
+.app--shelf #search-wrap,
+.app--shelf .to-top {
+	display: none;
+}
+.app--shelf .shelf-search {
+	display: block;
+	visibility: visible;
+}
+/* The bar tucks away as the thread scrolls; on the shelf it stays. */
+.app--shelf .topbar {
+	translate: none;
+}
+/* The folded editor is the Cards tab's; the shelf has New box instead. */
+.app--shelf #editor:not(.editor--open) {
+	visibility: hidden;
+}
+/* Home's gutters under the bar, but the boxes start at the top (home's
+   short threads sit at the bottom) and leave room for the Cards / Shelf bar,
+   not the folded editor. */
+.shelf__inner {
+	padding: calc(var(--bar-h) + var(--safe-t)) var(--gutter) calc(var(--sp-lg) + var(--tabbar-h) + var(--safe-b));
+}
+.shelf__scroll:focus {
+	outline: none;
 }
 
 .shelf__bar {
@@ -36,18 +67,6 @@
 	scale: var(--press);
 }
 
-/* The shelf's bar is home's: it sits at the top of the page, edge to edge,
-   and stays there while the boxes scroll under it. */
-.shelf__topbar {
-	position: sticky;
-	top: calc(-1 * (var(--sp-md) + var(--safe-t))); /* sticks to the page's edge, not inside its padding */
-	flex: none;
-	margin: calc(-1 * (var(--sp-md) + var(--safe-t))) calc(-1 * var(--sp-md)) 0;
-}
-/* Home's bar tucks away as the thread scrolls; this one stays. */
-.app--scrolled .shelf__topbar {
-	translate: none;
-}
 .shelf__head {
 	display: flex;
 	align-items: center;

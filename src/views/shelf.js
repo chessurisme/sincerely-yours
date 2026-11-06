@@ -8,7 +8,6 @@ import { $ } from "./dom.js";
 import { columnCount, layoutDay } from "./thread/masonry.js";
 import { dayGroups } from "./thread/thread.js";
 
-export const shelfPage = $('[data-page="shelf"]');
 export const shelfSearch = $("#shelf-search");
 const shelfSearchWrap = $("#shelf-search-wrap");
 export const shelfGrid = $("#shelf-grid");

@@ -5,6 +5,7 @@ import { state } from "../models/state.js";
 import { hideSheet } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
 import { $, $$ } from "../views/dom.js";
+import { app } from "../views/elements.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
@@ -95,7 +96,12 @@ function drawRoute() {
 		if (opening) settle(el);
 		el.setAttribute("aria-hidden", String(!on));
 	});
-	pageBackdrop.classList.toggle("page-backdrop--visible", path !== "home" && path !== "editor" && !readingId);
+	// Cards and Shelf are the two tabs of home, not pages: no page slides in for either.
+	const onTab = path === "home" || path === "editor" || path === "shelf";
+	// The Shelf tab swaps the thread for the boxes under the same bar. A page
+	// opened from a tab (settings, a box) keeps that tab under it.
+	if (onTab || path.startsWith("shelf/")) app.classList.toggle("app--shelf", path.startsWith("shelf"));
+	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
@@ -147,7 +153,7 @@ function drawRoute() {
 	if (path === "ai") openAi();
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();
-	if (path !== "home" && path !== "editor" && !readingId) {
+	if (!onTab && !readingId) {
 		const current = pages.find((el) => el.dataset.page === pageOf(path));
 		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
 	} else {
@@ -184,6 +190,6 @@ export function initRouter() {
 		else go("home");
 	});
 	$("#btn-menu").addEventListener("click", () => go("settings"));
-	// The avatar in home's bar or the shelf's opens Profile as its own page.
+	// The avatar in home's bar (on either tab) opens Profile as its own page.
 	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => go("profile", { from: "home" })));
 }
