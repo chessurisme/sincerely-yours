@@ -2,13 +2,18 @@
 // LRCLIB the first time it opens without any, and kept in the note; when
 // none are found, Search on Google opens a search for them, and Paste lyrics
 // puts what was copied there into the note (Write them opens the sheet).
+// LRCLIB's lyrics are kept timed too, when it has them, so they follow the
+// song as it plays (like a music app's); a tapped line jumps the song there.
+import { nowPlaying } from "../../models/now-playing.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { isSongLink } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { findLyrics } from "../../services/lyrics.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { fillLyrics, lyricsStatus, songOf } from "../../views/reader/lyrics.js";
+import { canSync, fillLyrics, followSong, lyricsStatus, songOf } from "../../views/reader/lyrics.js";
+import { syncLyrics } from "../../views/reader/lyrics-sync.js";
+import { refreshLyricsOf } from "../lyrics-refresh.js";
 import { change, editLyrics } from "./extras.js";
 
 const stillOpen = (id) => {
@@ -18,6 +23,7 @@ const stillOpen = (id) => {
 
 /** Looks the open song's lyrics up on LRCLIB, once a session, when the note has none. */
 export async function findLyricsFor(n) {
+	if (n && isSongLink(n) && n.lyrics && n.lyricsFrom === "LRCLIB" && !n.lyricsSynced) return refreshLyricsOf(n);
 	if (!n || !isSongLink(n) || n.lyrics || lyricsStatus.has(n.id)) return;
 	if (state.offline) {
 		lyricsStatus.set(n.id, "unreachable");
@@ -39,7 +45,7 @@ export async function findLyricsFor(n) {
 	if (!cur) return lyricsStatus.delete(n.id);
 	if (found && found.text && !cur.lyrics) {
 		lyricsStatus.delete(n.id);
-		await change((x) => ({ ...x, lyrics: found.text, lyricsFrom: "LRCLIB" }));
+		await change((x) => ({ ...x, lyrics: found.text, lyricsFrom: "LRCLIB", ...(found.synced ? { lyricsSynced: found.synced } : {}) }));
 		return;
 	}
 	lyricsStatus.set(n.id, found && found.instrumental ? "instrumental" : "none");
@@ -55,17 +61,36 @@ async function pasteLyrics() {
 		return editLyrics();
 	}
 	if (!text) return toast("Copy the lyrics first, then paste them here");
-	await change(({ lyricsFrom: _from, ...rest }) => ({ ...rest, lyrics: text }));
+	await change(({ lyricsFrom: _from, lyricsSynced: _timed, ...rest }) => ({ ...rest, lyrics: text }));
 	toast("Lyrics saved");
 }
 
 export function initReaderLyrics() {
+	// The player says where the song is: the open lyrics follow it.
+	document.addEventListener("music:time", () => followSong(currentReaderNote()));
 	$("#lyrics").addEventListener("click", async (e) => {
-		const btn = e.target.closest("[data-lyrics]");
 		const n = currentReaderNote();
+		// A line of timed lyrics, while its song plays: the song goes there.
+		const line = e.target.closest("[data-at]");
+		if (line && n && n.id === nowPlaying.id && !String(getSelection() || "")) {
+			document.dispatchEvent(new CustomEvent("music:seek", { detail: { id: n.id, seconds: Number(line.dataset.at) } }));
+			return;
+		}
+		const btn = e.target.closest("[data-lyrics]");
 		if (!btn || !n) return;
 		const what = btn.dataset.lyrics;
 		if (what === "edit") editLyrics();
+		else if (what === "sync" && canSync(n)) {
+			syncLyrics(n, {
+				canPlay: true,
+				onSave: async (lrc) => {
+					// The user's own timing: kept with the words, and never looked up again.
+					await change((x) => ({ ...x, lyricsSynced: lrc }));
+					toast("Timing saved");
+				},
+				onCancel: () => fillLyrics(currentReaderNote()),
+			});
+		}
 		else if (what === "paste") pasteLyrics();
 		else if (what === "google") window.open(btn.dataset.url, "_blank", "noopener,noreferrer");
 		else if (what === "find") {
