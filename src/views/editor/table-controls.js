@@ -12,6 +12,9 @@
 //   - a "+" bar past the right edge adds a column, one under the bottom edge
 //     adds a row; each shows while the pointer is near that edge
 //   - an outline around the cursor's cell or the selected cells
+//   - each menu has a grab bar on top: dragging it slides the menu aside, so
+//     the cells under it can be seen (handy on a phone, where the color list
+//     covers the table)
 //
 // The handles, bars and menus are `position: fixed` elements on <body>, like
 // the other editor menus (menus.js); the outline is a decoration on the cells.
@@ -63,6 +66,13 @@ import {
 const { nodes } = schema;
 const GAP = 6;
 const DRAG_START = 4; // px the pointer travels before a press becomes a drag
+
+/** Keeps a `width` × `height` box at (left, top) inside the window. */
+function clampToWindow(left, top, width, height) {
+	const vw = document.documentElement.clientWidth;
+	const vh = document.documentElement.clientHeight;
+	return { left: Math.min(Math.max(8, left), Math.max(8, vw - width - 8)), top: Math.min(Math.max(8, top), Math.max(8, vh - height - 8)) };
+}
 
 function el(tag, className, html) {
 	const node = document.createElement(tag);
@@ -309,6 +319,42 @@ class TableControls {
 		document.addEventListener("pointerdown", this.onPointerDown, true);
 		window.addEventListener("scroll", this.reposition, true);
 		window.addEventListener("resize", this.reposition);
+	}
+
+	/**
+	 * A grab bar for the top of `panel`. Dragging it moves the panel; `moved`
+	 * gets each new { left, top } so the panel can stay put afterwards.
+	 */
+	grip(panel, moved) {
+		const g = el("div", "pm-table-menu__grip");
+		g.title = "Drag to move";
+		g.setAttribute("aria-hidden", "true");
+		g.addEventListener("mousedown", (e) => e.preventDefault());
+		g.addEventListener("pointerdown", (e) => {
+			if (e.button !== 0) return;
+			e.preventDefault();
+			g.setPointerCapture?.(e.pointerId);
+			const box = panel.getBoundingClientRect();
+			const dx = e.clientX - box.left;
+			const dy = e.clientY - box.top;
+			panel.classList.add("is-moving");
+			const move = (ev) => {
+				const at = clampToWindow(ev.clientX - dx, ev.clientY - dy, box.width, box.height);
+				panel.style.left = `${Math.round(at.left)}px`;
+				panel.style.top = `${Math.round(at.top)}px`;
+				moved(at);
+			};
+			const end = () => {
+				panel.classList.remove("is-moving");
+				g.removeEventListener("pointermove", move);
+				g.removeEventListener("pointerup", end);
+				g.removeEventListener("pointercancel", end);
+			};
+			g.addEventListener("pointermove", move);
+			g.addEventListener("pointerup", end);
+			g.addEventListener("pointercancel", end);
+		});
+		return g;
 	}
 
 	handle(className, icon, label, kind) {
@@ -675,7 +721,7 @@ class TableControls {
 		const shown = q ? all.filter((it) => `${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) : all;
 		menu.index = Math.min(menu.index, Math.max(0, shown.length - 1));
 		menu.shown = shown;
-		this.menuEl.replaceChildren();
+		this.menuEl.replaceChildren(this.grip(this.menuEl, (at) => (menu.moved = at)));
 		if (menu.kind !== "cell") {
 			if (!this.search) {
 				this.search = el("input", "pm-table-menu__search");
@@ -753,7 +799,10 @@ class TableControls {
 		const current = new Set();
 		if (state.selection instanceof CellSelection) state.selection.forEachCell((cell) => current.add(cell.attrs.background || null));
 		const only = current.size === 1 ? [...current][0] : undefined;
-		this.colorEl.replaceChildren(el("div", "pm-table-menu__label", "Background"));
+		this.colorEl.replaceChildren(
+			this.grip(this.colorEl, () => {}),
+			el("div", "pm-table-menu__label", "Background"),
+		);
 		for (const name of [null, ...TABLE_COLORS]) {
 			const label = name ? COLOR_NAMES[name] : "Default";
 			const b = el("button", "pm-table-menu__item", `<span class="pm-table-swatch"${name ? ` data-color="${name}"` : ""}></span><span>${label}</span>`);
@@ -781,7 +830,15 @@ class TableControls {
 	}
 
 	placeMenu() {
-		const { kind } = this.menu;
+		const { kind, moved } = this.menu;
+		if (moved) {
+			// Dragged aside by its grab bar: it stays there (inside the window).
+			const { width, height } = this.menuEl.getBoundingClientRect();
+			const at = clampToWindow(moved.left, moved.top, width, height);
+			this.menuEl.style.left = `${Math.round(at.left)}px`;
+			this.menuEl.style.top = `${Math.round(at.top)}px`;
+			return;
+		}
 		const handle = kind === "row" ? this.rowHandle : kind === "col" ? this.colHandle : this.cellHandle;
 		if (handle.hidden) return;
 		const r = handle.getBoundingClientRect();
