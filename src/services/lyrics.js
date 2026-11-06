@@ -55,6 +55,8 @@ export function lyricsQueries(title, artist) {
  */
 export async function findLyrics(title, artist) {
 	let reached = false;
+	// The first untimed (or instrumental) match, kept in case no reading finds them timed.
+	let untimed = null;
 	for (const query of lyricsQueries(title, artist)) {
 		const params = query.q ? { q: query.q } : { track_name: query.track, artist_name: query.artist };
 		let list;
@@ -68,19 +70,25 @@ export async function findLyrics(title, artist) {
 		}
 		if (!Array.isArray(list)) continue;
 		const worded = (r) => r && typeof r.plainLyrics === "string" && r.plainLyrics.trim();
-		// Timed ones first, from among the closest matches (the first few).
-		const hit = list.slice(0, 5).find((r) => worded(r) && isTimed(r.syncedLyrics)) || list.find(worded) || list.find((r) => r && r.instrumental === true);
-		if (!hit) continue;
-		return {
-			text: hit.instrumental ? "" : hit.plainLyrics.replace(/\r\n/g, "\n").trim(),
-			synced: !hit.instrumental && isTimed(hit.syncedLyrics) ? hit.syncedLyrics.replace(/\r\n/g, "\n").trim() : "",
-			instrumental: hit.instrumental === true && !(hit.plainLyrics || "").trim(),
-			from: "LRCLIB",
-			url: Number.isFinite(hit.id) ? `https://lrclib.net/api/get/${hit.id}` : "https://lrclib.net",
-		};
+		// Timed ones from among the closest matches (the first few): found, they're the answer.
+		const timed = list.slice(0, 5).find((r) => worded(r) && isTimed(r.syncedLyrics));
+		if (timed) return answer(timed);
+		// Untimed only: the next reading may find them timed.
+		untimed = untimed || list.find(worded) || list.find((r) => r && r.instrumental === true) || null;
 	}
+	if (untimed) return answer(untimed);
 	if (!reached) throw new Error("Could not reach LRCLIB");
 	return null;
+}
+
+function answer(hit) {
+	return {
+		text: hit.instrumental ? "" : (hit.plainLyrics || "").replace(/\r\n/g, "\n").trim(),
+		synced: !hit.instrumental && isTimed(hit.syncedLyrics) ? hit.syncedLyrics.replace(/\r\n/g, "\n").trim() : "",
+		instrumental: hit.instrumental === true && !(hit.plainLyrics || "").trim(),
+		from: "LRCLIB",
+		url: Number.isFinite(hit.id) ? `https://lrclib.net/api/get/${hit.id}` : "https://lrclib.net",
+	};
 }
 
 /** Whether some text is timed lyrics (LRC): lines like "[01:02.35] words". */

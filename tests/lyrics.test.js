@@ -68,3 +68,33 @@ test("timed lyrics are kept when LRCLIB has them", async () => {
 		globalThis.fetch = real;
 	}
 });
+
+test("the other readings are tried for timed lyrics before untimed ones are kept", async () => {
+	const real = globalThis.fetch;
+	const asked = [];
+	globalThis.fetch = async (url) => {
+		asked.push(url);
+		// The first reading finds them untimed; a later one, timed.
+		const timed = asked.length > 1;
+		return { ok: true, json: async () => [{ id: asked.length, plainLyrics: "Words", syncedLyrics: timed ? "[00:01.00]Words" : null }] };
+	};
+	try {
+		const found = await findLyrics("Daughter - Medicine", "SOUND REMEDY");
+		assert.equal(found.synced, "[00:01.00]Words");
+		assert.ok(asked.length > 1);
+	} finally {
+		globalThis.fetch = real;
+	}
+});
+
+test("untimed lyrics are still kept when no reading finds them timed", async () => {
+	const real = globalThis.fetch;
+	globalThis.fetch = async () => ({ ok: true, json: async () => [{ id: 1, plainLyrics: "Only words", syncedLyrics: null }] });
+	try {
+		const found = await findLyrics("Song", "Artist");
+		assert.equal(found.text, "Only words");
+		assert.equal(found.synced, "");
+	} finally {
+		globalThis.fetch = real;
+	}
+});

@@ -44,6 +44,7 @@ import { initReaderDivider } from "./controllers/reader/divider.js";
 import { initReaderEditMode } from "./controllers/reader/edit-mode.js";
 import { initReaderExtras } from "./controllers/reader/extras.js";
 import { initReaderLyrics } from "./controllers/reader/lyrics.js";
+import { initLyricsRefresh, refreshSavedLyrics } from "./controllers/lyrics-refresh.js";
 import { initReaderTranscript } from "./controllers/reader/transcript.js";
 import { initFootnotesFold } from "./views/footnotes-fold.js";
 import { initReaderHighlights } from "./controllers/reader/highlights.js";
@@ -159,8 +160,13 @@ initKept();
 initTrash();
 initDropUpload();
 initMusicPlayer();
+initLyricsRefresh();
 
-boot().then(() => setTimeout(maybeNudgeExport, 4000));
+boot().then(() => {
+	setTimeout(maybeNudgeExport, 4000);
+	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
+	setTimeout(refreshSavedLyrics, 8000);
+});
 // A page restored from the back/forward cache skips boot; pick up a share there too.
 window.addEventListener("pageshow", (e) => {
 	if (e.persisted) saveSharedNote();
