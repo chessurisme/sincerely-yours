@@ -8,7 +8,7 @@ export const threadInner = $("#thread-inner");
 export const searchWrap = $("#search-wrap");
 export const searchInput = $("#search");
 export const searchClear = $("#search-clear");
-// Home and the shelf each have the avatar in their bar.
+// The avatar in home's bar (and any other copy of it).
 export const avatarImgs = $$(".avatar__img");
 export const avatarLetters = $$(".avatar__letter");
 

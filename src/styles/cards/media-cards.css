@@ -92,6 +92,11 @@
 		animation-play-state: running;
 	}
 }
+/* The song the player is playing turns wherever its disc is: its card on
+   home or in a box, the reader, the player (controllers/music-player.js). */
+.cd--playing .cd__disc {
+	animation-play-state: running;
+}
 @keyframes cdSpin {
 	to {
 		rotate: 1turn;

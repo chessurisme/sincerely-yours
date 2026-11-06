@@ -1,6 +1,7 @@
 // Cards that are a picture of the thing with its name under it, like a
 // shelf: a book (drawn as a book), a film (its poster on film stock), a
 // product (with its price) and a record.
+import { nowPlaying } from "../../models/now-playing.js";
 import { priceLabel } from "../../utils/format.js";
 import { imageEl } from "./media.js";
 import { cdEl } from "./media-cards.js";
@@ -11,8 +12,12 @@ export function showcaseCardEl(n) {
 	const wrap = document.createElement("div");
 	wrap.className = `showcase showcase--${a.type}`;
 	// A song is a CD with its cover printed on it (silver when it has none).
+	// It turns while the player plays it, like the reader's (controllers/music-player.js).
 	if (a.type === "music") {
-		wrap.append(cdEl(a.image));
+		const cd = cdEl(a.image);
+		cd.dataset.musicId = n.id;
+		cd.classList.toggle("cd--playing", nowPlaying.id === n.id);
+		wrap.append(cd);
 		return wrap;
 	}
 	const art = document.createElement("div");

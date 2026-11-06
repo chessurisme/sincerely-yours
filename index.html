@@ -452,6 +452,21 @@
 						<!-- Kinds of card and tags to search by, under the box while it's in use (controllers/search-suggestions.js). -->
 						<div class="search-suggest" id="search-suggest" hidden></div>
 					</div>
+					<!-- On the Shelf tab the same bar searches the boxes instead (views/shelf.js). -->
+					<div class="search shelf-search" id="shelf-search-wrap">
+						<label class="sr-only" for="shelf-search">Search boxes</label>
+						<input
+							class="search__input"
+							id="shelf-search"
+							type="search"
+							placeholder="Search boxes and cards"
+							autocomplete="off"
+							enterkeyhint="search"
+						/>
+						<button class="search__clear" id="shelf-search-clear" type="button" aria-label="Clear search" tabindex="-1">
+							<svg class="icon icon--16"><use href="#i-x" /></svg>
+						</button>
+					</div>
 					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
@@ -464,6 +479,27 @@
 				</div>
 				<div class="thread" id="thread">
 					<div class="thread__inner" id="thread-inner"></div>
+				</div>
+				<!-- The Shelf tab: named boxes of cards (views/shelf.js), shown in place
+				     of the thread under the same bar (.app--shelf), no page sliding in. -->
+				<div class="shelf__scroll" id="shelf" tabindex="-1">
+					<div class="shelf__inner">
+						<div class="shelf__head">
+							<h1 class="page__title">Shelf</h1>
+							<div class="shelf__head-tools">
+								<label class="sr-only" for="shelf-sort">Sort boxes</label>
+								<select class="shelf__sort" id="shelf-sort">
+									<option value="newest">Newest</option>
+									<option value="name">Name</option>
+									<option value="recent">Last changed</option>
+								</select>
+								<button class="shelf__new" id="box-new" type="button">
+									<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
+								</button>
+							</div>
+						</div>
+						<div class="shelf__grid" id="shelf-grid"></div>
+					</div>
 				</div>
 				<!-- Shows once the thread is scrolled far down; takes it back to the newest cards. -->
 				<button class="to-top" id="to-top" type="button" aria-label="Back to the top" title="Back to the top" hidden>
@@ -622,48 +658,6 @@
 				<p class="app-version" id="app-version"></p>
 			</section>
 
-			<!-- The shelf: named boxes of cards (views/shelf.js). -->
-			<section class="page shelf" tabindex="-1" data-page="shelf" aria-hidden="true">
-				<!-- The same bar as home; the Cards tab at the bottom takes you back to them. -->
-				<header class="topbar shelf__topbar">
-					<button class="topbar__btn" type="button" data-nav="settings" aria-label="Open settings">
-						<svg class="icon icon--24"><use href="#i-menu" /></svg>
-					</button>
-					<div class="search" id="shelf-search-wrap">
-						<label class="sr-only" for="shelf-search">Search boxes</label>
-						<input
-							class="search__input"
-							id="shelf-search"
-							type="search"
-							placeholder="Search boxes and cards"
-							autocomplete="off"
-							enterkeyhint="search"
-						/>
-						<button class="search__clear" id="shelf-search-clear" type="button" aria-label="Clear search" tabindex="-1">
-							<svg class="icon icon--16"><use href="#i-x" /></svg>
-						</button>
-					</div>
-					<button class="topbar__btn topbar__btn--avatar" type="button" data-open-profile aria-label="Open profile">
-						<span class="avatar__letter" aria-hidden="true">&amp;</span>
-						<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
-					</button>
-				</header>
-				<div class="shelf__head">
-					<h1 class="page__title">Shelf</h1>
-					<div class="shelf__head-tools">
-						<label class="sr-only" for="shelf-sort">Sort boxes</label>
-						<select class="shelf__sort" id="shelf-sort">
-							<option value="newest">Newest</option>
-							<option value="name">Name</option>
-							<option value="recent">Last changed</option>
-						</select>
-						<button class="shelf__new" id="box-new" type="button">
-							<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
-						</button>
-					</div>
-				</div>
-				<div class="shelf__grid" id="shelf-grid"></div>
-			</section>
 
 			<section class="page box-page" tabindex="-1" data-page="shelf/box" aria-hidden="true">
 				<header class="page__bar shelf__bar">

@@ -317,6 +317,3 @@ a.reader__video-play {
 	cursor: pointer;
 	border-radius: 50%;
 }
-.cd--playing .cd__disc {
-	animation-play-state: running;
-}

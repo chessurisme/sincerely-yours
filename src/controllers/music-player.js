@@ -94,7 +94,7 @@ function buildPlayer() {
 	document.body.append(player);
 }
 
-/** The discs of what's playing turn (the reader's, and the player's own); the rest stand still. */
+/** The discs of what's playing turn (its cards, the reader's, the player's own); the rest stand still. */
 function syncDiscs() {
 	for (const cd of document.querySelectorAll(".cd[data-music-id]")) {
 		cd.classList.toggle("cd--playing", !!nowPlaying.id && cd.dataset.musicId === nowPlaying.id);
