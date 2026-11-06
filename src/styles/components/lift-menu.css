@@ -113,3 +113,28 @@
 .menu__item--danger {
 	color: var(--red);
 }
+
+/* Wide screens: the card on the left, its menu beside it on the right, so the
+   whole card shows (no fade over its foot) instead of making room below it. */
+@media (min-width: 760px) {
+	.lift__stage {
+		max-width: calc(var(--col) + 11px + 220px + 2 * var(--gutter));
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: center;
+	}
+	.card--lifted {
+		width: var(--col);
+		max-height: calc(100dvh - 112px - var(--safe-t) - 24px - var(--safe-b));
+	}
+	.card--lifted.card--image .card__image {
+		max-height: calc(100dvh - 112px - var(--safe-t) - 24px - var(--safe-b) - 4px);
+	}
+	.menu {
+		position: sticky;
+		top: 0;
+		margin-top: 0;
+		margin-left: 11px;
+		transform-origin: top left;
+	}
+}

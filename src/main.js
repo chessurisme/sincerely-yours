@@ -77,6 +77,7 @@ import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
 import { initReaderPins } from "./controllers/reader/pins.js";
+import { initMusicPlayer } from "./controllers/music-player.js";
 import { initMotion } from "./utils/motion.js";
 
 // The styles are in (imported above): the page can show (index.html hides it until now).
@@ -157,6 +158,7 @@ initLock();
 initKept();
 initTrash();
 initDropUpload();
+initMusicPlayer();
 
 boot().then(() => setTimeout(maybeNudgeExport, 4000));
 // A page restored from the back/forward cache skips boot; pick up a share there too.

@@ -311,3 +311,12 @@ a.reader__video-play {
 	background: var(--sand);
 	color: var(--gray);
 }
+
+/* A disc with a player is its play button, and turns while the song plays. */
+.cd--playable {
+	cursor: pointer;
+	border-radius: 50%;
+}
+.cd--playing .cd__disc {
+	animation-play-state: running;
+}

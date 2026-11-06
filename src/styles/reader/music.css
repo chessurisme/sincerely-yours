@@ -1,6 +1,6 @@
 /* Music in the reader. */
 
-/* In the reader: the player (once asked for) and the track list. */
+/* In the reader: Play (it plays in the corner, controllers/music-player.js) and the track list. */
 .music {
 	font-family: var(--f-sans);
 	hyphens: manual;
@@ -18,19 +18,16 @@
 	font: 600 var(--fs-callout) / 1 var(--f-sans);
 	cursor: pointer;
 }
-.music__logo:empty {
+/* Playing: a stop square where the triangle was. */
+.music__open .music__icon-stop,
+.music__open.is-playing .music__icon-play {
 	display: none;
 }
-.music__player {
+.music__open.is-playing .music__icon-stop {
 	display: block;
-	width: 100%;
-	height: 380px;
-	margin-bottom: var(--sp-md);
-	border: 0;
-	border-radius: 12px;
 }
-.music__player--short {
-	height: 152px;
+.music__logo:empty {
+	display: none;
 }
 .tracks {
 	margin: 0;

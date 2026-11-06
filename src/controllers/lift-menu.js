@@ -5,7 +5,7 @@ import { refreshCard } from "./link-cards.js";
 import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
-import { imageNote, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
+import { hasCover, imageNote, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
@@ -75,7 +75,8 @@ export function openLift(note, card = null) {
 	liftCard.classList.toggle("card--flying", !!(liftFrom && arcFrom(liftCard, liftFrom, { duration: 450 })));
 	stagger(liftMenu);
 	requestAnimationFrame(() => {
-		if (!imageNote(note) && !isVideo(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
+		// A cover card is a picture with its title on it: no fade over its foot.
+		if (!imageNote(note) && !isVideo(note) && !hasCover(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
 		// Let the overlay settle before focusing the first action; focusing during the
 		// long-press transition can make mobile browsers jump the underlying thread.
 		liftFocusTimer = setTimeout(() => {

@@ -1,0 +1,122 @@
+/* ==========================================================================
+   The music player: a small bar in the corner, over the reader too, that
+   plays saved music in its service's own player (controllers/music-player.js).
+   ========================================================================== */
+
+.player {
+	position: fixed;
+	right: var(--gutter);
+	bottom: calc(76px + var(--safe-b));
+	z-index: 28; /* over the reader (25), under the long-press menu (30) and sheets */
+	width: min(340px, calc(100vw - 2 * var(--gutter)));
+	padding: 8px;
+	border-radius: 18px;
+	background: var(--white);
+	box-shadow:
+		-5px -5px 22px rgba(0, 0, 0, 0.06),
+		11px 11px 22px rgba(0, 0, 0, 0.14);
+	animation: pop 0.38s var(--ease-pop) both;
+	transform-origin: bottom right;
+}
+.player[hidden] {
+	display: none;
+}
+.player__frame {
+	display: block;
+	width: 100%;
+	border: 0;
+	border-radius: 12px;
+	background: var(--sand);
+}
+/* Each service's own smallest player: YouTube's is 200 tall (its least). */
+.player__frame--youtube {
+	height: 200px;
+}
+.player__frame--spotify,
+.player__frame--deezer {
+	height: 152px;
+}
+.player__frame--soundcloud {
+	height: 166px;
+}
+.player__frame--apple {
+	height: 175px;
+}
+.player__row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding-top: 8px;
+}
+.player__info {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 2px 4px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.player__cd {
+	flex: none;
+	width: 40px;
+}
+.player__cd .cd {
+	--cd-pad: 0%;
+}
+.player__words {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	font-family: var(--f-sans);
+}
+.player__title {
+	overflow: hidden;
+	color: var(--ink);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.player__by {
+	overflow: hidden;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.player__btn {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--ink);
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+}
+.player__btn svg {
+	width: 18px;
+	height: 18px;
+}
+.player__btn:active {
+	background: var(--menu-active);
+}
+.player__btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+@media (hover: hover) {
+	.player__btn:not(:disabled):hover,
+	.player__info:hover {
+		background: var(--sand);
+	}
+}
