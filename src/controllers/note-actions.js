@@ -1,9 +1,9 @@
 // Sharing and deleting a note.
-import { db } from "../models/db.js";
-import { gcFiles } from "../models/file-cleanup.js";
+import { shortId } from "../models/note-links.js";
+import { log } from "../models/telemetry.js";
+import { moveToTrash, TRASH_DAYS } from "../models/trash.js";
 import { noteImageFiles } from "../models/note-images.js";
 import { noteText } from "../models/note.js";
-import { state } from "../models/state.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
@@ -36,22 +36,19 @@ export async function shareNote(note) {
 export function confirmDeleteNote(note, { onDeleted } = {}) {
 	showSheet({
 		tone: "danger",
-		title: "Delete Note",
-		text: "Are you sure you want to delete your note? This cannot be undone.",
+		title: "Move to Trash",
+		text: `This note goes to the Trash. You can bring it back for ${TRASH_DAYS} days. Type “trash” in the search to find it.`,
 		actions: [
 			{
-				label: "Yes, delete note",
+				label: "Yes, move to Trash",
 				style: "ghost",
 				onClick: async () => {
-					await db.deleteNote(note.id);
-					state.notes = state.notes.filter((n) => n.id !== note.id);
-					state.deleted = { ...state.deleted, [note.id]: new Date().toISOString() };
-					await db.setSetting("deleted", state.deleted);
+					await moveToTrash([note]);
+					log("Trash", `1 card moved to Trash (${shortId(note)})`);
 					renderThread({ keepScroll: true });
 					markDirty({ now: true });
-					gcFiles();
 					if (onDeleted) onDeleted();
-					toast("Note deleted");
+					toast("Moved to Trash");
 				},
 			},
 			{ label: "Cancel", style: "white" },

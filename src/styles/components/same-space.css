@@ -7,16 +7,58 @@
 :root {
 	--space-rainbow: linear-gradient(90deg, #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5);
 	--space-rainbow-soft: linear-gradient(90deg, #ffd6d6, #ffe9d1, #fff6c9, #d3fbe0, #d1f2ff, #e4d6ff, #ffd6f3);
+	/* The rainbows again, ending where they start: drawn 200% wide and slid one
+	   full width (space-flow), they flow forever with no seam. */
+	--space-rainbow-loop: linear-gradient(90deg, #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
+	--space-rainbow-soft-loop: linear-gradient(90deg, #ffd6d6, #ffe9d1, #fff6c9, #d3fbe0, #d1f2ff, #e4d6ff, #ffd6f3, #ffd6d6);
+	/* A deeper rainbow for words on a light page: the bright one's yellow and green can't be read on white. */
+	--space-rainbow-ink-loop: linear-gradient(90deg, #e0444f, #e07b1f, #b98600, #1f9d55, #1f86d1, #7a4fe0, #cc3c9f, #e0444f);
+	--space-rainbow-words: var(--space-rainbow-ink-loop);
 	--space-ink: #1d1530;
 	--space-sky: #0b0a1a;
+}
+:root[data-theme="dark"] {
+	--space-rainbow-words: var(--space-rainbow-loop);
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--space-rainbow-words: var(--space-rainbow-loop);
+	}
 }
 
 /* A fill in the rainbow, for every Same Space progress bar. */
 .space-fill {
 	display: block;
 	height: 100%;
-	background: var(--space-rainbow);
-	transition: width 0.6s var(--ease-expo);
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	transition: width 0.6s var(--ease-in-out);
+	animation: space-flow 3s linear infinite;
+}
+
+/* Every Same Space rainbow shimmers: it flows sideways, forever. */
+@keyframes space-flow {
+	from {
+		background-position: 0% 50%;
+	}
+	to {
+		background-position: 200% 50%;
+	}
+}
+/* Same Space's purple icons drift through the rainbow's colors. */
+@keyframes space-hue {
+	0%,
+	100% {
+		color: #9b6bff;
+	}
+	25% {
+		color: #6bd5ff;
+	}
+	50% {
+		color: #ff6bd5;
+	}
+	75% {
+		color: #ffb86b;
+	}
 }
 
 @keyframes space-shimmer {
@@ -49,32 +91,51 @@
 	height: 46px;
 	padding: 0 16px;
 	border-radius: var(--r-pill);
-	background: var(--space-rainbow-soft);
-	background-size: 200% 100%;
+	/* No fill: the rainbow is only its edge and its words. */
+	background: transparent;
 	color: var(--space-ink);
 	font: 600 var(--fs-body) / 1 var(--f-sans);
-	animation: space-shimmer 2.4s var(--ease-soft) 0.3s 1 both;
+	letter-spacing: 0.01em;
 	transition:
-		transform 0.2s var(--ease-pop),
+		scale var(--t-press) var(--ease-out),
+		background-color 0.2s ease,
 		opacity 0.2s ease;
 }
-/* A rainbow edge, drawn as a ring under the fill. */
+.reader__space-btn > span {
+	background: var(--space-rainbow-words) 0 50% / 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	animation: space-flow 6s linear infinite;
+}
+.reader__space-btn .icon {
+	color: #9b6bff;
+	animation: space-hue 8s ease-in-out infinite;
+}
+@media (hover: hover) {
+	.reader__space-btn:hover {
+		background: color-mix(in srgb, #9b6bff 7%, transparent);
+	}
+}
+/* The rainbow edge: a ring, the only rainbow around the words. */
 .reader__space-btn::before {
 	content: "";
 	position: absolute;
 	inset: 0;
-	padding: 1.5px;
+	padding: 2px;
 	border-radius: inherit;
-	background: var(--space-rainbow);
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
 	-webkit-mask:
 		linear-gradient(#000 0 0) content-box,
 		linear-gradient(#000 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
 	pointer-events: none;
+	animation: space-flow 3s linear infinite;
 }
 .reader__space-btn:active {
-	transform: scale(0.97);
+	scale: var(--press);
+	background: color-mix(in srgb, #9b6bff 10%, transparent);
 }
 .reader__space-btn--locked,
 .menu__item--locked {
@@ -82,21 +143,25 @@
 	animation: none;
 	filter: saturate(0.4);
 }
-:root[data-theme="dark"] .reader__space-btn {
-	background: #16132a;
-	color: #f3efff;
+/* Locked (under 50 cards): everything holds still. */
+.reader__space-btn--locked::before,
+.reader__space-btn--locked > span,
+.reader__space-btn--locked .icon,
+.menu__item--locked .menu__space-label,
+.menu__item--locked .menu__space-icon {
+	animation: none;
 }
-:root[data-theme="dark"] .reader__space-btn .icon {
-	color: #ffd56b;
-}
-/* Card 50: the button gets its rainbow back, with one shimmer. */
-.space-just-opened .reader__space-btn {
-	animation: space-shimmer 1.6s var(--ease-soft) 1 both;
+/* Card 50: the words get their rainbow back, with a quick shimmer before they settle into their flow. */
+.space-just-opened .reader__space-btn > span {
+	animation:
+		space-shimmer 1.6s var(--ease-soft) 1 both,
+		space-flow 6s linear 1.6s infinite;
 }
 
 /* ---- More options: the menu's Same Space item ------------------------------- */
 .menu__item--space .menu__space-label {
-	background: var(--space-rainbow);
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	animation: space-flow 4s linear infinite;
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
@@ -108,14 +173,24 @@
 }
 .menu__space-icon {
 	color: #9b6bff;
+	animation: space-hue 8s ease-in-out infinite;
 }
 
 /* ---- The search bar's rainbow chip ---------------------------------------- */
 .search__chip--space {
 	position: relative;
-	background: var(--space-ink);
-	color: #fff;
+	/* As the reader's button: no fill, a rainbow edge and rainbow words. */
+	background: transparent;
+	color: var(--space-ink);
 	isolation: isolate;
+}
+.search__chip--space .search__chip-label {
+	background: var(--space-rainbow-words) 0 50% / 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-weight: 600;
+	animation: space-flow 6s linear infinite;
 }
 .search__chip--space::before {
 	content: "";
@@ -124,22 +199,33 @@
 	z-index: -1;
 	padding: 1.5px;
 	border-radius: inherit;
-	background: var(--space-rainbow);
-	background-size: 200% 100%;
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
 	-webkit-mask:
 		linear-gradient(#000 0 0) content-box,
 		linear-gradient(#000 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
-	animation: space-shimmer 1.8s var(--ease-soft) 1 both;
+	animation: space-flow 3s linear infinite;
 }
 :root[data-theme="dark"] .search__chip--space {
-	background: #1d1736;
-	color: #fff;
+	color: #f3efff;
+}
+:root[data-theme="dark"] .search__chip-galaxy {
+	color: #ffd56b;
 }
 .search__chip-galaxy {
-	color: #ffd56b;
+	color: #7a4fe0;
 	opacity: 1 !important;
+	animation: space-twinkle 2.4s ease-in-out infinite alternate;
+}
+/* The chip's galaxy and trail of stars glimmer. */
+@keyframes space-twinkle {
+	from {
+		filter: drop-shadow(0 0 0 rgb(255 230 107 / 0));
+	}
+	to {
+		filter: drop-shadow(0 0 4px rgb(255 230 107 / 0.9));
+	}
 }
 .search__chip-trail {
 	display: inline-flex;
@@ -154,6 +240,13 @@
 	border-radius: 50%;
 	background: #fff;
 	box-shadow: 0 0 4px #ffe66b;
+	animation: space-twinkle 1.8s ease-in-out infinite alternate;
+}
+.search__chip-star:nth-child(2n) {
+	animation-delay: 0.6s;
+}
+.search__chip-star:nth-child(3n) {
+	animation-delay: 1.2s;
 }
 
 /* ---- The bar over Same Space's cards ------------------------------------------ */
@@ -186,6 +279,7 @@
 .space-bar__title .icon {
 	flex: none;
 	color: #9b6bff;
+	animation: space-hue 8s ease-in-out infinite;
 }
 .space-bar__tools {
 	display: flex;
@@ -220,10 +314,11 @@
 	height: 14px;
 	border-radius: 50%;
 	background: #fff;
-	transition: transform 0.25s var(--ease-knob);
+	transition: transform 0.3s var(--ease-knob);
 }
 .space-bar__toggle[aria-checked="true"] .space-bar__switch {
-	background: var(--space-rainbow);
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	animation: space-flow 3s linear infinite;
 }
 .space-bar__toggle[aria-checked="true"] .space-bar__switch span {
 	transform: translateX(12px);
@@ -245,9 +340,26 @@
 		color 0.2s ease;
 }
 .space-bar__lean[aria-checked="true"] {
+	position: relative;
 	background: var(--white);
 	color: var(--ink);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+/* The chosen lean wears a thin flowing rainbow edge. */
+.space-bar__lean[aria-checked="true"]::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1.5px;
+	border-radius: inherit;
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+	animation: space-flow 3s linear infinite;
 }
 .space-bar__btn {
 	display: inline-grid;
@@ -282,8 +394,10 @@
 /* ---- Settings > AI ----------------------------------------------------------- */
 .space-model__icon {
 	color: #9b6bff;
+	animation: space-hue 8s ease-in-out infinite;
 }
 .space-model__text,
+.space-model__names,
 .space-model__count {
 	margin: 0 0 var(--sp-sm);
 	color: var(--gray);
@@ -375,9 +489,26 @@
 	overflow-y: auto;
 }
 .nebula {
+	position: relative;
 	padding: 12px 14px;
 	border-radius: 14px;
 	background: var(--sand);
+}
+/* Each nebula wears a thin flowing rainbow edge, like the rest of Same Space. */
+.nebula::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1.5px;
+	border-radius: inherit;
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+	animation: space-flow 4s linear infinite;
 }
 .nebula__head {
 	margin: 0 0 8px;
@@ -485,10 +616,10 @@
 		opacity 0.2s ease,
 		filter 0.2s ease,
 		outline-color 0.2s ease,
-		transform 0.2s var(--ease-pop);
+		scale var(--t-press) var(--ease-out);
 }
 .nebula-pick:active {
-	transform: scale(0.97);
+	scale: var(--press);
 }
 .nebula-pick[aria-checked="true"] {
 	outline-color: #9b6bff;
@@ -846,16 +977,32 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	background: var(--space-rainbow);
+	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
 	color: var(--space-ink);
+	animation: space-flow 4s linear infinite;
 }
 .constellation__hop[hidden] {
 	display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.space-fill,
+	.reader__space-btn::before,
+	.menu__item--space .menu__space-label,
+	.menu__space-icon,
+	.search__chip-galaxy,
+	.search__chip-star,
+	.space-bar__title .icon,
+	.space-bar__toggle[aria-checked="true"] .space-bar__switch,
+	.space-bar__lean[aria-checked="true"]::before,
+	.space-model__icon,
+	.constellation__hop,
+	.nebula::before,
 	.reader__space-btn,
+	.reader__space-btn > span,
+	.reader__space-btn .icon,
 	.search__chip--space::before,
+	.search__chip--space .search__chip-label,
 	.space-just-opened .reader__space-btn,
 	.lost-star__spark,
 	.constellation__star > *,
@@ -865,5 +1012,187 @@
 	}
 	.constellation {
 		transition: none;
+	}
+}
+
+/* ---- Sent to AI (Settings > AI) ---------------------------------------------- */
+.ai-history {
+	display: grid;
+	gap: var(--sp-xs);
+	max-height: 60vh;
+	overflow-y: auto;
+}
+.ai-history__empty {
+	margin: 0;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.ai-history__item {
+	border-radius: 14px;
+	background: var(--sand);
+}
+.ai-history__head {
+	display: grid;
+	gap: 2px;
+	padding: 12px 14px;
+	cursor: pointer;
+	list-style: none;
+}
+.ai-history__head::-webkit-details-marker {
+	display: none;
+}
+.ai-history__card {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.ai-history__meta,
+.ai-history__label,
+.ai-history__never {
+	color: var(--gray);
+	font-size: var(--fs-caption);
+}
+.ai-history__side {
+	padding: 0 14px 12px;
+}
+.ai-history__title {
+	margin: 4px 0 6px;
+	font-size: var(--fs-callout);
+}
+.ai-history__part {
+	margin: 0 0 8px;
+}
+.ai-history__label,
+.ai-history__value {
+	margin: 0;
+}
+.ai-history__value {
+	max-height: 12em;
+	overflow-y: auto;
+	font-size: var(--fs-callout);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.ai-history__pictures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+.ai-history__pictures .ai-history__label {
+	flex-basis: 100%;
+}
+.ai-history__picture {
+	width: 72px;
+	height: 72px;
+	border-radius: 8px;
+	object-fit: cover;
+}
+.ai-history__never {
+	margin: 0;
+}
+
+/* ---- The card Same Space was opened from, first in its cards ------------------------- */
+/* Everything hangs off the tile and its card without moving them (tiles are
+   placed by views/thread/masonry.js):
+     .card::before  the ring, on the card only (not its title): the rainbow
+                    turning slowly around it, drawn just inside its edge, so a
+                    card that cuts its long text off (overflow: hidden) keeps
+                    it too. Not while the card is still fetching: that state
+                    has its own ::before (reader/conversation.css).
+     .card          a soft glow under it, drifting through the rainbow's colors
+     ::after        the "Started here" label, with a light sweeping across it
+   All of it comes in once, softly, and stands still for reduced motion. */
+@property --space-spin {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+.tile--space-start:not([data-fetching]) > .card::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	padding: 3px;
+	border-radius: calc(var(--r-card) - 2px);
+	/* The rainbow around a circle, ending where it starts, so the turn has no seam. */
+	background: conic-gradient(from var(--space-spin), #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+	animation:
+		space-start-in 0.8s var(--ease-expo) both,
+		space-spin 6s linear infinite;
+}
+/* A card of only files is its picture: the ring takes the picture's rounder corners. */
+.tile--space-start:not([data-fetching]) > .card--attachments::before {
+	border-radius: 16px;
+}
+.tile--space-start > .card {
+	animation: space-glow 9s ease-in-out infinite;
+}
+.tile--space-start::after {
+	content: "✦ Started here";
+	position: absolute;
+	top: -11px;
+	left: 12px;
+	z-index: 4;
+	padding: 2px 10px 2px 8px;
+	border-radius: var(--r-pill);
+	/* The ink, with a band of light that sweeps across it. */
+	background:
+		linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%) 150% 0 / 250% 100% no-repeat,
+		var(--ink);
+	color: var(--white);
+	font: 600 var(--fs-caption) / 1.4 var(--f-sans);
+	pointer-events: none;
+	box-shadow: 0 2px 10px -2px rgb(155 107 255 / 0.45);
+	animation:
+		space-start-in 0.8s var(--ease-expo) 0.1s both,
+		space-sheen 4.5s var(--ease-soft) 1s infinite;
+}
+@keyframes space-spin {
+	to {
+		--space-spin: 360deg;
+	}
+}
+@keyframes space-start-in {
+	from {
+		opacity: 0;
+		transform: scale(0.97);
+	}
+}
+@keyframes space-glow {
+	0%,
+	100% {
+		box-shadow: 0 6px 28px -6px rgb(155 107 255 / 0.45);
+	}
+	33% {
+		box-shadow: 0 6px 28px -6px rgb(107 213 255 / 0.45);
+	}
+	66% {
+		box-shadow: 0 6px 28px -6px rgb(255 107 213 / 0.45);
+	}
+}
+/* The light crosses the label in the first part, then rests. */
+@keyframes space-sheen {
+	0% {
+		background-position: 150% 0, 0 0;
+	}
+	35%,
+	100% {
+		background-position: -50% 0, 0 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.tile--space-start > .card::before,
+	.tile--space-start::after,
+	.tile--space-start > .card {
+		animation: none;
+	}
+	.tile--space-start > .card {
+		box-shadow: 0 6px 28px -6px rgb(155 107 255 / 0.4);
 	}
 }

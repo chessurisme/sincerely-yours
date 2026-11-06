@@ -22,3 +22,89 @@
 	text-decoration: underline;
 	overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   The notes themselves, at the very bottom of what's written: a short line,
+   "Notes" (which folds them, views/footnotes-fold.js), then the notes in
+   small type. The same in the writing editor (views/editor/footnote.js),
+   the reader and cards (utils/markdown.js).
+   ========================================================================== */
+/* (The editor wraps its line in a box: the class is on the box there.) */
+:is(.card__body, .pm-editor .ProseMirror) hr.footnotes-rule,
+.pm-editor .ProseMirror .footnotes-rule > hr {
+	width: 34%;
+	max-width: 160px;
+	margin: 2.2em 0 0.4em;
+	margin-inline-end: auto;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+:is(.card__body, .pm-editor .ProseMirror) ol.footnotes {
+	margin: 0.2em 0 0;
+	padding-inline-start: 1.6em;
+	color: var(--gray);
+	font-size: 0.8em;
+	line-height: 1.55;
+}
+:is(.card__body, .pm-editor .ProseMirror) ol.footnotes > li {
+	margin: 0.15em 0;
+}
+:is(.card__body, .pm-editor .ProseMirror) ol.footnotes > li::marker {
+	color: var(--gray-light);
+	font-weight: 600;
+}
+:is(.card__body, .pm-editor .ProseMirror) ol.footnotes a {
+	color: inherit;
+}
+
+/* "Notes" and, while folded, how many. Its words are drawn here, not written
+   in the page. */
+.footnotes-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 0 0.2em;
+	padding: 2px 8px 2px 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 1.4 var(--f-sans);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none;
+}
+.footnotes-toggle::before {
+	content: "Notes";
+}
+.footnotes-toggle::after {
+	content: "";
+	order: 2;
+}
+.footnotes-toggle .icon {
+	order: 3;
+	transition: rotate 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+:root[data-footnotes="hidden"] .footnotes-toggle::after {
+	content: "· " attr(data-count);
+	font-variant-numeric: tabular-nums;
+}
+:root[data-footnotes="hidden"] .footnotes-toggle .icon {
+	rotate: -90deg;
+}
+@media (hover: hover) {
+	.footnotes-toggle:hover {
+		color: var(--ink);
+	}
+}
+/* Folded: only the line and "Notes · 3" stay. In the editor the notes open
+   while the caret is in them. */
+:root[data-footnotes="hidden"] :is(.card__body, .pm-editor .ProseMirror) ol.footnotes:not(.footnotes--open) {
+	display: none;
+}
+/* On a card, the notes are small and the switch isn't there to press. */
+.card__body:not(.reader__body) .footnotes-toggle {
+	display: none;
+}

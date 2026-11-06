@@ -3,10 +3,11 @@
 // instead of opening it. A bar at the foot says how many, and puts them in a
 // box, tags them or deletes them together. Done (×) or Escape stops.
 import { db } from "../models/db.js";
-import { gcFiles } from "../models/file-cleanup.js";
 import { selection } from "../models/selection.js";
 import { addCards, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
+import { log } from "../models/telemetry.js";
+import { moveToTrash, TRASH_DAYS } from "../models/trash.js";
 import { normalizeTags } from "../models/tags.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
@@ -137,24 +138,19 @@ function deleteMany() {
 	const n = notes.length;
 	showSheet({
 		tone: "danger",
-		title: `Delete ${n} Card${n === 1 ? "" : "s"}`,
-		text: `Are you sure you want to delete ${n === 1 ? "this card" : `these ${n} cards`}? This cannot be undone.`,
+		title: `Move ${n} Card${n === 1 ? "" : "s"} to Trash`,
+		text: `${n === 1 ? "This card goes" : `These ${n} cards go`} to the Trash. You can bring ${n === 1 ? "it" : "them"} back for ${TRASH_DAYS} days. Type “trash” in the search to find ${n === 1 ? "it" : "them"}.`,
 		actions: [
 			{
-				label: `Yes, delete ${n === 1 ? "it" : "them"}`,
+				label: `Yes, move ${n === 1 ? "it" : "them"} to Trash`,
 				style: "ghost",
 				onClick: async () => {
-					const now = new Date().toISOString();
-					const ids = new Set(notes.map((x) => x.id));
-					for (const id of ids) await db.deleteNote(id);
-					state.notes = state.notes.filter((x) => !ids.has(x.id));
-					state.deleted = { ...state.deleted, ...Object.fromEntries([...ids].map((id) => [id, now])) };
-					await db.setSetting("deleted", state.deleted);
+					await moveToTrash(notes);
+					log("Trash", `${n} card${n === 1 ? "" : "s"} moved to Trash`);
 					stopSelecting();
 					renderThread({ keepScroll: true });
 					markDirty({ now: true });
-					gcFiles();
-					toast(`${n} card${n === 1 ? "" : "s"} deleted`);
+					toast(`${n} card${n === 1 ? "" : "s"} moved to Trash`);
 				},
 			},
 			{ label: "Cancel", style: "white" },

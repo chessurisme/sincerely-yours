@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Sincerely Yours: Save from Instagram",
-  "version": "1.1.0",
-  "description": "Saves the Instagram post you're looking at into Sincerely Yours: carousels as carousels, reels as videos, posts as pictures.",
+  "name": "Sincerely Yours: Save from the Web",
+  "version": "2.0.1",
+  "description": "Saves what you're looking at into Sincerely Yours: social posts (Instagram, Facebook, Mastodon, Bluesky, X, Threads, LinkedIn, TikTok, Tumblr) as post cards, and any other page as a link card.",
   "action": {
-    "default_title": "Save this post to Sincerely Yours",
+    "default_title": "Save this to Sincerely Yours",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
@@ -17,19 +17,27 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.instagram.com/*"
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://sincerely-yours-murex.vercel.app/*",
+        "http://localhost:8080/*"
       ],
       "js": [
+        "sites.js",
         "content.js"
-      ]
+      ],
+      "run_at": "document_idle"
     }
   ],
   "permissions": [
-    "storage"
+    "storage",
+    "scripting"
   ],
   "host_permissions": [
-    "https://*.cdninstagram.com/*",
-    "https://*.fbcdn.net/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "options_page": "options.html",
   "commands": {
@@ -37,7 +45,7 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Save this post"
+      "description": "Save what's on screen"
     }
   },
   "externally_connectable": {
@@ -58,7 +66,8 @@
         "icons/icon-48.png"
       ],
       "matches": [
-        "https://www.instagram.com/*"
+        "http://*/*",
+        "https://*/*"
       ]
     }
   ]

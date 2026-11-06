@@ -9,7 +9,7 @@
 
 import { normalizeTasks } from "../utils/tasks.js";
 
-export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
+export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","instagram-post","facebook-post","mastodon-post","bluesky-post","x-post","threads-post","linkedin-post","tiktok-post","tumblr-post","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
 export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette"];
 
 export const TYPE_LABEL = {
@@ -20,6 +20,15 @@ export const TYPE_LABEL = {
 	pdf: "Document",
 	reddit: "Reddit",
 	"substack-note": "Substack Note",
+	"instagram-post": "Instagram Post",
+	"facebook-post": "Facebook Post",
+	"mastodon-post": "Mastodon Post",
+	"bluesky-post": "Bluesky Post",
+	"x-post": "X Post",
+	"threads-post": "Threads Post",
+	"linkedin-post": "LinkedIn Post",
+	"tiktok-post": "TikTok Post",
+	"tumblr-post": "Tumblr Post",
 	product: "Product",
 	music: "Music",
 	album: "Album",
@@ -40,7 +49,9 @@ export const TYPE_LABEL = {
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
-const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote" };
+const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote",
+	// A social post: by its site's name too ("type:instagram", "type:twitter").
+	instagram: "instagram-post", ig: "instagram-post", facebook: "facebook-post", fb: "facebook-post", mastodon: "mastodon-post", toot: "mastodon-post", bluesky: "bluesky-post", bsky: "bluesky-post", x: "x-post", twitter: "x-post", tweet: "x-post", "twitter-post": "x-post", threads: "threads-post", linkedin: "linkedin-post", tiktok: "tiktok-post", tumblr: "tumblr-post" };
 
 /** The type a word names ("document" → "pdf"), or "" when it names none. */
 export function typeNamed(word) {
@@ -58,6 +69,7 @@ const PATHS = {
 	"pdf": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>", // file-text
 	"reddit": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>", // message-circle
 	"substack-note": "<path d=\"M13 21h8\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/>", // pen-line
+	...Object.fromEntries(["instagram-post", "facebook-post", "mastodon-post", "bluesky-post", "x-post", "threads-post", "linkedin-post", "tiktok-post", "tumblr-post"].map((t) => [t, "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8\"/>"])), // at-sign
 	"product": "<path d=\"M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z\"/><path d=\"M3 6h18\"/><path d=\"M16 10a4 4 0 0 1-8 0\"/>", // shopping-bag
 	"music": "<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>", // music
 	"album": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M6 12c0-1.7.7-3.2 1.8-4.2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M18 12c0 1.7-.7 3.2-1.8 4.2\"/>", // disc-3

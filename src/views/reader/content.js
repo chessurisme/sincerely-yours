@@ -3,7 +3,7 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isReadOnly, isSubstackNote, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -28,7 +28,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
-import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
+import { aiButton, articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
@@ -92,7 +92,7 @@ function swatchesEl(colors) {
 
 /** The card's current text, with its highlights marked. */
 export function renderReaderBody(n) {
-	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : isSubstackNote(n) ? substackNoteText(n) : n.body, activityDay(n));
+	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : isPostCard(n) ? substackNoteText(n) : n.body, activityDay(n));
 	if (isConversation(n) && conversationMessages(n).length) {
 		readerBody.replaceChildren(conversationEl(n));
 		resolveWikilinks(readerBody);
@@ -134,8 +134,12 @@ export function renderReaderBody(n) {
 	}
 	// A picture or PDF kept in the note shows as its file below; the link itself says nothing more.
 	else if (isFileCard(n) && cardLink(n.body)) readerBody.replaceChildren();
+	// Nor does any other link card (a book, a film, a product…) whose text is
+	// only its own link: the card shows what it is, and Source in its
+	// metadata opens the page.
+	else if (n.article && cardLink(n.body)) readerBody.replaceChildren();
 	else if (!parsePaletteNote(n.body)) applyHighlights(readerBody, n.highlights);
-	// A Substack Note's pictures: under its words, to swipe through like a carousel's.
+	// A Substack Note's (or social post's) pictures: under its words, to swipe through like a carousel's.
 	const slides = substackNoteSlides(n);
 	if (slides.length) readerBody.append(carouselViewerEl({ article: { title: n.article.title, slides } }));
 	framePictures(readerBody);
@@ -259,7 +263,8 @@ export function fillReader(n) {
 	fillBoxes(n);
 	fillExtras(n);
 	resetPeek(n);
-	rows.push(["ID", idChip(n)]);
+	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
+	rows.push(["ID", idChip(n)], ["AI", aiButton(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);
 	if (linked) rows.push(["Linked From", `${linked} note${linked === 1 ? "" : "s"}`]);

@@ -20,7 +20,7 @@ function appVersion() {
 
 // `vite` alone does not run Vercel functions, so in dev the Google sign-in
 // return (POST /api/google-token) and link cards (POST /api/article,
-// /api/firecrawl, /api/summarize) and PDFs read as Markdown (/api/marker) would
+// /api/firecrawl, /api/summarize), video transcripts (/api/transcript) and PDFs read as Markdown (/api/marker) would
 // 404. Serve the same handlers here, with GOOGLE_CLIENT_ID /
 // GOOGLE_CLIENT_SECRET / FIRECRAWL_API_KEY / GEMINI_API_KEY / DATALAB_API_KEY from the
 // gitignored .env. The secrets stay in this Node process; only VITE_* vars
@@ -32,7 +32,7 @@ function vercelDevApi() {
 		configureServer(server) {
 			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_", "DATALAB_"]);
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			for (const name of ["google-token", "article", "firecrawl", "summarize", "marker"]) {
+			for (const name of ["google-token", "article", "firecrawl", "summarize", "marker", "transcript"]) {
 				server.middlewares.use(`/api/${name}`, async (req, res) => {
 					// /api/marker reads the PDF's bytes itself, so its body is passed on untouched.
 					if (name !== "marker") {
@@ -149,7 +149,8 @@ export default defineConfig({
 				// whole install (scripts/check-precache.js stops the build if one doesn't).
 				globPatterns: ["**/*.{js,mjs,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
 				// Same Space's AI (its worker and engine) comes down only for people who turn it on.
-				globIgnores: ["space/**", "build/ai-worker-*.js"],
+				// KaTeX's older font formats (woff, ttf) are only for browsers without woff2: not kept offline.
+				globIgnores: ["space/**", "build/ai-worker-*.js", "**/KaTeX_*.woff", "**/KaTeX_*.ttf"],
 				// The AI worker is over the default 2 MB limit; it isn't precached anyway.
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},

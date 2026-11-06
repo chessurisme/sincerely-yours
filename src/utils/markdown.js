@@ -1,12 +1,14 @@
 // Renders a note's markdown body to sanitized HTML for the card view, so
 // bullets, checklists, and images show as themselves rather than raw syntax.
 import DOMPurify from "dompurify";
+import { footnotesToggleEl } from "../views/footnotes-toggle.js";
 import { pictureWidth } from "./picture-width.js";
 import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
+import { INLINE_MATH_RE, texToHTML } from "./tex.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -16,6 +18,40 @@ marked.use({
 	gfm: true,
 	breaks: true,
 	extensions: [
+		// LaTeX math (models/markdown-schema.js): `$$` … `$$` on lines of its
+		// own, and `$x^2$` in a line. Drawn by KaTeX (utils/tex.js).
+		{
+			name: "mathBlock",
+			level: "block",
+			start: (src) => {
+				const m = /(?:^|\n)[ \t]{0,3}\$\$/.exec(src);
+				return m ? m.index + (m[0].startsWith("\n") ? 1 : 0) : -1;
+			},
+			tokenizer(src) {
+				const match = /^ {0,3}\$\$([\s\S]*?)\$\$[ \t]*(?:\n+|$)/.exec(src);
+				if (!match || !match[1].trim()) return;
+				return { type: "mathBlock", raw: match[0], tex: match[1].trim() };
+			},
+			renderer(token) {
+				return `<div class="math-block" data-tex="${escapeAttr(token.tex)}"></div>\n`;
+			},
+		},
+		{
+			name: "mathInline",
+			level: "inline",
+			start: (src) => {
+				const m = /(?<![\\$])\$(?!\$)/.exec(src);
+				return m ? m.index : -1;
+			},
+			tokenizer(src) {
+				const match = INLINE_MATH_RE.exec(src);
+				if (!match) return;
+				return { type: "mathInline", raw: match[0], tex: match[1] };
+			},
+			renderer(token) {
+				return `<span class="math-inline" data-tex="${escapeAttr(token.tex)}"></span>`;
+			},
+		},
 		{
 			name: "highlight",
 			level: "inline",
@@ -103,11 +139,55 @@ export function wikilinkTargets(md) {
 	return out;
 }
 
+// A card shows only its top (a long one is cut off with a fade), yet a note
+// can be a whole book read from a PDF. Building every word of it made every
+// draw of that card slow (a search that found it, too), so a card gets the
+// start of a long note: far more than any card can show.
+export const CARD_TEXT_MAX = 8000;
+const FENCE_RE = /^\s{0,3}(`{3,}|~{3,}|\$\$)/;
+const LINK_DEF_RE = /^\s{0,3}\[[^\]]+\]:\s*\S/;
+
+/** The start of a long note's markdown, cut at a line break, for its card. Short notes are as they are. */
+export function cardMarkdown(md, max = CARD_TEXT_MAX) {
+	if (!md || md.length <= max) return md;
+	// At a blank line if there's one near the end of the part kept, else at a line break.
+	let cut = md.lastIndexOf("\n\n", max);
+	if (cut < max / 2) cut = md.lastIndexOf("\n", max);
+	if (cut < max / 2) cut = max;
+	let head = md.slice(0, cut);
+	// A code or math block cut open is closed again, the way it began.
+	const open = [];
+	for (const line of head.split("\n")) {
+		const m = FENCE_RE.exec(line);
+		if (!m) continue;
+		const mark = m[1].startsWith("$") ? "$$" : m[1];
+		if (open.length && mark[0] === open[0][0] && mark.length >= open[0].length) open.pop();
+		else if (!open.length) open.push(mark);
+	}
+	if (open.length) head += `\n${open[0]}`;
+	// Links written as [words][1] find their address further down: keep those lines.
+	const defs = md.slice(cut).split("\n").filter((l) => LINK_DEF_RE.test(l));
+	return defs.length ? `${head}\n\n${defs.join("\n")}` : head;
+}
+
 export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
 	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
-	return addColorSwatches(tidyBlocks(clean));
+	return drawMath(addColorSwatches(tidyBlocks(clean)));
+}
+
+// Math goes in last, after the HTML is cleaned and tidied: KaTeX's own markup
+// (its MathML especially) is more than the cleaner lets through, and it's
+// made here from the TeX alone, never from the note's HTML.
+const MATH_SPOT_RE = /<(span|div) class="math-(inline|block)" data-tex="([^"]*)"><\/\1>/g;
+const ATTR_UNESCAPES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+function drawMath(html) {
+	if (!html.includes('data-tex="')) return html;
+	return html.replace(MATH_SPOT_RE, (_, tag, kind, attr) => {
+		const tex = attr.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ATTR_UNESCAPES[e]);
+		return `<${tag} class="math-${kind}" data-tex="${attr}">${texToHTML(tex, kind === "block")}</${tag}>`;
+	});
 }
 
 // ---- Lists and wide blocks ------------------------------------------------------
@@ -269,11 +349,13 @@ function tidyBlocks(html) {
 	// footnotes.js), its note the first item of the last numbered list; a mark
 	// whose note is gone is just its number.
 	const notes = [...root.children].filter((el) => el.tagName === "OL").at(-1);
+	let footnotes = 0;
 	root.querySelectorAll('a[href^="#fn-"]').forEach((a) => {
 		const n = /^#fn-(\d+)$/.exec(a.getAttribute("href"))?.[1];
 		const note = n && notes?.children[n - 1];
 		if (!note) return a.replaceWith(a.textContent);
 		note.dataset.note = n;
+		footnotes++;
 		const mark = document.createElement("button");
 		mark.type = "button";
 		mark.className = "footnote-ref";
@@ -282,6 +364,19 @@ function tidyBlocks(html) {
 		mark.textContent = n;
 		a.replaceWith(mark);
 	});
+	// The notes themselves: small, under a short line, with the switch that
+	// folds them (views/footnotes-fold.js). Moved to the very end if anything
+	// was written after them.
+	if (footnotes) {
+		const rule = notes.previousElementSibling?.tagName === "HR" ? notes.previousElementSibling : null;
+		notes.classList.add("footnotes");
+		const toggle = footnotesToggleEl(notes.children.length, root.ownerDocument);
+		if (rule) {
+			rule.classList.add("footnotes-rule");
+			rule.after(toggle);
+		} else notes.before(toggle);
+		if (notes.nextElementSibling) root.append(...[rule, toggle, notes].filter(Boolean));
+	}
 	// A checklist item lays its box and text out in two columns; its words
 	// (and any bold or code in them) go in one span, so the grid sees one
 	// text item instead of putting each piece in its own cell.
@@ -505,13 +600,41 @@ export function parseImageNote(md) {
 // True when a body would show nothing on its card: no text and no image with
 // a source. Catches what a plain trim misses — an image block never filled
 // (`![1.00]()`), an empty checklist item, a bare heading, `<br />` lines.
+//
+// It's asked about every card many times over (what kind of card it is, the
+// search's suggestions on each letter typed), and rendering a body is slow:
+// with hundreds of cards it froze the page. So the answer for each body is
+// remembered, and a body with plain words in it is known not to be empty
+// without rendering it at all.
+const emptyKnown = new Map();
+const EMPTY_KNOWN_MAX = 5000;
+
+// Markup that may show nothing: tags, entities, pictures, links' addresses.
+const QUIET_MARKUP_RE = /<[^>]*>|&#?\w+;|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)/g;
+// What the quick look can't judge (a link definition and a comment show
+// nothing, though they hold words): those are rendered to be sure.
+const UNSURE_RE = /^[ \t]*\[[^\]]+\]:|<!--/m;
+
 export function isEmptyMarkdown(md) {
+	md = md || "";
+	let empty = emptyKnown.get(md);
+	if (empty === undefined) {
+		empty = checkEmpty(md);
+		if (emptyKnown.size >= EMPTY_KNOWN_MAX) emptyKnown.clear();
+		emptyKnown.set(md, empty);
+	}
+	return empty;
+}
+
+function checkEmpty(md) {
 	// An unfilled checklist item (`- [ ]`) renders as the literal "[ ]".
-	const body = trimMarkdown(normalizeTasks(md || "").replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
+	const body = trimMarkdown(normalizeTasks(md).replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
 	if (!body) return true;
 	// Any image with a source is content — and skips rendering megabytes of
 	// base64 on every keystroke.
 	if (/!\[[^\]]*\]\(\s*<?[^)\s>]/.test(body)) return false;
+	// A letter or number left once the quiet markup is gone is text on the card.
+	if (!UNSURE_RE.test(body) && /[\p{L}\p{N}]/u.test(body.replace(QUIET_MARKUP_RE, " "))) return false;
 	const doc = new DOMParser().parseFromString(markdownToCardHTML(body), "text/html");
 	if (doc.body.textContent.trim()) return false;
 	return !Array.from(doc.querySelectorAll("img")).some((img) => img.getAttribute("src"));

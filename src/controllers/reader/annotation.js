@@ -2,13 +2,16 @@
 // is a clean sheet (models/annotation-pages.js); their numbers sit in the
 // pane's header, with + for a new one.
 import { FIRST_PAGE, notePages, withNewPage, withoutPage, withPageBody } from "../../models/annotation-pages.js";
+import { withCopyBack } from "../../models/note-guard.js";
 import { db, uid } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { fullDate } from "../../utils/format.js";
 import { trimMarkdown } from "../../utils/markdown.js";
 import { $ } from "../../views/dom.js";
+import { seekReaderVideo } from "../../views/reader/article.js";
 import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNotesToggle } from "../../views/reader/elements.js";
+import { setTimeSeeker } from "../../views/editor/timecodes.js";
 import { renderNotePages, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { syncSeparatedNotes } from "./notes-pane.js";
@@ -19,10 +22,10 @@ function openPage(n) {
 	return pages.find((p) => p.id === session.annotationPage) || pages[0];
 }
 
-async function saveNote(updated) {
+async function saveNote(updated, source = "notes pad") {
 	session.note = updated;
 	state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
-	await db.putNote(updated);
+	await db.putNote(updated, { source });
 	markDirty();
 	syncSeparatedNotes(updated);
 }
@@ -72,6 +75,8 @@ export function mountAnnotation(n, id = FIRST_PAGE) {
 		onChange: onAnnotationInput,
 		placeholder: number > 1 ? `Page ${number}: a clean page` : "Add note",
 		label: pages.length > 1 ? `Your note on this card, page ${number} of ${pages.length}` : "Your note on this card",
+		// Times are links only on a YouTube card: the reader's video is the one they move.
+		timecodes: !!(n.article && n.article.kind === "youtube"),
 	});
 	renderNotePages();
 }
@@ -130,7 +135,27 @@ export async function deletePage() {
 	setNotesHint();
 }
 
+/**
+ * Brings an earlier safety copy of the open card's notes back (models/note-guard.js):
+ * what's missing comes back, and nothing written now is replaced. Resolves to how many
+ * pages came back.
+ */
+export async function bringBackCopy(copy) {
+	if (!session.note) return 0;
+	await saveAnnotation();
+	const now = new Date().toISOString();
+	const { note, added } = withCopyBack(currentReaderNote(), copy, now, uid);
+	if (!added) return 0;
+	await saveNote(note, "restore");
+	mountAnnotation(currentReaderNote(), session.annotationPage);
+	setNoteSaved(true);
+	setNotesHint();
+	return added;
+}
+
 export function initReaderAnnotation() {
+	// A time in the pad (0:45) moves the reader's video to it.
+	setTimeSeeker(seekReaderVideo);
 	// Leaving the note (not just moving to one of its menus) saves it right away.
 	readerAnnotation.addEventListener("focusout", (e) => {
 		if (!readerAnnotation.contains(e.relatedTarget)) flushAnnotation();

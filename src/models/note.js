@@ -5,6 +5,7 @@ import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote, parseQuoteNote } 
 import { parsePaletteNote } from "../utils/palette.js";
 import { bareSrc } from "../utils/picture-width.js";
 import { noteType, textType } from "./card-types.js";
+import { isSocialPost, SOCIAL_TYPES } from "./social.js";
 
 // Pasted images live in the markdown as base64 data URLs. They are pulled
 // out of copied/shared text (they would be megabytes of gibberish) and shared
@@ -81,9 +82,9 @@ export function isShowcase(n) {
 // original cover, or a picture from the device. The site's own cover is kept
 // (article.originalImage), so it stays on offer after a change.
 
-/** Whether a card's cover can be changed: any card that shows a picture, but not videos, repositories or Wikipedia. */
+/** Whether a card's cover can be changed: any card that shows a picture, but not videos or repositories. */
 export function canChangeCover(n) {
-	return !!(n && n.article && !["youtube", "github", "wikipedia"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit", "substack-note"].includes(n.article.type));
+	return !!(n && n.article && !["youtube", "github"].includes(n.article.kind) && !["repo", "font", "ai-chat", "reddit", "substack-note", ...SOCIAL_TYPES].includes(n.article.type));
 }
 
 /** Whether a card is a Shopee or Lazada product, which can be filled in from a saved page. */
@@ -243,10 +244,15 @@ export function substackNoteText(n) {
 	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** A Substack Note's pictures as carousel slides ({ src }), or [] when it has none. */
+/** A post's card: a Substack Note, or a social post (models/social.js) drawn like one. */
+export function isPostCard(n) {
+	return isSubstackNote(n) || isSocialPost(n);
+}
+
+/** A post card's pictures as carousel slides ({ src } or { fileId }), or [] when it has none. */
 export function substackNoteSlides(n) {
-	const imgs = isSubstackNote(n) && Array.isArray(n.article.post.images) ? n.article.post.images : [];
-	return imgs.filter((x) => x && /^https:\/\//i.test(x.src || "")).map((x) => ({ src: x.src }));
+	const imgs = isPostCard(n) && Array.isArray(n.article.post.images) ? n.article.post.images : [];
+	return imgs.filter((x) => x && (typeof x.fileId === "string" || /^https:\/\//i.test(x.src || ""))).map((x) => (typeof x.fileId === "string" ? { fileId: x.fileId, src: "" } : { src: x.src }));
 }
 
 /** An AI chat or a Reddit thread: a card of messages. */

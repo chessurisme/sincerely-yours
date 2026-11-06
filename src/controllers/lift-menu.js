@@ -1,5 +1,6 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
 // and a menu offers edit, cover, add to box, date, copy, share and delete.
+import { isSocialPost } from "../models/social.js";
 import { refreshCard } from "./link-cards.js";
 import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
@@ -20,12 +21,15 @@ import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { chooseBoxes } from "./shelf.js";
 import { openSameSpace, spaceOpen } from "./same-space.js";
 import { markDirty } from "./sync.js";
+import { arcFrom, exitMs, reduceMotion, stagger } from "../utils/motion.js";
 
 let pressTimer = 0;
 let pressStart = null;
 let liftedNote = null;
 let selectedLiftCard = null;
 let liftFocusTimer = 0;
+// Where the lifted card came from, so it can glide there and back.
+let liftFrom = null;
 
 export function cancelPress() {
 	clearTimeout(pressTimer);
@@ -55,7 +59,8 @@ export function openLift(note, card = null) {
 	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note);
 	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
 	// A card made from a link can read it again (prices, a page that changed).
-	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url));
+	// A social post was read on its site by the extension: the app can't read it again.
+	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url)) || isSocialPost(note);
 	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
 	// Same Space looks faded until there are 50 cards (a tap says how many to go).
 	liftMenu.querySelector('[data-action="space"]').classList.toggle("menu__item--locked", !spaceOpen());
@@ -64,6 +69,11 @@ export function openLift(note, card = null) {
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
 	lift.querySelector(".lift__stage").scrollTop = 0;
+	// The card rises out of its own place on an arc (one card, moved, not a
+	// copy faded in), and the menu's actions settle in under it, 30ms apart.
+	liftFrom = targetCard && targetCard.isConnected ? targetCard.getBoundingClientRect() : null;
+	liftCard.classList.toggle("card--flying", !!(liftFrom && arcFrom(liftCard, liftFrom, { duration: 450 })));
+	stagger(liftMenu);
 	requestAnimationFrame(() => {
 		// A cover card is a picture with its title on it: no fade over its foot.
 		if (!imageNote(note) && !isVideo(note) && !hasCover(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
@@ -86,13 +96,36 @@ function clearSelectedLiftCard() {
 	}
 }
 function closeLift() {
-	if (lift.hidden) return;
+	if (lift.hidden || lift.classList.contains("is-closing")) return;
 	clearTimeout(liftFocusTimer);
 	liftedNote = null;
 	clearSelectedLiftCard();
 	clearTimeout(liftClosing);
-	lift.classList.remove("is-closing");
-	lift.hidden = true;
+	// Out the way it came, 20% quicker: the menu shrinks back toward the
+	// card, the card glides home, and what's underneath is usable at once.
+	const home = liftFrom;
+	liftFrom = null;
+	if (reduceMotion.matches) {
+		lift.classList.remove("is-closing");
+		lift.hidden = true;
+		return;
+	}
+	lift.classList.add("is-closing");
+	if (home) {
+		const now = liftCard.getBoundingClientRect();
+		const dx = home.left - now.left;
+		const dy = home.top - now.top;
+		liftCard.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${home.width / now.width || 1})`, opacity: 0 }], {
+			duration: exitMs(450),
+			easing: "cubic-bezier(0.645, 0.045, 0.355, 1)",
+			fill: "forwards",
+		});
+	}
+	liftClosing = setTimeout(() => {
+		lift.classList.remove("is-closing");
+		lift.hidden = true;
+		liftCard.getAnimations().forEach((a) => a.cancel());
+	}, exitMs(450));
 }
 
 /** Long press and right-click on the cards inside `root`, which scrolls in `scroller`. */

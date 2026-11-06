@@ -9,6 +9,7 @@ import { session } from "../models/reader-session.js";
 import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
+import { normalizeTrash } from "../models/trash.js";
 import * as bio from "../services/biometric.js";
 import { hasRefreshToken, isSignInReturn } from "../services/google/auth.js";
 import { firecrawlSince } from "../services/link-cards/firecrawl.js";
@@ -17,6 +18,7 @@ import { showSheet } from "../views/components/sheet.js";
 import { refreshCollapsedHint } from "../views/composer/composer.js";
 import { editor } from "../views/composer/elements.js";
 import { lockWall } from "../views/elements.js";
+import { applyFootnotesHidden } from "../views/footnotes-fold.js";
 import { applyBlocks, applyTextSize, applyTheme } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
@@ -35,6 +37,7 @@ async function loadState() {
 	const setting = (key, fallback) => (settings.has(key) ? settings.get(key) : fallback);
 	state.notes = notes;
 	state.deleted = setting("deleted", {});
+	state.trash = normalizeTrash(setting("trash", []), { check: false });
 	state.boxes = normalizeBoxes(setting("boxes", []));
 	state.name = setting("name", "");
 	state.driveBackup = setting("driveBackup", false);
@@ -52,6 +55,11 @@ async function loadState() {
 	// Pins start hidden; the eye beside them shows them.
 	state.pinsHidden = setting("pinsHidden", true) !== false;
 	state.readerNotesHidden = setting("readerNotesHidden", false);
+	state.transcriptHidden = setting("transcriptHidden", false) === true;
+	state.footnotesHidden = setting("footnotesHidden", false) === true;
+	applyFootnotesHidden();
+	state.transcriptParagraphs = setting("transcriptParagraphs", true) !== false;
+	state.transcriptTimes = setting("transcriptTimes", true) !== false;
 	state.wrap = setting("wrap", false);
 	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;

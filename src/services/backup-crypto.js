@@ -17,7 +17,14 @@ const FILE_MAGIC = new TextEncoder().encode("SYENC1"); // starts a scrambled att
 let key = null; // { cryptoKey, salt (base64), lockedAt }
 let loaded = false;
 
-const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+// A piece at a time: spreading a whole backup's bytes at once is too many
+// arguments for the browser (and throws).
+function b64(bytes) {
+	const u8 = new Uint8Array(bytes);
+	let s = "";
+	for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+	return btoa(s);
+}
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 async function derive(password, salt) {
@@ -82,12 +89,13 @@ export async function tryPassword(envelope, password) {
 	return true;
 }
 
-/** The backup's text as it goes up: scrambled in an envelope while locked, else as is. */
+/** The backup as it goes up (text or a Blob of it): scrambled in an envelope while locked, else as is. */
 export async function sealBackup(json, signature) {
 	const k = await load();
 	if (!k) return json;
 	const iv = crypto.getRandomValues(new Uint8Array(12));
-	const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k.cryptoKey, new TextEncoder().encode(json));
+	const bytes = typeof json === "string" ? new TextEncoder().encode(json) : new Uint8Array(await json.arrayBuffer());
+	const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k.cryptoKey, bytes);
 	return JSON.stringify({ app: signature, locked: 1, salt: k.salt, iv: b64(iv), lockedAt: k.lockedAt, data: b64(data) });
 }
 

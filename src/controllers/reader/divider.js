@@ -27,7 +27,7 @@ function startDrawerDrag(e, handle) {
 			setNotesOpen(true, { focus: false });
 		}
 		height = window.innerHeight - (ev.clientY - grab);
-		setNotesHeight(height);
+		setNotesHeight(height, true);
 	};
 	const up = () => {
 		handle.removeEventListener("pointermove", move);
@@ -35,6 +35,7 @@ function startDrawerDrag(e, handle) {
 		handle.removeEventListener("pointercancel", up);
 		if (!dragging) return;
 		readerNotes.classList.remove("reader__notes--dragging");
+		setNotesHeight(height); // back inside its ends, if it was pulled past one
 		if (height < CLOSE_BELOW) {
 			setNotesOpen(false);
 			// Folded away, it opens next at the height it had.
@@ -60,9 +61,11 @@ export function initReaderDivider() {
 		readerDivider.setPointerCapture(e.pointerId);
 		reader.classList.add("reader--resizing");
 		const right = reader.getBoundingClientRect().right;
-		const move = (ev) => setNotesWidth(right - ev.clientX);
+		let last = 0;
+		const move = (ev) => setNotesWidth((last = right - ev.clientX), true);
 		const up = () => {
 			reader.classList.remove("reader--resizing");
+			if (last) setNotesWidth(last);
 			readerDivider.removeEventListener("pointermove", move);
 			readerDivider.removeEventListener("pointerup", up);
 			readerDivider.removeEventListener("pointercancel", up);

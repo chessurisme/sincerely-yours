@@ -14,6 +14,7 @@ import { initErrorLog } from "./controllers/error-log.js";
 import { maybeNudgeExport } from "./controllers/export-nudge.js";
 import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
+import "katex/dist/katex.min.css";
 import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
 import { boot, initApp } from "./controllers/app.js";
@@ -43,6 +44,8 @@ import { initReaderDivider } from "./controllers/reader/divider.js";
 import { initReaderEditMode } from "./controllers/reader/edit-mode.js";
 import { initReaderExtras } from "./controllers/reader/extras.js";
 import { initReaderLyrics } from "./controllers/reader/lyrics.js";
+import { initReaderTranscript } from "./controllers/reader/transcript.js";
+import { initFootnotesFold } from "./views/footnotes-fold.js";
 import { initReaderHighlights } from "./controllers/reader/highlights.js";
 import { initReaderNotesPane } from "./controllers/reader/notes-pane.js";
 import { initReaderPictureColors } from "./controllers/reader/picture-colors.js";
@@ -64,19 +67,25 @@ import { initSettingsProfile } from "./controllers/settings/profile.js";
 import { initSettingsReminders } from "./controllers/settings/reminders.js";
 import { initSettingsUsage } from "./controllers/settings/usage.js";
 import { initSettingsAi } from "./controllers/settings/ai.js";
+import { initHelp } from "./controllers/help.js";
 import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initThread } from "./controllers/thread.js";
+import { initTrash } from "./controllers/trash.js";
+import { initDebug } from "./controllers/debug.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
 import { initReaderPins } from "./controllers/reader/pins.js";
 import { initMusicPlayer } from "./controllers/music-player.js";
+import { initMotion } from "./utils/motion.js";
 
 // The styles are in (imported above): the page can show (index.html hides it until now).
 document.documentElement.classList.add("styled");
 
+initMotion(); // switches stretch their knobs, everywhere
 initErrorLog(); // first, so it hears about anything that goes wrong after
+initDebug(); // the Debug page starts watching early, so its logs begin at the start
 // Which build is running, at the bottom of Settings (vite.config.js stamps it).
 {
 	const { version, commit, builtAt } = __APP_VERSION__;
@@ -102,6 +111,8 @@ initLiftMenu();
 initReaderPictureColors();
 initReaderExtras();
 initReaderLyrics();
+initReaderTranscript();
+initFootnotesFold();
 initReaderPeek();
 initReaderPins();
 initReader();
@@ -131,6 +142,7 @@ initSettingsProfile();
 initSettingsReminders();
 initSettingsUsage();
 initSettingsAi();
+initHelp(); // the ⓘ beside settings (config/help.js)
 initSettingsData();
 initSettingsImportExport();
 initSettingsDisplay();
@@ -144,6 +156,7 @@ initSpaceIndexer();
 initSameSpace();
 initLock();
 initKept();
+initTrash();
 initDropUpload();
 initMusicPlayer();
 

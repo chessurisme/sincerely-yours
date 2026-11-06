@@ -2,6 +2,10 @@
 // `annotation` (as it always was, so older notes and other devices read it as
 // before); any more are `annotationPages`: [{ id, body, createdAt, updatedAt }].
 // Each page is a clean sheet of its own; together they're "the notes".
+//
+// Removing writing on purpose leaves a mark, so a sync can tell it from a loss
+// (models/note-guard.js): a deleted page is kept in `pagesDeleted` ({ id: at }),
+// and the first page emptied by hand sets `annotationClearedAt`.
 
 export const FIRST_PAGE = "first";
 
@@ -22,7 +26,9 @@ export function allNotesText(n) {
 export function withPageBody(n, id, body, now) {
 	if (id === FIRST_PAGE) {
 		const { annotation, ...rest } = n;
-		return body ? { ...rest, annotation: body } : rest;
+		if (body) return { ...rest, annotation: body };
+		// Emptied by hand: marked, so another copy's text isn't brought back over it.
+		return annotation ? { ...rest, annotationClearedAt: now || new Date().toISOString() } : rest;
 	}
 	const pages = (n.annotationPages || []).map((p) => (p.id === id ? { ...p, body, updatedAt: now } : p));
 	return { ...n, annotationPages: pages };
@@ -33,22 +39,34 @@ export function withNewPage(n, id, now) {
 	return { ...n, annotationPages: [...(n.annotationPages || []), { id, body: "", createdAt: now, updatedAt: now }] };
 }
 
-/** The note without page `id` (never the first page, which is cleared instead). */
-export function withoutPage(n, id) {
-	if (id === FIRST_PAGE) return withPageBody(n, FIRST_PAGE, "");
+/** The note without page `id` (never the first page, which is cleared instead). Leaves a mark that it was deleted. */
+export function withoutPage(n, id, now = new Date().toISOString()) {
+	if (id === FIRST_PAGE) return withPageBody(n, FIRST_PAGE, "", now);
 	const pages = (n.annotationPages || []).filter((p) => p.id !== id);
 	const { annotationPages, ...rest } = n;
-	return pages.length ? { ...rest, annotationPages: pages } : rest;
+	const pagesDeleted = { ...(n.pagesDeleted || {}), [id]: now };
+	return pages.length ? { ...rest, annotationPages: pages, pagesDeleted } : { ...rest, pagesDeleted };
 }
 
-/** Pages kept from a backup or another device: well-formed, at most 50. */
+/** A note's marks of pages deleted on purpose, well-formed ({ id: at }). */
+export function normalizeTombstones(map) {
+	const out = {};
+	if (!map || typeof map !== "object") return out;
+	for (const [id, at] of Object.entries(map)) if (id && id !== FIRST_PAGE && typeof at === "string" && !isNaN(Date.parse(at))) out[id] = at;
+	return out;
+}
+
+/**
+ * Pages kept from a backup or another device: well-formed. Every page is kept
+ * whole, as the first page is: a cap here silently dropped pages (and text)
+ * the next time a copy was read from Drive.
+ */
 export function normalizePages(list) {
 	if (!Array.isArray(list)) return [];
 	return list
 		.filter((p) => p && typeof p.id === "string" && p.id && p.id !== FIRST_PAGE && typeof p.body === "string")
-		.slice(0, 50)
 		.map((p) => {
 			const createdAt = typeof p.createdAt === "string" ? p.createdAt : "";
-			return { id: p.id, body: p.body.slice(0, 200000), createdAt, updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : createdAt };
+			return { id: p.id, body: p.body, createdAt, updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : createdAt };
 		});
 }

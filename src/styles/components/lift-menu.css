@@ -11,7 +11,7 @@
 	position: absolute;
 	inset: 0;
 	background: var(--dim);
-	animation: fade var(--t-fade) ease both;
+	animation: fade var(--t-fade) var(--ease-out) both;
 }
 /* The card and its menu. When they're taller than the screen (a long picture
    on a short phone), they scroll, so the menu's last items can be reached; a
@@ -41,7 +41,22 @@
 	overflow: hidden;
 	pointer-events: none;
 	border-color: transparent;
-	animation: liftIn 0.45s var(--ease-expo) both;
+	animation: liftIn 0.45s var(--ease-out) both;
+}
+/* Gliding in from the thread on an arc (utils/motion.js): no rise of its own. */
+.card--lifted.card--flying {
+	animation: none;
+}
+/* Closing: everything heads back out, 20% quicker than it came, and stops
+   catching taps at once, so the next thing can start underneath. */
+.lift.is-closing {
+	pointer-events: none;
+}
+.lift.is-closing .lift__backdrop {
+	animation: fadeOut var(--t-fade-out) var(--ease-out) both;
+}
+.lift.is-closing .menu {
+	animation: popOut var(--t-menu-out) var(--ease-out) both;
 }
 .card--lifted.card--clipped::after {
 	content: "";
@@ -67,7 +82,8 @@
 	box-shadow:
 		-5px -5px 22px rgba(0, 0, 0, 0.06),
 		11px 11px 22px rgba(0, 0, 0, 0.12);
-	animation: pop 0.38s var(--ease-pop) both;
+	animation: pop var(--t-menu) var(--ease-out) both;
+	animation-delay: 60ms; /* a beat after the card lifts: the details settle */
 }
 .menu__item {
 	display: flex;

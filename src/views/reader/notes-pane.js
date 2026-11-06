@@ -9,6 +9,7 @@ import { allNotesText, notePages } from "../../models/annotation-pages.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
+import { slidePill } from "../../utils/motion.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, readerNotes, readerNotesHint, readerNotesToggle, readerSaved, readerShowComments, readerShowNotes } from "./elements.js";
 
 /** The tick in the notes footer: shown once the note is saved, gone while there's typing to save. */
@@ -56,6 +57,7 @@ export function applyNotesTab() {
 		t.setAttribute("aria-selected", String(on));
 		t.tabIndex = on ? 0 : -1;
 	});
+	slidePill($("#notes-tabs"));
 	$("#pane-notes").hidden = session.notesTab !== "notes";
 	$("#pane-lyrics").hidden = session.notesTab !== "lyrics";
 	// More (Copy, Download, …) works on both tabs: on Comment it sits over the

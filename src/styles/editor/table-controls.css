@@ -145,6 +145,37 @@
 	width: 190px;
 	z-index: 1002;
 }
+/* The grab bar on top of a menu: drag it to move the menu aside. */
+.pm-table-menu__grip {
+	position: sticky;
+	top: -6px;
+	z-index: 1;
+	flex: none;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 18px;
+	margin: -6px -6px 0;
+	background: var(--cream-light);
+	cursor: grab;
+	touch-action: none;
+}
+.pm-table-menu__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--sand);
+}
+.pm-table-menu__grip:hover::before,
+.pm-table-menu.is-moving .pm-table-menu__grip::before {
+	background: var(--gray);
+}
+.pm-table-menu.is-moving,
+.pm-table-menu.is-moving .pm-table-menu__grip {
+	cursor: grabbing;
+	user-select: none;
+}
 .pm-table-menu__search {
 	margin: 2px 2px 6px;
 	padding: 7px 10px;
@@ -233,7 +264,7 @@
 	border-radius: 50%;
 	background: var(--white);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-	transition: transform 0.15s ease;
+	transition: transform 0.3s var(--ease-in-out);
 }
 .pm-table-menu__switch.is-on {
 	background: var(--teal-fill);

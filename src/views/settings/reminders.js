@@ -16,8 +16,7 @@ export function renderReminders() {
 	toggleRem.setAttribute("aria-checked", String(r.enabled));
 	addRemBtn.disabled = !r.enabled;
 	$("#install-note").hidden = isInstalled();
-	// iOS can't wake a closed web app for a reminder: say so there.
-	$("#ios-reminder-note").hidden = !(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+	// iOS can't wake a closed web app for a reminder: its ⓘ says so (config/help.js).
 	remList.innerHTML = "";
 	if (!r.times.length) {
 		remList.innerHTML = '<li class="reminders__empty">No reminders yet.</li>';

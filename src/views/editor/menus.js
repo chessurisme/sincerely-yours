@@ -17,10 +17,12 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { footnoteIcon, searchIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
+import { footnoteIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
 import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
+import { insertInlineMath } from "./math.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
+import { reduceMotion, EASE_OUT, MENU_MS } from "../../utils/motion.js";
 
 const { nodes, marks } = schema;
 const GAP = 8;
@@ -116,15 +118,29 @@ function normalizeHref(raw) {
 // Places a fixed element at `x` (centered on it, or starting there with
 // `start`), above `top` — or below `bottom` with `below` or when there's no
 // room above — kept inside the viewport.
+// A menu that wasn't showing grows out of the spot it points at (from 0.95,
+// in 200ms, no bounce); one that's only moving to follow the text doesn't.
 function place(node, x, top, bottom, { below = false, start = false } = {}) {
+	const wasHidden = node.hidden;
 	node.hidden = false;
 	const { width, height } = node.getBoundingClientRect();
 	const vw = document.documentElement.clientWidth;
 	const left = Math.min(Math.max(GAP, start ? x : x - width / 2), vw - width - GAP);
 	const above = top - height - GAP;
-	const y = below || above < GAP ? bottom + GAP : above;
+	const under = below || above < GAP;
+	const y = under ? bottom + GAP : above;
 	node.style.left = `${Math.round(left)}px`;
 	node.style.top = `${Math.round(y)}px`;
+	node.style.transformOrigin = `${Math.round(Math.min(Math.max(x - left, 0), width))}px ${under ? "0" : "100%"}`;
+	if (wasHidden && !reduceMotion.matches) {
+		node.animate(
+			[
+				{ scale: 0.95, opacity: 0 },
+				{ scale: 1, opacity: 1 },
+			],
+			{ duration: MENU_MS, easing: EASE_OUT },
+		);
+	}
 }
 
 // ── Slash menu items ──────────────────────────────────────────────────────
@@ -149,6 +165,7 @@ function slashItems({ toggleTaskItem, pickImages }) {
 		{ group: "List", label: "Task list", keys: "todo checkbox", icon: todoListIcon, run: block("task") },
 		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: block("image") },
 		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: block("code") },
+		{ group: "Advanced", label: "Math", keys: "latex tex equation formula katex", icon: sigmaIcon, run: block("math") },
 		{ group: "Advanced", label: "Table", keys: "grid", icon: tableIcon, run: block("table") },
 	];
 }
@@ -202,7 +219,12 @@ class Menus {
 			insertFootnote(this.view.state, this.view.dispatch);
 			this.view.focus();
 		});
-		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.footnoteButton, this.defineButton);
+		// The selected words become math (LaTeX, views/editor/math.js).
+		this.mathButton = button(radicalIcon, "Math", () => {
+			insertInlineMath(this.view.state, this.view.dispatch);
+			this.view.focus();
+		});
+		this.toolbar.append(...this.toolbarButtons, this.linkButton, this.mathButton, this.footnoteButton, this.defineButton);
 
 		this.imageBar = el("div", "pm-menu pm-image-bar");
 		this.imageBar.append(
@@ -332,7 +354,11 @@ class Menus {
 				this.view.focus();
 			});
 			this.dockFind = dockButton(searchIcon, "Find and replace", () => openFind(this.view));
-			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
+			this.dockMath = dockButton(radicalIcon, "Math", () => {
+				insertInlineMath(this.view.state, this.view.dispatch);
+				this.view.focus();
+			});
+			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockMath, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
 		}
 
 		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
@@ -537,6 +563,7 @@ class Menus {
 		this.dockLink.classList.toggle("is-active", text && markActive(state, marks.link));
 		this.dockLink.disabled = !text || (selection.empty && !linkAround(state));
 		this.dockDefine.disabled = !this.selectedWord();
+		this.dockMath.disabled = !text || !insertInlineMath(state);
 	}
 
 	/** The row's "Heading" button: a list of Text and Heading 1 to 6 drops down under it. */

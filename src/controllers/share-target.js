@@ -1,22 +1,25 @@
 // Shared into the app (the manifest's share_target; sw.js stores what came
-// in): saved straight away as a note of its own.
+// in): saved as a note of its own once the person says it was them.
 import * as att from "../models/attachments.js";
 import { db, uid } from "../models/db.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { bumpNote, findDuplicate } from "../models/duplicates.js";
 import { gcFiles } from "../models/file-cleanup.js";
+import { socialArticle, socialPostOf } from "../models/social.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../utils/markdown.js";
-import { toast } from "../views/components/sheet.js";
+import { showSheet, toast } from "../views/components/sheet.js";
 import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
 import { showKept } from "./kept.js";
-import { titlePicture } from "../services/link-cards/summarize.js";
+import { picturesKey } from "../services/fill-card.js";
+import { readPictures } from "../services/link-cards/summarize.js";
 import { resolveArticle } from "./link-cards.js";
 import { markDirty } from "./sync.js";
 
 let sharedSaving = null;
+let toTell = null; // [card, result] for the extension, sent once the share is cleared
 
 // What apps put in the title when they have nothing to say ("Take a look! 📌"
 // from Pinterest): not a title for the card.
@@ -45,17 +48,92 @@ async function saveSharedOnce() {
 	if (sharedParam === "too-big") toast("That was too big to share in. Open the app once, then share it again", 4000);
 	const shared = await db.getSetting("sharedDraft", null).catch(() => null);
 	if (!shared) return;
-	try {
-		await saveShared(shared);
-	} catch (_) {
-		toast("Could not save what was shared");
-		tellExtension(shared.card, { ok: false });
-	}
+	toTell = null;
+	// Any website can POST a form to /share-target, so nothing is saved until
+	// the person says it was them. Left unanswered (the page closed), it's
+	// asked again on the next open.
+	// The browser extension saves in a hidden tab, so it's asked instead: only
+	// the real extension knows the save it's waiting on.
+	const answer = (await sentByExtension(shared.card)) ? "save" : await askToSave(shared);
+	if (answer === "later") return;
+	if (answer === "save") {
+		try {
+			await saveShared(shared);
+		} catch (_) {
+			toast("Could not save what was shared");
+			tellExtension(shared.card, { ok: false });
+		}
+	} else tellExtension(shared.card, { ok: false, declined: true });
 	// Cleared even when saving failed, so a bad share isn't retried (and
 	// merged into the next one) on every open.
 	await db.setSetting("sharedDraft", null);
+	// Only now does the extension hear how it went: it closes this tab when
+	// it does, and a share left behind would swallow the next one.
+	if (toTell) sendToExtension(...toTell);
+	toTell = null;
 	// A share that bumped a card already saved leaves its copies behind.
 	gcFiles().catch(() => {});
+}
+
+/** Whether the extension named in `card` says it sent this share (extension/background.js). */
+function sentByExtension(card) {
+	const ext = card && card.ext;
+	if (!/^[a-p]{32}$/.test(ext || "") || !card.key || !(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return Promise.resolve(false);
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve(false), 3000);
+		try {
+			chrome.runtime.sendMessage(ext, { type: "check", key: String(card.key) }, (r) => {
+				void chrome.runtime.lastError;
+				clearTimeout(timer);
+				resolve(!!(r && r.mine === true));
+			});
+		} catch (_) {
+			clearTimeout(timer);
+			resolve(false);
+		}
+	});
+}
+
+/**
+ * Asks whether to save what came in through the share door, showing what it
+ * is. Resolves "save", "discard", or "later" (the page went away unanswered).
+ */
+function askToSave(shared) {
+	return new Promise((resolve) => {
+		const content = document.createElement("div");
+		content.className = "share-ask";
+		const title = (shared.title || "").trim();
+		const text = (shared.text || "").trim();
+		const files = (shared.files || []).length;
+		const line = (t) => {
+			const p = document.createElement("p");
+			p.className = "sheet__text";
+			p.textContent = t;
+			content.appendChild(p);
+		};
+		if (title) line(title.slice(0, 200));
+		if (text) line(text.length > 280 ? `${text.slice(0, 280)}…` : text);
+		if (files) line(`${files} file${files === 1 ? "" : "s"}`);
+		let done = false;
+		const finish = (v) => {
+			if (done) return;
+			done = true;
+			window.removeEventListener("pagehide", away);
+			resolve(v);
+		};
+		const away = () => finish("later");
+		window.addEventListener("pagehide", away);
+		showSheet({
+			title: "Save what was shared?",
+			text: "Only save it if you shared it just now.",
+			content,
+			actions: [
+				{ label: "Save", style: "dark", onClick: () => finish("save") },
+				{ label: "Don't save", style: "outline", onClick: () => finish("discard") },
+			],
+			onDismiss: () => finish("discard"),
+		});
+	});
 }
 
 /**
@@ -90,7 +168,9 @@ async function saveShared(shared, { announce = true } = {}) {
 		// A file the browser can't measure is still kept, as a plain file.
 		metas.push(await att.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
 	}
-	// A post sent by the Instagram extension: its own kind of card.
+	// A post sent by the extension (extension/): a social post's card.
+	if (socialPostOf(shared.card)) return saveSocial(shared, metas);
+	// From an older copy of the extension, which only knew Instagram.
 	if (instagramPost(shared.card) && metas.length) return saveInstagram(shared, metas);
 	let title = realTitle(shared.title);
 	let text = (shared.text || "").trim();
@@ -118,6 +198,8 @@ async function saveShared(shared, { announce = true } = {}) {
 			markDirty({ now: true });
 			if (!lockWall.hidden || !announce) toast("Already saved, so it moved to the top");
 			else showKept(bumped.id);
+			// A page the extension sent: it says so on that page.
+			tellExtension(shared.card, { ok: true, already: true, noteId: bumped.id });
 			return;
 		}
 		const note = {
@@ -141,7 +223,47 @@ async function saveShared(shared, { announce = true } = {}) {
 		// A locked app says only that it's saved; the full screen waits for no one.
 		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
 		else if (announce) showKept(note.id);
+		tellExtension(shared.card, { ok: true, already: false, noteId: note.id });
+	} else tellExtension(shared.card, { ok: false });
+}
+
+/**
+ * A social post the extension sent (Instagram, Facebook, Mastodon, Bluesky,
+ * X, Threads, LinkedIn, TikTok or Tumblr): a card like a Substack Note's,
+ * with its words, its pictures kept in the note, and a video as its
+ * thumbnail (models/social.js). The same post sent again moves its card to the top.
+ */
+async function saveSocial(shared, metas) {
+	const post = socialPostOf(shared.card);
+	const now = new Date();
+	const twin = state.notes.find((n) => (n.article && (n.article.url === post.url || n.article.link === post.url)) || (n.annotation || "").includes(post.url));
+	if (twin) {
+		const bumped = bumpNote(twin, now);
+		await db.putNote(bumped);
+		state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+		renderThread();
+		markDirty({ now: true });
+		if (!lockWall.hidden) toast("Already saved, so it moved to the top");
+		else showKept(bumped.id);
+		tellExtension(shared.card, { ok: true, already: true, noteId: bumped.id });
+		return;
 	}
+	if (!post.text && !metas.some((m) => m.kind === "image")) throw new Error("Nothing to show");
+	const at = now.toISOString();
+	const a = socialArticle(post, metas, at);
+	const note = { id: uid(), title: a.title, body: a.post.text, createdAt: at, updatedAt: at, dayKey: dayKey(now), article: normalizeArticle(a, at) };
+	if (!note.article) throw new Error("Not a card");
+	// Only the files the card shows are kept (a picture that wouldn't open is left out).
+	const used = new Set([...(a.post.images || []).map((x) => x.fileId), a.post.video && a.post.video.fileId].filter(Boolean));
+	const kept = metas.filter((m) => used.has(m.id));
+	if (kept.length) note.attachments = kept;
+	await db.putNote(note);
+	state.notes.unshift(note);
+	renderThread();
+	markDirty({ now: true });
+	if (!lockWall.hidden) toast(`Saved from ${a.source}`);
+	else showKept(note.id);
+	tellExtension(shared.card, { ok: true, already: false, noteId: note.id });
 }
 
 /** The Instagram extension's word on what it sent, when it's well formed: { type, url, author, caption }. */
@@ -212,6 +334,10 @@ async function saveInstagram(shared, metas) {
  * an extension that lists the app's address (its externally_connectable).
  */
 function tellExtension(card, result) {
+	if (card && card.ext) toTell = [card, result];
+}
+
+function sendToExtension(card, result) {
 	const ext = card && card.ext;
 	if (!/^[a-p]{32}$/.test(ext || "") || !(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return;
 	try {
@@ -219,13 +345,23 @@ function tellExtension(card, result) {
 	} catch (_) {}
 }
 
-/** Gives a shared picture's card the title Gemini sees in it, unless it got one meanwhile. */
+/**
+ * Gives a shared picture's card the title Gemini sees in it, unless it got
+ * one meanwhile, and the words written in it (handwriting too), for the
+ * search: one look at the picture gives both.
+ */
 async function nameSharedPicture(noteId, fileId) {
 	const blob = await att.blobFor(fileId).catch(() => null);
-	const title = blob ? await titlePicture(blob) : "";
-	const cur = title && state.notes.find((n) => n.id === noteId);
-	if (!cur || cur.title) return;
-	const updated = { ...cur, title, updatedAt: new Date().toISOString() };
+	if (!blob) return;
+	const { title, words, status } = await readPictures([blob]);
+	const cur = status === "ok" && state.notes.find((n) => n.id === noteId);
+	if (!cur || (cur.title && cur.pictureTextFor)) return;
+	const updated = { ...cur, updatedAt: new Date().toISOString() };
+	if (!cur.title && title) updated.title = title;
+	if (!cur.pictureTextFor) {
+		updated.pictureTextFor = picturesKey(cur);
+		if (words) updated.pictureText = words;
+	}
 	await db.putNote(updated);
 	state.notes = state.notes.map((n) => (n.id === noteId ? updated : n));
 	renderThread({ keepScroll: true });

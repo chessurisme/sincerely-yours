@@ -134,6 +134,14 @@
 				same PDF isn't sent again.
 			</p>
 			<p>
+				A YouTube video's transcript, shown under it, is looked up when you first press play (or tap
+				<strong>Find it</strong>): the app's own server asks YouTube for the video's captions, sending only the
+				video's ID, and stores and logs nothing. When YouTube won't answer it, the server asks a public
+				<a href="https://invidious.io" rel="noopener">Invidious</a> server for them instead, with the same ID. A subtitle
+				file you load, drop on it or attach to the note (<strong>Load subtitles</strong>) is read on your device and
+				never sent anywhere. Either way the transcript is kept in the note.
+			</p>
+			<p>
 				Medium turns servers away, so a Medium story is read through Freedium (freedium-mirror.cfd), a separate service
 				that mirrors Medium; if it can't be reached, through Medium's own feed or the Internet Archive's saved copy. The
 				card still links to Medium. Instagram doesn't let apps read posts, so its links stay links.

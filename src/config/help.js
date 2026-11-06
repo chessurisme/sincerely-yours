@@ -1,0 +1,155 @@
+// What each ⓘ in Settings explains (controllers/help.js shows it in a sheet).
+// Written plainly: a one-line answer first, then how it works in short
+// points, then one tip. A `points` or `tip` can be left out.
+//
+// To add one: an entry here, and a button beside the setting in index.html:
+//   <button class="info-btn" type="button" data-info="key" aria-label="About …">…</button>
+import { SPACE_IMAGE_MB, SPACE_MIN_CARDS, SPACE_TEXT_MB } from "./constants.js";
+
+const isApple = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+export const HELP = {
+	// ---- Notifications ----
+	reminder: () => ({
+		title: "Daily reminder",
+		lead: "A gentle nudge to write, at the times you choose.",
+		points: [
+			"Tap Add Reminder to pick a time. You can have more than one.",
+			"Reminders only work once the app is on your home screen.",
+			isApple() ? "On iPhone and iPad, a reminder only comes if the app was open a little while ago. Apple doesn't let a closed web app wake up." : "",
+		],
+		tip: "Pick a calm time of day, like after dinner or before bed.",
+	}),
+
+	// ---- Display ----
+	dates: {
+		title: "Show dates",
+		lead: "Sorts your cards by the day you made them.",
+		points: ["On: each day gets its own heading, like “Monday, Nov 3”.", "Off: all your cards sit together in one grid, newest first."],
+	},
+	columns: {
+		title: "Columns on a computer",
+		lead: "How many cards sit side by side on a big screen.",
+		points: ["This is for screens 1,024 pixels wide or more, like a laptop.", "Phones and tablets choose their own number of columns."],
+	},
+	wrap: {
+		title: "Wrap tables and code",
+		lead: "What happens to very long lines in tables and code.",
+		points: ["On: long lines fold onto the next line, so everything fits on screen.", "Off: lines stay whole, and you scroll sideways to read them."],
+		tip: "Press Alt+Z anywhere in the app to switch it quickly.",
+	},
+
+	// ---- AI ----
+	"space-model": {
+		title: "Same Space model",
+		lead: "A small AI that lets Same Space find cards that feel alike.",
+		points: [
+			"It runs on your device, so your notes never leave it.",
+			`Words: all-MiniLM-L6-v2 (${SPACE_TEXT_MB} MB). Pictures: MobileCLIP S0 by Apple (${SPACE_IMAGE_MB} MB). The picture one only comes once you have picture cards.`,
+			"It downloads once from Hugging Face. After that, it works with no internet.",
+			`Same Space opens once you have ${SPACE_MIN_CARDS} cards.`,
+		],
+		tip: "Download it while you're on Wi-Fi.",
+	},
+	wifi: {
+		title: "Download on Wi-Fi only",
+		lead: "Waits for Wi-Fi before downloading the model, so it doesn't use your mobile data.",
+		points: ["Some browsers can't tell Wi-Fi from mobile data. Then the app asks you once."],
+	},
+	"lost-star": {
+		title: "Lost star on home",
+		lead: "Once a day, an old card you may have forgotten shows up at the top of home.",
+		points: ["It's a card from 3 months ago or more that's close to what you saved today.", "It stays the same all day.", "Tap × to hide it until tomorrow."],
+		tip: "It needs the Same Space model, and something saved in the last 3 days.",
+	},
+	nebulas: {
+		title: "Nebulas",
+		lead: "Groups of cards that feel alike but aren't in a box yet.",
+		points: [
+			"Each one has 5 to 12 cards, and every card is close to at least half of the others.",
+			"Its name comes from what most of its cards share: a tag, a feeling or a word.",
+			"Open one to check its cards, leave out any that don't fit, and make a box.",
+		],
+		tip: "No nebulas yet? Save more cards, or wait until they're all placed.",
+	},
+	rebuild: {
+		title: "Rebuild Same Space",
+		lead: "Works out every card's close cards again, from the start.",
+		points: ["Use it if Same Space seems off.", "It runs in the background while the app is open. Your cards aren't changed."],
+	},
+	"delete-model": {
+		title: "Delete the model",
+		lead: "Frees the space the Same Space model takes on this device.",
+		points: ["Same Space stops until you download the model again.", "Your cards, boxes and backup aren't touched."],
+	},
+	feelings: {
+		title: "Feelings for every card",
+		lead: "Finds the top feelings of every card, your own notes too.",
+		points: ["Each card's words go to Google's Gemini, 20 cards at a time.", "Every batch shows up in Sent to AI.", "Comments and highlights never go."],
+		tip: "Then search for mood:blue, or a feeling like nostalgic.",
+	},
+	"sent-to-ai": {
+		title: "Sent to AI",
+		lead: "A list of everything this app sent to an AI outside your device.",
+		points: [
+			"Right now that's Google's Gemini. It writes summaries, tags and feelings for link cards.",
+			"Tap an entry to see exactly what went and what came back.",
+			"Same Space isn't in the list, because it never sends anything.",
+		],
+		tip: "The list stays on this device. It isn't in your backup.",
+	},
+
+	// ---- Security & Data ----
+	biometric: {
+		title: "Biometric credentials",
+		lead: "Asks for your face or fingerprint before the app opens.",
+		points: ["It locks the screen only. The notes saved in this browser aren't scrambled."],
+		tip: "To keep your Google Drive backup private too, turn on Lock backup with a password.",
+	},
+	drive: {
+		title: "Google Drive backup",
+		lead: "Keeps a copy of your notes in your own Google Drive.",
+		points: [
+			"It goes in a hidden folder only this app can open, so it won't clutter your Drive.",
+			"Sign in on another device and your notes show up there too.",
+			"Turn it off any time. Your notes stay on this device.",
+		],
+	},
+	"backup-lock": {
+		title: "Lock backup with a password",
+		lead: "Scrambles your notes with a password before they go to Google Drive.",
+		points: ["Only someone with the password can read the backup, not even Google.", "Your other devices ask for the password once.", "Files added before you turned the lock on stay as they were."],
+		tip: "If you forget the password, the backup can't be opened. Keep it somewhere safe.",
+		warn: true,
+	},
+
+	// ---- Usage ----
+	firecrawl: {
+		title: "Firecrawl credits",
+		lead: "Firecrawl reads web pages so your link cards get a picture, a title and a summary.",
+		points: [
+			"Each card uses about 5 credits. Credits renew every month.",
+			"This device can make up to 20 Firecrawl cards a day.",
+			"The server also keeps each person to 25 Firecrawl cards and 150 summaries a day, so it stays fair.",
+			"Links saved before this feature never use it.",
+		],
+		tip: "Running low? New cards use free sources instead, so saving links still works.",
+	},
+	summaries: (daily) => ({
+		title: "Gemini summaries",
+		lead: "Gemini writes a short summary and tags for each new link card, and a plot for books and films.",
+		points: [`This device can make up to ${daily} summaries a day.`, "It also picks the card's top feelings, for search.", "If Gemini can't help, the card keeps its full description."],
+		tip: "Everything sent shows in Settings > AI > Sent to AI.",
+	}),
+	marker: (freeDollars, perThousand) => ({
+		title: "Marker PDF reading",
+		lead: "Marker turns a PDF into text you can read and search, even scanned pages.",
+		points: ["Use “Read as text” on a PDF to start.", `It costs $${perThousand} for 1,000 pages, and the first $${freeDollars} each month is free.`],
+		tip: "A PDF you've read before opens again for free.",
+	}),
+	"drive-storage": {
+		title: "Google Drive storage",
+		lead: "How much of your Google Drive this app's backup takes, next to your other files.",
+		points: ["The backup is small: mostly text, plus the files you add to notes."],
+	},
+};

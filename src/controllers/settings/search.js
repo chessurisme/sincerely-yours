@@ -11,6 +11,7 @@ const SETTINGS = [
 	{ label: "Text size", path: "display/text-size", where: "Display", keys: "font size bigger smaller zoom" },
 	{ label: "Columns and dates", path: "display", where: "Display", keys: "columns layout dates wrap tables blocks" },
 	{ label: "AI · Same Space", path: "ai", where: "AI", keys: "ai model download same space galaxy similar vibes nebulas lost star rebuild wifi" },
+	{ label: "Sent to AI", path: "ai", where: "AI", keys: "ai history sent gemini google privacy log what was shared summary" },
 	{ label: "Biometric credentials", path: "data", where: "Security & Data", keys: "face fingerprint lock security" },
 	{ label: "Google Drive backup", path: "data", where: "Security & Data", keys: "backup sync drive cloud google" },
 	{ label: "Lock backup with a password", path: "data", where: "Security & Data", keys: "encrypt password private lock backup" },
@@ -18,7 +19,9 @@ const SETTINGS = [
 	{ label: "Download my data", path: "data", where: "Security & Data", keys: "export download save json" },
 	{ label: "Import data", path: "data", where: "Security & Data", keys: "import restore upload json" },
 	{ label: "Usage", path: "usage", where: "Usage", keys: "firecrawl gemini marker credits storage limits" },
-	{ label: "Privacy", path: "privacy", where: "Privacy", keys: "privacy data policy" },
+	{ label: "Legal", path: "legal", where: "Legal", keys: "legal privacy terms conditions policy rules shield" },
+	{ label: "Privacy Policy", path: "privacy", where: "Legal", keys: "privacy data policy" },
+	{ label: "Terms and Conditions", path: "terms", where: "Legal", keys: "terms conditions rules agreement tos" },
 	{ label: "About", path: "about", where: "About", keys: "about contact developer error log" },
 ];
 

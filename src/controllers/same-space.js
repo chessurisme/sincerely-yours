@@ -21,7 +21,7 @@ import { openConstellation } from "../views/same-space/constellation.js";
 import { hideLostStar } from "../views/thread/lost-star.js";
 import { searchSpace } from "../views/thread/search.js";
 import { forgetVibes, spaceView } from "../views/thread/space.js";
-import { renderThread } from "../views/thread/thread.js";
+import { refreshLostStar, renderThread } from "../views/thread/thread.js";
 import { go, parseHash } from "./router.js";
 import { openSpaceSearch, showSearch } from "./search.js";
 import { placeNow } from "./space-indexer.js";
@@ -162,12 +162,10 @@ export function initSameSpace() {
 		clearTimeout(redrawTimer);
 		redrawTimer = setTimeout(() => renderThread({ searching: true, keepScroll: true }), 600);
 	});
-	window.addEventListener("sy-space-ready", () => {
-		if (!state.query) renderThread({ keepScroll: true });
-	});
-	window.addEventListener("sy-space-lost-star", () => {
-		if (!state.query) renderThread({ keepScroll: true });
-	});
+	// Only the lost star changes: swap it, not every card (a full redraw here
+	// came a second after each start and froze slow phones).
+	window.addEventListener("sy-space-ready", refreshLostStar);
+	window.addEventListener("sy-space-lost-star", refreshLostStar);
 	// Watching for card 50 starts once the notes are in (the indexer starts after boot).
 	window.addEventListener(
 		"sy-space-ready",

@@ -6,6 +6,7 @@ import { state } from "../models/state.js";
 import * as drive from "./google/drive.js";
 import { openBackup, sealBackup, sealFile } from "./backup-crypto.js";
 import { EXPORT_SIGNATURE } from "../config/constants.js";
+import { jsonBlob } from "../utils/json-blob.js";
 
 /** Download and parse the Drive copy: null if there is none yet, "same" if it
  *  hasn't changed since this device last saw it (nothing to download).
@@ -28,10 +29,18 @@ export async function pullRemote({ always = false } = {}) {
 export async function pushBackup(data) {
 	const unlockedAt = await db.getSetting("backupUnlockedAt", "");
 	const plain = unlockedAt ? { ...data, unlockedAt } : data;
-	const text = await sealBackup(JSON.stringify(plain), EXPORT_SIGNATURE);
+	// Made a card at a time (utils/json-blob.js): one JSON.stringify of every
+	// card froze phones for most of a second before each upload.
+	const sealed = await sealBackup(await jsonBlob(plain), EXPORT_SIGNATURE);
 	// Its size, for Security & Data (before Drive's own packing).
-	db.setSetting("lastBackupSize", text.length);
-	return drive.uploadBackup(text);
+	db.setSetting("lastBackupSize", typeof sealed === "string" ? sealed.length : sealed.size);
+	return drive.uploadBackup(sealed);
+}
+
+/** When Drive's copy was last written (null when there is none): checked just before an upload. */
+export async function remoteVersion() {
+	const existing = await drive.findBackup();
+	return existing ? existing.modifiedTime || "" : null;
 }
 
 /** Drive's copy as of `modifiedTime` is one this device has merged. */

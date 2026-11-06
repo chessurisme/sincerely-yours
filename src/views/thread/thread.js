@@ -17,6 +17,7 @@ import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, 
 import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
+import { alert, log, metric } from "../../models/telemetry.js";
 
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
@@ -67,6 +68,9 @@ function addTiles(cards, group, onTile, { keep, reuse }) {
 		// A kept card says whether its link is still loading now, not when it was made.
 		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 		else if (kept) delete tile.dataset.fetching;
+		// Same Space's "Started here" ring belongs to one drawing; the thread
+		// adds it again below when it should still be there.
+		if (kept) tile.classList.remove("tile--space-start");
 		if (keep) tiles.set(n, tile);
 		cards.appendChild(tile);
 		onTile(tile);
@@ -95,10 +99,16 @@ export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
    at once and the rest follow a batch at a time while the browser is idle.
    A newer draw cancels the batches still waiting. */
 const FIRST_CARDS = 24;
+// The first cards are only what fills the screen: one column (a phone) needs
+// far fewer than 24, and every card more made the opening freeze longer.
+const FIRST_PER_COLUMN = 8;
 const MORE_CARDS = 40;
+// While idle, cards go in a few at a time and stop when the idle time is up,
+// so a slow phone never freezes for long between taps.
+const IDLE_CARDS = 8;
 let drawGen = 0;
 
-const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 200 }) : setTimeout(fn, 16));
+const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn(null), 16));
 
 /** Adds cards to the end of the thread: into the last day if they belong to it, else in new days. */
 function appendCards(notes, opts) {
@@ -122,10 +132,14 @@ function appendCards(notes, opts) {
 
 function drawRest(gen, notes, from, opts) {
 	if (from >= notes.length) return;
-	whenIdle(() => {
+	whenIdle((deadline) => {
 		if (gen !== drawGen) return;
-		const to = Math.min(notes.length, from + MORE_CARDS);
-		appendCards(notes.slice(from, to), opts);
+		let to = from;
+		do {
+			const next = Math.min(notes.length, to + IDLE_CARDS);
+			appendCards(notes.slice(to, next), opts);
+			to = next;
+		} while (to < notes.length && deadline && !deadline.didTimeout && deadline.timeRemaining() > 10);
 		paintPicturesWaiting();
 		markSearchWords(threadInner, searchWords);
 		markOverflow();
@@ -152,7 +166,25 @@ function skeletonHTML() {
 // The words of the search on show, marked on the cards (search-marks.js).
 let searchWords = [];
 
-export function renderThread({ keepScroll = false, searching = false } = {}) {
+/** Draws the thread, and times it for the Debug page (models/telemetry.js). */
+export function renderThread(opts = {}) {
+	const t0 = performance.now();
+	try {
+		drawThread(opts);
+	} finally {
+		const ms = performance.now() - t0;
+		if (opts.searching) {
+			metric("Search ms", ms);
+			log("Search", `${threadInner.querySelectorAll(".tile").length} cards shown in ${Math.round(ms)}ms`, { level: "routine" });
+		} else {
+			metric("Thread draw ms", ms);
+			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
+		}
+		if (ms > 1000) alert("warning", "Cards were slow to draw", `Drawing took ${Math.round(ms)}ms`);
+	}
+}
+
+function drawThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	// Same Space: the cards near a card, in their order (views/thread/space.js).
 	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
@@ -214,13 +246,15 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 		note.textContent = "Nothing has those exact words. Here are close matches.";
 		threadInner.append(note);
 	}
-	let shown = Math.min(visible.length, FIRST_CARDS);
+	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
 	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
 	// The cork board of pinned cards heads the thread (not while searching).
 	const board = q ? null : boardEl();
 	// Same Space's bar over its cards.
 	if (space) {
 		threadInner.classList.add("thread__inner--space");
+		// The card it was opened from, first, ringed.
+		if (space.start && visible[0] === space.start) frag.querySelector(`.tile[data-id="${CSS.escape(space.start.id)}"]`)?.classList.add("tile--space-start");
 		frag.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
 	}
 	// Above it, what was written on this day in other years.
@@ -283,4 +317,20 @@ export function renderThread({ keepScroll = false, searching = false } = {}) {
 	markOverflow();
 	markSearchWords(threadInner, searchWords);
 	drawRest(gen, visible, shown, opts);
+}
+
+/**
+ * Puts the lost star in place, or takes it away, without drawing every card
+ * again (Same Space getting ready after a start or a sync, or the setting
+ * turned on or off). Only on home with no search on.
+ */
+export function refreshLostStar() {
+	if (state.query || threadInner.classList.contains("thread__inner--empty") || !threadInner.querySelector(".day")) return;
+	const old = threadInner.querySelector(":scope > .lost-star");
+	const next = lostStarEl();
+	if (next) {
+		if (old) old.replaceWith(next);
+		else threadInner.prepend(next);
+	} else old?.remove();
+	markOverflow();
 }

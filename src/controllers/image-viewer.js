@@ -7,12 +7,20 @@ import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { applyView, clampView, closeViewer, gesture, pointers, shapeViewer, stageCenter, stepViewer, view, viewer, viewerImg, viewerIndex, viewerLevel, viewerSet, viewerStage, zoomAt } from "../views/image-viewer.js";
 import { colorName } from "../utils/palette.js";
+import { rubberBand } from "../utils/motion.js";
 
 function endPointer(e) {
 	if (!pointers.has(e.pointerId)) return;
 	pointers.delete(e.pointerId);
 	viewer.classList.remove("viewer--dragging");
 	if (pointers.size < 2) gesture.pinch = null;
+	// A zoomed picture pulled past its edge springs back inside on release.
+	if (gesture.pan && gesture.pan.moved && !gesture.pan.swipe && pointers.size === 0) {
+		const x = view.x;
+		const y = view.y;
+		clampView();
+		if (x !== view.x || y !== view.y) applyView(true);
+	}
 	if (gesture.pan && gesture.pan.swipe && pointers.size === 0) {
 		const dx = e.clientX - gesture.pan.x;
 		// A long drag, or a short quick flick, turns the page.
@@ -196,13 +204,13 @@ export function initImageViewer() {
 			if (gesture.pan.swipe) {
 				// The image follows the finger; past either end it drags with resistance.
 				const blocked = dx > 0 ? viewerIndex === 0 : viewerIndex === viewerSet.length - 1;
-				view.x = blocked ? dx / 3 : dx;
+				view.x = blocked ? rubberBand(dx, viewerStage.clientWidth / 2) : dx;
 				applyView();
 			} else if (view.scale > 1.001 && gesture.pan.moved) {
 				viewer.classList.add("viewer--dragging");
 				view.x = gesture.pan.vx + dx;
 				view.y = gesture.pan.vy + dy;
-				clampView();
+				clampView(true);
 				applyView();
 			}
 		}

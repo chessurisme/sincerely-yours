@@ -60,8 +60,9 @@
 .pm-caption-form {
 	min-width: min(280px, calc(100vw - 16px));
 }
-.card__body figure,
-.reader__body figure {
+/* Not a file's own card (.att), which is a figure too: the picture is the card. */
+.card__body figure:not(.att),
+.reader__body figure:not(.att) {
 	margin: 4px 0 8px;
 }
 .card__body figure img,

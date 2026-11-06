@@ -8,7 +8,7 @@
 	display: flex;
 	flex-direction: column;
 	background: var(--cream);
-	animation: fade 0.2s ease both;
+	animation: fade 0.2s var(--ease-out) both;
 }
 .fileview[hidden] {
 	display: none;
@@ -51,7 +51,7 @@
 	cursor: pointer;
 }
 .fileview__download:active {
-	scale: 0.97;
+	scale: var(--press);
 }
 .fileview__body {
 	flex: 1;

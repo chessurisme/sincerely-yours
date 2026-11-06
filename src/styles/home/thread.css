@@ -50,11 +50,11 @@
 }
 .day__cards--live > .tile {
 	transition:
-		translate 0.7s var(--ease-expo),
+		translate 0.6s var(--ease-in-out), /* a card moving on screen */
 		border-color 0.2s ease;
 }
 .day__cards--live {
-	transition: height 0.7s var(--ease-expo);
+	transition: height 0.6s var(--ease-in-out);
 }
 
 .card {
@@ -68,7 +68,8 @@
 	-webkit-touch-callout: none;
 	transition:
 		border-color 0.2s ease,
-		outline-color 0.18s ease;
+		outline-color 0.18s ease,
+		scale var(--t-press) var(--ease-out);
 }
 /* Hover: the same 3px beige-grey ring as the attachment cards, drawn inside
    the card (an inset outline paints over photos too), so nothing moves. A
@@ -88,6 +89,7 @@
 }
 .card--pressing {
 	border-color: var(--teal);
+	scale: var(--press);
 }
 .card--selected {
 	border-color: var(--teal);
@@ -237,14 +239,15 @@
 	background: var(--black);
 	color: var(--white);
 	box-shadow: 0 8px 22px -8px rgba(10, 19, 18, 0.55);
-	animation: pop 0.35s var(--ease-pop) both;
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: pop var(--t-menu) var(--ease-out) both;
+	transform-origin: bottom right;
+	transition: scale var(--t-press) var(--ease-out);
 }
 .to-top[hidden] {
 	display: none;
 }
 .to-top:active {
-	transform: scale(0.94);
+	scale: var(--press);
 }
 /* The folded editor slides away on scroll, but the Cards / Shelf bar (and the
    select bar over it) stays, so the button sits just above that bar. */
@@ -403,10 +406,10 @@
 	color: #fff6e6;
 	transition:
 		background-color 0.15s ease,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		scale var(--t-press) var(--ease-out);
 }
 .board__toggle:active {
-	transform: scale(0.94);
+	scale: var(--press);
 }
 @media (hover: hover) {
 	.board__toggle:hover {

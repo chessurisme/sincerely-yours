@@ -7,8 +7,9 @@ import { payload } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
+import { alert, log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
-import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, seenRemote } from "../services/drive-sync.js";
+import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
 import { LockedBackupError } from "../services/backup-crypto.js";
 import { askBackupPassword } from "./settings/backup-lock.js";
 import { isSignedIn } from "../services/google/auth.js";
@@ -23,6 +24,11 @@ import { explainDashes } from "./offline-notice.js";
 import { renderData } from "./settings/data.js";
 
 const RETRY_MS = 60 * 1000;
+// A sync that finds Drive changed under it runs again, this many times at most (then the next save or pull does).
+const MAX_RUNS = 3;
+// Coming back to the app syncs at most this often (switching tabs fires it again and again).
+const FOREGROUND_GAP_MS = 30 * 1000;
+let lastStartedAt = 0;
 
 export let syncTimer = 0;
 let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
@@ -51,10 +57,12 @@ export function sync() {
 	}
 	syncRun = (async () => {
 		let result;
+		let runs = 0;
 		do {
 			syncAgain = false;
 			result = await syncOnce();
-		} while (syncAgain);
+			runs++;
+		} while (syncAgain && runs < MAX_RUNS);
 		return result;
 	})().finally(() => {
 		syncRun = null;
@@ -67,39 +75,74 @@ async function syncOnce() {
 		renderData();
 		return { ok: false, changed: 0 };
 	}
+	lastStartedAt = Date.now();
 	let changed = 0;
 	const dashed = paintSyncMarks();
+	// One trace per sync for the Debug page; its correlation id ties its logs together.
+	const trace = startTrace("Sync", { tag: "Synchronizer" });
+	const tlog = (msg, level = "info") => log("Synchronizer", msg, { cid: trace.cid, level });
 	try {
+		tlog(`Checking changes since ${state.remoteSeen ? Date.parse(state.remoteSeen) * 1e6 : "the start"}`, "routine");
 		// This runs unattended and never shows Google's UI: tokens renew
 		// quietly through /api/google-token. If that is no longer possible it
 		// throws "needs_sign_in" and local changes stay queued until sign-in.
+		let endSpan = trace.span("Pull from Drive");
 		const remote = await pullRemote();
+		endSpan();
 		let remoteStale = true;
 		if (remote === "same") remoteStale = false;
-		else if (remote) ({ changed, remoteStale } = await mergeRemote(remote));
+		else if (remote) {
+			endSpan = trace.span("Merge");
+			({ changed, remoteStale } = await mergeRemote(remote));
+			endSpan();
+		}
+		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");
 		// Notes first: show what came in before any file moves.
 		if (changed) renderThread({ keepScroll: true });
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
 		let missing = [];
 		let filesUp = true;
+		const endFiles = trace.span("Upload files");
 		try {
 			missing = await pushFiles();
+			endFiles();
 		} catch (e) {
+			endFiles(false);
 			if (isNeedsSignIn(e)) throw e;
 			/* the notes still sync; files are tried again next time */
 			filesUp = false;
+			tlog("Files could not go up; trying again next time", "warn");
 		}
-		const snapshot = syncSnapshot(state.notes);
+		let snapshot;
 		if (remoteStale || state.pendingBackup) {
+			// Another device may have uploaded since this sync pulled: merge that first,
+			// rather than overwrite it with this device's copy.
+			const seen = remote === "same" ? state.remoteSeen : remote ? remote.modifiedTime : null;
+			const now = await remoteVersion();
+			if ((now ?? null) !== (seen ?? null)) {
+				tlog("Drive changed during this sync; syncing again", "warn");
+				syncAgain = true;
+				trace.end(false, "Drive changed; syncing again");
+				renderData();
+				return { ok: false, changed };
+			}
 			const gen = dirtyGen;
+			// The snapshot and the upload are taken at the same moment, so they match.
+			snapshot = syncSnapshot(state.notes);
+			const endPush = trace.span("Upload backup");
 			const saved = await pushBackup(payload());
+			endPush();
+			tlog("Backup uploaded", "routine");
 			await seenRemote(saved && saved.modifiedTime);
 			if (gen === dirtyGen) {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
 			}
-		} else if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		} else {
+			snapshot = syncSnapshot(state.notes);
+			if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		}
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		setOffline(false);
@@ -112,6 +155,8 @@ async function syncOnce() {
 		await db.setSetting("lastBackupAt", new Date().toISOString());
 		window.dispatchEvent(new Event("sy-backup-done"));
 		renderData();
+		metric("Sync ok", 1);
+		trace.end(true, `${changed} in`, { quiet: !changed });
 		return { ok: true, changed };
 	} catch (e) {
 		// Stay pending; we'll try again when back online, on the next save or pull.
@@ -120,6 +165,10 @@ async function syncOnce() {
 		else if (e instanceof LockedBackupError) askBackupPassword(e.envelope, () => sync());
 		else if (isNetworkError(e)) setOffline(true);
 		else state.syncStuck = true;
+		const why = isNeedsSignIn(e) ? "Google needs you to sign in again" : e instanceof LockedBackupError ? "The backup is locked with a password" : isNetworkError(e) ? "No internet" : (e && e.message) || "Unknown error";
+		metric("Sync ok", 0);
+		trace.end(false, why);
+		alert(isNetworkError(e) ? "warning" : "critical", "Sync failed", why, { cid: trace.cid });
 		paintSyncMarks();
 		renderData();
 		return { ok: false, changed };
@@ -147,6 +196,6 @@ export function initSync() {
 	// Coming back to the app (switching tabs, reopening the PWA) picks up changes
 	// made on other devices.
 	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "visible" && isSignedIn()) sync();
+		if (document.visibilityState === "visible" && isSignedIn() && Date.now() - lastStartedAt > FOREGROUND_GAP_MS) sync();
 	});
 }

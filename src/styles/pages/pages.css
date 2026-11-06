@@ -9,10 +9,11 @@
 	background: var(--dim);
 	opacity: 0;
 	pointer-events: none;
-	transition: opacity var(--t-panel) var(--ease-expo);
+	transition: opacity var(--t-panel-out) var(--ease-expo);
 }
 .page-backdrop--visible {
 	opacity: 1;
+	transition-duration: var(--t-panel);
 	pointer-events: auto;
 }
 
@@ -28,9 +29,10 @@
 	translate: 100% 0;
 	visibility: hidden;
 	z-index: 10;
+	/* Leaving: 20% quicker than arriving. */
 	transition:
-		translate var(--t-panel) var(--ease-expo),
-		visibility 0s linear var(--t-panel);
+		translate var(--t-panel-out) var(--ease-expo),
+		visibility 0s linear var(--t-panel-out);
 }
 .page:focus {
 	outline: none;
@@ -49,8 +51,15 @@
 .page[data-page="notifications"],
 .page[data-page="display"],
 .page[data-page="data"],
-.page[data-page="about"] {
+.page[data-page="about"],
+.page[data-page="legal"],
+.page[data-page="trash"],
+.page[data-page="debug"] {
 	z-index: 11;
+}
+.page[data-page="privacy"],
+.page[data-page="terms"] {
+	z-index: 12;
 }
 .page[data-page^="profile/"],
 .page[data-page^="display/"] {
@@ -188,6 +197,18 @@
 .page__foot {
 	margin-top: auto;
 	padding-top: var(--sp-lg);
+}
+/* More than one button at the foot (About): room between them, and a quiet line under. */
+.page__foot--stack {
+	display: grid;
+	gap: var(--sp-sm);
+}
+.page__foot-note {
+	margin: 2px 0 0;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	text-align: center;
+	text-wrap: balance;
 }
 .stack {
 	display: grid;

@@ -11,8 +11,11 @@
 // it again.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import * as att from "../../models/attachments.js";
+import { db } from "../../models/db.js";
 import { pdfFile } from "../../models/note.js";
+import { readerDoc } from "./elements.js";
 import { pinButton } from "./pictures.js";
+import { PdfComing, waitForPdfFile } from "./pdf-wait.js";
 
 // A page wider than this (width over height) is drawn wider than the column and scrolls.
 const WIDE_PAGE = 1.6;
@@ -67,6 +70,13 @@ export function pdfPagesEl(n, onText) {
 	}
 	const wrap = document.createElement("div");
 	wrap.className = "pdf-pages";
+	fillPages(n, wrap, onText);
+	return wrap;
+}
+
+/** Loads the card's PDF into `wrap` (its pages, or a note that it's syncing). */
+function fillPages(n, wrap, onText) {
+	wrap.replaceChildren();
 	wrap.setAttribute("aria-busy", "true");
 	const status = document.createElement("p");
 	status.className = "pdf-pages__status";
@@ -75,8 +85,16 @@ export function pdfPagesEl(n, onText) {
 	wrap.append(status);
 	for (let i = 0; i < SKELETON_PAGES; i++) wrap.append(skeletonEl());
 	const doc = openDoc(n);
-	const ready = load(doc, wrap, status)
-		.catch(() => {
+	// A PDF still syncing rejects here, before load() waits for it: handled below, so it isn't an unhandled error.
+	doc.catch(() => {});
+	// Once its pages are laid out: back to where the reader left off, then keep track of where it is.
+	const placed = async () => {
+		await resumeAt(n.id, wrap);
+		watchPosition(n.id, wrap);
+	};
+	const ready = load(doc, wrap, status, placed)
+		.catch((e) => {
+			if (e instanceof PdfComing) return waitForFile(n, e.fileId, wrap, onText);
 			status.dataset.say = "This PDF can't be shown here. Download it to read it.";
 			status.classList.add("pdf-pages__status--error");
 		})
@@ -86,12 +104,74 @@ export function pdfPagesEl(n, onText) {
 		});
 	open = { id: n.id, wrap, ready, doc };
 	ready.then(onText);
-	return wrap;
+	return ready;
+}
+
+/** Waits, on screen, for the file to come down; then loads the PDF into the same place. */
+function waitForFile(n, fileId, wrap, onText) {
+	wrap.querySelectorAll(".pdf-skeleton").forEach((s) => s.remove());
+	wrap.removeAttribute("aria-busy");
+	return waitForPdfFile(fileId, wrap, wrap.querySelector(".pdf-pages__status"), () => fillPages(n, wrap, onText));
+}
+
+// Where the reader left off in each PDF: the page at the top, and how far down
+// it. Kept on this device (settings, by note ID; the newest KEEP_POSITIONS).
+const POSITIONS = "pdfPositions";
+const KEEP_POSITIONS = 100;
+let saveTimer = 0;
+let watching = null;
+
+async function savedPositions() {
+	try {
+		return (await db.getSetting(POSITIONS, {})) || {};
+	} catch (_) {
+		return {};
+	}
+}
+
+/** The page at the top of the reader, and how far down that page the top is. */
+function topPosition(wrap) {
+	const top = readerDoc.getBoundingClientRect().top + 40;
+	const sheets = [...wrap.querySelectorAll(".pdf-page")];
+	const at = sheets.findIndex((s) => s.getBoundingClientRect().bottom > top);
+	if (at < 0) return null;
+	const r = sheets[at].getBoundingClientRect();
+	return { page: at + 1, offset: Math.min(1, Math.max(0, (top - r.top) / r.height)) };
+}
+
+/** Scrolling in this PDF saves its place (after a short pause), while it's on show. */
+function watchPosition(id, wrap) {
+	if (watching) readerDoc.removeEventListener("scroll", watching);
+	watching = () => {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(async () => {
+			const pos = wrap.isConnected ? topPosition(wrap) : null;
+			if (!pos) return;
+			const all = await savedPositions();
+			const next = { ...all, [id]: { ...pos, at: Date.now() } };
+			const kept = Object.fromEntries(Object.entries(next).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP_POSITIONS));
+			await db.setSetting(POSITIONS, kept).catch(() => {});
+		}, 400);
+	};
+	readerDoc.addEventListener("scroll", watching, { passive: true });
+}
+
+/** Scrolls the reader to the place saved for this PDF, if there is one. */
+async function resumeAt(id, wrap) {
+	const pos = (await savedPositions())[id];
+	const sheet = pos && wrap.querySelectorAll(".pdf-page")[pos.page - 1];
+	if (!sheet || !wrap.isConnected) return;
+	const r = sheet.getBoundingClientRect();
+	readerDoc.scrollTop += r.top - readerDoc.getBoundingClientRect().top + pos.offset * r.height - 40;
 }
 
 async function openDoc(n) {
 	const source = await pdfSource(n);
-	if (!source) throw new Error("no pdf");
+	if (!source) {
+		const file = pdfFile(n);
+		if (file) throw new PdfComing(file.id);
+		throw new Error("no pdf");
+	}
 	const lib = await loadPdfjs();
 	return lib.getDocument(source).promise;
 }
@@ -103,25 +183,67 @@ function clearMarks(wrap) {
 	wrap.normalize();
 }
 
-async function load(docReady, wrap, status) {
+// A long PDF stays quick to open and to scroll:
+//   - every page is laid out first, sized from the column's width read once
+//     (reading it again for each new page would lay the whole PDF out again
+//     each time, and a long one would freeze);
+//   - then each page's words go in, the pages in sight first, a page at a
+//     time with a pause between, so scrolling and typing go on meanwhile.
+//     Every page gets its words, as highlights and comments are found in them;
+//   - a page is drawn as it comes near and let go of again once it's far
+//     away, so only a few pictures are kept at once;
+//   - the browser skips laying out and painting pages out of sight (styles:
+//     content-visibility on .pdf-page), however many words they hold.
+const DRAW_NEAR = "800px 0px";
+const KEEP_NEAR = "2400px 0px";
+const KEEP_PX = 2400;
+// The pages drawn now. A fast scroll can carry a page past without the
+// "far" watcher seeing it go, so each new drawing also lets go of these
+// once they're far.
+const drawnPages = new Set();
+
+/** Lets go of the drawn pages that are now far from sight. */
+function letGoFar() {
+	const h = window.innerHeight;
+	for (const p of drawnPages) {
+		if (!p.sheet.isConnected) {
+			release(p);
+			continue;
+		}
+		const r = p.sheet.getBoundingClientRect();
+		if (r.bottom < -KEEP_PX || r.top > h + KEEP_PX) release(p);
+	}
+}
+
+/** A pause, so what's waiting (a tap, a scroll, a frame) goes first. */
+const breather = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+
+async function load(docReady, wrap, status, onPlaced) {
 	const lib = await loadPdfjs();
 	const doc = await docReady;
 	status.dataset.say = `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}`;
 	const pages = [];
+	const bySheet = new WeakMap();
 	// A page is drawn as it comes near: watched from the moment it's made, so
 	// the first pages show while the rest are still being laid out.
-	const seen = new IntersectionObserver(
+	const near = new IntersectionObserver(
 		(entries) => {
-			for (const e of entries) {
-				if (!e.isIntersecting) continue;
-				const p = pages.find((x) => x.sheet === e.target);
-				if (p) draw(p);
-			}
+			for (const e of entries) if (e.isIntersecting) draw(bySheet.get(e.target));
 		},
-		{ rootMargin: "800px 0px" },
+		{ rootMargin: DRAW_NEAR },
 	);
+	// And let go of once it's well out of sight.
+	const far = new IntersectionObserver(
+		(entries) => {
+			for (const e of entries) if (!e.isIntersecting) release(bySheet.get(e.target));
+		},
+		{ rootMargin: KEEP_NEAR },
+	);
+	let column = wrap.clientWidth;
 	for (let i = 1; i <= doc.numPages; i++) {
 		const page = await doc.getPage(i);
+		// Another PDF opened in its place: stop here.
+		if (open?.wrap !== wrap) return;
 		const vp = page.getViewport({ scale: 1 });
 		const sheet = document.createElement("figure");
 		sheet.className = "pdf-page";
@@ -153,48 +275,84 @@ async function load(docReady, wrap, status) {
 		const stand = wrap.querySelector(".pdf-skeleton");
 		if (stand) stand.replaceWith(sheet);
 		else wrap.append(sheet);
-		const p = { page, sheet, surface, canvas, width: vp.width, aspect: vp.width / vp.height, drawn: 0 };
-		fit(p);
+		if (!column) column = wrap.clientWidth;
+		const p = { page, vp, sheet, surface, canvas, words, width: vp.width, aspect: vp.width / vp.height, drawn: 0, task: null };
+		fit(p, column);
 		pages.push(p);
-		seen.observe(sheet);
-		await new lib.TextLayer({ textContentSource: page.streamTextContent(), container: words, viewport: vp }).render().catch(() => {});
+		bySheet.set(sheet, p);
+		near.observe(sheet);
+		far.observe(sheet);
 	}
+	await onPlaced?.();
 	// The column changes width (the window, the notes pane): pages fit again, and those drawn are drawn again.
 	let lastWidth = wrap.clientWidth;
 	new ResizeObserver(() => {
 		if (!wrap.clientWidth || wrap.clientWidth === lastWidth) return;
 		lastWidth = wrap.clientWidth;
-		pages.forEach(fit);
-		pages.filter((p) => p.drawn).forEach(draw);
+		pages.forEach((p) => fit(p, lastWidth));
+		pages.filter((p) => p.drawn).forEach((p) => draw(p));
 	}).observe(wrap);
+	// The words: from the page at the top of the reader outwards.
+	const top = (topPosition(wrap)?.page || 1) - 1;
+	const order = pages.map((p, i) => ({ p, d: i < top ? (top - i) * 2 + 1 : (i - top) * 2 })).sort((a, b) => a.d - b.d);
+	for (const { p } of order) {
+		// Another PDF opened in its place: this one's words aren't wanted now.
+		if (open?.wrap !== wrap) return;
+		await new lib.TextLayer({ textContentSource: p.page.streamTextContent(), container: p.words, viewport: p.vp }).render().catch(() => {});
+		await breather();
+	}
 }
 
 /**
  * Sizes a page: it fills the column; one much wider than tall (a slide, a
  * spreadsheet) is bigger, so it stays readable, and scrolls sideways. Its
- * words scale along (pdf.js sizes them by --total-scale-factor).
+ * words scale along (pdf.js sizes them by --total-scale-factor). The height
+ * it holds while it's out of sight goes in contain-intrinsic-size.
  */
-function fit(p) {
-	const column = p.sheet.clientWidth || p.sheet.parentElement.clientWidth;
+function fit(p, column = p.sheet.clientWidth || p.sheet.parentElement.clientWidth) {
 	if (!column) return 0;
 	const width = Math.round(column * Math.max(1, p.aspect / WIDE_PAGE));
+	if (p.fitted === width) return width;
+	p.fitted = width;
 	p.surface.style.width = `${width}px`;
 	p.surface.style.setProperty("--total-scale-factor", String(width / p.width));
+	// The page, its sideways scrollbar's room and its number under it.
+	p.sheet.style.containIntrinsicBlockSize = `auto ${Math.round(width / p.aspect) + 28}px`;
 	return width;
 }
 
 async function draw(p) {
-	const width = fit(p);
+	if (!p) return;
+	const width = fit(p, p.fitted || undefined);
 	if (!width || p.drawn === width) return;
 	p.drawn = width;
+	drawnPages.add(p);
+	letGoFar();
+	p.task?.cancel();
 	const ratio = Math.min(window.devicePixelRatio || 1, 2);
 	const vp = p.page.getViewport({ scale: (width / p.width) * ratio });
 	p.canvas.width = Math.floor(vp.width);
 	p.canvas.height = Math.floor(vp.height);
-	await p.page.render({ canvas: p.canvas, canvasContext: p.canvas.getContext("2d"), viewport: vp }).promise.catch(() => {});
-	p.surface.classList.remove("pdf-page__surface--loading");
+	const task = (p.task = p.page.render({ canvas: p.canvas, canvasContext: p.canvas.getContext("2d"), viewport: vp }));
+	const done = await task.promise.then(
+		() => true,
+		() => false,
+	);
+	if (p.task === task) p.task = null;
+	if (done) p.surface.classList.remove("pdf-page__surface--loading");
 }
 
+/** Lets go of a page's picture, far out of sight; it's drawn again when it comes near. */
+function release(p) {
+	if (!p || !p.drawn) return;
+	p.task?.cancel();
+	p.task = null;
+	p.drawn = 0;
+	drawnPages.delete(p);
+	p.canvas.width = 0;
+	p.canvas.height = 0;
+	p.surface.classList.add("pdf-page__surface--loading");
+}
 
 /** The card's open PDF (pdf.js's document), the one on show if it's this card's. */
 export function pdfDoc(n) {

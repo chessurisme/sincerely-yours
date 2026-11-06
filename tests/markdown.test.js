@@ -3,7 +3,7 @@
 // they're edited. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
+import { parseMarkdown, schema, serializeMarkdown } from "../src/models/markdown-schema.js";
 
 // The app trims the ends when it saves (utils/markdown.js trimMarkdown).
 const roundTrip = (md) => serializeMarkdown(parseMarkdown(md)).trimEnd();
@@ -27,6 +27,11 @@ const STABLE = {
 	table: "| a | b |\n| --- | --- |\n| 1 | 2 |",
 	"escaped marker": "a\\. not a list",
 	"escaped caret": "2\\^10",
+	"math in a line": "Energy $E = mc^2$ here",
+	"math block": "$$\n\\frac{a}{b}\n$$",
+	"math in a table": "| a | b |\n| --- | --- |\n| $x^2$ | 2 |",
+	"prices stay text": "Costs $5 and $10, or $5-$6",
+	"escaped dollars": "I paid \\$5 then 6\\$",
 };
 
 for (const [name, md] of Object.entries(STABLE)) {
@@ -55,4 +60,79 @@ test("a letter alone that doesn't start a list stays text", () => {
 test("nothing is lost from unreadable markdown", () => {
 	const doc = parseMarkdown("just text");
 	assert.equal(doc.textContent, "just text");
+});
+
+test("LaTeX math reads as math", () => {
+	const inline = parseMarkdown("Area $\\pi r^2$").firstChild.lastChild;
+	assert.equal(inline.type.name, "math_inline");
+	assert.equal(inline.attrs.tex, "\\pi r^2");
+	const block = parseMarkdown("$$\na \\\\\nb\n$$").firstChild;
+	assert.equal(block.type.name, "math_block");
+	assert.equal(block.textContent, "a \\\\\nb");
+	assert.equal(parseMarkdown("$$x+y$$").firstChild.type.name, "math_block");
+});
+
+test("dollars typed as text don't turn into math", () => {
+	const doc = schema.node("doc", null, [schema.node("paragraph", null, [schema.text("I paid $5 then 6$")]), schema.node("paragraph", null, [schema.text("$$ not math")])]);
+	const back = parseMarkdown(serializeMarkdown(doc));
+	assert.equal(back.childCount, 2);
+	assert.equal(back.firstChild.textContent, "I paid $5 then 6$");
+	assert.equal(back.lastChild.textContent, "$$ not math");
+	assert.equal(back.firstChild.childCount, 1);
+});
+
+// ── A long note's card gets only its start ─────────────────────────────────
+import { CARD_TEXT_MAX, cardMarkdown } from "../src/utils/markdown.js";
+
+test("a short note's card has all of it", () => {
+	assert.equal(cardMarkdown(""), "");
+	assert.equal(cardMarkdown(undefined), undefined);
+	const md = "Hello\n\nworld";
+	assert.equal(cardMarkdown(md), md);
+	const edge = "a".repeat(CARD_TEXT_MAX);
+	assert.equal(cardMarkdown(edge), edge);
+});
+
+test("a long note's card is cut at a blank line, and stays far under the whole", () => {
+	const para = "Some words in a paragraph that goes on for a while. ".repeat(6);
+	const md = Array.from({ length: 2000 }, () => para).join("\n\n");
+	const out = cardMarkdown(md);
+	assert.ok(out.length <= CARD_TEXT_MAX && out.length > CARD_TEXT_MAX / 2);
+	assert.ok(md.startsWith(out));
+	assert.ok(out.endsWith(para), "not cut in the middle of a paragraph");
+});
+
+test("one long line with no breaks is still cut", () => {
+	const md = "word ".repeat(10000);
+	assert.equal(cardMarkdown(md).length, CARD_TEXT_MAX);
+});
+
+test("a code or math block cut open is closed", () => {
+	const code = "intro\n\n```js\n" + "let x = 1;\n".repeat(2000) + "```\n\nafter";
+	const out = cardMarkdown(code);
+	assert.ok(out.endsWith("\n```"));
+	assert.ok(!out.includes("after"));
+	const tilde = "~~~~\n" + "line\n".repeat(3000) + "~~~~";
+	assert.ok(cardMarkdown(tilde).endsWith("\n~~~~"));
+	const math = "$$\n" + "x + y \\\\\n".repeat(2000) + "$$";
+	assert.ok(cardMarkdown(math).endsWith("\n$$"));
+	// A block that closed before the cut is left alone.
+	const closed = "```\ncode\n```\n\n" + "text line\n".repeat(2000);
+	assert.ok(!cardMarkdown(closed).endsWith("```"));
+});
+
+test("links whose address is further down still work on the card", () => {
+	const md = "See [the site][1] now.\n\n" + "filler words here\n".repeat(1500) + "\n[1]: https://example.com";
+	const out = cardMarkdown(md);
+	assert.ok(out.length < md.length);
+	assert.ok(out.endsWith("\n\n[1]: https://example.com"));
+});
+
+test("checklist boxes keep their order, so ticking one on a card ticks the right line", () => {
+	const md = Array.from({ length: 1500 }, (_, i) => `- [ ] task ${i}`).join("\n");
+	const out = cardMarkdown(md);
+	// The card's boxes are the note's first ones, in order, none skipped.
+	const lines = out.split("\n");
+	assert.ok(lines.length > 100 && lines.length < 1500);
+	lines.forEach((l, i) => assert.equal(l, `- [ ] task ${i}`));
 });

@@ -10,6 +10,8 @@ import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
+import { log, metric } from "../../models/telemetry.js";
+import { arcFrom, EASE_OUT } from "../../utils/motion.js";
 
 export const CARD_GAP = 12;
 
@@ -17,6 +19,10 @@ export function columnCount() {
 	const w = window.innerWidth;
 	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
 }
+
+// The height each tile had when it was last placed, so a resize report that
+// changes nothing (every newly watched tile sends one) costs nothing.
+const laidHeight = new WeakMap();
 
 /** Lays out one masonry: a day's cards, or a box's (views/shelf.js). */
 export function layoutDay(box) {
@@ -31,6 +37,7 @@ export function layoutDay(box) {
 		c.style.setProperty("--card-w", colW + "px");
 	});
 	const heights = cards.map((c) => c.offsetHeight);
+	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const inner = cards.map((c) => c.querySelector(".card"));
 	const clipped = inner.map((c) => c.scrollHeight > c.clientHeight + 2);
 	inner.forEach((c, i) => c.classList.toggle("card--clipped", clipped[i]));
@@ -44,23 +51,77 @@ export function layoutDay(box) {
 }
 
 export function layoutCards() {
+	const t0 = performance.now();
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
-	threadInner.querySelectorAll(".day__cards").forEach(layoutDay);
+	const days = threadInner.querySelectorAll(".day__cards");
+	days.forEach(layoutDay);
+	// For the Debug page (models/telemetry.js).
+	const n = threadInner.querySelectorAll(".day__cards > .tile").length;
+	if (!n) return;
+	const ms = performance.now() - t0;
+	metric("Grid layout ms", ms);
+	log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`, { level: "routine" });
 }
 
 let layoutFrame = 0;
+let layoutAll = false;
+const dirtyDays = new Set();
+function flushLayout() {
+	layoutFrame = 0;
+	if (layoutAll) layoutCards();
+	else {
+		const t0 = performance.now();
+		let n = 0;
+		dirtyDays.forEach((box) => {
+			if (!box.isConnected) return;
+			layoutDay(box);
+			n += box.children.length;
+		});
+		if (n) {
+			const ms = performance.now() - t0;
+			metric("Grid layout ms", ms);
+			log("Grid", `Calculated ${n} box sizes in ${Math.round(ms)}ms`, { level: "routine" });
+		}
+	}
+	layoutAll = false;
+	dirtyDays.clear();
+	markOverflow();
+}
 export function scheduleLayout() {
-	if (layoutFrame) return;
-	layoutFrame = requestAnimationFrame(() => {
-		layoutFrame = 0;
-		layoutCards();
-		markOverflow();
-	});
+	layoutAll = true;
+	if (!layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
 }
 
 // Card sizes change with the window, the text size and late-loading images.
-export const cardResize = new ResizeObserver(scheduleLayout);
+// Only the day a card sits in is placed again, and only if the card really
+// changed height; the whole thread is placed again when its width changes.
+let threadWidth = 0;
+/** The thread's width as last measured (for the Debug page, without measuring again). */
+export const gridWidth = () => Math.round(threadWidth);
+export const cardResize = new ResizeObserver((entries) => {
+	for (const e of entries) {
+		const el = e.target;
+		const size = e.borderBoxSize?.[0];
+		if (el === threadInner) {
+			const w = size ? size.inlineSize : e.contentRect.width;
+			if (Math.abs(w - threadWidth) >= 1) {
+				threadWidth = w;
+				layoutAll = true;
+			}
+			continue;
+		}
+		const day = el.parentElement;
+		if (!day || !day.classList.contains("day__cards")) {
+			layoutAll = true; // the cork board, or anything else
+			continue;
+		}
+		const h = size ? size.blockSize : el.offsetHeight;
+		const was = laidHeight.get(el);
+		if (was === undefined || Math.abs(h - was) > 1) dirtyDays.add(day);
+	}
+	if ((layoutAll || dirtyDays.size) && !layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
+});
 
 export function cardRects() {
 	const out = new Map();
@@ -76,15 +137,13 @@ export function flipCards(before) {
 		const now = c.getBoundingClientRect();
 		if (now.bottom < view.top || now.top > view.bottom) return; // off screen
 		const was = before.get(c.dataset.id);
-		const opts = { duration: 700, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
 		if (!was) {
-			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], opts);
+			// New: it arrives, easing out, a beat after the cards around it make room.
+			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 120, easing: EASE_OUT, fill: "backwards" });
 			return;
 		}
-		const dx = was.left - now.left;
-		const dy = was.top - now.top;
-		if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-		c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], opts);
+		// Already here: it travels to its new place on a gentle arc, in and out.
+		arcFrom(c, was, { duration: 600 });
 	});
 }
 

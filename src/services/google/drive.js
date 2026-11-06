@@ -77,8 +77,9 @@ async function readBackup(res) {
 
 /** Resolves to { id, modifiedTime } of the backup as it now is on Drive. */
 export async function uploadBackup(payload) {
-  // Already text when it's locked (services/backup-crypto.js sealed it).
-  const json = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  // Already text when it's locked (services/backup-crypto.js sealed it), or
+  // a Blob made a card at a time (utils/json-blob.js).
+  const json = typeof payload === 'string' || payload instanceof Blob ? payload : JSON.stringify(payload);
   const packed = await gzip(json);
   const type = packed ? 'application/gzip' : 'application/json';
   const content = packed || json;

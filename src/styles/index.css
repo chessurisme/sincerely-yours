@@ -21,6 +21,7 @@
 @import "./cards/substack-note.css";
 @import "./reader/music.css";
 @import "./components/music-player.css";
+@import "./reader/transcript.css";
 @import "./reader/font-specimen.css";
 @import "./reader/conversation.css";
 @import "./components/attachments.css";
@@ -40,6 +41,7 @@
 @import "./pages/shelf.css";
 @import "./components/lift-menu.css";
 @import "./components/sheet.css";
+@import "./components/help.css";
 @import "./components/timepicker.css";
 @import "./components/datepicker.css";
 @import "./components/toast.css";
@@ -69,6 +71,8 @@
 @import "./cards/media-cards.css";
 @import "./reader/extras.css";
 @import "./pages/usage.css";
+@import "./pages/trash-debug.css";
 @import "./components/same-space.css";
 @import "./reader/palette-phone.css";
 @import "./base/scrollbars.css";
+@import "./content/math.css";

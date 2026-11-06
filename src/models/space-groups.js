@@ -1,54 +1,139 @@
 // Same Space surprises read from the cache (models/space-cache.js), no AI:
-//   - Nebulas: tight groups of cards that feel alike and aren't in a box yet.
+//   - Nebulas: tight groups of cards that feel alike and aren't in a box yet,
+//     and a name for each.
 //   - Lost star: once a day, an old card close to what was saved today.
 import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { dayKey } from "../utils/dates.js";
+import { cardEmotions } from "./feelings.js";
 import { shortId } from "./note-links.js";
+import { shortName } from "./on-this-day.js";
 import { noteByShort, rowFor } from "./space-cache.js";
+import { NONE } from "./space-score.js";
 import { state } from "./state.js";
 
 // ---- Nebulas --------------------------------------------------------------------
+//
+// A nebula is a tight group: every card in it is close to at least half of
+// the others, so one card can't pull in a chain of cards that have nothing to
+// do with the rest (A like B, B like C, but A nothing like C). And two cards
+// are only "alike" when they share what they're about or what they show, not
+// just a week, a color or a box.
 
-const NEBULA_NEAR = 8; // two cards must each be in the other's 8 nearest
+const NEBULA_NEAR = 10; // two cards must each be in the other's 10 nearest free cards
 const NEBULA_SCORE = 45; // and this close (most cards' 8th nearest is 20-57)
+const NEBULA_TIGHT = 0.5; // a card joins when it's alike with this share of the group
 const NEBULA_MIN = 5;
 const NEBULA_MAX = 12;
+// The threads that say two cards are alike in what they are (0-100, as in
+// an entry's parts: meaning, look, tags, links). Color, box and time only
+// add to the score.
+const MEANING = 0;
+const LOOK = 1;
+const TAGS = 3;
+const LINKS = 5;
+const strong = (p, min) => p !== NONE && p >= min;
+
+/** Whether a list entry is alike enough in what the cards are about or show. */
+export function alike(e) {
+	if (e.s < NEBULA_SCORE) return false;
+	const p = e.parts || [];
+	return strong(p[MEANING], 50) || strong(p[LOOK], 50) || strong(p[TAGS], 50) || strong(p[LINKS], 100);
+}
 
 /**
- * Groups of cards not in any box, where each card is among the nearest of
- * others in the group (both ways). Biggest first: [{ notes, score }].
+ * Tight groups among `ids` (short IDs), from each card's list (`rowOf(id).all`).
+ * Each group starts from the card with the most alike neighbours and takes,
+ * one at a time, the card alike with most of the group (at least half of it).
+ * Biggest first: [{ ids, score }], the most central card first.
+ */
+export function tightGroups(ids, rowOf) {
+	const pool = new Set(ids);
+	const near = new Map(); // short ID -> Map(other -> score)
+	for (const id of ids) {
+		const list = ((rowOf(id) || {}).all || []).filter((e) => e.to !== id && pool.has(e.to)).slice(0, NEBULA_NEAR);
+		near.set(id, new Map(list.filter(alike).map((e) => [e.to, e.s])));
+	}
+	// Only neighbours both ways, scored by the two scores' mean.
+	const links = new Map();
+	for (const [a, m] of near) {
+		const both = new Map();
+		for (const [b, s] of m) if (near.get(b).has(a)) both.set(b, (s + near.get(b).get(a)) / 2);
+		links.set(a, both);
+	}
+	const sum = (m) => [...m.values()].reduce((x, y) => x + y, 0);
+	const seeds = ids.filter((id) => links.get(id).size >= NEBULA_MIN - 1).sort((a, b) => links.get(b).size - links.get(a).size || sum(links.get(b)) - sum(links.get(a)) || (a < b ? -1 : 1));
+	const left = new Set(ids);
+	const out = [];
+	for (const seed of seeds) {
+		if (!left.has(seed)) continue;
+		const group = [seed];
+		const inGroup = new Set(group);
+		while (group.length < NEBULA_MAX) {
+			let best = null;
+			for (const g of group)
+				for (const c of links.get(g).keys()) {
+					if (inGroup.has(c) || !left.has(c)) continue;
+					const to = group.filter((x) => links.get(c).has(x));
+					const k = to.length;
+					const s = to.reduce((t, x) => t + links.get(c).get(x), 0);
+					if (!best || k > best.k || (k === best.k && s > best.s)) best = { c, k, s };
+				}
+			if (!best || best.k < Math.ceil(group.length * NEBULA_TIGHT)) break;
+			group.push(best.c);
+			inGroup.add(best.c);
+		}
+		if (group.length < NEBULA_MIN) continue;
+		for (const id of group) left.delete(id);
+		const scores = group.flatMap((a) => group.filter((b) => links.get(a).has(b)).map((b) => links.get(a).get(b)));
+		out.push({ ids: group, score: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0 });
+	}
+	return out.sort((a, b) => b.ids.length - a.ids.length || b.score - a.score);
+}
+
+/**
+ * Tight groups of cards not in any box. Biggest first: [{ notes, score }],
+ * the most central card first.
  */
 export function nebulas() {
 	if (state.notes.length < SPACE_MIN_CARDS) return [];
 	const boxed = new Set(state.boxes.flatMap((b) => b.cards));
-	const free = state.notes.filter((n) => !boxed.has(n.id) && rowFor(shortId(n)));
-	const near = new Map(); // short ID -> Set of its close free cards
-	for (const n of free) {
-		const id = shortId(n);
-		const list = (rowFor(id).all || []).slice(0, NEBULA_NEAR).filter((e) => e.s >= NEBULA_SCORE);
-		near.set(id, new Set(list.map((e) => e.to)));
+	const free = state.notes.filter((n) => !boxed.has(n.id) && rowFor(shortId(n))).map(shortId);
+	return tightGroups(free, rowFor).map((g) => ({ notes: g.ids.map(noteByShort).filter(Boolean), score: g.score }));
+}
+
+// Small words that don't name what a group is about.
+const PLAIN = new Set("a an and are as at be but by for from has have how i in into is it its me my of on or our so than that the their them then there these they this to too up us was we what when where which who why will with you your about after again also just more most only over some very new note notes card cards".split(" "));
+
+const titleCase = (w) => w.replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+
+/** The words most of `lists` share (each list counted once), most shared first. */
+function shared(lists, need) {
+	const count = new Map();
+	for (const l of lists) for (const w of new Set(l)) count.set(w, (count.get(w) || 0) + 1);
+	return [...count].filter(([, k]) => k >= need).sort((a, b) => b[1] - a[1] || a[0].length - b[0].length);
+}
+
+/**
+ * A name for a nebula's box, from what most of its cards share: a tag (or
+ * two), else an emotion or mood word, else a word in their titles; else the
+ * name of its most central card (the first).
+ */
+export function nebulaTitle(notes) {
+	if (!notes.length) return "";
+	// Shared by at least 40% of the cards, and by two at the least.
+	const need = Math.max(2, Math.ceil(notes.length * 0.4));
+	const tags = shared(notes.map((n) => n.tags || []), need);
+	if (tags.length) {
+		const [a, b] = tags;
+		const both = b && b[1] >= need && `${a[0]} & ${b[0]}`.length <= 32 ? `${a[0]} & ${b[0]}` : a[0];
+		return titleCase(both);
 	}
-	// Two-way neighbours, joined into groups.
-	const parent = new Map([...near.keys()].map((id) => [id, id]));
-	const find = (x) => (parent.get(x) === x ? x : (parent.set(x, find(parent.get(x))), parent.get(x)));
-	for (const [a, set] of near) for (const b of set) if (near.has(b) && near.get(b).has(a)) parent.set(find(a), find(b));
-	const groups = new Map();
-	for (const id of near.keys()) {
-		const root = find(id);
-		if (!groups.has(root)) groups.set(root, []);
-		groups.get(root).push(id);
-	}
-	const out = [];
-	for (const ids of groups.values()) {
-		if (ids.length < NEBULA_MIN) continue;
-		// The most connected cards of a big group.
-		const inGroup = new Set(ids);
-		const ranked = ids.map((id) => ({ id, links: [...near.get(id)].filter((x) => inGroup.has(x)).length })).sort((a, b) => b.links - a.links);
-		const keep = ranked.slice(0, NEBULA_MAX).map((r) => r.id);
-		const scores = keep.flatMap((id) => (rowFor(id).all || []).filter((e) => keep.includes(e.to)).map((e) => e.s));
-		out.push({ notes: keep.map(noteByShort).filter(Boolean), score: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0 });
-	}
-	return out.sort((a, b) => b.notes.length - a.notes.length || b.score - a.score);
+	const moods = shared(notes.map((n) => [...cardEmotions(n), ...((n.article && n.article.vibe) || [])]), need);
+	if (moods.length) return titleCase(moods[0][0]);
+	const titleWords = notes.map((n) => ((n.title || (n.article && n.article.title) || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length >= 3 && !PLAIN.has(w) && !/^\d+$/.test(w)));
+	const words = shared(titleWords, need);
+	if (words.length) return titleCase(words[0][0]);
+	return shortName(notes[0]);
 }
 
 // ---- Lost star -------------------------------------------------------------------

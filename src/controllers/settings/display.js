@@ -7,12 +7,16 @@ import { prefersDark } from "../../views/media-queries.js";
 import { applyBlocks, applyTextSize, applyTheme, renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions, toggleDates, toggleWrap } from "../../views/settings/display.js";
 import { layoutCards, scheduleLayout } from "../../views/thread/masonry.js";
 import { renderThread } from "../../views/thread/thread.js";
+import { maskedSwap } from "../../utils/motion.js";
 
 export async function setTheme(value) {
 	state.theme = value;
 	await db.setSetting("theme", value);
-	applyTheme();
-	renderThemeOptions();
+	// The new colours spread out through a circle from where it was tapped.
+	maskedSwap(() => {
+		applyTheme();
+		renderThemeOptions();
+	});
 }
 
 async function setWrap(on) {

@@ -18,9 +18,12 @@
 // newer types keep their kind equal to their type, and carry:
 //   via (api | firecrawl | page | file), provider, summary, plot (a book's
 //   or film's, by Gemini), vibe[] (a few mood words by Gemini, for Same
-//   Space), pictures[]
+//   Space), emotions[] (its top feelings from config/emotions.js, by
+//   Gemini, for the search), pictures[]
 //   and one object of details named after the type (DETAIL_KEYS); a
-//   Substack Note keeps its author, text and pictures in `post`.
+//   Substack Note keeps its author, text and pictures in `post`, and so does
+//   a social post (models/social.js; its pictures as files, by fileId).
+import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
 import { CARD_TYPES } from "./card-types.js";
@@ -28,7 +31,7 @@ import { normalizeHighlights } from "./highlights.js";
 import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
-import { normalizePages } from "./annotation-pages.js";
+import { normalizePages, normalizeTombstones } from "./annotation-pages.js";
 
 export const CONTEXT_CHARS = 32;
 
@@ -57,8 +60,13 @@ function normalizeComment(c) {
 	};
 }
 
+// What uid() (models/db.js) makes: a UUID, or "n-<time>-<random>". Anything
+// else (a backup or synced copy someone edited) is turned away, since a note's
+// id is written into the page's HTML and CSS selectors.
+const SAFE_ID = /^[\w-]{1,100}$/;
+
 function validNote(n) {
-	return n && typeof n.id === "string" && typeof n.body === "string" && typeof n.createdAt === "string";
+	return n && typeof n.id === "string" && SAFE_ID.test(n.id) && typeof n.body === "string" && typeof n.createdAt === "string";
 }
 
 /** Which kind of link card a stored article is, judged by its URL; null if none. */
@@ -147,11 +155,15 @@ export function normalizeArticle(a, createdAt) {
 	if (["api", "firecrawl", "page", "file", "link", "saved-page"].includes(a.via)) out.via = a.via;
 	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
+	// The facts the AI found on the card's own text ("Author: …"); an empty list means none were found.
+	if (Array.isArray(a.facts)) out.facts = a.facts.filter((f) => typeof f === "string" && f.trim()).map((f) => f.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);
 	if (Array.isArray(a.vibe)) {
 		const vibe = a.vibe.filter((w) => typeof w === "string" && w.trim()).map((w) => w.trim().toLowerCase().slice(0, 30)).slice(0, 5);
 		if (vibe.length) out.vibe = vibe;
 	}
+	const emotions = cleanEmotions(a.emotions);
+	if (emotions.length) out.emotions = emotions;
 	if (Array.isArray(a.pictures)) {
 		const pics = a.pictures.filter((p) => typeof p === "string" && /^https:\/\//i.test(p)).slice(0, 60);
 		if (pics.length) out.pictures = pics;
@@ -186,6 +198,29 @@ function normalizePdfText(t) {
 	return { pages, at: typeof t.at === "string" && !isNaN(Date.parse(t.at)) ? t.at : "" };
 }
 
+/**
+ * A video's transcript, shown under it in the reader (views/reader/transcript.js):
+ * { cues: [{ start, end, text }], from: "YouTube" | "file", lang, name, auto, at },
+ * or null. `name` is the subtitle file's name, or the track's language; `at`
+ * when it was loaded, so a sync keeps the newer one (models/note-guard.js).
+ */
+export function normalizeTranscript(t) {
+	if (!t || typeof t !== "object" || !Array.isArray(t.cues)) return null;
+	const cues = t.cues
+		.filter((c) => c && Number.isFinite(c.start) && c.start >= 0 && typeof c.text === "string" && c.text.trim())
+		.slice(0, 8000)
+		.map((c) => ({ start: Math.round(c.start * 1000) / 1000, end: Math.round((Number.isFinite(c.end) && c.end >= c.start ? c.end : c.start) * 1000) / 1000, text: c.text.trim().slice(0, 600) }));
+	if (!cues.length) return null;
+	return {
+		cues,
+		from: t.from === "YouTube" ? "YouTube" : "file",
+		...(typeof t.lang === "string" && /^[\w-]{1,20}$/.test(t.lang) ? { lang: t.lang } : {}),
+		...(typeof t.name === "string" && t.name.trim() ? { name: t.name.trim().slice(0, 120) } : {}),
+		...(t.auto === true ? { auto: true } : {}),
+		...(typeof t.at === "string" && !isNaN(Date.parse(t.at)) ? { at: t.at } : {}),
+	};
+}
+
 export function normalizeNotes(arr) {
 	return arr.filter(validNote).map((n) => ({
 		id: n.id,
@@ -197,6 +232,9 @@ export function normalizeNotes(arr) {
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
 		// The reader's notes past the first page (models/annotation-pages.js).
 		...(normalizePages(n.annotationPages).length ? { annotationPages: normalizePages(n.annotationPages) } : {}),
+		// Marks of writing removed on purpose, so a sync keeps it removed (models/note-guard.js).
+		...(Object.keys(normalizeTombstones(n.pagesDeleted)).length ? { pagesDeleted: normalizeTombstones(n.pagesDeleted) } : {}),
+		...(typeof n.annotationClearedAt === "string" && !isNaN(Date.parse(n.annotationClearedAt)) ? { annotationClearedAt: n.annotationClearedAt } : {}),
 		...(typeof n.editedAt === "string" ? { editedAt: n.editedAt } : {}),
 		...(normalizeHighlights(n.highlights).length ? { highlights: normalizeHighlights(n.highlights) } : {}),
 		...(Array.isArray(n.comments) && n.comments.some(validComment) ? { comments: n.comments.filter(validComment).map(normalizeComment) } : {}),
@@ -213,12 +251,20 @@ export function normalizeNotes(arr) {
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
+		// Never sent to the AI (the lock in its metadata's AI button).
+		...(n.aiLocked === true ? { aiLocked: true } : {}),
 		// A song's or recording's lyrics, written by the user.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() ? { lyrics: n.lyrics.slice(0, 20000) } : {}),
 		// Where they came from, when not the user: "LRCLIB" (services/lyrics.js), credited under them.
 		...(typeof n.lyrics === "string" && n.lyrics.trim() && n.lyricsFrom === "LRCLIB" ? { lyricsFrom: "LRCLIB" } : {}),
+		// A video's transcript, from YouTube or a subtitle file the user loaded.
+		...(normalizeTranscript(n.transcript) ? { transcript: normalizeTranscript(n.transcript) } : {}),
 		// A PDF card's pages as Markdown, read by Marker (views/reader/pdf-text.js).
 		...(normalizePdfText(n.pdfText) ? { pdfText: normalizePdfText(n.pdfText) } : {}),
+		// The words read in its pictures by the AI (handwriting too), for the
+		// search, and which pictures they were read from.
+		...(typeof n.pictureText === "string" && n.pictureText.trim() ? { pictureText: n.pictureText.slice(0, 20000) } : {}),
+		...(typeof n.pictureTextFor === "string" && n.pictureTextFor ? { pictureTextFor: n.pictureTextFor.slice(0, 64) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)

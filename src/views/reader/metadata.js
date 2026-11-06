@@ -1,12 +1,20 @@
 // The metadata at the end of a card, and the facts under a link card's title.
 import * as att from "../../models/attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
+import { SOCIAL_TYPES } from "../../models/social.js";
 import { state } from "../../models/state.js";
+import { cardEmotions } from "../../services/feelings.js";
+import { cardAiState, missingParts } from "../../services/fill-card.js";
 import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
 
 /** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
+/** A card's facts for its reader: its own (by kind), then the ones the AI found in its text. */
 export function articleFacts(a) {
+	return [...kindFacts(a), ...(Array.isArray(a.facts) ? a.facts : [])];
+}
+
+function kindFacts(a) {
 	if ((a.kind === "github" || a.type === "repo") && a.repo) {
 		const r = a.repo;
 		// Bitbucket has no stars.
@@ -21,7 +29,7 @@ export function articleFacts(a) {
 	if (a.type === "product" && a.product) return [cardText(a.product.brand), priceLabel(a.product), cardText(a.product.availability), ratingLabel(a.product), soldLabel(a.product)].filter(Boolean);
 	if (a.type === "recipe" && a.recipe) return [cardText(a.recipe.totalTime) || [cardText(a.recipe.prepTime), cardText(a.recipe.cookTime)].filter(Boolean).join(" + "), cardText(a.recipe.servings) ? `Serves ${cardText(a.recipe.servings)}` : "", a.byline].filter(Boolean);
 	if (a.type === "reddit") return [a.provider, a.byline].filter(Boolean);
-	if (a.type === "substack-note") return [a.byline, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
+	if (a.type === "substack-note" || SOCIAL_TYPES.includes(a.type)) return [a.byline, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
 	return [];
 }
 
@@ -55,7 +63,7 @@ export function articleMetaRows(a) {
 		if (!isNaN(Date.parse(r.pushedAt))) rows.push([bitbucket ? "Last Update" : "Last Push", fullDate(r.pushedAt)]);
 	}
 	if (!["youtube", "github", "wikipedia"].includes(a.kind)) {
-		if (a.byline) rows.push([a.type === "reddit" || a.type === "substack-note" ? "Posted By" : "Author", a.byline]);
+		if (a.byline) rows.push([a.type === "reddit" || a.type === "substack-note" || SOCIAL_TYPES.includes(a.type) ? "Posted By" : "Author", a.byline]);
 		if (a.publication) rows.push(["Publication", a.publication]);
 		if (a.publishedAt && !isNaN(new Date(a.publishedAt))) rows.push(["Published", fullDate(a.publishedAt)]);
 	}
@@ -161,6 +169,13 @@ function typeMetaRows(a) {
 		add("Community", cardText(a.provider));
 		add("Comments Kept", Math.max(0, (a.thread.messages || []).length - 1).toLocaleString());
 	}
+	if (SOCIAL_TYPES.includes(a.type) && a.post) {
+		const p = a.post;
+		add("Posted On", cardText(a.source));
+		add("Handle", cardText(p.handle) ? `@${cardText(p.handle)}` : "");
+		add("Pictures", Array.isArray(p.images) && p.images.length ? p.images.length.toLocaleString() : "");
+		add("Video", p.video ? `Plays on ${cardText(a.source)}` : "");
+	}
 	if (a.type === "substack-note" && a.post) {
 		const p = a.post;
 		add("Handle", cardText(p.handle) ? `@${cardText(p.handle)}` : "");
@@ -209,6 +224,163 @@ export function idChip(n) {
 		}
 	});
 	return b;
+}
+
+const AI_LABEL = { send: "Send to AI", sending: "Sending…", sent: "Sent", empty: "Nothing to send", locked: "Locked" };
+const PART_NAME = { summary: "summary and tags", title: "a title", words: "the words in its pictures", feelings: "feelings" };
+// A tap on Send to AI waits this long first, so a slip of the finger can be undone.
+const COUNTDOWN = 5;
+// The cards counting down to being sent, by ID: { left, timer }.
+const counting = new Map();
+
+const current = (id, fallback) => state.notes.find((x) => x.id === id) || fallback;
+const repaintAi = () => window.dispatchEvent(new Event("sy-feelings"));
+
+function stopCountdown(id) {
+	const c = counting.get(id);
+	if (!c) return false;
+	clearInterval(c.timer);
+	counting.delete(id);
+	return true;
+}
+
+/** Shows what the card's AI button can do now: send, counting down, sent, locked. */
+function paintAiButton(wrap, n) {
+	const [main, caret] = wrap.children;
+	const c = counting.get(n.id);
+	const now = c ? "counting" : cardAiState(n);
+	wrap.dataset.ai = now;
+	main.textContent = c ? `Sending in ${c.left}… Cancel` : AI_LABEL[now];
+	main.disabled = !(now === "send" || now === "counting");
+	main.setAttribute("aria-label", c ? `Sending to the AI in ${c.left} seconds. Tap to cancel` : AI_LABEL[now]);
+	const feels = cardEmotions(n);
+	main.title =
+		now === "sent" ? (feels.length ? `Sent. Its feelings: ${feels.join(", ")}` : "Sent") :
+		now === "send" ? `Send to the AI to fill in: ${missingParts(n).map((p) => PART_NAME[p]).join(", ")}` :
+		now === "locked" ? "Locked: this card is never sent to the AI" : "";
+	// The menu can't change a card while it's on its way.
+	caret.disabled = now === "sending";
+	const lock = wrap.querySelector("[data-ai-lock]");
+	lock.textContent = n.aiLocked ? "Allow sending to AI" : "Never send to AI";
+	lock.dataset.aiLock = n.aiLocked ? "off" : "on";
+}
+
+function closeAiMenus(except) {
+	document.querySelectorAll(".reader__ai-menu:not([hidden])").forEach((m) => {
+		if (m === except) return;
+		m.hidden = true;
+		m.previousElementSibling.setAttribute("aria-expanded", "false");
+	});
+}
+document.addEventListener("click", (e) => {
+	if (!e.target.closest(".reader__ai")) closeAiMenus();
+});
+document.addEventListener("keydown", (e) => {
+	if (e.key === "Escape") closeAiMenus();
+});
+
+// The sending itself, and saving what comes back, is controllers/reader/extras.js's.
+function sendNow(id) {
+	window.dispatchEvent(new CustomEvent("sy-ai-send", { detail: { id } }));
+}
+
+/**
+ * The card's "Send to AI" button, in the metadata: the AI fills in what the
+ * card is missing (services/fill-card.js: a summary and tags, a picture's
+ * title, its feelings), shown in Sent to AI like every call. A tap counts down from 5 first (a second tap cancels).
+ * Off once nothing is missing (new words bring it back). Its ▾ menu locks the card: then it
+ * never goes to the AI, from here or anywhere (controllers/reader/extras.js
+ * saves the lock on the card, so it syncs).
+ */
+export function aiButton(n) {
+	const wrap = document.createElement("span");
+	wrap.className = "reader__ai";
+	wrap.dataset.aiNote = n.id;
+	const main = document.createElement("button");
+	main.type = "button";
+	main.className = "reader__ai-main";
+	const caret = document.createElement("button");
+	caret.type = "button";
+	caret.className = "reader__ai-caret";
+	caret.setAttribute("aria-label", "More AI choices");
+	caret.setAttribute("aria-haspopup", "menu");
+	caret.setAttribute("aria-expanded", "false");
+	caret.innerHTML = `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+	const menu = document.createElement("div");
+	menu.className = "reader__ai-menu";
+	menu.setAttribute("role", "menu");
+	menu.hidden = true;
+	const lock = document.createElement("button");
+	lock.type = "button";
+	lock.setAttribute("role", "menuitem");
+	lock.dataset.aiLock = "on";
+	menu.append(lock);
+	wrap.append(main, caret, menu);
+	paintAiButton(wrap, n);
+
+	main.addEventListener("click", () => {
+		// A second tap while counting down: not sent.
+		if (stopCountdown(n.id)) {
+			toast("Cancelled. Nothing was sent");
+			return repaintAi();
+		}
+		if (cardAiState(current(n.id, n)) !== "send") return;
+		const c = { left: COUNTDOWN, timer: 0 };
+		c.timer = setInterval(() => {
+			// The card closed (the button is gone): don't send behind the reader's back.
+			if (!document.querySelector(`.reader__ai[data-ai-note="${CSS.escape(n.id)}"]`)) {
+				stopCountdown(n.id);
+				return;
+			}
+			c.left--;
+			if (c.left > 0) return repaintAi();
+			stopCountdown(n.id);
+			if (!current(n.id, n).aiLocked) sendNow(n.id);
+		}, 1000);
+		counting.set(n.id, c);
+		repaintAi();
+	});
+	caret.addEventListener("click", () => {
+		const open = menu.hidden;
+		closeAiMenus(menu);
+		menu.hidden = !open;
+		caret.setAttribute("aria-expanded", String(open));
+		if (open) lock.focus();
+	});
+	lock.addEventListener("click", () => {
+		const locking = lock.dataset.aiLock === "on";
+		menu.hidden = true;
+		caret.setAttribute("aria-expanded", "false");
+		// Locking stops a countdown too: nothing goes.
+		if (locking) stopCountdown(n.id);
+		window.dispatchEvent(new CustomEvent("sy-ai-lock", { detail: { id: n.id, locked: locking } }));
+	});
+	return wrap;
+}
+
+// A card sent or locked (here or from Settings) repaints its button wherever it shows.
+window.addEventListener("sy-feelings", () => {
+	document.querySelectorAll(".reader__ai[data-ai-note]").forEach((w) => {
+		const n = state.notes.find((x) => x.id === w.dataset.aiNote);
+		if (n) paintAiButton(w, n);
+	});
+});
+
+/**
+ * The words the AI read in a card's pictures (handwriting too), in the
+ * metadata: folded to a count, opened to read them. They're what the
+ * search finds the card by.
+ */
+export function pictureWordsEl(text) {
+	const box = document.createElement("details");
+	box.className = "reader__picture-words";
+	const head = document.createElement("summary");
+	const count = text.split(/\s+/).filter(Boolean).length;
+	head.textContent = `${count.toLocaleString()} word${count === 1 ? "" : "s"}`;
+	const body = document.createElement("p");
+	body.textContent = text;
+	box.append(head, body);
+	return box;
 }
 
 /** The note a card was made from, as a link that opens it. */

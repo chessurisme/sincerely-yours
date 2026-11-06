@@ -1,6 +1,8 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import { articleDetails, canChangeCover, isShopProduct, isShort, isSubstackNote, isVideo, isWebArticle } from "../../models/note.js";
+import * as att from "../../models/attachments.js";
+import { articleDetails, canChangeCover, isPostCard, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
 import { nowPlaying } from "../../models/now-playing.js";
+import { isSocialPost, SOCIAL } from "../../models/social.js";
 import { state } from "../../models/state.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { cdEl } from "../cards/media-cards.js";
@@ -12,16 +14,22 @@ import { articleFacts, sourceLinkParts } from "./metadata.js";
 import { hasMusicPlayer } from "./music.js";
 import { framePictures } from "./pictures.js";
 
+// The video card showing in the reader, for seekReaderVideo.
+let videoCard = null;
+
 export function fillArticleParts(n) {
 	const a = n.article;
 	const video = isVideo(n);
+	videoCard = video ? a : null;
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
 	$("#reader-cover-btn").hidden = !canChangeCover(n);
 	// Only an article has a subheading (its standfirst). Other cards' descriptions
 	// repeat what's on them (a chat's first message, a song's artist), or are in
 	// the summary and metadata below.
-	const snote = isSubstackNote(n);
+	const snote = isPostCard(n);
+	// A social post's video: its thumbnail, which plays the video on its own site.
+	const siteVideo = isSocialPost(n) && n.article.post.video && typeof n.article.post.video === "object" ? n.article.post.video : null;
 	readerDesc.hidden = !(a && a.description) || a.type !== "article";
 	// A web article or product leaves its cover on the card when the page's
 	// pictures (or a product's options) are in it already; with none, the cover
@@ -57,12 +65,13 @@ export function fillArticleParts(n) {
 		}
 		box.append(cd);
 	}
-	readerVideo.hidden = !video;
+	readerVideo.hidden = !video && !siteVideo;
 	fillSavedPagePanel(a);
 	fillOptions(n);
-	readerVideo.classList.toggle("reader__video--short", isShort(n));
+	readerVideo.classList.toggle("reader__video--short", isShort(n) || !!(siteVideo && siteVideo.height > siteVideo.width));
 	readerVideo.replaceChildren();
 	if (video) readerVideo.append(videoFacade(a));
+	else if (siteVideo) readerVideo.append(siteVideoLink(a, siteVideo));
 	if (!a) return;
 	readerSource.replaceChildren(...sourceLinkParts(a));
 	readerSource.href = a.url;
@@ -119,4 +128,67 @@ function videoFacade(a) {
 		if (player) readerVideo.replaceChildren(player);
 	});
 	return btn;
+}
+
+/**
+ * A social post's video: its thumbnail and a play button that opens the post
+ * on its own site, where it plays. The video itself isn't kept in the note.
+ */
+function siteVideoLink(a, v) {
+	const site = (SOCIAL[a.post.platform] || {}).name || a.source;
+	const link = document.createElement("a");
+	link.className = "reader__video-play";
+	link.href = a.url;
+	link.target = "_blank";
+	link.rel = "noopener noreferrer";
+	link.setAttribute("aria-label", `Play it on ${site}`);
+	link.title = `Play it on ${site}`;
+	if (typeof v.fileId === "string" && v.fileId) {
+		const img = imageEl({ src: "", alt: "" }, "reader__video-thumb");
+		img.removeAttribute("src");
+		att.urlFor(v.fileId).then((url) => url && (img.src = url));
+		link.append(img);
+	}
+	link.append(playBadge());
+	const label = document.createElement("span");
+	label.className = "reader__video-site";
+	label.textContent = `Play on ${site}`;
+	link.append(label);
+	return link;
+}
+
+/**
+ * Moves the reader's video to `seconds` (a time written in a note). A video
+ * that isn't playing yet starts at that time. True when it moved; false for a
+ * video the app can't steer (Vimeo, Dailymotion, TikTok) or none here.
+ */
+export function seekReaderVideo(seconds) {
+	const a = videoCard;
+	if (!a || readerVideo.hidden) return false;
+	const isFile = !!(a.media && a.media.provider === "file");
+	if (!isFile && !a.videoId) return false;
+	if (state.offline) {
+		toast("Go online to play this");
+		return true;
+	}
+	const current = readerVideo.querySelector("video, iframe");
+	if (current && current.tagName === "VIDEO") {
+		current.currentTime = seconds;
+		current.play().catch(() => {});
+		return true;
+	}
+	if (current) {
+		// The YouTube player takes its commands as messages (enablejsapi=1 in its link).
+		const command = (func, args = []) => current.contentWindow && current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube-nocookie.com");
+		command("seekTo", [seconds, true]);
+		command("playVideo");
+		return true;
+	}
+	// Still a picture with a play button: the player starts at that time.
+	const player = videoPlayerEl(a, "reader__video-frame", seconds);
+	if (!player) return false;
+	// A video file can't be given a start time in its link: it jumps once its length is known.
+	if (player.tagName === "VIDEO") player.addEventListener("loadedmetadata", () => (player.currentTime = seconds), { once: true });
+	readerVideo.replaceChildren(player);
+	return true;
 }

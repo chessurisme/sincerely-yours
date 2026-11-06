@@ -2,11 +2,13 @@
 import * as att from "../../models/attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isShort, isShowcase, isSubstackNote, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { platformOfType, SOCIAL } from "../../models/social.js";
 import { showsUnsynced } from "../../models/sync-status.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { priceLabel } from "../../utils/format.js";
-import { markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
+import { escapeHTML } from "../../utils/html.js";
+import { cardMarkdown, markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
 import { resolveWikilinks } from "../note-links.js";
 import { articleCardEl } from "./article-card.js";
@@ -26,7 +28,7 @@ function imageCardClass(images) {
 
 export function cardHTML(n) {
 	const cls = `card ${imageCardClass(imageNote(n))}`.trim();
-	return `<article class="${cls}" data-id="${n.id}" tabindex="0"><div class="card__body"></div></article>`;
+	return `<article class="${cls}" data-id="${escapeHTML(String(n.id))}" tabindex="0"><div class="card__body"></div></article>`;
 }
 
 /** A card plus its title underneath — the unit the masonry places. */
@@ -39,9 +41,9 @@ export function tileEl(n) {
 	if (articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
 	if (showsUnsynced(n)) tile.classList.add("tile--unsynced");
 	// Videos, books, films, products and records have their name under the card, not on it.
-	// So do a video or recording kept in the note, and a Substack Note.
+	// So do a video or recording kept in the note, a Substack Note and a social post.
 	const solo = soloFile(n);
-	const tileTitle = isVideo(n) || isSubstackNote(n)
+	const tileTitle = isVideo(n) || isPostCard(n)
 		? n.title || n.article.title
 		: isShowcase(n)
 			? showcaseCaption(n)
@@ -95,6 +97,7 @@ export function fillCard(el, n) {
 function fillFace(el, n) {
 	const images = imageNote(n);
 	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote");
+	delete el.dataset.social;
 	if (n.article && n.article.type === "font" && n.article.font) {
 		el.classList.add("card--font");
 		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
@@ -107,10 +110,13 @@ function fillFace(el, n) {
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}${priceLabel(n.article.product) ? `, ${priceLabel(n.article.product)}` : ""}`);
 		return;
 	}
-	if (isSubstackNote(n)) {
+	if (isPostCard(n)) {
 		el.classList.add("card--snote");
+		// A social post's rule is its site's color (styles/cards/substack-note.css).
+		const platform = platformOfType(n.article.type);
+		if (platform) el.dataset.social = platform;
 		el.querySelector(".card__body").replaceChildren(substackNoteCardEl(n));
-		el.setAttribute("aria-label", `${n.title || n.article.title}, a Substack Note${n.article.byline ? ` by ${n.article.byline}` : ""}`);
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${platform ? `a post on ${SOCIAL[platform].name}` : "a Substack Note"}${n.article.byline ? ` by ${n.article.byline}` : ""}`);
 		return;
 	}
 	if (isConversation(n)) {
@@ -214,7 +220,7 @@ function fillFace(el, n) {
 	const body = el.querySelector(".card__body");
 	const quoteNote = parseQuoteNote(n.body);
 	body.classList.toggle("card__body--quote", !!quoteNote);
-	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(n.body);
+	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(cardMarkdown(n.body));
 	body.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
 		cb.disabled = false;
 		cb.dataset.checkboxIndex = String(i);

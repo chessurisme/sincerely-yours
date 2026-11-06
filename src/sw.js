@@ -38,7 +38,7 @@ async function receiveShare(request) {
     const link = field('url');
     // Many apps put the link in both "text" and "url"; keep it once.
     if (link && !text.includes(link)) text = [text, link].filter(Boolean).join('\n\n');
-    // The Instagram extension says what kind of post it sent (carousel, video, picture).
+    // The browser extension says what it sent: a social post, or a page's link.
     let card = null;
     try {
       card = JSON.parse(field('card') || 'null');

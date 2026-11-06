@@ -7,11 +7,10 @@
 // saved in the note. A page that turns out to be a file answers 415 with its
 // contentType, so the app knows which card it is. It stores nothing and logs
 // nothing.
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { safeFetch, safeUrl } from "./_safe-fetch.js";
+import { ALLOWED_ORIGIN } from "./_origin.js";
 
-// Only the live app may call this (the same list as google-token.js).
-const ALLOWED_ORIGIN = ["https://sincerely-yours-murex.vercel.app", "http://localhost:8080"];
+// Only the live app may call this (and local dev, off Vercel: _origin.js).
 
 const MAX_BYTES = 3 * 1024 * 1024;
 // Vercel's responses stop at 4.5 MB; bigger files are fetched by the browser.
@@ -40,39 +39,6 @@ function readBody(req) {
 	}
 }
 
-// Private, loopback and link-local addresses: never fetched, so the function
-// can't be pointed at anything inside the network it runs in.
-function privateAddress(ip) {
-	if (isIP(ip) === 6) {
-		const v6 = ip.toLowerCase();
-		if (v6 === "::1" || v6 === "::") return true;
-		if (v6.startsWith("::ffff:")) return privateAddress(v6.slice(7));
-		return /^(fc|fd|fe8|fe9|fea|feb)/.test(v6);
-	}
-	const [a, b] = ip.split(".").map(Number);
-	return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-}
-
-async function safeUrl(raw) {
-	let url;
-	try {
-		url = new URL(raw);
-	} catch (_) {
-		return null;
-	}
-	if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-	if (url.username || url.password) return null;
-	const host = url.hostname.replace(/^\[|\]$/g, "");
-	if (/^localhost$|\.(localhost|local|internal)$/i.test(host)) return null;
-	try {
-		const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-		if (!addrs.length || addrs.some((a) => privateAddress(a.address))) return null;
-	} catch (_) {
-		return null;
-	}
-	return url;
-}
-
 export default async function handler(req, res) {
 	res.setHeader("Cache-Control", "no-store");
 
@@ -92,7 +58,7 @@ export default async function handler(req, res) {
 		let page;
 		// Redirects are followed by hand so each hop is checked like the first.
 		for (let hop = 0; ; hop++) {
-			page = await fetch(url, {
+			page = await safeFetch(url, {
 				redirect: "manual",
 				signal: controller.signal,
 				headers: {
