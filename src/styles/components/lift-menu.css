@@ -15,14 +15,14 @@
 }
 /* The card and its menu. When they're taller than the screen (a long picture
    on a short phone), they scroll, so the menu's last items can be reached; a
-   tap on the empty part of the stage closes it (controllers/lift-menu.js). */
+   tap on the empty part of the stage closes it (controllers/lift-menu.js).
+   The stage spans the whole screen and centres the column with padding, not
+   margins: a scrolling box clips what's outside it, and a card flying in from
+   the side would be cut off at the column's edge. */
 .lift__stage {
 	position: absolute;
 	inset: 0;
-	width: 100%;
-	max-width: var(--col);
-	margin: 0 auto;
-	padding: calc(112px + var(--safe-t)) var(--gutter) calc(24px + var(--safe-b));
+	padding: calc(112px + var(--safe-t)) max(var(--gutter), calc((100% - var(--col)) / 2 + var(--gutter))) calc(24px + var(--safe-b));
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
@@ -118,7 +118,7 @@
    whole card shows (no fade over its foot) instead of making room below it. */
 @media (min-width: 760px) {
 	.lift__stage {
-		max-width: calc(var(--col) + 11px + 220px + 2 * var(--gutter));
+		padding-inline: max(var(--gutter), calc((100% - var(--col) - 11px - 220px) / 2));
 		flex-direction: row;
 		align-items: flex-start;
 		justify-content: center;

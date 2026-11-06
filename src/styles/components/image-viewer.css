@@ -167,7 +167,6 @@
 		background: var(--frame-bg);
 	}
 	.sheet,
-	.lift__stage,
 	.editor--open {
 		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 	}
