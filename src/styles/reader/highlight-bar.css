@@ -137,7 +137,7 @@
 }
 .editor__action:active {
 	background: var(--sand);
-	scale: 0.92;
+	scale: var(--press);
 }
 .editor__action:disabled {
 	opacity: 0.4;
@@ -145,7 +145,7 @@
 	cursor: default;
 }
 .editor__shuffle {
-	transition: rotate 0.5s var(--ease-pop);
+	transition: rotate 0.5s var(--ease-in-out);
 }
 .editor__shuffle:active {
 	rotate: 180deg;

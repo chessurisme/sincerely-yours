@@ -19,7 +19,7 @@
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-	animation: fade 0.4s ease both;
+	animation: fade 0.4s var(--ease-out) both;
 }
 .picture-frame__letter {
 	font: italic 900 48px/1 var(--f-serif);
@@ -43,5 +43,5 @@
 	transition: scale 0.15s ease;
 }
 .picture-action:active {
-	scale: 0.94;
+	scale: var(--press);
 }

@@ -9,10 +9,11 @@
 	background: var(--dim);
 	opacity: 0;
 	pointer-events: none;
-	transition: opacity var(--t-panel) var(--ease-expo);
+	transition: opacity var(--t-panel-out) var(--ease-expo);
 }
 .page-backdrop--visible {
 	opacity: 1;
+	transition-duration: var(--t-panel);
 	pointer-events: auto;
 }
 
@@ -28,9 +29,10 @@
 	translate: 100% 0;
 	visibility: hidden;
 	z-index: 10;
+	/* Leaving: 20% quicker than arriving. */
 	transition:
-		translate var(--t-panel) var(--ease-expo),
-		visibility 0s linear var(--t-panel);
+		translate var(--t-panel-out) var(--ease-expo),
+		visibility 0s linear var(--t-panel-out);
 }
 .page:focus {
 	outline: none;

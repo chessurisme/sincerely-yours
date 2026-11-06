@@ -97,7 +97,7 @@
 	letter-spacing: 0.02em;
 }
 .reader__id:active {
-	transform: scale(0.97);
+	scale: var(--press);
 }
 
 /* "Send to AI" in the metadata: a small split pill like the ID (send | ▾),
@@ -127,7 +127,7 @@
 }
 .reader__ai-main:active:not(:disabled),
 .reader__ai-caret:active:not(:disabled) {
-	transform: scale(0.97);
+	scale: var(--press);
 }
 .reader__ai button:disabled {
 	color: var(--gray);

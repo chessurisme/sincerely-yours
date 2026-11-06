@@ -21,12 +21,15 @@ import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { chooseBoxes } from "./shelf.js";
 import { openSameSpace, spaceOpen } from "./same-space.js";
 import { markDirty } from "./sync.js";
+import { arcFrom, exitMs, reduceMotion, stagger } from "../utils/motion.js";
 
 let pressTimer = 0;
 let pressStart = null;
 let liftedNote = null;
 let selectedLiftCard = null;
 let liftFocusTimer = 0;
+// Where the lifted card came from, so it can glide there and back.
+let liftFrom = null;
 
 export function cancelPress() {
 	clearTimeout(pressTimer);
@@ -66,6 +69,11 @@ export function openLift(note, card = null) {
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
 	lift.querySelector(".lift__stage").scrollTop = 0;
+	// The card rises out of its own place on an arc (one card, moved, not a
+	// copy faded in), and the menu's actions settle in under it, 30ms apart.
+	liftFrom = targetCard && targetCard.isConnected ? targetCard.getBoundingClientRect() : null;
+	liftCard.classList.toggle("card--flying", !!(liftFrom && arcFrom(liftCard, liftFrom, { duration: 450 })));
+	stagger(liftMenu);
 	requestAnimationFrame(() => {
 		if (!imageNote(note) && !isVideo(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
 		// Let the overlay settle before focusing the first action; focusing during the
@@ -87,13 +95,36 @@ function clearSelectedLiftCard() {
 	}
 }
 function closeLift() {
-	if (lift.hidden) return;
+	if (lift.hidden || lift.classList.contains("is-closing")) return;
 	clearTimeout(liftFocusTimer);
 	liftedNote = null;
 	clearSelectedLiftCard();
 	clearTimeout(liftClosing);
-	lift.classList.remove("is-closing");
-	lift.hidden = true;
+	// Out the way it came, 20% quicker: the menu shrinks back toward the
+	// card, the card glides home, and what's underneath is usable at once.
+	const home = liftFrom;
+	liftFrom = null;
+	if (reduceMotion.matches) {
+		lift.classList.remove("is-closing");
+		lift.hidden = true;
+		return;
+	}
+	lift.classList.add("is-closing");
+	if (home) {
+		const now = liftCard.getBoundingClientRect();
+		const dx = home.left - now.left;
+		const dy = home.top - now.top;
+		liftCard.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${home.width / now.width || 1})`, opacity: 0 }], {
+			duration: exitMs(450),
+			easing: "cubic-bezier(0.645, 0.045, 0.355, 1)",
+			fill: "forwards",
+		});
+	}
+	liftClosing = setTimeout(() => {
+		lift.classList.remove("is-closing");
+		lift.hidden = true;
+		liftCard.getAnimations().forEach((a) => a.cancel());
+	}, exitMs(450));
 }
 
 /** Long press and right-click on the cards inside `root`, which scrolls in `scroller`. */

@@ -108,13 +108,31 @@
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);
 
-	/* motion (after mymind) */
-	--ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* panels, sheets, editor */
-	--ease-pop: cubic-bezier(0.34, 1.25, 0.64, 1); /* menus that pop in */
-	--ease-knob: cubic-bezier(0.2, 0.85, 0.32, 1.2); /* toggle knob */
+	/* motion — one set of rules for the whole app (base/motion.css,
+	   utils/motion.js):
+	   - things that arrive or leave ease out: fast first, gentle landing;
+	   - things already on screen that move ease in and out;
+	   - nothing everyday bounces or overshoots;
+	   - an exit takes 20% less time than its entrance. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* entrances and exits */
+	--ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1); /* moves on screen */
+	--ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* panels, sheets, editor: a longer ease-out */
+	--ease-pop: var(--ease-out); /* menus and popovers: no bounce */
+	--ease-knob: var(--ease-in-out); /* toggle knobs slide; they stretch instead of overshooting */
 	--ease-soft: cubic-bezier(0.25, 0.1, 0, 1);
+	--exit: 0.8; /* an exit's share of its entrance's time */
 	--t-panel: 0.8s;
+	--t-panel-out: calc(var(--t-panel) * var(--exit));
 	--t-sheet: 0.6s;
+	--t-sheet-out: calc(var(--t-sheet) * var(--exit));
 	--t-editor: 0.65s;
 	--t-fade: 0.3s;
+	--t-fade-out: calc(var(--t-fade) * var(--exit));
+	--t-menu: 200ms; /* dropdowns and popovers, inside 150–250ms */
+	--t-menu-out: calc(var(--t-menu) * var(--exit)); /* 160ms */
+	--t-press: 160ms;
+	--t-stagger: 30ms; /* one list row after the next */
+	--press: 0.97; /* how far a pressed button sinks */
+	--pop-from: 0.95; /* popovers grow from here, never from nothing */
+	--knob-stretch: 1.12; /* a moving knob stretches 12% along its path */
 }

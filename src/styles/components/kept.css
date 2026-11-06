@@ -16,14 +16,14 @@
 	background: rgba(12, 24, 30, 0.6);
 	backdrop-filter: blur(22px) saturate(1.2);
 	-webkit-backdrop-filter: blur(22px) saturate(1.2);
-	animation: keptIn 0.5s var(--ease-soft) both;
+	animation: keptIn 0.5s var(--ease-out) both;
 	-webkit-tap-highlight-color: transparent;
 }
 .kept[hidden] {
 	display: none;
 }
 .kept.is-closing {
-	animation: keptOut 0.4s ease both;
+	animation: keptOut 0.4s var(--ease-out) both; /* keptIn less 20% */
 }
 .kept__glow {
 	position: absolute;
@@ -136,7 +136,7 @@
 	background: rgba(255, 255, 255, 0.12);
 }
 .kept__details:active {
-	scale: 0.96;
+	scale: var(--press);
 }
 .kept__details:focus-visible {
 	outline: 2px solid #fff;

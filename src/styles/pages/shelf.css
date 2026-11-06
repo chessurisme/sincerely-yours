@@ -33,7 +33,7 @@
 	transition: scale 0.15s ease;
 }
 .shelf__new:active {
-	scale: 0.96;
+	scale: var(--press);
 }
 
 /* The shelf's bar is home's: it sits at the top of the page, edge to edge,
@@ -89,7 +89,7 @@
 	background: var(--sand);
 }
 .box:active {
-	scale: 0.97;
+	scale: var(--press);
 }
 /* The drawing is a 290 x 284 stage scaled to the box's width (--box-scale,
    set in views/shelf.js): the box's cards stacked in the middle of it. */
@@ -99,7 +99,7 @@
 	max-width: 320px;
 	aspect-ratio: 290 / 284;
 	margin-bottom: var(--sp-xs);
-	transition: translate 0.35s var(--ease-pop);
+	transition: translate 0.35s var(--ease-in-out); /* a move on screen */
 }
 .box__stage {
 	position: absolute;
@@ -129,7 +129,7 @@
 		0 8px 18px -8px rgba(10, 19, 18, 0.35);
 	translate: calc(-50% + var(--x, 0px)) calc(-50% + var(--y, 0px));
 	rotate: var(--r, 0deg);
-	transition: rotate 0.35s var(--ease-pop), translate 0.35s var(--ease-pop);
+	transition: rotate 0.35s var(--ease-in-out), translate 0.35s var(--ease-in-out);
 }
 /* Fanning out a little more on hover, like a deck picked up. */
 .box:hover .box__card,

@@ -56,13 +56,13 @@
 		0 12px 32px rgba(6, 22, 21, 0.14);
 	transform-origin: top left;
 	transition:
-		opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
-		transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+		opacity var(--t-menu) var(--ease-out),
+		scale var(--t-menu) var(--ease-out);
 }
 @starting-style {
 	.toc {
 		opacity: 0;
-		transform: scale(0.96);
+		scale: var(--pop-from);
 	}
 }
 .toc__title {

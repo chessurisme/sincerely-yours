@@ -7,10 +7,10 @@
 	inset: 0;
 	z-index: 40;
 	background: var(--dim);
-	animation: fade var(--t-fade) ease both;
+	animation: fade var(--t-fade) var(--ease-out) both;
 }
 .sheet-backdrop.is-closing {
-	animation: fade var(--t-fade) ease reverse both;
+	animation: fadeOut var(--t-fade-out) var(--ease-out) both;
 }
 
 .sheet {
@@ -29,7 +29,7 @@
 	animation: rise var(--t-sheet) var(--ease-expo) both;
 }
 .sheet.is-closing {
-	animation: sink 0.35s var(--ease-soft) both;
+	animation: sink var(--t-sheet-out) var(--ease-out) both; /* 20% quicker than it rose */
 }
 .sheet--danger {
 	background: var(--red);
@@ -99,5 +99,5 @@
 	width: 0;
 	background: var(--orange);
 	border-radius: var(--r-pill);
-	transition: width 0.25s linear;
+	transition: width 0.25s var(--ease-in-out);
 }

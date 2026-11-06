@@ -8,6 +8,7 @@
 import { state } from "../models/state.js";
 import { $, $$ } from "./dom.js";
 import { readerAtts, readerBody, readerLead } from "./reader/elements.js";
+import { rubberClamp, swapUse } from "../utils/motion.js";
 
 // The gesture under way (controllers/image-viewer.js); opening the viewer clears it.
 export const gesture = {
@@ -38,7 +39,7 @@ export function applyView(animate = false) {
 }
 
 /** Keep the zoomed image covering the stage: no panning it off into empty space. */
-export function clampView() {
+export function clampView(rubber = false) {
 	const w = viewerImg.offsetWidth * view.scale;
 	const h = viewerImg.offsetHeight * view.scale;
 	const sw = viewerStage.clientWidth;
@@ -46,7 +47,14 @@ export function clampView() {
 	const baseX = (sw - viewerImg.offsetWidth) / 2;
 	const baseY = (sh - viewerImg.offsetHeight) / 2;
 	// x/y are offsets from the image's resting (centered) spot.
-	const fit = (off, size, stage, base) => (size <= stage ? (stage - size) / 2 - base : Math.min(-base, Math.max(stage - size - base, off)));
+	// Held (`rubber`), past an edge it still follows the finger, ever more
+	// stiffly; let go, it eases back to the edge.
+	const fit = (off, size, stage, base) => {
+		if (size <= stage) return rubber ? rubberClamp(off, (stage - size) / 2 - base, (stage - size) / 2 - base, stage / 2) : (stage - size) / 2 - base;
+		const lo = stage - size - base;
+		const hi = -base;
+		return rubber ? rubberClamp(off, lo, hi, stage / 2) : Math.min(hi, Math.max(lo, off));
+	};
 	view.x = fit(view.x, w, sw, baseX);
 	view.y = fit(view.y, h, sh, baseY);
 }
@@ -177,5 +185,5 @@ export function syncPinTools(img) {
 	eye.setAttribute("aria-label", label);
 	eye.title = label;
 	eye.setAttribute("aria-pressed", String(!state.pinsHidden));
-	eye.querySelector("use").setAttribute("href", state.pinsHidden ? "#i-eye" : "#i-eye-off");
+	swapUse(eye.querySelector("svg") || eye, state.pinsHidden ? "#i-eye" : "#i-eye-off");
 }

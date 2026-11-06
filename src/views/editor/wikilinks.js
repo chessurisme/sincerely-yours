@@ -8,6 +8,7 @@ import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { typeIcon } from "../../models/card-types.js";
 import { changedRanges, redoBlocks, textblocksIn } from "./changed-blocks.js";
+import { stagger } from "../../utils/motion.js";
 
 // What controllers/note-links.js plugs in: the notes that can be linked, and how to make one.
 let provider = {
@@ -140,9 +141,11 @@ class Picker {
 		// An auto-typed or existing "]]" right after the cursor belongs to the link.
 		const after = $pos.parent.textBetween($pos.parentOffset, Math.min($pos.parent.content.size, $pos.parentOffset + 2));
 		this.range = { from, to: sel.from + (after === "]]" ? 2 : 0) };
+		const opening = this.el.hidden;
 		this.render(m[1]);
 		this.el.hidden = false;
 		this.place();
+		if (opening) stagger(this.el); // rows arrive 30ms apart, once, as it opens
 	}
 
 	/** Under the `[[` (above it when there's no room), kept on screen. */

@@ -15,6 +15,7 @@ import { attachmentClick } from "./attachments.js";
 import { openLift } from "./lift-menu.js";
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";
+import { EASE_IN_OUT, EASE_OUT, exitMs, swapUse } from "../utils/motion.js";
 
 const toTop = document.getElementById("to-top");
 
@@ -56,11 +57,27 @@ export function initThread() {
 		const next = boardEl();
 		old.replaceWith(next);
 		sizeBoard(next);
-		next.querySelector("[data-board-toggle]").focus({ preventScroll: true });
+		const toggle = next.querySelector("[data-board-toggle]");
+		toggle.focus({ preventScroll: true });
+		// The eye crossfades from what it was to what it is now.
+		const eye = toggle.querySelector("svg");
+		const want = eye.querySelector("use").getAttribute("href");
+		eye.querySelector("use").setAttribute("href", want === "#i-eye" ? "#i-eye-off" : "#i-eye");
+		swapUse(eye, want);
 		if (reduceMotion.matches) return;
-		const opts = { duration: 480, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
-		next.animate([{ height: `${from}px`, overflow: "hidden" }, { height: `${next.offsetHeight}px`, overflow: "hidden" }], opts);
-		for (const child of next.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { ...opts, duration: 320 });
+		// The board's height moves (in and out: it's on screen); what's in it is
+		// uncovered through a mask, top down, while the old form is still going.
+		const to = next.offsetHeight;
+		const opts = { duration: to < from ? exitMs(480) : 480, easing: EASE_IN_OUT };
+		next.animate([{ height: `${from}px`, overflow: "hidden" }, { height: `${to}px`, overflow: "hidden" }], opts);
+		for (const child of next.children)
+			child.animate(
+				[
+					{ clipPath: "inset(0 0 100% 0)", opacity: 0.4 },
+					{ clipPath: "inset(0 0 0 0)", opacity: 1 },
+				],
+				{ duration: 360, easing: EASE_OUT },
+			);
 		markOverflow();
 	});
 	toTop.addEventListener("click", () => {
@@ -106,7 +123,7 @@ function wireCards(root) {
 		}
 		// A plain tap reads the card (or its title); a long press (handled above) opens the menu.
 		const tile = e.target.closest(".tile");
-		if (tile && lift.hidden) go(`note/${tile.dataset.id}`);
+		if (tile && (lift.hidden || lift.classList.contains("is-closing"))) go(`note/${tile.dataset.id}`);
 	});
 	root.addEventListener("keydown", (e) => {
 		const card = e.target.closest(".card");

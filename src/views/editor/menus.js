@@ -22,6 +22,7 @@ import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
 import { insertInlineMath } from "./math.js";
 import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
+import { reduceMotion, EASE_OUT, MENU_MS } from "../../utils/motion.js";
 
 const { nodes, marks } = schema;
 const GAP = 8;
@@ -117,15 +118,29 @@ function normalizeHref(raw) {
 // Places a fixed element at `x` (centered on it, or starting there with
 // `start`), above `top` — or below `bottom` with `below` or when there's no
 // room above — kept inside the viewport.
+// A menu that wasn't showing grows out of the spot it points at (from 0.95,
+// in 200ms, no bounce); one that's only moving to follow the text doesn't.
 function place(node, x, top, bottom, { below = false, start = false } = {}) {
+	const wasHidden = node.hidden;
 	node.hidden = false;
 	const { width, height } = node.getBoundingClientRect();
 	const vw = document.documentElement.clientWidth;
 	const left = Math.min(Math.max(GAP, start ? x : x - width / 2), vw - width - GAP);
 	const above = top - height - GAP;
-	const y = below || above < GAP ? bottom + GAP : above;
+	const under = below || above < GAP;
+	const y = under ? bottom + GAP : above;
 	node.style.left = `${Math.round(left)}px`;
 	node.style.top = `${Math.round(y)}px`;
+	node.style.transformOrigin = `${Math.round(Math.min(Math.max(x - left, 0), width))}px ${under ? "0" : "100%"}`;
+	if (wasHidden && !reduceMotion.matches) {
+		node.animate(
+			[
+				{ scale: 0.95, opacity: 0 },
+				{ scale: 1, opacity: 1 },
+			],
+			{ duration: MENU_MS, easing: EASE_OUT },
+		);
+	}
 }
 
 // ── Slash menu items ──────────────────────────────────────────────────────
