@@ -3,7 +3,7 @@ import * as att from "../../models/attachments.js";
 import { applyHighlights } from "../../models/highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
-import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
+import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isCanvas, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -30,6 +30,7 @@ import { paintPins } from "./pins.js";
 import { hideHlBar } from "./highlight-bar.js";
 import { aiButton, articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
+import { canvasViewerEl } from "../canvas/viewer.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
 
@@ -92,6 +93,13 @@ function swatchesEl(colors) {
 
 /** The card's current text, with its highlights marked. */
 export function renderReaderBody(n) {
+	// A canvas card: its board to look around, and a button to change it on the Canvas.
+	if (isCanvas(n)) {
+		renderReaderContent(n.title, "", activityDay(n));
+		readerBody.replaceChildren(canvasViewerEl(n));
+		renderComments();
+		return;
+	}
 	renderReaderContent(n.title, isWebArticle(n) ? webArticleText(n) : isPostCard(n) ? substackNoteText(n) : n.body, activityDay(n));
 	if (isConversation(n) && conversationMessages(n).length) {
 		readerBody.replaceChildren(conversationEl(n));

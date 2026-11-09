@@ -7,7 +7,7 @@ import { lockWall } from "../views/elements.js";
 import { saveDroppedFiles } from "./share-target.js";
 
 // Where a drop belongs to the thing under it, not to the app.
-const OWN_DROP = ".ProseMirror, textarea, input, [contenteditable='true'], #editor-body, #editor-atts";
+const OWN_DROP = ".ProseMirror, textarea, input, [contenteditable='true'], #editor-body, #editor-atts, .app--canvas #canvas";
 
 const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
 

@@ -146,6 +146,34 @@ icons and name live there.
   (by day, ticking and links work); the pencil renames it, and the bin
   deletes it once you type its name (the cards stay in your notes). Boxes
   back up and sync with the notes.
+- **Canvas:** the third tab (grip icon), a dotted board to draw, diagram and
+  lay out cards on (`controllers/canvas/`, `views/canvas/`, `models/canvas.js`).
+  Home's bar steps aside for the canvas's own: its name, pages (1 2 3 +) and
+  menu. Key buttons down the left: Selection `V`, Rectangle `R`, Ellipse `O`,
+  Arrow `A`, Line `L`, Draw `D`, Text `T`, Icon `I` (one search over every
+  Lucide icon, lab ones too, and Simple Icons brands), Frame `F` (with things
+  picked, it frames them all), Comment `C` (a numbered pin), then Add cards
+  `Alt+C`, Add shelves `Alt+S`, and Snap `Z` (on by default: to the dots, and
+  to other things' edges and middles, with guide lines). `Ctrl+D` duplicate,
+  `Ctrl+C` / `Ctrl+V` copy and paste, `Delete`, `Ctrl+K` make a component of
+  what's picked (Components in the canvas menu; kept on this device),
+  `Alt+L` lock, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo.
+  Picking something shows its size handles and, at the foot, a bar with the
+  options for what it is (a shape's words take a size and font too). With
+  the Arrow or Line tool, each thing shows a node in the middle of each side:
+  drag from one to make an arrow held to it. Arrows start as rounded elbows;
+  the handle on an elbow's middle run moves where it turns. Zoom with Ctrl +
+  wheel, a pinch, or the buttons; re-center brings everything into view;
+  Fullscreen hides the tabs. On a phone a finger pans the board; press and
+  hold, then slide, to pick many (as with table cells).
+  The board saves itself on this device; **Save as a card** (canvas menu)
+  makes it a `type:canvas` card that backs up and syncs with the notes. A
+  canvas card opens in the reader first: its board to drag around, page by
+  page, and **Show in Canvas** to change it. **Code** shows the canvas as
+  text, one line per thing (its **How to** has a guide and examples to try);
+  change it and Apply to redraw. It all works offline; the brand icons
+  (4 MB) aren't in every update, but come down once in a quiet moment and are
+  kept for offline after.
 - **Google Drive backup:** turning the toggle on signs the user in (pop-up),
   merges in the backup if one exists, then syncs after every save while
   online. Offline saves are queued and sent when the connection returns.

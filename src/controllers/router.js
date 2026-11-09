@@ -10,6 +10,7 @@ import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThe
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
+import { closeCanvas, openCanvas } from "./canvas/canvas.js";
 import { closeEditor } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/reader.js";
 import { renderData } from "./settings/data.js";
@@ -74,6 +75,7 @@ function drawRoute() {
 	const { path, from } = parseHash();
 	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
 	const readingId = path.startsWith("note/") ? path.slice(5) : "";
+	const onCanvas = path === "canvas" || path.startsWith("canvas/");
 	if (readingId) openReader(readingId);
 	else closeReader();
 	const open = new Set();
@@ -96,21 +98,24 @@ function drawRoute() {
 		if (opening) settle(el);
 		el.setAttribute("aria-hidden", String(!on));
 	});
-	// Cards and Shelf are the two tabs of home, not pages: no page slides in for either.
-	const onTab = path === "home" || path === "editor" || path === "shelf";
+	// Cards, Shelf and Canvas are the tabs of home, not pages: no page slides in for any.
+	const onTab = path === "home" || path === "editor" || path === "shelf" || onCanvas;
 	// The Shelf tab swaps the thread for the boxes under the same bar. A page
 	// opened from a tab (settings, a box) keeps that tab under it.
-	if (onTab || path.startsWith("shelf/")) app.classList.toggle("app--shelf", path.startsWith("shelf"));
+	if (onTab || path.startsWith("shelf/")) {
+		app.classList.toggle("app--shelf", path.startsWith("shelf"));
+		app.classList.toggle("app--canvas", onCanvas);
+	}
 	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	// The Cards / Shelf bar: only on those two, with the one you're on filled.
+	// The Cards / Shelf / Canvas bar: only on those, with the one you're on filled.
 	const tabbar = document.getElementById("tabbar");
 	if (tabbar) {
-		const tab = path === "home" || path === "editor" ? "home" : path === "shelf" ? "shelf" : "";
+		const tab = path === "home" || path === "editor" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
 		tabbar.hidden = !tab;
 		tabbar.querySelectorAll("[data-tab-path]").forEach((b) => {
 			const on = b.dataset.tabPath === tab;
@@ -128,6 +133,8 @@ function drawRoute() {
 			return;
 		}
 	} else closeShelf();
+	if (onCanvas) openCanvas(path.slice(7));
+	else closeCanvas();
 	if (path === "trash") renderTrash();
 	else closeTrash();
 	if (path === "debug") renderDebug();

@@ -29,7 +29,7 @@
 	translate: 0 -110%;
 }
 
-/* Cards | Shelf: a bar at the foot of the screen, under the folded editor.
+/* Cards | Shelf | Canvas: a bar at the foot of the screen, under the folded editor.
    Both tabs are home, under the same top bar (styles/pages/shelf.css). The
    tab you're on is filled; the other is a tap away. */
 .tabbar {
@@ -68,14 +68,17 @@
 	top: 4px;
 	bottom: 4px;
 	left: 4px;
-	width: calc((100% - 12px) / 2);
+	width: calc((100% - 16px) / 3);
 	border-radius: var(--r-pill);
 	background: var(--cream-light);
 	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 	transition: translate 0.4s var(--ease-in-out);
 }
-.tabs:has(.tabs__tab--on:last-child)::before {
+.tabs:has(.tabs__tab--on:nth-child(2))::before {
 	translate: calc(100% + 4px) 0;
+}
+.tabs:has(.tabs__tab--on:nth-child(3))::before {
+	translate: calc(200% + 8px) 0;
 }
 .tabs:not(:has(.tabs__tab--on))::before {
 	opacity: 0;

@@ -385,6 +385,18 @@
 				<path d="m5 11-3 3" />
 				<path d="m5 17-3-3h10" />
 			</symbol>
+			<!-- The Canvas tab (Lucide "grip", ISC license). -->
+			<symbol id="i-grip" viewBox="0 0 24 24">
+				<circle cx="12" cy="5" r="1" />
+				<circle cx="19" cy="5" r="1" />
+				<circle cx="5" cy="5" r="1" />
+				<circle cx="12" cy="12" r="1" />
+				<circle cx="19" cy="12" r="1" />
+				<circle cx="5" cy="12" r="1" />
+				<circle cx="12" cy="19" r="1" />
+				<circle cx="19" cy="19" r="1" />
+				<circle cx="5" cy="19" r="1" />
+			</symbol>
 			<symbol id="i-plus" viewBox="0 0 24 24">
 				<path d="M5 12h14" />
 				<path d="M12 5v14" />
@@ -508,6 +520,56 @@
 						<div class="shelf__grid" id="shelf-grid"></div>
 					</div>
 				</div>
+				<!-- The Canvas tab: a board to draw, diagram and lay out cards on, in pages
+				     (controllers/canvas/, views/canvas/), shown in place of the thread (.app--canvas). -->
+				<div class="cv" id="canvas" tabindex="-1" aria-label="Canvas">
+					<svg class="cv__svg" id="cv-svg" role="img" aria-label="Canvas board" xmlns="http://www.w3.org/2000/svg">
+						<defs id="cv-defs"></defs>
+						<rect class="cv__grid" id="cv-grid" width="100%" height="100%" />
+						<g id="cv-world"><g id="cv-layer"></g><g id="cv-overlay"></g></g>
+					</svg>
+					<!-- The canvas's own bar: its name, how it's saved, its pages and its menu (controllers/canvas/canvas.js). -->
+					<header class="cv__head canvas-head" id="canvas-head">
+						<label class="sr-only" for="cv-title">Canvas name</label>
+						<input class="canvas-head__title" id="cv-title" type="text" placeholder="Untitled canvas" autocomplete="off" enterkeyhint="done" maxlength="200" />
+						<span class="canvas-head__saved" id="cv-saved" role="status" aria-live="polite"></span>
+						<div class="cv__pages" id="cv-pages" role="tablist" aria-label="Canvas pages"></div>
+						<button class="canvas-head__btn" id="cv-menu-btn" type="button" aria-label="Canvas menu" aria-haspopup="menu" aria-expanded="false" title="Canvas menu"></button>
+					</header>
+					<div class="cv__tools" id="cv-tools" role="toolbar" aria-label="Canvas tools"></div>
+					<div class="cv__view" id="cv-view" role="toolbar" aria-label="Undo and zoom"></div>
+					<div class="cv__bar" id="cv-bar" role="toolbar" aria-label="Selection" hidden></div>
+					<div class="cv__pop" id="cv-pop" hidden></div>
+					<textarea class="cv__edit" id="cv-edit" aria-label="Text" spellcheck="true" hidden></textarea>
+					<div class="cv__note" id="cv-note" role="dialog" aria-label="Comment" hidden>
+						<p class="cv__note-num" id="cv-note-num"></p>
+						<textarea class="cv__note-text" id="cv-note-text" rows="3" placeholder="Write a comment" aria-label="Comment"></textarea>
+						<div class="cv__note-foot"><span class="cv__note-when" id="cv-note-when"></span><button type="button" class="cv__note-del" id="cv-note-del">Delete</button></div>
+					</div>
+					<aside class="cv__code" id="cv-code" aria-label="Canvas as code" hidden>
+						<header class="cv__code-head">
+							<strong>Code</strong>
+							<span class="cv__code-hint">The picture as text: change it, then Apply.</span>
+							<button type="button" class="cv__code-btn" id="cv-code-learn" aria-expanded="false" aria-controls="cv-code-guide">How to</button>
+							<button type="button" class="cv__code-btn" id="cv-code-copy">Copy</button>
+							<button type="button" class="cv__code-btn cv__code-btn--on" id="cv-code-apply">Apply</button>
+							<button type="button" class="cv__code-x" id="cv-code-close" aria-label="Close code"></button>
+						</header>
+						<div class="cv__code-guide" id="cv-code-guide" hidden></div>
+						<textarea class="cv__code-text" id="cv-code-text" spellcheck="false" aria-label="Canvas code" wrap="off"></textarea>
+						<p class="cv__code-errors" id="cv-code-errors" aria-live="polite"></p>
+					</aside>
+					<div class="cv__drawer" id="cv-cards" role="dialog" aria-label="Add a card" hidden>
+						<header class="cv__drawer-head">
+							<input class="cv__drawer-search" id="cv-cards-search" type="search" placeholder="Find a card" aria-label="Find a card" autocomplete="off" />
+							<button type="button" class="cv__code-x" id="cv-cards-close" aria-label="Close"></button>
+						</header>
+						<p class="cv__drawer-hint">Tap a card to add it, or drag it onto the board.</p>
+						<ul class="cv__drawer-list" id="cv-cards-list"></ul>
+					</div>
+					<ul class="cv__menu menu" id="cv-menu" role="menu" hidden></ul>
+					<input type="file" id="cv-file" accept="image/*" multiple hidden />
+				</div>
 				<!-- Shows once the thread is scrolled far down; takes it back to the newest cards. -->
 				<button class="to-top" id="to-top" type="button" aria-label="Back to the top" title="Back to the top" hidden>
 					<svg class="icon icon--24"><use href="#i-arrow-up" /></svg>
@@ -531,14 +593,17 @@
 				</button>
 			</div>
 
-			<!-- Cards and Shelf: one bar at the foot of the screen, shown on both (controllers/router.js). -->
-			<nav class="tabbar" id="tabbar" aria-label="Cards or shelf">
+			<!-- Cards, Shelf and Canvas: one bar at the foot of the screen, shown on all three (controllers/router.js). -->
+			<nav class="tabbar" id="tabbar" aria-label="Cards, shelf or canvas">
 				<div class="tabs">
 					<button class="tabs__tab tabs__tab--on" type="button" data-nav="home" data-tab-path="home" aria-current="page">
 						<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
 					</button>
 					<button class="tabs__tab" type="button" data-nav="shelf" data-tab-path="shelf">
 						<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+					</button>
+					<button class="tabs__tab" type="button" data-nav="canvas" data-tab-path="canvas">
+						<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 					</button>
 				</div>
 			</nav>
