@@ -615,3 +615,69 @@
 .debug-slo--failed .debug-meter span {
 	background: var(--dbg-bad);
 }
+
+/* Freezes: each moment the page got stuck, with its likely cause
+   (controllers/freeze-watch.js). */
+.debug-freeze-sum {
+	margin-bottom: var(--sp-sm);
+}
+.debug-freeze-sum p {
+	margin: 0 0 var(--sp-2xs);
+}
+.debug-freezes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+}
+.debug-freeze {
+	margin-bottom: var(--sp-sm);
+	padding: var(--sp-sm);
+	border: 1px solid var(--line);
+	border-left: 3px solid var(--dbg-good);
+	border-radius: var(--r-card);
+	background: var(--cream-light);
+}
+.debug-freezes .debug-freeze {
+	margin-bottom: 0;
+}
+.debug-freeze--warn,
+.debug-freeze--stuck {
+	border-left-color: var(--dbg-warn);
+}
+.debug-freeze--bad {
+	border-left-color: var(--dbg-bad);
+}
+.debug-freeze__head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--sp-xs) var(--sp-sm);
+	color: var(--gray);
+	font-variant-numeric: tabular-nums;
+}
+.debug-freeze__head strong {
+	color: var(--ink);
+}
+.debug-freeze__why {
+	margin: var(--sp-xs) 0;
+}
+.debug-freeze__facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 2px var(--sp-sm);
+	margin: 0;
+	color: var(--gray);
+}
+.debug-freeze__facts dd {
+	margin: 0;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+.debug-freeze__sub {
+	margin: var(--sp-xs) 0 2px;
+	color: var(--gray);
+	font-weight: 600;
+}
+.debug-freeze code {
+	overflow-wrap: anywhere;
+}

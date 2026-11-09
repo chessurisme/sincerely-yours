@@ -17,11 +17,13 @@ import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { CARD_GAP, columnCount, gridWidth } from "../views/thread/masonry.js";
 import { errorLog } from "./error-log.js";
+import { freezeReport, freezes, initFreezeWatch, lastVisitStuck } from "./freeze-watch.js";
 
 const root = $("#debug-root");
 const TABS = [
 	{ id: "logs", label: "Logs" },
 	{ id: "trends", label: "Trends" },
+	{ id: "freezes", label: "Freezes" },
 	{ id: "traces", label: "Traces" },
 	{ id: "changes", label: "Changes" },
 	{ id: "alerts", label: "Alerts" },
@@ -31,7 +33,7 @@ const view = { tab: "logs", level: "all", cid: "", find: "", paused: false, rout
 // Long tasks: several in a minute make one alert; each one is logged as routine.
 const FREEZE_COUNT = 5;
 const FREEZE_WINDOW_MS = 60 * 1000;
-const freezes = [];
+const slowTimes = [];
 const seenTasks = new Set();
 let isOpen = false;
 let device = "";
@@ -39,6 +41,7 @@ let lastBackupAt = "";
 let storage = null;
 let safetyCount = null; // { cards, copies } kept in the safety store (models/db.js)
 let paintTimer = 0;
+let freezeDetail = false; // whether this browser says which code froze the page
 
 // ── Little helpers ─────────────────────────────────────────────────────────
 
@@ -205,7 +208,7 @@ function tabsHTML() {
 
 /** The tabs stay put (so a row swiped sideways keeps its place); only which is on and the counts change. */
 function paintTabs(bar) {
-	const badge = { logs: logs.length, traces: traces.length, alerts: openAlerts().length };
+	const badge = { logs: logs.length, freezes: freezes.filter((f) => f.cause !== "Opening").length, traces: traces.length, alerts: openAlerts().length };
 	bar.querySelectorAll("[data-debug-tab]").forEach((b) => {
 		const id = b.dataset.debugTab;
 		const on = view.tab === id;
@@ -287,7 +290,7 @@ function paintLogs(panel) {
 	if (nearBottom) box.scrollTop = box.scrollHeight;
 }
 
-const TREND_UNITS = { "Thread draw ms": "ms", "Grid layout ms": "ms", "Search ms": "ms", "Sync ms": "ms", "Page open ms": "ms", "Long task ms": "ms", "Heap MB": " MB", "DOM nodes": "" };
+const TREND_UNITS = { "Freeze ms": "ms", "Tap answer ms": "ms", "Thread draw ms": "ms", "Grid layout ms": "ms", "Search ms": "ms", "Sync ms": "ms", "Page open ms": "ms", "Long task ms": "ms", "Heap MB": " MB", "DOM nodes": "" };
 function trendsPanel() {
 	const names = [...new Set([...Object.keys(TREND_UNITS), ...metrics.keys()])].filter((n) => n !== "Sync ok");
 	return `<div class="debug-trends">${names
@@ -387,7 +390,49 @@ function slosPanel() {
 	}).join("")}</div>`;
 }
 
-const PANELS = { trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
+function freezesPanel() {
+	const list = freezes.filter((f) => f.cause !== "Opening");
+	const counts = new Map();
+	list.forEach((f) => counts.set(f.cause, (counts.get(f.cause) || 0) + 1));
+	const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+	const longest = list.reduce((a, f) => (f.duration > (a?.duration || 0) ? f : a), null);
+	const how = freezeDetail
+		? "This browser says which code ran during each freeze."
+		: "This browser doesn't say which code ran, so freezes are found by a timer coming late. Open the app in Chrome or Edge to see the code.";
+	const summary = `<div class="debug-freeze-sum">
+		<p><strong>${list.length ? `${list.length} freeze${list.length === 1 ? "" : "s"} this visit` : "No freezes this visit"}</strong>${top ? ` · most often: <b>${esc(top[0])}</b> (${top[1]}×)` : ""}${longest ? ` · longest: ${round(longest.duration)}ms` : ""}</p>
+		<p class="debug-none">A freeze is a moment of ${round(200)}ms or more when the page couldn't answer or draw. ${esc(how)}</p>
+	</div>`;
+	const stuck = lastVisitStuck
+		? `<div class="debug-freeze debug-freeze--stuck"><div class="debug-freeze__head"><strong>The last visit may have frozen</strong><span>${esc(ago(lastVisitStuck.t))}</span></div>
+			<p>It stopped without closing, while on screen, on <code>${esc(lastVisitStuck.route)}</code>${lastVisitStuck.action ? `, after ${esc(lastVisitStuck.action.type)} on <code>${esc(lastVisitStuck.action.target)}</code>` : ""}.${lastVisitStuck.running?.length ? ` Still running: ${esc(lastVisitStuck.running.join(", "))}.` : ""}</p>
+			${lastVisitStuck.recent?.length ? `<ul class="debug-list">${lastVisitStuck.recent.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}</div>`
+		: "";
+	const rows = list
+		.slice()
+		.reverse()
+		.map((f) => {
+			const bad = f.duration >= 1000 ? "bad" : f.duration >= 500 ? "warn" : "ok";
+			const facts = [
+				["page", f.route],
+				f.action && ["just before", `${f.action.type} on ${f.action.target}${f.action.ago != null ? ` (${round(f.action.ago)}ms before)` : ""}`],
+				f.render ? ["placing and painting", `${round(f.render)}ms`] : null,
+				f.running.length && ["jobs running", f.running.join(", ")],
+				["page size", `${f.domNodes.toLocaleString()} elements${f.heapMB != null ? ` · ${f.heapMB} MB memory` : ""}`],
+			].filter(Boolean);
+			return `<div class="debug-freeze debug-freeze--${bad}">
+				<div class="debug-freeze__head"><strong>${round(f.duration)}ms · ${esc(f.cause)}</strong><span>${time(f.t)}</span></div>
+				<p class="debug-freeze__why">${esc(f.why)}</p>
+				<dl class="debug-freeze__facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+				${f.scripts.length ? `<p class="debug-freeze__sub">Code that ran</p><ul class="debug-list">${f.scripts.map((sc) => `<li><b>${round(sc.duration)}ms</b> <code>${esc(sc.where)}</code> · started by ${esc(sc.started)}${sc.forced >= 5 ? ` · <span class="debug-status debug-status--failed">${round(sc.forced)}ms forced layout</span>` : ""}</li>`).join("")}</ul>` : ""}
+				${f.recent.length ? `<p class="debug-freeze__sub">Just before it</p><ul class="debug-list">${f.recent.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+			</div>`;
+		})
+		.join("");
+	return `${summary}${stuck}<div class="debug-freezes">${rows}</div>`;
+}
+
+const PANELS = { freezes: freezesPanel, trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
 
 /** Sets a part's HTML only when it changed, so what didn't change isn't drawn again. */
 function setPart(name, html) {
@@ -516,6 +561,7 @@ function watchWriting() {
 
 export function initDebug() {
 	watchWriting();
+	freezeDetail = initFreezeWatch({ sessionId, openingMs: OPENING_MS });
 	log("App", `Started · ${browser()} on ${platform()} · ${innerWidth}x${innerHeight}`);
 	window.addEventListener("focus", () => log("App", "focused", { level: "routine" }));
 	window.addEventListener("blur", () => log("App", "blurred", { level: "routine" }));
@@ -544,9 +590,9 @@ export function initDebug() {
 				// One slow moment is routine; several in a minute are a problem worth an alert.
 				log("App", `A task took ${Math.round(e.duration)}ms`, { level: "routine" });
 				const now = Date.now();
-				freezes.push(now);
-				while (freezes.length && now - freezes[0] > FREEZE_WINDOW_MS) freezes.shift();
-				if (freezes.length >= FREEZE_COUNT) alert("warning", "The page froze several times", `${freezes.length} slow moments in the last minute`);
+				slowTimes.push(now);
+				while (slowTimes.length && now - slowTimes[0] > FREEZE_WINDOW_MS) slowTimes.shift();
+				if (slowTimes.length >= FREEZE_COUNT) alert("warning", "The page froze several times", `${slowTimes.length} slow moments in the last minute. See the Freezes tab for why`);
 			}
 		}).observe({ type: "longtask", buffered: true });
 	} catch (_) {}
@@ -613,7 +659,7 @@ const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("
  */
 export async function copyReport() {
 	if (!device) device = await deviceId().catch(() => "");
-	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, trash: state.trash.length, sync: syncLabel(), errors: errorLog() }), null, 2);
+	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;
