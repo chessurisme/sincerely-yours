@@ -1125,26 +1125,29 @@
 	color: #fff;
 	text-decoration: none;
 }
+/* Show in Canvas: as wide as the reader, like the Same Space button under it. */
 .cv-viewer__cta {
-	align-self: flex-start;
-	display: inline-flex;
+	display: flex;
 	align-items: center;
+	justify-content: center;
 	gap: 8px;
-	height: 44px;
-	padding: 0 20px;
+	width: 100%;
+	height: 46px;
+	padding: 0 16px;
 	border-radius: var(--r-pill);
 	background: var(--teal-fill);
 	color: #fff;
-	font-weight: 500;
+	font: 600 var(--fs-body) / 1 var(--f-sans);
+	letter-spacing: 0.01em;
 	text-decoration: none;
-	transition: scale var(--t-press) ease;
+	transition: scale var(--t-press) var(--ease-out);
 }
 .cv-viewer__cta:active {
 	scale: var(--press);
 }
 .cv-viewer__cta svg {
-	width: 18px;
-	height: 18px;
+	width: 16px;
+	height: 16px;
 	stroke: currentColor;
 }
 .cv-viewer__cta span {
