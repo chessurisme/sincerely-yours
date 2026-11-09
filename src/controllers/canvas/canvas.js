@@ -20,6 +20,7 @@ import { loadBrands } from "../../views/canvas/brand-icons.js";
 import { closeIconFinder, iconFinderOpen, openIconFinder } from "../../views/canvas/icon-picker.js";
 import { ICONS } from "../../views/canvas/icons.js";
 import { codeGuideHTML, EXAMPLES } from "../../views/canvas/code-guide.js";
+import { realHeight } from "../../views/canvas/real.js";
 import { esc, lineBox, picture, textBox } from "../../views/canvas/render.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
@@ -27,7 +28,7 @@ import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
 import { markDirty } from "../sync.js";
-import { pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
+import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
 import { closePop, deleteSelected, duplicate, initToolbar, reorder, toggleLock } from "./toolbar.js";
@@ -101,7 +102,7 @@ export function setTool(t) {
 	if (t === "frame" && cv.tool === "select" && frameSelection()) return;
 	cv.tool = t;
 	if (t !== "draw") cv.pen.mode = "pen";
-	dom.root.dataset.tool = t;
+	dom.root.dataset.inHand = t;
 	$("#cv-tools")
 		.querySelectorAll("[data-tool]")
 		.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
@@ -239,8 +240,49 @@ function deletePage(i = cv.page) {
 		pageChanged();
 		toast("Page deleted");
 	};
-	if (!page.elements.length) return go1();
-	showSheet({ tone: "danger", title: "Delete this page?", text: `“${page.name}” and the ${page.elements.length} thing${page.elements.length === 1 ? "" : "s"} on it go for good.`, actions: [{ label: "Delete page", style: "ghost", onClick: go1 }, { label: "Cancel", style: "white" }] });
+	// Typing the words first keeps a page from going by a slip of the finger (as deleting a box asks for its name).
+	const PHRASE = "Delete this page";
+	const wrap = document.createElement("div");
+	wrap.className = "box-name";
+	const input = document.createElement("input");
+	input.className = "name-input box-name__input box-name__input--danger";
+	input.type = "text";
+	input.placeholder = PHRASE;
+	input.autocomplete = "off";
+	input.spellcheck = false;
+	input.setAttribute("aria-label", `Type ${PHRASE} to delete it`);
+	wrap.append(input);
+	const matches = () => input.value.trim().replace(/\s+/g, " ").toLowerCase() === PHRASE.toLowerCase();
+	const remove = () => {
+		if (!matches()) {
+			input.focus();
+			return;
+		}
+		hideSheet();
+		go1();
+	};
+	const n = page.elements.length;
+	const what = n ? `“${page.name}” and the ${n} thing${n === 1 ? "" : "s"} on it go for good.` : `“${page.name}” goes for good.`;
+	showSheet({
+		tone: "danger",
+		title: "Delete Page",
+		text: `${cv.doc.pages.length === 1 ? `This is the only page: it's emptied instead. ${n ? `The ${n} thing${n === 1 ? "" : "s"} on it go for good.` : ""}` : what} Type “${PHRASE}” to delete it.`,
+		content: wrap,
+		actions: [
+			{ label: "Delete page", style: "ghost", close: false, onClick: remove },
+			{ label: "Cancel", style: "white" },
+		],
+	});
+	const btn = wrap.parentElement.querySelector(".sheet__actions .btn");
+	btn.disabled = true;
+	input.addEventListener("input", () => (btn.disabled = !matches()));
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			remove();
+		}
+	});
+	setTimeout(() => input.focus(), 350);
 }
 
 // ---- The canvas menu ---------------------------------------------------------------------
@@ -520,12 +562,19 @@ function openIcon(at, el) {
 	}, 300);
 }
 
+// Cards and boxes go on the board in their own design, as tall as they stand at that width.
+const REAL_SIZE = 224;
+function realSize(kind, id) {
+	const h = realHeight(kind, id, { notes: notesMap(), boxes: boxesMap() }, dom.root, REAL_SIZE);
+	return h || (kind === "card" ? 160 : 260);
+}
+
 function addBox(id, at) {
-	place(makeElement("box", { boxId: id, w: 200, h: 140 }), at);
+	place(makeElement("box", { boxId: id, w: REAL_SIZE, h: realSize("box", id) }), at);
 }
 
 function addCard(id, at) {
-	place(makeElement("card", { noteId: id, w: 224, h: 160 }), at);
+	place(makeElement("card", { noteId: id, w: REAL_SIZE, h: realSize("card", id) }), at);
 }
 
 async function addPictures(files, at = middle()) {
@@ -1009,7 +1058,7 @@ export function initCanvas() {
 	$("#cv-menu-btn").innerHTML = ICONS.more;
 	$("#cv-code-close").innerHTML = ICONS.close;
 	$("#cv-cards-close").innerHTML = ICONS.close;
-	dom.root.dataset.tool = cv.tool;
+	dom.root.dataset.inHand = cv.tool;
 	db.getSetting("canvasSnap", true).then((v) => {
 		cv.snap = v !== false;
 		$("[data-snap]")?.setAttribute("aria-pressed", String(cv.snap));
@@ -1037,7 +1086,7 @@ export function initCanvas() {
 	};
 
 	$("#cv-tools").addEventListener("click", (e) => {
-		const b = e.target.closest("[data-tool]");
+		const b = e.target.closest(".cv-tool[data-tool]");
 		if (b) return setTool(b.dataset.tool);
 		const add = e.target.closest("[data-add]");
 		if (add) return openDrawer(add.dataset.add);

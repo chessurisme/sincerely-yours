@@ -81,6 +81,21 @@ export function boxArt(notes) {
 	return art;
 }
 
+/**
+ * A box as the Shelf draws it (its stacked cards, name and how many), but not
+ * a button: for showing elsewhere, like on a canvas. `artWidth` is how wide
+ * its drawing is, in px, so the stack scales to it.
+ */
+export function boxFaceEl(b, artWidth) {
+	const notes = boxNotes(b);
+	const el = document.createElement("div");
+	el.className = "box box--face";
+	el.style.setProperty("--box-scale", String(artWidth / 290));
+	el.innerHTML = `<span class="box__name">${nameHTML(b.name)}</span><span class="box__count">${countLabel(notes.length)}</span>`;
+	el.prepend(boxArt(notes));
+	return el;
+}
+
 /** A box's name, its last word in italics, the way "Archived files" is set. */
 function nameHTML(name) {
 	const words = name.split(" ");
