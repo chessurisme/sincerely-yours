@@ -30,6 +30,7 @@ import { codeCopyButton } from "../code-copy.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
+import { calloutColorStyle } from "../../models/callouts.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
 import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
 import { findPlugin } from "./find.js";
@@ -497,7 +498,8 @@ class ListItemView {
 }
 
 // A callout: its icon, then its text. Tapping the icon opens the picker
-// (every Lucide icon, the lab's beta ones, or an emoji).
+// (presets like Info and Alert, every Lucide icon, the lab's beta ones, or
+// an emoji, and the callout's color).
 class CalloutView {
 	constructor(node, view, getPos) {
 		this.node = node;
@@ -513,16 +515,19 @@ class CalloutView {
 		this.icon.addEventListener("click", () => {
 			if (!view.editable) return;
 			this.icon.classList.add("is-open");
+			// A change of icon, color or both (a preset); only what's given changes.
+			const set = (attrs, { focus = true } = {}) => {
+				const pos = getPos();
+				if (pos == null) return;
+				view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, ...attrs }));
+				if (focus) view.focus();
+			};
 			openIconPicker(
 				this.icon,
 				this.node.attrs.icon,
-				(icon) => {
-					const pos = getPos();
-					if (pos == null) return;
-					view.dispatch(view.state.tr.setNodeMarkup(pos, null, { ...this.node.attrs, icon }));
-					view.focus();
-				},
+				(icon, color) => set(color === undefined ? { icon } : { icon, color }),
 				() => this.icon.classList.remove("is-open"),
+				{ color: this.node.attrs.color || "", onColor: (color) => set({ color }, { focus: false }) },
 			);
 		});
 		this.contentDOM = document.createElement("div");
@@ -532,8 +537,12 @@ class CalloutView {
 	}
 
 	render() {
-		const { icon } = this.node.attrs;
+		const { icon, color } = this.node.attrs;
 		this.dom.dataset.icon = icon;
+		if (color) this.dom.dataset.color = color;
+		else delete this.dom.dataset.color;
+		// A color picked by hand (`#rrggbb`) is set here; named ones are in the CSS.
+		this.dom.style.cssText = calloutColorStyle(color);
 		if (!/^[a-z0-9-]+$/.test(icon)) {
 			this.icon.textContent = icon;
 			return;
@@ -545,7 +554,7 @@ class CalloutView {
 
 	update(node) {
 		if (node.type !== this.node.type) return false;
-		const changed = node.attrs.icon !== this.node.attrs.icon;
+		const changed = node.attrs.icon !== this.node.attrs.icon || node.attrs.color !== this.node.attrs.color;
 		this.node = node;
 		if (changed) this.render();
 		return true;

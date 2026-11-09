@@ -123,7 +123,22 @@ icons and name live there.
   text. Shuffle puts a random question in the title. Editing a note keeps its
   original date. An unsaved draft is kept until you save or replace it.
 - **Callouts:** `> ` starts a callout with a pencil icon; tap the icon for
-  any Lucide icon (lab/beta ones too) or an emoji. Saved as `> [!icon]`.
+  any Lucide icon (lab/beta ones too) or an emoji, a color (ten named ones or
+  any color from the color wheel), and presets like Info, Tip, Alert and
+  Danger. "Save this look as a preset" keeps your own icon and color under a
+  name, to use again (removed with its ×). Typing `/info`, `/tip`, `/alert` or
+  `/danger` makes one straight away. Saved as `> [!icon]`, or `> [!icon|color]`
+  with a color (`> [!star|#8a2be2]` for your own). GitHub's and Obsidian's
+  callouts (`> [!WARNING]`, `> [!tip] Title`) become the matching preset.
+- **Markdown files** shared in from another app (or dropped on the app)
+  become notes, not file cards: the front matter's `title:` or a first
+  `# Heading` is the title, else the file's name.
+- **Debug > Freezes** (type `/debug` in the search) lists each moment the
+  page got stuck for 200ms or more, with its likely cause in plain words
+  (slow code, forced layout, drawing a big page…), what was tapped just
+  before, the code that ran (Chrome and Edge say which), the jobs running and
+  the log lines just before. A visit that ended while stuck is reported on
+  the next open.
 - **Checklists** read `- [ ]`, `-[]`, `[x]`, `☐`, `☑` and the like, typed or pasted.
 - **Tables** start plain. The table bar's Headers panel adds a header row or
   column and pins them; saved as an empty GFM header row and a

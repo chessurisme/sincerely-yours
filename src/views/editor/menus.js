@@ -17,7 +17,8 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { footnoteIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon } from "../icons/lucide.js";
+import { footnoteIcon, infoIcon, lightbulbIcon, octagonAlertIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon, triangleAlertIcon } from "../icons/lucide.js";
+import { CALLOUT_PRESETS } from "../../models/callouts.js";
 import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
 import { insertInlineMath } from "./math.js";
@@ -147,7 +148,12 @@ function place(node, x, top, bottom, { below = false, start = false } = {}) {
 
 function slashItems({ toggleTaskItem, pickImages }) {
 	// Every block turns the cursor's line into itself (block-switch.js).
-	const block = (kind) => (view) => applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfter });
+	const block = (kind, look) => (view) => applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfter, look });
+	// A callout made from a preset (models/callouts.js): its icon and color.
+	const preset = (id) => {
+		const p = CALLOUT_PRESETS.find((x) => x.id === id);
+		return block("callout", { icon: p.icon, color: p.color });
+	};
 	return [
 		{ group: "Text", label: "Text", icon: typeIcon, run: block("paragraph") },
 		...[h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon].map((icon, i) => ({
@@ -157,7 +163,11 @@ function slashItems({ toggleTaskItem, pickImages }) {
 			icon,
 			run: block(`heading${i + 1}`),
 		})),
-		{ group: "Text", label: "Callout", keys: "note tip box idea", icon: pencilIcon, run: block("callout") },
+		{ group: "Text", label: "Callout", keys: "note box", icon: pencilIcon, run: block("callout") },
+		{ group: "Text", label: "Info callout", slashOnly: true, keys: "note box blue", icon: infoIcon, run: preset("info") },
+		{ group: "Text", label: "Tip callout", slashOnly: true, keys: "hint idea box green", icon: lightbulbIcon, run: preset("tip") },
+		{ group: "Text", label: "Alert callout", slashOnly: true, keys: "warning caution box orange", icon: triangleAlertIcon, run: preset("alert") },
+		{ group: "Text", label: "Danger callout", slashOnly: true, keys: "error stop box red", icon: octagonAlertIcon, run: preset("danger") },
 		{ group: "Text", label: "Quote", keys: "blockquote", icon: quoteIcon, run: block("quote") },
 		{ group: "Text", label: "Divider", keys: "hr line rule", icon: dividerIcon, run: block("divider") },
 		{ group: "List", label: "Bullet list", keys: "ul unordered", icon: bulletListIcon, run: block("bullet") },
@@ -521,7 +531,8 @@ class Menus {
 		this.slashMatches = typing ? matches : null;
 		// Not typing: Text and the headings fold into one "Heading" button with a list.
 		const isHeading = (item) => /^Heading \d$/.test(item.label) || item.label === "Text";
-		const shown = typing ? matches : this.items.filter((item, i, all) => !isHeading(item) || all.findIndex(isHeading) === i);
+		// The callout presets are only found by typing "/": the row keeps one Callout button.
+		const shown = typing ? matches : this.items.filter((item, i, all) => !item.slashOnly && (!isHeading(item) || all.findIndex(isHeading) === i));
 		const key = `${typing ? query : ""}|${typing ? this.slashIndex : -1}|${shown.length}`;
 		if (this.dockKey === key) return;
 		this.dockKey = key;

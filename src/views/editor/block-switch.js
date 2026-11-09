@@ -166,12 +166,12 @@ function createTable(rows = 3, cols = 3) {
 }
 
 /** The command that makes a plain line into `kind`. */
-function makeCommand(kind, toggleTaskItem) {
+function makeCommand(kind, toggleTaskItem, look) {
 	if (kind === "paragraph") return () => true;
 	if (/^heading\d$/.test(kind)) return setBlockType(nodes.heading, { level: Number(kind.slice(7)) });
 	switch (kind) {
 		case "callout":
-			return wrapIn(nodes.callout, { icon: "pencil" });
+			return wrapIn(nodes.callout, { icon: look?.icon || "pencil", color: look?.color || "" });
 		case "quote":
 			return wrapIn(nodes.blockquote);
 		case "bullet":
@@ -199,9 +199,10 @@ const LINE_AFTER = { callout: () => nodes.callout, code: () => nodes.code_block,
 /**
  * Turns the cursor's line into `kind`: "paragraph", "heading1".."heading6",
  * "callout", "quote", "bullet", "ordered", "task", "code", "math", "divider",
- * "table" or "image" (which then calls `pickImages`).
+ * "table" or "image" (which then calls `pickImages`). A callout can come with
+ * its `look` ({ icon, color }, a preset from models/callouts.js).
  */
-export function applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfter } = {}) {
+export function applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfter, look } = {}) {
 	const c = chain(view);
 	clearSpot(c, kind);
 	if (["bullet", "ordered", "task"].includes(kind) && switchList(c, kind)) {
@@ -211,7 +212,7 @@ export function applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfte
 	const toggledOff = kind !== "paragraph" && currentKind(c.state) === kind;
 	plainLine(c);
 	if (!toggledOff && kind !== "image") {
-		c.run(makeCommand(kind, toggleTaskItem));
+		c.run(makeCommand(kind, toggleTaskItem, look));
 		if (LINE_AFTER[kind] && addLineAfter) {
 			c.run((state, dispatch) => {
 				dispatch(addLineAfter(state.tr, LINE_AFTER[kind]()));

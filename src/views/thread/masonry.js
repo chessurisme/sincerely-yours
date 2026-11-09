@@ -24,10 +24,22 @@ export function columnCount() {
 // changes nothing (every newly watched tile sends one) costs nothing.
 const laidHeight = new WeakMap();
 
+// A masonry that is hidden (the Canvas tab hides the thread with
+// display: none) measures 0 wide and every card 0 tall. Placing the cards
+// then would pile them all in one spot, and coming back to Cards they would
+// all glide out of that pile at once: a stack on screen, and a slow frame
+// with many heavy cards. So a hidden masonry is left as it was, and laid out
+// once it shows again, only if something changed meanwhile.
+let missedLayout = false;
+
 /** Lays out one masonry: a day's cards, or a box's (views/shelf.js). */
 export function layoutDay(box) {
-	const cards = Array.from(box.children); // tiles: card + title
 	const full = box.clientWidth;
+	if (full <= 0) {
+		missedLayout = true;
+		return;
+	}
+	const cards = Array.from(box.children); // tiles: card + title
 	const cols = columnCount();
 	const colW = (full - CARD_GAP * (cols - 1)) / cols;
 	// Set every width first, then read every height: one reflow, not one per card.
@@ -51,6 +63,10 @@ export function layoutDay(box) {
 }
 
 export function layoutCards() {
+	if (threadInner.clientWidth <= 0) {
+		missedLayout = true;
+		return;
+	}
 	const t0 = performance.now();
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
@@ -105,9 +121,12 @@ export const cardResize = new ResizeObserver((entries) => {
 		const size = e.borderBoxSize?.[0];
 		if (el === threadInner) {
 			const w = size ? size.inlineSize : e.contentRect.width;
-			if (Math.abs(w - threadWidth) >= 1) {
+			// Hidden (0 wide): nothing to place until it shows again.
+			if (w < 1) continue;
+			if (Math.abs(w - threadWidth) >= 1 || missedLayout) {
 				threadWidth = w;
 				layoutAll = true;
+				missedLayout = false;
 			}
 			continue;
 		}
@@ -117,6 +136,8 @@ export const cardResize = new ResizeObserver((entries) => {
 			continue;
 		}
 		const h = size ? size.blockSize : el.offsetHeight;
+		// A card in a hidden thread reads 0 tall: not a real change.
+		if (h < 1 && !day.clientWidth) continue;
 		const was = laidHeight.get(el);
 		if (was === undefined || Math.abs(h - was) > 1) dirtyDays.add(day);
 	}

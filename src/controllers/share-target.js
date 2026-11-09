@@ -9,6 +9,7 @@ import { socialArticle, socialPostOf } from "../models/social.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../utils/markdown.js";
+import { isMarkdownFile, markdownFileToNote, MAX_MARKDOWN_BYTES } from "../models/markdown-file.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
@@ -172,6 +173,16 @@ async function saveShared(shared, { announce = true } = {}) {
 	if (socialPostOf(shared.card)) return saveSocial(shared, metas);
 	// From an older copy of the extension, which only knew Instagram.
 	if (instagramPost(shared.card) && metas.length) return saveInstagram(shared, metas);
+	// A Markdown file is a note: its words become the note, not a file card.
+	const notes = await saveMarkdownFiles(metas, { announce });
+	if (notes.length) {
+		metas.splice(0, metas.length, ...metas.filter((m) => !notes.includes(m.id)));
+		// Only the file came in (its app put just its name alongside): done.
+		if (!metas.length && (!realTitle(shared.text) || isMarkdownFile({ name: (shared.text || "").trim() }))) {
+			tellExtension(shared.card, { ok: true, already: false });
+			return;
+		}
+	}
 	let title = realTitle(shared.title);
 	let text = (shared.text || "").trim();
 	// Pinterest's whole text can be its stock line: nothing to keep.
@@ -225,6 +236,42 @@ async function saveShared(shared, { announce = true } = {}) {
 		else if (announce) showKept(note.id);
 		tellExtension(shared.card, { ok: true, already: false, noteId: note.id });
 	} else tellExtension(shared.card, { ok: false });
+}
+
+/**
+ * Saves each Markdown file in `metas` as a note of its own (models/markdown-file.js).
+ * Resolves to the ids of the files that became notes; the rest stay files.
+ */
+async function saveMarkdownFiles(metas, { announce }) {
+	const done = [];
+	for (const m of metas) {
+		if (!isMarkdownFile(m)) continue;
+		const blob = await att.blobFor(m.id).catch(() => null);
+		const text = blob && blob.size <= MAX_MARKDOWN_BYTES ? await blob.text().catch(() => null) : null;
+		if (text == null || text.includes("\u0000")) continue; // not really text
+		const { title, body } = markdownFileToNote(m.name, text);
+		if (!title && isEmptyMarkdown(body)) continue;
+		done.push(m.id);
+		const now = new Date();
+		const twin = findDuplicate(state.notes, { title, body, attachments: [] });
+		if (twin) {
+			const bumped = bumpNote(twin, now);
+			await db.putNote(bumped);
+			state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+			renderThread();
+			markDirty({ now: true });
+			toast("Already saved, so it moved to the top");
+			continue;
+		}
+		const note = { id: uid(), title, body: trimMarkdown(body), createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+		await db.putNote(note);
+		state.notes.unshift(note);
+		renderThread();
+		markDirty({ now: true });
+		if (!lockWall.hidden || !announce) toast(title ? `Saved "${title.slice(0, 60)}" as a note` : "Saved as a note");
+		else showKept(note.id);
+	}
+	return done;
 }
 
 /**

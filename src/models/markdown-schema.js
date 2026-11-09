@@ -19,13 +19,15 @@
 //                (utils/table-layout.js): a merged cell's text sits in its
 //                top-left spot, the spots it covers are left empty
 //   `> [!pencil]` a callout: a quote whose first line names its icon, a
-//                Lucide icon name (kebab-case) or an emoji
+//                Lucide icon name (kebab-case) or an emoji, and maybe its
+//                color after a bar (`> [!info|blue]`, models/callouts.js)
 //   `$x^2$`      LaTeX math in a line    `$$` … `$$` a block of math
 //                (drawn by KaTeX, utils/tex.js); a `$` that would read as
 //                math but was typed as text is saved escaped (`\$`)
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
+import { calloutColorStyle, calloutMarker, parseCalloutMarker } from "./callouts.js";
 import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, MarkdownSerializerState, schema as baseSchema } from "prosemirror-markdown";
 import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
@@ -80,14 +82,15 @@ const extraMarks = {
 };
 
 // A callout: a tinted box with an icon (a Lucide name or an emoji) before
-// its text. Saved as a quote whose first line is `[!icon]`.
+// its text, in a color (models/callouts.js). Saved as a quote whose first
+// line is `[!icon]`, or `[!icon|color]` when it has a color.
 const callout = {
 	content: "block+",
 	group: "block",
 	defining: true,
-	attrs: { icon: { default: "pencil" } },
-	parseDOM: [{ tag: "div.callout", getAttrs: (dom) => ({ icon: dom.getAttribute("data-icon") || "pencil" }) }],
-	toDOM: (node) => ["div", { class: "callout", "data-icon": node.attrs.icon }, 0],
+	attrs: { icon: { default: "pencil" }, color: { default: "" } },
+	parseDOM: [{ tag: "div.callout", getAttrs: (dom) => ({ icon: dom.getAttribute("data-icon") || "pencil", color: dom.getAttribute("data-color") || "" }) }],
+	toDOM: (node) => ["div", { class: "callout", "data-icon": node.attrs.icon, ...(node.attrs.color ? { "data-color": node.attrs.color, style: calloutColorStyle(node.attrs.color) || null } : {}) }, 0],
 };
 
 /** `[!icon]` at the start of a quote's first line: the callout's icon. */
@@ -261,7 +264,7 @@ function calloutRule(state) {
 		}
 		if (close < 0) continue;
 		tokens[i].type = "callout_open";
-		tokens[i].meta = { ...tokens[i].meta, icon: m[1] };
+		tokens[i].meta = { ...tokens[i].meta, ...parseCalloutMarker(m[1]) };
 		tokens[close].type = "callout_close";
 		inline.content = inline.content.slice(m[0].length);
 		// The marker had a line to itself: drop the paragraph it leaves empty,
@@ -443,7 +446,7 @@ tokenizer.block.ruler.before("fence", "math_block", blockMathRule, { alt: ["para
 
 const parser = new MarkdownParser(schema, tokenizer, {
 	...defaultMarkdownParser.tokens,
-	callout: { block: "callout", getAttrs: (tok) => ({ icon: tok.meta?.icon || "pencil" }) },
+	callout: { block: "callout", getAttrs: (tok) => ({ icon: tok.meta?.icon || "pencil", color: tok.meta?.color || "" }) },
 	list_item: { block: "list_item", getAttrs: (tok) => ({ checked: tok.meta?.checked ?? null }) },
 	s: { mark: "strike" },
 	mark: { mark: "highlight" },
@@ -590,7 +593,7 @@ const serializer = new MarkdownSerializer(
 		},
 		callout(state, node) {
 			state.wrapBlock("> ", null, node, () => {
-				state.write(`[!${node.attrs.icon}]`);
+				state.write(`[!${calloutMarker(node.attrs.icon, node.attrs.color)}]`);
 				state.ensureNewLine();
 				state.renderContent(node);
 			});
