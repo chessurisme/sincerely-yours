@@ -1,7 +1,5 @@
 // Any other web page: the article on it, or the page's title, description
 // and picture, read by Firecrawl or for free.
-import { DOMParser as PMDOMParser } from "prosemirror-model";
-import { schema, serializeMarkdown } from "../../models/markdown-schema.js";
 import { bareSrc } from "../../utils/picture-width.js";
 import { splitByline, SUBSTACK_CHROME, trimLeftovers } from "../../utils/article-text.js";
 import { cleanContent, defuddle, textLength, trimEdges } from "./clean-page.js";
@@ -56,6 +54,22 @@ function tidyPageLinks(box) {
 	notes.before(heading);
 }
 
+// The editor's schema and markdown writer (ProseMirror): a big download, so
+// it comes in only when a link card is read (fetchCard() waits for it).
+let articleTools = null;
+let articleToolsLoading = null;
+
+/** Loads what articleHTMLToMarkdown() needs. Safe to call often. */
+export function loadArticleTools() {
+	if (!articleToolsLoading) {
+		articleToolsLoading = Promise.all([import("prosemirror-model"), import("../../models/markdown-schema.js")]).then(([pm, md]) => {
+			articleTools = { PMDOMParser: pm.DOMParser, schema: md.schema, serializeMarkdown: md.serializeMarkdown };
+		});
+		articleToolsLoading.catch(() => (articleToolsLoading = null));
+	}
+	return articleToolsLoading;
+}
+
 /**
  * An article's HTML (from Defuddle or Readability) as the editor's markdown, through the editor's
  * own schema, so what a note can't hold (scripts, embeds, styles) never gets
@@ -93,6 +107,8 @@ export function articleHTMLToMarkdown(html, baseUrl) {
 		if (href) a.setAttribute("href", href);
 		else a.removeAttribute("href");
 	});
+	if (!articleTools) throw new Error("articleHTMLToMarkdown: call loadArticleTools() first");
+	const { PMDOMParser, schema, serializeMarkdown } = articleTools;
 	return serializeMarkdown(PMDOMParser.fromSchema(schema).parse(box)).trim();
 }
 

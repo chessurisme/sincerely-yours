@@ -24,7 +24,7 @@ import { fetchBook, fetchMovie } from "./media.js";
 import { fetchMusic } from "./music.js";
 import { fetchBitbucket, fetchGitHub } from "./repos.js";
 import { fetchSubstackNote } from "./substack.js";
-import { fetchWeb } from "./web.js";
+import { fetchWeb, loadArticleTools } from "./web.js";
 import { fetchWikipedia } from "./wikipedia.js";
 import { fetchYouTube } from "./youtube.js";
 
@@ -33,7 +33,10 @@ import { fetchYouTube } from "./youtube.js";
  * `opts.firecrawl`: the link may be read with Firecrawl; `opts.tried()` is
  * called when it is.
  */
-export function fetchCard(link, opts = {}) {
+export async function fetchCard(link, opts = {}) {
+	// Pages (and the chats, threads and stories read like pages) are turned into
+	// markdown through the editor's schema, which loads on first use.
+	await loadArticleTools();
 	if (link.kind === "youtube") return fetchYouTube(link);
 	if (link.kind === "github") return fetchGitHub(link);
 	if (link.kind === "ai-chat") return fetchChat(link, opts);

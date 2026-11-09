@@ -14,10 +14,10 @@ import { initErrorLog } from "./controllers/error-log.js";
 import { maybeNudgeExport } from "./controllers/export-nudge.js";
 import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
-import "katex/dist/katex.min.css";
 import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
 import { boot, initApp } from "./controllers/app.js";
+import { preloadEditor } from "./views/editor/lazy-editor.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
 import { initComposer } from "./controllers/composer/composer.js";
 import { initDownloads } from "./controllers/downloads.js";
@@ -165,6 +165,10 @@ initMusicPlayer();
 initLyricsRefresh();
 
 boot().then(() => {
+	// The editor (and KaTeX) aren't in the first download (views/editor/lazy-editor.js):
+	// fetched once the cards are up and the page is idle, so writing opens with no wait.
+	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+	idle(() => preloadEditor().catch(() => {}), { timeout: 4000 });
 	setTimeout(maybeNudgeExport, 4000);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
 	setTimeout(refreshSavedLyrics, 8000);

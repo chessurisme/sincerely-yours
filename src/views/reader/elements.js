@@ -3,7 +3,7 @@
 // metadata at the end.
 import { showDefinition } from "../definition-sheet.js";
 import { $ } from "../dom.js";
-import { createBodyEditor } from "../editor/body-editor.js";
+import { createLazyBodyEditor } from "../editor/lazy-editor.js";
 
 export const reader = $("#reader");
 export const readerDoc = $("#reader-doc");
@@ -19,12 +19,12 @@ export const readerNotesToggle = $("#reader-notes-toggle");
 export const readerNotesHint = $("#reader-notes-hint");
 export const readerAnnotation = $("#reader-annotation");
 // The note's toolbar ends with the pane's More button (Copy, Download, …), after a line.
-export const annotationEditor = createBodyEditor(readerAnnotation, { onDefine: (w) => showDefinition(w), dock: true, dockEnd: $("#reader-notes-tools") });
+export const annotationEditor = createLazyBodyEditor(readerAnnotation, { onDefine: (w) => showDefinition(w), dock: true, dockEnd: $("#reader-notes-tools") });
 export const readerSaved = $("#reader-saved");
 export const readerTitleInput = $("#reader-title-input");
 export const readerEditBody = $("#reader-edit-body");
 // Editing a saved card keeps the same row of styles and blocks as a new note, over the text.
-export const readerEditor = createBodyEditor(readerEditBody, { onDefine: (w) => showDefinition(w), dock: true, dockClass: "reader__edit-dock", dockWhileEditing: true });
+export const readerEditor = createLazyBodyEditor(readerEditBody, { onDefine: (w) => showDefinition(w), dock: true, dockClass: "reader__edit-dock", dockWhileEditing: true });
 export const readerDivider = $("#reader-divider");
 export const readerEyebrowText = $("#reader-eyebrow-text");
 export const readerSource = $("#reader-source");

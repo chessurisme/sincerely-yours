@@ -6,32 +6,11 @@
 // utils/markdown.js; views/note-links.js resolves it to a note (resolveWikilinks).
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { typeIcon } from "../../models/card-types.js";
 import { changedRanges, redoBlocks, textblocksIn } from "./changed-blocks.js";
 import { stagger } from "../../utils/motion.js";
+import { wikiIcon, wikiProvider } from "./wiki-provider.js";
 
-// What controllers/note-links.js plugs in: the notes that can be linked, and how to make one.
-let provider = {
-	notes: () => [], // [{ id, title, label, kind, type }]
-	create: async () => null, // (title) -> { id, title, label } | null
-	resolve: () => null, // (target) -> { id, label, type } | null
-};
-
-export function setWikiProvider(p) {
-	provider = { ...provider, ...p };
-}
-
-export function resolveWikilink(target) {
-	return provider.resolve(target);
-}
-
-// Paper in a rounded box: Lucide "file-text" inside the capsule.
-export const WIKI_ICON = `<svg class="wikilink__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`;
-
-/** The capsule's icon: the paper for a note, the card type's own icon for a link card. */
-export function wikiIcon(type) {
-	return type ? typeIcon(type, "wikilink__icon") : WIKI_ICON;
-}
+export { resolveWikilink, setWikiProvider, WIKI_ICON, wikiIcon } from "./wiki-provider.js";
 
 const LINK_RE = /\[\[([^[\]\n]+)\]\]/g;
 const OPEN_RE = /\[\[([^[\]\n]{0,60})$/;
@@ -63,7 +42,7 @@ function blockDecorations(block, blockPos, selection) {
 				continue;
 			}
 			const target = m[1].trim();
-			const hit = provider.resolve(target);
+			const hit = wikiProvider().resolve(target);
 			decos.push(Decoration.inline(from, to, { class: "wikilink-hidden" }));
 			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}` }));
 		}
@@ -168,7 +147,7 @@ class Picker {
 
 	render(query) {
 		const q = query.trim().toLowerCase();
-		const notes = provider.notes();
+		const notes = wikiProvider().notes();
 		const hits = notes
 			.filter((n) => !q || n.label.toLowerCase().includes(q) || (n.title || "").toLowerCase().includes(q) || n.short.startsWith(q.replace(/^#/, "")))
 			.sort((a, b) => {
@@ -231,7 +210,7 @@ class Picker {
 		const range = this.range;
 		let target;
 		if (it.kind === "create") {
-			const made = await provider.create(it.title);
+			const made = await wikiProvider().create(it.title);
 			if (!made) return;
 			target = made.target;
 		} else {

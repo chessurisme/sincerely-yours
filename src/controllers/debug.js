@@ -18,11 +18,13 @@ import { $ } from "../views/dom.js";
 import { CARD_GAP, columnCount, gridWidth } from "../views/thread/masonry.js";
 import { errorLog } from "./error-log.js";
 import { freezeReport, freezes, initFreezeWatch, lastVisitStuck } from "./freeze-watch.js";
+import { initWebVitals, rating, VITALS, vitals } from "./web-vitals.js";
 
 const root = $("#debug-root");
 const TABS = [
 	{ id: "logs", label: "Logs" },
 	{ id: "trends", label: "Trends" },
+	{ id: "vitals", label: "Vitals" },
 	{ id: "freezes", label: "Freezes" },
 	{ id: "traces", label: "Traces" },
 	{ id: "changes", label: "Changes" },
@@ -390,6 +392,26 @@ function slosPanel() {
 	}).join("")}</div>`;
 }
 
+// Core Web Vitals for this visit (controllers/web-vitals.js), each against Google's lines.
+const RATED = { good: ["ok", "✓ Good"], "needs-work": ["running", "! Needs work"], poor: ["failed", "✕ Poor"] };
+function vitalsPanel() {
+	const { values, detail } = vitals();
+	return `<p class="debug-none">This visit, as this browser measured it. Each is held to Google's line for a good page; a missing one isn't measured here yet (or by this browser).</p>
+	<div class="debug-slos">${VITALS.map((v) => {
+		const value = values[v.id];
+		const has = value != null;
+		const [state, word] = has ? RATED[rating(v, value)] : ["running", "… No data"];
+		const shown = !has ? "—" : v.unit ? `${round(value)} ${v.unit}` : round(value, 3);
+		const line = v.unit ? `${v.good} ${v.unit}` : v.good;
+		const about = detail[v.id] ? ` · <code>${esc(detail[v.id])}</code>` : "";
+		return `<div class="debug-slo debug-slo--${state}">
+			<div class="debug-slo__head"><strong>${esc(v.name)}</strong><span class="debug-status debug-status--${state}">${word}</span></div>
+			<p class="debug-slo__explain">${esc(v.explain)}.</p>
+			<div class="debug-slo__nums"><span class="debug-slo__big">${shown}</span><span>good is ${line} or less${about}</span></div>
+		</div>`;
+	}).join("")}</div>`;
+}
+
 function freezesPanel() {
 	const list = freezes.filter((f) => f.cause !== "Opening");
 	const counts = new Map();
@@ -432,7 +454,7 @@ function freezesPanel() {
 	return `${summary}${stuck}<div class="debug-freezes">${rows}</div>`;
 }
 
-const PANELS = { freezes: freezesPanel, trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
+const PANELS = { vitals: vitalsPanel, freezes: freezesPanel, trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
 
 /** Sets a part's HTML only when it changed, so what didn't change isn't drawn again. */
 function setPart(name, html) {
@@ -562,6 +584,7 @@ function watchWriting() {
 export function initDebug() {
 	watchWriting();
 	freezeDetail = initFreezeWatch({ sessionId, openingMs: OPENING_MS });
+	initWebVitals(() => isOpen && view.tab === "vitals" && schedulePaint());
 	log("App", `Started · ${browser()} on ${platform()} · ${innerWidth}x${innerHeight}`);
 	window.addEventListener("focus", () => log("App", "focused", { level: "routine" }));
 	window.addEventListener("blur", () => log("App", "blurred", { level: "routine" }));

@@ -7,7 +7,7 @@ import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { showSheet, toast } from "../views/components/sheet.js";
-import { setWikiProvider } from "../views/editor/wikilinks.js";
+import { setWikiProvider } from "../views/editor/wiki-provider.js";
 import { renderThread } from "../views/thread/thread.js";
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";

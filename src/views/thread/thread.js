@@ -248,6 +248,14 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	}
 	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
 	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
+	// Card pictures load lazily (when near the screen), but the first row or
+	// two are on screen now: those load at once, the very first one ahead of
+	// the rest, so the opening screen is whole sooner.
+	const firstImgs = [...frag.querySelectorAll(".tile")].slice(0, columnCount() * 2).flatMap((t) => [...t.querySelectorAll('img[loading="lazy"]')]);
+	firstImgs.forEach((img, i) => {
+		img.loading = "eager";
+		if (i === 0) img.fetchPriority = "high";
+	});
 	// The cork board of pinned cards heads the thread (not while searching).
 	const board = q ? null : boardEl();
 	// Same Space's bar over its cards.

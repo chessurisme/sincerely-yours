@@ -5,11 +5,9 @@ import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { findTimecodes } from "../../utils/timecodes.js";
 
-let seeker = () => false; // (seconds) -> true when the video moved
+import { seekTo } from "./time-seeker.js";
 
-export function setTimeSeeker(fn) {
-	seeker = fn;
-}
+export { setTimeSeeker } from "./time-seeker.js";
 
 function decorations(doc) {
 	const decos = [];
@@ -43,7 +41,7 @@ export function timecodesPlugin() {
 					const el = e.target.closest ? e.target.closest("[data-timecode]") : null;
 					if (!el) return false;
 					e.preventDefault();
-					seeker(Number(el.dataset.timecode));
+					seekTo(Number(el.dataset.timecode));
 					return true;
 				},
 			},
