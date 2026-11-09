@@ -15,6 +15,7 @@ function build() {
 	root.setAttribute("role", "dialog");
 	root.setAttribute("aria-label", "Find an icon");
 	root.innerHTML = `
+		<div class="cv-finder__grip" title="Drag to move" aria-hidden="true"><span></span></div>
 		<div class="cv-finder__head">
 			<label class="cv-finder__search">${ICONS.search}<input type="search" placeholder="Find an icon" aria-label="Find an icon" autocomplete="off" enterkeyhint="search" /></label>
 			<button type="button" class="cv-finder__close" aria-label="Close">${ICONS.close}</button>
@@ -38,6 +39,7 @@ function build() {
 		if (e.key === "Enter") root.querySelector(".cv-finder__cell")?.click();
 	});
 	root.querySelector(".cv-finder__close").addEventListener("click", close);
+	makeDraggable(root);
 	root.querySelector(".cv-finder__list").addEventListener("click", (e) => {
 		const cell = e.target.closest(".cv-finder__cell");
 		if (!cell) return;
@@ -53,6 +55,56 @@ function build() {
 		}
 	});
 	return { root, input, brands: null, onPick: null, current: "" };
+}
+
+// Where the panel was dragged to (left, top in px), kept while the app is open; null = the middle.
+let spot = null;
+
+/** Keeps the panel inside the window, at `spot` (or the middle). */
+function place(root) {
+	if (!spot) {
+		root.style.left = root.style.top = root.style.translate = "";
+		return;
+	}
+	const { width, height } = root.getBoundingClientRect();
+	const x = Math.min(Math.max(8, spot.x), window.innerWidth - width - 8);
+	const y = Math.min(Math.max(8, spot.y), window.innerHeight - Math.min(height, 120));
+	root.style.left = `${Math.round(x)}px`;
+	root.style.top = `${Math.round(y)}px`;
+	root.style.translate = "none";
+}
+
+/** The grip and the head's empty space move the panel; the search box and buttons stay theirs. */
+function makeDraggable(root) {
+	root.addEventListener("pointerdown", (e) => {
+		if (e.button !== 0 || !e.target.closest(".cv-finder__grip, .cv-finder__head") || e.target.closest("input, button, label")) return;
+		e.preventDefault();
+		const r = root.getBoundingClientRect();
+		const dx = e.clientX - r.left;
+		const dy = e.clientY - r.top;
+		// is-moved stays until it closes: the opening pop never plays again mid-drag.
+		root.classList.add("is-dragging", "is-moved");
+		root.setPointerCapture(e.pointerId);
+		const move = (m) => {
+			spot = { x: m.clientX - dx, y: m.clientY - dy };
+			place(root);
+		};
+		const up = () => {
+			root.classList.remove("is-dragging");
+			root.removeEventListener("pointermove", move);
+			root.removeEventListener("pointerup", up);
+			root.removeEventListener("pointercancel", up);
+		};
+		root.addEventListener("pointermove", move);
+		root.addEventListener("pointerup", up);
+		root.addEventListener("pointercancel", up);
+	});
+	// Double-tap the grip: back to the middle.
+	root.querySelector(".cv-finder__grip").addEventListener("dblclick", () => {
+		spot = null;
+		place(root);
+	});
+	window.addEventListener("resize", () => !root.hidden && place(root));
 }
 
 const MAX = 300;
@@ -141,7 +193,9 @@ export function openIconFinder({ current = "", onPick }) {
 	if (!panel) panel = build();
 	panel.onPick = onPick;
 	panel.current = current;
+	panel.root.classList.remove("is-moved");
 	panel.root.hidden = false;
+	place(panel.root);
 	panel.input.value = "";
 	render();
 	setTimeout(() => {

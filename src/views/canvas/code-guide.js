@@ -67,7 +67,7 @@ export function codeGuideHTML() {
 	return `
 <div class="cv-guide__body">
 	<h3>Write a picture</h3>
-	<p>Each line is one thing on the board. It starts with <b>what it is</b>, then its <b>name</b> (after <code>#</code>), then <b>details</b> as <code>key=value</code>. Press <b>Apply</b> (or Ctrl+Enter) to draw it. Change the picture, and the code changes too.</p>
+	<p>Each line is one element on the board. It starts with <b>what it is</b>, then its <b>name</b> (after <code>#</code>), then <b>details</b> as <code>key=value</code>. Press <b>Apply</b> (or Ctrl+Enter) to draw it. Change the picture, and the code changes too.</p>
 	<pre><code>rectangle #hello x=0 y=0 w=160 h=96 fill=yellow text="Hello"</code></pre>
 	<ul>
 		<li><b>x</b> and <b>y</b> say where (right and down). <b>w</b> and <b>h</b> say how wide and tall. The dots on the board are 16 apart, so numbers like 16, 32, 64, 160 line up neatly.</li>
@@ -90,13 +90,14 @@ export function codeGuideHTML() {
 		${row("dash", "<code>1</code> for a dashed border")}
 		${row("text", "words inside the shape")}
 		${row("size / font / textColor", "the words' size (<code>s</code>, <code>m</code>, <code>l</code>), font (<code>sans</code>, <code>serif</code>, <code>mono</code>) and color")}
+		${row("textAlign", "how the words line up: <code>left</code>, <code>center</code> or <code>right</code> (a text starts at the left, a shape's label in the middle)")}
 	</table>
 
 	<h3>Colors</h3>
 	<p><code>ink</code>, <code>gray</code>, <code>red</code>, <code>orange</code>, <code>yellow</code>, <code>green</code>, <code>teal</code>, <code>blue</code>, <code>violet</code>, <code>pink</code></p>
 
 	<h3>Arrows and lines</h3>
-	<p>Join two things by their names and a side: <code>t</code> top, <code>r</code> right, <code>b</code> bottom, <code>l</code> left. The arrow then follows them when they move.</p>
+	<p>Join two elements by their names and a side: <code>t</code> top, <code>r</code> right, <code>b</code> bottom, <code>l</code> left. The arrow then follows them when they move.</p>
 	<pre><code>arrow #go from=hello:r to=world:l</code></pre>
 	<table>
 		${row("route", "<code>elbow</code> (the usual for arrows), <code>straight</code> or <code>arc</code>")}
@@ -114,7 +115,7 @@ export function codeGuideHTML() {
 		${row("frame", '<code>frame #f x=0 y=0 w=320 h=224 name="Ideas"</code>')}
 		${row("comment", '<code>comment #c x=0 y=0 text="Check this"</code> (a numbered pin)')}
 		${row("card / box", "a card or a Shelf box, by its id (<code>noteId=…</code>, <code>boxId=…</code>); easier added with Alt+C and Alt+S")}
-		${row("group", "things with the same <code>group=</code> name move together")}
+		${row("group", "elements with the same <code>group=</code> name move together")}
 		${row("locked", "<code>1</code> to keep it from moving")}
 	</table>
 

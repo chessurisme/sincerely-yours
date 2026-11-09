@@ -917,10 +917,37 @@
 .cv-finder[hidden] {
 	display: none;
 }
+/* The grip at the top: drag it (or the head's empty space) to move the panel. */
+.cv-finder__grip {
+	display: flex;
+	justify-content: center;
+	padding: 6px 0 0;
+	cursor: grab;
+	touch-action: none;
+}
+.cv-finder__grip span {
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--gray-light);
+}
+.cv-finder__head {
+	cursor: grab;
+	touch-action: none;
+}
+.cv-finder.is-dragging,
+.cv-finder.is-dragging .cv-finder__grip,
+.cv-finder.is-dragging .cv-finder__head {
+	cursor: grabbing;
+	user-select: none;
+}
+.cv-finder.is-moved {
+	animation: none;
+}
 .cv-finder__head {
 	display: flex;
 	gap: 6px;
-	padding: 10px 10px 6px;
+	padding: 4px 10px 6px;
 }
 .cv-finder__search {
 	flex: 1;

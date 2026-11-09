@@ -2,7 +2,7 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements } from "../../models/canvas.js";
+import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, newId } from "../../models/canvas.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
@@ -21,8 +21,8 @@ const kindOf = (el) => (isLinear(el) ? "line" : el.type);
 
 // What each kind of thing offers, in order.
 const OFFERS = {
-	shape: ["shape", "color", "weight", "dash", "size", "fonts", "more"],
-	text: ["color", "size", "fonts", "export", "more"],
+	shape: ["shape", "color", "weight", "dash", "size", "fonts", "textAlign", "more"],
+	text: ["color", "size", "fonts", "textAlign", "export", "more"],
 	draw: ["pen", "eraser", "pens", "color", "export", "more"],
 	line: ["color", "route", "weight", "dash", "|", "heads", "|", "export", "more"],
 	icon: ["changeIcon", "color", "export", "more"],
@@ -32,7 +32,7 @@ const OFFERS = {
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "|", "heads", "export", "more"];
+const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -42,6 +42,7 @@ const LABEL = {
 	dash: "Dash",
 	size: "Size",
 	fonts: "Fonts",
+	textAlign: "Text alignment",
 	route: "Line type",
 	heads: "Arrowheads",
 	export: "Export selection",
@@ -84,8 +85,12 @@ function colorsShown(sel) {
 	return [paint(key || "ink", 0, theme()), paint(key || "ink", 0, theme())];
 }
 
+const ALIGN_ICON = { left: "textLeft", center: "textCenter", right: "textRight" };
+/** A text's or label's alignment (a label starts in the middle, a text at the left). */
+const alignOf = (el) => (el && el.textAlign) || (el && el.type === "shape" ? "center" : "left");
+
 function button(id, inner, { pressed, label = LABEL[id], data = "" } = {}) {
-	return `<button type="button" class="cv-btn" data-bar="${id}" ${data} title="${esc(label)}" aria-label="${esc(label)}"${pressed !== undefined ? ` aria-pressed="${pressed}"` : ""}${["align", "shape", "color", "weight", "size", "fonts", "route", "export", "more"].includes(id) ? ` aria-haspopup="true" aria-expanded="${openFor === id}"` : ""}>${inner}</button>`;
+	return `<button type="button" class="cv-btn" data-bar="${id}" ${data} title="${esc(label)}" aria-label="${esc(label)}"${pressed !== undefined ? ` aria-pressed="${pressed}"` : ""}${["align", "shape", "color", "weight", "size", "fonts", "textAlign", "route", "export", "more"].includes(id) ? ` aria-haspopup="true" aria-expanded="${openFor === id}"` : ""}>${inner}</button>`;
 }
 
 function barMarkup(offers, sel) {
@@ -117,6 +122,8 @@ function barMarkup(offers, sel) {
 			if (o === "openComment") return button(o, ICONS.comment);
 			if (o === "rename") return button(o, ICONS.text);
 			if (o === "size") return button(o, ICONS.size);
+			// Shows how the first text or label lines up now.
+			if (o === "textAlign") return button(o, ICONS[ALIGN_ICON[alignOf(sel.find((e) => "textAlign" in e))]]);
 			return button(o, ICONS[o === "export" ? "download" : o]);
 		})
 		.join("");
@@ -216,6 +223,10 @@ function panelFor(id, sel) {
 			return `<p class="cv-pop__label">Size</p><div class="cv-pop__list">${Object.keys(TEXT_SIZE_LABEL)
 				.map((k) => opt("size", k, `<span class="cv-size cv-size--${k}">Aa</span><span>${TEXT_SIZE_LABEL[k]}</span>`, { on: first.size === k }))
 				.join("")}</div>`;
+		case "textAlign": {
+			const cur = alignOf(sel.find((e) => "textAlign" in e));
+			return `<p class="cv-pop__label">Text alignment</p><div class="cv-pop__list">${TEXT_ALIGNS.map((a) => opt("textAlign", a, `${ICONS[ALIGN_ICON[a]]}<span>${TEXT_ALIGN_LABEL[a]}</span>`, { on: cur === a })).join("")}</div>`;
+		}
 		case "fonts":
 			return `<p class="cv-pop__label">Font</p><div class="cv-pop__list">${FONTS.map((f) => opt("font", f, `<span class="cv-font" style="font-family:${esc(FONT_STACK[f])}">Aa</span><span>${FONT_LABEL[f]}</span>`, { on: first.font === f })).join("")}</div>`;
 		case "route":
@@ -236,7 +247,7 @@ function panelFor(id, sel) {
 		case "export":
 			return `<p class="cv-pop__label">Export ${cv.selected.size ? "selection" : "page"}</p><div class="cv-pop__list">${opt("export", "png", `${ICONS.image}<span>PNG picture</span>`)}${opt("export", "svg", `${ICONS.code}<span>SVG file</span>`)}</div>`;
 		case "more":
-			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
+			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${groupOpts(sel)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
 	}
 	return "";
 }
@@ -305,6 +316,49 @@ export function duplicate(list = selectedEls(), offset = 24) {
 	return copies;
 }
 
+// ---- Groups --------------------------------------------------------------------------
+// Things grouped share a `group` id: a tap on one picks them all, and they
+// move, copy and delete together. Grouping things that are already in groups
+// makes one group of them all; Ungroup sets every one free.
+
+/** Whether the picked things could be grouped: two or more that aren't already one group. */
+export const canGroup = (sel = selectedEls()) => sel.length > 1 && !(sel[0].group && sel.every((e) => e.group === sel[0].group));
+/** Whether any picked thing is in a group. */
+export const canUngroup = (sel = selectedEls()) => sel.some((e) => e.group);
+
+/** The menu's Group and Ungroup, as far as they'd do something. */
+function groupOpts(sel) {
+	return `${canGroup(sel) ? opt("group", "1", `${ICONS.group}<span>Group</span><kbd>Ctrl G</kbd>`) : ""}${canUngroup(sel) ? opt("ungroup", "1", `${ICONS.ungroup}<span>Ungroup</span><kbd>Ctrl Shift G</kbd>`) : ""}`;
+}
+
+/** Makes the picked things one group (Ctrl+G). Resolves whether it did. */
+export function groupSelected() {
+	const sel = selectedEls();
+	if (!canGroup(sel)) {
+		toast(sel.length > 1 ? "Already one group" : "Pick two or more elements to group", 1200);
+		return false;
+	}
+	const group = newId("g");
+	change(() => sel.forEach((e) => (e.group = group)));
+	select(sel.map((e) => e.id));
+	shownKey = "";
+	toast(`Grouped ${sel.length} elements (Ctrl+Shift+G to ungroup)`, 1400);
+	return true;
+}
+
+/** Sets the picked things free of their groups (Ctrl+Shift+G). Resolves whether it did. */
+export function ungroupSelected() {
+	const sel = selectedEls();
+	if (!canUngroup(sel)) {
+		if (sel.length) toast("Not in a group", 1000);
+		return false;
+	}
+	change(() => sel.forEach((e) => delete e.group));
+	shownKey = "";
+	toast("Ungrouped: each one moves on its own now", 1400);
+	return true;
+}
+
 /** Locks the picked things, or unlocks them when all are locked (Alt+L). */
 export function toggleLock() {
 	const sel = selectedEls();
@@ -347,7 +401,7 @@ function onBar(e) {
 	if (!b) return;
 	const id = b.dataset.bar;
 	const sel = selectedEls();
-	if (["align", "shape", "color", "weight", "size", "fonts", "route", "export", "more"].includes(id)) {
+	if (["align", "shape", "color", "weight", "size", "fonts", "textAlign", "route", "export", "more"].includes(id)) {
 		if (openFor === id) return closePop();
 		openPop(id, panelFor(id, sel), b);
 		return;
@@ -461,6 +515,9 @@ function onPop(e) {
 			});
 			lastStyle.text.size = v;
 			break;
+		case "textAlign":
+			apply((x) => "textAlign" in x && TEXT_ALIGNS.includes(v) && (x.textAlign = v));
+			break;
 		case "font":
 			apply((x) => {
 				if (!("font" in x)) return;
@@ -490,6 +547,12 @@ function onPop(e) {
 			break;
 		case "lock":
 			toggleLock();
+			break;
+		case "group":
+			groupSelected();
+			break;
+		case "ungroup":
+			ungroupSelected();
 			break;
 		case "component":
 			hooks.component();
