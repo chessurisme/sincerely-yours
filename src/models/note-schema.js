@@ -32,6 +32,7 @@ import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
 import { normalizePages, normalizeTombstones } from "./annotation-pages.js";
+import { normalizeCanvas } from "./canvas.js";
 
 export const CONTEXT_CHARS = 32;
 
@@ -268,6 +269,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.pictureText === "string" && n.pictureText.trim() ? { pictureText: n.pictureText.slice(0, 20000) } : {}),
 		...(typeof n.pictureTextFor === "string" && n.pictureTextFor ? { pictureTextFor: n.pictureTextFor.slice(0, 64) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
+		// A canvas card's board, page by page (models/canvas.js).
+		...(normalizeCanvas(n.canvas) ? { canvas: normalizeCanvas(n.canvas) } : {}),
 		...(att.normalizeAttachments(n.attachments).length ? { attachments: att.normalizeAttachments(n.attachments) } : {}),
 		...(n.article && typeof n.article === "object" && typeof n.article.url === "string" && normalizeArticle(n.article, n.createdAt)
 			? { article: normalizeArticle(n.article, n.createdAt) }

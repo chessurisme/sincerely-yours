@@ -154,9 +154,14 @@ export function pdfFile(n) {
 	return (n && (n.attachments || []).find(isPdfFile)) || null;
 }
 
-/** Cards that can't be edited, only read: fetched articles and PDFs (linked or kept). */
+/** A canvas saved as a card: it opens in the Canvas tab (models/canvas.js). */
+export function isCanvas(n) {
+	return !!(n && !n.article && n.canvas && Array.isArray(n.canvas.pages));
+}
+
+/** Cards that can't be edited in the note editor: fetched articles, PDFs (linked or kept), and canvases (edited on the Canvas). */
 export function isReadOnly(n) {
-	return isArticle(n) || isDocument(n);
+	return isArticle(n) || isDocument(n) || isCanvas(n);
 }
 
 /**
@@ -200,6 +205,7 @@ export function doneLabel(n) {
 export function cardType(n) {
 	const type = noteType(n);
 	if (type || !n) return type;
+	if (isCanvas(n)) return "canvas";
 	if (isLocalVideo(n)) return "video";
 	if (isLocalAudio(n)) return "audio";
 	if (isDocument(n)) return "pdf";

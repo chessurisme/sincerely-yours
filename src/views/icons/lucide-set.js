@@ -5,7 +5,9 @@ import { pencilIcon } from "./lucide.js";
 
 let loading = null;
 let names = null;
+const labNames = new Set();
 const svgs = new Map([["pencil", pencilIcon]]);
+const nodesByName = new Map(); // name -> its drawing as [tag, attrs] pairs (the Canvas keeps these)
 
 const kebab = (name) =>
 	name
@@ -36,8 +38,12 @@ export function loadIconSet() {
 			for (const [name, node] of Object.entries(lab)) {
 				if (Array.isArray(node) && !nodes.has(kebab(name))) nodes.set(kebab(name), { node, lab: true });
 			}
-			for (const [name, { node }] of nodes) if (!svgs.has(name)) svgs.set(name, toSVG(node));
+			for (const [name, { node }] of nodes) {
+				if (!svgs.has(name)) svgs.set(name, toSVG(node));
+				nodesByName.set(name, node.map(([tag, attrs]) => [tag, Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== "key"))]));
+			}
 			names = [...nodes.keys()].sort();
+			for (const [name, { lab }] of nodes) if (lab) labNames.add(name);
 			return names;
 		});
 		loading.catch(() => {
@@ -79,6 +85,12 @@ export function hydrateIcons(root = document) {
 }
 
 export const iconNames = () => names;
+
+/** An icon's drawing as [tag, attrs] pairs, once the set is loaded; [] for an unknown name. */
+export const iconNodesNow = (name) => nodesByName.get(name) || [];
+
+/** Whether an icon is one of the lab's beta icons. */
+export const isLabIcon = (name) => labNames.has(name);
 
 /** Keeps every `[data-lucide]` on the page filled, as cards and pages render. */
 export function initLucideIcons() {

@@ -146,6 +146,27 @@ icons and name live there.
   (by day, ticking and links work); the pencil renames it, and the bin
   deletes it once you type its name (the cards stay in your notes). Boxes
   back up and sync with the notes.
+- **Canvas:** the third tab (grip icon), a dotted board to draw, diagram and
+  lay out cards on (`controllers/canvas/`, `views/canvas/`, `models/canvas.js`).
+  Key buttons: Selection `V`, Rectangle `R`, Ellipse `O`, Arrow `A`, Line `L`,
+  Draw `D`, Text `T`, Icon `I` (every Lucide icon, lab ones too, and Simple
+  Icons brands), Frame `F`, Comment `C`, and snap to the dots `Z` (on by
+  default). `Ctrl+D` duplicate, `Ctrl+C` / `Ctrl+V` copy and paste, `Delete`,
+  `Ctrl+K` make a component of what's picked (Components in the canvas menu;
+  kept on this device), `Alt+L` lock, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo.
+  The bar at the foot shows only once something is picked, with the options
+  for what it is. Every shape, text, icon, frame and card has a node in the
+  middle of each side: drag from one to make an arrow held to it. Pages like
+  the notes pad's (1 2 3 +). Zoom with Ctrl + wheel, a pinch, or the buttons;
+  re-center brings everything into view. On a phone a finger pans the board;
+  press and hold, then slide, to pick many (as with table cells).
+  The board saves itself on this device; **Save as a card** (canvas menu)
+  makes it a `type:canvas` card that backs up and syncs with the notes, and
+  saves itself into it from then on. **Code** shows the canvas as text, one
+  line per thing; change it and Apply to redraw (copying things copies that
+  code too, and pasting code draws it). Pictures and cards can be dragged onto
+  the board. The brand icons (4 MB) download the first time they're opened
+  and aren't kept offline.
 - **Google Drive backup:** turning the toggle on signs the user in (pop-up),
   merges in the backup if one exists, then syncs after every save while
   online. Offline saves are queued and sent when the connection returns.

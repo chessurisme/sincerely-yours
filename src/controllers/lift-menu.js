@@ -8,7 +8,7 @@ import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { hasMusicPlayer } from "../views/reader/music.js";
-import { hasCover, imageNote, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
+import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
@@ -24,6 +24,7 @@ import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { chooseBoxes } from "./shelf.js";
 import { openSameSpace, spaceOpen } from "./same-space.js";
 import { markDirty } from "./sync.js";
+import { go } from "./router.js";
 import { arcFrom, exitMs, reduceMotion, stagger } from "../utils/motion.js";
 
 let pressTimer = 0;
@@ -64,7 +65,7 @@ export function openLift(note, card = null) {
 	liftMenu.querySelector('[data-action="play"]').parentElement.hidden = !hasMusicPlayer(note.article);
 	liftMenu.querySelector("[data-play-label]").textContent = playing ? "Stop" : "Play";
 	liftMenu.querySelector("[data-play-icon]").setAttribute("href", playing ? "#i-stop" : "#i-play");
-	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note);
+	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note) && !isCanvas(note);
 	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
 	// A card made from a link can read it again (prices, a page that changed).
 	// A social post was read on its site by the extension: the app can't read it again.
@@ -194,7 +195,8 @@ export function initLiftMenu() {
 		closeLift();
 		// The player (controllers/music-player.js) hears this as the reader's disc does.
 		if (action === "play") document.dispatchEvent(new CustomEvent("music:toggle", { detail: { id: note.id } }));
-		if (action === "edit" && !isReadOnly(note)) openEditor(note);
+		if (action === "edit" && isCanvas(note)) go(`canvas/${note.id}`);
+		else if (action === "edit" && !isReadOnly(note)) openEditor(note);
 		if (action === "cover" && isWebArticle(note)) chooseCover(note);
 		if (action === "box") chooseBoxes(note);
 		if (action === "space") openSameSpace(note);

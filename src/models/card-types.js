@@ -10,7 +10,7 @@
 import { normalizeTasks } from "../utils/tasks.js";
 
 export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","instagram-post","facebook-post","mastodon-post","bluesky-post","x-post","threads-post","linkedin-post","tiktok-post","tumblr-post","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
-export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette"];
+export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette", "canvas"];
 
 export const TYPE_LABEL = {
 	"ai-chat": "AI chat",
@@ -46,10 +46,11 @@ export const TYPE_LABEL = {
 	gallery: "Gallery",
 	audio: "Audio",
 	palette: "Palette",
+	canvas: "Canvas",
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
-const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote",
+const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote", board: "canvas", whiteboard: "canvas", drawing: "canvas", diagram: "canvas",
 	// A social post: by its site's name too ("type:instagram", "type:twitter").
 	instagram: "instagram-post", ig: "instagram-post", facebook: "facebook-post", fb: "facebook-post", mastodon: "mastodon-post", toot: "mastodon-post", bluesky: "bluesky-post", bsky: "bluesky-post", x: "x-post", twitter: "x-post", tweet: "x-post", "twitter-post": "x-post", threads: "threads-post", linkedin: "linkedin-post", tiktok: "tiktok-post", tumblr: "tumblr-post" };
 
@@ -86,6 +87,7 @@ const PATHS = {
 	"checklist": "<path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/><path d=\"M13 6h8\"/><path d=\"M13 12h8\"/><path d=\"M13 18h8\"/>", // list-checks
 	"palette": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>", // palette
 	"audio": "<path d=\"M2 10v3\"/><path d=\"M6 6v11\"/><path d=\"M10 3v18\"/><path d=\"M14 8v7\"/><path d=\"M18 5v13\"/><path d=\"M22 10v3\"/>", // audio-lines
+	"canvas": "<circle cx=\"12\" cy=\"5\" r=\"1\"/><circle cx=\"19\" cy=\"5\" r=\"1\"/><circle cx=\"5\" cy=\"5\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"19\" r=\"1\"/><circle cx=\"19\" cy=\"19\" r=\"1\"/><circle cx=\"5\" cy=\"19\" r=\"1\"/>", // grip
 	"gallery": "<path d=\"M18 22H4a2 2 0 0 1-2-2V6\"/><path d=\"m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><rect width=\"16\" height=\"16\" x=\"6\" y=\"2\" rx=\"2\"/>", // images
 };
 

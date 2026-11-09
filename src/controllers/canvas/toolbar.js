@@ -1,0 +1,515 @@
+// The bar at the foot of the Canvas: hidden until something is picked, then
+// the options for what it is, as icons. Each opens a small panel above it
+// (shape, color, weight, size, fonts, line type, alignment, export, more).
+// With the Draw tool in hand it holds the pen, the eraser and their sizes.
+import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements } from "../../models/canvas.js";
+import { toast } from "../../views/components/sheet.js";
+import { cv } from "../../models/canvas-session.js";
+import { colorIcon, ICONS } from "../../views/canvas/icons.js";
+import { esc, FONT_STACK, lineBox, paint, textBox } from "../../views/canvas/render.js";
+import { $ } from "../../views/dom.js";
+import { change, dom, els, elsById, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
+import { copyPicture, exportPicture } from "./io.js";
+import { lastStyle, pointerHooks } from "./pointer.js";
+
+const bar = () => $("#cv-bar");
+const pop = () => $("#cv-pop");
+let shownKey = "";
+let openFor = ""; // the button whose panel is open
+
+const kindOf = (el) => (isLinear(el) ? "line" : el.type);
+
+// What each kind of thing offers, in order.
+const OFFERS = {
+	shape: ["shape", "color", "weight", "dash", "more"],
+	text: ["color", "size", "fonts", "export", "more"],
+	draw: ["pen", "eraser", "pens", "color", "export", "more"],
+	line: ["color", "route", "weight", "dash", "|", "heads", "|", "export", "more"],
+	icon: ["changeIcon", "color", "export", "more"],
+	frame: ["rename", "export", "more"],
+	card: ["openCard", "export", "more"],
+	comment: ["openComment", "more"],
+	image: ["export", "more"],
+};
+const ORDER = ["align", "shape", "changeIcon", "openCard", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "|", "heads", "export", "more"];
+
+const LABEL = {
+	align: "Alignment",
+	shape: "Shape",
+	color: "Color",
+	weight: "Weight",
+	dash: "Dash",
+	size: "Size",
+	fonts: "Fonts",
+	route: "Line type",
+	heads: "Arrowheads",
+	export: "Export selection",
+	more: "More",
+	changeIcon: "Change icon",
+	rename: "Rename frame",
+	openCard: "Show card",
+	openComment: "Open comment",
+	pen: "Pen",
+	eraser: "Eraser",
+};
+
+function offersFor(sel) {
+	if (!sel.length) return cv.tool === "draw" ? ["pen", "eraser", "pens", "color"] : [];
+	const kinds = new Set(sel.map(kindOf));
+	const set = new Set();
+	for (const k of kinds) for (const o of OFFERS[k]) set.add(o);
+	if (sel.length > 1) {
+		set.add("align");
+		// One of a kind only: what opens a single thing.
+		for (const o of ["changeIcon", "openCard", "openComment", "rename", "pen", "eraser", "pens"]) set.delete(o);
+		set.add("export");
+	}
+	if (kinds.size > 1) set.delete("|");
+	if (set.has("more") && !set.has("export") && !kinds.has("shape")) set.add("export");
+	// A shape keeps Export under More, as asked; other kinds show it on the bar.
+	if (kinds.size === 1 && kinds.has("shape") && sel.length === 1) set.delete("export");
+	return ORDER.filter((o) => set.has(o)).filter((o, i, a) => !(o === "|" && (i === 0 || a[i - 1] === "|" || i === a.length - 1)));
+}
+
+// ---- Painting the bar ------------------------------------------------------------------
+
+function colorsShown(sel) {
+	const shape = sel.find((e) => e.type === "shape");
+	if (shape) return [shape.fill === "none" ? "none" : paint(shape.fill, shape.tone === "bold" ? 2 : 1, theme()), paint(shape.stroke, 0, theme())];
+	const el = sel[0];
+	if (!el) return ["none", paint(cv.pen.color, 0, theme())];
+	const key = el.type === "text" ? el.textColor : el.type === "icon" ? el.color : el.stroke;
+	return [paint(key || "ink", 0, theme()), paint(key || "ink", 0, theme())];
+}
+
+function button(id, inner, { pressed, label = LABEL[id], data = "" } = {}) {
+	return `<button type="button" class="cv-btn" data-bar="${id}" ${data} title="${esc(label)}" aria-label="${esc(label)}"${pressed !== undefined ? ` aria-pressed="${pressed}"` : ""}${["align", "shape", "color", "weight", "size", "fonts", "route", "export", "more"].includes(id) ? ` aria-haspopup="true" aria-expanded="${openFor === id}"` : ""}>${inner}</button>`;
+}
+
+function barMarkup(offers, sel) {
+	const allLines = sel.filter(isLinear);
+	return offers
+		.map((o) => {
+			if (o === "|") return '<span class="cv-bar__sep" aria-hidden="true"></span>';
+			if (o === "color") {
+				const [f, s] = colorsShown(sel);
+				return button(o, colorIcon(f, s));
+			}
+			if (o === "dash") return button(o, ICONS.dash, { pressed: sel.length ? sel.filter((e) => "dash" in e).every((e) => e.dash) : false });
+			if (o === "shape") return button(o, ICONS[(sel.find((e) => e.type === "shape") || {}).shape] || ICONS.shape);
+			if (o === "heads") {
+				const start = allLines.length && allLines.every((e) => e.startHead);
+				const endH = allLines.length && allLines.every((e) => e.endHead);
+				return `<span class="cv-bar__group" role="group" aria-label="Arrowheads">${button("headStart", ICONS.arrowLeft, { pressed: !!start, label: "Arrowhead at the start" })}${button("headEnd", ICONS.arrowRight, { pressed: !!endH, label: "Arrowhead at the end" })}</span>`;
+			}
+			if (o === "pen" || o === "eraser") return button(o, ICONS[o], { pressed: cv.tool === "draw" ? cv.pen.mode === o : o === "pen" });
+			if (o === "pens") {
+				const cur = sel.length && sel.every((e) => e.type === "draw") ? sel[0].pen : cv.pen.size;
+				return `<span class="cv-bar__group" role="group" aria-label="Pen size">${Object.keys(PENS)
+					.map((k) => button("pen-size", `<span class="cv-dot" style="--d:${Math.min(16, PENS[k] + 2)}px"></span>`, { pressed: cur === k, label: PEN_LABEL[k], data: `data-v="${k}"` }))
+					.join("")}</span>`;
+			}
+			if (o === "route") return button(o, ICONS[(allLines[0] || {}).route || "straight"]);
+			if (o === "changeIcon") return button(o, ICONS.icon);
+			if (o === "openCard") return button(o, ICONS.open);
+			if (o === "openComment") return button(o, ICONS.comment);
+			if (o === "rename") return button(o, ICONS.text);
+			if (o === "size") return button(o, `<span class="cv-btn__aa">A<small>a</small></span>`);
+			return button(o, ICONS[o === "export" ? "download" : o]);
+		})
+		.join("");
+}
+
+function paintBar() {
+	const sel = selectedEls();
+	const offers = offersFor(sel);
+	const el = bar();
+	if (!offers.length) {
+		if (!el.hidden) {
+			el.hidden = true;
+			closePop();
+		}
+		shownKey = "";
+		return;
+	}
+	const key = JSON.stringify([offers, cv.tool, cv.pen, openFor, sel.map((e) => [e.id, e.shape, e.fill, e.tone, e.stroke, e.textColor, e.color, e.dash, e.route, e.startHead, e.endHead, e.pen, e.weight, e.size, e.font, e.look]), theme()]);
+	if (key === shownKey && !el.hidden) return;
+	shownKey = key;
+	el.innerHTML = barMarkup(offers, sel);
+	el.hidden = false;
+}
+
+// ---- Panels -----------------------------------------------------------------------------
+
+export function closePop() {
+	const p = pop();
+	if (p.hidden) return;
+	p.hidden = true;
+	openFor = "";
+	shownKey = "";
+	schedule();
+}
+
+function openPop(id, html, anchor) {
+	const p = pop();
+	p.innerHTML = html;
+	p.hidden = false;
+	p.dataset.for = id;
+	openFor = id;
+	const root = dom.root.getBoundingClientRect();
+	const a = anchor.getBoundingClientRect();
+	const w = p.offsetWidth;
+	const left = Math.max(8, Math.min(root.width - w - 8, a.left - root.left + a.width / 2 - w / 2));
+	p.style.left = `${left}px`;
+	p.style.bottom = `${root.bottom - a.top + 8}px`;
+	p.style.top = "";
+	shownKey = "";
+	schedule();
+}
+
+const opt = (act, v, inner, { on = false, label = "" } = {}) => `<button type="button" class="cv-opt${on ? " is-on" : ""}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}"${label ? ` title="${esc(label)}" aria-label="${esc(label)}"` : ""}>${inner}</button>`;
+const swatch = (act, key, which, on) => opt(act, key, `<span class="cv-swatch" style="--c:${key === "none" ? "transparent" : paint(key, which, theme())}"${key === "none" ? ' data-none="1"' : ""}></span>`, { on, label: key === "none" ? "No fill" : COLOR_LABEL[key] });
+
+function colorPanel(sel) {
+	const shapes = sel.filter((e) => e.type === "shape");
+	const texts = sel.filter((e) => e.type === "text");
+	const lines = sel.filter((e) => isLinear(e) || e.type === "draw" || e.type === "icon");
+	let out = "";
+	if (!sel.length) {
+		// The Draw tool's pen.
+		return `<p class="cv-pop__label">Pen color</p><div class="cv-pop__swatches">${COLORS.map((k) => swatch("pen-color", k, 0, cv.pen.color === k)).join("")}</div>`;
+	}
+	if (shapes.length) {
+		const s = shapes[0];
+		out += `<p class="cv-pop__label">Background</p><div class="cv-pop__swatches">${swatch("fill", "none", 1, s.fill === "none")}${COLORS.map((k) => swatch("fill", k, s.tone === "bold" ? 2 : 1, s.fill === k)).join("")}</div>`;
+		out += `<div class="cv-seg" role="group" aria-label="Background tone">${opt("tone", "light", "Light", { on: s.tone !== "bold" })}${opt("tone", "bold", "Bold", { on: s.tone === "bold" })}</div>`;
+		out += `<p class="cv-pop__label">Border</p><div class="cv-pop__swatches">${COLORS.map((k) => swatch("stroke", k, 0, s.stroke === k)).join("")}</div>`;
+		out += `<div class="cv-seg" role="group" aria-label="Border look">${LOOKS.map((l) => opt("look", l, LOOK_LABEL[l], { on: s.look === l })).join("")}</div>`;
+		if (shapes.some((e) => e.text)) out += `<p class="cv-pop__label">Text</p><div class="cv-pop__swatches">${COLORS.map((k) => swatch("textColor", k, 0, s.textColor === k)).join("")}</div>`;
+	}
+	if (texts.length) {
+		const t = texts[0];
+		out += `<p class="cv-pop__label">Text color</p><div class="cv-pop__swatches">${COLORS.map((k) => swatch("textColor", k, 0, t.textColor === k)).join("")}</div>`;
+	}
+	if (lines.length) {
+		const l = lines[0];
+		const cur = l.type === "icon" ? l.color : l.stroke;
+		out += `<p class="cv-pop__label">${shapes.length || texts.length ? "Lines and icons" : "Color"}</p><div class="cv-pop__swatches">${COLORS.map((k) => swatch("stroke", k, 0, cur === k)).join("")}</div>`;
+	}
+	return out;
+}
+
+function panelFor(id, sel) {
+	const first = sel[0] || {};
+	switch (id) {
+		case "shape":
+			return `<p class="cv-pop__label">Shape</p><div class="cv-pop__grid">${SHAPES.map((s) => opt("shape", s, ICONS[s], { on: first.shape === s, label: SHAPE_LABEL[s] })).join("")}</div>`;
+		case "color":
+			return colorPanel(sel);
+		case "weight":
+			return `<p class="cv-pop__label">Weight</p><div class="cv-pop__list">${Object.keys(WEIGHTS)
+				.map((k) => opt("weight", k, `<span class="cv-weight" style="--w:${WEIGHTS[k]}px"></span><span>${WEIGHT_LABEL[k]}</span>`, { on: (sel.find((e) => "weight" in e) || {}).weight === k }))
+				.join("")}</div>`;
+		case "size":
+			return `<p class="cv-pop__label">Size</p><div class="cv-pop__list">${Object.keys(TEXT_SIZE_LABEL)
+				.map((k) => opt("size", k, `<span class="cv-size cv-size--${k}">Aa</span><span>${TEXT_SIZE_LABEL[k]}</span>`, { on: first.size === k }))
+				.join("")}</div>`;
+		case "fonts":
+			return `<p class="cv-pop__label">Font</p><div class="cv-pop__list">${FONTS.map((f) => opt("font", f, `<span class="cv-font" style="font-family:${esc(FONT_STACK[f])}">Aa</span><span>${FONT_LABEL[f]}</span>`, { on: first.font === f })).join("")}</div>`;
+		case "route":
+			return `<p class="cv-pop__label">Line type</p><div class="cv-pop__list">${ROUTES.map((r) => opt("route", r, `${ICONS[r]}<span>${ROUTE_LABEL[r]}</span>`, { on: (sel.find(isLinear) || {}).route === r })).join("")}</div>`;
+		case "align":
+			return `<p class="cv-pop__label">Align</p><div class="cv-pop__grid cv-pop__grid--4">${[
+				["left", "alignLeft", "Align left"],
+				["center", "alignCenter", "Align centers"],
+				["right", "alignRight", "Align right"],
+				["top", "alignTop", "Align top"],
+				["middle", "alignMiddle", "Align middles"],
+				["bottom", "alignBottom", "Align bottom"],
+				["spread-x", "distributeH", "Space evenly across"],
+				["spread-y", "distributeV", "Space evenly down"],
+			]
+				.map(([v, icon, label]) => opt("align", v, ICONS[icon], { label }))
+				.join("")}</div>`;
+		case "export":
+			return `<p class="cv-pop__label">Export ${cv.selected.size ? "selection" : "page"}</p><div class="cv-pop__list">${opt("export", "png", `${ICONS.image}<span>PNG picture</span>`)}${opt("export", "svg", `${ICONS.code}<span>SVG file</span>`)}</div>`;
+		case "more":
+			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
+	}
+	return "";
+}
+
+// ---- Doing it --------------------------------------------------------------------------
+
+function apply(fn) {
+	const sel = selectedEls();
+	change(() => sel.forEach(fn));
+	shownKey = "";
+}
+
+/** Brings the picked things to the front or back, or one step. */
+export function reorder(how) {
+	change(() => {
+		const list = els();
+		const picked = list.filter((e) => cv.selected.has(e.id));
+		if (!picked.length) return;
+		if (how === "front" || how === "back") {
+			const rest = list.filter((e) => !cv.selected.has(e.id));
+			list.splice(0, list.length, ...(how === "front" ? [...rest, ...picked] : [...picked, ...rest]));
+			return;
+		}
+		if (how === "forward") {
+			for (let i = list.length - 2; i >= 0; i--) if (cv.selected.has(list[i].id) && !cv.selected.has(list[i + 1].id)) [list[i], list[i + 1]] = [list[i + 1], list[i]];
+		} else {
+			for (let i = 1; i < list.length; i++) if (cv.selected.has(list[i].id) && !cv.selected.has(list[i - 1].id)) [list[i], list[i - 1]] = [list[i - 1], list[i]];
+		}
+	});
+}
+
+function align(how) {
+	const sel = selectedEls().filter((e) => !(isLinear(e) && (e.from || e.to)));
+	const byId = elsById();
+	const boxOf = (e) => (isLinear(e) ? lineBox(e, byId) : bounds(e));
+	const all = boundsOf(sel.map(boxOf).map((b) => ({ ...b, type: "shape" })));
+	if (!all || sel.length < 2) return;
+	change(() => {
+		if (how === "spread-x" || how === "spread-y") {
+			const x = how === "spread-x";
+			const list = sel.map((e) => [e, boxOf(e)]).sort((a, b) => (x ? a[1].x - b[1].x : a[1].y - b[1].y));
+			const total = list.reduce((k, [, b]) => k + (x ? b.w : b.h), 0);
+			const gap = ((x ? all.w : all.h) - total) / Math.max(1, list.length - 1);
+			let at = x ? all.x : all.y;
+			for (const [e, b] of list) {
+				moveBy(e, x ? at - b.x : 0, x ? 0 : at - b.y);
+				at += (x ? b.w : b.h) + gap;
+			}
+			return;
+		}
+		for (const e of sel) {
+			const b = boxOf(e);
+			const dx = how === "left" ? all.x - b.x : how === "right" ? all.x + all.w - b.x - b.w : how === "center" ? all.x + all.w / 2 - b.x - b.w / 2 : 0;
+			const dy = how === "top" ? all.y - b.y : how === "bottom" ? all.y + all.h - b.y - b.h : how === "middle" ? all.y + all.h / 2 - b.y - b.h / 2 : 0;
+			moveBy(e, dx, dy);
+		}
+	});
+}
+
+/** Copies of the picked things, a step down and to the right (lines between copies held to the copies). */
+export function duplicate(list = selectedEls(), offset = 24) {
+	if (!list.length) return [];
+	const copies = cloneElements(list, offset, offset);
+	change(() => els().push(...copies));
+	select(copies.map((c) => c.id));
+	return copies;
+}
+
+/** Locks the picked things, or unlocks them when all are locked (Alt+L). */
+export function toggleLock() {
+	const sel = selectedEls();
+	if (!sel.length) return false;
+	const lock = !sel.every((e) => e.locked);
+	change(() =>
+		sel.forEach((e) => {
+			if (lock) e.locked = true;
+			else delete e.locked;
+		}),
+	);
+	shownKey = "";
+	return lock;
+}
+
+/** Deletes the picked things (and lets go of lines held to them). */
+export function deleteSelected() {
+	const gone = new Set(selectedEls().filter((e) => !e.locked).map((e) => e.id));
+	if (!gone.size) {
+		if (cv.selected.size) toast("Locked: unlock it first (Alt+L)");
+		return;
+	}
+	change(() => {
+		const list = els();
+		const keep = list.filter((e) => !gone.has(e.id));
+		for (const e of keep) {
+			if (!isLinear(e)) continue;
+			if (e.from && gone.has(e.from.id)) e.from = null;
+			if (e.to && gone.has(e.to.id)) e.to = null;
+		}
+		list.splice(0, list.length, ...keep);
+	});
+	cv.selected.clear();
+	closePop();
+	touchAll();
+}
+
+function onBar(e) {
+	const b = e.target.closest("[data-bar]");
+	if (!b) return;
+	const id = b.dataset.bar;
+	const sel = selectedEls();
+	if (["align", "shape", "color", "weight", "size", "fonts", "route", "export", "more"].includes(id)) {
+		if (openFor === id) return closePop();
+		openPop(id, panelFor(id, sel), b);
+		return;
+	}
+	closePop();
+	switch (id) {
+		case "dash": {
+			const on = !sel.filter((x) => "dash" in x).every((x) => x.dash);
+			apply((x) => "dash" in x && (x.dash = on));
+			if (sel.some((x) => x.type === "shape")) lastStyle.shape.dash = on;
+			if (sel.some(isLinear)) lastStyle.line.dash = on;
+			break;
+		}
+		case "headStart":
+		case "headEnd": {
+			const k = id === "headStart" ? "startHead" : "endHead";
+			const lines = sel.filter(isLinear);
+			const on = !lines.every((x) => x[k]);
+			change(() =>
+				lines.forEach((x) => {
+					x[k] = on;
+					// An arrow is a line with a head; a line with one is an arrow.
+					x.type = x.startHead || x.endHead ? "arrow" : "line";
+				}),
+			);
+			lastStyle.line[k] = on;
+			break;
+		}
+		case "pen":
+		case "eraser":
+			cv.pen.mode = id;
+			if (cv.tool !== "draw") pointerHooks.setTool("draw");
+			shownKey = "";
+			schedule();
+			break;
+		case "pen-size": {
+			const v = b.dataset.v;
+			cv.pen.size = v;
+			const draws = sel.filter((x) => x.type === "draw");
+			if (draws.length) change(() => draws.forEach((x) => (x.pen = v)));
+			shownKey = "";
+			schedule();
+			break;
+		}
+		case "changeIcon":
+			pointerHooks.openIcon(null, sel[0]);
+			break;
+		case "openCard":
+			pointerHooks.openCard(sel[0]);
+			break;
+		case "openComment":
+			pointerHooks.openComment(sel[0]);
+			break;
+		case "rename":
+			hooks.rename(sel[0]);
+			break;
+	}
+}
+
+function onPop(e) {
+	const b = e.target.closest("[data-act]");
+	if (!b) return;
+	const act = b.dataset.act;
+	const v = b.dataset.v;
+	const sel = selectedEls();
+	const keepOpen = ["fill", "tone", "stroke", "look", "textColor", "pen-color"].includes(act);
+	switch (act) {
+		case "shape":
+			apply((x) => x.type === "shape" && (x.shape = v));
+			break;
+		case "fill":
+			apply((x) => x.type === "shape" && (x.fill = v));
+			lastStyle.shape.fill = v;
+			break;
+		case "tone":
+			apply((x) => x.type === "shape" && (x.tone = v));
+			lastStyle.shape.tone = v;
+			break;
+		case "stroke":
+			apply((x) => {
+				if (x.type === "icon") x.color = v;
+				else if ("stroke" in x) x.stroke = v;
+			});
+			if (sel.some((x) => x.type === "shape")) lastStyle.shape.stroke = v;
+			if (sel.some(isLinear)) lastStyle.line.stroke = v;
+			if (sel.some((x) => x.type === "icon")) lastStyle.icon.color = v;
+			if (sel.some((x) => x.type === "draw")) cv.pen.color = v;
+			break;
+		case "look":
+			apply((x) => x.type === "shape" && (x.look = v));
+			lastStyle.shape.look = v;
+			break;
+		case "textColor":
+			apply((x) => "textColor" in x && (x.textColor = v));
+			if (sel.some((x) => x.type === "text")) lastStyle.text.textColor = v;
+			break;
+		case "pen-color":
+			cv.pen.color = v;
+			break;
+		case "weight":
+			apply((x) => "weight" in x && (x.weight = v));
+			if (sel.some((x) => x.type === "shape")) lastStyle.shape.weight = v;
+			if (sel.some(isLinear)) lastStyle.line.weight = v;
+			break;
+		case "size":
+			apply((x) => {
+				if (!("size" in x)) return;
+				x.size = v;
+				if (x.type === "text") Object.assign(x, textBox(x));
+			});
+			lastStyle.text.size = v;
+			break;
+		case "font":
+			apply((x) => {
+				if (!("font" in x)) return;
+				x.font = v;
+				if (x.type === "text") Object.assign(x, textBox(x));
+			});
+			lastStyle.text.font = v;
+			break;
+		case "route":
+			apply((x) => isLinear(x) && (x.route = v));
+			lastStyle.line.route = v;
+			break;
+		case "align":
+			align(v);
+			break;
+		case "export":
+			exportPicture(v);
+			break;
+		case "copy":
+			copyPicture(v);
+			break;
+		case "order":
+			reorder(v);
+			break;
+		case "duplicate":
+			duplicate();
+			break;
+		case "lock":
+			toggleLock();
+			break;
+		case "component":
+			hooks.component();
+			break;
+		case "delete":
+			deleteSelected();
+			return;
+	}
+	if (keepOpen) {
+		// Swatches stay open, showing the new pick.
+		const p = pop();
+		const scroll = p.scrollTop;
+		p.innerHTML = panelFor(openFor, selectedEls());
+		p.scrollTop = scroll;
+		shownKey = "";
+		schedule();
+	} else closePop();
+}
+
+export function initToolbar() {
+	hooks.bar = paintBar;
+	bar().addEventListener("click", onBar);
+	pop().addEventListener("click", onPop);
+	// The bar doesn't take the board's pointer: a tap on it stays on it.
+	for (const el of [bar(), pop()]) el.addEventListener("pointerdown", (e) => e.stopPropagation());
+}

@@ -1,0 +1,1040 @@
+/* ==========================================================================
+   Canvas: the board, its tools, pages, bar and panels
+   ========================================================================== */
+
+/* The Canvas tab lives on home (index.html #canvas), like the Shelf: the
+   same top bar, with the canvas's name and menu in place of the search.
+   .app--canvas is set by controllers/router.js. */
+.cv,
+.canvas-head {
+	display: none;
+}
+.app--canvas .cv {
+	display: block;
+}
+.app--canvas .canvas-head {
+	display: flex;
+}
+.app--canvas .thread,
+.app--canvas .pull,
+.app--canvas #search-wrap,
+.app--canvas .shelf-search,
+.app--canvas .shelf__scroll,
+.app--canvas .to-top,
+.app--canvas #editor:not(.editor--open) {
+	display: none;
+}
+.app--canvas .topbar {
+	translate: none;
+	border-bottom: 1px solid var(--line);
+}
+
+/* The canvas's name, how it's saved, and its menu, in the top bar. */
+.canvas-head {
+	flex: 1;
+	min-width: 0;
+	align-items: center;
+	gap: var(--sp-xs);
+	height: 52px;
+	padding: 0 4px 0 var(--sp-md);
+	background: var(--sand);
+	border-radius: var(--r-card);
+}
+.canvas-head__title {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-size: var(--fs-heading);
+	font-weight: 500;
+	color: var(--black);
+	outline: none;
+	text-overflow: ellipsis;
+}
+.canvas-head__title::placeholder {
+	color: var(--gray);
+}
+.canvas-head__saved {
+	flex: none;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	white-space: nowrap;
+}
+.canvas-head__btn {
+	flex: none;
+	width: 44px;
+	height: 44px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-card);
+	color: var(--black);
+}
+.canvas-head__btn:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.canvas-head__btn:hover {
+		background: var(--menu-active);
+	}
+}
+
+/* ---- The board ------------------------------------------------------------ */
+
+.cv {
+	position: absolute;
+	top: calc(var(--bar-h) + var(--safe-t));
+	left: 0;
+	right: 0;
+	bottom: calc(var(--tabbar-h) + var(--safe-b));
+	overflow: hidden;
+	background: var(--cream-light);
+	outline: none;
+	/* The board takes every touch: no page scroll or browser zoom under it. */
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	--cv-accent: #3b82f6;
+}
+:root[data-theme="dark"] .cv {
+	background: var(--cream);
+	--cv-accent: #60a5fa;
+}
+.cv__svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+	touch-action: none;
+	cursor: default;
+}
+.cv[data-tool="rectangle"] .cv__svg,
+.cv[data-tool="ellipse"] .cv__svg,
+.cv[data-tool="arrow"] .cv__svg,
+.cv[data-tool="line"] .cv__svg,
+.cv[data-tool="frame"] .cv__svg,
+.cv[data-tool="icon"] .cv__svg {
+	cursor: crosshair;
+}
+.cv[data-tool="text"] .cv__svg {
+	cursor: text;
+}
+.cv[data-tool="draw"] .cv__svg {
+	cursor: crosshair;
+}
+.cv[data-tool="comment"] .cv__svg {
+	cursor: copy;
+}
+.cv.is-over .cv__svg {
+	cursor: move;
+}
+.cv.is-grab .cv__svg {
+	cursor: grab;
+}
+.cv.is-panning .cv__svg {
+	cursor: grabbing;
+}
+.cv.is-drop {
+	box-shadow: inset 0 0 0 3px var(--cv-accent);
+}
+/* The dots: light, like graph paper. */
+#cv-dot {
+	fill: #c4ccca;
+}
+:root[data-theme="dark"] #cv-dot {
+	fill: #33423f;
+}
+.cv-editing text {
+	visibility: hidden;
+}
+
+/* What's picked, and its handles. */
+.cv-sel,
+.cv-sel-one,
+.cv-marquee {
+	fill: none;
+	stroke: var(--cv-accent);
+	pointer-events: none;
+}
+.cv-sel-one {
+	stroke-opacity: 0.5;
+}
+.cv-marquee {
+	fill: color-mix(in srgb, var(--cv-accent) 8%, transparent);
+	stroke-dasharray: 4 3;
+}
+.cv-sel-line {
+	fill: none;
+	stroke: var(--cv-accent);
+	stroke-opacity: 0.45;
+	pointer-events: none;
+}
+.cv-handle {
+	fill: #fff;
+	stroke: var(--cv-accent);
+	cursor: nwse-resize;
+}
+.cv-handle[data-handle="n"],
+.cv-handle[data-handle="s"] {
+	cursor: ns-resize;
+}
+.cv-handle[data-handle="e"],
+.cv-handle[data-handle="w"] {
+	cursor: ew-resize;
+}
+.cv-handle[data-handle="ne"],
+.cv-handle[data-handle="sw"] {
+	cursor: nesw-resize;
+}
+.cv-handle[data-end],
+.cv-handle--bend {
+	cursor: grab;
+}
+.cv-handle--bend {
+	fill: var(--cv-accent);
+}
+/* The nodes in the middle of each side, where arrows hold on. */
+.cv-node {
+	fill: #fff;
+	stroke: var(--cv-accent);
+	pointer-events: none;
+	transition: r 0.12s ease;
+}
+.cv-node.is-on {
+	fill: var(--cv-accent);
+}
+.cv-node-hit {
+	fill: transparent;
+	cursor: crosshair;
+}
+.cv-live {
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+.cv-eraser {
+	fill: color-mix(in srgb, var(--red) 10%, transparent);
+	stroke: var(--red);
+	pointer-events: none;
+}
+.cv-lockmark {
+	pointer-events: none;
+}
+.cv-lockmark rect:first-child {
+	fill: var(--cv-accent);
+	stroke: none;
+}
+.cv-lockmark rect + rect,
+.cv-lockmark path {
+	fill: none;
+	stroke: #fff;
+	stroke-width: 2.5;
+	stroke-linecap: round;
+}
+
+/* ---- Floating bars ---------------------------------------------------------- */
+
+.cv__tools,
+.cv__view,
+.cv__bar,
+.cv__pages {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 4px 18px rgb(0 0 0 / 0.08);
+}
+/* The key buttons, at the top. */
+.cv__tools {
+	top: 12px;
+	left: 50%;
+	translate: -50% 0;
+	max-width: calc(100% - 24px);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.cv__tools::-webkit-scrollbar {
+	display: none;
+}
+.cv-tool,
+.cv-btn {
+	position: relative;
+	flex: none;
+	width: 38px;
+	height: 38px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	color: var(--ink);
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease,
+		scale var(--t-press) ease;
+}
+.cv-tool svg,
+.cv-btn svg {
+	width: 20px;
+	height: 20px;
+}
+.cv-tool kbd {
+	position: absolute;
+	right: 3px;
+	bottom: 1px;
+	font: 500 9px/1 var(--f-sans);
+	color: var(--gray-light);
+}
+.cv-tool[aria-pressed="true"],
+.cv-btn[aria-pressed="true"],
+.cv-btn[aria-expanded="true"] {
+	background: color-mix(in srgb, var(--cv-accent) 14%, transparent);
+	color: var(--cv-accent);
+}
+.cv-tool[aria-pressed="true"] kbd {
+	color: var(--cv-accent);
+}
+.cv-tool:active,
+.cv-btn:active {
+	scale: 0.94;
+}
+.cv-btn:disabled {
+	opacity: 0.35;
+	pointer-events: none;
+}
+@media (hover: hover) {
+	.cv-tool:not([aria-pressed="true"]):hover,
+	.cv-btn:not([aria-pressed="true"]):not([aria-expanded="true"]):hover {
+		background: var(--sand);
+	}
+}
+.cv-tools__sep,
+.cv-view__sep,
+.cv-bar__sep {
+	flex: none;
+	width: 1px;
+	height: 22px;
+	margin: 0 4px;
+	background: var(--line);
+}
+.cv-bar__group {
+	display: flex;
+	gap: 2px;
+	padding: 0 2px;
+	border-radius: 10px;
+	background: var(--sand);
+}
+
+/* Undo, redo and zoom, bottom left. */
+.cv__view {
+	left: 12px;
+	bottom: 12px;
+}
+.cv-view__zoom {
+	min-width: 48px;
+	height: 38px;
+	border-radius: 10px;
+	font-size: var(--fs-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
+}
+@media (hover: hover) {
+	.cv-view__zoom:hover {
+		background: var(--sand);
+	}
+}
+
+/* Pages, top left, like the notes pad's. */
+.cv__pages {
+	top: 12px;
+	left: 12px;
+	max-width: 40%;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.cv-page {
+	flex: none;
+	min-width: 30px;
+	height: 30px;
+	padding: 0 6px;
+	border-radius: 8px;
+	font-size: var(--fs-label);
+	font-weight: 500;
+	color: var(--gray);
+	display: grid;
+	place-items: center;
+}
+.cv-page.is-on {
+	background: var(--ink);
+	color: var(--cream-light);
+}
+.cv-page--add svg {
+	width: 16px;
+	height: 16px;
+}
+@media (hover: hover) {
+	.cv-page:not(.is-on):hover {
+		background: var(--sand);
+		color: var(--ink);
+	}
+}
+
+/* The bar for what's picked, at the foot. */
+.cv__bar {
+	left: 50%;
+	bottom: 12px;
+	translate: -50% 0;
+	max-width: calc(100% - 24px);
+	overflow-x: auto;
+	scrollbar-width: none;
+	animation: cvBarIn var(--t-menu) var(--ease-out) both;
+}
+.cv__bar[hidden] {
+	display: none;
+}
+@keyframes cvBarIn {
+	from {
+		opacity: 0;
+		translate: -50% 8px;
+	}
+}
+.cv-btn__aa {
+	font: 600 15px/1 var(--f-sans);
+}
+.cv-btn__aa small {
+	font-size: 11px;
+}
+.cv-dot {
+	width: var(--d);
+	height: var(--d);
+	border-radius: 50%;
+	background: currentColor;
+}
+
+/* On a phone the tools sit on the left and the view controls above the bar. */
+@media (max-width: 640px) {
+	.cv__tools {
+		top: 56px;
+		left: 12px;
+		right: auto;
+		translate: none;
+		max-width: none;
+		max-height: calc(100% - 136px);
+		flex-direction: column;
+		overflow-x: hidden;
+		overflow-y: auto;
+	}
+	.cv-tools__sep {
+		width: 22px;
+		height: 1px;
+		margin: 4px 0;
+	}
+	.cv-tool kbd {
+		display: none;
+	}
+	.cv__pages {
+		max-width: calc(100% - 24px);
+	}
+	.cv__view {
+		left: auto;
+		right: 12px;
+		bottom: 12px;
+	}
+	.cv-view__zoom {
+		display: none;
+	}
+	.cv__bar {
+		bottom: 64px;
+	}
+}
+
+/* ---- Panels ------------------------------------------------------------------ */
+
+.cv__pop {
+	position: absolute;
+	z-index: 5;
+	width: max-content;
+	max-width: min(320px, calc(100% - 16px));
+	max-height: min(60vh, 440px);
+	overflow-y: auto;
+	padding: 10px;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
+	animation: pop var(--t-menu) var(--ease-out) both;
+	transform-origin: bottom center;
+}
+.cv__pop[hidden] {
+	display: none;
+}
+.cv-pop__label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 6px 4px 6px;
+	font-size: var(--fs-caption);
+	font-weight: 500;
+	color: var(--gray);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.cv-pop__label:first-child {
+	margin-top: 0;
+}
+.cv-pop__label svg {
+	width: 14px;
+	height: 14px;
+}
+.cv-pop__grid {
+	display: grid;
+	grid-template-columns: repeat(4, 44px);
+	gap: 4px;
+}
+.cv-pop__swatches {
+	display: grid;
+	grid-template-columns: repeat(6, 34px);
+	gap: 4px;
+}
+.cv-pop__list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 200px;
+}
+.cv-pop__list hr {
+	margin: 4px 2px;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.cv-opt {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	min-height: 34px;
+	border-radius: 9px;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+}
+.cv-pop__grid .cv-opt {
+	height: 44px;
+}
+.cv-pop__list .cv-opt {
+	justify-content: flex-start;
+	padding: 6px 10px;
+	text-align: left;
+}
+.cv-pop__list .cv-opt span:not([class]) {
+	flex: 1;
+}
+.cv-opt svg {
+	width: 20px;
+	height: 20px;
+	flex: none;
+}
+.cv-opt kbd {
+	font: 500 var(--fs-caption) var(--f-sans);
+	color: var(--gray-light);
+}
+.cv-opt.is-on {
+	background: color-mix(in srgb, var(--cv-accent) 14%, transparent);
+	color: var(--cv-accent);
+}
+@media (hover: hover) {
+	.cv-opt:not(.is-on):hover {
+		background: var(--sand);
+	}
+}
+.cv-swatch {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--c);
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.cv-swatch[data-none] {
+	background: linear-gradient(135deg, transparent 45%, var(--red) 45% 55%, transparent 55%), var(--white);
+}
+.cv-pop__swatches .cv-opt.is-on {
+	background: none;
+	box-shadow: inset 0 0 0 2px var(--cv-accent);
+}
+.cv-seg {
+	display: flex;
+	gap: 2px;
+	margin-top: 6px;
+	padding: 2px;
+	background: var(--sand);
+	border-radius: 10px;
+}
+.cv-seg .cv-opt {
+	flex: 1;
+	padding: 0 10px;
+	font-size: var(--fs-label);
+}
+.cv-seg .cv-opt.is-on {
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.cv-weight {
+	width: 40px;
+	height: var(--w);
+	border-radius: 9px;
+	background: currentColor;
+}
+.cv-size {
+	width: 40px;
+	font-family: var(--f-sans);
+	font-weight: 500;
+}
+.cv-size--s {
+	font-size: 13px;
+}
+.cv-size--m {
+	font-size: 17px;
+}
+.cv-size--l {
+	font-size: 23px;
+}
+.cv-font {
+	width: 40px;
+	font-size: 18px;
+}
+
+/* Typing in place: a text box laid exactly over the words. */
+.cv__edit {
+	position: absolute;
+	z-index: 4;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	outline: 1.5px dashed var(--cv-accent);
+	outline-offset: 2px;
+	background: transparent;
+	resize: none;
+	overflow: hidden;
+	white-space: pre-wrap;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.cv__edit[data-kind="shape"] {
+	text-align: center;
+	outline-style: solid;
+	outline-color: transparent;
+}
+.cv__edit[data-kind="name"] {
+	background: var(--white);
+	white-space: nowrap;
+}
+
+/* A comment, opened. */
+.cv__note {
+	position: absolute;
+	z-index: 5;
+	width: 260px;
+	padding: 10px;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
+	animation: pop var(--t-menu) var(--ease-out) both;
+}
+.cv__note[hidden] {
+	display: none;
+}
+.cv__note-text {
+	width: 100%;
+	min-height: 72px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--sand);
+	font: inherit;
+	color: var(--ink);
+	resize: vertical;
+	outline: none;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.cv__note-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 6px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv__note-del {
+	padding: 4px 8px;
+	border-radius: 8px;
+	color: var(--red);
+}
+
+/* The canvas's menu, under its button. */
+.cv__menu {
+	position: absolute;
+	z-index: 6;
+	top: 8px;
+	right: 12px;
+	margin-top: 0;
+	max-height: calc(100% - 16px);
+	overflow-y: auto;
+}
+.cv__menu[hidden] {
+	display: none;
+}
+.cv__menu .menu__item svg {
+	width: 16px;
+	height: 16px;
+}
+.cv-menu__sep {
+	height: 1px;
+	margin: 2px 0;
+	background: var(--line);
+}
+
+/* The code panel and the cards / components drawer: on the right (a sheet on a phone). */
+.cv__code,
+.cv__drawer {
+	position: absolute;
+	z-index: 6;
+	top: 8px;
+	right: 8px;
+	bottom: 8px;
+	width: min(420px, calc(100% - 16px));
+	display: flex;
+	flex-direction: column;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
+	animation: cvSlide var(--t-sheet) var(--ease-expo) both;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.cv__code[hidden],
+.cv__drawer[hidden] {
+	display: none;
+}
+@keyframes cvSlide {
+	from {
+		opacity: 0;
+		translate: 24px 0;
+	}
+}
+.cv__code-head,
+.cv__drawer-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 10px;
+	border-bottom: 1px solid var(--line);
+}
+.cv__code-hint {
+	flex: 1 1 100%;
+	order: 5;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv__code-head strong {
+	flex: 1;
+}
+.cv__code-btn {
+	height: 30px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font-size: var(--fs-label);
+	font-weight: 500;
+}
+.cv__code-btn--on {
+	background: var(--teal-fill);
+	color: #fff;
+}
+.cv__code-x {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+}
+.cv__code-x svg {
+	width: 18px;
+	height: 18px;
+}
+.cv__code-text {
+	flex: 1;
+	padding: 12px;
+	border: 0;
+	background: none;
+	resize: none;
+	outline: none;
+	font: 12px/1.6 var(--f-mono);
+	color: var(--ink);
+	tab-size: 2;
+}
+.cv__code-errors {
+	max-height: 30%;
+	overflow-y: auto;
+	padding: 0 12px;
+	font-size: var(--fs-caption);
+	color: var(--red);
+}
+.cv__code-errors:not(:empty) {
+	padding: 8px 12px;
+	border-top: 1px solid var(--line);
+}
+.cv__drawer-search {
+	flex: 1;
+	height: 36px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font: inherit;
+	color: var(--ink);
+	outline: none;
+}
+.cv__drawer-hint {
+	padding: 8px 12px 4px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv__drawer-list {
+	flex: 1;
+	overflow-y: auto;
+	padding: 4px 6px 10px;
+	list-style: none;
+	margin: 0;
+}
+.cv-drawer-item {
+	width: 100%;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	column-gap: 10px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	text-align: left;
+	cursor: grab;
+}
+.cv-drawer-item__icon,
+.cv-comp__pic {
+	grid-row: span 2;
+	width: 20px;
+	height: 20px;
+	color: var(--gray);
+}
+.cv-comp__pic {
+	width: 48px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+}
+.cv-comp__pic svg {
+	max-width: 48px;
+	max-height: 40px;
+}
+.cv-drawer-item__title {
+	font-size: var(--fs-callout);
+	color: var(--ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cv-drawer-item__type {
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+@media (hover: hover) {
+	.cv-drawer-item:hover {
+		background: var(--sand);
+	}
+}
+.cv-comp {
+	position: relative;
+}
+.cv-comp__del {
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	translate: 0 -50%;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+}
+.cv-comp__del svg {
+	width: 16px;
+	height: 16px;
+}
+.cv-drawer-empty {
+	padding: 24px 12px;
+	text-align: center;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+
+/* The icon finder: in the middle of the screen. */
+.cv-finder {
+	position: fixed;
+	z-index: 60;
+	left: 50%;
+	top: 50%;
+	translate: -50% -50%;
+	width: min(440px, calc(100vw - 24px));
+	height: min(520px, calc(100dvh - 120px));
+	display: flex;
+	flex-direction: column;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	box-shadow: 0 20px 60px rgb(0 0 0 / 0.22);
+	animation: pop var(--t-menu) var(--ease-out) both;
+}
+.cv-finder[hidden] {
+	display: none;
+}
+.cv-finder__head {
+	display: flex;
+	gap: 6px;
+	padding: 10px 10px 6px;
+}
+.cv-finder__search {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--gray);
+}
+.cv-finder__search svg,
+.cv-finder__close svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.cv-finder__search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: var(--ink);
+	outline: none;
+}
+.cv-finder__close {
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+}
+.cv-finder__tabs {
+	display: flex;
+	gap: 4px;
+	padding: 0 10px 6px;
+}
+.cv-finder__tabs button {
+	height: 30px;
+	padding: 0 14px;
+	border-radius: var(--r-pill);
+	font-size: var(--fs-label);
+	font-weight: 500;
+	color: var(--gray);
+}
+.cv-finder__tabs button[aria-selected="true"] {
+	background: var(--ink);
+	color: var(--cream-light);
+}
+.cv-finder__grid {
+	flex: 1;
+	overflow-y: auto;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+	align-content: start;
+	gap: 4px;
+	padding: 4px 10px 10px;
+}
+.cv-finder__cell {
+	aspect-ratio: 1;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	color: var(--ink);
+}
+.cv-finder__cell svg {
+	width: 24px;
+	height: 24px;
+}
+.cv-finder__cell[aria-selected="true"] {
+	background: color-mix(in srgb, var(--cv-accent, #3b82f6) 14%, transparent);
+}
+@media (hover: hover) {
+	.cv-finder__cell:hover {
+		background: var(--sand);
+	}
+}
+.cv-finder__note {
+	padding: 0 12px 10px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv-finder__note:empty {
+	display: none;
+}
+
+/* ---- A canvas card on Cards ---------------------------------------------------- */
+
+.card--canvas .card__body {
+	padding: 0;
+}
+.cv-face {
+	position: relative;
+	display: grid;
+	place-items: center;
+	min-height: 120px;
+	padding: 12px;
+	background-color: var(--cream-light);
+	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-size: 14px 14px;
+	border-radius: inherit;
+	overflow: hidden;
+}
+:root[data-theme="dark"] .cv-face {
+	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+}
+.cv-face svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 340px;
+}
+.cv-face--empty {
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.cv-face__pages {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	padding: 2px 8px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}

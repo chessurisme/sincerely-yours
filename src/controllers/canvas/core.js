@@ -1,0 +1,375 @@
+// The Canvas's core, shared by its controllers: the board's elements and how
+// they're drawn (only what changed, once a frame), undo and redo, picking,
+// where the board is on screen, and saving (to the card, or to this device).
+import { boundsOf, fitLine, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
+import { cv, currentPage } from "../../models/canvas-session.js";
+import { db } from "../../models/db.js";
+import { state } from "../../models/state.js";
+import { createBoard, canvasDefs } from "../../views/canvas/render.js";
+import { $ } from "../../views/dom.js";
+import { markDirty } from "../sync.js";
+
+export const dom = {};
+let board = null;
+let byId = new Map();
+const dirty = new Map();
+let full = true;
+let frame = 0;
+// What the other parts paint after the board: the picking marks, the selection's bar.
+export const hooks = { overlay: () => {}, bar: () => {}, pages: () => {}, code: () => {}, rename: () => {}, component: () => {} };
+
+export function initCore() {
+	dom.root = $("#canvas");
+	dom.svg = $("#cv-svg");
+	dom.world = $("#cv-world");
+	dom.layer = $("#cv-layer");
+	dom.overlay = $("#cv-overlay");
+	dom.grid = $("#cv-grid");
+	dom.saved = $("#cv-saved");
+	dom.title = $("#cv-title");
+	$("#cv-defs").innerHTML = `<pattern id="cv-dots" patternUnits="userSpaceOnUse" width="${GRID}" height="${GRID}"><circle id="cv-dot" cx="${GRID / 2}" cy="${GRID / 2}" r="1.1" /></pattern>${canvasDefs()}`;
+	dom.grid.setAttribute("fill", "url(#cv-dots)");
+	board = createBoard(dom.layer);
+}
+
+export const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+
+// ---- Elements -----------------------------------------------------------------------
+
+export const els = () => currentPage().elements;
+/** An element by id (the index catches up with elements just added). */
+export function getEl(id) {
+	if (!byId.has(id) && els().some((e) => e.id === id)) reindex();
+	return byId.get(id);
+}
+export function elsById() {
+	if (byId.size !== els().length) reindex();
+	return byId;
+}
+export function reindex() {
+	byId = new Map(els().map((e) => [e.id, e]));
+}
+
+let notesCache = { notes: null, map: null };
+/** The cards by id, for card elements. */
+export function notesMap() {
+	if (notesCache.notes !== state.notes) notesCache = { notes: state.notes, map: new Map(state.notes.map((n) => [n.id, n])) };
+	return notesCache.map;
+}
+
+export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), live: true, ...extra });
+
+// ---- Drawing, once a frame ----------------------------------------------------------
+
+/** Marks an element to draw again: "move" when only its place changed. */
+export function touch(id, kind = "full") {
+	if (dirty.get(id) === "full") return;
+	dirty.set(id, kind);
+	schedule();
+}
+export function touchAll() {
+	full = true;
+	schedule();
+}
+/** Draws the picking marks and bar again, without the board. */
+export function schedule() {
+	if (!frame) frame = requestAnimationFrame(flush);
+}
+
+function flush() {
+	frame = 0;
+	if (full) {
+		reindex();
+		// Lines follow what they hold to, wherever it went while away.
+		for (const el of els()) if (isLinear(el) && (el.from || el.to)) fitLine(el, byId);
+		board.draw(els(), null, ctx());
+		full = false;
+		dirty.clear();
+	} else if (dirty.size) {
+		reindex();
+		const changed = new Set(dirty.keys());
+		for (const l of linesTo(els(), changed)) {
+			fitLine(l, byId);
+			dirty.set(l.id, "full");
+		}
+		board.draw(els(), dirty, ctx());
+		dirty.clear();
+	}
+	paintView();
+	hooks.overlay();
+	hooks.bar();
+}
+
+/** The board's place and zoom on screen, and the dots under it. */
+function paintView() {
+	const { x, y, z } = cv.view;
+	dom.world.setAttribute("transform", `translate(${x} ${y}) scale(${z})`);
+	// Fewer dots when zoomed far out, so the board stays calm (and quick).
+	let step = GRID;
+	while (step * z < 10) step *= 2;
+	const pat = dom.root.querySelector("#cv-dots");
+	const dot = dom.root.querySelector("#cv-dot");
+	if (pat.getAttribute("width") !== String(step)) {
+		pat.setAttribute("width", step);
+		pat.setAttribute("height", step);
+		dot.setAttribute("cx", step / 2);
+		dot.setAttribute("cy", step / 2);
+	}
+	pat.setAttribute("patternTransform", `translate(${x - (step / 2) * z} ${y - (step / 2) * z}) scale(${z})`);
+	dot.setAttribute("r", String(Math.round((1.15 / z) * 100) / 100));
+	const zoomLabel = dom.root.querySelector("[data-cv-zoom-label]");
+	if (zoomLabel) zoomLabel.textContent = `${Math.round(z * 100)}%`;
+}
+
+// ---- Where things are -----------------------------------------------------------------
+
+let rect = null;
+export function svgRect() {
+	if (!rect) rect = dom.svg.getBoundingClientRect();
+	return rect;
+}
+export function forgetRect() {
+	rect = null;
+}
+/** A point on screen (client) as a point on the board. */
+export function toBoard(clientX, clientY) {
+	const b = svgRect();
+	return [(clientX - b.left - cv.view.x) / cv.view.z, (clientY - b.top - cv.view.y) / cv.view.z];
+}
+/** A point on the board as a point on screen (client). */
+export function toScreen(x, y) {
+	const b = svgRect();
+	return [x * cv.view.z + cv.view.x + b.left, y * cv.view.z + cv.view.y + b.top];
+}
+
+export const MIN_Z = 0.1;
+export const MAX_Z = 6;
+
+/** Zooms to z around a point on screen (client), or the middle. */
+export function zoomTo(z, cx, cy) {
+	const b = svgRect();
+	const px = cx === undefined ? b.width / 2 : cx - b.left;
+	const py = cy === undefined ? b.height / 2 : cy - b.top;
+	const nz = Math.min(MAX_Z, Math.max(MIN_Z, z));
+	const wx = (px - cv.view.x) / cv.view.z;
+	const wy = (py - cv.view.y) / cv.view.z;
+	cv.view = { x: px - wx * nz, y: py - wy * nz, z: nz };
+	schedule();
+	saveViewSoon();
+}
+
+export function panBy(dx, dy) {
+	cv.view = { ...cv.view, x: cv.view.x + dx, y: cv.view.y + dy };
+	schedule();
+	saveViewSoon();
+}
+
+/** Brings everything on the page into view (or the start, when it's empty). */
+export function recenter({ animate = true } = {}) {
+	const b = svgRect();
+	const box = boundsOf(els());
+	let target;
+	if (!box) target = { x: b.width / 2, y: b.height / 2, z: 1 };
+	else {
+		const pad = 64;
+		const z = Math.min(1.5, Math.max(MIN_Z, Math.min((b.width - pad * 2) / Math.max(box.w, 1), (b.height - pad * 2 - 120) / Math.max(box.h, 1))));
+		target = { x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z };
+	}
+	if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		cv.view = target;
+		schedule();
+		saveViewSoon();
+		return;
+	}
+	const from = { ...cv.view };
+	const t0 = performance.now();
+	const step = (t) => {
+		const k = Math.min(1, (t - t0) / 380);
+		const e = 1 - Math.pow(1 - k, 3);
+		cv.view = { x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, z: from.z + (target.z - from.z) * e };
+		schedule();
+		if (k < 1) requestAnimationFrame(step);
+		else saveViewSoon();
+	};
+	requestAnimationFrame(step);
+}
+
+// ---- Picking ---------------------------------------------------------------------------
+
+/** Picks elements (a member of a group brings the whole group). */
+export function select(ids, { add = false } = {}) {
+	if (!add) cv.selected.clear();
+	const groups = new Set();
+	for (const id of ids) {
+		cv.selected.add(id);
+		const el = byId.get(id);
+		if (el && el.group) groups.add(el.group);
+	}
+	if (groups.size) for (const el of els()) if (el.group && groups.has(el.group)) cv.selected.add(el.id);
+	schedule();
+}
+export function deselect() {
+	if (!cv.selected.size) return;
+	cv.selected.clear();
+	schedule();
+}
+export const selectedEls = () => els().filter((e) => cv.selected.has(e.id));
+
+// ---- Undo and redo ---------------------------------------------------------------------
+
+const history = new Map(); // page id -> { undo: [], redo: [] }
+const MAX_UNDO = 120;
+let before = null;
+
+const pageHistory = () => {
+	const id = currentPage().id;
+	if (!history.has(id)) history.set(id, { undo: [], redo: [] });
+	return history.get(id);
+};
+const snapshot = () => JSON.stringify(els());
+
+/** Starts a change (a drag, say): what's here now is what undo brings back. */
+export function begin() {
+	if (before === null) before = snapshot();
+}
+/** Ends a change: kept for undo if anything changed, and saved. */
+export function end() {
+	if (before === null) return false;
+	const was = before;
+	before = null;
+	if (snapshot() === was) return false;
+	const h = pageHistory();
+	h.undo.push(was);
+	if (h.undo.length > MAX_UNDO) h.undo.shift();
+	h.redo = [];
+	changed();
+	return true;
+}
+/** One whole change: fn changes the elements. */
+export function change(fn) {
+	begin();
+	fn();
+	touchAll();
+	return end();
+}
+export const inChange = () => before !== null;
+
+function restore(json) {
+	currentPage().elements = JSON.parse(json);
+	reindex();
+	for (const id of [...cv.selected]) if (!byId.has(id)) cv.selected.delete(id);
+	touchAll();
+	changed();
+}
+export function undo() {
+	const h = pageHistory();
+	if (!h.undo.length) return;
+	h.redo.push(snapshot());
+	restore(h.undo.pop());
+}
+export function redo() {
+	const h = pageHistory();
+	if (!h.redo.length) return;
+	h.undo.push(snapshot());
+	restore(h.redo.pop());
+}
+export const canUndo = () => pageHistory().undo.length > 0;
+export const canRedo = () => pageHistory().redo.length > 0;
+export function forgetHistory() {
+	history.clear();
+	before = null;
+}
+
+// ---- Saving ------------------------------------------------------------------------------
+//
+// Every change saves itself a moment later: to its card when the canvas is
+// one (synced with the notes), else to this device. Leaving the tab or the
+// app saves at once.
+
+const SCRATCH = "canvasScratch";
+const LAST = "canvasLast";
+let saveTimer = 0;
+let viewTimer = 0;
+export let threadStale = false;
+export const clearThreadStale = () => {
+	threadStale = false;
+};
+
+/** Something on the canvas changed: save soon. */
+export function changed() {
+	cv.unsaved = true;
+	cv.doc.updatedAt = new Date().toISOString();
+	setSaved("Saving…");
+	clearTimeout(saveTimer);
+	saveTimer = setTimeout(saveNow, 700);
+	hooks.code();
+}
+
+export function setSaved(text) {
+	if (dom.saved) dom.saved.textContent = text;
+}
+
+/** The board kept on this device: { doc, title } (the canvas before it's a card). */
+export async function loadScratch() {
+	const row = await db.getSetting(SCRATCH, null);
+	const doc = row && normalizeCanvas(row.doc);
+	return { doc: doc || newDoc(), title: (row && typeof row.title === "string" && row.title) || "" };
+}
+
+export function saveScratch(doc, title) {
+	return db.setSetting(SCRATCH, { doc, title });
+}
+
+export async function lastOpen() {
+	return db.getSetting(LAST, null);
+}
+
+function saveViewSoon() {
+	clearTimeout(viewTimer);
+	viewTimer = setTimeout(saveLast, 800);
+}
+export function saveLast() {
+	clearTimeout(viewTimer);
+	return db.setSetting(LAST, { noteId: cv.noteId, page: cv.page, view: cv.view }).catch(() => {});
+}
+
+export async function saveNow() {
+	clearTimeout(saveTimer);
+	saveTimer = 0;
+	if (!cv.unsaved) return;
+	cv.unsaved = false;
+	try {
+		if (cv.noteId) await saveCard();
+		else await saveScratch(cv.doc, cv.title);
+		setSaved("Saved");
+	} catch (e) {
+		cv.unsaved = true;
+		setSaved("Not saved");
+		console.error("Canvas: couldn't save", e);
+	}
+}
+
+/** The canvas as its card: the board, its name, and its words (for the search). */
+async function saveCard() {
+	const prev = state.notes.find((n) => n.id === cv.noteId);
+	if (!prev) {
+		// Its card was deleted (here or on another device): the board stays, on this device.
+		cv.noteId = "";
+		await saveScratch(cv.doc, cv.title);
+		return;
+	}
+	const now = new Date().toISOString();
+	const doc = JSON.parse(JSON.stringify(cv.doc));
+	const note = { ...prev, title: cv.title, body: docText(doc), canvas: doc, updatedAt: now, editedAt: now };
+	state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
+	cv.docAt = now;
+	await db.putNote(note, { source: "canvas" });
+	threadStale = true;
+	markDirty();
+}
+
+/** Saves now if anything waits (leaving the tab or the app). */
+export function flushSave() {
+	if (cv.unsaved) return saveNow();
+	return Promise.resolve();
+}

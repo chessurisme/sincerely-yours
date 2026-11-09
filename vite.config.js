@@ -107,7 +107,12 @@ export default defineConfig({
 	build: {
 		target: "es2020",
 		assetsDir: "build",
-		rollupOptions: { input: { main: "index.html", privacy: "privacy.html" } },
+		rollupOptions: {
+			input: { main: "index.html", privacy: "privacy.html" },
+			// The Canvas's brand icons (Simple Icons, ~4 MB): one chunk of their own,
+			// loaded only when the icon finder's Brands tab opens.
+			output: { manualChunks: (id) => (id.includes("node_modules/simple-icons/") ? "brand-icons" : undefined) },
+		},
 	},
 	// Same Space's workers are modules (the AI engine loads more of itself as it runs).
 	worker: { format: "es" },
@@ -150,7 +155,8 @@ export default defineConfig({
 				globPatterns: ["**/*.{js,mjs,css,html,svg,png,json,webmanifest,woff,woff2,ttf}"],
 				// Same Space's AI (its worker and engine) comes down only for people who turn it on.
 				// KaTeX's older font formats (woff, ttf) are only for browsers without woff2: not kept offline.
-				globIgnores: ["space/**", "build/ai-worker-*.js", "**/KaTeX_*.woff", "**/KaTeX_*.ttf"],
+				// The Canvas's brand icons are 4 MB: downloaded when first wanted, not with every update.
+				globIgnores: ["space/**", "build/ai-worker-*.js", "build/brand-icons-*.js", "**/KaTeX_*.woff", "**/KaTeX_*.ttf"],
 				// The AI worker is over the default 2 MB limit; it isn't precached anyway.
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},

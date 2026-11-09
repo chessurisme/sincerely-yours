@@ -1,0 +1,150 @@
+// The Canvas's icon finder: every Lucide icon (with the lab's beta ones) and
+// every brand from Simple Icons, searchable by name. One panel; picking calls
+// back with what the Canvas keeps: { icon, nodes, filled, title }.
+import { iconNames, iconNodesNow, iconSVGNow, isLabIcon, loadIconSet } from "../icons/lucide-set.js";
+import { loadBrands } from "./brand-icons.js";
+import { ICONS } from "./icons.js";
+import { esc } from "./render.js";
+
+const MAX = 300;
+let panel = null;
+
+function build() {
+	const root = document.createElement("div");
+	root.className = "cv-finder";
+	root.hidden = true;
+	root.setAttribute("role", "dialog");
+	root.setAttribute("aria-label", "Find an icon");
+	root.innerHTML = `
+		<div class="cv-finder__head">
+			<label class="cv-finder__search">${ICONS.search}<input type="search" placeholder="Find an icon" aria-label="Find an icon" autocomplete="off" enterkeyhint="search" /></label>
+			<button type="button" class="cv-finder__close" aria-label="Close">${ICONS.close}</button>
+		</div>
+		<div class="cv-finder__tabs" role="tablist">
+			<button type="button" role="tab" data-tab="icons" aria-selected="true">Icons</button>
+			<button type="button" role="tab" data-tab="brands" aria-selected="false">Brands</button>
+		</div>
+		<div class="cv-finder__grid" role="listbox" aria-label="Icons"></div>
+		<p class="cv-finder__note" aria-live="polite"></p>`;
+	document.body.append(root);
+	const input = root.querySelector("input");
+	let timer = 0;
+	input.addEventListener("input", () => {
+		clearTimeout(timer);
+		timer = setTimeout(render, 90);
+	});
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") root.querySelector(".cv-finder__cell")?.click();
+	});
+	root.querySelector(".cv-finder__close").addEventListener("click", close);
+	root.querySelectorAll("[data-tab]").forEach((t) =>
+		t.addEventListener("click", () => {
+			panel.tab = t.dataset.tab;
+			render();
+			input.focus();
+		}),
+	);
+	root.querySelector(".cv-finder__grid").addEventListener("click", (e) => {
+		const cell = e.target.closest(".cv-finder__cell");
+		if (!cell) return;
+		const pick = panel.onPick;
+		const value = cell.dataset.value;
+		close();
+		if (value.startsWith("brand:")) {
+			const b = panel.brands.find((x) => `brand:${x.slug}` === value);
+			if (b) pick({ icon: value, nodes: [["path", { d: b.path }]], filled: true, title: b.title, hex: b.hex });
+		} else {
+			const name = value.slice(7);
+			pick({ icon: value, nodes: iconNodesNow(name), filled: false, title: name });
+		}
+	});
+	return { root, input, tab: "icons", brands: null, onPick: null, current: "" };
+}
+
+// Close words first: names that start with the query, then names that hold it.
+function rank(list, q, nameOf) {
+	if (!q) return list.slice(0, MAX);
+	const words = q.split(/\s+/).filter(Boolean);
+	const hits = [];
+	for (const item of list) {
+		const name = nameOf(item);
+		if (!words.every((w) => name.includes(w))) continue;
+		hits.push([name.startsWith(words[0]) ? (name === q ? 0 : 1) : 2, name.length, item]);
+		if (hits.length > 4000) break;
+	}
+	return hits
+		.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+		.slice(0, MAX)
+		.map((h) => h[2]);
+}
+
+async function render() {
+	const { root, input, tab } = panel;
+	const grid = root.querySelector(".cv-finder__grid");
+	const note = root.querySelector(".cv-finder__note");
+	root.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === tab)));
+	const q = input.value.trim().toLowerCase();
+	note.textContent = "Loading…";
+	if (tab === "icons") {
+		try {
+			await loadIconSet();
+		} catch (_) {
+			note.textContent = "The icons couldn't load. Check the connection and try again.";
+			return;
+		}
+		if (panel.tab !== "icons") return;
+		const list = rank(iconNames(), q.replace(/\s+/g, "-"), (n) => n);
+		grid.innerHTML = list.map((n) => `<button type="button" class="cv-finder__cell" role="option" data-value="lucide:${esc(n)}" title="${esc(n)}${isLabIcon(n) ? " (lab)" : ""}" aria-label="${esc(n)}" aria-selected="${panel.current === `lucide:${n}`}">${iconSVGNow(n)}</button>`).join("");
+		note.textContent = list.length ? (list.length === MAX ? `The first ${MAX}; type to find more.` : "") : "No icon by that name.";
+	} else {
+		try {
+			panel.brands = panel.brands || (await loadBrands());
+		} catch (_) {
+			note.textContent = "The brand icons need a connection the first time. Try again online.";
+			return;
+		}
+		if (panel.tab !== "brands") return;
+		const list = rank(panel.brands, q, (b) => `${b.title.toLowerCase()} ${b.slug}`);
+		grid.innerHTML = list.map((b) => `<button type="button" class="cv-finder__cell" role="option" data-value="brand:${esc(b.slug)}" title="${esc(b.title)}" aria-label="${esc(b.title)}" aria-selected="${panel.current === `brand:${b.slug}`}"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="${esc(b.path)}"/></svg></button>`).join("");
+		note.textContent = list.length ? (list.length === MAX ? `The first ${MAX}; type to find more.` : "") : "No brand by that name.";
+	}
+}
+
+function outside(e) {
+	if (panel && !panel.root.contains(e.target)) close();
+}
+function keys(e) {
+	if (e.key === "Escape") {
+		e.stopPropagation();
+		close();
+	}
+}
+
+export function closeIconFinder() {
+	close();
+}
+
+function close() {
+	if (!panel || panel.root.hidden) return;
+	panel.root.hidden = true;
+	document.removeEventListener("pointerdown", outside, true);
+	document.removeEventListener("keydown", keys, true);
+}
+
+/** Opens the finder. `current` is the icon in use ("lucide:heart"), shown picked. */
+export function openIconFinder({ current = "", onPick }) {
+	if (!panel) panel = build();
+	panel.onPick = onPick;
+	panel.current = current;
+	if (current.startsWith("brand:")) panel.tab = "brands";
+	panel.root.hidden = false;
+	panel.input.value = "";
+	render();
+	setTimeout(() => {
+		document.addEventListener("pointerdown", outside, true);
+		document.addEventListener("keydown", keys, true);
+		if (matchMedia("(hover: hover)").matches) panel.input.focus();
+	}, 0);
+}
+
+export const iconFinderOpen = () => !!panel && !panel.root.hidden;

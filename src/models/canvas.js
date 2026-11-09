@@ -1,0 +1,699 @@
+// The Canvas: a board of shapes, lines, arrows, drawings, text, icons, frames,
+// comments, pictures and cards, in pages. No DOM here: the data, its rules,
+// and the canvas as text ("code") and back.
+//
+// A canvas is a document: { v, pages: [{ id, name, elements }], updatedAt }.
+// The board in the Canvas tab is kept on this device until it is saved as a
+// card; a card that is a canvas keeps it in `note.canvas` (type "canvas"),
+// which backs up and syncs with the note like any other field.
+//
+// Every element has an id, a type and a place (x, y, w, h, in board units).
+// The order of `elements` is the order they're drawn in: last on top.
+//   shape    shape (SHAPES), fill (a color or "none"), tone (light | bold),
+//            stroke (a color), look (plain | shadow | watercolor), weight
+//            (s | m | l | xl), dash, text (a label inside), textColor, size, font
+//   line / arrow   x1 y1 x2 y2 (ends, absolute), route (straight | elbow |
+//            arc), bend (arc's pull, -1..1), startHead, endHead, from / to
+//            ({ id, side }: an end held to the node in the middle of a side
+//            of another element, t | r | b | l), stroke, weight, dash
+//   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
+//   text     text, textColor, size (s | m | l), font (sans | serif | mono)
+//   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
+//            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
+//   frame    name
+//   comment  text, createdAt
+//   card     noteId (a card of the notes, drawn small)
+//   image    src (a data: picture)
+// Any element can also carry group (the id it shares with the rest of a
+// component it was placed with: picked and moved together) and locked.
+
+export const GRID = 16; // board units between the dots
+export const MIN_SIZE = 8;
+
+export const SHAPES = ["rectangle", "ellipse", "kite", "triangle", "oval", "parallelogram", "trapezoid", "hexagon", "star", "heart", "cylinder", "cube"];
+export const SHAPE_LABEL = {
+	rectangle: "Rectangle",
+	ellipse: "Ellipse",
+	kite: "Kite",
+	triangle: "Triangle",
+	oval: "Oval",
+	parallelogram: "Parallelogram",
+	trapezoid: "Trapezoid",
+	hexagon: "Hexagon",
+	star: "Star",
+	heart: "Heart",
+	cylinder: "Cylinder",
+	cube: "Cube",
+};
+export const TYPES = ["shape", "line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "image"];
+export const COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"];
+export const COLOR_LABEL = { ink: "Ink", gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", violet: "Violet", pink: "Pink" };
+// Each color as a line (stroke), a light fill and a bold fill; one set for
+// the light theme and one for the dark. Exports always use the light set.
+export const PALETTE = {
+	light: {
+		ink: ["#1d2524", "#eef1f0", "#3c4644"],
+		gray: ["#7a8784", "#f1f3f2", "#a6b1ae"],
+		red: ["#d22b24", "#fde2e0", "#ef6a63"],
+		orange: ["#e4570f", "#ffe6d3", "#ff9450"],
+		yellow: ["#c99a06", "#fff4c2", "#ffd43b"],
+		green: ["#2f9e44", "#dcf5df", "#69db7c"],
+		teal: ["#0e5e63", "#d8eeec", "#38a3a5"],
+		blue: ["#1c64d6", "#dce9fd", "#5c9cf5"],
+		violet: ["#7048e8", "#ebe4fd", "#9775fa"],
+		pink: ["#d6336c", "#fde1ec", "#f783ac"],
+	},
+	dark: {
+		ink: ["#e2ebe9", "#1f2928", "#c9d3d1"],
+		gray: ["#94a3a0", "#1d2625", "#5d6b68"],
+		red: ["#ff6b63", "#3d1a19", "#c9302a"],
+		orange: ["#ff8f52", "#3d2414", "#d4600f"],
+		yellow: ["#ffd43b", "#3a3212", "#b98d09"],
+		green: ["#69db7c", "#16301b", "#2f9e44"],
+		teal: ["#4cc1b6", "#123130", "#16807a"],
+		blue: ["#74a9ff", "#162a47", "#2f6fd6"],
+		violet: ["#a98bff", "#271d45", "#6e48d9"],
+		pink: ["#ff8ab6", "#3d1a29", "#c2306a"],
+	},
+};
+export const WEIGHTS = { s: 1.5, m: 2.5, l: 4, xl: 7 };
+export const WEIGHT_LABEL = { s: "Small", m: "Medium", l: "Large", xl: "Extra large" };
+export const PENS = { s: 2, m: 4, l: 8, xl: 14 };
+export const PEN_LABEL = { s: "Small", m: "Regular", l: "Large", xl: "Extra large" };
+export const TEXT_SIZES = { s: 14, m: 20, l: 32 };
+export const TEXT_SIZE_LABEL = { s: "Small", m: "Regular", l: "Large" };
+export const FONTS = ["sans", "serif", "mono"];
+export const FONT_LABEL = { sans: "Sans-serif", serif: "Serif", mono: "Mono" };
+export const LOOKS = ["plain", "shadow", "watercolor"];
+export const LOOK_LABEL = { plain: "Plain", shadow: "Shadow", watercolor: "Watercolor" };
+export const ROUTES = ["straight", "elbow", "arc"];
+export const ROUTE_LABEL = { straight: "Straight", elbow: "Elbow", arc: "Arc" };
+export const SIDES = ["t", "r", "b", "l"];
+
+// Limits, so a canvas from a backup can't grow without end.
+const MAX_PAGES = 100;
+const MAX_ELEMENTS = 5000;
+const MAX_POINTS = 20000; // numbers in one drawing (x and y each count)
+const MAX_TEXT = 20000;
+const MAX_IMAGE = 3 * 1024 * 1024; // a picture's data URL, in characters
+
+let counter = 0;
+/** A short id for an element or page, unique on this board. */
+export function newId(prefix = "e") {
+	counter = (counter + 1) % 1296;
+	return `${prefix}${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+/** A new, empty canvas document with one page. */
+export function newDoc(now = new Date().toISOString()) {
+	return { v: 1, pages: [newPage(1)], updatedAt: now };
+}
+
+export function newPage(n = 1) {
+	return { id: newId("p"), name: `Page ${n}`, elements: [] };
+}
+
+/** An element of `type` with the usual look, at x, y. */
+export function makeElement(type, props = {}) {
+	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
+	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans" });
+	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: "straight", bend: 0.3, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
+	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
+	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans" });
+	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
+	if (type === "frame") Object.assign(base, { name: "Frame" });
+	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 28, h: 28 });
+	if (type === "card") Object.assign(base, { noteId: "", w: 220, h: 150 });
+	if (type === "image") Object.assign(base, { src: "" });
+	return Object.assign(base, props);
+}
+
+export const isLinear = (el) => el && (el.type === "line" || el.type === "arrow");
+
+/** Whether an element can take arrows on the nodes at the middle of its sides. */
+export const canConnect = (el) => !!el && !isLinear(el) && el.type !== "comment";
+
+// ---- Geometry ----------------------------------------------------------------------
+
+/** An element's box on the board: { x, y, w, h }. A line's covers both ends. */
+export function bounds(el) {
+	if (isLinear(el)) {
+		const pts = linePoints(el);
+		const xs = pts.map((p) => p[0]);
+		const ys = pts.map((p) => p[1]);
+		const x = Math.min(...xs);
+		const y = Math.min(...ys);
+		return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+	}
+	return { x: el.x, y: el.y, w: el.w, h: el.h };
+}
+
+/** The box around several elements, or null for none. */
+export function boundsOf(els) {
+	let x1 = Infinity;
+	let y1 = Infinity;
+	let x2 = -Infinity;
+	let y2 = -Infinity;
+	for (const el of els) {
+		const b = bounds(el);
+		x1 = Math.min(x1, b.x);
+		y1 = Math.min(y1, b.y);
+		x2 = Math.max(x2, b.x + b.w);
+		y2 = Math.max(y2, b.y + b.h);
+	}
+	return x1 === Infinity ? null : { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/** The node at the middle of side `side` of a box. */
+export function anchorPoint(b, side) {
+	if (side === "t") return [b.x + b.w / 2, b.y];
+	if (side === "r") return [b.x + b.w, b.y + b.h / 2];
+	if (side === "b") return [b.x + b.w / 2, b.y + b.h];
+	return [b.x, b.y + b.h / 2];
+}
+
+/** Which way a side faces: [dx, dy]. */
+export const sideDir = (side) => ({ t: [0, -1], r: [1, 0], b: [0, 1], l: [-1, 0] })[side] || [0, 0];
+
+/** A line's two ends, following the elements they hold to. `byId` finds them. */
+export function lineEnds(el, byId) {
+	let a = [el.x1, el.y1];
+	let b = [el.x2, el.y2];
+	const from = el.from && byId && byId.get(el.from.id);
+	const to = el.to && byId && byId.get(el.to.id);
+	if (from && canConnect(from)) a = anchorPoint(bounds(from), el.from.side);
+	if (to && canConnect(to)) b = anchorPoint(bounds(to), el.to.side);
+	return [a, b];
+}
+
+/**
+ * The points a line passes through, ends included: two for a straight line,
+ * the corners of an elbow, or the start, pull and end of an arc (a curve).
+ */
+export function routePoints(a, b, route, sides = {}, bend = 0.3) {
+	if (route === "elbow") {
+		const [x1, y1] = a;
+		const [x2, y2] = b;
+		const out = 20;
+		const ds = sideDir(sides.from);
+		const de = sideDir(sides.to);
+		// Leave and arrive straight out of a side (a tangent), then meet in the middle.
+		const p1 = sides.from ? [x1 + ds[0] * out, y1 + ds[1] * out] : a;
+		const p2 = sides.to ? [x2 + de[0] * out, y2 + de[1] * out] : b;
+		const horizontalFirst = sides.from ? ds[0] !== 0 : Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+		const mid = horizontalFirst ? [[(p1[0] + p2[0]) / 2, p1[1]], [(p1[0] + p2[0]) / 2, p2[1]]] : [[p1[0], (p1[1] + p2[1]) / 2], [p2[0], (p1[1] + p2[1]) / 2]];
+		const pts = [a, p1, ...mid, p2, b];
+		// Drop points that repeat or sit in a straight run.
+		const clean = [];
+		for (const p of pts) {
+			const last = clean[clean.length - 1];
+			if (last && Math.abs(last[0] - p[0]) < 0.01 && Math.abs(last[1] - p[1]) < 0.01) continue;
+			clean.push(p);
+		}
+		for (let i = clean.length - 2; i > 0; i--) {
+			const [p, q, r] = [clean[i - 1], clean[i], clean[i + 1]];
+			if ((Math.abs(p[0] - q[0]) < 0.01 && Math.abs(q[0] - r[0]) < 0.01) || (Math.abs(p[1] - q[1]) < 0.01 && Math.abs(q[1] - r[1]) < 0.01)) clean.splice(i, 1);
+		}
+		return clean;
+	}
+	if (route === "arc") {
+		const mx = (a[0] + b[0]) / 2;
+		const my = (a[1] + b[1]) / 2;
+		const dx = b[0] - a[0];
+		const dy = b[1] - a[1];
+		// The curve's pull: out from the middle, square to the line.
+		return [a, [mx - dy * bend, my + dx * bend], b];
+	}
+	return [a, b];
+}
+
+/** A line's points as drawn (see routePoints). */
+export function linePoints(el, byId) {
+	const [a, b] = lineEnds(el, byId);
+	return routePoints(a, b, el.route, { from: el.from && el.from.side, to: el.to && el.to.side }, el.bend ?? 0.3);
+}
+
+const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+
+/** How far point p is from the segment a–b. */
+export function segDist(p, a, b) {
+	const l2 = dist2(a, b);
+	if (!l2) return Math.sqrt(dist2(p, a));
+	const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2));
+	return Math.sqrt(dist2(p, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]));
+}
+
+/** Points along a quadratic curve, for hit tests and boxes. */
+export function curvePoints(a, c, b, n = 16) {
+	const out = [];
+	for (let i = 0; i <= n; i++) {
+		const t = i / n;
+		const u = 1 - t;
+		out.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+	}
+	return out;
+}
+
+/** Whether point p (board units) touches the element, within `tol`. */
+export function hitTest(el, p, tol, byId) {
+	if (isLinear(el)) {
+		let pts = linePoints(el, byId);
+		if (el.route === "arc") pts = curvePoints(pts[0], pts[1], pts[2]);
+		for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) <= tol + WEIGHTS[el.weight || "m"]) return true;
+		return false;
+	}
+	if (el.type === "draw") {
+		if (p[0] < el.x - tol || p[1] < el.y - tol || p[0] > el.x + el.w + tol || p[1] > el.y + el.h + tol) return false;
+		const pts = el.points;
+		const lp = [p[0] - el.x, p[1] - el.y];
+		const r = tol + PENS[el.pen || "m"] / 2;
+		if (pts.length === 2) return Math.sqrt(dist2(lp, [pts[0], pts[1]])) <= r;
+		for (let i = 2; i < pts.length; i += 2) if (segDist(lp, [pts[i - 2], pts[i - 1]], [pts[i], pts[i + 1]]) <= r) return true;
+		return false;
+	}
+	if (el.type === "frame") {
+		// A frame is picked by its edge or its name, so what's inside stays easy to reach.
+		const inside = p[0] >= el.x + tol && p[1] >= el.y + tol && p[0] <= el.x + el.w - tol && p[1] <= el.y + el.h - tol;
+		const onBox = p[0] >= el.x - tol && p[1] >= el.y - 24 - tol && p[0] <= el.x + el.w + tol && p[1] <= el.y + el.h + tol;
+		return onBox && (!inside || p[1] < el.y);
+	}
+	if (el.type === "shape" && el.fill === "none" && !el.text) {
+		// An empty outline is picked by its line, or anywhere inside it (easier to grab).
+		return p[0] >= el.x - tol && p[1] >= el.y - tol && p[0] <= el.x + el.w + tol && p[1] <= el.y + el.h + tol;
+	}
+	return p[0] >= el.x - tol && p[1] >= el.y - tol && p[0] <= el.x + el.w + tol && p[1] <= el.y + el.h + tol;
+}
+
+/** Whether two boxes overlap. */
+export const overlaps = (a, b) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+
+/** Whether box `inner` sits wholly inside box `outer`. */
+export const contains = (outer, inner) => inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+
+export const snap = (v, on) => (on ? Math.round(v / GRID) * GRID : v);
+
+/** Moves an element by dx, dy (a drawing's points stay put inside its box). */
+export function moveBy(el, dx, dy) {
+	el.x += dx;
+	el.y += dy;
+	if (isLinear(el)) {
+		el.x1 += dx;
+		el.y1 += dy;
+		el.x2 += dx;
+		el.y2 += dy;
+	}
+}
+
+/** A line's box (x, y, w, h) brought up to date with its ends. */
+export function fitLine(el, byId) {
+	const [a, b] = lineEnds(el, byId);
+	el.x1 = a[0];
+	el.y1 = a[1];
+	el.x2 = b[0];
+	el.y2 = b[1];
+	const bx = bounds(el);
+	el.x = bx.x;
+	el.y = bx.y;
+	el.w = bx.w;
+	el.h = bx.h;
+}
+
+/** A drawing's box fitted to its points (which become relative to it). */
+export function fitDrawing(el) {
+	const pts = el.points;
+	if (!pts.length) return el;
+	let minX = Infinity;
+	let minY = Infinity;
+	let maxX = -Infinity;
+	let maxY = -Infinity;
+	for (let i = 0; i < pts.length; i += 2) {
+		minX = Math.min(minX, pts[i]);
+		maxX = Math.max(maxX, pts[i]);
+		minY = Math.min(minY, pts[i + 1]);
+		maxY = Math.max(maxY, pts[i + 1]);
+	}
+	for (let i = 0; i < pts.length; i += 2) {
+		pts[i] = Math.round((pts[i] - minX) * 10) / 10;
+		pts[i + 1] = Math.round((pts[i + 1] - minY) * 10) / 10;
+	}
+	el.x += minX;
+	el.y += minY;
+	el.w = Math.max(1, maxX - minX);
+	el.h = Math.max(1, maxY - minY);
+	return el;
+}
+
+/** Resizes a drawing's points to a new box size. */
+export function scaleDrawing(el, w, h) {
+	const sx = el.w ? w / el.w : 1;
+	const sy = el.h ? h / el.h : 1;
+	for (let i = 0; i < el.points.length; i += 2) {
+		el.points[i] *= sx;
+		el.points[i + 1] *= sy;
+	}
+	el.w = w;
+	el.h = h;
+}
+
+/** Every element on a page that holds to element `id` (lines and arrows). */
+export function linesTo(elements, ids) {
+	const set = ids instanceof Set ? ids : new Set([ids]);
+	return elements.filter((el) => isLinear(el) && ((el.from && set.has(el.from.id)) || (el.to && set.has(el.to.id))));
+}
+
+// ---- Words -------------------------------------------------------------------------
+
+/** All the words on a canvas, page by page (for its card's text and the search). */
+export function docText(doc) {
+	const out = [];
+	for (const page of doc.pages) {
+		for (const el of page.elements) {
+			const t = el.type === "frame" ? el.name : el.text;
+			if (typeof t === "string" && t.trim()) out.push(t.trim());
+		}
+	}
+	return out.join("\n");
+}
+
+/** How many things are on a canvas. */
+export const elementCount = (doc) => doc.pages.reduce((k, p) => k + p.elements.length, 0);
+
+// ---- Checking a canvas from a backup ------------------------------------------------
+
+const SAFE = /^[\w-]{1,80}$/;
+const num = (v, d = 0) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : d);
+const pick = (v, list, d) => (list.includes(v) ? v : d);
+const str = (v, max = MAX_TEXT) => (typeof v === "string" ? v.slice(0, max) : "");
+const color = (v, d = "ink") => pick(v, COLORS, d);
+
+// Icon drawings are kept as plain [tag, attrs] pairs: only these tags and
+// attributes, numbers and path data, so nothing else can ride along.
+const ICON_TAGS = ["path", "circle", "ellipse", "rect", "line", "polyline", "polygon"];
+const ICON_ATTRS = ["d", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "points"];
+const SAFE_ATTR = /^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]*$/;
+
+export function normalizeNodes(nodes) {
+	if (!Array.isArray(nodes)) return [];
+	const out = [];
+	for (const n of nodes.slice(0, 40)) {
+		if (!Array.isArray(n) || !ICON_TAGS.includes(n[0]) || !n[1] || typeof n[1] !== "object") continue;
+		const attrs = {};
+		for (const k of ICON_ATTRS) {
+			const v = n[1][k];
+			if ((typeof v === "string" || typeof v === "number") && SAFE_ATTR.test(String(v)) && String(v).length < 20000) attrs[k] = String(v);
+		}
+		if (Object.keys(attrs).length) out.push([n[0], attrs]);
+	}
+	return out;
+}
+
+const side = (v) => pick(v, SIDES, "");
+const bind = (b) => (b && typeof b === "object" && SAFE.test(b.id || "") && side(b.side) ? { id: b.id, side: b.side } : null);
+
+/** One element, well-formed, or null. */
+export function normalizeElement(el) {
+	if (!el || typeof el !== "object" || !TYPES.includes(el.type) || !SAFE.test(el.id || "")) return null;
+	const out = { id: el.id, type: el.type, x: num(el.x), y: num(el.y), w: Math.max(0, num(el.w)), h: Math.max(0, num(el.h)) };
+	// Things made into a component together move and are picked together (a group).
+	if (SAFE.test(el.group || "")) out.group = el.group;
+	// Locked (Alt+L): stays put, can't be resized or deleted until unlocked.
+	if (el.locked === true) out.locked = true;
+	switch (el.type) {
+		case "shape":
+			Object.assign(out, {
+				shape: pick(el.shape, SHAPES, "rectangle"),
+				fill: el.fill === "none" ? "none" : color(el.fill, "none"),
+				tone: pick(el.tone, ["light", "bold"], "light"),
+				stroke: color(el.stroke),
+				look: pick(el.look, LOOKS, "plain"),
+				weight: pick(el.weight, Object.keys(WEIGHTS), "m"),
+				dash: el.dash === true,
+				text: str(el.text),
+				textColor: color(el.textColor),
+				size: pick(el.size, Object.keys(TEXT_SIZES), "m"),
+				font: pick(el.font, FONTS, "sans"),
+			});
+			break;
+		case "line":
+		case "arrow":
+			Object.assign(out, {
+				x1: num(el.x1),
+				y1: num(el.y1),
+				x2: num(el.x2),
+				y2: num(el.y2),
+				route: pick(el.route, ROUTES, "straight"),
+				bend: Math.max(-1, Math.min(1, num(el.bend, 0.3))),
+				startHead: el.startHead === true,
+				endHead: el.endHead === true,
+				from: bind(el.from),
+				to: bind(el.to),
+				stroke: color(el.stroke),
+				weight: pick(el.weight, Object.keys(WEIGHTS), "m"),
+				dash: el.dash === true,
+			});
+			break;
+		case "draw":
+			Object.assign(out, {
+				points: Array.isArray(el.points) ? el.points.slice(0, MAX_POINTS).map((v) => num(v)) : [],
+				stroke: color(el.stroke),
+				pen: pick(el.pen, Object.keys(PENS), "m"),
+			});
+			if (out.points.length % 2) out.points.pop();
+			break;
+		case "text":
+			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans") });
+			break;
+		case "icon":
+			Object.assign(out, { icon: /^(?:lucide|brand):[\w-]{1,80}$/.test(el.icon || "") ? el.icon : "", nodes: normalizeNodes(el.nodes), filled: el.filled === true, color: color(el.color) });
+			break;
+		case "frame":
+			out.name = str(el.name, 200);
+			break;
+		case "comment":
+			Object.assign(out, { text: str(el.text), createdAt: typeof el.createdAt === "string" && !isNaN(Date.parse(el.createdAt)) ? el.createdAt : "" });
+			break;
+		case "card":
+			out.noteId = /^[\w-]{1,100}$/.test(el.noteId || "") ? el.noteId : "";
+			break;
+		case "image":
+			out.src = typeof el.src === "string" && /^data:image\/(?:png|jpe?g|webp|gif);base64,[\w+/=]+$/i.test(el.src) && el.src.length <= MAX_IMAGE ? el.src : "";
+			break;
+	}
+	return out;
+}
+
+/** A canvas from a backup or another device, well-formed, or null. */
+export function normalizeCanvas(doc) {
+	if (!doc || typeof doc !== "object" || !Array.isArray(doc.pages)) return null;
+	const pages = doc.pages
+		.filter((p) => p && typeof p === "object" && SAFE.test(p.id || ""))
+		.slice(0, MAX_PAGES)
+		.map((p, i) => ({
+			id: p.id,
+			name: str(p.name, 120) || `Page ${i + 1}`,
+			elements: (Array.isArray(p.elements) ? p.elements : []).slice(0, MAX_ELEMENTS).map(normalizeElement).filter(Boolean),
+		}));
+	if (!pages.length) return null;
+	return { v: 1, pages, updatedAt: typeof doc.updatedAt === "string" && !isNaN(Date.parse(doc.updatedAt)) ? doc.updatedAt : "" };
+}
+
+// ---- The canvas as code -----------------------------------------------------------
+//
+// One line per element, readable and easy to change by hand, then turned back
+// into the picture:
+//
+//   page "Ideas"
+//   rectangle #a1 x=96 y=64 w=160 h=96 fill=yellow tone=light text="Hello"
+//   arrow #a3 from=a1:r to=a2:l route=elbow
+//
+// A line starts with what the element is (a shape's name, or line, arrow,
+// draw, text, icon, frame, comment, card, image), then its #id, then
+// key=value pairs. Words with spaces go in double quotes (\" and \n inside).
+// Anything left out takes the usual value.
+
+const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
+const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "text", "textColor", "size", "font", "createdAt", "points", "src"];
+
+/** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
+export function cloneElements(list, dx = 0, dy = 0) {
+	const ids = new Map(list.map((e) => [e.id, newId()]));
+	const groups = new Map();
+	return list.map((e) => {
+		const c = JSON.parse(JSON.stringify(e));
+		c.id = ids.get(e.id);
+		if (c.group) {
+			if (!groups.has(c.group)) groups.set(c.group, newId("g"));
+			c.group = groups.get(c.group);
+		}
+		delete c.locked;
+		moveBy(c, dx, dy);
+		if (isLinear(c)) {
+			c.from = c.from && ids.has(c.from.id) ? { ...c.from, id: ids.get(c.from.id) } : null;
+			c.to = c.to && ids.has(c.to.id) ? { ...c.to, id: ids.get(c.to.id) } : null;
+		}
+		return c;
+	});
+}
+
+const quote = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
+const bare = (s) => (/^[\w.:#+-]+$/.test(s) ? s : quote(s));
+
+function codeValue(k, v) {
+	if (k === "from" || k === "to") return v ? `${v.id}:${v.side}` : null;
+	if (k === "points") {
+		const pairs = [];
+		for (let i = 0; i < v.length; i += 2) pairs.push(`${v[i]},${v[i + 1]}`);
+		return quote(pairs.join(" "));
+	}
+	if (typeof v === "boolean") return v ? "1" : "0";
+	if (typeof v === "number") return String(Math.round(v * 100) / 100);
+	if (typeof v === "string") return k === "text" || k === "name" ? quote(v) : bare(v);
+	return null;
+}
+
+/** One element as a line of code. Values equal to the usual ones are left out. */
+export function elementCode(el) {
+	const kind = el.type === "shape" ? el.shape : el.type;
+	const defaults = makeElement(el.type);
+	const parts = [kind, `#${el.id}`];
+	for (const k of CODE_ORDER) {
+		if (!(k in el) || CODE_SKIP.has(k)) continue;
+		const v = el[k];
+		if (isLinear(el) && ["x", "y", "w", "h"].includes(k)) continue;
+		if (k === "points" && !v.length) continue;
+		if (!["x", "y", "w", "h"].includes(k) && JSON.stringify(v) === JSON.stringify(defaults[k])) continue;
+		if (k === "locked" && !v) continue;
+		const out = codeValue(k, v);
+		if (out !== null) parts.push(`${k}=${out}`);
+	}
+	return parts.join(" ");
+}
+
+/** A whole canvas as code: pages and their elements. */
+export function docCode(doc) {
+	const lines = ["# Sincerely Yours canvas: one line per thing, last on top. Change it and press Apply."];
+	for (const page of doc.pages) {
+		lines.push("", `page ${quote(page.name)} #${page.id}`);
+		for (const el of page.elements) lines.push(elementCode(el));
+	}
+	return lines.join("\n") + "\n";
+}
+
+function tokenize(line) {
+	const out = [];
+	let i = 0;
+	while (i < line.length) {
+		if (/\s/.test(line[i])) {
+			i++;
+			continue;
+		}
+		let tok = "";
+		while (i < line.length && !/\s/.test(line[i])) {
+			if (line[i] === '"') {
+				i++;
+				while (i < line.length && line[i] !== '"') {
+					if (line[i] === "\\" && i + 1 < line.length) {
+						const c = line[i + 1];
+						tok += c === "n" ? "\n" : c;
+						i += 2;
+					} else tok += line[i++];
+				}
+				i++;
+			} else tok += line[i++];
+		}
+		out.push(tok);
+	}
+	return out;
+}
+
+const KIND_TYPE = Object.fromEntries([...SHAPES.map((s) => [s, "shape"]), ...["line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "image"].map((t) => [t, t]), ["rect", "shape"], ["circle", "shape"], ["diamond", "shape"]]);
+const KIND_SHAPE = { rect: "rectangle", circle: "ellipse", diamond: "kite" };
+
+function parseValue(k, v, el) {
+	if (k === "from" || k === "to") {
+		const [id, s] = v.split(":");
+		return id && SIDES.includes(s) ? { id, side: s } : null;
+	}
+	if (k === "points") {
+		const out = [];
+		for (const pair of v.trim().split(/\s+/)) {
+			const [x, y] = pair.split(",").map(Number);
+			if (Number.isFinite(x) && Number.isFinite(y)) out.push(x, y);
+		}
+		return out;
+	}
+	const d = el[k];
+	if (typeof d === "boolean") return v === "1" || v === "true" || v === "yes";
+	if (typeof d === "number") return Number(v);
+	return v;
+}
+
+/**
+ * Code back into a canvas. Returns { doc, errors }: lines that couldn't be
+ * read are left out, and listed (line number and why).
+ */
+export function parseCode(text, base) {
+	const errors = [];
+	const pages = [];
+	let page = null;
+	const lines = String(text || "").split(/\r?\n/);
+	const keep = new Map(); // id -> the element as it was, for what code can't say (an icon's drawing)
+	for (const p of (base && base.pages) || []) for (const el of p.elements) keep.set(el.id, el);
+	lines.forEach((raw, i) => {
+		const line = raw.trim();
+		if (!line || line.startsWith("#") || line.startsWith("//")) return;
+		const toks = tokenize(line);
+		const kind = toks[0].toLowerCase();
+		if (kind === "page") {
+			const id = (toks.find((t) => t.startsWith("#")) || "").slice(1);
+			const name = toks.slice(1).find((t) => !t.startsWith("#")) || `Page ${pages.length + 1}`;
+			page = { id: SAFE.test(id) && !pages.some((p) => p.id === id) ? id : newId("p"), name, elements: [] };
+			pages.push(page);
+			return;
+		}
+		const type = KIND_TYPE[kind];
+		if (!type) {
+			errors.push({ line: i + 1, why: `"${toks[0]}" isn't something a canvas has` });
+			return;
+		}
+		if (!page) {
+			page = { id: newId("p"), name: "Page 1", elements: [] };
+			pages.push(page);
+		}
+		const idTok = toks.find((t) => t.startsWith("#"));
+		const id = idTok && SAFE.test(idTok.slice(1)) ? idTok.slice(1) : newId();
+		const el = makeElement(type, { id });
+		if (type === "shape") el.shape = KIND_SHAPE[kind] || kind;
+		for (const t of toks.slice(1)) {
+			if (t.startsWith("#")) continue;
+			const eq = t.indexOf("=");
+			if (eq < 1) {
+				errors.push({ line: i + 1, why: `"${t}" needs a value, like ${t}=…` });
+				continue;
+			}
+			const k = t.slice(0, eq);
+			if (k === "group" || k === "locked") {
+				el[k] = k === "locked" ? ["1", "true", "yes"].includes(t.slice(eq + 1)) : t.slice(eq + 1);
+				continue;
+			}
+			if (!(k in el) || CODE_SKIP.has(k)) {
+				errors.push({ line: i + 1, why: `a ${kind} has no "${k}"` });
+				continue;
+			}
+			el[k] = parseValue(k, t.slice(eq + 1), el);
+		}
+		const old = keep.get(id);
+		if (type === "icon" && old && old.type === "icon" && old.icon === el.icon) el.nodes = old.nodes;
+		if (isLinear(el)) {
+			const b = bounds(el);
+			Object.assign(el, b);
+		}
+		if (type === "shape" && !el.w && !el.h) Object.assign(el, { w: 160, h: 96 });
+		const clean = normalizeElement(el);
+		if (!clean) errors.push({ line: i + 1, why: "couldn't be read" });
+		else if (page.elements.some((e) => e.id === clean.id)) errors.push({ line: i + 1, why: `#${clean.id} is used twice` });
+		else page.elements.push(clean);
+	});
+	if (!pages.length) pages.push(newPage(1));
+	return { doc: { v: 1, pages, updatedAt: new Date().toISOString() }, errors };
+}
