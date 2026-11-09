@@ -456,3 +456,34 @@
 .board__tile .tile__title {
 	font-size: calc(var(--fs-callout) / var(--mini, 1));
 }
+
+/* Big cards: a link with a cover picture, or a wide photo, two columns wide
+   (views/thread/masonry.js). The cover goes wide instead of square, a wide
+   photo is cut to 3:2 at most (the whole photo is a tap away), and the title
+   gets a little bigger to match. */
+.tile--big .card--cover .card__article-media {
+	aspect-ratio: 2 / 1;
+}
+.tile.tile--big .card--image:not(.card--video) .card__body .card__image {
+	max-height: calc(var(--card-w) * 2 / 3);
+	object-position: center;
+}
+.tile--big .card--article .card__body .card__article-title {
+	font-size: var(--fs-title2);
+}
+
+/* Pointing at a card with a picture: the picture slowly zooms in a little,
+   inside the card's edge. */
+.day__cards .card--cover .card__article-media,
+.day__cards .card--image .card__body {
+	overflow: hidden;
+	border-radius: calc(var(--r-card) - 2px);
+}
+.day__cards :is(.card--cover .card__article-image, .card--image:not(.card--video) .card__image) {
+	transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.day__cards .card:is(.card--cover, .card--image:not(.card--video)):hover :is(.card__article-image, .card__image) {
+		transform: scale(1.04);
+	}
+}

@@ -2,7 +2,9 @@
 //
 // Each day's cards fill the columns newest first, each going under whichever
 // column is shortest so far, so the bottom of a day stays level instead of
-// one column running long. Positions are set with `translate`, which
+// one column running long. On the thread, a link with a cover picture and a
+// wide photo are big: two columns wide, like the articles in a magazine feed
+// (views/thread/pack.js works out where everything goes). Positions are set with `translate`, which
 // the CSS transitions, so cards glide when the columns change (resize, text
 // size, an image loading). Across re-renders, flipCards() animates cards from
 // where they were to where they land.
@@ -12,8 +14,27 @@ import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
 import { log, metric } from "../../models/telemetry.js";
 import { arcFrom, EASE_OUT } from "../../utils/motion.js";
+import { packTiles } from "./pack.js";
 
 export const CARD_GAP = 12;
+
+/** A photo this much wider than tall is big on the thread. */
+const WIDE_PHOTO = 1.25;
+
+/**
+ * Whether a tile is two columns wide: a link with a cover picture, or a
+ * single photo that is wide. A photo's shape is known once it has loaded;
+ * till then it is small, and its loading changes its height, which places
+ * the day again (cardResize).
+ */
+function isBig(tile) {
+	const card = tile.querySelector(".card");
+	if (!card) return false;
+	if (card.classList.contains("card--cover")) return true;
+	if (!card.classList.contains("card--image") || card.classList.contains("card--video")) return false;
+	const img = card.querySelector(".card__body > .card__image, .card__body > .card__figure > .card__image");
+	return !!(img && img.complete && img.naturalHeight && img.naturalWidth / img.naturalHeight >= WIDE_PHOTO);
+}
 
 export function columnCount() {
 	const w = window.innerWidth;
@@ -56,22 +77,30 @@ export function layoutDay(box, from = 0) {
 	const last = placed.get(box);
 	const extend = from > 0 && last && last.cols === cols && last.colW === colW && last.count === from;
 	const cards = extend ? all.slice(from) : all;
+	// Big cards only on the thread, and only with room for two columns.
+	const mosaic = cols > 1 && threadInner.contains(box);
+	const spans = cards.map((c) => (mosaic && isBig(c) ? 2 : 1));
 	// Set every width first, then read every height: one reflow, not one per card.
 	// --card-w lets the CSS cap text cards at 3:4.
-	cards.forEach((c) => {
-		c.style.width = colW + "px";
-		c.style.setProperty("--card-w", colW + "px");
+	cards.forEach((c, i) => {
+		const w = spans[i] === 2 ? colW * 2 + CARD_GAP : colW;
+		c.classList.toggle("tile--big", spans[i] === 2);
+		c.style.width = w + "px";
+		c.style.setProperty("--card-w", w + "px");
 	});
 	const heights = cards.map((c) => c.offsetHeight);
 	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const inner = cards.map((c) => c.querySelector(".card"));
 	const clipped = inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
 	inner.forEach((c, i) => c?.classList.toggle("card--clipped", clipped[i]));
-	const tops = extend ? last.tops.slice() : new Array(cols).fill(0);
+	const { pos, tops } = packTiles(
+		heights.map((h, i) => ({ h, span: spans[i] })),
+		cols,
+		CARD_GAP,
+		extend ? last.tops : null,
+	);
 	cards.forEach((c, i) => {
-		const col = tops.indexOf(Math.min(...tops));
-		c.style.translate = `${col * (colW + CARD_GAP)}px ${tops[col]}px`;
-		tops[col] += heights[i] + CARD_GAP;
+		c.style.translate = `${pos[i].col * (colW + CARD_GAP)}px ${pos[i].y}px`;
 	});
 	placed.set(box, { cols, colW, tops, count: all.length });
 	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
