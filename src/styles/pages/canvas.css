@@ -128,7 +128,7 @@
 }
 /* The plain pointer for every tool (no crosshair): only writing shows the
    text cursor, and moving the board the hand. */
-.cv[data-tool="text"] .cv__svg {
+.cv[data-in-hand="text"] .cv__svg {
 	cursor: text;
 }
 .cv-node-hit,
@@ -1238,4 +1238,44 @@
 	.cv.is-offline .canvas-head__saved::after {
 		font-size: var(--fs-caption);
 	}
+}
+
+/* Cards and boxes on the board in their own design (views/canvas/real.js):
+   laid out at a fixed width and scaled to the element. They're pictures here,
+   not buttons: the board picks and moves them. */
+.cv-real,
+.cv-real__holder,
+.cv-real__holder * {
+	pointer-events: none;
+}
+.cv-real {
+	overflow: visible;
+}
+.cv-real__holder {
+	transform-origin: 0 0;
+	overflow: hidden;
+	text-align: left;
+	color: var(--black);
+	font: var(--fs-body) / var(--lh-body) var(--f-sans);
+}
+.cv-real__holder > .tile,
+.cv-real__probe > .tile {
+	width: 100%;
+	margin: 0;
+	position: static;
+	transform: none;
+	opacity: 1;
+	animation: none;
+}
+.cv-real__holder > .box,
+.cv-real__probe > .box {
+	width: 100%;
+	background: var(--cream-light);
+	box-shadow: 0 0 0 1px var(--line);
+}
+.cv-real__probe {
+	position: absolute;
+	left: -10000px;
+	top: 0;
+	visibility: hidden;
 }

@@ -3,6 +3,7 @@
 // to zoom, page by page) and a button to open it on the Canvas to change it.
 import { state } from "../../models/state.js";
 import { ICONS } from "./icons.js";
+import { fillReal, realHolder } from "./real.js";
 import { picture } from "./render.js";
 
 const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
@@ -46,8 +47,10 @@ export function canvasViewerEl(n) {
 	const draw = () => {
 		const els = pages[page].elements;
 		const byId = new Map(els.map((e) => [e.id, e]));
-		pic = els.length ? picture(els, { theme: theme(), byId, notes: new Map(state.notes.map((x) => [x.id, x])), boxes: new Map(state.boxes.map((b) => [b.id, b])), pad: 32, background: false }) : null;
+		const ctx = { notes: new Map(state.notes.map((x) => [x.id, x])), boxes: new Map(state.boxes.map((b) => [b.id, b])) };
+		pic = els.length ? picture(els, { theme: theme(), byId, ...ctx, pad: 32, background: false, real: { realHolder } }) : null;
 		board.innerHTML = pic ? pic.svg : '<p class="cv-viewer__empty">This page is empty.</p>';
+		fillReal(board, ctx);
 		pagesEl.innerHTML =
 			pages.length > 1 ? pages.map((p, i) => `<button type="button" class="cv-page${i === page ? " is-on" : ""}" role="tab" aria-selected="${i === page}" data-page="${i}" title="${p.name.replace(/"/g, "&quot;")}">${i + 1}</button>`).join("") : "";
 		requestAnimationFrame(fit);

@@ -384,9 +384,10 @@ export function elementMarkup(el, ctx) {
 		case "comment":
 			return commentMarkup(el, theme, ctx.live, ctx.pinNum ? ctx.pinNum(el.id) : "");
 		case "box":
-			return boxMarkup(el, ctx.boxes, theme);
+			return (ctx.realHolder && ctx.realHolder(el, "box", el.boxId, ctx)) || boxMarkup(el, ctx.boxes, theme);
 		case "card":
-			return cardMarkup(el, ctx.notes, theme);
+			// On the live board (and the reader's preview), the card in its own design (views/canvas/real.js).
+			return (ctx.realHolder && ctx.realHolder(el, "card", el.noteId, ctx)) || cardMarkup(el, ctx.notes, theme);
 		case "image":
 			return imageMarkup(el);
 		default:
@@ -405,7 +406,7 @@ export function canvasDefs() {
  * A set of elements as a standalone SVG picture, fitted with a margin.
  * Returns { svg, w, h } or null when there's nothing to draw.
  */
-export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, background = true, maxSize = 0 } = {}) {
+export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, background = true, maxSize = 0, real = null } = {}) {
 	// Lines are measured where they're drawn, following what they hold to;
 	// a frame's name sits above it, and a comment's words beside it.
 	const box = boundsOf(
@@ -421,7 +422,8 @@ export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, ba
 	const h = Math.ceil(box.h + pad * 2);
 	const scale = maxSize && Math.max(w, h) > maxSize ? maxSize / Math.max(w, h) : 1;
 	const pins = els.filter((e) => e.type === "comment").map((e) => e.id);
-	const ctx = { theme, byId, notes, boxes, live: false, pinNum: (id) => pins.indexOf(id) + 1 };
+	// `real`: { realHolder } to draw cards and boxes in their own design (filled in later with fillReal).
+	const ctx = { theme, byId, notes, boxes, live: false, pinNum: (id) => pins.indexOf(id) + 1, ...(real || {}) };
 	const bg = background ? `<rect x="${r(box.x - pad)}" y="${r(box.y - pad)}" width="${w}" height="${h}" fill="${theme === "dark" ? "#0d1413" : "#ffffff"}"/>` : "";
 	const body = els.map((el) => `<g${moveOf(el) ? ` transform="${moveOf(el)}"` : ""}>${elementMarkup(el, ctx)}</g>`).join("");
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r(w * scale)}" height="${r(h * scale)}" viewBox="${r(box.x - pad)} ${r(box.y - pad)} ${w} ${h}"><defs>${canvasDefs()}</defs>${bg}${body}</svg>`;
@@ -455,6 +457,7 @@ export function createBoard(layer) {
 		if (t) g.setAttribute("transform", t);
 		else g.removeAttribute("transform");
 		g.innerHTML = elementMarkup(el, ctx);
+		if (ctx.fillReal && (el.type === "card" || el.type === "box")) ctx.fillReal(g, ctx);
 	}
 	return {
 		draw(elements, dirty, ctx) {

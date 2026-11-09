@@ -6,6 +6,7 @@ import { cv, currentPage } from "../../models/canvas-session.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
 import { createBoard, canvasDefs } from "../../views/canvas/render.js";
+import { fillReal, realHolder } from "../../views/canvas/real.js";
 import { $ } from "../../views/dom.js";
 import { markDirty } from "../sync.js";
 
@@ -75,7 +76,7 @@ export function pinNum(id) {
 	return "";
 }
 
-export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), boxes: boxesMap(), pinNum, live: true, ...extra });
+export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), boxes: boxesMap(), pinNum, live: true, realHolder, fillReal, ...extra });
 
 // ---- Drawing, once a frame ----------------------------------------------------------
 
