@@ -8,6 +8,7 @@ import { SOCIAL } from "../../models/social.js";
 import { cardText } from "../../utils/format.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { imageEl, playBadge } from "./media.js";
+import { nameLink } from "./card.js";
 
 // At most this many pictures on the card; the rest are in the reader.
 const MAX_PICTURES = 6;
@@ -38,6 +39,7 @@ export function substackNoteCardEl(n) {
 		text.querySelectorAll("a[href]").forEach((link) => {
 			link.target = "_blank";
 			link.rel = "noopener noreferrer";
+			nameLink(link);
 		});
 		wrap.append(text);
 	}

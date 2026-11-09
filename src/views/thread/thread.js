@@ -124,8 +124,11 @@ function appendCards(notes, opts) {
 		const cards = day.querySelector(".day__cards");
 		// No glide for cards that are only now arriving: they'd fly in from the corner.
 		cards.classList.remove("day__cards--live");
+		const before = cards.children.length;
 		addTiles(cards, group, (tile) => cardResize.observe(tile), opts);
-		layoutDay(cards);
+		// Only the new cards are measured and placed, under the ones already there.
+		// (If a kept card moved in from earlier in the day, everything is placed again.)
+		layoutDay(cards, cards.children.length === before + group.length ? before : 0);
 		requestAnimationFrame(() => requestAnimationFrame(() => cards.classList.add("day__cards--live")));
 	}
 }

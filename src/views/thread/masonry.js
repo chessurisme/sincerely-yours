@@ -32,16 +32,30 @@ const laidHeight = new WeakMap();
 // once it shows again, only if something changed meanwhile.
 let missedLayout = false;
 
-/** Lays out one masonry: a day's cards, or a box's (views/shelf.js). */
-export function layoutDay(box) {
+// Where each masonry's columns end, so cards added at the end (the thread
+// fills in a few at a time while the browser is idle) are placed under the
+// ones already there without measuring every card in the day again. With
+// hundreds of cards in one day, measuring them all for every few new ones
+// was most of the time spent opening the app.
+const placed = new WeakMap();
+
+/**
+ * Lays out one masonry: a day's cards, or a box's (views/shelf.js). With
+ * `from`, only the cards from that index on are placed, under the earlier
+ * ones; if the columns changed since, the whole masonry is laid out instead.
+ */
+export function layoutDay(box, from = 0) {
 	const full = box.clientWidth;
 	if (full <= 0) {
 		missedLayout = true;
 		return;
 	}
-	const cards = Array.from(box.children); // tiles: card + title
+	const all = Array.from(box.children); // tiles: card + title
 	const cols = columnCount();
 	const colW = (full - CARD_GAP * (cols - 1)) / cols;
+	const last = placed.get(box);
+	const extend = from > 0 && last && last.cols === cols && last.colW === colW && last.count === from;
+	const cards = extend ? all.slice(from) : all;
 	// Set every width first, then read every height: one reflow, not one per card.
 	// --card-w lets the CSS cap text cards at 3:4.
 	cards.forEach((c) => {
@@ -51,14 +65,15 @@ export function layoutDay(box) {
 	const heights = cards.map((c) => c.offsetHeight);
 	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const inner = cards.map((c) => c.querySelector(".card"));
-	const clipped = inner.map((c) => c.scrollHeight > c.clientHeight + 2);
-	inner.forEach((c, i) => c.classList.toggle("card--clipped", clipped[i]));
-	const tops = new Array(cols).fill(0);
+	const clipped = inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
+	inner.forEach((c, i) => c?.classList.toggle("card--clipped", clipped[i]));
+	const tops = extend ? last.tops.slice() : new Array(cols).fill(0);
 	cards.forEach((c, i) => {
 		const col = tops.indexOf(Math.min(...tops));
 		c.style.translate = `${col * (colW + CARD_GAP)}px ${tops[col]}px`;
 		tops[col] += heights[i] + CARD_GAP;
 	});
+	placed.set(box, { cols, colW, tops, count: all.length });
 	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
 }
 
@@ -71,7 +86,7 @@ export function layoutCards() {
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
 	const days = threadInner.querySelectorAll(".day__cards");
-	days.forEach(layoutDay);
+	days.forEach((day) => layoutDay(day));
 	// For the Debug page (models/telemetry.js).
 	const n = threadInner.querySelectorAll(".day__cards > .tile").length;
 	if (!n) return;

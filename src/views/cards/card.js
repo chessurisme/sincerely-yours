@@ -88,6 +88,8 @@ export function fillCard(el, n) {
 	if (n.doneAt) {
 		const done = document.createElement("span");
 		done.className = "card__done";
+		// A plain <span> may not carry a label; as an image it can, and screen readers say it.
+		done.setAttribute("role", "img");
 		done.title = doneLabel(n);
 		done.setAttribute("aria-label", doneLabel(n));
 		done.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>`;
@@ -237,11 +239,27 @@ function fillFace(el, n) {
 	body.querySelectorAll("a[href]").forEach((a) => {
 		a.target = "_blank";
 		a.rel = "noopener noreferrer";
+		nameLink(a);
 	});
 	body.querySelectorAll("img").forEach((img) => {
 		img.draggable = false;
 	});
 	if (hasAttachments(n)) body.prepend(att.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
+}
+
+/**
+ * A link with nothing to read out (an empty [](url), or a picture with no
+ * alt text) is named after where it goes, so a screen reader doesn't just say "link".
+ */
+export function nameLink(a) {
+	if (a.textContent.trim() || a.getAttribute("aria-label") || a.querySelector("img[alt]:not([alt=''])")) return;
+	let where = a.getAttribute("href") || "";
+	try {
+		where = new URL(where, location.href).hostname.replace(/^www\./, "") || where;
+	} catch {
+		/* not a full address: keep it as written */
+	}
+	a.setAttribute("aria-label", where ? `Link to ${where}` : "Link");
 }
 
 /** A checklist box says what it's for (the item's text) to screen readers. */

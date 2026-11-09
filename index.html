@@ -449,6 +449,8 @@
 		<div id="app" class="app">
 			<!-- ============ HOME ============ -->
 			<main class="home" id="home">
+				<!-- Headings for screen readers, so the cards' titles (h3) sit under an h1 and h2. -->
+				<h1 class="sr-only">Sincerely Yours</h1>
 				<header class="topbar">
 					<button class="topbar__btn" id="btn-menu" type="button" aria-label="Open settings">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
@@ -496,6 +498,7 @@
 				<div class="pull" id="pull" aria-hidden="true">
 					<img class="pull__star" src="/assets/star.svg" alt="" width="28" height="27" />
 				</div>
+				<h2 class="sr-only">Your cards</h2>
 				<div class="thread" id="thread">
 					<div class="thread__inner" id="thread-inner"></div>
 				</div>
