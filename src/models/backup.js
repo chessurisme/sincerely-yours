@@ -5,6 +5,7 @@ import { normalizeBoxes } from "./shelf.js";
 import { state } from "./state.js";
 import { normalizeTrash } from "./trash.js";
 import { normalizeUsage } from "./usage-share.js";
+import { normalizeSyncedSettings, syncedSettingsPayload } from "./synced-settings.js";
 
 export function payload() {
 	return {
@@ -19,6 +20,8 @@ export function payload() {
 		trash: state.trash,
 		// Each device's use of the shared services this month (models/usage-share.js).
 		usage: state.usageByDevice,
+		// Callout presets, Canvas components, how the app looks and more, each with when it changed (models/synced-settings.js).
+		settings: syncedSettingsPayload(),
 	};
 }
 
@@ -34,5 +37,5 @@ export function parseBackup(text) {
 	if (data.deleted && typeof data.deleted === "object") {
 		for (const [id, at] of Object.entries(data.deleted)) if (typeof at === "string") deleted[id] = at;
 	}
-	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted, trash: normalizeTrash(data.trash), usage: normalizeUsage(data.usage) };
+	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted, trash: normalizeTrash(data.trash), usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings) };
 }

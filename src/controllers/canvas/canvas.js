@@ -53,7 +53,7 @@ let clip = null; // { els, code, pastes } what Ctrl+C took
 let iconSpot = null; // where a new icon goes
 let noteOpen = null; // the comment open: { id, isNew }
 let drawerMode = "cards"; // the drawer's list: cards | components
-let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, kept on this device
+let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, synced with the settings
 
 const typing = (t) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable='true'], .ProseMirror");
 
@@ -775,7 +775,8 @@ async function paintDrawer() {
 // ---- Components (Ctrl+K) ---------------------------------------------------------------------
 //
 // What's picked, kept by name to put on any canvas again: the copy placed is
-// a group, picked and moved as one. Kept on this device.
+// a group, picked and moved as one. Synced to your other devices with the
+// settings (models/synced-settings.js).
 
 const COMPONENTS = "canvasComponents";
 
@@ -1059,9 +1060,24 @@ export function initCanvas() {
 	$("#cv-code-close").innerHTML = ICONS.close;
 	$("#cv-cards-close").innerHTML = ICONS.close;
 	dom.root.dataset.inHand = cv.tool;
-	db.getSetting("canvasSnap", true).then((v) => {
-		cv.snap = v !== false;
-		$("[data-snap]")?.setAttribute("aria-pressed", String(cv.snap));
+	const loadSnap = () =>
+		db.getSetting("canvasSnap", true).then((v) => {
+			cv.snap = v !== false;
+			$("[data-snap]")?.setAttribute("aria-pressed", String(cv.snap));
+		});
+	loadSnap();
+	// Changed on another device and synced in (models/synced-settings.js).
+	window.addEventListener("sy-settings-synced", async (e) => {
+		const keys = e.detail || [];
+		if (keys.includes("canvasSnap")) loadSnap();
+		if (keys.includes("canvasComponents")) components = null; // read again when next wanted
+		// The board not yet saved as a card: shown as it came in, unless it's
+		// open here with changes of its own still saving (those are newer, and win).
+		if (keys.includes("canvasScratch") && cv.loaded && !cv.noteId && !cv.unsaved) {
+			const scratch = await loadScratch();
+			if (cv.noteId || cv.unsaved) return;
+			showDoc(scratch.doc, { title: scratch.title, page: Math.min(cv.page, scratch.doc.pages.length - 1), view: cv.view });
+		}
 	});
 
 	pointerHooks.setTool = setTool;

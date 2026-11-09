@@ -4,7 +4,7 @@
 // pushes the result back if Drive is behind. That way two devices saving to
 // the same backup never overwrite each other's notes.
 import { payload } from "../models/backup.js";
-import { db } from "../models/db.js";
+import { db, onSyncedSettingChange } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { alert, log, metric, startTrace } from "../models/telemetry.js";
@@ -183,6 +183,8 @@ export function showSignInNeeded() {
 }
 
 export function initSync() {
+	// A setting that syncs (callout presets, Canvas components, the theme…) changed here: send it up.
+	onSyncedSettingChange(() => markDirty());
 	window.addEventListener("online", sync);
 	window.addEventListener("sy-network", () => {
 		paintSyncMarks();

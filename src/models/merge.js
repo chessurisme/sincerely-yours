@@ -10,6 +10,7 @@ import { changedOnBoth } from "./sync-status.js";
 import { keepWriting } from "./note-guard.js";
 import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
+import { compareSyncedSettings } from "./synced-settings.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
 // the same way, before the notes.
@@ -116,5 +117,24 @@ export async function mergeRemote(remote) {
 	const shelf = await mergeBoxes(remote.boxes, deleted);
 	if (shelf.stale) remoteStale = true;
 	if (toPut.length || toDelete.length || trashChanged) await gcFiles();
-	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), remoteStale };
+	// Settings that sync: the newer change of each wins (models/synced-settings.js).
+	const settings = await mergeSettings(remote.settings || {});
+	if (settings.stale) remoteStale = true;
+	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, remoteStale };
+}
+
+/**
+ * Takes each synced setting Drive changed later than this device, keeping
+ * Drive's time, and tells the app (controllers/settings-sync.js puts them
+ * to use). Resolves { keys, stale }: what came in, and whether Drive needs this device's.
+ */
+async function mergeSettings(remoteSettings) {
+	const { take, stale } = compareSyncedSettings(remoteSettings);
+	for (const [key, value, at] of take) await db.setSetting(key, value, { at });
+	const keys = take.map(([key]) => key);
+	if (keys.length) {
+		log("Synchronizer", `Settings from another device: ${keys.join(", ")}`, { level: "routine" });
+		if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: keys }));
+	}
+	return { keys, stale };
 }
