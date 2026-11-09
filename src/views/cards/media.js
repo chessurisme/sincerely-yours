@@ -3,6 +3,9 @@
 export function imageEl(image, cls) {
 	const img = document.createElement("img");
 	img.className = cls;
+	// Before src: a picture far down the thread loads only when it comes near.
+	img.loading = "lazy";
+	img.decoding = "async";
 	img.src = image.src;
 	img.alt = image.alt;
 	img.draggable = false;

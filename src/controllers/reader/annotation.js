@@ -11,7 +11,7 @@ import { trimMarkdown } from "../../utils/markdown.js";
 import { $ } from "../../views/dom.js";
 import { seekReaderVideo } from "../../views/reader/article.js";
 import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNotesToggle } from "../../views/reader/elements.js";
-import { setTimeSeeker } from "../../views/editor/timecodes.js";
+import { setTimeSeeker } from "../../views/editor/time-seeker.js";
 import { renderNotePages, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { syncSeparatedNotes } from "./notes-pane.js";

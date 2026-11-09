@@ -10,7 +10,10 @@ import { allNotesText } from "../models/annotation-pages.js";
 /** PDF through the browser's own print dialog ("Save as PDF"), no library needed. */
 export function printNote(n) {
 	const quote = parseQuoteNote(n.body);
-	const body = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(n.body);
+	// Every picture now, not when scrolled to: the print waits for them all (below),
+	// and nothing scrolls in the hidden frame.
+	const eager = (html) => html.replace(/ loading="lazy"/g, "");
+	const body = eager(quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(n.body));
 	const a = allNotesText(n);
 	const frame = document.createElement("iframe");
 	frame.setAttribute("aria-hidden", "true");
@@ -34,7 +37,7 @@ blockquote { margin: 0 0 4pt; padding-left: 8pt; border-left: 2pt solid #ffb98c;
 <p class="eyebrow">${escapeHTML(dayLabel(n.dayKey))}</p>
 ${n.title ? `<h1>${escapeHTML(n.title)}</h1>` : ""}
 <main>${body}</main>
-${a ? `<section class="notes"><h2>Notes</h2>${markdownToCardHTML(a)}</section>` : ""}
+${a ? `<section class="notes"><h2>Notes</h2>${eager(markdownToCardHTML(a))}</section>` : ""}
 ${(n.comments || []).length ? `<section class="notes"><h2>Comments</h2>${n.comments.map((c) => `${c.quote ? `<blockquote>${escapeHTML(c.quote)}</blockquote>` : ""}<p>${escapeHTML(c.text || "")}</p>`).join("")}</section>` : ""}
 <section class="meta"><h2>Metadata</h2>Date Added: ${escapeHTML(fullDate(n.createdAt))}<br>Last Edited: ${escapeHTML(fullDate(n.updatedAt || n.createdAt))}${n.article ? `<br>${escapeHTML(articleCredit(n))}` : ""}</section>
 </body></html>`;

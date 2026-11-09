@@ -8,7 +8,7 @@ import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
-import { INLINE_MATH_RE, texToHTML } from "./tex.js";
+import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
 import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
@@ -175,7 +175,15 @@ export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
 	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
-	return drawMath(addColorSwatches(tidyBlocks(clean)));
+	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean))));
+}
+
+// Pictures in a note load when they come near the screen, not all at once
+// with the thread (a card far down, or a picture in a box never shown, costs
+// nothing till then); decoding off the main thread keeps scrolling smooth.
+// views/print.js takes this off again, so a print waits for every picture.
+function lazyPictures(html) {
+	return html.includes("<img") ? html.replace(/<img(?![^>]*\sloading=)/g, '<img loading="lazy" decoding="async"') : html;
 }
 
 // Math goes in last, after the HTML is cleaned and tidied: KaTeX's own markup
@@ -185,9 +193,12 @@ const MATH_SPOT_RE = /<(span|div) class="math-(inline|block)" data-tex="([^"]*)"
 const ATTR_UNESCAPES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 function drawMath(html) {
 	if (!html.includes('data-tex="')) return html;
+	// Till KaTeX is in (utils/tex.js loads it on first use), the TeX shows as
+	// text, marked so it's drawn as math once KaTeX arrives.
 	return html.replace(MATH_SPOT_RE, (_, tag, kind, attr) => {
 		const tex = attr.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ATTR_UNESCAPES[e]);
-		return `<${tag} class="math-${kind}" data-tex="${attr}">${texToHTML(tex, kind === "block")}</${tag}>`;
+		const pending = mathReady() ? "" : " math-pending";
+		return `<${tag} class="math-${kind}${pending}" data-tex="${attr}">${texToHTML(tex, kind === "block")}</${tag}>`;
 	});
 }
 

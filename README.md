@@ -26,6 +26,7 @@ Other commands:
 ```
 npm run build      # production build into dist/
 npm run preview    # serve dist/ on port 8080 to test the built app
+npm run analyze    # build, plus a map of what's in each bundle at dist/stats.html
 ```
 
 ## Deploy to Vercel
@@ -47,6 +48,13 @@ npm run preview    # serve dist/ on port 8080 to test the built app
 the service worker lists a file that isn't in `dist/`: one missing entry fails
 the whole install, silently, and the app loses offline. `vite preview` can't
 show this, because it answers unknown paths with `index.html`.
+
+It then runs `scripts/check-budget.js`, a performance budget: the build fails
+if the code and styles every visit downloads first grow past their limits
+(gzip sizes, set at the top of the script). If it fails, `npm run analyze`
+shows what grew; a big library usually belongs in a chunk that loads when it's
+needed, the way the editor (`views/editor/lazy-editor.js`) and KaTeX
+(`utils/tex.js`) do. Debug → Vitals shows this visit's LCP, INP, CLS, TTFB and FCP.
 
 ## What's where
 

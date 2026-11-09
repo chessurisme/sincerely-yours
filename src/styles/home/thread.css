@@ -9,6 +9,12 @@
    their new place when the columns change. */
 .day__cards {
 	position: relative;
+	/* A day far off screen isn't drawn at all (its cards are skipped till it
+	   scrolls near), so a long thread scrolls as lightly as a short one. Its
+	   size never guesses: layoutDay() sets its height. The clip margin keeps
+	   the cards' shadows and focus rings from being cut at its edges. */
+	content-visibility: auto;
+	overflow-clip-margin: 24px;
 }
 .day__cards > .tile {
 	position: absolute;

@@ -13,6 +13,8 @@ function slideImage(slide, cls) {
 	// Pins on a slide know it by its file (its address changes each time it opens).
 	img.dataset.pinKey = `slide:${slide.fileId || slide.src || ""}`;
 	img.draggable = false;
+	img.loading = "lazy";
+	img.decoding = "async";
 	if (typeof slide.fileId !== "string") {
 		img.src = slide.src;
 		return img;

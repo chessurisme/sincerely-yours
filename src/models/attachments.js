@@ -428,7 +428,8 @@ const NO_PICTURE = '<svg class="att__none" viewBox="0 0 24 24" fill="none" strok
 function imageCard(meta) {
 	const card = el("figure", "att att--image");
 	if (meta.w && meta.h) card.style.setProperty("--ratio", `${meta.w} / ${meta.h}`);
-	const img = el("img", "att__img", { alt: meta.name, draggable: "false" });
+	// Loads when it comes near the screen (the skeleton shows till then).
+	const img = el("img", "att__img", { alt: meta.name, draggable: "false", loading: "lazy", decoding: "async" });
 	img.addEventListener("load", () => {
 		card.classList.remove("att--broken");
 		card.classList.add("att--loaded");

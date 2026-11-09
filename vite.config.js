@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { createReadStream, existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
+import { visualizer } from "rollup-plugin-visualizer";
 import { VitePWA } from "vite-plugin-pwa";
 
 // What the bottom of Settings says, so a refresh shows which build is running:
@@ -117,6 +118,8 @@ export default defineConfig({
 	// Same Space's workers are modules (the AI engine loads more of itself as it runs).
 	worker: { format: "es" },
 	plugins: [
+		// `npm run analyze`: a map of what's in each bundle, at dist/stats.html.
+		process.env.ANALYZE && visualizer({ filename: "dist/stats.html", gzipSize: true, brotliSize: true, template: "treemap" }),
 		vercelDevApi(),
 		spaceEngine(),
 		VitePWA({
