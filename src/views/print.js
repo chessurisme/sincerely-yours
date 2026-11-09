@@ -29,7 +29,7 @@ mark { background: #ffe1cc; }
 h2 { font: 600 8pt/1.4 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #5f6d69; margin: 0 0 6pt; }
 .notes p { margin: 0 0 6pt; }
 blockquote { margin: 0 0 4pt; padding-left: 8pt; border-left: 2pt solid #ffb98c; color: #5f6d69; font-style: italic; }
-.callout { display: flex; gap: 6pt; margin: 0 0 4pt; padding: 6pt 8pt; border-radius: 6pt; background: #eef3f2; } .callout__icon:empty { display: none; } .callout__body > :last-child { margin-bottom: 0; }
+.callout { display: flex; gap: 6pt; margin: 0 0 4pt; padding: 6pt 8pt; border-radius: 6pt; background: #eef3f2; } .callout[data-color="gray"] { background: #ebeeed; } .callout[data-color="brown"] { background: #f1e7df; } .callout[data-color="orange"] { background: #fde8d9; } .callout[data-color="yellow"] { background: #fbf2c7; } .callout[data-color="green"] { background: #e0f2e0; } .callout[data-color="blue"] { background: #e0ecfb; } .callout[data-color="purple"] { background: #ece4fb; } .callout[data-color="pink"] { background: #fbe2ec; } .callout[data-color="red"] { background: #fbe1df; } .callout[style] { --cream-light: #fff; background: var(--co-bg, #eef3f2); } .callout__icon:empty { display: none; } .callout__body > :last-child { margin-bottom: 0; }
 </style></head><body>
 <p class="eyebrow">${escapeHTML(dayLabel(n.dayKey))}</p>
 ${n.title ? `<h1>${escapeHTML(n.title)}</h1>` : ""}

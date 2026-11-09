@@ -9,6 +9,7 @@ import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTION
 import { normalizeTasks } from "./tasks.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
 import { INLINE_MATH_RE, texToHTML } from "./tex.js";
+import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -407,14 +408,18 @@ function tidyBlocks(html) {
 		first.textContent = first.textContent.slice(m[0].length);
 		if (!first.textContent && first.nextSibling?.nodeName === "BR") first.nextSibling.remove();
 		if (!p.textContent.trim() && !p.querySelector("img")) p.remove();
+		const look = parseCalloutMarker(m[1]);
 		const box = document.createElement("div");
 		box.className = "callout";
+		if (look.color) box.dataset.color = look.color;
+		const custom = calloutColorStyle(look.color);
+		if (custom) box.style.cssText = custom;
 		const icon = document.createElement("span");
 		icon.className = "callout__icon";
 		icon.setAttribute("aria-hidden", "true");
 		// A Lucide name is drawn by views/icons/lucide-set.js; anything else is an emoji.
-		if (/^[a-z0-9-]+$/.test(m[1])) icon.dataset.lucide = m[1];
-		else icon.textContent = m[1];
+		if (isLucideIcon(look.icon)) icon.dataset.lucide = look.icon;
+		else icon.textContent = look.icon;
 		const body = document.createElement("div");
 		body.className = "callout__body";
 		body.append(...quote.childNodes);

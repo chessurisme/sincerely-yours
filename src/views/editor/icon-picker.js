@@ -1,7 +1,12 @@
-// The callout's icon picker: every Lucide icon (with the lab's beta icons)
-// or an emoji, searchable. One popover on <body>, placed under the icon that
-// opened it; picking calls back and closes it.
-import { iconSVGNow, loadIconSet } from "../icons/lucide-set.js";
+// The callout's icon picker: the callout's color (a named one or any color
+// on the color wheel), presets (Info, Alert, Tip and more: an icon with its
+// color), the person's own presets (saved from here), every Lucide icon (with the lab's beta
+// icons) or an emoji, searchable. One popover on <body>, placed under the
+// icon that opened it; picking an icon calls back and closes it, picking a
+// color changes the callout and leaves the picker open.
+import { calloutColorStyle, CALLOUT_COLORS, CALLOUT_PRESETS, isCustomColor, isLucideIcon } from "../../models/callouts.js";
+import { myPresets, removePreset, savePreset } from "../../models/callout-presets.js";
+import { iconSVG, iconSVGNow, loadIconSet } from "../icons/lucide-set.js";
 
 // Common emoji with words to find them by. Any other emoji can be typed or
 // pasted into the search box.
@@ -31,6 +36,8 @@ function build() {
 				<button type="button" role="tab" class="icon-picker__tab" data-tab="emoji" aria-selected="false">Emoji</button>
 			</div>
 		</div>
+		<div class="icon-picker__colors" role="radiogroup" aria-label="Callout color"></div>
+		<div class="icon-picker__presets" role="group" aria-label="Presets"></div>
 		<div class="icon-picker__grid" role="listbox"></div>
 		<p class="icon-picker__note"></p>`;
 	document.body.append(root);
@@ -47,8 +54,190 @@ function close() {
 	if (done) done();
 }
 
+const searchQuery = () => picker.root.querySelector(".icon-picker__search").value.trim().toLowerCase();
+
+/** A new color for the callout, from a swatch or the color wheel. */
+function useColor(color) {
+	picker.color = color;
+	picker.onColor(color);
+	renderColors();
+	renderPresets(searchQuery());
+}
+
+/**
+ * The row of colors: the named ones, then the person's own (a color wheel).
+ * The one in use is marked; a tap changes it at once.
+ */
+function renderColors() {
+	const box = picker.root.querySelector(".icon-picker__colors");
+	box.hidden = !picker.onColor;
+	if (!picker.onColor) return;
+	const swatches = CALLOUT_COLORS.map((c) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "icon-picker__color";
+		if (c.id) b.dataset.color = c.id;
+		b.setAttribute("role", "radio");
+		b.setAttribute("aria-checked", String(c.id === picker.color));
+		b.title = c.label;
+		b.setAttribute("aria-label", c.label);
+		b.addEventListener("click", () => useColor(c.id));
+		return b;
+	});
+	// Any color at all: the browser's color picker. Shows the color when it's the one in use.
+	const custom = isCustomColor(picker.color);
+	const wheel = document.createElement("label");
+	wheel.className = "icon-picker__color icon-picker__color--custom";
+	wheel.title = "Your own color";
+	wheel.setAttribute("role", "radio");
+	wheel.setAttribute("aria-checked", String(custom));
+	if (custom) wheel.style.cssText = calloutColorStyle(picker.color);
+	const input = document.createElement("input");
+	input.type = "color";
+	input.value = custom ? picker.color : "#0e5e63";
+	input.setAttribute("aria-label", "Pick your own color");
+	// Changes as the color moves, at most once a frame (the editor groups them into one undo).
+	let frame = 0;
+	input.addEventListener("input", () => {
+		if (frame) return;
+		frame = requestAnimationFrame(() => {
+			frame = 0;
+			picker.color = input.value.toLowerCase();
+			picker.onColor(picker.color);
+			wheel.style.cssText = calloutColorStyle(picker.color);
+			box.querySelectorAll("[role=radio]").forEach((r) => r.setAttribute("aria-checked", String(r === wheel)));
+		});
+	});
+	input.addEventListener("change", () => useColor(input.value.toLowerCase()));
+	wheel.append(input);
+	box.replaceChildren(...swatches, wheel);
+}
+
+/** A preset's icon, drawn: a Lucide icon or an emoji. */
+function presetIcon(name) {
+	const icon = document.createElement("span");
+	icon.className = "icon-picker__preset-icon";
+	icon.setAttribute("aria-hidden", "true");
+	if (!isLucideIcon(name)) {
+		icon.textContent = name;
+		return icon;
+	}
+	icon.innerHTML = iconSVGNow(name);
+	if (!icon.innerHTML) iconSVG(name).then((svg) => (icon.innerHTML = svg));
+	return icon;
+}
+
+/** One preset's button: picking it sets the icon and the color, and closes. */
+function presetButton(p) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "icon-picker__preset";
+	if (p.color) {
+		b.dataset.color = p.color;
+		b.style.cssText = calloutColorStyle(p.color);
+	}
+	b.setAttribute("aria-pressed", String(p.icon === picker.current && p.color === (picker.color || "")));
+	const label = document.createElement("span");
+	label.className = "icon-picker__preset-label";
+	label.textContent = p.label;
+	b.append(presetIcon(p.icon), label);
+	b.addEventListener("click", () => {
+		const pick = picker.onPick;
+		close();
+		pick(p.icon, p.color);
+	});
+	return b;
+}
+
+function sectionLabel(text) {
+	const l = document.createElement("p");
+	l.className = "icon-picker__label";
+	l.textContent = text;
+	return l;
+}
+
+/** "Save this look": a name for the callout's icon and color, kept as the person's own preset. */
+function saveRow() {
+	const row = document.createElement("div");
+	row.className = "icon-picker__save";
+	const open = document.createElement("button");
+	open.type = "button";
+	open.className = "icon-picker__save-open";
+	open.textContent = "+ Save this look as a preset";
+	open.addEventListener("click", () => {
+		const form = document.createElement("form");
+		form.className = "icon-picker__save-form";
+		const name = document.createElement("input");
+		name.className = "icon-picker__search";
+		name.placeholder = "Name it, like Recipe or Reminder";
+		name.maxLength = 30;
+		name.setAttribute("aria-label", "Preset name");
+		const ok = document.createElement("button");
+		ok.type = "submit";
+		ok.className = "icon-picker__save-ok";
+		ok.textContent = "Save";
+		form.append(name, ok);
+		form.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			if (!name.value.trim()) return name.focus();
+			picker.mine = await savePreset(name.value, picker.current, picker.color);
+			renderPresets(searchQuery());
+			picker.root.querySelector(".icon-picker__presets").scrollTop = 0; // the new one is at the top
+		});
+		row.replaceChildren(form);
+		name.focus();
+	});
+	row.append(open);
+	return row;
+}
+
+/**
+ * Presets: an icon with its color, named. The person's own (each with a
+ * button to remove it), then the app's, then "Save this look". All when nothing
+ * is searched, else the ones that match.
+ */
+function renderPresets(query) {
+	const box = picker.root.querySelector(".icon-picker__presets");
+	if (picker.tab !== "icons") {
+		box.hidden = true;
+		return;
+	}
+	const match = (p) => !query || `${p.label} ${p.id}`.toLowerCase().includes(query);
+	const builtIn = CALLOUT_PRESETS.filter(match);
+	const mine = (picker.mine || []).filter(match);
+	// The person's own come first, where they're seen without scrolling.
+	const parts = [];
+	if (mine.length) {
+		parts.push(sectionLabel("My presets"));
+		for (const p of mine) {
+			const wrap = document.createElement("div");
+			wrap.className = "icon-picker__mine";
+			const x = document.createElement("button");
+			x.type = "button";
+			x.className = "icon-picker__remove";
+			x.textContent = "×";
+			x.title = `Remove ${p.label}`;
+			x.setAttribute("aria-label", `Remove the preset ${p.label}`);
+			x.addEventListener("click", async () => {
+				picker.mine = await removePreset(p.id);
+				renderPresets(searchQuery());
+			});
+			wrap.append(presetButton(p), x);
+			parts.push(wrap);
+		}
+		if (builtIn.length) parts.push(sectionLabel("Presets"));
+	}
+	parts.push(...builtIn.map(presetButton));
+	// Saving needs the color too, so only where the color can be changed (the editor).
+	if (!query && picker.onColor) parts.push(saveRow());
+	box.hidden = !parts.length;
+	box.replaceChildren(...parts);
+}
+
 function render() {
 	const { root, tab, current } = picker;
+	renderColors();
+	renderPresets(searchQuery());
 	const grid = root.querySelector(".icon-picker__grid");
 	const note = root.querySelector(".icon-picker__note");
 	const query = root.querySelector(".icon-picker__search").value.trim().toLowerCase();
@@ -89,7 +278,9 @@ function render() {
 	const found = words.length ? names.filter((n) => words.every((w) => n.includes(w))) : names;
 	for (const name of found.slice(0, MAX_ICONS)) cell(name, iconSVGNow(name), name.replace(/-/g, " "));
 	note.textContent = !found.length
-		? "No icon by that name."
+		? root.querySelector(".icon-picker__presets").hidden
+			? "No icon by that name."
+			: ""
 		: found.length > MAX_ICONS
 			? `${found.length - MAX_ICONS} more. Search to narrow them down.`
 			: "";
@@ -97,12 +288,14 @@ function render() {
 
 /**
  * Opens the picker under `anchor` (an element). `current` is the icon in use;
- * `onPick(icon)` gets a Lucide name or an emoji; `onClose` runs either way.
+ * `onPick(icon, color)` gets a Lucide name or an emoji, and a color too when
+ * a preset was picked (else `color` is undefined); `onClose` runs either way.
+ * With `onColor`, the picker also shows the colors, `color` the one in use.
  */
-export function openIconPicker(anchor, current, onPick, onClose) {
+export function openIconPicker(anchor, current, onPick, onClose, { color = "", onColor = null } = {}) {
 	if (!picker) picker = { root: build(), tab: "icons", names: null };
 	close();
-	Object.assign(picker, { current, onPick, onClose, tab: /^[a-z0-9-]+$/.test(current) ? "icons" : "emoji" });
+	Object.assign(picker, { current, onPick, onClose, color, onColor, tab: /^[a-z0-9-]+$/.test(current) ? "icons" : "emoji" });
 	const { root } = picker;
 	const search = root.querySelector(".icon-picker__search");
 	search.value = "";
@@ -137,6 +330,11 @@ export function openIconPicker(anchor, current, onPick, onClose) {
 	const below = a.bottom + 6;
 	root.style.top = `${Math.round(below + height > vh - 8 ? Math.max(8, a.top - height - 6) : below)}px`;
 	if (matchMedia("(hover: hover)").matches) search.focus();
+	// The person's own presets come from the settings store.
+	myPresets().then((list) => {
+		picker.mine = list;
+		if (!root.hidden) renderPresets(searchQuery());
+	});
 	if (!picker.names) {
 		loadIconSet()
 			.then((names) => {

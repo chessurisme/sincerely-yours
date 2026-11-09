@@ -11,9 +11,29 @@
 	margin: 0.618em 0;
 	padding: var(--sp-sm) var(--sp-md) var(--sp-sm) var(--sp-sm);
 	border-radius: 12px;
-	background: var(--sand);
+	background: var(--co-bg, var(--sand));
 	color: var(--ink);
 }
+/* A callout's color (`> [!icon|color]`, models/callouts.js): a soft fill
+   and its icon in a stronger shade of the same color. */
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="gray"] { --co-bg: #ebeeed; --co-ink: #5f6d69; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="brown"] { --co-bg: #f1e7df; --co-ink: #8a5a3b; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="orange"] { --co-bg: #fde8d9; --co-ink: #c2470a; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="yellow"] { --co-bg: #fbf2c7; --co-ink: #9a7400; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="green"] { --co-bg: #e0f2e0; --co-ink: #2f7a3a; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="blue"] { --co-bg: #e0ecfb; --co-ink: #2563b8; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="purple"] { --co-bg: #ece4fb; --co-ink: #6b46c1; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="pink"] { --co-bg: #fbe2ec; --co-ink: #b8326a; }
+:is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="red"] { --co-bg: #fbe1df; --co-ink: #c0261f; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="gray"] { --co-bg: #222c2b; --co-ink: #a7b3b0; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="brown"] { --co-bg: #2f241d; --co-ink: #d6a580; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="orange"] { --co-bg: #3a2416; --co-ink: #ff9d66; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="yellow"] { --co-bg: #352f12; --co-ink: #f0cf5a; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="green"] { --co-bg: #17321f; --co-ink: #7ed492; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="blue"] { --co-bg: #172a42; --co-ink: #8bb8f5; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="purple"] { --co-bg: #2a2142; --co-ink: #b9a0f5; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="pink"] { --co-bg: #3a1a2b; --co-ink: #f29bc0; }
+:root[data-theme="dark"] :is(.callout, .icon-picker__color, .icon-picker__preset)[data-color="red"] { --co-bg: #3a1a18; --co-ink: #ff8f87; }
 .card__body > .callout:first-child,
 .reader__body > .callout:first-child {
 	margin-top: 0;
@@ -28,7 +48,7 @@
 	border: 0;
 	border-radius: 6px;
 	background: transparent;
-	color: var(--teal);
+	color: var(--co-ink, var(--teal));
 	font-size: 1em;
 	line-height: 1;
 }
@@ -61,7 +81,7 @@
 	display: flex;
 	flex-direction: column;
 	width: min(320px, calc(100vw - 16px));
-	max-height: min(360px, calc(100vh - 16px));
+	max-height: min(480px, calc(100vh - 16px));
 	border: 1.5px solid var(--sand);
 	border-radius: 14px;
 	background: var(--cream-light);
@@ -115,6 +135,8 @@
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
 	gap: 2px;
+	flex: 1 1 auto;
+	min-height: 72px;
 	padding: 6px 8px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
@@ -145,6 +167,179 @@
 .icon-picker__cell[aria-selected="true"] {
 	background: var(--sand);
 	color: var(--teal);
+}
+/* The callout's colors: a row of round swatches, the one in use ringed. */
+.icon-picker__colors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 8px 10px 6px;
+	border-bottom: 1px solid var(--line);
+}
+.icon-picker__colors[hidden],
+.icon-picker__presets[hidden] {
+	display: none;
+}
+.icon-picker__color {
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 1.5px solid var(--co-ink, var(--teal));
+	border-radius: 50%;
+	background: var(--co-bg, var(--sand));
+	cursor: pointer;
+}
+.icon-picker__color[aria-checked="true"] {
+	outline: 2px solid var(--co-ink, var(--teal));
+	outline-offset: 2px;
+}
+.icon-picker__color:focus-visible {
+	outline: 2px solid var(--teal-50);
+	outline-offset: 2px;
+}
+/* Your own color: a color wheel until one is picked, then that color. */
+.icon-picker__color--custom {
+	position: relative;
+	overflow: hidden;
+	border-color: var(--co-ink, var(--gray));
+	background: var(--co-bg, conic-gradient(#e5484d, #f5a524, #f2d53c, #46a758, #3e8ed0, #8e4ec6, #e5484d));
+}
+.icon-picker__color--custom:not([style]) {
+	border-color: transparent;
+}
+.icon-picker__color--custom input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+.icon-picker__color--custom:focus-within {
+	outline: 2px solid var(--teal-50);
+	outline-offset: 2px;
+}
+/* Presets: an icon in its color, named; two columns. */
+.icon-picker__presets {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	flex: none;
+	gap: 4px;
+	max-height: 210px;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--line);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.icon-picker__preset {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 30px;
+	padding: 4px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--co-bg, var(--sand));
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.icon-picker__preset-icon {
+	display: flex;
+	color: var(--co-ink, var(--teal));
+}
+.icon-picker__preset-icon svg {
+	width: 16px;
+	height: 16px;
+}
+.icon-picker__preset[aria-pressed="true"] {
+	outline: 2px solid var(--co-ink, var(--teal));
+	outline-offset: -2px;
+}
+.icon-picker__preset:hover,
+.icon-picker__preset:focus-visible {
+	filter: brightness(0.96);
+	outline: 2px solid var(--teal-50);
+	outline-offset: -2px;
+}
+.icon-picker__preset-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.icon-picker__label {
+	grid-column: 1 / -1;
+	margin: 4px 2px 0;
+	color: var(--gray);
+	font-size: 11px;
+	font-weight: 600;
+}
+/* One of your presets, with its remove button. */
+.icon-picker__mine {
+	position: relative;
+	display: flex;
+	min-width: 0;
+}
+.icon-picker__mine .icon-picker__preset {
+	flex: 1;
+	min-width: 0;
+	padding-right: 26px;
+}
+.icon-picker__remove {
+	position: absolute;
+	top: 50%;
+	right: 4px;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--gray);
+	font: 600 14px / 1 var(--f-sans);
+	cursor: pointer;
+	translate: 0 -50%;
+}
+.icon-picker__remove:hover,
+.icon-picker__remove:focus-visible {
+	background: var(--menu-active);
+	color: var(--red);
+	outline: none;
+}
+.icon-picker__save {
+	grid-column: 1 / -1;
+}
+.icon-picker__save-open {
+	width: 100%;
+	min-height: 30px;
+	padding: 4px 8px;
+	border: 1px dashed var(--line);
+	border-radius: 8px;
+	background: transparent;
+	color: var(--teal);
+	font: inherit;
+	cursor: pointer;
+}
+.icon-picker__save-open:hover,
+.icon-picker__save-open:focus-visible {
+	background: var(--menu-active);
+	outline: none;
+}
+.icon-picker__save-form {
+	display: flex;
+	gap: 6px;
+}
+.icon-picker__save-ok {
+	flex: none;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--teal-fill);
+	color: #fff;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
 }
 .icon-picker__note {
 	margin: 0;
