@@ -105,7 +105,7 @@ const FIRST_PER_COLUMN = 8;
 const MORE_CARDS = 40;
 // While idle, cards go in a few at a time and stop when the idle time is up,
 // so a slow phone never freezes for long between taps.
-const IDLE_CARDS = 8;
+const IDLE_CARDS = 4;
 let drawGen = 0;
 
 const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn(null), 16));
