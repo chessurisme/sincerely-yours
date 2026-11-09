@@ -32,6 +32,7 @@ function face(kind, id, { notes, boxes }) {
 	el.removeAttribute("tabindex");
 	el.querySelectorAll("[tabindex], a, button, input").forEach((x) => x.setAttribute("tabindex", "-1"));
 	el.setAttribute("inert", "");
+	el.dataset.realKey = `${kind}:${id}:${key}`; // copies carry it too, so a holder knows its copy is current
 	cache.set(`${kind}:${id}`, { key, el });
 	if (cache.size > 400) cache.delete(cache.keys().next().value);
 	return el;
@@ -48,11 +49,21 @@ export function realHolder(el, kind, id, ctx) {
 	return `<rect width="${el.w}" height="${el.h}" fill="transparent"/><foreignObject width="${el.w}" height="${el.h}" class="cv-real"><div xmlns="http://www.w3.org/1999/xhtml" class="cv-real__holder" data-real="${kind}" data-ref="${id}" style="width:${REAL_W}px;height:${el.h / k}px;transform:scale(${k})"></div></foreignObject>`;
 }
 
-/** Puts the faces into every holder under `root`. */
+/**
+ * Puts the faces into every holder under `root`. A face is one element, and
+ * an element can only be in one place: the same card on the Canvas board and
+ * in a canvas card's preview (on Cards or in the reader) would take it from
+ * one another, leaving the other a blank box. So a face already shown
+ * somewhere else is copied (they're pictures, with nothing to tap).
+ */
 export function fillReal(root, ctx) {
 	for (const h of root.querySelectorAll("[data-real]")) {
 		const el = face(h.dataset.real, h.dataset.ref, ctx);
-		if (el && el.parentNode !== h) h.replaceChildren(el);
+		if (!el || el.parentNode === h) continue;
+		// Only the holder's own copy is kept as it is; a cached face that sits in another holder is cloned.
+		const shown = h.firstElementChild;
+		if (shown && shown.dataset.realKey === el.dataset.realKey) continue;
+		h.replaceChildren(el.isConnected ? el.cloneNode(true) : el);
 	}
 }
 
@@ -61,8 +72,10 @@ export function fillReal(root, ctx) {
  * screen, inside `host` so the app's styles apply.
  */
 export function realHeight(kind, id, ctx, host, width) {
-	const el = face(kind, id, ctx);
-	if (!el) return 0;
+	const cached = face(kind, id, ctx);
+	if (!cached) return 0;
+	// Measured on a copy when the face is on show: moving it here would take it off the board.
+	const el = cached.isConnected ? cached.cloneNode(true) : cached;
 	const probe = document.createElement("div");
 	probe.className = "cv-real__probe";
 	probe.style.width = `${REAL_W}px`;

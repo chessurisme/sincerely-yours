@@ -4,7 +4,6 @@ import { loadDrafts } from "../models/drafts.js";
 import { registerSW } from "virtual:pwa-register";
 import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
-import { normalizeTextSize } from "../models/display.js";
 import { session } from "../models/reader-session.js";
 import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
@@ -18,8 +17,6 @@ import { showSheet } from "../views/components/sheet.js";
 import { refreshCollapsedHint } from "../views/composer/composer.js";
 import { editor } from "../views/composer/elements.js";
 import { lockWall } from "../views/elements.js";
-import { applyFootnotesHidden } from "../views/footnotes-fold.js";
-import { applyBlocks, applyTextSize, applyTheme } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
 import { restoreDraft, resumeGoogleSignIn } from "./account.js";
@@ -29,6 +26,8 @@ import { warmNewestCards } from "./offline-cards.js";
 import { refreshFromDrive } from "./pull-to-sync.js";
 import { renderRoute } from "./router.js";
 import { saveSharedNote } from "./share-target.js";
+import { loadSyncedSettings } from "../models/synced-settings.js";
+import { applyDisplay, readDisplaySettings } from "./settings-sync.js";
 import { sync, syncRun } from "./sync.js";
 
 async function loadState() {
@@ -36,6 +35,7 @@ async function loadState() {
 	const [notes, settings] = await Promise.all([db.allNotes(), db.allSettings()]);
 	const setting = (key, fallback) => (settings.has(key) ? settings.get(key) : fallback);
 	state.notes = notes;
+	loadSyncedSettings(settings);
 	state.deleted = setting("deleted", {});
 	state.trash = normalizeTrash(setting("trash", []), { check: false });
 	state.boxes = normalizeBoxes(setting("boxes", []));
@@ -46,32 +46,14 @@ async function loadState() {
 	state.dashNoticeSeen = setting("dashNoticeSeen", false);
 	state.googleLinked = setting("googleLinked", false);
 	state.remoteSeen = setting("remoteSeen", "");
-	state.avatar = setting("avatar", "");
 	state.biometricEnabled = setting("biometricEnabled", false);
-	state.theme = setting("theme", "system");
-	state.textSize = normalizeTextSize(setting("textSize", "1"));
-	state.showDates = setting("showDates", true);
-	state.boardHidden = setting("boardHidden", false) === true;
-	// Pins start hidden; the eye beside them shows them.
-	state.pinsHidden = setting("pinsHidden", true) !== false;
-	state.readerNotesHidden = setting("readerNotesHidden", false);
-	state.transcriptHidden = setting("transcriptHidden", false) === true;
-	state.footnotesHidden = setting("footnotesHidden", false) === true;
-	applyFootnotesHidden();
-	state.transcriptParagraphs = setting("transcriptParagraphs", true) !== false;
-	state.transcriptTimes = setting("transcriptTimes", true) !== false;
-	state.wrap = setting("wrap", false);
-	const columns = setting("columns", 3);
-	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
+	readDisplaySettings(setting);
 	state.draft.files = att.normalizeAttachments(setting("draftFiles", []));
 	loadDrafts(setting);
 	state.usageByDevice = setting("usageByDevice", {}) || {};
-	state.shelfSort = ["newest", "name", "recent"].includes(setting("shelfSort", "newest")) ? setting("shelfSort", "newest") : "newest";
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
-	applyTheme();
-	applyTextSize();
-	applyBlocks();
+	applyDisplay();
 }
 
 /** No autosave or sync is in flight, so a reload loses nothing. */

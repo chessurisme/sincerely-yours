@@ -3,6 +3,11 @@
 // (parallelogram, trapezoid and weight, which Lucide doesn't have).
 import {
 	ALargeSmall,
+	TextAlignStart,
+	TextAlignCenter,
+	TextAlignEnd,
+	Group,
+	Ungroup,
 	Archive,
 	Maximize,
 	Minimize,
@@ -149,6 +154,11 @@ export const ICONS = {
 	learn: fromNode(BookOpen),
 	lock: fromNode(Lock),
 	component: fromNode(Component),
+	group: fromNode(Group),
+	textLeft: fromNode(TextAlignStart),
+	textCenter: fromNode(TextAlignCenter),
+	textRight: fromNode(TextAlignEnd),
+	ungroup: fromNode(Ungroup),
 };
 
 /** The Color button: a circle filled with the fill, ringed with the line (or "none"). */

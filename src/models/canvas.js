@@ -18,7 +18,8 @@
 //            ({ id, side }: an end held to the node in the middle of a side
 //            of another element, t | r | b | l), stroke, weight, dash
 //   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
-//   text     text, textColor, size (s | m | l), font (sans | serif | mono)
+//   text     text, textColor, size (s | m | l), font (sans | serif | mono),
+//            textAlign (left | center | right; a shape's label has it too)
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
 //   frame    name
@@ -85,6 +86,9 @@ export const PEN_LABEL = { s: "Small", m: "Regular", l: "Large", xl: "Extra larg
 export const TEXT_SIZES = { s: 14, m: 20, l: 32 };
 export const TEXT_SIZE_LABEL = { s: "Small", m: "Regular", l: "Large" };
 export const FONTS = ["sans", "serif", "mono"];
+/** How a text's lines line up: a text starts at the left, a shape's label in the middle. */
+export const TEXT_ALIGNS = ["left", "center", "right"];
+export const TEXT_ALIGN_LABEL = { left: "Align left", center: "Align center", right: "Align right" };
 export const FONT_LABEL = { sans: "Sans-serif", serif: "Serif", mono: "Mono" };
 export const LOOKS = ["plain", "shadow", "watercolor"];
 export const LOOK_LABEL = { plain: "Plain", shadow: "Shadow", watercolor: "Watercolor" };
@@ -118,10 +122,10 @@ export function newPage(n = 1) {
 /** An element of `type` with the usual look, at x, y. */
 export function makeElement(type, props = {}) {
 	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
-	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans" });
+	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center" });
 	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
-	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans" });
+	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left" });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
 	if (type === "frame") Object.assign(base, { name: "Frame" });
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
@@ -445,6 +449,7 @@ export function normalizeElement(el) {
 				textColor: color(el.textColor),
 				size: pick(el.size, Object.keys(TEXT_SIZES), "m"),
 				font: pick(el.font, FONTS, "sans"),
+				textAlign: pick(el.textAlign, TEXT_ALIGNS, "center"),
 			});
 			break;
 		case "line":
@@ -475,7 +480,7 @@ export function normalizeElement(el) {
 			if (out.points.length % 2) out.points.pop();
 			break;
 		case "text":
-			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans") });
+			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans"), textAlign: pick(el.textAlign, TEXT_ALIGNS, "left") });
 			break;
 		case "icon":
 			Object.assign(out, { icon: /^(?:lucide|brand):[\w-]{1,80}$/.test(el.icon || "") ? el.icon : "", nodes: normalizeNodes(el.nodes), filled: el.filled === true, color: color(el.color) });
@@ -529,7 +534,7 @@ export function normalizeCanvas(doc) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
-const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "text", "textColor", "size", "font", "createdAt", "points", "src"];
+const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
 
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {
@@ -588,7 +593,7 @@ export function elementCode(el) {
 
 /** A whole canvas as code: pages and their elements. */
 export function docCode(doc) {
-	const lines = ["# Sincerely Yours canvas: one line per thing, last on top. Change it and press Apply."];
+	const lines = ["# Sincerely Yours canvas: one line per element, last on top. Change it and press Apply."];
 	for (const page of doc.pages) {
 		lines.push("", `page ${quote(page.name)} #${page.id}`);
 		for (const el of page.elements) lines.push(elementCode(el));

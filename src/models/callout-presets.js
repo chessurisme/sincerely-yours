@@ -1,6 +1,7 @@
 // The person's own callout presets: a name, an icon and a color they saved
 // from the callout's picker (views/editor/icon-picker.js), to use again.
-// Kept with the app's settings on this device.
+// Kept with the app's settings, which sync to your other devices
+// (models/synced-settings.js).
 import { db } from "./db.js";
 import { calloutMarker, parseCalloutMarker } from "./callouts.js";
 
@@ -36,4 +37,9 @@ export async function removePreset(id) {
 	cache = (await myPresets()).filter((p) => p.id !== id);
 	await db.setSetting(KEY, cache).catch(() => {});
 	return cache;
+}
+
+/** Presets changed on another device and synced in: read them again when next wanted. */
+export function forgetPresets() {
+	cache = null;
 }

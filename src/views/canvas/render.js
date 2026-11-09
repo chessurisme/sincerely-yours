@@ -80,6 +80,9 @@ export function textBox(el) {
 	return { w: Math.ceil(w), h: wrapped.length * lineHeight(size) };
 }
 
+// A text's alignment as SVG's text-anchor.
+const ANCHOR = { left: "start", center: "middle", right: "end" };
+
 function textLines(lines, { x, y, size, font, fill, anchor = "start" }) {
 	const lh = lineHeight(size);
 	const spans = lines.map((l, i) => `<tspan x="${r(x)}" y="${r(y + lh * i + lh / 2)}">${esc(l) || " "}</tspan>`).join("");
@@ -179,7 +182,10 @@ function shapeMarkup(el, theme) {
 		const lines = wrapText(el.text, el.font, size, Math.max(10, w - 16));
 		const lh = lineHeight(size);
 		const top = el.shape === "cylinder" ? h / 2 + Math.min(h * 0.18, w * 0.3) / 2 : el.shape === "triangle" ? h * 0.62 : h / 2;
-		out += textLines(lines, { x: w / 2, y: top - (lines.length * lh) / 2, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: "middle" });
+		// Lined up as asked: left and right keep the label's own margin inside the shape.
+		const al = el.textAlign || "center";
+		const x = al === "left" ? 8 : al === "right" ? w - 8 : w / 2;
+		out += textLines(lines, { x, y: top - (lines.length * lh) / 2, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al] });
 	}
 	return out;
 }
@@ -356,7 +362,9 @@ function imageMarkup(el) {
 function textMarkup(el, theme) {
 	const size = TEXT_SIZES[el.size] || 20;
 	const lines = wrapText(el.text || "", el.font, size, el.w);
-	return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="transparent"/>${textLines(lines, { x: 0, y: 0, size, font: el.font, fill: paint(el.textColor, 0, theme) })}`;
+	const al = el.textAlign || "left";
+	const x = al === "center" ? el.w / 2 : al === "right" ? el.w : 0;
+	return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="transparent"/>${textLines(lines, { x, y: 0, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al] })}`;
 }
 
 /**

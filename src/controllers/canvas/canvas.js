@@ -6,7 +6,8 @@
 // Keys (not while typing): V select, R rectangle, O ellipse, A arrow, L line,
 // D draw, T text, I icon, F frame, C comment, Z snap on or off; Ctrl+Z / Ctrl+Shift+Z
 // undo and redo, Ctrl+D duplicate, Ctrl+C / X / V copy, cut and paste, Delete,
-// Ctrl+K make a component of what's picked, Alt+L lock, Ctrl+A pick all,
+// Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
+// ungroup what's picked, Alt+L lock, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
 import { boundsOf, cloneElements, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
@@ -31,7 +32,7 @@ import { markDirty } from "../sync.js";
 import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
-import { closePop, deleteSelected, duplicate, initToolbar, reorder, toggleLock } from "./toolbar.js";
+import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
 
 const TOOLS = [
 	["select", "V", "Selection"],
@@ -53,7 +54,7 @@ let clip = null; // { els, code, pastes } what Ctrl+C took
 let iconSpot = null; // where a new icon goes
 let noteOpen = null; // the comment open: { id, isNew }
 let drawerMode = "cards"; // the drawer's list: cards | components
-let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, kept on this device
+let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, synced with the settings
 
 const typing = (t) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable='true'], .ProseMirror");
 
@@ -65,7 +66,7 @@ function paintTools() {
 		`<span class="cv-tools__sep" aria-hidden="true"></span>` +
 		`<button type="button" class="cv-tool" data-add="cards" title="Add cards (Alt+C)" aria-label="Add cards" aria-keyshortcuts="Alt+C">${ICONS.card}</button>` +
 		`<button type="button" class="cv-tool" data-add="shelves" title="Add shelves (Alt+S)" aria-label="Add shelves" aria-keyshortcuts="Alt+S">${ICONS.shelf}</button>` +
-		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap (Z): to the dots and to other things" aria-label="Snap" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
+		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap (Z): to the dots and to other elements" aria-label="Snap" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
 }
 
 function paintView() {
@@ -132,7 +133,7 @@ function frameSelection() {
 		list.splice(Math.max(0, first), 0, frame);
 	});
 	select([frame.id]);
-	toast(`Framed ${sel.length} thing${sel.length === 1 ? "" : "s"}`, 1200);
+	toast(`Framed ${sel.length} element${sel.length === 1 ? "" : "s"}`, 1200);
 	return true;
 }
 
@@ -262,11 +263,11 @@ function deletePage(i = cv.page) {
 		go1();
 	};
 	const n = page.elements.length;
-	const what = n ? `“${page.name}” and the ${n} thing${n === 1 ? "" : "s"} on it go for good.` : `“${page.name}” goes for good.`;
+	const what = n ? `“${page.name}” and the ${n} element${n === 1 ? "" : "s"} on it go for good.` : `“${page.name}” goes for good.`;
 	showSheet({
 		tone: "danger",
 		title: "Delete Page",
-		text: `${cv.doc.pages.length === 1 ? `This is the only page: it's emptied instead. ${n ? `The ${n} thing${n === 1 ? "" : "s"} on it go for good.` : ""}` : what} Type “${PHRASE}” to delete it.`,
+		text: `${cv.doc.pages.length === 1 ? `This is the only page: it's emptied instead. ${n ? `The ${n} element${n === 1 ? "" : "s"} on it go for good.` : ""}` : what} Type “${PHRASE}” to delete it.`,
 		content: wrap,
 		actions: [
 			{ label: "Delete page", style: "ghost", close: false, onClick: remove },
@@ -709,7 +710,7 @@ function openDrawer(mode) {
 	drawerMode = mode;
 	const d = $("#cv-cards");
 	d.hidden = false;
-	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], shelves: ["Add shelves", "Find a box", "Tap a box of the Shelf to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick things and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
+	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], shelves: ["Add shelves", "Find a box", "Tap a box of the Shelf to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick elements and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
 	d.setAttribute("aria-label", text[0]);
 	$("#cv-cards-search").placeholder = text[1];
 	$("#cv-cards-search").value = "";
@@ -766,7 +767,7 @@ async function paintDrawer() {
 		? comps
 				.map((c) => {
 					const pic = picture(c.elements, { theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light", byId: new Map(c.elements.map((e) => [e.id, e])), notes: notesMap(), pad: 8, background: false, maxSize: 64 });
-					return `<li class="cv-comp"><button type="button" class="cv-drawer-item" draggable="true" data-component="${esc(c.id)}"><span class="cv-comp__pic">${pic ? pic.svg : ""}</span><span class="cv-drawer-item__title">${esc(c.name)}</span><span class="cv-drawer-item__type">${c.elements.length} thing${c.elements.length === 1 ? "" : "s"}</span></button><button type="button" class="cv-comp__del" data-component-del="${esc(c.id)}" aria-label="Delete component ${esc(c.name)}" title="Delete component">${ICONS.trash}</button></li>`;
+					return `<li class="cv-comp"><button type="button" class="cv-drawer-item" draggable="true" data-component="${esc(c.id)}"><span class="cv-comp__pic">${pic ? pic.svg : ""}</span><span class="cv-drawer-item__title">${esc(c.name)}</span><span class="cv-drawer-item__type">${c.elements.length} element${c.elements.length === 1 ? "" : "s"}</span></button><button type="button" class="cv-comp__del" data-component-del="${esc(c.id)}" aria-label="Delete component ${esc(c.name)}" title="Delete component">${ICONS.trash}</button></li>`;
 				})
 				.join("")
 		: '<li class="cv-drawer-empty">No components yet.</li>';
@@ -775,7 +776,8 @@ async function paintDrawer() {
 // ---- Components (Ctrl+K) ---------------------------------------------------------------------
 //
 // What's picked, kept by name to put on any canvas again: the copy placed is
-// a group, picked and moved as one. Kept on this device.
+// a group, picked and moved as one. Synced to your other devices with the
+// settings (models/synced-settings.js).
 
 const COMPONENTS = "canvasComponents";
 
@@ -924,6 +926,10 @@ function onKey(e) {
 		else if ((k === "z" && e.shiftKey) || k === "y") redo();
 		else if (k === "d") duplicate();
 		else if (k === "k") createComponent();
+		else if (k === "g") {
+			if (e.shiftKey) ungroupSelected();
+			else groupSelected();
+		}
 		else if (k === "a") select(els().map((x) => x.id));
 		else if (k === "=" || k === "+") zoomTo(cv.view.z * 1.2);
 		else if (k === "-") zoomTo(cv.view.z / 1.2);
@@ -1059,9 +1065,24 @@ export function initCanvas() {
 	$("#cv-code-close").innerHTML = ICONS.close;
 	$("#cv-cards-close").innerHTML = ICONS.close;
 	dom.root.dataset.inHand = cv.tool;
-	db.getSetting("canvasSnap", true).then((v) => {
-		cv.snap = v !== false;
-		$("[data-snap]")?.setAttribute("aria-pressed", String(cv.snap));
+	const loadSnap = () =>
+		db.getSetting("canvasSnap", true).then((v) => {
+			cv.snap = v !== false;
+			$("[data-snap]")?.setAttribute("aria-pressed", String(cv.snap));
+		});
+	loadSnap();
+	// Changed on another device and synced in (models/synced-settings.js).
+	window.addEventListener("sy-settings-synced", async (e) => {
+		const keys = e.detail || [];
+		if (keys.includes("canvasSnap")) loadSnap();
+		if (keys.includes("canvasComponents")) components = null; // read again when next wanted
+		// The board not yet saved as a card: shown as it came in, unless it's
+		// open here with changes of its own still saving (those are newer, and win).
+		if (keys.includes("canvasScratch") && cv.loaded && !cv.noteId && !cv.unsaved) {
+			const scratch = await loadScratch();
+			if (cv.noteId || cv.unsaved) return;
+			showDoc(scratch.doc, { title: scratch.title, page: Math.min(cv.page, scratch.doc.pages.length - 1), view: cv.view });
+		}
 	});
 
 	pointerHooks.setTool = setTool;

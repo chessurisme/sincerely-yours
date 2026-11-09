@@ -174,16 +174,19 @@ icons and name live there.
   Home's bar steps aside for the canvas's own: its name, pages (1 2 3 +) and
   menu. Key buttons down the left: Selection `V`, Rectangle `R`, Ellipse `O`,
   Arrow `A`, Line `L`, Draw `D`, Text `T`, Icon `I` (one search over every
-  Lucide icon, lab ones too, and Simple Icons brands), Frame `F` (with things
-  picked, it frames them all), Comment `C` (a numbered pin), then Add cards
+  Lucide icon, lab ones too, and Simple Icons brands, in a panel you can drag
+  by its grip; a double tap on the grip puts it back), Frame `F` (with
+  elements picked, it frames them all), Comment `C` (a numbered pin), then Add cards
   `Alt+C`, Add shelves `Alt+S`, and Snap `Z` (on by default: to the dots, and
-  to other things' edges and middles, with guide lines). `Ctrl+D` duplicate,
+  to other elements' edges and middles, with guide lines). `Ctrl+D` duplicate,
   `Ctrl+C` / `Ctrl+V` copy and paste, `Delete`, `Ctrl+K` make a component of
-  what's picked (Components in the canvas menu; kept on this device),
-  `Alt+L` lock, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo.
+  what's picked (Components in the canvas menu; synced with the settings),
+  `Ctrl+G` group and `Ctrl+Shift+G` ungroup (also in the bar's More menu: a
+  tap on one element of a group picks the whole group), `Alt+L` lock, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo.
   Picking something shows its size handles and, at the foot, a bar with the
-  options for what it is (a shape's words take a size and font too). With
-  the Arrow or Line tool, each thing shows a node in the middle of each side:
+  options for what it is (a shape's words take a size and font too, and a
+  text or a shape's label lines up left, center or right). With
+  the Arrow or Line tool, each element shows a node in the middle of each side:
   drag from one to make an arrow held to it. Arrows start as rounded elbows;
   the handle on an elbow's middle run moves where it turns. Zoom with Ctrl +
   wheel, a pinch, or the buttons; re-center brings everything into view;
@@ -193,7 +196,7 @@ icons and name live there.
   makes it a `type:canvas` card that backs up and syncs with the notes. A
   canvas card opens in the reader first: its board to drag around, page by
   page, and **Show in Canvas** to change it. **Code** shows the canvas as
-  text, one line per thing (its **How to** has a guide and examples to try);
+  text, one line per element (its **How to** has a guide and examples to try);
   change it and Apply to redraw. It all works offline; the brand icons
   (4 MB) aren't in every update, but come down once in a quiet moment and are
   kept for offline after.
@@ -208,6 +211,16 @@ icons and name live there.
   backup) so an older copy on another device cannot bring a note back. Sync
   runs on open, after each save, when the app comes back to the foreground,
   and when you **pull down** on the thread (phone).
+- **Settings sync too** (`models/synced-settings.js`): callout presets, the
+  Canvas's components and the board not yet saved as a card, snap to grid,
+  theme, text size, columns, dates, wrapping, what's hidden or shown, shelf
+  sort, reminders, feelings found for cards, AI history, where you were in each
+  PDF, and the profile picture. Each keeps when it last changed, and the newer
+  change wins (a tie takes Drive's). What belongs to one device stays there:
+  sign-in, the device id, sync bookkeeping, caches, the backup password, the
+  draft being typed, and where the Canvas was last left. A setting over about
+  1.5 MB (a huge unsaved board full of pictures) stays on the device; saved as
+  a card, a canvas syncs with the notes whatever its size.
 - **Conflicts:** when a note changed on both sides since the last sync, the
   newer copy wins, but comments, highlights, bookmarks and notes-pad text from
   both are kept (`models/note-combine.js`).

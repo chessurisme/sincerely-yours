@@ -8,6 +8,7 @@
 // Space workers.
 import { DB_NAME, DB_VERSION } from "../config/constants.js";
 import { hasWriting, lostWriting, sameWriting, writingOf } from "./note-guard.js";
+import { isSyncedKey, noteSyncedSetting, STAMPS_KEY } from "./synced-settings.js";
 
 let dbPromise = null;
 
@@ -23,6 +24,11 @@ const MAX_COPIES = 30;
 // { id, source, lost: { pages, firstPage, any }, before, after } with page and character counts.
 let writingListener = null;
 export function onWritingChange(fn) { writingListener = fn; }
+
+// Told when a setting that syncs is changed on this device (controllers/sync.js
+// listens, to send it to Drive): the setting's key.
+let settingListener = null;
+export function onSyncedSettingChange(fn) { settingListener = fn; }
 
 const sizeOf = (n) => {
   const w = writingOf(n);
@@ -189,7 +195,23 @@ export const db = {
     const rows = await tx('settings', 'readonly', (s) => s.getAll());
     return new Map(rows.map((r) => [r.key, r.value]));
   },
-  setSetting(key, value) { return tx('settings', 'readwrite', (s) => s.put({ key, value })); },
+  /**
+   * Saves a setting. One that syncs (models/synced-settings.js) is stamped
+   * with when it changed, in the same write, and the sync hears of it. A
+   * value that came from Drive passes `{ at }`, Drive's stamp, instead.
+   */
+  setSetting(key, value, { at = null } = {}) {
+    if (!isSyncedKey(key)) return tx('settings', 'readwrite', (s) => s.put({ key, value }));
+    const when = at || new Date().toISOString();
+    return tx('settings', 'readwrite', (s) => {
+      s.put({ key, value });
+      const req = s.get(STAMPS_KEY);
+      req.onsuccess = () => s.put({ key: STAMPS_KEY, value: { ...(req.result && req.result.value), [key]: when } });
+    }).then(() => {
+      noteSyncedSetting(key, value, when);
+      if (!at && settingListener) settingListener(key);
+    });
+  },
   clearSettings() { return tx('settings', 'readwrite', (s) => s.clear()); },
 
   async getFile(id) {
