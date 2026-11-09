@@ -11,7 +11,6 @@ import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
 import { closeCanvas, openCanvas } from "./canvas/canvas.js";
-import { isCanvas } from "../models/note.js";
 import { closeEditor } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/reader.js";
 import { renderData } from "./settings/data.js";
@@ -74,15 +73,6 @@ export function renderRoute() {
 
 function drawRoute() {
 	const { path, from } = parseHash();
-	// A canvas card opens on the Canvas, not in the reader.
-	if (path.startsWith("note/")) {
-		const n = state.notes.find((x) => x.id === path.slice(5));
-		if (isCanvas(n)) {
-			history.replaceState(history.state, "", `#/canvas/${n.id}`);
-			drawRoute();
-			return;
-		}
-	}
 	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
 	const readingId = path.startsWith("note/") ? path.slice(5) : "";
 	const onCanvas = path === "canvas" || path.startsWith("canvas/");

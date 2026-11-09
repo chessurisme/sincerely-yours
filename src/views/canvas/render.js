@@ -203,8 +203,30 @@ export function linePath(el, byId) {
 		const curve = curvePoints(a, c, b, 12);
 		return { d: `M${r(a[0])} ${r(a[1])}Q${r(c[0])} ${r(c[1])} ${r(b[0])} ${r(b[1])}`, start: [a, curve[1]], end: [b, curve[curve.length - 2]], pts };
 	}
-	const d = `M${pts.map((p) => `${r(p[0])} ${r(p[1])}`).join("L")}`;
+	const d = el.route === "elbow" ? roundedPath(pts, 12) : `M${pts.map((p) => `${r(p[0])} ${r(p[1])}`).join("L")}`;
 	return { d, start: [pts[0], pts[1]], end: [pts[pts.length - 1], pts[pts.length - 2]], pts };
+}
+
+/** A run of straight legs with its corners rounded (an elbow line). */
+export function roundedPath(pts, radius) {
+	let d = `M${r(pts[0][0])} ${r(pts[0][1])}`;
+	for (let i = 1; i < pts.length - 1; i++) {
+		const [px, py] = pts[i - 1];
+		const [cx, cy] = pts[i];
+		const [nx, ny] = pts[i + 1];
+		const l1 = Math.hypot(cx - px, cy - py);
+		const l2 = Math.hypot(nx - cx, ny - cy);
+		const k = Math.min(radius, l1 / 2, l2 / 2);
+		if (!k) {
+			d += `L${r(cx)} ${r(cy)}`;
+			continue;
+		}
+		const a = [cx - ((cx - px) / l1) * k, cy - ((cy - py) / l1) * k];
+		const b = [cx + ((nx - cx) / l2) * k, cy + ((ny - cy) / l2) * k];
+		d += `L${r(a[0])} ${r(a[1])}Q${r(cx)} ${r(cy)} ${r(b[0])} ${r(b[1])}`;
+	}
+	const last = pts[pts.length - 1];
+	return `${d}L${r(last[0])} ${r(last[1])}`;
 }
 
 function lineMarkup(el, byId, theme) {
@@ -260,15 +282,40 @@ function frameMarkup(el, theme) {
 	return `<rect width="${r(el.w)}" height="${r(el.h)}" rx="6" fill="${bg}" fill-opacity="0.72" stroke="${edge}" stroke-width="1.5"/><text x="2" y="-9" font-family="${esc(FONT_STACK.sans)}" font-size="13" font-weight="500" fill="${theme === "dark" ? "#8c9c98" : "#5f6d69"}">${esc(el.name || "Frame")}</text>`;
 }
 
-function commentMarkup(el, theme, live) {
+/** A comment is a numbered pin, like a pin on a picture in the reader; its words open on a tap. */
+function commentMarkup(el, theme, live, num) {
 	const fill = paint("orange", 0, theme);
-	let out = `<path d="M4 0h20a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H12l-7 6v-6H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z" fill="${fill}"/><circle cx="9" cy="11" r="1.6" fill="#fff"/><circle cx="14" cy="11" r="1.6" fill="#fff"/><circle cx="19" cy="11" r="1.6" fill="#fff"/>`;
+	const c = 13;
+	let out = `<circle cx="${c}" cy="${c}" r="12" fill="${fill}" stroke="#fff" stroke-width="2.5"/><text x="${c}" y="${c}" font-family="${esc(FONT_STACK.sans)}" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${num || ""}</text>`;
 	if (!live && el.text) {
 		const lines = wrapText(el.text, "sans", 13, 220).slice(0, 8);
 		const w = Math.max(...lines.map((l) => textWidth(l, "sans", 13))) + 20;
 		const h = lines.length * lineHeight(13) + 14;
-		out += `<rect x="34" y="-2" width="${r(w)}" height="${r(h)}" rx="8" fill="${theme === "dark" ? "#1b2928" : "#fff7f0"}" stroke="${fill}" stroke-width="1"/>`;
-		out += textLines(lines, { x: 44, y: 5, size: 13, font: "sans", fill: theme === "dark" ? "#e2ebe9" : "#17211f" });
+		out += `<rect x="32" y="-2" width="${r(w)}" height="${r(h)}" rx="8" fill="${theme === "dark" ? "#1b2928" : "#fff7f0"}" stroke="${fill}" stroke-width="1"/>`;
+		out += textLines(lines, { x: 42, y: 5, size: 13, font: "sans", fill: theme === "dark" ? "#e2ebe9" : "#17211f" });
+	}
+	return out;
+}
+
+/** A box of the Shelf: drawn as a box, with its name and how many cards are in it. */
+function boxMarkup(el, boxes, theme) {
+	const b = boxes && boxes.get(el.boxId);
+	const dark = theme === "dark";
+	const front = dark ? "#1b2928" : "#e2ecea";
+	const lid = dark ? "#243231" : "#d3e0dd";
+	const edge = dark ? "#33423f" : "#b8c7c4";
+	const ink = dark ? "#e2ebe9" : "#17211f";
+	const gray = dark ? "#8c9c98" : "#5f6d69";
+	const lh = Math.min(28, el.h * 0.22);
+	let out = `<rect y="${r(lh * 0.6)}" width="${r(el.w)}" height="${r(el.h - lh * 0.6)}" rx="10" fill="${front}" stroke="${edge}" stroke-width="1.5"/>`;
+	out += `<rect x="-4" width="${r(el.w + 8)}" height="${r(lh)}" rx="7" fill="${lid}" stroke="${edge}" stroke-width="1.5"/>`;
+	out += `<rect x="${r(el.w / 2 - 18)}" y="${r(lh + 12)}" width="36" height="6" rx="3" fill="${edge}"/>`;
+	const name = b ? b.name : "This box is gone";
+	const lines = wrapText(name, "sans", 15, el.w - 24).slice(0, Math.max(1, Math.floor((el.h - lh - 60) / lineHeight(15))));
+	out += textLines(lines, { x: el.w / 2, y: lh + 28, size: 15, font: "sans", fill: b ? ink : gray, anchor: "middle" });
+	if (b) {
+		const n = (b.cards || []).length;
+		out += textLines([`${n} card${n === 1 ? "" : "s"}`], { x: el.w / 2, y: el.h - 28, size: 12, font: "sans", fill: gray, anchor: "middle" });
 	}
 	return out;
 }
@@ -315,7 +362,8 @@ function textMarkup(el, theme) {
 /**
  * One element's markup. Boxed elements are drawn in their own box (0,0 at
  * their corner; the caller moves them there), lines and arrows on the board.
- * ctx: { theme, byId (elements by id, for lines held to them), notes (cards by id), live }
+ * ctx: { theme, byId (elements by id, for lines held to them), notes (cards by id),
+ * boxes (the Shelf's boxes by id), pinNum (a comment's number), live }
  */
 export function elementMarkup(el, ctx) {
 	const theme = ctx.theme || "light";
@@ -334,7 +382,9 @@ export function elementMarkup(el, ctx) {
 		case "frame":
 			return frameMarkup(el, theme);
 		case "comment":
-			return commentMarkup(el, theme, ctx.live);
+			return commentMarkup(el, theme, ctx.live, ctx.pinNum ? ctx.pinNum(el.id) : "");
+		case "box":
+			return boxMarkup(el, ctx.boxes, theme);
 		case "card":
 			return cardMarkup(el, ctx.notes, theme);
 		case "image":
@@ -355,7 +405,7 @@ export function canvasDefs() {
  * A set of elements as a standalone SVG picture, fitted with a margin.
  * Returns { svg, w, h } or null when there's nothing to draw.
  */
-export function picture(els, { theme = "light", byId, notes, pad = 24, background = true, maxSize = 0 } = {}) {
+export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, background = true, maxSize = 0 } = {}) {
 	// Lines are measured where they're drawn, following what they hold to;
 	// a frame's name sits above it, and a comment's words beside it.
 	const box = boundsOf(
@@ -370,7 +420,8 @@ export function picture(els, { theme = "light", byId, notes, pad = 24, backgroun
 	const w = Math.ceil(box.w + pad * 2);
 	const h = Math.ceil(box.h + pad * 2);
 	const scale = maxSize && Math.max(w, h) > maxSize ? maxSize / Math.max(w, h) : 1;
-	const ctx = { theme, byId, notes, live: false };
+	const pins = els.filter((e) => e.type === "comment").map((e) => e.id);
+	const ctx = { theme, byId, notes, boxes, live: false, pinNum: (id) => pins.indexOf(id) + 1 };
 	const bg = background ? `<rect x="${r(box.x - pad)}" y="${r(box.y - pad)}" width="${w}" height="${h}" fill="${theme === "dark" ? "#0d1413" : "#ffffff"}"/>` : "";
 	const body = els.map((el) => `<g${moveOf(el) ? ` transform="${moveOf(el)}"` : ""}>${elementMarkup(el, ctx)}</g>`).join("");
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r(w * scale)}" height="${r(h * scale)}" viewBox="${r(box.x - pad)} ${r(box.y - pad)} ${w} ${h}"><defs>${canvasDefs()}</defs>${bg}${body}</svg>`;

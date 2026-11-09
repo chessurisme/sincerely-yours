@@ -2,49 +2,57 @@
    Canvas: the board, its tools, pages, bar and panels
    ========================================================================== */
 
-/* The Canvas tab lives on home (index.html #canvas), like the Shelf: the
-   same top bar, with the canvas's name and menu in place of the search.
+/* The Canvas tab lives on home (index.html #canvas), like the Shelf, but it
+   takes the whole screen: home's bar (menu, search, avatar) steps aside for
+   the canvas's own, with its name, pages and menu. The Cards / Shelf / Canvas
+   tabs stay below, until Fullscreen hides them (.cv-full on <html>).
    .app--canvas is set by controllers/router.js. */
-.cv,
-.canvas-head {
+.cv {
 	display: none;
 }
 .app--canvas .cv {
 	display: block;
 }
-.app--canvas .canvas-head {
-	display: flex;
-}
+.app--canvas .topbar,
 .app--canvas .thread,
 .app--canvas .pull,
-.app--canvas #search-wrap,
-.app--canvas .shelf-search,
 .app--canvas .shelf__scroll,
 .app--canvas .to-top,
 .app--canvas #editor:not(.editor--open) {
 	display: none;
 }
-.app--canvas .topbar {
-	translate: none;
-	border-bottom: 1px solid var(--line);
+.cv-full .tabbar {
+	display: none;
+}
+.cv-full .cv {
+	bottom: 0;
 }
 
-/* The canvas's name, how it's saved, and its menu, in the top bar. */
-.canvas-head {
-	flex: 1;
-	min-width: 0;
+/* The canvas's bar, along the top of the board. */
+.cv__head {
+	position: absolute;
+	z-index: 4;
+	top: 0;
+	left: 0;
+	right: 0;
+	display: flex;
 	align-items: center;
 	gap: var(--sp-xs);
-	height: 52px;
-	padding: 0 4px 0 var(--sp-md);
-	background: var(--sand);
-	border-radius: var(--r-card);
+	height: calc(56px + var(--safe-t));
+	padding: var(--safe-t) 8px 0 var(--sp-md);
+	background: color-mix(in srgb, var(--cream) 92%, transparent);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	border-bottom: 1px solid var(--line);
 }
 .canvas-head__title {
 	flex: 1;
-	min-width: 0;
-	height: 100%;
+	min-width: 60px;
+	height: 40px;
+	padding: 0 8px;
+	margin-left: -8px;
 	border: 0;
+	border-radius: 8px;
 	background: none;
 	font: inherit;
 	font-size: var(--fs-heading);
@@ -52,6 +60,9 @@
 	color: var(--black);
 	outline: none;
 	text-overflow: ellipsis;
+}
+.canvas-head__title:focus {
+	background: var(--sand);
 }
 .canvas-head__title::placeholder {
 	color: var(--gray);
@@ -64,8 +75,8 @@
 }
 .canvas-head__btn {
 	flex: none;
-	width: 44px;
-	height: 44px;
+	width: 40px;
+	height: 40px;
 	display: grid;
 	place-items: center;
 	border-radius: var(--r-card);
@@ -76,7 +87,12 @@
 }
 @media (hover: hover) {
 	.canvas-head__btn:hover {
-		background: var(--menu-active);
+		background: var(--sand);
+	}
+}
+@media (max-width: 520px) {
+	.canvas-head__saved {
+		display: none;
 	}
 }
 
@@ -84,7 +100,7 @@
 
 .cv {
 	position: absolute;
-	top: calc(var(--bar-h) + var(--safe-t));
+	top: 0;
 	left: 0;
 	right: 0;
 	bottom: calc(var(--tabbar-h) + var(--safe-b));
@@ -110,25 +126,15 @@
 	touch-action: none;
 	cursor: default;
 }
-.cv[data-tool="rectangle"] .cv__svg,
-.cv[data-tool="ellipse"] .cv__svg,
-.cv[data-tool="arrow"] .cv__svg,
-.cv[data-tool="line"] .cv__svg,
-.cv[data-tool="frame"] .cv__svg,
-.cv[data-tool="icon"] .cv__svg {
-	cursor: crosshair;
-}
+/* The plain pointer for every tool (no crosshair): only writing shows the
+   text cursor, and moving the board the hand. */
 .cv[data-tool="text"] .cv__svg {
 	cursor: text;
 }
-.cv[data-tool="draw"] .cv__svg {
-	cursor: crosshair;
-}
-.cv[data-tool="comment"] .cv__svg {
-	cursor: copy;
-}
-.cv.is-over .cv__svg {
-	cursor: move;
+.cv-node-hit,
+.cv-handle[data-end],
+.cv-handle--bend {
+	cursor: default;
 }
 .cv.is-grab .cv__svg {
 	cursor: grab;
@@ -188,9 +194,16 @@
 .cv-handle[data-handle="sw"] {
 	cursor: nesw-resize;
 }
-.cv-handle[data-end],
-.cv-handle--bend {
-	cursor: grab;
+.cv-handle--split.is-x {
+	cursor: ew-resize;
+}
+.cv-handle--split.is-y {
+	cursor: ns-resize;
+}
+/* Smart-snap guides: thin lines while things line up. */
+.cv-guide {
+	stroke: #f43f5e;
+	pointer-events: none;
 }
 .cv-handle--bend {
 	fill: var(--cv-accent);
@@ -207,7 +220,6 @@
 }
 .cv-node-hit {
 	fill: transparent;
-	cursor: crosshair;
 }
 .cv-live {
 	fill: none;
@@ -239,8 +251,7 @@
 
 .cv__tools,
 .cv__view,
-.cv__bar,
-.cv__pages {
+.cv__bar {
 	position: absolute;
 	z-index: 3;
 	display: flex;
@@ -252,13 +263,15 @@
 	border-radius: 14px;
 	box-shadow: 0 4px 18px rgb(0 0 0 / 0.08);
 }
-/* The key buttons, at the top. */
+/* The key buttons: a rail down the left side, then Add cards and Add
+   shelves, then Snap. Kept short screens scrollable. */
 .cv__tools {
-	top: 12px;
-	left: 50%;
-	translate: -50% 0;
-	max-width: calc(100% - 24px);
-	overflow-x: auto;
+	top: calc(56px + var(--safe-t) + 12px);
+	left: 12px;
+	max-height: calc(100% - 56px - var(--safe-t) - 24px);
+	flex-direction: column;
+	overflow-x: hidden;
+	overflow-y: auto;
 	scrollbar-width: none;
 }
 .cv__tools::-webkit-scrollbar {
@@ -314,7 +327,13 @@
 		background: var(--sand);
 	}
 }
-.cv-tools__sep,
+.cv-tools__sep {
+	flex: none;
+	width: 22px;
+	height: 1px;
+	margin: 4px 0;
+	background: var(--line);
+}
 .cv-view__sep,
 .cv-bar__sep {
 	flex: none;
@@ -331,9 +350,9 @@
 	background: var(--sand);
 }
 
-/* Undo, redo and zoom, bottom left. */
+/* Undo, redo, zoom, re-center and fullscreen, bottom right. */
 .cv__view {
-	left: 12px;
+	right: 12px;
 	bottom: 12px;
 }
 .cv-view__zoom {
@@ -350,13 +369,21 @@
 	}
 }
 
-/* Pages, top left, like the notes pad's. */
+/* Pages, in the canvas's bar, like the notes pad's. */
 .cv__pages {
-	top: 12px;
-	left: 12px;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
 	max-width: 40%;
+	padding: 3px;
+	border-radius: 10px;
+	background: var(--sand);
 	overflow-x: auto;
 	scrollbar-width: none;
+}
+.cv__pages::-webkit-scrollbar {
+	display: none;
 }
 .cv-page {
 	flex: none;
@@ -417,40 +444,24 @@
 	background: currentColor;
 }
 
-/* On a phone the tools sit on the left and the view controls above the bar. */
+/* On a phone: smaller buttons, no key letters, and the bar for what's
+   picked sits above the view controls. */
 @media (max-width: 640px) {
-	.cv__tools {
-		top: 56px;
-		left: 12px;
-		right: auto;
-		translate: none;
-		max-width: none;
-		max-height: calc(100% - 136px);
-		flex-direction: column;
-		overflow-x: hidden;
-		overflow-y: auto;
-	}
-	.cv-tools__sep {
-		width: 22px;
-		height: 1px;
-		margin: 4px 0;
-	}
 	.cv-tool kbd {
 		display: none;
 	}
-	.cv__pages {
-		max-width: calc(100% - 24px);
-	}
-	.cv__view {
-		left: auto;
-		right: 12px;
-		bottom: 12px;
+	.cv-tool {
+		width: 36px;
+		height: 36px;
 	}
 	.cv-view__zoom {
 		display: none;
 	}
 	.cv__bar {
 		bottom: 64px;
+	}
+	.cv__pages {
+		max-width: 34%;
 	}
 }
 
@@ -682,7 +693,7 @@
 .cv__menu {
 	position: absolute;
 	z-index: 6;
-	top: 8px;
+	top: calc(56px + var(--safe-t));
 	right: 12px;
 	margin-top: 0;
 	max-height: calc(100% - 16px);
@@ -706,7 +717,7 @@
 .cv__drawer {
 	position: absolute;
 	z-index: 6;
-	top: 8px;
+	top: calc(56px + var(--safe-t) + 8px);
 	right: 8px;
 	bottom: 8px;
 	width: min(420px, calc(100% - 16px));
@@ -944,26 +955,34 @@
 	place-items: center;
 	border-radius: 10px;
 }
-.cv-finder__tabs {
-	display: flex;
-	gap: 4px;
-	padding: 0 10px 6px;
-}
-.cv-finder__tabs button {
-	height: 30px;
-	padding: 0 14px;
-	border-radius: var(--r-pill);
-	font-size: var(--fs-label);
-	font-weight: 500;
-	color: var(--gray);
-}
-.cv-finder__tabs button[aria-selected="true"] {
-	background: var(--ink);
-	color: var(--cream-light);
-}
-.cv-finder__grid {
+.cv-finder__list {
 	flex: 1;
 	overflow-y: auto;
+	padding: 0 0 10px;
+}
+.cv-finder__label {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	margin: 0;
+	padding: 8px 12px 6px;
+	background: var(--white);
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--ink);
+}
+.cv-finder__label span {
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--gray);
+}
+.cv-finder__grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
 	align-content: start;
@@ -1037,4 +1056,183 @@
 	background: var(--sand);
 	font-size: var(--fs-caption);
 	color: var(--gray);
+}
+
+/* A comment's pin number, over its words (like a pin on a picture). */
+.cv__note-num {
+	margin: 0 0 6px;
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	color: var(--orange-ink);
+}
+
+/* ---- A canvas card in the reader --------------------------------------------- */
+
+.cv-viewer {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 4px 0 16px;
+}
+.cv-viewer__stage {
+	position: relative;
+	height: min(62vh, 520px);
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background-color: var(--cream-light);
+	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-size: 16px 16px;
+	touch-action: none;
+	cursor: grab;
+	-webkit-user-select: none;
+	user-select: none;
+	outline: none;
+}
+:root[data-theme="dark"] .cv-viewer__stage {
+	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+}
+.cv-viewer__stage.is-moving {
+	cursor: grabbing;
+}
+.cv-viewer__board {
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: 0 0;
+	will-change: transform;
+}
+.cv-viewer__board svg {
+	display: block;
+}
+.cv-viewer__empty {
+	padding: 24px;
+	color: var(--gray);
+}
+.cv-viewer__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.cv-viewer__pages,
+.cv-viewer__tools {
+	display: flex;
+	gap: 2px;
+}
+.cv-viewer .cv-viewer__cta,
+.cv-viewer .cv-viewer__cta:visited {
+	color: #fff;
+	text-decoration: none;
+}
+.cv-viewer__cta {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 44px;
+	padding: 0 20px;
+	border-radius: var(--r-pill);
+	background: var(--teal-fill);
+	color: #fff;
+	font-weight: 500;
+	text-decoration: none;
+	transition: scale var(--t-press) ease;
+}
+.cv-viewer__cta:active {
+	scale: var(--press);
+}
+.cv-viewer__cta svg {
+	width: 18px;
+	height: 18px;
+	stroke: currentColor;
+}
+.cv-viewer__cta span {
+	color: #fff;
+}
+
+/* The code guide, over the code while it's open. */
+.cv__code-guide {
+	flex: 1;
+	overflow-y: auto;
+	padding: 4px 14px 16px;
+	border-bottom: 1px solid var(--line);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+	color: var(--ink);
+}
+.cv__code-guide[hidden] {
+	display: none;
+}
+.cv__code-guide:not([hidden]) + .cv__code-text {
+	flex: 0 0 30%;
+}
+.cv__code-guide h3 {
+	margin: 16px 0 6px;
+	font-size: var(--fs-heading);
+	font-weight: 600;
+}
+.cv__code-guide p,
+.cv__code-guide ul {
+	margin: 0 0 8px;
+}
+.cv__code-guide ul {
+	padding-left: 18px;
+}
+.cv__code-guide code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--sand);
+	font: 12px/1.5 var(--f-mono);
+}
+.cv__code-guide pre {
+	margin: 6px 0 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--sand);
+	overflow-x: auto;
+}
+.cv__code-guide pre code {
+	padding: 0;
+	background: none;
+}
+.cv__code-guide table {
+	width: 100%;
+	margin: 4px 0 10px;
+	border-collapse: collapse;
+}
+.cv__code-guide th,
+.cv__code-guide td {
+	padding: 5px 6px;
+	border-top: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+	font-weight: 400;
+}
+.cv__code-guide th {
+	white-space: nowrap;
+}
+.cv-guide__examples {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+/* Offline: the canvas still works and saves on this device; the bar says so. */
+.cv.is-offline .canvas-head__saved::after {
+	content: "Offline";
+	margin-left: 6px;
+	padding: 2px 8px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--ink);
+}
+@media (max-width: 520px) {
+	.cv.is-offline .canvas-head__saved {
+		display: inline;
+		font-size: 0;
+	}
+	.cv.is-offline .canvas-head__saved::after {
+		font-size: var(--fs-caption);
+	}
 }

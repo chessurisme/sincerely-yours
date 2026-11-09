@@ -57,7 +57,25 @@ export function notesMap() {
 	return notesCache.map;
 }
 
-export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), live: true, ...extra });
+let boxesCache = { boxes: null, map: null };
+/** The Shelf's boxes by id, for box elements. */
+export function boxesMap() {
+	if (boxesCache.boxes !== state.boxes) boxesCache = { boxes: state.boxes, map: new Map(state.boxes.map((b) => [b.id, b])) };
+	return boxesCache.map;
+}
+
+/** A comment's number on its page: 1, 2, 3… in the order they were put down. */
+export function pinNum(id) {
+	let n = 0;
+	for (const el of els()) {
+		if (el.type !== "comment") continue;
+		n++;
+		if (el.id === id) return n;
+	}
+	return "";
+}
+
+export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), boxes: boxesMap(), pinNum, live: true, ...extra });
 
 // ---- Drawing, once a frame ----------------------------------------------------------
 

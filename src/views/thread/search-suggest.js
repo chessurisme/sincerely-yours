@@ -8,7 +8,7 @@ import { stagger } from "../../utils/motion.js";
 export const suggestPanel = $("#search-suggest");
 
 // The kinds of card as a shelf would name them: plural.
-const PLURAL = { "ai-chat": "AI Chats", reddit: "Reddit Threads", "substack-note": "Substack Notes", music: "Music", movies: "Movies", repo: "Repositories", gallery: "Galleries", audio: "Audio", pdf: "Documents", checklist: "Checklists" };
+const PLURAL = { "ai-chat": "AI Chats", reddit: "Reddit Threads", "substack-note": "Substack Notes", music: "Music", movies: "Movies", repo: "Repositories", gallery: "Galleries", audio: "Audio", pdf: "Documents", checklist: "Checklists", canvas: "Canvases" };
 export const typePlural = (t) => PLURAL[t] || `${TYPE_LABEL[t]}s`;
 
 // The mood meter's colors, as dots on the chips (config/emotions.js: MOODS).

@@ -5,7 +5,7 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, fitDrawing, fitLine, hitTest, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES } from "../../models/canvas.js";
+import { anchorPoint, bounds, canConnect, contains, elbowFrame, fitDrawing, fitLine, hitTest, lineEnds, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
 import { lineBox, lineHeight, linePath, strokePath, textBox, wrapText, FONT_STACK, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
@@ -25,6 +25,7 @@ let eraser = null; // the eraser's spot: [x, y]
 let spaceDown = false;
 let lastTap = { id: "", at: 0, x: 0, y: 0 };
 let editing = null; // text being typed in place: { id, field, isNew }
+let guides = []; // smart-snap guides while moving: [{ x } | { y }] on the board
 
 // What the rest of the Canvas does when a tool finishes, or something is opened.
 export const pointerHooks = {
@@ -109,6 +110,15 @@ function paintOverlay() {
 				const b = pts[pts.length - 1];
 				out += `<circle class="cv-handle" data-end="1" cx="${r2(a[0])}" cy="${r2(a[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
 				out += `<circle class="cv-handle" data-end="2" cx="${r2(b[0])}" cy="${r2(b[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+				if (el.route === "elbow" && pts.length >= 4) {
+					// The middle run of an elbow: slide it to change where the line turns.
+					const i = Math.floor((pts.length - 1) / 2);
+					const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+					const across = Math.abs(pts[i][0] - pts[i + 1][0]) < 0.5;
+					const w = (across ? 6 : 18) / z;
+					const h = (across ? 18 : 6) / z;
+					out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-split="1" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+				}
 				if (el.route === "arc") {
 					const c = pts[1];
 					const m = [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4];
@@ -144,15 +154,20 @@ function paintOverlay() {
 	}
 	// The nodes in the middle of each side, to hold arrows: on the element under
 	// the pointer, on the one picked, and on the one an end is being dragged to.
+	// Only with the Arrow or Line tool in hand: picking something shows its size handles instead.
 	const nodeFor = new Set();
-	if (!busy && (cv.tool === "select" || cv.tool === "arrow" || cv.tool === "line")) {
+	if (!busy && (cv.tool === "arrow" || cv.tool === "line")) {
 		if (hoverId) nodeFor.add(hoverId);
-		if (sel.length === 1 && canConnect(sel[0])) nodeFor.add(sel[0].id);
+		// A finger has no hover: every node shows, ready to be dragged from.
+		if (dom.root.dataset.touch === "1") for (const el of els()) if (canConnect(el)) nodeFor.add(el.id);
 	}
 	if (anchorHint) nodeFor.add(anchorHint.id);
 	for (const id of nodeFor) {
 		const el = byId.get(id);
 		if (el && canConnect(el)) out += nodesMarkup(el, z);
+	}
+	for (const gd of guides) {
+		out += "x" in gd ? `<line class="cv-guide" x1="${r2(gd.x)}" x2="${r2(gd.x)}" y1="${r2(gd.y1)}" y2="${r2(gd.y2)}" stroke-width="${r2(1 / z)}"/>` : `<line class="cv-guide" y1="${r2(gd.y)}" y2="${r2(gd.y)}" x1="${r2(gd.x1)}" x2="${r2(gd.x2)}" stroke-width="${r2(1 / z)}"/>`;
 	}
 	if (marquee) out += `<rect class="cv-marquee" x="${r2(marquee.x)}" y="${r2(marquee.y)}" width="${r2(marquee.w)}" height="${r2(marquee.h)}" stroke-width="${r2(1 / z)}"/>`;
 	if (live && live.pts.length) out += `<path class="cv-live" d="${strokePath(live.pts)}" stroke="${paint(cv.pen.color, 0, theme())}" stroke-width="${PENS[cv.pen.size]}"/>`;
@@ -190,17 +205,56 @@ function startMove(p) {
 		g = { kind: "locked" };
 		return;
 	}
-	const box = moving.filter((e) => !isLinear(e)).map(bounds)[0] || bounds(moving[0]);
-	g = { kind: "move", p0: p, moving, start, box };
+	const boxes = moving.filter((e) => !isLinear(e)).map(bounds);
+	const box = boxes.length ? boxes.reduce((a, c) => { const x = Math.min(a.x, c.x); const y = Math.min(a.y, c.y); return { x, y, w: Math.max(a.x + a.w, c.x + c.w) - x, h: Math.max(a.y + a.h, c.y + c.h) - y }; }) : bounds(moving[0]);
+	const movingIds = new Set(moving.map((e) => e.id));
+	// What it can line up with: everything else that has a box (not lines, nor the frame it sits in).
+	const others = els().filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment").map(bounds);
+	g = { kind: "move", p0: p, moving, start, box, others };
+}
+
+/**
+ * Smart snapping: the moving box's edges and middle line up with another
+ * thing's edges and middle (an icon lands in the middle of a box), within a
+ * few pixels. Returns the nudges and the guides to draw.
+ */
+function smartSnap(box, others, dx, dy) {
+	const reach = 6 / cv.view.z;
+	const xs = [box.x + dx, box.x + dx + box.w / 2, box.x + dx + box.w];
+	const ys = [box.y + dy, box.y + dy + box.h / 2, box.y + dy + box.h];
+	let bestX = null;
+	let bestY = null;
+	for (const o of others) {
+		const oxs = [o.x, o.x + o.w / 2, o.x + o.w];
+		const oys = [o.y, o.y + o.h / 2, o.y + o.h];
+		for (let i = 0; i < 3; i++) {
+			for (let j = 0; j < 3; j++) {
+				// Middles snap to middles; edges to edges.
+				if ((i === 1) !== (j === 1)) continue;
+				const ddx = oxs[j] - xs[i];
+				if (Math.abs(ddx) <= reach && (!bestX || Math.abs(ddx) < Math.abs(bestX.d))) bestX = { d: ddx, x: oxs[j], o };
+				const ddy = oys[j] - ys[i];
+				if (Math.abs(ddy) <= reach && (!bestY || Math.abs(ddy) < Math.abs(bestY.d))) bestY = { d: ddy, y: oys[j], o };
+			}
+		}
+	}
+	const out = [];
+	const nb = { x: box.x + dx + (bestX ? bestX.d : 0), y: box.y + dy + (bestY ? bestY.d : 0), w: box.w, h: box.h };
+	if (bestX) out.push({ x: bestX.x, y1: Math.min(nb.y, bestX.o.y) - 8, y2: Math.max(nb.y + nb.h, bestX.o.y + bestX.o.h) + 8 });
+	if (bestY) out.push({ y: bestY.y, x1: Math.min(nb.x, bestY.o.x) - 8, x2: Math.max(nb.x + nb.w, bestY.o.x + bestY.o.w) + 8 });
+	return { sx: bestX ? bestX.d : null, sy: bestY ? bestY.d : null, guides: out };
 }
 
 function doMove(p) {
 	let dx = p[0] - g.p0[0];
 	let dy = p[1] - g.p0[1];
-	if (cv.snap) {
-		dx = snap(g.box.x + dx, true) - g.box.x;
-		dy = snap(g.box.y + dy, true) - g.box.y;
-	}
+	// Lining up with other things comes first; the dots after (when Snap is on).
+	const smart = cv.snap ? smartSnap(g.box, g.others, dx, dy) : { sx: null, sy: null, guides: [] };
+	guides = smart.guides;
+	if (smart.sx !== null) dx += smart.sx;
+	else if (cv.snap) dx = snap(g.box.x + dx, true) - g.box.x;
+	if (smart.sy !== null) dy += smart.sy;
+	else if (cv.snap) dy = snap(g.box.y + dy, true) - g.box.y;
 	for (const el of g.moving) {
 		const s = g.start.get(el.id);
 		el.x = s.x;
@@ -495,6 +549,7 @@ function onDown(e) {
 	if (pointers.size > 2) return;
 	const p = toBoard(e.clientX, e.clientY);
 	const touchInput = e.pointerType === "touch";
+	if (dom.root.dataset.touch !== (touchInput ? "1" : "0")) dom.root.dataset.touch = touchInput ? "1" : "0";
 	if (e.button === 1 || spaceDown || cv.tool === "hand") {
 		e.preventDefault();
 		startPan(e);
@@ -504,7 +559,7 @@ function onDown(e) {
 	const tool = cv.tool;
 	const node = t && t.closest("[data-node]");
 	// A node at the middle of a side: drag out an arrow held to it.
-	if (node && (tool === "select" || tool === "arrow" || tool === "line")) {
+	if (node && (tool === "arrow" || tool === "line")) {
 		startLine(p, tool === "line" ? "line" : "arrow", { id: node.dataset.for, side: node.dataset.node });
 		return;
 	}
@@ -513,6 +568,12 @@ function onDown(e) {
 		if (handle) return startResize(p, handle.dataset.handle);
 		const endH = t && t.closest("[data-end]");
 		if (endH && cv.selected.size === 1) return startEnd(selectedEls()[0], Number(endH.dataset.end));
+		const split = t && t.closest("[data-split]");
+		if (split && cv.selected.size === 1) {
+			begin();
+			g = { kind: "split", el: selectedEls()[0] };
+			return;
+		}
 		const bend = t && t.closest("[data-bend]");
 		if (bend && cv.selected.size === 1) {
 			begin();
@@ -599,7 +660,8 @@ function onDown(e) {
 			pointerHooks.openComment(hit);
 			return;
 		}
-		const el = makeElement("comment", { x: r2(p[0] - 4), y: r2(p[1] - 28) });
+		// The pin goes where the tap was, its middle on the spot.
+		const el = makeElement("comment", { x: r2(p[0] - 13), y: r2(p[1] - 13), w: 26, h: 26 });
 		begin();
 		els().push(el);
 		touch(el.id);
@@ -667,6 +729,19 @@ function onMove(e) {
 			touch(el.id);
 			break;
 		}
+		case "split": {
+			const el = g.el;
+			const [a, b] = lineEnds(el, elsById());
+			const { p1, p2, horizontalFirst } = elbowFrame(a, b, { from: el.from && el.from.side, to: el.to && el.to.side });
+			const i = horizontalFirst ? 0 : 1;
+			const span = p2[i] - p1[i];
+			if (Math.abs(span) > 1) {
+				const at = cv.snap ? snap(p[i], true) : p[i];
+				el.split = Math.max(-2, Math.min(3, r2((at - p1[i]) / span)));
+			}
+			touch(el.id);
+			break;
+		}
 		case "box":
 			doBox(p, e.shiftKey);
 			break;
@@ -721,6 +796,7 @@ function onUp(e) {
 		case "move":
 		case "resize":
 		case "bend":
+		case "split":
 			end();
 			break;
 		case "end": {
@@ -764,6 +840,7 @@ function onUp(e) {
 			break;
 	}
 	g = null;
+	guides = [];
 	schedule();
 }
 
@@ -772,10 +849,11 @@ function onCancel(e) {
 	if (!g) return;
 	cancelHold();
 	if (g.kind === "draw") live = null;
-	if (["move", "resize", "end", "bend", "box", "erase"].includes(g.kind)) end();
+	if (["move", "resize", "end", "bend", "split", "box", "erase"].includes(g.kind)) end();
 	marquee = null;
 	eraser = null;
 	anchorHint = null;
+	guides = [];
 	dom.root.classList.remove("is-panning");
 	g = null;
 	schedule();
@@ -817,7 +895,7 @@ function hover(e) {
 		const p = toBoard(e.clientX, e.clientY);
 		let id = "";
 		if (onNode) id = onNode.dataset.for;
-		else if (["select", "arrow", "line"].includes(cv.tool)) {
+		else if (["arrow", "line"].includes(cv.tool)) {
 			const hit = hitAt(p, { connectable: true });
 			id = hit ? hit.id : "";
 		}

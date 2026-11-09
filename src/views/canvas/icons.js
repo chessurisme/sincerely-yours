@@ -2,6 +2,12 @@
 // by one so only these are in the app's code, plus three drawn for it
 // (parallelogram, trapezoid and weight, which Lucide doesn't have).
 import {
+	ALargeSmall,
+	Archive,
+	Maximize,
+	Minimize,
+
+	BookOpen,
 	AlignCenterHorizontal,
 	AlignCenterVertical,
 	AlignEndHorizontal,
@@ -135,6 +141,12 @@ export const ICONS = {
 	distributeV: fromNode(AlignVerticalDistributeCenter),
 	// Alignment's own button: the left-align icon stands for all of them.
 	align: fromNode(AlignStartVertical),
+	size: fromNode(ALargeSmall),
+	shelf: fromNode(Archive),
+	fullscreen: fromNode(Maximize),
+	exitFullscreen: fromNode(Minimize),
+	goBack: fromNode(ArrowLeft),
+	learn: fromNode(BookOpen),
 	lock: fromNode(Lock),
 	component: fromNode(Component),
 };

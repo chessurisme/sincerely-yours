@@ -19,14 +19,15 @@ import { fileToDataURL } from "../../utils/image-compress.js";
 import { loadBrands } from "../../views/canvas/brand-icons.js";
 import { closeIconFinder, iconFinderOpen, openIconFinder } from "../../views/canvas/icon-picker.js";
 import { ICONS } from "../../views/canvas/icons.js";
-import { esc, picture, textBox } from "../../views/canvas/render.js";
+import { codeGuideHTML, EXAMPLES } from "../../views/canvas/code-guide.js";
+import { esc, lineBox, picture, textBox } from "../../views/canvas/render.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
 import { markDirty } from "../sync.js";
-import { canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
+import { pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
 import { closePop, deleteSelected, duplicate, initToolbar, reorder, toggleLock } from "./toolbar.js";
@@ -60,11 +61,31 @@ const typing = (t) => t instanceof Element && !!t.closest("input, textarea, sele
 function paintTools() {
 	$("#cv-tools").innerHTML =
 		TOOLS.map(([t, k, label]) => `<button type="button" class="cv-tool" data-tool="${t}" aria-pressed="${cv.tool === t}" title="${label} (${k})" aria-label="${label}" aria-keyshortcuts="${k}">${ICONS[t]}<kbd>${k}</kbd></button>`).join("") +
-		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap to the dots (Z)" aria-label="Snap to the dots" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
+		`<span class="cv-tools__sep" aria-hidden="true"></span>` +
+		`<button type="button" class="cv-tool" data-add="cards" title="Add cards (Alt+C)" aria-label="Add cards" aria-keyshortcuts="Alt+C">${ICONS.card}</button>` +
+		`<button type="button" class="cv-tool" data-add="shelves" title="Add shelves (Alt+S)" aria-label="Add shelves" aria-keyshortcuts="Alt+S">${ICONS.shelf}</button>` +
+		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap (Z): to the dots and to other things" aria-label="Snap" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
 }
 
 function paintView() {
-	$("#cv-view").innerHTML = `<button type="button" class="cv-btn" data-view="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ICONS.undo}</button><button type="button" class="cv-btn" data-view="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ICONS.redo}</button><span class="cv-view__sep" aria-hidden="true"></span><button type="button" class="cv-btn" data-view="out" title="Zoom out (Ctrl −)" aria-label="Zoom out">${ICONS.zoomOut}</button><button type="button" class="cv-view__zoom" data-view="reset" data-cv-zoom-label title="Zoom to 100%" aria-label="Zoom to 100%">100%</button><button type="button" class="cv-btn" data-view="in" title="Zoom in (Ctrl +)" aria-label="Zoom in">${ICONS.zoomIn}</button><button type="button" class="cv-btn" data-view="recenter" title="Re-center (Shift+1)" aria-label="Re-center">${ICONS.recenter}</button>`;
+	$("#cv-view").innerHTML = `<button type="button" class="cv-btn" data-view="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ICONS.undo}</button><button type="button" class="cv-btn" data-view="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ICONS.redo}</button><span class="cv-view__sep" aria-hidden="true"></span><button type="button" class="cv-btn" data-view="out" title="Zoom out (Ctrl −)" aria-label="Zoom out">${ICONS.zoomOut}</button><button type="button" class="cv-view__zoom" data-view="reset" data-cv-zoom-label title="Zoom to 100%" aria-label="Zoom to 100%">100%</button><button type="button" class="cv-btn" data-view="in" title="Zoom in (Ctrl +)" aria-label="Zoom in">${ICONS.zoomIn}</button><button type="button" class="cv-btn" data-view="recenter" title="Re-center (Shift+1)" aria-label="Re-center">${ICONS.recenter}</button><button type="button" class="cv-btn" data-view="full" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">${ICONS.fullscreen}</button>`;
+}
+
+/** Fullscreen: the Cards / Shelf / Canvas tabs hide, and the browser goes full screen where it can. */
+function setFull(on) {
+	document.documentElement.classList.toggle("cv-full", on);
+	const b = $('[data-view="full"]');
+	if (b) {
+		b.setAttribute("aria-pressed", String(on));
+		b.innerHTML = on ? ICONS.exitFullscreen : ICONS.fullscreen;
+		b.title = on ? "Leave fullscreen" : "Fullscreen";
+		b.setAttribute("aria-label", b.title);
+	}
+	const el = document.documentElement;
+	if (on && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+	if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+	forgetRect();
+	schedule();
 }
 
 function paintUndo() {
@@ -76,6 +97,8 @@ function paintUndo() {
 
 export function setTool(t) {
 	if (isEditing()) commitEdit();
+	// The Frame tool with things picked: one frame around them all, at once.
+	if (t === "frame" && cv.tool === "select" && frameSelection()) return;
 	cv.tool = t;
 	if (t !== "draw") cv.pen.mode = "pen";
 	dom.root.dataset.tool = t;
@@ -84,6 +107,32 @@ export function setTool(t) {
 		.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
 	if (t === "icon") openIcon(null);
 	schedule();
+}
+
+/** Puts a frame around what's picked (and behind it). True when it did. */
+function frameSelection() {
+	const sel = selectedEls().filter((e) => e.type !== "frame" || cv.selected.size > 1);
+	if (!sel.length || (sel.length === 1 && sel[0].type === "frame")) return false;
+	const byId = elsById();
+	const box = boundsOf(sel.map((e) => (isLinear(e) ? lineBox(e, byId) : e)));
+	if (!box) return false;
+	const pad = GRID * 2;
+	const frame = makeElement("frame", {
+		name: `Frame ${els().filter((e) => e.type === "frame").length + 1}`,
+		x: snap(box.x - pad, cv.snap),
+		y: snap(box.y - pad, cv.snap),
+	});
+	frame.w = snap(box.x + box.w + pad, cv.snap) - frame.x;
+	frame.h = snap(box.y + box.h + pad, cv.snap) - frame.y;
+	// Behind the first of them, so it holds them rather than covering them.
+	change(() => {
+		const list = els();
+		const first = Math.min(...sel.map((e) => list.indexOf(e)));
+		list.splice(Math.max(0, first), 0, frame);
+	});
+	select([frame.id]);
+	toast(`Framed ${sel.length} thing${sel.length === 1 ? "" : "s"}`, 1200);
+	return true;
 }
 
 function setSnap(on) {
@@ -292,10 +341,22 @@ function showDoc(doc, { noteId = "", title = "", page = 0, view = null } = {}) {
 	hooks.code();
 }
 
+// Offline: the brand icons come down once, in a quiet moment while online, so
+// the icon finder has them later with no connection (src/sw.js keeps them).
+let brandsWarm = false;
+function warmBrands() {
+	if (brandsWarm || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+	brandsWarm = true;
+	const go1 = () => loadBrands().catch(() => (brandsWarm = false));
+	if ("requestIdleCallback" in window) requestIdleCallback(go1, { timeout: 8000 });
+	else setTimeout(go1, 3000);
+}
+
 /** Opens the Canvas tab: a canvas card (`id`), or what was open last. */
 export async function openCanvas(id = "") {
 	const first = !active;
 	active = true;
+	warmBrands();
 	document.documentElement.classList.add("cv-on");
 	forgetRect();
 	const token = ++loadToken;
@@ -336,6 +397,7 @@ export function closeCanvas() {
 	active = false;
 	loadToken++;
 	document.documentElement.classList.remove("cv-on");
+	if (document.documentElement.classList.contains("cv-full")) setFull(false);
 	if (isEditing()) commitEdit();
 	closeNote();
 	closePops();
@@ -458,6 +520,10 @@ function openIcon(at, el) {
 	}, 300);
 }
 
+function addBox(id, at) {
+	place(makeElement("box", { boxId: id, w: 200, h: 140 }), at);
+}
+
 function addCard(id, at) {
 	place(makeElement("card", { noteId: id, w: 224, h: 160 }), at);
 }
@@ -557,6 +623,7 @@ function openComment(el, { isNew = false } = {}) {
 	const box = $("#cv-note");
 	const ta = $("#cv-note-text");
 	ta.value = el.text || "";
+	$("#cv-note-num").textContent = `Pin ${pinNum(el.id)}`;
 	$("#cv-note-when").textContent = el.createdAt ? new Date(el.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
 	box.hidden = false;
 	const root = dom.root.getBoundingClientRect();
@@ -593,17 +660,24 @@ function openDrawer(mode) {
 	drawerMode = mode;
 	const d = $("#cv-cards");
 	d.hidden = false;
-	d.setAttribute("aria-label", mode === "cards" ? "Add a card" : "Components");
-	$("#cv-cards-search").placeholder = mode === "cards" ? "Find a card" : "Find a component";
+	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], shelves: ["Add shelves", "Find a box", "Tap a box of the Shelf to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick things and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
+	d.setAttribute("aria-label", text[0]);
+	$("#cv-cards-search").placeholder = text[1];
 	$("#cv-cards-search").value = "";
-	d.querySelector(".cv__drawer-hint").textContent =
-		mode === "cards" ? "Tap a card to add it, or drag it onto the board." : "Pick things and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board.";
+	d.querySelector(".cv__drawer-hint").textContent = text[2];
 	paintDrawer();
 	if (matchMedia("(hover: hover)").matches) $("#cv-cards-search").focus();
 }
 
+/** Hides a panel; if the keys were in it, they come back to the board (so shortcuts work again). */
+function hidePanel(el) {
+	const had = el.contains(document.activeElement);
+	el.hidden = true;
+	if (had) dom.root.focus({ preventScroll: true });
+}
+
 function closeDrawer() {
-	$("#cv-cards").hidden = true;
+	hidePanel($("#cv-cards"));
 }
 
 const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -611,6 +685,13 @@ const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
 async function paintDrawer() {
 	const list = $("#cv-cards-list");
 	const q = words($("#cv-cards-search").value);
+	if (drawerMode === "shelves") {
+		const found = state.boxes.filter((b) => !q.length || q.every((w) => b.name.toLowerCase().includes(w)));
+		list.innerHTML = found.length
+			? found.map((b) => `<li><button type="button" class="cv-drawer-item" draggable="true" data-cv-box="${esc(b.id)}"><span class="cv-drawer-item__icon">${ICONS.shelf}</span><span class="cv-drawer-item__title">${esc(b.name)}</span><span class="cv-drawer-item__type">${b.cards.length} card${b.cards.length === 1 ? "" : "s"}</span></button></li>`).join("")
+			: `<li class="cv-drawer-empty">${state.boxes.length ? "No boxes found." : "No boxes yet: make one on the Shelf."}</li>`;
+		return;
+	}
 	if (drawerMode === "cards") {
 		const found = state.notes
 			.filter((n) => n.id !== cv.noteId)
@@ -734,16 +815,23 @@ function paintCode() {
 	}, 250);
 }
 
-function applyCode() {
+/** Text written as code has no size yet: measured here. */
+function fitTexts(list) {
+	for (const el of list) if (el.type === "text") Object.assign(el, textBox(el));
+}
+
+function applyCode({ toLast = false } = {}) {
 	const { doc, errors } = parseCode($("#cv-code-text").value, cv.doc);
+	fitTexts(doc.pages.flatMap((p) => p.elements));
 	const pageId = currentPage().id;
 	const keep = doc.pages.findIndex((p) => p.id === pageId);
 	cv.doc = { ...doc, updatedAt: new Date().toISOString() };
-	cv.page = keep >= 0 ? keep : Math.min(cv.page, doc.pages.length - 1);
+	cv.page = toLast ? doc.pages.length - 1 : keep >= 0 ? keep : Math.min(cv.page, doc.pages.length - 1);
 	cv.selected.clear();
 	forgetHistory();
 	touchAll();
 	paintPages();
+	if (toLast) requestAnimationFrame(() => recenter({ animate: false }));
 	cv.unsaved = true;
 	saveNow();
 	fillIcons(doc.pages.flatMap((p) => p.elements));
@@ -770,6 +858,11 @@ function onKey(e) {
 	if (typing(e.target)) return;
 	const mod = e.ctrlKey || e.metaKey;
 	const k = e.key.toLowerCase();
+	if (e.altKey && !mod && (e.code === "KeyC" || e.code === "KeyS")) {
+		e.preventDefault();
+		openDrawer(e.code === "KeyC" ? "cards" : "shelves");
+		return;
+	}
 	if (e.altKey && !mod && e.code === "KeyL") {
 		e.preventDefault();
 		const locked = toggleLock();
@@ -802,7 +895,7 @@ function onKey(e) {
 	}
 	if (k === "escape") {
 		if (!$("#cv-pop").hidden || !$("#cv-menu").hidden) closePops();
-		else if (!$("#cv-code").hidden) $("#cv-code").hidden = true;
+		else if (!$("#cv-code").hidden) hidePanel($("#cv-code"));
 		else if (!$("#cv-cards").hidden) closeDrawer();
 		else if (cv.tool !== "select") setTool("select");
 		else deselect();
@@ -841,7 +934,11 @@ function onKey(e) {
 		recenter();
 		return;
 	}
-	if (k === "z") return setSnap(!cv.snap);
+	if (e.code === "KeyZ" || k === "z") {
+		e.preventDefault();
+		if (!e.repeat) setSnap(!cv.snap);
+		return;
+	}
 	if (KEY_TOOL[k] && !e.shiftKey) {
 		e.preventDefault();
 		setTool(KEY_TOOL[k]);
@@ -875,6 +972,7 @@ async function onPaste(e) {
 	// Canvas code pasted: the picture it says.
 	const { doc, errors } = parseCode(text);
 	const pasted = doc.pages.flatMap((p) => p.elements);
+	fitTexts(pasted);
 	if (pasted.length && errors.length < pasted.length && /^(?:#|page |[a-z]+ #)/m.test(text.trim())) return pasteEls(pasted, middle());
 	addText(text.trim());
 }
@@ -885,6 +983,8 @@ function onDrop(e) {
 	dom.root.classList.remove("is-drop");
 	const at = toBoard(e.clientX, e.clientY);
 	const dt = e.dataTransfer;
+	const box = dt.getData("application/x-sy-box");
+	if (box) return addBox(box, at);
 	const card = dt.getData("application/x-sy-card");
 	const comp = dt.getData("application/x-sy-component");
 	if (card) return addCard(card, at);
@@ -918,7 +1018,11 @@ export function initCanvas() {
 	pointerHooks.setTool = setTool;
 	pointerHooks.openIcon = openIcon;
 	pointerHooks.openComment = openComment;
-	pointerHooks.openCard = (el) => el && el.noteId && (state.notes.some((n) => n.id === el.noteId) ? go(`note/${el.noteId}`) : toast("This card is gone"));
+	pointerHooks.openCard = (el) => {
+		if (!el) return;
+		if (el.type === "box") return state.boxes.some((b) => b.id === el.boxId) ? go(`shelf/${el.boxId}`) : toast("This box is gone");
+		if (el.noteId) state.notes.some((n) => n.id === el.noteId) ? go(`note/${el.noteId}`) : toast("This card is gone");
+	};
 	pointerHooks.closePops = () => {
 		closePops();
 		closeNote();
@@ -935,6 +1039,8 @@ export function initCanvas() {
 	$("#cv-tools").addEventListener("click", (e) => {
 		const b = e.target.closest("[data-tool]");
 		if (b) return setTool(b.dataset.tool);
+		const add = e.target.closest("[data-add]");
+		if (add) return openDrawer(add.dataset.add);
 		if (e.target.closest("[data-snap]")) setSnap(!cv.snap);
 	});
 	$("#cv-view").addEventListener("click", (e) => {
@@ -947,6 +1053,7 @@ export function initCanvas() {
 		else if (v === "out") zoomTo(cv.view.z / 1.25);
 		else if (v === "reset") zoomTo(1);
 		else if (v === "recenter") recenter();
+		else if (v === "full") setFull(!document.documentElement.classList.contains("cv-full"));
 		paintUndo();
 	});
 	let lastPageTap = { i: -1, at: 0 };
@@ -977,7 +1084,8 @@ export function initCanvas() {
 	});
 	document.addEventListener("pointerdown", (e) => {
 		if (!$("#cv-menu").hidden && !e.target.closest("#cv-menu, #cv-menu-btn")) toggleMenu(false);
-		if (noteOpen && !e.target.closest("#cv-note")) closeNote();
+		// Taps on the board close it themselves (pointer.js), after any new pin is down.
+		if (noteOpen && !e.target.closest("#cv-note, #cv-svg")) closeNote();
 	});
 	dom.title.addEventListener("input", () => {
 		cv.title = dom.title.value;
@@ -1005,8 +1113,30 @@ export function initCanvas() {
 	});
 
 	// Code.
-	$("#cv-code-close").addEventListener("click", () => ($("#cv-code").hidden = true));
-	$("#cv-code-apply").addEventListener("click", applyCode);
+	$("#cv-code-close").addEventListener("click", () => hidePanel($("#cv-code")));
+	$("#cv-code-apply").addEventListener("click", () => applyCode());
+	$("#cv-code-learn").addEventListener("click", () => {
+		const guide = $("#cv-code-guide");
+		const open = guide.hidden;
+		if (open && !guide.innerHTML) guide.innerHTML = codeGuideHTML();
+		guide.hidden = !open;
+		$("#cv-code-learn").setAttribute("aria-expanded", String(open));
+		$("#cv-code-learn").classList.toggle("cv__code-btn--on", open);
+	});
+	$("#cv-code-guide").addEventListener("click", (e) => {
+		const b = e.target.closest("[data-example]");
+		if (!b) return;
+		const ex = EXAMPLES.find((x) => x.id === b.dataset.example);
+		if (!ex) return;
+		// The example goes on a page of its own, after the others.
+		const ta = $("#cv-code-text");
+		ta.value = `${docCode(cv.doc).trimEnd()}\n\n${ex.code}\n`;
+		applyCode({ toLast: true });
+		$("#cv-code-guide").hidden = true;
+		$("#cv-code-learn").setAttribute("aria-expanded", "false");
+		$("#cv-code-learn").classList.remove("cv__code-btn--on");
+		ta.scrollTop = ta.scrollHeight;
+	});
 	$("#cv-code-copy").addEventListener("click", async () => {
 		try {
 			await navigator.clipboard.writeText($("#cv-code-text").value);
@@ -1017,6 +1147,7 @@ export function initCanvas() {
 	});
 	$("#cv-code-text").addEventListener("keydown", (e) => {
 		e.stopPropagation();
+		if (e.key === "Escape") hidePanel($("#cv-code"));
 		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) applyCode();
 	});
 
@@ -1027,6 +1158,12 @@ export function initCanvas() {
 	$("#cv-cards-list").addEventListener("click", (e) => {
 		const del = e.target.closest("[data-component-del]");
 		if (del) return deleteComponent(del.dataset.componentDel);
+		const boxBtn = e.target.closest("[data-cv-box]");
+		if (boxBtn) {
+			addBox(boxBtn.dataset.cvBox);
+			if (matchMedia("(max-width: 640px)").matches) closeDrawer();
+			return;
+		}
 		const card = e.target.closest("[data-card]");
 		if (card) {
 			addCard(card.dataset.card);
@@ -1042,7 +1179,9 @@ export function initCanvas() {
 	$("#cv-cards-list").addEventListener("dragstart", (e) => {
 		const card = e.target.closest("[data-card]");
 		const comp = e.target.closest("[data-component]");
-		if (card) e.dataTransfer.setData("application/x-sy-card", card.dataset.card);
+		const boxBtn = e.target.closest("[data-cv-box]");
+		if (boxBtn) e.dataTransfer.setData("application/x-sy-box", boxBtn.dataset.cvBox);
+		else if (card) e.dataTransfer.setData("application/x-sy-card", card.dataset.card);
 		else if (comp) e.dataTransfer.setData("application/x-sy-component", comp.dataset.component);
 		e.dataTransfer.effectAllowed = "copy";
 	});
@@ -1074,6 +1213,16 @@ export function initCanvas() {
 		schedule();
 	});
 	window.addEventListener("sy-backup-done", onSynced);
+	// Offline, the canvas keeps working and saving here; its bar says so (home's bar, with the pill, is hidden).
+	const paintNet = () => dom.root.classList.toggle("is-offline", !!state.offline || !navigator.onLine);
+	window.addEventListener("sy-network", paintNet);
+	window.addEventListener("online", paintNet);
+	window.addEventListener("offline", paintNet);
+	paintNet();
+	// The browser's own way out of full screen (Esc) leaves Fullscreen too.
+	document.addEventListener("fullscreenchange", () => {
+		if (!document.fullscreenElement && document.documentElement.classList.contains("cv-full")) setFull(false);
+	});
 	// The theme changed: the colors follow.
 	new MutationObserver(() => active && touchAll()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 	// Leaving the app: saved at once.

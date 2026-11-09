@@ -21,17 +21,18 @@ const kindOf = (el) => (isLinear(el) ? "line" : el.type);
 
 // What each kind of thing offers, in order.
 const OFFERS = {
-	shape: ["shape", "color", "weight", "dash", "more"],
+	shape: ["shape", "color", "weight", "dash", "size", "fonts", "more"],
 	text: ["color", "size", "fonts", "export", "more"],
 	draw: ["pen", "eraser", "pens", "color", "export", "more"],
 	line: ["color", "route", "weight", "dash", "|", "heads", "|", "export", "more"],
 	icon: ["changeIcon", "color", "export", "more"],
 	frame: ["rename", "export", "more"],
 	card: ["openCard", "export", "more"],
+	box: ["openBox", "export", "more"],
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["align", "shape", "changeIcon", "openCard", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "|", "heads", "export", "more"];
+const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -48,6 +49,7 @@ const LABEL = {
 	changeIcon: "Change icon",
 	rename: "Rename frame",
 	openCard: "Show card",
+	openBox: "Show box",
 	openComment: "Open comment",
 	pen: "Pen",
 	eraser: "Eraser",
@@ -61,7 +63,7 @@ function offersFor(sel) {
 	if (sel.length > 1) {
 		set.add("align");
 		// One of a kind only: what opens a single thing.
-		for (const o of ["changeIcon", "openCard", "openComment", "rename", "pen", "eraser", "pens"]) set.delete(o);
+		for (const o of ["changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens"]) set.delete(o);
 		set.add("export");
 	}
 	if (kinds.size > 1) set.delete("|");
@@ -111,10 +113,10 @@ function barMarkup(offers, sel) {
 			}
 			if (o === "route") return button(o, ICONS[(allLines[0] || {}).route || "straight"]);
 			if (o === "changeIcon") return button(o, ICONS.icon);
-			if (o === "openCard") return button(o, ICONS.open);
+			if (o === "openCard" || o === "openBox") return button(o, ICONS.open);
 			if (o === "openComment") return button(o, ICONS.comment);
 			if (o === "rename") return button(o, ICONS.text);
-			if (o === "size") return button(o, `<span class="cv-btn__aa">A<small>a</small></span>`);
+			if (o === "size") return button(o, ICONS.size);
 			return button(o, ICONS[o === "export" ? "download" : o]);
 		})
 		.join("");
@@ -394,6 +396,7 @@ function onBar(e) {
 			pointerHooks.openIcon(null, sel[0]);
 			break;
 		case "openCard":
+		case "openBox":
 			pointerHooks.openCard(sel[0]);
 			break;
 		case "openComment":

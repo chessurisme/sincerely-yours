@@ -6,7 +6,6 @@ import { loadBrands } from "./brand-icons.js";
 import { ICONS } from "./icons.js";
 import { esc } from "./render.js";
 
-const MAX = 300;
 let panel = null;
 
 function build() {
@@ -20,12 +19,14 @@ function build() {
 			<label class="cv-finder__search">${ICONS.search}<input type="search" placeholder="Find an icon" aria-label="Find an icon" autocomplete="off" enterkeyhint="search" /></label>
 			<button type="button" class="cv-finder__close" aria-label="Close">${ICONS.close}</button>
 		</div>
-		<div class="cv-finder__tabs" role="tablist">
-			<button type="button" role="tab" data-tab="icons" aria-selected="true">Icons</button>
-			<button type="button" role="tab" data-tab="brands" aria-selected="false">Brands</button>
-		</div>
-		<div class="cv-finder__grid" role="listbox" aria-label="Icons"></div>
-		<p class="cv-finder__note" aria-live="polite"></p>`;
+		<div class="cv-finder__list">
+			<p class="cv-finder__label">Icons <span>Lucide</span></p>
+			<div class="cv-finder__grid" data-grid="icons" role="listbox" aria-label="Icons"></div>
+			<p class="cv-finder__note" data-note="icons" aria-live="polite"></p>
+			<p class="cv-finder__label">Brands <span>Simple Icons</span></p>
+			<div class="cv-finder__grid" data-grid="brands" role="listbox" aria-label="Brand icons"></div>
+			<p class="cv-finder__note" data-note="brands" aria-live="polite"></p>
+		</div>`;
 	document.body.append(root);
 	const input = root.querySelector("input");
 	let timer = 0;
@@ -37,14 +38,7 @@ function build() {
 		if (e.key === "Enter") root.querySelector(".cv-finder__cell")?.click();
 	});
 	root.querySelector(".cv-finder__close").addEventListener("click", close);
-	root.querySelectorAll("[data-tab]").forEach((t) =>
-		t.addEventListener("click", () => {
-			panel.tab = t.dataset.tab;
-			render();
-			input.focus();
-		}),
-	);
-	root.querySelector(".cv-finder__grid").addEventListener("click", (e) => {
+	root.querySelector(".cv-finder__list").addEventListener("click", (e) => {
 		const cell = e.target.closest(".cv-finder__cell");
 		if (!cell) return;
 		const pick = panel.onPick;
@@ -58,8 +52,10 @@ function build() {
 			pick({ icon: value, nodes: iconNodesNow(name), filled: false, title: name });
 		}
 	});
-	return { root, input, tab: "icons", brands: null, onPick: null, current: "" };
+	return { root, input, brands: null, onPick: null, current: "" };
 }
+
+const MAX = 300;
 
 // Close words first: names that start with the query, then names that hold it.
 function rank(list, q, nameOf) {
@@ -78,36 +74,45 @@ function rank(list, q, nameOf) {
 		.map((h) => h[2]);
 }
 
+const ICON_MAX = 240;
+const BRAND_MAX = 120;
+
+// Both sets at once: the Lucide icons (with the lab's) and the brands, each
+// under its own label, so nothing needs switching to find a logo.
 async function render() {
-	const { root, input, tab } = panel;
-	const grid = root.querySelector(".cv-finder__grid");
-	const note = root.querySelector(".cv-finder__note");
-	root.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === tab)));
+	const { root, input } = panel;
 	const q = input.value.trim().toLowerCase();
-	note.textContent = "Loading…";
-	if (tab === "icons") {
-		try {
-			await loadIconSet();
-		} catch (_) {
-			note.textContent = "The icons couldn't load. Check the connection and try again.";
-			return;
-		}
-		if (panel.tab !== "icons") return;
-		const list = rank(iconNames(), q.replace(/\s+/g, "-"), (n) => n);
-		grid.innerHTML = list.map((n) => `<button type="button" class="cv-finder__cell" role="option" data-value="lucide:${esc(n)}" title="${esc(n)}${isLabIcon(n) ? " (lab)" : ""}" aria-label="${esc(n)}" aria-selected="${panel.current === `lucide:${n}`}">${iconSVGNow(n)}</button>`).join("");
-		note.textContent = list.length ? (list.length === MAX ? `The first ${MAX}; type to find more.` : "") : "No icon by that name.";
-	} else {
-		try {
-			panel.brands = panel.brands || (await loadBrands());
-		} catch (_) {
-			note.textContent = "The brand icons need a connection the first time. Try again online.";
-			return;
-		}
-		if (panel.tab !== "brands") return;
-		const list = rank(panel.brands, q, (b) => `${b.title.toLowerCase()} ${b.slug}`);
-		grid.innerHTML = list.map((b) => `<button type="button" class="cv-finder__cell" role="option" data-value="brand:${esc(b.slug)}" title="${esc(b.title)}" aria-label="${esc(b.title)}" aria-selected="${panel.current === `brand:${b.slug}`}"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="${esc(b.path)}"/></svg></button>`).join("");
-		note.textContent = list.length ? (list.length === MAX ? `The first ${MAX}; type to find more.` : "") : "No brand by that name.";
-	}
+	const iconGrid = root.querySelector('[data-grid="icons"]');
+	const brandGrid = root.querySelector('[data-grid="brands"]');
+	const iconNote = root.querySelector('[data-note="icons"]');
+	const brandNote = root.querySelector('[data-note="brands"]');
+	const token = (panel.token = (panel.token || 0) + 1);
+	iconNote.textContent = "Loading…";
+	if (!panel.brands) brandNote.textContent = "Loading…";
+	const icons = loadIconSet().then(
+		() => {
+			if (token !== panel.token) return;
+			const list = rank(iconNames(), q.replace(/\s+/g, "-"), (n) => n).slice(0, ICON_MAX);
+			iconGrid.innerHTML = list.map((n) => `<button type="button" class="cv-finder__cell" role="option" data-value="lucide:${esc(n)}" title="${esc(n)}${isLabIcon(n) ? " (lab)" : ""}" aria-label="${esc(n)}" aria-selected="${panel.current === `lucide:${n}`}">${iconSVGNow(n)}</button>`).join("");
+			iconNote.textContent = list.length ? (list.length === ICON_MAX ? "Type to find more." : "") : "No icon by that name.";
+		},
+		() => {
+			if (token === panel.token) iconNote.textContent = "The icons couldn't load.";
+		},
+	);
+	const brands = (panel.brands ? Promise.resolve(panel.brands) : loadBrands()).then(
+		(all) => {
+			panel.brands = all;
+			if (token !== panel.token) return;
+			const list = rank(all, q, (b) => `${b.title.toLowerCase()} ${b.slug}`).slice(0, BRAND_MAX);
+			brandGrid.innerHTML = list.map((b) => `<button type="button" class="cv-finder__cell" role="option" data-value="brand:${esc(b.slug)}" title="${esc(b.title)}" aria-label="${esc(b.title)}" aria-selected="${panel.current === `brand:${b.slug}`}"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="${esc(b.path)}"/></svg></button>`).join("");
+			brandNote.textContent = list.length ? (list.length === BRAND_MAX ? "Type to find more." : "") : "No brand by that name.";
+		},
+		() => {
+			if (token === panel.token) brandNote.textContent = navigator.onLine ? "The brand icons couldn't load." : "The brand icons need a connection the first time.";
+		},
+	);
+	await Promise.all([icons, brands]);
 }
 
 function outside(e) {
@@ -136,7 +141,6 @@ export function openIconFinder({ current = "", onPick }) {
 	if (!panel) panel = build();
 	panel.onPick = onPick;
 	panel.current = current;
-	if (current.startsWith("brand:")) panel.tab = "brands";
 	panel.root.hidden = false;
 	panel.input.value = "";
 	render();

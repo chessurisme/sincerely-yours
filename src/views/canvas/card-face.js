@@ -8,7 +8,7 @@ export function canvasCardEl(n) {
 	const page = n.canvas.pages[0];
 	const notes = new Map(state.notes.map((x) => [x.id, x]));
 	const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-	const pic = page && page.elements.length ? picture(page.elements, { theme, byId: new Map(page.elements.map((e) => [e.id, e])), notes, pad: 16, background: false }) : null;
+	const pic = page && page.elements.length ? picture(page.elements, { theme, byId: new Map(page.elements.map((e) => [e.id, e])), notes, boxes: new Map(state.boxes.map((b) => [b.id, b])), pad: 16, background: false }) : null;
 	if (pic) {
 		box.innerHTML = pic.svg;
 		const svg = box.firstElementChild;

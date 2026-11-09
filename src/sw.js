@@ -137,6 +137,17 @@ registerRoute(
   }),
 );
 
+// The Canvas's brand icons (Simple Icons, 4 MB) aren't precached either, so
+// every update stays light; the page fetches them once in a quiet moment
+// (controllers/canvas/canvas.js), and they're kept here for offline after.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/build/brand-icons-'),
+  new CacheFirst({
+    cacheName: 'sy-canvas-brands',
+    plugins: [new CacheableResponsePlugin({ statuses: [200] }), new ExpirationPlugin({ maxEntries: 3, purgeOnQuotaError: true })],
+  }),
+);
+
 /* ---- the newest cards, ready before they're needed ------------------------- */
 
 // The page sends what the newest cards show (controllers/offline-cards.js).

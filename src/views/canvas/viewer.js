@@ -1,0 +1,126 @@
+// A canvas card in the reader: its details first, with the canvas as a
+// preview to roam around (drag or swipe to move, pinch, wheel or the buttons
+// to zoom, page by page) and a button to open it on the Canvas to change it.
+import { state } from "../../models/state.js";
+import { ICONS } from "./icons.js";
+import { picture } from "./render.js";
+
+const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+
+export function canvasViewerEl(n) {
+	const root = document.createElement("div");
+	root.className = "cv-viewer";
+	const pages = n.canvas.pages;
+	let page = 0;
+	let view = { x: 0, y: 0, z: 1 };
+	let pic = null;
+
+	root.innerHTML = `
+		<div class="cv-viewer__stage" tabindex="0" aria-label="Canvas preview: drag to move around, pinch or scroll with Ctrl to zoom">
+			<div class="cv-viewer__board"></div>
+		</div>
+		<div class="cv-viewer__bar">
+			<div class="cv-viewer__pages" role="tablist" aria-label="Pages"></div>
+			<span class="cv-viewer__tools">
+				<button type="button" class="cv-btn" data-z="out" aria-label="Zoom out" title="Zoom out">${ICONS.zoomOut}</button>
+				<button type="button" class="cv-btn" data-z="in" aria-label="Zoom in" title="Zoom in">${ICONS.zoomIn}</button>
+				<button type="button" class="cv-btn" data-z="fit" aria-label="Re-center" title="Re-center">${ICONS.recenter}</button>
+			</span>
+		</div>
+		<a class="cv-viewer__cta" href="#/canvas/${encodeURIComponent(n.id)}" data-nav="canvas/${n.id}">${ICONS.grip}<span>Show in Canvas</span></a>`;
+	const stage = root.querySelector(".cv-viewer__stage");
+	const board = root.querySelector(".cv-viewer__board");
+	const pagesEl = root.querySelector(".cv-viewer__pages");
+
+	const apply = () => {
+		board.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
+	};
+	const fit = () => {
+		if (!pic) return;
+		const w = stage.clientWidth || 600;
+		const h = stage.clientHeight || 360;
+		const z = Math.min(2, Math.max(0.05, Math.min(w / pic.w, h / pic.h)));
+		view = { x: (w - pic.w * z) / 2, y: (h - pic.h * z) / 2, z };
+		apply();
+	};
+	const draw = () => {
+		const els = pages[page].elements;
+		const byId = new Map(els.map((e) => [e.id, e]));
+		pic = els.length ? picture(els, { theme: theme(), byId, notes: new Map(state.notes.map((x) => [x.id, x])), boxes: new Map(state.boxes.map((b) => [b.id, b])), pad: 32, background: false }) : null;
+		board.innerHTML = pic ? pic.svg : '<p class="cv-viewer__empty">This page is empty.</p>';
+		pagesEl.innerHTML =
+			pages.length > 1 ? pages.map((p, i) => `<button type="button" class="cv-page${i === page ? " is-on" : ""}" role="tab" aria-selected="${i === page}" data-page="${i}" title="${p.name.replace(/"/g, "&quot;")}">${i + 1}</button>`).join("") : "";
+		requestAnimationFrame(fit);
+	};
+
+	const zoomAt = (k, cx, cy) => {
+		const z = Math.min(6, Math.max(0.05, view.z * k));
+		const r = stage.getBoundingClientRect();
+		const px = cx === undefined ? r.width / 2 : cx - r.left;
+		const py = cy === undefined ? r.height / 2 : cy - r.top;
+		view = { x: px - ((px - view.x) / view.z) * z, y: py - ((py - view.y) / view.z) * z, z };
+		apply();
+	};
+
+	// Drag (or swipe) to roam; two fingers to pinch.
+	const pts = new Map();
+	let start = null;
+	stage.addEventListener("pointerdown", (e) => {
+		stage.setPointerCapture(e.pointerId);
+		pts.set(e.pointerId, [e.clientX, e.clientY]);
+		start = { view: { ...view }, pts: new Map(pts) };
+		stage.classList.add("is-moving");
+	});
+	stage.addEventListener("pointermove", (e) => {
+		if (!pts.has(e.pointerId) || !start) return;
+		pts.set(e.pointerId, [e.clientX, e.clientY]);
+		const now = [...pts.values()];
+		const was = [...start.pts.values()];
+		if (now.length >= 2 && was.length >= 2) {
+			const d0 = Math.hypot(was[0][0] - was[1][0], was[0][1] - was[1][1]) || 1;
+			const d1 = Math.hypot(now[0][0] - now[1][0], now[0][1] - now[1][1]) || 1;
+			const c0 = [(was[0][0] + was[1][0]) / 2, (was[0][1] + was[1][1]) / 2];
+			const c1 = [(now[0][0] + now[1][0]) / 2, (now[0][1] + now[1][1]) / 2];
+			const r = stage.getBoundingClientRect();
+			const z = Math.min(6, Math.max(0.05, start.view.z * (d1 / d0)));
+			const wx = (c0[0] - r.left - start.view.x) / start.view.z;
+			const wy = (c0[1] - r.top - start.view.y) / start.view.z;
+			view = { x: c1[0] - r.left - wx * z, y: c1[1] - r.top - wy * z, z };
+		} else if (now.length === 1 && was.length === 1) {
+			view = { ...start.view, x: start.view.x + now[0][0] - was[0][0], y: start.view.y + now[0][1] - was[0][1] };
+		}
+		apply();
+	});
+	const up = (e) => {
+		pts.delete(e.pointerId);
+		start = pts.size ? { view: { ...view }, pts: new Map(pts) } : null;
+		if (!pts.size) stage.classList.remove("is-moving");
+	};
+	stage.addEventListener("pointerup", up);
+	stage.addEventListener("pointercancel", up);
+	stage.addEventListener(
+		"wheel",
+		(e) => {
+			// Ctrl + wheel (or a trackpad pinch) zooms; a plain wheel scrolls the page past it.
+			if (!(e.ctrlKey || e.metaKey)) return;
+			e.preventDefault();
+			zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+		},
+		{ passive: false },
+	);
+	stage.addEventListener("dblclick", () => fit());
+	root.querySelector(".cv-viewer__tools").addEventListener("click", (e) => {
+		const b = e.target.closest("[data-z]");
+		if (!b) return;
+		if (b.dataset.z === "fit") fit();
+		else zoomAt(b.dataset.z === "in" ? 1.25 : 0.8);
+	});
+	pagesEl.addEventListener("click", (e) => {
+		const b = e.target.closest("[data-page]");
+		if (!b) return;
+		page = Number(b.dataset.page);
+		draw();
+	});
+	draw();
+	return root;
+}

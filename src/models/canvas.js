@@ -13,7 +13,8 @@
 //            stroke (a color), look (plain | shadow | watercolor), weight
 //            (s | m | l | xl), dash, text (a label inside), textColor, size, font
 //   line / arrow   x1 y1 x2 y2 (ends, absolute), route (straight | elbow |
-//            arc), bend (arc's pull, -1..1), startHead, endHead, from / to
+//            arc; an arrow starts as an elbow), bend (arc's pull, -1..1), split
+//            (where an elbow's middle run sits between its ends, 0..1), startHead, endHead, from / to
 //            ({ id, side }: an end held to the node in the middle of a side
 //            of another element, t | r | b | l), stroke, weight, dash
 //   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
@@ -23,6 +24,7 @@
 //   frame    name
 //   comment  text, createdAt
 //   card     noteId (a card of the notes, drawn small)
+//   box      boxId (a box of the Shelf, drawn with its name and how many cards)
 //   image    src (a data: picture)
 // Any element can also carry group (the id it shares with the rest of a
 // component it was placed with: picked and moved together) and locked.
@@ -45,7 +47,7 @@ export const SHAPE_LABEL = {
 	cylinder: "Cylinder",
 	cube: "Cube",
 };
-export const TYPES = ["shape", "line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "image"];
+export const TYPES = ["shape", "line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "box", "image"];
 export const COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"];
 export const COLOR_LABEL = { ink: "Ink", gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", violet: "Violet", pink: "Pink" };
 // Each color as a line (stroke), a light fill and a bold fill; one set for
@@ -117,13 +119,14 @@ export function newPage(n = 1) {
 export function makeElement(type, props = {}) {
 	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
 	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans" });
-	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: "straight", bend: 0.3, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
+	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
 	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans" });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
 	if (type === "frame") Object.assign(base, { name: "Frame" });
-	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 28, h: 28 });
+	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
 	if (type === "card") Object.assign(base, { noteId: "", w: 220, h: 150 });
+	if (type === "box") Object.assign(base, { boxId: "", w: 200, h: 140 });
 	if (type === "image") Object.assign(base, { src: "" });
 	return Object.assign(base, props);
 }
@@ -187,21 +190,31 @@ export function lineEnds(el, byId) {
 }
 
 /**
+ * An elbow's frame: where it has left its start and is about to reach its end
+ * (straight out of the sides it holds to, a tangent), and whether its middle
+ * run goes across (true) or down.
+ */
+export function elbowFrame(a, b, sides = {}) {
+	const out = 20;
+	const ds = sideDir(sides.from);
+	const de = sideDir(sides.to);
+	const p1 = sides.from ? [a[0] + ds[0] * out, a[1] + ds[1] * out] : a;
+	const p2 = sides.to ? [b[0] + de[0] * out, b[1] + de[1] * out] : b;
+	const horizontalFirst = sides.from ? ds[0] !== 0 : Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+	return { p1, p2, horizontalFirst };
+}
+
+/**
  * The points a line passes through, ends included: two for a straight line,
  * the corners of an elbow, or the start, pull and end of an arc (a curve).
  */
-export function routePoints(a, b, route, sides = {}, bend = 0.3) {
+export function routePoints(a, b, route, sides = {}, bend = 0.3, split = 0.5) {
 	if (route === "elbow") {
-		const [x1, y1] = a;
-		const [x2, y2] = b;
-		const out = 20;
-		const ds = sideDir(sides.from);
-		const de = sideDir(sides.to);
-		// Leave and arrive straight out of a side (a tangent), then meet in the middle.
-		const p1 = sides.from ? [x1 + ds[0] * out, y1 + ds[1] * out] : a;
-		const p2 = sides.to ? [x2 + de[0] * out, y2 + de[1] * out] : b;
-		const horizontalFirst = sides.from ? ds[0] !== 0 : Math.abs(x2 - x1) >= Math.abs(y2 - y1);
-		const mid = horizontalFirst ? [[(p1[0] + p2[0]) / 2, p1[1]], [(p1[0] + p2[0]) / 2, p2[1]]] : [[p1[0], (p1[1] + p2[1]) / 2], [p2[0], (p1[1] + p2[1]) / 2]];
+		const { p1, p2, horizontalFirst } = elbowFrame(a, b, sides);
+		// The middle run sits `split` of the way between the two ends (0.5: halfway).
+		const mx = p1[0] + (p2[0] - p1[0]) * split;
+		const my = p1[1] + (p2[1] - p1[1]) * split;
+		const mid = horizontalFirst ? [[mx, p1[1]], [mx, p2[1]]] : [[p1[0], my], [p2[0], my]];
 		const pts = [a, p1, ...mid, p2, b];
 		// Drop points that repeat or sit in a straight run.
 		const clean = [];
@@ -230,7 +243,7 @@ export function routePoints(a, b, route, sides = {}, bend = 0.3) {
 /** A line's points as drawn (see routePoints). */
 export function linePoints(el, byId) {
 	const [a, b] = lineEnds(el, byId);
-	return routePoints(a, b, el.route, { from: el.from && el.from.side, to: el.to && el.to.side }, el.bend ?? 0.3);
+	return routePoints(a, b, el.route, { from: el.from && el.from.side, to: el.to && el.to.side }, el.bend ?? 0.3, el.split ?? 0.5);
 }
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
@@ -443,6 +456,7 @@ export function normalizeElement(el) {
 				y2: num(el.y2),
 				route: pick(el.route, ROUTES, "straight"),
 				bend: Math.max(-1, Math.min(1, num(el.bend, 0.3))),
+				split: Math.max(-2, Math.min(3, num(el.split, 0.5))),
 				startHead: el.startHead === true,
 				endHead: el.endHead === true,
 				from: bind(el.from),
@@ -471,6 +485,9 @@ export function normalizeElement(el) {
 			break;
 		case "comment":
 			Object.assign(out, { text: str(el.text), createdAt: typeof el.createdAt === "string" && !isNaN(Date.parse(el.createdAt)) ? el.createdAt : "" });
+			break;
+		case "box":
+			out.boxId = /^[\w-]{1,100}$/.test(el.boxId || "") ? el.boxId : "";
 			break;
 		case "card":
 			out.noteId = /^[\w-]{1,100}$/.test(el.noteId || "") ? el.noteId : "";
@@ -512,7 +529,7 @@ export function normalizeCanvas(doc) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
-const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "text", "textColor", "size", "font", "createdAt", "points", "src"];
+const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "text", "textColor", "size", "font", "createdAt", "points", "src"];
 
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {
@@ -606,7 +623,7 @@ function tokenize(line) {
 	return out;
 }
 
-const KIND_TYPE = Object.fromEntries([...SHAPES.map((s) => [s, "shape"]), ...["line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "image"].map((t) => [t, t]), ["rect", "shape"], ["circle", "shape"], ["diamond", "shape"]]);
+const KIND_TYPE = Object.fromEntries([...SHAPES.map((s) => [s, "shape"]), ...["line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "box", "image"].map((t) => [t, t]), ["shelf", "box"], ["rect", "shape"], ["circle", "shape"], ["diamond", "shape"]]);
 const KIND_SHAPE = { rect: "rectangle", circle: "ellipse", diamond: "kite" };
 
 function parseValue(k, v, el) {

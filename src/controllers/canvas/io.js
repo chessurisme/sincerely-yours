@@ -4,7 +4,7 @@ import { cv } from "../../models/canvas-session.js";
 import { picture } from "../../views/canvas/render.js";
 import { toast } from "../../views/components/sheet.js";
 import { saveBlob } from "../../utils/download.js";
-import { els, elsById, notesMap, selectedEls } from "./core.js";
+import { boxesMap, els, elsById, notesMap, selectedEls } from "./core.js";
 
 /** The elements to export: what's picked, with what's inside picked frames; else the page. */
 function exportEls(all) {
@@ -25,7 +25,7 @@ function exportEls(all) {
 
 function svgOf(all) {
 	const list = exportEls(all);
-	return picture(list, { theme: "light", byId: elsById(), notes: notesMap() });
+	return picture(list, { theme: "light", byId: elsById(), notes: notesMap(), boxes: boxesMap() });
 }
 
 /** An SVG picture as a PNG, twice its size for sharp screens. */
