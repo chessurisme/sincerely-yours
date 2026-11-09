@@ -202,7 +202,22 @@ export function doneLabel(n) {
  * "gallery" for several; a video, recording or PDF kept on its own is
  * "video", "audio" or "pdf". Other files on their own are none of these.
  */
+// What kind of card a note is: asked about every card many times over (drawing,
+// search's suggestions, Same Space, settings), and working it out reads the
+// whole note. So it's remembered per note, for as long as its text, canvas,
+// link card and files are the same ones.
+const typeKnown = new WeakMap();
+
 export function cardType(n) {
+	if (!n || typeof n !== "object") return workOutCardType(n);
+	const had = typeKnown.get(n);
+	if (had && had.body === n.body && had.article === n.article && had.attachments === n.attachments && had.canvas === n.canvas) return had.type;
+	const type = workOutCardType(n);
+	typeKnown.set(n, { body: n.body, article: n.article, attachments: n.attachments, canvas: n.canvas, type });
+	return type;
+}
+
+function workOutCardType(n) {
 	const type = noteType(n);
 	if (type || !n) return type;
 	if (isCanvas(n)) return "canvas";

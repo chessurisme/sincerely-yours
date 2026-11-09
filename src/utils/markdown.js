@@ -595,8 +595,22 @@ const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*
 // What may sit between the images: whitespace and the editor's blank-line marks.
 const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
 
+// Asked about every card again and again (drawing it, what kind it is, search's
+// suggestions), so each body's answer is remembered; a body with no picture
+// at all is a quick no.
+const imageNoteKnown = new Map();
+const IMAGE_NOTE_KNOWN_MAX = 2000;
+
 export function parseImageNote(md) {
-	if (!md) return null;
+	if (!md || !md.includes("![")) return null;
+	if (imageNoteKnown.has(md)) return imageNoteKnown.get(md);
+	const images = readImageNote(md);
+	if (imageNoteKnown.size >= IMAGE_NOTE_KNOWN_MAX) imageNoteKnown.clear();
+	imageNoteKnown.set(md, images);
+	return images;
+}
+
+function readImageNote(md) {
 	const body = trimMarkdown(md);
 	const images = [];
 	for (const m of body.matchAll(IMAGE_RE)) {
@@ -660,11 +674,25 @@ function checkEmpty(md) {
 // whitespace-only one as `&#x20;`/`&nbsp;`), so a plain .trim() leaves blank
 // lines at the start and end of a saved note. Strip those as well.
 const BLANK_LINE_RE = /^(?:[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[ \t]*(?:\r?\n|$))+/i;
-const TRAILING_BLANK_RE = /(?:(?:^|\r?\n)[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[ \t]*)+$/i;
+const BLANK_ONE_LINE_RE = /^[ \t]*(?:<br\s*\/?>|&#x20;|&nbsp;|\\)?[ \t]*$/i;
+
+// The same blank lines at the end, found by stepping back a line at a time.
+// (A regex ending in `$` tries every position of the note: on a long note or
+// one with a pasted picture's megabytes of text, that froze the page.)
+function dropTrailingBlankLines(md) {
+	let end = md.length;
+	while (end > 0) {
+		const nl = md.lastIndexOf("\n", end - 1);
+		if (!BLANK_ONE_LINE_RE.test(md.slice(nl + 1, end))) break;
+		if (nl < 0) return "";
+		end = nl > 0 && md[nl - 1] === "\r" ? nl - 1 : nl;
+	}
+	return md.slice(0, end);
+}
 
 export function trimMarkdown(md) {
 	if (!md) return "";
-	return dropEmptyItems(md).replace(BLANK_LINE_RE, "").replace(TRAILING_BLANK_RE, "").trim();
+	return dropTrailingBlankLines(dropEmptyItems(md).replace(BLANK_LINE_RE, "")).trim();
 }
 
 // A bullet, number or checkbox with nothing after it. A lone "-" right under
