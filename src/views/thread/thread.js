@@ -13,11 +13,18 @@ import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
+import { revealOnScroll } from "./reveal.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow } from "./masonry.js";
 import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
 import { alert, log, metric } from "../../models/telemetry.js";
+
+/** A tile on the thread is re-placed when its size changes, and brought in when it scrolls into view. */
+function watchTile(tile) {
+	cardResize.observe(tile);
+	revealOnScroll(tile);
+}
 
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
@@ -125,7 +132,7 @@ function appendCards(notes, opts) {
 		// No glide for cards that are only now arriving: they'd fly in from the corner.
 		cards.classList.remove("day__cards--live");
 		const before = cards.children.length;
-		addTiles(cards, group, (tile) => cardResize.observe(tile), opts);
+		addTiles(cards, group, (tile) => watchTile(tile), opts);
 		// Only the new cards are measured and placed, under the ones already there.
 		// (If a kept card moved in from earlier in the day, everything is placed again.)
 		layoutDay(cards, cards.children.length === before + group.length ? before : 0);
@@ -250,7 +257,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		threadInner.append(note);
 	}
 	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
-	const frag = dayGroups(visible.slice(0, shown), (tile) => cardResize.observe(tile), opts);
+	const frag = dayGroups(visible.slice(0, shown), (tile) => watchTile(tile), opts);
 	// Card pictures load lazily (when near the screen), but the first row or
 	// two are on screen now: those load at once, the very first one ahead of
 	// the rest, so the opening screen is whole sooner.

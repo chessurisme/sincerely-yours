@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { packTiles } from "../src/views/thread/pack.js";
+import { emptySpaces, packTiles } from "../src/views/thread/pack.js";
 
 const G = 10;
 
@@ -45,6 +45,34 @@ test("one column: big cards are one column wide", () => {
 });
 
 test("cards added later go under the ones already placed", () => {
-	const { pos } = packTiles([{ h: 10, span: 2 }], 3, G, [50, 0, 20]);
+	const { pos } = packTiles([{ h: 10, span: 2 }], 3, G, { tops: [50, 0, 20], holes: [] });
 	assert.deepEqual(pos[0], { col: 1, y: 20 });
+});
+
+test("a later small card moves up into a hole that fits it", () => {
+	// Column 1 ends at 10, column 0 at 210: the big card leaves a 200 hole under column 1.
+	// The tall cards after it can't fill it; the 60 one after them can.
+	const tall = { h: 1000, span: 1 };
+	const items = [{ h: 200, span: 1 }, { h: 0, span: 1 }, { h: 100, span: 2 }, tall, tall, tall, tall, { h: 60, span: 1 }];
+	const { pos, holes } = packTiles(items, 2, G);
+	assert.deepEqual(pos[2], { col: 0, y: 210 });
+	assert.deepEqual(pos[7], { col: 1, y: 10 });
+	assert.equal(holes[0].top, 80);
+});
+
+test("a hole is only filled by cards close after it", () => {
+	const items = [{ h: 200, span: 1 }, { h: 0, span: 1 }, { h: 100, span: 2 }];
+	for (let k = 0; k < 10; k++) items.push({ h: 1000, span: 1 });
+	items.push({ h: 20, span: 1 });
+	const { pos } = packTiles(items, 2, G);
+	assert.notEqual(pos.at(-1).y, 10);
+});
+
+test("empty spaces: holes and the short columns' feet", () => {
+	const spaces = emptySpaces({ tops: [110, 60, 210], holes: [{ col: 1, top: 10, end: 50, reach: 3 }] }, G);
+	assert.deepEqual(spaces, [
+		{ col: 1, top: 10, bottom: 40 },
+		{ col: 0, top: 110, bottom: 200 },
+		{ col: 1, top: 60, bottom: 200 },
+	]);
 });

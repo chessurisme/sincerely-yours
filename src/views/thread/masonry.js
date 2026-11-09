@@ -14,7 +14,8 @@ import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
 import { log, metric } from "../../models/telemetry.js";
 import { arcFrom, EASE_OUT } from "../../utils/motion.js";
-import { packTiles } from "./pack.js";
+import { emptySpaces, packTiles } from "./pack.js";
+import { drawShelves } from "./gap-shelf.js";
 
 export const CARD_GAP = 12;
 
@@ -93,16 +94,19 @@ export function layoutDay(box, from = 0) {
 	const inner = cards.map((c) => c.querySelector(".card"));
 	const clipped = inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
 	inner.forEach((c, i) => c?.classList.toggle("card--clipped", clipped[i]));
-	const { pos, tops } = packTiles(
+	const packed = packTiles(
 		heights.map((h, i) => ({ h, span: spans[i] })),
 		cols,
 		CARD_GAP,
-		extend ? last.tops : null,
+		extend ? last : null,
 	);
+	const { pos, tops, holes } = packed;
 	cards.forEach((c, i) => {
 		c.style.translate = `${pos[i].col * (colW + CARD_GAP)}px ${pos[i].y}px`;
 	});
-	placed.set(box, { cols, colW, tops, count: all.length });
+	placed.set(box, { cols, colW, tops, holes, count: all.length });
+	// The spaces still empty on the thread get a little shelf drawn in them.
+	drawShelves(box, mosaic ? emptySpaces(packed, CARD_GAP) : [], colW, CARD_GAP);
 	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
 }
 
