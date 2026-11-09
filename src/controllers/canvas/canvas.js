@@ -240,8 +240,49 @@ function deletePage(i = cv.page) {
 		pageChanged();
 		toast("Page deleted");
 	};
-	if (!page.elements.length) return go1();
-	showSheet({ tone: "danger", title: "Delete this page?", text: `“${page.name}” and the ${page.elements.length} thing${page.elements.length === 1 ? "" : "s"} on it go for good.`, actions: [{ label: "Delete page", style: "ghost", onClick: go1 }, { label: "Cancel", style: "white" }] });
+	// Typing the words first keeps a page from going by a slip of the finger (as deleting a box asks for its name).
+	const PHRASE = "Delete this page";
+	const wrap = document.createElement("div");
+	wrap.className = "box-name";
+	const input = document.createElement("input");
+	input.className = "name-input box-name__input box-name__input--danger";
+	input.type = "text";
+	input.placeholder = PHRASE;
+	input.autocomplete = "off";
+	input.spellcheck = false;
+	input.setAttribute("aria-label", `Type ${PHRASE} to delete it`);
+	wrap.append(input);
+	const matches = () => input.value.trim().replace(/\s+/g, " ").toLowerCase() === PHRASE.toLowerCase();
+	const remove = () => {
+		if (!matches()) {
+			input.focus();
+			return;
+		}
+		hideSheet();
+		go1();
+	};
+	const n = page.elements.length;
+	const what = n ? `“${page.name}” and the ${n} thing${n === 1 ? "" : "s"} on it go for good.` : `“${page.name}” goes for good.`;
+	showSheet({
+		tone: "danger",
+		title: "Delete Page",
+		text: `${cv.doc.pages.length === 1 ? `This is the only page: it's emptied instead. ${n ? `The ${n} thing${n === 1 ? "" : "s"} on it go for good.` : ""}` : what} Type “${PHRASE}” to delete it.`,
+		content: wrap,
+		actions: [
+			{ label: "Delete page", style: "ghost", close: false, onClick: remove },
+			{ label: "Cancel", style: "white" },
+		],
+	});
+	const btn = wrap.parentElement.querySelector(".sheet__actions .btn");
+	btn.disabled = true;
+	input.addEventListener("input", () => (btn.disabled = !matches()));
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			remove();
+		}
+	});
+	setTimeout(() => input.focus(), 350);
 }
 
 // ---- The canvas menu ---------------------------------------------------------------------
