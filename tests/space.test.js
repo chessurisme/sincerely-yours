@@ -155,3 +155,17 @@ test("the Drive file: lists packed and read back, junk left out", () => {
 	assert.deepEqual(unpackSpace({ app: "other", cards: {} }), []);
 	assert.deepEqual(unpackSpace({ ...data, cards: { "BAD ID": data.cards.aaaa1111, ok123: ["x", ["nope"]] } }), []);
 });
+
+test("a card's pictures and their fingerprint are worked out once per note", async () => {
+	const { pictureHash, pictureSources, spaceHash } = await import("../src/models/space.js");
+	const pic = `data:image/webp;base64,${"A".repeat(5000)}`;
+	const n = { id: "p1", body: `![](${pic})` };
+	const first = pictureSources(n);
+	assert.deepEqual([...first], [pic]);
+	assert.equal(pictureSources(n), first, "the same list is handed back");
+	assert.equal(pictureHash(n), spaceHash(pic), "the fingerprint is the same as before");
+	// A changed note is a new object: its pictures are read again.
+	const changed = { ...n, body: "![](https://example.com/a.jpg)" };
+	assert.deepEqual([...pictureSources(changed)], ["https://example.com/a.jpg"]);
+	assert.equal(pictureHash({ id: "p2", body: "no pictures" }), "");
+});

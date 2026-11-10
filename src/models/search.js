@@ -178,7 +178,17 @@ const records = new WeakMap();
 function record(n) {
 	let r = records.get(n);
 	// Feelings found since (models/feelings.js) are new words to search.
-	if (r && r.fv === feelingsVersion() && r.pv === pictureColorsVersion()) return r;
+	if (r && r.fv === feelingsVersion()) {
+		// Colors found in pictures since change only the card's colors. They
+		// come in a card at a time while a search is being typed; building
+		// every card's text again for each one (pictures cut out of hundreds
+		// of KB of text) made those searches slow.
+		if (r.pv !== pictureColorsVersion()) {
+			r.colors = undefined;
+			r.pv = pictureColorsVersion();
+		}
+		return r;
+	}
 	const files = (n.attachments || []).map((a) => a.name).join("\n");
 	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
 	const emotions = cardEmotions(n);
@@ -193,6 +203,7 @@ function record(n) {
 		by: n.article ? `${n.article.byline || ""}\n${((n.article.book && n.article.book.authors) || []).join("\n")}`.toLowerCase() : "",
 		// The day it was saved, and the day it's filed under (they differ when its date was changed).
 		days: [n.createdAt ? dayKey(new Date(n.createdAt)) : "", n.dayKey || ""].filter(Boolean),
+		plain: body, // the text without its pictures, for the colors written in it
 		colors: undefined, // worked out when a search first asks for a color
 		fv: feelingsVersion(),
 		pv: pictureColorsVersion(), // colors found in pictures since are new things to find
@@ -204,7 +215,7 @@ function record(n) {
 
 /** A card's colors as [r, g, b] each: those written on it (a palette, colors in a note), and its picture's main ones. */
 function colorsOf(n, r) {
-	if (r.colors === undefined) r.colors = [...findColors((n.body || "").replace(DATA_IMAGE_RE, " ")).map((c) => rgbOf(c.css)).filter(Boolean), ...pictureColorsOf(n)];
+	if (r.colors === undefined) r.colors = [...findColors(r.plain).map((c) => rgbOf(c.css)).filter(Boolean), ...pictureColorsOf(n)];
 	return r.colors;
 }
 

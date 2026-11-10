@@ -7,6 +7,7 @@ import { TYPE_LABEL } from "../models/card-types.js";
 import { db, onWritingChange } from "../models/db.js";
 import { shortId } from "../models/note-links.js";
 import { cardType, cardTypeCounts } from "../models/note.js";
+import { pictureSources } from "../models/space.js";
 import { state } from "../models/state.js";
 import { isUnsynced } from "../models/sync-status.js";
 import { ackAlerts, alert, alerts, log, logs, metric, metrics, onTelemetry, report, sessionId, SLOS, sloStatus, startedAt, stats, traces } from "../models/telemetry.js";
@@ -167,6 +168,26 @@ function cardKinds() {
 		out[kind] = (out[kind] || 0) + count;
 	}
 	return out;
+}
+
+/**
+ * The pictures kept inside the cards' own text (pasted or added ones, as
+ * data: links): how many, and how much of the page's memory they hold. A
+ * picture kept as a file or shown from a link isn't counted here.
+ */
+function picturesInCards() {
+	let count = 0;
+	let chars = 0;
+	let biggest = 0;
+	for (const n of state.notes) {
+		for (const src of pictureSources(n)) {
+			if (!src.startsWith("data:")) continue;
+			count++;
+			chars += src.length;
+			biggest = Math.max(biggest, src.length);
+		}
+	}
+	return { count, totalMB: round(chars / 1e6, 1), biggestMB: round(biggest / 1e6, 2) };
 }
 
 function info() {
@@ -693,7 +714,7 @@ const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("
  */
 export async function copyReport() {
 	if (!device) device = await deviceId().catch(() => "");
-	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, cardTypes: cardKinds(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
+	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, cardTypes: cardKinds(), picturesInCards: picturesInCards(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;
