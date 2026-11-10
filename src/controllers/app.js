@@ -29,6 +29,7 @@ import { saveSharedNote } from "./share-target.js";
 import { loadSyncedSettings } from "../models/synced-settings.js";
 import { applyDisplay, readDisplaySettings } from "./settings-sync.js";
 import { sync, syncRun } from "./sync.js";
+import { setPhrase } from "../views/door.js";
 
 async function loadState() {
 	// One read for the notes and one for every setting, side by side.
@@ -117,6 +118,7 @@ export async function boot() {
 	state.needsSignIn = state.googleLinked && !hasRefreshToken();
 	restoreDraft(); // a draft parked before the trip to Google's sign-in
 	setAvatar();
+	setPhrase(); // the doorway's words, now that the name is known
 	refreshCollapsedHint();
 	renderProfile();
 	// Nothing here yet but notes are coming from Drive: placeholder cards, not "Start writing".

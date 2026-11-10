@@ -74,6 +74,8 @@ import { saveSharedNote } from "./controllers/share-target.js";
 import { initSync } from "./controllers/sync.js";
 import { initSettingsSync } from "./controllers/settings-sync.js";
 import { initThread } from "./controllers/thread.js";
+import { initDoor } from "./controllers/door.js";
+import { initDeveloperGate } from "./controllers/developer-gate.js";
 import { initTrash } from "./controllers/trash.js";
 import { initDebug } from "./controllers/debug.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
@@ -109,6 +111,7 @@ initNoteLinks();
 initFileViewer();
 initSelectCards(); // before initThread: a tap while picking only picks
 initThread();
+initDoor(); // home opens on the doorway
 initLiftMenu();
 // Before initReader: a tap on a color circle copies it and goes no further.
 initReaderPictureColors();
@@ -146,6 +149,7 @@ initSettingsReminders();
 initSettingsUsage();
 initSettingsAi();
 initHelp(); // the ⓘ beside settings (config/help.js)
+initDeveloperGate(); // hidden until the About logo is tapped five times
 initSettingsData();
 initSettingsImportExport();
 initSettingsDisplay();

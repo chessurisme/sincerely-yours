@@ -37,5 +37,7 @@ export const state = {
 	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
 	boardHidden: false, // the cork board on home is folded to a thin strip (views/thread/board.js)
 	spaceLostStar: false, // Settings > AI > Lost star on home (controllers/space-indexer.js)
+	homeScroll: true, // Display > Cards under the search: the cards are a scroll below the doorway (views/door.js)
+	homeBackground: "", // Display > Home background: a picture behind the doorway, as a data: address
 	pinsHidden: true, // pins on pictures and PDF pages are hidden in the reader until shown (views/reader/pins.js)
 };

@@ -33,7 +33,7 @@ function vercelDevApi() {
 		configureServer(server) {
 			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_", "DATALAB_"]);
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			for (const name of ["google-token", "article", "firecrawl", "summarize", "marker", "transcript"]) {
+			for (const name of ["google-token", "article", "firecrawl", "summarize", "surprise", "marker", "transcript"]) {
 				server.middlewares.use(`/api/${name}`, async (req, res) => {
 					// /api/marker reads the PDF's bytes itself, so its body is passed on untouched.
 					if (name !== "marker") {

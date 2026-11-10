@@ -6,6 +6,11 @@
 // the box (views/thread/search.js). Arrow keys move between
 // them, Escape closes them.
 import { MOOD_GROUPS, moodExplained, MOODS } from "../config/emotions.js";
+import { toolsFor } from "../config/tools.js";
+import { recentSearches } from "../models/recent-searches.js";
+import { COLOR_NAMES } from "../models/search-when.js";
+import { shortName } from "../models/on-this-day.js";
+import { devMode } from "../models/dev-mode.js";
 import { cardEmotions } from "../models/feelings.js";
 import { cardType } from "../models/note.js";
 import { state } from "../models/state.js";
@@ -14,7 +19,8 @@ import { searchInput, searchWrap } from "../views/elements.js";
 import { showSheet } from "../views/components/sheet.js";
 import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
 import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
-import { openCommandPage, runSearch } from "./search.js";
+import { clearSearch, openCommandPage, runSearch, showSearch, searchHistory } from "./search.js";
+import { go } from "./router.js";
 
 const MAX_TAGS = 14;
 const MAX_MOODS = 8;
@@ -25,6 +31,9 @@ function typing() {
 	if (word.startsWith("#")) return { word, mode: "tags", q: word.slice(1).toLowerCase() };
 	if (/^type:/i.test(word)) return { word, mode: "types", q: word.slice(5).toLowerCase() };
 	if (/^mood:/i.test(word)) return { word, mode: "moods", q: word.slice(5).toLowerCase() };
+	// "on:", "color:", "is:", "in:", "from:" and "has:" each offer what can follow them.
+	const op = /^(on|date|saved|when|before|after|since|until|color|colour|is|in|box|shelf|from|site|source|has):(.*)$/i.exec(word);
+	if (op) return { word, mode: "op", op: op[1].toLowerCase(), q: op[2].toLowerCase() };
 	return { word, mode: "both", q: word.toLowerCase() };
 }
 
@@ -77,22 +86,82 @@ function moodChips(mode, q) {
 	return [...colors, ...groups, ...feelings];
 }
 
+// What can follow each finer filter (models/search.js: parseQuery).
+const WHENS = ["today", "yesterday", "this-week", "last-week", "this-month", "last-month", "this-year", "last-year"];
+const COLOR_DOT = { red: "#d0453f", orange: "#e8842c", yellow: "#e0b400", green: "#4f9d69", teal: "#2a9d8f", blue: "#3f78c8", purple: "#7a5cc4", pink: "#d86a9c", brown: "#8a5a3c", black: "#161616", white: "#f4f4f0", gray: "#8c8c8c" };
+const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unboxed", "In no box"]];
+const HAS_WORDS = ["comment", "highlight", "note", "bookmark", "file", "pin"];
+const words = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** The chips for what's typed after a filter's colon ("on:la" offers Last week, Last month…). */
+function opValues(op, q) {
+	const starts = (v) => !q || v.startsWith(q);
+	if (["on", "date", "saved", "when", "before", "after", "since", "until"].includes(op)) return WHENS.filter(starts).map((v) => ({ fill: `${op}:${v}`, label: words(v) }));
+	if (op === "color" || op === "colour") return COLOR_NAMES.filter(starts).map((v) => ({ fill: `color:${v}`, label: words(v), color: COLOR_DOT[v] }));
+	if (op === "is") return IS_WORDS.filter(([v]) => starts(v)).map(([v, label]) => ({ fill: `is:${v}`, label }));
+	if (op === "has") return HAS_WORDS.filter(starts).map((v) => ({ fill: `has:${v}`, label: `Has a ${v}` }));
+	if (["in", "box", "shelf"].includes(op)) return state.boxes.filter((b) => !q || b.name.toLowerCase().replace(/\s+/g, "-").includes(q)).slice(0, 10).map((b) => ({ fill: `in:${b.name.toLowerCase().replace(/\s+/g, "-")}`, label: b.name }));
+	// from: the places links were saved from, most first.
+	const count = new Map();
+	for (const n of state.notes) {
+		const s = n.article && n.article.source;
+		if (s) count.set(s, (count.get(s) || 0) + 1);
+	}
+	return [...count.keys()]
+		.sort((a, b) => count.get(b) - count.get(a))
+		.filter((s) => !q || s.toLowerCase().includes(q))
+		.slice(0, 10)
+		.map((s) => ({ fill: `from:${s.toLowerCase().split(/\s+/)[0]}`, label: s }));
+}
+
+// The finer ways to search, offered while the box is empty: a tap starts one.
+const FILTERS = [
+	{ insert: "on:", label: "Date" },
+	{ insert: "color:", label: "Color" },
+	{ insert: "mood:", label: "Mood" },
+	{ insert: "from:", label: "From" },
+	{ insert: "in:", label: "Box" },
+	{ insert: "is:", label: "Is…" },
+	{ insert: "has:", label: "Has…" },
+];
+
+/** Cards whose name has what's typed (three letters at least), the ones that start with it first. */
+function cardsNamed(q) {
+	if (q.length < 3) return [];
+	const found = [];
+	for (const n of state.notes) {
+		const name = (n.title || (n.article && n.article.title) || "").trim();
+		const at = name.toLowerCase().indexOf(q);
+		if (at >= 0) found.push({ id: n.id, label: shortName(n), type: kindOf(n) || "note", at });
+		if (found.length > 60) break;
+	}
+	return found.sort((a, b) => a.at - b.at).slice(0, 4);
+}
+
 function update() {
 	if (document.activeElement !== searchInput && !suggestPanel.contains(document.activeElement)) return hideSuggestions();
-	const { mode, q } = typing();
+	const { mode, q, op } = typing();
 	const used = new Set(searchTags());
+	if (mode === "op") return fillSuggestions([], [], [], [], { values: opValues(op, q) });
 	const types = mode === "tags" || searchType() ? [] : presentTypes().filter((t) => !q || t.startsWith(q) || typePlural(t).toLowerCase().startsWith(q));
 	const tags = mode === "types" ? [] : allTags().map((t) => t.replace(/\s+/g, "-")).filter((t) => !used.has(t) && (!q || t.includes(q))).slice(0, MAX_TAGS);
-	// Typing "trash" offers the Trash page (Enter opens it too: controllers/search.js).
+	// The app's own tools: typing "canvas" offers Open Canvas, "trash" the Trash (config/tools.js).
 	const v = searchInput.value.trim().toLowerCase();
-	const pages = v.length >= 3 && "trash".startsWith(v) && !searchType() && !used.size ? [{ page: "trash", icon: "i-trash", label: state.trash.length ? `Open Trash · ${state.trash.length}` : "Open Trash" }] : [];
-	fillSuggestions(types, tags, pages, moodChips(mode, q));
+	const bare = !searchType() && !used.size;
+	const pages = bare && mode === "both" ? toolsFor(v, { dev: devMode() }).map((t) => (t.page === "trash" && state.trash.length ? { ...t, label: `Open Trash · ${state.trash.length}` } : t)) : [];
+	// An empty box offers the searches made before, and the finer ways to search.
+	const empty = !v && bare;
+	fillSuggestions(types, tags, pages, moodChips(mode, q), {
+		recents: empty ? recentSearches() : [],
+		filters: empty ? FILTERS : [],
+		cards: mode === "both" ? cardsNamed(q) : [],
+	});
 }
 
 /** The box without the word being typed, when that word was only there to find a suggestion. */
 function withoutTyped() {
 	const { word, mode, q } = typing();
-	return mode !== "both" || q ? searchInput.value.slice(0, searchInput.value.length - word.length) : searchInput.value;
+	return mode !== "both" || q || word ? searchInput.value.slice(0, searchInput.value.length - word.length) : searchInput.value;
 }
 
 /** Puts a mood in the box ("mood:blue") and searches by it. */
@@ -120,10 +189,51 @@ function explainMood(value) {
 	});
 }
 
+/** A tool that does something rather than open a page (config/tools.js). */
+function runTool(action) {
+	hideSuggestions();
+	clearSearch();
+	if (action === "notepad") document.getElementById("editor-open").click();
+	else if (action === "surprise") import("./surprise.js").then((m) => m.surprise(null));
+}
+
 function pick(btn) {
 	if (btn.dataset.suggestPage) {
 		hideSuggestions();
 		openCommandPage(btn.dataset.suggestPage);
+		return;
+	}
+	if (btn.dataset.suggestAction) return runTool(btn.dataset.suggestAction);
+	// A card by name: open it.
+	if (btn.dataset.suggestCard) {
+		hideSuggestions();
+		searchInput.blur();
+		go(`note/${btn.dataset.suggestCard}`);
+		return;
+	}
+	// A search made before: run it again.
+	if (btn.dataset.suggestRecent) {
+		hideSuggestions();
+		showSearch(btn.dataset.suggestRecent);
+		searchHistory(state.query);
+		searchInput.blur();
+		return;
+	}
+	// A finer filter to start ("on:"): into the box, and what can follow it is offered.
+	if (btn.dataset.suggestInsert) {
+		searchInput.value = `${searchInput.value.replace(/\s+$/, "")}${searchInput.value.trim() ? " " : ""}${btn.dataset.suggestInsert}`;
+		syncSearchState();
+		searchInput.focus();
+		update();
+		return;
+	}
+	// What follows a filter ("on:last-week"): in place of the word being typed, and searched.
+	if (btn.dataset.suggestFill) {
+		searchInput.value = `${withoutTyped().replace(/\s+$/, "")}${withoutTyped().trim() ? " " : ""}${btn.dataset.suggestFill} `;
+		syncSearchState();
+		runSearch();
+		searchInput.focus();
+		update();
 		return;
 	}
 	if (btn.dataset.suggestMood) {

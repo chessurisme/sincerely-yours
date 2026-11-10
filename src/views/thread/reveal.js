@@ -13,11 +13,18 @@ const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const STAGGER = 50; // ms between cards arriving together
 const MAX_DELAY = 300;
 
+// A search's cards arrive more slowly than the thread's: the eye is waiting
+// for them, and a slower rise reads as the answer coming (views/thread/thread.js).
+let slow = false;
+export function setSlowReveal(on) {
+	slow = on;
+}
+
 function show(tile, delay) {
 	tile.dataset.shown = "1";
 	// Already moving (a new card arriving, views/thread/masonry.js): leave it be.
 	if (reduceMotion.matches || tile.getAnimations().length) return;
-	tile.animate(RISE, { duration: 600, delay, easing: EASE, fill: "backwards" });
+	tile.animate(RISE, { duration: slow ? 1000 : 600, delay: slow ? delay * 1.8 : delay, easing: EASE, fill: "backwards" });
 }
 
 const seen =
@@ -36,6 +43,19 @@ const seen =
 				{ rootMargin: "0px 0px -32px 0px" },
 			)
 		: null;
+
+/**
+ * Every card on the thread is hidden again and comes in anew as it scrolls
+ * into view: when the doorway is come back to (the rise plays again on the
+ * next scroll down), and when a search starts (its cards arrive afresh).
+ */
+export function resetReveal(root) {
+	if (!seen || reduceMotion.matches) return;
+	root.querySelectorAll(".day__cards > .tile[data-shown]").forEach((tile) => {
+		delete tile.dataset.shown;
+		seen.observe(tile);
+	});
+}
 
 /** Watches a tile, to bring it in when it first scrolls into view. */
 export function revealOnScroll(tile) {

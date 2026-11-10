@@ -1,0 +1,394 @@
+/* The newer kinds of card.
+   Fact cards (views/cards/fact-card.js): an event, a place, a home, a
+   podcast, an app, a game, a course, a job, a paper, a design.
+   Note cards (views/cards/note-kind-cards.js): code, a table, a contact, a
+   countdown. */
+
+/* ---- Fact cards ------------------------------------------------------------ */
+
+.card--fact {
+	padding: 0;
+	overflow: hidden;
+}
+.fact__media {
+	position: relative;
+}
+.card__body .fact__image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1.618 / 1; /* the golden rectangle */
+	object-fit: cover;
+	margin: 0;
+	border-radius: 0;
+}
+/* A design is its picture, and a game its wide header: shown whole. */
+.fact--design .fact__image {
+	aspect-ratio: 4 / 3;
+}
+.fact__text {
+	padding: var(--sp-md);
+}
+.fact__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+}
+.fact__names {
+	min-width: 0;
+}
+/* A company's logo, an app's icon, a show's art: a round-cornered square beside the name. */
+.card__body .fact__mark {
+	flex: none;
+	width: 52px;
+	height: 52px;
+	margin: 0;
+	border-radius: 12px;
+	object-fit: cover;
+	background: var(--cream-light);
+	box-shadow: 0 0 0 1px var(--line);
+}
+.fact__kicker {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 4px;
+	color: var(--orange-ink);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.fact__kicker-icon {
+	flex: none;
+	width: 13px;
+	height: 13px;
+}
+.card--fact .card__body .fact__title {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	color: var(--black);
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	text-wrap: balance;
+	overflow-wrap: break-word;
+}
+.card--fact .card__body .fact__facts {
+	margin: var(--sp-xs) 0 0;
+	color: var(--ink);
+	font: 400 var(--fs-callout) / 1.45 var(--f-sans);
+}
+.card--fact .card__body .fact__source {
+	margin: var(--sp-xs) 0 0;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+}
+/* A home's price, in the corner of its photo. */
+.fact__tag {
+	position: absolute;
+	left: 10px;
+	bottom: 10px;
+	padding: 6px 10px;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 700 var(--fs-callout) / 1 var(--f-sans);
+}
+/* A place's pin, over its photo. */
+.fact__pin {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--white);
+	color: var(--orange-ink);
+	box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+.fact__pin-icon {
+	width: 16px;
+	height: 16px;
+}
+
+/* An event: a ticket stub. The day on the left, torn from the rest by a
+   dotted line with a notch at each end. */
+.fact--event {
+	display: flex;
+	align-items: stretch;
+}
+.fact__date {
+	position: relative;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	width: 84px;
+	padding: var(--sp-md) 0;
+	border-right: 2px dotted var(--line);
+	background: var(--cream-light);
+}
+.fact__date::before,
+.fact__date::after {
+	content: "";
+	position: absolute;
+	right: -8px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--cream);
+}
+.fact__date::before {
+	top: -8px;
+}
+.fact__date::after {
+	bottom: -8px;
+}
+.fact__month,
+.fact__weekday {
+	color: var(--orange-ink);
+	font: 600 var(--fs-caption) / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.fact__weekday {
+	color: var(--gray);
+}
+.fact__day {
+	color: var(--black);
+	font: 700 38px / 1 var(--f-serif);
+	letter-spacing: -0.02em;
+}
+.fact--event .fact__text {
+	flex: 1;
+	min-width: 0;
+	align-self: center;
+}
+/* Cancelled: its name crossed out. */
+.fact--off .fact__title {
+	text-decoration: line-through;
+	opacity: 0.6;
+}
+/* Given more room (styles/home/thread.css: .card--grown), a fact card's photo takes it. */
+.card--grown.card--fact > .card__body,
+.card--grown.card--fact .fact {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+}
+.card--grown.card--fact .fact--event {
+	flex-direction: row;
+}
+.card--grown.card--fact .fact__media {
+	flex: 1;
+	display: flex;
+}
+.card--grown.card--fact .fact__image {
+	flex: 1;
+	aspect-ratio: auto;
+	min-height: 0;
+}
+
+/* ---- Code ------------------------------------------------------------------ */
+
+.card--code {
+	padding: 0;
+	overflow: hidden;
+	background: #10201e;
+}
+.kind-code {
+	position: relative;
+	padding: var(--sp-md);
+	color: #dfe9e6;
+}
+.kind-code__lang {
+	position: absolute;
+	top: 8px;
+	right: 10px;
+	padding: 3px 7px;
+	border-radius: 6px;
+	background: rgb(255 255 255 / 0.1);
+	color: #b9c9c5;
+	font: 500 11px / 1 var(--f-mono);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.card__body .kind-code__text {
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	background: none;
+	border: 0;
+	color: inherit;
+	font: 400 12.5px / 1.55 var(--f-mono);
+	white-space: pre;
+	tab-size: 2;
+}
+/* Long code fades out at the foot. */
+.kind-code--long::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	height: 64px;
+	background: linear-gradient(transparent, #10201e);
+}
+
+/* ---- Table ----------------------------------------------------------------- */
+
+.kind-table {
+	overflow: hidden;
+}
+.card__body .kind-table table {
+	width: 100%;
+	margin: 0;
+	border-collapse: collapse;
+	font-size: var(--fs-callout);
+	table-layout: fixed;
+}
+.card__body .kind-table th,
+.card__body .kind-table td {
+	padding: 6px 8px 6px 0;
+	overflow: hidden;
+	border: 0;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.card__body .kind-table th {
+	border-bottom: 2px solid var(--ink);
+	color: var(--black);
+	font-weight: 700;
+}
+.card__body .kind-table tr:last-child td {
+	border-bottom: 0;
+}
+/* The rows fade toward the end: there is more inside. */
+.card__body .kind-table tbody tr:nth-child(n + 4) {
+	opacity: 0.6;
+}
+.card__body .kind-table__more {
+	margin: var(--sp-xs) 0 0;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+}
+
+/* ---- Contact --------------------------------------------------------------- */
+
+.kind-contact__head {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+}
+.kind-contact__face {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: var(--orange);
+	color: var(--cream);
+	font: italic 900 17px / 1 var(--f-serif);
+}
+.card__body .kind-contact__name {
+	margin: 0;
+	color: var(--black);
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+}
+.card__body .kind-contact__org {
+	margin: var(--sp-xs) 0 0;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.card__body .kind-contact__list {
+	margin: var(--sp-sm) 0 0;
+	padding: var(--sp-sm) 0 0;
+	border-top: 1px solid var(--line);
+	list-style: none;
+}
+.card__body .kind-contact__line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0;
+	overflow: hidden;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kind-contact__line::before {
+	content: "";
+	flex: none;
+	width: 14px;
+	height: 14px;
+	background: var(--gray);
+	-webkit-mask: var(--kind-icon) center / contain no-repeat;
+	mask: var(--kind-icon) center / contain no-repeat;
+}
+.kind-contact__line--phone {
+	--kind-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z'/%3E%3C/svg%3E");
+}
+.kind-contact__line--mail {
+	--kind-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='16' x='2' y='4' rx='2'/%3E%3Cpath d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7'/%3E%3C/svg%3E");
+}
+
+/* ---- Countdown ------------------------------------------------------------- */
+
+.kind-countdown {
+	padding: var(--sp-sm) 0;
+	text-align: center;
+}
+.card__body .kind-countdown__big {
+	margin: 0;
+	color: var(--black);
+	font: 700 clamp(34px, 3.4vw + 22px, 46px) / 1.05 var(--f-serif);
+	letter-spacing: -0.02em;
+}
+.kind-countdown--today .kind-countdown__big {
+	color: var(--orange-ink);
+}
+.card__body .kind-countdown__name {
+	margin: var(--sp-xs) 0 0;
+	color: var(--ink);
+	font: italic 400 var(--fs-title3) / 1.3 var(--f-serif);
+	text-wrap: balance;
+}
+.card__body .kind-countdown__when {
+	margin: var(--sp-xs) 0 0;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+/* Past: it fades. */
+.kind-countdown--past {
+	opacity: 0.55;
+}
+.card--grown > .card__body:has(.kind-countdown) {
+	display: grid;
+	align-content: center;
+}
+
+/* A series' tag on its poster (a TV show: views/cards/showcase-card.js). */
+.showcase__series {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	z-index: 2;
+	padding: 4px 8px;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 600 11px / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}

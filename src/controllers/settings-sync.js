@@ -14,6 +14,7 @@ import { setAvatar } from "../views/avatar.js";
 import { applyFootnotesHidden } from "../views/footnotes-fold.js";
 import { applyBlocks, applyTextSize, applyTheme, renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderThread } from "../views/thread/thread.js";
+import { applyDoor } from "../views/door.js";
 
 /**
  * The app's look and what it shows, from the stored settings, into `state`.
@@ -34,6 +35,9 @@ export function readDisplaySettings(setting) {
 	state.transcriptParagraphs = setting("transcriptParagraphs", true) !== false;
 	state.transcriptTimes = setting("transcriptTimes", true) !== false;
 	state.wrap = setting("wrap", false);
+	state.homeScroll = setting("homeScroll", true) !== false;
+	const photo = setting("homeBackground", "");
+	state.homeBackground = typeof photo === "string" && photo.startsWith("data:image/") ? photo : "";
 	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
 	const sort = setting("shelfSort", "newest");
@@ -47,9 +51,10 @@ export function applyDisplay() {
 	applyTextSize();
 	applyBlocks();
 	setAvatar();
+	applyDoor();
 }
 
-const DISPLAY = new Set(["avatar", "theme", "textSize", "showDates", "boardHidden", "pinsHidden", "readerNotesHidden", "transcriptHidden", "footnotesHidden", "transcriptParagraphs", "transcriptTimes", "wrap", "columns", "shelfSort"]);
+const DISPLAY = new Set(["avatar", "theme", "textSize", "showDates", "boardHidden", "pinsHidden", "readerNotesHidden", "transcriptHidden", "footnotesHidden", "transcriptParagraphs", "transcriptTimes", "wrap", "columns", "shelfSort", "homeScroll", "homeBackground"]);
 
 async function onSynced(keys) {
 	if (keys.some((k) => DISPLAY.has(k))) {

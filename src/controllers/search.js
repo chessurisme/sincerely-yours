@@ -9,6 +9,9 @@ import { shortName } from "../models/on-this-day.js";
 import { addSearchTag, popSearchChip, removeSearchChip, searchSpace, searchTags, searchType, setSearchChips, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
 import { prepareSearch } from "../models/search.js";
+import { rememberSearch } from "../models/recent-searches.js";
+import { pictureColorsVersion } from "../models/picture-colors.js";
+import { indexPictureColors } from "../services/picture-colors.js";
 import { go, parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
@@ -111,6 +114,18 @@ export function openCommandPage(page) {
 	} else go(page);
 }
 
+/** Empties the search (the box, its chips and the cards found), and takes its step out of the history. */
+export function clearSearch() {
+	clearTimeout(searchTimer);
+	searchInput.value = "";
+	setSearchChips("", [], null);
+	state.query = "";
+	searchHistory("");
+	syncSearchState();
+	renderThread({ searching: true });
+	searchInput.blur();
+}
+
 /** Runs the search as the box and its chips now say. */
 export function runSearch() {
 	clearTimeout(searchTimer);
@@ -167,6 +182,19 @@ function prepareWhenIdle() {
 
 export function initSearch() {
 	searchInput.addEventListener("focus", prepareWhenIdle);
+	// Pictures' colors are read in the background (a search for "blue" finds
+	// blue pictures): started by the box's first use, and a little after the
+	// app opens. A search on show is run again when more colors are in.
+	const readColors = () => {
+		const before = pictureColorsVersion();
+		indexPictureColors().then(() => {
+			if (pictureColorsVersion() !== before && state.query.trim()) renderThread({ searching: true, keepScroll: true });
+		});
+	};
+	searchInput.addEventListener("focus", readColors);
+	setTimeout(readColors, 6000);
+	// A search left to look at what it found is one worth offering again.
+	searchInput.addEventListener("blur", () => rememberSearch(state.query));
 	searchInput.addEventListener("input", () => {
 		if (runCommand(false)) return;
 		pullChips();
@@ -178,6 +206,7 @@ export function initSearch() {
 		if (e.key === "Enter") {
 			if (runCommand(true)) return;
 			if (pullChips(true)) runSearch();
+			rememberSearch(state.query || fullQuery());
 			searchInput.blur();
 		}
 		// Backspace at the start of the box takes the last chip off.
@@ -194,15 +223,7 @@ export function initSearch() {
 		runSearch();
 		searchInput.focus();
 	});
-	searchClear.addEventListener("click", () => {
-		searchInput.value = "";
-		setSearchChips("", [], null);
-		state.query = "";
-		searchHistory("");
-		syncSearchState();
-		renderThread({ searching: true });
-		searchInput.blur();
-	});
+	searchClear.addEventListener("click", clearSearch);
 	window.addEventListener("hashchange", () => (searchHref = location.href));
 
 	window.addEventListener("popstate", () => {

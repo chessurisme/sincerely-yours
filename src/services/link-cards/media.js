@@ -304,6 +304,14 @@ export async function fetchMovie(link) {
 		imdbId,
 		wikidataId: (facts && facts.wikidataId) || "",
 	};
+	// A series (the page says so): its own kind of card, with how long it ran.
+	const series = !!ld && [].concat(ld["@type"] || []).includes("TVSeries");
+	if (series) {
+		const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+		movie.seasons = n(ld.numberOfSeasons) || (Array.isArray(ld.containsSeason) ? ld.containsSeason.length : null);
+		movie.episodes = n(ld.numberOfEpisodes);
+		movie.endYear = Number(String(ld.endDate || "").slice(0, 4)) || null;
+	}
 	// The biggest poster wins: the page's own (its JSON-LD image is the poster;
 	// Letterboxd's og:image is often a still), IMDb's, Commons', then Wikipedia's small one.
 	const isTmdb = /themoviedb\.org/.test(link.url);
@@ -311,11 +319,12 @@ export async function fetchMovie(link) {
 	const plot = article.extract || (ld && ld.description) || "";
 	return {
 		kind: "movies",
-		type: "movies",
+		// Kept as a film (kind) so older versions of the app still show it; newer ones read its type.
+		type: series ? "tv" : "movies",
 		via: "api",
 		source: link.page ? host(link.url) : "Wikidata",
 		license: article.extract ? "CC BY-SA 4.0" : "",
-		title: (facts && facts.title) || (ld && ld.name) || "Film",
+		title: (facts && facts.title) || (ld && ld.name) || (series ? "Series" : "Film"),
 		description: [movie.year, movie.directors[0] && `Directed by ${movie.directors[0]}`].filter(Boolean).join(" · "),
 		url: link.url,
 		image: poster,

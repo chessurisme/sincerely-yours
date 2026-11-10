@@ -515,3 +515,42 @@
 		opacity: 0;
 	}
 }
+
+/* A card given more room, to fill a gap the masonry would leave
+   (views/thread/pack.js: fillGaps). What's in it stays where it reads best:
+   a note's words at the top, a quote in the middle, a link's title at the
+   foot, and a palette, a canvas or a cover simply taller. */
+.card--grown {
+	display: flex;
+	flex-direction: column;
+}
+.card--grown > .card__body {
+	flex: 1 0 auto;
+}
+.card--grown > .card__body--quote {
+	align-content: center;
+}
+.card--grown.card--palette > .card__body,
+.card--grown.card--canvas > .card__body,
+.card--grown.card--article > .card__body {
+	display: flex;
+	flex-direction: column;
+}
+.card--grown.card--palette .palette {
+	flex: 1;
+	aspect-ratio: auto;
+}
+.card--grown.card--canvas .cv-face {
+	flex: 1;
+}
+.card--grown.card--article:not(.card--cover) .card__article-panel {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+.card--grown.card--cover .card__article-media {
+	flex: 1;
+	aspect-ratio: auto;
+	min-height: 0;
+}

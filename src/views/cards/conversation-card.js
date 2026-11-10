@@ -23,7 +23,7 @@ export function conversationCardEl(n) {
 	title.textContent = n.title || a.title;
 	title.title = title.textContent;
 	text.append(title);
-	if (a.type === "reddit" && a.provider) {
+	if (["reddit", "hn", "stack"].includes(a.type) && a.provider) {
 		const meta = document.createElement("p");
 		meta.className = "card__convo-meta";
 		meta.textContent = a.provider;

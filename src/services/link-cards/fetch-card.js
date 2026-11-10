@@ -23,6 +23,7 @@ import { fetchFont } from "./font.js";
 import { fetchBook, fetchMovie } from "./media.js";
 import { fetchMusic } from "./music.js";
 import { fetchBitbucket, fetchGitHub } from "./repos.js";
+import { placeFromLink } from "./more-sites.js";
 import { fetchSubstackNote } from "./substack.js";
 import { fetchWeb, loadArticleTools } from "./web.js";
 import { fetchWikipedia } from "./wikipedia.js";
@@ -50,6 +51,12 @@ export async function fetchCard(link, opts = {}) {
 	if (link.kind === "music") return fetchMusic(link, opts);
 	if (link.kind === "font") return fetchFont(link);
 	if (link.kind === "bitbucket") return fetchBitbucket(link);
+	// The newer sites' fetchers come down the first time one is needed.
+	if (["gitlab", "gist", "hn", "stack"].includes(link.kind)) {
+		const more = await import("./more-sites-fetch.js");
+		return link.kind === "gitlab" ? more.fetchGitLab(link) : link.kind === "gist" ? more.fetchGist(link) : link.kind === "hn" ? more.fetchHackerNews(link) : more.fetchStack(link);
+	}
+	if (link.kind === "place") return placeFromLink(link);
 	if (link.kind === "web") return fetchWeb(link, opts);
 	return fetchWikipedia(link);
 }

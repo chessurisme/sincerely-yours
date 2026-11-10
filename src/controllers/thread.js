@@ -16,6 +16,10 @@ import { openLift } from "./lift-menu.js";
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";
 import { EASE_IN_OUT, EASE_OUT, exitMs, swapUse } from "../utils/motion.js";
+import { syncDoor } from "../views/door.js";
+import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";
+import { searchHistory, showSearch } from "./search.js";
+import { makeBoxFrom } from "./shelf.js";
 
 const toTop = document.getElementById("to-top");
 
@@ -36,6 +40,8 @@ export function initThread() {
 				scrollTick = false;
 				const top = thread.scrollTop;
 				const delta = top - lastTop;
+				// At the very top, the doorway; below it, the bar (views/door.js).
+				syncDoor();
 				if (top < 24 || delta < -6) app.classList.remove("app--scrolled");
 				else if (delta > 6 && top > 60) app.classList.add("app--scrolled");
 				lastTop = top;
@@ -79,6 +85,24 @@ export function initThread() {
 				{ duration: 360, easing: EASE_OUT },
 			);
 		markOverflow();
+	});
+	// A theme (views/thread/themes.js): a tap shows its cards; "Make it a box" keeps them together on the shelf.
+	threadInner.addEventListener("click", (e) => {
+		const tile = e.target.closest("[data-theme]");
+		if (tile) {
+			const theme = setOpenedTheme(tile.dataset.theme);
+			if (!theme) return;
+			showSearch(theme.query);
+			searchHistory(state.query);
+			return;
+		}
+		const make = e.target.closest("[data-theme-box]");
+		const theme = make && openedTheme();
+		if (!theme) return;
+		// A tag's theme can keep filling itself: the box is offered as a smart one.
+		const tag = theme.key.startsWith("tag:") ? theme.key.slice(4) : "";
+		const shown = [...threadInner.querySelectorAll(".day__cards > .tile")].map((t) => t.dataset.id);
+		makeBoxFrom({ name: theme.label, tag, cards: theme.ids.length >= shown.length ? theme.ids : shown });
 	});
 	toTop.addEventListener("click", () => {
 		thread.scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });

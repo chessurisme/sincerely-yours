@@ -6,6 +6,7 @@ import { bookLinkOf, movieLinkOf } from "./media.js";
 import { mediumStory } from "./medium.js";
 import { musicLinkOf } from "./music.js";
 import { substackNoteLinkOf } from "./substack.js";
+import { MORE_SOURCES, moreSiteLinkOf } from "./more-sites.js";
 
 const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\/([^?#\s]+)|w\/index\.php\?(?:[^#\s]*&)?title=([^&#\s]+))/i;
 
@@ -90,7 +91,13 @@ function webLink(md) {
 
 /** Whichever kind of card a lone link in the note can become, or null. */
 export function cardLink(md) {
-	return wikipediaLink(md) || musicLink(md) || youtubeLink(md) || githubLink(md) || bitbucketLink(md) || chatLink(md) || redditLink(md) || substackNoteLink(md) || mediaLink(md) || fontLink(md) || bookLink(md) || movieLink(md) || webLink(md);
+	return wikipediaLink(md) || musicLink(md) || youtubeLink(md) || moreSiteLink(md) || githubLink(md) || bitbucketLink(md) || chatLink(md) || redditLink(md) || substackNoteLink(md) || mediaLink(md) || fontLink(md) || bookLink(md) || movieLink(md) || webLink(md);
+}
+
+/** A GitLab project, a gist, a Hacker News post, a Stack Exchange question or a place on a map a note is nothing but a link to; otherwise null. */
+function moreSiteLink(md) {
+	const text = loneUrl(md);
+	return text ? moreSiteLinkOf(text) : null;
 }
 
 /** A song, album or playlist (Spotify, Apple Music, Deezer, SoundCloud, Bandcamp, YouTube Music) a note is nothing but a link to; otherwise null. */
@@ -153,6 +160,7 @@ export function linkSourceName(link) {
 	if (link.kind === "music") return link.service;
 	if (link.kind === "font") return "Fontsource";
 	if (link.kind === "bitbucket") return "Bitbucket";
+	if (MORE_SOURCES[link.kind]) return MORE_SOURCES[link.kind];
 	if (["book", "movies", "file", "video"].includes(link.kind)) return new URL(link.url).hostname.replace(/^www\./, "");
 	return { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub", reddit: "Reddit", "substack-note": "Substack" }[link.kind] || (mediumStory(link.url) ? "Medium" : link.host);
 }

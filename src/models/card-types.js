@@ -9,8 +9,8 @@
 
 import { normalizeTasks } from "../utils/tasks.js";
 
-export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","instagram-post","facebook-post","mastodon-post","bluesky-post","x-post","threads-post","linkedin-post","tiktok-post","tumblr-post","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage"];
-export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette", "canvas"];
+export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","instagram-post","facebook-post","mastodon-post","bluesky-post","x-post","threads-post","linkedin-post","tiktok-post","tumblr-post","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage","event","place","listing","podcast","tv","app","game","course","job","paper","design","hn","stack"];
+export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette", "canvas", "code", "contact", "table", "countdown"];
 
 export const TYPE_LABEL = {
 	"ai-chat": "AI chat",
@@ -40,6 +40,23 @@ export const TYPE_LABEL = {
 	movies: "Movie",
 	repo: "Repository",
 	webpage: "Webpage",
+	event: "Event",
+	place: "Place",
+	listing: "Real Estate",
+	podcast: "Podcast",
+	tv: "TV Show",
+	app: "App",
+	game: "Game",
+	course: "Course",
+	job: "Job Post",
+	paper: "Research Paper",
+	design: "Design",
+	hn: "Hacker News",
+	stack: "Stack Exchange",
+	code: "Code",
+	contact: "Contact",
+	table: "Table",
+	countdown: "Countdown",
 	note: "Note",
 	quote: "Quote",
 	checklist: "Checklist",
@@ -52,7 +69,9 @@ export const TYPE_LABEL = {
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
 const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote", board: "canvas", whiteboard: "canvas", drawing: "canvas", diagram: "canvas",
 	// A social post: by its site's name too ("type:instagram", "type:twitter").
-	instagram: "instagram-post", ig: "instagram-post", facebook: "facebook-post", fb: "facebook-post", mastodon: "mastodon-post", toot: "mastodon-post", bluesky: "bluesky-post", bsky: "bluesky-post", x: "x-post", twitter: "x-post", tweet: "x-post", "twitter-post": "x-post", threads: "threads-post", linkedin: "linkedin-post", tiktok: "tiktok-post", tumblr: "tumblr-post" };
+	instagram: "instagram-post", ig: "instagram-post", facebook: "facebook-post", fb: "facebook-post", mastodon: "mastodon-post", toot: "mastodon-post", bluesky: "bluesky-post", bsky: "bluesky-post", x: "x-post", twitter: "x-post", tweet: "x-post", "twitter-post": "x-post", threads: "threads-post", linkedin: "linkedin-post", tiktok: "tiktok-post", tumblr: "tumblr-post",
+	// The newer kinds, by the words people use for them.
+	house: "listing", home: "listing", property: "listing", rent: "listing", "real-estate": "listing", realestate: "listing", series: "tv", show: "tv", "tv-show": "tv", episode: "podcast", application: "app", videogame: "game", class: "course", lesson: "course", career: "job", work: "job", research: "paper", study: "paper", arxiv: "paper", figma: "design", dribbble: "design", behance: "design", hackernews: "hn", "hacker-news": "hn", stackoverflow: "stack", "stack-overflow": "stack", question: "stack", snippet: "code", person: "contact", people: "contact", date: "countdown", countdowns: "countdown", concert: "event", restaurant: "place", map: "place" };
 
 /** The type a word names ("document" → "pdf"), or "" when it names none. */
 export function typeNamed(word) {
@@ -63,6 +82,23 @@ export function typeNamed(word) {
 
 // Inner SVG of each icon (24x24, stroke-based).
 const PATHS = {
+	"event": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/>", // calendar
+	"place": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>", // map-pin
+	"listing": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", // house
+	"podcast": "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>", // mic
+	"tv": "<path d=\"m17 2-5 5-5-5\"/><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\"/>", // tv
+	"app": "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>", // smartphone
+	"game": "<line x1=\"6\" x2=\"10\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"15\" x2=\"15.01\" y1=\"13\" y2=\"13\"/><line x1=\"18\" x2=\"18.01\" y1=\"11\" y2=\"11\"/><rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/>", // gamepad
+	"course": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", // graduation-cap
+	"job": "<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>", // briefcase
+	"paper": "<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>", // book-open
+	"design": "<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\"/><path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\"/><path d=\"m2.3 2.3 7.286 7.286\"/><circle cx=\"11\" cy=\"11\" r=\"2\"/>", // pen-tool
+	"hn": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>", // message-circle
+	"stack": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>", // message-circle-question
+	"code": "<path d=\"m16 18 6-6-6-6\"/><path d=\"m8 6-6 6 6 6\"/>", // code
+	"contact": "<circle cx=\"12\" cy=\"8\" r=\"5\"/><path d=\"M20 21a8 8 0 0 0-16 0\"/>", // user-round
+	"table": "<path d=\"M12 3v18\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M3 15h18\"/>", // table
+	"countdown": "<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>", // hourglass
 	"ai-chat": "<path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/>", // bot
 	"article": "<path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\"/><path d=\"M18 14h-8\"/><path d=\"M15 18h-5\"/><path d=\"M10 6h8v4h-8V6Z\"/>", // newspaper
 	"image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", // image

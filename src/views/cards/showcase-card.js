@@ -10,7 +10,8 @@ export function showcaseCardEl(n) {
 	const a = n.article;
 	const title = n.title || a.title;
 	const wrap = document.createElement("div");
-	wrap.className = `showcase showcase--${a.type}`;
+	// A TV show is drawn like a film, with a tag that says it's a series.
+	wrap.className = `showcase showcase--${a.type === "tv" ? "movies" : a.type}`;
 	// A song is a CD with its cover printed on it (silver when it has none).
 	// It turns while the player plays it, like the reader's (controllers/music-player.js).
 	if (a.type === "music") {
@@ -43,6 +44,7 @@ export function showcaseCardEl(n) {
 	if (a.type === "playlist" && a.music && Number.isFinite(a.music.count) && a.music.count > 0) {
 		art.append(Object.assign(document.createElement("span"), { className: "showcase__count", textContent: `${a.music.count} track${a.music.count === 1 ? "" : "s"}` }));
 	}
+	if (a.type === "tv") art.append(Object.assign(document.createElement("span"), { className: "showcase__series", textContent: "Series" }));
 	if (a.type === "album") art.prepend(Object.assign(document.createElement("span"), { className: "showcase__record" }));
 	wrap.append(art);
 	return wrap;

@@ -20,8 +20,10 @@ import { renderUsage } from "./settings/usage.js";
 import { openAi, paintSpaceUsage } from "./settings/ai.js";
 import { closeTrash, renderTrash } from "./trash.js";
 import { closeDebug, renderDebug } from "./debug.js";
+import { openDeveloperPage } from "./developer-gate.js";
 import { log, metric } from "../models/telemetry.js";
 import { settle } from "../utils/motion.js";
+import { syncDoor } from "../views/door.js";
 
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
@@ -36,6 +38,8 @@ const PARENT = {
 	privacy: "legal",
 	terms: "legal",
 	about: "settings",
+	developer: "settings",
+	"developer/volume": "developer",
 	"profile/name": "profile",
 	"profile/picture": "profile",
 	"profile/logout": "profile",
@@ -106,6 +110,7 @@ function drawRoute() {
 		app.classList.toggle("app--shelf", path.startsWith("shelf"));
 		app.classList.toggle("app--canvas", onCanvas);
 	}
+	syncDoor();
 	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
@@ -139,6 +144,7 @@ function drawRoute() {
 	else closeTrash();
 	if (path === "debug") renderDebug();
 	else closeDebug();
+	if (path === "developer" || path === "developer/volume") openDeveloperPage(path);
 	if (path === "profile") renderProfile();
 	if (path === "profile/name") {
 		$("#name-input").value = state.name;

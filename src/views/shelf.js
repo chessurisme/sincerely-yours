@@ -165,7 +165,8 @@ export function renderBox(id) {
 	open = { shelf: false, boxId: id };
 	const notes = boxNotes(box).sort(byActivity);
 	boxTitle.innerHTML = nameHTML(box.name);
-	boxCount.textContent = countLabel(notes.length);
+	// A smart box says which tag fills it.
+	boxCount.textContent = box.tag ? `${countLabel(notes.length)} · fills itself with #${box.tag}` : countLabel(notes.length);
 	const pin = $("#box-pin");
 	pin.setAttribute("aria-pressed", String(!!box.pinnedAt));
 	pin.setAttribute("aria-label", box.pinnedAt ? "Unpin from the front of the shelf" : "Pin to the front of the shelf");

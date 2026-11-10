@@ -37,6 +37,8 @@ const text = (v) => (typeof v === "string" ? v : v && typeof v === "object" ? v.
 	.replace(/\s+/g, " ")
 	.trim();
 const list = (v) => [].concat(v || []).map(text).filter(Boolean);
+// The same readers, for the other kinds of card (structured-kinds.js).
+export { firstImage as ldImage, list as ldList, text as ldText };
 const firstImage = (v) => {
 	const i = [].concat(v || [])[0];
 	const src = typeof i === "string" ? i : i && (i.url || i.contentUrl) ? i.url || i.contentUrl : "";

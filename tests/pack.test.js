@@ -76,3 +76,70 @@ test("empty spaces: holes and the short columns' feet", () => {
 		{ col: 1, top: 60, bottom: 200 },
 	]);
 });
+
+// ── Filling the gaps (fillGaps) ─────────────────────────────────────────────
+import { fillGaps, PHI } from "../src/views/thread/pack.js";
+
+test("cards that can grow level the foot of the columns", () => {
+	const items = [
+		{ h: 300, span: 1 },
+		{ h: 200, span: 1, flex: true },
+	];
+	const packed = packTiles(items, 2, 10);
+	const out = fillGaps(items, packed, 2, 10, 300);
+	assert.deepEqual(out.grow, [0, 100]);
+	assert.deepEqual(out.tops, [310, 310]);
+});
+
+test("a card grows by the golden ratio at most", () => {
+	const items = [
+		{ h: 600, span: 1 },
+		{ h: 100, span: 1, flex: true },
+	];
+	const out = fillGaps(items, packTiles(items, 2, 10), 2, 10, 300);
+	assert.equal(out.grow[1], Math.floor(100 * PHI - 100));
+	// ...and never past 1.618 times its width.
+	const wide = [
+		{ h: 900, span: 1 },
+		{ h: 400, span: 1, flex: true },
+	];
+	assert.equal(fillGaps(wide, packTiles(wide, 2, 10), 2, 10, 300).grow[1], Math.floor(300 * PHI - 400));
+});
+
+test("the room is shared between the cards above a gap, and they move down together", () => {
+	const items = [
+		{ h: 400, span: 1 },
+		{ h: 100, span: 1, flex: true },
+		{ h: 100, span: 1, flex: true },
+	];
+	const packed = packTiles(items, 2, 10);
+	const out = fillGaps(items, packed, 2, 10, 300);
+	// Column 2 holds both small cards: 100 + 10 + 100 + 10 = 220, against 410.
+	assert.deepEqual(out.grow, [0, 61, 61]);
+	assert.equal(out.pos[2].y, packed.pos[2].y + 61);
+});
+
+test("cards that cannot grow are left alone, and one column is never touched", () => {
+	const items = [
+		{ h: 300, span: 1 },
+		{ h: 200, span: 1 },
+	];
+	assert.deepEqual(fillGaps(items, packTiles(items, 2, 10), 2, 10, 300).grow, [0, 0]);
+	const one = [{ h: 100, span: 1, flex: true }];
+	assert.deepEqual(fillGaps(one, packTiles(one, 1, 10), 1, 10, 300).grow, [0]);
+});
+
+test("the space beside a big card is filled by the card above it", () => {
+	// Two small cards of different heights, then a big one under both.
+	const items = [
+		{ h: 200, span: 1 },
+		{ h: 120, span: 1, flex: true },
+		{ h: 300, span: 2 },
+	];
+	const packed = packTiles(items, 2, 10);
+	const out = fillGaps(items, packed, 2, 10, 300);
+	assert.equal(out.pos[2].y, packed.pos[2].y); // the big card stays put
+	const small = out.grow[1];
+	assert.ok(small > 0 && small <= 80);
+	assert.equal(packed.pos[1].y + 120 + small + 10 <= out.pos[2].y, true);
+});
