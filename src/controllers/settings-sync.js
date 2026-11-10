@@ -38,6 +38,12 @@ export function readDisplaySettings(setting) {
 	state.homeScroll = setting("homeScroll", true) !== false;
 	const photo = setting("homeBackground", "");
 	state.homeBackground = typeof photo === "string" && photo.startsWith("data:image/") ? photo : "";
+	const backgrounds = setting("homeBackgrounds", []);
+	state.homeBackgrounds = Array.isArray(backgrounds) ? backgrounds : [];
+	if (!state.homeBackgrounds.some((item) => item.id === state.homeBackgroundId)) {
+		state.homeBackgroundId = state.homeBackgrounds[0]?.id || "";
+		state.homeBackgroundUrl = "";
+	}
 	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
 	const sort = setting("shelfSort", "newest");
@@ -54,7 +60,7 @@ export function applyDisplay() {
 	applyDoor();
 }
 
-const DISPLAY = new Set(["avatar", "theme", "textSize", "showDates", "boardHidden", "pinsHidden", "readerNotesHidden", "transcriptHidden", "footnotesHidden", "transcriptParagraphs", "transcriptTimes", "wrap", "columns", "shelfSort", "homeScroll", "homeBackground"]);
+const DISPLAY = new Set(["avatar", "theme", "textSize", "showDates", "boardHidden", "pinsHidden", "readerNotesHidden", "transcriptHidden", "footnotesHidden", "transcriptParagraphs", "transcriptTimes", "wrap", "columns", "shelfSort", "homeScroll", "homeBackground", "homeBackgrounds"]);
 
 async function onSynced(keys) {
 	if (keys.some((k) => DISPLAY.has(k))) {
@@ -67,6 +73,11 @@ async function onSynced(keys) {
 		renderDatesToggle();
 		renderBlockOptions();
 		renderThread({ keepScroll: true });
+	}
+	if (keys.includes("homeBackgrounds")) {
+		import("./home-backgrounds.js").then((m) => m.refreshBackground()).catch((error) => {
+			console.error("Could not refresh synced home backgrounds", error);
+		});
 	}
 	if (keys.includes("reminders")) await rem.loadReminders();
 	if (keys.includes("feelings")) await loadFeelings();

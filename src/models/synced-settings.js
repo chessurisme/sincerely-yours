@@ -37,9 +37,10 @@ export const SYNCED_KEYS = new Set([
 	"transcriptParagraphs",
 	"transcriptTimes",
 	"footnotesHidden",
-	// Home: whether the cards sit under the doorway, and the picture behind it
+	// Home: whether the cards sit under the doorway, and saved background file metadata
 	"homeScroll",
 	"homeBackground",
+	"homeBackgrounds",
 ]);
 
 /** The settings row that holds when each synced setting last changed here. */

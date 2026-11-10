@@ -38,6 +38,9 @@ export const state = {
 	boardHidden: false, // the cork board on home is folded to a thin strip (views/thread/board.js)
 	spaceLostStar: false, // Settings > AI > Lost star on home (controllers/space-indexer.js)
 	homeScroll: true, // Display > Cards under the search: the cards are a scroll below the doorway (views/door.js)
-	homeBackground: "", // Display > Home background: a picture behind the doorway, as a data: address
+	homeBackground: "", // The old single home background, kept for migration
+	homeBackgrounds: [], // Display > Home background: saved image file metadata
+	homeBackgroundId: "", // The image shown this session
+	homeBackgroundUrl: "", // Its object URL, if it is available on this device
 	pinsHidden: true, // pins on pictures and PDF pages are hidden in the reader until shown (views/reader/pins.js)
 };

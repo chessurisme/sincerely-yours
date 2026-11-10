@@ -51,6 +51,11 @@ async function fileWorker() {
 				const blob = await openFile(await drive.downloadAttachmentFile(driveId), meta.type);
 				await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
 				ok = true;
+				if (state.homeBackgroundId === id) {
+					import("./home-backgrounds.js").then((m) => m.refreshBackground()).catch((error) => {
+						console.error("Could not display the restored home background", error);
+					});
+				}
 			} catch (e) {
 				fileRun.failed++;
 				if (isNeedsSignIn(e)) {

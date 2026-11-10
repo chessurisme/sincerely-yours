@@ -54,6 +54,7 @@ async function loadState() {
 	state.usageByDevice = setting("usageByDevice", {}) || {};
 	state.bioSupported = await bio.isSupported();
 	await rem.loadReminders();
+	await import("./home-backgrounds.js").then((m) => m.startBackgroundSession());
 	applyDisplay();
 }
 

@@ -176,13 +176,19 @@ export async function seenRemote(modifiedTime) {
  * Attachments back up as one Drive file each (services/google/drive.js), not inside the JSON
  * backup: the JSON stays small enough to pull on every sync, and a file goes
  * up or comes down once. Uploads what Drive lacks and removes Drive copies no
- * note uses any more (only once they're a day old, so a file another device
+ * note or the home background collection uses any more (only once they're a day old, so a file another device
  * uploaded moments before its notes isn't taken for a leftover). Files this
  * device lacks are queued for fetchFiles, which brings them down in the
  * background, so the notes never wait for them.
  */
 export async function pushFiles() {
 	const wanted = att.attachmentIndex(state.notes);
+	const homeBackgrounds = await db.getSetting("homeBackgrounds", state.homeBackgrounds);
+	if (Array.isArray(homeBackgrounds)) {
+		for (const background of homeBackgrounds) {
+			if (background && typeof background.id === "string" && background.id) wanted.set(background.id, background);
+		}
+	}
 	const remote = await drive.listAttachmentFiles();
 	const onDrive = new Map(remote.map((f) => [f.name.slice(drive.FILE_PREFIX.length), f]));
 	const here = new Set(await db.fileIds());

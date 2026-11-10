@@ -98,14 +98,16 @@ export function setPhrase({ fresh = false } = {}) {
 /** Display > Cards under the search, and Home background, put on screen. */
 export function applyDoor() {
 	app.classList.toggle("app--noscroll", !state.homeScroll);
-	const photo = state.homeBackground || "";
+	const photo = state.homeBackgroundUrl || state.homeBackground || "";
 	door.classList.toggle("door--photo", !!photo);
 	app.classList.toggle("app--photo", !!photo);
 	if (photo) bg.style.setProperty("--door-photo", `url("${photo}")`);
 	else bg.style.removeProperty("--door-photo");
 	doorMore.hidden = !state.homeScroll || !state.notes.length;
 	const value = document.getElementById("home-bg-value");
-	if (value) value.textContent = photo ? "Your photo" : "None";
+	if (value) value.textContent = state.homeBackgrounds.length
+		? `${state.homeBackgrounds.length} of 20`
+		: state.homeBackground ? "Your photo" : "None";
 	const toggle = document.getElementById("toggle-home-scroll");
 	if (toggle) toggle.setAttribute("aria-checked", String(!!state.homeScroll));
 }
