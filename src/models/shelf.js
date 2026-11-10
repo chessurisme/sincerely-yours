@@ -1,10 +1,16 @@
 // The shelf: named boxes that hold cards. A box is
-//   { id, name, cards: [noteId, …] (newest added first), createdAt, updatedAt }
+//   { id, name, cards: [noteId, …] (newest added first), createdAt, updatedAt,
+//     tag?, skip? }
+// A box with a `tag` is a smart one: every card that has that tag is in it
+// without being put there, now and from then on. Those cards aren't kept in
+// `cards` (a card tagged on another device is in the box the moment it
+// syncs, with nothing to merge); `skip` holds the tagged cards taken out by hand.
 // Boxes are kept in settings ("boxes"), go into the backup with the notes and
 // merge the same way: the most recent change to a box wins, and a deleted
 // box leaves a tombstone in state.deleted so an older copy can't bring it back.
 import { db, uid } from "./db.js";
-import { parseQuery, matches } from "./search.js";
+import { boxHolds, parseQuery, matches } from "./search.js";
+import { cleanTag } from "./tags.js";
 import { state } from "./state.js";
 
 export const MAX_BOX_NAME = 40;
@@ -22,6 +28,8 @@ export function normalizeBoxes(list) {
 		const name = cleanBoxName(b.name);
 		if (!name) continue;
 		const cards = Array.isArray(b.cards) ? [...new Set(b.cards.filter((id) => typeof id === "string"))] : [];
+		const tag = cleanTag(b.tag);
+		const skip = tag && Array.isArray(b.skip) ? [...new Set(b.skip.filter((id) => typeof id === "string"))] : [];
 		out.push({
 			id: b.id,
 			name,
@@ -30,6 +38,9 @@ export function normalizeBoxes(list) {
 			updatedAt: typeof b.updatedAt === "string" ? b.updatedAt : b.createdAt,
 			// Pinned to the front of the shelf, and when.
 			...(typeof b.pinnedAt === "string" && b.pinnedAt ? { pinnedAt: b.pinnedAt } : {}),
+			// A smart box: cards with this tag are in it on their own (and the ones taken out by hand).
+			...(tag ? { tag } : {}),
+			...(skip.length ? { skip } : {}),
 		});
 	}
 	return out;
@@ -96,14 +107,26 @@ export async function togglePinBox(box) {
 	return !pinnedAt;
 }
 
-/** The notes in a box that still exist, in the box's order. */
+/**
+ * The notes in a box that still exist: the ones put there, in the box's
+ * order, then (a smart box) every other card with its tag, newest first.
+ */
 export function boxNotes(box) {
 	const byId = new Map(state.notes.map((n) => [n.id, n]));
-	return box.cards.map((id) => byId.get(id)).filter(Boolean);
+	const put = box.cards.map((id) => byId.get(id)).filter(Boolean);
+	if (!box.tag) return put;
+	const there = new Set(box.cards);
+	return [...put, ...state.notes.filter((n) => !there.has(n.id) && boxHolds(box, n))];
 }
 
 export function boxesWith(noteId) {
-	return state.boxes.filter((b) => b.cards.includes(noteId));
+	const note = state.notes.find((n) => n.id === noteId);
+	return state.boxes.filter((b) => (note ? boxHolds(b, note) : b.cards.includes(noteId)));
+}
+
+/** Whether a card is in a box only because of the box's tag. */
+export function inBoxByTag(box, note) {
+	return !!box.tag && !!note && !box.cards.includes(note.id) && boxHolds(box, note);
 }
 
 function saveBoxes() {
@@ -115,15 +138,24 @@ function putBox(box) {
 	return saveBoxes();
 }
 
-export async function createBox(name) {
+/** A new box. With `tag`, a smart one: cards with that tag are in it on their own. */
+export async function createBox(name, { tag = "", cards = [] } = {}) {
 	const now = new Date().toISOString();
-	const box = { id: uid(), name: cleanBoxName(name), cards: [], createdAt: now, updatedAt: now };
+	const smart = cleanTag(tag);
+	const box = { id: uid(), name: cleanBoxName(name), cards: [...new Set(cards)], createdAt: now, updatedAt: now, ...(smart ? { tag: smart } : {}) };
 	await putBox(box);
 	return box;
 }
 
 export function renameBox(box, name) {
 	return putBox({ ...box, name: cleanBoxName(name), updatedAt: new Date().toISOString() });
+}
+
+/** Sets the tag a box fills itself by ("" makes it a plain box again). */
+export function setBoxTag(box, tag) {
+	const { tag: _old, skip: _skip, ...rest } = box;
+	const smart = cleanTag(tag);
+	return putBox({ ...rest, ...(smart ? { tag: smart } : {}), updatedAt: new Date().toISOString() });
 }
 
 export async function deleteBox(box) {
@@ -137,15 +169,22 @@ export async function deleteBox(box) {
 export async function addCards(box, noteIds) {
 	const fresh = noteIds.filter((id) => !box.cards.includes(id));
 	if (!fresh.length) return 0;
-	await putBox({ ...box, cards: [...fresh, ...box.cards], updatedAt: new Date().toISOString() });
+	const { skip = [], ...rest } = box;
+	const left = skip.filter((id) => !fresh.includes(id));
+	await putBox({ ...rest, ...(left.length ? { skip: left } : {}), cards: [...fresh, ...box.cards], updatedAt: new Date().toISOString() });
 	return fresh.length;
 }
 
 /** Puts the card in the box, or takes it out; returns whether it's in now. */
 export async function toggleCard(box, noteId) {
-	const has = box.cards.includes(noteId);
-	const cards = has ? box.cards.filter((id) => id !== noteId) : [noteId, ...box.cards];
-	await putBox({ ...box, cards, updatedAt: new Date().toISOString() });
+	const note = state.notes.find((n) => n.id === noteId);
+	const has = note ? boxHolds(box, note) : box.cards.includes(noteId);
+	const { skip = [], ...rest } = box;
+	const tagged = !!box.tag && !!note && (note.tags || []).includes(box.tag);
+	// Taken out: off the list, and (a smart box's tagged card) marked to stay out. Put in: the other way.
+	const cards = has ? box.cards.filter((id) => id !== noteId) : tagged ? box.cards : [noteId, ...box.cards];
+	const left = has ? (tagged ? [...new Set([...skip, noteId])] : skip) : skip.filter((id) => id !== noteId);
+	await putBox({ ...rest, ...(left.length ? { skip: left } : {}), cards, updatedAt: new Date().toISOString() });
 	return !has;
 }
 

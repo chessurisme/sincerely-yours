@@ -83,7 +83,7 @@ function articleKind(a) {
 const SOURCE_BY_KIND = { wikipedia: "Wikipedia", youtube: "YouTube", github: "GitHub" };
 const TYPE_BY_KIND = { wikipedia: "article", youtube: "video", github: "repo", web: "article" };
 // The details object each type keeps (its fields are checked when shown).
-const DETAIL_KEYS = ["chat", "thread", "post", "media", "product", "music", "font", "slides", "recipe", "book", "movie", "page"];
+const DETAIL_KEYS = ["chat", "thread", "post", "media", "product", "music", "font", "slides", "recipe", "book", "movie", "page", "event", "place", "listing", "podcast", "app", "game", "course", "job", "paper", "design"];
 
 /**
  * A card's details as plain JSON: strings, numbers, booleans, arrays and
@@ -159,6 +159,8 @@ export function normalizeArticle(a, createdAt) {
 	// The facts the AI found on the card's own text ("Author: …"); an empty list means none were found.
 	if (Array.isArray(a.facts)) out.facts = a.facts.filter((f) => typeof f === "string" && f.trim()).map((f) => f.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);
+	// The line under an article's title, written by the AI (api/summarize.js).
+	if (str(a.hook, 240)) out.hook = str(a.hook, 240);
 	if (Array.isArray(a.vibe)) {
 		const vibe = a.vibe.filter((w) => typeof w === "string" && w.trim()).map((w) => w.trim().toLowerCase().slice(0, 30)).slice(0, 5);
 		if (vibe.length) out.vibe = vibe;
@@ -171,7 +173,7 @@ export function normalizeArticle(a, createdAt) {
 	}
 	for (const k of DETAIL_KEYS) if (a[k] && typeof a[k] === "object") out[k] = plainData(a[k]);
 	// A Bitbucket repository keeps its details like a GitHub one (checked when shown).
-	if (kind === "repo" && a.repo && typeof a.repo === "object") out.repo = { ...plainData(a.repo), host: "Bitbucket" };
+	if (kind === "repo" && a.repo && typeof a.repo === "object") out.repo = { ...plainData(a.repo), host: ["GitLab", "Gist"].includes(a.repo.host) ? a.repo.host : "Bitbucket" };
 	return out;
 }
 

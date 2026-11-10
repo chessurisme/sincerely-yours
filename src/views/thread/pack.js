@@ -105,3 +105,98 @@ export function emptySpaces({ tops, holes }, gap) {
 	tops.forEach((t, col) => out.push({ col, top: t, bottom }));
 	return out.filter((s) => s.bottom - s.top > 0);
 }
+
+// ── Filling the gaps ────────────────────────────────────────────────────────
+//
+// What packing leaves empty (the space under the shorter column beside a big
+// card, and the foot of every column shorter than the tallest) is given to
+// the cards that can take it: a note, a quote, a palette and the like look
+// right with a little more room in them. Each one grows by the golden ratio
+// at most (to 1.618 times its own height, and never taller than 1.618 times
+// its width), and the room is shared evenly between the cards above a gap,
+// so no one card is stretched while its neighbors aren't.
+
+export const PHI = (1 + Math.sqrt(5)) / 2;
+/** Gaps smaller than this are left as they are. */
+const MIN_GAP = 4;
+
+/** `total` shared evenly between holders that can each take `caps[i]` at most. */
+function share(total, caps) {
+	const out = caps.map(() => 0);
+	let open = caps.map((_, i) => i).filter((i) => caps[i] > 0);
+	let left = total;
+	while (left >= 1 && open.length) {
+		const each = left / open.length;
+		let used = 0;
+		const next = [];
+		for (const i of open) {
+			const add = Math.min(caps[i] - out[i], each);
+			out[i] += add;
+			used += add;
+			if (caps[i] - out[i] >= 1) next.push(i);
+		}
+		left -= used;
+		if (used < 1) break;
+		open = next;
+	}
+	return out.map(Math.floor);
+}
+
+/**
+ * Grows the cards that can grow into the gaps packing left.
+ * @param {{h: number, span: number, flex?: boolean}[]} items As given to
+ *   packTiles, with `flex` on the cards that may grow.
+ * @param {{pos: {col: number, y: number}[], tops: number[], holes: Hole[]}} packed
+ * @param {number} cols
+ * @param {number} gap
+ * @param {number} colW The width of one column.
+ * @returns {{pos: {col: number, y: number}[], grow: number[], tops: number[], holes: Hole[]}}
+ *   Where each card goes now, how much taller each is, and what is still empty.
+ */
+export function fillGaps(items, packed, cols, gap, colW) {
+	const pos = packed.pos.map((p) => ({ ...p }));
+	const grow = new Array(items.length).fill(0);
+	const tops = packed.tops.slice();
+	const holes = packed.holes.map((h) => ({ ...h }));
+	if (cols < 2) return { pos, grow, tops, holes };
+	const span = (it) => Math.min(it.span > 1 ? 2 : 1, cols);
+	const cap = (it) => (it.flex && span(it) === 1 ? Math.max(0, Math.min(it.h * PHI, colW * PHI) - it.h) : 0);
+	const foot = Math.max(...tops);
+
+	for (let c = 0; c < cols; c++) {
+		// Everything in this column, top to bottom: its own cards, and the big ones that cross it.
+		const here = [];
+		items.forEach((it, i) => {
+			if (pos[i].col === c || (span(it) === 2 && pos[i].col + 1 === c)) here.push(i);
+		});
+		here.sort((a, b) => packed.pos[a].y - packed.pos[b].y);
+		// A run of small cards, then the gap under it (before a big card, or at the foot).
+		let run = [];
+		const fill = (free, hole) => {
+			if (free >= MIN_GAP && run.length) {
+				const add = share(free, run.map((i) => cap(items[i])));
+				let moved = 0;
+				run.forEach((i, k) => {
+					pos[i].y += moved;
+					grow[i] = add[k];
+					moved += add[k];
+				});
+				if (hole) hole.top += moved;
+				else tops[c] += moved;
+			}
+			run = [];
+		};
+		for (const i of here) {
+			if (span(items[i]) === 1) {
+				run.push(i);
+				continue;
+			}
+			const last = run[run.length - 1];
+			const end = last === undefined ? null : packed.pos[last].y + items[last].h + gap;
+			if (end !== null) fill(packed.pos[i].y - end, holes.find((h) => h.col === c && h.end === packed.pos[i].y));
+			run = [];
+		}
+		fill(foot - tops[c], null);
+	}
+	return { pos, grow, tops, holes };
+}

@@ -89,6 +89,17 @@ export async function tryPassword(envelope, password) {
 	return true;
 }
 
+/**
+ * Which lock files go up under now: "" when the backup is plain, else a
+ * stamp of the password in use. A volume sealed under another stamp is sent
+ * up again (services/drive-sync.js), so turning the lock on, off or to a new
+ * password reaches every volume.
+ */
+export async function sealStamp() {
+	const k = await load();
+	return k ? `${k.lockedAt}|${k.salt}` : "";
+}
+
 /** The backup as it goes up (text or a Blob of it): scrambled in an envelope while locked, else as is. */
 export async function sealBackup(json, signature) {
 	const k = await load();

@@ -6,7 +6,7 @@
 // end of the metadata, the boxes on the shelf the card is in, and a button
 // to add it to one.
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
-import { cardType } from "../../models/note.js";
+import { cardType, plotLabel } from "../../models/note.js";
 import { boxesWith } from "../../models/shelf.js";
 import { $ } from "../dom.js";
 import { readerBoxes, readerSummary, readerTags } from "./elements.js";
@@ -18,6 +18,8 @@ export function fillSummary(n) {
 	const plot = (n.article && n.article.plot) || "";
 	$("#reader-plot").hidden = !plot;
 	$("#reader-plot-text").textContent = plot;
+	// A story has a plot; a non-fiction book has details.
+	$("#reader-plot-name").textContent = plotLabel(n);
 }
 
 export function fillTags(n) {

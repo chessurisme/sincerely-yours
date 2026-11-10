@@ -10,6 +10,8 @@ import { $ } from "../dom.js";
 import { fillLyrics } from "./lyrics.js";
 import { fillTranscript } from "./transcript.js";
 import { hasMusicPlayer } from "./music.js";
+import { mapUrl } from "../../services/link-cards/structured-kinds.js";
+import { parseCodeNote, parseContactNote } from "../../utils/note-kinds.js";
 
 const cta = $("#reader-cta");
 const spaceBox = $("#reader-space");
@@ -50,6 +52,20 @@ export function fillExtras(n) {
 	if (a && ["music", "album", "playlist"].includes(a.type) && /^https?:\/\//.test(a.url || "") && !hasMusicPlayer(a)) {
 		const where = (a.music && typeof a.music.service === "string" && a.music.service) || a.source;
 		btns.push(button("listen", `Listen on ${where}`, "music-note", true));
+	}
+	// An event goes in the calendar and on the map; a place on the map; a paper has its PDF; a home its listing.
+	if (a && a.type === "event" && a.event && a.event.start) btns.push(button("calendar", "Add to calendar", "calendar", true));
+	if (a && (a.type === "event" || a.type === "place") && mapUrl(a)) btns.push(button("map", a.type === "place" ? "Open in Maps" : "Open map", "locate", a.type === "place"));
+	if (a && a.type === "paper" && a.paper && /^https:\/\//.test(a.paper.pdf || "")) btns.push(button("pdf", "Read the PDF", "book-open", true));
+	if (a && a.type === "listing" && /^https?:\/\//.test(a.url || "")) btns.push(button("buy", "Open listing", "external-link", true));
+	if (a && a.type === "job" && /^https?:\/\//.test(a.url || "")) btns.push(button("buy", "Open the post", "external-link", true));
+	// A note that is code can be copied; one that is a contact can be called, written to, and saved to the phone.
+	if (!a && parseCodeNote(n.body)) btns.push(button("copy-code", "Copy", "copy", true));
+	const contact = a ? null : parseContactNote(n.body);
+	if (contact) {
+		if (contact.phones.length) btns.push(button("call", "Call", "bell", true));
+		if (contact.emails.length) btns.push(button("mail", "Email", "pencil", !contact.phones.length));
+		btns.push(button("vcard", "Save to phone", "download"));
 	}
 	if (canBeDone(n)) {
 		const done = button("done", n.doneAt ? doneLabel(n) : doneWords(n).ask, "check");

@@ -10,6 +10,7 @@ import { shortName } from "./on-this-day.js";
 import { noteByShort, rowFor } from "./space-cache.js";
 import { NONE } from "./space-score.js";
 import { state } from "./state.js";
+import { boxNotes } from "./shelf.js";
 
 // ---- Nebulas --------------------------------------------------------------------
 //
@@ -96,7 +97,7 @@ export function tightGroups(ids, rowOf) {
  */
 export function nebulas() {
 	if (state.notes.length < SPACE_MIN_CARDS) return [];
-	const boxed = new Set(state.boxes.flatMap((b) => b.cards));
+	const boxed = new Set(state.boxes.flatMap((b) => boxNotes(b).map((n) => n.id)));
 	const free = state.notes.filter((n) => !boxed.has(n.id) && rowFor(shortId(n))).map(shortId);
 	return tightGroups(free, rowFor).map((g) => ({ notes: g.ids.map(noteByShort).filter(Boolean), score: g.score }));
 }

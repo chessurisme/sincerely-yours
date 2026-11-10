@@ -74,7 +74,7 @@ async function keptPictures(n) {
 }
 
 /** What a link card sends for its summary: what it was fetched with, and the text kept in the note. */
-async function summaryInput(n) {
+export async function summaryInput(n) {
 	return { ...n.article, body: n.body || "", files: await keptPictures(n) };
 }
 
@@ -132,8 +132,8 @@ export async function fillMissing(n) {
 		if (parts.includes("summary") || parts.includes("tidy")) {
 			const { card, status: got } = await summarizeCardStatus(await summaryInput(n));
 			if (got === "ok") {
-				const { summary, plot, vibe, emotions, facts } = card;
-				patch.article = { summary, ...(plot ? { plot } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}), ...(Array.isArray(facts) ? { facts } : {}) };
+				const { summary, plot, hook, book, vibe, emotions, facts } = card;
+				patch.article = { summary, ...(plot ? { plot } : {}), ...(hook ? { hook } : {}), ...(book ? { book } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}), ...(Array.isArray(facts) ? { facts } : {}) };
 				// The cleaned title (the AI's, in English or the card's own language), when it changed.
 				if (card.title && card.title !== n.article.title) {
 					patch.article.title = card.title;

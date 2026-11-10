@@ -2,7 +2,10 @@
 import * as att from "../../models/attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isCanvas, isConversation, isDocument, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../../utils/note-kinds.js";
+import { factCardEl } from "./fact-card.js";
+import { codeCardEl, contactCardEl, countdownCardEl, tableCardEl } from "./note-kind-cards.js";
 import { platformOfType, SOCIAL } from "../../models/social.js";
 import { showsUnsynced } from "../../models/sync-status.js";
 import { cardLink } from "../../services/link-cards/links.js";
@@ -99,7 +102,7 @@ export function fillCard(el, n) {
 
 function fillFace(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote", "card--canvas");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote", "card--canvas", "card--fact", "card--code", "card--table", "card--contact", "card--countdown");
 	delete el.dataset.social;
 	if (isCanvas(n)) {
 		el.classList.add("card--canvas");
@@ -111,6 +114,13 @@ function fillFace(el, n) {
 		el.classList.add("card--font");
 		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, a typeface`);
+		return;
+	}
+	// What a page says it is: an event, a place, a home, a job… (views/cards/fact-card.js).
+	if (isFactCard(n)) {
+		el.classList.add("card--fact");
+		el.querySelector(".card__body").replaceChildren(factCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]} from ${n.article.source}`);
 		return;
 	}
 	if (isShowcase(n)) {
@@ -203,6 +213,23 @@ function fillFace(el, n) {
 		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(files, "atts atts--stack"));
 		el.setAttribute("aria-label", files.map((a) => a.name).join(", "));
 		return;
+	}
+	// A note that is one particular thing: code, a table, a contact, a countdown (utils/note-kinds.js).
+	if (!images && !hasAttachments(n)) {
+		const kinds = [
+			["code", parseCodeNote, codeCardEl, (k) => `Code${k.lang ? ` in ${k.lang}` : ""}`],
+			["table", parseTableNote, tableCardEl, (k) => `A table: ${k.head.join(", ")}`],
+			["contact", parseContactNote, contactCardEl, (k) => `Contact: ${k.name}`],
+			["countdown", parseCountdownNote, countdownCardEl, (k) => `Countdown to ${k.name}`],
+		];
+		for (const [name, parse, draw, label] of kinds) {
+			const found = parse(n.body);
+			if (!found) continue;
+			el.classList.add(`card--${name}`);
+			el.querySelector(".card__body").replaceChildren(draw(found));
+			el.setAttribute("aria-label", label(found));
+			return;
+		}
 	}
 	const palette = images || hasAttachments(n) ? null : parsePaletteNote(n.body);
 	if (palette) {

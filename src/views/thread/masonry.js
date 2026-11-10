@@ -14,7 +14,7 @@ import { reduceMotion } from "../media-queries.js";
 import { sizeBoard } from "./board.js";
 import { log, metric } from "../../models/telemetry.js";
 import { arcFrom, EASE_OUT } from "../../utils/motion.js";
-import { emptySpaces, packTiles } from "./pack.js";
+import { emptySpaces, fillGaps, packTiles } from "./pack.js";
 import { drawShelves } from "./gap-shelf.js";
 
 export const CARD_GAP = 12;
@@ -35,6 +35,20 @@ function isBig(tile) {
 	if (!card.classList.contains("card--image") || card.classList.contains("card--video")) return false;
 	const img = card.querySelector(".card__body > .card__image, .card__body > .card__figure > .card__image");
 	return !!(img && img.complete && img.naturalHeight && img.naturalWidth / img.naturalHeight >= WIDE_PHOTO);
+}
+
+// Cards that look right with more room in them: a note, a checklist, a quote,
+// a post, a palette, a canvas, and a link's title panel or cover. The gaps
+// the masonry leaves are shared between them (views/thread/pack.js: fillGaps).
+const RIGID = ".card--image, .card--gallery, .card--video, .card--showcase, .card--carousel, .card--font, .card--doc, .card--cd, .card--convo, .card--attachments";
+const isFlexible = (card) => !!card && !card.matches(RIGID);
+
+// While the thread is still adding its cards a few at a time, nothing grows:
+// the gaps change with every card. Once they're all in, the days are laid
+// out once more with the gaps filled (views/thread/thread.js).
+let fillOn = true;
+export function setGapFill(on) {
+	fillOn = on;
 }
 
 export function columnCount() {
@@ -89,17 +103,32 @@ export function layoutDay(box, from = 0) {
 		c.style.width = w + "px";
 		c.style.setProperty("--card-w", w + "px");
 	});
-	const heights = cards.map((c) => c.offsetHeight);
-	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const inner = cards.map((c) => c.querySelector(".card"));
+	// A card grown last time is measured at its own height again.
+	inner.forEach((c) => {
+		if (c && c.classList.contains("card--grown")) {
+			c.style.minHeight = "";
+			c.classList.remove("card--grown");
+		}
+	});
+	const heights = cards.map((c) => c.offsetHeight);
+	const cardHeights = inner.map((c) => (c ? c.offsetHeight : 0));
 	const clipped = inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
 	inner.forEach((c, i) => c?.classList.toggle("card--clipped", clipped[i]));
-	const packed = packTiles(
-		heights.map((h, i) => ({ h, span: spans[i] })),
-		cols,
-		CARD_GAP,
-		extend ? last : null,
-	);
+	const items = heights.map((h, i) => ({ h, span: spans[i], flex: isFlexible(inner[i]) }));
+	let packed = packTiles(items, cols, CARD_GAP, extend ? last : null);
+	// The gaps left are given to the cards that can take them (not while cards are still arriving).
+	if (!extend && fillOn && cols > 1) {
+		const filled = fillGaps(items, packed, cols, CARD_GAP, colW);
+		filled.grow.forEach((g, i) => {
+			if (!g || !inner[i]) return;
+			inner[i].style.minHeight = cardHeights[i] + g + "px";
+			inner[i].classList.add("card--grown");
+			heights[i] += g;
+		});
+		packed = filled;
+	}
+	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const { pos, tops, holes } = packed;
 	cards.forEach((c, i) => {
 		c.style.translate = `${pos[i].col * (colW + CARD_GAP)}px ${pos[i].y}px`;

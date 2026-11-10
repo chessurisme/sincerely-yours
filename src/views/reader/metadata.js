@@ -1,4 +1,6 @@
 // The metadata at the end of a card, and the facts under a link card's title.
+import { FACT_TYPES } from "../../models/note.js";
+import { eventCountdown, kindFacts as factsOfKind, listingPrice } from "../../services/link-cards/structured-kinds.js";
 import * as att from "../../models/attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { SOCIAL_TYPES } from "../../models/social.js";
@@ -14,7 +16,10 @@ export function articleFacts(a) {
 	return [...kindFacts(a), ...(Array.isArray(a.facts) ? a.facts : [])];
 }
 
+// (Named apart from this file's own kindFacts.)
 function kindFacts(a) {
+	// An event's day and place, a home's rooms, a job's pay… (services/link-cards/structured-kinds.js).
+	if (FACT_TYPES.includes(a.type)) return [a.type === "listing" && a.listing ? listingPrice(a.listing) : "", ...factsOfKind(a), a.type === "event" && a.event ? eventCountdown(a.event) : ""].filter(Boolean);
 	if ((a.kind === "github" || a.type === "repo") && a.repo) {
 		const r = a.repo;
 		// Bitbucket has no stars.
@@ -25,10 +30,10 @@ function kindFacts(a) {
 		return [a.byline, a.publication, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
 	}
 	if (a.type === "book" && a.book) return [cardStrings(a.book.authors).join(", "), (cardText(a.book.published).match(/\d{4}/) || [""])[0], cardCount(a.book.pages) ? `${cardCount(a.book.pages)} pages` : ""].filter(Boolean);
-	if (a.type === "movies" && a.movie) return [cardCount(a.movie.year) ? String(cardCount(a.movie.year)) : "", cardStrings(a.movie.directors).slice(0, 2).join(", "), cardCount(a.movie.runtime) ? `${cardCount(a.movie.runtime)} min` : ""].filter(Boolean);
+	if ((a.type === "movies" || a.type === "tv") && a.movie) return [a.type === "tv" && cardCount(a.movie.seasons) ? `${cardCount(a.movie.seasons)} season${cardCount(a.movie.seasons) === 1 ? "" : "s"}` : "", cardCount(a.movie.year) ? String(cardCount(a.movie.year)) : "", cardStrings(a.movie.directors).slice(0, 2).join(", "), cardCount(a.movie.runtime) ? `${cardCount(a.movie.runtime)} min` : ""].filter(Boolean);
 	if (a.type === "product" && a.product) return [cardText(a.product.brand), priceLabel(a.product), cardText(a.product.availability), ratingLabel(a.product), soldLabel(a.product)].filter(Boolean);
 	if (a.type === "recipe" && a.recipe) return [cardText(a.recipe.totalTime) || [cardText(a.recipe.prepTime), cardText(a.recipe.cookTime)].filter(Boolean).join(" + "), cardText(a.recipe.servings) ? `Serves ${cardText(a.recipe.servings)}` : "", a.byline].filter(Boolean);
-	if (a.type === "reddit") return [a.provider, a.byline].filter(Boolean);
+	if (["reddit", "hn", "stack"].includes(a.type)) return [a.provider, a.byline].filter(Boolean);
 	if (a.type === "substack-note" || SOCIAL_TYPES.includes(a.type)) return [a.byline, a.publishedAt && !isNaN(new Date(a.publishedAt)) ? new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : ""].filter(Boolean);
 	return [];
 }
@@ -87,7 +92,9 @@ function typeMetaRows(a) {
 		add("Subjects", cardStrings(b.subjects).slice(0, 8).join(", "));
 	}
 	const m = a.movie;
-	if (a.type === "movies" && m) {
+	if ((a.type === "movies" || a.type === "tv") && m) {
+		add("Seasons", cardCount(m.seasons) ? String(cardCount(m.seasons)) : "");
+		add("Episodes", cardCount(m.episodes) ? String(cardCount(m.episodes)) : "");
 		add("Year", cardCount(m.year) ? String(cardCount(m.year)) : "");
 		add("Directed By", cardStrings(m.directors).join(", "));
 		add("Cast", cardStrings(m.cast).join(", "));

@@ -6,6 +6,7 @@ import { state } from "./state.js";
 import { normalizeTrash } from "./trash.js";
 import { normalizeUsage } from "./usage-share.js";
 import { normalizeSyncedSettings, syncedSettingsPayload } from "./synced-settings.js";
+import { normalizeVolumeList } from "./volumes.js";
 
 export function payload() {
 	return {
@@ -37,5 +38,8 @@ export function parseBackup(text) {
 	if (data.deleted && typeof data.deleted === "object") {
 		for (const [id, at] of Object.entries(data.deleted)) if (typeof at === "string") deleted[id] = at;
 	}
-	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted, trash: normalizeTrash(data.trash), usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings) };
+	// On Drive the cards are in volumes, and this file lists them (models/volumes.js);
+	// a file from before that, or an exported one, has the cards in it and no list.
+	const volumes = normalizeVolumeList(data.volumes);
+	return { name: typeof data.name === "string" ? data.name : "", notes: normalizeNotes(data.notes), boxes: normalizeBoxes(data.boxes), deleted, trash: normalizeTrash(data.trash), usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings), ...(volumes ? { volumes } : {}) };
 }

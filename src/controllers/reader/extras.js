@@ -13,6 +13,9 @@ import { fillReader } from "../../views/reader/content.js";
 import { fillExtras } from "../../views/reader/extras.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { markDirty } from "../sync.js";
+import { eventIcs, mapUrl } from "../../services/link-cards/structured-kinds.js";
+import { contactVcard, parseCodeNote, parseContactNote } from "../../utils/note-kinds.js";
+import { saveFile } from "../../utils/download.js";
 
 /** Saves a change to the open card (`fn(note) -> note`) and shows it. */
 export async function change(fn) {
@@ -133,6 +136,27 @@ export function initReaderExtras() {
 		if (!btn || !n) return;
 		if (btn.dataset.cta === "buy") showLinkConfirm(n.article.url);
 		if (btn.dataset.cta === "listen") showLinkConfirm(n.article.url);
+		// The newer kinds. Files (a calendar entry, a contact) are made here, on the device.
+		const fileName = (s) => (s || "card").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 60) || "card";
+		if (btn.dataset.cta === "calendar") {
+			const ics = eventIcs(n.article);
+			if (ics) saveFile(`${fileName(n.title || n.article.title)}.ics`, ics, "text/calendar");
+		}
+		if (btn.dataset.cta === "map") showLinkConfirm(mapUrl(n.article));
+		if (btn.dataset.cta === "pdf") showLinkConfirm(n.article.paper.pdf);
+		if (btn.dataset.cta === "copy-code") {
+			const code = parseCodeNote(n.body);
+			try {
+				await navigator.clipboard.writeText(code ? code.code : "");
+				toast("Copied");
+			} catch (_) {
+				toast("Couldn't copy it");
+			}
+		}
+		const contact = ["call", "mail", "vcard"].includes(btn.dataset.cta) ? parseContactNote(n.body) : null;
+		if (contact && btn.dataset.cta === "call") location.href = `tel:${contact.phones[0].replace(/[^\d+]/g, "")}`;
+		if (contact && btn.dataset.cta === "mail") location.href = `mailto:${contact.emails[0]}`;
+		if (contact && btn.dataset.cta === "vcard") saveFile(`${fileName(contact.name)}.vcf`, contactVcard(contact), "text/vcard");
 		if (btn.dataset.cta === "done") {
 			const updated = await change(({ doneAt, ...rest }) => (doneAt ? rest : { ...rest, doneAt: new Date().toISOString() }));
 			if (updated) toast(updated.doneAt ? "Ticked off" : "Not done yet, then");

@@ -100,7 +100,12 @@ let toastOut = 0;
 // Words that mean something just worked: the button pressed for it pulses.
 const SUCCESS = /^(copied|saved|kept|done|added|restored|downloaded|shared)\b|\b(copied|saved)\b/i;
 
-export function toast(msg, ms = 1800) {
+// Every toast stays long enough to read: three seconds at least, however
+// short its caller asked for (some asked for under a second).
+export const TOAST_MIN_MS = 3000;
+
+export function toast(msg, ms = TOAST_MIN_MS) {
+  ms = Math.max(ms, TOAST_MIN_MS);
   const by = document.activeElement;
   if (SUCCESS.test(msg) && by && by !== document.body && by.matches('button, [role="button"], .btn')) pulse(by);
   clearTimeout(toastTimer); clearTimeout(toastOut);

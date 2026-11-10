@@ -328,3 +328,29 @@
 #box-pin[aria-pressed="true"] {
 	color: var(--orange);
 }
+
+/* A box's tag (a smart box: cards with it go in on their own), under its name. */
+.box-name__smart {
+	display: grid;
+	gap: 6px;
+	margin-top: var(--sp-md);
+}
+.box-name__smart-label {
+	color: var(--gray);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.box-name__hint {
+	color: var(--gray);
+	font-size: var(--fs-callout);
+	line-height: var(--lh-ui);
+}
+/* On a box's page and face: the tag that fills it. */
+.box__smart {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--orange-ink);
+	font-weight: 600;
+}

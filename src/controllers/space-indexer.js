@@ -18,6 +18,7 @@ import { linkedNote, shortId } from "../models/note-links.js";
 import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCache, rowFor } from "../models/space-cache.js";
 import { dayNumber, isPictureCard, linkTargets } from "../models/space.js";
 import { state } from "../models/state.js";
+import { boxNotes } from "../models/shelf.js";
 import * as space from "../services/space/index.js";
 import { syncSpace } from "../services/space/sync.js";
 import { setKeptStar } from "../views/thread/lost-star.js";
@@ -64,7 +65,7 @@ function needsPlacing(n, id) {
 /** What the math worker needs to know about each card besides its numbers. */
 function factsFor() {
 	const boxesOf = new Map();
-	for (const b of state.boxes) for (const id of b.cards) (boxesOf.get(id) || boxesOf.set(id, []).get(id)).push(b.id);
+	for (const b of state.boxes) for (const { id } of boxNotes(b)) (boxesOf.get(id) || boxesOf.set(id, []).get(id)).push(b.id);
 	return state.notes.map((n) => {
 		const id = shortId(n);
 		const links = [];

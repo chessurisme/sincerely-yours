@@ -2,7 +2,8 @@
 // cards in them (from the long-press menu's "Add to Box", or the boxes line
 // at the end of a card in the reader).
 import { db } from "../models/db.js";
-import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, toggleCard, togglePinBox } from "../models/shelf.js";
+import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
+import { allTags, cleanTag } from "../models/tags.js";
 import { currentReaderNote } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
@@ -12,8 +13,12 @@ import { openBoxId, refreshShelf, renderShelf, shelfGrid, shelfSearch, sizeShelf
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";
 
-/** A sheet that asks for a box's name; `onSave(name)` runs once it is fine. */
-function askBoxName({ title, value = "", exceptId = "", save, onSave }) {
+/**
+ * A sheet that asks for a box's name and, under it, a tag to fill the box by
+ * (a smart box: cards with that tag go in on their own). `onSave(name, tag)`
+ * runs once the name is fine.
+ */
+function askBoxName({ title, value = "", tag = "", exceptId = "", save, onSave }) {
 	const wrap = document.createElement("div");
 	wrap.className = "box-name";
 	const input = document.createElement("input");
@@ -26,6 +31,30 @@ function askBoxName({ title, value = "", exceptId = "", save, onSave }) {
 	input.setAttribute("aria-label", "Box name");
 	input.value = value;
 	wrap.append(input);
+	// The tag that fills it, with the tags in use to pick from.
+	const smart = document.createElement("label");
+	smart.className = "box-name__smart";
+	const smartLabel = document.createElement("span");
+	smartLabel.className = "box-name__smart-label";
+	smartLabel.textContent = "Fill it by a tag (optional)";
+	const tagInput = document.createElement("input");
+	tagInput.className = "name-input box-name__input box-name__tag";
+	tagInput.type = "text";
+	tagInput.placeholder = "#tag";
+	tagInput.maxLength = 41;
+	tagInput.autocomplete = "off";
+	tagInput.autocapitalize = "off";
+	tagInput.enterKeyHint = "done";
+	tagInput.value = tag ? `#${tag}` : "";
+	const list = document.createElement("datalist");
+	list.id = "box-tag-list";
+	for (const t of allTags().slice(0, 40)) list.append(Object.assign(document.createElement("option"), { value: `#${t}` }));
+	tagInput.setAttribute("list", list.id);
+	const hint = document.createElement("span");
+	hint.className = "box-name__hint";
+	hint.textContent = "Every card with this tag goes in this box on its own, now and later.";
+	smart.append(smartLabel, tagInput, list, hint);
+	wrap.append(smart);
 
 	const submit = async () => {
 		const name = cleanBoxName(input.value);
@@ -39,14 +68,15 @@ function askBoxName({ title, value = "", exceptId = "", save, onSave }) {
 			return;
 		}
 		hideSheet();
-		await onSave(name);
+		await onSave(name, cleanTag(tagInput.value));
 	};
-	input.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") {
-			e.preventDefault();
-			submit();
-		}
-	});
+	for (const field of [input, tagInput])
+		field.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				submit();
+			}
+		});
 	showSheet({
 		title,
 		content: wrap,
@@ -65,15 +95,33 @@ function refreshReaderBoxes(note) {
 }
 
 function newBox({ thenAdd } = {}) {
-	const onSave = async (name) => {
-		const box = await createBox(name);
-		if (thenAdd) await toggleCard(box, thenAdd.id);
+	const onSave = async (name, tag) => {
+		const box = await createBox(name, { tag });
+		if (thenAdd) await toggleCard(findBox(box.id) || box, thenAdd.id);
 		markDirty({ now: true });
 		refreshShelf();
 		if (thenAdd) refreshReaderBoxes(thenAdd);
-		toast(thenAdd ? `Added to ${box.name}` : `${box.name} is on your shelf`);
+		toast(thenAdd ? `Added to ${box.name}` : tag ? `${box.name} is on your shelf, filling itself with #${tag}` : `${box.name} is on your shelf`);
 	};
 	askBoxName({ title: "New Box", save: "Make box", onSave });
+}
+
+/**
+ * Makes a box out of a group of cards found on home (a theme, or a search):
+ * asks for its name (`name` to start with), and with `tag` offers to keep
+ * filling it by that tag. Then opens it.
+ */
+export function makeBoxFrom({ name = "", tag = "", cards = [] }) {
+	const onSave = async (boxName, boxTag) => {
+		// A smart box holds its tagged cards on its own: only the others are put in.
+		const tagged = new Set(boxTag ? state.notes.filter((n) => (n.tags || []).includes(boxTag)).map((n) => n.id) : []);
+		const box = await createBox(boxName, { tag: boxTag, cards: cards.filter((id) => !tagged.has(id)) });
+		markDirty({ now: true });
+		refreshShelf();
+		toast(`${box.name} is on your shelf`);
+		go(`shelf/${box.id}`);
+	};
+	askBoxName({ title: "Make it a box", value: cleanBoxName(name), tag, save: "Make box", onSave });
 }
 
 /** The long-press menu's "Add to Box": every box, ticked where the card is. */
@@ -164,13 +212,15 @@ export function initShelf() {
 	document.getElementById("box-rename").addEventListener("click", () => {
 		const box = findBox(openBoxId());
 		if (!box) return;
-		const onSave = async (name) => {
+		const onSave = async (name, tag) => {
 			await renameBox(findBox(box.id) || box, name);
+			const now = findBox(box.id) || box;
+			if ((now.tag || "") !== tag) await setBoxTag(now, tag);
 			markDirty({ now: true });
 			refreshShelf();
-			toast("Box renamed");
+			toast("Box saved");
 		};
-		askBoxName({ title: "Rename Box", value: box.name, exceptId: box.id, save: "Save", onSave });
+		askBoxName({ title: "Rename Box", value: box.name, tag: box.tag || "", exceptId: box.id, save: "Save", onSave });
 	});
 
 	document.getElementById("box-delete").addEventListener("click", () => {

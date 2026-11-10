@@ -13,8 +13,10 @@ import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
-import { revealOnScroll } from "./reveal.js";
-import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow } from "./masonry.js";
+import { resetReveal, revealOnScroll, setSlowReveal } from "./reveal.js";
+import { atDoor, doorHeight, doorMore, syncDoor } from "../door.js";
+import { themeBarEl, themesEl } from "./themes.js";
+import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow, scheduleLayout, setGapFill } from "./masonry.js";
 import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
@@ -41,6 +43,9 @@ let drawn = null;
 
 // While Same Space is on: the cards in one grid, closest first (no days).
 let flat = false;
+
+// Whether the last draw was of a search: a search that starts brings its cards in afresh.
+let wasSearch = false;
 
 /** The notes by day (`activityDay`), newest day first; one unlabelled group (key null) with dates hidden. */
 function groupByDay(notes) {
@@ -141,7 +146,12 @@ function appendCards(notes, opts) {
 }
 
 function drawRest(gen, notes, from, opts) {
-	if (from >= notes.length) return;
+	if (from >= notes.length) {
+		// Every card is in: lay the days out once more, the gaps between cards filled.
+		setGapFill(true);
+		scheduleLayout();
+		return;
+	}
 	whenIdle((deadline) => {
 		if (gen !== drawGen) return;
 		let to = from;
@@ -202,7 +212,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const visible = space ? space.notes : searchNotes(state.notes, q).sort(byActivity);
 	const close = !!q && !space && lastSearchWasClose();
 	// Close matches don't hold the words as typed: nothing to mark.
-	searchWords = q && !close ? parseQuery(q).words : [];
+	const asked = q && !close ? parseQuery(q) : null;
+	searchWords = asked ? [...asked.words, ...asked.hues.map((h) => h.word)] : [];
 	if (searching) {
 		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
 		// The same cards, and the board shown or not as before: nothing to draw.
@@ -216,6 +227,13 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	}
 	const gen = ++drawGen;
 	const prevTop = thread.scrollTop;
+	// Where home was: at the doorway, or down among the cards.
+	const wasAtDoor = atDoor() || prevTop < doorHeight() / 2;
+	const starting = !!q && !wasSearch;
+	wasSearch = !!q;
+	setSlowReveal(!!q);
+	// The doorway's "Your cards" shows once there are cards to go to.
+	doorMore.hidden = !state.homeScroll || !state.notes.length;
 	const before = searching ? new Map() : cardRects();
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
@@ -225,6 +243,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 
 	if (!state.notes.length && state.loadingNotes) {
 		threadInner.innerHTML = skeletonHTML();
+		syncDoor();
 		return;
 	}
 
@@ -236,6 +255,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
         <img class="empty__logo" src="/assets/logo.svg" alt="Sincerely Yours">
         <p>Start writing and it will appear here!</p>
       </div>`;
+		syncDoor();
 		return;
 	}
 
@@ -244,6 +264,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		threadInner.innerHTML = `<div class="empty">${star("empty__star", 79, 77)}<p></p></div>`;
 		threadInner.querySelector(".empty p").textContent = space ? spaceEmptyText(space) : "Nothing matches that search.";
 		if (space) threadInner.prepend(spaceBarEl(space, (searchSpace() && searchSpace().trail || []).length));
+		thread.scrollTop = 0;
+		syncDoor();
 		return;
 	}
 
@@ -307,6 +329,17 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		frag.prepend(board);
 		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
 	}
+	// Groups found in what's saved, a little way into the cards: after the
+	// second day (the first, when there are only two; over the cards, with dates off).
+	const found = q ? null : themesEl();
+	if (found) {
+		const days = [...frag.children].filter((el) => el.classList.contains("day"));
+		if (days.length > 1) days[Math.min(1, days.length - 2)].after(found);
+		else frag.prepend(found);
+	}
+	// A theme's cards: over them, the way to make the theme a box.
+	const themeBar = q && !space ? themeBarEl(q, visible.length) : null;
+	if (themeBar) frag.prepend(themeBar);
 	// Today's lost star (Settings > AI): an old card close to what was saved today.
 	const lost = q ? null : lostStarEl();
 	if (lost) frag.prepend(lost);
@@ -320,6 +353,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	paintSyncMarks();
 	paintPicturesWaiting();
 
+	// Cards still to come change the gaps: they're filled once every card is in (drawRest).
+	setGapFill(shown >= visible.length);
 	layoutCards();
 	// Staying where the reader was: draw enough cards to reach that far down first.
 	while (keepScroll && shown < visible.length && thread.scrollHeight < prevTop + thread.clientHeight * 2) {
@@ -327,7 +362,12 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		appendCards(visible.slice(shown, to), opts);
 		shown = to;
 	}
-	thread.scrollTop = keepScroll ? prevTop : 0;
+	// A search starts at its first card; home, at the doorway if that's where
+	// it was, else at the newest cards (a card just saved shows).
+	thread.scrollTop = keepScroll ? prevTop : q || wasAtDoor || searching ? 0 : doorHeight();
+	syncDoor();
+	// A search that has just begun: its cards arrive afresh, slowly.
+	if (starting) resetReveal(threadInner);
 	flipCards(before);
 	// Turn the glide on only after the first placement, so fresh cards
 	// don't fly in from the corner.

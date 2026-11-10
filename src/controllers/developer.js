@@ -1,0 +1,350 @@
+// Developer settings: hidden until the logo on the About page is tapped five
+// times in a row; then a "Developer" row shows at the foot of Settings
+// (controllers/developer-gate.js, which loads this file when the page opens).
+//
+//   Saved on Google Drive   the backup as it is split: the prerequisites
+//       (name, boxes, settings, trash, deletes and the list of volumes), then
+//       Volume I, II, III… of fifty cards each (models/volumes.js). A tap
+//       opens one to see what's in it.
+//   Cards and the AI        send every link card to the AI again, or only
+//       write the line under the titles of articles saved before there was one.
+//   Tools                   the Debug page, the trash, a sync, and a few
+//       things to reset.
+import { EXPORT_SIGNATURE } from "../config/constants.js";
+import { payload } from "../models/backup.js";
+import { db } from "../models/db.js";
+import { setDevMode } from "../models/dev-mode.js";
+import { paintDeveloperRow } from "./developer-gate.js";
+import { cardType } from "../models/note.js";
+import { normalizeArticle } from "../models/note-schema.js";
+import { shortName } from "../models/on-this-day.js";
+import { clearRecentSearches } from "../models/recent-searches.js";
+import { state } from "../models/state.js";
+import { normalizeTags } from "../models/tags.js";
+import { assignVolumes, listMap, noteJson, volumeJson, volumeName, volumeRev, volumeSpan, VOLUME_SIZE } from "../models/volumes.js";
+import { knownVolumes, pushBackup, seenRemote } from "../services/drive-sync.js";
+import { summaryInput } from "../services/fill-card.js";
+import { canSummarize, summarizeCardStatus } from "../services/link-cards/summarize.js";
+import { showSheet, toast } from "../views/components/sheet.js";
+import { $ } from "../views/dom.js";
+import { setPhrase } from "../views/door.js";
+import { scheduleLayout } from "../views/thread/masonry.js";
+import { reshuffleThemes } from "../views/thread/themes.js";
+import { renderThread } from "../views/thread/thread.js";
+import { go } from "./router.js";
+import { markDirty, sync } from "./sync.js";
+
+const sizeLabel = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`);
+const dayLabel = (key) => (key ? new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
+
+// ── Saved on Google Drive ──────────────────────────────────────────────────
+
+/** The prerequisites file as it would go up: everything but the cards. */
+function prerequisites(list) {
+	return { ...payload(), version: 2, notes: [], volumes: list };
+}
+
+/**
+ * The backup as it's split: the volumes this device's cards are in, with
+ * what Drive holds of each. Resolves { volumes: [{ n, notes, rev, bytes,
+ * onDrive, stale }], list }.
+ */
+async function split() {
+	const known = await knownVolumes();
+	const byN = new Map(known.map((v) => [v.n, v]));
+	const plan = assignVolumes(state.notes, listMap(known));
+	const volumes = [...plan].map(([n, notes]) => {
+		const rev = volumeRev(notes);
+		const was = byN.get(n);
+		return { n, notes, rev, onDrive: !!was, stale: !was || was.rev !== rev, bytes: was && was.rev === rev && was.bytes ? was.bytes : 0 };
+	});
+	return { volumes, list: known };
+}
+
+let shown = null; // what the volume page is showing: { n, notes } (n 0: the prerequisites)
+
+async function renderDeveloper() {
+	const { volumes, list } = await split();
+	const note = $("#dev-drive-note");
+	note.textContent = !state.driveBackup
+		? `Google Drive backup is off. This is how your ${state.notes.length} cards would be split: ${VOLUME_SIZE} to a volume, in the order they were saved.`
+		: list.length
+			? `Your backup is one small file of prerequisites and ${volumes.length} volume${volumes.length === 1 ? "" : "s"} of up to ${VOLUME_SIZE} cards. A sync sends only the volumes that changed.`
+			: "Your backup is still one file. The next sync splits it into volumes.";
+	const rows = $("#dev-volumes");
+	rows.replaceChildren();
+	const row = (n, name, size, what, stale) => {
+		const li = document.createElement("li");
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = `dev__volume${stale ? " dev__volume--stale" : ""}`;
+		b.dataset.volume = String(n);
+		const nameEl = Object.assign(document.createElement("span"), { className: "dev__volume-name", textContent: name });
+		const sizeEl = Object.assign(document.createElement("span"), { className: "dev__volume-size", textContent: size });
+		const whatEl = Object.assign(document.createElement("span"), { className: "dev__volume-what", textContent: what });
+		b.append(nameEl, sizeEl, whatEl);
+		li.append(b);
+		rows.append(li);
+	};
+	const preSize = (state.driveBackup && (await db.getSetting("prerequisitesSize", 0))) || JSON.stringify(prerequisites(list)).length;
+	const p = payload();
+	row(0, "Prerequisites", sizeLabel(preSize), `Your name, ${state.boxes.length} box${state.boxes.length === 1 ? "" : "es"}, ${Object.keys(p.settings).length} settings, ${state.trash.length} in the trash, ${Object.keys(state.deleted).length} deletes, and the list of volumes`, false);
+	for (const v of volumes) {
+		const [from, to] = volumeSpan(v.notes);
+		// Not on Drive as it is here: its size as text, before packing.
+		const bytes = v.bytes || v.notes.reduce((sum, n) => sum + noteJson(n).bytes, 0);
+		const span = from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`;
+		row(v.n, volumeName(v.n), `${v.bytes ? "" : "~"}${sizeLabel(bytes)}`, `${v.notes.length} card${v.notes.length === 1 ? "" : "s"} · ${span}`, state.driveBackup && v.stale);
+	}
+	paintAiRows();
+}
+
+function item(name, what) {
+	const li = document.createElement("li");
+	li.className = "dev__item";
+	li.append(Object.assign(document.createElement("span"), { className: "dev__item-name", textContent: name }), Object.assign(document.createElement("span"), { className: "dev__item-what", textContent: what }));
+	return li;
+}
+
+async function renderVolume() {
+	const { volumes, list } = await split();
+	// Opened afresh (a reload): the prerequisites.
+	const n = shown ? shown.n : 0;
+	const v = volumes.find((x) => x.n === n);
+	const items = $("#dev-volume-items");
+	items.replaceChildren();
+	if (!v) {
+		shown = { n: 0, json: () => JSON.stringify(prerequisites(list), null, 1) };
+		const p = payload();
+		$("#dev-volume-title").textContent = "Prerequisites";
+		$("#dev-volume-note").textContent = "What every device needs before the cards: who you are, how the app looks, your boxes, what is in the trash or deleted, and which cards are in which volume.";
+		const size = (value) => sizeLabel(JSON.stringify(value ?? null).length);
+		items.append(item("Name", p.name || "(none)"), item("Boxes", `${p.boxes.length} · ${size(p.boxes)}${p.boxes.some((b) => b.tag) ? ` · ${p.boxes.filter((b) => b.tag).length} fill themselves by a tag` : ""}`), item("Trash", `${p.trash.length} cards · ${size(p.trash)}`), item("Deletes", `${Object.keys(p.deleted).length} markers · ${size(p.deleted)}`), item("Usage", `${Object.keys(p.usage || {}).length} devices · ${size(p.usage)}`), item("List of volumes", `${list.length} volumes · ${size(list)}`));
+		for (const [key, row] of Object.entries(p.settings)) items.append(item(`Setting: ${key}`, `${size(row.value)} · changed ${row.at ? new Date(row.at).toLocaleString() : "before settings synced"}`));
+		return;
+	}
+	shown = { n, json: () => JSON.stringify(JSON.parse(volumeJson(EXPORT_SIGNATURE, n, v.notes)), null, 1) };
+	const [from, to] = volumeSpan(v.notes);
+	$("#dev-volume-title").textContent = volumeName(n);
+	$("#dev-volume-note").textContent = `${v.notes.length} of ${VOLUME_SIZE} cards, saved ${dayLabel(from)} to ${dayLabel(to)}. ${!state.driveBackup ? "Not on Google Drive: backup is off." : v.stale ? "Changed here since it last went up: the next sync sends it." : "On Google Drive as it is here."}`;
+	for (const note of v.notes) items.append(item(shortName(note), `${cardType(note) || "empty"} · ${sizeLabel(noteJson(note).bytes)} · changed ${new Date(note.updatedAt).toLocaleString()} · ${note.id}`));
+}
+
+/** The router's: draws the Developer page, or a volume's. */
+export function renderDeveloperPage(path) {
+	init();
+	if (path === "developer") renderDeveloper().catch(() => {});
+	else renderVolume().catch(() => {});
+}
+
+// ── Cards and the AI ───────────────────────────────────────────────────────
+
+const READS = ["article", "webpage", "recipe"];
+const linkCards = () => state.notes.filter((n) => n.article && !n.aiLocked && canSummarize({ ...n.article, body: n.body }));
+const noHook = () => linkCards().filter((n) => READS.includes(n.article.type) && !n.article.hook);
+
+function paintAiRows() {
+	$("#dev-ai-value").textContent = `${linkCards().length} cards`;
+	$("#dev-hooks-value").textContent = `${noHook().length} articles`;
+}
+
+let refreshing = false;
+
+/**
+ * Sends cards to the AI again, one at a time, until they're done or the AI
+ * needs a rest. `only`: "hook" keeps everything on the card but adds the
+ * line under its title; "all" takes the new summary, plot, facts, feelings
+ * and line (the card's own tags stay, with the AI's added).
+ */
+async function refreshCards(notes, only) {
+	if (refreshing) return;
+	refreshing = true;
+	let done = 0;
+	let why = "";
+	const ui = showSheet({
+		title: only === "hook" ? "Writing the lines" : "Refreshing cards",
+		text: `0 of ${notes.length}`,
+		progress: true,
+		dismissible: false,
+		actions: [{ label: "Stop", style: "white", onClick: () => (refreshing = false) }],
+	});
+	try {
+		for (const start of notes) {
+			if (!refreshing) break;
+			const n = state.notes.find((x) => x.id === start.id);
+			if (!n || !n.article) continue;
+			const { card, status } = await summarizeCardStatus(await summaryInput(n));
+			if (status === "busy" || status === "offline") {
+				why = status === "busy" ? "The AI needs a rest (its daily or per-minute limit). Run this again later: it carries on from here." : "You're offline.";
+				break;
+			}
+			if (status === "ok") {
+				const cur = state.notes.find((x) => x.id === n.id);
+				if (cur && cur.article) {
+					const now = new Date().toISOString();
+					const { summary, plot, hook, book, vibe, emotions, facts } = card;
+					const fresh = only === "hook" ? (hook ? { hook } : null) : { summary, ...(plot ? { plot } : {}), ...(hook ? { hook } : {}), ...(book ? { book } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}), ...(Array.isArray(facts) ? { facts } : {}) };
+					if (fresh) {
+						const article = normalizeArticle({ ...cur.article, ...fresh }, cur.article.fetchedAt || cur.createdAt);
+						const tags = only === "hook" ? cur.tags : normalizeTags([...(cur.tags || []), ...(card.tags || [])]);
+						const updated = { ...cur, article: article || cur.article, ...(tags && tags.length ? { tags } : {}), updatedAt: now };
+						state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
+						await db.putNote(updated, { source: "ai-refresh" });
+					}
+				}
+			}
+			done++;
+			ui.setProgress(done / notes.length);
+			ui.update(`${done} of ${notes.length}`);
+		}
+	} finally {
+		const stopped = !refreshing;
+		refreshing = false;
+		if (done) {
+			markDirty();
+			renderThread({ keepScroll: true });
+		}
+		paintAiRows();
+		showSheet({
+			title: done === notes.length ? "All done" : stopped ? "Stopped" : "Paused",
+			text: `${done} of ${notes.length} cards went to the AI. ${why}`.trim(),
+			actions: [{ label: "OK", style: "dark" }],
+		});
+	}
+}
+
+function askRefresh(notes, only) {
+	if (!notes.length) {
+		toast(only === "hook" ? "Every article has its line already" : "There are no link cards to refresh");
+		return;
+	}
+	showSheet({
+		title: only === "hook" ? "Write the line under older articles?" : "Refresh every link card?",
+		text:
+			only === "hook"
+				? `${notes.length} article${notes.length === 1 ? "" : "s"} saved before the AI wrote a line under the title. Each one is sent to the AI once for its line; nothing else on the card changes. The AI answers about 100 cards a day, so a long list takes a few days of runs.`
+				: `${notes.length} link card${notes.length === 1 ? "" : "s"} will be sent to the AI again. Each gets a new summary, facts, feelings and (articles) the line under its title; your own tags and notes stay. The AI answers about 100 cards a day, so a long list takes a few days of runs.`,
+		actions: [
+			{ label: "Start", style: "dark", onClick: () => refreshCards(notes, only) },
+			{ label: "Cancel", style: "white" },
+		],
+	});
+}
+
+// ── Start ──────────────────────────────────────────────────────────────────
+
+// Wired the first time the page is drawn: this file comes down then, not with the app.
+let wired = false;
+function init() {
+	if (wired) return;
+	wired = true;
+	$("#dev-volumes").addEventListener("click", (e) => {
+		const b = e.target.closest("[data-volume]");
+		if (!b) return;
+		shown = { n: Number(b.dataset.volume) };
+		go("developer/volume");
+	});
+	$("#dev-volume-copy").addEventListener("click", async () => {
+		if (!shown || !shown.json) return;
+		try {
+			await navigator.clipboard.writeText(shown.json());
+			toast("Copied as JSON");
+		} catch (_) {
+			toast("Couldn't copy it");
+		}
+	});
+
+	$("#dev-ai-refresh").addEventListener("click", () => askRefresh(linkCards(), "all"));
+	$("#dev-ai-hooks").addEventListener("click", () => askRefresh(noHook(), "hook"));
+
+	$("#dev-sync").addEventListener("click", async () => {
+		const value = $("#dev-sync-value");
+		if (!state.driveBackup) {
+			toast("Google Drive backup is off");
+			return;
+		}
+		value.textContent = "Syncing…";
+		const { ok, changed } = await sync();
+		value.textContent = ok ? (changed ? `${changed} came in` : "Up to date") : "Couldn't sync";
+		renderDeveloper().catch(() => {});
+	});
+	$("#dev-resplit").addEventListener("click", () => {
+		if (!state.driveBackup || !navigator.onLine) {
+			toast(state.driveBackup ? "You're offline" : "Google Drive backup is off");
+			return;
+		}
+		showSheet({
+			title: "Upload every volume again?",
+			text: "Every volume and the prerequisites are written to Google Drive again from this device, changed or not. Sync first, so nothing another device saved is missed.",
+			actions: [
+				{
+					label: "Sync, then upload",
+					style: "dark",
+					onClick: async () => {
+						const first = await sync();
+						if (!first.ok) {
+							toast("Couldn't sync first, so nothing was uploaded");
+							return;
+						}
+						try {
+							const saved = await pushBackup(payload(), { all: true });
+							await seenRemote(saved && saved.modifiedTime);
+							toast("Every volume uploaded");
+						} catch (_) {
+							toast("The upload didn't finish. Sync will try again");
+						}
+						renderDeveloper().catch(() => {});
+					},
+				},
+				{ label: "Cancel", style: "white" },
+			],
+		});
+	});
+	$("#dev-relayout").addEventListener("click", () => {
+		renderThread({ keepScroll: true });
+		scheduleLayout();
+		toast("Cards laid out again");
+	});
+	$("#dev-door").addEventListener("click", () => {
+		setPhrase({ fresh: true });
+		reshuffleThemes();
+		renderThread({ keepScroll: true });
+		toast("New phrase and themes on home");
+	});
+	$("#dev-recents").addEventListener("click", () => {
+		clearRecentSearches();
+		toast("Recent searches forgotten");
+	});
+	$("#dev-copy").addEventListener("click", async () => {
+		const { volumes, list } = await split();
+		const { version, commit, builtAt } = __APP_VERSION__;
+		const est = (await navigator.storage?.estimate?.().catch(() => null)) || {};
+		const info = {
+			app: { version, commit, builtAt },
+			cards: state.notes.length,
+			boxes: state.boxes.length,
+			trash: state.trash.length,
+			volumes: { here: volumes.length, onDrive: list.length, waiting: volumes.filter((v) => v.stale).length },
+			drive: { backup: state.driveBackup, pending: state.pendingBackup, stuck: state.syncStuck, offline: state.offline },
+			storage: { used: est.usage || 0, room: est.quota || 0 },
+			screen: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio },
+			userAgent: navigator.userAgent,
+		};
+		try {
+			await navigator.clipboard.writeText(JSON.stringify(info, null, 1));
+			toast("Copied this device's details");
+		} catch (_) {
+			toast("Couldn't copy it");
+		}
+	});
+	$("#dev-hide").addEventListener("click", () => {
+		setDevMode(false);
+		paintDeveloperRow();
+		toast("Developer settings are hidden");
+		go("settings");
+	});
+	// A sync changes what's on Drive: the page, if it's open, follows.
+	window.addEventListener("sy-backup-done", () => {
+		if (document.querySelector('[data-page="developer"].page--open')) renderDeveloper().catch(() => {});
+	});
+}

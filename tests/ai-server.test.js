@@ -35,7 +35,7 @@ test("summarize still asks Gemini and cleans its answer", async () => {
 	const r = res();
 	await summarize(req({ type: "product", title: "LINEN THROW COD", text: "Soft linen." }), r);
 	assert.equal(r.code, 200);
-	assert.deepEqual(r.body, { title: "Linen Throw", summary: "A soft throw.", plot: "", tags: ["linen", "home decor"], vibe: ["cozy"], emotions: ["relaxed", "comfortable"], metadata: ["Material: linen", "Price: 40 EUR"], words: "", provider: "Google's Gemini" });
+	assert.deepEqual(r.body, { title: "Linen Throw", summary: "A soft throw.", plot: "", hook: "", tags: ["linen", "home decor"], vibe: ["cozy"], emotions: ["relaxed", "comfortable"], metadata: ["Material: linen", "Price: 40 EUR"], words: "", provider: "Google's Gemini" });
 	assert.match(asked[0].url, /generativelanguage\.googleapis\.com/);
 	assert.equal(asked[0].body.generationConfig.responseSchema.type, "OBJECT");
 });
@@ -86,4 +86,48 @@ test("cards are checked before they go", () => {
 	assert.deepEqual(readCards([{ id: "1", text: " hi " }, { id: "1", text: "again" }, { id: "", text: "x" }, { id: "2", text: "" }, "junk"]), [{ id: "1", text: "hi" }]);
 	assert.equal(readCards(Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, text: "x" }))).length, 20);
 	assert.deepEqual(readAnswer({ cards: [{ id: "1", emotions: "calm" }] }, [{ id: "1" }]), []);
+});
+
+// ── The line under an article's title, a book's fiction, and Surprise Me ────
+import surpriseApi from "../api/surprise.js";
+
+test("an article gets a line under its title; a 'This article…' one is dropped", async () => {
+	process.env.GEMINI_API_KEY = "test";
+	const base = { title: "On Slow Photography", summary: "An essay on taking fewer pictures.", plot: "", tags: ["photography"], vibe: ["calm"], emotions: [], metadata: [], words: "" };
+	fakeGemini({ ...base, hook: "In the attention economy, your camera roll is currency.  Here's how to elevate the medium.", fiction: false });
+	let r = res();
+	await summarize(req({ type: "article", title: "On Slow Photography", text: "Long text" }), r);
+	assert.equal(r.body.hook, "In the attention economy, your camera roll is currency. Here's how to elevate the medium.");
+	assert.equal("fiction" in r.body, false);
+	fakeGemini({ ...base, hook: "This article talks about photography." });
+	r = res();
+	await summarize(req({ type: "article", title: "On Slow Photography", text: "Long text" }), r);
+	assert.equal(r.body.hook, "");
+	// A product never gets one, whatever comes back.
+	fakeGemini({ ...base, hook: "Buy it now." });
+	r = res();
+	await summarize(req({ type: "product", title: "A lamp", text: "A lamp" }), r);
+	assert.equal(r.body.hook, "");
+});
+
+test("a book says whether it is fiction", async () => {
+	process.env.GEMINI_API_KEY = "test";
+	fakeGemini({ title: "Atomic Habits", summary: "A book on habits.", plot: "It covers the four laws of behavior change.", hook: "", fiction: false, tags: ["habits"], vibe: [], emotions: [], metadata: [], words: "" });
+	const r = res();
+	await summarize(req({ type: "book", title: "Atomic Habits", text: "About habits" }), r);
+	assert.equal(r.body.fiction, false);
+	assert.equal(r.body.plot, "It covers the four laws of behavior change.");
+});
+
+test("Surprise Me's line: one sentence back, and nothing without a reason", async () => {
+	process.env.GEMINI_API_KEY = "test";
+	const asked = fakeGemini({ why: "  Three months on, this essay on slow photography is still waiting for a quiet evening.  " });
+	let r = res();
+	await surpriseApi(req({ type: "article", title: "On Slow Photography", summary: "An essay.", tags: ["photography"], reason: "Saved 3 months ago, and still waiting for you." }), r);
+	assert.equal(r.code, 200);
+	assert.equal(r.body.why, "Three months on, this essay on slow photography is still waiting for a quiet evening.");
+	assert.match(JSON.stringify(asked[0].body), /Reason it was picked/);
+	r = res();
+	await surpriseApi(req({ type: "article", title: "On Slow Photography" }), r);
+	assert.equal(r.code, 400);
 });

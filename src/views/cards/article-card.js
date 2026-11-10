@@ -26,8 +26,18 @@ export function articleCardEl(n) {
 	source.className = "card__article-source";
 	// Only where it's from: a recipe's time is inside, with its ingredients.
 	source.textContent = n.article.source;
-	if (n.article.repo) source.insertAdjacentHTML("afterbegin", logo(n.article.repo.host === "Bitbucket" ? "bitbucket" : "github", "card__article-logo"));
-	panel.append(title, source);
+	// GitHub's mark for a repository there (and a gist), Bitbucket's for its own; GitLab goes by name.
+	const host = n.article.repo && n.article.repo.host;
+	if (host && host !== "GitLab") source.insertAdjacentHTML("afterbegin", logo(host === "Bitbucket" ? "bitbucket" : "github", "card__article-logo"));
+	panel.append(title);
+	// Why it's worth opening, in a line (the AI's, for links saved since it began writing them).
+	if (n.article.hook) {
+		const hook = document.createElement("p");
+		hook.className = "card__article-hook";
+		hook.textContent = n.article.hook;
+		panel.append(hook);
+	}
+	panel.append(source);
 	frag.append(panel);
 	return frag;
 }

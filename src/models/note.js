@@ -3,6 +3,7 @@ import { splitByline, trimLeftovers } from "../utils/article-text.js";
 import { dayKey } from "../utils/dates.js";
 import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote, parseQuoteNote } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
+import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../utils/note-kinds.js";
 import { bareSrc } from "../utils/picture-width.js";
 import { noteType, textType } from "./card-types.js";
 import { isSocialPost, SOCIAL_TYPES } from "./social.js";
@@ -62,15 +63,22 @@ export function articleDetails(n) {
 	return { ...a, byline: a.byline || lead.byline, publishedAt: a.publishedAt || lead.date };
 }
 
+// Cards a page says it is (an event, a place, a home…): one shape for all,
+// with a line of the facts that matter (views/cards/fact-card.js). They're
+// kept as web pages (kind "web"), so a version of the app from before them
+// shows one as a plain web card instead of nothing.
+export const FACT_TYPES = ["event", "place", "listing", "podcast", "app", "game", "course", "job", "paper", "design"];
+export const isFactCard = (n) => !!(n && n.article && FACT_TYPES.includes(n.article.type));
+
 /** A web article (or webpage, or recipe) whose card is its cover picture. */
 export function hasCover(n) {
-	return !!(n && n.article && (n.article.kind === "web" || n.article.type === "recipe") && n.article.image);
+	return !!(n && n.article && (n.article.kind === "web" || n.article.type === "recipe") && n.article.image) && !isFactCard(n) && !isConversation(n);
 }
 
 // Cards that are a picture of the thing with its name under it, like a
 // shelf: a book (drawn as a book), a film (its poster on film stock) and a
 // product (with its price).
-const SHOWCASE = ["book", "movies", "product", "music", "album", "playlist"];
+const SHOWCASE = ["book", "movies", "tv", "product", "music", "album", "playlist"];
 
 export function isShowcase(n) {
 	return !!(n && n.article && SHOWCASE.includes(n.article.type));
@@ -171,7 +179,7 @@ export function isReadOnly(n) {
  */
 export function isTextPage(n) {
 	const a = n && n.article;
-	if (!a || hasCover(n) || a.type === "product" || (n.body || "").trim().length <= 80) return false;
+	if (!a || hasCover(n) || a.type === "product" || isFactCard(n) || isConversation(n) || (n.body || "").trim().length <= 80) return false;
 	if (a.type === "article") return true;
 	return a.kind === "web" && !a.image && !/!\[[^\]]*\]\(/.test(n.body || "");
 }
@@ -183,11 +191,15 @@ export function isTextPage(n) {
  */
 export function doneWords(n) {
 	const type = cardType(n);
-	if (["video", "movies"].includes(type)) return { ask: "Already watched", done: "Watched" };
-	if (["music", "album", "playlist", "audio"].includes(type)) return { ask: "Already listened", done: "Listened" };
+	if (["video", "movies", "tv"].includes(type)) return { ask: "Already watched", done: "Watched" };
+	if (["music", "album", "playlist", "audio", "podcast"].includes(type)) return { ask: "Already listened", done: "Listened" };
 	if (type === "product") return { ask: "Already bought", done: "Bought" };
+	if (DONE_WORDS[type]) return { ask: `Already ${DONE_WORDS[type].toLowerCase()}`, done: DONE_WORDS[type] };
 	return { ask: "Already read", done: "Read" };
 }
+
+// What "done" is called for the newer kinds: an event is gone to, a job applied for.
+const DONE_WORDS = { event: "Went", place: "Visited", listing: "Toured", app: "Tried", game: "Played", course: "Finished", job: "Applied", design: "Seen" };
 
 export function doneLabel(n) {
 	const when = n.doneAt ? new Date(n.doneAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
@@ -228,6 +240,14 @@ function workOutCardType(n) {
 	if (pictures) {
 		if (!pictures.every((p) => !p.kind || p.kind === "image")) return "";
 		return pictures.length > 1 ? "gallery" : "image";
+	}
+	// A note that is one block of code, a table, a contact or a name and a date
+	// is that kind of card (utils/note-kinds.js); anything more and it's a note.
+	if (!hasAttachments(n)) {
+		if (parseCodeNote(n.body)) return "code";
+		if (parseTableNote(n.body)) return "table";
+		if (parseContactNote(n.body)) return "contact";
+		if (parseCountdownNote(n.body)) return "countdown";
 	}
 	// A note that is only colors is a palette card.
 	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "palette";
@@ -276,9 +296,12 @@ export function substackNoteSlides(n) {
 	return imgs.filter((x) => x && (typeof x.fileId === "string" || /^https:\/\//i.test(x.src || ""))).map((x) => (typeof x.fileId === "string" ? { fileId: x.fileId, src: "" } : { src: x.src }));
 }
 
-/** An AI chat or a Reddit thread: a card of messages. */
+// An AI chat, a Reddit thread, a Hacker News post or a Stack Exchange question: a card of messages.
+const CONVERSATIONS = ["ai-chat", "reddit", "hn", "stack"];
+
+/** Whether a card is a conversation (see CONVERSATIONS). */
 export function isConversation(n) {
-	return !!(n && n.article && (n.article.type === "ai-chat" || n.article.type === "reddit"));
+	return !!(n && n.article && CONVERSATIONS.includes(n.article.type));
 }
 
 export function conversationMessages(n) {
@@ -292,3 +315,26 @@ export function conversationMessages(n) {
 // ticked items below the rest ("checked last", saved on the note).
 
 export const isChecklist = (n) => !!n && !n.article && isChecklistMarkdown(n.body);
+
+// ---- A book's plot, or its details ----------------------------------------------
+//
+// A novel has a plot. A non-fiction book has none, so the same panel under it
+// is named "Details". The AI says which a book is when it writes the summary
+// (article.book.fiction); for books saved before that, the tags tell.
+const FICTION_TAGS = /\b(fiction|novel|novella|fantasy|romance|thriller|mystery|sci-fi|science fiction|horror|dystopia|dystopian|fairy tale|short stories|graphic novel|manga|young adult|literary|magical realism|crime)\b/i;
+const NONFICTION_TAGS = /\b(non-?fiction|self-help|business|psychology|history|biography|memoir|science|philosophy|productivity|economics|cooking|cookbook|guide|essays|design|programming|health|finance|politics|education|religion|spirituality|technology|leadership|marketing|writing|reference|textbook|habits|management)\b/i;
+
+/** Whether a book card is non-fiction: by what the AI said, else by its tags (a film never is). */
+export function isNonFiction(n) {
+	const a = n && n.article;
+	if (!a || a.type !== "book") return false;
+	if (a.book && typeof a.book.fiction === "boolean") return !a.book.fiction;
+	const words = [...(n.tags || []), ...((a.book && a.book.categories) || [])].join(" · ");
+	// "non-fiction" has "fiction" in it: looked for first.
+	if (/\bnon-?fiction\b/i.test(words)) return true;
+	if (FICTION_TAGS.test(words)) return false;
+	return NONFICTION_TAGS.test(words);
+}
+
+/** What the panel under a book or film is called: "Plot", or "Details" for a non-fiction book. */
+export const plotLabel = (n) => (isNonFiction(n) ? "Details" : "Plot");

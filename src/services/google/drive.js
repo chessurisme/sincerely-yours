@@ -1,6 +1,7 @@
 // Google Drive appDataFolder backup. Sign-in and tokens live in
 // auth.js; every request here asks it for a fresh access token.
 import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
+import { VOLUME_PREFIX } from "../../models/volumes.js";
 import { dropAccessToken, getAccessToken } from "./auth.js";
 
 async function send(path, { method, headers, body, signal }) {
@@ -108,9 +109,60 @@ export async function downloadBackup(fileId) {
 
 export async function deleteBackups() {
   const space = await findAppFile(SPACE_FILE_NAME);
-  const files = [...(await listBackups()), ...(await listAttachmentFiles()), ...(space ? [space] : [])];
+  const files = [...(await listBackups()), ...(await listVolumeFiles()), ...(await listAttachmentFiles()), ...(space ? [space] : [])];
   for (const f of files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE', raw: true });
   return files.length;
+}
+
+/* ---- the backup's volumes ----------------------------------------------------
+   The cards are kept fifty to a file, "sincerely-yours-volume-0001.json" and
+   so on (models/volumes.js), beside the backup file that lists them, so a
+   sync moves only the volumes that changed. Gzipped like the backup. */
+
+/** Every volume file on Drive: [{ id, name, modifiedTime, size }]. */
+export async function listVolumeFiles() {
+  const q = encodeURIComponent(`name contains '${VOLUME_PREFIX}' and trashed = false`);
+  const out = [];
+  let page = '';
+  do {
+    const res = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,modifiedTime,size)&pageSize=1000${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
+    out.push(...(res.files || []));
+    page = res.nextPageToken || '';
+  } while (page);
+  return out;
+}
+
+/**
+ * Writes a volume's file: over the one there (`existingId`), or as a new
+ * file named `name`. `payload` is its text, or a Blob of it. Resolves to
+ * { id, modifiedTime, size } (size: the bytes sent, before Drive's own packing).
+ */
+export async function uploadVolumeFile(name, payload, existingId) {
+  const packed = await gzip(payload);
+  const type = packed ? 'application/gzip' : 'application/json';
+  const content = packed || payload;
+  const size = typeof content === 'string' ? content.length : content.size;
+  if (existingId) {
+    const saved = await api(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media&fields=id,modifiedTime`, {
+      method: 'PATCH', headers: { 'Content-Type': type }, body: content,
+    });
+    return { ...saved, size };
+  }
+  const boundary = 'sy-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  const meta = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: type });
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,
+    content,
+    `\r\n--${boundary}--`,
+  ]);
+  const saved = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
+    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
+  });
+  return { ...saved, size };
+}
+
+export function deleteVolumeFile(fileId) {
+  return api(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE', raw: true });
 }
 
 /* ---- other files of the app's own -------------------------------------------

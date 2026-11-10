@@ -94,6 +94,8 @@ async function syncOnce() {
 		else if (remote) {
 			endSpan = trace.span("Merge");
 			({ changed, remoteStale } = await mergeRemote(remote));
+			// A backup with its cards still in one file: send it up again, in volumes.
+			if (remote.legacy) remoteStale = true;
 			endSpan();
 		}
 		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");

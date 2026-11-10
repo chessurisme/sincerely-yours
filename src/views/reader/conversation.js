@@ -34,10 +34,10 @@ export function conversationEl(n) {
 		}
 		const col = document.createElement("div");
 		col.className = "convo__col";
-		if (m.author && a.type === "reddit") {
+		if (m.author && ["reddit", "hn", "stack"].includes(a.type)) {
 			const who = document.createElement("p");
 			who.className = "convo__who";
-			who.textContent = `u/${m.author}${m.role === "op" ? " · Original post" : ""}`;
+			who.textContent = `${a.type === "reddit" ? "u/" : ""}${m.author}${m.role === "op" ? (a.type === "stack" ? " · Question" : " · Original post") : m.note ? ` · ${m.note}` : ""}`;
 			col.append(who);
 		}
 		const bubble = document.createElement("div");

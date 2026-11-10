@@ -9,7 +9,10 @@
 //     mood meter's list (src/config/emotions.js), for the search.
 //     And, when pictures are sent, every word written in them (printed or
 //     handwritten), so the card can be found by those words in the search.
-//     Answers { title, summary, plot, tags, vibe, emotions, metadata, words, provider }.
+//     For an article, a webpage or a recipe, also a "hook": one line under the
+//     title that says why it's worth opening. For a book, whether it is fiction
+//     (its "plot" is then the story; for non-fiction, the book's details).
+//     Answers { title, summary, plot, hook, fiction, tags, vibe, emotions, metadata, words, provider }.
 //
 // The key never leaves the server, and the question is
 // written here, so the app can only ask for a card's summary, never a prompt
@@ -30,6 +33,8 @@ const MAX_PICTURE = 1024 * 1024; // characters of one picture's data: address
 
 // Card types whose summary has a plot beside it.
 const STORIES = ["book", "movies"];
+// Card types that are read, and so get a line under their title that invites the reading.
+const READS = ["article", "webpage", "recipe"];
 
 function readBody(req) {
 	if (req.body && typeof req.body === "object") return req.body;
@@ -53,7 +58,7 @@ function question(type) {
 		type === "product"
 			? "a product for sale. The summary keeps the key facts and features (what it is, size, material, what's included, who it's for). Leave out shipping, store policies, sales talk and emoji."
 			: type === "book"
-			? "a book. The summary says what kind of book it is and who it's for. The plot tells the story's setup and main arc in a good, readable way, without the ending."
+			? "a book. The summary says what kind of book it is and who it's for. Set fiction to true for a novel, stories or any made-up tale, and to false for non-fiction. For fiction, the plot tells the story's setup and main arc in a good, readable way, without the ending. For non-fiction there is no story: the plot field holds the book's details instead, what it covers, its main ideas and how it is laid out."
 			: type === "movies"
 			? "a film. The summary says what kind of film it is and what makes it notable. The plot tells the story's setup and main arc in a good, readable way, without the ending."
 			: type === "image" || type === "carousel"
@@ -67,6 +72,9 @@ function question(type) {
 			: "The title is the card's title, cleaned up: at most 90 characters, without the site's name, separators like ' | Site' or ' - Site', clickbait, emoji or all-capitals. Keep the original wording when it's already clear.",
 		"The summary is one plain paragraph of 2 to 4 sentences, with no preamble like 'This page' or 'This product'.",
 		STORIES.includes(type) ? "The plot is one paragraph of 3 to 6 sentences." : "Leave the plot empty.",
+		READS.includes(type)
+			? "The hook is one line set under the title, to make the person who saved this want to open it: say what is at stake or what they will come away with, in at most 140 characters, one or two short sentences. Write it the way a good magazine writes the line under a headline, for example: 'In the attention economy, your camera roll is currency. Here's how to elevate the medium.' Never begin with or use 'This article', 'This page', 'This post', 'The author', 'In this piece', 'Learn how', 'Discover' or anything like them, and don't repeat the title. No emoji, no exclamation marks, no clickbait. Write it in the same language as the title and summary you wrote."
+			: "Leave the hook empty.",
 		"Tags: 3 to 6 short lowercase English topic tags, one or two words each, most specific first, without '#'. Don't use the card's type or the shop's or site's name as a tag.",
 		"Vibe: 3 to 5 short lowercase English words for the card's mood or aesthetic (like cozy, minimal, melancholy, playful, bold, calm), not its topic.",
 		`Emotions: the 1 to ${MAX_EMOTIONS} feelings the card most brings up in the person who saved it, strongest first, each written exactly as one word or phrase from this list and nothing else. ${EMOTION_LIST} Pick the most precise ones (like nostalgic or wistful rather than sad), and mix colors only when the card truly holds both.`,
@@ -82,13 +90,15 @@ const SCHEMA = {
 		title: { type: "string" },
 		summary: { type: "string" },
 		plot: { type: "string" },
+		hook: { type: "string" },
+		fiction: { type: "boolean" },
 		tags: { type: "array", items: { type: "string" } },
 		vibe: { type: "array", items: { type: "string" } },
 		emotions: { type: "array", items: { type: "string" } },
 		metadata: { type: "array", items: { type: "string" } },
 		words: { type: "string" },
 	},
-	required: ["title", "summary", "plot", "tags", "vibe", "emotions", "metadata", "words"],
+	required: ["title", "summary", "plot", "hook", "fiction", "tags", "vibe", "emotions", "metadata", "words"],
 };
 
 export default async function handler(req, res) {
@@ -139,5 +149,21 @@ export default async function handler(req, res) {
 	const metadata = (Array.isArray(j.metadata) ? j.metadata : []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	// The words in the pictures, only when there were pictures to read.
 	const words = pictures.length ? str(j.words, 8000).replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim() : "";
-	return res.status(200).json({ title: cleanTitle, summary, plot: STORIES.includes(type) ? str(j.plot, 4000).trim() : "", tags, vibe, emotions, metadata, words, provider: aiName() });
+		// The line under an article's title: one line, and never the "This article…" kind (the prompt says so; this makes sure).
+	let hook = READS.includes(type) ? str(j.hook, 240).replace(/\s+/g, " ").trim() : "";
+	if (/^(this|the) (article|page|post|piece|essay|story|recipe|author|writer)\b/i.test(hook) || /^in this (article|page|post|piece|essay)\b/i.test(hook)) hook = "";
+	return res.status(200).json({
+		title: cleanTitle,
+		summary,
+		plot: STORIES.includes(type) ? str(j.plot, 4000).trim() : "",
+		hook,
+		// Only a book says whether it's fiction; anything else leaves it out.
+		...(type === "book" && typeof j.fiction === "boolean" ? { fiction: j.fiction } : {}),
+		tags,
+		vibe,
+		emotions,
+		metadata,
+		words,
+		provider: aiName(),
+	});
 }

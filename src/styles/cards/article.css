@@ -88,3 +88,17 @@
 	aspect-ratio: 16 / 9;
 	background: #10201e;
 }
+
+/* The line under an article's title: why it's worth opening. Three lines at
+   most; it reads as an aside, lighter than the title and above the source. */
+.card--article .card__body .card__article-hook {
+	display: -webkit-box;
+	margin: 0 0 var(--sp-sm);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	color: var(--ink);
+	font: 400 var(--fs-callout) / 1.45 var(--f-sans);
+	text-wrap: pretty;
+}

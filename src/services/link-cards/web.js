@@ -224,6 +224,12 @@ async function pageCard(url, opts) {
 	if (failed && failed.permanent && !failed.blocked && !opts.firecrawl) throw failed;
 	// Whether Firecrawl, or the page itself, failed only for a hiccup on the way.
 	let hiccup = !!(failed && failed.transient);
+	// A page that says it's an event, a place, a home, a job… in its own
+	// words (JSON-LD) is that card, for free: no Firecrawl credit is spent on it.
+	if (data && !opts.shop) {
+		const own = await kindCard(data).catch(() => null);
+		if (own) return own;
+	}
 	// A link that may use Firecrawl always goes to it, for the summary and tags.
 	if (opts.firecrawl) {
 		try {
@@ -334,6 +340,51 @@ async function structuredCard(data) {
 		};
 	}
 	return null;
+}
+
+// Sites that are design: the card is the picture, with the tool's name.
+const DESIGN_HOSTS = [
+	[/(^|\.)figma\.com$/, "Figma"],
+	[/(^|\.)dribbble\.com$/, "Dribbble"],
+	[/(^|\.)behance\.net$/, "Behance"],
+];
+
+/**
+ * The card a page is when it says so itself: an event, a place, a home, a
+ * podcast, an app, a game, a course or a job (its JSON-LD), a research
+ * paper (its citation tags), or a design (by its site). Null for any other page.
+ */
+async function kindCard(data) {
+	if (!/html/.test(data.contentType || "text/html")) return null;
+	// Quick ways out first: most pages say none of this, and the readers needn't load for them.
+	if (!/application\/ld\+json|citation_title|figma\.com|dribbble\.com|behance\.net/i.test(data.html + data.url)) return null;
+	const { kindFromLd, paperFromMeta } = await import("./structured-readers.js");
+	const doc = new DOMParser().parseFromString(data.html, "text/html");
+	const base = pageBase(data, doc);
+	const host = new URL(data.url).hostname.replace(/^www\./, "");
+	const design = DESIGN_HOSTS.find(([re]) => re.test(host));
+	const metaAll = (name) => [...doc.querySelectorAll(`meta[name="${name}"]`)].map((m) => m.getAttribute("content") || "");
+	const found =
+		kindFromLd(jsonLd(doc)) ||
+		paperFromMeta((name) => metaContent(doc, name), metaAll) ||
+		(design && metaContent(doc, "og:image") ? { type: "design", title: metaContent(doc, "og:title") || doc.title, description: metaContent(doc, "og:description", "description"), image: metaContent(doc, "og:image"), details: { tool: design[1], author: metaContent(doc, "author", "twitter:creator"), shots: [] } } : null);
+	if (!found) return null;
+	const image = found.image || (found.type === "paper" ? "" : metaContent(doc, "og:image"));
+	// A job's own text is the note (it's written as HTML); the others say what they are in a few lines.
+	const body = found.html ? trimLeftovers(articleHTMLToMarkdown(found.html, data.url)).trim() : found.description ? escapeMd(found.description) : "";
+	return {
+		kind: "web",
+		type: found.type,
+		via: "page",
+		...base,
+		title: found.title || metaContent(doc, "og:title") || doc.title,
+		description: found.description || "",
+		image: image ? (await imageAsDataURL(image)) || image : "",
+		pictures: [...new Set([image, ...((found.details && (found.details.images || found.details.screenshots)) || [])].filter(Boolean))],
+		...(found.type === "paper" && found.details.authors.length ? { byline: found.details.authors.slice(0, 3).join(", ") } : {}),
+		[found.type]: found.details,
+		body: body || null,
+	};
 }
 
 /** What a page looks like it is, from its text and tags, so Firecrawl gets the right questions: "recipe", "product" or "". */

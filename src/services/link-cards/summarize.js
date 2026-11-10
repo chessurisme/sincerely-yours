@@ -146,7 +146,8 @@ async function summarize(a) {
 	const keep = (status) => ({ card: a, status });
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
-	const type = a.type || a.kind;
+	// A series is summarized like a film (a plot, not the ending).
+	const type = a.type === "tv" ? "movies" : a.type || a.kind;
 	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a) };
 	if (!input.text && !input.pictures.length && !input.details) return keep("empty");
 	const small = input.pictures.length ? await cardPictures(a, HISTORY_SIDE) : [];
@@ -169,6 +170,10 @@ async function summarize(a) {
 	// Gemini's plain title in place of the page's (sellers' are stuffed with keywords).
 	if (typeof data.title === "string" && data.title.trim()) out.title = data.title.trim();
 	if (data.plot) out.plot = data.plot;
+	// The line under an article's title that invites the reading (views/cards/article-card.js).
+	if (typeof data.hook === "string" && data.hook.trim()) out.hook = data.hook.trim();
+	// A book says whether it's fiction: its "plot" is the story, or (non-fiction) its details.
+	if (type === "book" && typeof data.fiction === "boolean") out.book = { ...(a.book || {}), fiction: data.fiction };
 	// A few mood words, for Same Space to read with the card (models/space.js).
 	if (Array.isArray(data.vibe) && data.vibe.length) out.vibe = data.vibe.filter((w) => typeof w === "string").slice(0, 5);
 	// The top emotions from the mood meter's list, for the search (models/search.js).

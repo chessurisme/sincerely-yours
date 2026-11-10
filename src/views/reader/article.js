@@ -38,7 +38,7 @@ export function fillArticleParts(n) {
 	// A Substack Note's pictures are its carousel, so its cover isn't shown again.
 	readerLead.hidden = !(a && a.image) || video || pictured || snote;
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).
-	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies") ? a.type : "";
+	readerLead.parentElement.dataset.shape = a && (a.type === "book" || a.type === "movies" || a.type === "tv") ? (a.type === "tv" ? "movies" : a.type) : "";
 	// Music is a CD, as on its card: the cover printed on the disc (silver with none).
 	const box = readerLead.parentElement;
 	box.querySelector(".cd")?.remove();

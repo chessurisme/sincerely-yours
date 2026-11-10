@@ -46,5 +46,5 @@ export function answerOf(data) {
 	if (!data || typeof data !== "object") return null;
 	const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 	const s = (v) => (typeof v === "string" ? v : "");
-	return { title: s(data.title), summary: s(data.summary), plot: s(data.plot), tags: list(data.tags), vibe: list(data.vibe), emotions: list(data.emotions) };
+	return { title: s(data.title), summary: s(data.summary), plot: s(data.plot), hook: s(data.hook), tags: list(data.tags), vibe: list(data.vibe), emotions: list(data.emotions) };
 }

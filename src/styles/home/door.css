@@ -1,0 +1,697 @@
+/* ==========================================================================
+   The doorway — what home opens on (controllers/door.js)
+   ==========================================================================
+   A few words, the search box and a few ways in, alone on the first screen:
+   walking through a door makes a mind let go of what it was doing, so the
+   app opens on a pause instead of a feed. The cards are one scroll below.
+
+   The search box is home's own top bar. While the doorway shows (.app--door)
+   the bar rests in the doorway's slot; scrolling to the cards, or searching,
+   lets it rise to the top of the screen where it has always been. */
+
+.door {
+	position: relative;
+	flex: none;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: var(--safe-t) var(--gutter) 0;
+	translate: 0 var(--pull, 0px);
+}
+.home--pull-release .door {
+	transition: translate 0.55s var(--ease-expo);
+}
+/* The search box sits at the golden section of the room left over: 0.382 of
+   it above the phrase, 0.618 below the buttons. */
+.door::before {
+	content: "";
+	flex: 382 1 0;
+}
+.door::after {
+	content: "";
+	flex: 618 1 0;
+}
+/* While searching there is no doorway: the cards found start at the top. */
+.app--searching .door {
+	display: none;
+}
+
+.door__phrase {
+	position: relative;
+	margin: 0 0 var(--sp-lg);
+	max-width: 100%;
+	color: var(--black);
+	font: italic 900 clamp(30px, 7.2vw, 46px) / 1.1 var(--f-serif);
+	letter-spacing: -0.02em;
+	text-align: center;
+	text-wrap: balance;
+	/* The words arrive the way a thought does: up out of a blur. */
+	animation: door-in 0.9s var(--ease-expo) both;
+}
+/* Where the top bar rests (its height: the search box). */
+.door__slot {
+	flex: none;
+	width: 100%;
+	height: 52px;
+}
+.door__tools {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin-top: var(--sp-md);
+	max-width: 100%;
+	animation: door-in 0.9s 0.12s var(--ease-expo) both;
+}
+.door__btn {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 40px;
+	padding: 0 16px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+	white-space: nowrap;
+	transition:
+		background-color 0.2s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.door__btn--icon {
+	width: 40px;
+	padding: 0;
+}
+.door__btn:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.door__btn:hover {
+		background: var(--cream-light);
+		box-shadow: 0 0 0 1px var(--line);
+	}
+}
+/* Surprise Me, while it's looking: the label breathes. */
+.door__btn[aria-busy="true"] {
+	animation: door-breathe 0.9s var(--ease-in-out) infinite alternate;
+	pointer-events: none;
+}
+
+/* "Your cards", at the foot: the cards are a scroll (or a tap) away. */
+.door__more {
+	position: absolute;
+	left: 50%;
+	bottom: calc(var(--sp-lg) + var(--safe-b));
+	translate: -50% 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+	animation: door-in 0.9s 0.3s var(--ease-expo) both;
+}
+.door__more[hidden] {
+	display: none;
+}
+.door__more .icon {
+	animation: door-nudge 1.8s var(--ease-in-out) infinite;
+}
+
+@keyframes door-in {
+	from {
+		opacity: 0;
+		translate: 0 10px;
+		filter: blur(6px);
+	}
+}
+@keyframes door-breathe {
+	to {
+		opacity: 0.55;
+		scale: 0.97;
+	}
+}
+@keyframes door-nudge {
+	50% {
+		translate: 0 3px;
+	}
+}
+
+/* ---- The top bar, resting in the doorway --------------------------------- */
+
+.topbar {
+	transition:
+		translate 0.7s var(--ease-expo),
+		padding 0.7s var(--ease-expo),
+		background-color 0.4s ease;
+}
+.app--door .topbar {
+	translate: 0 var(--door-y, 0px);
+	background: transparent;
+	/* Never wider than a search box wants to be, in the middle of the screen. */
+	padding-inline: max(var(--gutter), calc(50% - 300px));
+}
+/* Placed without a move the first time, and when the window changes size. */
+.topbar--still {
+	transition: none !important;
+}
+/* The menu and the avatar step aside: Settings is a button under the box. */
+.topbar__btn {
+	transition:
+		scale 0.15s ease,
+		width 0.5s var(--ease-expo),
+		margin 0.5s var(--ease-expo),
+		opacity 0.3s ease;
+}
+.app--door .topbar__btn {
+	width: 0;
+	opacity: 0;
+	border-width: 0;
+	box-shadow: none;
+	pointer-events: none;
+	overflow: hidden;
+}
+.app--door #btn-menu {
+	margin-right: -8px;
+}
+.app--door #btn-avatar {
+	margin-left: -8px;
+}
+.app--door .offline-pill {
+	display: none;
+}
+/* The bar at the foot and the folded editor wait below the screen with the cards. */
+.tabbar {
+	translate: 0 0;
+	transition: translate 0.6s var(--ease-expo);
+}
+.app--door .tabbar {
+	translate: 0 110%;
+}
+/* Further than when the cards scroll: the bar at the foot isn't there to cover it. */
+.app--door #editor:not(.editor--open) {
+	translate: 0 calc(120% + var(--tabbar-h) + var(--safe-b));
+}
+.app--door .to-top {
+	display: none;
+}
+
+/* ---- Display > Cards under the search: off ------------------------------- */
+/* Home is the doorway alone; the cards show only for a search. */
+.app--noscroll:not(.app--searching) .thread__inner,
+.app--noscroll .door__more {
+	display: none;
+}
+.app--noscroll .thread {
+	overscroll-behavior: contain;
+}
+
+/* ---- A background picture (Display > Home background) --------------------- */
+
+.door__bg {
+	position: absolute;
+	inset: 0;
+	background: var(--door-photo, none) center / cover no-repeat;
+	opacity: 0;
+	transition: opacity 0.8s ease;
+	/* Melts into the page where the cards begin. */
+	-webkit-mask-image: linear-gradient(#000 70%, transparent);
+	mask-image: linear-gradient(#000 70%, transparent);
+}
+.door--photo .door__bg {
+	opacity: 1;
+}
+/* A soft shade over the picture, so the words read on any photo. */
+.door--photo .door__bg::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.42));
+}
+.door--photo .door__phrase {
+	color: #fff;
+	text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+}
+.door--photo .door__btn,
+.door--photo .door__more {
+	background: rgb(255 255 255 / 0.86);
+	color: #111;
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+}
+.app--door.app--photo .search__input {
+	background: rgb(255 255 255 / 0.92);
+	color: #111;
+}
+.app--door.app--photo .search__input::placeholder {
+	color: rgb(0 0 0 / 0.55);
+}
+
+/* ---- Results arriving ------------------------------------------------------ */
+/* A search's cards come in slowly, one after another (views/thread/reveal.js).
+   The bar over a theme's cards rises in the same way. */
+@keyframes found-in {
+	from {
+		opacity: 0;
+		translate: 0 14px;
+	}
+}
+
+/* ---- Themes: groups found in what's saved (views/thread/themes.js) --------- */
+
+.themes {
+	margin: 0 0 var(--sp-lg);
+	padding: var(--sp-md);
+	border: 1px solid var(--line);
+	border-radius: 18px;
+	background: var(--cream-light);
+}
+.themes__title {
+	margin: 0 0 var(--sp-sm);
+	color: var(--black);
+	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+}
+.themes__list {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(150px, 1fr);
+	gap: 10px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	scroll-snap-type: x proximity;
+}
+.themes__list::-webkit-scrollbar {
+	display: none;
+}
+.theme {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	aspect-ratio: 1.618 / 1; /* the golden rectangle */
+	padding: 12px;
+	border-radius: 14px;
+	overflow: hidden;
+	background: var(--theme-tint, var(--sand));
+	color: #fff;
+	text-align: left;
+	scroll-snap-align: start;
+	transition: scale var(--t-press) var(--ease-out);
+}
+.theme:active {
+	scale: var(--press);
+}
+.theme__cover {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: scale 0.6s var(--ease-expo);
+}
+@media (hover: hover) {
+	.theme:hover .theme__cover {
+		scale: 1.05;
+	}
+}
+.theme::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(transparent 30%, rgb(0 0 0 / 0.62));
+}
+.theme__label {
+	position: relative;
+	z-index: 1;
+	font: 700 var(--fs-body) / 1.2 var(--f-sans);
+	text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+	text-wrap: balance;
+}
+.theme__count {
+	display: block;
+	margin-top: 2px;
+	font-weight: 500;
+	font-size: var(--fs-caption);
+	opacity: 0.85;
+}
+
+/* Over a search opened from a theme: make it a box on the shelf. */
+.theme-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+	margin: 0 0 var(--sp-md);
+	padding: 10px 10px 10px 14px;
+	border-radius: var(--r-card);
+	background: var(--cream-light);
+	box-shadow: 0 0 0 1px var(--line);
+	animation: found-in 0.6s var(--ease-expo) both;
+}
+.theme-bar__text {
+	flex: 1;
+	min-width: 0;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+}
+.theme-bar__text strong {
+	color: var(--black);
+}
+.theme-bar__btn {
+	flex: none;
+	height: 36px;
+	padding: 0 14px;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+	transition: scale var(--t-press) var(--ease-out);
+}
+.theme-bar__btn:active {
+	scale: var(--press);
+}
+
+/* ---- Surprise Me (controllers/surprise.js) --------------------------------- */
+
+.surprise {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	display: grid;
+	place-items: center;
+	padding: calc(var(--safe-t) + 56px) var(--gutter) calc(var(--safe-b) + var(--sp-lg));
+}
+.surprise[hidden] {
+	display: none;
+}
+.surprise__backdrop {
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--cream) 86%, transparent);
+	-webkit-backdrop-filter: blur(14px);
+	backdrop-filter: blur(14px);
+	animation: fade 0.5s ease both;
+}
+.surprise.is-closing {
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.3s ease;
+}
+.surprise__stage {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--sp-md);
+	width: min(360px, 100%);
+	max-height: 100%;
+}
+.surprise__close {
+	position: absolute;
+	top: calc(var(--safe-t) + var(--gutter));
+	right: var(--gutter);
+}
+/* Waiting: the star turns, slowly at first and then quicker (anticipation), and settles. */
+.surprise__star {
+	width: 64px;
+	height: auto;
+	animation: surprise-spin 1.1s cubic-bezier(0.6, 0, 0.9, 0.4) infinite;
+}
+.surprise__wait {
+	margin: 0;
+	color: var(--gray);
+	font: italic 400 var(--fs-body) / 1.3 var(--f-serif);
+}
+.surprise--found .surprise__star,
+.surprise--found .surprise__wait {
+	display: none;
+}
+.surprise__card,
+.surprise__why,
+.surprise__actions {
+	display: none;
+}
+.surprise--found .surprise__card {
+	display: block;
+	width: 100%;
+	min-height: 0;
+	overflow: hidden auto;
+	border-radius: var(--r-card);
+	scrollbar-width: none;
+	/* The card lands: up from below and a touch small, easing out. */
+	animation: surprise-card 0.8s var(--ease-expo) both;
+}
+.surprise__card--tap {
+	cursor: pointer;
+}
+.surprise__card .tile {
+	position: static;
+	width: 100% !important;
+	translate: none !important;
+	opacity: 1;
+}
+.surprise__card .card {
+	box-shadow: 0 24px 60px -24px rgb(10 19 18 / 0.45);
+}
+.surprise--found .surprise__why {
+	display: block;
+	margin: 0;
+	color: var(--ink);
+	font: italic 400 var(--fs-title3) / 1.35 var(--f-serif);
+	text-align: center;
+	text-wrap: balance;
+	animation: door-in 0.8s 0.25s var(--ease-expo) both;
+}
+.surprise__why-by {
+	display: block;
+	margin-top: 6px;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	font-style: normal;
+}
+.surprise--found .surprise__actions {
+	display: flex;
+	justify-content: center;
+	gap: 8px;
+	width: 100%;
+	animation: door-in 0.8s 0.4s var(--ease-expo) both;
+}
+/* One row on any screen: the arrow and Next keep their size, and the button
+   between them takes the room left. Its words stay on one line (a button's
+   own width is the whole row, which squeezed them onto three). */
+.surprise__actions .btn {
+	flex: none;
+	width: auto;
+	white-space: nowrap;
+}
+.surprise__actions #surprise-open {
+	flex: 0 1 auto;
+	min-width: 96px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	display: block;
+	line-height: 48px;
+	text-align: center;
+}
+@keyframes surprise-spin {
+	to {
+		rotate: 360deg;
+	}
+}
+@keyframes surprise-card {
+	from {
+		opacity: 0;
+		translate: 0 28px;
+		scale: 0.94;
+	}
+}
+
+/* ---- Developer settings ---------------------------------------------------- */
+
+.dev__lead {
+	color: var(--gray);
+}
+.dev__head {
+	margin: var(--sp-xl) 0 var(--sp-xs);
+	color: var(--gray);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.dev__note {
+	margin: 0 0 var(--sp-sm);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+	line-height: var(--lh-ui);
+}
+.dev__volume {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 2px var(--sp-md);
+	width: 100%;
+	padding: var(--sp-sm) 0;
+	text-align: left;
+}
+.dev__volume-name {
+	color: var(--black);
+	font-weight: 600;
+}
+.dev__volume-size {
+	color: var(--gray);
+	font: 500 var(--fs-callout) / var(--lh-ui) var(--f-mono, monospace);
+	text-align: right;
+}
+.dev__volume-what {
+	grid-column: 1 / -1;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.dev__volume--stale .dev__volume-size::after {
+	content: " · waiting to upload";
+	color: var(--orange-ink);
+}
+.dev__item {
+	padding: var(--sp-sm) 0;
+}
+.dev__item-name {
+	display: block;
+	overflow: hidden;
+	color: var(--black);
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dev__item-what {
+	display: block;
+	color: var(--gray);
+	font: 400 var(--fs-caption) / 1.4 var(--f-mono, monospace);
+	overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.door__phrase,
+	.door__tools,
+	.door__more,
+	.door__more .icon,
+	.surprise__star {
+		animation: none;
+	}
+	.topbar,
+	.tabbar {
+		transition: none;
+	}
+}
+
+/* ---- The lens in a search box ---------------------------------------------- */
+/* A magnifying glass at the start of the box: the sign everyone knows for
+   "search here". The words, and the search's chips, start after it. */
+.search__lens {
+	position: absolute;
+	top: 50%;
+	left: 15px;
+	z-index: 1;
+	translate: 0 -50%;
+	color: var(--gray);
+	pointer-events: none;
+	transition: color 0.2s ease;
+}
+.search:focus-within .search__lens {
+	color: var(--black);
+}
+.search:has(.search__lens) .search__input {
+	padding-left: 42px;
+}
+.search:has(.search__lens) .search__chips {
+	left: 40px;
+	max-width: calc(60% - 32px);
+}
+.search--typed:has(.search__lens) .search__input {
+	padding-left: calc(40px + var(--type-w, 0px));
+}
+.app--door.app--photo .search__lens {
+	color: #333;
+}
+
+/* ---- Surprise Me: a series, and surprises that aren't cards ----------------- */
+.surprise__count {
+	display: none;
+	margin: 0;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.surprise--found .surprise__count {
+	display: block;
+}
+.surprise__actions .surprise__back {
+	width: 48px;
+	padding: 0;
+}
+.surprise__back[hidden],
+.surprise__actions .btn[hidden] {
+	display: none;
+}
+/* Coming back to one already seen: no wait, and it slides in from the side it came from. */
+.surprise--back .surprise__card {
+	animation: surprise-from-left 0.45s var(--ease-expo) both;
+}
+.surprise--forth .surprise__card {
+	animation: surprise-from-right 0.45s var(--ease-expo) both;
+}
+.surprise--back .surprise__why,
+.surprise--forth .surprise__why,
+.surprise--back .surprise__actions,
+.surprise--forth .surprise__actions {
+	animation: fade 0.3s ease both;
+}
+@keyframes surprise-from-left {
+	from {
+		opacity: 0;
+		translate: -24px 0;
+	}
+}
+@keyframes surprise-from-right {
+	from {
+		opacity: 0;
+		translate: 24px 0;
+	}
+}
+/* A feeling, a fact or a question: a card of its own, the words set large. */
+.surprise__note {
+	padding: var(--sp-xl) var(--sp-lg);
+	border-radius: var(--r-card);
+	background: var(--white);
+	box-shadow: 0 24px 60px -24px rgb(10 19 18 / 0.45);
+	text-align: center;
+	cursor: default;
+}
+.surprise__note-kicker {
+	margin: 0 0 var(--sp-sm);
+	color: var(--orange-ink);
+	font: 600 var(--fs-caption) / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.surprise__note-title {
+	margin: 0;
+	color: var(--black);
+	font: 700 var(--fs-title2) / 1.25 var(--f-serif);
+	letter-spacing: var(--ls-heading);
+	text-wrap: balance;
+}
+.surprise__note--reflection .surprise__note-title {
+	font-style: italic;
+	font-weight: 400;
+}
+.surprise__note--feeling {
+	background: linear-gradient(160deg, var(--white) 55%, color-mix(in srgb, var(--feel, var(--orange)) 22%, var(--white)));
+}
+
+.surprise__actions #surprise-open[hidden] {
+	display: none;
+}

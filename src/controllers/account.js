@@ -5,7 +5,7 @@ import { composer } from "../models/composer-session.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
-import { pullRemote, seenRemote } from "../services/drive-sync.js";
+import { pullRemote, pushBackup, seenRemote } from "../services/drive-sync.js";
 import { finishGoogleSignIn, isSignedIn, startGoogleSignIn } from "../services/google/auth.js";
 import * as drive from "../services/google/drive.js";
 import { setAvatar } from "../views/avatar.js";
@@ -19,7 +19,6 @@ import { saveNote } from "./composer/composer.js";
 import { go } from "./router.js";
 import { renderData } from "./settings/data.js";
 import { sync } from "./sync.js";
-import { jsonBlob } from "../utils/json-blob.js";
 
 export async function setAvatarSource(src) {
 	state.avatar = src || "";
@@ -144,7 +143,7 @@ async function connectDrive() {
 		state.driveBackup = true;
 		await db.setSetting("driveBackup", true);
 		// Drive already has everything this device has: no need to send it all back.
-		if (remoteStale || !remote || remote.name !== state.name) await seenRemote((await drive.uploadBackup(await jsonBlob(payload())))?.modifiedTime);
+		if (remoteStale || !remote || remote.legacy || remote.name !== state.name) await seenRemote((await pushBackup(payload()))?.modifiedTime);
 		else await seenRemote(remote.modifiedTime);
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);

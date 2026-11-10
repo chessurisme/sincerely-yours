@@ -7,6 +7,7 @@
 @import "./base/text-size.css";
 @import "./base/elements.css";
 @import "./home/home.css";
+@import "./home/door.css";
 @import "./home/offline.css";
 @import "./home/pull-to-sync.css";
 @import "./home/thread.css";
@@ -19,6 +20,7 @@
 @import "./cards/showcase-details.css";
 @import "./cards/conversation.css";
 @import "./cards/substack-note.css";
+@import "./cards/kinds.css";
 @import "./reader/music.css";
 @import "./components/music-player.css";
 @import "./reader/transcript.css";

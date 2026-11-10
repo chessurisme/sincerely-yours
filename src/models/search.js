@@ -1,6 +1,10 @@
 // Which notes match the search.
 import { emotionNamed, MOOD_GROUPS, moodOf, MOODS } from "../config/emotions.js";
-import { dayLabel } from "../utils/dates.js";
+import { dayKey, dayLabel } from "../utils/dates.js";
+import { findColors } from "../utils/colors.js";
+import { colorNamed, hasColor, inRange, plainColor, pullPlainDates, rgbOf, whenRange } from "./search-when.js";
+import { pictureColorsOf, pictureColorsVersion } from "./picture-colors.js";
+import { state } from "./state.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardEmotions, feelingsVersion } from "./feelings.js";
@@ -19,31 +23,112 @@ import { withoutSpace } from "./space.js";
  * "mood:blue" (or yellow, green, red) asks for cards whose top emotions are
  * in that color; "mood:nostalgic" for cards that feel that way, with dashes
  * for spaces ("mood:burned-out"). A word on its own finds an emotion too.
+ *
+ * And the finer parts (models/search-when.js has the dates and colors):
+ *   on:2026-11  on:last-week  before:2026  after:yesterday  since:3m
+ *     when it was saved; "last week" or "yesterday" written plainly work too
+ *   color:red  color:#cc5500   a palette (or a color in a note) of that color
+ *   from:nytimes  (or site:)   where a link is from
+ *   by:author                  who wrote it
+ *   in:box-name                cards in that box on the shelf
+ *   is:done  is:unread  is:pinned  is:link  is:mine  is:untagged  is:unboxed
+ *   title:word                 only in the title
+ *   "two words"                the words together, in that order
+ *   -word                      cards without it
  */
-export function parseQuery(q) {
+export function parseQuery(q, now = new Date()) {
 	const types = [];
 	const tags = [];
 	const words = [];
 	const has = [];
 	const moods = [];
+	const not = [];
+	const dates = []; // { range, words? }
+	const colors = [];
+	const sources = [];
+	const by = [];
+	const boxes = [];
+	const is = [];
+	const titles = [];
+	const hues = []; // a word that also names a color: { word, want }
 	// Same Space ("space:…") isn't a word to look for: views/thread/space.js reads it.
-	for (const word of withoutSpace(q).toLowerCase().split(/\s+/)) {
+	// Dates written plainly ("last week") come out first: they're two words.
+	const plain = pullPlainDates(withoutSpace(q).toLowerCase(), now);
+	for (const d of plain.found) dates.push(d);
+	// A phrase in quotes is one word to find, spaces and all.
+	for (const raw of plain.rest.match(/-?"[^"]+"|\S+/g) || []) {
+		const minus = raw.length > 1 && raw.startsWith("-") && !/^-+$/.test(raw);
+		const word = (minus ? raw.slice(1) : raw).replace(/^"|"$/g, "").trim();
 		if (!word || word === "#") continue;
-		if (word.startsWith("has:")) {
-			const what = HAS_ALIASES[word.slice(4)];
+		if (minus) {
+			not.push(word.replace(/^#/, ""));
+			continue;
+		}
+		const colon = word.indexOf(":");
+		const op = colon > 0 ? word.slice(0, colon) : "";
+		const arg = colon > 0 ? word.slice(colon + 1) : "";
+		if (op === "has") {
+			const what = HAS_ALIASES[arg];
 			if (what) has.push(what);
-		} else if (word.startsWith("mood:")) {
+		} else if (op === "mood") {
 			// Still being typed ("mood:nost"): a start of an emotion is enough.
-			const what = word.slice(5).replace(/-/g, " ");
+			const what = arg.replace(/-/g, " ");
 			if (what) moods.push(what);
-		} else if (word.startsWith("type:")) {
-			const type = typeNamed(word.slice(5));
+		} else if (op === "type") {
+			const type = typeNamed(arg);
 			if (type) types.push(type);
+		} else if (WHEN_OPS[op]) {
+			// Still being typed ("on:nov"): asks for nothing yet.
+			const range = whenRange(WHEN_OPS[op], arg, now);
+			if (range) dates.push({ range });
+		} else if (op === "color" || op === "colour") {
+			const want = colorNamed(arg);
+			if (want) colors.push(want);
+		} else if (op === "from" || op === "site" || op === "source") {
+			if (arg) sources.push(arg);
+		} else if (op === "by" || op === "author") {
+			if (arg) by.push(arg.replace(/-/g, " "));
+		} else if (op === "in" || op === "box" || op === "shelf") {
+			if (arg) boxes.push(arg.replace(/-/g, " "));
+		} else if (op === "is") {
+			const what = IS_ALIASES[arg];
+			if (what) is.push(what);
+		} else if (op === "title") {
+			if (arg) titles.push(arg.replace(/-/g, " "));
+		} else if (op === "tag") {
+			if (arg) tags.push(arg);
 		} else if (word.startsWith("#")) tags.push(word.slice(1));
+		// "blue", "navy": the cards that say it, and the pictures of that color.
+		else if (plainColor(word)) hues.push({ word, want: plainColor(word) });
 		else words.push(word);
 	}
-	return { types, tags, words, has, moods };
+	return { types, tags, words, has, moods, not, dates, colors, sources, by, boxes, is, titles, hues };
 }
+
+// The words that ask for a date, and what each means (models/search-when.js).
+const WHEN_OPS = { on: "on", date: "on", saved: "on", when: "on", before: "before", until: "before", after: "after", since: "since" };
+
+// What "is:" can ask for.
+const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", boxed: "boxed", unboxed: "unboxed" };
+
+/** Whether a box holds a card: put there by hand, or by the box's own tag (models/shelf.js). */
+export function boxHolds(b, n) {
+	if ((b.cards || []).includes(n.id)) return true;
+	return !!b.tag && !(b.skip || []).includes(n.id) && (n.tags || []).includes(b.tag);
+}
+const inAnyBox = (n) => state.boxes.some((b) => boxHolds(b, n));
+
+const IS = {
+	done: (n) => !!n.doneAt,
+	todo: (n) => !!n.article && !n.doneAt,
+	pinned: (n) => !!n.pinnedAt,
+	link: (n) => !!n.article,
+	mine: (n) => !n.article,
+	untagged: (n) => !(n.tags || []).length,
+	tagged: (n) => !!(n.tags || []).length,
+	boxed: inAnyBox,
+	unboxed: (n) => !inAnyBox(n),
+};
 
 /** Whether a card's emotions answer one "mood:": a color, a group (pleasant, high…), an emotion, or the start of one. */
 function feels(emotions, mood) {
@@ -93,7 +178,7 @@ const records = new WeakMap();
 function record(n) {
 	let r = records.get(n);
 	// Feelings found since (models/feelings.js) are new words to search.
-	if (r && r.fv === feelingsVersion()) return r;
+	if (r && r.fv === feelingsVersion() && r.pv === pictureColorsVersion()) return r;
 	const files = (n.attachments || []).map((a) => a.name).join("\n");
 	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
 	const emotions = cardEmotions(n);
@@ -103,23 +188,53 @@ function record(n) {
 		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${n.pictureText || ""}\n${emotions.join("\n")}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
 		emotions,
+		title: `${n.title || ""}\n${n.article ? n.article.title || "" : ""}`.toLowerCase(),
+		source: n.article ? `${n.article.source || ""}\n${n.article.url || ""}\n${n.article.publication || ""}\n${n.article.provider || ""}`.toLowerCase() : "",
+		by: n.article ? `${n.article.byline || ""}\n${((n.article.book && n.article.book.authors) || []).join("\n")}`.toLowerCase() : "",
+		// The day it was saved, and the day it's filed under (they differ when its date was changed).
+		days: [n.createdAt ? dayKey(new Date(n.createdAt)) : "", n.dayKey || ""].filter(Boolean),
+		colors: undefined, // worked out when a search first asks for a color
 		fv: feelingsVersion(),
+		pv: pictureColorsVersion(), // colors found in pictures since are new things to find
 		type: undefined, // worked out when a search first asks for a kind
 	};
 	records.set(n, r);
 	return r;
 }
 
+/** A card's colors as [r, g, b] each: those written on it (a palette, colors in a note), and its picture's main ones. */
+function colorsOf(n, r) {
+	if (r.colors === undefined) r.colors = [...findColors((n.body || "").replace(DATA_IMAGE_RE, " ")).map((c) => rgbOf(c.css)).filter(Boolean), ...pictureColorsOf(n)];
+	return r.colors;
+}
+
+// A "color:" that names one of the mood meter's colors also finds cards that feel that color.
+const feelsColor = (r, want) => !!want.name && !!MOODS[want.name] && r.emotions.some((e) => moodOf(e) === want.name);
+
+// The parts of a search that either stay the same or start it over (no narrowing from them).
+const fixedParts = (q) => JSON.stringify([q.not || [], q.dates || [], q.colors || [], q.sources || [], q.by || [], q.boxes || [], q.is || [], q.titles || [], (q.hues || []).map((h) => h.word)]);
+
 /** Whether a note matches a search read by parseQuery. The quick checks go first. */
-export function matches(n, { types, tags, words, has = [], moods = [] }) {
+export function matches(n, { types, tags, words, has = [], moods = [], not = [], dates = [], colors = [], sources = [], by = [], boxes = [], is = [], titles = [], hues = [] }) {
 	const r = record(n);
 	for (const what of has) if (!HAS[what](n)) return false;
+	for (const what of is) if (!IS[what](n)) return false;
+	// A date written plainly ("last week") also finds cards that say those words.
+	for (const d of dates) if (!r.days.some((k) => inRange(k, d.range)) && !(d.words && r.text.includes(d.words))) return false;
+	for (const s of sources) if (!r.source.includes(s)) return false;
+	for (const b of by) if (!r.by.includes(b)) return false;
+	for (const t of titles) if (!r.title.includes(t)) return false;
+	for (const name of boxes) if (!state.boxes.some((b) => b.name.toLowerCase().includes(name) && boxHolds(b, n))) return false;
+	for (const want of colors) if (!hasColor(colorsOf(n, r), want) && !feelsColor(r, want)) return false;
+	for (const word of not) if (r.text.includes(word)) return false;
+	for (const h of hues) if (!r.text.includes(h.word) && !hasColor(colorsOf(n, r), h.want)) return false;
 	for (const mood of moods) if (!feels(r.emotions, mood)) return false;
 	// A tag matches from its start, so "#gro" finds "groceries" while it's typed.
 	for (const tag of tags) if (!r.tags.some((t) => t.startsWith(tag))) return false;
 	if (types.length) {
 		if (r.type === undefined) r.type = cardType(n);
-		if (types.some((t) => t !== r.type)) return false;
+		// A series is a kind of film to a search: "type:movie" finds both.
+		if (types.some((t) => t !== r.type && !(t === "movies" && r.type === "tv"))) return false;
 	}
 	for (const word of words) if (!r.text.includes(word)) return false;
 	return true;
@@ -132,6 +247,7 @@ export function matches(n, { types, tags, words, has = [], moods = [] }) {
  */
 function narrows(prev, next) {
 	return (
+		fixedParts(prev) === fixedParts(next) &&
 		(prev.has || []).every((h) => (next.has || []).includes(h)) &&
 		// A color isn't the start of its emotions: only the same color narrows.
 		(prev.moods || []).every((m) => (next.moods || []).some((n) => n === m || (!MOODS[m] && !MOODS[n] && n.startsWith(m)))) &&
