@@ -194,6 +194,9 @@ Instagram carousel imports keep native GIF/video files (`extension/sites.js`,
 `extension/send.js`). Saving an older poster-only post again upgrades its
 media in place (`controllers/share-target.js`), keeping the card's notes.
 
+The Shelf's head has round icon buttons: Sort (a menu of orders,
+`#shelf-sort-menu`, wired in `controllers/shelf.js`), Play all and New box.
+
 `controllers/search.js` opens utility commands without redrawing Cards
 underneath. A pending reset is drawn when returning home.
 

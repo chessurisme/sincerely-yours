@@ -397,6 +397,13 @@
 				<circle cx="19" cy="19" r="1" />
 				<circle cx="5" cy="19" r="1" />
 			</symbol>
+			<!-- arrow-up-down (Lucide, ISC license): the shelf's sort. -->
+			<symbol id="i-arrow-up-down" viewBox="0 0 24 24">
+				<path d="m21 16-4 4-4-4" />
+				<path d="M17 20V4" />
+				<path d="m3 8 4-4 4 4" />
+				<path d="M7 4v16" />
+			</symbol>
 			<symbol id="i-plus" viewBox="0 0 24 24">
 				<path d="M5 12h14" />
 				<path d="M12 5v14" />
@@ -566,18 +573,23 @@
 						<div class="shelf__head">
 							<h1 class="page__title">Shelf</h1>
 							<div class="shelf__head-tools">
-								<label class="sr-only" for="shelf-sort">Sort boxes</label>
-								<select class="shelf__sort" id="shelf-sort">
-									<option value="newest">Newest</option>
-									<option value="name">Name</option>
-									<option value="recent">Last changed</option>
-								</select>
+								<!-- Sort: an icon that opens a short menu of orders (controllers/shelf.js). -->
+								<div class="shelf__sort-wrap">
+									<button class="shelf__icon" id="shelf-sort-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="shelf-sort-menu" aria-label="Sort boxes" title="Sort boxes">
+										<svg class="icon icon--16"><use href="#i-arrow-up-down" /></svg>
+									</button>
+									<ul class="menu shelf__sort-menu" id="shelf-sort-menu" role="menu" hidden>
+										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="newest">Newest<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
+										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="name">Name<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
+										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="recent">Last changed<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
+									</ul>
+								</div>
 								<!-- Every song and recording saved, one after another (controllers/music-player.js). -->
-								<button class="shelf__new shelf__play" id="shelf-play-all" type="button" hidden>
-									<svg class="icon icon--16"><use href="#i-play" /></svg><span>Play all</span>
+								<button class="shelf__icon" id="shelf-play-all" type="button" aria-label="Play all" title="Play all" hidden>
+									<svg class="icon icon--16"><use href="#i-play" /></svg>
 								</button>
-								<button class="shelf__new" id="box-new" type="button">
-									<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
+								<button class="shelf__icon" id="box-new" type="button" aria-label="New box" title="New box">
+									<svg class="icon icon--16"><use href="#i-plus" /></svg>
 								</button>
 							</div>
 						</div>

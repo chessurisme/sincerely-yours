@@ -195,10 +195,38 @@ export function initShelf() {
 		if (box) go(`shelf/${box.dataset.box}`);
 	});
 	document.getElementById("box-new").addEventListener("click", () => newBox());
-	document.getElementById("shelf-sort").addEventListener("change", (e) => {
-		state.shelfSort = e.target.value;
+	// Sort: the icon opens a short menu; a pick sorts the boxes and closes it.
+	const sortBtn = document.getElementById("shelf-sort-btn");
+	const sortMenu = document.getElementById("shelf-sort-menu");
+	const closeSort = ({ focus = false } = {}) => {
+		if (sortMenu.hidden) return;
+		sortMenu.hidden = true;
+		sortBtn.setAttribute("aria-expanded", "false");
+		if (focus) sortBtn.focus({ preventScroll: true });
+	};
+	sortBtn.addEventListener("click", () => {
+		if (!sortMenu.hidden) return closeSort();
+		sortMenu.hidden = false;
+		sortBtn.setAttribute("aria-expanded", "true");
+		(sortMenu.querySelector('[aria-checked="true"]') || sortMenu.querySelector("button")).focus({ preventScroll: true });
+	});
+	sortMenu.addEventListener("click", (e) => {
+		const item = e.target.closest("[data-sort]");
+		if (!item) return;
+		closeSort({ focus: true });
+		if (item.dataset.sort === state.shelfSort) return;
+		state.shelfSort = item.dataset.sort;
 		db.setSetting("shelfSort", state.shelfSort);
 		renderShelf();
+	});
+	sortMenu.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			closeSort({ focus: true });
+		}
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!sortMenu.hidden && !e.target.closest(".shelf__sort-wrap")) closeSort();
 	});
 	// A box's Play, and the shelf's "Play all": the music player takes it from there.
 	document.getElementById("box-play").addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:queue", { detail: { box: openBoxId() } })));
