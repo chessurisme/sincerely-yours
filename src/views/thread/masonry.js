@@ -65,6 +65,12 @@ export function columnCount() {
 // changes nothing (every newly watched tile sends one) costs nothing.
 const laidHeight = new WeakMap();
 
+/** Whether a resize report differs from the card's last placed height. */
+export function cardHeightChanged(tile, height) {
+	const was = laidHeight.get(tile);
+	return was === undefined || Math.abs(height - was) > 1;
+}
+
 // A masonry that is hidden (the Canvas tab hides the thread with
 // display: none) measures 0 wide and every card 0 tall. Placing the cards
 // then would pile them all in one spot, and coming back to Cards they would
@@ -181,7 +187,7 @@ function dayPlace(d) {
 const MEASURE_TOGETHER = 6;
 
 /** Places several masonries at once: each step over all of them, one reflow in all. Boxes in `reuse` may use the sizes measured before. */
-function layoutDays(boxes, reuse = null) {
+export function layoutDays(boxes, reuse = null) {
 	const days = [];
 	for (const box of boxes) {
 		const d = dayStart(box, 0, !!reuse && reuse.has(box));
@@ -192,11 +198,11 @@ function layoutDays(boxes, reuse = null) {
 	// just for that day: once per day, which was three seconds for a thousand
 	// cards. With many days to place they are all drawn for the measuring, so
 	// it is one layout for all of them (a tenth of the time).
-	const many = days.filter((d) => !d.known).length > MEASURE_TOGETHER;
-	if (many) threadInner.classList.add("thread__inner--measuring");
+	const measuring = days.filter((d) => !d.known).length > MEASURE_TOGETHER ? days.map((d) => d.box) : [];
+	measuring.forEach((box) => box.classList.add("day__cards--measuring"));
 	days.forEach(dayWrite);
 	days.forEach(dayRead);
-	if (many) threadInner.classList.remove("thread__inner--measuring");
+	measuring.forEach((box) => box.classList.remove("day__cards--measuring"));
 	days.forEach(dayPlace);
 }
 
@@ -295,8 +301,7 @@ export const cardResize = new ResizeObserver((entries) => {
 		const h = size ? size.blockSize : el.offsetHeight;
 		// A card in a hidden thread reads 0 tall: not a real change.
 		if (h < 1 && !day.clientWidth) continue;
-		const was = laidHeight.get(el);
-		if (was === undefined || Math.abs(h - was) > 1) dirtyDays.add(day);
+		if (cardHeightChanged(el, h)) dirtyDays.add(day);
 	}
 	if ((layoutAll || dirtyDays.size) && !layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
 });

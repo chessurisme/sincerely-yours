@@ -16,9 +16,9 @@
 	content-visibility: auto;
 	overflow-clip-margin: 24px;
 }
-/* While many days are measured at once (views/thread/masonry.js: layoutDays)
-   every one is drawn, so the browser lays them all out in one go. */
-.thread__inner--measuring .day__cards {
+/* While many days are measured at once, on home or in a box, every one is
+   drawn so the browser lays them all out in one go (masonry.js: layoutDays). */
+.day__cards--measuring {
 	content-visibility: visible;
 }
 .day__cards > .tile {

@@ -141,6 +141,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Job | File |
 | --- | --- |
 | Matching and the query language (`type:`, `#tag`, `mood:`, `on:`, `is:`, `has:`, `from:`, `in:`, `color:`) | `models/search.js`, `models/search-when.js` |
+| Skipping embedded picture data when building search text | `utils/data-images.js` |
 | The box, its chips, history steps | `controllers/search.js`, `views/thread/search.js` |
 | Suggestions under the box (rich chips: icon and word, never raw `type:article`) | `controllers/search-suggestions.js`, `views/thread/search-suggest.js` |
 | Same Space (cards near a card, on-device model) | `models/space*.js`, `services/space/`, `views/thread/space.js` |
@@ -159,7 +160,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Share target and the extension's sends | `controllers/share-target.js`, `api/share-target.js`, `src/sw.js` |
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
-| Debug and telemetry (type `/debug` in search) | `controllers/debug.js`, `models/telemetry.js` |
+| Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
 ## Styles
 

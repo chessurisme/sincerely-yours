@@ -6,7 +6,7 @@ import { escapeHTML } from "../utils/html.js";
 import { cardHTML, fillCard } from "./cards/card.js";
 import { $ } from "./dom.js";
 import { isPlayable } from "./reader/music.js";
-import { columnCount, layoutDay } from "./thread/masonry.js";
+import { cardHeightChanged, columnCount, layoutDays } from "./thread/masonry.js";
 import { dayGroups } from "./thread/thread.js";
 
 export const shelfSearch = $("#shelf-search");
@@ -23,9 +23,24 @@ let open = { shelf: false, boxId: "" };
 // A box's cards are laid out as on the thread, one masonry per day; they
 // re-lay as the page or a card changes size (the window, a picture loading).
 let layoutFrame = 0;
-const boxResize = new ResizeObserver(() => {
-	cancelAnimationFrame(layoutFrame);
-	layoutFrame = requestAnimationFrame(layoutBox);
+let boxWidth = 0;
+let layoutAll = true;
+const dirtyDays = new Set();
+const boxResize = new ResizeObserver((entries) => {
+	for (const e of entries) {
+		if (e.target === boxCards) {
+			const w = e.contentRect.width;
+			if (w > 0 && Math.abs(w - boxWidth) > 1) {
+				boxWidth = w;
+				layoutAll = true;
+			}
+		} else {
+			const h = e.borderBoxSize?.[0]?.blockSize ?? e.contentRect.height;
+			const day = e.target.parentElement;
+			if (h > 0 && day?.classList.contains("day__cards") && cardHeightChanged(e.target, h)) dirtyDays.add(day);
+		}
+	}
+	if ((layoutAll || dirtyDays.size) && !layoutFrame) layoutFrame = requestAnimationFrame(layoutBox);
 });
 
 // A box on the shelf is its cards, stacked like a small deck: the newest on
@@ -176,6 +191,10 @@ export function renderBox(id) {
 	// The box's own music, one after another (controllers/music-player.js).
 	$("#box-play").hidden = !notes.some(isPlayable);
 	boxResize.disconnect();
+	cancelAnimationFrame(layoutFrame);
+	layoutFrame = 0;
+	layoutAll = true;
+	dirtyDays.clear();
 	boxCards.replaceChildren();
 	if (!notes.length) {
 		boxCards.innerHTML = `<div class="box__empty"><p>Nothing in here yet. Hold a card on your notes and choose “Add to Box”.</p></div>`;
@@ -188,9 +207,14 @@ export function renderBox(id) {
 }
 
 export function layoutBox() {
+	layoutFrame = 0;
 	if (!open.boxId) return;
-	boxCards.querySelectorAll(".day__cards").forEach((day) => {
-		layoutDay(day);
+	// A picture loading changes its own day, not every card in the box.
+	const days = layoutAll ? [...boxCards.querySelectorAll(".day__cards")] : [...dirtyDays].filter((d) => d.isConnected);
+	layoutDays(days);
+	layoutAll = false;
+	dirtyDays.clear();
+	days.forEach((day) => {
 		// Glide only after the first placement, as on the thread.
 		requestAnimationFrame(() => day.classList.add("day__cards--live"));
 	});
@@ -200,6 +224,9 @@ export function layoutBox() {
 export function closeShelf() {
 	open = { shelf: false, boxId: "" };
 	boxResize.disconnect();
+	cancelAnimationFrame(layoutFrame);
+	layoutFrame = 0;
+	dirtyDays.clear();
 }
 
 /** Redraws whichever shelf page is open, after the notes or boxes change. */
