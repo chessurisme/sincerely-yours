@@ -1,10 +1,10 @@
-// The cork board at the top of home: up to six cards pinned there, the
+// The board at the top of home: up to ten cards pinned there, the
 // newest pin first. A card keeps when it was pinned (note.pinnedAt), so the
 // board syncs and backs up with the notes.
 import { db } from "./db.js";
 import { state } from "./state.js";
 
-export const BOARD_SIZE = 6;
+export const BOARD_SIZE = 10;
 
 /** The pinned cards, newest pin first. */
 export function boardNotes() {
@@ -13,7 +13,7 @@ export function boardNotes() {
 
 /**
  * Pins the card to the board, or takes it off. Returns "pinned", "unpinned",
- * or "full" when the board already holds six.
+ * or "full" when the board already holds BOARD_SIZE.
  */
 export async function togglePin(note) {
 	const cur = state.notes.find((n) => n.id === note.id) || note;

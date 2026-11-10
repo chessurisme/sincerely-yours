@@ -7,7 +7,7 @@ import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { db } from "../models/db.js";
 import { nowPlaying } from "../models/now-playing.js";
-import { hasMusicPlayer } from "../views/reader/music.js";
+import { isPlayable } from "../views/reader/music.js";
 import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
@@ -62,7 +62,7 @@ export function openLift(note, card = null) {
 	liftedNote = note;
 	// Music that plays here: Play (or Stop, while it's playing) in the player in the corner.
 	const playing = nowPlaying.id === note.id;
-	liftMenu.querySelector('[data-action="play"]').parentElement.hidden = !hasMusicPlayer(note.article);
+	liftMenu.querySelector('[data-action="play"]').parentElement.hidden = !isPlayable(note);
 	liftMenu.querySelector("[data-play-label]").textContent = playing ? "Stop" : "Play";
 	liftMenu.querySelector("[data-play-icon]").setAttribute("href", playing ? "#i-stop" : "#i-play");
 	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note) && !isCanvas(note);

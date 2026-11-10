@@ -13,6 +13,7 @@ import { isMarkdownFile, markdownFileToNote, MAX_MARKDOWN_BYTES } from "../model
 import { showSheet, toast } from "../views/components/sheet.js";
 import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
+import { markArriving } from "../views/thread/arrivals.js";
 import { showKept } from "./kept.js";
 import { picturesKey } from "../services/fill-card.js";
 import { readPictures } from "../services/link-cards/summarize.js";
@@ -225,6 +226,7 @@ async function saveShared(shared, { announce = true } = {}) {
 		// The note owns the files before the share lets go of them.
 		await db.putNote(note);
 		state.notes.unshift(note);
+		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 		renderThread();
 		markDirty({ now: true });
 		resolveArticle(note.id);
@@ -266,6 +268,7 @@ async function saveMarkdownFiles(metas, { announce }) {
 		const note = { id: uid(), title, body: trimMarkdown(body), createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
 		await db.putNote(note);
 		state.notes.unshift(note);
+		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 		renderThread();
 		markDirty({ now: true });
 		if (!lockWall.hidden || !announce) toast(title ? `Saved "${title.slice(0, 60)}" as a note` : "Saved as a note");
@@ -306,6 +309,7 @@ async function saveSocial(shared, metas) {
 	if (kept.length) note.attachments = kept;
 	await db.putNote(note);
 	state.notes.unshift(note);
+		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 	renderThread();
 	markDirty({ now: true });
 	if (!lockWall.hidden) toast(`Saved from ${a.source}`);
@@ -368,6 +372,7 @@ async function saveInstagram(shared, metas) {
 	if (!note.article) delete note.article;
 	await db.putNote(note);
 	state.notes.unshift(note);
+		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 	renderThread();
 	markDirty({ now: true });
 	if (!lockWall.hidden) toast("Saved from Instagram");

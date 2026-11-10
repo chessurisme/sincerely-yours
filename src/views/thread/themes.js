@@ -1,11 +1,12 @@
 // Themes: groups found in what's saved (a tag many cards share, a kind of
-// card, a feeling, a month, a site), offered between the cards once there
-// are enough of them (models/door.js: findThemes). A tap searches for the
+// card, a feeling, a month, a site), offered in the middle of the cards: a
+// row of them after every fifty cards scrolled past, new groups each time
+// (models/door.js: findThemes; views/thread/thread.js puts them in). A tap searches for the
 // group; over what it finds, a bar offers to make it a box on the shelf.
 //
 // The groups are picked at random once a visit, so the same ones stay while
 // the app is open and new ones turn up next time.
-import { findThemes } from "../../models/door.js";
+import { findThemes, THEMES_EVERY, THEMES_SHOWN } from "../../models/door.js";
 import { cardEmotions } from "../../models/feelings.js";
 import { cardType } from "../../models/note.js";
 import { state } from "../../models/state.js";
@@ -57,6 +58,8 @@ export function themes() {
 		emotionsOf: cardEmotions,
 		coverOf,
 		taken: new Set(state.boxes.map((b) => b.name.toLowerCase())),
+		// A row for every THEMES_EVERY cards there are to scroll past.
+		rows: Math.max(1, Math.floor(state.notes.length / THEMES_EVERY)),
 	});
 	kept = { notes: state.notes, boxes: state.boxes, list };
 	return list;
@@ -72,10 +75,17 @@ export function reshuffleThemes() {
 const TINTS = ["#8a6f5a", "#5a7f8a", "#7a6a94", "#5f8a6a", "#94705f", "#6a7594"];
 const tintFor = (key) => TINTS[[...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
 
-/** The row of themes for the thread, or null when there are none. */
-export function themesEl() {
-	const list = themes();
-	if (list.length < 3) return null;
+/**
+ * A row of themes for the thread: the `round`th (0 first), each with groups
+ * of its own while there are enough, or null when there are too few to show.
+ */
+export function themesEl(round = 0) {
+	// When every group has had its row, they come round again (a long scroll
+	// keeps meeting them), starting from where the last row stopped.
+	const all = themes();
+	if (all.length < 3) return null;
+	const from = (round * THEMES_SHOWN) % all.length;
+	const list = [...all.slice(from), ...all.slice(0, from)].slice(0, THEMES_SHOWN);
 	const box = document.createElement("section");
 	box.className = "themes";
 	box.setAttribute("aria-label", "Found in your cards");

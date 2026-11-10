@@ -27,6 +27,18 @@
 .home--syncing .pull__star {
 	animation: pullSpin 0.9s linear infinite;
 }
+/* While a sync runs (on opening the app, or after a pull) nothing on the page
+   is pushed down to make room for the star: it turns by itself, small, in the
+   top left corner, under the top bar when that is there. */
+.home--syncing .pull {
+	top: calc(var(--safe-t) + var(--gutter) - 2px);
+	left: var(--gutter);
+	margin-left: 0;
+	translate: none;
+	scale: 0.72;
+	opacity: 0.85;
+	transition: opacity 0.35s var(--ease-soft);
+}
 @keyframes pullSpin {
 	to {
 		rotate: 360deg;

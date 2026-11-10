@@ -17,6 +17,7 @@ import { toast } from "../views/components/sheet.js";
 import { paintSyncMarks } from "../views/offline.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
+import { markArriving } from "../views/thread/arrivals.js";
 import { fetchFiles } from "./file-restore.js";
 import { setOffline } from "./network.js";
 import { warmNewestCards } from "./offline-cards.js";
@@ -93,7 +94,11 @@ async function syncOnce() {
 		if (remote === "same") remoteStale = false;
 		else if (remote) {
 			endSpan = trace.span("Merge");
+			// Cards saved on another device since the last sync: each shows first as a
+			// faux card where it lands (views/thread/arrivals.js). Not a first restore.
+			const had = new Set(state.notes.map((n) => n.id));
 			({ changed, remoteStale } = await mergeRemote(remote));
+			if (had.size) markArriving(state.notes.filter((n) => !had.has(n.id)).map((n) => n.id));
 			// A backup with its cards still in one file: send it up again, in volumes.
 			if (remote.legacy) remoteStale = true;
 			endSpan();

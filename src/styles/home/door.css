@@ -142,48 +142,79 @@
 	}
 }
 
-/* ---- The top bar, resting in the doorway --------------------------------- */
-
-.topbar {
-	transition:
-		translate 0.7s var(--ease-expo),
-		padding 0.7s var(--ease-expo),
-		background-color 0.4s ease;
-}
+/* ---- The doorway's search box ---------------------------------------------- */
+/* The box at the doorway and the bar over the cards are two things: neither
+   glides into the other. At the doorway the box sits in its slot and scrolls
+   away with the page (views/door.js sets --door-scroll); past it, the bar
+   over the cards fades in at the top on its own. */
 .app--door .topbar {
-	translate: 0 var(--door-y, 0px);
+	translate: 0 calc(var(--door-y, 0px) - var(--door-scroll, 0px) + var(--pull, 0px));
 	background: transparent;
 	/* Never wider than a search box wants to be, in the middle of the screen. */
 	padding-inline: max(var(--gutter), calc(50% - 300px));
+	/* Only its fading for the background's preview: it never travels. */
+	transition:
+		opacity 0.35s ease,
+		visibility 0.35s ease;
 }
-/* Placed without a move the first time, and when the window changes size. */
+.home--pull-release .app--door .topbar,
+.app--door .home--pull-release .topbar {
+	transition: translate 0.55s var(--ease-expo);
+}
+/* Placed without a move the first time, when the window changes size, and
+   when one box gives way to the other. */
 .topbar--still {
 	transition: none !important;
 }
-/* The menu and the avatar step aside: Settings is a button under the box. */
-.topbar__btn {
-	transition:
-		scale 0.15s ease,
-		width 0.5s var(--ease-expo),
-		margin 0.5s var(--ease-expo),
-		opacity 0.3s ease;
-}
-.app--door .topbar__btn {
-	width: 0;
-	opacity: 0;
-	border-width: 0;
-	box-shadow: none;
-	pointer-events: none;
-	overflow: hidden;
-}
-.app--door #btn-menu {
-	margin-right: -8px;
-}
-.app--door #btn-avatar {
-	margin-left: -8px;
-}
+/* The menu and the avatar belong to the bar over the cards; the doorway has
+   its own in its corner. */
+.app--door .topbar__btn,
 .app--door .offline-pill {
 	display: none;
+}
+/* The suggestions span the box alone here: there are no buttons beside it. */
+.app--door .search-suggest {
+	left: 0;
+	right: 0;
+}
+
+/* ---- Settings and the profile, in the doorway's corner ---------------------- */
+.door__corner {
+	position: absolute;
+	top: calc(var(--safe-t) + var(--gutter));
+	right: var(--gutter);
+	z-index: 1;
+	display: flex;
+	gap: 8px;
+	animation: door-in 0.9s 0.2s var(--ease-expo) both;
+}
+.door__corner-btn {
+	position: relative;
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--ink);
+	transition:
+		background-color 0.2s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.door__corner-btn:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.door__corner-btn:hover {
+		background: var(--cream-light);
+		box-shadow: 0 0 0 1px var(--line);
+	}
+}
+.door__corner-btn--avatar {
+	background: var(--orange);
+	color: var(--cream);
+	font: italic 900 17px/1 var(--f-serif);
 }
 /* The bar at the foot and the folded editor wait below the screen with the cards. */
 .tabbar {
@@ -219,25 +250,60 @@
 	background: var(--door-photo, none) center / cover no-repeat;
 	opacity: 0;
 	transition: opacity 0.8s ease;
-	/* Melts into the page where the cards begin. */
-	-webkit-mask-image: linear-gradient(#000 70%, transparent);
-	mask-image: linear-gradient(#000 70%, transparent);
 }
 .door--photo .door__bg {
 	opacity: 1;
 }
-/* A soft shade over the picture, so the words read on any photo. */
-.door--photo .door__bg::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.42));
-}
+/* The picture is shown as it is, with nothing laid over it: the words carry
+   their own shadow to read on any photo. */
 .door--photo .door__phrase {
 	color: #fff;
-	text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+	text-shadow:
+		0 1px 2px rgb(0 0 0 / 0.5),
+		0 2px 22px rgb(0 0 0 / 0.55);
+}
+/* A look at the picture alone (the eye in the bottom right corner): the
+   words, the box and the buttons step back; a tap anywhere brings them back. */
+.door__peek {
+	position: absolute;
+	right: var(--gutter);
+	bottom: calc(var(--sp-lg) + var(--safe-b));
+	z-index: 1;
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	transition: scale var(--t-press) var(--ease-out);
+}
+.door__peek[hidden] {
+	display: none;
+}
+.door__peek:active {
+	scale: var(--press);
+}
+.door__phrase,
+.door__tools,
+.door__corner,
+.door__more {
+	transition:
+		opacity 0.35s ease,
+		visibility 0.35s ease;
+}
+.app--peek .door__phrase,
+.app--peek .door__tools,
+.app--peek .door__corner,
+.app--peek .door__more,
+.app--peek.app--door .topbar {
+	opacity: 0;
+	visibility: hidden;
+}
+.app--peek .door {
+	cursor: pointer;
 }
 .door--photo .door__btn,
+.door--photo .door__corner-btn:not(.door__corner-btn--avatar),
+.door--photo .door__peek,
 .door--photo .door__more {
 	background: rgb(255 255 255 / 0.86);
 	color: #111;
@@ -409,6 +475,7 @@
 	gap: var(--sp-md);
 	width: min(360px, 100%);
 	max-height: 100%;
+	min-height: 0;
 }
 .surprise__close {
 	position: absolute;
@@ -437,11 +504,18 @@
 }
 .surprise--found .surprise__card {
 	display: block;
+	flex: 0 1 auto;
 	width: 100%;
 	min-height: 0;
-	overflow: hidden auto;
+	/* Small, whatever the card: a long one is cut (and fades out at its foot)
+	   so the line under it and the buttons are always on screen to press.
+	   The whole card is a tap away. */
+	max-height: min(44vh, 400px);
+	max-height: min(44dvh, 400px);
+	overflow: hidden;
 	border-radius: var(--r-card);
-	scrollbar-width: none;
+	-webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+	mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
 	/* The card lands: up from below and a touch small, easing out. */
 	animation: surprise-card 0.8s var(--ease-expo) both;
 }
@@ -458,7 +532,12 @@
 	box-shadow: 0 24px 60px -24px rgb(10 19 18 / 0.45);
 }
 .surprise--found .surprise__why {
-	display: block;
+	/* A long reason stops at four lines: the buttons stay in reach. */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	line-clamp: 4;
+	overflow: hidden;
 	margin: 0;
 	color: var(--ink);
 	font: italic 400 var(--fs-title3) / 1.35 var(--f-serif);
@@ -472,6 +551,27 @@
 	color: var(--gray);
 	font: 500 var(--fs-caption) / 1 var(--f-sans);
 	font-style: normal;
+}
+/* A card shorter than the room it has shows whole, with no fade. */
+.surprise__card--whole {
+	-webkit-mask-image: none !important;
+	mask-image: none !important;
+}
+.surprise__why,
+.surprise__count,
+.surprise__done,
+.surprise__actions {
+	flex: none;
+}
+.surprise__done {
+	margin: 0;
+	color: var(--gray);
+	font: italic 400 var(--fs-callout) / 1.3 var(--f-serif);
+	text-align: center;
+}
+.surprise__done[hidden],
+.surprise:not(.surprise--found) .surprise__done {
+	display: none;
 }
 .surprise--found .surprise__actions {
 	display: flex;
@@ -575,6 +675,7 @@
 @media (prefers-reduced-motion: reduce) {
 	.door__phrase,
 	.door__tools,
+	.door__corner,
 	.door__more,
 	.door__more .icon,
 	.surprise__star {

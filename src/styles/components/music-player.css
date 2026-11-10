@@ -111,6 +111,13 @@
 	border-radius: 12px;
 	background: var(--sand);
 }
+/* A recording kept in a note: the browser's own player. */
+.player__audio {
+	display: block;
+	width: 100%;
+	height: 40px;
+	border-radius: 12px;
+}
 /* Each service's own smallest player: YouTube's is 200 tall (its least). */
 .player__frame--youtube {
 	height: 200px;

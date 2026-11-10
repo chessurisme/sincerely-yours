@@ -447,6 +447,15 @@
 					<path d="m6 8-4 4 4 4" />
 					<path d="m14.5 4-5 16" />
 				</symbol>
+				<!-- settings and house (Lucide, ISC license): the doorway's corner, and the Home tab. -->
+				<symbol id="i-settings" viewBox="0 0 24 24">
+					<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+					<circle cx="12" cy="12" r="3" />
+				</symbol>
+				<symbol id="i-house" viewBox="0 0 24 24">
+					<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+					<path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+				</symbol>
 				<symbol id="i-orbit" viewBox="0 0 24 24">
 				<path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" />
 				<path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" />
@@ -518,12 +527,21 @@
 					     moved here: controllers/door.js) and a few ways in. The cards are a scroll below. -->
 					<section class="door" id="door" aria-label="Start">
 						<div class="door__bg" id="door-bg" aria-hidden="true"></div>
+						<!-- Settings and the profile: quiet buttons in the top right corner. -->
+						<div class="door__corner" role="group" aria-label="Settings and profile">
+							<button class="door__corner-btn" type="button" data-nav="settings" aria-label="Settings" title="Settings">
+								<svg class="icon icon--16"><use href="#i-settings" /></svg>
+							</button>
+							<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-label="Open profile" title="Profile">
+								<span class="avatar__letter" aria-hidden="true">&amp;</span>
+								<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
+							</button>
+						</div>
 						<p class="door__phrase" id="door-phrase"></p>
 						<div class="door__slot" id="door-slot" aria-hidden="true"></div>
 						<div class="door__tools" role="group" aria-label="Shortcuts">
 							<button class="door__btn" id="door-notepad" type="button">Notepad</button>
 							<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
-							<button class="door__btn" type="button" data-nav="settings">Settings</button>
 							<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
 								<svg class="icon icon--16"><use href="#i-archive" /></svg>
 							</button>
@@ -533,6 +551,10 @@
 						</div>
 						<button class="door__more" id="door-more" type="button" aria-label="Go to your cards" hidden>
 							<span>Your cards</span><svg class="icon icon--16"><use href="#i-chevron-down" /></svg>
+						</button>
+						<!-- With a background picture: a look at it alone, the words and buttons put away (controllers/door.js). -->
+						<button class="door__peek" id="door-peek" type="button" aria-pressed="false" aria-label="Preview the background" title="Preview the background" hidden>
+							<svg class="icon icon--16"><use href="#i-eye" /></svg>
 						</button>
 					</section>
 					<div class="thread__inner" id="thread-inner"></div>
@@ -550,6 +572,10 @@
 									<option value="name">Name</option>
 									<option value="recent">Last changed</option>
 								</select>
+								<!-- Every song and recording saved, one after another (controllers/music-player.js). -->
+								<button class="shelf__new shelf__play" id="shelf-play-all" type="button" hidden>
+									<svg class="icon icon--16"><use href="#i-play" /></svg><span>Play all</span>
+								</button>
 								<button class="shelf__new" id="box-new" type="button">
 									<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
 								</button>
@@ -631,11 +657,11 @@
 				</button>
 			</div>
 
-			<!-- Cards, Shelf and Canvas: one bar at the foot of the screen, shown on all three (controllers/router.js). -->
-			<nav class="tabbar" id="tabbar" aria-label="Cards, shelf or canvas">
+			<!-- Home, Shelf and Canvas: one bar at the foot of the screen, shown on all three (controllers/router.js). -->
+			<nav class="tabbar" id="tabbar" aria-label="Home, shelf or canvas">
 				<div class="tabs">
 					<button class="tabs__tab tabs__tab--on" type="button" data-nav="home" data-tab-path="home" aria-current="page">
-						<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
+						<svg class="icon icon--16"><use href="#i-house" /></svg><span>Home</span>
 					</button>
 					<button class="tabs__tab" type="button" data-nav="shelf" data-tab-path="shelf">
 						<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
@@ -776,6 +802,10 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 					<span class="shelf__tools">
+						<!-- The box's songs and recordings, one after another in the music player (controllers/music-player.js). -->
+						<button class="iconbtn" id="box-play" type="button" aria-label="Play this box's music" title="Play this box's music" hidden>
+							<svg class="icon icon--16"><use href="#i-play" /></svg>
+						</button>
 						<button class="iconbtn" id="box-pin" type="button" aria-pressed="false" aria-label="Pin to the front of the shelf" title="Pin to the front">
 							<svg class="icon icon--16"><use href="#i-pin" /></svg>
 						</button>
@@ -1015,7 +1045,7 @@
 					</li>
 				</ul>
 				<ul class="rows rows--top-line">
-					<li>
+					<li class="only-computer">
 						<div class="row row--static">
 							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg
 							><span class="row__label">Columns on a computer</span>
@@ -1779,6 +1809,8 @@
 				<div class="surprise__card" id="surprise-card"></div>
 				<p class="surprise__why" id="surprise-why"></p>
 				<p class="surprise__count" id="surprise-count" aria-live="polite"></p>
+				<!-- Today's surprises are all seen: more come tomorrow. -->
+				<p class="surprise__done" id="surprise-done" hidden>That's today's eight. More tomorrow.</p>
 				<div class="surprise__actions" id="surprise-actions">
 					<button class="btn btn--outline surprise__back" id="surprise-back" type="button" aria-label="The one before">
 						<svg class="icon icon--16" aria-hidden="true"><use href="#i-arrow-left" /></svg>

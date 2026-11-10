@@ -205,7 +205,7 @@ export function syncSortButton(n) {
 }
 
 // The kinds of card whose title is big in the reader; the rest have a small one.
-const BIG_TITLE = ["", "note", "checklist", "article", "webpage", "recipe"];
+const BIG_TITLE = ["", "note", "checklist", "article", "wikipedia", "webpage", "recipe"];
 
 // The kinds of card that are mainly something to see, play or flip through
 // (or a quote, set large on its own):

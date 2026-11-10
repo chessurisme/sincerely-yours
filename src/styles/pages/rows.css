@@ -29,6 +29,13 @@
 .row:active {
 	opacity: 0.6;
 }
+/* A setting that only does anything on a computer's wide screen (Display >
+   Columns on a computer) isn't offered on a phone or a tablet. */
+@media (max-width: 1023px) {
+	.only-computer {
+		display: none;
+	}
+}
 .row--static {
 	cursor: default;
 }

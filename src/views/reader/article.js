@@ -30,7 +30,8 @@ export function fillArticleParts(n) {
 	const snote = isPostCard(n);
 	// A social post's video: its thumbnail, which plays the video on its own site.
 	const siteVideo = isSocialPost(n) && n.article.post.video && typeof n.article.post.video === "object" ? n.article.post.video : null;
-	readerDesc.hidden = !(a && a.description) || a.type !== "article";
+	// (Wikipedia's is a dictionary-style label, not a standfirst: left out.)
+	readerDesc.hidden = !(a && a.description) || a.type !== "article" || a.kind === "wikipedia";
 	// A web article or product leaves its cover on the card when the page's
 	// pictures (or a product's options) are in it already; with none, the cover
 	// shows here too, at its own shape.

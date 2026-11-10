@@ -19,22 +19,23 @@ import { drawShelves } from "./gap-shelf.js";
 
 export const CARD_GAP = 12;
 
-/** A photo this much wider than tall is big on the thread. */
-const WIDE_PHOTO = 1.25;
+/** A picture at least this wide for its height is big on the thread: a square one, and anything wider. */
+const BIG_PHOTO = 0.95;
 
 /**
- * Whether a tile is two columns wide: a link with a cover picture, or a
- * single photo that is wide. A photo's shape is known once it has loaded;
- * till then it is small, and its loading changes its height, which places
- * the day again (cardResize).
+ * Whether a tile is two columns wide: a single photo, or a link's cover
+ * picture, that is square or wide. A tall one stays one column wide (two
+ * columns of a tall picture would fill the screen). A picture's shape is
+ * known once it has loaded; till then it is small, and its loading changes
+ * its height, which places the day again (cardResize).
  */
 function isBig(tile) {
 	const card = tile.querySelector(".card");
 	if (!card) return false;
-	if (card.classList.contains("card--cover")) return true;
-	if (!card.classList.contains("card--image") || card.classList.contains("card--video")) return false;
-	const img = card.querySelector(".card__body > .card__image, .card__body > .card__figure > .card__image");
-	return !!(img && img.complete && img.naturalHeight && img.naturalWidth / img.naturalHeight >= WIDE_PHOTO);
+	const cover = card.classList.contains("card--cover");
+	if (!cover && (!card.classList.contains("card--image") || card.classList.contains("card--video"))) return false;
+	const img = card.querySelector(cover ? ".card__article-image" : ".card__body > .card__image, .card__body > .card__figure > .card__image");
+	return !!(img && img.complete && img.naturalHeight && img.naturalWidth / img.naturalHeight >= BIG_PHOTO);
 }
 
 // Cards that look right with more room in them: a note, a checklist, a quote,
@@ -75,16 +76,22 @@ let missedLayout = false;
 // was most of the time spent opening the app.
 const placed = new WeakMap();
 
-/**
- * Lays out one masonry: a day's cards, or a box's (views/shelf.js). With
- * `from`, only the cards from that index on are placed, under the earlier
- * ones; if the columns changed since, the whole masonry is laid out instead.
- */
-export function layoutDay(box, from = 0) {
+// Placing a masonry is done in four steps, each all reading or all writing,
+// so the browser works out the page once however many masonries there are:
+//   dayStart  reads the box's width and what's in it
+//   dayWrite  sets every tile's width
+//   dayRead   reads every tile's height (the one reflow)
+//   dayPlace  puts every tile in its place
+// The whole thread runs each step over every day before the next step
+// (layoutCards). Doing all four a day at a time made the browser lay the
+// page out again for every day: seconds, with a thousand cards.
+
+/** What's needed to place one masonry, or null when it's hidden. */
+function dayStart(box, from = 0) {
 	const full = box.clientWidth;
 	if (full <= 0) {
 		missedLayout = true;
-		return;
+		return null;
 	}
 	const all = Array.from(box.children); // tiles: card + title
 	const cols = columnCount();
@@ -95,27 +102,36 @@ export function layoutDay(box, from = 0) {
 	// Big cards only on the thread, and only with room for two columns.
 	const mosaic = cols > 1 && threadInner.contains(box);
 	const spans = cards.map((c) => (mosaic && isBig(c) ? 2 : 1));
-	// Set every width first, then read every height: one reflow, not one per card.
+	return { box, all, cols, colW, last, extend, cards, mosaic, spans, inner: cards.map((c) => c.querySelector(".card")) };
+}
+
+function dayWrite(d) {
 	// --card-w lets the CSS cap text cards at 3:4.
-	cards.forEach((c, i) => {
-		const w = spans[i] === 2 ? colW * 2 + CARD_GAP : colW;
-		c.classList.toggle("tile--big", spans[i] === 2);
+	d.cards.forEach((c, i) => {
+		const w = d.spans[i] === 2 ? d.colW * 2 + CARD_GAP : d.colW;
+		c.classList.toggle("tile--big", d.spans[i] === 2);
 		c.style.width = w + "px";
 		c.style.setProperty("--card-w", w + "px");
 	});
-	const inner = cards.map((c) => c.querySelector(".card"));
 	// A card grown last time is measured at its own height again.
-	inner.forEach((c) => {
+	d.inner.forEach((c) => {
 		if (c && c.classList.contains("card--grown")) {
 			c.style.minHeight = "";
 			c.classList.remove("card--grown");
 		}
 	});
-	const heights = cards.map((c) => c.offsetHeight);
-	const cardHeights = inner.map((c) => (c ? c.offsetHeight : 0));
-	const clipped = inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
-	inner.forEach((c, i) => c?.classList.toggle("card--clipped", clipped[i]));
-	const items = heights.map((h, i) => ({ h, span: spans[i], flex: isFlexible(inner[i]) }));
+}
+
+function dayRead(d) {
+	d.heights = d.cards.map((c) => c.offsetHeight);
+	d.cardHeights = d.inner.map((c) => (c ? c.offsetHeight : 0));
+	d.clipped = d.inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
+}
+
+function dayPlace(d) {
+	const { box, cols, colW, extend, last, cards, inner, heights, cardHeights, mosaic } = d;
+	inner.forEach((c, i) => c?.classList.toggle("card--clipped", d.clipped[i]));
+	const items = heights.map((h, i) => ({ h, span: d.spans[i], flex: isFlexible(inner[i]) }));
 	let packed = packTiles(items, cols, CARD_GAP, extend ? last : null);
 	// The gaps left are given to the cards that can take them (not while cards are still arriving).
 	if (!extend && fillOn && cols > 1) {
@@ -133,10 +149,46 @@ export function layoutDay(box, from = 0) {
 	cards.forEach((c, i) => {
 		c.style.translate = `${pos[i].col * (colW + CARD_GAP)}px ${pos[i].y}px`;
 	});
-	placed.set(box, { cols, colW, tops, holes, count: all.length });
+	placed.set(box, { cols, colW, tops, holes, count: d.all.length });
 	// The spaces still empty on the thread get a little shelf drawn in them.
 	drawShelves(box, mosaic ? emptySpaces(packed, CARD_GAP) : [], colW, CARD_GAP);
 	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
+}
+
+/** From this many days on, they are measured together (layoutDays). */
+const MEASURE_TOGETHER = 6;
+
+/** Places several masonries at once: each step over all of them, one reflow in all. */
+function layoutDays(boxes) {
+	const days = [];
+	for (const box of boxes) {
+		const d = dayStart(box);
+		if (d) days.push(d);
+	}
+	// A day far off screen isn't drawn (content-visibility: styles/home/thread.css),
+	// and reading a card's height in one makes the browser lay the page out
+	// just for that day: once per day, which was three seconds for a thousand
+	// cards. With many days to place they are all drawn for the measuring, so
+	// it is one layout for all of them (a tenth of the time).
+	const many = days.length > MEASURE_TOGETHER;
+	if (many) threadInner.classList.add("thread__inner--measuring");
+	days.forEach(dayWrite);
+	days.forEach(dayRead);
+	if (many) threadInner.classList.remove("thread__inner--measuring");
+	days.forEach(dayPlace);
+}
+
+/**
+ * Lays out one masonry: a day's cards, or a box's (views/shelf.js). With
+ * `from`, only the cards from that index on are placed, under the earlier
+ * ones; if the columns changed since, the whole masonry is laid out instead.
+ */
+export function layoutDay(box, from = 0) {
+	const d = dayStart(box, from);
+	if (!d) return;
+	dayWrite(d);
+	dayRead(d);
+	dayPlace(d);
 }
 
 export function layoutCards() {
@@ -147,8 +199,7 @@ export function layoutCards() {
 	const t0 = performance.now();
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
-	const days = threadInner.querySelectorAll(".day__cards");
-	days.forEach((day) => layoutDay(day));
+	layoutDays(threadInner.querySelectorAll(".day__cards"));
 	// For the Debug page (models/telemetry.js).
 	const n = threadInner.querySelectorAll(".day__cards > .tile").length;
 	if (!n) return;
@@ -166,11 +217,9 @@ function flushLayout() {
 	else {
 		const t0 = performance.now();
 		let n = 0;
-		dirtyDays.forEach((box) => {
-			if (!box.isConnected) return;
-			layoutDay(box);
-			n += box.children.length;
-		});
+		const boxes = [...dirtyDays].filter((box) => box.isConnected);
+		layoutDays(boxes);
+		for (const box of boxes) n += box.children.length;
 		if (n) {
 			const ms = performance.now() - t0;
 			metric("Grid layout ms", ms);
@@ -220,6 +269,26 @@ export const cardResize = new ResizeObserver((entries) => {
 	}
 	if ((layoutAll || dirtyDays.size) && !layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
 });
+
+/**
+ * A link's cover says its shape only once it has loaded, and its shape
+ * decides how wide its card is (isBig): its day is placed again then, even
+ * if the card's height happened not to change.
+ */
+export function watchCover(tile) {
+	const img = tile.querySelector(".card--cover .card__article-image");
+	if (!img || img.complete) return;
+	img.addEventListener(
+		"load",
+		() => {
+			const day = tile.parentElement;
+			if (!day || !day.classList.contains("day__cards")) return;
+			dirtyDays.add(day);
+			if (!layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
+		},
+		{ once: true },
+	);
+}
 
 export function cardRects() {
 	const out = new Map();

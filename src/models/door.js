@@ -51,9 +51,12 @@ export function doorPhrase({ name = "", hour = new Date().getHours(), rand = Mat
 // searches for the group, and from there it can be made a box on the shelf.
 
 export const THEME_MIN_CARDS = 50;
+/** A row of themes comes after every this many cards on the thread. */
+export const THEMES_EVERY = 50;
 /** A group needs this many cards to be offered. */
 const THEME_MIN = 4;
-const THEMES_SHOWN = 6;
+/** How many themes one row holds. */
+export const THEMES_SHOWN = 6;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -62,9 +65,10 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * @param {object[]} notes
  * @param {{ rand?: () => number, typeOf?: (n: object) => string, typeLabel?: (t: string) => string, emotionsOf?: (n: object) => string[], coverOf?: (n: object) => string, taken?: Set<string> }} [o]
  *   `taken`: names of boxes there already are (lowercase), left out.
+ *   `rows`: how many rows of THEMES_SHOWN to pick (one, unless asked for more).
  * @returns {{ key: string, label: string, query: string, count: number, cover: string, ids: string[] }[]}
  */
-export function findThemes(notes, { rand = Math.random, typeOf = () => "", typeLabel = (t) => t, emotionsOf = () => [], coverOf = () => "", taken = new Set() } = {}) {
+export function findThemes(notes, { rand = Math.random, typeOf = () => "", typeLabel = (t) => t, emotionsOf = () => [], coverOf = () => "", taken = new Set(), rows = 1 } = {}) {
 	if (notes.length < THEME_MIN_CARDS) return [];
 	const groups = new Map();
 	const add = (key, label, query, n) => {
@@ -85,17 +89,35 @@ export function findThemes(notes, { rand = Math.random, typeOf = () => "", typeL
 	}
 	// Big enough to be a group, small enough to be a theme (not "everything").
 	const ok = [...groups.values()].filter((g) => g.notes.length >= THEME_MIN && g.notes.length <= notes.length * 0.6 && !taken.has(g.label.toLowerCase()));
-	// A mix: no more than two of one sort (two tags, two months…), picked at random.
+	// Picked at random, in rows of THEMES_SHOWN: each row a mix, with no more
+	// than two of one sort (two tags, two months…). The thread shows one row
+	// after every THEMES_EVERY cards, so a long scroll meets new groups each
+	// time; a group left out of one row for its sort waits for a later one.
+	let hat = ok.slice();
+	const shuffled = [];
+	while (hat.length) shuffled.push(hat.splice(Math.floor(rand() * hat.length), 1)[0]);
+	hat = shuffled;
 	const out = [];
-	const sorts = new Map();
-	const hat = ok.slice();
-	while (hat.length && out.length < THEMES_SHOWN) {
-		const g = hat.splice(Math.floor(rand() * hat.length), 1)[0];
-		const sort = g.key.split(":")[0];
-		if ((sorts.get(sort) || 0) >= 2) continue;
-		sorts.set(sort, (sorts.get(sort) || 0) + 1);
-		const withCover = g.notes.find((n) => coverOf(n));
-		out.push({ key: g.key, label: g.label, query: g.query, count: g.notes.length, cover: withCover ? coverOf(withCover) : "", ids: g.notes.map((n) => n.id) });
+	while (hat.length && out.length < rows * THEMES_SHOWN) {
+		const sorts = new Map();
+		const row = [];
+		const rest = [];
+		for (const g of hat) {
+			const sort = g.key.split(":")[0];
+			if (row.length >= THEMES_SHOWN || (sorts.get(sort) || 0) >= 2) {
+				rest.push(g);
+				continue;
+			}
+			sorts.set(sort, (sorts.get(sort) || 0) + 1);
+			row.push(g);
+		}
+		// A row too thin to show ends it (views/thread/themes.js wants three).
+		if (row.length < 3 && out.length) break;
+		for (const g of row) {
+			const withCover = g.notes.find((n) => coverOf(n));
+			out.push({ key: g.key, label: g.label, query: g.query, count: g.notes.length, cover: withCover ? coverOf(withCover) : "", ids: g.notes.map((n) => n.id) });
+		}
+		hat = rest;
 	}
 	return out;
 }

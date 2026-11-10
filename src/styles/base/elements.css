@@ -104,6 +104,9 @@ h2 {
 	height: 12px;
 }
 
+.iconbtn[hidden] {
+	display: none;
+}
 .iconbtn {
 	width: 36px;
 	height: 36px;
