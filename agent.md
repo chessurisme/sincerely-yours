@@ -185,7 +185,8 @@ a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger
 is skipped so it can't pick a row. Right-click or a long press on an empty
 spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's
 own copy and a card or box copied elsewhere (`models/copied.js`, set by the
-card's long-press Copy and the box page's Copy). Home previews use
+card's long-press Copy and the box page's Copy). Both menus have a grab bar on top
+(`toolbar.js: dragPop`) that moves them inside the board. Home previews use
 the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are
