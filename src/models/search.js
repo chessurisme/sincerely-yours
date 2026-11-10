@@ -8,7 +8,8 @@ import { state } from "./state.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardEmotions, feelingsVersion } from "./feelings.js";
-import { cardType, DATA_IMAGE_RE } from "./note.js";
+import { cardType } from "./note.js";
+import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
 import { withoutSpace } from "./space.js";
 
@@ -193,7 +194,7 @@ function record(n) {
 	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
 	const emotions = cardEmotions(n);
 	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : "";
-	const body = (n.body || "").replace(DATA_IMAGE_RE, " ");
+	const body = withoutDataImages(n.body || "");
 	r = {
 		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${n.pictureText || ""}\n${emotions.join("\n")}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
