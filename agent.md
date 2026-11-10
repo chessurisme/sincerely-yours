@@ -79,20 +79,22 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 
 | Part | Files |
 | --- | --- |
-| The doorway (first screen): phrase, search box, shortcuts, Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
+| The doorway (first screen): phrase, shortcuts, Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
 | The board: up to 10 pinned cards in a plain row | `views/thread/board.js`, `models/board.js` |
 | The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
 
 - **Search box.** There is one `<input id="search">` in `.topbar`. At the
-  doorway (`.app--door`) it sits in the doorway's slot and scrolls away with
-  it; past the doorway it is the bar over the cards. The two do not glide
-  into each other: `syncDoor()` swaps with `.topbar--still` and a fade.
+  doorway it follows the hero, above the cards, and sticks at the top while
+  scrolling at full width, with Settings and profile kept in the hero corner.
+  `syncDoor()` moves the row to the home scroller or back to the shared header
+  for other tabs; it has no position animation.
 - **Tabs.** Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
   `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
   settings and the reader are pages that slide over home.
   On home the tabs appear only after the doorway has scrolled completely
   away (`views/door.js: syncDoor`, `.app--cards-visible`). The initial door
-  phrase is “Sincerely Yours”.
+  phrase is “Sincerely Yours” until the background decodes, then the visit's
+  real phrase. The hero remains behind the scrolling cards.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and the rest a few at a time while idle (`drawRest`, `appendCards`).
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
@@ -131,8 +133,9 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   (`services/card-thumbs.js`; the making is `card-thumbs-make.js`, loaded
   late). The copy's size is in its name, so the card has its shape before
   it loads. The reader shows the picture itself.
-- **Carousels** span two columns where there is room. Cards shows only the
-  cover; slide controls are in the reader (`views/cards/carousel.js`).
+- **Carousels** span two columns where there is room. The next slides peek
+  beside the cover; slide controls are in the reader (`views/cards/carousel.js`).
+  Slides with `kind: "video"` keep their native motion; GIFs remain image files.
   Same Space's Only images excludes carousel cards, including old cached results.
 - **Masonry heights.** Each tile's own height is kept when measured
   (`masonry.js: measured`); the gap-filling pass once every card is in
@@ -174,6 +177,16 @@ kept through backups and canvas code. Element right-clicks use the existing
 selection tools and More actions (`canvas/toolbar.js`). Home previews use
 the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
+The drawer's Show more button loads another 80 matches so older cards are
+reachable. Cropped image elements and original faces keep rounded corners.
+
+OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in
+`views/reader/toc.js` does no measurements while closed; when open it searches
+the ordered page boxes before measuring the visible page's headings.
+
+Instagram carousel imports keep native GIF/video files (`extension/sites.js`,
+`extension/send.js`). Saving an older poster-only post again upgrades its
+media in place (`controllers/share-target.js`), keeping the card's notes.
 
 `controllers/search.js` opens utility commands without redrawing Cards
 underneath. A pending reset is drawn when returning home.

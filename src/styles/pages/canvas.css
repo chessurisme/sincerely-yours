@@ -1305,6 +1305,7 @@
 .cv-real__holder {
 	transform-origin: 0 0;
 	overflow: hidden;
+	border-radius: var(--r-card);
 	text-align: left;
 	color: var(--black);
 	font: var(--fs-body) / var(--lh-body) var(--f-sans);

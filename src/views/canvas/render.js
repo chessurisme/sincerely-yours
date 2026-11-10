@@ -356,7 +356,8 @@ function cardMarkup(el, notes, theme) {
 
 function imageMarkup(el) {
 	if (!el.src) return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="#e2ecea"/>`;
-	return `<image href="${esc(el.src)}" width="${r(el.w)}" height="${r(el.h)}" preserveAspectRatio="xMidYMid slice"/>`;
+	const clip = `cv-image-${esc(el.id)}`;
+	return `<clipPath id="${clip}"><rect width="${r(el.w)}" height="${r(el.h)}" rx="${r(Math.min(12, el.w / 2, el.h / 2))}"/></clipPath><image href="${esc(el.src)}" width="${r(el.w)}" height="${r(el.h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`;
 }
 
 function textMarkup(el, theme) {

@@ -202,7 +202,11 @@
 			handle: user.username || "",
 			text: (item.caption && item.caption.text) || "",
 			publishedAt: item.taken_at ? iso(item.taken_at * 1000) : "",
-			// A carousel's video slide comes as its cover picture.
+			// Looping slides are often MP4s on Instagram: keep that file, not its poster.
+			media: item.media_type === 8 ? slides.map((m) => {
+				const video = (m.video_versions || []).slice().sort((a, b) => (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0))[0];
+				return m.media_type === 2 && video ? { url: video.url, kind: "video" } : { url: igPicture(m)?.url || "", kind: "image" };
+			}).filter((m) => /^https:\/\//.test(m.url)) : [],
 			images: isVideo ? [] : slides.map((m) => igPicture(m)).filter(Boolean).map((p) => p.url),
 			thumbnail: isVideo && igPicture(item) ? igPicture(item).url : "",
 		};
@@ -219,7 +223,13 @@
 		const poster = box.querySelector("video[poster]");
 		if (!urls.length && !poster) throw new Error("No pictures found on this page");
 		const user = /^\/([\w.]+)\/(?:p|reel)\//.exec(location.pathname);
-		return { code, video: !!poster, author: user ? user[1] : "", handle: user ? user[1] : "", text: "", publishedAt: "", images: poster ? [] : urls, thumbnail: poster ? abs(poster.poster) : "", partial: true };
+		const media = [...box.querySelectorAll("img, video")].map((el) => {
+			if (el.tagName === "VIDEO") return { kind: "video", url: abs(el.currentSrc || el.src || el.querySelector("source[src]")?.src || "") };
+			const url = bigSrc(el);
+			return urls.includes(url) ? { kind: "image", url } : null;
+		}).filter((m) => m && /^https:\/\//.test(m.url));
+		const carousel = media.length > 1;
+		return { code, video: !!poster && !carousel, author: user ? user[1] : "", handle: user ? user[1] : "", text: "", publishedAt: "", images: poster && !carousel ? [] : urls, media: carousel ? media : [], thumbnail: poster ? abs(poster.poster) : "", partial: true };
 	}
 
 	async function readInstagram(code = igCodeOnScreen()) {
@@ -233,6 +243,7 @@
 			text: p.text,
 			publishedAt: p.publishedAt,
 			images: p.images,
+			media: p.media || [],
 			video: p.video ? { thumbnail: p.thumbnail } : null,
 			partial: !!p.partial,
 		};

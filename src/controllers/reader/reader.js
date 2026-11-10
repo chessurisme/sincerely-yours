@@ -86,6 +86,7 @@ export function closeReader() {
 	closeViewer();
 	closeVersions();
 	readerVideo.replaceChildren();
+	readerBody.querySelectorAll("video").forEach((v) => v.pause());
 	readerAtts.querySelectorAll("video").forEach((v) => v.pause());
 	readerAtts.replaceChildren();
 	att.stopAudio();

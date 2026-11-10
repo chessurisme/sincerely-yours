@@ -1,12 +1,13 @@
 // Hands what was saved to the app's share door (/share-target, the same one
 // the phone's Share button uses). A social post's pictures, and a video's
 // thumbnail, are downloaded first and go along as files (the sites' picture
-// addresses stop working after a while); the video itself stays on its site.
+// addresses stop working after a while). Instagram carousel clips keep their
+// original files too; other videos stay on their sites.
 // A web page goes as its link: the app reads it (with Firecrawl) into a card.
 // The app's service worker keeps the files on the device and opens the new card.
 
 const DEFAULT_APP = "https://sincerely-yours-murex.vercel.app";
-const MAX_PICTURES = 10;
+const MAX_PICTURES = 20;
 const status = document.getElementById("status");
 const detail = document.getElementById("detail");
 const form = document.getElementById("form");
@@ -19,16 +20,29 @@ const fail = (what, why) => {
 	chrome.runtime.sendMessage({ type: "failed", key, error: why ? `${what}. ${why}` : what }).catch(() => {});
 };
 
-const extOf = (type) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/heic": "heic" })[type] || "jpg";
+const EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/heic": "heic", "image/svg+xml": "svg", "video/mp4": "mp4", "video/webm": "webm" };
 
-/** A picture's file, or null when it won't come down. */
+// CDNs sometimes label a GIF as JPEG or return an octet stream. The bytes win.
+async function mediaType(blob) {
+	const b = new Uint8Array(await blob.slice(0, 32).arrayBuffer());
+	const text = String.fromCharCode(...b);
+	if (/^GIF8[79]a/.test(text)) return "image/gif";
+	if (b[0] === 0x89 && text.slice(1, 4) === "PNG") return "image/png";
+	if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+	if (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP") return "image/webp";
+	if (text.slice(4, 8) === "ftyp") return /^avi[fs]/.test(text.slice(8, 12)) ? "image/avif" : /^(heic|heix|hevc|mif1|msf1)/.test(text.slice(8, 12)) ? "image/heic" : "video/mp4";
+	if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return "video/webm";
+	return EXTENSIONS[blob.type] ? blob.type : "";
+}
+
+/** A media file in its original format, or null when it won't come down. */
 async function download(url, name) {
 	try {
 		const res = await fetch(url, { credentials: "omit" });
 		if (!res.ok) return null;
 		const blob = await res.blob();
-		const type = /^image\//.test(blob.type) ? blob.type : "image/jpeg";
-		return new File([blob], `${name}.${extOf(type)}`, { type });
+		const type = await mediaType(blob);
+		return type ? new File([blob], `${name}.${EXTENSIONS[type]}`, { type }) : null;
 	} catch (_) {
 		return null;
 	}
@@ -53,7 +67,8 @@ async function run() {
 	}
 
 	const post = item.post;
-	const wanted = [
+	const carousel = post.platform === "instagram" && post.media?.length > 1;
+	const wanted = carousel ? post.media.slice(0, MAX_PICTURES).map((m) => ({ url: m.url, role: m.kind === "video" ? "video" : "picture" })) : [
 		...(post.video && post.video.thumbnail ? [{ url: post.video.thumbnail, role: "thumbnail" }] : []),
 		...(post.images || []).slice(0, MAX_PICTURES).map((url) => ({ url, role: "picture" })),
 	];
@@ -75,10 +90,11 @@ async function run() {
 	form.elements.files.files = dt.files;
 	form.elements.url.value = "";
 	form.elements.card.value = JSON.stringify({
-		from: "social",
+		from: carousel ? "instagram" : "social",
+		...(carousel ? { type: "carousel", caption: post.text || "" } : {}),
 		platform: post.platform,
 		url: post.url,
-		author: post.author || "",
+		author: carousel ? post.handle || "" : post.author || "",
 		handle: post.handle || "",
 		text: post.text || "",
 		publishedAt: post.publishedAt || "",

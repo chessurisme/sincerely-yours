@@ -61,6 +61,7 @@ let noteOpen = null; // the comment open: { id, isNew }
 let drawerMode = "cards"; // the drawer's list: cards | components
 let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, synced with the settings
 let drawerFaces = null;
+let drawerLimit = 80;
 
 const typing = (t) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable='true'], .ProseMirror");
 
@@ -716,6 +717,7 @@ function closeNote() {
 
 function openDrawer(mode) {
 	closePops();
+	drawerLimit = 80;
 	drawerMode = mode;
 	$("#cv-appearance-label").hidden = mode === "components";
 	const d = $("#cv-cards");
@@ -757,9 +759,8 @@ async function paintDrawer() {
 		return;
 	}
 	if (drawerMode === "cards") {
-		const found = searchNotes(state.notes, query)
-			.filter((n) => n.id !== cv.noteId)
-			.slice(0, 80);
+		const candidates = searchNotes(state.notes, query).filter((n) => n.id !== cv.noteId);
+		const found = candidates.slice(0, drawerLimit);
 		list.innerHTML = found.length
 			? found
 					.map((n) => {
@@ -769,6 +770,7 @@ async function paintDrawer() {
 					})
 					.join("")
 			: '<li class="cv-drawer-empty">No cards found.</li>';
+		if (candidates.length > found.length) list.insertAdjacentHTML("beforeend", `<li><button type="button" class="cv-drawer-item" data-drawer-more>Show more cards (${candidates.length - found.length} remaining)</button></li>`);
 		fillDrawerFaces(list, "card");
 		return;
 	}
@@ -1269,10 +1271,17 @@ export function initCanvas() {
 
 	// The drawer.
 	$("#cv-cards-close").addEventListener("click", closeDrawer);
-	$("#cv-cards-search").addEventListener("input", paintDrawer);
+	$("#cv-cards-search").addEventListener("input", () => { drawerLimit = 80; paintDrawer(); });
 	$("#cv-appearance").addEventListener("change", paintDrawer);
 	$("#cv-cards-search").addEventListener("keydown", (e) => e.key === "Escape" && closeDrawer());
 	$("#cv-cards-list").addEventListener("click", (e) => {
+		if (e.target.closest("[data-drawer-more]")) {
+			const list = $("#cv-cards-list");
+			const top = list.scrollTop;
+			drawerLimit += 80;
+			paintDrawer().then(() => (list.scrollTop = top));
+			return;
+		}
 		const del = e.target.closest("[data-component-del]");
 		if (del) return deleteComponent(del.dataset.componentDel);
 		const boxBtn = e.target.closest("[data-cv-box]");
