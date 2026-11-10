@@ -318,6 +318,12 @@
 		left: -60px;
 		right: -60px;
 	}
+	/* In home's scroller the buttons are hidden (styles/home/door.css), so the
+	   box is the whole row already: reaching past it went off the screen. */
+	.thread > .topbar .search-suggest {
+		left: 0;
+		right: 0;
+	}
 }
 .search-suggest::-webkit-scrollbar {
 	display: none;
