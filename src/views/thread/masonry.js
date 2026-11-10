@@ -35,7 +35,11 @@ function isBig(tile) {
 	const cover = card.classList.contains("card--cover");
 	if (!cover && (!card.classList.contains("card--image") || card.classList.contains("card--video"))) return false;
 	const img = card.querySelector(cover ? ".card__article-image" : ".card__body > .card__image, .card__body > .card__figure > .card__image");
-	return !!(img && img.complete && img.naturalHeight && img.naturalWidth / img.naturalHeight >= BIG_PHOTO);
+	if (!img) return false;
+	// A small copy says its shape before it has loaded (services/card-thumbs.js).
+	const w = (img.complete && img.naturalWidth) || Number(img.getAttribute("width")) || 0;
+	const h = (img.complete && img.naturalHeight) || Number(img.getAttribute("height")) || 0;
+	return !!(w && h && w / h >= BIG_PHOTO);
 }
 
 // Cards that look right with more room in them: a note, a checklist, a quote,
@@ -76,6 +80,14 @@ let missedLayout = false;
 // was most of the time spent opening the app.
 const placed = new WeakMap();
 
+// Each tile's own size as last measured, before any gap was given to it:
+// { h, ch, clipped, span }. Once every card is in, the days are placed once
+// more to fill their gaps (views/thread/thread.js: drawRest); the cards were
+// all measured as they came in, so that pass uses these instead of reading
+// every card again. Reading all 325 at once made the browser lay out every
+// day, pictures and all, in one go: two seconds on a laptop.
+const measured = new WeakMap();
+
 // Placing a masonry is done in four steps, each all reading or all writing,
 // so the browser works out the page once however many masonries there are:
 //   dayStart  reads the box's width and what's in it
@@ -86,8 +98,8 @@ const placed = new WeakMap();
 // (layoutCards). Doing all four a day at a time made the browser lay the
 // page out again for every day: seconds, with a thousand cards.
 
-/** What's needed to place one masonry, or null when it's hidden. */
-function dayStart(box, from = 0) {
+/** What's needed to place one masonry, or null when it's hidden. With `reuse`, sizes measured before are used when nothing changed since. */
+function dayStart(box, from = 0, reuse = false) {
 	const full = box.clientWidth;
 	if (full <= 0) {
 		missedLayout = true;
@@ -102,12 +114,14 @@ function dayStart(box, from = 0) {
 	// Big cards only on the thread, and only with room for two columns.
 	const mosaic = cols > 1 && threadInner.contains(box);
 	const spans = cards.map((c) => (mosaic && isBig(c) ? 2 : 1));
-	return { box, all, cols, colW, last, extend, cards, mosaic, spans, inner: cards.map((c) => c.querySelector(".card")) };
+	// Same columns, same cards, each measured at the width it has now.
+	const known = reuse && !extend && last && last.cols === cols && last.colW === colW && last.count === all.length && cards.every((c, i) => measured.get(c)?.span === spans[i]);
+	return { box, all, cols, colW, last, extend, cards, mosaic, spans, known, inner: cards.map((c) => c.querySelector(".card")) };
 }
 
 function dayWrite(d) {
 	// --card-w lets the CSS cap text cards at 3:4.
-	d.cards.forEach((c, i) => {
+	if (!d.known) d.cards.forEach((c, i) => {
 		const w = d.spans[i] === 2 ? d.colW * 2 + CARD_GAP : d.colW;
 		c.classList.toggle("tile--big", d.spans[i] === 2);
 		c.style.width = w + "px";
@@ -123,9 +137,17 @@ function dayWrite(d) {
 }
 
 function dayRead(d) {
+	if (d.known) {
+		const m = d.cards.map((c) => measured.get(c));
+		d.heights = m.map((x) => x.h);
+		d.cardHeights = m.map((x) => x.ch);
+		d.clipped = m.map((x) => x.clipped);
+		return;
+	}
 	d.heights = d.cards.map((c) => c.offsetHeight);
 	d.cardHeights = d.inner.map((c) => (c ? c.offsetHeight : 0));
 	d.clipped = d.inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
+	d.cards.forEach((c, i) => measured.set(c, { h: d.heights[i], ch: d.cardHeights[i], clipped: d.clipped[i], span: d.spans[i] }));
 }
 
 function dayPlace(d) {
@@ -158,11 +180,11 @@ function dayPlace(d) {
 /** From this many days on, they are measured together (layoutDays). */
 const MEASURE_TOGETHER = 6;
 
-/** Places several masonries at once: each step over all of them, one reflow in all. */
-function layoutDays(boxes) {
+/** Places several masonries at once: each step over all of them, one reflow in all. Boxes in `reuse` may use the sizes measured before. */
+function layoutDays(boxes, reuse = null) {
 	const days = [];
 	for (const box of boxes) {
-		const d = dayStart(box);
+		const d = dayStart(box, 0, !!reuse && reuse.has(box));
 		if (d) days.push(d);
 	}
 	// A day far off screen isn't drawn (content-visibility: styles/home/thread.css),
@@ -170,7 +192,7 @@ function layoutDays(boxes) {
 	// just for that day: once per day, which was three seconds for a thousand
 	// cards. With many days to place they are all drawn for the measuring, so
 	// it is one layout for all of them (a tenth of the time).
-	const many = days.length > MEASURE_TOGETHER;
+	const many = days.filter((d) => !d.known).length > MEASURE_TOGETHER;
 	if (many) threadInner.classList.add("thread__inner--measuring");
 	days.forEach(dayWrite);
 	days.forEach(dayRead);
@@ -191,7 +213,8 @@ export function layoutDay(box, from = 0) {
 	dayPlace(d);
 }
 
-export function layoutCards() {
+/** Lays out the whole thread. `reuseSizes`: cards measured before keep those sizes, except in the days in `changed`. */
+export function layoutCards({ reuseSizes = false, changed = null } = {}) {
 	if (threadInner.clientWidth <= 0) {
 		missedLayout = true;
 		return;
@@ -199,7 +222,8 @@ export function layoutCards() {
 	const t0 = performance.now();
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
-	layoutDays(threadInner.querySelectorAll(".day__cards"));
+	const boxes = threadInner.querySelectorAll(".day__cards");
+	layoutDays(boxes, reuseSizes ? new Set([...boxes].filter((b) => !changed || !changed.has(b))) : null);
 	// For the Debug page (models/telemetry.js).
 	const n = threadInner.querySelectorAll(".day__cards > .tile").length;
 	if (!n) return;
@@ -210,10 +234,12 @@ export function layoutCards() {
 
 let layoutFrame = 0;
 let layoutAll = false;
+// Whether the next whole layout must measure every card (true unless only the gap filling asked for it).
+let layoutFresh = false;
 const dirtyDays = new Set();
 function flushLayout() {
 	layoutFrame = 0;
-	if (layoutAll) layoutCards();
+	if (layoutAll) layoutCards({ reuseSizes: !layoutFresh, changed: dirtyDays });
 	else {
 		const t0 = performance.now();
 		let n = 0;
@@ -227,11 +253,14 @@ function flushLayout() {
 		}
 	}
 	layoutAll = false;
+	layoutFresh = false;
 	dirtyDays.clear();
 	markOverflow();
 }
-export function scheduleLayout() {
+/** Lays the whole thread out on the next frame. `measured`: no card changed size, only the gaps are to be filled again. */
+export function scheduleLayout({ measured = false } = {}) {
 	layoutAll = true;
+	if (!measured) layoutFresh = true;
 	if (!layoutFrame) layoutFrame = requestAnimationFrame(flushLayout);
 }
 
@@ -252,6 +281,7 @@ export const cardResize = new ResizeObserver((entries) => {
 			if (Math.abs(w - threadWidth) >= 1 || missedLayout) {
 				threadWidth = w;
 				layoutAll = true;
+				layoutFresh = true;
 				missedLayout = false;
 			}
 			continue;
@@ -259,6 +289,7 @@ export const cardResize = new ResizeObserver((entries) => {
 		const day = el.parentElement;
 		if (!day || !day.classList.contains("day__cards")) {
 			layoutAll = true; // the cork board, or anything else
+			layoutFresh = true;
 			continue;
 		}
 		const h = size ? size.blockSize : el.offsetHeight;

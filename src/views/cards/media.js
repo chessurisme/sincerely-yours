@@ -1,4 +1,5 @@
 // Pictures on cards: one picture, a gallery, a play badge.
+import { cardPicture } from "../../services/card-thumbs.js";
 
 export function imageEl(image, cls) {
 	const img = document.createElement("img");
@@ -6,7 +7,8 @@ export function imageEl(image, cls) {
 	// Before src: a picture far down the thread loads only when it comes near.
 	img.loading = "lazy";
 	img.decoding = "async";
-	img.src = image.src;
+	// A big picture kept in the card is shown from a small copy (services/card-thumbs.js).
+	cardPicture(img, image.src);
 	img.alt = image.alt;
 	img.draggable = false;
 	return img;

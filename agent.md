@@ -122,6 +122,16 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 - **Wikipedia** is its own kind (`type:wikipedia`), worked out from
   `article.kind === "wikipedia"`; the stored `article.type` stays
   `"article"` so old backups still read. No line under its title.
+- **Pictures on cards** go through `views/cards/media.js: imageEl`. A big
+  picture kept in the note's text (a data: link) is shown from an 800 px
+  copy, made once while idle and kept in Cache Storage
+  (`services/card-thumbs.js`; the making is `card-thumbs-make.js`, loaded
+  late). The copy's size is in its name, so the card has its shape before
+  it loads. The reader shows the picture itself.
+- **Masonry heights.** Each tile's own height is kept when measured
+  (`masonry.js: measured`); the gap-filling pass once every card is in
+  (`scheduleLayout({ measured: true })`) reuses them instead of reading
+  every card again. Anything else measures fresh.
 - Adding a kind: `TYPE_LABEL` and `PATHS` in `card-types.js`, a branch in
   `fillFace`, the class in the `classList.remove(...)` list there, a
   plural if it needs one.
