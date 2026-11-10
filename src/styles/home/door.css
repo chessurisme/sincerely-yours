@@ -183,6 +183,14 @@
 .app--door .thread > .topbar > * {
 	pointer-events: auto;
 }
+/* A full-width box looks too long under a short phrase: in the hero it's 60%
+   of the page, centered. A phone keeps the whole row (420px is the least),
+   and once the cards come in the box takes the full width again. */
+.app--door .thread > .topbar > #search-wrap {
+	flex: none;
+	width: min(100%, max(60vw, 420px));
+	margin-inline: auto;
+}
 .thread__inner {
 	position: relative;
 	z-index: 1;

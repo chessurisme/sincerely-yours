@@ -87,7 +87,8 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   doorway it sits in the hero, between the phrase and the shortcuts: the row
   stays in the scroller and is pulled up over `#door-slot` by `--door-lift`
   (`placeBar()`, measured on resize only), so scrolling carries it to the top
-  where it sticks at full width. Settings and profile stay in the hero corner.
+  where it sticks at full width. In the hero the box is 60% of the page wide
+  (at least 420px, so phones keep the whole row). Settings and profile stay in the hero corner.
   `syncDoor()` moves the row to the home scroller or back to the shared header
   for other tabs; it has no position animation.
 - **Tabs.** Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
