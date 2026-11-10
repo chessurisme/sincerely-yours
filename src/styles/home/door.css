@@ -19,6 +19,16 @@
 	padding: var(--safe-t) var(--gutter) 0;
 	translate: 0 var(--pull, 0px);
 }
+/* The tabs belong to the cards, once the doorway is completely behind us. */
+.app:not(.app--shelf):not(.app--canvas):not(.app--cards-visible) .tabbar {
+	visibility: hidden;
+	pointer-events: none;
+}
+/* Even a short collection has a whole screen beyond the doorway. */
+.app:not(.app--searching) .thread__inner {
+	min-height: 100%;
+	flex-shrink: 0;
+}
 .home--pull-release .door {
 	transition: translate 0.55s var(--ease-expo);
 }

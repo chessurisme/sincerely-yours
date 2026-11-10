@@ -33,15 +33,9 @@ export function carouselCardEl(n) {
 	wrap.className = "carousel-card";
 	const stack = document.createElement("div");
 	stack.className = "carousel-card__stack";
-	// Behind: the next two slides, one to each side; in front: the first.
-	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--right"));
-	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--left"));
-	stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
-	const dots = document.createElement("div");
-	dots.className = "carousel-card__dots";
-	dots.setAttribute("aria-hidden", "true");
-	slides.slice(0, 8).forEach((_, i) => dots.append(Object.assign(document.createElement("span"), { className: i ? "carousel-card__dot" : "carousel-card__dot carousel-card__dot--on" })));
-	wrap.append(stack, dots);
+	// The cover alone on Cards; opening it reveals the slides and their controls.
+	if (slides[0]) stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
+	wrap.append(stack);
 	return wrap;
 }
 

@@ -838,6 +838,30 @@
 	text-align: left;
 	cursor: grab;
 }
+.cv-picker-face {
+	grid-row: span 2;
+	width: 72px;
+	height: 80px;
+	overflow: hidden;
+	pointer-events: none;
+	border-radius: 6px;
+}
+.cv-picker-face > .tile,
+.cv-picker-face > .box {
+	width: 240px;
+	position: static;
+	opacity: 1;
+	transform: scale(0.3);
+	transform-origin: top left;
+	margin: 0;
+}
+.cv-context-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
+}
 .cv-drawer-item__icon,
 .cv-comp__pic {
 	grid-row: span 2;

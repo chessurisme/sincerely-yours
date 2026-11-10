@@ -12,6 +12,7 @@ import { tileEl } from "../cards/card.js";
 export const REAL_W = 240;
 
 const cache = new Map(); // "card:<id>" | "box:<id>" -> { key, el }
+const building = new Set();
 
 function cardKey(n) {
 	return `${n.updatedAt || ""}|${n.title || ""}|${document.documentElement.dataset.theme || ""}`;
@@ -27,7 +28,15 @@ function face(kind, id, { notes, boxes }) {
 	const key = kind === "card" ? cardKey(item) : boxKey(item);
 	const hit = cache.get(`${kind}:${id}`);
 	if (hit && hit.key === key) return hit.el;
-	const el = kind === "card" ? tileEl(item) : boxFaceEl(item, REAL_W - 12);
+	const identity = `${kind}:${id}`;
+	if (building.has(identity)) return null;
+	building.add(identity);
+	let el;
+	try {
+		el = kind === "card" ? tileEl(item) : boxFaceEl(item, REAL_W - 12);
+	} finally {
+		building.delete(identity);
+	}
 	el.classList.add("cv-real__face");
 	el.removeAttribute("tabindex");
 	el.querySelectorAll("[tabindex], a, button, input").forEach((x) => x.setAttribute("tabindex", "-1"));
@@ -43,6 +52,7 @@ function face(kind, id, { notes, boxes }) {
  * fillReal once it's on the page. Null when it can't be shown (gone).
  */
 export function realHolder(el, kind, id, ctx) {
+	if (el.appearance === "compact" || building.has(`${kind}:${id}`)) return null;
 	const item = kind === "card" ? ctx.notes && ctx.notes.get(id) : ctx.boxes && ctx.boxes.get(id);
 	if (!item) return null;
 	const k = el.w / REAL_W;
@@ -63,7 +73,7 @@ export function fillReal(root, ctx) {
 		// Only the holder's own copy is kept as it is; a cached face that sits in another holder is cloned.
 		const shown = h.firstElementChild;
 		if (shown && shown.dataset.realKey === el.dataset.realKey) continue;
-		h.replaceChildren(el.isConnected ? el.cloneNode(true) : el);
+		h.replaceChildren(el.parentNode ? el.cloneNode(true) : el);
 	}
 }
 
@@ -75,7 +85,7 @@ export function realHeight(kind, id, ctx, host, width) {
 	const cached = face(kind, id, ctx);
 	if (!cached) return 0;
 	// Measured on a copy when the face is on show: moving it here would take it off the board.
-	const el = cached.isConnected ? cached.cloneNode(true) : cached;
+	const el = cached.parentNode ? cached.cloneNode(true) : cached;
 	const probe = document.createElement("div");
 	probe.className = "cv-real__probe";
 	probe.style.width = `${REAL_W}px`;

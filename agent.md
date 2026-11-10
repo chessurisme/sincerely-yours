@@ -90,6 +90,9 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 - **Tabs.** Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
   `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
   settings and the reader are pages that slide over home.
+  On home the tabs appear only after the doorway has scrolled completely
+  away (`views/door.js: syncDoor`, `.app--cards-visible`). The initial door
+  phrase is “Sincerely Yours”.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and the rest a few at a time while idle (`drawRest`, `appendCards`).
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
@@ -128,6 +131,9 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   (`services/card-thumbs.js`; the making is `card-thumbs-make.js`, loaded
   late). The copy's size is in its name, so the card has its shape before
   it loads. The reader shows the picture itself.
+- **Carousels** span two columns where there is room. Cards shows only the
+  cover; slide controls are in the reader (`views/cards/carousel.js`).
+  Same Space's Only images excludes carousel cards, including old cached results.
 - **Masonry heights.** Each tile's own height is kept when measured
   (`masonry.js: measured`); the gap-filling pass once every card is in
   (`scheduleLayout({ measured: true })`) reuses them instead of reading
@@ -161,6 +167,16 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
+
+Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
+rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
+kept through backups and canvas code. Element right-clicks use the existing
+selection tools and More actions (`canvas/toolbar.js`). Home previews use
+the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
+canvas references fall back to a compact drawing.
+
+`controllers/search.js` opens utility commands without redrawing Cards
+underneath. A pending reset is drawn when returning home.
 
 ## Styles
 

@@ -17,7 +17,7 @@ const dirty = new Map();
 let full = true;
 let frame = 0;
 // What the other parts paint after the board: the picking marks, the selection's bar.
-export const hooks = { overlay: () => {}, bar: () => {}, pages: () => {}, code: () => {}, rename: () => {}, component: () => {} };
+export const hooks = { overlay: () => {}, bar: () => {}, pages: () => {}, code: () => {}, rename: () => {}, component: () => {}, appearance: () => {} };
 
 export function initCore() {
 	dom.root = $("#canvas");

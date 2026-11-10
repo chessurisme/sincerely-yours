@@ -2,6 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cloneElements, docCode, makeElement, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
 
+test("card and shelf designs survive backup and canvas code round trips", () => {
+	const doc = newDoc();
+	doc.pages[0].elements = [makeElement("card", { noteId: "n1", appearance: "compact" }), makeElement("box", { boxId: "b1", appearance: "original" })];
+	const restored = normalizeCanvas(JSON.parse(JSON.stringify(doc)));
+	assert.deepEqual(restored.pages[0].elements.map((e) => e.appearance), ["compact", "original"]);
+	const parsed = parseCode(docCode(doc));
+	assert.deepEqual(parsed.errors, []);
+	assert.deepEqual(parsed.doc.pages[0].elements.map((e) => e.appearance), ["compact", "original"]);
+	delete doc.pages[0].elements[0].appearance;
+	assert.equal(normalizeCanvas(doc).pages[0].elements[0].appearance, "original");
+});
+
 test("a canvas survives a backup round trip, bad parts left out", () => {
 	const doc = newDoc();
 	doc.pages[0].elements.push(makeElement("shape", { x: 10, y: 20, w: 100, h: 50, fill: "yellow", text: "Hi", group: "g1", locked: true }));

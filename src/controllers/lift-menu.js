@@ -19,6 +19,7 @@ import { boxCards, boxPage } from "../views/shelf.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
+import { chooseDownload } from "./downloads.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { chooseBoxes } from "./shelf.js";
@@ -202,6 +203,7 @@ export function initLiftMenu() {
 		if (action === "space") openSameSpace(note);
 		if (action === "refresh") refreshCard(note.id);
 		if (action === "select") startSelecting(note.id);
+		if (action === "download") chooseDownload(note);
 		if (action === "pin") {
 			const result = await togglePin(note);
 			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);

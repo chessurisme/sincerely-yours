@@ -629,6 +629,9 @@
 							<button type="button" class="cv__code-x" id="cv-cards-close" aria-label="Close"></button>
 						</header>
 						<p class="cv__drawer-hint">Tap a card to add it, or drag it onto the board.</p>
+						<label class="cv__drawer-hint" id="cv-appearance-label">Design
+							<select id="cv-appearance" aria-label="Card and shelf design"><option value="original">Original</option><option value="compact">Compact</option></select>
+						</label>
 						<ul class="cv__drawer-list" id="cv-cards-list"></ul>
 					</div>
 					<ul class="cv__menu menu" id="cv-menu" role="menu" hidden></ul>
@@ -1894,6 +1897,7 @@
 							Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
 						</button>
 					</li>
+					<li><button class="menu__item" type="button" role="menuitem" data-action="download">Download<svg class="icon icon--16"><use href="#i-download" /></svg></button></li>
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="share">
 							Share<svg class="icon icon--16"><use href="#i-share-2" /></svg>

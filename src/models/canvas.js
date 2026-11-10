@@ -129,8 +129,8 @@ export function makeElement(type, props = {}) {
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
 	if (type === "frame") Object.assign(base, { name: "Frame" });
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
-	if (type === "card") Object.assign(base, { noteId: "", w: 220, h: 150 });
-	if (type === "box") Object.assign(base, { boxId: "", w: 200, h: 140 });
+	if (type === "card") Object.assign(base, { noteId: "", appearance: "original", w: 220, h: 150 });
+	if (type === "box") Object.assign(base, { boxId: "", appearance: "original", w: 200, h: 140 });
 	if (type === "image") Object.assign(base, { src: "" });
 	return Object.assign(base, props);
 }
@@ -493,9 +493,11 @@ export function normalizeElement(el) {
 			break;
 		case "box":
 			out.boxId = /^[\w-]{1,100}$/.test(el.boxId || "") ? el.boxId : "";
+			out.appearance = el.appearance === "compact" ? "compact" : "original";
 			break;
 		case "card":
 			out.noteId = /^[\w-]{1,100}$/.test(el.noteId || "") ? el.noteId : "";
+			out.appearance = el.appearance === "compact" ? "compact" : "original";
 			break;
 		case "image":
 			out.src = typeof el.src === "string" && /^data:image\/(?:png|jpe?g|webp|gif);base64,[\w+/=]+$/i.test(el.src) && el.src.length <= MAX_IMAGE ? el.src : "";
@@ -534,7 +536,7 @@ export function normalizeCanvas(doc) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
-const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
 
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {

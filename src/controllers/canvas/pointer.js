@@ -34,6 +34,7 @@ export const pointerHooks = {
 	openComment: () => {},
 	openCard: () => {},
 	closePops: () => {},
+	contextMenu: () => {},
 };
 
 const tol = () => 6 / cv.view.z;
@@ -1047,7 +1048,14 @@ export function initPointer() {
 		}
 	});
 	svg.addEventListener("wheel", onWheel, { passive: false });
-	svg.addEventListener("contextmenu", (e) => e.preventDefault());
+	svg.addEventListener("contextmenu", (e) => {
+		e.preventDefault();
+		if (editing) commitEdit();
+		const hit = hitAt(toBoard(e.clientX, e.clientY));
+		if (!hit) return pointerHooks.closePops();
+		if (!cv.selected.has(hit.id)) select([hit.id]);
+		pointerHooks.contextMenu(e.clientX, e.clientY);
+	});
 	// Safari's own pinch on a trackpad.
 	let gz = 1;
 	svg.addEventListener("gesturestart", (e) => {

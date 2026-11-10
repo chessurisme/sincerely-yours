@@ -25,6 +25,12 @@ import {
 } from "../src/models/space-score.js";
 import { cardsToGo, isPictureCard, parseSpace, pictureSources, plainWords, spaceHash, spaceReady, spaceText, withoutSpace } from "../src/models/space.js";
 
+test("Only images excludes carousel cards", () => {
+	const carousel = { id: "slides", body: "", article: { type: "carousel", title: "Slides", slides: [{ src: "https://example.com/a.png" }] } };
+	assert.equal(isPictureCard(carousel), false);
+	assert.equal(isPictureCard({ id: "picture", body: "![](https://example.com/a.png)" }), true);
+});
+
 const at = "2026-01-01T00:00:00.000Z";
 const note = (id, body, extra = {}) => ({ id, body, title: "", createdAt: at, updatedAt: at, dayKey: "2026-01-01", ...extra });
 

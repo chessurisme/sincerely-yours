@@ -27,12 +27,12 @@ const OFFERS = {
 	line: ["color", "route", "weight", "dash", "|", "heads", "|", "export", "more"],
 	icon: ["changeIcon", "color", "export", "more"],
 	frame: ["rename", "export", "more"],
-	card: ["openCard", "export", "more"],
-	box: ["openBox", "export", "more"],
+	card: ["openCard", "appearance", "export", "more"],
+	box: ["openBox", "appearance", "export", "more"],
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
+const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -47,6 +47,7 @@ const LABEL = {
 	heads: "Arrowheads",
 	export: "Export selection",
 	more: "More",
+	appearance: "Card and shelf design",
 	changeIcon: "Change icon",
 	rename: "Rename frame",
 	openCard: "Show card",
@@ -121,6 +122,7 @@ function barMarkup(offers, sel) {
 			if (o === "openCard" || o === "openBox") return button(o, ICONS.open);
 			if (o === "openComment") return button(o, ICONS.comment);
 			if (o === "rename") return button(o, ICONS.text);
+			if (o === "appearance") return button(o, ICONS.card);
 			if (o === "size") return button(o, ICONS.size);
 			// Shows how the first text or label lines up now.
 			if (o === "textAlign") return button(o, ICONS[ALIGN_ICON[alignOf(sel.find((e) => "textAlign" in e))]]);
@@ -164,14 +166,17 @@ function openPop(id, html, anchor) {
 	p.innerHTML = html;
 	p.hidden = false;
 	p.dataset.for = id;
+	p.style.maxHeight = "";
 	openFor = id;
 	const root = dom.root.getBoundingClientRect();
 	const a = anchor.getBoundingClientRect();
 	const w = p.offsetWidth;
 	const left = Math.max(8, Math.min(root.width - w - 8, a.left - root.left + a.width / 2 - w / 2));
 	p.style.left = `${left}px`;
-	p.style.bottom = `${root.bottom - a.top + 8}px`;
-	p.style.top = "";
+	const above = a.top - root.top - p.offsetHeight - 8;
+	const below = (a.bottom ?? a.top) - root.top + 8;
+	p.style.top = `${Math.max(8, Math.min(root.height - p.offsetHeight - 8, above >= 8 ? above : below))}px`;
+	p.style.bottom = "";
 	shownKey = "";
 	schedule();
 }
@@ -211,6 +216,8 @@ function colorPanel(sel) {
 function panelFor(id, sel) {
 	const first = sel[0] || {};
 	switch (id) {
+		case "appearance":
+			return `<p class="cv-pop__label">Design</p><div class="cv-pop__list">${["original", "compact"].map((v) => opt("appearance", v, v === "original" ? "Original design" : "Compact icon and label", { on: (first.appearance || "original") === v })).join("")}</div>`;
 		case "shape":
 			return `<p class="cv-pop__label">Shape</p><div class="cv-pop__grid">${SHAPES.map((s) => opt("shape", s, ICONS[s], { on: first.shape === s, label: SHAPE_LABEL[s] })).join("")}</div>`;
 		case "color":
@@ -401,7 +408,7 @@ function onBar(e) {
 	if (!b) return;
 	const id = b.dataset.bar;
 	const sel = selectedEls();
-	if (["align", "shape", "color", "weight", "size", "fonts", "textAlign", "route", "export", "more"].includes(id)) {
+	if (["align", "shape", "color", "weight", "size", "fonts", "textAlign", "route", "export", "more", "appearance"].includes(id)) {
 		if (openFor === id) return closePop();
 		openPop(id, panelFor(id, sel), b);
 		return;
@@ -470,6 +477,9 @@ function onPop(e) {
 	const sel = selectedEls();
 	const keepOpen = ["fill", "tone", "stroke", "look", "textColor", "pen-color"].includes(act);
 	switch (act) {
+		case "appearance":
+			apply((x) => { if (x.type === "card" || x.type === "box") hooks.appearance(x, v); });
+			break;
 		case "shape":
 			apply((x) => x.type === "shape" && (x.shape = v));
 			break;
@@ -575,7 +585,20 @@ function onPop(e) {
 export function initToolbar() {
 	hooks.bar = paintBar;
 	bar().addEventListener("click", onBar);
-	pop().addEventListener("click", onPop);
+	pop().addEventListener("click", (e) => e.target.closest("[data-bar]") ? onBar(e) : onPop(e));
 	// The bar doesn't take the board's pointer: a tap on it stays on it.
 	for (const el of [bar(), pop()]) el.addEventListener("pointerdown", (e) => e.stopPropagation());
+}
+
+/** Right-click keeps the selection and offers its own tools beside the usual actions. */
+export function openElementMenu(x, y) {
+	const sel = selectedEls();
+	if (!sel.length) return;
+	const tools = offersFor(sel).filter((o) => o !== "more" && o !== "|");
+	openPop("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, { getBoundingClientRect: () => ({ left: x, top: y, width: 0 }) });
+	const root = dom.root.getBoundingClientRect();
+	const p = pop();
+	p.style.maxHeight = `${root.height - 16}px`;
+	p.style.top = `${Math.max(8, Math.min(root.height - p.offsetHeight - 8, y - root.top))}px`;
+	p.style.bottom = "auto";
 }
