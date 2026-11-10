@@ -102,6 +102,8 @@ function paintOverlay() {
 	let out = "";
 	const sel = selectedEls();
 	const busy = g && ["move", "pan", "pinch"].includes(g.kind);
+	// With Arrow or Line in hand the round nodes take over, so no square handles.
+	const joining = cv.tool === "arrow" || cv.tool === "line";
 	for (const el of sel) {
 		if (isLinear(el)) {
 			const { d, pts } = linePath(el, byId);
@@ -142,7 +144,7 @@ function paintOverlay() {
 		const pad = 4 / z;
 		out += `<rect class="cv-sel" x="${r2(b.x - pad)}" y="${r2(b.y - pad)}" width="${r2(b.w + pad * 2)}" height="${r2(b.h + pad * 2)}" stroke-width="${r2(1.5 / z)}"/>`;
 		const one = sel.length === 1 ? sel[0] : null;
-		const resizable = !busy && !(one && one.type === "comment") && !sel.some((e) => e.locked);
+		const resizable = !busy && !joining && !(one && one.type === "comment") && !sel.some((e) => e.locked);
 		if (sel.some((e) => e.locked)) out += `<g class="cv-lockmark" transform="translate(${r2(b.x + b.w + pad + 4 / z)} ${r2(b.y - pad - 18 / z)}) scale(${r2(0.6 / z)})"><rect x="-3" y="-3" width="30" height="30" rx="8"/><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g>`;
 		if (resizable) {
 			const list = one && one.type === "text" ? ["e", "w"] : HANDLES;
@@ -157,8 +159,9 @@ function paintOverlay() {
 	// the pointer, on the one picked, and on the one an end is being dragged to.
 	// Only with the Arrow or Line tool in hand: picking something shows its size handles instead.
 	const nodeFor = new Set();
-	if (!busy && (cv.tool === "arrow" || cv.tool === "line")) {
+	if (!busy && joining) {
 		if (hoverId) nodeFor.add(hoverId);
+		for (const el of sel) if (!isLinear(el)) nodeFor.add(el.id);
 		// A finger has no hover: every node shows, ready to be dragged from.
 		if (dom.root.dataset.touch === "1") for (const el of els()) if (canConnect(el)) nodeFor.add(el.id);
 	}

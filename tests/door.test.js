@@ -18,7 +18,14 @@ test("the phrase fits the time of day", () => {
 
 test("with no name, phrases that need one are left out", () => {
 	for (let r = 0; r < 1; r += 0.05) assert.equal(/\{name\}|&\s*$|,\s*$/.test(doorPhrase({ name: "", hour: 8, rand: r })), false);
-	assert.equal(doorPhrase({ name: "", hour: 8, rand: 0.999 }), "Yours, as ever");
+	assert.equal(doorPhrase({ name: "", hour: 8, rand: 0.999 }), "Yours, truly");
+});
+
+test("the phrase is never the placeholder, and never the last one again", () => {
+	for (let r = 0; r < 1; r += 0.01) {
+		assert.notEqual(doorPhrase({ name: "Kyle", hour: 20, rand: r }), "Sincerely Yours");
+		assert.notEqual(doorPhrase({ name: "Kyle", hour: 20, rand: r, not: "How was today?" }), "How was today?");
+	}
 });
 
 test("how long ago, in words", () => {

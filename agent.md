@@ -84,8 +84,10 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 | The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
 
 - **Search box.** There is one `<input id="search">` in `.topbar`. At the
-  doorway it follows the hero, above the cards, and sticks at the top while
-  scrolling at full width, with Settings and profile kept in the hero corner.
+  doorway it sits in the hero, between the phrase and the shortcuts: the row
+  stays in the scroller and is pulled up over `#door-slot` by `--door-lift`
+  (`placeBar()`, measured on resize only), so scrolling carries it to the top
+  where it sticks at full width. Settings and profile stay in the hero corner.
   `syncDoor()` moves the row to the home scroller or back to the shared header
   for other tabs; it has no position animation.
 - **Tabs.** Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
@@ -93,8 +95,9 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   settings and the reader are pages that slide over home.
   On home the tabs appear only after the doorway has scrolled completely
   away (`views/door.js: syncDoor`, `.app--cards-visible`). The initial door
-  phrase is “Sincerely Yours” until the background decodes, then the visit's
-  real phrase. The hero remains behind the scrolling cards.
+  phrase is “Sincerely Yours” until the background decodes (1.5 s at most),
+  then a random phrase for the time of day: a new one each open and after
+  10 minutes away, never the last one shown or the placeholder. The hero remains behind the scrolling cards.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and the rest a few at a time while idle (`drawRest`, `appendCards`).
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
@@ -173,7 +176,8 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 
 Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
-kept through backups and canvas code. Element right-clicks use the existing
+kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
+of square size handles (`canvas/pointer.js: paintOverlay`). Element right-clicks use the existing
 selection tools and More actions (`canvas/toolbar.js`). Home previews use
 the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
