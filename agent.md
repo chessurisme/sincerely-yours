@@ -180,7 +180,12 @@ Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
 of square size handles (`canvas/pointer.js: paintOverlay`). Element right-clicks use the existing
-selection tools and More actions (`canvas/toolbar.js`). Home previews use
+selection tools and More actions (`canvas/toolbar.js`). A long press does the same on
+a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger
+is skipped so it can't pick a row. Right-click or a long press on an empty
+spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's
+own copy and a card or box copied elsewhere (`models/copied.js`, set by the
+card's long-press Copy and the box page's Copy). Home previews use
 the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are

@@ -1,6 +1,7 @@
 // The shelf: making, naming, searching and deleting boxes, and putting
 // cards in them (from the long-press menu's "Add to Box", or the boxes line
 // at the end of a card in the reader).
+import { copyItem } from "../models/copied.js";
 import { db } from "../models/db.js";
 import { boxesWith, boxNotes, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
 import { allTags, cleanTag } from "../models/tags.js";
@@ -238,6 +239,22 @@ export function initShelf() {
 		markDirty({ now: true });
 		refreshShelf();
 		toast(pinned ? "Pinned to the front of the shelf" : "Unpinned");
+	});
+
+	// Copy: the box's name and its cards' titles go to the clipboard, and the
+	// box waits to be pasted on a canvas.
+	document.getElementById("box-copy").addEventListener("click", async () => {
+		const box = findBox(openBoxId());
+		if (!box) return;
+		const titles = boxNotes(box).map((n) => n.title || (n.article && n.article.title) || "").filter(Boolean);
+		const text = [box.name, ...titles.map((t) => `- ${t}`)].join("\n");
+		copyItem("box", box.id, text);
+		try {
+			await navigator.clipboard.writeText(text);
+			toast("Copied");
+		} catch (_) {
+			toast("Copied to paste on a canvas");
+		}
 	});
 
 	document.getElementById("box-rename").addEventListener("click", () => {

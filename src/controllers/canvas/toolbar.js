@@ -570,6 +570,13 @@ function onPop(e) {
 		case "delete":
 			deleteSelected();
 			return;
+		case "paste": {
+			const run = pasteHere;
+			pasteHere = null;
+			closePop();
+			run?.();
+			return;
+		}
 	}
 	if (keepOpen) {
 		// Swatches stay open, showing the new pick.
@@ -590,12 +597,25 @@ export function initToolbar() {
 	for (const el of [bar(), pop()]) el.addEventListener("pointerdown", (e) => e.stopPropagation());
 }
 
-/** Right-click keeps the selection and offers its own tools beside the usual actions. */
+/** Right-click (or a long press) keeps the selection and offers its own tools beside the usual actions. */
 export function openElementMenu(x, y) {
 	const sel = selectedEls();
 	if (!sel.length) return;
 	const tools = offersFor(sel).filter((o) => o !== "more" && o !== "|");
-	openPop("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, { getBoundingClientRect: () => ({ left: x, top: y, width: 0 }) });
+	openPopAt("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, x, y);
+}
+
+let pasteHere = null; // what the empty spot's Paste does
+
+/** Right-click (or a long press) on an empty spot: Paste, which puts the copy there. */
+export function openPlaceMenu(x, y, paste) {
+	pasteHere = paste;
+	openPopAt("place", `<div class="cv-pop__list">${opt("paste", "1", `${ICONS.paste}<span>Paste</span><kbd>Ctrl V</kbd>`)}</div>`, x, y);
+}
+
+/** A pop at a point on the screen, its top there, kept on the board. */
+function openPopAt(id, html, x, y) {
+	openPop(id, html, { getBoundingClientRect: () => ({ left: x, top: y, width: 0 }) });
 	const root = dom.root.getBoundingClientRect();
 	const p = pop();
 	p.style.maxHeight = `${root.height - 16}px`;

@@ -12,6 +12,7 @@
 import { boundsOf, cloneElements, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
+import { copiedItem, pasteSource } from "../../models/copied.js";
 import { db, uid } from "../../models/db.js";
 import { cardType, isCanvas } from "../../models/note.js";
 import { state } from "../../models/state.js";
@@ -37,7 +38,7 @@ import { markDirty } from "../sync.js";
 import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
-import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
+import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, openPlaceMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
 
 const TOOLS = [
 	["select", "V", "Selection"],
@@ -55,7 +56,7 @@ const KEY_TOOL = Object.fromEntries(TOOLS.map(([t, k]) => [k.toLowerCase(), t]))
 
 let active = false;
 let loadToken = 0;
-let clip = null; // { els, code, pastes } what Ctrl+C took
+let clip = null; // { els, code, pastes, at } what Ctrl+C took
 let iconSpot = null; // where a new icon goes
 let noteOpen = null; // the comment open: { id, isNew }
 let drawerMode = "cards"; // the drawer's list: cards | components
@@ -936,7 +937,20 @@ function copySelection() {
 	if (!sel.length) return false;
 	const ids = new Set(sel.map((e) => e.id));
 	const list = els().filter((e) => ids.has(e.id));
-	clip = { els: JSON.parse(JSON.stringify(list)), code: clipCode(list), pastes: 0 };
+	clip = { els: JSON.parse(JSON.stringify(list)), code: clipCode(list), pastes: 0, at: Date.now() };
+	return true;
+}
+
+/** What a paste would put down now: this canvas's copied elements, or a card or box copied elsewhere. */
+const pasteNow = () => pasteSource({ clip, item: copiedItem(), notes: state.notes, boxes: state.boxes });
+
+/** Pastes the last copy with its middle at a board point. Returns false when there's nothing to paste. */
+function pasteAt(at) {
+	const src = pasteNow();
+	if (!src) return false;
+	if (src.kind === "card") addCard(src.id, at);
+	else if (src.kind === "box") addBox(src.id, at);
+	else pasteEls(clip.els, at);
 	return true;
 }
 
@@ -1059,6 +1073,10 @@ async function onPaste(e) {
 	const text = data.getData("text/plain");
 	e.preventDefault();
 	if (files.length) return addPictures(files);
+	// A card or box copied from Cards or the Shelf (its words are on the clipboard).
+	const item = copiedItem();
+	const src = pasteNow();
+	if (item && src && src.kind === item.kind && text === item.text) return pasteAt(middle());
 	if (clip && text === clip.code) {
 		clip.pastes++;
 		const box = boundsOf(clip.els);
@@ -1129,6 +1147,11 @@ export function initCanvas() {
 
 	pointerHooks.setTool = setTool;
 	pointerHooks.contextMenu = openElementMenu;
+	pointerHooks.emptyMenu = (x, y, at) => {
+		if (!pasteNow()) return false;
+		openPlaceMenu(x, y, () => pasteAt(at));
+		return true;
+	};
 	hooks.appearance = (el, appearance) => {
 		el.appearance = appearance;
 		el.h = appearance === "compact" ? (el.type === "box" ? 140 : 150) : realSize(el.type === "box" ? "box" : "card", el.boxId || el.noteId) * el.w / REAL_SIZE;

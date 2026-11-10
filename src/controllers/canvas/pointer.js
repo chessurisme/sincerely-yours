@@ -13,6 +13,8 @@ import { begin, change, deselect, dom, elsById, els, end, getEl, hooks, panBy, s
 
 const HOLD_MS = 380;
 const SLOP = 8; // px a finger may wander before a press becomes a drag
+let heldAt = 0; // when a long press last opened a menu
+let skipClickUntil = 0; // the click from lifting that finger, which would land on the menu
 const r2 = (n) => Math.round(n * 100) / 100;
 
 let g = null; // the gesture under way
@@ -35,6 +37,7 @@ export const pointerHooks = {
 	openCard: () => {},
 	closePops: () => {},
 	contextMenu: () => {},
+	emptyMenu: () => false, // the empty spot's menu (Paste); false when there's nothing to offer
 };
 
 const tol = () => 6 / cv.view.z;
@@ -593,6 +596,22 @@ function onDown(e) {
 				navigator.vibrate?.(8);
 				const base = new Set(cv.selected);
 				if (g.hit) base.add(g.hit.id);
+				const [cx, cy] = g.c0;
+				// A hold on a thing opens its menu, as a right-click does; on an
+				// empty spot, Paste when something is copied. Dragging on from
+				// there still picks things with a box, as before.
+				if (g.hit) {
+					if (!cv.selected.has(g.hit.id)) select([g.hit.id]);
+					heldAt = performance.now();
+					g = { kind: "held", p0: g.p0, c0: g.c0, base };
+					pointerHooks.contextMenu(cx, cy);
+					return;
+				}
+				if (pointerHooks.emptyMenu(cx, cy, g.p0)) {
+					heldAt = performance.now();
+					g = { kind: "held", p0: g.p0, c0: g.c0, base };
+					return;
+				}
 				g = { kind: "marquee", p0: g.p0, base, hold: true };
 				doMarquee(g.p0);
 			}, HOLD_MS);
@@ -706,6 +725,13 @@ function onMove(e) {
 			} else startPan({ clientX: g.c0[0], clientY: g.c0[1] });
 			break;
 		}
+		case "held":
+			// The menu is open; a drag from the hold picks with a box instead.
+			if (Math.hypot(e.clientX - g.c0[0], e.clientY - g.c0[1]) < SLOP) return;
+			pointerHooks.closePops();
+			g = { kind: "marquee", p0: g.p0, base: g.base, hold: true };
+			doMarquee(p);
+			break;
 		case "pre-move":
 			if (Math.hypot(e.clientX - g.c0[0], e.clientY - g.c0[1]) < 3) return;
 			startMove(g.p0);
@@ -783,6 +809,10 @@ function onUp(e) {
 	const kind = g.kind;
 	cancelHold();
 	switch (kind) {
+		case "held":
+			// The menu opened under the finger: lifting it isn't a pick.
+			skipClickUntil = performance.now() + 500;
+			break;
 		case "press":
 			// A tap: pick what's under it, or let go of everything.
 			if (g.hit) {
@@ -1051,11 +1081,28 @@ export function initPointer() {
 		}
 	});
 	svg.addEventListener("wheel", onWheel, { passive: false });
+	document.addEventListener(
+		"click",
+		(e) => {
+			if (performance.now() > skipClickUntil) return;
+			skipClickUntil = 0;
+			e.preventDefault();
+			e.stopPropagation();
+		},
+		true,
+	);
 	svg.addEventListener("contextmenu", (e) => {
 		e.preventDefault();
+		// A phone's own long-press menu event: the hold has opened the menu already.
+		if (performance.now() - heldAt < 1000) return;
 		if (editing) commitEdit();
-		const hit = hitAt(toBoard(e.clientX, e.clientY));
-		if (!hit) return pointerHooks.closePops();
+		const p = toBoard(e.clientX, e.clientY);
+		const hit = hitAt(p);
+		if (!hit) {
+			pointerHooks.closePops();
+			pointerHooks.emptyMenu(e.clientX, e.clientY, p);
+			return;
+		}
 		if (!cv.selected.has(hit.id)) select([hit.id]);
 		pointerHooks.contextMenu(e.clientX, e.clientY);
 	});

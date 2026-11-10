@@ -3,6 +3,7 @@
 // (parallelogram, trapezoid and weight, which Lucide doesn't have).
 import {
 	ALargeSmall,
+	ClipboardPaste,
 	TextAlignStart,
 	TextAlignCenter,
 	TextAlignEnd,
@@ -119,6 +120,7 @@ export const ICONS = {
 	code: fromNode(Code),
 	trash: fromNode(Trash2),
 	copy: fromNode(Copy),
+	paste: fromNode(ClipboardPaste),
 	duplicate: fromNode(CopyPlus),
 	open: fromNode(ExternalLink),
 	newPage: fromNode(FilePlus),
