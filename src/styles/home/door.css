@@ -155,7 +155,7 @@
 	}
 }
 
-/* The search follows the hero, then sticks above the cards.
+/* The search stays still in the hero, then sticks above the cards.
    Its position comes from scrolling, with no transition or forced reflow. */
 .thread > .topbar {
 	position: sticky;
@@ -175,10 +175,21 @@
 	margin-top: calc(-1 * var(--door-lift, 0px));
 	margin-bottom: var(--door-lift, 0px);
 }
-/* In the hero the row is just the box: its band and padding let taps through. */
+/* In the hero the row is just the box: its band and padding let taps through.
+   It sticks where it rests, so it stays still like the phrase and buttons,
+   and sits under the cards so they rise over it too. Once the doorway is
+   covered it sticks at the top again, above the cards. */
 .app--door .thread > .topbar {
 	background: transparent;
 	pointer-events: none;
+}
+.app--door:not(.app--searching) .thread > .topbar {
+	top: var(--door-bar-top, 0px);
+	z-index: 1;
+	translate: 0 var(--pull, 0px);
+}
+.home--pull-release .thread > .topbar {
+	transition: translate 0.55s var(--ease-expo);
 }
 .app--door .thread > .topbar > * {
 	pointer-events: auto;
