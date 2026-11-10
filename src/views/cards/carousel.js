@@ -6,10 +6,18 @@ import { addPictureColors } from "../reader/pictures.js";
 const showable = (s) => s && (typeof s.fileId === "string" || /^https:\/\//.test(s.src || ""));
 
 /** A slide's picture, from the file kept in the note (or from its address, when there's none). */
-function slideImage(slide, cls) {
-	const img = document.createElement("img");
+function slideImage(slide, cls, viewer = false) {
+	const video = slide.kind === "video";
+	const img = document.createElement(video ? "video" : "img");
 	img.className = cls;
-	img.alt = slide.caption || "";
+	if (video) {
+		img.controls = viewer;
+		img.muted = true;
+		img.loop = true;
+		img.playsInline = true;
+		img.preload = "metadata";
+		img.setAttribute("aria-label", slide.caption || "Video slide");
+	} else img.alt = slide.caption || "";
 	// Pins on a slide know it by its file (its address changes each time it opens).
 	img.dataset.pinKey = `slide:${slide.fileId || slide.src || ""}`;
 	img.draggable = false;
@@ -33,7 +41,9 @@ export function carouselCardEl(n) {
 	wrap.className = "carousel-card";
 	const stack = document.createElement("div");
 	stack.className = "carousel-card__stack";
-	// The cover alone on Cards; opening it reveals the slides and their controls.
+	// The next two slides peek out; controls stay in the reader.
+	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--right"));
+	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--left"));
 	if (slides[0]) stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
 	wrap.append(stack);
 	return wrap;
@@ -52,10 +62,10 @@ export function carouselViewerEl(n, label = "") {
 		const fig = document.createElement("figure");
 		fig.className = "carousel__slide";
 		fig.setAttribute("aria-label", `Picture ${i + 1} of ${slides.length}`);
-		const img = slideImage(s, "carousel__image");
+		const img = slideImage(s, "carousel__image", true);
 		fig.append(img);
 		// Each slide's colors, in its corner, to copy (as on a picture card).
-		addPictureColors(img);
+		if (s.kind !== "video") addPictureColors(img);
 		if (s.caption && s.caption !== n.article.title) fig.append(Object.assign(document.createElement("figcaption"), { textContent: s.caption }));
 		track.append(fig);
 	});
@@ -93,7 +103,12 @@ export function carouselViewerEl(n, label = "") {
 		dotEls.forEach((d, j) => d.classList.toggle("carousel__dot--on", j === i));
 		arrows[0].disabled = i <= 0;
 		arrows[1].disabled = i >= slides.length - 1;
+		track.querySelectorAll("video").forEach((v) => {
+			if (wrap.closest(".reader--open") && v.closest(".carousel__slide") === track.children[i]) v.play().catch(() => {});
+			else v.pause();
+		});
 	};
+	track.querySelectorAll("video").forEach((v) => v.addEventListener("loadeddata", mark));
 	track.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
 	requestAnimationFrame(mark);
 	const stage = document.createElement("div");

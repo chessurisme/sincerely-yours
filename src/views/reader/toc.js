@@ -6,6 +6,8 @@ import { readerBody, readerDoc, readerToc, readerTocBtn, readerTocList } from ".
 import { stagger } from "../../utils/motion.js";
 
 let tocHeads = [];
+let tocButtons = [];
+let currentIndex = -1;
 
 export function buildToc() {
 	tocHeads = session.mode === "read" && session.preview < 0 ? $$("h1, h2, h3, h4, h5, h6", readerBody) : [];
@@ -33,6 +35,8 @@ export function buildToc() {
 			return li;
 		}),
 	);
+	tocButtons = $$(".toc__item", readerTocList);
+	currentIndex = -1;
 }
 
 export function openToc() {
@@ -57,10 +61,29 @@ export function closeToc({ refocus = false } = {}) {
 
 /** The heading the reader is under now. */
 export function markTocSection() {
+	if (readerToc.hidden || !tocHeads.length) return;
 	const line = readerDoc.getBoundingClientRect().top + 96;
-	let current = 0;
-	tocHeads.forEach((h, i) => {
-		if (h.getBoundingClientRect().top <= line) current = i;
-	});
-	$$(".toc__item", readerTocList).forEach((b, i) => b.setAttribute("aria-current", String(i === current)));
+	// Measuring a heading in each off-screen OCR page forces every page to
+	// lay out. Search the page boxes first, then only this page's headings.
+	const block = (h) => h.closest(".pdf-text__page") || h;
+	const tops = new Map();
+	const top = (h) => {
+		const el = block(h);
+		if (!tops.has(el)) tops.set(el, el.getBoundingClientRect().top);
+		return tops.get(el);
+	};
+	let lo = 0;
+	let hi = tocHeads.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (top(tocHeads[mid]) <= line) lo = mid + 1;
+		else hi = mid;
+	}
+	let current = Math.max(0, lo - 1);
+	const page = tocHeads[current].closest(".pdf-text__page");
+	while (page && current > 0 && block(tocHeads[current]) === page && tocHeads[current].getBoundingClientRect().top > line) current--;
+	if (current === currentIndex) return;
+	tocButtons[currentIndex]?.setAttribute("aria-current", "false");
+	tocButtons[current]?.setAttribute("aria-current", "true");
+	currentIndex = current;
 }

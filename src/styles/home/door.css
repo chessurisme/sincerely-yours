@@ -5,12 +5,13 @@
    walking through a door makes a mind let go of what it was doing, so the
    app opens on a pause instead of a feed. The cards are one scroll below.
 
-   The search box is home's own top bar. While the doorway shows (.app--door)
-   the bar rests in the doorway's slot; scrolling to the cards, or searching,
-   lets it rise to the top of the screen where it has always been. */
+   The hero stays behind the incoming cards. Home's search row follows it
+   in the scroller and sticks at the top without a moving transition. */
 
 .door {
-	position: relative;
+	position: sticky;
+	top: 0;
+	z-index: 0;
 	flex: none;
 	height: 100%;
 	display: flex;
@@ -61,9 +62,7 @@
 }
 /* Where the top bar rests (its height: the search box). */
 .door__slot {
-	flex: none;
-	width: 100%;
-	height: 52px;
+	display: none;
 }
 .door__tools {
 	position: relative;
@@ -152,40 +151,25 @@
 	}
 }
 
-/* ---- The doorway's search box ---------------------------------------------- */
-/* The box at the doorway and the bar over the cards are two things: neither
-   glides into the other. At the doorway the box sits in its slot and scrolls
-   away with the page (views/door.js sets --door-scroll); past it, the bar
-   over the cards fades in at the top on its own. */
-.app--door .topbar {
-	translate: 0 calc(var(--door-y, 0px) - var(--door-scroll, 0px) + var(--pull, 0px));
-	background: transparent;
-	/* Never wider than a search box wants to be, in the middle of the screen. */
-	padding-inline: max(var(--gutter), calc(50% - 300px));
-	/* Only its fading for the background's preview: it never travels. */
-	transition:
-		opacity 0.35s ease,
-		visibility 0.35s ease;
+/* The search follows the hero, then sticks above the cards.
+   Its position comes from scrolling, with no transition or forced reflow. */
+.thread > .topbar {
+	position: sticky;
+	top: 0;
+	flex: none;
+	width: 100%;
+	z-index: 2;
+	translate: none;
+	transition: none;
 }
-.home--pull-release .app--door .topbar,
-.app--door .home--pull-release .topbar {
-	transition: translate 0.55s var(--ease-expo);
-}
-/* Placed without a move the first time, when the window changes size, and
-   when one box gives way to the other. */
-.topbar--still {
-	transition: none !important;
-}
-/* The menu and the avatar belong to the bar over the cards; the doorway has
-   its own in its corner. */
-.app--door .topbar__btn,
-.app--door .offline-pill {
+.thread > .topbar > .topbar__btn {
 	display: none;
 }
-/* The suggestions span the box alone here: there are no buttons beside it. */
-.app--door .search-suggest {
-	left: 0;
-	right: 0;
+.thread__inner {
+	position: relative;
+	z-index: 1;
+	background: var(--cream);
+	padding-top: var(--gutter);
 }
 
 /* ---- Settings and the profile, in the doorway's corner ---------------------- */
@@ -303,8 +287,7 @@
 .app--peek .door__phrase,
 .app--peek .door__tools,
 .app--peek .door__corner,
-.app--peek .door__more,
-.app--peek.app--door .topbar {
+.app--peek .door__more {
 	opacity: 0;
 	visibility: hidden;
 }
