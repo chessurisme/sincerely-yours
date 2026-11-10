@@ -13,6 +13,8 @@ export const door = $("#door");
 export const doorMore = $("#door-more");
 export const doorPeek = $("#door-peek");
 const phrase = $("#door-phrase");
+const slot = $("#door-slot");
+const searchRow = $("#search-wrap");
 const bg = $("#door-bg");
 const topbar = $(".topbar");
 
@@ -20,9 +22,18 @@ let background = null;
 let backgroundReady = false;
 let backgroundRun = 0;
 let realPhrase = "";
+let phraseWait = 0;
 
 function showReadyPhrase() {
 	phrase.textContent = backgroundReady && realPhrase ? realPhrase : "Sincerely Yours";
+	// A photo that never finishes decoding must not keep the placeholder up.
+	clearTimeout(phraseWait);
+	if (!backgroundReady) {
+		phraseWait = setTimeout(() => {
+			backgroundReady = true;
+			showReadyPhrase();
+		}, 1500);
+	}
 }
 
 /**
@@ -44,9 +55,20 @@ export const doorHeight = () => door.offsetHeight;
 /** Whether home is showing the doorway now. */
 export const atDoor = () => app.classList.contains("app--door");
 
-/** Keeps the search row on the active tab, with CSS doing its sticky placement. */
+/**
+ * Keeps the search row on the active tab, with CSS doing its sticky placement.
+ * At the doorway the row is pulled up into the hero's slot, between the phrase
+ * and the buttons, by `--door-lift`; scrolling then carries it up to the top.
+ * The input never moves in the DOM, so typing into it never loses focus.
+ * Measured only on a resize, never on a scroll.
+ */
 export function placeBar() {
 	syncDoor();
+	const row = searchRow.offsetHeight;
+	if (!door.offsetHeight || !row) return;
+	slot.style.height = `${row}px`;
+	const padTop = parseFloat(getComputedStyle(topbar).paddingTop) || 0;
+	thread.style.setProperty("--door-lift", `${door.offsetHeight - slot.offsetTop + padTop}px`);
 }
 
 /**
@@ -74,29 +96,34 @@ export function syncDoor() {
 	}
 }
 
-// One phrase a visit: the same words stay while the app is open.
-const PHRASE_KEY = "sy-door-phrase";
+// The last phrase shown, so the next open picks a different one. An app kept
+// open for days used to hold one phrase the whole time, so a new one is also
+// picked when the app comes back after a while away.
+const PHRASE_KEY = "sy-door-phrase-last";
+const AWAY_MS = 10 * 60 * 1000;
+let hiddenAt = 0;
 
-/** The words over the search box, picked once per visit for the time of day. `fresh` picks again. */
-export function setPhrase({ fresh = false } = {}) {
-	let saved = null;
+/** The words over the search box: a new pick for the time of day each time it's called. */
+export function setPhrase() {
+	let last = "";
 	try {
-		saved = fresh ? null : sessionStorage.getItem(PHRASE_KEY);
+		last = localStorage.getItem(PHRASE_KEY) || "";
 	} catch (_) {
-		/* no session storage */
+		/* no storage: a repeat now and then is fine */
 	}
-	let rand = saved === null ? NaN : Number(saved);
-	if (!Number.isFinite(rand)) {
-		rand = Math.random();
-		try {
-			sessionStorage.setItem(PHRASE_KEY, String(rand));
-		} catch (_) {
-			/* private mode: a new phrase each time is fine */
-		}
+	realPhrase = doorPhrase({ name: state.name, not: last });
+	try {
+		localStorage.setItem(PHRASE_KEY, realPhrase);
+	} catch (_) {
+		/* private mode */
 	}
-	realPhrase = doorPhrase({ name: state.name, rand });
 	showReadyPhrase();
 }
+
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) hiddenAt = Date.now();
+	else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS && realPhrase) setPhrase();
+});
 
 /** Display > Cards under the search, and Home background, put on screen. */
 export function applyDoor() {
