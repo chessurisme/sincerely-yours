@@ -95,7 +95,7 @@ async function downloadPdf(n) {
 	}
 }
 
-function chooseDownload(n) {
+export function chooseDownload(n) {
 	const name = noteFileName(n);
 	// A PDF card downloads as its PDF, not as a page of its text; once Marker
 	// has read it, as its Markdown too.

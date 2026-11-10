@@ -69,6 +69,7 @@ export function syncDoor() {
 	app.classList.toggle("app--searching", searching);
 	const onCards = !app.classList.contains("app--shelf") && !app.classList.contains("app--canvas");
 	const top = thread.scrollTop;
+	app.classList.toggle("app--cards-visible", searching || (onCards && top >= door.offsetHeight - 1 && state.homeScroll));
 	const was = atDoor();
 	const on = onCards && !searching && (was ? top <= LEAVE_AT : top <= ENTER_AT);
 	// The doorway's box scrolls away with the doorway (only the bar's own style changes).
@@ -110,7 +111,7 @@ export function setPhrase({ fresh = false } = {}) {
 			/* private mode: a new phrase each time is fine */
 		}
 	}
-	const words = doorPhrase({ name: state.name, rand });
+	const words = fresh ? doorPhrase({ name: state.name, rand }) : "Sincerely Yours";
 	if (phrase.textContent === words) return;
 	phrase.textContent = words;
 	// New words arrive the way the first ones did.

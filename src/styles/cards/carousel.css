@@ -1,13 +1,13 @@
 /* Carousels. */
 
-/* A carousel: the first slide in front, the next two peeking out to the sides, dots below. */
+/* A carousel's cover stands alone on Cards; controls belong to its reader. */
 .card--carousel {
 	padding: var(--sp-md) 0 var(--sp-sm);
 	background: none;
 }
 .carousel-card__stack {
 	position: relative;
-	width: 72%;
+	width: 100%;
 	margin: 0 auto;
 	aspect-ratio: 4 / 5;
 }

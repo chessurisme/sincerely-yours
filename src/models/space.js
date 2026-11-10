@@ -14,7 +14,7 @@ import { cardEmotions } from "./feelings.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
 
 // Cards that are a picture: what the "Only images" toggle keeps.
-export const PICTURE_TYPES = ["image", "gallery", "carousel"];
+export const PICTURE_TYPES = ["image", "gallery"];
 
 export function isPictureCard(n) {
 	return PICTURE_TYPES.includes(cardType(n));

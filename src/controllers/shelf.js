@@ -2,7 +2,7 @@
 // cards in them (from the long-press menu's "Add to Box", or the boxes line
 // at the end of a card in the reader).
 import { db } from "../models/db.js";
-import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
+import { boxesWith, boxNotes, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
 import { allTags, cleanTag } from "../models/tags.js";
 import { currentReaderNote } from "../models/reader-session.js";
 import { state } from "../models/state.js";
@@ -229,6 +229,22 @@ export function initShelf() {
 	document.getElementById("box-delete").addEventListener("click", () => {
 		const box = findBox(openBoxId());
 		if (!box) return;
+		if (!boxNotes(box).length) {
+			showSheet({
+				title: "Delete empty box?",
+				text: `Delete “${box.name}”?`,
+				actions: [
+					{ label: "Delete box", style: "outline-danger", onClick: async () => {
+						await deleteBox(box);
+						markDirty({ now: true });
+						go("shelf");
+						toast("Box deleted");
+					} },
+					{ label: "Cancel", style: "white" },
+				],
+			});
+			return;
+		}
 		// Typing the box's name first keeps a box from going by a slip of the finger.
 		const wrap = document.createElement("div");
 		wrap.className = "box-name";

@@ -15,6 +15,11 @@ import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { db, uid } from "../../models/db.js";
 import { cardType, isCanvas } from "../../models/note.js";
 import { state } from "../../models/state.js";
+import { searchNotes } from "../../models/search.js";
+import { boxesMatching } from "../../models/shelf.js";
+import { shortName } from "../../models/on-this-day.js";
+import { tileEl } from "../../views/cards/card.js";
+import { boxFaceEl } from "../../views/shelf.js";
 import { dayKey } from "../../utils/dates.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { loadBrands } from "../../views/canvas/brand-icons.js";
@@ -32,7 +37,7 @@ import { markDirty } from "../sync.js";
 import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
-import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
+import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
 
 const TOOLS = [
 	["select", "V", "Selection"],
@@ -55,6 +60,7 @@ let iconSpot = null; // where a new icon goes
 let noteOpen = null; // the comment open: { id, isNew }
 let drawerMode = "cards"; // the drawer's list: cards | components
 let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, synced with the settings
+let drawerFaces = null;
 
 const typing = (t) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable='true'], .ProseMirror");
 
@@ -66,6 +72,7 @@ function paintTools() {
 		`<span class="cv-tools__sep" aria-hidden="true"></span>` +
 		`<button type="button" class="cv-tool" data-add="cards" title="Add cards (Alt+C)" aria-label="Add cards" aria-keyshortcuts="Alt+C">${ICONS.card}</button>` +
 		`<button type="button" class="cv-tool" data-add="shelves" title="Add shelves (Alt+S)" aria-label="Add shelves" aria-keyshortcuts="Alt+S">${ICONS.shelf}</button>` +
+		`<button type="button" class="cv-tool" data-picture title="Add pictures (P)" aria-label="Add pictures" aria-keyshortcuts="P">${ICONS.image}<kbd>P</kbd></button>` +
 		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap (Z): to the dots and to other elements" aria-label="Snap" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
 }
 
@@ -241,6 +248,7 @@ function deletePage(i = cv.page) {
 		pageChanged();
 		toast("Page deleted");
 	};
+	if (!page.elements.length) return go1();
 	// Typing the words first keeps a page from going by a slip of the finger (as deleting a box asks for its name).
 	const PHRASE = "Delete this page";
 	const wrap = document.createElement("div");
@@ -296,7 +304,6 @@ function menuItems() {
 		["-"],
 		["add-card", "Add a card…", ICONS.card],
 		["components", "Components…", ICONS.component],
-		["picture", "Add a picture…", ICONS.image],
 		["code", "Code (picture ↔ code)", ICONS.code],
 		["-"],
 		["export-png", "Export page as PNG", ICONS.download],
@@ -571,11 +578,13 @@ function realSize(kind, id) {
 }
 
 function addBox(id, at) {
-	place(makeElement("box", { boxId: id, w: REAL_SIZE, h: realSize("box", id) }), at);
+	const appearance = $("#cv-appearance").value;
+	place(makeElement("box", { boxId: id, appearance, w: REAL_SIZE, h: appearance === "compact" ? 140 : realSize("box", id) }), at);
 }
 
 function addCard(id, at) {
-	place(makeElement("card", { noteId: id, w: REAL_SIZE, h: realSize("card", id) }), at);
+	const appearance = $("#cv-appearance").value;
+	place(makeElement("card", { noteId: id, appearance, w: REAL_SIZE, h: appearance === "compact" ? 150 : realSize("card", id) }), at);
 }
 
 async function addPictures(files, at = middle()) {
@@ -708,6 +717,7 @@ function closeNote() {
 function openDrawer(mode) {
 	closePops();
 	drawerMode = mode;
+	$("#cv-appearance-label").hidden = mode === "components";
 	const d = $("#cv-cards");
 	d.hidden = false;
 	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], shelves: ["Add shelves", "Find a box", "Tap a box of the Shelf to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick elements and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
@@ -727,39 +737,39 @@ function hidePanel(el) {
 }
 
 function closeDrawer() {
+	drawerFaces?.disconnect();
 	hidePanel($("#cv-cards"));
 }
 
 const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 async function paintDrawer() {
+	drawerFaces?.disconnect();
 	const list = $("#cv-cards-list");
-	const q = words($("#cv-cards-search").value);
+	const query = $("#cv-cards-search").value;
+	const q = words(query);
 	if (drawerMode === "shelves") {
-		const found = state.boxes.filter((b) => !q.length || q.every((w) => b.name.toLowerCase().includes(w)));
+		const found = boxesMatching(query).map((r) => r.box);
 		list.innerHTML = found.length
 			? found.map((b) => `<li><button type="button" class="cv-drawer-item" draggable="true" data-cv-box="${esc(b.id)}"><span class="cv-drawer-item__icon">${ICONS.shelf}</span><span class="cv-drawer-item__title">${esc(b.name)}</span><span class="cv-drawer-item__type">${b.cards.length} card${b.cards.length === 1 ? "" : "s"}</span></button></li>`).join("")
 			: `<li class="cv-drawer-empty">${state.boxes.length ? "No boxes found." : "No boxes yet: make one on the Shelf."}</li>`;
+		fillDrawerFaces(list, "box");
 		return;
 	}
 	if (drawerMode === "cards") {
-		const found = state.notes
+		const found = searchNotes(state.notes, query)
 			.filter((n) => n.id !== cv.noteId)
-			.filter((n) => {
-				if (!q.length) return true;
-				const hay = `${n.title || ""} ${(n.article && n.article.title) || ""} ${n.body || ""} ${TYPE_LABEL[cardType(n)] || ""}`.toLowerCase();
-				return q.every((w) => hay.includes(w));
-			})
 			.slice(0, 80);
 		list.innerHTML = found.length
 			? found
 					.map((n) => {
 						const type = cardType(n) || "note";
-						const title = n.title || (n.article && n.article.title) || (n.body || "").replace(/[#>*_`[\]()!]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90) || TYPE_LABEL[type];
+						const title = shortName(n) || TYPE_LABEL[type];
 						return `<li><button type="button" class="cv-drawer-item" draggable="true" data-card="${esc(n.id)}">${typeIcon(type, "cv-drawer-item__icon")}<span class="cv-drawer-item__title">${esc(title)}</span><span class="cv-drawer-item__type">${esc(TYPE_LABEL[type] || "")}</span></button></li>`;
 					})
 					.join("")
 			: '<li class="cv-drawer-empty">No cards found.</li>';
+		fillDrawerFaces(list, "card");
 		return;
 	}
 	const comps = (await loadComponents()).filter((c) => !q.length || q.every((w) => c.name.toLowerCase().includes(w)));
@@ -771,6 +781,31 @@ async function paintDrawer() {
 				})
 				.join("")
 		: '<li class="cv-drawer-empty">No components yet.</li>';
+}
+
+function fillDrawerFaces(list, kind) {
+	if ($("#cv-appearance").value !== "original") return;
+	// A long library should not build every rich face before the drawer opens.
+	const pending = new WeakMap();
+	drawerFaces = new IntersectionObserver((entries) => {
+		for (const e of entries) {
+			if (!e.isIntersecting) continue;
+			const item = pending.get(e.target);
+			e.target.append(kind === "card" ? tileEl(item) : boxFaceEl(item, 224));
+			drawerFaces.unobserve(e.target);
+		}
+	}, { root: list, rootMargin: "160px" });
+	for (const button of list.querySelectorAll(".cv-drawer-item")) {
+		const item = kind === "card" ? notesMap().get(button.dataset.card) : boxesMap().get(button.dataset.cvBox);
+		if (!item) continue;
+		const preview = document.createElement("span");
+		preview.className = "cv-picker-face";
+		preview.setAttribute("inert", "");
+		preview.setAttribute("aria-hidden", "true");
+		pending.set(preview, item);
+		button.firstElementChild.replaceWith(preview);
+		drawerFaces.observe(preview);
+	}
 }
 
 // ---- Components (Ctrl+K) ---------------------------------------------------------------------
@@ -943,6 +978,11 @@ function onKey(e) {
 		return;
 	}
 	if (e.altKey) return;
+	if (k === "p") {
+		e.preventDefault();
+		$("#cv-file").click();
+		return;
+	}
 	if (k === "delete" || k === "backspace") {
 		e.preventDefault();
 		deleteSelected();
@@ -1086,6 +1126,11 @@ export function initCanvas() {
 	});
 
 	pointerHooks.setTool = setTool;
+	pointerHooks.contextMenu = openElementMenu;
+	hooks.appearance = (el, appearance) => {
+		el.appearance = appearance;
+		el.h = appearance === "compact" ? (el.type === "box" ? 140 : 150) : realSize(el.type === "box" ? "box" : "card", el.boxId || el.noteId) * el.w / REAL_SIZE;
+	};
 	pointerHooks.openIcon = openIcon;
 	pointerHooks.openComment = openComment;
 	pointerHooks.openCard = (el) => {
@@ -1107,6 +1152,7 @@ export function initCanvas() {
 	};
 
 	$("#cv-tools").addEventListener("click", (e) => {
+		if (e.target.closest("[data-picture]")) return $("#cv-file").click();
 		const b = e.target.closest(".cv-tool[data-tool]");
 		if (b) return setTool(b.dataset.tool);
 		const add = e.target.closest("[data-add]");
@@ -1224,6 +1270,7 @@ export function initCanvas() {
 	// The drawer.
 	$("#cv-cards-close").addEventListener("click", closeDrawer);
 	$("#cv-cards-search").addEventListener("input", paintDrawer);
+	$("#cv-appearance").addEventListener("change", paintDrawer);
 	$("#cv-cards-search").addEventListener("keydown", (e) => e.key === "Escape" && closeDrawer());
 	$("#cv-cards-list").addEventListener("click", (e) => {
 		const del = e.target.closest("[data-component-del]");

@@ -53,20 +53,20 @@ export function spaceResults(q, redraw) {
 	const start = noteByShort(sp.id);
 	const row = rowFor(sp.id);
 	if (!row) return { sp, notes: [], start, status: start ? "unplaced" : "empty" };
-	const images = sp.images && start && isPictureCard(start);
+	const images = !!sp.images;
 	const weights = LEANS[spaceView.lean] || SPACE_WEIGHTS;
 	let list = (images ? row.images : row.all) || [];
 	if (spaceView.lean !== "mix") list = resort(list, weights);
 	const notes = [];
 	for (const e of list) {
 		const n = noteByShort(e.to);
-		if (!n || n === start) continue;
+		if (!n || n === start || (images && !isPictureCard(n))) continue;
 		notes.push(n);
 	}
 	const near = keep(notes).slice(0, SPACE_SHOWN);
 	// The card Same Space was opened from heads its cards, so what they're
 	// near is always in sight. With nothing near it yet, the empty note shows instead.
-	const shown = near.length && start ? [start, ...near] : near;
+	const shown = near.length && start && (!images || isPictureCard(start)) ? [start, ...near] : near;
 	return { sp, notes: shown, start, status: near.length ? "ok" : "empty", images };
 }
 
@@ -100,7 +100,7 @@ export function spaceBarEl(res, trailLength) {
 	bar.append(title);
 	const tools = document.createElement("div");
 	tools.className = "space-bar__tools";
-	if (!res.sp.words && res.start && isPictureCard(res.start)) {
+	if (!res.sp.words && res.start && (isPictureCard(res.start) || res.sp.images)) {
 		const t = document.createElement("button");
 		t.type = "button";
 		t.className = "space-bar__toggle";

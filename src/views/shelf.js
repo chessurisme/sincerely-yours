@@ -70,6 +70,11 @@ function stackCard(note, { r, x, y }) {
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");
 	fillCard(card, note);
+	if (card.querySelector(".cd")) {
+		slot.classList.add("box__card--cd");
+		slot.style.height = `${CARD_W}px`;
+		slot.style.setProperty("--card-zoom-h", `${CARD_W * CARD_ZOOM}px`);
+	}
 	return slot;
 }
 

@@ -183,6 +183,11 @@
 	border-radius: 0;
 	zoom: 0.7143;
 }
+.box__card--cd > .card {
+	height: var(--card-zoom-w);
+	padding: 12px;
+	background: var(--white);
+}
 /* A picture, a link's cover, a video or a color palette fills the whole
    card, edge to edge, so it doesn't leave a white strip under it (the card
    is taller than the picture's own shape). Its title panel stays at the foot. */

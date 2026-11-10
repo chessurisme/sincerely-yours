@@ -32,6 +32,7 @@ const BIG_PHOTO = 0.95;
 function isBig(tile) {
 	const card = tile.querySelector(".card");
 	if (!card) return false;
+	if (card.classList.contains("card--carousel")) return true;
 	const cover = card.classList.contains("card--cover");
 	if (!cover && (!card.classList.contains("card--image") || card.classList.contains("card--video"))) return false;
 	const img = card.querySelector(cover ? ".card__article-image" : ".card__body > .card__image, .card__body > .card__figure > .card__image");
