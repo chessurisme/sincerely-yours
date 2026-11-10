@@ -180,7 +180,13 @@ Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
 of square size handles (`canvas/pointer.js: paintOverlay`). Element right-clicks use the existing
-selection tools and More actions (`canvas/toolbar.js`). Home previews use
+selection tools and More actions (`canvas/toolbar.js`). A long press does the same on
+a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger
+is skipped so it can't pick a row. Right-click or a long press on an empty
+spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's
+own copy and a card or box copied elsewhere (`models/copied.js`, set by the
+card's long-press Copy and the box page's Copy). Both menus have a grab bar on top
+(`toolbar.js: dragPop`) that moves them inside the board. Home previews use
 the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are
@@ -193,6 +199,9 @@ the ordered page boxes before measuring the visible page's headings.
 Instagram carousel imports keep native GIF/video files (`extension/sites.js`,
 `extension/send.js`). Saving an older poster-only post again upgrades its
 media in place (`controllers/share-target.js`), keeping the card's notes.
+
+The Shelf's head has round icon buttons: Sort (a menu of orders,
+`#shelf-sort-menu`, wired in `controllers/shelf.js`), Play all and New box.
 
 `controllers/search.js` opens utility commands without redrawing Cards
 underneath. A pending reset is drawn when returning home.

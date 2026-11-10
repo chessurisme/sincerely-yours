@@ -151,7 +151,7 @@ shelfResize.observe(shelfGrid);
 
 export function renderShelf() {
 	open = { shelf: true, boxId: "" };
-	$("#shelf-sort").value = state.shelfSort;
+	for (const item of document.querySelectorAll("#shelf-sort-menu [data-sort]")) item.setAttribute("aria-checked", String(item.dataset.sort === state.shelfSort));
 	sizeShelf();
 	// "Play all": every song and recording saved, when there are any.
 	$("#shelf-play-all").hidden = !state.notes.some(isPlayable);

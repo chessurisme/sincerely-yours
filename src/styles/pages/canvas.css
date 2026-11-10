@@ -485,6 +485,38 @@
 .cv__pop[hidden] {
 	display: none;
 }
+/* The grab bar on top of a right-click or long-press menu (canvas/toolbar.js):
+   drag it to move the menu aside, like the editor's table menus. */
+.cv-pop__grip {
+	position: sticky;
+	top: -10px;
+	z-index: 1;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 20px;
+	margin: -10px -10px 2px;
+	background: var(--white);
+	cursor: grab;
+	touch-action: none;
+}
+.cv-pop__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--sand);
+	pointer-events: none;
+}
+.cv-pop__grip:hover::before,
+.cv__pop.is-moving .cv-pop__grip::before {
+	background: var(--gray);
+}
+.cv__pop.is-moving,
+.cv__pop.is-moving .cv-pop__grip {
+	cursor: grabbing;
+	user-select: none;
+}
 .cv-pop__label {
 	display: flex;
 	align-items: center;

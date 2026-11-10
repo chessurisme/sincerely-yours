@@ -5,6 +5,7 @@ import { isSocialPost } from "../models/social.js";
 import { refreshCard } from "./link-cards.js";
 import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
+import { copyItem } from "../models/copied.js";
 import { db } from "../models/db.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { isPlayable } from "../views/reader/music.js";
@@ -229,11 +230,15 @@ export function initLiftMenu() {
 			});
 		}
 		if (action === "copy") {
+			// The words go to the clipboard, and the card itself waits to be
+			// pasted on a canvas (a right-click or long press on an empty spot).
+			const text = noteText(note);
+			copyItem("card", note.id, text);
 			try {
-				await navigator.clipboard.writeText(noteText(note));
+				await navigator.clipboard.writeText(text);
 				toast("Copied");
 			} catch (_) {
-				toast("Could not copy on this browser");
+				toast("Copied to paste on a canvas");
 			}
 		}
 		if (action === "share") shareNote(note);

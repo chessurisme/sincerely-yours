@@ -570,6 +570,13 @@ function onPop(e) {
 		case "delete":
 			deleteSelected();
 			return;
+		case "paste": {
+			const run = pasteHere;
+			pasteHere = null;
+			closePop();
+			run?.();
+			return;
+		}
 	}
 	if (keepOpen) {
 		// Swatches stay open, showing the new pick.
@@ -588,14 +595,63 @@ export function initToolbar() {
 	pop().addEventListener("click", (e) => e.target.closest("[data-bar]") ? onBar(e) : onPop(e));
 	// The bar doesn't take the board's pointer: a tap on it stays on it.
 	for (const el of [bar(), pop()]) el.addEventListener("pointerdown", (e) => e.stopPropagation());
+	pop().addEventListener("pointerdown", (e) => {
+		if (e.target instanceof Element && e.target.hasAttribute("data-pop-grip")) dragPop(e);
+	});
 }
 
-/** Right-click keeps the selection and offers its own tools beside the usual actions. */
+/** Right-click (or a long press) keeps the selection and offers its own tools beside the usual actions. */
 export function openElementMenu(x, y) {
 	const sel = selectedEls();
 	if (!sel.length) return;
 	const tools = offersFor(sel).filter((o) => o !== "more" && o !== "|");
-	openPop("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, { getBoundingClientRect: () => ({ left: x, top: y, width: 0 }) });
+	openPopAt("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, x, y);
+}
+
+let pasteHere = null; // what the empty spot's Paste does
+
+/** Right-click (or a long press) on an empty spot: Paste, which puts the copy there. */
+export function openPlaceMenu(x, y, paste) {
+	pasteHere = paste;
+	openPopAt("place", `<div class="cv-pop__list">${opt("paste", "1", `${ICONS.paste}<span>Paste</span><kbd>Ctrl V</kbd>`)}</div>`, x, y);
+}
+
+// The grab bar on top of a right-click or long-press menu, as the editor's
+// table menus have: drag it to move the menu off what it covers.
+const GRIP = '<div class="cv-pop__grip" data-pop-grip title="Drag to move" aria-hidden="true"></div>';
+
+/** Moves the pop with a drag on its grip, kept inside the board. */
+function dragPop(e) {
+	if (e.button !== 0) return;
+	e.preventDefault();
+	const grip = e.target;
+	const p = pop();
+	grip.setPointerCapture?.(e.pointerId);
+	const root = dom.root.getBoundingClientRect();
+	const box = p.getBoundingClientRect();
+	const dx = e.clientX - box.left;
+	const dy = e.clientY - box.top;
+	p.classList.add("is-moving");
+	const move = (ev) => {
+		const left = Math.max(8, Math.min(root.width - box.width - 8, ev.clientX - dx - root.left));
+		const top = Math.max(8, Math.min(root.height - box.height - 8, ev.clientY - dy - root.top));
+		p.style.left = `${Math.round(left)}px`;
+		p.style.top = `${Math.round(top)}px`;
+	};
+	const end = () => {
+		p.classList.remove("is-moving");
+		grip.removeEventListener("pointermove", move);
+		grip.removeEventListener("pointerup", end);
+		grip.removeEventListener("pointercancel", end);
+	};
+	grip.addEventListener("pointermove", move);
+	grip.addEventListener("pointerup", end);
+	grip.addEventListener("pointercancel", end);
+}
+
+/** A pop at a point on the screen, its top there, kept on the board. */
+function openPopAt(id, html, x, y) {
+	openPop(id, GRIP + html, { getBoundingClientRect: () => ({ left: x, top: y, width: 0 }) });
 	const root = dom.root.getBoundingClientRect();
 	const p = pop();
 	p.style.maxHeight = `${root.height - 16}px`;
