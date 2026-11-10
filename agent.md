@@ -86,8 +86,9 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 - **Search box.** There is one `<input id="search">` in `.topbar`. At the
   doorway it sits in the hero, between the phrase and the shortcuts: the row
   stays in the scroller and is pulled up over `#door-slot` by `--door-lift`
-  (`placeBar()`, measured on resize only), so scrolling carries it to the top
-  where it sticks at full width. In the hero the box is 60% of the page wide
+  (`placeBar()`, measured on resize only), and sticks there
+  (`--door-bar-top`), so it stays still like the phrase while the cards rise
+  over it. Once the doorway is covered it sticks at the top at full width. In the hero the box is 60% of the page wide
   (at least 420px, so phones keep the whole row). Settings and profile stay in the hero corner.
   `syncDoor()` moves the row to the home scroller or back to the shared header
   for other tabs; it has no position animation.
