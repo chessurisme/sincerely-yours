@@ -15,6 +15,7 @@ export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "pa
 export const TYPE_LABEL = {
 	"ai-chat": "AI chat",
 	article: "Article",
+	wikipedia: "Wikipedia",
 	image: "Image",
 	video: "Video",
 	pdf: "Document",
@@ -67,7 +68,7 @@ export const TYPE_LABEL = {
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
-const TYPE_ALIASES = { document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote", board: "canvas", whiteboard: "canvas", drawing: "canvas", diagram: "canvas",
+const TYPE_ALIASES = { wiki: "wikipedia", encyclopedia: "wikipedia", document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote", board: "canvas", whiteboard: "canvas", drawing: "canvas", diagram: "canvas",
 	// A social post: by its site's name too ("type:instagram", "type:twitter").
 	instagram: "instagram-post", ig: "instagram-post", facebook: "facebook-post", fb: "facebook-post", mastodon: "mastodon-post", toot: "mastodon-post", bluesky: "bluesky-post", bsky: "bluesky-post", x: "x-post", twitter: "x-post", tweet: "x-post", "twitter-post": "x-post", threads: "threads-post", linkedin: "linkedin-post", tiktok: "tiktok-post", tumblr: "tumblr-post",
 	// The newer kinds, by the words people use for them.
@@ -101,6 +102,7 @@ const PATHS = {
 	"countdown": "<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>", // hourglass
 	"ai-chat": "<path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/>", // bot
 	"article": "<path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\"/><path d=\"M18 14h-8\"/><path d=\"M15 18h-5\"/><path d=\"M10 6h8v4h-8V6Z\"/>", // newspaper
+	"wikipedia": "<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>", // library
 	"image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", // image
 	"video": "<path d=\"M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z\"/><path d=\"m6.2 5.3 3.1 3.9\"/><path d=\"m12.4 3.4 3.1 4\"/><path d=\"M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z\"/>", // clapperboard
 	"pdf": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>", // file-text
@@ -134,6 +136,10 @@ export function typeIcon(type, cls = "type-icon") {
 
 /** The card type a note is, or "" for a note that isn't a link card. */
 export function noteType(n) {
+	// A Wikipedia article is a kind of its own ("type:wikipedia"). It is still
+	// kept as an article (models/note-schema.js), so an older copy of the app
+	// and a backup made before this show it as one.
+	if (n && n.article && n.article.kind === "wikipedia") return "wikipedia";
 	return (n && n.article && n.article.type) || "";
 }
 

@@ -179,7 +179,8 @@ export function isReadOnly(n) {
  */
 export function isTextPage(n) {
 	const a = n && n.article;
-	if (!a || hasCover(n) || a.type === "product" || isFactCard(n) || isConversation(n) || (n.body || "").trim().length <= 80) return false;
+	// (Wikipedia has a card of its own: views/cards/article-card.js.)
+	if (!a || hasCover(n) || a.kind === "wikipedia" || a.type === "product" || isFactCard(n) || isConversation(n) || (n.body || "").trim().length <= 80) return false;
 	if (a.type === "article") return true;
 	return a.kind === "web" && !a.image && !/!\[[^\]]*\]\(/.test(n.body || "");
 }

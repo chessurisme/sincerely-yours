@@ -200,6 +200,9 @@ export function initShelf() {
 		db.setSetting("shelfSort", state.shelfSort);
 		renderShelf();
 	});
+	// A box's Play, and the shelf's "Play all": the music player takes it from there.
+	document.getElementById("box-play").addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:queue", { detail: { box: openBoxId() } })));
+	document.getElementById("shelf-play-all").addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:queue", { detail: {} })));
 	document.getElementById("box-pin").addEventListener("click", async () => {
 		const box = findBox(openBoxId());
 		if (!box) return;

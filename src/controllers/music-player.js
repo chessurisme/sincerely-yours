@@ -11,16 +11,26 @@
 // on: then a small disc floats in its place. Drag the disc anywhere (it rests
 // against the nearer side); tap it to bring the bar back.
 //
+// A recording or song kept in a note (an "audio" card) plays here too, in the
+// browser's own player, in the same queue as the links.
+//
+// What plays next is the queue: every song, album, playlist and recording
+// saved ("Play all" on the Shelf), or only the ones in one box (the box's
+// Play button). Playing a card that isn't in that box goes back to all.
+//
 // The reader asks for a song with a "music:play" or "music:toggle" event (its
-// views can't reach this controller), with the note's id.
+// views can't reach this controller), with the note's id. The shelf asks
+// for everything, or a box, with "music:queue" ({ box?: id }).
 import { forgetTime, heardTime, nowPlaying, playingTime } from "../models/now-playing.js";
+import * as att from "../models/attachments.js";
+import { isLocalAudio, soloFile } from "../models/note.js";
+import { boxNotes, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { cdEl } from "../views/cards/media-cards.js";
 import { toast } from "../views/components/sheet.js";
-import { hasMusicPlayer } from "../views/reader/music.js";
+import { isPlayable } from "../views/reader/music.js";
 import { go, parseHash } from "./router.js";
 
-const MUSIC_TYPES = ["music", "album", "playlist"];
 const ORIGINS = {
 	youtube: "https://www.youtube-nocookie.com",
 	soundcloud: "https://w.soundcloud.com",
@@ -29,6 +39,10 @@ const ORIGINS = {
 
 let player = null;
 let frame = null;
+// A recording kept in a note plays in an <audio> of its own, not a service's frame.
+let audio = null;
+// The box whose music is playing (its id), or "" for everything saved.
+let scope = "";
 let service = "";
 let listenTimer = 0;
 let heard = false;
@@ -36,9 +50,29 @@ let endCheck = 0;
 let fab = null;
 let tucked = false;
 
-/** Every saved song, album and playlist that plays here, newest first (the thread's order). */
+/**
+ * What plays, in order: every saved song, album, playlist and recording,
+ * newest first (the thread's order); or, playing a box, only the ones in it,
+ * in the box's order.
+ */
 function queue() {
-	return state.notes.filter((n) => n.article && MUSIC_TYPES.includes(n.article.type) && hasMusicPlayer(n.article));
+	const box = scope ? findBox(scope) : null;
+	if (scope && !box) scope = ""; // the box was deleted meanwhile
+	return (box ? boxNotes(box) : state.notes).filter(isPlayable);
+}
+
+/** Plays everything saved from the top, or (with a box's id) only that box's music. */
+export function playQueue(boxId = "") {
+	scope = boxId && findBox(boxId) ? boxId : "";
+	const list = queue();
+	if (!list.length) {
+		scope = "";
+		return toast(boxId ? "There's no music in this box to play" : "Save a song or a recording, and it will play here");
+	}
+	// Offline, the first thing that can play: a recording kept on this device.
+	const first = state.offline ? list.find(isLocalAudio) : list[0];
+	if (!first) return toast("Go online to play this");
+	playMusic(first.id, { keepScope: true });
 }
 
 function serviceOf(embed) {
@@ -128,43 +162,78 @@ function syncDiscs() {
 	}
 }
 
-export function playMusic(id) {
+export function playMusic(id, { keepScope = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
-	if (!n || !n.article || !hasMusicPlayer(n.article)) return;
-	if (state.offline) return toast("Go online to play this");
+	if (!n || !isPlayable(n)) return;
+	const file = isLocalAudio(n) ? soloFile(n) : null;
+	if (!file && state.offline) return toast("Go online to play this");
+	// A card from outside the box that's playing: back to everything saved.
+	if (!keepScope && scope && !queue().some((x) => x.id === id)) scope = "";
 	if (!player) buildPlayer();
-	const a = n.article;
-	const m = a.music;
-	service = serviceOf(m.embed);
+	const a = n.article || null;
+	const m = (a && a.music) || {};
+	const name = (a && a.title) || n.title || (file && file.name) || "Music";
 	clearInterval(listenTimer);
 	clearTimeout(endCheck);
 	heard = false;
+	if (audio) audio.pause();
+	audio = null;
+	frame = null;
+	att.stopAudio(); // a recording playing on its own card gives way
 
-	frame = document.createElement("iframe");
-	frame.className = `player__frame player__frame--${service}`;
-	frame.src = playerSrc(m.embed, service);
-	frame.title = `${a.title || n.title || "Music"} on ${m.service || a.source}`;
-	frame.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-	frame.referrerPolicy = "strict-origin-when-cross-origin";
-	frame.addEventListener("load", () => listen(frame));
-	player.querySelector(".player__stage").replaceChildren(frame);
+	if (file) {
+		service = "file";
+		const el = document.createElement("audio");
+		el.className = "player__audio";
+		el.controls = true;
+		el.autoplay = true;
+		el.preload = "auto";
+		el.setAttribute("aria-label", name);
+		audio = el;
+		const told = () => {
+			if (audio !== el) return;
+			heardTime(el.currentTime, el.paused);
+			timeChanged();
+		};
+		for (const ev of ["timeupdate", "play", "pause", "seeked"]) el.addEventListener(ev, told);
+		el.addEventListener("ended", () => audio === el && ended());
+		player.querySelector(".player__stage").replaceChildren(el);
+		att.urlFor(file.id).then((url) => {
+			if (audio !== el) return;
+			if (!url) return toast("That recording isn't on this device yet");
+			el.src = url;
+			el.play().catch(() => {}); // the browser may want a tap first: its own play button is there
+		});
+	} else {
+		service = serviceOf(m.embed);
+		frame = document.createElement("iframe");
+		frame.className = `player__frame player__frame--${service}`;
+		frame.src = playerSrc(m.embed, service);
+		frame.title = `${name} on ${m.service || a.source}`;
+		frame.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+		frame.referrerPolicy = "strict-origin-when-cross-origin";
+		frame.addEventListener("load", () => listen(frame));
+		player.querySelector(".player__stage").replaceChildren(frame);
+	}
 
-	const cd = cdEl(a.image);
+	const cd = cdEl(a ? a.image : "");
 	cd.dataset.musicId = n.id;
 	player.querySelector(".player__cd").replaceChildren(cd);
 	const words = player.querySelector(".player__words");
-	words.replaceChildren(Object.assign(document.createElement("span"), { className: "player__title", textContent: a.title || n.title || "Music" }));
-	const by = [m.artist, m.service || a.source].filter((s) => typeof s === "string" && s).join(" · ");
+	words.replaceChildren(Object.assign(document.createElement("span"), { className: "player__title", textContent: name }));
+	// Who it's by and where it's from, then what is playing: one box, or everything.
+	const box = scope ? findBox(scope) : null;
+	const by = [m.artist, file ? "Recording" : m.service || a.source, box ? `From ${box.name}` : queue().length > 1 ? "All songs" : ""].filter((s) => typeof s === "string" && s).join(" · ");
 	if (by) words.append(Object.assign(document.createElement("span"), { className: "player__by", textContent: by }));
 	const many = queue().length > 1;
 	player.querySelector(".player__btn--prev").disabled = !many;
 	player.querySelector(".player__btn--next").disabled = !many;
 
 	if (fab) {
-		const disc = cdEl(a.image);
+		const disc = cdEl(a ? a.image : "");
 		disc.dataset.musicId = n.id;
 		fab.replaceChildren(disc);
-		fab.setAttribute("aria-label", `Show the player: ${a.title || n.title || "Music"}`);
+		fab.setAttribute("aria-label", `Show the player: ${name}`);
 	}
 
 	nowPlaying.id = n.id;
@@ -192,6 +261,9 @@ export function stop() {
 	forgetTime();
 	timeChanged();
 	frame = null;
+	if (audio) audio.pause();
+	audio = null;
+	scope = "";
 	untuck(false);
 	if (player) {
 		player.hidden = true;
@@ -411,8 +483,10 @@ function timeChanged() {
 
 /** Jumps the song to `seconds`, where its player lets us. */
 function seek(seconds) {
-	if (!frame || !Number.isFinite(seconds)) return;
-	if (service === "youtube") send(frame, { event: "command", func: "seekTo", args: [seconds, true] });
+	if (!Number.isFinite(seconds)) return;
+	if (audio) audio.currentTime = seconds;
+	else if (!frame) return;
+	else if (service === "youtube") send(frame, { event: "command", func: "seekTo", args: [seconds, true] });
 	else if (service === "soundcloud") send(frame, { method: "seekTo", value: Math.round(seconds * 1000) });
 	else if (service === "spotify") send(frame, { command: "seek", timestamp: seconds });
 	else return;
@@ -499,13 +573,15 @@ function onMessage(e) {
 		}
 		const n = state.notes.find((x) => x.id === nowPlaying.id);
 		// Only a song: an album or playlist goes on by itself, and its end can't be told apart.
-		if (n && n.article.type === "music" && isPaused && duration > 0 && position >= duration - 1500) ended();
+		if (n && n.article && n.article.type === "music" && isPaused && duration > 0 && position >= duration - 1500) ended();
 	}
 }
 
 export function initMusicPlayer() {
 	window.addEventListener("message", onMessage);
 	document.addEventListener("music:play", (e) => playMusic(e.detail && e.detail.id));
+	// The shelf's "Play all", and a box's Play.
+	document.addEventListener("music:queue", (e) => playQueue((e.detail && e.detail.box) || ""));
 	document.addEventListener("music:toggle", (e) => {
 		const id = e.detail && e.detail.id;
 		if (id && id === nowPlaying.id) stop();

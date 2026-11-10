@@ -361,6 +361,19 @@
 		background: var(--sand);
 	}
 }
+/* A search made before, in parts: a kind's icon and word, a tag, the words typed. */
+.suggest-chip__part {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+.suggest-chip__part + .suggest-chip__part {
+	padding-left: 8px;
+	border-left: 1px solid var(--line);
+}
+.suggest-chip__part--words {
+	font-style: italic;
+}
 .suggest-chip__icon {
 	width: 17px;
 	height: 17px;

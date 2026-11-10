@@ -5,6 +5,7 @@ import { state } from "../models/state.js";
 import { escapeHTML } from "../utils/html.js";
 import { cardHTML, fillCard } from "./cards/card.js";
 import { $ } from "./dom.js";
+import { isPlayable } from "./reader/music.js";
 import { columnCount, layoutDay } from "./thread/masonry.js";
 import { dayGroups } from "./thread/thread.js";
 
@@ -132,6 +133,8 @@ export function renderShelf() {
 	open = { shelf: true, boxId: "" };
 	$("#shelf-sort").value = state.shelfSort;
 	sizeShelf();
+	// "Play all": every song and recording saved, when there are any.
+	$("#shelf-play-all").hidden = !state.notes.some(isPlayable);
 	const q = shelfSearch.value;
 	shelfSearchWrap.classList.toggle("search--filled", !!q);
 	const boxes = boxesMatching(q);
@@ -170,6 +173,8 @@ export function renderBox(id) {
 	const pin = $("#box-pin");
 	pin.setAttribute("aria-pressed", String(!!box.pinnedAt));
 	pin.setAttribute("aria-label", box.pinnedAt ? "Unpin from the front of the shelf" : "Pin to the front of the shelf");
+	// The box's own music, one after another (controllers/music-player.js).
+	$("#box-play").hidden = !notes.some(isPlayable);
 	boxResize.disconnect();
 	boxCards.replaceChildren();
 	if (!notes.length) {

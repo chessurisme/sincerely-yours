@@ -4,7 +4,7 @@ import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
 import { home, thread } from "../views/elements.js";
-import { pull, PULL_HOLD, PULL_MAX, PULL_TRIGGER, releasePull, setPull } from "../views/thread/pull-to-sync.js";
+import { pull, PULL_MAX, PULL_TRIGGER, releasePull, setPull } from "../views/thread/pull-to-sync.js";
 import { cancelPress } from "./lift-menu.js";
 import { sync } from "./sync.js";
 
@@ -36,7 +36,9 @@ async function endPull() {
 export async function refreshFromDrive({ onOpen = false } = {}) {
 	if (pull.busy) return;
 	pull.busy = true;
-	releasePull(PULL_HOLD);
+	// The page goes back to its place at once (nothing is held down while the
+	// sync runs): the star turns on its own in the corner, behind the top bar.
+	releasePull(0);
 	home.classList.add("home--syncing");
 	const started = Date.now();
 	const { ok, changed } = await sync();

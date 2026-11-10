@@ -1,5 +1,5 @@
-// The cork board at the top of home (models/board.js): the pinned cards in
-// columns, each held up by a pushpin and tilted a little, as on a real board.
+// The board at the top of home (models/board.js): the pinned cards, small,
+// in a plain row that scrolls sideways (no cork, pins or tilt).
 // They're the same cards as on the thread, at their own height (never
 // stretched to match each other). A short card goes under the one before it
 // when there's room there, so the board's bottom isn't left empty beside a
@@ -11,10 +11,10 @@ import { tileEl } from "../cards/card.js";
 import { threadInner } from "../elements.js";
 import { CARD_GAP, columnCount } from "./masonry.js";
 
-// A slight tilt for each spot on the board, so the cards look pinned by hand.
-const TILTS = [-1.6, 1.2, -0.8, 1.8, -1.3, 0.9];
-// The space between two cards in one column: room for the lower one's pin.
-const STACK_GAP = 24;
+// The space between two cards in one column.
+const STACK_GAP = 12;
+// How many cards share the board's width before the row scrolls.
+const IN_VIEW = 6;
 
 /** The board's small round button: an eye to show it again on the folded strip, a crossed-out eye to hide it. */
 function toggleBtn(hidden) {
@@ -51,26 +51,25 @@ export function boardEl() {
 	label.textContent = "Pinned";
 	const row = document.createElement("div");
 	row.className = "board__cards";
-	notes.forEach((n, i) => {
+	notes.forEach((n) => {
 		const tile = tileEl(n);
 		tile.classList.add("board__tile");
-		// A disc can't take a pin: it goes on the board in a paper sleeve, seen through its window.
+		// A disc goes on the board on a white card of its own.
 		if (tile.querySelector(".cd")) tile.classList.add("board__tile--sleeve");
-		tile.style.setProperty("--tilt", `${TILTS[i % TILTS.length]}deg`);
-		tile.prepend(Object.assign(document.createElement("span"), { className: "board__pin" }));
 		row.append(tile);
 	});
 	const count = document.createElement("span");
 	count.className = "board__count";
 	count.textContent = `${notes.length} / ${BOARD_SIZE}`;
-	board.append(label, row, count, toggleBtn(false));
+	board.append(label, count, toggleBtn(false), row);
 	return board;
 }
 
 /**
  * A pinned card is a small copy of its card on home: laid out at the width
  * home's columns give it (so its text, pictures and crop are the same), then
- * zoomed down to a sixth of the board (at least 150px).
+ * zoomed down to a sixth of the board (at least 140px); more than six
+ * cards scroll sideways.
  *
  * Then the cards are packed: the tallest card sets the board's height, and
  * each card goes under the first column that still has room for it, or
@@ -80,7 +79,7 @@ export function boardEl() {
 export function sizeBoard(box) {
 	const row = box.querySelector(".board__cards");
 	if (!row) return;
-	const mini = Math.max(150, Math.min(260, (row.clientWidth - 16 * (BOARD_SIZE - 1)) / BOARD_SIZE));
+	const mini = Math.max(140, Math.min(220, (row.clientWidth - 12 * (IN_VIEW - 1)) / IN_VIEW));
 	const cols = columnCount();
 	const home = Math.max(mini, (threadInner.clientWidth - CARD_GAP * (cols - 1)) / cols);
 	const tiles = [...row.querySelectorAll(".board__tile")];

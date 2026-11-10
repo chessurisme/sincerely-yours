@@ -102,7 +102,7 @@ export function fillCard(el, n) {
 
 function fillFace(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote", "card--canvas", "card--fact", "card--code", "card--table", "card--contact", "card--countdown");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--wikipedia", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote", "card--canvas", "card--fact", "card--code", "card--table", "card--contact", "card--countdown");
 	delete el.dataset.social;
 	if (isCanvas(n)) {
 		el.classList.add("card--canvas");
@@ -203,6 +203,8 @@ function fillFace(el, n) {
 	if (n.article) {
 		el.classList.add("card--article");
 		el.classList.toggle("card--cover", hasCover(n));
+		// Wikipedia has a card of its own: an entry's name, no line under it.
+		el.classList.toggle("card--wikipedia", n.article.kind === "wikipedia");
 		el.querySelector(".card__body").replaceChildren(articleCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, from ${n.article.source}`);
 		return;

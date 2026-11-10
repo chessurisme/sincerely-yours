@@ -88,7 +88,9 @@ export function initThread() {
 	});
 	// A theme (views/thread/themes.js): a tap shows its cards; "Make it a box" keeps them together on the shelf.
 	threadInner.addEventListener("click", (e) => {
-		const tile = e.target.closest("[data-theme]");
+		// (.theme, not just [data-theme]: the page itself carries data-theme="dark",
+		// which made every tap here, "Make it a box" among them, look like a theme's.)
+		const tile = e.target.closest(".theme[data-theme]");
 		if (tile) {
 			const theme = setOpenedTheme(tile.dataset.theme);
 			if (!theme) return;

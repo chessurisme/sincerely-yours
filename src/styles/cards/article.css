@@ -43,23 +43,61 @@
 	padding: var(--sp-xl) var(--sp-md) var(--sp-md);
 	background: var(--cream-light);
 }
-/* A web article with a cover: the picture fills the card, and the title sits
-   on a frosted panel over its foot. */
-.card--cover .card__article-media {
-	aspect-ratio: 1 / 1;
-}
+/* A web article with a cover: the whole picture, at its own shape (wide,
+   square or tall), and the title on its panel under it. Nothing sits over
+   the picture, so none of it is hidden. A very tall one stops at 1.6 times
+   the card's width; till it loads, half the width is kept for it. */
 .card--cover .card__body .card__article-image {
-	height: 100%;
+	height: auto;
+	min-height: calc(var(--card-w, 320px) * 0.5);
+	max-height: calc(var(--card-w, 320px) * 1.6);
 	aspect-ratio: auto;
 }
 .card--cover .card__article-panel {
+	padding: var(--sp-lg) var(--sp-md) var(--sp-md);
+}
+
+/* Wikipedia: a card of its own. The entry's name, set like an encyclopedia's
+   headword, with its picture small beside it and no line under the title. */
+.card--wikipedia .card__article-panel {
+	position: relative;
+	min-height: calc(var(--card-w, 320px) * 0.62);
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	padding-top: var(--sp-md);
+	background: var(--white);
+	border-top: 3px double var(--line);
+}
+/* Its mark: a serif W, faint, in the corner. */
+.card--wikipedia .card__article-panel::before {
+	content: "W";
 	position: absolute;
-	inset: auto 0 0;
-	padding: var(--sp-md);
-	border-radius: calc(var(--r-card) - 2px) calc(var(--r-card) - 2px) 0 0;
-	background: color-mix(in srgb, var(--cream-light) 72%, transparent);
-	-webkit-backdrop-filter: blur(16px) saturate(1.2);
-	backdrop-filter: blur(16px) saturate(1.2);
+	top: 6px;
+	left: var(--sp-md);
+	font: 400 44px / 1 "Linux Libertine", Georgia, "Times New Roman", serif;
+	color: var(--ink);
+	opacity: 0.16;
+}
+.card--wikipedia .card__body .card__article-title {
+	font-weight: 400;
+	font-size: var(--fs-title2);
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+.card--wikipedia .card__article-source {
+	color: var(--gray);
+}
+.card__body .card__wiki-thumb {
+	position: absolute;
+	top: var(--sp-md);
+	right: var(--sp-md);
+	width: 56px;
+	height: 56px;
+	margin: 0;
+	border-radius: 8px;
+	object-fit: cover;
+	box-shadow: 0 0 0 1px var(--line);
 }
 /* Specific enough to beat the cards' own rule for headings in a note. */
 /* One size on every link card, two lines at most; a longer title ends in "…". */

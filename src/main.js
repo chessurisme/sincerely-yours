@@ -82,7 +82,6 @@ import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
 import { initReaderPeek } from "./views/reader/peek.js";
 import { initReaderPins } from "./controllers/reader/pins.js";
-import { initMusicPlayer } from "./controllers/music-player.js";
 import { initMotion } from "./utils/motion.js";
 
 // The styles are in (imported above): the page can show (index.html hides it until now).
@@ -167,7 +166,23 @@ initLock();
 initKept();
 initTrash();
 initDropUpload();
-initMusicPlayer();
+// The music player's code comes down the first time something asks it to
+// play (a card's Play, a box's, the shelf's "Play all"), not with the app:
+// it then hears that first ask again, and every one after it, itself.
+let musicPlayer = null;
+for (const ask of ["music:play", "music:toggle", "music:queue"])
+	document.addEventListener(ask, (e) => {
+		if (musicPlayer) return;
+		musicPlayer = import("./controllers/music-player.js").then(
+			(m) => {
+				m.initMusicPlayer();
+				document.dispatchEvent(new CustomEvent(e.type, { detail: e.detail }));
+			},
+			() => {
+				musicPlayer = null; // offline before it was ever used: the next ask tries again
+			},
+		);
+	});
 initLyricsRefresh();
 
 boot().then(() => {

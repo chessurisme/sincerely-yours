@@ -16,6 +16,11 @@
 	content-visibility: auto;
 	overflow-clip-margin: 24px;
 }
+/* While many days are measured at once (views/thread/masonry.js: layoutDays)
+   every one is drawn, so the browser lays them all out in one go. */
+.thread__inner--measuring .day__cards {
+	content-visibility: visible;
+}
 .day__cards > .tile {
 	position: absolute;
 	top: 0;
@@ -261,46 +266,30 @@
 	bottom: calc(var(--tabbar-h) + 16px + var(--safe-b));
 }
 
-/* The cork board: pinned cards, up to six, at the top of home. Each card is
-   held by a pushpin and tilted a touch; they keep their own heights, and a
-   short one stacks under another (views/thread/board.js places them on a
-   grid of 1px rows). */
+/* The board: pinned cards, up to ten, at the top of home. A plain strip (no
+   cork, pins or tilt): a quiet label, then the cards small in a row that
+   scrolls sideways. They keep their own heights, and a short one stacks
+   under another (views/thread/board.js places them on a grid of 1px rows). */
 .board {
 	position: relative;
 	margin: 0 0 var(--sp-lg);
-	padding: 26px 18px 22px 40px;
-	border-radius: var(--r-card);
-	background:
-		radial-gradient(circle at 20% 30%, rgba(120, 72, 30, 0.22) 0 1px, transparent 1.5px) 0 0 / 7px 9px,
-		radial-gradient(circle at 70% 60%, rgba(255, 236, 200, 0.28) 0 1px, transparent 1.5px) 3px 4px / 11px 8px,
-		radial-gradient(circle at 40% 80%, rgba(90, 50, 20, 0.18) 0 1.2px, transparent 1.8px) 5px 2px / 13px 12px,
-		linear-gradient(135deg, #c79a64, #b98952 55%, #c99d69);
-	box-shadow:
-		inset 0 0 0 6px #8a5a2e,
-		inset 0 0 0 8px #6f4522,
-		inset 0 6px 18px rgba(60, 30, 10, 0.35),
-		0 10px 24px -14px rgba(10, 19, 18, 0.5);
+	padding: 12px 0 4px;
+	border-top: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
 }
-/* "Pinned", running up the left edge of the frame, like mymind's Top of Mind. */
-.board__label {
-	position: absolute;
-	left: 14px;
-	top: 50%;
-	translate: 0 -50%;
-	writing-mode: vertical-rl;
-	rotate: 180deg;
-	font: 700 var(--fs-caption) / 1 var(--f-sans);
-	letter-spacing: 0.22em;
+.board__label,
+.board__count,
+.board__folded-label {
+	font: 600 var(--fs-caption) / 30px var(--f-sans);
+	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
-	color: #fff6e6;
-	opacity: 0.85;
+	color: var(--gray);
+}
+.board__label {
+	display: inline-block;
 }
 .board__count {
-	position: absolute;
-	right: 16px;
-	bottom: 10px;
-	font: 600 var(--fs-caption) / 1 var(--f-sans);
-	color: #fff6e6;
+	margin-left: 8px;
 	opacity: 0.7;
 	font-variant-numeric: tabular-nums;
 }
@@ -310,106 +299,59 @@
 	grid-auto-columns: max-content;
 	grid-auto-rows: 1px;
 	align-items: start;
-	column-gap: 16px;
+	column-gap: 12px;
 	overflow-x: auto;
-	/* Room above for the pins and around for the tilt, or the scrolling row cuts them off. */
-	padding: 16px 12px 12px;
-	scrollbar-width: thin;
+	/* Room for the cards' soft shadow, or the scrolling row cuts it off. */
+	padding: 6px 2px 12px;
+	scrollbar-width: none;
 	scroll-snap-type: x proximity;
+}
+.board__cards::-webkit-scrollbar {
+	display: none;
 }
 .board__tile {
 	position: relative;
 	width: 180px;
-	rotate: var(--tilt, 0deg);
-	/* It hangs from its pin: the tilt, and the swing back on hover, turn around it. */
-	transform-origin: 50% 0;
 	scroll-snap-align: start;
-	filter: drop-shadow(0 8px 10px rgba(50, 25, 8, 0.35));
-	transition: rotate 0.3s var(--ease-expo);
 }
-@media (hover: hover) {
-	.board__tile:hover {
-		rotate: 0deg;
-	}
-}
-.board__tile .tile__title {
-	color: #fff6e6;
+.board__tile .card {
+	box-shadow: 0 0 0 1px var(--line);
 }
 /* Text cards on the board stop at 3:4, as on the thread. */
 .board__tile .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase, .card--snote) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
 }
-/* The pushpin: a red head with a highlight, pressed into the top of the card. */
+/* No pushpins on the plain board. */
 .board__pin {
-	position: absolute;
-	top: -9px;
-	left: 50%;
-	z-index: 5;
-	width: 18px;
-	height: 18px;
-	translate: -50% 0;
-	border-radius: 50%;
-	background: radial-gradient(circle at 35% 30%, #ff9a8a 0 18%, #d8392b 45%, #9c1f15 100%);
-	box-shadow: 0 3px 4px rgba(40, 10, 5, 0.45);
-	pointer-events: none;
+	display: none;
 }
-@media (max-width: 639px) {
-	.board {
-		padding: 22px 12px 20px 34px;
-	}
-	.board__label {
-		left: 11px;
-	}
-}
-/* A CD on the board hangs like a disc in a shop: on a white card, the disc
-   filling it, from a hang hole (a slot with a round top) at the card's head
-   that the pin goes through. The hole is cut out, so the cork shows through. */
+/* A CD on the board sits on a white card, the disc filling it. */
 .board__tile--sleeve .card {
 	padding: 0;
 }
 .board__tile--sleeve .cd {
-	--cd-pad: 6%;
-	--cd-pad-y: 24%;
 	position: relative;
-	padding: var(--cd-pad-y) var(--cd-pad) var(--cd-pad);
+	padding: 6%;
 	border-radius: 8px;
 	background: var(--white);
-	border-top: 5px solid var(--teal);
-	/* Everything but the hang hole. */
-	-webkit-mask:
-		linear-gradient(#000, #000),
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 46'%3E%3Crect y='18' width='124' height='26' rx='13'/%3E%3Ccircle cx='62' cy='16' r='16'/%3E%3C/svg%3E") 50% 7% / 46% auto no-repeat;
-	-webkit-mask-composite: xor;
-	mask:
-		linear-gradient(#000, #000),
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 46'%3E%3Crect y='18' width='124' height='26' rx='13'/%3E%3Ccircle cx='62' cy='16' r='16'/%3E%3C/svg%3E") 50% 7% / 46% auto no-repeat;
-	mask-composite: exclude;
 }
 .board__tile--sleeve .cd__disc {
 	box-shadow: 0 0 0 1px rgba(10, 19, 18, 0.08);
-}
-/* The pin goes through the hole's round top, and the sleeve hangs from there. */
-.board__tile.board__tile--sleeve .board__pin {
-	top: 4%;
-}
-.board__tile--sleeve {
-	transform-origin: 50% calc(4% + 9px / var(--mini, 1));
 }
 
 /* The board's hide / show: a small round eye in its top right corner. */
 .board__toggle {
 	position: absolute;
-	top: 10px;
-	right: 12px;
+	top: 12px;
+	right: 0;
 	z-index: 6;
 	width: 30px;
 	height: 30px;
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
-	background: rgba(60, 32, 12, 0.35);
-	color: #fff6e6;
+	color: var(--gray);
 	transition:
 		background-color 0.15s ease,
 		scale var(--t-press) var(--ease-out);
@@ -419,15 +361,16 @@
 }
 @media (hover: hover) {
 	.board__toggle:hover {
-		background: rgba(60, 32, 12, 0.55);
+		background: var(--sand);
+		color: var(--black);
 	}
 }
-/* Hidden: a thin strip of cork, "Pinned · 4", with the eye to open it again. */
+/* Hidden: one thin line, "Pinned · 4", with the eye to open it again. */
 .board--folded {
 	display: flex;
 	align-items: center;
 	min-height: 44px;
-	padding: 0 18px;
+	padding: 0;
 }
 .board--folded .board__toggle {
 	position: static;
@@ -437,32 +380,107 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	font: 700 var(--fs-caption) / 1 var(--f-sans);
-	letter-spacing: 0.18em;
-	text-transform: uppercase;
-	color: #fff6e6;
 }
 
 /* A pinned card is its home card zoomed down (views/thread/board.js sets
-   --mini); the pin and the name under it are scaled back up to read as usual. */
+   --mini); the name under it is scaled back up to read as usual. */
 .board__tile {
 	zoom: var(--mini, 1);
 }
-.board__tile .board__pin {
-	top: calc(-9px / var(--mini, 1));
-	width: calc(18px / var(--mini, 1));
-	height: calc(18px / var(--mini, 1));
-}
 .board__tile .tile__title {
 	font-size: calc(var(--fs-callout) / var(--mini, 1));
+}
+
+/* "Found in your cards" between two stretches of a day: the day carries on
+   right under it. */
+.day + .themes {
+	margin-top: var(--sp-lg);
+}
+.themes + .day {
+	margin-top: 0;
+}
+
+/* ---- A card that has just arrived (views/thread/arrivals.js) --------------- */
+/* Shared into the app, or saved on another device: it shows first as a faux
+   card, a blank the size of the real one with a light passing over it, and
+   then gives way to the real card in the same place. */
+.faux {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: var(--sp-md);
+	border-radius: var(--r-card);
+	overflow: hidden;
+	background: var(--sand);
+	pointer-events: none;
+	animation: faux-breathe 1.1s var(--ease-in-out) infinite alternate;
+}
+.faux::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--white) 70%, transparent) 50%, transparent 70%);
+	translate: -100% 0;
+	animation: faux-light 1.3s ease-in-out infinite;
+}
+.faux__line {
+	height: 10px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--gray) 22%, transparent);
+}
+.faux__line--short {
+	width: 55%;
+}
+.tile--arriving > :not(.faux) {
+	opacity: 0;
+}
+/* The faux card lifts away, small and blurred, as the real one comes up under it. */
+.tile--arrived > .faux {
+	animation: faux-out 0.5s var(--ease-out) both;
+}
+.tile--arrived > :not(.faux) {
+	animation: faux-real 0.5s var(--ease-out) both;
+}
+@keyframes faux-breathe {
+	from {
+		scale: 0.985;
+	}
+}
+@keyframes faux-light {
+	to {
+		translate: 100% 0;
+	}
+}
+@keyframes faux-out {
+	to {
+		opacity: 0;
+		scale: 1.03;
+		filter: blur(6px);
+	}
+}
+@keyframes faux-real {
+	from {
+		opacity: 0;
+		scale: 0.97;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.faux,
+	.faux::before {
+		animation: none;
+	}
 }
 
 /* Big cards: a link with a cover picture, or a wide photo, two columns wide
    (views/thread/masonry.js). The cover goes wide instead of square, a wide
    photo is cut to 3:2 at most (the whole photo is a tap away), and the title
    gets a little bigger to match. */
-.tile--big .card--cover .card__article-media {
-	aspect-ratio: 2 / 1;
+.tile--big .card--cover .card__body .card__article-image {
+	max-height: calc(var(--card-w) * 1.1);
 }
 .tile.tile--big .card--image:not(.card--video) .card__body .card__image {
 	max-height: calc(var(--card-w) * 2 / 3);
@@ -543,14 +561,10 @@
 .card--grown.card--canvas .cv-face {
 	flex: 1;
 }
-.card--grown.card--article:not(.card--cover) .card__article-panel {
+/* (A cover keeps its own shape: the room goes to the title's panel under it.) */
+.card--grown.card--article .card__article-panel {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-end;
-}
-.card--grown.card--cover .card__article-media {
-	flex: 1;
-	aspect-ratio: auto;
-	min-height: 0;
 }

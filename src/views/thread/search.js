@@ -5,6 +5,7 @@
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { $ } from "../dom.js";
 import { searchInput, searchWrap } from "../elements.js";
+import { typePlural } from "./search-suggest.js";
 
 const chipsBox = $("#search-chips");
 let type = ""; // the kind of card searched for, or ""
@@ -54,7 +55,7 @@ function chip(data, iconHTML, label, aria) {
 function drawChips() {
 	const chips = [];
 	if (space) chips.push(spaceChip());
-	if (type) chips.push(chip({ chipType: type }, typeIcon(type, "search__chip-icon"), TYPE_LABEL[type], `Only ${TYPE_LABEL[type]} cards. Remove`));
+	if (type) chips.push(chip({ chipType: type }, typeIcon(type, "search__chip-icon"), typePlural(type), `Only ${TYPE_LABEL[type]} cards. Remove`));
 	for (const t of tags) chips.push(chip({ chipTag: t }, `<span class="search__chip-hash" aria-hidden="true">#</span>`, t, `Tag ${t}. Remove`));
 	chipsBox.replaceChildren(...chips);
 	chipsBox.hidden = !chips.length;

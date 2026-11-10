@@ -4,6 +4,7 @@
 // asked for), then the tracks, each with its 30-second preview where the
 // service gives one.
 import { cardCount, cardText, clock } from "../../utils/format.js";
+import { isLocalAudio } from "../../models/note.js";
 import { escapeHTML } from "../../utils/html.js";
 import { logo } from "../icons/logos.js";
 
@@ -14,6 +15,15 @@ let previewAudio = null;
 /** Whether a song, album or playlist plays right on its card in the reader (its "Play on …" button). */
 export function hasMusicPlayer(a) {
 	return !!(a && a.music && PLAYER_RE.test(a.music.embed || ""));
+}
+
+/**
+ * Whether a card plays in the app's music player: a song, album or playlist
+ * with a player of its service's, or a recording kept in the note (an
+ * "audio" card).
+ */
+export function isPlayable(n) {
+	return !!n && ((!!n.article && ["music", "album", "playlist"].includes(n.article.type) && hasMusicPlayer(n.article)) || isLocalAudio(n));
 }
 
 /** The note asks the app's music player (controllers/music-player.js) to play it, or stop. */

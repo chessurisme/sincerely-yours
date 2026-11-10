@@ -16,7 +16,9 @@ import { onThisDay, shortName } from "../../models/on-this-day.js";
 import { resetReveal, revealOnScroll, setSlowReveal } from "./reveal.js";
 import { atDoor, doorHeight, doorMore, syncDoor } from "../door.js";
 import { themeBarEl, themesEl } from "./themes.js";
-import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow, scheduleLayout, setGapFill } from "./masonry.js";
+import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow, scheduleLayout, setGapFill, watchCover } from "./masonry.js";
+import { THEMES_EVERY } from "../../models/door.js";
+import { arriveTile } from "./arrivals.js";
 import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
@@ -25,7 +27,9 @@ import { alert, log, metric } from "../../models/telemetry.js";
 /** A tile on the thread is re-placed when its size changes, and brought in when it scrolls into view. */
 function watchTile(tile) {
 	cardResize.observe(tile);
+	watchCover(tile);
 	revealOnScroll(tile);
+	arriveTile(tile);
 }
 
 function star(cls, w, h) {
@@ -59,11 +63,12 @@ function groupByDay(notes) {
 	return days;
 }
 
-function daySection(key) {
+/** A day's block. `continued`: the same day going on under a row of themes, with no heading again. */
+function daySection(key, continued = false) {
 	const day = document.createElement("section");
 	day.className = "day";
 	day.dataset.day = key ?? "";
-	if (key === null) {
+	if (key === null || continued) {
 		day.innerHTML = `<div class="day__cards"></div>`;
 	} else {
 		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
@@ -122,15 +127,48 @@ let drawGen = 0;
 
 const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn(null), 16));
 
-/** Adds cards to the end of the thread: into the last day if they belong to it, else in new days. */
+// "Found in your cards" comes in the middle of the scroll, again and again:
+// a row of themes after every THEMES_EVERY cards, each row with groups of
+// its own (views/thread/themes.js). `sinceThemes` counts the cards drawn
+// since the last row (or the top); `themeRound` is which row comes next.
+// Off (null) while searching, and once the rows have run out.
+let sinceThemes = 0;
+let themeRound = null;
+
+/**
+ * Adds cards to the end of the thread: into the last day if they belong to
+ * it, else in new days. Every THEMES_EVERY cards a row of themes goes in
+ * first, and the day it lands in the middle of carries on under it.
+ */
 function appendCards(notes, opts) {
+	while (notes.length) {
+		if (themeRound !== null && sinceThemes >= THEMES_EVERY) {
+			const row = themesEl(themeRound);
+			if (row) {
+				threadInner.insertBefore(row, threadInner.querySelector(".offline-more"));
+				themeRound++;
+			} else themeRound = null;
+			sinceThemes = 0;
+		}
+		const room = themeRound === null ? notes.length : Math.max(1, THEMES_EVERY - sinceThemes);
+		appendRun(notes.slice(0, room), opts);
+		sinceThemes += Math.min(room, notes.length);
+		notes = notes.slice(room);
+	}
+}
+
+function appendRun(notes, opts) {
 	const anchor = threadInner.querySelector(".offline-more");
 	for (const [key, group] of groupByDay(notes)) {
-		const days = threadInner.querySelectorAll(":scope > .day");
-		const last = days[days.length - 1];
+		// The day just before, if these cards are its own. After a row of
+		// themes a day carries on in a new block with no heading of its own.
+		const above = anchor.previousElementSibling;
+		const last = above && above.classList.contains("day") ? above : null;
 		let day = last && last.dataset.day === (key ?? "") ? last : null;
 		if (!day) {
-			day = daySection(key);
+			const days = threadInner.querySelectorAll(":scope > .day");
+			const prev = days[days.length - 1];
+			day = daySection(key, !!prev && prev.dataset.day === (key ?? ""));
 			threadInner.insertBefore(day, anchor);
 		}
 		const cards = day.querySelector(".day__cards");
@@ -329,14 +367,10 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		frag.prepend(board);
 		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
 	}
-	// Groups found in what's saved, a little way into the cards: after the
-	// second day (the first, when there are only two; over the cards, with dates off).
-	const found = q ? null : themesEl();
-	if (found) {
-		const days = [...frag.children].filter((el) => el.classList.contains("day"));
-		if (days.length > 1) days[Math.min(1, days.length - 2)].after(found);
-		else frag.prepend(found);
-	}
+	// Groups found in what's saved come in the middle of the scroll: a row
+	// after every fifty cards (appendCards), never over the first ones.
+	sinceThemes = shown;
+	themeRound = q ? null : 0;
 	// A theme's cards: over them, the way to make the theme a box.
 	const themeBar = q && !space ? themeBarEl(q, visible.length) : null;
 	if (themeBar) frag.prepend(themeBar);

@@ -5,8 +5,8 @@ import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
-import { applyDoor, doorHeight, doorMore, openDoor, placeBar, syncDoor } from "../views/door.js";
-import { thread } from "../views/elements.js";
+import { applyDoor, door, doorHeight, doorMore, doorPeek, openDoor, placeBar, setPeek, syncDoor } from "../views/door.js";
+import { app, thread } from "../views/elements.js";
 import { reduceMotion } from "../utils/motion.js";
 import { renderThread } from "../views/thread/thread.js";
 
@@ -26,6 +26,16 @@ export function initDoor() {
 				toast("Surprise Me needs the internet the first time");
 			},
 		);
+	});
+	// The eye in the bottom right corner: the background picture alone. A tap
+	// anywhere on it (or Escape) brings home back.
+	doorPeek.addEventListener("click", (e) => {
+		e.stopPropagation();
+		setPeek(!app.classList.contains("app--peek"));
+	});
+	door.addEventListener("click", () => setPeek(false));
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") setPeek(false);
 	});
 	doorMore.addEventListener("click", () => {
 		thread.scrollTo({ top: doorHeight(), behavior: reduceMotion.matches ? "auto" : "smooth" });
