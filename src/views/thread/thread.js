@@ -185,9 +185,10 @@ function appendRun(notes, opts) {
 
 function drawRest(gen, notes, from, opts) {
 	if (from >= notes.length) {
-		// Every card is in: lay the days out once more, the gaps between cards filled.
+		// Every card is in: lay the days out once more, the gaps between cards
+		// filled. Each card was measured as it came in, so none is read again.
 		setGapFill(true);
-		scheduleLayout();
+		scheduleLayout({ measured: true });
 		return;
 	}
 	whenIdle((deadline) => {

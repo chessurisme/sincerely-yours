@@ -51,7 +51,8 @@
 	height: auto;
 	min-height: calc(var(--card-w, 320px) * 0.5);
 	max-height: calc(var(--card-w, 320px) * 1.6);
-	aspect-ratio: auto;
+	/* A small copy's shape is known before it loads (services/card-thumbs.js). */
+	aspect-ratio: var(--pic-ratio, auto);
 }
 .card--cover .card__article-panel {
 	padding: var(--sp-lg) var(--sp-md) var(--sp-md);
