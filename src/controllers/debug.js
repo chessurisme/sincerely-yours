@@ -6,7 +6,7 @@
 import { TYPE_LABEL } from "../models/card-types.js";
 import { db, onWritingChange } from "../models/db.js";
 import { shortId } from "../models/note-links.js";
-import { cardType } from "../models/note.js";
+import { cardType, cardTypeCounts } from "../models/note.js";
 import { state } from "../models/state.js";
 import { isUnsynced } from "../models/sync-status.js";
 import { ackAlerts, alert, alerts, log, logs, metric, metrics, onTelemetry, report, sessionId, SLOS, sloStatus, startedAt, stats, traces } from "../models/telemetry.js";
@@ -159,6 +159,16 @@ function health() {
 	</div>`;
 }
 
+/** Each kind of card with how many there are, most first: { Article: 120, Note: 80, … }. */
+function cardKinds() {
+	const out = {};
+	for (const [type, count] of cardTypeCounts(state.notes)) {
+		const kind = TYPE_LABEL[type] || "Note";
+		out[kind] = (out[kind] || 0) + count;
+	}
+	return out;
+}
+
 function info() {
 	const { version, commit, builtAt } = __APP_VERSION__;
 	const mem = performance.memory;
@@ -177,6 +187,7 @@ function info() {
 		["drive sync", syncLabel()],
 		["synced", lastBackupAt ? `${ago(lastBackupAt)} | ${Date.parse(lastBackupAt) * 1e6}` : "never"],
 		["cards", `${state.notes.length} on notes · ${state.trash.length} in trash · ${state.boxes.length} boxes`],
+		["card types", Object.entries(cardKinds()).map(([kind, count]) => `${kind} ${count}`).join(" · ") || "none yet"],
 		["storage", storage ? `${bytes(storage.usage)} of ${bytes(storage.quota)} (${round((storage.usage / storage.quota) * 100, 1)}%)` : "…"],
 		["memory", mem ? `${bytes(mem.usedJSHeapSize)} of ${bytes(mem.jsHeapSizeLimit)}` : "Not shown by this browser"],
 	];
@@ -682,7 +693,7 @@ const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("
  */
 export async function copyReport() {
 	if (!device) device = await deviceId().catch(() => "");
-	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
+	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, cardTypes: cardKinds(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;

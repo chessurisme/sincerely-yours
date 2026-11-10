@@ -230,6 +230,21 @@ export function cardType(n) {
 	return type;
 }
 
+/**
+ * How many cards there are of each kind, most first: [[type, count], …].
+ * A note that fits no kind is counted as "note". The Debug page and its
+ * report show it, since some kinds (covers, galleries) cost far more to
+ * draw than others.
+ */
+export function cardTypeCounts(notes) {
+	const counts = new Map();
+	for (const n of notes) {
+		const type = cardType(n) || "note";
+		counts.set(type, (counts.get(type) || 0) + 1);
+	}
+	return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+}
+
 function workOutCardType(n) {
 	const type = noteType(n);
 	if (type || !n) return type;
