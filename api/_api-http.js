@@ -98,3 +98,29 @@ export function charge(res, id, cost) {
 	res.setHeader("RateLimit-Cost", String(ok ? cost : 0));
 	return ok;
 }
+
+/** The request's body as raw bytes (a file's upload keeps its bytes exactly). */
+export async function bodyBuffer(req) {
+	if (Buffer.isBuffer(req.body)) return req.body;
+	if (typeof req.body === "string") return Buffer.from(req.body, "utf8");
+	const chunks = [];
+	for await (const chunk of req) chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+	return Buffer.concat(chunks);
+}
+
+/** A file's bytes, as the response. */
+export function sendBytes(res, status, bytes, type, name) {
+	res.statusCode = status;
+	res.setHeader("Content-Type", type || "application/octet-stream");
+	res.setHeader("X-Content-Type-Options", "nosniff");
+	if (name) res.setHeader("Content-Disposition", `inline; filename="${name.replace(/"/g, "")}"`);
+	res.end(bytes);
+}
+
+/** This key's credits in the current window (what `charge` counts). */
+export function creditsOf(id) {
+	const cur = spent.get(id);
+	const now = Date.now();
+	if (!cur || cur.resetAt <= now) return { limit: BURST.credits, used: 0, remaining: BURST.credits, resetsIn: BURST.window };
+	return { limit: BURST.credits, used: cur.used, remaining: Math.max(0, BURST.credits - cur.used), resetsIn: Math.ceil((cur.resetAt - now) / 1000) };
+}

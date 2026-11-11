@@ -33,6 +33,19 @@ const SAFE_ID = /^[\w-]{1,100}$/;
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const validAt = (v) => typeof v === "string" && !isNaN(Date.parse(v));
 
+// A file a card keeps (models/attachments.js). The bytes are already on Drive
+// as "sy-file-<id>" when the op is written (api/_api-files.js); the app
+// reads the picture or sound's size once it has the bytes (controllers/api-inbox.js).
+const FILE_KINDS = ["image", "audio", "file"];
+export const MAX_FILES_PER_CARD = 10;
+export function cleanAttachment(a) {
+	if (!a || !SAFE_ID.test(a.id || "")) return null;
+	const name = [...str(a.name, 200)].filter((c) => c.charCodeAt(0) > 31 && c.charCodeAt(0) !== 127 && c !== "/" && c !== "\\").join("").trim() || "file";
+	const type = /^[\w.+-]{1,50}\/[\w.+-]{1,50}$/.test(a.type || "") ? a.type : "";
+	return { id: a.id, name, type, size: Number.isFinite(a.size) && a.size >= 0 ? Math.floor(a.size) : 0, kind: FILE_KINDS.includes(a.kind) ? a.kind : "file" };
+}
+const cleanAttachments = (list) => (Array.isArray(list) ? list.map(cleanAttachment).filter(Boolean).slice(0, MAX_FILES_PER_CARD) : []);
+
 /** A tag as the app keeps it: lowercase, no "#", at most 40 letters (models/tags.js). */
 export function cleanTag(t) {
 	return typeof t === "string" ? t.replace(/^#+/, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 40) : "";
@@ -63,7 +76,11 @@ export function normalizeOp(op) {
 		case "create": {
 			const n = op.note;
 			if (!n || !SAFE_ID.test(n.id || "") || typeof n.body !== "string") return null;
-			return { ...base, note: { id: n.id, title: str(n.title, 300), body: n.body.slice(0, MAX_BODY), tags: cleanTags(n.tags) } };
+			return { ...base, note: { id: n.id, title: str(n.title, 300), body: n.body.slice(0, MAX_BODY), tags: cleanTags(n.tags), attachments: cleanAttachments(n.attachments) } };
+		}
+		case "file.add": {
+			const a = cleanAttachment(op.attachment);
+			return noteId && a ? { ...base, noteId, attachment: a } : null;
 		}
 		case "update": {
 			if (!noteId) return null;
@@ -138,8 +155,14 @@ export function applyOps(mind, ops) {
 			case "create": {
 				// Sent twice, or already taken in: the card that's there stays.
 				if (notes.has(op.note.id) || trash.some((e) => e.note.id === op.note.id)) break;
-				const { id, title, body, tags } = op.note;
-				put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}) });
+				const { id, title, body, tags, attachments } = op.note;
+				put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}) });
+				break;
+			}
+			case "file.add": {
+				// Only a card made of its own text or pictures takes a file: a link card or a canvas doesn't.
+				if (!cur || cur.article || cur.canvas || (cur.attachments || []).some((a) => a.id === op.attachment.id)) break;
+				put({ ...cur, attachments: [...(cur.attachments || []), op.attachment], updatedAt: op.at });
 				break;
 			}
 			case "update": {

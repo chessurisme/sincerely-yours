@@ -10,7 +10,8 @@
 import { gunzipSync } from "node:zlib";
 import { randomBytes } from "node:crypto";
 import { applyOps, KEYS_FILE, normalizeOp, OP_PREFIX, SEEN_FILE } from "../src/models/api-ops.js";
-import { BACKUP_FILE_NAME, EXPORT_SIGNATURE } from "../src/config/constants.js";
+import { BACKUP_FILE_NAME, EXPORT_SIGNATURE, SPACE_FILE_NAME } from "../src/config/constants.js";
+import { unpackSpace } from "../src/models/space-pack.js";
 import { owner } from "./_api-auth.js";
 
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
@@ -22,6 +23,7 @@ const MAX_PEOPLE = 30;
 // Past this many waiting changes the app has to take them in first.
 export const MAX_WAITING_OPS = 200;
 const SEEN_EVERY_MS = 60 * 60 * 1000;
+export const FILE_PREFIX = "sy-file-";
 
 /** A problem to answer with (the docs' Error Handling page). */
 export class ApiError extends Error {
@@ -81,13 +83,13 @@ async function google(rt, url, init = {}) {
 	}
 }
 
-/** Every file in the app's folder but the attachments: [{ id, name, modifiedTime }]. */
+/** Every file in the app's folder: [{ id, name, modifiedTime, size }] (pictures and sounds too). */
 async function listFiles(rt) {
-	const q = encodeURIComponent("not name contains 'sy-file-' and trashed = false");
+	const q = encodeURIComponent("trashed = false");
 	const out = [];
 	let page = "";
 	do {
-		const res = await google(rt, `${DRIVE}?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
+		const res = await google(rt, `${DRIVE}?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,modifiedTime,size)&pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
 		const data = await res.json();
 		out.push(...(data.files || []));
 		page = data.nextPageToken || "";
@@ -223,18 +225,33 @@ export async function loadMind(grant, { needCards = true } = {}) {
 		out.deleted = deleted;
 	}
 
+	// Same Space's connections: written by the app, read here as they are (api/_api-same-space.js).
+	const spaceFile = named(SPACE_FILE_NAME);
+	const spaceData = spaceFile ? await read(spaceFile) : null;
+	out.space = spaceData ? unpackSpace(spaceData) : [];
+	out.bytes = files.reduce((sum, f) => sum + Number(f.size || 0), 0);
+	out.fileIds = new Map(files.filter((f) => f.name.startsWith(FILE_PREFIX)).map((f) => [f.name.slice(FILE_PREFIX.length), f.id]));
+
 	const opFiles = files.filter((f) => f.name.startsWith(OP_PREFIX));
 	const ops = (await inParallel(opFiles, read)).map(normalizeOp).filter(Boolean);
 	out.waiting = opFiles.length;
 	const laid = applyOps(out, ops);
-	return { ...out, notes: laid.notes, boxes: laid.boxes, trash: laid.trash, deleted: laid.deleted };
+	return { ...out, notes: laid.notes, boxes: laid.boxes, trash: laid.trash, deleted: laid.deleted, opFiles: opFiles.length };
 }
+
+// Each change gets its own time, a millisecond after the last, so changes made in
+// the same millisecond keep the order they were made in (a card, then its box).
+let lastAt = 0;
+const nextAt = () => {
+	lastAt = Math.max(Date.now(), lastAt + 1);
+	return new Date(lastAt).toISOString();
+};
 
 /** Leaves a change on Drive for the app to take in. Resolves the op as written. */
 export async function writeOp(mind, grant, op) {
 	if (!mind.hasBackup) throw new ApiError(422, "Unprocessable", "There is no backup on Google Drive yet. Turn on Google Drive backup in the app first.");
 	if (mind.waiting >= MAX_WAITING_OPS) throw new ApiError(503, "Unavailable", "Too many changes are waiting. Open Sincerely Yours so it can take them in, then try again.");
-	const full = normalizeOp({ ...op, id: randomBytes(12).toString("base64url"), at: new Date().toISOString(), by: grant.id });
+	const full = normalizeOp({ ...op, id: randomBytes(12).toString("base64url"), at: nextAt(), by: grant.id });
 	if (!full) throw new ApiError(422, "Unprocessable", "That change could not be understood.");
 	await writeJson(mind.rt, `${OP_PREFIX}${Date.now()}-${full.id}.json`, full);
 	mind.waiting++;
@@ -254,4 +271,31 @@ export async function touchSeen(mind, grant) {
 	} catch (_) {
 		/* only a "last used" time: the request itself goes on */
 	}
+}
+
+/** A picture or sound's bytes as Drive has them (under "sy-file-<id>"); null when it's gone. */
+export async function fileBytes(mind, fileId) {
+	const driveId = mind.fileIds.get(fileId);
+	if (!driveId) return null;
+	const res = await google(mind.rt, `${DRIVE}/${driveId}?alt=media`, { missingOk: true });
+	return res ? Buffer.from(await res.arrayBuffer()) : null;
+}
+
+/** Writes a picture or sound as "sy-file-<id>", where the app will look for it. */
+export async function writeFile(mind, fileId, bytes, type) {
+	const boundary = `sy-${randomBytes(8).toString("hex")}`;
+	const meta = JSON.stringify({ name: FILE_PREFIX + fileId, parents: ["appDataFolder"], mimeType: type || "application/octet-stream" });
+	const body = Buffer.concat([
+		Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${type || "application/octet-stream"}\r\n\r\n`),
+		bytes,
+		Buffer.from(`\r\n--${boundary}--`),
+	]);
+	await google(mind.rt, `${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+}
+
+/** The account's Drive space: { limit (null when Google has none), used } in bytes. */
+export async function accountQuota(rt) {
+	const res = await google(rt, "https://www.googleapis.com/drive/v3/about?fields=storageQuota");
+	const q = (await res.json()).storageQuota || {};
+	return { limit: q.limit == null ? null : Number(q.limit), used: Number(q.usage || 0) };
 }

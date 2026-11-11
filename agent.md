@@ -234,8 +234,8 @@ Other apps and AI agents reach the cards through `api/v1.js` (REST, at
 reference is `docs/api.md`, shown at `/api` by `api-docs.html` and
 `src/api-docs/` (a page of its own, like `privacy.html`). Change the API and
 that file together. `vercel.json` maps the addresses; `vite.config.js` does
-the same in dev. Vercel's Hobby plan allows 12 functions and `api/` has 11:
-put new routes in an existing function.
+the same in dev. The API is named SY in its docs and MCP server ("sy").
+New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 
 - **No database.** The server reads the caller's Drive backup
   (`api/_api-drive.js`) with a Google refresh token sealed inside the key or
@@ -256,7 +256,16 @@ put new routes in an existing function.
   the request aside and opens `#/extensions/connect`, where the person
   allows it. Client ids, codes and tokens are sealed notes, not stored rows.
 - `api/_api-core.js` holds what both servers can do; `api/_api-objects.js`
-  is how a card looks from outside and the API's own small search.
+  is how a card looks from outside and the API's own small search;
+  `api/_api-files.js` checks uploads by their bytes (`sniff`) and reads
+  multipart forms. Pictures and sounds go to Drive as `sy-file-<id>`, and the
+  app reads their size when it takes the card in (`controllers/api-inbox.js`).
+- Same Space: `loadMind` reads `sincerely-yours-space.json` (the app's
+  connection lists) and `connectionsOf` in `_api-objects.js` gives a card's
+  nearest cards. The API only reads it; the app works the lists out.
+- Limits are sent as they are: `GET /usage` (`core.usage`) reports credits,
+  waiting changes, Drive space and warnings. Changes get strictly increasing
+  times (`nextAt` in `_api-drive.js`), so a card and its box keep their order.
 
 ## Styles
 
