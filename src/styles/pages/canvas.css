@@ -145,9 +145,11 @@
 .cv.is-drop {
 	box-shadow: inset 0 0 0 3px var(--cv-accent);
 }
-/* The dots: light, like graph paper. */
+/* The dots: faint, like graph paper, so they guide without competing with
+   what's drawn. Home's canvas cards and the viewer use the same strength. */
 #cv-dot {
 	fill: #c4ccca;
+	fill-opacity: 0.55;
 }
 :root[data-theme="dark"] #cv-dot {
 	fill: #33423f;
@@ -1112,13 +1114,13 @@
 	min-height: 120px;
 	padding: 12px;
 	background-color: var(--cream-light);
-	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 14px 14px;
 	border-radius: inherit;
 	overflow: hidden;
 }
 :root[data-theme="dark"] .cv-face {
-	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
 }
 .cv-face svg {
 	display: block;
@@ -1164,7 +1166,7 @@
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	background-color: var(--cream-light);
-	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 16px 16px;
 	touch-action: none;
 	cursor: grab;
@@ -1173,7 +1175,7 @@
 	outline: none;
 }
 :root[data-theme="dark"] .cv-viewer__stage {
-	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
 }
 .cv-viewer__stage.is-moving {
 	cursor: grabbing;
