@@ -247,6 +247,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	// Same Space: the cards near a card, in their order (views/thread/space.js).
 	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
+	window.dispatchEvent(new CustomEvent("sy-space-view", { detail: space }));
 	flat = !!space;
 	const visible = space ? space.notes : searchNotes(state.notes, q).sort(byActivity);
 	const close = !!q && !space && lastSearchWasClose();

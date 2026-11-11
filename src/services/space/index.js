@@ -8,7 +8,10 @@ import { SPACE_IDLE_CLOSE_MS, SPACE_IMAGE_MB, SPACE_IMAGE_MODEL, SPACE_MODEL_CAC
 import * as att from "../../models/attachments.js";
 import { db } from "../../models/db.js";
 import { shortId } from "../../models/note-links.js";
-import { isPictureCard, lookText, paletteColors, pictureHash, pictureSources, spaceHash, spaceText } from "../../models/space.js";
+import { cardMoodCues, isPictureCard, lookText, paletteColors, pictureHash, pictureSources, spaceHash, spaceText } from "../../models/space.js";
+import { feelingsVersion } from "../../models/feelings.js";
+import { state } from "../../models/state.js";
+import { cardType } from "../../models/note.js";
 import { offerEntry, setLists, weakest } from "../../models/space-cache.js";
 
 // ---- Workers ---------------------------------------------------------------------
@@ -290,7 +293,17 @@ export async function refreshLists(ids, { offers = true, facts } = {}) {
 }
 
 /** Closeness between each pair of cards (for the constellation map). */
-export const pairScores = (ids) => math.call("pairs", { ids });
+export const pairScores = (ids, weights) => math.call("pairs", { ids, weights });
+
+/** A lens's nearest cards across the whole on-device index, without running the AI. */
+let knownNotes = null, knownCount = -1, knownFeelings = -1, descriptors = [];
+export function relatedEntries(from, { mix, picturesOnly = false, types = null } = {}) {
+	if (knownNotes !== state.notes || knownCount !== state.notes.length || knownFeelings !== feelingsVersion()) {
+		knownNotes = state.notes; knownCount = state.notes.length; knownFeelings = feelingsVersion();
+		descriptors = state.notes.map(n => { const kind = cardType(n); return { id: shortId(n), kind, mood: cardMoodCues(n), isPicture: kind === "image" || kind === "gallery" }; });
+	}
+	return math.call("neighbors", { from, mix, picturesOnly, types, descriptors });
+}
 
 /** Cards that fit some words: the text model and the picture model both read them. */
 export async function vibeSearch(words, { picturesOnly = false } = {}) {

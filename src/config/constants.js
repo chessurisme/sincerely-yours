@@ -21,6 +21,7 @@ export const DB_VERSION = 5; // 2-3: attachment files store; 4: Same Space store
 // the models come down, once, from Hugging Face.
 export const SPACE_MIN_CARDS = 50; // Same Space opens once there are this many cards
 export const SPACE_SHOWN = 24; // neighbors shown
+export const SPACE_MATCH_MIN = 18; // a weak connection leaves an empty place rather than filling the list
 export const SPACE_KEPT = 32; // neighbors kept per card: the 24 shown plus 8 spares
 export const SPACE_VERSION = 2; // bump when the models or what a card gives them change (2: pictures' colors without the picture model)
 // The models. Text: what a card is about (384 numbers). Pictures: what a
@@ -34,7 +35,7 @@ export const SPACE_IMAGE_MB = 55;
 export const SPACE_MODEL_CACHE = 'sy-space-models'; // Cache Storage name for the models and the AI engine
 export const SPACE_ENGINE_PATH = '/space/ort/'; // the AI engine's files, served by the app (vite.config.js)
 // How much each thread counts (they add up to 1).
-export const SPACE_WEIGHTS = { meaning: 0.4, look: 0.2, color: 0.1, tags: 0.1, box: 0.1, links: 0.05, time: 0.05 };
+export const SPACE_WEIGHTS = { meaning: 0.35, look: 0.2, color: 0.12, mood: 0.15, tags: 0.07, box: 0.06, links: 0.03, time: 0.02 };
 export const SPACE_BATCH = 8; // cards per AI batch
 export const SPACE_IDLE_CLOSE_MS = 30 * 1000; // a worker with nothing to do closes after this
 export const SPACE_SAVE_WAIT_MS = 3000; // a changed card is placed this long after its last save

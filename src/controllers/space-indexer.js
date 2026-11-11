@@ -16,8 +16,9 @@ import { SPACE_BATCH, SPACE_SAVE_WAIT_MS, SPACE_VERSION } from "../config/consta
 import { db } from "../models/db.js";
 import { linkedNote, shortId } from "../models/note-links.js";
 import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCache, rowFor } from "../models/space-cache.js";
-import { dayNumber, isPictureCard, linkTargets } from "../models/space.js";
+import { cardMoodCues, dayNumber, isPictureCard, linkTargets } from "../models/space.js";
 import { state } from "../models/state.js";
+import { feelingsVersion } from "../models/feelings.js";
 import { boxNotes } from "../models/shelf.js";
 import * as space from "../services/space/index.js";
 import { syncSpace } from "../services/space/sync.js";
@@ -32,6 +33,7 @@ export const spaceSettings = { wifiOnly: true, lostStar: false, dataOk: false };
 let started = false;
 let seenNotes = null;
 let seenBoxes = null;
+let seenFeelings = -1;
 let placed = null; // short ID -> { h, ph, v, lk }, read once
 const inputs = new WeakMap(); // note -> its input, worked out once per version of a note
 const changedAt = new Map(); // short ID -> when its card last changed
@@ -52,8 +54,8 @@ function tellProgress() {
 
 const inputOf = (n) => {
 	let i = inputs.get(n);
-	if (!i) inputs.set(n, (i = space.inputOf(n)));
-	return i;
+	if (!i || i.fv !== feelingsVersion()) inputs.set(n, (i = { fv: feelingsVersion(), value: space.inputOf(n) }));
+	return i.value;
 };
 
 function needsPlacing(n, id) {
@@ -73,7 +75,7 @@ function factsFor() {
 			const to = linkedNote(t);
 			if (to) links.push(shortId(to));
 		}
-		return { id, tags: n.tags || [], boxes: boxesOf.get(n.id) || [], links, day: dayNumber(n), isPicture: isPictureCard(n) };
+		return { id, tags: n.tags || [], boxes: boxesOf.get(n.id) || [], links, day: dayNumber(n), isPicture: isPictureCard(n), mood: cardMoodCues(n) };
 	});
 }
 
@@ -84,6 +86,7 @@ async function reconcile() {
 	const prev = seenNotes;
 	seenNotes = state.notes;
 	seenBoxes = state.boxes;
+	seenFeelings = feelingsVersion();
 	const now = Date.now();
 	const here = new Set();
 	const prevIds = new Set((prev || []).map((n) => n.id));
@@ -294,7 +297,7 @@ export function initSpaceIndexer() {
 	setTimeout(() => whenIdle(start), START_AFTER_MS);
 	setInterval(() => {
 		if (!started || !space.models.text) return;
-		if (state.notes !== seenNotes || state.boxes !== seenBoxes) reconcile();
+		if (state.notes !== seenNotes || state.boxes !== seenBoxes || seenFeelings !== feelingsVersion()) reconcile();
 		else pump();
 	}, CHECK_EVERY_MS);
 	window.addEventListener("scroll", () => (lastScroll = Date.now()), { capture: true, passive: true });
