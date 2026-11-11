@@ -94,8 +94,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
 	height: 32px;
+	contain: layout; /* the word folding in and out reflows this tab only */
 	border-radius: var(--r-pill);
 	color: var(--gray);
 	font-size: var(--fs-callout);
@@ -104,6 +104,39 @@
 		background-color 0.2s ease,
 		color 0.2s ease,
 		scale 0.15s ease;
+}
+/* The tab you're on shows only its icon: its word folds away, and comes
+   back when you move to another tab. The word stays in the page (only
+   faded and folded), so the tab keeps its name for screen readers. */
+.tabs__label {
+	display: grid;
+	grid-template-columns: 1fr;
+	margin-left: 6px;
+	opacity: 1;
+	transition:
+		grid-template-columns 0.4s var(--ease-in-out),
+		margin-left 0.4s var(--ease-in-out),
+		opacity 0.25s ease 0.1s;
+}
+.tabs__label > span {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.tabs__tab--on .tabs__label {
+	grid-template-columns: 0fr;
+	margin-left: 0;
+	opacity: 0;
+	transition:
+		grid-template-columns 0.4s var(--ease-in-out),
+		margin-left 0.4s var(--ease-in-out),
+		opacity 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+	.tabs__label,
+	.tabs__tab--on .tabs__label {
+		transition: none;
+	}
 }
 .tabs__tab:active {
 	scale: var(--press);
