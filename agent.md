@@ -109,9 +109,11 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   phrase is “Sincerely Yours” until the background decodes (1.5 s at most),
   then a random phrase for the time of day: a new one each open and after
   10 minutes away, never the last one shown or the placeholder. The hero remains behind the scrolling cards.
-  With a background picture the cards rise on frosted glass, not a solid
-  page: a one-screen sticky pane (`.thread__inner::before`,
-  `styles/home/door.css`), and the search row over the cards is glass too.
+  With a background picture the cards rise on thin glass, not a solid
+  page: a one-screen sticky pane (`.thread__inner::before`, tinted by
+  `--glass`, `styles/home/door.css`), and the search row over the cards is
+  glass too. The words on it (dates, titles, end mark) turn white with a
+  shadow, and the doorway's words and buttons hide once the cards cover it.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and the rest a few at a time while idle (`drawRest`, `appendCards`).
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.

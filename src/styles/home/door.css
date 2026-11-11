@@ -348,13 +348,17 @@
 .app--door.app--photo .search__input::placeholder {
 	color: rgb(0 0 0 / 0.55);
 }
-/* Over a picture the cards rise on frosted glass, so the picture stays in the
-   room instead of going behind a wall. The glass is one screen tall and
+/* Over a picture the cards rise on a pane of thin glass (a faint warm tint
+   and a light blur), so the picture stays in the room instead of going
+   behind a wall. The glass is one screen tall and
    sticks in place: blurring a pane as long as the whole thread would cost
    far more than the one screen that shows. A browser without the blur, or a
    person who asked for less see-through, keeps the plain page. */
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
 	@media not (prefers-reduced-transparency: reduce) {
+		.app--photo:not(.app--searching) .thread {
+			--glass: rgb(126 99 99 / 0.16);
+		}
 		.app--photo:not(.app--searching) .thread__inner {
 			background: transparent;
 		}
@@ -367,16 +371,43 @@
 			height: 100lvh;
 			/* Out to the pane's edges, and no room taken from the cards. */
 			margin: calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) -100lvh;
-			background: color-mix(in srgb, var(--cream) 68%, transparent);
-			-webkit-backdrop-filter: blur(28px) saturate(1.3);
-			backdrop-filter: blur(28px) saturate(1.3);
+			background: var(--glass);
+			/* Round where it rises over the picture; the foot is off the screen. */
+			border-radius: 16px 16px 0 0;
+			box-shadow: 0 4px 30px rgb(0 0 0 / 0.1);
+			-webkit-backdrop-filter: blur(2.5px);
+			backdrop-filter: blur(2.5px);
 			pointer-events: none;
+		}
+		/* Glass this thin leaves the picture almost as it is, so the words that
+		   sit straight on it carry their own shadow, as the doorway's phrase does. */
+		.app--photo:not(.app--searching) .thread__inner .day__head,
+		.app--photo:not(.app--searching) .thread__inner .tile__title,
+		.app--photo:not(.app--searching) .thread__inner .end-mark {
+			color: #fff;
+			text-shadow:
+				0 1px 2px rgb(0 0 0 / 0.55),
+				0 1px 12px rgb(0 0 0 / 0.45);
+		}
+		.app--photo:not(.app--searching) .thread__inner .day__line {
+			opacity: 0.7;
+			box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+		}
+		/* Once the cards cover the doorway its words and buttons step back, or
+		   they would show through the glass as ghosts behind the cards. */
+		.app--photo:not(.app--door):not(.app--searching) .door__phrase,
+		.app--photo:not(.app--door):not(.app--searching) .door__tools,
+		.app--photo:not(.app--door):not(.app--searching) .door__corner,
+		.app--photo:not(.app--door):not(.app--searching) .door__more,
+		.app--photo:not(.app--door):not(.app--searching) .door__peek {
+			opacity: 0;
+			visibility: hidden;
 		}
 		/* The search row over the cards is glass too, not a solid band. */
 		.app--photo:not(.app--door):not(.app--searching) .thread > .topbar {
-			background: color-mix(in srgb, var(--cream) 68%, transparent);
-			-webkit-backdrop-filter: blur(28px) saturate(1.3);
-			backdrop-filter: blur(28px) saturate(1.3);
+			background: var(--glass);
+			-webkit-backdrop-filter: blur(2.5px);
+			backdrop-filter: blur(2.5px);
 		}
 	}
 }
