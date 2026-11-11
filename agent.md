@@ -176,6 +176,17 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
+Same Space's inline bar stays hidden; its See Connections control floats above
+the cards (`controllers/same-space.js`). Lens controls live in the map. The
+map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS).
+Its spring/repulsion model is `models/constellation.js`, and stops when settled.
+Connect to selects card types through the search's `type:` chip; photos start
+in Only photos (`+images`). The worker filters kinds before taking its shortlist.
+`models/space-mood.js` compares saved atmosphere cues; the math worker searches
+the whole index for each lens. Eight-signal connection entries still accept
+old seven-signal backups (`models/space-score.js`). The applied case study and
+its limits are in `docs/same-space-connections.md`.
+
 Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
