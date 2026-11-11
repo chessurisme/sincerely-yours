@@ -105,25 +105,12 @@
 		color 0.2s ease,
 		scale 0.15s ease;
 }
-/* The tab you're on shows only its icon: its word folds away, and comes
-   back when you move to another tab. The word stays in the page (only
-   faded and folded), so the tab keeps its name for screen readers. */
+/* Only the tab you're on shows its word; the others show just their icon.
+   Moving to a tab unfolds its word as the last one folds away. The folded
+   words stay in the page (only faded and folded), so every tab keeps its
+   name for screen readers. */
 .tabs__label {
 	display: grid;
-	grid-template-columns: 1fr;
-	margin-left: 6px;
-	opacity: 1;
-	transition:
-		grid-template-columns 0.4s var(--ease-in-out),
-		margin-left 0.4s var(--ease-in-out),
-		opacity 0.25s ease 0.1s;
-}
-.tabs__label > span {
-	min-width: 0;
-	overflow: hidden;
-	white-space: nowrap;
-}
-.tabs__tab--on .tabs__label {
 	grid-template-columns: 0fr;
 	margin-left: 0;
 	opacity: 0;
@@ -131,6 +118,21 @@
 		grid-template-columns 0.4s var(--ease-in-out),
 		margin-left 0.4s var(--ease-in-out),
 		opacity 0.15s ease;
+}
+.tabs__label > span {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+/* The word fades in a moment after it starts to open, so it never shows cut in half. */
+.tabs__tab--on .tabs__label {
+	grid-template-columns: 1fr;
+	margin-left: 6px;
+	opacity: 1;
+	transition:
+		grid-template-columns 0.4s var(--ease-in-out),
+		margin-left 0.4s var(--ease-in-out),
+		opacity 0.25s ease 0.1s;
 }
 @media (prefers-reduced-motion: reduce) {
 	.tabs__label,
