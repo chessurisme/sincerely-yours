@@ -18,8 +18,8 @@ import { ALLOWED_ORIGIN } from "./_origin.js";
 import { configured, grantFromToken, newId, pkceMatches, seal, unseal } from "./_api-auth.js";
 import * as core from "./_api-core.js";
 import { COST } from "./_api-core.js";
-import { ApiError, loadMind, touchSeen } from "./_api-drive.js";
-import { bodyFields, bodyJson, charge, openCors, originOf, queryOf, send } from "./_api-http.js";
+import { ApiError, accessFor, loadMind, touchSeen } from "./_api-drive.js";
+import { bodyFields, bodyJson, charge, openCors, originOf, queryOf, send, sendBytes } from "./_api-http.js";
 
 export const config = { maxDuration: 60 };
 
@@ -135,6 +135,8 @@ const MCP_FILE_TEXT = Math.ceil(MCP_FILE_BYTES / 3) * 4;
 const SHOW_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 // A short summary for show_card: a link card's summary, else the card's first words.
 const SHORT = 280;
+// How long a picture link from show_card works: the chat loads it right away.
+const PICTURE_LINK_MS = 10 * 60 * 1000;
 
 const cardLink = (origin, id) => `${origin}/#/note/${id}`;
 
@@ -205,33 +207,29 @@ const TOOLS = [
 		title: "Show a card in the chat",
 		cost: COST.read,
 		renders: true,
-		description: "Show one card in the chat: its picture (when it has one), title, a short summary, and a link that opens it in SY. Use it when the person wants to see a card. Use get_card when you need its whole text.",
+		description: "Displays a card in the chat, the way mymind's show_object does: the card's picture (when it has one), its title, a short summary, and a link that opens it in SY. Use it when the person wants to see a card. Use get_card when you need its whole text.",
 		inputSchema: obj({ id: { ...S, description: "The card's id." } }, ["id"]),
 		run: async (mind, grant, a, origin) => {
 			// get_card's rules: a card the key can't read is not found; a trashed card still shows, marked.
 			const card = core.getCard(mind, String(a.id || ""), origin);
 			const summary = (card.summary || card.excerpt || "").replace(/\s+/g, " ").trim().slice(0, SHORT);
-			const url = (card.source && card.source.url) || cardLink(origin, card.id);
-			const lines = [card.title || "Untitled", ...(summary ? [summary] : []), `Open in SY: ${cardLink(origin, card.id)}`];
-			if (card.deleted) lines.push("This card is in the trash.");
-			const blocks = [{ type: "text", text: lines.join("\n") }];
-			let picture = null;
+			const link = cardLink(origin, card.id);
 			const shown = (card.files || []).find((x) => x.kind === "image" && SHOW_IMAGE_TYPES.includes(x.type));
+			let picture = null;
+			let note = null;
 			if (shown && !card.deleted) {
-				try {
-					const { meta, bytes } = await core.cardFile(mind, card.id, shown.id);
-					if (bytes.length > MCP_FILE_BYTES) blocks.push({ type: "text", text: "The picture is too big to show here. Open the card in SY to see it." });
-					else {
-						picture = { id: meta.id, type: meta.type, size: bytes.length };
-						blocks.push({ type: "image", data: bytes.toString("base64"), mimeType: meta.type });
-					}
-				} catch (e) {
-					// A picture the API can't send (too big for a request) is left out; the card still shows.
-					if (!(e instanceof ApiError) || e.status !== 422) throw e;
-					blocks.push({ type: "text", text: "The picture is too big to show here. Open the card in SY to see it." });
+				if (shown.size > MCP_FILE_BYTES) note = "The picture is too big to show here. Open the card in SY to see it.";
+				else if (mind.fileIds.has(shown.id)) {
+					// A short-lived link the chat can load without our bearer token. It carries the Drive file and a short-lived Drive token, never the refresh token.
+					const access = await accessFor(mind.rt);
+					const expires = Math.min(Date.now() + PICTURE_LINK_MS, access.expiresAt - 60000);
+					const t = seal("syp_", { d: mind.fileIds.get(shown.id), t: access.token, ty: shown.type, exp: Math.floor(expires / 1000) });
+					picture = { url: `${origin}/mcp?op=picture&t=${t}`, type: shown.type, size: shown.size, expires_at: new Date(expires).toISOString() };
 				}
 			}
-			return { blocks, data: { id: card.id, title: card.title, type: card.type, summary, url, link: cardLink(origin, card.id), in_trash: !!card.deleted, picture } };
+			const title = card.title || "Untitled";
+			const blocks = [{ type: "text", text: `Rendered ${title}` }];
+			return { blocks, data: { id: card.id, title, summary, type: card.type, link, source_url: (card.source && card.source.url) || null, in_trash: !!card.deleted, picture, ...(note ? { note } : {}) } };
 		},
 	},
 	{
@@ -402,6 +400,24 @@ function unauthorized(res, origin, detail) {
 	send(res, 401, { error: "invalid_token", error_description: detail });
 }
 
+// A picture for show_card: the link carries its own short-lived access, so the chat can load it without a bearer token.
+async function picture(req, res) {
+	if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed", error_description: "Use GET." });
+	const data = unseal("syp_", queryOf(req).get("t") || "");
+	if (!data || !data.d || !data.t) return send(res, 404, { error: "not_found", error_description: "This picture link has run out. Show the card again for a new one." });
+	let r;
+	try {
+		r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(data.d)}?alt=media`, { headers: { Authorization: `Bearer ${data.t}` } });
+	} catch (_) {
+		return send(res, 503, { error: "temporarily_unavailable", error_description: "Google Drive could not be reached. Try again." });
+	}
+	if (!r.ok) return send(res, 404, { error: "not_found", error_description: "The picture could not be found." });
+	const bytes = Buffer.from(await r.arrayBuffer());
+	if (bytes.length > MCP_FILE_BYTES) return send(res, 404, { error: "not_found", error_description: "The picture is too big to show." });
+	res.setHeader("Cache-Control", "private, max-age=300");
+	sendBytes(res, 200, bytes, SHOW_IMAGE_TYPES.includes(data.ty) ? data.ty : "application/octet-stream");
+}
+
 async function mcp(req, res, origin) {
 	if (req.method !== "POST") {
 		// No stream to listen on and no session to end: one answer per request.
@@ -438,6 +454,7 @@ export default async function handler(req, res) {
 	const origin = originOf(req);
 	const op = queryOf(req).get("op") || "";
 	try {
+		if (op === "picture") return await picture(req, res);
 		if (op === "resource") return send(res, 200, { resource: `${origin}/mcp`, authorization_servers: [origin], bearer_methods_supported: ["header"], resource_name: "Sincerely Yours" });
 		if (op === "metadata") {
 			return send(res, 200, {

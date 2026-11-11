@@ -778,7 +778,7 @@ When an agent asks to connect, it sends you to the SY app. Open the link **in th
 | `list_cards` | List cards, newest first. | 1 |
 | `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
 | `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. | 1 |
-| `show_card` | Show one card in the chat: its picture (if it has one, up to 3 MB), title, a short summary, and a link that opens it in SY. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
+| `show_card` | Displays a card in the chat, as mymind's show_object does: the text "Rendered <title>", and the card with its picture (up to 3 MB, loaded through a link valid for 10 minutes), title, short summary and a link that opens it in SY. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
 | `get_canvas` | Read a canvas board. | 1 |
 | `list_boxes` | List boxes. | 1 |
 | `list_tags` | List tags. | 1 |

@@ -498,7 +498,7 @@ test("MCP: an agent signs in, lists its tools, reads, and saves a picture", asyn
 	assert.equal((await rpc("nope", {})).json.error.code, -32601);
 });
 
-test("MCP show_card: a card with a picture comes back as text and an image; the rest is refused or left out", async (t) => {
+test("MCP show_card: shows the card as a short confirmation and fields, with a picture link that loads", async (t) => {
 	// Two Google accounts: the caller's (rt-show), and another person's (rt-show-other) with a card the caller must not see.
 	const mine = pretendDrive();
 	const theirs = pretendDrive();
@@ -541,42 +541,59 @@ test("MCP show_card: a card with a picture comes back as text and an image; the 
 	const rpc = (params) => call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${caller.token}` }, body: { jsonrpc: "2.0", id: 3, method: "tools/call", params } });
 	const show = async (id) => (await rpc({ name: "show_card", arguments: { id } })).json.result;
 
-	// The tool is listed next to get_file.
-	const names = (await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${caller.token}` }, body: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } })).json.result.tools.map((x) => x.name);
+	// The tool is listed next to get_file, and says it displays the card.
+	const listed = (await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${caller.token}` }, body: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } })).json.result.tools;
+	const names = listed.map((x) => x.name);
 	assert.equal(names[names.indexOf("get_file") + 1], "show_card");
+	assert.match(listed.find((x) => x.name === "show_card").description, /Displays a card in the chat/);
 
-	// A card with a picture: the title, summary and link as text, and the picture inline.
+	// A card with a picture: a short confirmation as the text, the fields, and a picture link.
 	const withPic = await show("pic");
 	assert.equal(withPic.isError, undefined);
-	assert.equal(withPic.content.length, 2);
-	assert.match(withPic.content[0].text, /^Sunset\nA sunset over the bay/);
-	assert.match(withPic.content[0].text, /Open in SY: https:\/\/app\.test\/#\/note\/pic$/m);
-	assert.equal(withPic.content[1].type, "image");
-	assert.equal(withPic.content[1].mimeType, "image/png");
-	assert.equal(Buffer.compare(Buffer.from(withPic.content[1].data, "base64"), PHOTO), 0);
-	assert.equal(withPic.structuredContent.picture.type, "image/png");
-	assert.equal(withPic.structuredContent.link, "https://app.test/#/note/pic");
+	assert.equal(withPic.content.length, 1);
+	assert.deepEqual(withPic.content[0], { type: "text", text: "Rendered Sunset" });
+	assert.equal(withPic.content[0].text.includes(PHOTO.toString("base64").slice(0, 40)), false, "no image bytes in the text");
+	const card = withPic.structuredContent;
+	assert.equal(card.title, "Sunset");
+	assert.match(card.summary, /^A sunset over the bay/);
+	assert.equal(card.link, "https://app.test/#/note/pic");
+	assert.equal(card.picture.type, "image/png");
+	assert.match(card.picture.url, /^https:\/\/app\.test\/mcp\?op=picture&t=syp_/);
+	assert.ok(Date.parse(card.picture.expires_at) > Date.now());
+	// The chat loads the link with no bearer token, and gets the picture's own bytes.
+	const loaded = await call(mcp, "GET", card.picture.url.replace("/mcp?", "/api/mcp?"));
+	assert.equal(loaded.status, 200);
+	assert.equal(loaded.headers["content-type"], "image/png");
+	assert.equal(Buffer.compare(loaded.raw, PHOTO), 0);
+	// The link carries no refresh token: the account's long-lived key is not in it.
+	assert.equal(card.picture.url.includes("rt-show"), false);
 
-	// A card without a picture: text only, and nothing the size of a file.
+	// A card without a picture: text and fields only.
 	const plain = await show("words");
-	assert.equal(plain.content.length, 1);
-	assert.match(plain.content[0].text, /^Just text\nPlain words, no picture here\./);
-	assert.match(plain.content[0].text, /Open in SY: https:\/\/app\.test\/#\/note\/words/);
+	assert.deepEqual(plain.content, [{ type: "text", text: "Rendered Just text" }]);
 	assert.equal(plain.structuredContent.picture, null);
+	assert.equal(plain.structuredContent.link, "https://app.test/#/note/words");
 
-	// A picture over 3 MB is not sent; the card still shows, with a note.
+	// A picture over 3 MB is not shown; the card still shows with its link and a note.
 	const huge = await show("huge");
-	assert.equal(huge.content.length, 2);
-	assert.equal(huge.content[1].type, "text");
-	assert.match(huge.content[1].text, /too big to show/);
+	assert.deepEqual(huge.content, [{ type: "text", text: "Rendered Huge" }]);
+	assert.equal(huge.structuredContent.picture, null);
+	assert.match(huge.structuredContent.note, /too big to show/);
+	assert.equal(huge.structuredContent.link, "https://app.test/#/note/huge");
 
 	// A card that doesn't exist: an error the model can read.
 	const missing = await show("no-such-card");
 	assert.equal(missing.isError, true);
 	assert.match(missing.content[0].text, /No card with that ID exists/);
 
-	// A card in someone else's backup: the caller can't read it, so it isn't found and nothing leaks.
+	// A card in someone else's backup: not found, and nothing of it leaks.
 	const theirsCard = await show("secret");
 	assert.equal(theirsCard.isError, true);
 	assert.equal(JSON.stringify(theirsCard).includes("Private"), false);
+
+	// A picture link that has run out, or was changed, gives nothing.
+	const expired = auth.seal("syp_", { d: "x", t: "y", ty: "image/png", exp: Math.floor(Date.now() / 1000) - 5 });
+	assert.equal((await call(mcp, "GET", `/api/mcp?op=picture&t=${expired}`)).status, 404);
+	assert.equal((await call(mcp, "GET", `/api/mcp?op=picture&t=${card.picture.url.split("t=")[1].slice(0, -2)}xx`)).status, 404);
+	assert.equal((await call(mcp, "POST", `/api/mcp?op=picture&t=${expired}`)).status, 405);
 });

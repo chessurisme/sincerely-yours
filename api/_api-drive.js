@@ -37,6 +37,13 @@ export class ApiError extends Error {
 const tokens = new Map(); // owner → { token, expiresAt }
 const remembered = new Map(); // owner → { at, files: Map(fileId → { modifiedTime, value }) }
 
+/** A Google access token for this account, and when it runs out (for a picture link: never longer than the token lasts). */
+export async function accessFor(rt) {
+	const token = await accessToken(rt);
+	const had = tokens.get(owner(rt));
+	return { token, expiresAt: had ? had.expiresAt : Date.now() + 60 * 60 * 1000 };
+}
+
 async function accessToken(rt) {
 	const who = owner(rt);
 	const had = tokens.get(who);
