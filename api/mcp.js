@@ -131,6 +131,10 @@ const boxesIn = { type: "array", items: S, description: "IDs of boxes to put the
 // A file sent as text: the API's request body is 4.5 MB at most, and base64 adds a third.
 const MCP_FILE_BYTES = 3 * 1024 * 1024;
 const MCP_FILE_TEXT = Math.ceil(MCP_FILE_BYTES / 3) * 4;
+// Pictures an agent's chat can draw inline (MCP image blocks).
+const SHOW_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+// A short summary for show_card: a link card's summary, else the card's first words.
+const SHORT = 280;
 
 const cardLink = (origin, id) => `${origin}/#/note/${id}`;
 
@@ -194,6 +198,40 @@ const TOOLS = [
 			const { meta, bytes } = await core.cardFile(mind, String(a.card_id || ""), String(a.file_id || ""));
 			if (bytes.length > MCP_FILE_BYTES) throw new ApiError(422, "Unprocessable", "This file is over 3 MB: open it in the app.");
 			return { id: meta.id, name: meta.name, type: meta.type, kind: meta.kind, size: bytes.length, base64: bytes.toString("base64") };
+		},
+	},
+	{
+		name: "show_card",
+		title: "Show a card in the chat",
+		cost: COST.read,
+		renders: true,
+		description: "Show one card in the chat: its picture (when it has one), title, a short summary, and a link that opens it in SY. Use it when the person wants to see a card. Use get_card when you need its whole text.",
+		inputSchema: obj({ id: { ...S, description: "The card's id." } }, ["id"]),
+		run: async (mind, grant, a, origin) => {
+			// get_card's rules: a card the key can't read is not found; a trashed card still shows, marked.
+			const card = core.getCard(mind, String(a.id || ""), origin);
+			const summary = (card.summary || card.excerpt || "").replace(/\s+/g, " ").trim().slice(0, SHORT);
+			const url = (card.source && card.source.url) || cardLink(origin, card.id);
+			const lines = [card.title || "Untitled", ...(summary ? [summary] : []), `Open in SY: ${cardLink(origin, card.id)}`];
+			if (card.deleted) lines.push("This card is in the trash.");
+			const blocks = [{ type: "text", text: lines.join("\n") }];
+			let picture = null;
+			const shown = (card.files || []).find((x) => x.kind === "image" && SHOW_IMAGE_TYPES.includes(x.type));
+			if (shown && !card.deleted) {
+				try {
+					const { meta, bytes } = await core.cardFile(mind, card.id, shown.id);
+					if (bytes.length > MCP_FILE_BYTES) blocks.push({ type: "text", text: "The picture is too big to show here. Open the card in SY to see it." });
+					else {
+						picture = { id: meta.id, type: meta.type, size: bytes.length };
+						blocks.push({ type: "image", data: bytes.toString("base64"), mimeType: meta.type });
+					}
+				} catch (e) {
+					// A picture the API can't send (too big for a request) is left out; the card still shows.
+					if (!(e instanceof ApiError) || e.status !== 422) throw e;
+					blocks.push({ type: "text", text: "The picture is too big to show here. Open the card in SY to see it." });
+				}
+			}
+			return { blocks, data: { id: card.id, title: card.title, type: card.type, summary, url, link: cardLink(origin, card.id), in_trash: !!card.deleted, picture } };
 		},
 	},
 	{
@@ -344,6 +382,8 @@ async function answer(msg, grant, res, origin) {
 				const mind = await loadMind(grant);
 				await touchSeen(mind, grant);
 				const result = await tool.run(mind, grant, params.arguments && typeof params.arguments === "object" ? params.arguments : {}, origin);
+				// A tool that renders returns its own content blocks (text, and an image the chat draws).
+				if (tool.renders) return ok({ content: result.blocks, structuredContent: result.data });
 				return ok({ ...text(result), structuredContent: result });
 			} catch (e) {
 				// A key that no longer works is told to the transport (401), not the model.
