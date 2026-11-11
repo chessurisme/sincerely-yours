@@ -1,38 +1,37 @@
 # Introduction
 
-The Sincerely Yours Extensions API lets you reach your cards from outside the app. Write a small script for your own use, or connect the AI agent you already talk to (Claude, ChatGPT, and others) through MCP.
+The SY API lets you reach your cards from outside the app. SY is Sincerely Yours. Write a small script for your own use, or connect the AI agent you already talk to (Claude, ChatGPT, and others) through MCP.
 
 > **Beta.** The API is new. It is good enough to build on, but names and shapes may still change.
 
-## How Sincerely Yours works
+## The words SY uses
 
-Everything you save is a **card**. The API calls a card an **object**: a note you wrote, or a link you saved (an article, a video, a book, a song, and many more kinds). Objects carry **tags**, sit in **spaces** (the boxes on your Shelf), and can be found with a search query.
-
-| In the app | In the API |
+| Word | What it is |
 | --- | --- |
-| Card | Object |
-| Box (on the Shelf) | Space |
-| Tag | Tag |
-| The board (pinned cards) | Pin |
-| Done (read, watched, bought) | `completed` |
-| Trash | `deleted` |
+| **Card** | Anything you saved: a note you wrote, a link, a picture, a PDF, a sound, or a canvas board. |
+| **Box** | A named group of cards on the Shelf. A card can be in many boxes. |
+| **Tag** | A free word on a card, like `reading`. |
+| **Pin** | Putting a card on the board at the top of home. The board holds 10. |
+| **File** | A picture, PDF or sound a card keeps. |
+| **Same Space** | SY's feature that finds cards close to a card. |
+| **Canvas** | A board of shapes and pictures. You can read one through the API, not make one. |
 
 ## Where your cards live
 
 This matters, because it is different from most APIs.
 
-Sincerely Yours keeps your cards **on your device**, with a backup in **your own Google Drive**. There is no Sincerely Yours database with your cards in it. So the API works like this:
+SY keeps your cards **on your device**, with a backup in **your own Google Drive**. There is no SY database with your cards in it. So the API works like this:
 
 - **Reading.** The server reads your Google Drive backup, using a Google sign-in sealed inside your key. It keeps no copy. (A busy server may hold what it just read in memory for a few minutes, never on disk.)
-- **Writing.** The server never rewrites your backup. It leaves each change on your Drive as a small waiting file. The API shows the change to you right away. Your app takes it in the next time it syncs, as if you had made it there.
+- **Writing.** The server never rewrites your backup. It leaves each change as a small waiting file on your Drive. The API shows the change to you right away. Your app takes it in the next time it syncs, as if you had made it there.
+- **Files.** A picture, PDF or sound you send is stored on your Drive, beside the backup.
 
 What this means for you:
 
 - **Google Drive backup must be on** in the app (Settings, Security & Data).
 - **The backup lock must be off.** A backup locked with a password can only be read by your own devices. The API answers `403` for a locked backup.
-- **The API sees what your backup has.** A card you just wrote shows in the API after the app has synced it.
-- **Changes you make by API show in the app after its next sync** (opening the app is enough).
-- **A link you save becomes a full card when the app opens.** Until then it is a note holding the address.
+- **Changes show in the app after its next sync.** Opening the app is enough.
+- **A saved link becomes a full card when the app opens.** Until then it is a note holding the address.
 
 ## Base URL
 
@@ -43,14 +42,14 @@ What this means for you:
 ## A first request
 
 ```bash
-curl {{origin}}/api/v1/objects?limit=5 \
+curl "{{origin}}/api/v1/cards?limit=5" \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..." \
   -H "User-Agent: my-script/1.0"
 ```
 
 ## Requests
 
-Every request must send a `User-Agent` header naming your app. Requests with a JSON body must set `Content-Type: application/json`. All times are ISO 8601 in UTC.
+Every request must send a `User-Agent` header naming your app. Requests with a JSON body must set `Content-Type: application/json`. Requests that send a file use `multipart/form-data`. All times are ISO 8601 in UTC.
 
 ---
 
@@ -90,7 +89,7 @@ Make a fresh token for each request. The token names the method and path it is f
 
 | Field | Description |
 | --- | --- |
-| `path` | The request path, without the query: `/api/v1/objects`. |
+| `path` | The request path, without the query: `/api/v1/cards`. |
 | `method` | The HTTP method in capitals: `GET`, `POST`. |
 | `iat` | When the token was made, in Unix seconds. |
 | `exp` | When it runs out, in Unix seconds. Use `iat + 300` (5 minutes). A token good for more than an hour is refused. |
@@ -110,8 +109,8 @@ function sign(kid, secret, method, path) {
   return data + "." + sig;
 }
 
-const token = sign(KID, SECRET, "GET", "/api/v1/objects");
-const res = await fetch("{{origin}}/api/v1/objects", {
+const token = sign(KID, SECRET, "GET", "/api/v1/cards");
+const res = await fetch("{{origin}}/api/v1/cards", {
   headers: { Authorization: "Bearer " + token, "User-Agent": "my-script/1.0" },
 });
 ```
@@ -128,8 +127,8 @@ A token that is missing, wrong, run out, or signed for another method or path ge
 
 | Level | What it can do |
 | --- | --- |
-| Read only | List, read and search. It cannot change anything. |
-| Read & write | Everything above, plus add, change and delete. |
+| Read only | List, read, search, and check usage. It cannot change anything. |
+| Read & write | Everything above, plus add, change, delete, and upload files. |
 
 **Important:** a Read & write key can move your cards to the trash. Give that level only to something that truly needs to write.
 
@@ -141,25 +140,82 @@ There is one scope today: **everything**. A key sees every card in your backup, 
 
 The list of your keys is kept in **your** Google Drive, next to your backup. The server checks that list on every request. Deleting a key on the Extensions page takes it off the list, so it stops working at once, everywhere.
 
-Signing out of Google on one device does not turn keys off. Removing Sincerely Yours at [myaccount.google.com/permissions](https://myaccount.google.com/permissions) turns off every key and every device.
+Signing out of Google on one device does not turn keys off. Removing SY at [myaccount.google.com/permissions](https://myaccount.google.com/permissions) turns off every key and every device.
 
 ---
 
-# Rate Limits
+# Limits and usage
 
-Usage is counted in credits.
+The limits are there so that nothing surprises you. Check them with [Usage](#usage) before a big job, and watch the `warnings` in its answer.
 
-| Action | Cost |
+## Credits
+
+Every call costs credits. Each key gets **600 credits every 5 minutes**. When they run out, the API answers `429 Too Many Requests` until the window ends.
+
+| Kind of call | Cost |
 | --- | --- |
-| Read (list, get, tags, spaces) | 1 |
-| Search (`/search`, or `/objects?q=`) | 3 |
-| Write (create, change, delete) | 5 |
+| Usage check | 0 (free) |
+| Read: list, get, read a file, read a canvas, tags, boxes | 1 |
+| Search, and Same Space connections | 3 |
+| Write: create, change, delete, tags, boxes, pins | 5 |
+| Upload a picture, PDF or sound | 10 |
 
-Each key has **600 credits every 5 minutes**. Go over and the API answers `429 Too Many Requests` until the window ends.
+> **Honest note.** The count is kept in the server's memory. It is a brake against a runaway script, not an exact meter: after a quiet spell the count starts fresh. Google Drive has its own limits behind it, and the API passes those on as `503`.
 
-> **Honest note.** The count is kept in the server's memory. It is a brake against a runaway script, not an exact meter: after a quiet spell the count starts fresh. Google Drive has its own limits behind it. If Drive asks for a pause, the API answers `503`.
+## Size limits
+
+| Limit | Amount |
+| --- | --- |
+| A whole request (any call) | 4.5 MB. This is Vercel's limit for every request. |
+| One picture, PDF or sound, sent through the API | 4 MB |
+| One file, sent through MCP as text (base64) | 3 MB |
+| One file read back through the API | 4.5 MB |
+| Files a card keeps | 10 |
+| Changes waiting for the app to take in | 200 |
+
+A file bigger than these is added or opened in the app. A file bigger than the download limit is opened in the app too.
+
+## Usage
+
+`GET /usage`
+
+Shows what is used and what is close to a limit. It is free to call.
+
+```json
+{
+  "key": { "id": "…", "name": "My script", "access": "full" },
+  "credits": {
+    "limit": 600,
+    "used": 42,
+    "remaining": 558,
+    "resetsIn": 214,
+    "window_seconds": 300,
+    "cost": { "free": 0, "read": 1, "search": 3, "write": 5, "upload": 10 }
+  },
+  "waiting_changes": { "count": 0, "limit": 200 },
+  "drive": { "account_used_bytes": 2147483648, "account_limit_bytes": 16106127360, "sy_bytes": 52428800 },
+  "limits": { "request_bytes": 4500000, "file_bytes": 4194304, "files_per_card": 10, "file_types": ["image/jpeg", "…"] },
+  "warnings": []
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `credits` | Credits used and left in this 5-minute window, and when they come back. |
+| `waiting_changes` | Changes not yet taken in by the app. Open the app to clear them. |
+| `drive.account_used_bytes` | Your whole Google account's space in use. `account_limit_bytes` is `null` when Google gives no limit. |
+| `drive.sy_bytes` | How much of that SY keeps (backup, pictures and sounds). |
+| `warnings` | One sentence for each limit that is close. Empty when all is well. |
+
+The warnings say:
+
+- credits are at 20% or less
+- 80% or more of the waiting changes are used
+- Google Drive is 85% full or more
 
 ## RateLimit headers
+
+Every response carries these headers:
 
 ```
 RateLimit-Policy: "burst";q=600;w=300
@@ -174,10 +230,6 @@ RateLimit-Cost:   5
 | `r` | Credits left. `0` means none. |
 | `t` | Seconds until the window resets. After a `429`, wait this long. |
 
-## Waiting changes
-
-Changes you make wait on your Drive until the app syncs. At most **200** may wait at once. After that, writes answer `503` until you open the app.
-
 ---
 
 # Error Handling
@@ -188,7 +240,7 @@ Errors use normal HTTP status codes and a small JSON body (RFC 9457). The `Conte
 {
   "type": "NotFound",
   "status": 404,
-  "detail": "No object with that ID exists."
+  "detail": "No card with that ID exists."
 }
 ```
 
@@ -204,32 +256,34 @@ Branch on `type`. The `detail` text is for people and may change.
 | 403 | Forbidden | The key is read only, or the backup is locked with a password. |
 | 404 | NotFound | Nothing with that ID. |
 | 406 | NotAcceptable | Content was asked for in a format the API can't give. |
-| 409 | Conflict | A space with that name exists already. |
-| 415 | UnsupportedMediaType | The content type isn't supported. |
-| 422 | Unprocessable | Well formed, but it can't be done (the board is full, the note is empty). |
+| 409 | Conflict | A box with that name exists already. |
+| 413 | PayloadTooLarge | A file is over 4 MB. |
+| 415 | UnsupportedMediaType | The file isn't a picture, PDF or sound the API takes, or the content type isn't supported. |
+| 422 | Unprocessable | Well formed, but it can't be done (the board is full, the card is a link card, the note is empty). |
 | 429 | RateLimited | Out of credits. See the `RateLimit` header. |
 | 500 | InternalServerError | Our mistake. Safe to try again. |
 | 503 | Unavailable | Google Drive can't be reached, or too many changes are waiting. Try later. |
 
 ---
 
-# Objects
+# Cards
 
-An object is a card: a note you wrote or a link you saved.
+A card is anything you saved in SY.
 
-## The object model
+## The card model
 
 | Property | Type | Description |
 | --- | --- | --- |
 | `id` | string | The card's ID. |
-| `type` | string | The kind of card: `note`, `checklist`, `quote`, `article`, `wikipedia`, `video`, `book`, `music`, `repo`, `recipe`, `image`, `pdf`, and more. |
+| `type` | string | The kind of card. See [Card types](#card-types). |
 | `title` | string | The title. For a note without one, its first line. |
 | `summary?` | string | A link card's summary, when it has one. |
 | `excerpt` | string | The first 280 letters of the text. |
-| `content?` | Content | The whole text as Markdown: `{ "type": "text/markdown", "body": "…" }`. Always there when you get one object. In a list, only with `?include=content`. Pictures pasted into a note are left out. |
+| `content?` | Content | The whole text as Markdown: `{ "type": "text/markdown", "body": "…" }`. Always there for one card. In a list, only with `include=content`. Pictures pasted into a note are left out. |
 | `source?` | object | `{ "url": "…" }`, where a link card came from. |
 | `tags` | array | `[{ "name": "reading" }]` |
-| `spaces` | array | `[{ "id": "…" }]`, the boxes it is in. |
+| `boxes` | array | `[{ "id": "…" }]`, the boxes it is in. |
+| `files?` | array | The pictures, PDFs and sounds the card keeps (see [Files](#files)). |
 | `completed` | boolean | Marked done (read, watched, bought). |
 | `pinned?` | Timestamp | When it was pinned to the board. Missing when it isn't pinned. |
 | `created` | Timestamp | When it was saved. |
@@ -245,16 +299,16 @@ An object is a card: a note you wrote or a link you saved.
   "excerpt": "Plain text is the most portable, future-proof format…",
   "source": { "url": "https://example.com/plain-text" },
   "tags": [{ "name": "writing" }, { "name": "tools" }],
-  "spaces": [{ "id": "5d0c1a52-0f6e-4f0a-8a59-0f0d7f0e4b11" }],
+  "boxes": [{ "id": "5d0c1a52-0f6e-4f0a-8a59-0f0d7f0e4b11" }],
   "completed": false,
   "created": "2026-03-01T12:00:00.000Z",
   "modified": "2026-03-01T12:00:00.000Z"
 }
 ```
 
-## List objects
+## List cards
 
-`GET /objects`
+`GET /cards`
 
 Returns your cards, the newest first. Cards in the trash are left out.
 
@@ -262,23 +316,25 @@ Returns your cards, the newest first. Cards in the trash are left out.
 | --- | --- | --- |
 | `q` | | A search query. See [Search](#search). Results come best match first. |
 | `id` | | Only these IDs. Repeat it: `?id=…&id=…`. |
-| `spaceId` | | Only cards in this space. |
+| `boxId` | | Only cards in this box. |
 | `include` | | `content` adds each card's whole text. |
 | `limit` | `1000` | The most to return. Up to `10000`, or `1000` with `q`. |
 
 Send `Accept: application/jsonl` to get every match as one JSON object per line, with no limit.
 
 ```
-GET /api/v1/objects?limit=100
-GET /api/v1/objects?q=tag%3Areading%20completed%3Afalse
-GET /api/v1/objects?spaceId=5d0c1a52-0f6e-4f0a-8a59-0f0d7f0e4b11&include=content
+GET /api/v1/cards?limit=100
+GET /api/v1/cards?q=tag%3Areading%20completed%3Afalse
+GET /api/v1/cards?boxId=5d0c1a52-0f6e-4f0a-8a59-0f0d7f0e4b11&include=content
 ```
 
-## Create an object
+## Create a card
 
-`POST /objects`
+`POST /cards`
 
-Saves a link or a written note. Send **exactly one** of `url` or `content`.
+Saves a link, a written note, or a picture, PDF or sound. It answers `201 Created` with the new card.
+
+**From JSON** (a link or a note). Send **exactly one** of `url` or `content`:
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -286,7 +342,7 @@ Saves a link or a written note. Send **exactly one** of `url` or `content`.
 | `content` | string or Content | A note. A plain string is read as Markdown. |
 | `title` | string | A title. Optional. |
 | `tags` | array | `[{ "name": "work" }]`. Plain strings work too. |
-| `spaces` | array | `[{ "id": "…" }]`, boxes to put it in. |
+| `boxes` | array | `[{ "id": "…" }]`, boxes to put it in. |
 
 ```json
 {
@@ -302,29 +358,41 @@ Saves a link or a written note. Send **exactly one** of `url` or `content`.
 }
 ```
 
-Answers `201 Created` with the new object.
-
 If you save a link that is already one of your cards, you get **that card** back with `200 OK`, and nothing new is made.
 
-A saved link starts as a note that holds the address. The app reads the page and turns it into a full card (with its title, picture and text) the next time it opens.
+**From a form** (a picture, PDF or sound, with optional text). Send `multipart/form-data`:
 
-Uploading files is not supported yet.
+| Field | Description |
+| --- | --- |
+| `file` | The file itself. Up to 4 MB. Its bytes decide its type, not its name. |
+| `content` | Optional text for the card. |
+| `title` | Optional title. |
+| `tags` | Optional JSON list: `["photos","trip"]`. |
+| `boxes` | Optional JSON list: `[{"id":"…"}]`. |
 
-## Get an object
+```bash
+curl -X POST "{{origin}}/api/v1/cards" \
+  -H "Authorization: Bearer $TOKEN" -H "User-Agent: my-script/1.0" \
+  -F "file=@sunset.jpg" -F "content=Our last evening" -F 'tags=["travel"]'
+```
 
-`GET /objects/:id`
+A link becomes a full card (with its title, picture and text) the next time the app opens. You choose the link, not its type: see [Card types](#card-types).
 
-Returns one object with its `content`. A card in the trash can still be read by its ID; it has a `deleted` time.
+## Get a card
 
-## Get object content
+`GET /cards/:id`
 
-`GET /objects/:id/content`
+Returns one card with its `content`. A card in the trash can still be read by its ID; it has a `deleted` time.
+
+## Get card content
+
+`GET /cards/:id/content`
 
 Returns only the text, as `text/markdown`.
 
-## Update an object
+## Update a card
 
-`PATCH /objects/:id`
+`PATCH /cards/:id`
 
 Send only what should change.
 
@@ -333,65 +401,187 @@ Send only what should change.
 | `title` | string | A new title. |
 | `completed` | boolean | Mark it done, or `false` to clear that. |
 
-## Update object content
+## Replace a note's text
 
-`PUT /objects/:id/content`
+`PUT /cards/:id/content`
 
 Replaces the whole text of a **written note**. Send the new Markdown as the body, with `Content-Type: text/markdown`. Answers `422` for a link card, a canvas, or a card made of files.
 
 The app keeps earlier copies of a note's writing, so a replaced text can be found again on the device.
 
-## Add tags
+## Tags
 
-`POST /objects/:id/tags`
+`POST /cards/:id/tags` adds tags, and `DELETE /cards/:id/tags` removes them. The body is a list:
 
 ```json
 [{ "name": "design" }, { "name": "inspiration" }]
 ```
 
-Tags are kept in small letters. Adding a tag that is already there does nothing.
+Tags are kept in small letters. Adding a tag that is already there does nothing. Removing a tag that isn't there does nothing either.
 
-## Remove tags
+## Boxes on a card
 
-`DELETE /objects/:id/tags`
-
-Same body as adding. Removing a tag that isn't there does nothing.
-
-## Add an object to spaces
-
-`POST /objects/:id/spaces`
-
-```json
-[{ "id": "5d0c1a52-0f6e-4f0a-8a59-0f0d7f0e4b11" }]
-```
+`POST /cards/:id/boxes` puts the card in the boxes listed in the body: `[{ "id": "…" }]`.
 
 ## Pin and unpin
 
-`POST /objects/:id/pin` pins a card to the board at the top of home. The board holds 10 cards; one more answers `422`.
+`POST /cards/:id/pin` pins a card to the board at the top of home. The board holds 10 cards; one more answers `422`.
 
-`DELETE /objects/:id/pin` takes it off. Doing either twice is the same as once.
+`DELETE /cards/:id/pin` takes it off. Doing either twice is the same as once.
 
-## Delete an object
+## Delete a card
 
-`DELETE /objects/:id`
+`DELETE /cards/:id`
 
 Moves the card to the trash. Answers `204`. It can be restored for 30 days, here or in the app (type `trash` in the search).
 
-## Restore an object
+## Restore a card
 
-`POST /objects/:id/restore`
+`POST /cards/:id/restore`
 
 Brings a card back from the trash.
 
 ---
 
-# Spaces
+# Card types
 
-A space is a box on your Shelf: a named group of cards. A card can be in many boxes.
+Each card gets a type. Some types you choose by what you save. Others, a link's type, the app decides when it reads the page.
 
-Some boxes are **smart**: they have a `tag`, and every card with that tag is in the box on its own.
+## What you want, and how to save it
 
-## The space model
+| I want a card that is… | Save it like this | Type it gets |
+| --- | --- | --- |
+| A note I wrote | `content` as plain text or Markdown | `note` |
+| A to-do list | `content` where most lines are `- [ ] item` | `checklist` |
+| A quotation | `content` set in quote marks (“…”), with the author after a dash | `quote` |
+| A code snippet | `content` in a fenced block, like ` ```js … ``` ` | `code` |
+| A table | `content` as a Markdown table with a header row and a `\|---\|` line | `table` |
+| A contact | `content` of 2 to 8 short lines, the name on the first | `contact` |
+| A countdown | `content` with one line: a name and a date | `countdown` |
+| Colors | `content` made only of colors, like `#e4570f` | `palette` |
+| A picture | `file` with a JPEG, PNG, GIF, WebP, AVIF or HEIC | `image` |
+| Several pictures | `file` sent once per picture, to the same card | `gallery` |
+| A PDF | `file` with a PDF | `pdf` (Document) |
+| A sound | `file` with an MP3, M4A, AAC, WAV, FLAC, OGG or AIFF | `audio` |
+| A drawing board | Made in the app. Read it through the API with `GET /cards/:id/canvas`. | `canvas` |
+| A link to a web page | `url` | Decided by the app (see below) |
+
+A note's type follows what is in it, so a note that fits two types gets the first one in the list above.
+
+## Links
+
+The app decides the type of a link card when it reads the page. These are the common ones:
+
+| The link is… | Type |
+| --- | --- |
+| A YouTube video | `video` |
+| A Wikipedia article | `wikipedia` |
+| A GitHub repository | `repo` |
+| A book, film, song, album, recipe, product or place | `book`, `movies`, `music`, `album`, `recipe`, `product`, `place` |
+| A post on X, Instagram, Reddit, Bluesky, Mastodon, Threads, LinkedIn, TikTok or Substack | `x-post`, `instagram-post`, `reddit`, `bluesky-post`, `mastodon-post`, `threads-post`, `linkedin-post`, `tiktok-post`, `substack-note` |
+| Any other web page | `article` |
+
+Until the app reads a link, it is a note holding the address, with no type yet.
+
+## Other types
+
+Every type's name is listed by the search: `type:<name>`, such as `type:recipe`. The full list is `ai-chat`, `article`, `image`, `video`, `pdf`, `reddit`, `substack-note`, `instagram-post`, `facebook-post`, `mastodon-post`, `bluesky-post`, `x-post`, `threads-post`, `linkedin-post`, `tiktok-post`, `tumblr-post`, `product`, `music`, `album`, `playlist`, `font`, `carousel`, `recipe`, `book`, `movies`, `repo`, `webpage`, `event`, `place`, `listing`, `podcast`, `tv`, `app`, `game`, `course`, `job`, `paper`, `design`, `hn`, `stack`, `note`, `checklist`, `quote`, `gallery`, `audio`, `palette`, `canvas`, `code`, `contact`, `table`, `countdown`, `wikipedia`.
+
+---
+
+# Files
+
+A file is a picture, PDF or sound a card keeps. The API takes these:
+
+| Kind | Types | Stored as |
+| --- | --- | --- |
+| Picture | JPEG, PNG, GIF, WebP, AVIF, HEIC | `image` |
+| PDF | PDF | `file` (a Document card) |
+| Sound | MP3, M4A, AAC, WAV, FLAC, OGG, AIFF | `audio` |
+
+The file's own bytes decide its type. A file named `photo.png` that is really a text file is refused with `415`. SVG, video and other types are not taken by the API.
+
+## Add a file to a card
+
+`POST /cards/:id/files`
+
+Send `multipart/form-data` with one `file` part. A card can keep up to 10 files. A link card and a canvas can't take files. It answers `201` with the card.
+
+## Read a file
+
+`GET /cards/:id/files/:fileId`
+
+Returns the file's bytes, with its own type (`Content-Type`). A file over 4.5 MB is not sent through the API; open it in the app.
+
+## A file's details in a card
+
+| Property | Description |
+| --- | --- |
+| `id` | The file's ID. |
+| `name` | Its name, without slashes. |
+| `type` | Its type, such as `image/png`. |
+| `size` | Its size in bytes. |
+| `kind` | `image`, `audio`, or `file`. |
+| `width`, `height?` | A picture's size, once the app has read it. |
+| `duration?` | A sound's length in seconds, once the app has read it. |
+| `url` | Where to read it: `…/api/v1/cards/:id/files/:fileId`. |
+
+A new picture or sound may show without its size until the app has read it. It reads them the next time it syncs.
+
+---
+
+# Same Space
+
+Same Space finds the cards close to a card. It works on the person's device, with small AI models, once they have at least 50 cards and the app open. The results are saved on the Google Drive, so the API can read them.
+
+## Find related cards
+
+`GET /cards/:id/connections`
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `images` | `0` | `1` also compares pictures. |
+| `limit` | `24` | The most to return. Up to `100`. |
+
+```json
+{
+  "card": { "id": "0b9f6c1e-7c1d-4a55-9d2e-3f6a1b2c4d5e", "short_id": "0b9f6c1e" },
+  "ready": true,
+  "connections": [
+    {
+      "id": "7a1e9d3c-2b4f-4c6a-8e0d-9f1a2b3c4d5e",
+      "type": "note",
+      "title": "Garden ideas",
+      "score": 0.91,
+      "threads": { "meaning": 0.88, "color": 0.4, "tags": 0.2, "time": 0.6 }
+    }
+  ]
+}
+```
+
+- `score` goes from 0 to 1. The closer to 1, the nearer the cards.
+- `threads` says what the cards are close in: `meaning`, `look`, `color`, `tags`, `box`, `links`, `time`, `mood`. A thread that doesn't apply is left out.
+- When `ready` is `false`, the card hasn't been worked out yet. Open the app, and wait for it to sync.
+
+---
+
+# Canvas
+
+A canvas is a board of shapes and pictures. You can read one. You can't make or change one through the API.
+
+## Read a canvas
+
+`GET /cards/:id/canvas`
+
+Returns the board's pages and what is on each, as JSON. Answers `422` for a card that isn't a canvas.
+
+---
+
+# Boxes
+
+A box is a named group of cards on the Shelf. Some boxes are **smart**: they have a `tag`, and every card with that tag is in the box on its own.
+
+## The box model
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -400,40 +590,40 @@ Some boxes are **smart**: they have a `tag`, and every card with that tag is in 
 | `tag?` | string | A smart box's tag. |
 | `created` | Timestamp | When it was made. |
 | `modified` | Timestamp | When it last changed. |
-| `objects?` | array | `[{ "id": "…" }]`, the cards in it. Only when you get one space. |
+| `cards?` | array | `[{ "id": "…" }]`, the cards in it. Only when you get one box. |
 
-## List spaces
+## List boxes
 
-`GET /spaces`
+`GET /boxes`
 
-## Get a space
+## Get a box
 
-`GET /spaces/:id`
+`GET /boxes/:id`
 
-Returns the space with the list of cards in it.
+Returns the box with the list of cards in it.
 
-## Create a space
+## Create a box
 
-`POST /spaces`
+`POST /boxes`
 
 ```json
 {
   "name": "Design research",
-  "objects": [{ "id": "0b9f6c1e-7c1d-4a55-9d2e-3f6a1b2c4d5e" }]
+  "cards": [{ "id": "0b9f6c1e-7c1d-4a55-9d2e-3f6a1b2c4d5e" }]
 }
 ```
 
-`name` is required. A name already in use answers `409 Conflict`. `objects` is optional.
+`name` is required. A name already in use answers `409 Conflict`. `cards` is optional.
 
-## Add an object to a space
+## Put a card in a box
 
-`PUT /spaces/:spaceId/objects/:objectId`
+`PUT /boxes/:boxId/cards/:cardId`
 
 Answers `204`. Adding a card that is already there does nothing.
 
-## Remove an object from a space
+## Take a card out of a box
 
-`DELETE /spaces/:spaceId/objects/:objectId`
+`DELETE /boxes/:boxId/cards/:cardId`
 
 Answers `204`. The card itself stays.
 
@@ -460,26 +650,6 @@ Returns every tag in use, the most recently used first.
 
 ---
 
-# Sessions
-
-## Get the current session
-
-`GET /sessions/current`
-
-Tells you who a key acts for. Handy to check that a key works.
-
-```json
-{
-  "id": "Zp3n0s8yQk2x1m7vB4c6dA",
-  "account": { "name": "Ada" },
-  "key": { "name": "My script", "kind": "key" },
-  "isReadOnly": true,
-  "created": "2026-04-08T09:00:00.000Z"
-}
-```
-
----
-
 # Search
 
 `GET /search?q=…`
@@ -500,9 +670,9 @@ Finds cards and returns their IDs, best match first.
 }
 ```
 
-`score` goes from 0 to 1. To get the cards themselves in one step, use `GET /objects?q=…`.
+`score` goes from 0 to 1. To get the cards themselves in one step, use `GET /cards?q=…`.
 
-Search here is by words. Finding by meaning (Same Space) runs only on your device.
+Search here is by words. Finding by meaning is [Same Space](#same-space), which runs on the device.
 
 ## Query syntax
 
@@ -528,15 +698,36 @@ Write `field:value`. Put the value in quotes when it has a space: `title:"plain 
 | `domain` | `domain:nytimes.com` | Links saved from that site. |
 | `completed` | `completed:false` | Done, or not done. |
 | `pinned` | `pinned:true` | On the board. |
-| `space` | `space:"Design research"` | In that box (by name or ID). |
+| `box` | `box:"Design research"` | In that box (by name or ID). |
+| `file` | `file:image` | Keeping a picture, PDF or sound (`image`, `audio`, or `file`). |
 | `created` | `created:2026-03` | Saved in that year, month or day. |
 | `modified` | `modified:2026-03-01T00:00:00Z/P7D` | Changed in the 7 days from that moment. |
 
 ---
 
+# Sessions
+
+## Get the current session
+
+`GET /sessions/current`
+
+Tells you who a key acts for. Handy to check that a key works.
+
+```json
+{
+  "id": "Zp3n0s8yQk2x1m7vB4c6dA",
+  "account": { "name": "Ada" },
+  "key": { "name": "My script", "kind": "key" },
+  "isReadOnly": true,
+  "created": "2026-04-08T09:00:00.000Z"
+}
+```
+
+---
+
 # MCP
 
-MCP lets an AI agent use your cards as a tool, right in the chat. There is nothing to code.
+MCP lets an AI agent use SY as a set of tools, right in the chat. There is nothing to code.
 
 ## The address
 
@@ -544,28 +735,28 @@ MCP lets an AI agent use your cards as a tool, right in the chat. There is nothi
 {{origin}}/mcp
 ```
 
-The server speaks MCP over HTTP (Streamable HTTP) and signs agents in with OAuth.
+The server speaks MCP over HTTP and signs agents in with OAuth. The server's name is **sy**.
 
 ## Connect Claude
 
 1. In Claude, open **Settings**, then **Connectors**.
 2. Choose **Add custom connector**.
-3. Name it Sincerely Yours and paste the address above.
-4. Claude opens the Sincerely Yours app. Pick Read & write or Read only, then **Allow**.
+3. Name it SY and paste the address above.
+4. Claude opens the SY app. Pick Read & write or Read only, then **Allow**.
 
 ## Connect ChatGPT
 
 1. In ChatGPT on the web, open **Settings**, then **Apps** (or Connectors).
-2. Choose **Create**, name it Sincerely Yours, and paste the address above.
+2. Choose **Create**, name it SY, and paste the address above.
 3. Set **Authentication** to **OAuth**.
-4. ChatGPT opens the Sincerely Yours app. Pick what it may do, then **Allow**.
+4. ChatGPT opens the SY app. Pick what it may do, then **Allow**.
 
 ## Connect another agent
 
 Any agent that supports remote MCP servers with OAuth needs only the address. In Claude Code:
 
 ```bash
-claude mcp add --transport http sincerely-yours {{origin}}/mcp
+claude mcp add --transport http sy {{origin}}/mcp
 ```
 
 An agent on your own computer that can send a header but can't sign in can use an access key instead. Send the key ID and the secret, joined by a colon:
@@ -576,31 +767,54 @@ Authorization: Bearer <kid>:<secret>
 
 ## Signing in happens on your device
 
-When an agent asks to connect, it sends you to the Sincerely Yours app. Open the link **in the browser where you use the app and are signed in**. The app asks you, and only then hands the agent what it needs. Each agent you allow shows on the Extensions page, where you can disconnect it.
+When an agent asks to connect, it sends you to the SY app. Open the link **in the browser where you use the app and are signed in**. The app asks you, and only then hands the agent what it needs. Each agent you allow shows on the Extensions page, where you can disconnect it.
 
 ## Tools
 
-| Tool | What it does |
-| --- | --- |
-| `search` | Find cards by a query (the same syntax as [Search](#search)). |
-| `fetch` | Read one card in full. |
-| `list_cards` | List cards, newest first. |
-| `list_spaces` | List boxes. |
-| `list_tags` | List tags. |
-| `save_note` | Write a new note. |
-| `save_link` | Save a web address. |
-| `update_card` | Change a title, tags, done, pinned, or a note's text. |
-| `delete_card` | Move a card to the trash. |
-| `restore_card` | Bring a card back from the trash. |
-| `create_space` | Make a box. |
-| `add_to_space` | Put a card in a box. |
-| `remove_from_space` | Take a card out of a box. |
+| Tool | What it does | Cost |
+| --- | --- | --- |
+| `search_cards` | Find cards by a query (the same syntax as [Search](#search)). | 3 |
+| `get_card` | Read one card in full. | 1 |
+| `list_cards` | List cards, newest first. | 1 |
+| `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
+| `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. | 1 |
+| `get_canvas` | Read a canvas board. | 1 |
+| `list_boxes` | List boxes. | 1 |
+| `list_tags` | List tags. | 1 |
+| `get_usage` | Check the limits and their warnings. | 0 |
+| `save_note` | Write a new note. | 5 |
+| `save_link` | Save a web address. | 5 |
+| `save_file` | Save a picture, PDF or sound, sent as base64 (up to 3 MB). | 10 |
+| `update_card` | Change a title, tags, done, pinned, or a note's text. | 5 |
+| `delete_card` | Move a card to the trash. | 5 |
+| `restore_card` | Bring a card back from the trash. | 5 |
+| `create_box` | Make a box. | 5 |
+| `add_to_box` | Put a card in a box. | 5 |
+| `remove_from_box` | Take a card out of a box. | 5 |
 
-An agent connected as Read only sees only the first five.
+An agent connected as Read only sees only the read tools and `get_usage`.
 
 ## Think before you connect
 
 Connecting gives the agent your cards, private notes too. What it reads may be kept or used by its maker under their own rules. Connect only agents you trust, and prefer Read only.
+
+---
+
+# Naming
+
+SY's API uses the app's own words, so what you see in the app is what the API calls it:
+
+| In the app | In the API |
+| --- | --- |
+| Card | `card` (`/cards`) |
+| Box (on the Shelf) | `box` (`/boxes`) |
+| Tag | `tag` (`/tags`) |
+| Pin, board | `pinned` |
+| Picture, PDF, sound | `file` (`/files`) |
+| Same Space | `connections` |
+| Canvas | `canvas` |
+
+The beta used the names "object" and "space" for cards and boxes. Those names are gone now.
 
 ---
 
@@ -613,7 +827,7 @@ import crypto from "node:crypto";
 
 const BASE = "{{origin}}";
 
-export class SincerelyYours {
+export class SY {
   #kid;
   #secret;
   #userAgent;
@@ -625,17 +839,20 @@ export class SincerelyYours {
     this.#userAgent = userAgent;
   }
 
-  listObjects(params = {}) {
-    return this.#send("GET", "/api/v1/objects?" + new URLSearchParams(params));
+  listCards(params = {}) {
+    return this.#send("GET", "/api/v1/cards?" + new URLSearchParams(params));
   }
-  getObject(id) {
-    return this.#send("GET", "/api/v1/objects/" + id);
+  getCard(id) {
+    return this.#send("GET", "/api/v1/cards/" + id);
   }
-  createObject(body) {
-    return this.#send("POST", "/api/v1/objects", body);
+  createCard(body) {
+    return this.#send("POST", "/api/v1/cards", body);
   }
-  search(q) {
-    return this.#send("GET", "/api/v1/search?" + new URLSearchParams({ q }));
+  connections(id) {
+    return this.#send("GET", `/api/v1/cards/${id}/connections`);
+  }
+  usage() {
+    return this.#send("GET", "/api/v1/usage");
   }
 
   async #send(method, pathAndQuery, body) {
@@ -655,7 +872,7 @@ export class SincerelyYours {
       const t = /t=(\d+)/.exec(res.headers.get("RateLimit") || "");
       this.#waitUntil = Date.now() + (t ? Number(t[1]) : 60) * 1000;
     }
-    if (!res.ok) throw Object.assign(new Error("Sincerely Yours API error"), await res.json());
+    if (!res.ok) throw Object.assign(new Error("SY API error"), await res.json());
     return res.status === 204 ? null : res.json();
   }
 
@@ -669,31 +886,33 @@ export class SincerelyYours {
 ```
 
 ```js
-const client = new SincerelyYours(KID, SECRET, "my-script/1.0");
+const sy = new SY(KID, SECRET, "my-script/1.0");
 
-await client.createObject({ url: "https://example.com" });
-const unread = await client.listObjects({ q: "type:article completed:false" });
+await sy.createCard({ url: "https://example.com" });
+const unread = await sy.listCards({ q: "type:article completed:false" });
+const usage = await sy.usage();
+if (usage.warnings.length) console.warn(usage.warnings.join("\n"));
 ```
 
 ---
 
 # LLM Instructions
 
-One block that sums up the whole API. Paste it into Claude, ChatGPT, Cursor or any other model before asking it to write code against the API.
+One block that sums up the whole SY API. Paste it into Claude, ChatGPT, Cursor or any other model before asking it to write code against the API.
 
 ````
-# Sincerely Yours Extensions API
+# SY API (Sincerely Yours Extensions API)
 
-Base URL: `{{origin}}/api/v1`. JSON unless noted. No version in the path beyond `/v1`.
+Base URL: `{{origin}}/api/v1`. JSON unless noted.
 
-Sincerely Yours is a private journal and card keeper. A card is called an "object"; a box of cards is a "space". The data lives in the user's own Google Drive backup: the API reads it from there, and writes wait on Drive until the user's app syncs (reads through the API show them at once).
+SY is a private journal and card keeper. A "card" is anything saved (note, link, picture, PDF, sound, canvas). A "box" is a named group of cards. The data lives in the user's own Google Drive backup: the API reads it from there, and writes wait on Drive until the user's app syncs (reads through the API show them at once).
 
 ## Authentication
 
 Every request needs a fresh HS256 JWT signed with an access key from the app's Extensions page. A key has a `kid` (starts with `sy_`) and a base64 `secret`.
 
 - Header: `{ "alg": "HS256", "kid": "<kid>" }`
-- Claims: `method` (uppercase), `path` (full path without query, e.g. `/api/v1/objects`), `iat`, `exp` (Unix seconds; use `iat + 300`; more than an hour ahead is refused).
+- Claims: `method` (uppercase), `path` (full path without query, e.g. `/api/v1/cards`), `iat`, `exp` (Unix seconds; use `iat + 300`).
 - Each segment is base64url without padding. Sign `header.payload` with HMAC-SHA256 using the base64-decoded secret.
 
 Send `Authorization: Bearer <jwt>` and a `User-Agent` header (required).
@@ -703,55 +922,64 @@ Keys are `Read only` or `Read & write`. A read-only key gets `403` on writes.
 ## Errors
 
 `application/problem+json`: `{ "type": "<PascalCase>", "status": <int>, "detail": "<text>" }`. Branch on `type`.
-`400` BadRequest, `401` Unauthorized, `403` Forbidden (read-only key, or backup locked with a password), `404` NotFound, `406` NotAcceptable, `409` Conflict, `415` UnsupportedMediaType, `422` Unprocessable, `429` RateLimited, `500` InternalServerError, `503` Unavailable (Google Drive unreachable, or 200 changes already waiting for the app).
+`400` BadRequest, `401` Unauthorized, `403` Forbidden, `404` NotFound, `406` NotAcceptable, `409` Conflict, `413` PayloadTooLarge (file over 4 MB), `415` UnsupportedMediaType, `422` Unprocessable, `429` RateLimited, `500` InternalServerError, `503` Unavailable.
 
-## Rate limits
+## Credits and usage
 
-600 credits per 5 minutes per key. Read 1, search 3, write 5. Headers: `RateLimit-Policy: "burst";q=600;w=300`, `RateLimit: "burst";r=<left>;t=<seconds to reset>`, `RateLimit-Cost`. After `429`, wait `t` seconds.
+600 credits per 5 minutes per key. Usage check free (0); read 1; search and connections 3; write 5; upload 10. Headers: `RateLimit-Policy`, `RateLimit` (`r` left, `t` seconds to reset), `RateLimit-Cost`. After `429`, wait `t` seconds. `GET /usage` returns credits, waiting changes, Drive space and `warnings`: check it before large jobs.
 
-## Object
+Size: a whole request is at most 4.5 MB; a file is at most 4 MB through the API.
 
-`{ id, type, title, summary?, excerpt, content?: { type: "text/markdown", body }, source?: { url }, tags: [{ name }], spaces: [{ id }], completed: boolean, pinned?: Timestamp, created, modified, deleted?: Timestamp }`
+## Card
 
-`type` is the kind of card: `note`, `checklist`, `quote`, `article`, `wikipedia`, `video`, `book`, `music`, `repo`, `recipe`, `image`, `pdf`, and others. `content` is always present on a single object; in lists only with `?include=content`.
+`{ id, type, title, summary?, excerpt, content?: { type: "text/markdown", body }, source?: { url }, tags: [{ name }], boxes: [{ id }], files?: [{ id, name, type, size, kind, width?, height?, duration?, url }], completed: boolean, pinned?: Timestamp, created, modified, deleted?: Timestamp }`
 
 Endpoints:
 
-- `GET /objects` — list, newest first. Query: `q` (search syntax; best match first; max 1000), `id` (repeatable), `spaceId`, `include=content`, `limit` (default 1000, max 10000). `Accept: application/jsonl` streams every match, one JSON per line.
-- `POST /objects` — body: exactly one of `url` or `content` (string or `{ type: "text/markdown" | "text/plain", body }`), plus optional `title`, `tags` (`[{ name }]` or strings), `spaces` (`[{ id }]`). `201` with the object. A link saved before returns the existing object with `200`. A new link is a note holding the address until the user's app opens and reads the page. No file uploads.
-- `GET /objects/:id` — one object with content. Works for a card in the trash (it has `deleted`).
-- `GET /objects/:id/content` — the text as `text/markdown`.
-- `PATCH /objects/:id` — body `{ title?, completed? }`.
-- `PUT /objects/:id/content` — replace a written note's whole text; body is Markdown with `Content-Type: text/markdown`. `422` for link cards.
-- `POST /objects/:id/tags`, `DELETE /objects/:id/tags` — body `[{ name }]`. Idempotent.
-- `POST /objects/:id/spaces` — body `[{ id }]`.
-- `POST /objects/:id/pin`, `DELETE /objects/:id/pin` — the board holds 10; one more is `422`.
-- `DELETE /objects/:id` — to the trash, `204`. Recoverable for 30 days.
-- `POST /objects/:id/restore` — out of the trash.
+- `GET /cards`: list, newest first. Query: `q` (search syntax, best first, max 1000), `id` (repeatable), `boxId`, `include=content`, `limit` (default 1000, max 10000). `Accept: application/jsonl` streams every match.
+- `POST /cards`: JSON with exactly one of `url` or `content` (string or `{ type, body }`), plus optional `title`, `tags`, `boxes`. Or `multipart/form-data` with a `file` part (picture, PDF or sound, up to 4 MB) and optional `content`, `title`, `tags` (JSON list), `boxes` (JSON list). `201` with the card. A link saved before returns the existing card with `200`.
+- `GET /cards/:id`: one card with content (works for a card in the trash; it has `deleted`).
+- `GET /cards/:id/content`: text as `text/markdown`.
+- `PATCH /cards/:id`: body `{ title?, completed? }`.
+- `PUT /cards/:id/content`: replace a written note's text (`Content-Type: text/markdown`). `422` for link cards and canvases.
+- `POST /cards/:id/tags`, `DELETE /cards/:id/tags`: body `[{ name }]`.
+- `POST /cards/:id/boxes`: body `[{ id }]`.
+- `POST /cards/:id/pin`, `DELETE /cards/:id/pin`: the board holds 10.
+- `POST /cards/:id/files`: multipart with a `file` part. Up to 10 files per card.
+- `GET /cards/:id/files/:fileId`: the file's bytes (up to 4.5 MB).
+- `GET /cards/:id/connections?images=1&limit=24`: Same Space's nearest cards: `{ ready, connections: [{ id, type, title, score (0 to 1), threads }] }`.
+- `GET /cards/:id/canvas`: a canvas board as JSON. `422` if not a canvas.
+- `DELETE /cards/:id`: to the trash (`204`). `POST /cards/:id/restore`: out of the trash.
 
-## Spaces
+Card types, by what the user wants: note (plain text), checklist (most lines `- [ ]`), quote (text in quote marks, author after a dash), code (fenced block), table (Markdown table), contact (2 to 8 short lines, name first), countdown (one line: name and date), palette (only colors), image (one picture), gallery (several pictures), pdf (a PDF), audio (a sound), canvas (made only in the app). A link's type is decided by the app when it reads the page: YouTube video, Wikipedia, GitHub repo, article, social posts, and so on.
 
-`{ id, name, tag?, created, modified, objects?: [{ id }] }` (`objects` only on a single space; `tag` marks a smart box that holds every card with that tag).
+## Box
 
-- `GET /spaces`, `GET /spaces/:id`
-- `POST /spaces` — body `{ name (required, max 40), objects?: [{ id }] }`. Duplicate name is `409`.
-- `PUT /spaces/:spaceId/objects/:objectId`, `DELETE /spaces/:spaceId/objects/:objectId` — `204`. Idempotent.
+`{ id, name, tag?, created, modified, cards?: [{ id }] }`. `tag` marks a smart box that holds every card with that tag.
+
+- `GET /boxes`, `GET /boxes/:id`
+- `POST /boxes`: body `{ name (required, max 40), cards?: [{ id }] }`. Duplicate name is `409`.
+- `PUT /boxes/:boxId/cards/:cardId`, `DELETE /boxes/:boxId/cards/:cardId`: `204`.
 
 ## Tags
 
-- `GET /tags` — `[{ name, count, modified }]`, most recently used first.
-
-## Session
-
-- `GET /sessions/current` — `{ id, account: { name }, key: { name, kind }, isReadOnly, created }`.
+- `GET /tags`: `[{ name, count, modified }]`, most recently used first.
 
 ## Search
 
-- `GET /search?q=…&limit=…` — `{ matches: [{ id, score }] }`, score 0 to 1. Default limit 100, max 2500.
+- `GET /search?q=…&limit=…`: `{ matches: [{ id, score }] }`, score 0 to 1. Default limit 100, max 2500.
 
-Query syntax (case-insensitive): words (all must match; parts of words match), `"exact phrase"`, `a || b`, `-word`. Fields: `tag:`, `type:`, `title:`, `domain:`, `completed:true|false`, `pinned:true|false`, `space:<name or id>`, `created:` and `modified:` (`2026`, `2026-03`, `2026-03-01`, or `2026-03-01T00:00:00Z/P7D`). Quote values with spaces. URL-encode the whole query.
+Query syntax (case-insensitive): words (all must match; parts of words match), `"exact phrase"`, `a || b`, `-word`. Fields: `tag:`, `type:`, `title:`, `domain:`, `completed:true|false`, `pinned:true|false`, `box:<name or id>`, `file:image|audio|file`, `created:` and `modified:` (`2026`, `2026-03`, `2026-03-01`, or `2026-03-01T00:00:00Z/P7D`). Quote values with spaces. URL-encode the whole query.
+
+## Usage
+
+- `GET /usage`: free. `{ key, credits, waiting_changes, drive, limits, warnings }`.
+
+## Session
+
+- `GET /sessions/current`: `{ id, account: { name }, key: { name, kind }, isReadOnly, created }`.
 
 ## MCP
 
-Remote MCP server at `{{origin}}/mcp` (Streamable HTTP, OAuth 2.1 with PKCE and dynamic client registration). Tools: `search`, `fetch`, `list_cards`, `list_spaces`, `list_tags`, `save_note`, `save_link`, `update_card`, `delete_card`, `restore_card`, `create_space`, `add_to_space`, `remove_from_space`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
+Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools: `search_cards`, `get_card`, `list_cards`, `get_connections`, `get_file`, `get_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `update_card`, `delete_card`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
 ````

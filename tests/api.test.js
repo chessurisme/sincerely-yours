@@ -1,5 +1,6 @@
-// The Extensions API: its ops (models/api-ops.js), its search and keys, and
-// the two servers end to end against a pretend Google Drive.
+// The SY API (the Extensions API): its ops (models/api-ops.js), search, keys,
+// files, Same Space and usage, and both servers end to end against a pretend
+// Google Drive.
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { Readable } from "node:stream";
@@ -10,15 +11,19 @@ process.env.GOOGLE_CLIENT_ID = "client";
 process.env.GOOGLE_CLIENT_SECRET = "a-secret-for-tests";
 
 const { applyOps, normalizeOp, KEYS_FILE, OP_PREFIX } = await import("../src/models/api-ops.js");
-const { parseQuery, search, dateRange, sameLink } = await import("../api/_api-objects.js");
+const { parseQuery, search, dateRange, sameLink, shortId, connectionsOf } = await import("../api/_api-objects.js");
+const { sniff, parseMultipart, boundaryOf, cleanFileName } = await import("../api/_api-files.js");
+const { packSpace, unpackSpace, SPACE_SIGNATURE } = await import("../src/models/space-pack.js");
 const auth = await import("../api/_api-auth.js");
 const { default: v1 } = await import("../api/v1.js");
 const { default: mcp } = await import("../api/mcp.js");
 
+const PNG = Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), Buffer.alloc(200, 7)]);
+const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(100, 1)]);
+const MP3 = Buffer.concat([Buffer.from("ID3", "latin1"), Buffer.alloc(100, 2)]);
+
 const note = (id, body, extra = {}) => ({ id, title: "", body, createdAt: `2026-01-0${id.length}T00:00:00.000Z`, updatedAt: `2026-01-0${id.length}T00:00:00.000Z`, dayKey: "2026-01-01", ...extra });
 const op = (n, type, rest) => ({ id: `op${n}`, at: `2026-02-0${n}T00:00:00.000Z`, by: "k", type, ...rest });
-
-/* ---- ops ---------------------------------------------------------------------- */
 
 test("ops: a card is made, changed, tagged, pinned, trashed and brought back", () => {
 	const mind = { notes: [note("a", "first")], boxes: [], trash: [], deleted: {} };
@@ -40,7 +45,6 @@ test("ops: a card is made, changed, tagged, pinned, trashed and brought back", (
 	assert.equal(a.updatedAt, "2026-02-06T00:00:00.000Z");
 	assert.equal(out.trash.length, 0);
 	assert.equal(out.deleted.a, undefined);
-	// What was passed in is untouched: a changed card is a new object.
 	assert.equal(mind.notes[0].tags, undefined);
 	assert.equal(mind.notes.length, 1);
 });
@@ -62,6 +66,20 @@ test("ops: the same op twice makes one card, and a link card's text is not repla
 	const out = applyOps({ notes: [link], boxes: [], trash: [], deleted: {} }, [op(2, "update", { noteId: "l", body: "gone", title: "New" })]);
 	assert.equal(out.notes[0].body, "read text");
 	assert.equal(out.notes[0].title, "New");
+});
+
+test("ops: a card made with a picture keeps it, and a file added later is kept once", () => {
+	const file = { id: "f1", name: "../my photo.png", type: "image/png", size: 207, kind: "image" };
+	const made = applyOps({ notes: [], boxes: [], trash: [], deleted: {} }, [op(1, "create", { note: { id: "p", body: "", attachments: [file] } })]);
+	const card = made.notes[0];
+	assert.equal(card.attachments[0].name, "..my photo.png");
+	assert.equal(card.attachments[0].kind, "image");
+	const again = applyOps(made, [op(2, "file.add", { noteId: "p", attachment: { id: "f2", name: "a.pdf", type: "application/pdf", size: 9, kind: "file" } }), op(3, "file.add", { noteId: "p", attachment: { id: "f2", name: "a.pdf", type: "application/pdf", size: 9, kind: "file" } })]);
+	assert.deepEqual(again.notes[0].attachments.map((a) => a.id), ["f1", "f2"]);
+	const link = note("l", "", { article: { url: "https://e.com" } });
+	const refused = applyOps({ notes: [link], boxes: [], trash: [], deleted: {} }, [op(4, "file.add", { noteId: "l", attachment: { id: "f3", name: "x.png", type: "image/png", size: 1, kind: "image" } })]);
+	assert.equal(refused.notes[0].attachments, undefined);
+	assert.equal(normalizeOp(op(5, "file.add", { noteId: "p", attachment: { id: "../bad", name: "x" } })), null);
 });
 
 test("ops: boxes, and a smart box's tagged card taken out by hand", () => {
@@ -87,8 +105,6 @@ test("ops: the board holds ten, and a bad op is turned away", () => {
 	assert.equal(normalizeOp(op(1, "explode", {})), null);
 });
 
-/* ---- search ------------------------------------------------------------------- */
-
 test("search: words, phrases, not, either, and fields", () => {
 	const notes = [
 		note("a", "Design tools for plain text", { title: "Tools", tags: ["design"] }),
@@ -105,18 +121,58 @@ test("search: words, phrases, not, either, and fields", () => {
 	assert.deepEqual(ids("domain:nytimes.com"), ["ccc"]);
 	assert.deepEqual(ids("completed:true"), ["bb"]);
 	assert.deepEqual(ids("pinned:true"), ["ccc"]);
-	assert.deepEqual(ids("space:ideas"), ["bb"]);
+	assert.deepEqual(ids("box:ideas"), ["bb"]);
 	assert.deepEqual(ids("created:2026-01-02"), ["bb"]);
 	assert.deepEqual(ids("type:note des*"), ["a"]);
 	assert.deepEqual(ids(""), []);
-	assert.equal(search(notes, boxes, "design")[0].note.id, "ccc"); // in the title: best
+	assert.equal(search(notes, boxes, "design")[0].note.id, "ccc");
 	assert.deepEqual(parseQuery("https://x.com a"), [[{ not: false, field: "", value: "https://x.com" }, { not: false, field: "", value: "a" }]]);
 	assert.deepEqual(dateRange("2026-03"), ["2026-03-01T00:00:00.000Z", "2026-04-01T00:00:00.000Z"]);
 	assert.deepEqual(dateRange("2026-03-01T00:00:00Z/P7D"), ["2026-03-01T00:00:00.000Z", "2026-03-08T00:00:00.000Z"]);
 	assert.equal(sameLink(notes, "http://nytimes.com/x/").id, "ccc");
 });
 
-/* ---- keys --------------------------------------------------------------------- */
+test("files: a picture, a PDF and a sound are known by their bytes, not their claimed type", () => {
+	assert.deepEqual(sniff(PNG), ["image/png", "image"]);
+	assert.deepEqual(sniff(PDF), ["application/pdf", "file"]);
+	assert.deepEqual(sniff(MP3), ["audio/mpeg", "audio"]);
+	assert.equal(sniff(Buffer.from("<html>not a picture</html>")), null);
+	assert.equal(sniff(Buffer.from("MZ....exe")), null);
+	assert.equal(cleanFileName("../../etc/x\u0000.png"), "....etcx.png");
+	assert.equal(cleanFileName(""), "file");
+});
+
+test("files: a multipart form is read with its bytes exact, and a bad one is refused", () => {
+	const b = "xyz123";
+	const body = Buffer.concat([
+		Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="content"\r\n\r\nA caption\r\n--${b}\r\nContent-Disposition: form-data; name="file"; filename="pic.png"\r\nContent-Type: image/png\r\n\r\n`),
+		PNG,
+		Buffer.from(`\r\n--${b}--\r\n`),
+	]);
+	const form = parseMultipart(body, boundaryOf(`multipart/form-data; boundary=${b}`));
+	assert.equal(form.fields.content, "A caption");
+	assert.equal(form.files.file.filename, "pic.png");
+	assert.equal(Buffer.compare(form.files.file.data, PNG), 0);
+	assert.equal(parseMultipart(Buffer.from("no form here"), b), null);
+	assert.equal(boundaryOf("application/json"), "");
+});
+
+test("Same Space: a card's nearest cards are read from the app's file, with their threads", () => {
+	const shortA = shortId("aaaa1111-2222");
+	const shortB = shortId("bbbb3333-4444");
+	const data = JSON.parse(JSON.stringify(packSpace([shortA, shortB], (id) => (id === shortA ? { at: "2026-03-01", all: [{ to: shortB, s: 91, parts: [88, 255, 40, 20, 255, 255, 60, 255] }] } : null))));
+	const rows = unpackSpace(data);
+	assert.equal(data.app, SPACE_SIGNATURE);
+	const mind = { space: rows, notes: [note("aaaa1111-2222", "one", { title: "One" }), note("bbbb3333-4444", "two", { title: "Two" })] };
+	const found = connectionsOf(mind, mind.notes[0]);
+	assert.equal(found.ready, true);
+	assert.equal(found.connections[0].id, "bbbb3333-4444");
+	assert.equal(found.connections[0].score, 0.91);
+	assert.deepEqual(found.connections[0].threads, { meaning: 0.88, color: 0.4, tags: 0.2, time: 0.6 });
+	assert.equal(connectionsOf({ space: [], notes: mind.notes }, mind.notes[0]).ready, false);
+});
+
+/* ---- keys ---------------------------------------------------------------------- */
 
 function jwt(key, method, path, { exp = 300, secret = key.secret } = {}) {
 	const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -145,14 +201,18 @@ test("keys: a signed request is good only for its method and path, and only whil
 
 /* ---- the servers, against a pretend Drive --------------------------------------- */
 
+/* ---- the servers, against a pretend Drive ----------------------------------------- */
+
 // A Drive that keeps files in memory and answers the few calls the server makes.
 function pretendDrive() {
 	const files = new Map(); // id → { id, name, modifiedTime, body (Buffer) }
+	const quota = { limit: "1000", usage: "600" };
 	let n = 0;
+	// `data` is JSON, or a Buffer kept as it is (a picture or sound).
 	const put = (name, data, { gz = false } = {}) => {
 		const id = `f${++n}`;
-		const text = JSON.stringify(data);
-		files.set(id, { id, name, modifiedTime: `t${n}`, body: gz ? gzipSync(text) : Buffer.from(text) });
+		const body = Buffer.isBuffer(data) ? data : Buffer.from(JSON.stringify(data));
+		files.set(id, { id, name, modifiedTime: `t${n}`, body: gz && !Buffer.isBuffer(data) ? gzipSync(body) : body });
 		return id;
 	};
 	const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -163,34 +223,46 @@ function pretendDrive() {
 			return rt === "revoked" ? json({ error: "invalid_grant" }, 400) : json({ access_token: `at-${rt}`, expires_in: 3600 });
 		}
 		const id = u.pathname.split("/").pop();
-		if (u.pathname === "/drive/v3/files") return json({ files: [...files.values()].map(({ id: fid, name, modifiedTime }) => ({ id: fid, name, modifiedTime })) });
+		if (u.pathname === "/drive/v3/about") return json({ storageQuota: quota });
+		if (u.pathname === "/drive/v3/files") return json({ files: [...files.values()].map(({ id: fid, name, modifiedTime, body }) => ({ id: fid, name, modifiedTime, size: String(body.length) })) });
 		if (u.pathname.startsWith("/drive/v3/files/")) return files.has(id) ? new Response(files.get(id).body) : json({}, 404);
 		if (u.pathname === "/upload/drive/v3/files") {
-			const text = String(init.body);
-			const name = JSON.parse(/\r\n\r\n(\{.*?\})\r\n--/s.exec(text)[1]).name;
-			const data = JSON.parse(text.split("\r\n\r\n")[2].split("\r\n--")[0]);
-			return json({ id: put(name, data) });
+			// multipart/related: the file's details, then its bytes (binary-safe).
+			const buf = Buffer.from(init.body);
+			const s1 = buf.indexOf("\r\n\r\n") + 4;
+			const e1 = buf.indexOf("\r\n--", s1);
+			const meta = JSON.parse(buf.subarray(s1, e1).toString("utf8"));
+			const s2 = buf.indexOf("\r\n\r\n", e1) + 4;
+			const e2 = buf.lastIndexOf("\r\n--");
+			const data = buf.subarray(s2, e2);
+			const isJson = meta.mimeType === "application/json";
+			return json({ id: put(meta.name, isJson ? JSON.parse(data.toString("utf8")) : data) });
 		}
 		if (u.pathname.startsWith("/upload/drive/v3/files/")) {
-			files.set(id, { ...files.get(id), body: Buffer.from(String(init.body)), modifiedTime: `t${++n}` });
+			files.set(id, { ...files.get(id), body: Buffer.from(init.body), modifiedTime: `t${++n}` });
 			return json({ id });
 		}
 		return json({}, 500);
 	};
-	return { files, put, fetcher };
+	return { files, put, fetcher, quota };
 }
 
-/** Calls a handler the way Vercel would; resolves { status, headers, json, text }. */
+/** Calls a handler the way Vercel would; resolves { status, headers, json, text, raw }. */
 async function call(handler, method, url, { headers = {}, body } = {}) {
-	const req = Readable.from(body === undefined ? [] : [Buffer.from(typeof body === "string" ? body : JSON.stringify(body))]);
-	Object.assign(req, { method, url, headers: Object.fromEntries(Object.entries({ host: "app.test", "x-forwarded-proto": "https", "user-agent": "test/1.0", ...(body !== undefined && typeof body !== "string" ? { "content-type": "application/json" } : {}), ...headers }).map(([k, v]) => [k.toLowerCase(), v])) });
-	const out = { status: 200, headers: {}, text: "" };
+	const payload = body === undefined ? null : Buffer.isBuffer(body) ? body : Buffer.from(typeof body === "string" ? body : JSON.stringify(body));
+	const req = Readable.from(payload ? [payload] : []);
+	const jsonBody = body !== undefined && typeof body !== "string" && !Buffer.isBuffer(body);
+	Object.assign(req, { method, url, headers: Object.fromEntries(Object.entries({ host: "app.test", "x-forwarded-proto": "https", "user-agent": "test/1.0", ...(jsonBody ? { "content-type": "application/json" } : {}), ...headers }).map(([k, v]) => [k.toLowerCase(), v])) });
+	const out = { status: 200, headers: {}, text: "", raw: Buffer.alloc(0) };
 	const res = {
 		set statusCode(v) {
 			out.status = v;
 		},
 		setHeader: (k, v) => (out.headers[k.toLowerCase()] = v),
-		end: (t = "") => (out.text = t),
+		end: (t = "") => {
+			out.raw = Buffer.isBuffer(t) ? t : Buffer.from(String(t));
+			out.text = out.raw.toString("utf8");
+		},
 	};
 	await handler(req, res);
 	try {
@@ -201,7 +273,18 @@ async function call(handler, method, url, { headers = {}, body } = {}) {
 	return out;
 }
 
-test("the API: read, search, write and see it, then a deleted key stops", async (t) => {
+/** A multipart form, as a browser or a script sends it. */
+function form(parts, boundary = "bnd42") {
+	const chunks = [];
+	for (const p of parts) {
+		const head = p.filename !== undefined ? `Content-Disposition: form-data; name="${p.name}"; filename="${p.filename}"\r\nContent-Type: ${p.type || "application/octet-stream"}\r\n\r\n` : `Content-Disposition: form-data; name="${p.name}"\r\n\r\n`;
+		chunks.push(Buffer.from(`--${boundary}\r\n${head}`), Buffer.isBuffer(p.value) ? p.value : Buffer.from(String(p.value)), Buffer.from("\r\n"));
+	}
+	chunks.push(Buffer.from(`--${boundary}--\r\n`));
+	return { body: Buffer.concat(chunks), headers: { "content-type": `multipart/form-data; boundary=${boundary}` } };
+}
+
+test("the SY API: cards, files, Same Space, canvas, boxes, usage, and keys that stop", async (t) => {
 	const drive = pretendDrive();
 	t.mock.method(globalThis, "fetch", drive.fetcher);
 	const made = await call(v1, "POST", "/api/v1?path=keys", { headers: { origin: "https://sincerely-yours-murex.vercel.app" }, body: { refresh_token: "rt-ada", access: "full" } });
@@ -209,94 +292,144 @@ test("the API: read, search, write and see it, then a deleted key stops", async 
 	const key = made.json;
 	assert.equal((await call(v1, "POST", "/api/v1?path=keys", { headers: { origin: "https://evil.example" }, body: { refresh_token: "x" } })).status, 403);
 
+	const signed = (method, path, k = key) => `Bearer ${jwt(k, method, `/api/v1/${path}`)}`;
 	const api = (method, path, opts = {}) => {
 		const [p, qs] = path.split("?");
-		return call(v1, method, `/api/v1?path=${encodeURIComponent(p)}${qs ? `&${qs}` : ""}`, { ...opts, headers: { authorization: `Bearer ${jwt(opts.key || key, method, `/api/v1/${p}`)}`, ...opts.headers } });
+		return call(v1, method, `/api/v1?path=${encodeURIComponent(p)}${qs ? `&${qs}` : ""}`, { ...opts, headers: { authorization: signed(method, p, opts.key || key), ...opts.headers } });
 	};
 
 	// Not on the person's list yet: no way in.
-	assert.equal((await api("GET", "objects")).status, 401);
+	assert.equal((await api("GET", "cards")).status, 401);
 	const keysId = drive.put(KEYS_FILE, { keys: [{ id: key.id, name: "Test", access: "full", kind: "key", createdAt: "2026-01-01T00:00:00.000Z" }] }, { gz: true });
 
-	// The backup as the app writes it: a list of volumes, the cards in the volume, both gzipped.
 	const cards = [
 		note("a", "Plain text is the most portable format.\n\n![p](data:image/png;base64,AAAA)", { title: "Plain text", tags: ["writing"] }),
 		note("bb", "body", { article: { kind: "web", type: "article", url: "https://example.com/post", title: "A post", description: "About posts" } }),
+		note("cv", "", { title: "A board", canvas: { v: 1, pages: [{ id: "p1", name: "Page 1", elements: [{ id: "e1", type: "rect" }] }], updatedAt: "2026-01-01" } }),
 	];
 	drive.put("sincerely-yours-volume-0001.json", { app: "sincerely-yours", kind: "volume", n: 1, notes: cards }, { gz: true });
-	drive.put("sincerely-yours-backup.json", { app: "sincerely-yours", version: 2, name: "Ada", notes: [], volumes: [{ n: 1, ids: ["a", "bb"], rev: "r", bytes: 1 }], boxes: [{ id: "box", name: "Ideas", cards: ["a"], createdAt: "2026-01-01", updatedAt: "2026-01-01" }], deleted: {}, trash: [] }, { gz: true });
+	drive.put("sincerely-yours-backup.json", { app: "sincerely-yours", version: 2, name: "Ada", notes: [], volumes: [{ n: 1, ids: ["a", "bb", "cv"], rev: "r", bytes: 1 }], boxes: [{ id: "box", name: "Ideas", cards: ["a"], createdAt: "2026-01-01", updatedAt: "2026-01-01" }], deleted: {}, trash: [] }, { gz: true });
+	// Same Space's lists, as the app keeps them: "a" is close to "bb".
+	const space = packSpace(["a"], (id) => (id === "a" ? { at: "2026-03-01", all: [{ to: "bb", s: 80, parts: [70, 255, 255, 255, 255, 255, 255, 255] }] } : null));
+	drive.put("sincerely-yours-space.json", space, { gz: true });
 
-	const list = await api("GET", "objects");
+	const list = await api("GET", "cards");
 	assert.equal(list.status, 200);
-	assert.deepEqual(list.json.map((o) => o.id), ["bb", "a"]);
-	assert.equal(list.json[0].type, "article");
-	assert.equal(list.json[0].source.url, "https://example.com/post");
-	assert.equal(list.json[1].content, undefined);
-	assert.deepEqual(list.json[1].spaces, [{ id: "box" }]);
+	assert.deepEqual(list.json.map((o) => o.id).sort(), ["a", "bb", "cv"]);
+	const bb = list.json.find((o) => o.id === "bb");
+	assert.equal(bb.type, "article");
+	assert.equal(bb.source.url, "https://example.com/post");
+	assert.equal(bb.content, undefined);
+	assert.deepEqual(list.json.find((o) => o.id === "a").boxes, [{ id: "box" }]);
 	assert.match(list.headers.ratelimit, /"burst";r=\d+;t=\d+/);
 
-	const one = await api("GET", "objects/a");
+	const one = await api("GET", "cards/a");
 	assert.equal(one.json.content.body.includes("data:image"), false);
-	assert.equal((await api("GET", "objects/a/content")).text.startsWith("Plain text is"), true);
-	assert.equal((await api("GET", "objects/nope")).json.type, "NotFound");
+	assert.equal((await api("GET", "cards/a/content")).text.startsWith("Plain text is"), true);
+	assert.equal((await api("GET", "cards/nope")).json.type, "NotFound");
 	assert.deepEqual((await api("GET", "search?q=portable")).json.matches, [{ id: "a", score: 1 }]);
 	assert.equal((await api("GET", "sessions/current")).json.account.name, "Ada");
-	assert.equal((await api("GET", "objects", { headers: { accept: "application/jsonl" } })).text.trim().split("\n").length, 2);
-	assert.equal((await api("GET", "objects", { headers: { "user-agent": "" } })).status, 400);
+	assert.equal((await api("GET", "cards", { headers: { accept: "application/jsonl" } })).text.trim().split("\n").length, 3);
+	assert.equal((await api("GET", "cards", { headers: { "user-agent": "" } })).status, 400);
+	assert.equal((await api("GET", "objects")).status, 404, "the old names are gone");
+
+	// Same Space: the nearest cards, with how close they are.
+	const near = await api("GET", "cards/a/connections");
+	assert.equal(near.json.ready, true);
+	assert.equal(near.json.connections[0].id, "bb");
+	assert.equal(near.json.connections[0].score, 0.8);
+	assert.equal(near.json.connections[0].threads.meaning, 0.7);
+	assert.equal((await api("GET", "cards/bb/connections")).json.ready, false);
+
+	// A canvas is read only, and only a canvas gives one.
+	assert.equal((await api("GET", "cards/cv/canvas")).json.canvas.pages[0].id, "p1");
+	assert.equal((await api("GET", "cards/a/canvas")).status, 422);
 
 	// A write waits on Drive as an op, and reads show it at once.
-	const saved = await api("POST", "objects", { body: { content: "# Idea\n\nwrite an API", tags: [{ name: "Work" }], spaces: [{ id: "box" }] } });
+	const saved = await api("POST", "cards", { body: { content: "# Idea\n\nwrite an API", tags: [{ name: "Work" }], boxes: [{ id: "box" }] } });
 	assert.equal(saved.status, 201);
 	assert.equal(saved.json.title, "Idea");
 	assert.deepEqual(saved.json.tags, [{ name: "work" }]);
-	assert.deepEqual(saved.json.spaces, [{ id: "box" }]);
+	assert.deepEqual(saved.json.boxes, [{ id: "box" }]);
 	const waiting = [...drive.files.values()].filter((f) => f.name.startsWith(OP_PREFIX));
 	assert.equal(waiting.length, 2);
-	assert.equal((await api("GET", "objects")).json.length, 3);
-	assert.equal((await api("GET", "tags")).json.find((x) => x.name === "work").count, 1);
+	assert.equal((await api("GET", "cards")).json.length, 4);
 
-	// The same link again gives the card that's there.
-	const again = await api("POST", "objects", { body: { url: "https://www.example.com/post/" } });
-	assert.equal(again.status, 200);
-	assert.equal(again.json.id, "bb");
-	assert.equal((await api("POST", "objects", { body: { url: "https://x.com", content: "both" } })).status, 400);
+	// A picture, sent as a form: kept as its own file, read back exactly.
+	const pic = form([{ name: "content", value: "A caption" }, { name: "boxes", value: JSON.stringify([{ id: "box" }]) }, { name: "file", filename: "my photo.png", type: "text/plain", value: PNG }]);
+	const up = await api("POST", "cards", { body: pic.body, headers: pic.headers });
+	assert.equal(up.status, 201);
+	assert.equal(up.json.files.length, 1);
+	assert.equal(up.json.files[0].type, "image/png", "the bytes say PNG, not the claimed text");
+	assert.equal(up.json.files[0].name, "my photo.png");
+	assert.ok([...drive.files.values()].some((f) => f.name === `sy-file-${up.json.files[0].id}`), "the picture is on Drive under its file name");
+	const got = await api("GET", `cards/${up.json.id}/files/${up.json.files[0].id}`);
+	assert.equal(got.status, 200);
+	assert.equal(got.headers["content-type"], "image/png");
+	assert.equal(Buffer.compare(got.raw, PNG), 0);
 
+	// Files that are refused: the wrong kind, too big, and a link card.
+	const bad = form([{ name: "file", filename: "x.txt", type: "image/png", value: Buffer.from("just words, not a picture") }]);
+	assert.equal((await api("POST", "cards", { body: bad.body, headers: bad.headers })).status, 415);
+	const big = form([{ name: "file", filename: "big.pdf", type: "application/pdf", value: Buffer.concat([PDF, Buffer.alloc(4 * 1024 * 1024)]) }]);
+	assert.equal((await api("POST", "cards", { body: big.body, headers: big.headers })).status, 413);
+	const onLink = form([{ name: "file", filename: "doc.pdf", type: "application/pdf", value: PDF }]);
+	assert.equal((await api("POST", "cards/bb/files", { body: onLink.body, headers: onLink.headers })).status, 422);
+	const more = form([{ name: "file", filename: "song.mp3", type: "audio/mpeg", value: MP3 }]);
+	const added = await api("POST", "cards/a/files", { body: more.body, headers: more.headers });
+	assert.equal(added.status, 201);
+	assert.equal(added.json.files.at(-1).kind, "audio");
+
+	// Editing, tags, boxes, pins, delete and restore.
 	const id = saved.json.id;
-	assert.equal((await api("PATCH", `objects/${id}`, { body: { completed: true } })).json.completed, true);
-	assert.equal((await api("PUT", `objects/${id}/content`, { body: "new words", headers: { "content-type": "text/markdown" } })).json.content.body, "new words");
-	assert.equal((await api("PUT", "objects/bb/content", { body: "x", headers: { "content-type": "text/markdown" } })).status, 422);
-	assert.deepEqual((await api("DELETE", `objects/${id}/tags`, { body: [{ name: "work" }] })).json.tags, []);
-	assert.ok((await api("POST", `objects/${id}/pin`)).json.pinned);
-	assert.equal((await api("DELETE", `objects/${id}`)).status, 204);
-	assert.ok((await api("GET", `objects/${id}`)).json.deleted);
-	assert.equal((await api("GET", "objects")).json.length, 2);
-	assert.equal((await api("POST", `objects/${id}/restore`)).json.id, id);
-	assert.equal((await api("POST", "spaces", { body: { name: "ideas" } })).status, 409);
-	const space = await api("POST", "spaces", { body: { name: "New box", objects: [{ id: "bb" }] } });
-	assert.deepEqual(space.json.objects, [{ id: "bb" }]);
-	assert.equal((await api("DELETE", `spaces/${space.json.id}/objects/bb`)).status, 204);
-	assert.deepEqual((await api("GET", `spaces/${space.json.id}`)).json.objects, []);
+	assert.equal((await api("PATCH", `cards/${id}`, { body: { completed: true } })).json.completed, true);
+	assert.equal((await api("PUT", `cards/${id}/content`, { body: "new words", headers: { "content-type": "text/markdown" } })).json.content.body, "new words");
+	assert.equal((await api("PUT", "cards/bb/content", { body: "x", headers: { "content-type": "text/markdown" } })).status, 422);
+	assert.deepEqual((await api("DELETE", `cards/${id}/tags`, { body: [{ name: "work" }] })).json.tags, []);
+	assert.ok((await api("POST", `cards/${id}/pin`)).json.pinned);
+	assert.equal((await api("DELETE", `cards/${id}`)).status, 204);
+	assert.ok((await api("GET", `cards/${id}`)).json.deleted);
+	assert.equal((await api("POST", `cards/${id}/restore`)).json.id, id);
+	assert.equal((await api("POST", "boxes", { body: { name: "ideas" } })).status, 409);
+	const box = await api("POST", "boxes", { body: { name: "New box", cards: [{ id: "bb" }] } });
+	assert.deepEqual(box.json.cards, [{ id: "bb" }]);
+	assert.equal((await api("PUT", `boxes/${box.json.id}/cards/a`)).status, 204);
+	assert.equal((await api("DELETE", `boxes/${box.json.id}/cards/bb`)).status, 204);
+	assert.deepEqual((await api("GET", `boxes/${box.json.id}`)).json.cards, [{ id: "a" }]);
+	assert.equal((await api("GET", "cards?boxId=box")).json.length, 3);
+
+	// Usage: what's used, and a warning when Drive is nearly full.
+	const usage = await api("GET", "usage");
+	assert.equal(usage.status, 200);
+	assert.equal(usage.json.key.access, "full");
+	assert.equal(usage.json.credits.cost.free, 0);
+	assert.equal(usage.json.drive.account_limit_bytes, 1000);
+	assert.equal(usage.json.warnings.length, 0);
+	drive.quota.usage = "900";
+	assert.match((await api("GET", "usage")).json.warnings.join(" "), /Google Drive is nearly full/);
+	drive.quota.usage = "600";
 
 	// A read-only key reads and can't write.
 	const reader = (await call(v1, "POST", "/api/v1?path=keys", { headers: { origin: "https://sincerely-yours-murex.vercel.app" }, body: { refresh_token: "rt-ada", access: "read" } })).json;
 	drive.files.get(keysId).body = Buffer.from(JSON.stringify({ keys: [{ id: key.id }, { id: reader.id }] }));
 	drive.files.get(keysId).modifiedTime = "changed";
-	assert.equal((await api("GET", "objects", { key: reader })).status, 200);
-	assert.equal((await api("POST", "objects", { key: reader, body: { content: "x" } })).status, 403);
+	assert.equal((await api("GET", "cards", { key: reader })).status, 200);
+	assert.equal((await api("POST", "cards", { key: reader, body: { content: "x" } })).status, 403);
+	assert.equal((await api("GET", "usage", { key: reader })).status, 200, "usage is open to a read only key");
 
 	// Taken off the list: dead at once.
 	drive.files.get(keysId).body = Buffer.from(JSON.stringify({ keys: [{ id: reader.id }] }));
 	drive.files.get(keysId).modifiedTime = "changed again";
-	assert.equal((await api("GET", "objects")).status, 401);
+	assert.equal((await api("GET", "cards")).status, 401);
 
 	// A locked backup can't be read by anyone but the person's devices.
 	const backup = [...drive.files.values()].find((f) => f.name === "sincerely-yours-backup.json");
 	backup.body = Buffer.from(JSON.stringify({ app: "sincerely-yours", locked: 1, salt: "s", iv: "i", data: "d" }));
 	backup.modifiedTime = "locked";
-	assert.equal((await api("GET", "objects", { key: reader })).status, 403);
+	assert.equal((await api("GET", "cards", { key: reader })).status, 403);
 });
 
-test("MCP: an agent signs in, lists its tools and uses them", async (t) => {
+test("MCP: an agent signs in, lists its tools, reads, and saves a picture", async (t) => {
 	const drive = pretendDrive();
 	t.mock.method(globalThis, "fetch", drive.fetcher);
 	const app = { origin: "https://sincerely-yours-murex.vercel.app" };
@@ -317,32 +450,50 @@ test("MCP: an agent signs in, lists its tools and uses them", async (t) => {
 
 	const verifier = "v".repeat(50);
 	const challenge = createHash("sha256").update(verifier).digest("base64url");
-	const granted = (await call(mcp, "POST", "/api/mcp?op=grant", { headers: app, body: { client_id: client.client_id, redirect_uri: redirect, refresh_token: "rt-ada", code_challenge: challenge, code_challenge_method: "S256", access: "read" } })).json;
-	const form = (fields) => ({ headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields).toString() });
-	const ask = { grant_type: "authorization_code", code: granted.code, client_id: client.client_id, redirect_uri: redirect };
-	assert.equal((await call(mcp, "POST", "/api/mcp?op=token", form({ ...ask, code_verifier: "w".repeat(50) }))).json.error, "invalid_grant");
-	const tokens = (await call(mcp, "POST", "/api/mcp?op=token", form({ ...ask, code_verifier: verifier }))).json;
-	assert.equal(tokens.token_type, "Bearer");
-	const renewed = (await call(mcp, "POST", "/api/mcp?op=token", form({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }))).json;
+	const exchange = async (access) => {
+		const granted = (await call(mcp, "POST", "/api/mcp?op=grant", { headers: app, body: { client_id: client.client_id, redirect_uri: redirect, refresh_token: "rt-ada", code_challenge: challenge, code_challenge_method: "S256", access } })).json;
+		const form2 = (fields) => ({ headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields).toString() });
+		const ask = { grant_type: "authorization_code", code: granted.code, client_id: client.client_id, redirect_uri: redirect };
+		assert.equal((await call(mcp, "POST", "/api/mcp?op=token", form2({ ...ask, code_verifier: "w".repeat(50) }))).json.error, "invalid_grant");
+		return { id: granted.id, ...(await call(mcp, "POST", "/api/mcp?op=token", form2({ ...ask, code_verifier: verifier }))).json };
+	};
+	const readOnly = await exchange("read");
+	const writer = await exchange("full");
+	assert.equal(readOnly.token_type, "Bearer");
+	const renewed = (await call(mcp, "POST", "/api/mcp?op=token", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: readOnly.refresh_token }).toString() })).json;
 	assert.ok(renewed.access_token.startsWith("syt_"));
 
-	const rpc = (method, params, token = tokens.access_token) => call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${token}` }, body: { jsonrpc: "2.0", id: 7, method, params } });
+	const rpc = (method, params, token = readOnly.access_token) => call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${token}` }, body: { jsonrpc: "2.0", id: 7, method, params } });
 	// Allowed by the person, but not on their list yet (the app adds it): still out.
 	assert.equal((await rpc("initialize", {})).status, 401);
-	drive.put(KEYS_FILE, { keys: [{ id: granted.id, name: "Claude", access: "read", kind: "agent" }] });
+	drive.put(KEYS_FILE, { keys: [{ id: readOnly.id, name: "Claude", access: "read", kind: "agent" }, { id: writer.id, name: "Claude (write)", access: "full", kind: "agent" }] });
 	drive.put("sincerely-yours-backup.json", { app: "sincerely-yours", name: "Ada", notes: [note("a", "The garden in spring", { title: "Garden" })], boxes: [], deleted: {}, trash: [] });
 
 	const hello = (await rpc("initialize", { protocolVersion: "2025-03-26" })).json;
 	assert.equal(hello.result.protocolVersion, "2025-03-26");
-	assert.equal((await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${tokens.access_token}` }, body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status, 202);
-	const tools = (await rpc("tools/list", {})).json.result.tools.map((x) => x.name);
-	assert.deepEqual(tools, ["search", "fetch", "list_cards", "list_spaces", "list_tags"]); // read only
-	const found = (await rpc("tools/call", { name: "search", arguments: { query: "garden" } })).json.result;
+	assert.equal(hello.result.serverInfo.name, "sy");
+	assert.equal((await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${readOnly.access_token}` }, body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status, 202);
+
+	const readTools = (await rpc("tools/list", {})).json.result.tools.map((x) => x.name);
+	assert.ok(readTools.includes("search_cards") && readTools.includes("get_usage") && readTools.includes("get_connections"));
+	assert.equal(readTools.includes("save_file"), false, "a read only agent doesn't see writing tools");
+	const writeTools = (await rpc("tools/list", {}, writer.access_token)).json.result.tools.map((x) => x.name);
+	assert.ok(writeTools.includes("save_file") && writeTools.includes("create_box"));
+
+	const found = (await rpc("tools/call", { name: "search_cards", arguments: { query: "garden" } })).json.result;
 	assert.equal(found.structuredContent.results[0].id, "a");
 	assert.equal(found.structuredContent.results[0].url, "https://app.test/#/note/a");
-	assert.equal((await rpc("tools/call", { name: "fetch", arguments: { id: "a" } })).json.result.structuredContent.text, "The garden in spring");
+	assert.equal((await rpc("tools/call", { name: "get_card", arguments: { id: "a" } })).json.result.structuredContent.text, "The garden in spring");
+	assert.equal((await rpc("tools/call", { name: "get_connections", arguments: { id: "a" } })).json.result.structuredContent.ready, false);
+	const usage = (await rpc("tools/call", { name: "get_usage", arguments: {} })).json.result.structuredContent;
+	assert.equal(usage.key.access, "read");
 	const refused = (await rpc("tools/call", { name: "save_note", arguments: { content: "x" } })).json.result;
 	assert.equal(refused.isError, true);
 	assert.match(refused.content[0].text, /read only/);
+
+	const saved = (await rpc("tools/call", { name: "save_file", arguments: { file_base64: PNG.toString("base64"), file_name: "pic.png", content: "from the agent" } }, writer.access_token)).json.result;
+	assert.equal(saved.isError, undefined);
+	assert.equal(saved.structuredContent.files[0].type, "image/png");
+	assert.ok([...drive.files.values()].some((f) => f.name.startsWith("sy-file-")));
 	assert.equal((await rpc("nope", {})).json.error.code, -32601);
 });
