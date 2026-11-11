@@ -547,7 +547,6 @@
 						<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
 						<div class="door__slot" id="door-slot" aria-hidden="true"></div>
 						<div class="door__tools" role="group" aria-label="Shortcuts">
-							<button class="door__btn" id="door-notepad" type="button">Notepad</button>
 							<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
 							<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
 								<svg class="icon icon--16"><use href="#i-archive" /></svg>
@@ -672,17 +671,21 @@
 				</button>
 			</div>
 
-			<!-- Home, Shelf and Canvas: one bar at the foot of the screen, shown on all three (controllers/router.js). -->
-			<nav class="tabbar" id="tabbar" aria-label="Home, shelf or canvas">
+			<!-- Notepad, Home, Shelf and Canvas: one bar at the foot of the screen, shown on the
+			     three tabs (controllers/router.js). Notepad is not a tab of its own: it opens the editor. -->
+			<nav class="tabbar" id="tabbar" aria-label="Notepad, home, shelf or canvas">
 				<div class="tabs">
+					<button class="tabs__tab" id="tab-notepad" type="button" data-tab-path="notepad">
+						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span class="tabs__label"><span>Notepad</span></span>
+					</button>
 					<button class="tabs__tab tabs__tab--on" type="button" data-nav="home" data-tab-path="home" aria-current="page">
-						<svg class="icon icon--16"><use href="#i-house" /></svg><span>Home</span>
+						<svg class="icon icon--16"><use href="#i-house" /></svg><span class="tabs__label"><span>Home</span></span>
 					</button>
 					<button class="tabs__tab" type="button" data-nav="shelf" data-tab-path="shelf">
-						<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+						<svg class="icon icon--16"><use href="#i-archive" /></svg><span class="tabs__label"><span>Shelf</span></span>
 					</button>
 					<button class="tabs__tab" type="button" data-nav="canvas" data-tab-path="canvas">
-						<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
+						<svg class="icon icon--16"><use href="#i-grip" /></svg><span class="tabs__label"><span>Canvas</span></span>
 					</button>
 				</div>
 			</nav>

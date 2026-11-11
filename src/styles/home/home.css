@@ -29,7 +29,7 @@
 	translate: 0 -110%;
 }
 
-/* Cards | Shelf | Canvas: a bar at the foot of the screen, under the folded editor.
+/* Notepad | Home | Shelf | Canvas: a bar at the foot of the screen, under the folded editor.
    Both tabs are home, under the same top bar (styles/pages/shelf.css). The
    tab you're on is filled; the other is a tap away. */
 .tabbar {
@@ -68,7 +68,7 @@
 	top: 4px;
 	bottom: 4px;
 	left: 4px;
-	width: calc((100% - 16px) / 3);
+	width: calc((100% - 20px) / 4);
 	border-radius: var(--r-pill);
 	background: var(--cream-light);
 	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
@@ -79,6 +79,9 @@
 }
 .tabs:has(.tabs__tab--on:nth-child(3))::before {
 	translate: calc(200% + 8px) 0;
+}
+.tabs:has(.tabs__tab--on:nth-child(4))::before {
+	translate: calc(300% + 12px) 0;
 }
 .tabs:not(:has(.tabs__tab--on))::before {
 	opacity: 0;
@@ -91,8 +94,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
 	height: 32px;
+	contain: layout; /* the word folding in and out reflows this tab only */
 	border-radius: var(--r-pill);
 	color: var(--gray);
 	font-size: var(--fs-callout);
@@ -101,6 +104,41 @@
 		background-color 0.2s ease,
 		color 0.2s ease,
 		scale 0.15s ease;
+}
+/* Only the tab you're on shows its word; the others show just their icon.
+   Moving to a tab unfolds its word as the last one folds away. The folded
+   words stay in the page (only faded and folded), so every tab keeps its
+   name for screen readers. */
+.tabs__label {
+	display: grid;
+	grid-template-columns: 0fr;
+	margin-left: 0;
+	opacity: 0;
+	transition:
+		grid-template-columns 0.4s var(--ease-in-out),
+		margin-left 0.4s var(--ease-in-out),
+		opacity 0.15s ease;
+}
+.tabs__label > span {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+/* The word fades in a moment after it starts to open, so it never shows cut in half. */
+.tabs__tab--on .tabs__label {
+	grid-template-columns: 1fr;
+	margin-left: 6px;
+	opacity: 1;
+	transition:
+		grid-template-columns 0.4s var(--ease-in-out),
+		margin-left 0.4s var(--ease-in-out),
+		opacity 0.25s ease 0.1s;
+}
+@media (prefers-reduced-motion: reduce) {
+	.tabs__label,
+	.tabs__tab--on .tabs__label {
+		transition: none;
+	}
 }
 .tabs__tab:active {
 	scale: var(--press);
