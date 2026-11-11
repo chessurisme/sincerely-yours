@@ -141,7 +141,8 @@ async function route(req, res, grant, method, parts, query, origin) {
 			return send(res, 201, await core.addFile(mind, grant, a, file, origin));
 		}
 		if (is("GET", "cards", "*", "files", "*")) {
-			const { meta, bytes } = await core.cardFile(mind, a, c);
+			const { meta, bytes } = await core.cardFile(mind, a, c, { optimized: ["1", "true"].includes(query.get("optimized")) });
+			if (meta.original_size) { res.setHeader("X-Original-Size", String(meta.original_size)); res.setHeader("X-Image-Optimized", String(meta.optimized)); }
 			return sendBytes(res, 200, bytes, meta.type, meta.name);
 		}
 		if (is("GET", "cards", "*", "connections")) {

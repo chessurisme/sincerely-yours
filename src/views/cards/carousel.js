@@ -1,12 +1,13 @@
 // A carousel's slides: stacked on its card, side by side in the reader.
 import * as att from "../../models/attachments.js";
 import { addPictureColors } from "../reader/pictures.js";
+import { cardPicture } from "../../services/card-thumbs.js";
 
 /** A slide that can be shown: its file is kept in the note, or it has an address to show from. */
 const showable = (s) => s && (typeof s.fileId === "string" || /^https:\/\//.test(s.src || ""));
 
 /** A slide's picture, from the file kept in the note (or from its address, when there's none). */
-function slideImage(slide, cls, viewer = false) {
+function slideImage(slide, cls, viewer = false, files = []) {
 	const video = slide.kind === "video";
 	const img = document.createElement(video ? "video" : "img");
 	img.className = cls;
@@ -27,10 +28,14 @@ function slideImage(slide, cls, viewer = false) {
 		img.src = slide.src;
 		return img;
 	}
+	const show = (url) => {
+		if (viewer || video) img.src = url;
+		else cardPicture(img, url, files.find((f) => f.id === slide.fileId));
+	};
 	att.urlFor(slide.fileId).then((url) => {
-		if (url) return (img.src = url);
+		if (url) return show(url);
 		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
-		att.whenHere(slide.fileId, img, (later) => later && (img.src = later));
+		att.whenHere(slide.fileId, img, (later) => later && show(later));
 	});
 	return img;
 }
@@ -42,9 +47,9 @@ export function carouselCardEl(n) {
 	const stack = document.createElement("div");
 	stack.className = "carousel-card__stack";
 	// The next two slides peek out; controls stay in the reader.
-	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--right"));
-	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--left"));
-	if (slides[0]) stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
+	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--right", false, n.attachments));
+	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--left", false, n.attachments));
+	if (slides[0]) stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front", false, n.attachments));
 	wrap.append(stack);
 	return wrap;
 }

@@ -188,7 +188,7 @@ function fillFace(el, n) {
 	// A picture or PDF kept in the note: shown like the file it is.
 	if (isFileCard(n) && hasAttachments(n)) {
 		el.classList.add("card--attachments");
-		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(n.attachments, "atts atts--stack"));
+		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(n.attachments, "atts atts--stack", { preview: true }));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}`);
 		return;
 	}

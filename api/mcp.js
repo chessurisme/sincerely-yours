@@ -14,6 +14,7 @@
 // note to ourselves (api/_api-auth.js). The grant is listed in the person's
 // own Drive by the app, where deleting it turns the agent's access off.
 import { createHash } from "node:crypto";
+import { cachedImage, optimizedImage, MAX_IMAGE_SOURCE_BYTES } from "./_api-images.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
 import { configured, grantFromToken, newId, pkceMatches, seal, unseal } from "./_api-auth.js";
 import * as core from "./_api-core.js";
@@ -194,12 +195,12 @@ const TOOLS = [
 		name: "get_file",
 		title: "Read a file",
 		cost: COST.read,
-		description: "A picture, PDF or sound a card keeps, as base64. Only files up to 3 MB; bigger ones are opened in the app.",
-		inputSchema: obj({ card_id: S, file_id: S }, ["card_id", "file_id"]),
+		description: "A picture, PDF or sound a card keeps, as base64. Set optimized to true for a smaller, high-quality image copy; the original stays unchanged. Only outputs up to 3 MB.",
+		inputSchema: obj({ card_id: S, file_id: S, optimized: { type: "boolean", description: "Return a compact image copy for sharing." } }, ["card_id", "file_id"]),
 		run: async (mind, grant, a) => {
-			const { meta, bytes } = await core.cardFile(mind, String(a.card_id || ""), String(a.file_id || ""));
+			const { meta, bytes } = await core.cardFile(mind, String(a.card_id || ""), String(a.file_id || ""), { optimized: a.optimized === true });
 			if (bytes.length > MCP_FILE_BYTES) throw new ApiError(422, "Unprocessable", "This file is over 3 MB: open it in the app.");
-			return { id: meta.id, name: meta.name, type: meta.type, kind: meta.kind, size: bytes.length, base64: bytes.toString("base64") };
+			return { id: meta.id, name: meta.name, type: meta.type, kind: meta.kind, size: bytes.length, base64: bytes.toString("base64"), ...(meta.original_size ? { optimized: meta.optimized, original_size: meta.original_size } : {}) };
 		},
 	},
 	{
@@ -207,7 +208,7 @@ const TOOLS = [
 		title: "Show a card in the chat",
 		cost: COST.read,
 		renders: true,
-		description: "Displays a card in the chat, the way mymind's show_object does: the card's picture (when it has one), its title, a short summary, and a link that opens it in SY. Use it when the person wants to see a card. Use get_card when you need its whole text.",
+		description: "Displays a card in the chat, the way mymind's show_object does: the card's picture (when it has one), its title, a short summary, and a link that opens it in SY. Large static pictures automatically use a smaller, high-quality copy without changing the original. Use it when the person wants to see a card. Use get_card when you need its whole text.",
 		inputSchema: obj({ id: { ...S, description: "The card's id." } }, ["id"]),
 		run: async (mind, grant, a, origin) => {
 			// get_card's rules: a card the key can't read is not found; a trashed card still shows, marked.
@@ -218,13 +219,21 @@ const TOOLS = [
 			let picture = null;
 			let note = null;
 			if (shown && !card.deleted) {
-				if (shown.size > MCP_FILE_BYTES) note = "The picture is too big to show here. Open the card in SY to see it.";
-				else if (mind.fileIds.has(shown.id)) {
-					// A short-lived link the chat can load without our bearer token. It carries the Drive file and a short-lived Drive token, never the refresh token.
-					const access = await accessFor(mind.rt);
-					const expires = Math.min(Date.now() + PICTURE_LINK_MS, access.expiresAt - 60000);
-					const t = seal("syp_", { d: mind.fileIds.get(shown.id), t: access.token, ty: shown.type, exp: Math.floor(expires / 1000) });
-					picture = { url: `${origin}/mcp?op=picture&t=${t}`, type: shown.type, size: shown.size, expires_at: new Date(expires).toISOString() };
+				if (mind.fileIds.has(shown.id)) {
+					let prepared;
+					try {
+						prepared = await core.cardFile(mind, card.id, shown.id, { optimized: true });
+					} catch (error) {
+						if (error.status === 422) note = "The picture is too big to show here or couldn't be prepared. Open the card in SY to see it.";
+						else throw error;
+					}
+					if (prepared) {
+						// A short-lived link the chat can load without our bearer token. It carries the Drive file and a short-lived Drive token, never the refresh token.
+						const access = await accessFor(mind.rt);
+						const expires = Math.min(Date.now() + PICTURE_LINK_MS, access.expiresAt - 60000);
+						const t = seal("syp_", { d: mind.fileIds.get(shown.id), t: access.token, ty: shown.type, im: prepared.imageKey, optimized: true, exp: Math.floor(expires / 1000) });
+						picture = { url: `${origin}/mcp?op=picture&t=${t}`, type: prepared.meta.type, size: prepared.meta.size, expires_at: new Date(expires).toISOString() };
+					}
 				}
 			}
 			const title = card.title || "Untitled";
@@ -405,6 +414,8 @@ async function picture(req, res) {
 	if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed", error_description: "Use GET." });
 	const data = unseal("syp_", queryOf(req).get("t") || "");
 	if (!data || !data.d || !data.t) return send(res, 404, { error: "not_found", error_description: "This picture link has run out. Show the card again for a new one." });
+	const cached = data.im && cachedImage(data.im);
+	if (cached) { res.setHeader("Cache-Control", "private, max-age=300"); return sendBytes(res, 200, cached.bytes, cached.type); }
 	let r;
 	try {
 		r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(data.d)}?alt=media`, { headers: { Authorization: `Bearer ${data.t}` } });
@@ -412,10 +423,14 @@ async function picture(req, res) {
 		return send(res, 503, { error: "temporarily_unavailable", error_description: "Google Drive could not be reached. Try again." });
 	}
 	if (!r.ok) return send(res, 404, { error: "not_found", error_description: "The picture could not be found." });
-	const bytes = Buffer.from(await r.arrayBuffer());
+	let bytes = Buffer.from(await r.arrayBuffer()), type = data.ty;
+	if (bytes.length > MAX_IMAGE_SOURCE_BYTES) return send(res, 404, { error: "not_found", error_description: "The picture is too big to show." });
+	if (data.optimized) {
+		try { const copy = await optimizedImage(bytes, type); bytes = copy.bytes; type = copy.type; } catch (_) { return send(res, 404, { error: "not_found", error_description: "The picture couldn't be prepared." }); }
+	}
 	if (bytes.length > MCP_FILE_BYTES) return send(res, 404, { error: "not_found", error_description: "The picture is too big to show." });
 	res.setHeader("Cache-Control", "private, max-age=300");
-	sendBytes(res, 200, bytes, SHOW_IMAGE_TYPES.includes(data.ty) ? data.ty : "application/octet-stream");
+	sendBytes(res, 200, bytes, SHOW_IMAGE_TYPES.includes(type) ? type : "application/octet-stream");
 }
 
 async function mcp(req, res, origin) {

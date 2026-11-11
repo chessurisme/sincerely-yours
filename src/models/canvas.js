@@ -30,6 +30,8 @@
 // Any element can also carry group (the id it shares with the rest of a
 // component it was placed with: picked and moved together) and locked.
 
+import { CANVAS_IMAGE_CHARS } from "../config/images.js";
+
 export const GRID = 16; // board units between the dots
 export const MIN_SIZE = 8;
 
@@ -101,7 +103,7 @@ const MAX_PAGES = 100;
 const MAX_ELEMENTS = 5000;
 const MAX_POINTS = 20000; // numbers in one drawing (x and y each count)
 const MAX_TEXT = 20000;
-const MAX_IMAGE = 3 * 1024 * 1024; // a picture's data URL, in characters
+const MAX_IMAGE = CANVAS_IMAGE_CHARS; // a picture's data URL, in characters
 
 let counter = 0;
 /** A short id for an element or page, unique on this board. */
