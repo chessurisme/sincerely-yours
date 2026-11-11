@@ -800,6 +800,12 @@
 						</button>
 					</li>
 					<li>
+						<button class="row" type="button" data-nav="extensions">
+							<svg class="icon icon--16"><use href="#i-code" /></svg><span class="row__label">Extensions (API)</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="row" type="button" data-nav="legal">
 							<svg class="icon icon--16"><use href="#i-shield" /></svg><span class="row__label">Legal</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
@@ -1478,6 +1484,27 @@
 			</section>
 
 			<!-- Legal: the Privacy Policy and the Terms and Conditions, one row each. -->
+			<!-- Keys and agents that may reach the cards from outside the app
+			     (controllers/settings/extensions.js fills both pages when one opens). -->
+			<section class="page ext-page" tabindex="-1" data-page="extensions" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Extensions (API)</h1>
+				<div id="ext-body"></div>
+			</section>
+			<section class="page ext-page" tabindex="-1" data-page="extensions/connect" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-nav="extensions" aria-label="Close">
+						<svg class="icon icon--24"><use href="#i-x" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title page__title--question" id="ext-connect-title">Connect an agent</h1>
+				<div id="ext-connect-body"></div>
+			</section>
+
 			<section class="page" tabindex="-1" data-page="legal" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-back aria-label="Back">

@@ -23,6 +23,7 @@ import { setOffline } from "./network.js";
 import { warmNewestCards } from "./offline-cards.js";
 import { explainDashes } from "./offline-notice.js";
 import { renderData } from "./settings/data.js";
+import { takeInApiChanges } from "./api-inbox.js";
 
 const RETRY_MS = 60 * 1000;
 // A sync that finds Drive changed under it runs again, this many times at most (then the next save or pull does).
@@ -103,6 +104,20 @@ async function syncOnce() {
 			if (remote.legacy) remoteStale = true;
 			endSpan();
 		}
+		// What was asked for through the Extensions API waits on Drive: made here
+		// now, and sent up with the backup below (controllers/api-inbox.js).
+		let inbox = null;
+		try {
+			inbox = await takeInApiChanges();
+		} catch (e) {
+			if (isNeedsSignIn(e)) throw e;
+			tlog("Changes from the Extensions API could not be read; trying again next time", "warn");
+		}
+		if (inbox && inbox.changed) {
+			changed += inbox.changed;
+			remoteStale = true;
+			markArriving(inbox.arrived);
+		}
 		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");
 		// Notes first: show what came in before any file moves.
 		if (changed) renderThread({ keepScroll: true });
@@ -149,6 +164,12 @@ async function syncOnce() {
 		} else {
 			snapshot = syncSnapshot(state.notes);
 			if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
+		}
+		// The backup holds them now: the waiting files can go.
+		if (inbox) {
+			await inbox.clear();
+			// A link that came in alone becomes a card (controllers/link-cards.js).
+			if (inbox.arrived.length) import("./link-cards.js").then((m) => m.resolvePendingArticles());
 		}
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;

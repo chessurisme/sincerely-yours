@@ -1,0 +1,143 @@
+/* Settings > Extensions (API), and the page an agent's sign-in lands on.
+   Loaded with controllers/settings/extensions.js, not with the app. */
+
+.ext-intro {
+	margin: 0 0 var(--sp-md);
+	color: var(--ink);
+	text-wrap: pretty;
+}
+.ext-hint {
+	margin: var(--sp-xs) 0 var(--sp-sm);
+	font-size: var(--fs-callout);
+	color: var(--gray);
+}
+.ext-link {
+	color: var(--teal);
+	font-weight: 500;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+/* Buttons side by side, wrapping on a narrow screen. */
+.ext-agents {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-sm);
+	margin: var(--sp-sm) 0 var(--sp-md);
+}
+.ext-agents .btn {
+	flex: 1 1 120px;
+	width: auto;
+}
+
+.ext-key__words {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.ext-key__name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ext-key__meta {
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+
+/* Inside a sheet: steps, a value to copy, a small form. */
+.ext-steps,
+.ext-form {
+	margin-top: var(--sp-sm);
+}
+.ext-steps__list {
+	margin: 0 0 var(--sp-sm);
+	padding-left: 1.3em;
+	color: var(--ink);
+}
+.ext-steps__list li {
+	margin-bottom: var(--sp-2xs);
+}
+.ext-steps__after,
+.ext-steps__warn {
+	margin: var(--sp-sm) 0 0;
+	font-size: var(--fs-callout);
+	color: var(--gray);
+	text-wrap: pretty;
+}
+.ext-steps__warn {
+	padding: var(--sp-sm);
+	border-radius: var(--r-card);
+	background: var(--orange-soft);
+	color: var(--att-ink);
+}
+
+.ext-copy {
+	margin-top: var(--sp-sm);
+}
+.ext-copy__label {
+	display: block;
+	margin-bottom: var(--sp-2xs);
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.ext-copy__row {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-xs);
+	padding: var(--sp-xs) var(--sp-xs) var(--sp-xs) var(--sp-sm);
+	border: 1px solid var(--line);
+	border-radius: var(--r-card);
+	background: var(--cream-light);
+}
+.ext-copy__value {
+	flex: 1;
+	min-width: 0;
+	max-height: 4.5em;
+	overflow: auto;
+	font: 400 var(--fs-caption) / 1.5 var(--f-mono);
+	color: var(--ink);
+	word-break: break-all;
+	user-select: all;
+}
+.ext-copy__btn {
+	flex: none;
+}
+
+.ext-form__input {
+	width: 100%;
+	padding: var(--sp-sm);
+	border: 1px solid var(--line);
+	border-radius: var(--r-card);
+	background: var(--cream-light);
+	font: inherit;
+	color: var(--ink);
+}
+.ext-form__input:focus {
+	outline: 0;
+	border-color: var(--teal);
+}
+.ext-form__pick {
+	display: grid;
+	gap: var(--sp-xs);
+	margin: var(--sp-sm) 0;
+}
+.ext-form__opt {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: var(--sp-sm);
+	border: 2px solid var(--line);
+	border-radius: var(--r-card);
+	background: transparent;
+	color: var(--ink);
+	text-align: left;
+}
+.ext-form__opt span {
+	font-size: var(--fs-callout);
+	color: var(--gray);
+}
+.ext-form__opt[aria-pressed="true"] {
+	border-color: var(--teal);
+	background: var(--menu-active);
+}
