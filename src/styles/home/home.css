@@ -51,59 +51,111 @@
 		margin-inline: auto;
 	}
 }
+/* Three pills laid on each other: the teal one is the whole bar, the gray one
+   lies on it from Notepad's end to the right edge, and the cream one sits in
+   the gray under the tab you're on. The tab you're on is half as wide again
+   as the others (room for its word), so with the four tabs at 1 + 1 + 1 + 1.5
+   one share is the width / 4.5: the gray starts one share in, and the cream
+   is 1.5 shares, a share further along for each tab. The bar is its own
+   stacking context, so both pills (z-index -1) lie over its teal fill but
+   under the icons. */
 .tabs {
 	position: relative;
+	isolation: isolate;
 	display: flex;
-	gap: 4px;
-	padding: 4px;
-	background: var(--sand);
+	/* The teal stops a little past where the gray starts, so none of it can
+	   show round the gray pill's right end. */
+	background: var(--teal) left / calc(100% / 4.5 + 40px) 100% no-repeat;
 	border-radius: var(--r-pill);
 }
-/* The filled pill behind the tab you're on is one element that slides from
-   tab to tab (the same thing moved, not one hidden and another shown),
-   easing in and out because it's already on screen. */
-.tabs::before {
+.tabs::before,
+.tabs::after {
 	content: "";
 	position: absolute;
+	z-index: -1;
+	border-radius: var(--r-pill);
+}
+.tabs::before {
+	top: 0;
+	bottom: 0;
+	left: calc(100% / 4.5);
+	right: 0;
+	background: var(--sand);
+}
+/* The cream pill is one element that slides from tab to tab (the same thing
+   moved, not one hidden and another shown), easing in and out because it's
+   already on screen. */
+.tabs::after {
 	top: 4px;
 	bottom: 4px;
-	left: 4px;
-	width: calc((100% - 20px) / 4);
-	border-radius: var(--r-pill);
+	left: calc(100% / 4.5 + 4px);
+	width: calc(100% / 3 - 8px);
 	background: var(--cream-light);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-	transition: translate 0.4s var(--ease-in-out);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+	transition: left 0.4s var(--ease-in-out);
 }
-.tabs:has(.tabs__tab--on:nth-child(2))::before {
-	translate: calc(100% + 4px) 0;
+.tabs:has(.tabs__tab--on:nth-child(3))::after {
+	left: calc(200% / 4.5 + 4px);
 }
-.tabs:has(.tabs__tab--on:nth-child(3))::before {
-	translate: calc(200% + 8px) 0;
+.tabs:has(.tabs__tab--on:nth-child(4))::after {
+	left: calc(300% / 4.5 + 4px);
 }
-.tabs:has(.tabs__tab--on:nth-child(4))::before {
-	translate: calc(300% + 12px) 0;
-}
-.tabs:not(:has(.tabs__tab--on))::before {
+/* Notepad has no cream pill (and the editor covers the bar while it's open). */
+.tabs:not(:has(.tabs__tab--on:not(:first-child)))::after {
 	opacity: 0;
 }
-.tabs__tab {
-	position: relative; /* over the pill */
+/* A draft is waiting: the teal turns into the slowly turning rainbow the
+   folded editor used to wear (--draft-spin and draftSpin, composer.css). */
+.tabs:has(.tabs__tab--draft) {
+	background: conic-gradient(from var(--draft-spin) at 40% 50%, #e8553f, #f2a33a, #d9c43c, #3fae7a, #2f8fd6, #8a5cd6, #d64f9a, #e8553f) left / calc(100% / 4.5 + 40px) 100% no-repeat;
+	animation: draftSpin 6s linear infinite;
 }
 .tabs__tab {
-	flex: 1;
+	position: relative;
+	flex: 1 1 0;
+	min-width: 0;
+	transition:
+		flex-grow 0.4s var(--ease-in-out),
+		color 0.2s ease,
+		scale 0.15s ease;
+}
+/* Notepad keeps its share when it's the one open, so the gray never moves. */
+.tabs__tab--on:not(#tab-notepad) {
+	flex-grow: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+	.tabs::after,
+	.tabs__tab {
+		transition: none;
+	}
+	.tabs:has(.tabs__tab--draft) {
+		animation: none;
+	}
+}
+#tab-notepad {
+	color: var(--cream);
+}
+@media (hover: hover) {
+	#tab-notepad:hover {
+		color: var(--cream);
+		opacity: 0.8;
+	}
+}
+/* Fixed white, not themed: the rainbow is the same in light and dark. */
+#tab-notepad.tabs__tab--draft {
+	color: #fff;
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+.tabs__tab {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	height: 32px;
+	height: 40px;
 	contain: layout; /* the word folding in and out reflows this tab only */
 	border-radius: var(--r-pill);
-	color: var(--gray);
+	color: var(--black);
 	font-size: var(--fs-callout);
 	font-weight: 500;
-	transition:
-		background-color 0.2s ease,
-		color 0.2s ease,
-		scale 0.15s ease;
 }
 /* Only the tab you're on shows its word; the others show just their icon.
    Moving to a tab unfolds its word as the last one folds away. The folded
