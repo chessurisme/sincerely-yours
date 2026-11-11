@@ -497,3 +497,86 @@ test("MCP: an agent signs in, lists its tools, reads, and saves a picture", asyn
 	assert.ok([...drive.files.values()].some((f) => f.name.startsWith("sy-file-")));
 	assert.equal((await rpc("nope", {})).json.error.code, -32601);
 });
+
+test("MCP show_card: a card with a picture comes back as text and an image; the rest is refused or left out", async (t) => {
+	// Two Google accounts: the caller's (rt-show), and another person's (rt-show-other) with a card the caller must not see.
+	const mine = pretendDrive();
+	const theirs = pretendDrive();
+	t.mock.method(globalThis, "fetch", (url, init = {}) => {
+		const auth = (init.headers && init.headers.Authorization) || "";
+		return auth === "Bearer at-rt-show-other" ? theirs.fetcher(url, init) : mine.fetcher(url, init);
+	});
+	const app = { origin: "https://sincerely-yours-murex.vercel.app" };
+	const redirect = "https://claude.ai/api/mcp/auth_callback";
+	const client = (await call(mcp, "POST", "/api/mcp?op=register", { body: { client_name: "Claude", redirect_uris: [redirect] } })).json;
+	const verifier = "v".repeat(50);
+	const challenge = createHash("sha256").update(verifier).digest("base64url");
+	const signIn = async (rt) => {
+		const granted = (await call(mcp, "POST", "/api/mcp?op=grant", { headers: app, body: { client_id: client.client_id, redirect_uri: redirect, refresh_token: rt, code_challenge: challenge, code_challenge_method: "S256", access: "read" } })).json;
+		const tokens = (await call(mcp, "POST", "/api/mcp?op=token", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: granted.code, client_id: client.client_id, redirect_uri: redirect, code_verifier: verifier }).toString() })).json;
+		return { id: granted.id, token: tokens.access_token };
+	};
+	const caller = await signIn("rt-show");
+	mine.put(KEYS_FILE, { keys: [{ id: caller.id, name: "Claude", access: "read", kind: "agent" }] });
+
+	const PHOTO = Buffer.concat([PNG, Buffer.alloc(50, 9)]);
+	mine.put("sincerely-yours-backup.json", {
+		app: "sincerely-yours",
+		name: "Ada",
+		notes: [
+			note("pic", "A sunset over the bay, shot from the pier at dusk.", { title: "Sunset", attachments: [{ id: "ph1", name: "sunset.png", type: "image/png", size: PHOTO.length, kind: "image" }] }),
+			note("words", "Plain words, no picture here.", { title: "Just text", tags: ["notes"] }),
+			note("huge", "A picture that is over the limit.", { title: "Huge", attachments: [{ id: "big1", name: "big.png", type: "image/png", size: 3.5 * 1024 * 1024, kind: "image" }] }),
+		],
+		boxes: [],
+		deleted: {},
+		trash: [],
+	}, { gz: true });
+	mine.put("sy-file-ph1", PHOTO);
+	mine.put("sy-file-big1", Buffer.concat([PNG, Buffer.alloc(3.5 * 1024 * 1024, 3)]));
+	theirs.put(KEYS_FILE, { keys: [] });
+	theirs.put("sincerely-yours-backup.json", { app: "sincerely-yours", name: "Someone else", notes: [note("secret", "Private words the caller must never see.", { title: "Private", attachments: [{ id: "sp1", name: "p.png", type: "image/png", size: PNG.length, kind: "image" }] })], boxes: [], deleted: {}, trash: [] });
+	theirs.put("sy-file-sp1", PNG);
+
+	const rpc = (params) => call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${caller.token}` }, body: { jsonrpc: "2.0", id: 3, method: "tools/call", params } });
+	const show = async (id) => (await rpc({ name: "show_card", arguments: { id } })).json.result;
+
+	// The tool is listed next to get_file.
+	const names = (await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${caller.token}` }, body: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } })).json.result.tools.map((x) => x.name);
+	assert.equal(names[names.indexOf("get_file") + 1], "show_card");
+
+	// A card with a picture: the title, summary and link as text, and the picture inline.
+	const withPic = await show("pic");
+	assert.equal(withPic.isError, undefined);
+	assert.equal(withPic.content.length, 2);
+	assert.match(withPic.content[0].text, /^Sunset\nA sunset over the bay/);
+	assert.match(withPic.content[0].text, /Open in SY: https:\/\/app\.test\/#\/note\/pic$/m);
+	assert.equal(withPic.content[1].type, "image");
+	assert.equal(withPic.content[1].mimeType, "image/png");
+	assert.equal(Buffer.compare(Buffer.from(withPic.content[1].data, "base64"), PHOTO), 0);
+	assert.equal(withPic.structuredContent.picture.type, "image/png");
+	assert.equal(withPic.structuredContent.link, "https://app.test/#/note/pic");
+
+	// A card without a picture: text only, and nothing the size of a file.
+	const plain = await show("words");
+	assert.equal(plain.content.length, 1);
+	assert.match(plain.content[0].text, /^Just text\nPlain words, no picture here\./);
+	assert.match(plain.content[0].text, /Open in SY: https:\/\/app\.test\/#\/note\/words/);
+	assert.equal(plain.structuredContent.picture, null);
+
+	// A picture over 3 MB is not sent; the card still shows, with a note.
+	const huge = await show("huge");
+	assert.equal(huge.content.length, 2);
+	assert.equal(huge.content[1].type, "text");
+	assert.match(huge.content[1].text, /too big to show/);
+
+	// A card that doesn't exist: an error the model can read.
+	const missing = await show("no-such-card");
+	assert.equal(missing.isError, true);
+	assert.match(missing.content[0].text, /No card with that ID exists/);
+
+	// A card in someone else's backup: the caller can't read it, so it isn't found and nothing leaks.
+	const theirsCard = await show("secret");
+	assert.equal(theirsCard.isError, true);
+	assert.equal(JSON.stringify(theirsCard).includes("Private"), false);
+});

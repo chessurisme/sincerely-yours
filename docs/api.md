@@ -778,6 +778,7 @@ When an agent asks to connect, it sends you to the SY app. Open the link **in th
 | `list_cards` | List cards, newest first. | 1 |
 | `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
 | `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. | 1 |
+| `show_card` | Show one card in the chat: its picture (if it has one, up to 3 MB), title, a short summary, and a link that opens it in SY. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
 | `get_canvas` | Read a canvas board. | 1 |
 | `list_boxes` | List boxes. | 1 |
 | `list_tags` | List tags. | 1 |
@@ -981,5 +982,5 @@ Query syntax (case-insensitive): words (all must match; parts of words match), `
 
 ## MCP
 
-Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools: `search_cards`, `get_card`, `list_cards`, `get_connections`, `get_file`, `get_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `update_card`, `delete_card`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
+Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools: `search_cards`, `get_card`, `list_cards`, `get_connections`, `get_file`, `show_card`, `get_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `update_card`, `delete_card`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
 ````
