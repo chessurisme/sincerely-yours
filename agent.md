@@ -9,7 +9,8 @@ when a file's job changes, change its line here in the same commit.
 A private journal and card keeper. Plain HTML, CSS and JavaScript (ES
 modules) on Vite, shipped as a PWA. No framework, no TypeScript. Notes live
 in IndexedDB on the device, with an optional backup to the user's Google
-Drive. `api/` holds a few Vercel functions (reading pages, AI summaries).
+Drive. `api/` holds a few Vercel functions (reading pages, AI summaries,
+and the Extensions API and MCP server for reaching cards from outside).
 
 ## Commands
 
@@ -182,6 +183,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Share target and the extension's sends | `controllers/share-target.js`, `api/share-target.js`, `src/sw.js` |
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
+| Extensions API and MCP (see below) | `api/v1.js`, `api/mcp.js`, `api/_api-*.js`, `models/api-ops.js`, `controllers/api-inbox.js`, `controllers/settings/extensions.js`, `docs/api.md` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
 Same Space's inline bar stays hidden; its See Connections control floats above
@@ -224,6 +226,37 @@ The Shelf's head has round icon buttons: Sort (a menu of orders,
 
 `controllers/search.js` opens utility commands without redrawing Cards
 underneath. A pending reset is drawn when returning home.
+
+## Extensions API and MCP
+
+Other apps and AI agents reach the cards through `api/v1.js` (REST, at
+`/api/v1/…`) and `api/mcp.js` (MCP at `/mcp`, with its OAuth sign-in). The
+reference is `docs/api.md`, shown at `/api` by `api-docs.html` and
+`src/api-docs/` (a page of its own, like `privacy.html`). Change the API and
+that file together. `vercel.json` maps the addresses; `vite.config.js` does
+the same in dev. Vercel's Hobby plan allows 12 functions and `api/` has 11:
+put new routes in an existing function.
+
+- **No database.** The server reads the caller's Drive backup
+  (`api/_api-drive.js`) with a Google refresh token sealed inside the key or
+  the agent's token (`api/_api-auth.js`, AES-GCM under `API_SECRET`, or one
+  made from `GOOGLE_CLIENT_SECRET`). A locked backup can't be read (403).
+- **Writes are ops.** The server never rewrites the backup. Each change is a
+  small Drive file, `sy-api-op-…`. `models/api-ops.js: applyOps` is the one
+  place that says what an op does: the server lays waiting ops over what it
+  reads, and the app takes them in during a sync (`controllers/api-inbox.js`,
+  called from `controllers/sync.js`), then removes the files once the backup
+  is up. A new kind of write is a new op there, with a test in `tests/api.test.js`.
+- **Keys.** `sy-api-keys.json` on Drive lists the live keys and agents; only
+  the app writes it (`controllers/settings/extensions.js`, loaded on demand
+  with its CSS). The server checks it on every request, so deleting an
+  entry turns the key off. The server writes last-used times to
+  `sy-api-seen.json` and nothing else.
+- **Agent sign-in.** `/oauth/authorize` is the app itself: `router.js` puts
+  the request aside and opens `#/extensions/connect`, where the person
+  allows it. Client ids, codes and tokens are sealed notes, not stored rows.
+- `api/_api-core.js` holds what both servers can do; `api/_api-objects.js`
+  is how a card looks from outside and the API's own small search.
 
 ## Styles
 

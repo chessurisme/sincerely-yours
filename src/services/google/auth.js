@@ -37,6 +37,15 @@ function needsSignIn() {
 	return new Error("needs_sign_in");
 }
 
+/**
+ * This device's refresh token, for making an Extensions API key or
+ * connecting an agent (controllers/settings/extensions.js): the server
+ * seals it inside the key, so the key can read this account's backup.
+ */
+export function refreshToken() {
+	return readRefresh() || "";
+}
+
 /** True when this device holds a refresh token (the user is signed in). */
 export function hasRefreshToken() {
 	return !!readRefresh();
