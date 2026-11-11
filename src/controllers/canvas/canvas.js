@@ -23,6 +23,7 @@ import { tileEl } from "../../views/cards/card.js";
 import { boxFaceEl } from "../../views/shelf.js";
 import { dayKey } from "../../utils/dates.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
+import { CANVAS_IMAGE_CHARS } from "../../config/images.js";
 import { loadBrands } from "../../views/canvas/brand-icons.js";
 import { closeIconFinder, iconFinderOpen, openIconFinder } from "../../views/canvas/icon-picker.js";
 import { ICONS } from "../../views/canvas/icons.js";
@@ -591,16 +592,27 @@ function addCard(id, at) {
 
 async function addPictures(files, at = middle()) {
 	const pics = [...files].filter((f) => f.type.startsWith("image/"));
+	const doc = cv.doc, page = currentPage();
 	let x = 0;
 	for (const f of pics) {
-		let src = await fileToDataURL(f).catch(() => "");
-		// A drawing (SVG) or a GIF is turned into a PNG, which the canvas keeps.
-		if (src && !/^data:image\/(?:png|jpe?g|webp);/i.test(src)) src = await rasterize(src);
-		if (!src || src.length > 3 * 1024 * 1024) {
-			toast("That picture is too big for the canvas");
+		let src;
+		try {
+			src = await fileToDataURL(f, { profile: "canvas" });
+			// Vectors are rasterized for the board; animation keeps its original frames.
+			if (/^data:image\/svg\+xml[;,]/i.test(src)) {
+				const png = await rasterize(src);
+				if (!png) throw new Error("This picture couldn't be read");
+				const blob = await (await fetch(png)).blob();
+				src = await fileToDataURL(blob, { profile: "canvas" });
+			}
+			if (!src || src.length > CANVAS_IMAGE_CHARS || !/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(src)) throw new Error("This picture couldn't be made small enough for the canvas");
+		} catch (error) {
+			toast(error.message || "This picture couldn't be inserted");
 			continue;
 		}
+		if (!active || cv.doc !== doc || currentPage() !== page) return;
 		const size = await imageSize(src);
+		if (!active || cv.doc !== doc || currentPage() !== page) return;
 		const k = Math.min(1, 420 / Math.max(size.w, size.h, 1));
 		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k) });
 		place(el, [at[0] + x, at[1]]);

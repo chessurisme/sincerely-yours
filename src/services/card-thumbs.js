@@ -1,6 +1,6 @@
 // Small copies of the big pictures kept inside cards' own text.
 //
-// A pasted or added picture is kept in the note as a data: link, up to 1600
+// A pasted or added picture is kept in the note as a data: link, up to 2560
 // px (and an older one can be larger, several MB). A card shows it a few
 // hundred px wide, but the browser still unpacked the whole picture to draw
 // it: with a hundred and more of them that was gigabytes to unpack while
@@ -11,7 +11,7 @@
 // Until its copy is made, a card shows the picture as it is. A GIF keeps
 // moving and an SVG stays sharp: they're always shown as they are.
 
-const CACHE = "card-thumbs-v1";
+const CACHE = "card-thumbs-v2";
 const PREFIX = "/__card-thumbs/";
 const MIN_CHARS = 150_000; // a smaller picture is cheap to draw as it is
 const SHRINKABLE = /^data:image\/(?:jpe?g|png|webp|avif|bmp)[;,]/i;
@@ -78,12 +78,14 @@ function copyFor(key) {
 }
 
 /** Gives `img` the picture `src`: its small copy when there is one, else the picture itself. */
-export function cardPicture(img, src) {
-	if (!hasCaches || !src || src.length < MIN_CHARS || !SHRINKABLE.test(src.slice(0, 40))) {
+export function cardPicture(img, src, file = null) {
+	const attached = file?.id && file.size >= MIN_CHARS && /^image\/(?:jpe?g|png|webp|avif|bmp)$/i.test(file.type);
+	if (!hasCaches || !src || (!attached && (src.length < MIN_CHARS || !SHRINKABLE.test(src.slice(0, 40))))) {
+		shownAs.delete(img);
 		img.src = src;
 		return;
 	}
-	const key = thumbKey(src);
+	const key = attached ? `file-${file.id}-${file.size}` : thumbKey(src);
 	shownAs.set(img, key);
 	const url = urls.get(key);
 	if (url !== undefined) {

@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { applyOps, BOARD_SIZE, cleanTag, MAX_FILES_PER_CARD } from "../src/models/api-ops.js";
 import { ApiError, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp } from "./_api-drive.js";
 import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
+import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
 import { creditsOf } from "./_api-http.js";
 import { connectionsOf, sameLink, search, shortId, tagList, toBox, toCard } from "./_api-objects.js";
 
@@ -146,13 +147,21 @@ export async function addFile(mind, grant, id, file, origin = "") {
 }
 
 /** The bytes of one of a card's files, with what the card says about it. */
-export async function cardFile(mind, cardId, fileId) {
+export async function cardFile(mind, cardId, fileId, { optimized = false } = {}) {
 	const n = cardOf(mind, cardId);
 	const meta = (n.attachments || []).find((a) => a.id === fileId);
 	if (!meta || !SAFE_ID.test(fileId)) throw notFound("file");
-	if (meta.size > REQUEST_LIMIT_BYTES - 500000) throw invalid("This file is too big to send through the API. Open it in the app.");
+	if (optimized && meta.kind !== "image") throw invalid("Only pictures have an optimized copy.");
+	if (meta.size > (optimized ? MAX_IMAGE_SOURCE_BYTES : REQUEST_LIMIT_BYTES - 500000)) throw invalid("This file is too big to send through the API. Open it in the app.");
 	const bytes = await fileBytes(mind, fileId);
 	if (!bytes) throw notFound("file");
+	if (optimized) {
+		let copy;
+		try { copy = await optimizedImage(bytes, meta.type); } catch (_) { throw invalid("This picture couldn't be prepared for sharing. Download the original in SY."); }
+		if (copy.bytes.length > 3 * 1024 * 1024) throw invalid("This animated picture is too big to share without losing its animation. Download the original in SY.");
+		const ext = copy.type.split("/")[1].replace("jpeg", "jpg");
+		return { bytes: copy.bytes, imageKey: copy.key, meta: { ...meta, type: copy.type, name: copy.optimized ? `${meta.name.replace(/\.[^.]+$/, "")}.${ext}` : meta.name, size: copy.bytes.length, original_size: bytes.length, optimized: copy.optimized, ...(copy.width ? { w: copy.width, h: copy.height } : {}) } };
+	}
 	return { meta, bytes };
 }
 

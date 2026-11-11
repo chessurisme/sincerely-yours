@@ -142,11 +142,20 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   `article.kind === "wikipedia"`; the stored `article.type` stays
   `"article"` so old backups still read. No line under its title.
 - **Pictures on cards** go through `views/cards/media.js: imageEl`. A big
-  picture kept in the note's text (a data: link) is shown from an 800 px
+  picture kept in the note's text (a data: link) is shown from a 1000 px
   copy, made once while idle and kept in Cache Storage
   (`services/card-thumbs.js`; the making is `card-thumbs-make.js`, loaded
-  late). The copy's size is in its name, so the card has its shape before
-  it loads. The reader shows the picture itself.
+  late), using `card-thumbs-v2`. Image attachments on cards, carousel covers
+  and social cards use it too, keyed by file id and byte size. The copy's
+  size is in its name, so the card has its shape before it loads. The reader
+  and downloads show the original. Animation is never flattened.
+- **Image imports.** `config/images.js` defines separate card, note, Canvas
+  and API sharing budgets. `utils/image-compress.js` loads the encoder late
+  (`image-encode.js`); headers in `image-info.js` avoid decoding at full size
+  and detect animation first. Static Canvas pastes resize/compress until their
+  data URL fits the model's 3 MiB character limit. PNG stays lossless when it
+  fits; oversized photos use high-quality WebP, preserving transparency.
+  Animation that exceeds the limit reports it instead of becoming a still.
 - **Carousels** span two columns where there is room. The next slides peek
   beside the cover; slide controls are in the reader (`views/cards/carousel.js`).
   Slides with `kind: "video"` keep their native motion; GIFs remain image files.
@@ -260,6 +269,11 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   `api/_api-files.js` checks uploads by their bytes (`sniff`) and reads
   multipart forms. Pictures and sounds go to Drive as `sy-file-<id>`, and the
   app reads their size when it takes the card in (`controllers/api-inbox.js`).
+- `api/_api-images.js` makes compact image copies with Sharp for
+  `GET /cards/:id/files/:fileId?optimized=1`, MCP `get_file` with `optimized`
+  and `show_card` automatically. Source attachments stay untouched. Copies
+  are bounded by `config/images.js` (2 MiB/2560 px), cached briefly in memory;
+  originals are capped at 32 MiB/64 MP. GIF/APNG/animated WebP retain frames.
 - Same Space: `loadMind` reads `sincerely-yours-space.json` (the app's
   connection lists) and `connectionsOf` in `_api-objects.js` gives a card's
   nearest cards. The API only reads it; the app works the lists out.

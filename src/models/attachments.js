@@ -427,7 +427,7 @@ const NO_PICTURE = '<svg class="att__none" viewBox="0 0 24 24" fill="none" strok
  * skeleton that shines while it loads (att--loaded once it's in, att--broken
  * if it won't open); a picture whose shape wasn't known takes its own once in.
  */
-function imageCard(meta) {
+function imageCard(meta, preview) {
 	const card = el("figure", "att att--image");
 	if (meta.w && meta.h) card.style.setProperty("--ratio", `${meta.w} / ${meta.h}`);
 	// Loads when it comes near the screen (the skeleton shows till then).
@@ -442,7 +442,10 @@ function imageCard(meta) {
 	});
 	card.insertAdjacentHTML("beforeend", NO_PICTURE);
 	card.append(img);
-	withURL(card, meta, (url) => (img.src = url));
+	withURL(card, meta, (url) => {
+		if (preview) import("../services/card-thumbs.js").then(({ cardPicture }) => cardPicture(img, url, meta)).catch(() => (img.src = url));
+		else img.src = url;
+	});
 	return card;
 }
 
@@ -639,10 +642,10 @@ function subtitleCard(meta) {
 }
 
 /** The card for one attachment. */
-export function attachmentEl(meta) {
+export function attachmentEl(meta, { preview = false } = {}) {
 	const card =
 		meta.kind === "image"
-			? imageCard(meta)
+			? imageCard(meta, preview)
 			: meta.kind === "video"
 				? videoCard(meta)
 				: meta.kind === "audio"
@@ -656,9 +659,9 @@ export function attachmentEl(meta) {
 }
 
 /** A stack (thread) or a wrapping row (reader, composer) of attachment cards. */
-export function attachmentsEl(list, cls = "atts") {
+export function attachmentsEl(list, cls = "atts", options) {
 	const box = el("div", cls);
-	list.forEach((meta) => box.append(attachmentEl(meta)));
+	list.forEach((meta) => box.append(attachmentEl(meta, options)));
 	return box;
 }
 

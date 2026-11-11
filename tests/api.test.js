@@ -6,6 +6,8 @@ import { createHash, createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
+import sharp from "sharp";
+import { photoFixture } from "./image-fixture.js";
 
 process.env.GOOGLE_CLIENT_ID = "client";
 process.env.GOOGLE_CLIENT_SECRET = "a-secret-for-tests";
@@ -517,9 +519,11 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 		return { id: granted.id, token: tokens.access_token };
 	};
 	const caller = await signIn("rt-show");
-	mine.put(KEYS_FILE, { keys: [{ id: caller.id, name: "Claude", access: "read", kind: "agent" }] });
+	const restKey = auth.makeKey("rt-show", "read");
+	mine.put(KEYS_FILE, { keys: [{ id: caller.id, name: "Claude", access: "read", kind: "agent" }, { id: restKey.id, name: "Reader", access: "read", kind: "key" }] });
 
 	const PHOTO = Buffer.concat([PNG, Buffer.alloc(50, 9)]);
+	const large = await photoFixture();
 	mine.put("sincerely-yours-backup.json", {
 		app: "sincerely-yours",
 		name: "Ada",
@@ -527,6 +531,7 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 			note("pic", "A sunset over the bay, shot from the pier at dusk.", { title: "Sunset", attachments: [{ id: "ph1", name: "sunset.png", type: "image/png", size: PHOTO.length, kind: "image" }] }),
 			note("words", "Plain words, no picture here.", { title: "Just text", tags: ["notes"] }),
 			note("huge", "A picture that is over the limit.", { title: "Huge", attachments: [{ id: "big1", name: "big.png", type: "image/png", size: 3.5 * 1024 * 1024, kind: "image" }] }),
+			note("large", "A large photo with a compact sharing copy.", { title: "Large photo", attachments: [{ id: "large1", name: "large.png", type: "image/png", size: large.length, kind: "image" }] }),
 		],
 		boxes: [],
 		deleted: {},
@@ -534,6 +539,7 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 	}, { gz: true });
 	mine.put("sy-file-ph1", PHOTO);
 	mine.put("sy-file-big1", Buffer.concat([PNG, Buffer.alloc(3.5 * 1024 * 1024, 3)]));
+	mine.put("sy-file-large1", large);
 	theirs.put(KEYS_FILE, { keys: [] });
 	theirs.put("sincerely-yours-backup.json", { app: "sincerely-yours", name: "Someone else", notes: [note("secret", "Private words the caller must never see.", { title: "Private", attachments: [{ id: "sp1", name: "p.png", type: "image/png", size: PNG.length, kind: "image" }] })], boxes: [], deleted: {}, trash: [] });
 	theirs.put("sy-file-sp1", PNG);
@@ -574,12 +580,35 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 	assert.equal(plain.structuredContent.picture, null);
 	assert.equal(plain.structuredContent.link, "https://app.test/#/note/words");
 
-	// A picture over 3 MB is not shown; the card still shows with its link and a note.
+	// An invalid large image cannot be prepared; the card still shows with a note.
 	const huge = await show("huge");
 	assert.deepEqual(huge.content, [{ type: "text", text: "Rendered Huge" }]);
 	assert.equal(huge.structuredContent.picture, null);
 	assert.match(huge.structuredContent.note, /too big to show/);
 	assert.equal(huge.structuredContent.link, "https://app.test/#/note/huge");
+
+	// Large valid originals can show in chat and travel through either API as compact copies.
+	const compact = (await show("large")).structuredContent.picture;
+	assert.ok(compact.size < 2 * 1024 * 1024);
+	const smallPicture = await call(mcp, "GET", compact.url);
+	assert.equal(smallPicture.status, 200);
+	assert.equal((await sharp(smallPicture.raw).metadata()).width, 2560);
+	const file = (await rpc({ name: "get_file", arguments: { card_id: "large", file_id: "large1", optimized: true } })).json.result;
+	assert.equal(file.isError, undefined);
+	assert.equal(file.structuredContent.optimized, true);
+	assert.equal(file.structuredContent.original_size, large.length);
+	assert.deepEqual(Buffer.from(file.structuredContent.base64, "base64"), smallPicture.raw);
+	const path = "/api/v1/cards/large/files/large1";
+	const read = (query = "") => call(v1, "GET", `${path}${query}`, { headers: { authorization: `Bearer ${jwt(restKey, "GET", path)}` } });
+	assert.equal((await read()).status, 422, "an oversized original still respects the ordinary download limit");
+	const restCopy = await read("?optimized=1");
+	assert.equal(restCopy.status, 200);
+	assert.equal(restCopy.headers["x-image-optimized"], "true");
+	assert.equal(Number(restCopy.headers["x-original-size"]), large.length);
+	assert.equal(restCopy.headers["content-type"], compact.type);
+	assert.deepEqual(restCopy.raw, smallPicture.raw);
+	assert.equal((await read("?optimized=true")).status, 200);
+	assert.ok([...mine.files.values()].some((f) => f.name === "sy-file-large1" && f.body.equals(large)), "Drive retains the original bytes");
 
 	// A card that doesn't exist: an error the model can read.
 	const missing = await show("no-such-card");

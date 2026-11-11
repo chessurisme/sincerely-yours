@@ -58,7 +58,7 @@ export function openCors(res, methods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 	res.setHeader("Access-Control-Allow-Origin", "*");
 	res.setHeader("Access-Control-Allow-Methods", methods);
 	res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id");
-	res.setHeader("Access-Control-Expose-Headers", "RateLimit, RateLimit-Policy, RateLimit-Cost, WWW-Authenticate");
+	res.setHeader("Access-Control-Expose-Headers", "RateLimit, RateLimit-Policy, RateLimit-Cost, WWW-Authenticate, X-Original-Size, X-Image-Optimized");
 	res.setHeader("Access-Control-Max-Age", "86400");
 }
 

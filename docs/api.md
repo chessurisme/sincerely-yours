@@ -170,10 +170,12 @@ Every call costs credits. Each key gets **600 credits every 5 minutes**. When th
 | One picture, PDF or sound, sent through the API | 4 MB |
 | One file, sent through MCP as text (base64) | 3 MB |
 | One file read back through the API | 4.5 MB |
+| Original image used to make an optimized sharing copy | 32 MiB (64 megapixels) |
+| Static optimized image copy | At most 2 MiB, longest edge 2560 px |
 | Files a card keeps | 10 |
 | Changes waiting for the app to take in | 200 |
 
-A file bigger than these is added or opened in the app. A file bigger than the download limit is opened in the app too.
+A file bigger than the upload limits is added in the app, or compressed by the caller before sending. To read a large picture, request its optimized copy below. Upload limits apply before the server can process an image.
 
 ## Usage
 
@@ -513,6 +515,10 @@ Send `multipart/form-data` with one `file` part. A card can keep up to 10 files.
 
 Returns the file's bytes, with its own type (`Content-Type`). A file over 4.5 MB is not sent through the API; open it in the app.
 
+For a smaller image to share, use `GET /cards/:id/files/:fileId?optimized=1` (or `optimized=true`). Static pictures are resized only when needed, to at most 2560 px on the longest edge and 2 MiB. Screenshots keep lossless PNG when it fits; larger photos use high-quality WebP with transparency retained. The response's `Content-Type` and filename describe the copy. `X-Original-Size` gives the original byte count; `X-Image-Optimized` says whether a new copy was made. The Drive attachment stays unchanged.
+
+Optimized reads accept image originals up to 32 MiB and 64 megapixels. GIF, animated WebP, and APNG keep their original frames and bytes; an animation over 3 MiB returns `422` rather than a still image. Non-image files do not support `optimized` and return `422`. Lossy copies preserve appearance at normal viewing sizes, rather than every original pixel; use the ordinary URL or the app's Download action when you need the original.
+
 ## A file's details in a card
 
 | Property | Description |
@@ -777,8 +783,8 @@ When an agent asks to connect, it sends you to the SY app. Open the link **in th
 | `get_card` | Read one card in full. | 1 |
 | `list_cards` | List cards, newest first. | 1 |
 | `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
-| `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. | 1 |
-| `show_card` | Displays a card in the chat, as mymind's show_object does: the text "Rendered <title>", and the card with its picture (up to 3 MB, loaded through a link valid for 10 minutes), title, short summary and a link that opens it in SY. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
+| `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. Optional `optimized: true` returns a smaller image copy and adds `optimized` and `original_size` to its details. The original stays unchanged. | 1 |
+| `show_card` | Displays a card in the chat, as mymind's show_object does: the text "Rendered <title>", and the card with its picture, title, short summary and a link that opens it in SY. Large static pictures automatically use an optimized copy (up to 2 MiB, from originals up to 32 MiB), loaded through a link valid for 10 minutes. Animations keep their frames, up to 3 MiB. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
 | `get_canvas` | Read a canvas board. | 1 |
 | `list_boxes` | List boxes. | 1 |
 | `list_tags` | List tags. | 1 |
@@ -947,7 +953,7 @@ Endpoints:
 - `POST /cards/:id/boxes`: body `[{ id }]`.
 - `POST /cards/:id/pin`, `DELETE /cards/:id/pin`: the board holds 10.
 - `POST /cards/:id/files`: multipart with a `file` part. Up to 10 files per card.
-- `GET /cards/:id/files/:fileId`: the file's bytes (up to 4.5 MB).
+- `GET /cards/:id/files/:fileId`: the original file's bytes (up to 4.5 MB). Add `?optimized=1` for a compact image copy (static: at most 2 MiB and 2560 px; originals up to 32 MiB). Animation is preserved, up to 3 MiB. `X-Original-Size` and `X-Image-Optimized` describe the copy; the original is unchanged.
 - `GET /cards/:id/connections?images=1&limit=24`: Same Space's nearest cards: `{ ready, connections: [{ id, type, title, score (0 to 1), threads }] }`.
 - `GET /cards/:id/canvas`: a canvas board as JSON. `422` if not a canvas.
 - `DELETE /cards/:id`: to the trash (`204`). `POST /cards/:id/restore`: out of the trash.
