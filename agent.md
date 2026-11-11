@@ -79,7 +79,7 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 
 | Part | Files |
 | --- | --- |
-| The doorway (first screen): phrase, shortcuts (Surprise Me, Shelf, Canvas), Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
+| The doorway (first screen): phrase, shortcuts (Surprise Me, Notepad, Shelf, Canvas), Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
 | The board: up to 10 pinned cards in a plain row | `views/thread/board.js`, `models/board.js` |
 | The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
 
@@ -93,8 +93,9 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   `syncDoor()` moves the row to the home scroller or back to the shared header
   for other tabs; it has no position animation.
 - **Tabs.** The bar at the foot reads Notepad, Home, Shelf, Canvas. Notepad
-  only opens the editor (`#tab-notepad`, wired in `controllers/door.js`) and
-  is filled while it is open. Only the tab you are on shows its word; the
+  only opens the editor (`#tab-notepad` and the doorway's `#door-notepad`,
+  wired in `controllers/door.js`) and is filled while it is open. The folded
+  editor is hidden (`--editor-peek: 0px`); it rises from the bar when opened. Only the tab you are on shows its word; the
   others show just their icon, and the word unfolds as you arrive
   (`.tabs__label`, `styles/home/home.css`). Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
   `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
