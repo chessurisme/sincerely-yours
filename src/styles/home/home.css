@@ -51,59 +51,115 @@
 		margin-inline: auto;
 	}
 }
+/* Its own stacking context, so the Notepad end's teal (z-index -1) can lie
+   over the bar's fill but under the sliding pill. */
 .tabs {
 	position: relative;
+	isolation: isolate;
 	display: flex;
 	gap: 4px;
 	padding: 4px;
 	background: var(--sand);
 	border-radius: var(--r-pill);
 }
-/* The filled pill behind the tab you're on is one element that slides from
-   tab to tab (the same thing moved, not one hidden and another shown),
-   easing in and out because it's already on screen. */
+/* The tab you're on is half as wide again as the others (room for its
+   word), and the pill behind it is one element that slides from tab to tab
+   (the same thing moved, not one hidden and another shown), easing in and
+   out because it's already on screen. With the four tabs at 1 + 1 + 1 + 1.5,
+   one share is (width - padding - gaps) / 4.5, so the pill is 1.5 shares
+   and each step along is one share and a gap. */
 .tabs::before {
 	content: "";
 	position: absolute;
 	top: 4px;
 	bottom: 4px;
 	left: 4px;
-	width: calc((100% - 20px) / 4);
+	width: calc((100% - 20px) / 3);
 	border-radius: var(--r-pill);
 	background: var(--cream-light);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 	transition: translate 0.4s var(--ease-in-out);
 }
 .tabs:has(.tabs__tab--on:nth-child(2))::before {
-	translate: calc(100% + 4px) 0;
+	translate: calc(100% / 1.5 + 4px) 0;
 }
 .tabs:has(.tabs__tab--on:nth-child(3))::before {
-	translate: calc(200% + 8px) 0;
+	translate: calc(200% / 1.5 + 8px) 0;
 }
 .tabs:has(.tabs__tab--on:nth-child(4))::before {
-	translate: calc(300% + 12px) 0;
+	translate: calc(300% / 1.5 + 12px) 0;
 }
-.tabs:not(:has(.tabs__tab--on))::before {
+/* Notepad has the teal end instead of the pill (and the editor covers the bar
+   while it's open). */
+.tabs:not(:has(.tabs__tab--on:not(:first-child)))::before {
 	opacity: 0;
 }
 .tabs__tab {
 	position: relative; /* over the pill */
+	flex: 1 1 0;
+	min-width: 0;
+	transition:
+		flex-grow 0.4s var(--ease-in-out),
+		color 0.2s ease,
+		scale 0.15s ease;
+}
+.tabs__tab--on {
+	flex-grow: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+	.tabs::before,
+	.tabs__tab {
+		transition: none;
+	}
+}
+/* Notepad is the bar's teal end: it fills out to the bar's edge, and reaches
+   a little under the next tab so the pill seems to sit on it. */
+#tab-notepad {
+	color: var(--cream);
+}
+#tab-notepad::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset: -4px -12px -4px -4px;
+	border-radius: var(--r-pill);
+	background: var(--teal);
+	transition: filter 0.2s ease;
+}
+@media (hover: hover) {
+	#tab-notepad:hover {
+		color: var(--cream);
+	}
+	#tab-notepad:hover::before {
+		filter: brightness(1.12);
+	}
+}
+/* A draft is waiting: the teal end turns into the slowly turning rainbow the
+   folded editor used to wear (--draft-spin and draftSpin, composer.css). */
+#tab-notepad.tabs__tab--draft::before {
+	background: conic-gradient(from var(--draft-spin), #e8553f, #f2a33a, #d9c43c, #3fae7a, #2f8fd6, #8a5cd6, #d64f9a, #e8553f);
+	animation: draftSpin 6s linear infinite;
+}
+/* Fixed white, not themed: the rainbow is the same in light and dark. */
+#tab-notepad.tabs__tab--draft {
+	color: #fff;
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+@media (prefers-reduced-motion: reduce) {
+	#tab-notepad.tabs__tab--draft::before {
+		animation: none;
+	}
 }
 .tabs__tab {
-	flex: 1;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	height: 32px;
 	contain: layout; /* the word folding in and out reflows this tab only */
 	border-radius: var(--r-pill);
-	color: var(--gray);
+	color: var(--black);
 	font-size: var(--fs-callout);
 	font-weight: 500;
-	transition:
-		background-color 0.2s ease,
-		color 0.2s ease,
-		scale 0.15s ease;
 }
 /* Only the tab you're on shows its word; the others show just their icon.
    Moving to a tab unfolds its word as the last one folds away. The folded

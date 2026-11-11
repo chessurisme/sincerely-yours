@@ -54,5 +54,11 @@ export function refreshCollapsedHint() {
 	const waiting = !!(!isEmptyMarkdown(state.draft.body) || state.draft.title.trim() || state.draft.files.length);
 	editorHint.classList.toggle("editor__hint-text--draft", waiting);
 	document.getElementById("editor")?.classList.toggle("editor--draft", waiting);
+	// The editor is out of sight while folded, so the Notepad tab wears the rainbow instead.
+	const tab = document.getElementById("tab-notepad");
+	if (tab) {
+		tab.classList.toggle("tabs__tab--draft", waiting);
+		tab.title = waiting ? "Notepad: a draft is waiting" : "Notepad";
+	}
 	editorHint.textContent = waiting ? DRAFT_LINES[Math.floor(Math.random() * DRAFT_LINES.length)] : "Start typing here...";
 }

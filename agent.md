@@ -97,7 +97,9 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   wired in `controllers/door.js`) and is filled while it is open. The folded
   editor is hidden (`--editor-peek: 0px`); it rises from the bar when opened. Only the tab you are on shows its word; the
   others show just their icon, and the word unfolds as you arrive
-  (`.tabs__label`, `styles/home/home.css`). Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
+  (`.tabs__label`, `styles/home/home.css`). The tab you are on is 1.5 times
+  as wide; Notepad is the bar's teal end, and turns to a turning rainbow when
+  a draft is waiting (`.tabs__tab--draft`, set in `views/composer/composer.js`). Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
   `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
   settings and the reader are pages that slide over home.
   On home the tabs appear only after the doorway has scrolled completely
