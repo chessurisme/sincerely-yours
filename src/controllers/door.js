@@ -1,5 +1,4 @@
-// The doorway's buttons (views/door.js draws it): Notepad opens the editor,
-// Surprise Me picks a card (controllers/surprise.js), "Your cards" scrolls
+// The doorway's buttons (views/door.js draws it): Surprise Me picks a card (controllers/surprise.js), "Your cards" scrolls
 // to them. And Display > Cards under the search and Home backgrounds.
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
@@ -14,7 +13,8 @@ export function initDoor() {
 	openDoor();
 	window.addEventListener("resize", () => placeBar({ still: true }));
 
-	$("#door-notepad").addEventListener("click", () => $("#editor-open").click());
+	// Notepad lives in the bar at the foot, first of the tabs.
+	$("#tab-notepad").addEventListener("click", () => $("#editor-open").click());
 	// Surprise Me's code comes down on its first press (the button breathes meanwhile).
 	$("#door-surprise").addEventListener("click", (e) => {
 		const btn = e.currentTarget;

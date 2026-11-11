@@ -117,10 +117,10 @@ function drawRoute() {
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	// The Cards / Shelf / Canvas bar: only on those, with the one you're on filled.
+	// The Notepad / Home / Shelf / Canvas bar: only on those, with the one you're on filled.
 	const tabbar = document.getElementById("tabbar");
 	if (tabbar) {
-		const tab = path === "home" || path === "editor" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
+		const tab = path === "editor" ? "notepad" : path === "home" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
 		tabbar.hidden = !tab;
 		tabbar.querySelectorAll("[data-tab-path]").forEach((b) => {
 			const on = b.dataset.tabPath === tab;
