@@ -32,7 +32,7 @@ const OFFERS = {
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
+const ORDER = ["organize", "align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -44,6 +44,7 @@ const LABEL = {
 	fonts: "Fonts",
 	textAlign: "Text alignment",
 	route: "Line type",
+	organize: "Organize branches",
 	heads: "Arrowheads",
 	export: "Export selection",
 	more: "More",
@@ -68,6 +69,8 @@ function offersFor(sel) {
 		for (const o of ["changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens"]) set.delete(o);
 		set.add("export");
 	}
+	// One thing that lines leave: its branches can be set in order, as a mind map.
+	if (sel.length === 1 && folded().sides.has(sel[0].id)) set.add("organize");
 	if (kinds.size > 1) set.delete("|");
 	if (set.has("more") && !set.has("export") && !kinds.has("shape")) set.add("export");
 	// A shape keeps Export under More, as asked; other kinds show it on the bar.
@@ -118,6 +121,7 @@ function barMarkup(offers, sel) {
 					.join("")}</span>`;
 			}
 			if (o === "route") return button(o, ICONS[(allLines[0] || {}).route || "straight"]);
+			if (o === "organize") return button(o, ICONS.distributeV);
 			if (o === "changeIcon") return button(o, ICONS.icon);
 			if (o === "openCard" || o === "openBox") return button(o, ICONS.open);
 			if (o === "openComment") return button(o, ICONS.comment);
@@ -471,6 +475,9 @@ function onBar(e) {
 			break;
 		case "rename":
 			hooks.rename(sel[0]);
+			break;
+		case "organize":
+			pointerHooks.organize(sel[0].id);
 			break;
 	}
 }

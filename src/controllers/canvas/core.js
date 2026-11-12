@@ -113,7 +113,11 @@ export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), b
 
 // ---- Drawing, once a frame ----------------------------------------------------------
 
-/** Marks an element to draw again: "move" when only its place changed. */
+/**
+ * Marks an element to draw again: "move" when only its place changed, "line"
+ * for a line drawn again because an end of it moved. Neither changes what
+ * is folded away, so only "full" has that worked out again.
+ */
 export function touch(id, kind = "full") {
 	if (dirty.get(id) === "full") return;
 	dirty.set(id, kind);
@@ -142,13 +146,16 @@ function flush() {
 	} else if (dirty.size) {
 		reindex();
 		const changed = new Set(dirty.keys());
+		// While things are only dragged about, folding stays as it was: not worked out each frame.
+		let made = false;
+		for (const kind of dirty.values()) if (kind === "full") made = true;
 		for (const l of linesTo(els(), changed)) {
 			fitLine(l, byId);
-			dirty.set(l.id, "full");
+			if (dirty.get(l.id) !== "full") dirty.set(l.id, "line");
 		}
 		board.draw(els(), dirty, ctx());
 		dirty.clear();
-		refold();
+		if (made) refold();
 	}
 	paintView();
 	hooks.overlay();

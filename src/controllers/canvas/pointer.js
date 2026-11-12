@@ -40,6 +40,7 @@ export const pointerHooks = {
 	contextMenu: () => {},
 	emptyMenu: () => false, // the empty spot's menu (Paste); false when there's nothing to offer
 	fold: () => {}, // folds a thing shut or opens it (controllers/canvas/fold.js)
+	organize: () => {}, // sets the branches under a thing in order, as a mind map
 };
 
 const tol = () => 6 / cv.view.z;
@@ -284,7 +285,7 @@ function doMove(p) {
 		el.y = s.y;
 		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
 		moveBy(el, dx, dy);
-		touch(el.id, isLinear(el) ? "full" : "move");
+		touch(el.id, isLinear(el) ? "line" : "move");
 	}
 }
 

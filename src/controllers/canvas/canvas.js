@@ -1253,6 +1253,7 @@ export function initCanvas() {
 	};
 	hooks.code = paintCode;
 	pointerHooks.fold = async (id) => (await loadFold()).toggleFold(id);
+	pointerHooks.organize = async (id) => (await loadFold()).organizeMind(id) || toast("These branches join up in more than one way, so they can't be set in order");
 	hooks.rename = (el) => startEdit(el, { field: "name" });
 	hooks.component = createComponent;
 	const paintBar = hooks.bar;

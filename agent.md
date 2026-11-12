@@ -223,8 +223,13 @@ line) and a fourth route, `curve`. A thing that lines leave can be
 `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
 for that rule), `core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
-collapses the branches under it, `foldUnder`, so it opens one step at a time; in a mind map the other
-branches close up: `models/canvas.js: mindLayout`, y only, root fixed),
+collapses the branches under it, so it opens one step at a time; in a mind map the other
+branches close up, y only, root fixed) and Organize branches (the bar's
+first button on a thing that lines leave: columns to the right, lines set
+right to left). The mind map rules are `models/canvas-mind.js`
+(`foldUnder`, `mindLayout`, `organize`), loaded with `fold.js`, not with
+the app. `core.js` works folding out again only on a "full" touch, not
+while things are dragged ("move", "line"),
 and `render.js: foldMarks` draws the round button (in the overlay on the
 board; in `picture()` for card faces and the reader, where a tap folds for
 that look only, `views/canvas/viewer.js`).
