@@ -1,9 +1,11 @@
 // Folding on the Canvas: a thing that lines leave can be folded shut, and
 // what its lines lead to is put away until it is opened again (the rules are
-// models/canvas.js: foldInfo). Here is the doing of it, and the motion: the
+// models/canvas.js: foldInfo, and models/canvas-mind.js for mind maps). Here
+// is the doing of it, setting a mind map's branches in order, and the motion: the
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
-import { foldInfo, foldUnder, isLinear, lineFlow, mindLayout } from "../../models/canvas.js";
+import { foldInfo, isLinear, lineFlow } from "../../models/canvas.js";
+import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
 import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, nodeOf, schedule, touch } from "./core.js";
@@ -11,26 +13,58 @@ import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, nodeOf,
 const TIME = 420; // ms one thing takes to fold
 const STEP = 50; // ms between one ring of things and the next
 const RINGS = 6; // rings further out than this go with the sixth
+// A very big fold is kept quick: only the nearest things are moved frame by
+// frame, and the rest go (or come) at once. More than this many, and a slide
+// isn't drawn frame by frame either.
+const MOST = 120;
 
 let run = null; // the fold under way: { ids, frame }
 
 /**
  * In a mind map, the branches close up round a fold (models/canvas.js:
  * mindLayout). Moves the things and returns where each one that moved was:
- * Map(id -> its y before).
+ * Map(id -> { x, y } before).
  */
 function closeUp(id) {
 	const was = new Map();
 	const plan = mindLayout(els(), id);
-	if (!plan) return was;
-	for (const [k, y] of plan.ys) {
-		const e = getEl(k);
-		if (!e || e.locked || Math.abs(e.y - y) < 0.5) continue;
-		was.set(k, e.y);
-		e.y = y;
-		touch(k, "move");
-	}
+	if (plan) for (const [k, y] of plan.ys) place(was, k, getEl(k).x, y);
 	return was;
+}
+
+/** Puts a thing at x, y (a locked one stays), keeping where it was in `was`. */
+function place(was, id, x, y) {
+	const e = getEl(id);
+	if (!e || e.locked || (Math.abs(e.x - x) < 0.5 && Math.abs(e.y - y) < 0.5)) return;
+	if (!was.has(id)) was.set(id, { x: e.x, y: e.y });
+	e.x = x;
+	e.y = y;
+	touch(id, "move");
+}
+
+/**
+ * Sets the branches under a thing in order, as a mind map (models/
+ * canvas-mind.js: organize), sliding them into place. Returns whether it
+ * could: what is under it must be a tree.
+ */
+export function organizeMind(id) {
+	const el = getEl(id);
+	const plan = el && organize(els(), id);
+	if (!plan) return false;
+	finish();
+	const was = new Map();
+	begin();
+	for (const [k, side] of plan.sides) {
+		const l = getEl(k);
+		l.from.side = side.from;
+		l.to.side = side.to;
+		touch(k);
+	}
+	for (const [k, x] of plan.xs) place(was, k, x, getEl(k).y);
+	for (const [k, y] of plan.ys) place(was, k, getEl(k).x, y);
+	end();
+	if (was.size && !matchMedia("(prefers-reduced-motion: reduce)").matches) animate(el, [], false, was);
+	return true;
 }
 
 /** Ends the motion under way at once, everything where it belongs. */
@@ -113,8 +147,15 @@ function animate(root, ids, shutting, shift) {
 			queue.push(b);
 		}
 	}
-	const things = ids.map((id) => byId.get(id)).filter((e) => e && !isLinear(e));
-	const lines = ids.map((id) => byId.get(id)).filter((e) => e && isLinear(e));
+	let things = ids.map((id) => byId.get(id)).filter((e) => e && !isLinear(e));
+	let lines = ids.map((id) => byId.get(id)).filter((e) => e && isLinear(e));
+	if (things.length > MOST) {
+		things = things.sort((p, q) => (ring.get(p.id) || 1) - (ring.get(q.id) || 1)).slice(0, MOST);
+		const near = new Set(things.map((e) => e.id));
+		lines = lines.filter((l) => near.has(lineFlow(l)[1].id));
+		ids = [...things, ...lines].map((e) => e.id);
+	}
+	if (shift.size > MOST * 2) shift = new Map();
 	const last = Math.max(1, ...things.map((e) => ring.get(e.id) || 1));
 	const wait = (e) => (shutting ? last - (ring.get(e.id) || 1) : (ring.get(e.id) || 1) - 1) * STEP;
 	const total = TIME + (last - 1) * STEP;
@@ -127,8 +168,11 @@ function animate(root, ids, shutting, shift) {
 		g.style.display = "";
 		if (!shutting) g.style.opacity = "0";
 	}
-	// Lines are drawn to where the things are on the way, not where they rest.
+	// Lines are drawn to where the things are on the way, not where they rest:
+	// each moving thing has one stand-in, made here and moved every frame.
 	const mid = new Map();
+	for (const e of things) mid.set(e.id, { ...e });
+	for (const id of shift.keys()) if (byId.has(id) && !moving.has(id)) mid.set(id, { ...byId.get(id) });
 	const view = { get: (id) => mid.get(id) || byId.get(id) };
 	const t0 = performance.now();
 	const step = (now) => {
@@ -136,13 +180,14 @@ function animate(root, ids, shutting, shift) {
 		const folds = new Map();
 		// The branches that close up slide to their new place.
 		const slid = 1 - Math.pow(1 - Math.min(1, t / total), 3);
-		for (const [id, y0] of shift) {
+		for (const [id, from] of shift) {
 			const e = byId.get(id);
+			const at = mid.get(id);
 			if (!e || moving.has(id)) continue;
-			const y = y0 + (e.y - y0) * slid;
-			mid.set(id, { ...e, y });
+			at.x = from.x + (e.x - from.x) * slid;
+			at.y = from.y + (e.y - from.y) * slid;
 			const g = nodeOf(id);
-			if (g) g.setAttribute("transform", `translate(${e.x} ${y.toFixed(2)})`);
+			if (g) g.setAttribute("transform", `translate(${at.x.toFixed(2)} ${at.y.toFixed(2)})`);
 		}
 		const home = mid.get(root.id) || root;
 		const ox = home.x + home.w / 2;
@@ -157,7 +202,7 @@ function animate(root, ids, shutting, shift) {
 			const cy = e.y + e.h / 2;
 			const x = cx + (ox - cx) * f - (e.w * s) / 2;
 			const y = cy + (oy - cy) * f - (e.h * s) / 2;
-			mid.set(e.id, { ...e, x, y, w: e.w * s, h: e.h * s });
+			Object.assign(mid.get(e.id), { x, y, w: e.w * s, h: e.h * s });
 			const g = nodeOf(e.id);
 			if (!g) continue;
 			g.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${s.toFixed(3)})`);

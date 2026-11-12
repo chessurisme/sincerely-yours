@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, foldUnder, makeElement, mindLayout, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
+import { cloneElements, docCode, foldInfo, makeElement, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
+import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
 test("card and shelf designs survive backup and canvas code round trips", () => {
 	const doc = newDoc();
@@ -270,4 +271,32 @@ test("collapsing a thing names the branches under it to fold shut too", () => {
 	assert.equal(hidden.has(id("How")), false);
 	assert.ok(hidden.has(id("One")) && hidden.has(id("Two")) && hidden.has(id("Deep")) && hidden.has(id("Three")));
 	assert.deepEqual(foldUnder(elements, "root"), []);
+});
+
+test("organizing sets a hand-made map's branches in columns, right to left lines, evenly stacked", () => {
+	const box = (id, x, y, extra = {}) => makeElement("shape", { id, x, y, w: 120, h: 48, ...extra });
+	const line = (id, from, to, a = "b", b = "t") => makeElement("line", { id, from: { id: from, side: a }, to: { id: to, side: b } });
+	// Joined up any old way: lines from feet to heads, things scattered.
+	const page = [box("root", 0, 200), box("a", 50, 400), box("b", 300, 0, { w: 200 }), box("a1", 10, 900), box("a2", 700, 20), line("l1", "root", "a"), line("l2", "root", "b"), line("l3", "a", "a1"), line("l4", "a", "a2")];
+	const plan = organize(page, "root");
+	assert.deepEqual([...plan.sides.values()], [{ from: "r", to: "l" }, { from: "r", to: "l" }, { from: "r", to: "l" }, { from: "r", to: "l" }]);
+	// One column for each step out: the first clears the root, the second the widest of the first.
+	assert.equal(plan.xs.get("a"), 120 + 96);
+	assert.equal(plan.xs.get("b"), 120 + 96);
+	assert.equal(plan.xs.get("a1"), 216 + 200 + 96);
+	assert.equal(plan.xs.get("a2"), plan.xs.get("a1"));
+	assert.equal(plan.xs.has("root"), false);
+	// Stacked in the order they sat down the page (b was above a), 16 apart, the root in the middle.
+	assert.ok(plan.ys.get("b") < plan.ys.get("a"));
+	assert.equal(plan.ys.get("a1") - plan.ys.get("a2"), 48 + 16);
+	assert.equal(plan.ys.get("a"), (plan.ys.get("a1") + plan.ys.get("a2")) / 2);
+	assert.equal(plan.ys.get("root"), 200);
+	// Done once, there is nothing left to move; a branch alone can be set in order too.
+	const done = page.map((e) => (plan.sides.has(e.id) ? { ...e, from: { ...e.from, side: "r" }, to: { ...e.to, side: "l" } } : { ...e, x: plan.xs.get(e.id) ?? e.x, y: plan.ys.get(e.id) ?? e.y }));
+	const again = organize(done, "root");
+	for (const e of done) if (e.type === "shape") assert.deepEqual([again.xs.get(e.id) ?? e.x, again.ys.get(e.id)], [e.x, e.y], e.id);
+	assert.equal(organize(page, "a").xs.get("a1"), 50 + 120 + 96);
+	// Not a tree (two ways into one thing), or nothing under it: left alone.
+	assert.equal(organize([...page, line("l5", "b", "a1")], "root"), null);
+	assert.equal(organize(page, "a1"), null);
 });

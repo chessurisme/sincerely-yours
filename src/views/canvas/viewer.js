@@ -3,7 +3,6 @@
 // to zoom, page by page) and a button to open it on the Canvas to change it.
 // Things that can fold wear their button: a tap shuts or opens a branch, for
 // this look only (the card itself isn't changed).
-import { foldUnder, mindLayout } from "../../models/canvas.js";
 import { state } from "../../models/state.js";
 import { ICONS } from "./icons.js";
 import { fillReal, realHolder } from "./real.js";
@@ -18,6 +17,7 @@ export function canvasViewerEl(n) {
 	let page = 0;
 	let view = { x: 0, y: 0, z: 1 };
 	let pic = null;
+	let mind = null; // models/canvas-mind.js, read at the first fold here
 	const folds = pages.map(() => new Map()); // per page: id -> folded shut here, over what the card says
 
 	root.innerHTML = `
@@ -54,8 +54,8 @@ export function canvasViewerEl(n) {
 		let els = over.size ? pages[page].elements.map((e) => (over.has(e.id) ? { ...e, collapsed: over.get(e.id) } : e)) : pages[page].elements;
 		// A mind map closes up round what is folded here, as on the Canvas.
 		const done = new Set();
-		for (const id of over.keys()) {
-			const plan = mindLayout(els, id);
+		for (const id of mind ? over.keys() : []) {
+			const plan = mind.mindLayout(els, id);
 			if (!plan || done.has(plan.root)) continue;
 			done.add(plan.root);
 			els = els.map((e) => (plan.ys.has(e.id) && plan.ys.get(e.id) !== e.y ? { ...e, y: plan.ys.get(e.id) } : e));
@@ -74,14 +74,15 @@ export function canvasViewerEl(n) {
 			apply();
 		} else requestAnimationFrame(fit);
 	};
-	const toggleFold = (id) => {
+	const toggleFold = async (id) => {
 		const el = pages[page].elements.find((e) => e.id === id);
 		if (!el) return;
+		mind ||= await import("../../models/canvas-mind.js");
 		const over = folds[page];
 		const shut = !(over.has(id) ? over.get(id) : !!el.collapsed);
 		over.set(id, shut);
 		// The branches under it fold shut with it, as on the Canvas.
-		if (shut) for (const k of foldUnder(pages[page].elements.map((e) => (over.has(e.id) ? { ...e, collapsed: over.get(e.id) } : e)), id)) over.set(k, true);
+		if (shut) for (const k of mind.foldUnder(pages[page].elements.map((e) => (over.has(e.id) ? { ...e, collapsed: over.get(e.id) } : e)), id)) over.set(k, true);
 		draw({ stay: true });
 	};
 
