@@ -120,7 +120,7 @@ export function codeGuideHTML() {
 	<p>A <code>line</code> is an arrow without heads.</p>
 
 	<h3>Fold and unfold</h3>
-	<p>A thing that lines leave can be folded shut: what its lines lead to is put away, and the lines draw back into it. Point at it (or pick it) and press the round button beside it. Shut, the button shows how many things it hides; press it again to let them out. In code it is <code>collapsed=1</code>.</p>
+	<p>A thing that lines leave can be folded shut: what its lines lead to is put away, and the lines draw back into it. Point at it (or pick it) and press the round button beside it. Shut, the button shows how many things it hides; press it again to let them out. In a mind map (branches growing to the right) the other branches slide up to close the gap, and make room again when it opens. In code it is <code>collapsed=1</code>.</p>
 	<pre><code>oval #who x=0 y=0 w=128 h=64 collapsed=1 text="Who"</code></pre>
 
 	<h3>Mermaid, D2 and JSON Canvas</h3>

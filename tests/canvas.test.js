@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, makeElement, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
+import { cloneElements, docCode, foldInfo, makeElement, mindLayout, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 
 test("card and shelf designs survive backup and canvas code round trips", () => {
@@ -231,4 +231,29 @@ test("D2 reads names, shapes, groups and every kind of line; JSON Canvas keeps p
 	const out = JSON.parse(pageCode("jsoncanvas", jc.elements));
 	assert.equal(out.nodes.find((n) => n.id === "n1").collapsed, true);
 	assert.equal(out.edges[0].fromSide, "bottom");
+});
+
+test("a mind map closes up round a fold and makes room again; other diagrams are left alone", () => {
+	const { elements } = readCode("mermaid", "mindmap\n  root((Idea))\n    Why\n      One\n      Two\n      Three\n    How\n    Who\n");
+	const of = (list, text) => list.find((e) => e.text === text);
+	// As laid out, nothing needs to move.
+	const open = mindLayout(elements, "root");
+	assert.equal(open.root, "root");
+	for (const [id, y] of open.ys) assert.equal(y, elements.find((e) => e.id === id).y, id);
+	// Why folded: How and Who come up beside it, the root stays, the hidden aren't placed.
+	const shut = elements.map((e) => (e.text === "Why" ? { ...e, collapsed: true } : e));
+	const plan = mindLayout(shut, of(shut, "How").id);
+	assert.equal(plan.ys.get("root"), of(shut, "Idea").y);
+	assert.equal(plan.ys.has(of(shut, "One").id), false);
+	const gapOf = (a, b) => plan.ys.get(of(shut, b).id) - (plan.ys.get(of(shut, a).id) + of(shut, a).h);
+	assert.equal(gapOf("Why", "How"), 16);
+	assert.equal(gapOf("How", "Who"), 16);
+	assert.ok(plan.ys.get(of(shut, "Who").id) < of(shut, "Who").y, "Who moved up");
+	// Opened again from where it closed to: back where it began.
+	const moved = shut.map((e) => (plan.ys.has(e.id) ? { ...e, y: plan.ys.get(e.id) } : e)).map((e) => (e.text === "Why" ? { ...e, collapsed: false } : e));
+	const back = mindLayout(moved, "root");
+	for (const e of elements) if (e.type === "shape") assert.equal(back.ys.get(e.id), e.y, e.text);
+	// A flowchart (lines leave by the foot) and a thing with two ways in aren't mind maps.
+	assert.equal(mindLayout(readCode("mermaid", "flowchart TD\n a --> b\n a --> c\n").elements, "a"), null);
+	assert.equal(mindLayout(readCode("mermaid", "flowchart LR\n a --> c\n b --> c\n").elements, "c"), null);
 });

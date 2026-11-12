@@ -3,7 +3,7 @@
 // models/canvas.js: foldInfo). Here is the doing of it, and the motion: the
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
-import { bounds, foldInfo, isLinear, lineFlow } from "../../models/canvas.js";
+import { foldInfo, isLinear, lineFlow, mindLayout } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
 import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, nodeOf, schedule, touch } from "./core.js";
@@ -13,6 +13,25 @@ const STEP = 50; // ms between one ring of things and the next
 const RINGS = 6; // rings further out than this go with the sixth
 
 let run = null; // the fold under way: { ids, frame }
+
+/**
+ * In a mind map, the branches close up round a fold (models/canvas.js:
+ * mindLayout). Moves the things and returns where each one that moved was:
+ * Map(id -> its y before).
+ */
+function closeUp(id) {
+	const was = new Map();
+	const plan = mindLayout(els(), id);
+	if (!plan) return was;
+	for (const [k, y] of plan.ys) {
+		const e = getEl(k);
+		if (!e || e.locked || Math.abs(e.y - y) < 0.5) continue;
+		was.set(k, e.y);
+		e.y = y;
+		touch(k, "move");
+	}
+	return was;
+}
 
 /** Ends the motion under way at once, everything where it belongs. */
 function finish() {
@@ -36,6 +55,7 @@ export function toggleFold(id) {
 	begin();
 	if (el.collapsed) delete el.collapsed;
 	else el.collapsed = true;
+	const shift = closeUp(id);
 	end();
 	const after = foldInfo(els()).hidden;
 	const shutting = !!el.collapsed;
@@ -43,7 +63,7 @@ export function toggleFold(id) {
 	const ids = [...more].filter((x) => !less.has(x));
 	for (const x of ids) cv.selected.delete(x);
 	touch(id);
-	if (ids.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) animate(el, ids, shutting);
+	if ((ids.length || shift.size) && !matchMedia("(prefers-reduced-motion: reduce)").matches) animate(el, ids, shutting, shift);
 	return true;
 }
 
@@ -57,10 +77,18 @@ export function foldAll(shut) {
 			if (shut) el.collapsed = true;
 			else delete el.collapsed;
 		}
+		// Each mind map closes up (or makes room) once, from its root.
+		const done = new Set();
+		for (const id of can.keys()) {
+			const plan = mindLayout(els(), id);
+			if (!plan || done.has(plan.root)) continue;
+			done.add(plan.root);
+			for (const [k, y] of plan.ys) if (!getEl(k).locked) getEl(k).y = y;
+		}
 	});
 }
 
-function animate(root, ids, shutting) {
+function animate(root, ids, shutting, shift) {
 	const byId = elsById();
 	// How many lines away from the folding thing each one is.
 	const next = new Map();
@@ -86,9 +114,8 @@ function animate(root, ids, shutting) {
 	const last = Math.max(1, ...things.map((e) => ring.get(e.id) || 1));
 	const wait = (e) => (shutting ? last - (ring.get(e.id) || 1) : (ring.get(e.id) || 1) - 1) * STEP;
 	const total = TIME + (last - 1) * STEP;
-	const home = bounds(root);
-	const ox = home.x + home.w / 2;
-	const oy = home.y + home.h / 2;
+	// Lines that aren't folding but hold to something that slides: drawn again as it goes.
+	const rest = shift.size ? els().filter((l) => isLinear(l) && !moving.has(l.id) && ((l.from && shift.has(l.from.id)) || (l.to && shift.has(l.to.id)))) : [];
 	for (const id of ids) {
 		foldBusy.add(id);
 		const g = nodeOf(id);
@@ -103,6 +130,19 @@ function animate(root, ids, shutting) {
 	const step = (now) => {
 		const t = now - t0;
 		const folds = new Map();
+		// The branches that close up slide to their new place.
+		const slid = 1 - Math.pow(1 - Math.min(1, t / total), 3);
+		for (const [id, y0] of shift) {
+			const e = byId.get(id);
+			if (!e || moving.has(id)) continue;
+			const y = y0 + (e.y - y0) * slid;
+			mid.set(id, { ...e, y });
+			const g = nodeOf(id);
+			if (g) g.setAttribute("transform", `translate(${e.x} ${y.toFixed(2)})`);
+		}
+		const home = mid.get(root.id) || root;
+		const ox = home.x + home.w / 2;
+		const oy = home.y + home.h / 2;
 		for (const e of things) {
 			const k = Math.min(1, Math.max(0, (t - wait(e)) / TIME));
 			const eased = 1 - Math.pow(1 - k, 3);
@@ -130,10 +170,14 @@ function animate(root, ids, shutting) {
 			g.innerHTML = elementMarkup(l, c);
 			g.style.opacity = String(1 - f);
 		}
+		for (const l of rest) {
+			const g = nodeOf(l.id);
+			if (g) g.innerHTML = elementMarkup(l, c);
+		}
 		if (t < total && run) run.frame = requestAnimationFrame(step);
 		else finish();
 	};
-	run = { ids, frame: 0 };
+	run = { ids: [...ids, ...shift.keys(), ...rest.map((l) => l.id)], frame: 0 };
 	run.frame = requestAnimationFrame(step);
 	schedule();
 }

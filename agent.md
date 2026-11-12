@@ -222,7 +222,8 @@ Canvas pasted on the board are drawn. Lines have a `label` (double-tap a
 line) and a fourth route, `curve`. A thing that lines leave can be
 `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
 for that rule), `core.js` keeps it out of view and out of picking
-(`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion,
+(`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (in a mind map the other
+branches close up: `models/canvas.js: mindLayout`, y only, root fixed),
 and `render.js: foldMarks` draws the round button (in the overlay on the
 board; in `picture()` for card faces and the reader, where a tap folds for
 that look only, `views/canvas/viewer.js`).

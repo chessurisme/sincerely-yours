@@ -3,6 +3,7 @@
 // to zoom, page by page) and a button to open it on the Canvas to change it.
 // Things that can fold wear their button: a tap shuts or opens a branch, for
 // this look only (the card itself isn't changed).
+import { mindLayout } from "../../models/canvas.js";
 import { state } from "../../models/state.js";
 import { ICONS } from "./icons.js";
 import { fillReal, realHolder } from "./real.js";
@@ -50,7 +51,15 @@ export function canvasViewerEl(n) {
 	const draw = ({ stay = false } = {}) => {
 		const over = folds[page];
 		// The card's own elements are never changed: a fold here is a copy.
-		const els = over.size ? pages[page].elements.map((e) => (over.has(e.id) ? { ...e, collapsed: over.get(e.id) } : e)) : pages[page].elements;
+		let els = over.size ? pages[page].elements.map((e) => (over.has(e.id) ? { ...e, collapsed: over.get(e.id) } : e)) : pages[page].elements;
+		// A mind map closes up round what is folded here, as on the Canvas.
+		const done = new Set();
+		for (const id of over.keys()) {
+			const plan = mindLayout(els, id);
+			if (!plan || done.has(plan.root)) continue;
+			done.add(plan.root);
+			els = els.map((e) => (plan.ys.has(e.id) && plan.ys.get(e.id) !== e.y ? { ...e, y: plan.ys.get(e.id) } : e));
+		}
 		const was = pic;
 		const byId = new Map(els.map((e) => [e.id, e]));
 		const ctx = { notes: new Map(state.notes.map((x) => [x.id, x])), boxes: new Map(state.boxes.map((b) => [b.id, b])) };
