@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, makeElement, mindLayout, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
+import { cloneElements, docCode, foldInfo, foldUnder, makeElement, mindLayout, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 
 test("card and shelf designs survive backup and canvas code round trips", () => {
@@ -256,4 +256,18 @@ test("a mind map closes up round a fold and makes room again; other diagrams are
 	// A flowchart (lines leave by the foot) and a thing with two ways in aren't mind maps.
 	assert.equal(mindLayout(readCode("mermaid", "flowchart TD\n a --> b\n a --> c\n").elements, "a"), null);
 	assert.equal(mindLayout(readCode("mermaid", "flowchart LR\n a --> c\n b --> c\n").elements, "c"), null);
+});
+
+test("collapsing a thing names the branches under it to fold shut too", () => {
+	const { elements } = readCode("mermaid", "mindmap\n  root((Idea))\n    Why\n      One\n        Deep\n      Two\n    How\n      Three\n");
+	const id = (text) => elements.find((e) => e.text === text).id;
+	const shut = elements.map((e) => (e.id === "root" ? { ...e, collapsed: true } : e));
+	assert.deepEqual(foldUnder(shut, "root").sort(), [id("Why"), id("One"), id("How")].sort());
+	// Opened again with those folded: only the first step shows.
+	const open = elements.map((e) => (foldUnder(shut, "root").includes(e.id) ? { ...e, collapsed: true } : e));
+	const hidden = foldInfo(open).hidden;
+	assert.equal(hidden.has(id("Why")), false);
+	assert.equal(hidden.has(id("How")), false);
+	assert.ok(hidden.has(id("One")) && hidden.has(id("Two")) && hidden.has(id("Deep")) && hidden.has(id("Three")));
+	assert.deepEqual(foldUnder(elements, "root"), []);
 });

@@ -3,7 +3,7 @@
 // models/canvas.js: foldInfo). Here is the doing of it, and the motion: the
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
-import { foldInfo, isLinear, lineFlow, mindLayout } from "../../models/canvas.js";
+import { foldInfo, foldUnder, isLinear, lineFlow, mindLayout } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
 import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, nodeOf, schedule, touch } from "./core.js";
@@ -54,7 +54,11 @@ export function toggleFold(id) {
 	const before = foldInfo(els()).hidden;
 	begin();
 	if (el.collapsed) delete el.collapsed;
-	else el.collapsed = true;
+	else {
+		el.collapsed = true;
+		// The branches under it fold shut too: opened again, it shows one step at a time.
+		for (const k of foldUnder(els(), id)) getEl(k).collapsed = true;
+	}
 	const shift = closeUp(id);
 	end();
 	const after = foldInfo(els()).hidden;
