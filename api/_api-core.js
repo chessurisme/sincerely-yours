@@ -4,6 +4,8 @@
 // them) and their grant.
 import { randomUUID } from "node:crypto";
 import { applyOps, BOARD_SIZE, cleanTag, MAX_FILES_PER_CARD } from "../src/models/api-ops.js";
+import { docCode, newId, parseCode, TEXT_SIZES } from "../src/models/canvas.js";
+import { pageCode, readCode } from "../src/models/canvas-langs.js";
 import { ApiError, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp } from "./_api-drive.js";
 import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
 import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
@@ -103,9 +105,13 @@ export async function createCard(mind, grant, input, origin = "") {
 	if (!input || typeof input !== "object" || Array.isArray(input)) throw bad("Send a JSON object.");
 	const hasUrl = input.url !== undefined;
 	const hasContent = input.content !== undefined;
+	const hasCanvas = input.canvas !== undefined;
 	const file = input.file ? checkFile(input.file) : null;
 	if (file && hasUrl) throw bad("A card takes a file or a url, not both.");
-	if (!file && hasUrl === hasContent) throw bad("Provide exactly one of url, content, or a file.");
+	if (hasCanvas && (file || hasUrl || hasContent)) throw bad("A canvas card takes only its canvas: no url, content or file.");
+	if (!file && !hasCanvas && hasUrl === hasContent) throw bad("Provide exactly one of url, content, canvas, or a file.");
+	// A diagram written as code, drawn as a canvas card.
+	const drawn = hasCanvas ? drawCanvas(canvasInput(input.canvas), null) : null;
 	let body = "";
 	if (hasUrl) {
 		let url;
@@ -129,9 +135,10 @@ export async function createCard(mind, grant, input, origin = "") {
 	const tags = input.tags === undefined ? [] : tagNames(input.tags);
 	const id = randomUUID();
 	const attachments = file ? [await keepFile(mind, file)] : [];
-	await change(mind, grant, { type: "create", note: { id, title: typeof input.title === "string" ? input.title : "", body, tags, attachments } });
+	const title = typeof input.title === "string" ? input.title : "";
+	await change(mind, grant, { type: "create", note: { id, title: drawn ? title.trim() || "Canvas" : title, body, tags, attachments, ...(drawn ? { canvas: drawn.canvas } : {}) } });
 	for (const box of boxes) await change(mind, grant, { type: "space.add", boxId: box.id, noteId: id });
-	return { card: view(mind, id, { origin }), created: true };
+	return { card: view(mind, id, { origin }), created: true, warnings: drawn ? drawn.warnings : [] };
 }
 
 /** Adds a picture, sound or PDF to a card (up to MAX_FILES_PER_CARD). */
@@ -225,11 +232,102 @@ export async function restoreCard(mind, grant, id, origin = "") {
 	return view(mind, id, { origin });
 }
 
-/** A canvas card's board, as JSON (read only). */
-export function canvasOf(mind, id) {
+// ---- Canvas -------------------------------------------------------------------------
+//
+// A diagram comes in as code: Mermaid, D2, JSON Canvas (one page each) or the
+// canvas's own code (every page). models/canvas-langs.js turns it into the
+// board's elements, the same way the app's Code panel does.
+
+export const CANVAS_FORMATS = ["mermaid", "d2", "jsoncanvas", "canvas"];
+const MAX_CANVAS_CODE = 200000;
+
+const formatOf = (v) => {
+	const f = String(v || "").toLowerCase().replace(/[\s_-]/g, "");
+	if (!CANVAS_FORMATS.includes(f)) throw invalid('format must be "mermaid", "d2", "jsoncanvas" or "canvas".');
+	return f;
+};
+
+/** What a caller sent to draw: { format, code, page, pageName }. */
+function canvasInput(input) {
+	if (!input || typeof input !== "object" || Array.isArray(input)) throw bad('Send the canvas as an object, like { "format": "mermaid", "code": "flowchart TD\n  a --> b" }.');
+	const format = formatOf(input.format);
+	// A JSON Canvas may come as the object itself, not only as its text.
+	const code = typeof input.code === "string" ? input.code : format === "jsoncanvas" && input.code && typeof input.code === "object" ? JSON.stringify(input.code) : null;
+	if (code === null || !code.trim()) throw invalid("code is empty.");
+	if (code.length > MAX_CANVAS_CODE) throw new ApiError(413, "PayloadTooLarge", `Diagram code can be up to ${MAX_CANVAS_CODE} characters.`);
+	const page = input.page === undefined ? 1 : Number(input.page);
+	if (!Number.isInteger(page) || page < 1) throw invalid("page is a whole number, starting at 1.");
+	return { format, code, page, pageName: typeof input.page_name === "string" ? input.page_name.trim().slice(0, 120) : "" };
+}
+
+const warningsOf = (errors) => errors.slice(0, 20).map((e) => `Line ${e.line}: ${e.why}`);
+const unread = (format, errors) => invalid(`The ${format} code couldn't be drawn${errors.length ? `. ${warningsOf(errors).slice(0, 5).join("; ")}` : ": it has nothing in it."}`);
+
+/** The server has no fonts to measure with: a text written without a size gets one from its letters. */
+function sizeTexts(doc) {
+	for (const page of doc.pages) {
+		for (const el of page.elements) {
+			if (el.type !== "text" || (el.w && el.h)) continue;
+			const size = TEXT_SIZES[el.size] || 20;
+			const lines = String(el.text || " ").split("\n");
+			el.w = Math.ceil(Math.max(24, ...lines.map((l) => l.length * size * 0.58)) + 4);
+			el.h = lines.length * Math.round(size * 1.35);
+		}
+	}
+}
+
+/**
+ * The board a piece of code draws: over `old` (a canvas card's board) when
+ * given, else a new one. Resolves { canvas, warnings }: warnings are the
+ * lines that were left out.
+ */
+function drawCanvas({ format, code, page, pageName }, old) {
+	if (format === "canvas") {
+		// The canvas's own code says every page: the whole board is what it says.
+		const { doc, errors } = parseCode(code, old || undefined);
+		if (!doc.pages.some((p) => p.elements.length)) throw unread(format, errors);
+		sizeTexts(doc);
+		return { canvas: doc, warnings: warningsOf(errors) };
+	}
+	const pages = old ? old.pages.map((p) => ({ ...p })) : [];
+	if (page > pages.length + 1) throw invalid(`This canvas has ${pages.length} page${pages.length === 1 ? "" : "s"}: page can be up to ${pages.length + 1} (a new one).`);
+	if (page > pages.length) pages.push({ id: newId("p"), name: pageName || `Page ${page}`, elements: [] });
+	const at = pages[page - 1];
+	const { elements, errors } = readCode(format, code, at.elements);
+	if (!elements || !elements.length) throw unread(format, errors);
+	pages[page - 1] = { ...at, ...(pageName ? { name: pageName } : {}), elements };
+	return { canvas: { v: 1, pages, updatedAt: new Date().toISOString() }, warnings: warningsOf(errors) };
+}
+
+/**
+ * A canvas card's board: as JSON, or with `format` one page of it as code
+ * (the whole board for "canvas"). Read only.
+ */
+export function canvasOf(mind, id, { format = "", page = 1 } = {}) {
 	const n = cardOf(mind, id);
 	if (!n.canvas) throw invalid("This card isn't a canvas.");
-	return { id: n.id, title: titleOf(n), canvas: n.canvas };
+	if (!format) return { id: n.id, title: titleOf(n), canvas: n.canvas };
+	const f = formatOf(format);
+	const pages = n.canvas.pages;
+	if (f === "canvas") return { id: n.id, title: titleOf(n), format: f, pages: pages.length, code: docCode(n.canvas) };
+	const at = Number(page);
+	if (!Number.isInteger(at) || at < 1 || at > pages.length) throw invalid(`This canvas has ${pages.length} page${pages.length === 1 ? "" : "s"}.`);
+	const ctx = { notes: new Map(mind.notes.map((x) => [x.id, x])), boxes: new Map(mind.boxes.map((b) => [b.id, b])) };
+	return { id: n.id, title: titleOf(n), format: f, page: at, pages: pages.length, code: pageCode(f, pages[at - 1].elements, ctx) };
+}
+
+/**
+ * Draws code on a canvas card that is already there. Mermaid, D2 and JSON
+ * Canvas redraw one page (things whose names stay keep their place and
+ * look); the canvas's own code is the whole board.
+ */
+export async function redrawCanvas(mind, grant, id, input) {
+	mustWrite(grant);
+	const n = cardOf(mind, id);
+	if (!n.canvas) throw invalid("This card isn't a canvas.");
+	const { canvas, warnings } = drawCanvas(canvasInput(input), n.canvas);
+	await change(mind, grant, { type: "canvas.set", noteId: id, canvas });
+	return { ...canvasOf(mind, id), warnings };
 }
 
 function titleOf(n) {

@@ -347,15 +347,48 @@ test("the SY API: cards, files, Same Space, canvas, boxes, usage, and keys that 
 	assert.equal((await api("GET", "cards/cv/canvas")).json.canvas.pages[0].id, "p1");
 	assert.equal((await api("GET", "cards/a/canvas")).status, 422);
 
+	// A diagram written as code becomes a canvas card, and can be read back as code.
+	const drew = await api("POST", "cards", { body: { title: "Plan", canvas: { format: "mermaid", code: "flowchart TD\n  a[Start] --> b{Done?}\n  b -->|Yes| c([End])\n  oops ~~\n" }, tags: [{ name: "plans" }] } });
+	assert.equal(drew.status, 201);
+	assert.equal(drew.json.type, "canvas");
+	assert.equal(drew.json.title, "Plan");
+	assert.equal(drew.json.warnings.length, 1);
+	const board = (await api("GET", `cards/${drew.json.id}/canvas`)).json.canvas;
+	assert.deepEqual(board.pages[0].elements.filter((e) => e.type === "shape").map((e) => e.shape), ["rectangle", "kite", "oval"]);
+	assert.equal(board.pages[0].elements.filter((e) => e.type === "arrow").length, 2);
+	const asCode = await api("GET", `cards/${drew.json.id}/canvas?format=mermaid`);
+	assert.match(asCode.json.code, /^flowchart TD\n {4}a\["Start"\]/);
+	assert.match((await api("GET", `cards/${drew.json.id}/canvas?format=canvas`)).json.code, /rectangle #a /);
+	// Drawing on it again: what keeps its name keeps its place, and a new page can be added.
+	const place = board.pages[0].elements.find((e) => e.id === "a");
+	const redrawn = await api("PUT", `cards/${drew.json.id}/canvas`, { body: { format: "d2", code: "a: Begin\na -> z: go\n" } });
+	assert.equal(redrawn.status, 200);
+	const a2 = redrawn.json.canvas.pages[0].elements.find((e) => e.id === "a");
+	assert.deepEqual([a2.x, a2.y, a2.text], [place.x, place.y, "Begin"]);
+	assert.equal(redrawn.json.canvas.pages[0].elements.some((e) => e.id === "b"), false);
+	const paged = await api("PUT", `cards/${drew.json.id}/canvas`, { body: { format: "mermaid", page: 2, page_name: "Ideas", code: "mindmap\n  root((Idea))\n    Why\n    How\n" } });
+	assert.deepEqual(paged.json.canvas.pages.map((p) => p.name), ["Page 1", "Ideas"]);
+	assert.equal((await api("GET", `cards/${drew.json.id}`)).json.type, "canvas");
+	assert.equal((await api("PUT", `cards/${drew.json.id}/canvas`, { body: { format: "mermaid", page: 9, code: "flowchart TD\n a --> b" } })).status, 422);
+	assert.equal((await api("PUT", "cards/a/canvas", { body: { format: "mermaid", code: "flowchart TD\n a --> b" } })).status, 422);
+	assert.equal((await api("POST", "cards", { body: { canvas: { format: "mermaid", code: "hello" } } })).status, 422);
+	assert.equal((await api("POST", "cards", { body: { canvas: { format: "visio", code: "x" } } })).status, 422);
+	assert.equal((await api("POST", "cards", { body: { content: "x", canvas: { format: "d2", code: "a -> b" } } })).status, 400);
+	const ownCode = await api("POST", "cards", { body: { canvas: { format: "canvas", code: 'page "One"\nrectangle #r x=0 y=0 w=100 h=50 text="Hi"\ntext #t x=0 y=80 text="Words"' } } });
+	assert.equal(ownCode.status, 201);
+	const texts = (await api("GET", `cards/${ownCode.json.id}/canvas`)).json.canvas.pages[0].elements.find((e) => e.id === "t");
+	assert.ok(texts.w > 20 && texts.h > 20, "a text written without a size is given one");
+
 	// A write waits on Drive as an op, and reads show it at once.
+	const had = { ops: [...drive.files.values()].filter((f) => f.name.startsWith(OP_PREFIX)).length, cards: (await api("GET", "cards")).json.length };
 	const saved = await api("POST", "cards", { body: { content: "# Idea\n\nwrite an API", tags: [{ name: "Work" }], boxes: [{ id: "box" }] } });
 	assert.equal(saved.status, 201);
 	assert.equal(saved.json.title, "Idea");
 	assert.deepEqual(saved.json.tags, [{ name: "work" }]);
 	assert.deepEqual(saved.json.boxes, [{ id: "box" }]);
 	const waiting = [...drive.files.values()].filter((f) => f.name.startsWith(OP_PREFIX));
-	assert.equal(waiting.length, 2);
-	assert.equal((await api("GET", "cards")).json.length, 4);
+	assert.equal(waiting.length, had.ops + 2);
+	assert.equal((await api("GET", "cards")).json.length, had.cards + 1);
 
 	// A picture, sent as a form: kept as its own file, read back exactly.
 	const pic = form([{ name: "content", value: "A caption" }, { name: "boxes", value: JSON.stringify([{ id: "box" }]) }, { name: "file", filename: "my photo.png", type: "text/plain", value: PNG }]);
@@ -498,6 +531,17 @@ test("MCP: an agent signs in, lists its tools, reads, and saves a picture", asyn
 	assert.equal(saved.structuredContent.files[0].type, "image/png");
 	assert.ok([...drive.files.values()].some((f) => f.name.startsWith("sy-file-")));
 	assert.equal((await rpc("nope", {})).json.error.code, -32601);
+
+	// An agent draws a mind map as a canvas card, reads it back as code, and draws on it again.
+	assert.equal(readTools.includes("draw_canvas"), false);
+	assert.ok(writeTools.includes("draw_canvas"));
+	const drawn = (await rpc("tools/call", { name: "draw_canvas", arguments: { format: "mermaid", code: "mindmap\n  root((Idea))\n    Why\n    How\n", title: "Map" } }, writer.access_token)).json.result;
+	assert.equal(drawn.structuredContent.type, "canvas");
+	assert.equal(drawn.structuredContent.title, "Map");
+	const asCode = (await rpc("tools/call", { name: "get_canvas", arguments: { id: drawn.structuredContent.id, format: "mermaid" } }, writer.access_token)).json.result;
+	assert.match(asCode.structuredContent.code, /^mindmap\n {2}root\(\("Idea"\)\)/);
+	const more = (await rpc("tools/call", { name: "draw_canvas", arguments: { id: drawn.structuredContent.id, format: "mermaid", code: `${asCode.structuredContent.code}    extra[When]\n` } }, writer.access_token)).json.result;
+	assert.equal(more.structuredContent.canvas.pages[0].elements.filter((e) => e.type === "shape").length, 4);
 });
 
 test("MCP show_card: shows the card as a short confirmation and fields, with a picture link that loads", async (t) => {

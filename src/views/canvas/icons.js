@@ -14,6 +14,8 @@ import {
 	Minimize,
 
 	BookOpen,
+	ChevronsDownUp,
+	ChevronsUpDown,
 	AlignCenterHorizontal,
 	AlignCenterVertical,
 	AlignEndHorizontal,
@@ -134,6 +136,9 @@ export const ICONS = {
 	straight: fromNode(ArrowRight),
 	elbow: fromNode(CornerDownRight),
 	arc: fromNode(Spline),
+	curve: svg('<path d="M4 18C13 18 11 6 20 6"/>'),
+	fold: fromNode(ChevronsDownUp),
+	unfold: fromNode(ChevronsUpDown),
 	front: fromNode(BringToFront),
 	back: fromNode(SendToBack),
 	forward: fromNode(ArrowUp),

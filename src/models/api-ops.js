@@ -9,7 +9,8 @@
 //
 // An op: { id, at, by, type, … }. `at` is when it was asked, `by` the key
 // that asked. By type:
-//   create        note: { id, title, body, tags }
+//   create        note: { id, title, body, tags, canvas? } (with a canvas, a canvas card)
+//   canvas.set    noteId, canvas (a canvas card's whole board, drawn again)
 //   update        noteId, title?, body?, completed?
 //   tag           noteId, add: [], remove: []
 //   pin           noteId, on
@@ -21,6 +22,8 @@
 //
 // No DOM, no storage and no shared state here: the server runs this for
 // many people at once, and the tests run it on its own.
+
+import { docText, normalizeCanvas } from "./canvas.js";
 
 export const OP_PREFIX = "sy-api-op-";
 export const KEYS_FILE = "sy-api-keys.json";
@@ -76,7 +79,14 @@ export function normalizeOp(op) {
 		case "create": {
 			const n = op.note;
 			if (!n || !SAFE_ID.test(n.id || "") || typeof n.body !== "string") return null;
-			return { ...base, note: { id: n.id, title: str(n.title, 300), body: n.body.slice(0, MAX_BODY), tags: cleanTags(n.tags), attachments: cleanAttachments(n.attachments) } };
+			// A board that can't be read makes no card, not an empty note.
+			const canvas = n.canvas === undefined ? null : normalizeCanvas(n.canvas);
+			if (n.canvas !== undefined && !canvas) return null;
+			return { ...base, note: { id: n.id, title: str(n.title, 300), body: n.body.slice(0, MAX_BODY), tags: cleanTags(n.tags), attachments: cleanAttachments(n.attachments), ...(canvas ? { canvas } : {}) } };
+		}
+		case "canvas.set": {
+			const canvas = normalizeCanvas(op.canvas);
+			return noteId && canvas ? { ...base, noteId, canvas } : null;
 		}
 		case "file.add": {
 			const a = cleanAttachment(op.attachment);
@@ -155,7 +165,13 @@ export function applyOps(mind, ops) {
 			case "create": {
 				// Sent twice, or already taken in: the card that's there stays.
 				if (notes.has(op.note.id) || trash.some((e) => e.note.id === op.note.id)) break;
-				const { id, title, body, tags, attachments } = op.note;
+				const { id, title, tags, attachments, canvas } = op.note;
+				// A canvas card's text is the words on its board, as the Canvas keeps it.
+				const body = canvas ? docText(canvas) : op.note.body;
+				if (canvas) {
+					put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), canvas: { ...canvas, updatedAt: op.at } });
+					break;
+				}
 				put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}) });
 				break;
 			}
@@ -163,6 +179,12 @@ export function applyOps(mind, ops) {
 				// Only a card made of its own text or pictures takes a file: a link card or a canvas doesn't.
 				if (!cur || cur.article || cur.canvas || (cur.attachments || []).some((a) => a.id === op.attachment.id)) break;
 				put({ ...cur, attachments: [...(cur.attachments || []), op.attachment], updatedAt: op.at });
+				break;
+			}
+			case "canvas.set": {
+				// Only a card that is a canvas already takes a board.
+				if (!cur || cur.article || !cur.canvas) break;
+				put({ ...cur, canvas: { ...op.canvas, updatedAt: op.at }, body: docText(op.canvas), updatedAt: op.at });
 				break;
 			}
 			case "update": {

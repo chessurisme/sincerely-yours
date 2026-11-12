@@ -245,9 +245,9 @@ const TOOLS = [
 		name: "get_canvas",
 		title: "Read a canvas",
 		cost: COST.read,
-		description: "A canvas card's board, as its pages and the shapes on them (JSON). Read only.",
-		inputSchema: obj({ id: S }, ["id"]),
-		run: (mind, grant, a) => core.canvasOf(mind, String(a.id || "")),
+		description: "A canvas card's board, as its pages and the shapes on them (JSON). With format, one page as diagram code instead (mermaid, d2 or jsoncanvas), or the whole board as SY's own canvas code (canvas): read it this way before changing a diagram with draw_canvas. Read only.",
+		inputSchema: obj({ id: S, format: { ...S, enum: core.CANVAS_FORMATS, description: "Give the board as code in this language instead of JSON." }, page: { type: "integer", minimum: 1, description: "Which page, for mermaid, d2 and jsoncanvas (1 by default)." } }, ["id"]),
+		run: (mind, grant, a) => core.canvasOf(mind, String(a.id || ""), { format: a.format || "", page: a.page || 1 }),
 	},
 	{ name: "list_boxes", title: "List boxes", cost: COST.read, description: "List the person's boxes: named groups of cards on the Shelf.", inputSchema: obj({}), run: (mind) => ({ boxes: core.listBoxes(mind) }) },
 	{ name: "list_tags", title: "List tags", cost: COST.read, description: "List every tag in use, with how many cards have it.", inputSchema: obj({}), run: (mind) => ({ tags: core.listTags(mind) }) },
@@ -267,6 +267,32 @@ const TOOLS = [
 		description: "Save a new written note (Markdown). It appears in the app the next time the app syncs.",
 		inputSchema: obj({ content: { ...S, description: "The note, as Markdown." }, title: S, tags: tagsIn, boxes: boxesIn }, ["content"]),
 		run: async (mind, grant, a, origin) => (await core.createCard(mind, grant, { content: a.content, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin)).card,
+	},
+	{
+		name: "draw_canvas",
+		title: "Draw a diagram on a canvas",
+		write: true,
+		cost: COST.write,
+		description:
+			"Draw a diagram from code as a canvas card: a Mermaid flowchart or mindmap, D2, JSON Canvas, or SY's own canvas code. Without id it makes a new canvas card. With id it draws on a canvas card that is already there: mermaid, d2 and jsoncanvas redraw one page, and things whose names stay the same keep their place and look, so read the page first with get_canvas and the same format. In the app, anything with lines leaving it can be folded shut and opened again, so a mind map can be explored branch by branch. The answer lists any lines that couldn't be read under warnings.",
+		inputSchema: obj(
+			{
+				format: { ...S, enum: core.CANVAS_FORMATS, description: "The language the code is in." },
+				code: { ...S, description: 'The diagram, such as "flowchart TD\n  a[Start] --> b{Done?}" or "mindmap\n  root((Idea))\n    Why\n    How".' },
+				title: { ...S, description: "The new card's title." },
+				id: { ...S, description: "A canvas card to draw on, instead of making a new one." },
+				page: { type: "integer", minimum: 1, description: "Which page to draw on, with id (1 by default; one past the last adds a page)." },
+				tags: tagsIn,
+				boxes: boxesIn,
+			},
+			["format", "code"],
+		),
+		run: async (mind, grant, a, origin) => {
+			const canvas = { format: a.format, code: a.code, ...(a.page ? { page: a.page } : {}) };
+			if (a.id) return core.redrawCanvas(mind, grant, String(a.id), canvas);
+			const { card, warnings } = await core.createCard(mind, grant, { canvas, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin);
+			return warnings.length ? { ...card, warnings } : card;
+		},
 	},
 	{
 		name: "save_link",
