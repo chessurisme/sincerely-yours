@@ -529,6 +529,15 @@ export function foldInfo(elements) {
 }
 
 /**
+ * The things under a collapsed thing that have branches of their own: they
+ * are folded shut with it, so opening it again shows one step at a time.
+ */
+export function foldUnder(elements, id) {
+	const fold = foldInfo(elements);
+	return [...(fold.under.get(id) || [])].filter((k) => fold.sides.has(k));
+}
+
+/**
  * A mind map closing up round a fold. When the thing `id` sits in a tree
  * that grows to the right (one root, one way into every other thing, each
  * line leaving by the right side and arriving at the left), this gives the

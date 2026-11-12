@@ -3,7 +3,7 @@
 // to zoom, page by page) and a button to open it on the Canvas to change it.
 // Things that can fold wear their button: a tap shuts or opens a branch, for
 // this look only (the card itself isn't changed).
-import { mindLayout } from "../../models/canvas.js";
+import { foldUnder, mindLayout } from "../../models/canvas.js";
 import { state } from "../../models/state.js";
 import { ICONS } from "./icons.js";
 import { fillReal, realHolder } from "./real.js";
@@ -78,7 +78,10 @@ export function canvasViewerEl(n) {
 		const el = pages[page].elements.find((e) => e.id === id);
 		if (!el) return;
 		const over = folds[page];
-		over.set(id, !(over.has(id) ? over.get(id) : !!el.collapsed));
+		const shut = !(over.has(id) ? over.get(id) : !!el.collapsed);
+		over.set(id, shut);
+		// The branches under it fold shut with it, as on the Canvas.
+		if (shut) for (const k of foldUnder(pages[page].elements.map((e) => (over.has(e.id) ? { ...e, collapsed: over.get(e.id) } : e)), id)) over.set(k, true);
 		draw({ stay: true });
 	};
 
