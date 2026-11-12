@@ -627,7 +627,13 @@
 					<aside class="cv__code" id="cv-code" aria-label="Canvas as code" hidden>
 						<header class="cv__code-head">
 							<strong>Code</strong>
-							<span class="cv__code-hint">The picture as text: change it, then Apply.</span>
+							<select class="cv__code-lang" id="cv-code-lang" aria-label="Code language" title="Code language">
+								<option value="sy">Canvas code</option>
+								<option value="mermaid">Mermaid</option>
+								<option value="d2">D2</option>
+								<option value="jsoncanvas">JSON Canvas</option>
+							</select>
+							<span class="cv__code-hint" id="cv-code-hint">The picture as text: change it, then Apply.</span>
 							<button type="button" class="cv__code-btn" id="cv-code-learn" aria-expanded="false" aria-controls="cv-code-guide">How to</button>
 							<button type="button" class="cv__code-btn" id="cv-code-copy">Copy</button>
 							<button type="button" class="cv__code-btn cv__code-btn--on" id="cv-code-apply">Apply</button>

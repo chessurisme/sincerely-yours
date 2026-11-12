@@ -27,16 +27,15 @@ import { CANVAS_IMAGE_CHARS } from "../../config/images.js";
 import { loadBrands } from "../../views/canvas/brand-icons.js";
 import { closeIconFinder, iconFinderOpen, openIconFinder } from "../../views/canvas/icon-picker.js";
 import { ICONS } from "../../views/canvas/icons.js";
-import { codeGuideHTML, EXAMPLES } from "../../views/canvas/code-guide.js";
 import { realHeight } from "../../views/canvas/real.js";
-import { esc, lineBox, picture, textBox } from "../../views/canvas/render.js";
+import { esc, lineBox, picture, textBox, textWidth } from "../../views/canvas/render.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
 import { markDirty } from "../sync.js";
-import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
+import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
 import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, openPlaceMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
@@ -308,6 +307,8 @@ function menuItems() {
 		["add-card", "Add a card…", ICONS.card],
 		["components", "Components…", ICONS.component],
 		["code", "Code (picture ↔ code)", ICONS.code],
+		// Folding, when something on the page has lines leaving it.
+		...(folded().sides.size ? [["fold-all", "Collapse all", ICONS.fold], ["open-all", "Expand all", ICONS.unfold]] : []),
 		["-"],
 		["export-png", "Export page as PNG", ICONS.download],
 		["export-svg", "Export page as SVG", ICONS.download],
@@ -350,6 +351,10 @@ async function onMenu(id) {
 			return $("#cv-file").click();
 		case "code":
 			return openCode();
+		case "fold-all":
+			return (await loadFold()).foldAll(true);
+		case "open-all":
+			return (await loadFold()).foldAll(false);
 		case "export-png":
 			return exportPicture("png", { all: true });
 		case "export-svg":
@@ -901,19 +906,75 @@ async function deleteComponent(id) {
 
 // ---- Code ---------------------------------------------------------------------------------------
 
+// The guide and its examples are read only when asked for (How to).
+let guideCode = null;
+const loadGuide = async () => (guideCode ||= await import("../../views/canvas/code-guide.js"));
+// Folding and its motion, loaded at the first fold.
+let foldCode = null;
+const loadFold = async () => (foldCode ||= await import("./fold.js"));
+
+// The panel speaks the canvas's own code (every page, nothing left out) or
+// one page in Mermaid, D2 or JSON Canvas (models/canvas-langs.js, loaded when
+// first asked for).
 let codeTimer = 0;
+let codeLang = "sy";
+let langs = null;
+const loadLangs = async () => (langs ||= await import("../../models/canvas-langs.js"));
+/** How wide a new shape's words are, so it is made to fit them. */
+const labelWidth = (s) => textWidth(s, "sans", 20);
+
+const CODE_HINT = {
+	sy: "The picture as text: change it, then Apply.",
+	mermaid: "This page as a Mermaid flowchart or mind map. Drawings, pictures, icons and comments stay as they are.",
+	d2: "This page as D2. Drawings, pictures, icons and comments stay as they are.",
+	jsoncanvas: "This page as JSON Canvas, as Obsidian reads it. Drawings, pictures, icons and comments stay as they are.",
+};
+
+async function showCode() {
+	const lang = codeLang;
+	const text = lang === "sy" ? docCode(cv.doc) : (await loadLangs()).pageCode(lang, els(), { notes: notesMap(), boxes: boxesMap() });
+	if (lang === codeLang) $("#cv-code-text").value = text;
+}
+function setCodeLang(lang) {
+	codeLang = lang;
+	$("#cv-code-lang").value = lang;
+	$("#cv-code-hint").textContent = CODE_HINT[lang];
+	$("#cv-code-errors").textContent = "";
+	return showCode();
+}
 function openCode() {
 	closePops();
 	$("#cv-code").hidden = false;
-	$("#cv-code-errors").textContent = "";
-	$("#cv-code-text").value = docCode(cv.doc);
+	setCodeLang(codeLang);
 }
 function paintCode() {
 	if ($("#cv-code").hidden || document.activeElement === $("#cv-code-text")) return;
 	clearTimeout(codeTimer);
 	codeTimer = setTimeout(() => {
-		if (document.activeElement !== $("#cv-code-text")) $("#cv-code-text").value = docCode(cv.doc);
+		if (document.activeElement !== $("#cv-code-text")) showCode();
 	}, 250);
+}
+
+const showCodeErrors = (errors) => {
+	$("#cv-code-errors").textContent = errors.length ? errors.map((e) => `Line ${e.line}: ${e.why}`).join(" · ") : "";
+};
+
+/** Mermaid, D2 or JSON Canvas laid over this page: what was here keeps its place, and undo brings it back. */
+async function applyLang() {
+	const { readCode } = await loadLangs();
+	const before = elsById();
+	const { elements, errors } = readCode(codeLang, $("#cv-code-text").value, els(), { measure: labelWidth });
+	showCodeErrors(errors);
+	if (!elements) return toast("That couldn't be read: the page is as it was");
+	// Texts that are new, or whose words changed, are measured again.
+	fitTexts(elements.filter((e) => e.type === "text" && (!before.get(e.id) || before.get(e.id).text !== e.text)));
+	const empty = !els().length;
+	change(() => {
+		currentPage().elements = elements;
+	});
+	cv.selected.clear();
+	if (empty) requestAnimationFrame(() => recenter());
+	toast(errors.length ? `Applied, but ${errors.length} line${errors.length === 1 ? " was" : "s were"} left out` : "Applied");
 }
 
 /** Text written as code has no size yet: measured here. */
@@ -922,6 +983,7 @@ function fitTexts(list) {
 }
 
 function applyCode({ toLast = false } = {}) {
+	if (codeLang !== "sy") return applyLang();
 	const { doc, errors } = parseCode($("#cv-code-text").value, cv.doc);
 	fitTexts(doc.pages.flatMap((p) => p.elements));
 	const pageId = currentPage().id;
@@ -936,7 +998,7 @@ function applyCode({ toLast = false } = {}) {
 	cv.unsaved = true;
 	saveNow();
 	fillIcons(doc.pages.flatMap((p) => p.elements));
-	$("#cv-code-errors").textContent = errors.length ? errors.map((e) => `Line ${e.line}: ${e.why}`).join(" · ") : "";
+	showCodeErrors(errors);
 	toast(errors.length ? `Applied, but ${errors.length} line${errors.length === 1 ? " was" : "s were"} left out` : "Applied");
 }
 
@@ -993,7 +1055,7 @@ function onKey(e) {
 			if (e.shiftKey) ungroupSelected();
 			else groupSelected();
 		}
-		else if (k === "a") select(els().map((x) => x.id));
+		else if (k === "a") select(visibleEls().map((x) => x.id));
 		else if (k === "=" || k === "+") zoomTo(cv.view.z * 1.2);
 		else if (k === "-") zoomTo(cv.view.z / 1.2);
 		else if (k === "0") zoomTo(1);
@@ -1096,6 +1158,16 @@ async function onPaste(e) {
 		return;
 	}
 	if (!text) return;
+	// A Mermaid diagram or a JSON Canvas pasted: drawn where the page is looking.
+	if (/^\s*(?:%%|flowchart\b|graph\b|mindmap\b|\{)/i.test(text)) {
+		const { readCode, sniffLang } = await loadLangs();
+		const lang = sniffLang(text);
+		const drawn = lang ? readCode(lang, text, [], { measure: labelWidth }).elements : null;
+		if (drawn && drawn.length) {
+			fitTexts(drawn);
+			return pasteEls(drawn, middle());
+		}
+	}
 	// Canvas code pasted: the picture it says.
 	const { doc, errors } = parseCode(text);
 	const pasted = doc.pages.flatMap((p) => p.elements);
@@ -1180,6 +1252,7 @@ export function initCanvas() {
 		closeNote();
 	};
 	hooks.code = paintCode;
+	pointerHooks.fold = async (id) => (await loadFold()).toggleFold(id);
 	hooks.rename = (el) => startEdit(el, { field: "name" });
 	hooks.component = createComponent;
 	const paintBar = hooks.bar;
@@ -1268,20 +1341,24 @@ export function initCanvas() {
 	// Code.
 	$("#cv-code-close").addEventListener("click", () => hidePanel($("#cv-code")));
 	$("#cv-code-apply").addEventListener("click", () => applyCode());
-	$("#cv-code-learn").addEventListener("click", () => {
+	$("#cv-code-learn").addEventListener("click", async () => {
 		const guide = $("#cv-code-guide");
 		const open = guide.hidden;
-		if (open && !guide.innerHTML) guide.innerHTML = codeGuideHTML();
+		if (open && !guide.innerHTML) guide.innerHTML = (await loadGuide()).codeGuideHTML();
 		guide.hidden = !open;
 		$("#cv-code-learn").setAttribute("aria-expanded", String(open));
 		$("#cv-code-learn").classList.toggle("cv__code-btn--on", open);
 	});
-	$("#cv-code-guide").addEventListener("click", (e) => {
+	$("#cv-code-guide").addEventListener("click", async (e) => {
 		const b = e.target.closest("[data-example]");
 		if (!b) return;
-		const ex = EXAMPLES.find((x) => x.id === b.dataset.example);
+		const ex = (await loadGuide()).EXAMPLES.find((x) => x.id === b.dataset.example);
 		if (!ex) return;
 		// The example goes on a page of its own, after the others.
+		// The examples are canvas code, whatever language the panel was showing.
+		codeLang = "sy";
+		$("#cv-code-lang").value = "sy";
+		$("#cv-code-hint").textContent = CODE_HINT.sy;
 		const ta = $("#cv-code-text");
 		ta.value = `${docCode(cv.doc).trimEnd()}\n\n${ex.code}\n`;
 		applyCode({ toLast: true });
@@ -1290,6 +1367,7 @@ export function initCanvas() {
 		$("#cv-code-learn").classList.remove("cv__code-btn--on");
 		ta.scrollTop = ta.scrollHeight;
 	});
+	$("#cv-code-lang").addEventListener("change", (e) => setCodeLang(e.target.value));
 	$("#cv-code-copy").addEventListener("click", async () => {
 		try {
 			await navigator.clipboard.writeText($("#cv-code-text").value);

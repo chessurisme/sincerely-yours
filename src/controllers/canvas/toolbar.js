@@ -8,7 +8,7 @@ import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
 import { esc, FONT_STACK, lineBox, paint, textBox } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
-import { change, dom, els, elsById, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
+import { change, dom, els, elsById, folded, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
 import { copyPicture, exportPicture } from "./io.js";
 import { lastStyle, pointerHooks } from "./pointer.js";
 
@@ -254,9 +254,15 @@ function panelFor(id, sel) {
 		case "export":
 			return `<p class="cv-pop__label">Export ${cv.selected.size ? "selection" : "page"}</p><div class="cv-pop__list">${opt("export", "png", `${ICONS.image}<span>PNG picture</span>`)}${opt("export", "svg", `${ICONS.code}<span>SVG file</span>`)}</div>`;
 		case "more":
-			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${groupOpts(sel)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
+			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${foldOpt(sel)}${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${groupOpts(sel)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
 	}
 	return "";
+}
+
+/** Collapse or Expand, for one thing that lines leave. */
+function foldOpt(sel) {
+	if (sel.length !== 1 || !folded().sides.has(sel[0].id)) return "";
+	return sel[0].collapsed ? opt("fold", "1", `${ICONS.unfold}<span>Expand</span>`) : opt("fold", "1", `${ICONS.fold}<span>Collapse</span>`);
 }
 
 // ---- Doing it --------------------------------------------------------------------------
@@ -566,6 +572,9 @@ function onPop(e) {
 			break;
 		case "component":
 			hooks.component();
+			break;
+		case "fold":
+			if (sel[0]) pointerHooks.fold(sel[0].id);
 			break;
 		case "delete":
 			deleteSelected();

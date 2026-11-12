@@ -13,7 +13,9 @@
 //            stroke (a color), look (plain | shadow | watercolor), weight
 //            (s | m | l | xl), dash, text (a label inside), textColor, size, font
 //   line / arrow   x1 y1 x2 y2 (ends, absolute), route (straight | elbow |
-//            arc; an arrow starts as an elbow), bend (arc's pull, -1..1), split
+//            arc | curve; an arrow starts as an elbow; a curve leaves square
+//            to the side it holds to, as a mind map's branches do), label
+//            (words on its middle), bend (arc's pull, -1..1), split
 //            (where an elbow's middle run sits between its ends, 0..1), startHead, endHead, from / to
 //            ({ id, side }: an end held to the node in the middle of a side
 //            of another element, t | r | b | l), stroke, weight, dash
@@ -29,6 +31,8 @@
 //   image    src (a data: picture)
 // Any element can also carry group (the id it shares with the rest of a
 // component it was placed with: picked and moved together) and locked.
+// One that lines leave can be collapsed: what its lines lead to is folded
+// away, and those lines with it, until it is opened again (foldInfo).
 
 import { CANVAS_IMAGE_CHARS } from "../config/images.js";
 
@@ -94,8 +98,8 @@ export const TEXT_ALIGN_LABEL = { left: "Align left", center: "Align center", ri
 export const FONT_LABEL = { sans: "Sans-serif", serif: "Serif", mono: "Mono" };
 export const LOOKS = ["plain", "shadow", "watercolor"];
 export const LOOK_LABEL = { plain: "Plain", shadow: "Shadow", watercolor: "Watercolor" };
-export const ROUTES = ["straight", "elbow", "arc"];
-export const ROUTE_LABEL = { straight: "Straight", elbow: "Elbow", arc: "Arc" };
+export const ROUTES = ["straight", "elbow", "arc", "curve"];
+export const ROUTE_LABEL = { straight: "Straight", elbow: "Elbow", arc: "Arc", curve: "Curve" };
 export const SIDES = ["t", "r", "b", "l"];
 
 // Limits, so a canvas from a backup can't grow without end.
@@ -125,7 +129,7 @@ export function newPage(n = 1) {
 export function makeElement(type, props = {}) {
 	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
 	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center" });
-	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
+	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", label: "", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
 	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left" });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
@@ -147,7 +151,7 @@ export const canConnect = (el) => !!el && !isLinear(el) && el.type !== "comment"
 /** An element's box on the board: { x, y, w, h }. A line's covers both ends. */
 export function bounds(el) {
 	if (isLinear(el)) {
-		const pts = linePoints(el);
+		const pts = lineTrace(el);
 		const xs = pts.map((p) => p[0]);
 		const ys = pts.map((p) => p[1]);
 		const x = Math.min(...xs);
@@ -243,6 +247,17 @@ export function routePoints(a, b, route, sides = {}, bend = 0.3, split = 0.5) {
 		// The curve's pull: out from the middle, square to the line.
 		return [a, [mx - dy * bend, my + dx * bend], b];
 	}
+	if (route === "curve") {
+		// Each end leaves square to the side it holds to; a free end heads
+		// along the longer way to the other. The pull grows with the distance.
+		const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+		const k = Math.max(Math.min(24, len / 2), len * 0.4);
+		const across = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+		const free = (p, q) => (across ? [Math.sign(q[0] - p[0]) || 1, 0] : [0, Math.sign(q[1] - p[1]) || 1]);
+		const ds = sides.from ? sideDir(sides.from) : free(a, b);
+		const de = sides.to ? sideDir(sides.to) : free(b, a);
+		return [a, [a[0] + ds[0] * k, a[1] + ds[1] * k], [b[0] + de[0] * k, b[1] + de[1] * k], b];
+	}
 	return [a, b];
 }
 
@@ -273,11 +288,44 @@ export function curvePoints(a, c, b, n = 16) {
 	return out;
 }
 
+/** Points along a cubic curve (a "curve" line: start, two pulls, end). */
+export function cubicPoints(a, c1, c2, b, n = 20) {
+	const out = [];
+	for (let i = 0; i <= n; i++) {
+		const t = i / n;
+		const u = 1 - t;
+		const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+		out.push([k[0] * a[0] + k[1] * c1[0] + k[2] * c2[0] + k[3] * b[0], k[0] * a[1] + k[1] * c1[1] + k[2] * c2[1] + k[3] * b[1]]);
+	}
+	return out;
+}
+
+/** A line as the straight runs it is drawn along (its curves as short steps). */
+export function lineTrace(el, byId) {
+	const pts = linePoints(el, byId);
+	if (el.route === "arc") return curvePoints(pts[0], pts[1], pts[2]);
+	if (el.route === "curve") return cubicPoints(pts[0], pts[1], pts[2], pts[3]);
+	return pts;
+}
+
+/** The point halfway along a line, where its label sits. */
+export function lineMiddle(el, byId) {
+	const pts = lineTrace(el, byId);
+	let total = 0;
+	for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+	let left = total / 2;
+	for (let i = 1; i < pts.length; i++) {
+		const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+		if (d >= left && d > 0) return [pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * left) / d, pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * left) / d];
+		left -= d;
+	}
+	return pts[0];
+}
+
 /** Whether point p (board units) touches the element, within `tol`. */
 export function hitTest(el, p, tol, byId) {
 	if (isLinear(el)) {
-		let pts = linePoints(el, byId);
-		if (el.route === "arc") pts = curvePoints(pts[0], pts[1], pts[2]);
+		const pts = lineTrace(el, byId);
 		for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) <= tol + WEIGHTS[el.weight || "m"]) return true;
 		return false;
 	}
@@ -380,6 +428,187 @@ export function linesTo(elements, ids) {
 	return elements.filter((el) => isLinear(el) && ((el.from && set.has(el.from.id)) || (el.to && set.has(el.to.id))));
 }
 
+// ---- Folding -----------------------------------------------------------------------
+//
+// A line runs from the thing at its start to the thing at its end (the other
+// way for an arrow with a head only at its start). Collapsing a thing folds
+// away all that its lines lead to, on and on, and the lines in between. A
+// thing that something still in view also leads to stays (two ways into it).
+
+/** Which way a held line runs: [from, to] binds, or null when an end is free. */
+export function lineFlow(l) {
+	if (!isLinear(l) || !l.from || !l.to || l.from.id === l.to.id) return null;
+	return l.startHead && !l.endHead ? [l.to, l.from] : [l.from, l.to];
+}
+
+const NO_FOLDS = { hidden: new Set(), under: new Map(), count: new Map(), sides: new Map() };
+
+/**
+ * What folding does to a page's elements:
+ *   sides   id -> the side most of its lines leave by (it can be folded)
+ *   hidden  ids folded out of view (things and lines)
+ *   under   a collapsed thing's id -> the ids it hides
+ *   count   a collapsed thing's id -> how many things (not lines) it hides
+ */
+export function foldInfo(elements) {
+	const byId = new Map();
+	const flows = [];
+	for (const el of elements) byId.set(el.id, el);
+	const out = new Map(); // id -> [{ to, side, line }]
+	for (const l of elements) {
+		const flow = lineFlow(l);
+		if (!flow) continue;
+		const a = byId.get(flow[0].id);
+		const b = byId.get(flow[1].id);
+		if (!canConnect(a) || !canConnect(b)) continue;
+		if (!out.has(a.id)) out.set(a.id, []);
+		out.get(a.id).push({ to: b.id, side: flow[0].side });
+		flows.push([l.id, a.id, b.id]);
+	}
+	if (!out.size) return NO_FOLDS;
+	const sides = new Map();
+	for (const [id, list] of out) {
+		const tally = {};
+		let best = list[0].side;
+		for (const e of list) {
+			tally[e.side] = (tally[e.side] || 0) + 1;
+			if (tally[e.side] > tally[best]) best = e.side;
+		}
+		sides.set(id, best);
+	}
+	const shut = elements.filter((el) => el.collapsed && out.has(el.id));
+	if (!shut.length) return { ...NO_FOLDS, sides };
+	// All a collapsed thing leads to, itself left out (a loop can't fold it away).
+	const reach = new Map();
+	const maybe = new Set();
+	for (const el of shut) {
+		const mine = new Set();
+		const stack = [el.id];
+		while (stack.length) {
+			for (const e of out.get(stack.pop()) || []) {
+				if (e.to === el.id || mine.has(e.to)) continue;
+				mine.add(e.to);
+				stack.push(e.to);
+			}
+		}
+		reach.set(el.id, mine);
+		// Two that lead to each other: the first keeps the other, not both gone.
+		if (!maybe.has(el.id)) for (const id of mine) maybe.add(id);
+	}
+	// Still reached from something in view that is open: it stays.
+	const kept = new Set();
+	const queue = [];
+	for (const id of out.keys()) if (!maybe.has(id) && !byId.get(id).collapsed) queue.push(id);
+	while (queue.length) {
+		for (const e of out.get(queue.pop()) || []) {
+			if (!maybe.has(e.to) || kept.has(e.to)) continue;
+			kept.add(e.to);
+			if (!byId.get(e.to).collapsed && out.has(e.to)) queue.push(e.to);
+		}
+	}
+	const hidden = new Set();
+	for (const id of maybe) if (!kept.has(id)) hidden.add(id);
+	const gone = []; // [line, from, to] of the lines folded away
+	for (const [line, a, b] of flows) {
+		if (hidden.has(a) || hidden.has(b) || byId.get(a).collapsed) {
+			gone.push([line, a, b]);
+		}
+	}
+	const under = new Map();
+	const count = new Map();
+	for (const el of shut) {
+		if (hidden.has(el.id)) continue;
+		const mine = new Set();
+		for (const id of reach.get(el.id)) if (hidden.has(id)) mine.add(id);
+		count.set(el.id, mine.size);
+		for (const [line, a, b] of gone) if (a === el.id || mine.has(a) || mine.has(b)) mine.add(line);
+		under.set(el.id, mine);
+	}
+	for (const [line] of gone) hidden.add(line);
+	return { hidden, under, count, sides };
+}
+
+/**
+ * A mind map closing up round a fold. When the thing `id` sits in a tree
+ * that grows to the right (one root, one way into every other thing, each
+ * line leaving by the right side and arriving at the left), this gives the
+ * tree's things in view their place down the page again: each parent beside
+ * the middle of its children, branches stacked with no gap left by what is
+ * folded away. Only y changes, and the root stays where it is. Returns
+ * { root, ys: Map(id -> y) }, or null when it isn't such a tree.
+ */
+export function mindLayout(elements, id, gap = 16) {
+	const byId = new Map(elements.map((e) => [e.id, e]));
+	const out = new Map();
+	const into = new Map();
+	for (const l of elements) {
+		const flow = lineFlow(l);
+		if (!flow || !canConnect(byId.get(flow[0].id)) || !canConnect(byId.get(flow[1].id))) continue;
+		if (!out.has(flow[0].id)) out.set(flow[0].id, []);
+		out.get(flow[0].id).push(flow);
+		if (!into.has(flow[1].id)) into.set(flow[1].id, []);
+		into.get(flow[1].id).push(flow);
+	}
+	if (!out.has(id) && !into.has(id)) return null;
+	// Up to the root, by the one way in.
+	let root = id;
+	for (let k = 0; into.has(root); k++) {
+		if (into.get(root).length !== 1 || k > elements.length) return null;
+		root = into.get(root)[0][0].id;
+	}
+	const kids = new Map();
+	const seen = new Set([root]);
+	const stack = [root];
+	while (stack.length) {
+		const a = stack.pop();
+		const list = [];
+		for (const [from, to] of out.get(a) || []) {
+			if (from.side !== "r" || to.side !== "l" || seen.has(to.id) || into.get(to.id).length !== 1) return null;
+			seen.add(to.id);
+			list.push(to.id);
+			stack.push(to.id);
+		}
+		kids.set(a, list);
+	}
+	const fold = foldInfo(elements);
+	const mid = (k) => byId.get(k).y + byId.get(k).h / 2;
+	// The children in view, in the order they sit down the page.
+	const shown = (a) => (byId.get(a).collapsed ? [] : kids.get(a).filter((k) => !fold.hidden.has(k)).sort((p, q) => mid(p) - mid(q)));
+	// Deepest first, so each thing's children are measured before it is.
+	const order = [];
+	const walk = [root];
+	while (walk.length) {
+		const a = walk.pop();
+		order.push(a);
+		walk.push(...shown(a));
+	}
+	const tall = new Map();
+	for (const a of order.reverse()) {
+		const list = shown(a);
+		tall.set(a, Math.max(byId.get(a).h, list.reduce((k, c) => k + tall.get(c), 0) + gap * Math.max(0, list.length - 1)));
+	}
+	const ys = new Map();
+	const todo = [[root, byId.get(root).y - (tall.get(root) - byId.get(root).h) / 2]];
+	while (todo.length) {
+		const [a, top] = todo.pop();
+		const list = shown(a);
+		ys.set(a, Math.round(top + (tall.get(a) - byId.get(a).h) / 2));
+		let y = top + (tall.get(a) - (list.reduce((k, c) => k + tall.get(c), 0) + gap * Math.max(0, list.length - 1))) / 2;
+		for (const c of list) {
+			todo.push([c, y]);
+			y += tall.get(c) + gap;
+		}
+	}
+	return { root, ys };
+}
+
+/** Where a thing's fold button sits: out from the middle of a side, by `gap`. */
+export function foldSpot(el, side, gap = 18) {
+	const [x, y] = anchorPoint(bounds(el), side);
+	const [dx, dy] = sideDir(side);
+	return [x + dx * gap, y + dy * gap];
+}
+
 // ---- Words -------------------------------------------------------------------------
 
 /** All the words on a canvas, page by page (for its card's text and the search). */
@@ -387,7 +616,7 @@ export function docText(doc) {
 	const out = [];
 	for (const page of doc.pages) {
 		for (const el of page.elements) {
-			const t = el.type === "frame" ? el.name : el.text;
+			const t = el.type === "frame" ? el.name : isLinear(el) ? el.label : el.text;
 			if (typeof t === "string" && t.trim()) out.push(t.trim());
 		}
 	}
@@ -437,6 +666,8 @@ export function normalizeElement(el) {
 	if (SAFE.test(el.group || "")) out.group = el.group;
 	// Locked (Alt+L): stays put, can't be resized or deleted until unlocked.
 	if (el.locked === true) out.locked = true;
+	// Collapsed: what its lines lead to is folded away (see foldInfo).
+	if (el.collapsed === true && canConnect(el)) out.collapsed = true;
 	switch (el.type) {
 		case "shape":
 			Object.assign(out, {
@@ -462,6 +693,7 @@ export function normalizeElement(el) {
 				x2: num(el.x2),
 				y2: num(el.y2),
 				route: pick(el.route, ROUTES, "straight"),
+				label: str(el.label, 200),
 				bend: Math.max(-1, Math.min(1, num(el.bend, 0.3))),
 				split: Math.max(-2, Math.min(3, num(el.split, 0.5))),
 				startHead: el.startHead === true,
@@ -538,7 +770,7 @@ export function normalizeCanvas(doc) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
-const CODE_ORDER = ["group", "locked", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_ORDER = ["group", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
 
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {
@@ -573,7 +805,7 @@ function codeValue(k, v) {
 	}
 	if (typeof v === "boolean") return v ? "1" : "0";
 	if (typeof v === "number") return String(Math.round(v * 100) / 100);
-	if (typeof v === "string") return k === "text" || k === "name" ? quote(v) : bare(v);
+	if (typeof v === "string") return k === "text" || k === "name" || k === "label" ? quote(v) : bare(v);
 	return null;
 }
 
@@ -588,7 +820,7 @@ export function elementCode(el) {
 		if (isLinear(el) && ["x", "y", "w", "h"].includes(k)) continue;
 		if (k === "points" && !v.length) continue;
 		if (!["x", "y", "w", "h"].includes(k) && JSON.stringify(v) === JSON.stringify(defaults[k])) continue;
-		if (k === "locked" && !v) continue;
+		if ((k === "locked" || k === "collapsed") && !v) continue;
 		const out = codeValue(k, v);
 		if (out !== null) parts.push(`${k}=${out}`);
 	}
@@ -698,8 +930,8 @@ export function parseCode(text, base) {
 				continue;
 			}
 			const k = t.slice(0, eq);
-			if (k === "group" || k === "locked") {
-				el[k] = k === "locked" ? ["1", "true", "yes"].includes(t.slice(eq + 1)) : t.slice(eq + 1);
+			if (k === "group" || k === "locked" || k === "collapsed") {
+				el[k] = k === "group" ? t.slice(eq + 1) : ["1", "true", "yes"].includes(t.slice(eq + 1));
 				continue;
 			}
 			if (!(k in el) || CODE_SKIP.has(k)) {

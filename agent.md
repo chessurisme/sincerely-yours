@@ -209,6 +209,25 @@ the whole index for each lens. Eight-signal connection entries still accept
 old seven-signal backups (`models/space-score.js`). The applied case study and
 its limits are in `docs/same-space-connections.md`.
 
+**Canvas code and folding.** The Code panel speaks four languages
+(`#cv-code-lang`): the canvas's own code (`models/canvas.js: docCode`,
+`parseCode`; every page) and Mermaid (flowchart, mindmap), D2 and JSON Canvas
+(`models/canvas-langs.js: pageCode`, `readCode`; one page, loaded on first
+use, as are the guide `views/canvas/code-guide.js` and
+`controllers/canvas/fold.js`). `readCode` lays code over the page: a thing
+whose id is still there keeps its place and look, a new one is placed by a
+layout (`layered`, `tree`) beside what it joins, and what those languages
+can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON
+Canvas pasted on the board are drawn. Lines have a `label` (double-tap a
+line) and a fourth route, `curve`. A thing that lines leave can be
+`collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
+for that rule), `core.js` keeps it out of view and out of picking
+(`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (in a mind map the other
+branches close up: `models/canvas.js: mindLayout`, y only, root fixed),
+and `render.js: foldMarks` draws the round button (in the overlay on the
+board; in `picture()` for card faces and the reader, where a tap folds for
+that look only, `views/canvas/viewer.js`).
+
 Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
@@ -280,6 +299,11 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 - Same Space: `loadMind` reads `sincerely-yours-space.json` (the app's
   connection lists) and `connectionsOf` in `_api-objects.js` gives a card's
   nearest cards. The API only reads it; the app works the lists out.
+- **Diagrams.** `POST /cards` with `canvas: { format, code }` makes a canvas
+  card, `PUT /cards/:id/canvas` draws on one, `GET …/canvas?format=` gives
+  it back as code; MCP has `draw_canvas`. All go through
+  `_api-core.js: drawCanvas` and `models/canvas-langs.js`, the same reader
+  the Code panel uses. The ops are `create` with a `canvas`, and `canvas.set`.
 - Limits are sent as they are: `GET /usage` (`core.usage`) reports credits,
   waiting changes, Drive space and warnings. Changes get strictly increasing
   times (`nextAt` in `_api-drive.js`), so a card and its box keep their order.

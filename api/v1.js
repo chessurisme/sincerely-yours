@@ -107,8 +107,9 @@ async function route(req, res, grant, method, parts, query, origin) {
 				const { card, created } = await core.createCard(mind, grant, { content: fields.content ?? "", title: fields.title, tags: formList(fields.tags, "tags"), boxes: formList(fields.boxes, "boxes"), file }, origin);
 				return send(res, created ? 201 : 200, card);
 			}
-			const { card, created } = await core.createCard(mind, grant, await jsonBody(req), origin);
-			return send(res, created ? 201 : 200, card);
+			const { card, created, warnings } = await core.createCard(mind, grant, await jsonBody(req), origin);
+			// A canvas drawn from code says which lines it couldn't read.
+			return send(res, created ? 201 : 200, warnings && warnings.length ? { ...card, warnings } : card);
 		}
 		if (is("GET", "cards", "*")) return send(res, 200, core.getCard(mind, a, origin));
 		if (is("PATCH", "cards", "*")) return send(res, 200, await core.updateCard(mind, grant, a, await jsonBody(req), origin));
@@ -149,7 +150,8 @@ async function route(req, res, grant, method, parts, query, origin) {
 			const images = query.get("images") === "1" || query.get("images") === "true";
 			return send(res, 200, core.cardConnections(mind, a, { images, limit: clamp(query.get("limit"), 24, 100) }));
 		}
-		if (is("GET", "cards", "*", "canvas")) return send(res, 200, core.canvasOf(mind, a));
+		if (is("GET", "cards", "*", "canvas")) return send(res, 200, core.canvasOf(mind, a, { format: query.get("format") || "", page: query.get("page") || 1 }));
+		if (is("PUT", "cards", "*", "canvas")) return send(res, 200, await core.redrawCanvas(mind, grant, a, await jsonBody(req)));
 	}
 
 	if (root === "boxes") {

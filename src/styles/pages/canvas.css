@@ -202,6 +202,26 @@
 .cv-handle--split.is-y {
 	cursor: ns-resize;
 }
+/* The fold button on a thing that lines leave: shut or open what it leads to. */
+.cv-fold {
+	cursor: pointer;
+}
+.cv-fold circle {
+	transition: stroke-width 0.12s ease;
+}
+.cv-fold:hover circle {
+	stroke-width: 3;
+}
+.cv-fold text {
+	pointer-events: none;
+}
+/* A line's label sits on a patch of the board's own color. */
+.cv__svg .cv-label-bg {
+	fill: var(--cream-light);
+}
+:root[data-theme="dark"] .cv__svg .cv-label-bg {
+	fill: var(--cream);
+}
 /* Smart-snap guides: thin lines while things line up. */
 .cv-guide {
 	stroke: #f43f5e;
@@ -679,6 +699,11 @@
 	background: var(--white);
 	white-space: nowrap;
 }
+.cv__edit[data-kind="label"] {
+	background: var(--white);
+	border-radius: 5px;
+	text-align: center;
+}
 
 /* A comment, opened. */
 .cv__note {
@@ -792,6 +817,17 @@
 }
 .cv__code-head strong {
 	flex: 1;
+}
+.cv__code-lang {
+	height: 30px;
+	max-width: 132px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-label);
+	font-weight: 500;
 }
 .cv__code-btn {
 	height: 30px;

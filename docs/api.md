@@ -465,7 +465,7 @@ Each card gets a type. Some types you choose by what you save. Others, a link's 
 | Several pictures | `file` sent once per picture, to the same card | `gallery` |
 | A PDF | `file` with a PDF | `pdf` (Document) |
 | A sound | `file` with an MP3, M4A, AAC, WAV, FLAC, OGG or AIFF | `audio` |
-| A drawing board | Made in the app. Read it through the API with `GET /cards/:id/canvas`. | `canvas` |
+| A diagram or drawing board | `canvas`: `{ "format": "mermaid", "code": "…" }`. See [Canvas](#canvas). | `canvas` |
 | A link to a web page | `url` | Decided by the app (see below) |
 
 A note's type follows what is in it, so a note that fits two types gets the first one in the list above.
@@ -573,13 +573,74 @@ Same Space finds the cards close to a card. It works on the person's device, wit
 
 # Canvas
 
-A canvas is a board of shapes and pictures. You can read one. You can't make or change one through the API.
+A canvas is a board of shapes, lines and pictures, in pages. You can read one, make one from a diagram written as code, and draw on one again.
+
+## Diagram code
+
+A diagram is sent as text, in one of four languages. Set `format` to its name.
+
+| `format` | What it is | What it draws |
+| --- | --- | --- |
+| `mermaid` | [Mermaid](https://mermaid.js.org): a `flowchart` (or `graph`), or a `mindmap`. | One page. |
+| `d2` | [D2](https://d2lang.com): names, `a -> b: label`, shapes, and groups in `{ }`. | One page. |
+| `jsoncanvas` | [JSON Canvas](https://jsoncanvas.org), the open format Obsidian uses. `code` can be the text or the JSON object. | One page. |
+| `canvas` | SY's own canvas code: one line for each thing, as the app's Code panel shows it. | The whole board, every page. |
+
+Mermaid and D2 don't say where things go, so SY lays them out: a flowchart in rows, a mind map as a tree growing to the right. JSON Canvas and canvas code give every place and size.
+
+In the app, anything with lines leaving it can be **folded**: its branch is put away, and a tap opens it again. So a mind map can be read one branch at a time.
+
+## Make a canvas
+
+`POST /cards`
+
+Send `canvas` in place of `url` or `content`. `title`, `tags` and `boxes` work as for any card. It answers `201` with the card, whose type is `canvas`.
+
+```json
+{
+  "title": "How we ship",
+  "canvas": {
+    "format": "mermaid",
+    "code": "flowchart TD\n  plan[Plan] --> build[Build]\n  build --> check{Works?}\n  check -->|Yes| ship([Ship])\n  check -. No .-> build"
+  }
+}
+```
+
+A mind map:
+
+```json
+{
+  "title": "Trip ideas",
+  "canvas": { "format": "mermaid", "code": "mindmap\n  root((Trip))\n    Where\n      Sea\n      Hills\n    When\n    Who" }
+}
+```
+
+A line that can't be read is left out, and the rest is drawn. The answer then lists those lines under `warnings`. When nothing can be drawn, it answers `422` and makes no card. Code can be up to 200,000 characters.
 
 ## Read a canvas
 
 `GET /cards/:id/canvas`
 
 Returns the board's pages and what is on each, as JSON. Answers `422` for a card that isn't a canvas.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `format` | | Give the board as code instead: `mermaid`, `d2`, `jsoncanvas` or `canvas`. The answer has `code`, `format`, and `pages` (how many there are). |
+| `page` | `1` | Which page, for `mermaid`, `d2` and `jsoncanvas`. |
+
+Mermaid, D2 and JSON Canvas say shapes, texts, cards, frames and the lines joining them. Drawings, pictures, icons and comments have no word there, so they are left out of that code (they stay on the board).
+
+## Draw on a canvas
+
+`PUT /cards/:id/canvas`
+
+Draws code on a canvas card that is already there. Send `{ "format", "code" }`, and `page` for `mermaid`, `d2` and `jsoncanvas` (`1` by default; one past the last page adds a page, named by `page_name`). It answers `200` with the board as JSON, and `warnings` for lines left out.
+
+- The code is the whole page. A thing whose name is still in the code **keeps its place, size and look**. A new name is put beside what it is joined to. A name that is gone is taken off the page.
+- Drawings, pictures, icons and comments on the page are never touched.
+- With `canvas` as the format, the code is the whole board, all pages.
+
+The safe way to change a diagram: read it with `GET /cards/:id/canvas?format=mermaid`, change the code, and send it back.
 
 ---
 
@@ -785,7 +846,8 @@ When an agent asks to connect, it sends you to the SY app. Open the link **in th
 | `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
 | `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. Optional `optimized: true` returns a smaller image copy and adds `optimized` and `original_size` to its details. The original stays unchanged. | 1 |
 | `show_card` | Displays a card in the chat, as mymind's show_object does: the text "Rendered <title>", and the card with its picture, title, short summary and a link that opens it in SY. Large static pictures automatically use an optimized copy (up to 2 MiB, from originals up to 32 MiB), loaded through a link valid for 10 minutes. Animations keep their frames, up to 3 MiB. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
-| `get_canvas` | Read a canvas board. | 1 |
+| `get_canvas` | Read a canvas board as JSON, or with `format` as diagram code. | 1 |
+| `draw_canvas` | Draw a diagram from code (`mermaid`, `d2`, `jsoncanvas` or `canvas`) as a new canvas card, or with `id` on a canvas card that is already there. | 5 |
 | `list_boxes` | List boxes. | 1 |
 | `list_tags` | List tags. | 1 |
 | `get_usage` | Check the limits and their warnings. | 0 |
@@ -955,10 +1017,12 @@ Endpoints:
 - `POST /cards/:id/files`: multipart with a `file` part. Up to 10 files per card.
 - `GET /cards/:id/files/:fileId`: the original file's bytes (up to 4.5 MB). Add `?optimized=1` for a compact image copy (static: at most 2 MiB and 2560 px; originals up to 32 MiB). Animation is preserved, up to 3 MiB. `X-Original-Size` and `X-Image-Optimized` describe the copy; the original is unchanged.
 - `GET /cards/:id/connections?images=1&limit=24`: Same Space's nearest cards: `{ ready, connections: [{ id, type, title, score (0 to 1), threads }] }`.
-- `GET /cards/:id/canvas`: a canvas board as JSON. `422` if not a canvas.
+- `GET /cards/:id/canvas`: a canvas board as JSON. `422` if not a canvas. `?format=mermaid|d2|jsoncanvas|canvas` (and `&page=1`) gives it as diagram code: `{ code, format, pages }`.
+- `POST /cards` with `{ "title": "…", "canvas": { "format": "mermaid" | "d2" | "jsoncanvas" | "canvas", "code": "…" } }`: makes a canvas card from diagram code (Mermaid `flowchart`/`graph`/`mindmap`, D2, JSON Canvas, or SY canvas code). SY lays out Mermaid and D2. `201` with the card; unreadable lines are listed in `warnings`; `422` when nothing can be drawn.
+- `PUT /cards/:id/canvas` with `{ "format", "code", "page"?, "page_name"? }`: redraws one page of a canvas card (the whole board for `canvas`). Things whose names stay keep their place and look; new names are placed near what they join; missing names are removed; drawings, pictures, icons and comments stay. Read the page as code first, edit it, send it back.
 - `DELETE /cards/:id`: to the trash (`204`). `POST /cards/:id/restore`: out of the trash.
 
-Card types, by what the user wants: note (plain text), checklist (most lines `- [ ]`), quote (text in quote marks, author after a dash), code (fenced block), table (Markdown table), contact (2 to 8 short lines, name first), countdown (one line: name and date), palette (only colors), image (one picture), gallery (several pictures), pdf (a PDF), audio (a sound), canvas (made only in the app). A link's type is decided by the app when it reads the page: YouTube video, Wikipedia, GitHub repo, article, social posts, and so on.
+Card types, by what the user wants: note (plain text), checklist (most lines `- [ ]`), quote (text in quote marks, author after a dash), code (fenced block), table (Markdown table), contact (2 to 8 short lines, name first), countdown (one line: name and date), palette (only colors), image (one picture), gallery (several pictures), pdf (a PDF), audio (a sound), canvas (a diagram from code: send `canvas` with a format and code, or draw it in the app). A link's type is decided by the app when it reads the page: YouTube video, Wikipedia, GitHub repo, article, social posts, and so on.
 
 ## Box
 
@@ -988,5 +1052,5 @@ Query syntax (case-insensitive): words (all must match; parts of words match), `
 
 ## MCP
 
-Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools: `search_cards`, `get_card`, `list_cards`, `get_connections`, `get_file`, `show_card`, `get_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `update_card`, `delete_card`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
+Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools: `search_cards`, `get_card`, `list_cards`, `get_connections`, `get_file`, `show_card`, `get_canvas`, `draw_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `update_card`, `delete_card`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
 ````

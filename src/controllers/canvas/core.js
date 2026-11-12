@@ -1,7 +1,7 @@
 // The Canvas's core, shared by its controllers: the board's elements and how
 // they're drawn (only what changed, once a frame), undo and redo, picking,
 // where the board is on screen, and saving (to the card, or to this device).
-import { boundsOf, fitLine, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
+import { boundsOf, fitLine, foldInfo, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
@@ -76,6 +76,39 @@ export function pinNum(id) {
 	return "";
 }
 
+// ---- Folding ------------------------------------------------------------------------
+
+let fold = foldInfo([]);
+let foldDrawn = new Set(); // ids put out of view on the board
+/** What folding does to this page now (models/canvas.js: foldInfo). */
+export const folded = () => fold;
+/** Ids in the middle of folding or opening (controllers/canvas/fold.js): left in view until it ends. */
+export const foldBusy = new Set();
+/** The elements in view: all of them but what is folded away. */
+export const visibleEls = () => (fold.hidden.size ? els().filter((e) => !fold.hidden.has(e.id)) : els());
+/** The <g> an element is drawn in. */
+export const nodeOf = (id) => board.node(id);
+
+/** Works out what is folded away, and takes it out of view (or brings it back). */
+function refold() {
+	fold = foldInfo(els());
+	for (const id of foldDrawn) {
+		if (fold.hidden.has(id) && !foldBusy.has(id)) continue;
+		const g = board.node(id);
+		if (g) g.style.display = "";
+		foldDrawn.delete(id);
+	}
+	for (const id of fold.hidden) {
+		// What is out of view can't stay picked.
+		cv.selected.delete(id);
+		if (foldDrawn.has(id) || foldBusy.has(id)) continue;
+		const g = board.node(id);
+		if (!g) continue;
+		g.style.display = "none";
+		foldDrawn.add(id);
+	}
+}
+
 export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), boxes: boxesMap(), pinNum, live: true, realHolder, fillReal, ...extra });
 
 // ---- Drawing, once a frame ----------------------------------------------------------
@@ -104,6 +137,8 @@ function flush() {
 		board.draw(els(), null, ctx());
 		full = false;
 		dirty.clear();
+		foldDrawn = new Set();
+		refold();
 	} else if (dirty.size) {
 		reindex();
 		const changed = new Set(dirty.keys());
@@ -113,6 +148,7 @@ function flush() {
 		}
 		board.draw(els(), dirty, ctx());
 		dirty.clear();
+		refold();
 	}
 	paintView();
 	hooks.overlay();
@@ -186,7 +222,7 @@ export function panBy(dx, dy) {
 /** Brings everything on the page into view (or the start, when it's empty). */
 export function recenter({ animate = true } = {}) {
 	const b = svgRect();
-	const box = boundsOf(els());
+	const box = boundsOf(visibleEls());
 	let target;
 	if (!box) target = { x: b.width / 2, y: b.height / 2, z: 1 };
 	else {
