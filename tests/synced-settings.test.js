@@ -44,6 +44,17 @@ test("a change made here is newer than the one it replaced", () => {
 	assert.deepEqual(compareSyncedSettings({ theme: { value: "dark", at: "2026-11-01T00:00:00.000Z" } }), { take: [], stale: true });
 });
 
+test("a board too big to send is not replaced by Drive's older copy", () => {
+	const big = { doc: { pages: [{ elements: [{ src: "x".repeat(2 * 1024 * 1024) }] }] }, title: "" };
+	start({ canvasScratch: big }, { canvasScratch: "2026-11-05T00:00:00.000Z" });
+	assert.equal("canvasScratch" in syncedSettingsPayload(), false);
+	const older = { canvasScratch: { value: { doc: { pages: [{ elements: [] }] }, title: "" }, at: "2026-11-01T00:00:00.000Z" } };
+	assert.deepEqual(compareSyncedSettings(older), { take: [], stale: false });
+	// A later change on another device still comes in.
+	const newer = { canvasScratch: { value: older.canvasScratch.value, at: "2026-11-06T00:00:00.000Z" } };
+	assert.deepEqual(compareSyncedSettings(newer).take, [["canvasScratch", newer.canvasScratch.value, "2026-11-06T00:00:00.000Z"]]);
+});
+
 test("Drive's settings are read with care", () => {
 	assert.deepEqual(normalizeSyncedSettings({ theme: { value: "dark", at: 5 }, backupKey: { value: "secret", at: "x" }, bad: 1 }), { theme: { value: "dark", at: "" } });
 	assert.deepEqual(normalizeSyncedSettings(null), {});
