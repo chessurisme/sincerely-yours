@@ -228,7 +228,14 @@ for that rule; a group folds as one: its parts with no lines go with the part
 a line reaches, and stay if another part is still held by a line in view. A
 group can sit inside another: `group` is the outer id (pick, move, copy) and `sub`
 the inner one, which is the unit that folds; `groupInto` and `peelGroup` in
-`models/canvas.js` keep it, and Ungroup takes off one level),
+`models/canvas.js` keep it, and Ungroup takes off one level). A frame can fold too:
+it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it hides
+in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are
+`models/canvas-layout.js`), and the things under it in its column slide up, or back
+down (`fold.js: toggleFrame`). A frame with `layout` (row, column, grid; the bar's
+Auto layout button) keeps what it holds in order and takes the size that fits:
+`fold.js: reflow`, run after a move or resize ends (`pointer.js` calls the
+`reflow` hook) and after a fold,
 `core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
 collapses the branches under it, so it opens one step at a time; in a mind map the other

@@ -4,7 +4,8 @@
 // is the doing of it, setting a mind map's branches in order, and the motion: the
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
-import { foldInfo, isLinear, lineFlow } from "../../models/canvas.js";
+import { bounds, foldInfo, isLinear, lineFlow, moveBy } from "../../models/canvas.js";
+import { BAR, held, layoutFrame } from "../../models/canvas-layout.js";
 import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
@@ -79,10 +80,120 @@ function finish() {
 	run = null;
 }
 
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Moves a thing by dx, dy, keeping where it was in `was` for the slide. */
+function nudge(was, e, dx, dy) {
+	if (!e || e.locked || (!dx && !dy)) return;
+	if (isLinear(e)) {
+		moveBy(e, dx, dy);
+		touch(e.id, "line");
+	} else place(was, e.id, e.x + dx, e.y + dy);
+}
+
+/** What stands under a frame, in its column (not what it holds): it makes room for the frame, or fills in. */
+function below(f, bottom, except) {
+	return els().filter((e) => {
+		if (e.id === f.id || except.has(e.id) || (isLinear(e) && (e.from || e.to))) return false;
+		const b = bounds(e);
+		return b.y >= bottom - 1 && b.x < f.x + f.w && b.x + b.w > f.x;
+	});
+}
+
+/**
+ * Sets each frame that has an auto layout in order again, the smallest first,
+ * so a frame that grew is fitted by the one around it. What it holds is worked
+ * out before anything moves. `was` keeps where things were, for the slide.
+ */
+function reflow(was) {
+	const all = els();
+	const frames = all.filter((e) => e.type === "frame" && e.layout && !e.collapsed).sort((a, b) => a.w * a.h - b.w * b.h);
+	if (!frames.length) return;
+	const holds = new Map(frames.map((f) => [f.id, held(all, f)]));
+	const hidden = foldInfo(all).hidden;
+	for (const f of frames) {
+		const r = layoutFrame(all, f, holds.get(f.id), hidden);
+		if (!r) continue;
+		for (const [id, [dx, dy]] of r.moves) nudge(was, getEl(id), dx, dy);
+		if (Math.abs(f.w - r.w) > 0.5 || Math.abs(f.h - r.h) > 0.5) {
+			f.w = r.w;
+			f.h = r.h;
+			touch(f.id);
+		}
+	}
+}
+
+/** Gives frames an auto layout (row, column, grid) or takes it off (""), and sets what is inside in order. */
+export function setFrameLayout(ids, mode) {
+	finish();
+	const was = new Map();
+	begin();
+	let root = null;
+	for (const id of ids) {
+		const f = getEl(id);
+		if (f?.type !== "frame") continue;
+		root = f;
+		if (mode) f.layout = mode;
+		else delete f.layout;
+		touch(id);
+	}
+	reflow(was);
+	end();
+	if (root && was.size && !reduced()) animate(root, [], false, was);
+}
+
+/** After things were moved or resized: frames with an auto layout take them in. `own`: as a change of its own (for undo). */
+export function reflowAll(own = false) {
+	const root = els().find((e) => e.type === "frame" && e.layout && !e.collapsed);
+	if (!root) return;
+	finish();
+	const was = new Map();
+	if (own) begin();
+	reflow(was);
+	if (own) end();
+	if (was.size && !reduced()) animate(root, [], false, was);
+}
+
+/**
+ * Folds a frame to its title bar, hiding what it holds, with the things under
+ * it sliding up to fill the room; or opens it, and they slide back down.
+ */
+function toggleFrame(f) {
+	finish();
+	const before = foldInfo(els()).hidden;
+	const was = new Map();
+	const shutting = !f.collapsed;
+	const from = f.h;
+	begin();
+	if (shutting) {
+		const ids = held(els(), f);
+		const dh = f.h - BAR;
+		const under = below(f, f.y + f.h, new Set(ids));
+		Object.assign(f, { collapsed: true, fullH: f.h, holds: ids, h: BAR });
+		for (const e of under) nudge(was, e, 0, -dh);
+	} else {
+		const dh = f.fullH - BAR;
+		const under = below(f, f.y + BAR, new Set(f.holds || []));
+		f.h = f.fullH;
+		for (const k of ["collapsed", "fullH", "holds"]) delete f[k];
+		for (const e of under) nudge(was, e, 0, dh);
+	}
+	reflow(was);
+	end();
+	const after = foldInfo(els()).hidden;
+	const [more, less] = shutting ? [after, before] : [before, after];
+	const ids = [...more].filter((x) => !less.has(x));
+	for (const x of ids) cv.selected.delete(x);
+	touch(f.id);
+	if ((ids.length || was.size) && !reduced()) animate(f, ids, shutting, was, { from, to: f.h });
+	return true;
+}
+
 /** Folds a thing shut, or opens it. Returns whether it could (lines must leave it). */
 export function toggleFold(id) {
 	const el = getEl(id);
 	if (!el || !folded().sides.has(id)) return false;
+	if (el.type === "frame") return toggleFrame(el);
 	finish();
 	const before = foldInfo(els()).hidden;
 	begin();
@@ -110,7 +221,7 @@ export function foldAll(shut) {
 	const can = folded().sides;
 	change(() => {
 		for (const el of els()) {
-			if (!can.has(el.id)) continue;
+			if (!can.has(el.id) || el.type === "frame") continue;
 			if (shut) el.collapsed = true;
 			else delete el.collapsed;
 		}
@@ -125,7 +236,7 @@ export function foldAll(shut) {
 	});
 }
 
-function animate(root, ids, shutting, shift) {
+function animate(root, ids, shutting, shift, grow = null) {
 	const byId = elsById();
 	// How many lines away from the folding thing each one is.
 	const next = new Map();
@@ -218,6 +329,8 @@ function animate(root, ids, shutting, shift) {
 		}
 		const whole = Math.min(1, t / total);
 		const c = ctx({ byId: view });
+		const gn = grow && nodeOf(root.id);
+		if (gn) gn.innerHTML = elementMarkup({ ...root, h: grow.from + (grow.to - grow.from) * (1 - Math.pow(1 - whole, 3)) }, c);
 		for (const l of lines) {
 			const g = nodeOf(l.id);
 			if (!g) continue;
@@ -238,7 +351,9 @@ function animate(root, ids, shutting, shift) {
 		if (t < total && run) run.frame = requestAnimationFrame(step);
 		else finish();
 	};
-	run = { ids: [...ids, ...shift.keys(), ...rest.map((l) => l.id)], frame: 0 };
+	// A frame that folds or opens grows or shrinks as it goes.
+	if (grow) foldBusy.add(root.id);
+	run = { ids: [...ids, ...shift.keys(), ...rest.map((l) => l.id), ...(grow ? [root.id] : [])], frame: 0 };
 	run.frame = requestAnimationFrame(step);
 	schedule();
 }

@@ -24,7 +24,8 @@
 //            textAlign (left | center | right; a shape's label has it too)
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
-//   frame    name
+//   frame    name, layout (row | column | grid: keeps what is inside in order),
+//            fullH and holds (only while collapsed: its open height, and what it hides)
 //   comment  text, createdAt
 //   card     noteId (a card of the notes, drawn small)
 //   box      boxId (a box of the Shelf, drawn with its name and how many cards)
@@ -54,6 +55,7 @@ export const SHAPE_LABEL = {
 	cylinder: "Cylinder",
 	cube: "Cube",
 };
+export const FRAME_LAYOUTS = ["row", "column", "grid"];
 export const TYPES = ["shape", "line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "box", "image"];
 export const COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"];
 export const COLOR_LABEL = { ink: "Ink", gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", violet: "Violet", pink: "Pink" };
@@ -133,7 +135,7 @@ export function makeElement(type, props = {}) {
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
 	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left" });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
-	if (type === "frame") Object.assign(base, { name: "Frame" });
+	if (type === "frame") Object.assign(base, { name: "Frame", layout: "", fullH: 0, holds: [] });
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
 	if (type === "card") Object.assign(base, { noteId: "", appearance: "original", w: 220, h: 150 });
 	if (type === "box") Object.assign(base, { boxId: "", appearance: "original", w: 200, h: 140 });
@@ -450,7 +452,9 @@ const NO_FOLDS = { hidden: new Set(), under: new Map(), count: new Map(), sides:
  *   under   a collapsed thing's id -> the ids it hides
  *   count   a collapsed thing's id -> how many things (not lines) it hides
  */
-export function foldInfo(elements) {
+function lineFold(elements) {
+	// A frame's collapse is about what it holds, not where its lines lead (frameFold).
+	if (elements.some((e) => e.type === "frame" && e.collapsed)) elements = elements.map((e) => (e.type === "frame" && e.collapsed ? { ...e, collapsed: false } : e));
 	const byId = new Map();
 	const flows = [];
 	for (const el of elements) byId.set(el.id, el);
@@ -551,6 +555,34 @@ export function foldInfo(elements) {
 	}
 	for (const [line] of gone) hidden.add(line);
 	return { hidden, under, count, sides };
+}
+
+/** A collapsed frame hides what it holds (its `holds`), and the lines held to those. Every frame can fold. */
+function frameFold(elements) {
+	const sides = new Map();
+	const hidden = new Set();
+	const under = new Map();
+	const count = new Map();
+	const byId = new Map(elements.map((e) => [e.id, e]));
+	for (const f of elements) {
+		if (f.type !== "frame") continue;
+		sides.set(f.id, "r");
+		if (!f.collapsed) continue;
+		const mine = new Set((f.holds || []).filter((id) => byId.has(id)));
+		for (const l of elements) if (isLinear(l) && ((l.from && mine.has(l.from.id)) || (l.to && mine.has(l.to.id)))) mine.add(l.id);
+		count.set(f.id, [...mine].filter((id) => !isLinear(byId.get(id))).length);
+		under.set(f.id, mine);
+		for (const id of mine) hidden.add(id);
+	}
+	return { hidden, under, count, sides };
+}
+
+/** What folding does to a page's elements: see lineFold (lines) and frameFold (frames). */
+export function foldInfo(elements) {
+	const a = lineFold(elements);
+	if (!elements.some((e) => e.type === "frame")) return a;
+	const b = frameFold(elements);
+	return { hidden: new Set([...a.hidden, ...b.hidden]), under: new Map([...b.under, ...a.under]), count: new Map([...b.count, ...a.count]), sides: new Map([...b.sides, ...a.sides]) };
 }
 
 /** Where a thing's fold button sits: out from the middle of a side, by `gap`. */
@@ -674,6 +706,11 @@ export function normalizeElement(el) {
 			break;
 		case "frame":
 			out.name = str(el.name, 200);
+			if (FRAME_LAYOUTS.includes(el.layout)) out.layout = el.layout;
+			if (el.collapsed === true && num(el.fullH) > 0) {
+				out.fullH = num(el.fullH);
+				out.holds = Array.isArray(el.holds) ? el.holds.filter((id) => SAFE.test(id || "")).slice(0, 5000) : [];
+			}
 			break;
 		case "comment":
 			Object.assign(out, { text: str(el.text), createdAt: typeof el.createdAt === "string" && !isNaN(Date.parse(el.createdAt)) ? el.createdAt : "" });
@@ -722,8 +759,8 @@ export function normalizeCanvas(doc) {
 // key=value pairs. Words with spaces go in double quotes (\" and \n inside).
 // Anything left out takes the usual value.
 
-const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds"]);
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {
