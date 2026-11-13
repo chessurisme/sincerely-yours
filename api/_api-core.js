@@ -50,6 +50,17 @@ async function change(mind, grant, op) {
 
 const view = (mind, id, opts = {}) => toCard(cardOf(mind, id), mind.boxes, { content: true, ...opts });
 
+// Once a change is on Drive the answer must say so: a failure to show the card
+// after it would read as "nothing saved", and a caller that tries again makes a copy.
+function shownAfterSave(mind, id, opts = {}) {
+	try {
+		return view(mind, id, opts);
+	} catch (e) {
+		console.error("sy-api: saved, but the card could not be shown", e);
+		return { id, saved: true, note: "The change was saved. The card could not be shown right now: read it with its id." };
+	}
+}
+
 /** Tag names out of ["a"] or [{ name: "a" }]. */
 export function tagNames(list) {
 	if (!Array.isArray(list)) throw bad('Send an array of tags, like [{ "name": "reading" }].');
@@ -138,7 +149,7 @@ export async function createCard(mind, grant, input, origin = "") {
 	const title = typeof input.title === "string" ? input.title : "";
 	await change(mind, grant, { type: "create", note: { id, title: drawn ? title.trim() || "Canvas" : title, body, tags, attachments, ...(drawn ? { canvas: drawn.canvas } : {}) } });
 	for (const box of boxes) await change(mind, grant, { type: "space.add", boxId: box.id, noteId: id });
-	return { card: view(mind, id, { origin }), created: true, warnings: drawn ? drawn.warnings : [] };
+	return { card: shownAfterSave(mind, id, { origin }), created: true, warnings: drawn ? drawn.warnings : [] };
 }
 
 /** Adds a picture, sound or PDF to a card (up to MAX_FILES_PER_CARD). */
@@ -150,7 +161,7 @@ export async function addFile(mind, grant, id, file, origin = "") {
 	const checked = checkFile(file);
 	const attachment = await keepFile(mind, checked);
 	await change(mind, grant, { type: "file.add", noteId: id, attachment });
-	return view(mind, id, { origin });
+	return shownAfterSave(mind, id, { origin });
 }
 
 /** The bytes of one of a card's files, with what the card says about it. */
@@ -187,7 +198,7 @@ export async function updateCard(mind, grant, id, input, origin = "") {
 	}
 	if (!("title" in op) && !("completed" in op)) throw bad("Nothing to change: send title or completed.");
 	await change(mind, grant, op);
-	return view(mind, id, { origin });
+	return shownAfterSave(mind, id, { origin });
 }
 
 export async function replaceContent(mind, grant, id, markdown, origin = "") {
@@ -196,14 +207,14 @@ export async function replaceContent(mind, grant, id, markdown, origin = "") {
 	if (n.article || n.canvas || (n.attachments && n.attachments.length)) throw invalid("Only a written note's content can be replaced.");
 	if (typeof markdown !== "string" || !markdown.trim()) throw invalid("The new content is empty.");
 	await change(mind, grant, { type: "update", noteId: id, body: markdown });
-	return view(mind, id, { origin });
+	return shownAfterSave(mind, id, { origin });
 }
 
 export async function changeTags(mind, grant, id, { add = [], remove = [] }, origin = "") {
 	mustWrite(grant);
 	cardOf(mind, id);
 	await change(mind, grant, { type: "tag", noteId: id, add, remove });
-	return view(mind, id, { origin });
+	return shownAfterSave(mind, id, { origin });
 }
 
 export async function pinCard(mind, grant, id, on, origin = "") {
@@ -211,7 +222,7 @@ export async function pinCard(mind, grant, id, on, origin = "") {
 	const n = cardOf(mind, id);
 	if (on && !n.pinnedAt && mind.notes.filter((x) => x.pinnedAt).length >= BOARD_SIZE) throw invalid(`The board is full: it holds ${BOARD_SIZE} cards.`);
 	if (!!n.pinnedAt !== on) await change(mind, grant, { type: "pin", noteId: id, on });
-	return view(mind, id, { origin });
+	return shownAfterSave(mind, id, { origin });
 }
 
 export async function deleteCard(mind, grant, id) {
@@ -229,7 +240,7 @@ export async function restoreCard(mind, grant, id, origin = "") {
 	if (mind.notes.some((n) => n.id === id)) return view(mind, id, { origin });
 	if (!mind.trash.some((e) => e.note.id === id)) throw notFound();
 	await change(mind, grant, { type: "restore", noteId: id });
-	return view(mind, id, { origin });
+	return shownAfterSave(mind, id, { origin });
 }
 
 // ---- Canvas -------------------------------------------------------------------------

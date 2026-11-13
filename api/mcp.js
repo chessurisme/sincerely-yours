@@ -382,6 +382,8 @@ function toolList(grant) {
 
 /* ---- the MCP server ----------------------------------------------------------- */
 
+const UNSURE_WRITE = "Something went wrong on our side, and the change may have been saved. Look for it with search_cards or list_cards before trying again.";
+
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
 /** Answers one JSON-RPC message; undefined for a notification (nothing to say). */
@@ -421,7 +423,9 @@ async function answer(msg, grant, res, origin) {
 			} catch (e) {
 				// A key that no longer works is told to the transport (401), not the model.
 				if (e instanceof ApiError && e.status === 401) throw e;
-				const message = e instanceof ApiError ? e.message : "Something went wrong on our side. It is safe to try again.";
+				if (!(e instanceof ApiError)) console.error(`sy-mcp: ${tool.name} failed`, e);
+				// A write may have reached Drive before the failure: trying again blind could make a copy.
+				const message = e instanceof ApiError ? e.message : tool.write ? UNSURE_WRITE : "Something went wrong on our side. It is safe to try again.";
 				return ok({ ...text(message), isError: true });
 			}
 		}
@@ -484,6 +488,7 @@ async function mcp(req, res, origin) {
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 401) return unauthorized(res, origin, e.message);
 		if (e instanceof ApiError) return send(res, e.status, rpcError(null, -32000, e.message));
+		console.error("sy-mcp: request failed", e);
 		send(res, 500, rpcError(null, -32603, "Something went wrong on our side. It is safe to try again."));
 	}
 }

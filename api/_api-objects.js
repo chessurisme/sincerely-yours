@@ -26,6 +26,18 @@ function textOf(n) {
 	return t;
 }
 
+// A card's kind, by the app's own rules. Those rules were written for the
+// browser: if one of them still breaks here, that card is called a note
+// rather than taking down every list and search it is part of.
+function kindOf(n) {
+	try {
+		return cardType(n);
+	} catch (e) {
+		console.error("sy-api: could not tell a card's kind", e);
+		return "note";
+	}
+}
+
 function titleOf(n) {
 	const t = textOf(n);
 	if (t.title) return t.title;
@@ -57,7 +69,7 @@ export function toCard(n, boxes, { content = false, deleted = "", origin = "" } 
 	const files = (n.attachments || []).map((f) => ({ id: f.id, name: f.name, type: f.type || "", size: f.size || 0, kind: f.kind, ...(f.w ? { width: f.w, height: f.h } : {}), ...(f.duration ? { duration: f.duration } : {}), url: `${origin}/api/v1/cards/${n.id}/files/${f.id}` }));
 	return {
 		id: n.id,
-		type: cardType(n),
+		type: kindOf(n),
 		title: titleOf(n),
 		...(summary ? { summary } : {}),
 		excerpt: t.body.replace(/\s+/g, " ").trim().slice(0, EXCERPT),
@@ -121,7 +133,7 @@ export function connectionsOf(mind, card, { images = false, limit = 24 } = {}) {
 		e.parts.forEach((p, i) => {
 			if (p !== 255) threads[names[i]] = Math.round(p) / 100;
 		});
-		connections.push({ id: other.id, type: cardType(other), title: titleOf(other), score: Math.round(e.s) / 100, threads });
+		connections.push({ id: other.id, type: kindOf(other), title: titleOf(other), score: Math.round(e.s) / 100, threads });
 		if (connections.length >= limit) break;
 	}
 	return { ready: true, connections };
@@ -185,7 +197,7 @@ function partScore(n, boxes, { field, value }) {
 		case "tag":
 			return (n.tags || []).includes(cleanTag(value)) ? 2 : 0;
 		case "type":
-			return cardType(n) === value ? 1 : 0;
+			return kindOf(n) === value ? 1 : 0;
 		case "title":
 			return t.lowTitle.includes(value) ? 3 : 0;
 		case "domain": {
