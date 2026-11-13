@@ -97,6 +97,12 @@
 	color: var(--cream-light);
 	opacity: 0.5;
 }
+/* In a sheet the page's white text would vanish, so follow the sheet's color. */
+.sheet .confirm-input {
+	color: inherit;
+	border-bottom-color: currentColor;
+	margin-bottom: var(--sp-md);
+}
 .confirm-input:focus {
 	outline: 0;
 	border-bottom-color: var(--white);

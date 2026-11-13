@@ -195,6 +195,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Share target and the extension's sends | `controllers/share-target.js`, `api/share-target.js`, `src/sw.js` |
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
+| Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap) | `controllers/settings/delete-cards.js` |
 | Extensions API and MCP (see below) | `api/v1.js`, `api/mcp.js`, `api/_api-*.js`, `models/api-ops.js`, `controllers/api-inbox.js`, `controllers/settings/extensions.js`, `docs/api.md` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 

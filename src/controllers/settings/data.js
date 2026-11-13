@@ -20,6 +20,13 @@ export function renderData() {
 
 export function initSettingsData() {
 	initBackupLock();
+
+	// Delete all cards: the sheet and the wipe load on first tap.
+	$("#row-delete-cards").addEventListener("click", async () => {
+		const { confirmDeleteAllCards } = await import("./delete-cards.js");
+		confirmDeleteAllCards();
+	});
+
 	// Biometric toggle
 	toggleBiometric.addEventListener("click", async () => {
 		if (state.biometricEnabled) {
