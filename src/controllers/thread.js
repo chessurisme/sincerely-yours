@@ -18,6 +18,7 @@ import { markDirty } from "./sync.js";
 import { EASE_IN_OUT, EASE_OUT, exitMs, swapUse } from "../utils/motion.js";
 import { syncDoor } from "../views/door.js";
 import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";
+import { allTiles } from "../views/thread/virtual.js";
 import { searchHistory, showSearch } from "./search.js";
 import { makeBoxFrom } from "./shelf.js";
 
@@ -103,7 +104,7 @@ export function initThread() {
 		if (!theme) return;
 		// A tag's theme can keep filling itself: the box is offered as a smart one.
 		const tag = theme.key.startsWith("tag:") ? theme.key.slice(4) : "";
-		const shown = [...threadInner.querySelectorAll(".day__cards > .tile")].map((t) => t.dataset.id);
+		const shown = allTiles().map((t) => t.dataset.id);
 		makeBoxFrom({ name: theme.label, tag, cards: theme.ids.length >= shown.length ? theme.ids : shown });
 	});
 	toTop.addEventListener("click", () => {

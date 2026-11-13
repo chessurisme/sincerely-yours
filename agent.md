@@ -113,6 +113,13 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and the rest a few at a time while idle (`drawRest`, `appendCards`).
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
+- **Virtual scrolling.** `views/thread/virtual.js`: once placed, cards more
+  than a screen and a half from view leave the page ("parked") and come back
+  as they near it. Each day box keeps its full list (`tilesOf`, `allTiles`,
+  `findTile`); use those, not `querySelectorAll(".tile")`, to reach every
+  thread card. A layout that measures again brings parked cards back first
+  (`masonry.js: bringBack`). A returning card gets its selection, sync edge
+  and loading word again (hooks set in `thread.js`).
 - **Masonry.** `views/thread/masonry.js` places tiles with `translate`;
   `views/thread/pack.js` is the pure packing (tested). Square or wide
   photos and covers are two columns wide (`isBig`). A full layout measures
