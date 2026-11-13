@@ -84,15 +84,12 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 | The board: up to 10 pinned cards in a plain row | `views/thread/board.js`, `models/board.js` |
 | The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
 
-- **Search box.** There is one `<input id="search">` in `.topbar`. At the
-  doorway it sits in the hero, between the phrase and the shortcuts: the row
-  stays in the scroller and is pulled up over `#door-slot` by `--door-lift`
-  (`placeBar()`, measured on resize only), and sticks there
-  (`--door-bar-top`), so it stays still like the phrase while the cards rise
-  over it. Once the doorway is covered it sticks at the top at full width. In the hero the box is 60% of the page wide
-  (at least 420px, so phones keep the whole row). Settings and profile stay in the hero corner.
-  `syncDoor()` moves the row to the home scroller or back to the shared header
-  for other tabs; it has no position animation.
+- **Search box.** There is one `<input id="search">` in `.topbar`. On home the row
+  heads the cards, just after the doorway: it rises with them as they scroll up and
+  sticks at the top at full width (`styles/home/door.css`; the hero's old `#door-slot`
+  is hidden). With a background picture the row is frosted glass. `syncDoor()` moves
+  the row to the home scroller or back to the shared header for other tabs; it has no
+  position animation.
 - **Tabs.** The bar at the foot reads Notepad, Home, Shelf, Canvas. Notepad
   only opens the editor (`#tab-notepad` and the doorway's `#door-notepad`,
   wired in `controllers/door.js`) and is filled while it is open. The folded
