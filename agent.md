@@ -367,6 +367,12 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   it back as code; MCP has `draw_canvas`. All go through
   `_api-core.js: drawCanvas` and `models/canvas-langs.js`, the same reader
   the Code panel uses. The ops are `create` with a `canvas`, and `canvas.set`.
+- **Runs without a page.** The server reads cards with the app's own rules
+  (`cardType`), so anything those reach must work with no `document`
+  (`utils/palette.js: plainText`). `_api-objects.js: kindOf` calls a card a
+  note if a rule still throws; after a write, `_api-core.js: shownAfterSave`
+  answers with the id even if the card can't be shown. Unknown errors are
+  logged (`console.error`), and a failed write never says "safe to try again".
 - Limits are sent as they are: `GET /usage` (`core.usage`) reports credits,
   waiting changes, Drive space and warnings. Changes get strictly increasing
   times (`nextAt` in `_api-drive.js`), so a card and its box keep their order.

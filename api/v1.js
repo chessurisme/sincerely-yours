@@ -201,7 +201,10 @@ export default async function handler(req, res) {
 	} catch (e) {
 		if (e instanceof ApiError) return problem(res, e.status, e.type, e.message);
 		if (e instanceof URIError) return problem(res, 400, "BadRequest", "The address is not valid.");
-		// Never the error itself: it could name a file or a token.
-		problem(res, 500, "InternalServerError", "Something went wrong on our side. It is safe to try again.");
+		// Never the error itself in the answer: it could name a file or a token. The log is ours alone.
+		console.error("sy-api: request failed", e);
+		// A write may have reached Drive before the failure: trying again blind could make a copy.
+		const write = !["GET", "HEAD"].includes(String(req.method || "GET").toUpperCase());
+		problem(res, 500, "InternalServerError", write ? "Something went wrong on our side, and the change may have been saved. Check before trying again." : "Something went wrong on our side. It is safe to try again.");
 	}
 }

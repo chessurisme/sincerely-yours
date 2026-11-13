@@ -13,7 +13,8 @@ process.env.GOOGLE_CLIENT_ID = "client";
 process.env.GOOGLE_CLIENT_SECRET = "a-secret-for-tests";
 
 const { applyOps, normalizeOp, KEYS_FILE, OP_PREFIX } = await import("../src/models/api-ops.js");
-const { parseQuery, search, dateRange, sameLink, shortId, connectionsOf } = await import("../api/_api-objects.js");
+const objects = await import("../api/_api-objects.js");
+const { parseQuery, search, dateRange, sameLink, shortId, connectionsOf } = objects;
 const { sniff, parseMultipart, boundaryOf, cleanFileName } = await import("../api/_api-files.js");
 const { packSpace, unpackSpace, SPACE_SIGNATURE } = await import("../src/models/space-pack.js");
 const auth = await import("../api/_api-auth.js");
@@ -669,4 +670,13 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 	assert.equal((await call(mcp, "GET", `/api/mcp?op=picture&t=${expired}`)).status, 404);
 	assert.equal((await call(mcp, "GET", `/api/mcp?op=picture&t=${card.picture.url.split("t=")[1].slice(0, -2)}xx`)).status, 404);
 	assert.equal((await call(mcp, "POST", `/api/mcp?op=picture&t=${expired}`)).status, 405);
+});
+
+test("a card that mentions a color is still a card on the server, where there is no page", () => {
+	const { toCard } = objects;
+	const note = { id: "c1", title: "", body: "# Brand\n\n| Token | Value |\n| --- | --- |\n| Primary | #1A73E8 |\n\nWords around the table.\n\nMore words.\n\nThe end.", createdAt: "2026-11-13T00:00:00Z" };
+	assert.equal(toCard(note, []).type, "note");
+	assert.equal(search([note], [], "type:note").length, 1);
+	const palette = { id: "c2", title: "", body: "#1A73E8, #FFCC00\n\n- \\#000000", createdAt: "2026-11-13T00:00:00Z" };
+	assert.equal(toCard(palette, []).type, "palette");
 });

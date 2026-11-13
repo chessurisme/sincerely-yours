@@ -263,7 +263,7 @@ Branch on `type`. The `detail` text is for people and may change.
 | 415 | UnsupportedMediaType | The file isn't a picture, PDF or sound the API takes, or the content type isn't supported. |
 | 422 | Unprocessable | Well formed, but it can't be done (the board is full, the card is a link card, the note is empty). |
 | 429 | RateLimited | Out of credits. See the `RateLimit` header. |
-| 500 | InternalServerError | Our mistake. Safe to try again. |
+| 500 | InternalServerError | Our mistake. A read is safe to try again; after a write, check whether the change was saved before trying again. |
 | 503 | Unavailable | Google Drive can't be reached, or too many changes are waiting. Try later. |
 
 ---

@@ -13,9 +13,27 @@ import { markdownToCardHTML } from "./markdown.js";
  * the colors — none of which are part of the palette.
  */
 function noteText(md) {
+	// The SY API asks what kind a card is on the server, where there is no page to render into.
+	if (typeof document === "undefined") return plainText(md);
 	const tpl = document.createElement("template");
 	tpl.innerHTML = markdownToCardHTML(md).replace(/<br\s*\/?>/gi, "\n");
 	return tpl.content.textContent;
+}
+
+/**
+ * The same reading without a page: the markup the editor saves around colors
+ * taken off by hand. Close enough to tell a note of only colors from one with
+ * words in it, which is all a palette needs.
+ */
+function plainText(md) {
+	return md
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<[^>]*>/g, " ")
+		.replace(/&#x20;|&nbsp;/gi, " ")
+		.replace(/^[ \t]*(?:```|~~~).*$/gm, "")
+		.replace(/^[ \t]*(?:#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, "")
+		.replace(/\\([!-/:-@[-`{-~])/g, "$1")
+		.replace(/[*_`]/g, "");
 }
 
 /** The colors of a palette note, in order, or null if the note has anything else in it. */
