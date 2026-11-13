@@ -10,6 +10,8 @@ export const cv = {
 	selected: new Set(), // ids of the picked elements
 	tool: "select", // select | rectangle | ellipse | arrow | line | draw | text | icon | frame | comment
 	snap: true, // Z: things snap to the dots
+	present: false, // presenting (Alt+P): the tools step aside, the board is only looked at (controllers/canvas/present.js)
+	layoutOnFold: true, // folding moves what is around it in order (a presenter can turn it off)
 	view: { x: 0, y: 0, z: 1 }, // the board on screen: screen = board * z + (x, y)
 	pen: { mode: "pen", size: "m", color: "ink" }, // the Draw tool: pen or eraser, its size and color
 	loaded: false, // the board kept on this device has been read

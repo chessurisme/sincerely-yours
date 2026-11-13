@@ -271,6 +271,18 @@ Moving things snaps to edges and middles (`pointer.js: smartSnap`) and to the
 whitespace between things: the same gap to a neighbor that two others have, or
 the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
 Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
+Presenting (Alt+P in, Alt+E out; the menu has it too) is `controllers/canvas/present.js`,
+read on first use with `styles/pages/canvas-present.css`: the editing tools step aside
+and a left rail stays (See all, Previous/Next over the frames or groups, Zoom to what you
+tap, Spotlight, Hide arrows, Auto layout when folding, Collapse/Expand all, Fullscreen).
+A tap zooms to the thing, then its group, then each frame around it, then everything.
+Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
+turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
+canvas's own theme (`io.js: svgOf`).
+The icon finders (the Canvas's and the editor's) search names and Lucide's tags:
+`models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line
+per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from
+`lucide-static`'s tags.json, to run after updating `lucide`).
 
 OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in
 `views/reader/toc.js` does no measurements while closed; when open it searches

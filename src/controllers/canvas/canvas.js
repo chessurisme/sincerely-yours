@@ -7,7 +7,7 @@
 // D draw, T text, I icon, F frame, C comment, Z snap on or off; Ctrl+Z / Ctrl+Shift+Z
 // undo and redo, Ctrl+D duplicate, Ctrl+C / X / V copy, cut and paste, Delete,
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
-// ungroup what's picked, Alt+L lock, Ctrl+A pick all,
+// ungroup what's picked, Alt+L lock, Alt+P present and Alt+E edit again, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
 import { boundsOf, cloneElements, groupInto, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
@@ -307,6 +307,7 @@ function menuItems() {
 		["add-card", "Add a card…", ICONS.card],
 		["components", "Components…", ICONS.component],
 		["code", "Code (picture ↔ code)", ICONS.code],
+		["present", "Present (Alt+P)", ICONS.fullscreen],
 		// Folding, when something on the page has lines leaving it.
 		...([...folded().sides.keys()].some((id) => elsById().get(id)?.type !== "frame") ? [["fold-all", "Collapse all", ICONS.fold], ["open-all", "Expand all", ICONS.unfold]] : []),
 		["-"],
@@ -349,6 +350,8 @@ async function onMenu(id) {
 			return openDrawer("components");
 		case "picture":
 			return $("#cv-file").click();
+		case "present":
+			return startPresent();
 		case "code":
 			return openCode();
 		case "fold-all":
@@ -452,6 +455,7 @@ export async function openCanvas(id = "") {
 /** Leaving the Canvas tab: what waits is saved, and Cards shows the canvas's card as it is now. */
 export function closeCanvas() {
 	if (!active) return;
+	presentCode?.exitPresent();
 	active = false;
 	loadToken++;
 	document.documentElement.classList.remove("cv-on");
@@ -913,6 +917,13 @@ const loadGuide = async () => (guideCode ||= await import("../../views/canvas/co
 // Folding and its motion, loaded at the first fold.
 let foldCode = null;
 const loadFold = async () => (foldCode ||= await import("./fold.js"));
+// Presenting (Alt+P) is read when first wanted.
+let presentCode = null;
+async function startPresent() {
+	if (cv.present) return;
+	presentCode ||= await import("./present.js");
+	presentCode.enterPresent();
+}
 
 // The panel speaks the canvas's own code (every page, nothing left out) or
 // one page in Mermaid, D2 or JSON Canvas (models/canvas-langs.js, loaded when
@@ -1035,6 +1046,14 @@ function onKey(e) {
 	if (typing(e.target)) return;
 	const mod = e.ctrlKey || e.metaKey;
 	const k = e.key.toLowerCase();
+	// Alt+P presents (the tools step aside), Alt+E goes back to editing; while presenting, the keys are its own.
+	if (e.altKey && !mod && (e.code === "KeyP" || e.code === "KeyE")) {
+		e.preventDefault();
+		if (e.code === "KeyP") startPresent();
+		else presentCode?.exitPresent();
+		return;
+	}
+	if (cv.present) return presentCode?.keys(e);
 	if (e.altKey && !mod && (e.code === "KeyC" || e.code === "KeyS")) {
 		e.preventDefault();
 		openDrawer(e.code === "KeyC" ? "cards" : "shelves");

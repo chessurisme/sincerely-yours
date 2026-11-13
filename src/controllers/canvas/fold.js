@@ -187,21 +187,22 @@ function toggleFrame(f) {
 	const was = new Map();
 	const shutting = !f.collapsed;
 	const from = f.h;
+	const room = cv.layoutOnFold !== false;
 	begin();
 	if (shutting) {
 		const ids = held(els(), f);
 		const dh = f.h - BAR;
 		const under = below(f, f.y + f.h, new Set(ids));
 		Object.assign(f, { collapsed: true, fullH: f.h, holds: ids, h: BAR });
-		for (const e of under) nudge(was, e, 0, -dh);
+		if (room) for (const e of under) nudge(was, e, 0, -dh);
 	} else {
 		const dh = f.fullH - BAR;
 		const under = below(f, f.y + BAR, new Set(f.holds || []));
 		f.h = f.fullH;
 		for (const k of ["collapsed", "fullH", "holds"]) delete f[k];
-		for (const e of under) nudge(was, e, 0, dh);
+		if (room) for (const e of under) nudge(was, e, 0, dh);
 	}
-	reflow(was);
+	if (room) reflow(was);
 	end();
 	const after = foldInfo(els()).hidden;
 	const [more, less] = shutting ? [after, before] : [before, after];
@@ -226,9 +227,10 @@ export function toggleFold(id) {
 		// The branches under it fold shut too: opened again, it shows one step at a time.
 		for (const k of foldUnder(els(), id)) getEl(k).collapsed = true;
 	}
-	const shift = closeUp(id);
+	const room = cv.layoutOnFold !== false;
+	const shift = room ? closeUp(id) : new Map();
 	// What is folded away leaves its frame's row, column or grid; opened, it takes its place again.
-	reflow(shift);
+	if (room) reflow(shift);
 	end();
 	const after = foldInfo(els()).hidden;
 	const shutting = !!el.collapsed;
@@ -251,6 +253,7 @@ export function foldAll(shut) {
 			else delete el.collapsed;
 		}
 		// Each mind map closes up (or makes room) once, from its root.
+		if (cv.layoutOnFold === false) return;
 		const done = new Set();
 		const ruled = ruledIds();
 		const was = new Map();

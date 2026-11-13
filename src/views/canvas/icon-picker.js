@@ -1,7 +1,8 @@
 // The Canvas's icon finder: every Lucide icon (with the lab's beta ones) and
-// every brand from Simple Icons, searchable by name. One panel; picking calls
+// every brand from Simple Icons, searchable by name (and icons by their tags). One panel; picking calls
 // back with what the Canvas keeps: { icon, nodes, filled, title }.
-import { iconNames, iconNodesNow, iconSVGNow, isLabIcon, loadIconSet } from "../icons/lucide-set.js";
+import { searchIcons } from "../../models/icon-search.js";
+import { iconNodesNow, iconSVGNow, isLabIcon, loadIconSet, loadIconTags } from "../icons/lucide-set.js";
 import { loadBrands } from "./brand-icons.js";
 import { ICONS } from "./icons.js";
 import { esc } from "./render.js";
@@ -141,12 +142,12 @@ async function render() {
 	const token = (panel.token = (panel.token || 0) + 1);
 	iconNote.textContent = "Loading…";
 	if (!panel.brands) brandNote.textContent = "Loading…";
-	const icons = loadIconSet().then(
-		() => {
+	const icons = Promise.all([loadIconSet(), loadIconTags().catch(() => null)]).then(
+		([names, tags]) => {
 			if (token !== panel.token) return;
-			const list = rank(iconNames(), q.replace(/\s+/g, "-"), (n) => n).slice(0, ICON_MAX);
+			const list = searchIcons(names, tags, q, ICON_MAX);
 			iconGrid.innerHTML = list.map((n) => `<button type="button" class="cv-finder__cell" role="option" data-value="lucide:${esc(n)}" title="${esc(n)}${isLabIcon(n) ? " (lab)" : ""}" aria-label="${esc(n)}" aria-selected="${panel.current === `lucide:${n}`}">${iconSVGNow(n)}</button>`).join("");
-			iconNote.textContent = list.length ? (list.length === ICON_MAX ? "Type to find more." : "") : "No icon by that name.";
+			iconNote.textContent = list.length ? (list.length === ICON_MAX ? "Type to find more." : "") : "No icon by that name or tag.";
 		},
 		() => {
 			if (token === panel.token) iconNote.textContent = "The icons couldn't load.";
