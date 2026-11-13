@@ -96,6 +96,31 @@ test("folding hides what a collapsed thing's lines lead to, and keeps what is re
 	assert.deepEqual([...foldInfo(back).hidden].sort(), ["p", "r1"]);
 });
 
+test("a group folds as one: its parts with no lines go with the part a line reaches", () => {
+	const box = (id, extra = {}) => makeElement("shape", { id, w: 100, h: 50, ...extra });
+	const line = (id, from, to) => makeElement("line", { id, from: { id: from, side: "r" }, to: { id: to, side: "l" } });
+	// An icon (held by the lines) and its name box, grouped; Kyle leads to two of them, Karen to one of them too.
+	const els = [
+		box("kyle", { collapsed: true }),
+		box("karen"),
+		box("i1", { group: "g1" }),
+		box("n1", { group: "g1" }),
+		box("i2", { group: "g2" }),
+		box("n2", { group: "g2" }),
+		line("a1", "kyle", "i1"),
+		line("a2", "kyle", "i2"),
+		line("a3", "karen", "i2"),
+	];
+	const fold = foldInfo(els);
+	// g1 is only reached from Kyle: both parts go. g2 is still reached from Karen: both stay.
+	assert.deepEqual([...fold.hidden].sort(), ["a1", "a2", "i1", "n1"]);
+	// The group is one thing in the badge, and it moves with Kyle.
+	assert.equal(fold.count.get("kyle"), 1);
+	assert.deepEqual([...fold.under.get("kyle")].sort(), ["a1", "a2", "i1", "n1"]);
+	// Nothing folded, nothing hidden: a group alone is left be.
+	assert.equal(foldInfo(els.map((e) => (e.id === "kyle" ? { ...e, collapsed: false } : e))).hidden.size, 0);
+});
+
 test("collapsed, a line's label and the curve route survive code and backup round trips", () => {
 	const doc = newDoc();
 	doc.pages[0].elements = [

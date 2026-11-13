@@ -222,7 +222,9 @@ can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON
 Canvas pasted on the board are drawn. Lines have a `label` (double-tap a
 line) and a fourth route, `curve`. A thing that lines leave can be
 `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
-for that rule), `core.js` keeps it out of view and out of picking
+for that rule; a group folds as one: its parts with no lines go with the part
+a line reaches, and stay if another part is still held by a line in view),
+`core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
 collapses the branches under it, so it opens one step at a time; in a mind map the other
 branches close up, y only, root fixed) and Organize branches (the bar's

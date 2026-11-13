@@ -508,6 +508,19 @@ export function foldInfo(elements) {
 	}
 	const hidden = new Set();
 	for (const id of maybe) if (!kept.has(id)) hidden.add(id);
+	// A group folds as one: its parts with no lines go with the part that is folded away,
+	// unless another part is still held by a line in view (then the group stays).
+	const mates = new Map(); // a hidden id -> the ids of its group that go with it
+	const linked = new Set(flows.flatMap(([, a, b]) => [a, b]));
+	const parts = new Map();
+	for (const el of elements) if (el.group && canConnect(el)) parts.set(el.group, (parts.get(el.group) || []).concat(el.id));
+	for (const ids of parts.values()) {
+		const lead = ids.filter((id) => hidden.has(id));
+		if (!lead.length || ids.some((id) => linked.has(id) && !hidden.has(id))) continue;
+		const rest = ids.filter((id) => !hidden.has(id));
+		for (const id of lead) mates.set(id, rest);
+		for (const id of rest) hidden.add(id);
+	}
 	const gone = []; // [line, from, to] of the lines folded away
 	for (const [line, a, b] of flows) {
 		if (hidden.has(a) || hidden.has(b) || byId.get(a).collapsed) {
@@ -521,6 +534,7 @@ export function foldInfo(elements) {
 		const mine = new Set();
 		for (const id of reach.get(el.id)) if (hidden.has(id)) mine.add(id);
 		count.set(el.id, mine.size);
+		for (const id of [...mine]) for (const m of mates.get(id) || []) mine.add(m);
 		for (const [line, a, b] of gone) if (a === el.id || mine.has(a) || mine.has(b)) mine.add(line);
 		under.set(el.id, mine);
 	}
