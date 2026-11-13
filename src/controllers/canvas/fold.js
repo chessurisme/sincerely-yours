@@ -8,7 +8,7 @@ import { foldInfo, isLinear, lineFlow } from "../../models/canvas.js";
 import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
-import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, nodeOf, schedule, touch } from "./core.js";
+import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, markOf, nodeOf, paintMark, schedule, touch } from "./core.js";
 
 const TIME = 420; // ms one thing takes to fold
 const STEP = 50; // ms between one ring of things and the next
@@ -73,8 +73,7 @@ function finish() {
 	cancelAnimationFrame(run.frame);
 	for (const id of run.ids) {
 		foldBusy.delete(id);
-		const g = nodeOf(id);
-		if (g) g.style.opacity = "";
+		for (const n of [nodeOf(id), markOf(id)]) if (n) n.style.opacity = "";
 		touch(id);
 	}
 	run = null;
@@ -170,10 +169,11 @@ function animate(root, ids, shutting, shift) {
 	const rest = shift.size ? els().filter((l) => isLinear(l) && !moving.has(l.id) && ((l.from && shift.has(l.from.id)) || (l.to && shift.has(l.to.id)))) : [];
 	for (const id of ids) {
 		foldBusy.add(id);
-		const g = nodeOf(id);
-		if (!g) continue;
-		g.style.display = "";
-		if (!shutting) g.style.opacity = "0";
+		for (const n of [nodeOf(id), markOf(id)]) {
+			if (!n) continue;
+			n.style.display = "";
+			if (!shutting) n.style.opacity = "0";
+		}
 	}
 	// Lines are drawn to where the things are on the way, not where they rest:
 	// each moving thing has one stand-in, made here and moved every frame.
@@ -225,10 +225,14 @@ function animate(root, ids, shutting, shift) {
 			const f = (flow && (folds.get(flow[1].id) ?? folds.get(flow[0].id))) ?? (shutting ? whole : 1 - whole);
 			g.innerHTML = elementMarkup(l, c);
 			g.style.opacity = String(1 - f);
+			paintMark(l, c);
+			const m = markOf(l.id);
+			if (m) m.style.opacity = String(1 - f);
 		}
 		for (const l of rest) {
 			const g = nodeOf(l.id);
 			if (g) g.innerHTML = elementMarkup(l, c);
+			paintMark(l, c);
 		}
 		if (t < total && run) run.frame = requestAnimationFrame(step);
 		else finish();

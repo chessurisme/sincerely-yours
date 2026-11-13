@@ -220,7 +220,9 @@ whose id is still there keeps its place and look, a new one is placed by a
 layout (`layered`, `tree`) beside what it joins, and what those languages
 can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON
 Canvas pasted on the board are drawn. Lines have a `label` (double-tap a
-line) and a fourth route, `curve`. A thing that lines leave can be
+line; on the live board it is drawn in a group over every element,
+`render.js: createBoard` `paintMark`, so nothing covers it, and it hides and
+fades with its line when folded) and a fourth route, `curve`. A thing that lines leave can be
 `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
 for that rule; a group folds as one: its parts with no lines go with the part
 a line reaches, and stay if another part is still held by a line in view),

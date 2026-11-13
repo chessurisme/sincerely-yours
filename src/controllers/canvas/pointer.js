@@ -1015,7 +1015,7 @@ export function startEdit(el, { isNew = false, field } = {}) {
 	ta.value = el[f] || "";
 	ta.hidden = false;
 	ta.dataset.kind = el.type === "shape" ? "shape" : f === "name" ? "name" : f === "label" ? "label" : "text";
-	dom.layer.querySelector(`[data-el="${el.id}"]`)?.classList.add("cv-editing");
+	for (const n of dom.layer.querySelectorAll(`[data-el="${el.id}"], [data-mark="${el.id}"]`)) n.classList.add("cv-editing");
 	positionEditor();
 	requestAnimationFrame(() => {
 		ta.focus({ preventScroll: true });
@@ -1095,7 +1095,7 @@ export function commitEdit() {
 	ta.hidden = true;
 	ta.blur();
 	const el = getEl(id);
-	dom.layer.querySelector(`[data-el="${id}"]`)?.classList.remove("cv-editing");
+	for (const n of dom.layer.querySelectorAll(`[data-el="${id}"], [data-mark="${id}"]`)) n.classList.remove("cv-editing");
 	if (el && el.type === "text" && !String(el.text || "").trim()) {
 		const i = els().indexOf(el);
 		if (i >= 0) els().splice(i, 1);

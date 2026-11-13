@@ -88,23 +88,28 @@ export const foldBusy = new Set();
 export const visibleEls = () => (fold.hidden.size ? els().filter((e) => !fold.hidden.has(e.id)) : els());
 /** The <g> an element is drawn in. */
 export const nodeOf = (id) => board.node(id);
+/** A line's label <g>, which sits over everything, and drawing it again. */
+export const markOf = (id) => board.mark(id);
+export const paintMark = (el, c) => board.paintMark(el, c);
+/** Shows or hides an element's <g> and its label's. */
+const shown = (id, on) => {
+	for (const n of [board.node(id), board.mark(id)]) if (n) n.style.display = on ? "" : "none";
+};
 
 /** Works out what is folded away, and takes it out of view (or brings it back). */
 function refold() {
 	fold = foldInfo(els());
 	for (const id of foldDrawn) {
 		if (fold.hidden.has(id) && !foldBusy.has(id)) continue;
-		const g = board.node(id);
-		if (g) g.style.display = "";
+		shown(id, true);
 		foldDrawn.delete(id);
 	}
 	for (const id of fold.hidden) {
 		// What is out of view can't stay picked.
 		cv.selected.delete(id);
 		if (foldDrawn.has(id) || foldBusy.has(id)) continue;
-		const g = board.node(id);
-		if (!g) continue;
-		g.style.display = "none";
+		if (!board.node(id)) continue;
+		shown(id, false);
 		foldDrawn.add(id);
 	}
 }
