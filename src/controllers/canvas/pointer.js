@@ -585,19 +585,19 @@ function onDown(e) {
 	const p = toBoard(e.clientX, e.clientY);
 	const touchInput = e.pointerType === "touch";
 	if (dom.root.dataset.touch !== (touchInput ? "1" : "0")) dom.root.dataset.touch = touchInput ? "1" : "0";
+	const t = e.target instanceof Element ? e.target : null;
+	// A fold button: shut or open what it leads to (with the hand too, as when presenting).
+	const foldBtn = e.button === 0 && t && t.closest("[data-fold]");
+	if (foldBtn) {
+		pointerHooks.fold(foldBtn.dataset.fold);
+		return;
+	}
 	if (e.button === 1 || spaceDown || cv.tool === "hand") {
 		e.preventDefault();
 		startPan(e);
 		return;
 	}
-	const t = e.target instanceof Element ? e.target : null;
 	const tool = cv.tool;
-	// A fold button: shut or open what it leads to.
-	const foldBtn = t && t.closest("[data-fold]");
-	if (foldBtn) {
-		pointerHooks.fold(foldBtn.dataset.fold);
-		return;
-	}
 	const node = t && t.closest("[data-node]");
 	// A node at the middle of a side: drag out an arrow held to it.
 	if (node && (tool === "arrow" || tool === "line")) {
@@ -972,12 +972,14 @@ function hover(e) {
 			const hit = hitAt(p, { connectable: true });
 			id = hit ? hit.id : "";
 		}
-		const hit = cv.tool === "select" ? hitAt(p) : null;
+		// While presenting (the hand in use), pointing at a thing still shows its fold button.
+		const picking = cv.tool === "select" || cv.present;
+		const hit = picking ? hitAt(p) : null;
 		const onFold = t && t.closest("[data-fold]");
 		dom.root.classList.toggle("is-over", !!hit || !!onNode || !!onFold);
 		// The fold button sits just off the thing: it stays while the mouse crosses to it.
 		let over = onFold ? onFold.dataset.fold : hit && folded().sides.has(hit.id) ? hit.id : "";
-		if (!over && overId && cv.tool === "select") {
+		if (!over && overId && picking) {
 			const was = getEl(overId);
 			if (was && hitTest({ ...was, type: "image" }, p, 32 / cv.view.z)) over = overId;
 		}

@@ -275,7 +275,11 @@ Presenting (Alt+P in, Alt+E out; the menu has it too) is `controllers/canvas/pre
 read on first use with `styles/pages/canvas-present.css`: the editing tools step aside
 and a left rail stays (See all, Previous/Next over the frames or groups, Zoom to what you
 tap, Spotlight, Hide arrows, Auto layout when folding, Collapse/Expand all, Fullscreen).
-A tap zooms to the thing, then its group, then each frame around it, then everything.
+A tap on a thing that lines touch starts a journey (J): the thing, every card its lines
+reach and only those lines (a `<style>` hides the rest), centered; tap a card to go on,
+Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens:
+the card, its group, each frame around it, then everything. Shift+tap keeps a card in view
+through the steps (K lets go). Fold buttons show on pointing and work there too.
 Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
 turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
 canvas's own theme (`io.js: svgOf`).

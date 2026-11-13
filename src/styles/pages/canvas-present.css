@@ -53,3 +53,11 @@
 :root[data-theme="dark"] .cv-spot path {
 	fill: rgb(0 0 0 / 0.7);
 }
+
+/* What is kept in view (Shift+tap): a dashed outline. */
+.cv-kept rect {
+	fill: none;
+	stroke: var(--teal);
+	stroke-width: 2;
+	stroke-dasharray: 6 5;
+}
