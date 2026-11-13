@@ -5,7 +5,7 @@
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
 import { bounds, foldInfo, isLinear, lineFlow, moveBy } from "../../models/canvas.js";
-import { BAR, held, layoutFrame } from "../../models/canvas-layout.js";
+import { BAR, held, joinFrames, kidsOf, layoutFrame } from "../../models/canvas-layout.js";
 import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
@@ -144,9 +144,10 @@ function reflow(was) {
 	const all = els();
 	const frames = all.filter((e) => e.type === "frame" && e.layout && !e.collapsed).sort((a, b) => a.w * a.h - b.w * b.h);
 	if (!frames.length) return;
-	// What a collapsed frame has folded away stays with it, even where another frame has slid over it.
+	// A frame sets in order the things it was given, not whatever is passing over it.
+	// What a collapsed frame has folded away stays with it.
 	const away = new Set(all.flatMap((e) => (e.type === "frame" && e.collapsed ? e.holds || [] : [])));
-	const holds = new Map(frames.map((f) => [f.id, held(all, f).filter((id) => !away.has(id))]));
+	const holds = new Map(frames.map((f) => [f.id, kidsOf(all, f).filter((id) => !away.has(id))]));
 	const hidden = foldInfo(all).hidden;
 	for (const f of frames) {
 		const r = layoutFrame(all, f, holds.get(f.id), hidden);
@@ -160,6 +161,16 @@ function reflow(was) {
 	}
 }
 
+/**
+ * A frame with a layout saved before it kept its own list takes what lies inside it,
+ * before anything moves (and not what a collapsed frame has folded away).
+ */
+function settleKids() {
+	const all = els();
+	const away = new Set(all.flatMap((e) => (e.type === "frame" && e.collapsed ? e.holds || [] : [])));
+	for (const f of all) if (f.type === "frame" && f.layout && !Array.isArray(f.kids)) f.kids = held(all, f).filter((id) => !away.has(id));
+}
+
 /** Gives frames an auto layout (row, column, grid) or takes it off (""), and/or a gap, and sets what is inside in order. */
 export function setFrameLayout(ids, mode, gap) {
 	finish();
@@ -171,8 +182,13 @@ export function setFrameLayout(ids, mode, gap) {
 		if (f?.type !== "frame") continue;
 		root = f;
 		if (mode !== undefined) {
+			// Turned on, it takes what lies inside it now; after that, only what is dragged in.
+			if (mode && !f.layout) f.kids = held(els(), f);
 			if (mode) f.layout = mode;
-			else delete f.layout;
+			else {
+				delete f.layout;
+				delete f.kids;
+			}
 		}
 		if (gap) f.gap = gap;
 		touch(id);
@@ -182,13 +198,19 @@ export function setFrameLayout(ids, mode, gap) {
 	if (root && was.size && !reduced()) animate(root, [], false, was);
 }
 
-/** After things were moved or resized: frames with an auto layout take them in. `own`: as a change of its own (for undo). */
-export function reflowAll(own = false) {
+/**
+ * After things were moved or resized: `moved` (the ids dragged by hand) join the
+ * frame with a layout they were dropped in, or leave the one they were dragged
+ * out of, and the frames set their things in order. `own`: as a change of its own (for undo).
+ */
+export function reflowAll(own = false, moved = null) {
 	const root = els().find((e) => e.type === "frame" && e.layout && !e.collapsed);
 	if (!root) return;
 	finish();
+	settleKids();
 	const was = new Map();
 	if (own) begin();
+	if (moved) joinFrames(els(), moved);
 	reflow(was);
 	if (own) end();
 	if (was.size && !reduced()) animate(root, [], false, was);
@@ -200,6 +222,7 @@ export function reflowAll(own = false) {
  */
 function toggleFrame(f) {
 	finish();
+	settleKids();
 	const before = foldInfo(els()).hidden;
 	const was = new Map();
 	const shutting = !f.collapsed;
@@ -236,6 +259,7 @@ export function toggleFold(id) {
 	if (!el || !folded().sides.has(id)) return false;
 	if (el.type === "frame") return toggleFrame(el);
 	finish();
+	settleKids();
 	const before = foldInfo(els()).hidden;
 	// Folding shut asks the map to be in order now; opening asks it after (see closeUp).
 	const ordered = el.collapsed || mindOrdered(id);
@@ -264,6 +288,7 @@ export function toggleFold(id) {
 /** Folds every thing that can fold, or opens them all. */
 export function foldAll(shut) {
 	finish();
+	settleKids();
 	const can = folded().sides;
 	// Shutting closes up only the mind maps that are in order now; opening only where what returns already sits right.
 	const ordered = new Set();

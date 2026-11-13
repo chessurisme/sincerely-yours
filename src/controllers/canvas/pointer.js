@@ -43,6 +43,7 @@ export const pointerHooks = {
 	fold: () => {}, // folds a thing shut or opens it (controllers/canvas/fold.js)
 	reflow: () => {}, // frames with an auto layout take in what was moved or resized (fold.js)
 	layout: () => {}, // gives frames an auto layout and gap, or takes them off (fold.js)
+	crop: () => {}, // adjusts which part of a cropped picture shows (controllers/canvas/crop.js)
 	organize: () => {}, // sets the branches under a thing in order, as a mind map
 };
 
@@ -862,7 +863,7 @@ function onUp(e) {
 			break;
 		case "move":
 		case "resize":
-			pointerHooks.reflow();
+			pointerHooks.reflow(g.kind === "move" ? [...cv.selected] : null);
 			end();
 			break;
 		case "bend":
@@ -953,6 +954,7 @@ function maybeDoubleTap(hit, e) {
 	else if (hit.type === "comment") pointerHooks.openComment(hit);
 	else if (hit.type === "card") pointerHooks.openCard(hit);
 	else if (hit.type === "icon") pointerHooks.openIcon(null, hit);
+	else if (hit.type === "image") pointerHooks.crop(hit);
 }
 
 let hoverFrame = 0;

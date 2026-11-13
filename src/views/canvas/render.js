@@ -405,7 +405,10 @@ function cardMarkup(el, notes, theme) {
 function imageMarkup(el) {
 	if (!el.src) return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="#e2ecea"/>`;
 	const clip = `cv-image-${esc(el.id)}`;
-	return `<clipPath id="${clip}"><rect width="${r(el.w)}" height="${r(el.h)}" rx="${r(Math.min(12, el.w / 2, el.h / 2))}"/></clipPath><image href="${esc(el.src)}" width="${r(el.w)}" height="${r(el.h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`;
+	// Cropped, it shows the part chosen (fx, fy) at the zoom chosen; with no size of its own, the middle.
+	const k = el.iw && el.ih ? Math.max(el.w / el.iw, el.h / el.ih) * (el.zoom || 1) : 0;
+	const box = k ? `x="${r((el.w - el.iw * k) * (el.fx ?? 0.5))}" y="${r((el.h - el.ih * k) * (el.fy ?? 0.5))}" width="${r(el.iw * k)}" height="${r(el.ih * k)}" preserveAspectRatio="none"` : `width="${r(el.w)}" height="${r(el.h)}" preserveAspectRatio="xMidYMid slice"`;
+	return `<clipPath id="${clip}"><rect width="${r(el.w)}" height="${r(el.h)}" rx="${r(Math.min(12, el.w / 2, el.h / 2))}"/></clipPath><image href="${esc(el.src)}" ${box} clip-path="url(#${clip})"/>`;
 }
 
 function textMarkup(el, theme) {

@@ -623,7 +623,7 @@ async function addPictures(files, at = middle()) {
 		const size = await imageSize(src);
 		if (!active || cv.doc !== doc || currentPage() !== page) return;
 		const k = Math.min(1, 420 / Math.max(size.w, size.h, 1));
-		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k) });
+		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k), iw: size.w, ih: size.h });
 		place(el, [at[0] + x, at[1]]);
 		x += el.w + GRID;
 	}
@@ -1273,12 +1273,13 @@ export function initCanvas() {
 	};
 	hooks.code = paintCode;
 	pointerHooks.fold = async (id) => (await loadFold()).toggleFold(id);
+	pointerHooks.crop = async (el) => (await import("./crop.js")).startCrop(el);
 	pointerHooks.layout = async (ids, mode, gap) => (await loadFold()).setFrameLayout(ids, mode, gap);
 	// Frames with an auto layout take in what was moved or resized, in the same undo step when the code is in.
-	pointerHooks.reflow = () => {
+	pointerHooks.reflow = (moved) => {
 		if (!els().some((e) => e.type === "frame" && e.layout)) return;
-		if (foldCode) foldCode.reflowAll();
-		else loadFold().then((m) => m.reflowAll(true));
+		if (foldCode) foldCode.reflowAll(false, moved);
+		else loadFold().then((m) => m.reflowAll(true, moved));
 	};
 	pointerHooks.organize = async (id) => (await loadFold()).organizeMind(id) || toast("These branches join up in more than one way, so they can't be set in order");
 	hooks.rename = (el) => startEdit(el, { field: "name" });

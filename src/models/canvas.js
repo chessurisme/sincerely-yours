@@ -25,11 +25,13 @@
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
 //   frame    name, layout (row | column | grid: keeps what is inside in order), gap,
+//            kids (with a layout: what it sets in order; only what is dragged in joins),
 //            fullH and holds (only while collapsed: its open height, and what it hides)
 //   comment  text, createdAt
 //   card     noteId (a card of the notes, drawn small)
 //   box      boxId (a box of the Shelf, drawn with its name and how many cards)
-//   image    src (a data: picture)
+//   image    src (a data: picture); iw, ih (its own size), fx, fy (which part shows when it is
+//            cropped: 0 to 1, the middle is .5) and zoom (1 and up): drawn from these (double-click)
 // Any element can also carry group (the id it shares with the rest of a
 // component it was placed with: picked and moved together) and locked.
 // One that lines leave can be collapsed: what its lines lead to is folded
@@ -140,7 +142,7 @@ export function makeElement(type, props = {}) {
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
 	if (type === "card") Object.assign(base, { noteId: "", appearance: "original", w: 220, h: 150 });
 	if (type === "box") Object.assign(base, { boxId: "", appearance: "original", w: 200, h: 140 });
-	if (type === "image") Object.assign(base, { src: "" });
+	if (type === "image") Object.assign(base, { src: "", iw: 0, ih: 0, fx: 0.5, fy: 0.5, zoom: 1 });
 	return Object.assign(base, props);
 }
 
@@ -725,6 +727,8 @@ export function normalizeElement(el) {
 		case "frame":
 			out.name = str(el.name, 200);
 			if (FRAME_LAYOUTS.includes(el.layout)) out.layout = el.layout;
+			// What a frame with a layout sets in order (models/canvas-layout.js: kidsOf).
+			if (out.layout && Array.isArray(el.kids)) out.kids = el.kids.filter((id) => SAFE.test(id || "")).slice(0, 5000);
 			if (FRAME_GAPS.includes(el.gap)) out.gap = el.gap;
 			if (el.collapsed === true && num(el.fullH) > 0) {
 				out.fullH = num(el.fullH);
@@ -744,6 +748,14 @@ export function normalizeElement(el) {
 			break;
 		case "image":
 			out.src = typeof el.src === "string" && /^data:image\/(?:png|jpe?g|webp|gif);base64,[\w+/=]+$/i.test(el.src) && el.src.length <= MAX_IMAGE ? el.src : "";
+			// Which part of a cropped picture shows (needs its own size to be worked out).
+			if (num(el.iw) > 0 && num(el.ih) > 0 && num(el.iw) < 30000 && num(el.ih) < 30000) {
+				Object.assign(out, { iw: num(el.iw), ih: num(el.ih) });
+				const unit = (v) => Math.min(1, Math.max(0, num(v, 0.5)));
+				if (unit(el.fx) !== 0.5) out.fx = unit(el.fx);
+				if (unit(el.fy) !== 0.5) out.fy = unit(el.fy);
+				if (num(el.zoom, 1) > 1) out.zoom = Math.min(8, num(el.zoom, 1));
+			}
 			break;
 	}
 	return out;
@@ -778,8 +790,8 @@ export function normalizeCanvas(doc) {
 // key=value pairs. Words with spaces go in double quotes (\" and \n inside).
 // Anything left out takes the usual value.
 
-const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds", "kids"]);
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {
@@ -833,6 +845,7 @@ export function cloneElements(list, dx = 0, dy = 0) {
 		}
 		delete c.locked;
 		if (Array.isArray(c.holds)) c.holds = c.holds.map((id) => ids.get(id)).filter(Boolean);
+		if (Array.isArray(c.kids)) c.kids = c.kids.map((id) => ids.get(id)).filter(Boolean);
 		moveBy(c, dx, dy);
 		if (isLinear(c)) {
 			c.from = c.from && ids.has(c.from.id) ? { ...c.from, id: ids.get(c.from.id) } : null;

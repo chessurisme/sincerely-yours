@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { foldInfo, makeElement } from "../src/models/canvas.js";
-import { BAR, GAP, held, layoutFrame, PAD } from "../src/models/canvas-layout.js";
+import { BAR, GAP, held, joinFrames, kidsOf, layoutFrame, PAD } from "../src/models/canvas-layout.js";
 
 const shape = (id, x, y, w = 40, h = 20, extra = {}) => makeElement("shape", { id, x, y, w, h, ...extra });
 const frame = (extra = {}) => makeElement("frame", { id: "f", x: 0, y: 0, w: 400, h: 300, ...extra });
@@ -117,4 +117,21 @@ test("a thing folded away out of a column, then opened, goes back to the place i
 	const open = layoutFrame(els, els[0], ["a", "b", "c", "d"]);
 	apply(els, open);
 	assert.deepEqual(["a", "b", "c", "d"].map(at), [0, 1, 2, 3].map((i) => PAD + i * (20 + GAP)));
+});
+
+test("a frame with a layout keeps the things it was given: passing over it doesn't join, dragging in or out does", () => {
+	const els = [frame({ layout: "column", kids: ["a"] }), shape("a", 10, 10), shape("passer", 20, 100)];
+	// "passer" lies inside, but nobody dragged it there: it isn't laid out.
+	assert.deepEqual(kidsOf(els, els[0]), ["a"]);
+	const r = layoutFrame(els, els[0], kidsOf(els, els[0]));
+	assert.equal(r.moves.has("passer"), false);
+	// Dragged in by hand: it joins. Dragged out: it leaves.
+	joinFrames(els, ["passer"]);
+	assert.deepEqual(els[0].kids, ["a", "passer"]);
+	els[1].x = 900;
+	joinFrames(els, ["a"]);
+	assert.deepEqual(els[0].kids, ["passer"]);
+	// A frame saved before kids were kept takes what lies inside it, once.
+	const old = [frame({ layout: "row" }), shape("x", 10, 10)];
+	assert.deepEqual(kidsOf(old, old[0]), ["x"]);
 });
