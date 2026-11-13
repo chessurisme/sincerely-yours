@@ -220,9 +220,23 @@ whose id is still there keeps its place and look, a new one is placed by a
 layout (`layered`, `tree`) beside what it joins, and what those languages
 can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON
 Canvas pasted on the board are drawn. Lines have a `label` (double-tap a
-line) and a fourth route, `curve`. A thing that lines leave can be
+line; on the live board it is drawn in a group over every element,
+`render.js: createBoard` `paintMark`, so nothing covers it, and it hides and
+fades with its line when folded) and a fourth route, `curve`. A thing that lines leave can be
 `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
-for that rule), `core.js` keeps it out of view and out of picking
+for that rule; a group folds as one: its parts with no lines go with the part
+a line reaches, and stay if another part is still held by a line in view. A
+group can sit inside another: `group` is the outer id (pick, move, copy) and `sub`
+the inner one, which is the unit that folds; `groupInto` and `peelGroup` in
+`models/canvas.js` keep it, and Ungroup takes off one level). A frame can fold too:
+it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it hides
+in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are
+`models/canvas-layout.js`), and the things under it in its column slide up, or back
+down (`fold.js: toggleFrame`). A frame with `layout` (row, column, grid; the bar's
+Auto layout button) keeps what it holds in order and takes the size that fits:
+`fold.js: reflow`, run after a move or resize ends (`pointer.js` calls the
+`reflow` hook) and after a fold,
+`core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
 collapses the branches under it, so it opens one step at a time; in a mind map the other
 branches close up, y only, root fixed) and Organize branches (the bar's
@@ -250,6 +264,10 @@ the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are
 reachable. Cropped image elements and original faces keep rounded corners.
+Moving things snaps to edges and middles (`pointer.js: smartSnap`) and to the
+whitespace between things: the same gap to a neighbor that two others have, or
+the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
+Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
 
 OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in
 `views/reader/toc.js` does no measurements while closed; when open it searches

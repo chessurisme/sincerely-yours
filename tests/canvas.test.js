@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, makeElement, newDoc, normalizeCanvas, parseCode, routePoints } from "../src/models/canvas.js";
+import { cloneElements, docCode, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
@@ -94,6 +94,77 @@ test("folding hides what a collapsed thing's lines lead to, and keeps what is re
 	// An arrow with a head only at its start runs the other way.
 	const back = [box("p"), box("q", { collapsed: true }), makeElement("arrow", { id: "r1", from: { id: "p", side: "r" }, to: { id: "q", side: "l" }, startHead: true, endHead: false })];
 	assert.deepEqual([...foldInfo(back).hidden].sort(), ["p", "r1"]);
+});
+
+test("a group folds as one: its parts with no lines go with the part a line reaches", () => {
+	const box = (id, extra = {}) => makeElement("shape", { id, w: 100, h: 50, ...extra });
+	const line = (id, from, to) => makeElement("line", { id, from: { id: from, side: "r" }, to: { id: to, side: "l" } });
+	// An icon (held by the lines) and its name box, grouped; Kyle leads to two of them, Karen to one of them too.
+	const els = [
+		box("kyle", { collapsed: true }),
+		box("karen"),
+		box("i1", { group: "g1" }),
+		box("n1", { group: "g1" }),
+		box("i2", { group: "g2" }),
+		box("n2", { group: "g2" }),
+		line("a1", "kyle", "i1"),
+		line("a2", "kyle", "i2"),
+		line("a3", "karen", "i2"),
+	];
+	const fold = foldInfo(els);
+	// g1 is only reached from Kyle: both parts go. g2 is still reached from Karen: both stay.
+	assert.deepEqual([...fold.hidden].sort(), ["a1", "a2", "i1", "n1"]);
+	// The group is one thing in the badge, and it moves with Kyle.
+	assert.equal(fold.count.get("kyle"), 1);
+	assert.deepEqual([...fold.under.get("kyle")].sort(), ["a1", "a2", "i1", "n1"]);
+	// Nothing folded, nothing hidden: a group alone is left be.
+	assert.equal(foldInfo(els.map((e) => (e.id === "kyle" ? { ...e, collapsed: false } : e))).hidden.size, 0);
+});
+
+test("a group inside a group keeps its own level through group, ungroup, copy and code", () => {
+	const part = (id, extra = {}) => makeElement("shape", { id, w: 10, h: 10, ...extra });
+	const a = part("a", { group: "g1" });
+	const b = part("b", { group: "g1" });
+	const c = part("c");
+	groupInto([a, b, c], "big");
+	assert.deepEqual([a.group, a.sub, c.group, c.sub], ["big", "g1", "big", undefined]);
+	// Copies get new ids for both levels, and keep the nesting.
+	const [ca, cb, cc] = cloneElements([a, b, c], 5, 5);
+	assert.equal(ca.sub, cb.sub);
+	assert.notEqual(ca.sub, "g1");
+	assert.notEqual(ca.group, "big");
+	assert.equal(cc.sub, undefined);
+	// Code and backups keep it.
+	const doc = newDoc();
+	doc.pages[0].elements = [a, b, c];
+	const again = parseCode(docCode(doc)).doc.pages[0].elements;
+	assert.deepEqual(again.map((e) => [e.group, e.sub]), [["big", "g1"], ["big", "g1"], ["big", undefined]]);
+	assert.equal(normalizeElement({ ...a, sub: "a b" }).sub, undefined);
+	// Ungroup takes one level: the big group goes, the small one stays, the loose one is free.
+	peelGroup([a, b, c]);
+	assert.deepEqual([a.group, a.sub, c.group], ["g1", undefined, undefined]);
+	peelGroup([a, b]);
+	assert.equal(a.group, undefined);
+});
+
+test("with a group inside a group, the small group folds as a unit and the big one's loose parts follow the whole", () => {
+	const box = (id, extra = {}) => makeElement("shape", { id, w: 100, h: 50, ...extra });
+	const line = (id, from, to) => makeElement("line", { id, from: { id: from, side: "r" }, to: { id: to, side: "l" } });
+	// Big group: Instagram (icon + name, small group), Facebook (icon + name, small group) and a loose note.
+	const parts = [
+		box("i1", { group: "big", sub: "g1" }),
+		box("n1", { group: "big", sub: "g1" }),
+		box("i2", { group: "big", sub: "g2" }),
+		box("n2", { group: "big", sub: "g2" }),
+		box("note", { group: "big" }),
+	];
+	const els = [box("kyle", { collapsed: true }), box("karen"), ...parts, line("a1", "kyle", "i1"), line("a2", "kyle", "i2"), line("a3", "karen", "i2")];
+	// Instagram is only reached from Kyle: its small group goes. The loose note stays, as Facebook is still held.
+	assert.deepEqual([...foldInfo(els).hidden].sort(), ["a1", "a2", "i1", "n1"]);
+	// With Karen's line gone too, the whole big group goes, the loose note with it.
+	const alone = els.filter((e) => e.id !== "a3");
+	assert.deepEqual([...foldInfo(alone).hidden].sort(), ["a1", "a2", "i1", "i2", "n1", "n2", "note"]);
+	assert.equal(foldInfo(alone).count.get("kyle"), 2);
 });
 
 test("collapsed, a line's label and the curve route survive code and backup round trips", () => {

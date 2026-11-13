@@ -239,7 +239,7 @@ export function roundedPath(pts, radius) {
 	return `${d}L${r(last[0])} ${r(last[1])}`;
 }
 
-function lineMarkup(el, byId, theme) {
+function lineMarkup(el, byId, theme, bare) {
 	const sw = WEIGHTS[el.weight] || 2.5;
 	const color = paint(el.stroke, 0, theme);
 	const { d, start, end } = linePath(el, byId);
@@ -248,7 +248,8 @@ function lineMarkup(el, byId, theme) {
 	const head = (pair) => `<path d="${headPath(pair[0], pair[1], sw)}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
 	if (el.startHead) out += head(start);
 	if (el.endHead) out += head(end);
-	if (el.label) out += labelMarkup(el, byId, theme);
+	// On the live board the label is drawn in a layer of its own (createBoard), above everything.
+	if (el.label && !bare) out += labelMarkup(el, byId, theme);
 	return out;
 }
 
@@ -428,7 +429,7 @@ export function elementMarkup(el, ctx) {
 			return shapeMarkup(el, theme);
 		case "line":
 		case "arrow":
-			return lineMarkup(el, ctx.byId, theme);
+			return lineMarkup(el, ctx.byId, theme, ctx.live);
 		case "draw":
 			return drawMarkup(el, theme);
 		case "text":
@@ -526,11 +527,32 @@ export function createBoard(layer) {
 	const nodes = new Map();
 	let order = "";
 	const ns = "http://www.w3.org/2000/svg";
+	// Line labels sit in a group over all the elements, so a line or shape drawn
+	// later never covers one: it shows for as long as its line does.
+	const labels = document.createElementNS(ns, "g");
+	labels.style.pointerEvents = "none";
+	const marks = new Map();
+	function dropMark(id) {
+		marks.get(id)?.remove();
+		marks.delete(id);
+	}
+	function paintMark(el, ctx) {
+		if (!isLinear(el) || !el.label) return dropMark(el.id);
+		let m = marks.get(el.id);
+		if (!m) {
+			m = document.createElementNS(ns, "g");
+			m.dataset.mark = el.id;
+			marks.set(el.id, m);
+			labels.append(m);
+		}
+		m.innerHTML = labelMarkup(el, ctx.byId, ctx.theme || "light");
+	}
 	function paintNode(g, el, ctx) {
 		const t = moveOf(el);
 		if (t) g.setAttribute("transform", t);
 		else g.removeAttribute("transform");
 		g.innerHTML = elementMarkup(el, ctx);
+		paintMark(el, ctx);
 		if (ctx.fillReal && (el.type === "card" || el.type === "box")) ctx.fillReal(g, ctx);
 	}
 	return {
@@ -539,6 +561,7 @@ export function createBoard(layer) {
 			if (!dirty) {
 				for (const g of nodes.values()) g.remove();
 				nodes.clear();
+				for (const id of [...marks.keys()]) dropMark(id);
 				const frag = document.createDocumentFragment();
 				for (const el of elements) {
 					const g = document.createElementNS(ns, "g");
@@ -548,7 +571,7 @@ export function createBoard(layer) {
 					nodes.set(el.id, g);
 					frag.append(g);
 				}
-				layer.append(frag);
+				layer.append(frag, labels);
 				order = elements.map((e) => e.id).join(" ");
 				return;
 			}
@@ -558,6 +581,7 @@ export function createBoard(layer) {
 				if (!el) {
 					if (g) g.remove();
 					nodes.delete(id);
+					dropMark(id);
 					continue;
 				}
 				if (!g) {
@@ -580,8 +604,12 @@ export function createBoard(layer) {
 					if (g) layer.append(g);
 				}
 			}
+			if (layer.lastChild !== labels) layer.append(labels);
 		},
 		/** The <g> an element is drawn in. */
 		node: (id) => nodes.get(id),
+		/** The <g> a line's label is drawn in (above everything), and drawing it again. */
+		mark: (id) => marks.get(id),
+		paintMark,
 	};
 }

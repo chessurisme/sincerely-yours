@@ -1,7 +1,6 @@
 // The editor at the bottom of the home screen (the composer): opening it for
 // a new note or an edit, saving, and its buttons and keys.
 import { saveCurrentDraft } from "../../models/drafts.js";
-import { QUESTIONS } from "../../config/questions.js";
 import * as att from "../../models/attachments.js";
 import { composer } from "../../models/composer-session.js";
 import { db, uid } from "../../models/db.js";
@@ -199,7 +198,9 @@ export function initComposer() {
 			editorBody.focus();
 		}
 	});
-	editorShuffle.addEventListener("click", () => {
+	// The questions are read when first asked for: they aren't needed to open the app.
+	editorShuffle.addEventListener("click", async () => {
+		const { QUESTIONS } = await import("../../config/questions.js");
 		let i;
 		do {
 			i = Math.floor(Math.random() * QUESTIONS.length);

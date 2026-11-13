@@ -2,7 +2,7 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, newId } from "../../models/canvas.js";
+import { boundsOf, COLOR_LABEL, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup } from "../../models/canvas.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
@@ -26,13 +26,13 @@ const OFFERS = {
 	draw: ["pen", "eraser", "pens", "color", "export", "more"],
 	line: ["color", "route", "weight", "dash", "|", "heads", "|", "export", "more"],
 	icon: ["changeIcon", "color", "export", "more"],
-	frame: ["rename", "export", "more"],
+	frame: ["rename", "layout", "export", "more"],
 	card: ["openCard", "appearance", "export", "more"],
 	box: ["openBox", "appearance", "export", "more"],
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["organize", "align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
+const ORDER = ["organize", "align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "layout", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -51,6 +51,7 @@ const LABEL = {
 	appearance: "Card and shelf design",
 	changeIcon: "Change icon",
 	rename: "Rename frame",
+	layout: "Auto layout",
 	openCard: "Show card",
 	openBox: "Show box",
 	openComment: "Open comment",
@@ -70,7 +71,7 @@ function offersFor(sel) {
 		set.add("export");
 	}
 	// One thing that lines leave: its branches can be set in order, as a mind map.
-	if (sel.length === 1 && folded().sides.has(sel[0].id)) set.add("organize");
+	if (sel.length === 1 && folded().sides.has(sel[0].id) && sel[0].type !== "frame") set.add("organize");
 	if (kinds.size > 1) set.delete("|");
 	if (set.has("more") && !set.has("export") && !kinds.has("shape")) set.add("export");
 	// A shape keeps Export under More, as asked; other kinds show it on the bar.
@@ -105,6 +106,10 @@ function barMarkup(offers, sel) {
 			if (o === "color") {
 				const [f, s] = colorsShown(sel);
 				return button(o, colorIcon(f, s));
+			}
+			if (o === "layout") {
+				const m = sel.find((e) => e.type === "frame")?.layout || "";
+				return button(o, ICONS[m ? `layout${m[0].toUpperCase()}${m.slice(1)}` : "layoutOff"], { pressed: !!m, label: `Auto layout: ${m || "off"}` });
 			}
 			if (o === "dash") return button(o, ICONS.dash, { pressed: sel.length ? sel.filter((e) => "dash" in e).every((e) => e.dash) : false });
 			if (o === "shape") return button(o, ICONS[(sel.find((e) => e.type === "shape") || {}).shape] || ICONS.shape);
@@ -338,14 +343,14 @@ function align(how) {
 }
 
 /** Copies of the picked things, a step down and to the right (lines between copies held to the copies). */
-export function duplicate(list = selectedEls(), offset) {
+export function duplicate(list = selectedEls()) {
 	if (!list.length) return [];
 	// Duplicating the copies again repeats the step you moved them by, so a row or a
 	// stair can be made by pressing Ctrl+D over and over. Anything else starts at 24.
-	let dx = offset ?? 24;
-	let dy = offset ?? 24;
+	let dx = 24;
+	let dy = 24;
 	const from = boundsOf(list);
-	if (offset === undefined && lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id))) {
+	if (lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id))) {
 		dx = from.x - lastDuplicate.from.x;
 		dy = from.y - lastDuplicate.from.y;
 		// Copies left exactly on top of the original would stack up unseen.
@@ -354,7 +359,7 @@ export function duplicate(list = selectedEls(), offset) {
 	const copies = cloneElements(list, dx, dy);
 	change(() => els().push(...copies));
 	select(copies.map((c) => c.id));
-	if (offset === undefined) lastDuplicate = { ids: new Set(copies.map((c) => c.id)), from };
+	lastDuplicate = { ids: new Set(copies.map((c) => c.id)), from };
 	return copies;
 }
 // The last duplicate: its copies' ids and the box they were copied from.
@@ -363,7 +368,8 @@ let lastDuplicate = null;
 // ---- Groups --------------------------------------------------------------------------
 // Things grouped share a `group` id: a tap on one picks them all, and they
 // move, copy and delete together. Grouping things that are already in groups
-// makes one group of them all; Ungroup sets every one free.
+// keeps each of them inside the new one as a smaller group (`sub`: it is what
+// folds as a unit); Ungroup takes off one level at a time.
 
 /** Whether the picked things could be grouped: two or more that aren't already one group. */
 export const canGroup = (sel = selectedEls()) => sel.length > 1 && !(sel[0].group && sel.every((e) => e.group === sel[0].group));
@@ -383,7 +389,7 @@ export function groupSelected() {
 		return false;
 	}
 	const group = newId("g");
-	change(() => sel.forEach((e) => (e.group = group)));
+	change(() => groupInto(sel, group));
 	select(sel.map((e) => e.id));
 	shownKey = "";
 	toast(`Grouped ${sel.length} elements (Ctrl+Shift+G to ungroup)`, 1400);
@@ -397,9 +403,9 @@ export function ungroupSelected() {
 		if (sel.length) toast("Not in a group", 1000);
 		return false;
 	}
-	change(() => sel.forEach((e) => delete e.group));
+	change(() => peelGroup(sel));
 	shownKey = "";
-	toast("Ungrouped: each one moves on its own now", 1400);
+	toast(sel.some((e) => e.group) ? "Took one level off the group" : "Ungrouped: each one moves on its own now", 1400);
 	return true;
 }
 
@@ -506,6 +512,19 @@ function onBar(e) {
 		case "organize":
 			pointerHooks.organize(sel[0].id);
 			break;
+		case "layout": {
+			// Off, then row, column and grid, one press at a time.
+			const frames = sel.filter((x) => x.type === "frame");
+			const order = ["", ...FRAME_LAYOUTS];
+			const next = order[(order.indexOf(frames[0]?.layout || "") + 1) % order.length];
+			toast(next ? `Auto layout: ${next}` : "Auto layout off", 1000);
+			// The button shows the new layout once it is set.
+			Promise.resolve(pointerHooks.layout(frames.map((x) => x.id), next)).then(() => {
+				shownKey = "";
+				schedule();
+			});
+			break;
+		}
 	}
 }
 
