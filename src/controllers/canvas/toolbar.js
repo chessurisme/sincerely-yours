@@ -338,14 +338,14 @@ function align(how) {
 }
 
 /** Copies of the picked things, a step down and to the right (lines between copies held to the copies). */
-export function duplicate(list = selectedEls(), offset) {
+export function duplicate(list = selectedEls()) {
 	if (!list.length) return [];
 	// Duplicating the copies again repeats the step you moved them by, so a row or a
 	// stair can be made by pressing Ctrl+D over and over. Anything else starts at 24.
-	let dx = offset ?? 24;
-	let dy = offset ?? 24;
+	let dx = 24;
+	let dy = 24;
 	const from = boundsOf(list);
-	if (offset === undefined && lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id))) {
+	if (lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id))) {
 		dx = from.x - lastDuplicate.from.x;
 		dy = from.y - lastDuplicate.from.y;
 		// Copies left exactly on top of the original would stack up unseen.
@@ -354,7 +354,7 @@ export function duplicate(list = selectedEls(), offset) {
 	const copies = cloneElements(list, dx, dy);
 	change(() => els().push(...copies));
 	select(copies.map((c) => c.id));
-	if (offset === undefined) lastDuplicate = { ids: new Set(copies.map((c) => c.id)), from };
+	lastDuplicate = { ids: new Set(copies.map((c) => c.id)), from };
 	return copies;
 }
 // The last duplicate: its copies' ids and the box they were copied from.

@@ -28,6 +28,7 @@ let eraser = null; // the eraser's spot: [x, y]
 let spaceDown = false;
 let lastTap = { id: "", at: 0, x: 0, y: 0 };
 let editing = null; // text being typed in place: { id, field, isNew }
+let gapMod = null; // models/canvas-gaps.js, read on the first move: it isn't needed to open the app
 let guides = []; // smart-snap guides while moving: [{ x } | { y }] on the board
 
 // What the rest of the Canvas does when a tool finishes, or something is opened.
@@ -235,14 +236,20 @@ function startMove(p) {
 	// What it can line up with: everything else that has a box (not lines, nor the frame it sits in).
 	const others = els().filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment" && !folded().hidden.has(e.id)).map(bounds);
 	g = { kind: "move", p0: p, moving, start, box, others };
+	// The gaps between things are worked out once the code is in.
+	import("../../models/canvas-gaps.js").then((m) => {
+		gapMod = m;
+		if (g?.others === others) g.gaps = m.existingGaps(others);
+	});
 }
 
 /**
  * Smart snapping: the moving box's edges and middle line up with another
  * thing's edges and middle (an icon lands in the middle of a box), within a
- * few pixels. Returns the nudges and the guides to draw.
+ * few pixels, or keeps a gap that two other things already have
+ * (models/canvas-gaps.js). Returns the nudges and the guides to draw.
  */
-function smartSnap(box, others, dx, dy) {
+function smartSnap(box, others, gaps, dx, dy) {
 	const reach = 6 / cv.view.z;
 	const xs = [box.x + dx, box.x + dx + box.w / 2, box.x + dx + box.w];
 	const ys = [box.y + dy, box.y + dy + box.h / 2, box.y + dy + box.h];
@@ -262,18 +269,18 @@ function smartSnap(box, others, dx, dy) {
 			}
 		}
 	}
-	const out = [];
 	const nb = { x: box.x + dx + (bestX ? bestX.d : 0), y: box.y + dy + (bestY ? bestY.d : 0), w: box.w, h: box.h };
-	if (bestX) out.push({ x: bestX.x, y1: Math.min(nb.y, bestX.o.y) - 8, y2: Math.max(nb.y + nb.h, bestX.o.y + bestX.o.h) + 8 });
-	if (bestY) out.push({ y: bestY.y, x1: Math.min(nb.x, bestY.o.x) - 8, x2: Math.max(nb.x + nb.w, bestY.o.x + bestY.o.w) + 8 });
-	return { sx: bestX ? bestX.d : null, sy: bestY ? bestY.d : null, guides: out };
+	const ax = bestX && { x: bestX.x, y1: Math.min(nb.y, bestX.o.y) - 8, y2: Math.max(nb.y + nb.h, bestX.o.y + bestX.o.h) + 8 };
+	const ay = bestY && { y: bestY.y, x1: Math.min(nb.x, bestY.o.x) - 8, x2: Math.max(nb.x + nb.w, bestY.o.x + bestY.o.w) + 8 };
+	const r = { sx: bestX ? bestX.d : null, sy: bestY ? bestY.d : null, ax, ay };
+	return gaps ? gapMod.withGaps(r, box, others, gaps, dx, dy, reach) : { ...r, guides: [ax, ay].filter(Boolean) };
 }
 
 function doMove(p) {
 	let dx = p[0] - g.p0[0];
 	let dy = p[1] - g.p0[1];
 	// Lining up with other things comes first; the dots after (when Snap is on).
-	const smart = cv.snap ? smartSnap(g.box, g.others, dx, dy) : { sx: null, sy: null, guides: [] };
+	const smart = cv.snap ? smartSnap(g.box, g.others, g.gaps, dx, dy) : { sx: null, sy: null, guides: [] };
 	guides = smart.guides;
 	if (smart.sx !== null) dx += smart.sx;
 	else if (cv.snap) dx = snap(g.box.x + dx, true) - g.box.x;

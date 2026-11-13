@@ -250,6 +250,10 @@ the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are
 reachable. Cropped image elements and original faces keep rounded corners.
+Moving things snaps to edges and middles (`pointer.js: smartSnap`) and to the
+whitespace between things: the same gap to a neighbor that two others have, or
+the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
+Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
 
 OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in
 `views/reader/toc.js` does no measurements while closed; when open it searches
