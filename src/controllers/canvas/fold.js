@@ -26,12 +26,27 @@ let run = null; // the fold under way: { ids, frame }
  * mindLayout). Moves the things and returns where each one that moved was:
  * Map(id -> { x, y } before).
  */
-function closeUp(id) {
+function closeUp(id, mustSit = null) {
 	const was = new Map();
 	const plan = mindLayout(els(), id);
 	const ruled = ruledIds();
+	// Opening: what comes back into view must already sit where the map puts it, else this wasn't a mind map, and nothing moves.
+	if (plan && mustSit) for (const [k, y] of plan.ys) if (mustSit.has(k) && !ruled.has(k) && Math.abs(getEl(k).y - y) > 2) return was;
 	if (plan) for (const [k, y] of plan.ys) if (!ruled.has(k)) place(was, k, getEl(k).x, y);
 	return was;
+}
+
+/**
+ * Whether what hangs from a thing is laid out as a mind map now (each branch
+ * where the close-up would put it). Only then is it closed up: a diagram that
+ * was placed by hand is left where it is, so folding never leaves things moved.
+ */
+function mindOrdered(id) {
+	const plan = mindLayout(els(), id);
+	if (!plan) return true;
+	const ruled = ruledIds();
+	for (const [k, y] of plan.ys) if (!ruled.has(k) && !getEl(k).locked && Math.abs(getEl(k).y - y) > 2) return false;
+	return true;
 }
 
 /** What frames with an auto layout hold: they set where it goes, so a mind map's close-up leaves it be. */
@@ -129,7 +144,9 @@ function reflow(was) {
 	const all = els();
 	const frames = all.filter((e) => e.type === "frame" && e.layout && !e.collapsed).sort((a, b) => a.w * a.h - b.w * b.h);
 	if (!frames.length) return;
-	const holds = new Map(frames.map((f) => [f.id, held(all, f)]));
+	// What a collapsed frame has folded away stays with it, even where another frame has slid over it.
+	const away = new Set(all.flatMap((e) => (e.type === "frame" && e.collapsed ? e.holds || [] : [])));
+	const holds = new Map(frames.map((f) => [f.id, held(all, f).filter((id) => !away.has(id))]));
 	const hidden = foldInfo(all).hidden;
 	for (const f of frames) {
 		const r = layoutFrame(all, f, holds.get(f.id), hidden);
@@ -220,15 +237,17 @@ export function toggleFold(id) {
 	if (el.type === "frame") return toggleFrame(el);
 	finish();
 	const before = foldInfo(els()).hidden;
+	// Folding shut asks the map to be in order now; opening asks it after (see closeUp).
+	const ordered = el.collapsed || mindOrdered(id);
 	begin();
 	if (el.collapsed) delete el.collapsed;
 	else {
 		el.collapsed = true;
-		// The branches under it fold shut too: opened again, it shows one step at a time.
-		for (const k of foldUnder(els(), id)) getEl(k).collapsed = true;
+		// The branches under it fold shut too: opened again, it shows one step at a time. A frame folds its own way.
+		for (const k of foldUnder(els(), id)) if (getEl(k).type !== "frame") getEl(k).collapsed = true;
 	}
 	const room = cv.layoutOnFold !== false;
-	const shift = room ? closeUp(id) : new Map();
+	const shift = room && ordered ? closeUp(id, el.collapsed ? null : before) : new Map();
 	// What is folded away leaves its frame's row, column or grid; opened, it takes its place again.
 	if (room) reflow(shift);
 	end();
@@ -246,6 +265,13 @@ export function toggleFold(id) {
 export function foldAll(shut) {
 	finish();
 	const can = folded().sides;
+	// Shutting closes up only the mind maps that are in order now; opening only where what returns already sits right.
+	const ordered = new Set();
+	const hiddenNow = new Set(folded().hidden);
+	for (const id of can.keys()) {
+		const plan = mindLayout(els(), id);
+		if (plan && (shut ? mindOrdered(id) : true)) ordered.add(plan.root);
+	}
 	change(() => {
 		for (const el of els()) {
 			if (!can.has(el.id) || el.type === "frame") continue;
@@ -259,8 +285,9 @@ export function foldAll(shut) {
 		const was = new Map();
 		for (const id of can.keys()) {
 			const plan = mindLayout(els(), id);
-			if (!plan || done.has(plan.root)) continue;
+			if (!plan || done.has(plan.root) || !ordered.has(plan.root)) continue;
 			done.add(plan.root);
+			if (!shut && [...plan.ys].some(([k, y]) => hiddenNow.has(k) && Math.abs(getEl(k).y - y) > 2)) continue;
 			for (const [k, y] of plan.ys) if (!ruled.has(k)) place(was, k, getEl(k).x, y);
 		}
 		reflow(was);

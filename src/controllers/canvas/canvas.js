@@ -9,7 +9,7 @@
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
 // ungroup what's picked, Alt+L lock, Alt+P present and Alt+E edit again, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
-import { boundsOf, cloneElements, groupInto, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
+import { boundsOf, cloneElements, groupInto, withHeld, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { copiedItem, pasteSource } from "../../models/copied.js";
@@ -1021,8 +1021,8 @@ const clipCode = (list) => list.map(elementCode).join("\n");
 function copySelection() {
 	const sel = selectedEls();
 	if (!sel.length) return false;
-	const ids = new Set(sel.map((e) => e.id));
-	const list = els().filter((e) => ids.has(e.id));
+	// A copied frame takes what is inside it.
+	const list = withHeld(els(), sel);
 	clip = { els: JSON.parse(JSON.stringify(list)), code: clipCode(list), pastes: 0, at: Date.now() };
 	return true;
 }

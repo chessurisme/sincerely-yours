@@ -2,7 +2,7 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup } from "../../models/canvas.js";
+import { boundsOf, COLOR_LABEL, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup, withHeld } from "../../models/canvas.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
@@ -349,6 +349,8 @@ function align(how) {
 /** Copies of the picked things, a step down and to the right (lines between copies held to the copies). */
 export function duplicate(list = selectedEls()) {
 	if (!list.length) return [];
+	// A frame comes with what is inside it.
+	list = withHeld(els(), list);
 	// Duplicating the copies again repeats the step you moved them by, so a row or a
 	// stair can be made by pressing Ctrl+D over and over. Anything else starts at 24.
 	let dx = 24;

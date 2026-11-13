@@ -481,6 +481,13 @@ function lineFold(elements) {
 		}
 		sides.set(id, best);
 	}
+	// A card (a group) is one thing: lines leaving any of its parts leave the card.
+	const cards = new Map();
+	for (const el of elements) if (el.group && canConnect(el)) cards.set(el.sub || el.group, (cards.get(el.sub || el.group) || []).concat(el.id));
+	const leaving = (id) => {
+		const e = byId.get(id);
+		return e && e.group ? cards.get(e.sub || e.group).flatMap((m) => out.get(m) || []) : out.get(id) || [];
+	};
 	const shut = elements.filter((el) => el.collapsed && out.has(el.id));
 	if (!shut.length) return { ...NO_FOLDS, sides };
 	// All a collapsed thing leads to, itself left out (a loop can't fold it away).
@@ -490,7 +497,7 @@ function lineFold(elements) {
 		const mine = new Set();
 		const stack = [el.id];
 		while (stack.length) {
-			for (const e of out.get(stack.pop()) || []) {
+			for (const e of leaving(stack.pop())) {
 				if (e.to === el.id || mine.has(e.to)) continue;
 				mine.add(e.to);
 				stack.push(e.to);
@@ -503,12 +510,14 @@ function lineFold(elements) {
 	// Still reached from something in view that is open: it stays.
 	const kept = new Set();
 	const queue = [];
-	for (const id of out.keys()) if (!maybe.has(id) && !byId.get(id).collapsed) queue.push(id);
+	// (a card with a part that is folded away isn't a starting point: it is only in view if something else reaches it)
+	const folding = (id) => maybe.has(id) || (byId.get(id).group && cards.get(byId.get(id).sub || byId.get(id).group).some((m) => maybe.has(m)));
+	for (const id of out.keys()) if (!folding(id) && !byId.get(id).collapsed) queue.push(id);
 	while (queue.length) {
-		for (const e of out.get(queue.pop()) || []) {
+		for (const e of leaving(queue.pop())) {
 			if (!maybe.has(e.to) || kept.has(e.to)) continue;
 			kept.add(e.to);
-			if (!byId.get(e.to).collapsed && out.has(e.to)) queue.push(e.to);
+			if (!byId.get(e.to).collapsed && leaving(e.to).length) queue.push(e.to);
 		}
 	}
 	const hidden = new Set();
@@ -518,7 +527,8 @@ function lineFold(elements) {
 	// With a group inside a bigger one, the small group is the unit; the bigger group's
 	// own loose parts follow only when nothing of the whole is still held in view.
 	const mates = new Map(); // a hidden id -> the ids of its group that go with it
-	const linked = new Set(flows.flatMap(([, a, b]) => [a, b]));
+	// Held by a line means reached by one: a part with lines only leaving it doesn't keep a hidden card in view.
+	const linked = new Set(flows.map(([, , b]) => b));
 	const nested = new Set(elements.filter((e) => e.sub).map((e) => e.group));
 	const part = (map, key, el) => map.set(key, (map.get(key) || []).concat(el));
 	const units = new Map();
@@ -537,6 +547,13 @@ function lineFold(elements) {
 	};
 	for (const [key, all] of units) if (key) gather(all, all);
 	for (const all of wholes.values()) gather(all, all.filter((el) => !el.sub));
+	// A frame folded away takes what is inside it along.
+	for (const f of elements) {
+		if (f.type !== "frame" || !hidden.has(f.id)) continue;
+		const inside = elements.filter((e) => e.id !== f.id && !isLinear(e) && !hidden.has(e.id) && contains(bounds(f), bounds(e))).map((e) => e.id);
+		mates.set(f.id, (mates.get(f.id) || []).concat(inside));
+		for (const id of inside) hidden.add(id);
+	}
 	const gone = []; // [line, from, to] of the lines folded away
 	for (const [line, a, b] of flows) {
 		if (hidden.has(a) || hidden.has(b) || byId.get(a).collapsed) {
@@ -782,6 +799,23 @@ export function peelGroup(list) {
 	}
 }
 
+/**
+ * The picked things and, for each picked frame, what it holds (a collapsed one
+ * holds what it has folded away) and the lines between those: what copying or
+ * duplicating a frame should take.
+ */
+export function withHeld(all, list) {
+	const ids = new Set(list.map((e) => e.id));
+	for (const f of list) {
+		if (f.type !== "frame") continue;
+		const box = bounds(f);
+		for (const id of f.holds || []) ids.add(id);
+		for (const e of all) if (e.id !== f.id && contains(box, bounds(e))) ids.add(e.id);
+	}
+	for (const e of all) if (isLinear(e) && !ids.has(e.id) && e.from && e.to && ids.has(e.from.id) && ids.has(e.to.id)) ids.add(e.id);
+	return all.filter((e) => ids.has(e.id));
+}
+
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {
 	const ids = new Map(list.map((e) => [e.id, newId()]));
@@ -798,6 +832,7 @@ export function cloneElements(list, dx = 0, dy = 0) {
 			c.sub = groups.get(c.sub);
 		}
 		delete c.locked;
+		if (Array.isArray(c.holds)) c.holds = c.holds.map((id) => ids.get(id)).filter(Boolean);
 		moveBy(c, dx, dy);
 		if (isLinear(c)) {
 			c.from = c.from && ids.has(c.from.id) ? { ...c.from, id: ids.get(c.from.id) } : null;

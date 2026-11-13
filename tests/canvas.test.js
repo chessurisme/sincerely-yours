@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints } from "../src/models/canvas.js";
+import { cloneElements, docCode, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
@@ -370,4 +370,53 @@ test("organizing sets a hand-made map's branches in columns, right to left lines
 	// Not a tree (two ways into one thing), or nothing under it: left alone.
 	assert.equal(organize([...page, line("l5", "b", "a1")], "root"), null);
 	assert.equal(organize(page, "a1"), null);
+});
+
+test("a card whose box is reached folds away whole, even when its text has lines leaving it", () => {
+	const box = (id, extra = {}) => makeElement("shape", { id, w: 100, h: 50, ...extra });
+	const line = (id, from, to) => makeElement("line", { id, from: { id: from, side: "r" }, to: { id: to, side: "l" } });
+	// Kyle reaches the card's box (r1); the card's text (t1) leads on to a format (f1).
+	const els = [box("kyle", { collapsed: true }), box("r1", { group: "card" }), box("t1", { group: "card" }), box("f1"), line("a", "kyle", "r1"), line("b", "t1", "f1")];
+	const fold = foldInfo(els);
+	assert.deepEqual([...fold.hidden].sort(), ["a", "b", "f1", "r1", "t1"]);
+	// Reached from someone else too: the card stays, whole.
+	const kept = [...els, box("karen"), line("c", "karen", "r1")];
+	assert.deepEqual([...foldInfo(kept).hidden].sort(), ["a"]);
+});
+
+test("a frame folded away by a line takes what is inside it", () => {
+	const box = (id, extra = {}) => makeElement("shape", { id, w: 40, h: 20, ...extra });
+	const els = [
+		box("jere", { collapsed: true, x: -100 }),
+		makeElement("frame", { id: "site", x: 0, y: 0, w: 200, h: 100 }),
+		box("inside", { x: 10, y: 10 }),
+		box("outside", { x: 400, y: 10 }),
+		makeElement("line", { id: "l", from: { id: "jere", side: "r" }, to: { id: "site", side: "l" } }),
+	];
+	const fold = foldInfo(els);
+	assert.deepEqual([...fold.hidden].sort(), ["inside", "l", "site"]);
+	// It goes where its frame's source goes.
+	assert.deepEqual([...fold.under.get("jere")].sort(), ["inside", "l", "site"]);
+});
+
+test("copying a frame takes what is inside it, and a collapsed one's copy holds the copies", () => {
+	const box = (id, x, y) => makeElement("shape", { id, x, y, w: 40, h: 20 });
+	const all = [
+		makeElement("frame", { id: "f", x: 0, y: 0, w: 200, h: 100 }),
+		box("a", 10, 10),
+		box("b", 100, 10),
+		box("out", 500, 500),
+		makeElement("line", { id: "l", x1: 50, y1: 20, x2: 100, y2: 20, from: { id: "a", side: "r" }, to: { id: "b", side: "l" } }),
+		makeElement("line", { id: "far", x1: 50, y1: 20, x2: 500, y2: 510, from: { id: "a", side: "r" }, to: { id: "out", side: "l" } }),
+	];
+	const picked = withHeld(all, [all[0]]);
+	assert.deepEqual(picked.map((e) => e.id), ["f", "a", "b", "l"]);
+	// A collapsed frame holds what it has folded away, wherever that lies.
+	const shut = [{ ...all[0], collapsed: true, fullH: 100, h: 32, holds: ["a", "b", "out"] }, ...all.slice(1)];
+	const withAway = withHeld(shut, [shut[0]]);
+	assert.deepEqual(withAway.map((e) => e.id).sort(), ["a", "b", "f", "far", "l", "out"]);
+	const copies = cloneElements(withAway, 24, 24);
+	const frame = copies.find((c) => c.type === "frame");
+	assert.equal(frame.holds.length, 3);
+	assert.ok(frame.holds.every((id) => copies.some((c) => c.id === id) && !withAway.some((e) => e.id === id)));
 });
