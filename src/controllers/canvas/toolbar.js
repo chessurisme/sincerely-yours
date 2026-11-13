@@ -296,30 +296,43 @@ export function reorder(how) {
 	});
 }
 
+// A group lines up as one block: its things keep their places beside each
+// other and the box around them all is what gets moved. Only when everything
+// picked is a single group do its own things line up with each other.
 function align(how) {
 	const sel = selectedEls().filter((e) => !(isLinear(e) && (e.from || e.to)));
 	const byId = elsById();
 	const boxOf = (e) => (isLinear(e) ? lineBox(e, byId) : bounds(e));
-	const all = boundsOf(sel.map(boxOf).map((b) => ({ ...b, type: "shape" })));
-	if (!all || sel.length < 2) return;
+	const around = (boxes) => boundsOf(boxes.map((b) => ({ ...b, type: "shape" })));
+	const blocks = new Map();
+	for (const e of sel) {
+		const key = e.group || e.id;
+		if (!blocks.has(key)) blocks.set(key, []);
+		blocks.get(key).push(e);
+	}
+	const parts = blocks.size > 1 ? [...blocks.values()] : sel.map((e) => [e]);
+	const units = parts.map((list) => ({ list, box: around(list.map(boxOf)) }));
+	const all = around(units.map((u) => u.box));
+	if (!all || units.length < 2) return;
+	const move = (u, dx, dy) => u.list.forEach((e) => moveBy(e, dx, dy));
 	change(() => {
 		if (how === "spread-x" || how === "spread-y") {
 			const x = how === "spread-x";
-			const list = sel.map((e) => [e, boxOf(e)]).sort((a, b) => (x ? a[1].x - b[1].x : a[1].y - b[1].y));
-			const total = list.reduce((k, [, b]) => k + (x ? b.w : b.h), 0);
+			const list = [...units].sort((p, q) => (x ? p.box.x - q.box.x : p.box.y - q.box.y));
+			const total = list.reduce((k, u) => k + (x ? u.box.w : u.box.h), 0);
 			const gap = ((x ? all.w : all.h) - total) / Math.max(1, list.length - 1);
 			let at = x ? all.x : all.y;
-			for (const [e, b] of list) {
-				moveBy(e, x ? at - b.x : 0, x ? 0 : at - b.y);
-				at += (x ? b.w : b.h) + gap;
+			for (const u of list) {
+				move(u, x ? at - u.box.x : 0, x ? 0 : at - u.box.y);
+				at += (x ? u.box.w : u.box.h) + gap;
 			}
 			return;
 		}
-		for (const e of sel) {
-			const b = boxOf(e);
+		for (const u of units) {
+			const b = u.box;
 			const dx = how === "left" ? all.x - b.x : how === "right" ? all.x + all.w - b.x - b.w : how === "center" ? all.x + all.w / 2 - b.x - b.w / 2 : 0;
 			const dy = how === "top" ? all.y - b.y : how === "bottom" ? all.y + all.h - b.y - b.h : how === "middle" ? all.y + all.h / 2 - b.y - b.h / 2 : 0;
-			moveBy(e, dx, dy);
+			move(u, dx, dy);
 		}
 	});
 }
