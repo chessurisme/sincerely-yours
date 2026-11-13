@@ -612,6 +612,12 @@
 						<input class="canvas-head__title" id="cv-title" type="text" placeholder="Untitled canvas" autocomplete="off" enterkeyhint="done" maxlength="200" />
 						<span class="canvas-head__saved" id="cv-saved" role="status" aria-live="polite"></span>
 						<div class="cv__pages" id="cv-pages" role="tablist" aria-label="Canvas pages"></div>
+						<div class="cv-ver" id="cv-ver">
+							<button class="canvas-head__btn" id="cv-versions-btn" type="button" aria-label="Versions" aria-haspopup="listbox" aria-expanded="false" title="Versions">
+								<svg class="icon icon--24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
+							</button>
+							<ul class="versions" id="cv-versions" role="listbox" aria-label="Versions" hidden></ul>
+						</div>
 						<button class="canvas-head__btn" id="cv-menu-btn" type="button" aria-label="Canvas menu" aria-haspopup="menu" aria-expanded="false" title="Canvas menu"></button>
 					</header>
 					<div class="cv__tools" id="cv-tools" role="toolbar" aria-label="Canvas tools"></div>

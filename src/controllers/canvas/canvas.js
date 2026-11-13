@@ -35,7 +35,7 @@ import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
 import { markDirty } from "../sync.js";
-import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
+import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, markVersionBase, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
 import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, openPlaceMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
@@ -390,6 +390,7 @@ function showDoc(doc, { noteId = "", title = "", page = 0, view = null } = {}) {
 	cv.loaded = true;
 	cv.docAt = noteId ? (state.notes.find((n) => n.id === noteId) || {}).updatedAt || "" : "";
 	forgetHistory();
+	markVersionBase();
 	dom.title.value = title;
 	setSaved(noteId ? "Card" : "");
 	forgetRect();
@@ -1329,6 +1330,8 @@ export function initCanvas() {
 		goPage(Number(b.dataset.page));
 		toggleMenu(true);
 	});
+	// Versions: the board as it was (read when first opened).
+	$("#cv-versions-btn").addEventListener("click", async () => (await import("./versions.js")).toggleVersions());
 	$("#cv-menu-btn").addEventListener("click", (e) => {
 		e.stopPropagation();
 		toggleMenu();

@@ -279,6 +279,19 @@ A tap zooms to the thing, then its group, then each frame around it, then everyt
 Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
 turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
 canvas's own theme (`io.js: svgOf`).
+Folding hides whole cards (a group's lines leaving any part count as the card's), a
+frame folded away takes what is inside it, and the mind-map close-up only runs when the
+branches already sit where it would put them (`fold.js: mindOrdered`, `closeUp`'s
+`mustSit`), so a hand-placed diagram never moves. A frame with a layout keeps its own
+`kids` (`canvas-layout.js: kidsOf`, `joinFrames`): only what is dragged in or out by
+hand joins or leaves. Copying or duplicating a frame takes what it holds (`withHeld`).
+A cropped picture keeps `iw`, `ih`, `fx`, `fy`, `zoom`; double-click adjusts it
+(`controllers/canvas/crop.js`, its own CSS).
+Canvas versions (the clock in its bar) are kept in the canvas (`doc.versions`,
+`models/canvas-versions.js`; a picture the same as in the next newer version is `SAME`):
+`core.js: takeVersion` keeps the board as it was when a session starts changing it, then
+every ten minutes; 20 are kept besides starred milestones. The list, preview and Restore are
+`controllers/canvas/versions.js` (loaded on first tap, its own CSS).
 The icon finders (the Canvas's and the editor's) search names and Lucide's tags:
 `models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line
 per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from

@@ -773,7 +773,27 @@ export function normalizeCanvas(doc) {
 			elements: (Array.isArray(p.elements) ? p.elements : []).slice(0, MAX_ELEMENTS).map(normalizeElement).filter(Boolean),
 		}));
 	if (!pages.length) return null;
-	return { v: 1, pages, updatedAt: typeof doc.updatedAt === "string" && !isNaN(Date.parse(doc.updatedAt)) ? doc.updatedAt : "" };
+	const versions = normalizeVersions(doc.versions);
+	return { v: 1, pages, updatedAt: typeof doc.updatedAt === "string" && !isNaN(Date.parse(doc.updatedAt)) ? doc.updatedAt : "", ...(versions.length ? { versions } : {}) };
+}
+
+/** In a version, a picture kept only once: the same as in the next newer version (models/canvas-versions.js). */
+export const SAME = "=";
+
+/** A canvas's earlier versions, checked like the board; a picture kept as SAME stays so. */
+function normalizeVersions(list) {
+	if (!Array.isArray(list)) return [];
+	return list
+		.slice(0, 60)
+		.map((v) => {
+			if (!v || typeof v.savedAt !== "string" || isNaN(Date.parse(v.savedAt)) || !Array.isArray(v.pages)) return null;
+			const same = new Set(v.pages.flatMap((p) => (p && Array.isArray(p.elements) ? p.elements : []).filter((e) => e && e.type === "image" && e.src === SAME).map((e) => e.id)));
+			const d = normalizeCanvas({ pages: v.pages });
+			if (!d) return null;
+			for (const p of d.pages) for (const e of p.elements) if (same.has(e.id)) e.src = SAME;
+			return { savedAt: v.savedAt, pages: d.pages, ...(v.star === true ? { star: true } : {}) };
+		})
+		.filter(Boolean);
 }
 
 // ---- The canvas as code -----------------------------------------------------------
