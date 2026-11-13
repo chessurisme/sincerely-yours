@@ -43,6 +43,7 @@ export const pointerHooks = {
 	fold: () => {}, // folds a thing shut or opens it (controllers/canvas/fold.js)
 	reflow: () => {}, // frames with an auto layout take in what was moved or resized (fold.js)
 	layout: () => {}, // gives frames an auto layout and gap, or takes them off (fold.js)
+	crop: () => {}, // adjusts which part of a cropped picture shows (controllers/canvas/crop.js)
 	organize: () => {}, // sets the branches under a thing in order, as a mind map
 };
 
@@ -236,7 +237,14 @@ function startMove(p) {
 	const box = boxes.length ? boxes.reduce((a, c) => { const x = Math.min(a.x, c.x); const y = Math.min(a.y, c.y); return { x, y, w: Math.max(a.x + a.w, c.x + c.w) - x, h: Math.max(a.y + a.h, c.y + c.h) - y }; }) : bounds(moving[0]);
 	const movingIds = new Set(moving.map((e) => e.id));
 	// What it can line up with: everything else that has a box (not lines, nor the frame it sits in).
-	const others = els().filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment" && !folded().hidden.has(e.id)).map(bounds);
+	// Only what is on screen: lining up with something out of sight would look like a jump for no reason.
+	const r = svgRect();
+	const { x: vx, y: vy, z: vz } = cv.view;
+	const seen = (b) => b.x + b.w >= -vx / vz && b.y + b.h >= -vy / vz && b.x <= (r.width - vx) / vz && b.y <= (r.height - vy) / vz;
+	const others = els()
+		.filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment" && !folded().hidden.has(e.id))
+		.map(bounds)
+		.filter(seen);
 	g = { kind: "move", p0: p, moving, start, box, others };
 	// The gaps between things are worked out once the code is in.
 	import("../../models/canvas-gaps.js").then((m) => {
@@ -584,19 +592,19 @@ function onDown(e) {
 	const p = toBoard(e.clientX, e.clientY);
 	const touchInput = e.pointerType === "touch";
 	if (dom.root.dataset.touch !== (touchInput ? "1" : "0")) dom.root.dataset.touch = touchInput ? "1" : "0";
+	const t = e.target instanceof Element ? e.target : null;
+	// A fold button: shut or open what it leads to (with the hand too, as when presenting).
+	const foldBtn = e.button === 0 && t && t.closest("[data-fold]");
+	if (foldBtn) {
+		pointerHooks.fold(foldBtn.dataset.fold);
+		return;
+	}
 	if (e.button === 1 || spaceDown || cv.tool === "hand") {
 		e.preventDefault();
 		startPan(e);
 		return;
 	}
-	const t = e.target instanceof Element ? e.target : null;
 	const tool = cv.tool;
-	// A fold button: shut or open what it leads to.
-	const foldBtn = t && t.closest("[data-fold]");
-	if (foldBtn) {
-		pointerHooks.fold(foldBtn.dataset.fold);
-		return;
-	}
 	const node = t && t.closest("[data-node]");
 	// A node at the middle of a side: drag out an arrow held to it.
 	if (node && (tool === "arrow" || tool === "line")) {
@@ -732,6 +740,35 @@ function onDown(e) {
 	}
 }
 
+// ---- Dragging to an edge: the board comes along -------------------------------------
+// Near an edge of the board, what is being dragged (a thing, a size handle, an
+// arrow's end, a picking box) carries the board that way, faster the nearer it gets.
+const EDGE = 48; // px from the edge where the board starts to move
+const EDGE_SPEED = 16; // px a frame, right at the edge
+const EDGE_KINDS = new Set(["move", "resize", "end", "bend", "split", "marquee", "box"]);
+const edge = { frame: 0, e: null };
+
+function edgePan(e) {
+	edge.e = e;
+	if (edge.frame) return;
+	const tick = () => {
+		edge.frame = 0;
+		if (!g || !EDGE_KINDS.has(g.kind) || !edge.e) return;
+		const r = svgRect();
+		const { clientX: x, clientY: y } = edge.e;
+		const push = (d) => (d < EDGE ? ((EDGE - Math.max(0, d)) / EDGE) * EDGE_SPEED : 0);
+		const vx = push(x - r.left) - push(r.right - x);
+		const vy = push(y - r.top) - push(r.bottom - y);
+		if (!vx && !vy) return;
+		panBy(vx, vy);
+		// The dragged thing keeps up with the board (the hand hasn't moved, the board has).
+		edge.frame = -1;
+		onMove(edge.e);
+		edge.frame = requestAnimationFrame(tick);
+	};
+	edge.frame = requestAnimationFrame(tick);
+}
+
 function onMove(e) {
 	if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 	if (!g) {
@@ -742,6 +779,7 @@ function onMove(e) {
 		if (pointers.size >= 2) doPinch();
 		return;
 	}
+	if (EDGE_KINDS.has(g.kind)) edgePan(e);
 	const p = toBoard(e.clientX, e.clientY);
 	switch (g.kind) {
 		case "pan":
@@ -862,7 +900,7 @@ function onUp(e) {
 			break;
 		case "move":
 		case "resize":
-			pointerHooks.reflow();
+			pointerHooks.reflow(g.kind === "move" ? [...cv.selected] : null);
 			end();
 			break;
 		case "bend":
@@ -953,6 +991,7 @@ function maybeDoubleTap(hit, e) {
 	else if (hit.type === "comment") pointerHooks.openComment(hit);
 	else if (hit.type === "card") pointerHooks.openCard(hit);
 	else if (hit.type === "icon") pointerHooks.openIcon(null, hit);
+	else if (hit.type === "image") pointerHooks.crop(hit);
 }
 
 let hoverFrame = 0;
@@ -970,12 +1009,14 @@ function hover(e) {
 			const hit = hitAt(p, { connectable: true });
 			id = hit ? hit.id : "";
 		}
-		const hit = cv.tool === "select" ? hitAt(p) : null;
+		// While presenting (the hand in use), pointing at a thing still shows its fold button.
+		const picking = cv.tool === "select" || cv.present;
+		const hit = picking ? hitAt(p) : null;
 		const onFold = t && t.closest("[data-fold]");
 		dom.root.classList.toggle("is-over", !!hit || !!onNode || !!onFold);
 		// The fold button sits just off the thing: it stays while the mouse crosses to it.
 		let over = onFold ? onFold.dataset.fold : hit && folded().sides.has(hit.id) ? hit.id : "";
-		if (!over && overId && cv.tool === "select") {
+		if (!over && overId && picking) {
 			const was = getEl(overId);
 			if (was && hitTest({ ...was, type: "image" }, p, 32 / cv.view.z)) over = overId;
 		}

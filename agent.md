@@ -84,15 +84,13 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 | The board: up to 10 pinned cards in a plain row | `views/thread/board.js`, `models/board.js` |
 | The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
 
-- **Search box.** There is one `<input id="search">` in `.topbar`. At the
-  doorway it sits in the hero, between the phrase and the shortcuts: the row
-  stays in the scroller and is pulled up over `#door-slot` by `--door-lift`
-  (`placeBar()`, measured on resize only), and sticks there
-  (`--door-bar-top`), so it stays still like the phrase while the cards rise
-  over it. Once the doorway is covered it sticks at the top at full width. In the hero the box is 60% of the page wide
-  (at least 420px, so phones keep the whole row). Settings and profile stay in the hero corner.
-  `syncDoor()` moves the row to the home scroller or back to the shared header
-  for other tabs; it has no position animation.
+- **Search box.** There is one `<input id="search">` in `.topbar`. On home the row
+  heads the cards, just after the doorway: it rises with them as they scroll up and
+  sticks at the top at full width (`styles/home/door.css`). The doorway keeps a
+  search box of its own between the phrase and the buttons (`#door-search`, a button):
+  a tap scrolls to the cards and puts the cursor in the real one (`controllers/door.js`). With a background picture the row is frosted glass. `syncDoor()` moves
+  the row to the home scroller or back to the shared header for other tabs; it has no
+  position animation.
 - **Tabs.** The bar at the foot reads Notepad, Home, Shelf, Canvas. Notepad
   only opens the editor (`#tab-notepad` and the doorway's `#door-notepad`,
   wired in `controllers/door.js`) and is filled while it is open. The folded
@@ -267,7 +265,8 @@ the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are
 reachable. Cropped image elements and original faces keep rounded corners.
-Moving things snaps to edges and middles (`pointer.js: smartSnap`) and to the
+Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving
+things snaps, only to what is on screen, to edges and middles (`pointer.js: smartSnap`) and to the
 whitespace between things: the same gap to a neighbor that two others have, or
 the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
 Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
@@ -275,10 +274,27 @@ Presenting (Alt+P in, Alt+E out; the menu has it too) is `controllers/canvas/pre
 read on first use with `styles/pages/canvas-present.css`: the editing tools step aside
 and a left rail stays (See all, Previous/Next over the frames or groups, Zoom to what you
 tap, Spotlight, Hide arrows, Auto layout when folding, Collapse/Expand all, Fullscreen).
-A tap zooms to the thing, then its group, then each frame around it, then everything.
+A tap on a thing that lines touch starts a journey (J): the thing, every card its lines
+reach and only those lines (a `<style>` hides the rest), centered; tap a card to go on,
+Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens:
+the card, its group, each frame around it, then everything. Shift+tap keeps a card in view
+through the steps (K lets go). Fold buttons show on pointing and work there too.
 Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
 turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
 canvas's own theme (`io.js: svgOf`).
+Folding hides whole cards (a group's lines leaving any part count as the card's), a
+frame folded away takes what is inside it, and the mind-map close-up only runs when the
+branches already sit where it would put them (`fold.js: mindOrdered`, `closeUp`'s
+`mustSit`), so a hand-placed diagram never moves. A frame with a layout keeps its own
+`kids` (`canvas-layout.js: kidsOf`, `joinFrames`): only what is dragged in or out by
+hand joins or leaves. Copying or duplicating a frame takes what it holds (`withHeld`).
+A cropped picture keeps `iw`, `ih`, `fx`, `fy`, `zoom`; double-click adjusts it
+(`controllers/canvas/crop.js`, its own CSS).
+Canvas versions (the clock in its bar) are kept in the canvas (`doc.versions`,
+`models/canvas-versions.js`; a picture the same as in the next newer version is `SAME`):
+`core.js: takeVersion` keeps the board as it was when a session starts changing it, then
+every ten minutes; 20 are kept besides starred milestones. The list, preview and Restore are
+`controllers/canvas/versions.js` (loaded on first tap, its own CSS).
 The icon finders (the Canvas's and the editor's) search names and Lucide's tags:
 `models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line
 per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from

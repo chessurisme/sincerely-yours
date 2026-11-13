@@ -400,10 +400,36 @@ export function saveLast() {
 	return db.setSetting(LAST, { noteId: cv.noteId, page: cv.page, view: cv.view }).catch(() => {});
 }
 
+// ---- Versions: the board as it was, kept now and then (models/canvas-versions.js) ----------
+
+const VERSION_EVERY = 10 * 60 * 1000;
+let base = null; // the board as last saved: { pages (JSON), at }
+let lastVersion = 0;
+
+/** Versions start from the board as it is now (a canvas opened, or one put back). `taken`: one was just made. */
+export function markVersionBase(taken = false) {
+	base = { pages: JSON.stringify(cv.doc.pages), at: cv.doc.updatedAt || new Date().toISOString() };
+	lastVersion = taken ? Date.now() : 0;
+}
+
+/** Before a save: the board as it was before this session's changes (then every ten minutes) is kept as a version. */
+async function takeVersion() {
+	if (!base) return;
+	const pages = JSON.stringify(cv.doc.pages);
+	if (pages === base.pages) return;
+	if (Date.now() - lastVersion >= VERSION_EVERY) {
+		const { addVersion } = await import("../../models/canvas-versions.js");
+		cv.doc.versions = addVersion(cv.doc.versions || [], JSON.parse(base.pages), base.at);
+		lastVersion = Date.now();
+	}
+	base = { pages, at: cv.doc.updatedAt };
+}
+
 export async function saveNow() {
 	clearTimeout(saveTimer);
 	saveTimer = 0;
 	if (!cv.unsaved) return;
+	await takeVersion().catch(() => {});
 	cv.unsaved = false;
 	try {
 		if (cv.noteId) await saveCard();

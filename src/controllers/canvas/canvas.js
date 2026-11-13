@@ -9,7 +9,7 @@
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
 // ungroup what's picked, Alt+L lock, Alt+P present and Alt+E edit again, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
-import { boundsOf, cloneElements, groupInto, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
+import { boundsOf, cloneElements, groupInto, withHeld, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { copiedItem, pasteSource } from "../../models/copied.js";
@@ -35,7 +35,7 @@ import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
 import { markDirty } from "../sync.js";
-import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
+import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, markVersionBase, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
 import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, openPlaceMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
@@ -390,6 +390,7 @@ function showDoc(doc, { noteId = "", title = "", page = 0, view = null } = {}) {
 	cv.loaded = true;
 	cv.docAt = noteId ? (state.notes.find((n) => n.id === noteId) || {}).updatedAt || "" : "";
 	forgetHistory();
+	markVersionBase();
 	dom.title.value = title;
 	setSaved(noteId ? "Card" : "");
 	forgetRect();
@@ -623,7 +624,7 @@ async function addPictures(files, at = middle()) {
 		const size = await imageSize(src);
 		if (!active || cv.doc !== doc || currentPage() !== page) return;
 		const k = Math.min(1, 420 / Math.max(size.w, size.h, 1));
-		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k) });
+		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k), iw: size.w, ih: size.h });
 		place(el, [at[0] + x, at[1]]);
 		x += el.w + GRID;
 	}
@@ -1021,8 +1022,8 @@ const clipCode = (list) => list.map(elementCode).join("\n");
 function copySelection() {
 	const sel = selectedEls();
 	if (!sel.length) return false;
-	const ids = new Set(sel.map((e) => e.id));
-	const list = els().filter((e) => ids.has(e.id));
+	// A copied frame takes what is inside it.
+	const list = withHeld(els(), sel);
 	clip = { els: JSON.parse(JSON.stringify(list)), code: clipCode(list), pastes: 0, at: Date.now() };
 	return true;
 }
@@ -1273,12 +1274,13 @@ export function initCanvas() {
 	};
 	hooks.code = paintCode;
 	pointerHooks.fold = async (id) => (await loadFold()).toggleFold(id);
+	pointerHooks.crop = async (el) => (await import("./crop.js")).startCrop(el);
 	pointerHooks.layout = async (ids, mode, gap) => (await loadFold()).setFrameLayout(ids, mode, gap);
 	// Frames with an auto layout take in what was moved or resized, in the same undo step when the code is in.
-	pointerHooks.reflow = () => {
+	pointerHooks.reflow = (moved) => {
 		if (!els().some((e) => e.type === "frame" && e.layout)) return;
-		if (foldCode) foldCode.reflowAll();
-		else loadFold().then((m) => m.reflowAll(true));
+		if (foldCode) foldCode.reflowAll(false, moved);
+		else loadFold().then((m) => m.reflowAll(true, moved));
 	};
 	pointerHooks.organize = async (id) => (await loadFold()).organizeMind(id) || toast("These branches join up in more than one way, so they can't be set in order");
 	hooks.rename = (el) => startEdit(el, { field: "name" });
@@ -1328,6 +1330,8 @@ export function initCanvas() {
 		goPage(Number(b.dataset.page));
 		toggleMenu(true);
 	});
+	// Versions: the board as it was (read when first opened).
+	$("#cv-versions-btn").addEventListener("click", async () => (await import("./versions.js")).toggleVersions());
 	$("#cv-menu-btn").addEventListener("click", (e) => {
 		e.stopPropagation();
 		toggleMenu();

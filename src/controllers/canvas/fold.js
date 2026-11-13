@@ -5,7 +5,7 @@
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
 import { bounds, foldInfo, isLinear, lineFlow, moveBy } from "../../models/canvas.js";
-import { BAR, held, layoutFrame } from "../../models/canvas-layout.js";
+import { BAR, held, joinFrames, kidsOf, layoutFrame } from "../../models/canvas-layout.js";
 import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
@@ -26,12 +26,27 @@ let run = null; // the fold under way: { ids, frame }
  * mindLayout). Moves the things and returns where each one that moved was:
  * Map(id -> { x, y } before).
  */
-function closeUp(id) {
+function closeUp(id, mustSit = null) {
 	const was = new Map();
 	const plan = mindLayout(els(), id);
 	const ruled = ruledIds();
+	// Opening: what comes back into view must already sit where the map puts it, else this wasn't a mind map, and nothing moves.
+	if (plan && mustSit) for (const [k, y] of plan.ys) if (mustSit.has(k) && !ruled.has(k) && Math.abs(getEl(k).y - y) > 2) return was;
 	if (plan) for (const [k, y] of plan.ys) if (!ruled.has(k)) place(was, k, getEl(k).x, y);
 	return was;
+}
+
+/**
+ * Whether what hangs from a thing is laid out as a mind map now (each branch
+ * where the close-up would put it). Only then is it closed up: a diagram that
+ * was placed by hand is left where it is, so folding never leaves things moved.
+ */
+function mindOrdered(id) {
+	const plan = mindLayout(els(), id);
+	if (!plan) return true;
+	const ruled = ruledIds();
+	for (const [k, y] of plan.ys) if (!ruled.has(k) && !getEl(k).locked && Math.abs(getEl(k).y - y) > 2) return false;
+	return true;
 }
 
 /** What frames with an auto layout hold: they set where it goes, so a mind map's close-up leaves it be. */
@@ -129,7 +144,10 @@ function reflow(was) {
 	const all = els();
 	const frames = all.filter((e) => e.type === "frame" && e.layout && !e.collapsed).sort((a, b) => a.w * a.h - b.w * b.h);
 	if (!frames.length) return;
-	const holds = new Map(frames.map((f) => [f.id, held(all, f)]));
+	// A frame sets in order the things it was given, not whatever is passing over it.
+	// What a collapsed frame has folded away stays with it.
+	const away = new Set(all.flatMap((e) => (e.type === "frame" && e.collapsed ? e.holds || [] : [])));
+	const holds = new Map(frames.map((f) => [f.id, kidsOf(all, f).filter((id) => !away.has(id))]));
 	const hidden = foldInfo(all).hidden;
 	for (const f of frames) {
 		const r = layoutFrame(all, f, holds.get(f.id), hidden);
@@ -143,6 +161,16 @@ function reflow(was) {
 	}
 }
 
+/**
+ * A frame with a layout saved before it kept its own list takes what lies inside it,
+ * before anything moves (and not what a collapsed frame has folded away).
+ */
+function settleKids() {
+	const all = els();
+	const away = new Set(all.flatMap((e) => (e.type === "frame" && e.collapsed ? e.holds || [] : [])));
+	for (const f of all) if (f.type === "frame" && f.layout && !Array.isArray(f.kids)) f.kids = held(all, f).filter((id) => !away.has(id));
+}
+
 /** Gives frames an auto layout (row, column, grid) or takes it off (""), and/or a gap, and sets what is inside in order. */
 export function setFrameLayout(ids, mode, gap) {
 	finish();
@@ -154,8 +182,13 @@ export function setFrameLayout(ids, mode, gap) {
 		if (f?.type !== "frame") continue;
 		root = f;
 		if (mode !== undefined) {
+			// Turned on, it takes what lies inside it now; after that, only what is dragged in.
+			if (mode && !f.layout) f.kids = held(els(), f);
 			if (mode) f.layout = mode;
-			else delete f.layout;
+			else {
+				delete f.layout;
+				delete f.kids;
+			}
 		}
 		if (gap) f.gap = gap;
 		touch(id);
@@ -165,13 +198,19 @@ export function setFrameLayout(ids, mode, gap) {
 	if (root && was.size && !reduced()) animate(root, [], false, was);
 }
 
-/** After things were moved or resized: frames with an auto layout take them in. `own`: as a change of its own (for undo). */
-export function reflowAll(own = false) {
+/**
+ * After things were moved or resized: `moved` (the ids dragged by hand) join the
+ * frame with a layout they were dropped in, or leave the one they were dragged
+ * out of, and the frames set their things in order. `own`: as a change of its own (for undo).
+ */
+export function reflowAll(own = false, moved = null) {
 	const root = els().find((e) => e.type === "frame" && e.layout && !e.collapsed);
 	if (!root) return;
 	finish();
+	settleKids();
 	const was = new Map();
 	if (own) begin();
+	if (moved) joinFrames(els(), moved);
 	reflow(was);
 	if (own) end();
 	if (was.size && !reduced()) animate(root, [], false, was);
@@ -183,6 +222,7 @@ export function reflowAll(own = false) {
  */
 function toggleFrame(f) {
 	finish();
+	settleKids();
 	const before = foldInfo(els()).hidden;
 	const was = new Map();
 	const shutting = !f.collapsed;
@@ -219,16 +259,19 @@ export function toggleFold(id) {
 	if (!el || !folded().sides.has(id)) return false;
 	if (el.type === "frame") return toggleFrame(el);
 	finish();
+	settleKids();
 	const before = foldInfo(els()).hidden;
+	// Folding shut asks the map to be in order now; opening asks it after (see closeUp).
+	const ordered = el.collapsed || mindOrdered(id);
 	begin();
 	if (el.collapsed) delete el.collapsed;
 	else {
 		el.collapsed = true;
-		// The branches under it fold shut too: opened again, it shows one step at a time.
-		for (const k of foldUnder(els(), id)) getEl(k).collapsed = true;
+		// The branches under it fold shut too: opened again, it shows one step at a time. A frame folds its own way.
+		for (const k of foldUnder(els(), id)) if (getEl(k).type !== "frame") getEl(k).collapsed = true;
 	}
 	const room = cv.layoutOnFold !== false;
-	const shift = room ? closeUp(id) : new Map();
+	const shift = room && ordered ? closeUp(id, el.collapsed ? null : before) : new Map();
 	// What is folded away leaves its frame's row, column or grid; opened, it takes its place again.
 	if (room) reflow(shift);
 	end();
@@ -245,7 +288,15 @@ export function toggleFold(id) {
 /** Folds every thing that can fold, or opens them all. */
 export function foldAll(shut) {
 	finish();
+	settleKids();
 	const can = folded().sides;
+	// Shutting closes up only the mind maps that are in order now; opening only where what returns already sits right.
+	const ordered = new Set();
+	const hiddenNow = new Set(folded().hidden);
+	for (const id of can.keys()) {
+		const plan = mindLayout(els(), id);
+		if (plan && (shut ? mindOrdered(id) : true)) ordered.add(plan.root);
+	}
 	change(() => {
 		for (const el of els()) {
 			if (!can.has(el.id) || el.type === "frame") continue;
@@ -259,8 +310,9 @@ export function foldAll(shut) {
 		const was = new Map();
 		for (const id of can.keys()) {
 			const plan = mindLayout(els(), id);
-			if (!plan || done.has(plan.root)) continue;
+			if (!plan || done.has(plan.root) || !ordered.has(plan.root)) continue;
 			done.add(plan.root);
+			if (!shut && [...plan.ys].some(([k, y]) => hiddenNow.has(k) && Math.abs(getEl(k).y - y) > 2)) continue;
 			for (const [k, y] of plan.ys) if (!ruled.has(k)) place(was, k, getEl(k).x, y);
 		}
 		reflow(was);

@@ -545,7 +545,12 @@
 							</button>
 						</div>
 						<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
-						<div class="door__slot" id="door-slot" aria-hidden="true"></div>
+						<div class="door__slot" id="door-slot">
+							<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
+							<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
+								<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span>
+							</button>
+						</div>
 						<div class="door__tools" role="group" aria-label="Shortcuts">
 							<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
 							<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
@@ -612,6 +617,12 @@
 						<input class="canvas-head__title" id="cv-title" type="text" placeholder="Untitled canvas" autocomplete="off" enterkeyhint="done" maxlength="200" />
 						<span class="canvas-head__saved" id="cv-saved" role="status" aria-live="polite"></span>
 						<div class="cv__pages" id="cv-pages" role="tablist" aria-label="Canvas pages"></div>
+						<div class="cv-ver" id="cv-ver">
+							<button class="canvas-head__btn" id="cv-versions-btn" type="button" aria-label="Versions" aria-haspopup="listbox" aria-expanded="false" title="Versions">
+								<svg class="icon icon--24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
+							</button>
+							<ul class="versions" id="cv-versions" role="listbox" aria-label="Versions" hidden></ul>
+						</div>
 						<button class="canvas-head__btn" id="cv-menu-btn" type="button" aria-label="Canvas menu" aria-haspopup="menu" aria-expanded="false" title="Canvas menu"></button>
 					</header>
 					<div class="cv__tools" id="cv-tools" role="toolbar" aria-label="Canvas tools"></div>

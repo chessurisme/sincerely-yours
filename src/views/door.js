@@ -13,8 +13,6 @@ export const door = $("#door");
 export const doorMore = $("#door-more");
 export const doorPeek = $("#door-peek");
 const phrase = $("#door-phrase");
-const slot = $("#door-slot");
-const searchRow = $("#search-wrap");
 const bg = $("#door-bg");
 const topbar = $(".topbar");
 
@@ -57,20 +55,12 @@ export const atDoor = () => app.classList.contains("app--door");
 
 /**
  * Keeps the search row on the active tab, with CSS doing its sticky placement.
- * At the doorway the row is pulled up into the hero's slot, between the phrase
- * and the buttons, by `--door-lift`, and sticks there (`--door-bar-top`) so it
- * stays still with the phrase while the cards rise over it.
- * The input never moves in the DOM, so typing into it never loses focus.
- * Measured only on a resize, never on a scroll.
+ * On home it heads the cards, just after the doorway: it rises with them and
+ * sticks at the top. The input never moves in the DOM, so typing into it never
+ * loses focus.
  */
 export function placeBar() {
 	syncDoor();
-	const row = searchRow.offsetHeight;
-	if (!door.offsetHeight || !row) return;
-	slot.style.height = `${row}px`;
-	const padTop = parseFloat(getComputedStyle(topbar).paddingTop) || 0;
-	thread.style.setProperty("--door-lift", `${door.offsetHeight - slot.offsetTop + padTop}px`);
-	thread.style.setProperty("--door-bar-top", `${slot.offsetTop - padTop}px`);
 }
 
 /**

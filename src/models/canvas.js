@@ -25,11 +25,13 @@
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
 //   frame    name, layout (row | column | grid: keeps what is inside in order), gap,
+//            kids (with a layout: what it sets in order; only what is dragged in joins),
 //            fullH and holds (only while collapsed: its open height, and what it hides)
 //   comment  text, createdAt
 //   card     noteId (a card of the notes, drawn small)
 //   box      boxId (a box of the Shelf, drawn with its name and how many cards)
-//   image    src (a data: picture)
+//   image    src (a data: picture); iw, ih (its own size), fx, fy (which part shows when it is
+//            cropped: 0 to 1, the middle is .5) and zoom (1 and up): drawn from these (double-click)
 // Any element can also carry group (the id it shares with the rest of a
 // component it was placed with: picked and moved together) and locked.
 // One that lines leave can be collapsed: what its lines lead to is folded
@@ -140,7 +142,7 @@ export function makeElement(type, props = {}) {
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
 	if (type === "card") Object.assign(base, { noteId: "", appearance: "original", w: 220, h: 150 });
 	if (type === "box") Object.assign(base, { boxId: "", appearance: "original", w: 200, h: 140 });
-	if (type === "image") Object.assign(base, { src: "" });
+	if (type === "image") Object.assign(base, { src: "", iw: 0, ih: 0, fx: 0.5, fy: 0.5, zoom: 1 });
 	return Object.assign(base, props);
 }
 
@@ -481,6 +483,13 @@ function lineFold(elements) {
 		}
 		sides.set(id, best);
 	}
+	// A card (a group) is one thing: lines leaving any of its parts leave the card.
+	const cards = new Map();
+	for (const el of elements) if (el.group && canConnect(el)) cards.set(el.sub || el.group, (cards.get(el.sub || el.group) || []).concat(el.id));
+	const leaving = (id) => {
+		const e = byId.get(id);
+		return e && e.group ? cards.get(e.sub || e.group).flatMap((m) => out.get(m) || []) : out.get(id) || [];
+	};
 	const shut = elements.filter((el) => el.collapsed && out.has(el.id));
 	if (!shut.length) return { ...NO_FOLDS, sides };
 	// All a collapsed thing leads to, itself left out (a loop can't fold it away).
@@ -490,7 +499,7 @@ function lineFold(elements) {
 		const mine = new Set();
 		const stack = [el.id];
 		while (stack.length) {
-			for (const e of out.get(stack.pop()) || []) {
+			for (const e of leaving(stack.pop())) {
 				if (e.to === el.id || mine.has(e.to)) continue;
 				mine.add(e.to);
 				stack.push(e.to);
@@ -503,12 +512,14 @@ function lineFold(elements) {
 	// Still reached from something in view that is open: it stays.
 	const kept = new Set();
 	const queue = [];
-	for (const id of out.keys()) if (!maybe.has(id) && !byId.get(id).collapsed) queue.push(id);
+	// (a card with a part that is folded away isn't a starting point: it is only in view if something else reaches it)
+	const folding = (id) => maybe.has(id) || (byId.get(id).group && cards.get(byId.get(id).sub || byId.get(id).group).some((m) => maybe.has(m)));
+	for (const id of out.keys()) if (!folding(id) && !byId.get(id).collapsed) queue.push(id);
 	while (queue.length) {
-		for (const e of out.get(queue.pop()) || []) {
+		for (const e of leaving(queue.pop())) {
 			if (!maybe.has(e.to) || kept.has(e.to)) continue;
 			kept.add(e.to);
-			if (!byId.get(e.to).collapsed && out.has(e.to)) queue.push(e.to);
+			if (!byId.get(e.to).collapsed && leaving(e.to).length) queue.push(e.to);
 		}
 	}
 	const hidden = new Set();
@@ -518,7 +529,8 @@ function lineFold(elements) {
 	// With a group inside a bigger one, the small group is the unit; the bigger group's
 	// own loose parts follow only when nothing of the whole is still held in view.
 	const mates = new Map(); // a hidden id -> the ids of its group that go with it
-	const linked = new Set(flows.flatMap(([, a, b]) => [a, b]));
+	// Held by a line means reached by one: a part with lines only leaving it doesn't keep a hidden card in view.
+	const linked = new Set(flows.map(([, , b]) => b));
 	const nested = new Set(elements.filter((e) => e.sub).map((e) => e.group));
 	const part = (map, key, el) => map.set(key, (map.get(key) || []).concat(el));
 	const units = new Map();
@@ -537,6 +549,13 @@ function lineFold(elements) {
 	};
 	for (const [key, all] of units) if (key) gather(all, all);
 	for (const all of wholes.values()) gather(all, all.filter((el) => !el.sub));
+	// A frame folded away takes what is inside it along.
+	for (const f of elements) {
+		if (f.type !== "frame" || !hidden.has(f.id)) continue;
+		const inside = elements.filter((e) => e.id !== f.id && !isLinear(e) && !hidden.has(e.id) && contains(bounds(f), bounds(e))).map((e) => e.id);
+		mates.set(f.id, (mates.get(f.id) || []).concat(inside));
+		for (const id of inside) hidden.add(id);
+	}
 	const gone = []; // [line, from, to] of the lines folded away
 	for (const [line, a, b] of flows) {
 		if (hidden.has(a) || hidden.has(b) || byId.get(a).collapsed) {
@@ -708,6 +727,8 @@ export function normalizeElement(el) {
 		case "frame":
 			out.name = str(el.name, 200);
 			if (FRAME_LAYOUTS.includes(el.layout)) out.layout = el.layout;
+			// What a frame with a layout sets in order (models/canvas-layout.js: kidsOf).
+			if (out.layout && Array.isArray(el.kids)) out.kids = el.kids.filter((id) => SAFE.test(id || "")).slice(0, 5000);
 			if (FRAME_GAPS.includes(el.gap)) out.gap = el.gap;
 			if (el.collapsed === true && num(el.fullH) > 0) {
 				out.fullH = num(el.fullH);
@@ -727,6 +748,14 @@ export function normalizeElement(el) {
 			break;
 		case "image":
 			out.src = typeof el.src === "string" && /^data:image\/(?:png|jpe?g|webp|gif);base64,[\w+/=]+$/i.test(el.src) && el.src.length <= MAX_IMAGE ? el.src : "";
+			// Which part of a cropped picture shows (needs its own size to be worked out).
+			if (num(el.iw) > 0 && num(el.ih) > 0 && num(el.iw) < 30000 && num(el.ih) < 30000) {
+				Object.assign(out, { iw: num(el.iw), ih: num(el.ih) });
+				const unit = (v) => Math.min(1, Math.max(0, num(v, 0.5)));
+				if (unit(el.fx) !== 0.5) out.fx = unit(el.fx);
+				if (unit(el.fy) !== 0.5) out.fy = unit(el.fy);
+				if (num(el.zoom, 1) > 1) out.zoom = Math.min(8, num(el.zoom, 1));
+			}
 			break;
 	}
 	return out;
@@ -744,7 +773,27 @@ export function normalizeCanvas(doc) {
 			elements: (Array.isArray(p.elements) ? p.elements : []).slice(0, MAX_ELEMENTS).map(normalizeElement).filter(Boolean),
 		}));
 	if (!pages.length) return null;
-	return { v: 1, pages, updatedAt: typeof doc.updatedAt === "string" && !isNaN(Date.parse(doc.updatedAt)) ? doc.updatedAt : "" };
+	const versions = normalizeVersions(doc.versions);
+	return { v: 1, pages, updatedAt: typeof doc.updatedAt === "string" && !isNaN(Date.parse(doc.updatedAt)) ? doc.updatedAt : "", ...(versions.length ? { versions } : {}) };
+}
+
+/** In a version, a picture kept only once: the same as in the next newer version (models/canvas-versions.js). */
+export const SAME = "=";
+
+/** A canvas's earlier versions, checked like the board; a picture kept as SAME stays so. */
+function normalizeVersions(list) {
+	if (!Array.isArray(list)) return [];
+	return list
+		.slice(0, 60)
+		.map((v) => {
+			if (!v || typeof v.savedAt !== "string" || isNaN(Date.parse(v.savedAt)) || !Array.isArray(v.pages)) return null;
+			const same = new Set(v.pages.flatMap((p) => (p && Array.isArray(p.elements) ? p.elements : []).filter((e) => e && e.type === "image" && e.src === SAME).map((e) => e.id)));
+			const d = normalizeCanvas({ pages: v.pages });
+			if (!d) return null;
+			for (const p of d.pages) for (const e of p.elements) if (same.has(e.id)) e.src = SAME;
+			return { savedAt: v.savedAt, pages: d.pages, ...(v.star === true ? { star: true } : {}) };
+		})
+		.filter(Boolean);
 }
 
 // ---- The canvas as code -----------------------------------------------------------
@@ -761,8 +810,8 @@ export function normalizeCanvas(doc) {
 // key=value pairs. Words with spaces go in double quotes (\" and \n inside).
 // Anything left out takes the usual value.
 
-const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds", "kids"]);
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {
@@ -782,6 +831,23 @@ export function peelGroup(list) {
 	}
 }
 
+/**
+ * The picked things and, for each picked frame, what it holds (a collapsed one
+ * holds what it has folded away) and the lines between those: what copying or
+ * duplicating a frame should take.
+ */
+export function withHeld(all, list) {
+	const ids = new Set(list.map((e) => e.id));
+	for (const f of list) {
+		if (f.type !== "frame") continue;
+		const box = bounds(f);
+		for (const id of f.holds || []) ids.add(id);
+		for (const e of all) if (e.id !== f.id && contains(box, bounds(e))) ids.add(e.id);
+	}
+	for (const e of all) if (isLinear(e) && !ids.has(e.id) && e.from && e.to && ids.has(e.from.id) && ids.has(e.to.id)) ids.add(e.id);
+	return all.filter((e) => ids.has(e.id));
+}
+
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {
 	const ids = new Map(list.map((e) => [e.id, newId()]));
@@ -798,6 +864,8 @@ export function cloneElements(list, dx = 0, dy = 0) {
 			c.sub = groups.get(c.sub);
 		}
 		delete c.locked;
+		if (Array.isArray(c.holds)) c.holds = c.holds.map((id) => ids.get(id)).filter(Boolean);
+		if (Array.isArray(c.kids)) c.kids = c.kids.map((id) => ids.get(id)).filter(Boolean);
 		moveBy(c, dx, dy);
 		if (isLinear(c)) {
 			c.from = c.from && ids.has(c.from.id) ? { ...c.from, id: ids.get(c.from.id) } : null;

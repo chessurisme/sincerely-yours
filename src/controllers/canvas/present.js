@@ -4,7 +4,13 @@
 // everything. The rail: See all, Previous / Next (the frames in reading order,
 // else the groups), Zoom to what you tap, Spotlight, Hide arrows, Auto layout
 // when folding, Collapse / Expand all, Fullscreen. Nothing here edits: the board
-// is only looked at, and what folding moved is put back on leaving. Loaded on
+// is only looked at, and what folding moved is put back on leaving.
+//
+// A journey (J, on at first): a tap on a thing that lines touch shows it with
+// every card its lines reach, centered, and only those lines; tap one of those
+// cards to go on from there, Backspace to step back. A tap on an arrow shows it
+// and the two cards it joins. Shift+tap keeps a card in view through the steps
+// (K lets them all go). Fold buttons work here too. Loaded on
 // first use (controllers/canvas/canvas.js), with its own small stylesheet.
 import { bounds, boundsOf, contains, hitTest, isLinear } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
@@ -23,10 +29,11 @@ const I = {
 	zoom: svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/>'),
 	spot: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
 	arrows: svg('<path d="M4 18C13 18 11 6 20 6"/><path d="m3 3 18 18"/>'),
+	journey: svg('<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>'),
 };
 
 const KEY = "sy-present";
-const DEFAULTS = { zoom: true, spot: false, arrows: true, layout: true };
+const DEFAULTS = { zoom: true, spot: false, arrows: true, layout: true, journey: true };
 const LEFT = 84; // room for the rail on the left, in px
 const MAX_FOCUS = 2.5; // how far a tap zooms in on a small thing
 
@@ -37,6 +44,10 @@ let before = ""; // the elements as they were; put back on leaving
 let saved = null; // what to bring back: the view, the tool and the fullscreen state
 let focus = null; // the box last zoomed to: { key }
 let lastBox = null; // the same box, for Spotlight to dim around
+let lastLines = null; // the lines shown with it on a journey (null: every line)
+let trail = []; // the journey's earlier steps, for Backspace: [{ box, lines }]
+const kept = new Set(); // ids kept in view through every step (Shift+tap)
+let pathStyle = null; // the <style> that hides the lines off the journey
 let stepAt = -1;
 let flight = 0;
 let panel = null;
@@ -99,7 +110,7 @@ function setSpot(box) {
 	if (!spot) {
 		spot = document.createElementNS("http://www.w3.org/2000/svg", "g");
 		spot.setAttribute("class", "cv-spot");
-		spot.innerHTML = '<path fill-rule="evenodd"/>';
+		spot.innerHTML = '<path fill-rule="evenodd"/><g class="cv-kept"></g>';
 		dom.layer.parentNode.insertBefore(spot, dom.overlay);
 	}
 	const path = spot.firstChild;
@@ -112,18 +123,66 @@ function setSpot(box) {
 	path.setAttribute("d", `M${-big} ${-big}H${big}V${big}H${-big}ZM${box.x - p} ${box.y - p}h${box.w + p * 2}v${box.h + p * 2}h${-(box.w + p * 2)}Z`);
 }
 
-function focusBox(box) {
+/** `box` with what is kept in view: the view is always the two together, centered. */
+function withKept(box) {
+	const extra = visibleEls().filter((e) => kept.has(e.id));
+	return extra.length ? boxOf([...extra, { type: "shape", x: box.x, y: box.y, w: box.w, h: box.h }]) : box;
+}
+
+/** Only these lines show (a journey), or every line again (null). */
+function setPath(ids) {
+	pathStyle ||= document.head.appendChild(document.createElement("style"));
+	if (!ids) {
+		pathStyle.textContent = "";
+		return;
+	}
+	const keep = ids.map((id) => `[data-el="${id}"]`).join(",") || "#none";
+	const marks = ids.map((id) => `[data-mark="${id}"]`).join(",") || "#none";
+	pathStyle.textContent = `.cv--present #cv-layer > [data-type="arrow"]:not(${keep}), .cv--present #cv-layer > [data-type="line"]:not(${keep}), .cv--present [data-mark]:not(${marks}) { display: none !important; } .cv--present.cv--no-arrows :is(${keep}, ${marks}) { display: inline !important; }`;
+}
+
+/** Dashed outlines round what is kept in view. */
+function paintKept() {
+	const g = spot?.querySelector(".cv-kept");
+	if (!g) return;
+	const vis = visibleEls().filter((e) => kept.has(e.id));
+	const cards = new Map();
+	for (const e of vis) cards.set(e.sub || e.group || e.id, [...(cards.get(e.sub || e.group || e.id) || []), e]);
+	g.innerHTML = [...cards.values()].map((list) => boxOf(list)).map((b) => `<rect x="${b.x - 8}" y="${b.y - 8}" width="${b.w + 16}" height="${b.h + 16}" rx="12" vector-effect="non-scaling-stroke"/>`).join("");
+}
+
+function focusBox(box, lines = null) {
 	focus = { key: box.key };
 	lastBox = box;
-	if (prefs.zoom) flyTo(box);
-	setSpot(box);
+	lastLines = lines;
+	setPath(lines);
+	const shown = withKept(box);
+	if (prefs.zoom) flyTo(shown);
+	setSpot(shown);
+	paintKept();
+}
+
+/** A new step: the one shown now goes on the trail, for Backspace. */
+function go(box, lines = null) {
+	if (lastBox) trail.push({ box: lastBox, lines: lastLines });
+	if (trail.length > 50) trail.shift();
+	focusBox(box, lines);
+}
+
+function back() {
+	const prev = trail.pop();
+	if (prev) focusBox(prev.box, prev.lines);
+	else seeAll();
 }
 
 function seeAll() {
 	focus = null;
 	lastBox = null;
+	lastLines = null;
+	setPath(null);
 	stepAt = -1;
 	setSpot(null);
+	paintKept();
 	const box = boxOf(visibleEls().filter((e) => e.type !== "comment" && (prefs.arrows || !isLinear(e))));
 	if (box) flyTo(box, 1.5);
 }
@@ -158,7 +217,47 @@ function ladderOf(el) {
 	return levels.map(boxOf).filter((b) => b && !seen.has(b.key) && seen.add(b.key));
 }
 
-function tap(cx, cy) {
+/** A thing's card: its small group, its group, or itself. */
+function cardOf(el, vis) {
+	if (el.sub) return vis.filter((e) => e.sub === el.sub);
+	if (el.group) return vis.filter((e) => e.group === el.group && !e.sub);
+	return [el];
+}
+
+/** The lines `lines` and the cards at their ends (with `start`, the card they leave or reach). */
+function linked(start, lines, vis) {
+	const ids = new Set(start.map((e) => e.id));
+	const things = [...start];
+	for (const l of lines) {
+		for (const end of [l.from, l.to]) {
+			const e = end && vis.find((x) => x.id === end.id);
+			if (!e || ids.has(e.id)) continue;
+			for (const c of cardOf(e, vis)) if (!ids.has(c.id) && ids.add(c.id)) things.push(c);
+		}
+	}
+	const box = boxOf([...things, ...lines]);
+	return box && { ...box, lines: lines.map((l) => l.id) };
+}
+
+/** A journey step from a thing: its card, every line touching it, and the cards those reach. Null when no line touches it. */
+function journeyOf(el, vis) {
+	const card = cardOf(el, vis);
+	const ids = new Set(card.map((e) => e.id));
+	const lines = vis.filter((l) => isLinear(l) && ((l.from && ids.has(l.from.id)) || (l.to && ids.has(l.to.id))));
+	return lines.length ? linked(card, lines, vis) : null;
+}
+
+/** Shift+tap: a card is kept in view through the steps, or let go. */
+function toggleKept(el) {
+	const card = cardOf(el, visibleEls());
+	const has = card.some((e) => kept.has(e.id));
+	for (const e of card) has ? kept.delete(e.id) : kept.add(e.id);
+	toast(has ? "Let go" : "Kept in view. Shift+tap it again to let go.", 1600);
+	if (lastBox) focusBox(lastBox, lastLines);
+	else paintKept();
+}
+
+function tap(cx, cy, shift = false) {
 	const p = toBoard(cx, cy);
 	const tol = 6 / cv.view.z;
 	const list = visibleEls();
@@ -170,11 +269,20 @@ function tap(cx, cy) {
 	}
 	hit ||= frameAt(p);
 	if (!hit) return seeAll();
-	const ladder = ladderOf(hit);
+	if (shift && !isLinear(hit)) return toggleKept(hit);
+	const vis = visibleEls();
+	// An arrow: it, and the two cards it joins.
+	if (isLinear(hit)) {
+		const b = linked([], [hit], vis);
+		return b && go(b, b.lines);
+	}
+	// A journey first (the thing with all its lines and what they reach), then its card, its group, each frame.
+	const first = prefs.journey ? journeyOf(hit, vis) : null;
+	const ladder = [...(first ? [first] : []), ...ladderOf(hit).filter((b) => !first || b.key !== first.key)];
 	const at = focus ? ladder.findIndex((b) => b.key === focus.key) : -1;
 	// Tapping what is already shown goes one wider; past the widest, everything.
 	if (at + 1 >= ladder.length) return seeAll();
-	focusBox(ladder[at + 1]);
+	go(ladder[at + 1], ladder[at + 1].lines || null);
 }
 
 // ---- Stepping: the frames in reading order, else the groups ------------------------
@@ -213,6 +321,7 @@ const BUTTONS = [
 	["next", "Next (Right arrow or Space)", I.next],
 	"-",
 	["zoom", "Zoom to what you tap (Z)", I.zoom],
+	["journey", "Journey: a tap follows the thing's lines (J)", I.journey],
 	["spot", "Spotlight (S)", I.spot],
 	["arrows", "Hide arrows (A)", I.arrows],
 	["layout", "Auto layout when folding (L)", ICONS.layoutColumn],
@@ -223,7 +332,7 @@ const BUTTONS = [
 	["full", "Fullscreen (F)", ICONS.fullscreen],
 ];
 // The switches: what each one does when it is on.
-const SWITCH = { zoom: (v) => v, spot: (v) => v, arrows: (v) => !v, layout: (v) => v };
+const SWITCH = { zoom: (v) => v, spot: (v) => v, arrows: (v) => !v, layout: (v) => v, journey: (v) => v };
 
 function paintRail() {
 	if (!panel) return;
@@ -278,6 +387,13 @@ export function keys(e) {
 	if (["arrowright", "arrowdown", "pagedown", " "].includes(k)) step(1);
 	else if (["arrowleft", "arrowup", "pageup"].includes(k)) step(-1);
 	else if (k === "home" || k === "0" || k === "escape") seeAll();
+	else if (k === "backspace") back();
+	else if (k === "j") toggle("journey");
+	else if (k === "k") {
+		kept.clear();
+		if (lastBox) focusBox(lastBox, lastLines);
+		else paintKept();
+	}
 	else if (k === "a") toggle("arrows");
 	else if (k === "s") toggle("spot");
 	else if (k === "z") toggle("zoom");
@@ -294,7 +410,7 @@ const onUp = (e) => {
 	const d = down;
 	down = null;
 	if (!d || e.pointerId !== d.id || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 500) return;
-	tap(e.clientX, e.clientY);
+	tap(e.clientX, e.clientY, e.shiftKey);
 };
 // Nothing edits while presenting: no menus, no text in place, no paste or drop.
 const refuse = (e) => {
@@ -356,6 +472,12 @@ export function exitPresent() {
 	spot = null;
 	focus = null;
 	stepAt = -1;
+	lastBox = null;
+	lastLines = null;
+	trail = [];
+	kept.clear();
+	pathStyle?.remove();
+	pathStyle = null;
 	let changed = false;
 	if (JSON.stringify(els()) !== before) {
 		currentPage().elements = JSON.parse(before);

@@ -14,6 +14,39 @@ export function held(elements, frame) {
 	return elements.filter((e) => e.id !== frame.id && contains(box, bounds(e))).map((e) => e.id);
 }
 
+/**
+ * The things a frame with a layout sets in order: the ones it was given (`kids`),
+ * so nothing joins just by passing over it. A frame from before `kids` was kept
+ * takes what lies inside it now, once.
+ */
+export function kidsOf(elements, frame) {
+	if (!Array.isArray(frame.kids)) frame.kids = held(elements, frame);
+	const ids = new Set(elements.map((e) => e.id));
+	return frame.kids.filter((id) => ids.has(id));
+}
+
+/**
+ * After things were dragged by hand (`moved`, their ids): one dropped wholly inside
+ * a frame with a layout joins it (the smallest, if frames are inside frames), one
+ * dragged out of its frame leaves. Only these change who belongs: a thing pushed
+ * along by a fold or another layout never joins. Changes the frames' `kids`.
+ */
+export function joinFrames(elements, moved) {
+	const frames = elements.filter((e) => e.type === "frame" && e.layout && !e.collapsed);
+	const byId = new Map(elements.map((e) => [e.id, e]));
+	for (const id of moved) {
+		const e = byId.get(id);
+		if (!e || isLinear(e) || e.type === "comment") continue;
+		const box = bounds(e);
+		const home = frames.filter((f) => f.id !== id && contains(bounds(f), box)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+		for (const f of frames) {
+			const kids = kidsOf(elements, f);
+			if (f === home && !kids.includes(id)) f.kids = [...kids, id];
+			else if (f !== home && kids.includes(id)) f.kids = kids.filter((k) => k !== id);
+		}
+	}
+}
+
 const union = (boxes) => {
 	const x = Math.min(...boxes.map((b) => b.x));
 	const y = Math.min(...boxes.map((b) => b.y));
