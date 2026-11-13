@@ -29,18 +29,38 @@ let run = null; // the fold under way: { ids, frame }
 function closeUp(id) {
 	const was = new Map();
 	const plan = mindLayout(els(), id);
-	if (plan) for (const [k, y] of plan.ys) place(was, k, getEl(k).x, y);
+	const ruled = ruledIds();
+	if (plan) for (const [k, y] of plan.ys) if (!ruled.has(k)) place(was, k, getEl(k).x, y);
 	return was;
 }
 
-/** Puts a thing at x, y (a locked one stays), keeping where it was in `was`. */
+/** What frames with an auto layout hold: they set where it goes, so a mind map's close-up leaves it be. */
+function ruledIds() {
+	const all = els();
+	const ruled = new Set();
+	for (const f of all) if (f.type === "frame" && f.layout && !f.collapsed) for (const id of held(all, f)) ruled.add(id);
+	return ruled;
+}
+
+/** Moves one thing by dx, dy (a locked one stays), keeping where it was in `was`. */
+function shove(was, e, dx, dy) {
+	if (!e || e.locked) return;
+	if (!was.has(e.id)) was.set(e.id, { x: e.x, y: e.y });
+	e.x += dx;
+	e.y += dy;
+	touch(e.id, "move");
+}
+
+/** Puts a thing at x, y (a locked one stays), and what is grouped with it goes the same way. */
 function place(was, id, x, y) {
 	const e = getEl(id);
-	if (!e || e.locked || (Math.abs(e.x - x) < 0.5 && Math.abs(e.y - y) < 0.5)) return;
-	if (!was.has(id)) was.set(id, { x: e.x, y: e.y });
-	e.x = x;
-	e.y = y;
-	touch(id, "move");
+	if (!e || e.locked) return;
+	const dx = x - e.x;
+	const dy = y - e.y;
+	if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+	// The small group it is in, if any, else the group: an icon and its name box stay together.
+	const mates = e.group ? els().filter((o) => !isLinear(o) && o.group === e.group && (e.sub ? o.sub === e.sub : !o.sub)) : [e];
+	for (const m of mates) shove(was, m, dx, dy);
 }
 
 /**
@@ -88,7 +108,7 @@ function nudge(was, e, dx, dy) {
 	if (isLinear(e)) {
 		moveBy(e, dx, dy);
 		touch(e.id, "line");
-	} else place(was, e.id, e.x + dx, e.y + dy);
+	} else shove(was, e, dx, dy);
 }
 
 /** What stands under a frame, in its column (not what it holds): it makes room for the frame, or fills in. */
@@ -123,8 +143,8 @@ function reflow(was) {
 	}
 }
 
-/** Gives frames an auto layout (row, column, grid) or takes it off (""), and sets what is inside in order. */
-export function setFrameLayout(ids, mode) {
+/** Gives frames an auto layout (row, column, grid) or takes it off (""), and/or a gap, and sets what is inside in order. */
+export function setFrameLayout(ids, mode, gap) {
 	finish();
 	const was = new Map();
 	begin();
@@ -133,8 +153,11 @@ export function setFrameLayout(ids, mode) {
 		const f = getEl(id);
 		if (f?.type !== "frame") continue;
 		root = f;
-		if (mode) f.layout = mode;
-		else delete f.layout;
+		if (mode !== undefined) {
+			if (mode) f.layout = mode;
+			else delete f.layout;
+		}
+		if (gap) f.gap = gap;
 		touch(id);
 	}
 	reflow(was);
@@ -204,6 +227,8 @@ export function toggleFold(id) {
 		for (const k of foldUnder(els(), id)) getEl(k).collapsed = true;
 	}
 	const shift = closeUp(id);
+	// What is folded away leaves its frame's row, column or grid; opened, it takes its place again.
+	reflow(shift);
 	end();
 	const after = foldInfo(els()).hidden;
 	const shutting = !!el.collapsed;
@@ -227,12 +252,15 @@ export function foldAll(shut) {
 		}
 		// Each mind map closes up (or makes room) once, from its root.
 		const done = new Set();
+		const ruled = ruledIds();
+		const was = new Map();
 		for (const id of can.keys()) {
 			const plan = mindLayout(els(), id);
 			if (!plan || done.has(plan.root)) continue;
 			done.add(plan.root);
-			for (const [k, y] of plan.ys) if (!getEl(k).locked) getEl(k).y = y;
+			for (const [k, y] of plan.ys) if (!ruled.has(k)) place(was, k, getEl(k).x, y);
 		}
+		reflow(was);
 	});
 }
 

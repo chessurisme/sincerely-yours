@@ -48,7 +48,9 @@ test("a group moves as one block, what is folded away is left out, and a frame i
 	// The group is 70 wide and starts at the padding; both parts move the same.
 	assert.deepEqual(r.moves.get("g1"), [PAD - 10, PAD - 10]);
 	assert.deepEqual(r.moves.get("g2"), [PAD - 10, PAD - 10]);
-	assert.equal(r.moves.has("gone"), false);
+	// What is folded away takes no room: it waits a hair before the one after it ("box"), in its place in the order.
+	const boxAt = PAD + 70 + GAP;
+	assert.deepEqual(r.moves.get("gone"), [boxAt - 1 - 100, PAD - 1 - 10]);
 	// The frame inside moves, and its thing with it, by the same step.
 	assert.deepEqual(r.moves.get("kid"), r.moves.get("inner"));
 });
@@ -77,4 +79,42 @@ test("a collapsed frame hides what it holds, the lines held to it, and counts th
 	const open = foldInfo(els.map((e) => (e.id === "f" ? { ...e, collapsed: false } : e)));
 	assert.equal(open.hidden.size, 0);
 	assert.equal(open.sides.has("f"), true);
+});
+
+test("the frame's gap sets the space between things, and the padding when it is bigger", () => {
+	const els = [frame({ layout: "row", gap: 32 }), shape("a", 30, 100, 60, 40), shape("b", 200, 150)];
+	const r = layoutFrame(els, els[0], ["a", "b"]);
+	// A gap of 32 means 32 of padding too.
+	assert.deepEqual(r.moves.get("a"), [32 - 30, 32 - 100]);
+	assert.deepEqual(r.moves.get("b"), [32 + 60 + 32 - 200, 32 - 150]);
+	assert.equal(r.w, 32 + 60 + 32 + 40 + 32);
+	// A tight gap of 8 keeps the usual padding.
+	const tight = [frame({ layout: "column", gap: 8 }), shape("a", 0, 0, 40, 20), shape("b", 0, 50, 40, 20)];
+	const t = layoutFrame(tight, tight[0], ["a", "b"]);
+	assert.deepEqual(t.moves.get("b"), [PAD, PAD + 20 + 8 - 50]);
+	assert.equal(t.h, PAD + 20 + 8 + 20 + PAD);
+});
+
+test("a thing folded away out of a column, then opened, goes back to the place it had", () => {
+	const mk = (hiddenIds) => {
+		const els = [frame({ layout: "column", h: 600 }), shape("a", 0, 0), shape("b", 0, 100), shape("c", 0, 200), shape("d", 0, 300)];
+		return { els, r: layoutFrame(els, els[0], ["a", "b", "c", "d"], new Set(hiddenIds)) };
+	};
+	const apply = (els, r) => {
+		for (const [id, [dx, dy]] of r.moves) {
+			const e = els.find((x) => x.id === id);
+			e.x += dx;
+			e.y += dy;
+		}
+	};
+	// Fold "b" away: "c" and "d" close up the gap; "b" waits just before "c".
+	const { els, r } = mk(["b"]);
+	apply(els, r);
+	const at = (id) => els.find((e) => e.id === id).y;
+	assert.equal(at("c"), PAD + 20 + GAP);
+	assert.ok(at("b") < at("c") && at("b") > at("a"));
+	// Open it: nothing hidden. The order is a, b, c, d again.
+	const open = layoutFrame(els, els[0], ["a", "b", "c", "d"]);
+	apply(els, open);
+	assert.deepEqual(["a", "b", "c", "d"].map(at), [0, 1, 2, 3].map((i) => PAD + i * (20 + GAP)));
 });

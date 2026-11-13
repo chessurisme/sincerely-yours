@@ -1254,7 +1254,7 @@ export function initCanvas() {
 	};
 	hooks.code = paintCode;
 	pointerHooks.fold = async (id) => (await loadFold()).toggleFold(id);
-	pointerHooks.layout = async (ids, mode) => (await loadFold()).setFrameLayout(ids, mode);
+	pointerHooks.layout = async (ids, mode, gap) => (await loadFold()).setFrameLayout(ids, mode, gap);
 	// Frames with an auto layout take in what was moved or resized, in the same undo step when the code is in.
 	pointerHooks.reflow = () => {
 		if (!els().some((e) => e.type === "frame" && e.layout)) return;

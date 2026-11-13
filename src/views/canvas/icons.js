@@ -138,6 +138,7 @@ export const ICONS = {
 	arc: fromNode(Spline),
 	curve: svg('<path d="M4 18C13 18 11 6 20 6"/>'),
 	layoutOff: svg('<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/>'),
+	gap: svg('<rect x="3" y="5" width="5" height="14" rx="1"/><rect x="16" y="5" width="5" height="14" rx="1"/><path d="M10 12h4M11.5 10l-1.5 2 1.5 2M12.5 10l1.5 2-1.5 2"/>'),
 	layoutRow: svg('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/>'),
 	layoutColumn: svg('<rect x="4" y="3" width="16" height="5" rx="1"/><rect x="4" y="10" width="16" height="5" rx="1"/><rect x="4" y="17" width="16" height="4" rx="1"/>'),
 	layoutGrid: svg('<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>'),

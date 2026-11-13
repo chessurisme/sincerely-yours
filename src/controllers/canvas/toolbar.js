@@ -2,7 +2,7 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup } from "../../models/canvas.js";
+import { boundsOf, COLOR_LABEL, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup } from "../../models/canvas.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
@@ -32,7 +32,7 @@ const OFFERS = {
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["organize", "align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "layout", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
+const ORDER = ["organize", "align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "layout", "gap", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -52,6 +52,7 @@ const LABEL = {
 	changeIcon: "Change icon",
 	rename: "Rename frame",
 	layout: "Auto layout",
+	gap: "Gap",
 	openCard: "Show card",
 	openBox: "Show box",
 	openComment: "Open comment",
@@ -72,6 +73,8 @@ function offersFor(sel) {
 	}
 	// One thing that lines leave: its branches can be set in order, as a mind map.
 	if (sel.length === 1 && folded().sides.has(sel[0].id) && sel[0].type !== "frame") set.add("organize");
+	// A frame that keeps its things in order can say how far apart.
+	if (sel.some((e) => e.type === "frame" && e.layout)) set.add("gap");
 	if (kinds.size > 1) set.delete("|");
 	if (set.has("more") && !set.has("export") && !kinds.has("shape")) set.add("export");
 	// A shape keeps Export under More, as asked; other kinds show it on the bar.
@@ -111,6 +114,7 @@ function barMarkup(offers, sel) {
 				const m = sel.find((e) => e.type === "frame")?.layout || "";
 				return button(o, ICONS[m ? `layout${m[0].toUpperCase()}${m.slice(1)}` : "layoutOff"], { pressed: !!m, label: `Auto layout: ${m || "off"}` });
 			}
+			if (o === "gap") return button(o, ICONS.gap, { label: `Gap: ${sel.find((e) => e.type === "frame" && e.layout).gap || 16}` });
 			if (o === "dash") return button(o, ICONS.dash, { pressed: sel.length ? sel.filter((e) => "dash" in e).every((e) => e.dash) : false });
 			if (o === "shape") return button(o, ICONS[(sel.find((e) => e.type === "shape") || {}).shape] || ICONS.shape);
 			if (o === "heads") {
@@ -512,6 +516,17 @@ function onBar(e) {
 		case "organize":
 			pointerHooks.organize(sel[0].id);
 			break;
+		case "gap": {
+			// Tight to wide, one press at a time.
+			const frames = sel.filter((x) => x.type === "frame" && x.layout);
+			const next = FRAME_GAPS[(FRAME_GAPS.indexOf(frames[0]?.gap || 16) + 1) % FRAME_GAPS.length];
+			toast(`Gap: ${next}`, 1000);
+			Promise.resolve(pointerHooks.layout(frames.map((x) => x.id), undefined, next)).then(() => {
+				shownKey = "";
+				schedule();
+			});
+			break;
+		}
 		case "layout": {
 			// Off, then row, column and grid, one press at a time.
 			const frames = sel.filter((x) => x.type === "frame");

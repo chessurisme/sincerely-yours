@@ -233,9 +233,12 @@ it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it h
 in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are
 `models/canvas-layout.js`), and the things under it in its column slide up, or back
 down (`fold.js: toggleFrame`). A frame with `layout` (row, column, grid; the bar's
-Auto layout button) keeps what it holds in order and takes the size that fits:
-`fold.js: reflow`, run after a move or resize ends (`pointer.js` calls the
-`reflow` hook) and after a fold,
+Auto layout button; its Gap button sets `gap`, 8 to 48) keeps what it holds in
+order and takes the size that fits: `fold.js: reflow`, run after a move or resize
+ends (`pointer.js` calls the `reflow` hook) and after any fold. What is folded away
+takes no room but keeps its place in the order (`canvas-layout.js`), so opening it puts
+it back. A mind map's close-up (`fold.js: closeUp`, `place`) moves a grouped thing's
+group with it, and leaves what a layout frame holds to the frame,
 `core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
 collapses the branches under it, so it opens one step at a time; in a mind map the other

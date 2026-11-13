@@ -42,7 +42,7 @@ export const pointerHooks = {
 	emptyMenu: () => false, // the empty spot's menu (Paste); false when there's nothing to offer
 	fold: () => {}, // folds a thing shut or opens it (controllers/canvas/fold.js)
 	reflow: () => {}, // frames with an auto layout take in what was moved or resized (fold.js)
-	layout: () => {}, // gives frames an auto layout, or takes it off (fold.js)
+	layout: () => {}, // gives frames an auto layout and gap, or takes them off (fold.js)
 	organize: () => {}, // sets the branches under a thing in order, as a mind map
 };
 
