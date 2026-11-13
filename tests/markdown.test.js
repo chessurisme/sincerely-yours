@@ -107,6 +107,17 @@ test("one long line with no breaks is still cut", () => {
 	assert.equal(cardMarkdown(md).length, CARD_TEXT_MAX);
 });
 
+test("a picture kept in the text is never cut in half", () => {
+	const pic = "![1.00](data:image/webp;base64," + "A".repeat(20000) + ")";
+	const md = "hello\n\n" + pic + "\n\nafter";
+	const out = cardMarkdown(md);
+	assert.ok(out.includes(pic), "the whole picture stays");
+	assert.ok(out.endsWith(")"));
+	// A picture that ends before the cut doesn't move it.
+	const early = "![a](x.png)\n\n" + "filler words here\n".repeat(1500);
+	assert.ok(cardMarkdown(early).length < early.length);
+});
+
 test("a code or math block cut open is closed", () => {
 	const code = "intro\n\n```js\n" + "let x = 1;\n".repeat(2000) + "```\n\nafter";
 	const out = cardMarkdown(code);
