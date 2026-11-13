@@ -9,7 +9,7 @@
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
 // ungroup what's picked, Alt+L lock, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
-import { boundsOf, cloneElements, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
+import { boundsOf, cloneElements, groupInto, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { copiedItem, pasteSource } from "../../models/copied.js";
@@ -864,12 +864,13 @@ function createComponent() {
 			const group = list.length > 1 ? newId("g") : "";
 			const kept = JSON.parse(JSON.stringify(list)).map((e) => {
 				delete e.locked;
-				return group ? { ...e, group } : e;
+				return e;
 			});
+			if (group) groupInto(kept, group);
 			all.unshift({ id: newId("c"), name, createdAt: new Date().toISOString(), elements: kept });
 			await db.setSetting(COMPONENTS, all);
 			// The ones on the board become one group too.
-			if (group) change(() => list.forEach((e) => (e.group = group)));
+			if (group) change(() => groupInto(list, group));
 			toast(`Component “${name}” created`);
 		},
 	});

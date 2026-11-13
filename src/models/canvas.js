@@ -510,17 +510,28 @@ export function foldInfo(elements) {
 	for (const id of maybe) if (!kept.has(id)) hidden.add(id);
 	// A group folds as one: its parts with no lines go with the part that is folded away,
 	// unless another part is still held by a line in view (then the group stays).
+	// With a group inside a bigger one, the small group is the unit; the bigger group's
+	// own loose parts follow only when nothing of the whole is still held in view.
 	const mates = new Map(); // a hidden id -> the ids of its group that go with it
 	const linked = new Set(flows.flatMap(([, a, b]) => [a, b]));
-	const parts = new Map();
-	for (const el of elements) if (el.group && canConnect(el)) parts.set(el.group, (parts.get(el.group) || []).concat(el.id));
-	for (const ids of parts.values()) {
-		const lead = ids.filter((id) => hidden.has(id));
-		if (!lead.length || ids.some((id) => linked.has(id) && !hidden.has(id))) continue;
-		const rest = ids.filter((id) => !hidden.has(id));
-		for (const id of lead) mates.set(id, rest);
-		for (const id of rest) hidden.add(id);
+	const nested = new Set(elements.filter((e) => e.sub).map((e) => e.group));
+	const part = (map, key, el) => map.set(key, (map.get(key) || []).concat(el));
+	const units = new Map();
+	const wholes = new Map();
+	for (const el of elements) {
+		if (!el.group || !canConnect(el)) continue;
+		if (nested.has(el.group)) part(wholes, el.group, el);
+		part(units, el.sub || (nested.has(el.group) ? "" : el.group), el);
 	}
+	const gather = (all, rest) => {
+		const lead = all.filter((el) => hidden.has(el.id));
+		if (!lead.length || all.some((el) => linked.has(el.id) && !hidden.has(el.id))) return;
+		const ids = rest.filter((el) => !hidden.has(el.id)).map((el) => el.id);
+		for (const el of lead) mates.set(el.id, (mates.get(el.id) || []).concat(ids));
+		for (const id of ids) hidden.add(id);
+	};
+	for (const [key, all] of units) if (key) gather(all, all);
+	for (const all of wholes.values()) gather(all, all.filter((el) => !el.sub));
 	const gone = []; // [line, from, to] of the lines folded away
 	for (const [line, a, b] of flows) {
 		if (hidden.has(a) || hidden.has(b) || byId.get(a).collapsed) {
@@ -604,6 +615,8 @@ export function normalizeElement(el) {
 	const out = { id: el.id, type: el.type, x: num(el.x), y: num(el.y), w: Math.max(0, num(el.w)), h: Math.max(0, num(el.h)) };
 	// Things made into a component together move and are picked together (a group).
 	if (SAFE.test(el.group || "")) out.group = el.group;
+	// A group inside that group (the inner one folds as a unit; the outer one picks and moves).
+	if (out.group && el.sub !== el.group && SAFE.test(el.sub || "")) out.sub = el.sub;
 	// Locked (Alt+L): stays put, can't be resized or deleted until unlocked.
 	if (el.locked === true) out.locked = true;
 	// Collapsed: what its lines lead to is folded away (see foldInfo).
@@ -710,7 +723,25 @@ export function normalizeCanvas(doc) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes"]);
-const CODE_ORDER = ["group", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+
+/** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
+export function groupInto(list, id) {
+	for (const e of list) {
+		if (e.group) e.sub = e.sub || e.group;
+		e.group = id;
+	}
+}
+
+/** Takes one level off each: a smaller group inside becomes the group, or the thing is left free. */
+export function peelGroup(list) {
+	for (const e of list) {
+		if (e.sub) {
+			e.group = e.sub;
+			delete e.sub;
+		} else delete e.group;
+	}
+}
 
 /** Copies of elements with new ids (lines between them held to the copies; a group gets a new id), moved by dx, dy. */
 export function cloneElements(list, dx = 0, dy = 0) {
@@ -722,6 +753,10 @@ export function cloneElements(list, dx = 0, dy = 0) {
 		if (c.group) {
 			if (!groups.has(c.group)) groups.set(c.group, newId("g"));
 			c.group = groups.get(c.group);
+		}
+		if (c.sub) {
+			if (!groups.has(c.sub)) groups.set(c.sub, newId("g"));
+			c.sub = groups.get(c.sub);
 		}
 		delete c.locked;
 		moveBy(c, dx, dy);
@@ -870,8 +905,8 @@ export function parseCode(text, base) {
 				continue;
 			}
 			const k = t.slice(0, eq);
-			if (k === "group" || k === "locked" || k === "collapsed") {
-				el[k] = k === "group" ? t.slice(eq + 1) : ["1", "true", "yes"].includes(t.slice(eq + 1));
+			if (k === "group" || k === "sub" || k === "locked" || k === "collapsed") {
+				el[k] = k === "group" || k === "sub" ? t.slice(eq + 1) : ["1", "true", "yes"].includes(t.slice(eq + 1));
 				continue;
 			}
 			if (!(k in el) || CODE_SKIP.has(k)) {

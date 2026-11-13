@@ -2,7 +2,7 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, newId } from "../../models/canvas.js";
+import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup } from "../../models/canvas.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
@@ -363,7 +363,8 @@ let lastDuplicate = null;
 // ---- Groups --------------------------------------------------------------------------
 // Things grouped share a `group` id: a tap on one picks them all, and they
 // move, copy and delete together. Grouping things that are already in groups
-// makes one group of them all; Ungroup sets every one free.
+// keeps each of them inside the new one as a smaller group (`sub`: it is what
+// folds as a unit); Ungroup takes off one level at a time.
 
 /** Whether the picked things could be grouped: two or more that aren't already one group. */
 export const canGroup = (sel = selectedEls()) => sel.length > 1 && !(sel[0].group && sel.every((e) => e.group === sel[0].group));
@@ -383,7 +384,7 @@ export function groupSelected() {
 		return false;
 	}
 	const group = newId("g");
-	change(() => sel.forEach((e) => (e.group = group)));
+	change(() => groupInto(sel, group));
 	select(sel.map((e) => e.id));
 	shownKey = "";
 	toast(`Grouped ${sel.length} elements (Ctrl+Shift+G to ungroup)`, 1400);
@@ -397,9 +398,9 @@ export function ungroupSelected() {
 		if (sel.length) toast("Not in a group", 1000);
 		return false;
 	}
-	change(() => sel.forEach((e) => delete e.group));
+	change(() => peelGroup(sel));
 	shownKey = "";
-	toast("Ungrouped: each one moves on its own now", 1400);
+	toast(sel.some((e) => e.group) ? "Took one level off the group" : "Ungrouped: each one moves on its own now", 1400);
 	return true;
 }
 

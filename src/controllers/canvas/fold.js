@@ -148,10 +148,11 @@ function animate(root, ids, shutting, shift) {
 	}
 	// A group's parts with no lines fold in the same ring as the part that has them.
 	const groupRing = new Map();
-	for (const [id, n] of ring) if (byId.get(id)?.group) groupRing.set(byId.get(id).group, n);
+	for (const [id, n] of ring) for (const k of [byId.get(id)?.group, byId.get(id)?.sub]) if (k) groupRing.set(k, n);
 	for (const id of ids) {
 		const part = byId.get(id);
-		if (part?.group && !ring.has(id) && groupRing.has(part.group)) ring.set(id, groupRing.get(part.group));
+		const n = part?.group && !ring.has(id) ? groupRing.get(part.sub) ?? groupRing.get(part.group) : undefined;
+		if (n !== undefined) ring.set(id, n);
 	}
 	let things = ids.map((id) => byId.get(id)).filter((e) => e && !isLinear(e));
 	let lines = ids.map((id) => byId.get(id)).filter((e) => e && isLinear(e));

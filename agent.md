@@ -225,7 +225,10 @@ line; on the live board it is drawn in a group over every element,
 fades with its line when folded) and a fourth route, `curve`. A thing that lines leave can be
 `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
 for that rule; a group folds as one: its parts with no lines go with the part
-a line reaches, and stay if another part is still held by a line in view),
+a line reaches, and stay if another part is still held by a line in view. A
+group can sit inside another: `group` is the outer id (pick, move, copy) and `sub`
+the inner one, which is the unit that folds; `groupInto` and `peelGroup` in
+`models/canvas.js` keep it, and Ungroup takes off one level),
 `core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
 collapses the branches under it, so it opens one step at a time; in a mind map the other
