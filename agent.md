@@ -233,9 +233,12 @@ it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it h
 in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are
 `models/canvas-layout.js`), and the things under it in its column slide up, or back
 down (`fold.js: toggleFrame`). A frame with `layout` (row, column, grid; the bar's
-Auto layout button) keeps what it holds in order and takes the size that fits:
-`fold.js: reflow`, run after a move or resize ends (`pointer.js` calls the
-`reflow` hook) and after a fold,
+Auto layout button; its Gap button sets `gap`, 8 to 48) keeps what it holds in
+order and takes the size that fits: `fold.js: reflow`, run after a move or resize
+ends (`pointer.js` calls the `reflow` hook) and after any fold. What is folded away
+takes no room but keeps its place in the order (`canvas-layout.js`), so opening it puts
+it back. A mind map's close-up (`fold.js: closeUp`, `place`) moves a grouped thing's
+group with it, and leaves what a layout frame holds to the frame,
 `core.js` keeps it out of view and out of picking
 (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
 collapses the branches under it, so it opens one step at a time; in a mind map the other
@@ -268,6 +271,18 @@ Moving things snaps to edges and middles (`pointer.js: smartSnap`) and to the
 whitespace between things: the same gap to a neighbor that two others have, or
 the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
 Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
+Presenting (Alt+P in, Alt+E out; the menu has it too) is `controllers/canvas/present.js`,
+read on first use with `styles/pages/canvas-present.css`: the editing tools step aside
+and a left rail stays (See all, Previous/Next over the frames or groups, Zoom to what you
+tap, Spotlight, Hide arrows, Auto layout when folding, Collapse/Expand all, Fullscreen).
+A tap zooms to the thing, then its group, then each frame around it, then everything.
+Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
+turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
+canvas's own theme (`io.js: svgOf`).
+The icon finders (the Canvas's and the editor's) search names and Lucide's tags:
+`models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line
+per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from
+`lucide-static`'s tags.json, to run after updating `lucide`).
 
 OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in
 `views/reader/toc.js` does no measurements while closed; when open it searches

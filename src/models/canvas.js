@@ -24,7 +24,7 @@
 //            textAlign (left | center | right; a shape's label has it too)
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
-//   frame    name, layout (row | column | grid: keeps what is inside in order),
+//   frame    name, layout (row | column | grid: keeps what is inside in order), gap,
 //            fullH and holds (only while collapsed: its open height, and what it hides)
 //   comment  text, createdAt
 //   card     noteId (a card of the notes, drawn small)
@@ -56,6 +56,7 @@ export const SHAPE_LABEL = {
 	cube: "Cube",
 };
 export const FRAME_LAYOUTS = ["row", "column", "grid"];
+export const FRAME_GAPS = [8, 16, 24, 32, 48]; // the space between things in a frame with a layout
 export const TYPES = ["shape", "line", "arrow", "draw", "text", "icon", "frame", "comment", "card", "box", "image"];
 export const COLORS = ["ink", "gray", "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"];
 export const COLOR_LABEL = { ink: "Ink", gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", violet: "Violet", pink: "Pink" };
@@ -135,7 +136,7 @@ export function makeElement(type, props = {}) {
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
 	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left" });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
-	if (type === "frame") Object.assign(base, { name: "Frame", layout: "", fullH: 0, holds: [] });
+	if (type === "frame") Object.assign(base, { name: "Frame", layout: "", gap: 0, fullH: 0, holds: [] });
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
 	if (type === "card") Object.assign(base, { noteId: "", appearance: "original", w: 220, h: 150 });
 	if (type === "box") Object.assign(base, { boxId: "", appearance: "original", w: 200, h: 140 });
@@ -707,6 +708,7 @@ export function normalizeElement(el) {
 		case "frame":
 			out.name = str(el.name, 200);
 			if (FRAME_LAYOUTS.includes(el.layout)) out.layout = el.layout;
+			if (FRAME_GAPS.includes(el.gap)) out.gap = el.gap;
 			if (el.collapsed === true && num(el.fullH) > 0) {
 				out.fullH = num(el.fullH);
 				out.holds = Array.isArray(el.holds) ? el.holds.filter((id) => SAFE.test(id || "")).slice(0, 5000) : [];
@@ -760,7 +762,7 @@ export function normalizeCanvas(doc) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {

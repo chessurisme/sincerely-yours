@@ -53,6 +53,27 @@ export function loadIconSet() {
 	return loading;
 }
 
+let tagging = null;
+/**
+ * The words each Lucide icon is tagged with, as { name: "word word" }
+ * (config/lucide-tags.txt, only the tags), for finding "house" by "home".
+ * Its own chunk, read when an icon finder opens; the finders work on names alone if it can't load.
+ */
+export function loadIconTags() {
+	tagging ||= import("../../config/lucide-tags.txt?raw").then((m) => {
+		const out = {};
+		for (const line of m.default.split("\n")) {
+			const i = line.indexOf(" ");
+			if (i > 0) out[line.slice(0, i)] = line.slice(i + 1);
+		}
+		return out;
+	});
+	tagging.catch(() => {
+		tagging = null;
+	});
+	return tagging;
+}
+
 /** An icon's SVG if it's loaded (the pencil always is), else "". */
 export function iconSVGNow(name) {
 	return svgs.get(name) || "";

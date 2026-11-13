@@ -137,7 +137,7 @@ export function codeGuideHTML() {
 	<table>
 		${row("text", '<code>text #t x=0 y=0 text="Hi" size=l font=serif</code>')}
 		${row("icon", '<code>icon #i x=0 y=0 w=48 h=48 icon=lucide:heart color=red</code> (any Lucide name, or <code>brand:github</code>)')}
-		${row("frame", '<code>frame #f x=0 y=0 w=320 h=224 name="Ideas"</code>. Add <code>layout=row</code> (or <code>column</code>, <code>grid</code>) to keep what is inside in order, and the frame its size')}
+		${row("frame", '<code>frame #f x=0 y=0 w=320 h=224 name="Ideas"</code>. Add <code>layout=row</code> (or <code>column</code>, <code>grid</code>) to keep what is inside in order, and the frame its size; <code>gap=8</code> to <code>48</code> sets the space between things')}
 		${row("comment", '<code>comment #c x=0 y=0 text="Check this"</code> (a numbered pin)')}
 		${row("card / box", "a card or a Shelf box, by its id (<code>noteId=…</code>, <code>boxId=…</code>); easier added with Alt+C and Alt+S")}
 		${row("group", "elements with the same <code>group=</code> name move together; <code>sub=</code> names a smaller group inside it, which folds as one")}
