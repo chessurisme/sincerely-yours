@@ -740,6 +740,35 @@ function onDown(e) {
 	}
 }
 
+// ---- Dragging to an edge: the board comes along -------------------------------------
+// Near an edge of the board, what is being dragged (a thing, a size handle, an
+// arrow's end, a picking box) carries the board that way, faster the nearer it gets.
+const EDGE = 48; // px from the edge where the board starts to move
+const EDGE_SPEED = 16; // px a frame, right at the edge
+const EDGE_KINDS = new Set(["move", "resize", "end", "bend", "split", "marquee", "box"]);
+const edge = { frame: 0, e: null };
+
+function edgePan(e) {
+	edge.e = e;
+	if (edge.frame) return;
+	const tick = () => {
+		edge.frame = 0;
+		if (!g || !EDGE_KINDS.has(g.kind) || !edge.e) return;
+		const r = svgRect();
+		const { clientX: x, clientY: y } = edge.e;
+		const push = (d) => (d < EDGE ? ((EDGE - Math.max(0, d)) / EDGE) * EDGE_SPEED : 0);
+		const vx = push(x - r.left) - push(r.right - x);
+		const vy = push(y - r.top) - push(r.bottom - y);
+		if (!vx && !vy) return;
+		panBy(vx, vy);
+		// The dragged thing keeps up with the board (the hand hasn't moved, the board has).
+		edge.frame = -1;
+		onMove(edge.e);
+		edge.frame = requestAnimationFrame(tick);
+	};
+	edge.frame = requestAnimationFrame(tick);
+}
+
 function onMove(e) {
 	if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 	if (!g) {
@@ -750,6 +779,7 @@ function onMove(e) {
 		if (pointers.size >= 2) doPinch();
 		return;
 	}
+	if (EDGE_KINDS.has(g.kind)) edgePan(e);
 	const p = toBoard(e.clientX, e.clientY);
 	switch (g.kind) {
 		case "pan":

@@ -545,7 +545,12 @@
 							</button>
 						</div>
 						<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
-						<div class="door__slot" id="door-slot" aria-hidden="true"></div>
+						<div class="door__slot" id="door-slot">
+							<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
+							<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
+								<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span>
+							</button>
+						</div>
 						<div class="door__tools" role="group" aria-label="Shortcuts">
 							<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
 							<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">

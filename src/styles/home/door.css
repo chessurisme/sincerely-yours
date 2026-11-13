@@ -60,9 +60,49 @@
 	/* The words arrive the way a thought does: up out of a blur. */
 	animation: door-in 0.9s var(--ease-expo) both;
 }
-/* The search row is no longer in the hero: it heads the cards (below). */
+/* The doorway's search box. The real search row heads the cards (below); this
+   one, between the phrase and the buttons, looks like it, and a tap takes you
+   to the cards with that row at the top, ready to type (controllers/door.js). */
 .door__slot {
-	display: none;
+	flex: none;
+	display: flex;
+	justify-content: center;
+	width: 100%;
+	margin-top: var(--sp-md);
+	animation: door-in 0.9s 0.06s var(--ease-expo) both;
+}
+.door__search {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: min(100%, max(60vw, 420px));
+	height: 52px;
+	padding: 0 15px;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	color: var(--gray);
+	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
+	letter-spacing: -0.01em;
+	text-align: left;
+	transition:
+		background-color 0.35s var(--ease-soft),
+		box-shadow 0.35s var(--ease-soft),
+		scale var(--t-press) var(--ease-out);
+}
+.door__search span {
+	color: rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .door__search span {
+	color: rgba(255, 255, 255, 0.6);
+}
+.door__search:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.door__search:hover {
+		background: var(--white);
+		box-shadow: 8px 8px 33px rgba(86, 96, 112, 0.18);
+	}
 }
 .door__tools {
 	position: relative;
@@ -293,6 +333,7 @@
 		visibility 0.35s ease;
 }
 .app--peek .door__phrase,
+.app--peek .door__slot,
 .app--peek .door__tools,
 .app--peek .door__corner,
 .app--peek .door__more,
@@ -304,6 +345,7 @@
 	cursor: pointer;
 }
 .door--photo .door__btn,
+.door--photo .door__search,
 .door--photo .door__corner-btn:not(.door__corner-btn--avatar),
 .door--photo .door__peek,
 .door--photo .door__more {

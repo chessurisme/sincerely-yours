@@ -14,6 +14,12 @@ export function initDoor() {
 	openDoor();
 	window.addEventListener("resize", () => placeBar({ still: true }));
 
+	// The doorway's search box: the search row heads the cards, so a tap goes there and puts the cursor in it.
+	$("#door-search").addEventListener("click", (e) => {
+		e.stopPropagation();
+		$("#search").focus({ preventScroll: true });
+		thread.scrollTo({ top: doorHeight(), behavior: reduceMotion.matches ? "auto" : "smooth" });
+	});
 	// Notepad is both a doorway shortcut and the first tab in the bar at the foot.
 	for (const id of ["#door-notepad", "#tab-notepad"]) $(id).addEventListener("click", () => $("#editor-open").click());
 	// Surprise Me's code comes down on its first press (the button breathes meanwhile).
