@@ -237,7 +237,14 @@ function startMove(p) {
 	const box = boxes.length ? boxes.reduce((a, c) => { const x = Math.min(a.x, c.x); const y = Math.min(a.y, c.y); return { x, y, w: Math.max(a.x + a.w, c.x + c.w) - x, h: Math.max(a.y + a.h, c.y + c.h) - y }; }) : bounds(moving[0]);
 	const movingIds = new Set(moving.map((e) => e.id));
 	// What it can line up with: everything else that has a box (not lines, nor the frame it sits in).
-	const others = els().filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment" && !folded().hidden.has(e.id)).map(bounds);
+	// Only what is on screen: lining up with something out of sight would look like a jump for no reason.
+	const r = svgRect();
+	const { x: vx, y: vy, z: vz } = cv.view;
+	const seen = (b) => b.x + b.w >= -vx / vz && b.y + b.h >= -vy / vz && b.x <= (r.width - vx) / vz && b.y <= (r.height - vy) / vz;
+	const others = els()
+		.filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment" && !folded().hidden.has(e.id))
+		.map(bounds)
+		.filter(seen);
 	g = { kind: "move", p0: p, moving, start, box, others };
 	// The gaps between things are worked out once the code is in.
 	import("../../models/canvas-gaps.js").then((m) => {
