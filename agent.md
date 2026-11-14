@@ -295,8 +295,8 @@ branches already sit where it would put them (`fold.js: mindOrdered`, `closeUp`'
 `mustSit`), so a hand-placed diagram never moves. A frame with a layout keeps its own
 `kids` (`canvas-layout.js: kidsOf`, `joinFrames`): only what is dragged in or out by
 hand joins or leaves. Copying or duplicating a frame takes what it holds (`withHeld`).
-A cropped picture keeps `iw`, `ih`, `fx`, `fy`, `zoom`; double-click adjusts it
-(`controllers/canvas/crop.js`, its own CSS).
+A cropped picture keeps `iw`, `ih`, `fx`, `fy`, `zoom`; double-click crops it: the size handles move the window while the
+picture stays put, a drag inside moves the picture (`controllers/canvas/crop.js`, its own CSS).
 Canvas versions (the clock in its bar) are kept in the canvas (`doc.versions`,
 `models/canvas-versions.js`; a picture the same as in the next newer version is `SAME`):
 `core.js: takeVersion` keeps the board as it was when a session starts changing it, then
