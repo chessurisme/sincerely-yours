@@ -1,5 +1,6 @@
 // Adjusting a cropped picture, as in Figma: double-click it and the whole picture
-// shows faded around the window; drag to move what the window shows, scroll (or
+// shows faded around the window; drag a size handle to crop (the window changes,
+// the picture stays), drag inside to move what the window shows, scroll (or
 // the + and - buttons, or the arrow keys) to zoom in, Enter or Done to finish.
 // What is kept on the element: iw, ih (the picture's own size), fx, fy (which part
 // shows, 0 to 1) and zoom; models/canvas.js and views/canvas/render.js read them.
@@ -64,10 +65,48 @@ const toLocal = (e) => {
 	return [(e.clientX - r.left - cv.view.x) / cv.view.z - on.el.x, (e.clientY - r.top - cv.view.y) / cv.view.z - on.el.y];
 };
 
+/** Moves the window's edges (handle h) to the board point bx, by; the picture stays where it is. */
+function cropTo(bx, by) {
+	const { el } = on;
+	const { h, pic, x1: ox1, y1: oy1, x2: ox2, y2: oy2 } = on.drag;
+	// The window stays inside the picture, and never so small the zoom would pass MAX_ZOOM.
+	const minW = Math.max(8, pic.w / MAX_ZOOM);
+	const minH = Math.max(8, pic.h / MAX_ZOOM);
+	let x1 = ox1;
+	let y1 = oy1;
+	let x2 = ox2;
+	let y2 = oy2;
+	if (h.includes("w")) x1 = Math.min(Math.max(bx, pic.x), x2 - minW);
+	if (h.includes("e")) x2 = Math.max(Math.min(bx, pic.x + pic.w), x1 + minW);
+	if (h.includes("n")) y1 = Math.min(Math.max(by, pic.y), y2 - minH);
+	if (h.includes("s")) y2 = Math.max(Math.min(by, pic.y + pic.h), y1 + minH);
+	Object.assign(el, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+	// The zoom and focus that put the picture back at the same size and place.
+	const base = Math.max(el.w / el.iw, el.h / el.ih);
+	el.zoom = Math.min(MAX_ZOOM, Math.max(1, pic.w / el.iw / base));
+	const p = place(el);
+	const rx = el.w - p.w;
+	const ry = el.h - p.h;
+	el.fx = rx ? unit((pic.x - el.x) / rx) : 0.5;
+	el.fy = ry ? unit((pic.y - el.y) / ry) : 0.5;
+	touch(el.id);
+	paint();
+}
+
 const onDown = (e) => {
 	if (e.target.closest(".cv-crop__bar")) return;
 	const [lx, ly] = toLocal(e);
 	const p = place(on.el);
+	// A size handle of the window: that crops (the picture stays put, the window changes).
+	const handle = e.target.closest("[data-handle]");
+	if (handle) {
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		dom.svg.setPointerCapture?.(e.pointerId);
+		const { el } = on;
+		on.drag = { h: handle.dataset.handle, id: e.pointerId, pic: { x: el.x + p.x, y: el.y + p.y, w: p.w, h: p.h }, x1: el.x, y1: el.y, x2: el.x + el.w, y2: el.y + el.h };
+		return;
+	}
 	// Outside the picture and the window: done.
 	if (lx < Math.min(0, p.x) || ly < Math.min(0, p.y) || lx > Math.max(on.el.w, p.x + p.w) || ly > Math.max(on.el.h, p.y + p.h)) return stop();
 	e.preventDefault();
@@ -79,7 +118,10 @@ const onMove = (e) => {
 	const d = on.drag;
 	if (!d || e.pointerId !== d.id) return;
 	e.stopImmediatePropagation();
-	moveTo(d.px + (e.clientX - d.x0) / cv.view.z, d.py + (e.clientY - d.y0) / cv.view.z);
+	if (d.h) {
+		const [lx, ly] = toLocal(e);
+		cropTo(lx + on.el.x, ly + on.el.y);
+	} else moveTo(d.px + (e.clientX - d.x0) / cv.view.z, d.py + (e.clientY - d.y0) / cv.view.z);
 };
 const onUp = (e) => {
 	if (!on.drag) return;
