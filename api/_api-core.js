@@ -10,7 +10,7 @@ import { ApiError, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp 
 import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
 import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
 import { creditsOf } from "./_api-http.js";
-import { connectionsOf, sameLink, search, shortId, tagList, toBox, toCard } from "./_api-objects.js";
+import { connectionsOf, sameLink, search, shortId, tagList, titleOf as cardTitle, toBox, toCard } from "./_api-objects.js";
 
 const SAFE_ID = /^[\w-]{1,100}$/;
 const MAX_BOX_NAME = 40;
@@ -23,6 +23,42 @@ export const REQUEST_LIMIT_BYTES = 4500000;
 const notFound = (what = "card") => new ApiError(404, "NotFound", `No ${what} with that ID exists.`);
 const invalid = (detail) => new ApiError(422, "Unprocessable", detail);
 const bad = (detail) => new ApiError(400, "BadRequest", detail);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The fewest letters of an ID that may stand for a card. */
+export const MIN_SHORT_ID = 6;
+const MAX_LISTED = 10;
+const noCardMatch = () => new ApiError(404, "NotFound", `No card matches that ID. Short IDs must be at least ${MIN_SHORT_ID} characters.`);
+
+/**
+ * The full ID of the card `input` names: a full ID as it is, or the start of
+ * one (at least MIN_SHORT_ID letters, as in the app's `[[b659ef49]]` links).
+ * Cards in the trash count, so a trashed card can be read and restored.
+ * Throws NotFound when no card matches, and Ambiguous (409, listing them)
+ * when more than one does.
+ */
+export function resolveCardId(mind, input) {
+	const raw = String(input ?? "").trim();
+	const cards = new Map();
+	for (const n of mind.notes) cards.set(n.id, n);
+	for (const e of mind.trash || []) if (!cards.has(e.note.id)) cards.set(e.note.id, e.note);
+	// Any card's own ID, even one made before IDs were UUIDs.
+	if (raw && cards.has(raw)) return raw;
+	const low = raw.toLowerCase();
+	if (UUID.test(raw)) {
+		const n = [...cards.values()].find((x) => x.id.toLowerCase() === low);
+		if (!n) throw noCardMatch();
+		return n.id;
+	}
+	const want = low.replace(/-/g, "");
+	if (!/^[0-9a-f-]+$/.test(low) || want.length < MIN_SHORT_ID) throw noCardMatch();
+	const found = [...cards.values()].filter((n) => n.id.toLowerCase().replace(/-/g, "").startsWith(want));
+	if (found.length === 1) return found[0].id;
+	if (!found.length) throw noCardMatch();
+	const listed = found.slice(0, MAX_LISTED).map((n) => `${n.id} ("${cardTitle(n) || "Untitled"}")`);
+	const more = found.length > MAX_LISTED ? `, and ${found.length - MAX_LISTED} more` : "";
+	throw new ApiError(409, "Ambiguous", `Ambiguous ID: "${raw}" matches ${found.length} cards: ${listed.join(", ")}${more}. Send more characters, or the full ID.`);
+}
 
 function mustWrite(grant) {
 	if (grant.access !== "full") throw new ApiError(403, "Forbidden", "This key is read only.");

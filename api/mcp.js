@@ -20,6 +20,7 @@ import { configured, grantFromToken, newId, pkceMatches, seal, unseal } from "./
 import * as core from "./_api-core.js";
 import { COST } from "./_api-core.js";
 import { ApiError, accessFor, loadMind, touchSeen } from "./_api-drive.js";
+import { shortId } from "./_api-objects.js";
 import { bodyFields, bodyJson, charge, openCors, originOf, queryOf, send, sendBytes } from "./_api-http.js";
 
 export const config = { maxDuration: 60 };
@@ -127,6 +128,8 @@ async function token(req, res) {
 const text = (data) => ({ content: [{ type: "text", text: typeof data === "string" ? data : JSON.stringify(data) }] });
 const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 const S = { type: "string" };
+const ID_HELP = "The card's id: the full one, or its short id (the first 8 characters, as in [[b659ef49]]; at least 6).";
+const ID = { ...S, description: ID_HELP };
 const tagsIn = { type: "array", items: S, description: "Tag names, without the #." };
 const boxesIn = { type: "array", items: S, description: "IDs of boxes to put the card in." };
 // A file sent as text: the API's request body is 4.5 MB at most, and base64 adds a third.
@@ -141,9 +144,16 @@ const PICTURE_LINK_MS = 10 * 60 * 1000;
 
 const cardLink = (origin, id) => `${origin}/#/note/${id}`;
 
+// A card's id as an agent sent it: the full one, or the short one the app and
+// its [[links]] use. Every tool that takes a card goes through this.
+const cardId = (mind, v) => core.resolveCardId(mind, v);
+// A card with its short id beside the full one, so an agent can write [[short_id]].
+const withShort = (o) => ({ id: o.id, short_id: shortId(o.id), ...o });
+const saved = async (mind, grant, input, origin) => withShort((await core.createCard(mind, grant, input, origin)).card);
+
 function brief(mind, id, origin) {
 	const o = core.getCard(mind, id, origin);
-	return { id: o.id, title: o.title, url: (o.source && o.source.url) || cardLink(origin, o.id), type: o.type, excerpt: o.excerpt, tags: o.tags.map((t) => t.name), created: o.created };
+	return { id: o.id, short_id: shortId(o.id), title: o.title, url: (o.source && o.source.url) || cardLink(origin, o.id), type: o.type, excerpt: o.excerpt, tags: o.tags.map((t) => t.name), created: o.created };
 }
 
 /** A file from a tool's arguments, as bytes: { bytes, name }. */
@@ -169,10 +179,10 @@ const TOOLS = [
 		title: "Read a card",
 		cost: COST.read,
 		description: "Read one card in full by its id: its title, its whole text as Markdown, where it came from, its tags, boxes and files.",
-		inputSchema: obj({ id: { ...S, description: "The card's id." } }, ["id"]),
+		inputSchema: obj({ id: { ...S, description: ID_HELP } }, ["id"]),
 		run: (mind, grant, a, origin) => {
-			const o = core.getCard(mind, String(a.id || ""), origin);
-			return { id: o.id, title: o.title, text: o.content.body, url: (o.source && o.source.url) || cardLink(origin, o.id), metadata: { type: o.type, tags: o.tags.map((t) => t.name), boxes: o.boxes.map((b) => b.id), files: o.files || [], completed: o.completed, pinned: !!o.pinned, created: o.created, modified: o.modified, ...(o.summary ? { summary: o.summary } : {}), ...(o.deleted ? { deleted: o.deleted } : {}) } };
+			const o = core.getCard(mind, cardId(mind, a.id), origin);
+			return { id: o.id, short_id: shortId(o.id), title: o.title, text: o.content.body, url: (o.source && o.source.url) || cardLink(origin, o.id), metadata: { type: o.type, tags: o.tags.map((t) => t.name), boxes: o.boxes.map((b) => b.id), files: o.files || [], completed: o.completed, pinned: !!o.pinned, created: o.created, modified: o.modified, ...(o.summary ? { summary: o.summary } : {}), ...(o.deleted ? { deleted: o.deleted } : {}) } };
 		},
 	},
 	{
@@ -181,24 +191,24 @@ const TOOLS = [
 		cost: COST.read,
 		description: "List cards, the newest first, without their full text. Optionally only those a query finds (same syntax as search_cards) or those in one box.",
 		inputSchema: obj({ query: S, box_id: { ...S, description: "Only cards in this box." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "How many (50 by default)." } }),
-		run: (mind, grant, a, origin) => ({ cards: core.listCards(mind, { q: String(a.query || ""), boxId: String(a.box_id || ""), limit: Math.min(Number(a.limit) || 50, 200), origin }), total: mind.notes.length }),
+		run: (mind, grant, a, origin) => ({ cards: core.listCards(mind, { q: String(a.query || ""), boxId: String(a.box_id || ""), limit: Math.min(Number(a.limit) || 50, 200), origin }).map(withShort), total: mind.notes.length }),
 	},
 	{
 		name: "get_connections",
 		title: "Find related cards",
 		cost: COST.search,
 		description: "Cards that are close to this one, as Same Space worked them out on the person's device: each with a score from 0 to 1 and what it is close in (meaning, look, color, tags, box, links, time, mood). Set images to true to compare pictures too.",
-		inputSchema: obj({ id: S, images: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, ["id"]),
-		run: (mind, grant, a) => core.cardConnections(mind, String(a.id || ""), { images: a.images === true, limit: Math.min(Number(a.limit) || 24, 50) }),
+		inputSchema: obj({ id: ID, images: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, ["id"]),
+		run: (mind, grant, a) => core.cardConnections(mind, cardId(mind, a.id), { images: a.images === true, limit: Math.min(Number(a.limit) || 24, 50) }),
 	},
 	{
 		name: "get_file",
 		title: "Read a file",
 		cost: COST.read,
 		description: "A picture, PDF or sound a card keeps, as base64. Set optimized to true for a smaller, high-quality image copy; the original stays unchanged. Only outputs up to 3 MB.",
-		inputSchema: obj({ card_id: S, file_id: S, optimized: { type: "boolean", description: "Return a compact image copy for sharing." } }, ["card_id", "file_id"]),
+		inputSchema: obj({ card_id: ID, file_id: S, optimized: { type: "boolean", description: "Return a compact image copy for sharing." } }, ["card_id", "file_id"]),
 		run: async (mind, grant, a) => {
-			const { meta, bytes } = await core.cardFile(mind, String(a.card_id || ""), String(a.file_id || ""), { optimized: a.optimized === true });
+			const { meta, bytes } = await core.cardFile(mind, cardId(mind, a.card_id), String(a.file_id || ""), { optimized: a.optimized === true });
 			if (bytes.length > MCP_FILE_BYTES) throw new ApiError(422, "Unprocessable", "This file is over 3 MB: open it in the app.");
 			return { id: meta.id, name: meta.name, type: meta.type, kind: meta.kind, size: bytes.length, base64: bytes.toString("base64"), ...(meta.original_size ? { optimized: meta.optimized, original_size: meta.original_size } : {}) };
 		},
@@ -209,10 +219,10 @@ const TOOLS = [
 		cost: COST.read,
 		renders: true,
 		description: "Displays a card in the chat, the way mymind's show_object does: the card's picture (when it has one), its title, a short summary, and a link that opens it in SY. Large static pictures automatically use a smaller, high-quality copy without changing the original. Use it when the person wants to see a card. Use get_card when you need its whole text.",
-		inputSchema: obj({ id: { ...S, description: "The card's id." } }, ["id"]),
+		inputSchema: obj({ id: ID }, ["id"]),
 		run: async (mind, grant, a, origin) => {
 			// get_card's rules: a card the key can't read is not found; a trashed card still shows, marked.
-			const card = core.getCard(mind, String(a.id || ""), origin);
+			const card = core.getCard(mind, cardId(mind, a.id), origin);
 			const summary = (card.summary || card.excerpt || "").replace(/\s+/g, " ").trim().slice(0, SHORT);
 			const link = cardLink(origin, card.id);
 			const shown = (card.files || []).find((x) => x.kind === "image" && SHOW_IMAGE_TYPES.includes(x.type));
@@ -246,8 +256,8 @@ const TOOLS = [
 		title: "Read a canvas",
 		cost: COST.read,
 		description: "A canvas card's board, as its pages and the shapes on them (JSON). With format, one page as diagram code instead (mermaid, d2 or jsoncanvas), or the whole board as SY's own canvas code (canvas): read it this way before changing a diagram with draw_canvas. Read only.",
-		inputSchema: obj({ id: S, format: { ...S, enum: core.CANVAS_FORMATS, description: "Give the board as code in this language instead of JSON." }, page: { type: "integer", minimum: 1, description: "Which page, for mermaid, d2 and jsoncanvas (1 by default)." } }, ["id"]),
-		run: (mind, grant, a) => core.canvasOf(mind, String(a.id || ""), { format: a.format || "", page: a.page || 1 }),
+		inputSchema: obj({ id: ID, format: { ...S, enum: core.CANVAS_FORMATS, description: "Give the board as code in this language instead of JSON." }, page: { type: "integer", minimum: 1, description: "Which page, for mermaid, d2 and jsoncanvas (1 by default)." } }, ["id"]),
+		run: (mind, grant, a) => core.canvasOf(mind, cardId(mind, a.id), { format: a.format || "", page: a.page || 1 }),
 	},
 	{ name: "list_boxes", title: "List boxes", cost: COST.read, description: "List the person's boxes: named groups of cards on the Shelf.", inputSchema: obj({}), run: (mind) => ({ boxes: core.listBoxes(mind) }) },
 	{ name: "list_tags", title: "List tags", cost: COST.read, description: "List every tag in use, with how many cards have it.", inputSchema: obj({}), run: (mind) => ({ tags: core.listTags(mind) }) },
@@ -266,7 +276,7 @@ const TOOLS = [
 		cost: COST.write,
 		description: "Save a new written note (Markdown). It appears in the app the next time the app syncs.",
 		inputSchema: obj({ content: { ...S, description: "The note, as Markdown." }, title: S, tags: tagsIn, boxes: boxesIn }, ["content"]),
-		run: async (mind, grant, a, origin) => (await core.createCard(mind, grant, { content: a.content, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin)).card,
+		run: (mind, grant, a, origin) => saved(mind, grant, { content: a.content, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin),
 	},
 	{
 		name: "draw_canvas",
@@ -289,7 +299,7 @@ const TOOLS = [
 		),
 		run: async (mind, grant, a, origin) => {
 			const canvas = { format: a.format, code: a.code, ...(a.page ? { page: a.page } : {}) };
-			if (a.id) return core.redrawCanvas(mind, grant, String(a.id), canvas);
+			if (a.id) return core.redrawCanvas(mind, grant, cardId(mind, a.id), canvas);
 			const { card, warnings } = await core.createCard(mind, grant, { canvas, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin);
 			return warnings.length ? { ...card, warnings } : card;
 		},
@@ -301,7 +311,7 @@ const TOOLS = [
 		cost: COST.write,
 		description: "Save a web address. The app reads the page and turns it into a card (an article, video, book, …) the next time it syncs. A link saved before gives back the card that's already there.",
 		inputSchema: obj({ url: { ...S, description: "The full address, starting with https://." }, tags: tagsIn, boxes: boxesIn }, ["url"]),
-		run: async (mind, grant, a, origin) => (await core.createCard(mind, grant, { url: a.url, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin)).card,
+		run: (mind, grant, a, origin) => saved(mind, grant, { url: a.url, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin),
 	},
 	{
 		name: "save_file",
@@ -310,7 +320,7 @@ const TOOLS = [
 		cost: COST.upload,
 		description: "Save a picture (JPEG, PNG, GIF, WebP, AVIF, HEIC), a PDF, or a sound (MP3, M4A, AAC, WAV, FLAC, OGG, AIFF) as a card. Send the file as base64, up to 3 MB. The file's own bytes decide its type. A note text is optional and becomes the card's text.",
 		inputSchema: obj({ file_base64: { ...S, description: "The file's bytes, as base64." }, file_name: S, content: { ...S, description: "Optional text for the card." }, title: S, tags: tagsIn, boxes: boxesIn }, ["file_base64", "file_name"]),
-		run: async (mind, grant, a, origin) => (await core.createCard(mind, grant, { content: a.content ?? "", title: a.title, file: fileArg(a), ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin)).card,
+		run: (mind, grant, a, origin) => saved(mind, grant, { content: a.content ?? "", title: a.title, file: fileArg(a), ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin),
 	},
 	{
 		name: "update_card",
@@ -318,9 +328,9 @@ const TOOLS = [
 		write: true,
 		cost: COST.write,
 		description: "Change a card: its title, whether it's done (completed), whether it's pinned to the board, its tags, or (written notes only) its whole text. Send only what should change.",
-		inputSchema: obj({ id: S, title: S, completed: { type: "boolean" }, pinned: { type: "boolean" }, add_tags: tagsIn, remove_tags: tagsIn, content: { ...S, description: "New Markdown for a written note. Replaces all of it." } }, ["id"]),
+		inputSchema: obj({ id: ID, title: S, completed: { type: "boolean" }, pinned: { type: "boolean" }, add_tags: tagsIn, remove_tags: tagsIn, content: { ...S, description: "New Markdown for a written note. Replaces all of it." } }, ["id"]),
 		run: async (mind, grant, a, origin) => {
-			const id = String(a.id || "");
+			const id = cardId(mind, a.id);
 			let out = core.getCard(mind, id, origin);
 			if (a.title !== undefined || a.completed !== undefined) out = await core.updateCard(mind, grant, id, { ...(a.title !== undefined ? { title: a.title } : {}), ...(a.completed !== undefined ? { completed: a.completed } : {}) }, origin);
 			if (a.content !== undefined) out = await core.replaceContent(mind, grant, id, a.content, origin);
@@ -336,13 +346,13 @@ const TOOLS = [
 		destructive: true,
 		cost: COST.write,
 		description: "Move a card to the trash. It can be restored for 30 days.",
-		inputSchema: obj({ id: S }, ["id"]),
+		inputSchema: obj({ id: ID }, ["id"]),
 		run: async (mind, grant, a) => {
-			await core.deleteCard(mind, grant, String(a.id || ""));
+			await core.deleteCard(mind, grant, cardId(mind, a.id));
 			return { deleted: true };
 		},
 	},
-	{ name: "restore_card", title: "Restore a card", write: true, cost: COST.write, description: "Bring a card back from the trash.", inputSchema: obj({ id: S }, ["id"]), run: (mind, grant, a, origin) => core.restoreCard(mind, grant, String(a.id || ""), origin) },
+	{ name: "restore_card", title: "Restore a card", write: true, cost: COST.write, description: "Bring a card back from the trash.", inputSchema: obj({ id: ID }, ["id"]), run: (mind, grant, a, origin) => core.restoreCard(mind, grant, cardId(mind, a.id), origin) },
 	{ name: "create_box", title: "Make a box", write: true, cost: COST.write, description: "Make a new box on the Shelf.", inputSchema: obj({ name: S }, ["name"]), run: (mind, grant, a) => core.createBox(mind, grant, { name: a.name }) },
 	{
 		name: "add_to_box",
@@ -350,9 +360,9 @@ const TOOLS = [
 		write: true,
 		cost: COST.write,
 		description: "Put a card in a box.",
-		inputSchema: obj({ box_id: S, id: { ...S, description: "The card's id." } }, ["box_id", "id"]),
+		inputSchema: obj({ box_id: S, id: ID }, ["box_id", "id"]),
 		run: async (mind, grant, a) => {
-			await core.setBoxMember(mind, grant, String(a.box_id || ""), String(a.id || ""), true);
+			await core.setBoxMember(mind, grant, String(a.box_id || ""), cardId(mind, a.id), true);
 			return core.getBox(mind, String(a.box_id));
 		},
 	},
@@ -362,9 +372,9 @@ const TOOLS = [
 		write: true,
 		cost: COST.write,
 		description: "Take a card out of a box. The card itself stays.",
-		inputSchema: obj({ box_id: S, id: { ...S, description: "The card's id." } }, ["box_id", "id"]),
+		inputSchema: obj({ box_id: S, id: ID }, ["box_id", "id"]),
 		run: async (mind, grant, a) => {
-			await core.setBoxMember(mind, grant, String(a.box_id || ""), String(a.id || ""), false);
+			await core.setBoxMember(mind, grant, String(a.box_id || ""), cardId(mind, a.id), false);
 			return core.getBox(mind, String(a.box_id));
 		},
 	},

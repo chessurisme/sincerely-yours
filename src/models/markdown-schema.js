@@ -679,6 +679,10 @@ MarkdownSerializerState.prototype.esc = function (str, startOfLine = false) {
 	// `$$` that would start a block of it, keep a backslash before them.
 	out = out.replace(TEXT_MATH_RE, (m) => `\\$${m.slice(1, -1)}\\$`);
 	if (startOfLine) out = out.replace(/^(\s*)\$\$/, "$1\\$\\$");
+	// A `[[link]]` to another card is saved as typed, so the text outside the
+	// app (the API, a backup) still reads as a link. `[[a]](url)` keeps its
+	// escapes: without them it would read back as a link to url.
+	out = out.replace(/\\\[\\\[((?:\\.|[^\\[\]\n])+?)\\\]\\\](?!\()/g, "[[$1]]");
 	return out;
 };
 

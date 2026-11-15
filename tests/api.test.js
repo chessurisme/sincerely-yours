@@ -658,7 +658,7 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 	// A card that doesn't exist: an error the model can read.
 	const missing = await show("no-such-card");
 	assert.equal(missing.isError, true);
-	assert.match(missing.content[0].text, /No card with that ID exists/);
+	assert.match(missing.content[0].text, /No card matches that ID\. Short IDs must be at least 6 characters\./);
 
 	// A card in someone else's backup: not found, and nothing of it leaks.
 	const theirsCard = await show("secret");
@@ -679,4 +679,121 @@ test("a card that mentions a color is still a card on the server, where there is
 	assert.equal(search([note], [], "type:note").length, 1);
 	const palette = { id: "c2", title: "", body: "#1A73E8, #FFCC00\n\n- \\#000000", createdAt: "2026-11-13T00:00:00Z" };
 	assert.equal(toCard(palette, []).type, "palette");
+});
+
+/* ---- card IDs: full, short and ambiguous ------------------------------------------ */
+
+const FULL = "2ce3b80e-5a8a-44fc-a9c8-0b9467cf2783";
+const TWIN_A = "b659ef49-1111-4aaa-8aaa-000000000001";
+const TWIN_B = "b659ef49-2222-4bbb-8bbb-000000000002";
+const idMind = () => ({
+	notes: [note(FULL, "Words", { title: "Full one" }), note(TWIN_A, "One", { title: "Twin A" }), note(TWIN_B, "Two", { title: "Twin B" }), note("legacy", "An id from before UUIDs")],
+	boxes: [],
+	trash: [{ note: note("9d8c7b6a-0000-4000-8000-000000000009", "Gone", { title: "Trashed" }), trashedAt: "2026-02-01T00:00:00.000Z" }],
+	deleted: {},
+});
+const { resolveCardId } = await import("../api/_api-core.js");
+const NOT_FOUND = /^No card matches that ID\. Short IDs must be at least 6 characters\.$/;
+
+test("card ids: a full id is used as it is", () => {
+	const mind = idMind();
+	assert.equal(resolveCardId(mind, FULL), FULL);
+	assert.equal(resolveCardId(mind, FULL.toUpperCase()), FULL);
+	assert.equal(resolveCardId(mind, "legacy"), "legacy", "an id from before UUIDs still works");
+});
+
+test("card ids: a short id finds the one card it starts", () => {
+	const mind = idMind();
+	assert.equal(resolveCardId(mind, "2ce3b80e"), FULL);
+	assert.equal(resolveCardId(mind, "2ce3b8"), FULL, "six characters are enough");
+	assert.equal(resolveCardId(mind, "2CE3B80E5A8A"), FULL, "longer, any case, dashes left out");
+	assert.equal(resolveCardId(mind, "9d8c7b6a"), "9d8c7b6a-0000-4000-8000-000000000009", "a card in the trash counts");
+});
+
+test("card ids: a short id under six characters is not found", () => {
+	const mind = idMind();
+	for (const id of ["2ce3b", "2c", "", undefined]) assert.throws(() => resolveCardId(mind, id), (e) => e.status === 404 && NOT_FOUND.test(e.message));
+});
+
+test("card ids: a short id more than one card starts is ambiguous, and lists them", () => {
+	assert.throws(
+		() => resolveCardId(idMind(), "b659ef49"),
+		(e) => e.status === 409 && e.type === "Ambiguous" && /^Ambiguous ID/.test(e.message) && e.message.includes(`${TWIN_A} ("Twin A")`) && e.message.includes(`${TWIN_B} ("Twin B")`),
+	);
+	assert.equal(resolveCardId(idMind(), "b659ef491"), TWIN_A, "one more character settles it");
+});
+
+test("card ids: an unknown id is not found", () => {
+	const mind = idMind();
+	for (const id of ["abcdef12", "00000000-0000-4000-8000-000000000000", "not-hex-at-all", "zzzzzzzz"]) assert.throws(() => resolveCardId(mind, id), (e) => e.status === 404 && NOT_FOUND.test(e.message));
+});
+
+test("MCP: short ids work in every card tool, and cards come back with them", async (t) => {
+	const drive = pretendDrive();
+	t.mock.method(globalThis, "fetch", drive.fetcher);
+	const app = { origin: "https://sincerely-yours-murex.vercel.app" };
+	const redirect = "https://claude.ai/api/mcp/auth_callback";
+	const client = (await call(mcp, "POST", "/api/mcp?op=register", { body: { client_name: "Claude", redirect_uris: [redirect] } })).json;
+	const verifier = "v".repeat(50);
+	const challenge = createHash("sha256").update(verifier).digest("base64url");
+	const granted = (await call(mcp, "POST", "/api/mcp?op=grant", { headers: app, body: { client_id: client.client_id, redirect_uri: redirect, refresh_token: "rt-ids", code_challenge: challenge, code_challenge_method: "S256", access: "full" } })).json;
+	const token = (await call(mcp, "POST", "/api/mcp?op=token", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: granted.code, client_id: client.client_id, redirect_uri: redirect, code_verifier: verifier }).toString() })).json.access_token;
+	drive.put(KEYS_FILE, { keys: [{ id: granted.id, name: "Claude", access: "full", kind: "agent" }] });
+	const ZIPPED = "5e5e5e5e-0000-4000-8000-000000000005";
+	drive.put("sincerely-yours-backup.json", {
+		app: "sincerely-yours",
+		name: "Ada",
+		notes: [
+			note(FULL, "See \\[\\[b659ef49\\]\\] for more.", { title: "Links out" }),
+			note(TWIN_A, "One", { title: "Twin A" }),
+			note(TWIN_B, "Two", { title: "Twin B" }),
+			note(ZIPPED, "", { attachments: [{ id: "z1", name: "plans.zip", type: "application/zip", size: 10, kind: "file" }] }),
+		],
+		boxes: [{ id: "bx", name: "Box", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", noteIds: [] }],
+		deleted: {},
+		trash: [],
+	});
+	const tool = async (name, args) => (await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${token}` }, body: { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: args } } })).json.result;
+
+	// Read by the short id, the way [[2ce3b80e]] names it; the full id still works.
+	const card = (await tool("get_card", { id: "2ce3b80e" })).structuredContent;
+	assert.equal(card.id, FULL);
+	assert.equal(card.short_id, "2ce3b80e");
+	assert.equal(card.text, "See [[b659ef49]] for more.", "an old escaped link reads as a real wikilink");
+	assert.equal((await tool("get_card", { id: FULL })).structuredContent.id, FULL);
+
+	const short = await tool("get_card", { id: "2ce3b" });
+	assert.equal(short.isError, true);
+	assert.equal(short.content[0].text, "No card matches that ID. Short IDs must be at least 6 characters.");
+	const twins = await tool("get_card", { id: "b659ef49" });
+	assert.equal(twins.isError, true);
+	assert.match(twins.content[0].text, /Ambiguous ID/);
+	assert.ok(twins.content[0].text.includes("Twin A") && twins.content[0].text.includes("Twin B"));
+	assert.equal((await tool("get_card", { id: "abcdef12" })).content[0].text, "No card matches that ID. Short IDs must be at least 6 characters.");
+
+	// Lists and searches carry both ids.
+	const listed = (await tool("list_cards", {})).structuredContent.cards;
+	assert.ok(listed.every((c) => c.short_id === c.id.slice(0, 8)));
+	assert.equal(listed.find((c) => c.id === FULL).excerpt, "See [[b659ef49]] for more.");
+	assert.equal((await tool("search_cards", { query: "links" })).structuredContent.results[0].short_id, "2ce3b80e");
+
+	// A card that only holds a file is a "file", called by its file's name.
+	const zipped = listed.find((c) => c.id === ZIPPED);
+	assert.equal(zipped.type, "file");
+	assert.equal(zipped.title, "plans.zip");
+
+	// Every other tool that takes a card takes its short id too.
+	assert.equal((await tool("show_card", { id: "2ce3b80e" })).structuredContent.id, FULL);
+	assert.equal((await tool("get_connections", { id: "2ce3b80e" })).structuredContent.card.id, FULL);
+	assert.equal((await tool("get_file", { card_id: "5e5e5e5e", file_id: "z1" })).content[0].text.includes("No file"), true, "the card is found; its file isn't on this Drive");
+	assert.equal((await tool("update_card", { id: "2ce3b80e", title: "Renamed" })).structuredContent.title, "Renamed");
+	assert.deepEqual((await tool("add_to_box", { box_id: "bx", id: "2ce3b80e" })).structuredContent.cards, [{ id: FULL }]);
+	assert.deepEqual((await tool("remove_from_box", { box_id: "bx", id: "2ce3b80e" })).structuredContent.cards, []);
+	assert.equal((await tool("delete_card", { id: "2ce3b80e" })).structuredContent.deleted, true);
+	assert.equal((await tool("restore_card", { id: "2ce3b80e" })).structuredContent.id, FULL);
+
+	// A saved note links with [[short_id]], kept as written; the save gives both ids.
+	const made = (await tool("save_note", { content: "Back to [[2ce3b80e]]" })).structuredContent;
+	assert.equal(made.short_id, made.id.slice(0, 8));
+	assert.equal((await tool("get_card", { id: made.short_id })).structuredContent.text, "Back to [[2ce3b80e]]");
 });

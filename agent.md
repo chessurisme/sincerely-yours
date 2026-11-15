@@ -349,6 +349,12 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 - **Agent sign-in.** `/oauth/authorize` is the app itself: `router.js` puts
   the request aside and opens `#/extensions/connect`, where the person
   allows it. Client ids, codes and tokens are sealed notes, not stored rows.
+- **Card IDs in MCP.** Every MCP tool that takes a card runs its id through
+  `_api-core.js: resolveCardId` (full id, or a start of 6+ characters such as
+  the app's 8-character short id; trash counts; more than one match is a 409
+  "Ambiguous ID"). The REST routes still take the full id. `[[links]]` are
+  saved unescaped (`markdown-schema.js: esc`), and older escaped ones are read
+  back plain (`_api-objects.js: unescapeWikilinks`).
 - `api/_api-core.js` holds what both servers can do; `api/_api-objects.js`
   is how a card looks from outside and the API's own small search;
   `api/_api-files.js` checks uploads by their bytes (`sniff`) and reads
