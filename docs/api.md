@@ -863,6 +863,10 @@ When an agent asks to connect, it sends you to the SY app. Open the link **in th
 
 An agent connected as Read only sees only the read tools and `get_usage`.
 
+### Card IDs
+
+Every tool that takes a card (`id`, or `card_id` for `get_file`) takes its full ID or its short ID: the first 8 characters, the way the app and `[[b659ef49]]` links name a card. Any start of the ID works from 6 characters on. When no card matches, the tool says "No card matches that ID. Short IDs must be at least 6 characters." When more than one card starts that way, it says "Ambiguous ID" and lists each one's full ID and title, so send more characters. Cards in the trash count. `get_card`, `list_cards`, `search_cards` and the save tools give both `id` and `short_id`, and a note's text keeps `[[short_id]]` links as written, so they stay links in the app. A card that only holds a file has the type `file` and its file's name as its title.
+
 ## Think before you connect
 
 Connecting gives the agent your cards, private notes too. What it reads may be kept or used by its maker under their own rules. Connect only agents you trust, and prefer Read only.

@@ -6,6 +6,12 @@ import { withoutDataImages } from "../src/utils/data-images.js";
 
 const EXCERPT = 280;
 
+// The app's editor used to save `[[id]]` as `\[\[id\]\]` (Markdown's escapes). The app
+// still reads those as links; an agent reads text, so it gets the link as it was typed.
+// `[[a]](url)` keeps its escapes: without them it would read as a link to url.
+const ESCAPED_WIKILINK = /\\\[\\\[((?:\\.|[^\\[\]\n])+?)\\\]\\\](?!\()/g;
+export const unescapeWikilinks = (md) => String(md || "").replace(ESCAPED_WIKILINK, "[[$1]]");
+
 // A card's words without pasted pictures' pixels, worked out once per card
 // (an unchanged card is the same object from one request to the next).
 const texts = new WeakMap();
@@ -13,7 +19,7 @@ function textOf(n) {
 	let t = texts.get(n);
 	if (!t) {
 		const a = n.article || {};
-		const body = withoutDataImages(n.body || "");
+		const body = unescapeWikilinks(withoutDataImages(n.body || ""));
 		const title = n.title || a.title || "";
 		t = {
 			body,
@@ -31,18 +37,23 @@ function textOf(n) {
 // rather than taking down every list and search it is part of.
 function kindOf(n) {
 	try {
-		return cardType(n);
+		// The app draws a card that only holds a file (a zip, a document) as that
+		// file, with no kind of its own; outside the app it is a "file".
+		return cardType(n) || (onlyFiles(n) ? "file" : "");
 	} catch (e) {
 		console.error("sy-api: could not tell a card's kind", e);
 		return "note";
 	}
 }
 
-function titleOf(n) {
+const onlyFiles = (n) => !!(n.attachments && n.attachments.length) && !n.article && !n.canvas && !textOf(n).body.trim();
+
+/** What a card is called: its title, its first line, or for a card that is only files, the first file's name. */
+export function titleOf(n) {
 	const t = textOf(n);
 	if (t.title) return t.title;
 	const line = t.body.split("\n").find((l) => l.trim()) || "";
-	return line.replace(/^#+\s*/, "").trim().slice(0, 120);
+	return line.replace(/^#+\s*/, "").trim().slice(0, 120) || (onlyFiles(n) ? n.attachments[0].name || "" : "");
 }
 
 const domainOf = (url) => {

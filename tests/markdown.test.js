@@ -147,3 +147,12 @@ test("checklist boxes keep their order, so ticking one on a card ticks the right
 	assert.ok(lines.length > 100 && lines.length < 1500);
 	lines.forEach((l, i) => assert.equal(l, `- [ ] task ${i}`));
 });
+
+test("a [[link]] to another card is saved as typed, not escaped", () => {
+	const round = (md) => serializeMarkdown(parseMarkdown(md));
+	assert.equal(round("See [[b659ef49]] and [[My note]]."), "See [[b659ef49]] and [[My note]].");
+	assert.equal(round("[[b659ef49]] first"), "[[b659ef49]] first");
+	// Lone brackets keep their escapes, and so does [[a]](url), which would read back as a link.
+	assert.equal(round("a \\[x\\] b"), "a \\[x\\] b");
+	assert.equal(round("\\[\\[a\\]\\](u)"), "\\[\\[a\\]\\](u)");
+});
