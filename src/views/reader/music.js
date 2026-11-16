@@ -53,9 +53,11 @@ export function musicViewerEl(n) {
 	// A button's or a time's words, read by older versions as a track, are left out.
 	const tracks = (Array.isArray(m.tracks) ? m.tracks : []).map((t, at) => ({ t, at })).filter(({ t }) => t && typeof t.title === "string" && !isTrackJunk(t.title));
 	const withLyrics = n.article.type === "album";
+	const inPlayer = hasMusicPlayer(n.article);
 	if (tracks.length) {
 		const list = document.createElement("ol");
 		list.className = "tracks";
+		list.dataset.musicId = n.id;
 		tracks.forEach(({ t, at }, i) => {
 			const li = document.createElement("li");
 			li.className = "tracks__row";
@@ -65,38 +67,34 @@ export function musicViewerEl(n) {
 			main.append(Object.assign(document.createElement("span"), { className: "tracks__title", textContent: t.title }));
 			if (cardText(t.artist) && t.artist !== m.artist) main.append(Object.assign(document.createElement("span"), { className: "tracks__artist", textContent: t.artist }));
 			const len = Object.assign(document.createElement("span"), { className: "tracks__len", textContent: clock(t.duration) });
-			li.append(num, main, len);
-			// An album song's lyrics button goes after its name (views/reader/track-lyrics.js).
+			// The buttons at the side: Lyrics (an album's, put in by views/reader/track-lyrics.js), then Play.
+			const side = Object.assign(document.createElement("span"), { className: "tracks__side" });
+			li.append(num, main, len, side);
 			if (withLyrics) li.dataset.track = String(at);
-			// A preview plays in place; a YouTube track opens on YouTube.
+			// A 30-second preview plays in place; a YouTube song plays in the app's player, the album going on from it.
 			const preview = /^https:\/\/(?:p\.scdn\.co|audio-ssl\.itunes\.apple\.com|[\w-]+\.dzcdn\.net|cdns-preview-[\w-]+\.dzcdn\.net)\//.test(t.preview || "") ? t.preview : "";
-			if (preview) {
-				const btn = document.createElement("button");
-				btn.type = "button";
-				btn.className = "tracks__play";
-				btn.setAttribute("aria-label", `Play a preview of ${t.title}`);
-				btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
-				btn.addEventListener("click", () => {
-					const same = previewAudio && previewAudio.src === preview && !previewAudio.paused;
-					if (previewAudio) previewAudio.pause();
-					list.querySelectorAll(".tracks__row--playing").forEach((r) => r.classList.remove("tracks__row--playing"));
-					if (same) return;
-					previewAudio = new Audio(preview);
-					previewAudio.play().catch(() => {});
-					li.classList.add("tracks__row--playing");
-					previewAudio.addEventListener("ended", () => li.classList.remove("tracks__row--playing"));
-				});
-				li.prepend(btn);
-				num.remove();
-			} else if (/^[\w-]{11}$/.test(t.videoId || "")) {
-				const a = document.createElement("a");
-				a.className = "tracks__title";
-				a.href = `https://music.youtube.com/watch?v=${t.videoId}`;
-				a.target = "_blank";
-				a.rel = "noopener";
-				a.textContent = t.title;
-				main.firstChild.replaceWith(a);
+			const video = inPlayer && /^[\w-]{11}$/.test(t.videoId || "") ? t.videoId : "";
+			if (!preview && !video) return list.append(li);
+			const btn = Object.assign(document.createElement("button"), { type: "button", className: "tracks__play", title: preview ? "Play a preview" : "Play" });
+			btn.setAttribute("aria-label", `${preview ? "Play a preview of" : "Play"} ${t.title}`);
+			btn.innerHTML = '<svg class="tracks__icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><svg class="tracks__icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
+			side.append(btn);
+			if (video) {
+				// The player marks the row of the song it's on (controllers/music-player.js: syncDiscs).
+				li.dataset.video = video;
+				btn.addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:toggle", { detail: { id: n.id, video } })));
+				return list.append(li);
 			}
+			btn.addEventListener("click", () => {
+				const same = previewAudio && previewAudio.src === preview && !previewAudio.paused;
+				if (previewAudio) previewAudio.pause();
+				list.querySelectorAll(".tracks__row--playing").forEach((r) => r.classList.remove("tracks__row--playing"));
+				if (same) return;
+				previewAudio = new Audio(preview);
+				previewAudio.play().catch(() => {});
+				li.classList.add("tracks__row--playing");
+				previewAudio.addEventListener("ended", () => li.classList.remove("tracks__row--playing"));
+			});
 			list.append(li);
 		});
 		wrap.append(list);

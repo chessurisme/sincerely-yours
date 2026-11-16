@@ -19,7 +19,8 @@
 // Play button). Playing a card that isn't in that box goes back to all.
 //
 // The reader asks for a song with a "music:play" or "music:toggle" event (its
-// views can't reach this controller), with the note's id. The shelf asks
+// views can't reach this controller), with the note's id, and for one song
+// of a YouTube album or playlist, its `video` to start from. The shelf asks
 // for everything, or a box, with "music:queue" ({ box?: id }).
 import { forgetTime, heardTime, nowPlaying, playingTime } from "../models/now-playing.js";
 import * as attView from "../views/attachments.js";
@@ -155,6 +156,10 @@ function syncDiscs() {
 	for (const cd of document.querySelectorAll(".cd[data-music-id]")) {
 		cd.classList.toggle("cd--playing", !!nowPlaying.id && cd.dataset.musicId === nowPlaying.id);
 	}
+	// An album's song list: the row of the song it's on.
+	for (const row of document.querySelectorAll(".tracks[data-music-id] .tracks__row[data-video]")) {
+		row.classList.toggle("tracks__row--playing", !!nowPlaying.video && row.closest(".tracks").dataset.musicId === nowPlaying.id && row.dataset.video === nowPlaying.video);
+	}
 	for (const btn of document.querySelectorAll("[data-music-play]")) {
 		const on = !!nowPlaying.id && btn.dataset.musicPlay === nowPlaying.id;
 		btn.classList.toggle("is-playing", on);
@@ -163,7 +168,14 @@ function syncDiscs() {
 	}
 }
 
-export function playMusic(id, { keepScope = false } = {}) {
+/** The name of the song a YouTube album or playlist is on, in the player, when it's one of the card's. */
+function showSong(n) {
+	const t = nowPlaying.video && ((n && n.article && n.article.music && n.article.music.tracks) || []).find((x) => x && x.videoId === nowPlaying.video);
+	const title = player && player.querySelector(".player__title");
+	if (title && t && typeof t.title === "string") title.textContent = t.title;
+}
+
+export function playMusic(id, { keepScope = false, video = "" } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || !isPlayable(n)) return;
 	const file = isLocalAudio(n) ? soloFile(n) : null;
@@ -209,7 +221,9 @@ export function playMusic(id, { keepScope = false } = {}) {
 		service = serviceOf(m.embed);
 		frame = document.createElement("iframe");
 		frame.className = `player__frame player__frame--${service}`;
-		frame.src = playerSrc(m.embed, service);
+		// One song of an album or playlist: it starts there, and the list goes on from it.
+		const list = service === "youtube" && /^[\w-]{11}$/.test(video) ? new URL(m.embed).searchParams.get("list") : null;
+		frame.src = playerSrc(list ? `${ORIGINS.youtube}/embed/${video}?list=${encodeURIComponent(list)}` : m.embed, service);
 		frame.title = `${name} on ${m.service || a.source}`;
 		frame.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
 		frame.referrerPolicy = "strict-origin-when-cross-origin";
@@ -239,6 +253,8 @@ export function playMusic(id, { keepScope = false } = {}) {
 
 	nowPlaying.id = n.id;
 	forgetTime();
+	nowPlaying.video = frame && service === "youtube" && /^[\w-]{11}$/.test(video) ? video : "";
+	showSong(n);
 	timeChanged();
 	player.hidden = false;
 	placeBar(); // each service's player is its own height
@@ -259,6 +275,7 @@ export function stop() {
 	clearInterval(listenTimer);
 	clearTimeout(endCheck);
 	nowPlaying.id = "";
+	nowPlaying.video = "";
 	forgetTime();
 	timeChanged();
 	frame = null;
@@ -536,6 +553,13 @@ function onMessage(e) {
 		heard = true;
 		const info = d.info && typeof d.info === "object" ? d.info : null;
 		const playerState = d.event === "onStateChange" ? d.info : info && info.playerState;
+		// The list went on to another song: its row and name.
+		const on = info && info.videoData && typeof info.videoData.video_id === "string" ? info.videoData.video_id : "";
+		if (on && on !== nowPlaying.video) {
+			nowPlaying.video = on;
+			showSong(state.notes.find((x) => x.id === nowPlaying.id));
+			syncDiscs();
+		}
 		if (info && typeof info.currentTime === "number") {
 			heardTime(info.currentTime, typeof playerState === "number" ? playerState !== 1 : undefined);
 			timeChanged();
@@ -580,13 +604,14 @@ function onMessage(e) {
 
 export function initMusicPlayer() {
 	window.addEventListener("message", onMessage);
-	document.addEventListener("music:play", (e) => playMusic(e.detail && e.detail.id));
+	document.addEventListener("music:play", (e) => e.detail && playMusic(e.detail.id, { video: e.detail.video || "" }));
 	// The shelf's "Play all", and a box's Play.
 	document.addEventListener("music:queue", (e) => playQueue((e.detail && e.detail.box) || ""));
 	document.addEventListener("music:toggle", (e) => {
-		const id = e.detail && e.detail.id;
-		if (id && id === nowPlaying.id) stop();
-		else playMusic(id);
+		const { id, video = "" } = e.detail || {};
+		// A song's own Play stops only that song; another song of the same album starts there.
+		if (id && id === nowPlaying.id && (!video || video === nowPlaying.video)) stop();
+		else playMusic(id, { video });
 	});
 	// A newly drawn reader asks for its disc and button to show what's playing.
 	document.addEventListener("music:sync", syncDiscs);
