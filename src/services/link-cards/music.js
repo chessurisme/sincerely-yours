@@ -4,6 +4,7 @@
 // the service's own player. All from free sources: oEmbed, the services'
 // public embed pages and APIs, and the page's JSON-LD.
 import { firecrawl } from "./firecrawl.js";
+import { isTrackJunk } from "../../models/music-tracks.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { duration as isoDuration, jsonLd, ldOf } from "./structured.js";
@@ -169,7 +170,7 @@ async function youtubePlaylistPage(id) {
 				if (r && /^[\w-]{11}$/.test(r.videoId || "") && !seen.has(r.videoId)) {
 					seen.add(r.videoId);
 					const title = ytText(r.title);
-					if (title) tracks.push({ n: tracks.length + 1, title, artist: ytText(r.shortBylineText).replace(/\s*-\s*Topic$/, ""), duration: Number(r.lengthSeconds) || null, preview: "", videoId: r.videoId });
+					if (title && !isTrackJunk(title)) tracks.push({ n: tracks.length + 1, title, artist: ytText(r.shortBylineText).replace(/\s*-\s*Topic$/, ""), duration: Number(r.lengthSeconds) || null, preview: "", videoId: r.videoId });
 					return;
 				}
 				if (!owner && v.ownerText) owner = ytText(v.ownerText);
@@ -211,13 +212,13 @@ async function youtube(link, opts) {
 	if (list && !tracks.length && opts.firecrawl) {
 		try {
 			opts.tried && opts.tried();
-			const data = await firecrawl(watch, { formats: ["markdown"] });
-			const seen = new Set();
-			for (const m of (data.markdown || "").matchAll(/\[([^\]\n]{2,200})\]\((https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})[^)\s]*)\)/g)) {
-				if (seen.has(m[3]) || /^!\[/.test(m[1])) continue;
-				seen.add(m[3]);
-				tracks.push({ n: tracks.length + 1, title: m[1].replace(/\\(.)/g, "$1").trim(), artist: "", duration: null, preview: "", videoId: m[3] });
-			}
+			// YouTube Music's own page lists an album's songs plainly, with their times.
+			const scrape = link.service === "YouTube Music" ? `https://music.youtube.com/playlist?list=${link.id}` : watch;
+			const data = await firecrawl(scrape, { formats: ["markdown"] });
+			// Each video's name only: not its time, picture or the PLAY ALL and Shuffle buttons
+			// (read here only, so the app's first load doesn't carry it).
+			const { tracksFromMarkdown } = await import("../../models/music-markdown.js");
+			tracks = tracksFromMarkdown(data.markdown);
 		} catch (_) {
 			tracks = [];
 		}

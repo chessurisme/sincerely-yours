@@ -514,6 +514,38 @@
 .lyrics__from a {
 	color: inherit;
 }
+.lyrics__track {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 var(--sp-sm);
+}
+.lyrics__track-name {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	font: 600 var(--fs-body) / 1.3 var(--f-sans);
+	color: var(--ink);
+}
+.lyrics__track-close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--gray);
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.lyrics__track-close:hover {
+		background: var(--sand);
+		color: var(--ink);
+	}
+}
 .lyrics__say {
 	margin: 4px 0 var(--sp-sm);
 	font: 400 var(--fs-callout) / 1.5 var(--f-sans);

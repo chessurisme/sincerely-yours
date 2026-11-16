@@ -11,7 +11,7 @@ import { state } from "../../models/state.js";
 import { findLyrics } from "../../services/lyrics.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { canSync, fillLyrics, followSong, lyricsStatus, songOf } from "../../views/reader/lyrics.js";
+import { canSync, fillLyrics, followSong, lyricsStatus, shownTrack, songOf } from "../../views/reader/lyrics.js";
 import { syncLyrics } from "../../views/reader/lyrics-sync.js";
 import { refreshLyricsOf } from "../lyrics-refresh.js";
 import { change, editLyrics } from "./extras.js";
@@ -68,6 +68,8 @@ async function pasteLyrics() {
 export function initReaderLyrics() {
 	// The player says where the song is: the open lyrics follow it.
 	document.addEventListener("music:time", () => followSong(currentReaderNote()));
+	// An album song's lyrics button (views/reader/music.js): the song's lyrics, or back to the album's.
+	document.addEventListener("lyrics:track", async (e) => (await import("./track-lyrics.js")).toggleTrack(e.detail.id, e.detail.track));
 	$("#lyrics").addEventListener("click", async (e) => {
 		const n = currentReaderNote();
 		// A line of timed lyrics, while its song plays: the song goes there.
@@ -79,6 +81,8 @@ export function initReaderLyrics() {
 		const btn = e.target.closest("[data-lyrics]");
 		if (!btn || !n) return;
 		const what = btn.dataset.lyrics;
+		// An album song's lyrics are shown: its own buttons (./track-lyrics.js).
+		if (shownTrack.has(n.id) && what !== "google") return (await import("./track-lyrics.js")).trackAction(what, n);
 		if (what === "edit") editLyrics();
 		else if (what === "sync" && canSync(n)) {
 			syncLyrics(n, {

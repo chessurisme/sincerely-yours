@@ -87,6 +87,33 @@
 	color: var(--gray);
 	font-size: var(--fs-caption);
 }
+.tracks__lyrics {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	margin: -2px 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--gray-light);
+	cursor: pointer;
+}
+.tracks__lyrics--kept {
+	color: var(--gray);
+}
+.tracks__lyrics[aria-pressed="true"] {
+	background: var(--black);
+	color: var(--white);
+}
+@media (hover: hover) {
+	.tracks__lyrics:not([aria-pressed="true"]):hover {
+		background: var(--sand);
+		color: var(--ink);
+	}
+}
 .tracks__len {
 	flex: none;
 	color: var(--gray);

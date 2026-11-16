@@ -22,6 +22,11 @@ const box = $("#lyrics");
 // "finding", "none" (LRCLIB has none), "instrumental", "unreachable".
 export const lyricsStatus = new Map();
 
+// The album song whose lyrics the tab shows, by note id, for this session:
+// its place in `article.music.tracks`. None: the album's own lyrics. Those
+// songs' lyrics are drawn by ./track-lyrics.js, loaded when an album opens.
+export const shownTrack = new Map();
+
 /** Whether a card has a Lyrics tab: a song, an album, or a recording kept in the note. */
 export function hasLyricsTab(n) {
 	return !!n && (isSongLink(n) || isLocalAudio(n) || (!!n.article && n.article.type === "album"));
@@ -41,7 +46,7 @@ export function songOf(n) {
 	return { title, artist };
 }
 
-function button(action, label, icon, primary = false) {
+export function button(action, label, icon, primary = false) {
 	const b = document.createElement("button");
 	b.type = "button";
 	b.className = `lyrics__btn${primary ? " lyrics__btn--primary" : ""}`;
@@ -51,8 +56,8 @@ function button(action, label, icon, primary = false) {
 	return b;
 }
 
-const say = (text) => Object.assign(document.createElement("p"), { className: "lyrics__say", textContent: text });
-const btns = (...list) => {
+export const say = (text) => Object.assign(document.createElement("p"), { className: "lyrics__say", textContent: text });
+export const btns = (...list) => {
 	const row = document.createElement("div");
 	row.className = "lyrics__btns";
 	row.append(...list);
@@ -66,6 +71,11 @@ export function fillLyrics(n) {
 	stopSyncing();
 	$("#tab-lyrics").hidden = !hasLyricsTab(n);
 	if (!hasLyricsTab(n)) return box.replaceChildren();
+	if (n.article && n.article.type === "album") {
+		// Each song's lyrics button lit or not, and the song's lyrics when one is picked.
+		import("./track-lyrics.js").then((m) => m.fillAlbum(n));
+		if (shownTrack.has(n.id)) return;
+	}
 	if (n.lyrics) {
 		const lines = timedLines(n.lyricsSynced);
 		const text = lines.length ? timedText(lines) : Object.assign(document.createElement("p"), { className: "lyrics__text", textContent: n.lyrics });
