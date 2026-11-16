@@ -167,6 +167,11 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   and social cards use it too, keyed by file id and byte size. The copy's
   size is in its name, so the card has its shape before it loads. The reader
   and downloads show the original. Animation is never flattened.
+  While a card picture loads its card wears a turning rainbow ring; one that
+  fails shows Retry (`data-pic` set in `card-thumbs.js`, the button is
+  `views/cards/pic-retry.js`, loaded on the first failure; `styles/cards/image.css`).
+  `controllers/resources.js` lets go of picture copies only when no card,
+  parked ones included (`virtual.js: allTiles`), still shows them.
 - **Image imports.** `config/images.js` defines separate card, note, Canvas
   and API sharing budgets. `utils/image-compress.js` loads the encoder late
   (`image-encode.js`); headers in `image-info.js` avoid decoding at full size

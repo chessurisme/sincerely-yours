@@ -79,6 +79,7 @@ function copyFor(key) {
 
 /** Gives `img` the picture `src`: its small copy when there is one, else the picture itself. */
 export function cardPicture(img, src, file = null) {
+	track(img, src);
 	const attached = file?.id && file.size >= MIN_CHARS && /^image\/(?:jpe?g|png|webp|avif|bmp)$/i.test(file.type);
 	if (!hasCaches || !src || (!attached && (src.length < MIN_CHARS || !SHRINKABLE.test(src.slice(0, 40))))) {
 		shownAs.delete(img);
@@ -108,6 +109,23 @@ export function cardPicture(img, src, file = null) {
 	img.src = src;
 	// (Before the kept copies are known, as can happen only before the notes have loaded, it's shown as it is.)
 	if (stored) want(key, src, img);
+}
+
+// data-pic says how a card's picture is doing: "loading" (the card wears a
+// turning rainbow) or "failed" (it offers Retry, views/cards/media.js).
+const asked = new WeakMap(); // img -> the picture it was given, to fall back to
+function track(img, src) {
+	if (!src) return;
+	const first = !asked.has(img);
+	asked.set(img, src);
+	img.dataset.pic = "loading";
+	if (!first) return;
+	img.addEventListener("load", () => delete img.dataset.pic);
+	img.addEventListener("error", () => {
+		// A small copy let go to save memory can't be drawn any more: show the picture itself.
+		if (img.src.startsWith("blob:") && img.src !== asked.get(img)) img.src = asked.get(img);
+		else img.dataset.pic = "failed";
+	});
 }
 
 // The <img>s showing a big picture until its copy is made, by key.
