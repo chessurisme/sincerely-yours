@@ -180,10 +180,13 @@ export async function refreshCard(id) {
 }
 
 export function initLinkCards() {
-	// "Try again" on a link that couldn't be read (views/cards/card.js).
+	// "Try again" on a link that couldn't be read (views/cards/card.js), and
+	// Refresh on an album whose songs couldn't be read (views/reader/music.js).
 	document.addEventListener(
 		"click",
 		(e) => {
+			const again = e.target.closest("[data-card-refresh]");
+			if (again) return refreshCard(again.dataset.cardRefresh);
 			const btn = e.target.closest("[data-link-retry]");
 			if (!btn) return;
 			e.preventDefault();

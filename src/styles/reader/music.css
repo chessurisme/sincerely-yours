@@ -29,6 +29,19 @@
 .music__logo:empty {
 	display: none;
 }
+.tracks__none {
+	color: var(--gray);
+}
+.tracks__again {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--teal);
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}
 .tracks {
 	margin: 0;
 	padding: 0;
