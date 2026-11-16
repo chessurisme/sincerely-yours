@@ -29,7 +29,7 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			await assert.rejects(client.pushBackup(payload([note("b")])), (error) => error.code === 412);
 			const remote = await client.pullRemote({ always: true });
 			assert.deepEqual(remote.notes.map((n) => n.id), ["a"]);
-			assert.ok(fixture.requests.some((r) => r.method === "PATCH" && r.headers["If-Match"]));
+			assert.ok(fixture.requests.some((r) => r.method === "PUT" && r.url.includes("/upload/drive/v2/") && r.headers["If-Match"]));
 		});
 		await t.test("a new generation never modifies a previously referenced volume", async () => {
 			const old = (await client.pullRemote({ always: true })).volumes[0].fileId;

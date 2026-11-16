@@ -104,8 +104,11 @@ need their own measurements.
    quota returns 503 without a provider request, two hosted workers share the
    counter, and provider billing/page caps are set independently. Adapt trusted
    caller identity if hosting outside the Vercel proxy.
-2. In a test Google account, prove that Drive metadata exposes the HTTP ETag to
-   the browser and a stale `If-Match` returns 412 without changing content.
+2. Google's CORS responses hide the HTTP `ETag` header from the browser, so the
+   backup's tag is read from Drive v2's JSON `etag` field, and the backup write
+   and duplicate delete go to v2 with `If-Match` (`services/google/drive.js`).
+   In a test Google account, prove a stale `If-Match` returns 412 without
+   changing content.
    Exercise simultaneous first backups, two independent devices, interrupted
    uploads, token expiry and deletion failures. A missing ETag fails safely;
    fake-provider tests cannot prove the live CORS/precondition contract.
