@@ -2,7 +2,7 @@
 // Pure math, no DOM and no app state, so the math worker
 // (services/space/math-worker.js) and the tests can use it as it is.
 //
-// Two cards are close along seven threads, each a number from 0 to 1:
+// Two cards are close along eight threads, each a number from 0 to 1:
 //   meaning  what they're about (the text model's numbers)
 //   look     what they look like (the picture model; a picture beside a
 //            picture, or beside a note's words)
@@ -11,12 +11,14 @@
 //   box      boxes they're both in
 //   links    a [[link]] from one to the other
 //   time     saved the same week, or the same day another year
+//   mood     atmosphere cues already kept with the card
 // A card's score for another is those threads mixed by SPACE_WEIGHTS, over
 // the threads both cards have (two notes with no pictures aren't marked down
 // for having no look or color).
-import { SPACE_KEPT, SPACE_WEIGHTS } from "../config/constants.js";
+import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_WEIGHTS } from "../config/constants.js";
+import { moodScore } from "./space-mood.js";
 
-export const PARTS = ["meaning", "look", "color", "tags", "box", "links", "time"];
+export const PARTS = ["meaning", "look", "color", "tags", "box", "links", "time", "mood"];
 // A thread the pair can't have (no pictures, say): kept as this in `parts`.
 export const NONE = 255;
 
@@ -141,7 +143,7 @@ export function timeScore(dayA, dayB) {
 
 // ---- Mixing -------------------------------------------------------------------------
 
-/** All seven threads between two cards, each 0-1 (or NONE). */
+/** All eight threads between two cards, each 0-1 (or NONE). */
 export function threadParts(a, b, weights) {
 	return [
 		a.t && b.t ? meaningScore(cosine(a.t, b.t)) : NONE,
@@ -151,6 +153,7 @@ export function threadParts(a, b, weights) {
 		boxScore(a.boxes, b.boxes),
 		linkScore(a, b),
 		timeScore(a.day, b.day),
+		moodScore(a.mood, b.mood),
 	];
 }
 
@@ -168,10 +171,20 @@ export function blend(parts, weights = SPACE_WEIGHTS) {
 	return total ? sum / total : 0;
 }
 
+/** A deliberate connection supports similarity instead of being diluted by unrelated signals. */
+export function relationshipScore(parts, weights = SPACE_WEIGHTS) {
+	const value = i => parts[i] === NONE ? 0 : parts[i] || 0;
+	const link = value(5) * 0.7 * Math.min(1, (weights.links || 0) / SPACE_WEIGHTS.links);
+	const tags = value(3) * 0.22 * Math.min(1, (weights.tags || 0) / SPACE_WEIGHTS.tags);
+	const box = value(4) * 0.24 * Math.min(1, (weights.box || 0) / SPACE_WEIGHTS.box);
+	return 1 - (1 - blend(parts, weights)) * (1 - link) * (1 - tags) * (1 - box);
+}
+
 /** The threads worth saying why two cards are close, strongest first (at most two). */
 export function whyOf(parts, weights = SPACE_WEIGHTS) {
-	return PARTS.map((k, i) => ({ k, p: parts[i], w: (weights[k] || 0) * parts[i] }))
-		.filter((x) => x.p !== NONE && x.p >= (x.k === "time" ? 0.6 : 0.5))
+	const support = { links: 0.7, tags: 0.22, box: 0.24 };
+	return PARTS.map((k, i) => ({ k, p: parts[i], w: parts[i] * (support[k] ? support[k] * Math.min(1, (weights[k] || 0) / SPACE_WEIGHTS[k]) : weights[k] || 0) }))
+		.filter((x) => x.w > 0 && x.p !== NONE && x.p >= (x.k === "time" ? 0.6 : 0.5))
 		.sort((a, b) => b.w - a.w)
 		.slice(0, 2)
 		.map((x) => x.k);
@@ -187,7 +200,7 @@ export const partsToBytes = (parts) => parts.map((p) => (p === NONE ? NONE : Mat
 const bytesToParts = (bytes) => bytes.map((b) => (b === NONE ? NONE : b / 100));
 
 export function entry(to, parts, weights = SPACE_WEIGHTS) {
-	return { to, s: Math.round(blend(parts, weights) * 100), parts: partsToBytes(parts) };
+	return { to, s: Math.round(relationshipScore(parts, weights) * 100), parts: partsToBytes(parts) };
 }
 
 const byScore = (a, b) => b.s - a.s || (a.to < b.to ? -1 : 1);
@@ -223,7 +236,20 @@ export function threshold(list, keep = SPACE_KEPT) {
 
 /** The list sorted again with other weights (the vibe dial), without the AI. */
 export function resort(list, weights) {
-	return list.map((e) => ({ ...e, s: Math.round(blend(bytesToParts(e.parts), weights) * 100) })).sort(byScore);
+	return list.map((e) => ({ ...e, s: Math.round(relationshipScore(bytesToParts(e.parts), weights) * 100) })).sort(byScore);
+}
+
+/** A lens searches the whole placed library, rather than reranking a mixed shortlist. */
+export function neighborsOf(a, cards, importance, { mix = SPACE_WEIGHTS, picturesOnly = false, types = null } = {}) {
+	if (!a?.t) return null;
+	const found = [];
+	for (const b of cards) {
+		if (b.id === a.id || !b.t || b.gone || (picturesOnly && !(b.isPicture ?? b.pic))) continue;
+		if (types?.length && !types.includes(b.kind)) continue;
+		const e = entry(b.id, threadParts(a, b, importance), mix);
+		if (e.s >= SPACE_MATCH_MIN) found.push(e);
+	}
+	return topEntries(found);
 }
 
 /** Why this entry is on the list: thread names, strongest first. */
@@ -240,7 +266,7 @@ export function packEntry(e) {
 
 export function unpackEntry(text) {
 	if (typeof text !== "string") return null;
-	const m = /^([a-z0-9]{1,16}):(\d{1,3}):((?:[0-9a-f]{2}){7})$/.exec(text);
+	const m = /^([a-z0-9]{1,16}):(\d{1,3}):((?:[0-9a-f]{2}){7,8})$/.exec(text);
 	if (!m) return null;
 	const parts = m[3].match(/../g).map((h) => parseInt(h, 16));
 	if (parts.some((p) => p !== NONE && p > 100)) return null;

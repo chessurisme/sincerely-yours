@@ -4,9 +4,11 @@
 
 // ── The phrase over the search box ─────────────────────────────────────────
 //
-// One per visit (a session), picked for the time of day. "{name}" is the
-// person's first name; phrases that need it are left out when there's none.
-const ALWAYS = ["Sincerely Yours", "Sincerely, {name}", "Dear {name},", "Yours, as ever"];
+// A new one each time the app opens, picked for the time of day. "{name}" is
+// the person's first name; phrases that need it are left out when there's
+// none. "Sincerely Yours" is not in the pool: it is what shows while the
+// background loads, so picking it would look like nothing changed.
+const ALWAYS = ["Sincerely, {name}", "Dear {name},", "Yours, as ever", "Yours, truly"];
 const BY_TIME = {
 	// 5–11
 	morning: ["Coffee & {name}", "Good morning, {name}", "A fresh page", "Morning pages", "First light, first line"],
@@ -33,14 +35,15 @@ export function partOfDay(hour) {
 const firstName = (name) => ((name || "").trim().split(/\s+/)[0] || "").slice(0, 24);
 
 /**
- * A phrase for now. `rand` (0–1) picks it, so a session can keep its own.
- * @param {{ name?: string, hour?: number, rand?: number }} [o]
+ * A phrase for now. `rand` (0–1) picks it. `not` is the last one shown, left
+ * out so two opens in a row never say the same thing.
+ * @param {{ name?: string, hour?: number, rand?: number, not?: string }} [o]
  */
-export function doorPhrase({ name = "", hour = new Date().getHours(), rand = Math.random() } = {}) {
+export function doorPhrase({ name = "", hour = new Date().getHours(), rand = Math.random(), not = "" } = {}) {
 	const who = firstName(name);
-	const pool = [...BY_TIME[partOfDay(hour)], ...ALWAYS].filter((p) => who || !p.includes("{name}"));
-	const pick = pool[Math.min(pool.length - 1, Math.floor(rand * pool.length))];
-	return pick.replace("{name}", who);
+	const all = [...BY_TIME[partOfDay(hour)], ...ALWAYS].filter((p) => who || !p.includes("{name}")).map((p) => p.replace("{name}", who));
+	const pool = all.length > 1 ? all.filter((p) => p !== not) : all;
+	return pool[Math.min(pool.length - 1, Math.floor(rand * pool.length))];
 }
 
 // ── Themes ─────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@ import { windowCards, clearCardWindows } from "./windows.js";
 // The home thread: every note's card, grouped by day.
 import * as attView from "../attachments.js";
 import { byActivity } from "../../models/note.js";
+import { articleInFlight } from "../../models/link-fetches.js";
 import { lastSearchWasClose, parseQuery, searchNotes } from "../../models/search.js";
 import { markSearchWords } from "./search-marks.js";
 import { state } from "../../models/state.js";
@@ -22,6 +23,9 @@ import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
 import { alert, log, metric } from "../../models/telemetry.js";
+import { selection } from "../../models/selection.js";
+import { showsUnsynced } from "../../models/sync-status.js";
+import { allTiles, initVirtual, setVirtualHooks, tilesOf, trackBox } from "./virtual.js";
 
 /** A tile on the thread is re-placed when its size changes, and brought in when it scrolls into view. */
 function watchTile(tile) {
@@ -30,6 +34,31 @@ function watchTile(tile) {
 	revealOnScroll(tile);
 	arriveTile(tile);
 }
+
+// Cards far from the screen leave the page and come back as they near it
+// (views/thread/virtual.js). One that comes back is brought up to date: what
+// changed while it was away (picked, synced, its link read) was painted only
+// on the cards in the page.
+let byId = { notes: null, map: null };
+const noteOf = (id) => {
+	if (byId.notes !== state.notes) byId = { notes: state.notes, map: new Map(state.notes.map((n) => [n.id, n])) };
+	return byId.map.get(id);
+};
+setVirtualHooks({
+	watch: (tile) => cardResize.observe(tile),
+	unwatch: (tile) => cardResize.unobserve(tile),
+	returned(tile) {
+		const id = tile.dataset.id;
+		const n = noteOf(id);
+		tile.classList.toggle("tile--unsynced", !!n && showsUnsynced(n));
+		tile.classList.toggle("tile--selected", selection.active && selection.ids.has(id));
+		if (articleInFlight.has(id)) tile.dataset.fetching = articleInFlight.get(id);
+		else delete tile.dataset.fetching;
+	},
+	shown() {
+		if (searchWords.length) markSearchWords(threadInner, searchWords);
+	},
+});
 
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
@@ -111,11 +140,13 @@ function appendRun(notes, opts) {
 		const cards = day.querySelector(".day__cards");
 		// No glide for cards that are only now arriving: they'd fly in from the corner.
 		cards.classList.remove("day__cards--live");
-		const before = cards.children.length;
+		// Counted with the cards parked off the page (views/thread/virtual.js).
+		const before = tilesOf(cards).length;
 		addTiles(cards, group, (tile) => watchTile(tile), opts);
+		trackBox(cards);
 		// Only the new cards are measured and placed, under the ones already there.
 		// (If a kept card moved in from earlier in the day, everything is placed again.)
-		layoutDay(cards, cards.children.length === before + group.length ? before : 0);
+		layoutDay(cards, tilesOf(cards).length === before + group.length ? before : 0);
 		requestAnimationFrame(() => requestAnimationFrame(() => cards.classList.add("day__cards--live")));
 	}
 }
@@ -175,10 +206,10 @@ export function renderThread(opts = {}) {
 		const ms = performance.now() - t0;
 		if (opts.searching) {
 			metric("Search ms", ms);
-			log("Search", `${threadInner.querySelectorAll(".tile").length} cards shown in ${Math.round(ms)}ms`, { level: "routine" });
+			log("Search", `${allTiles().length} cards shown in ${Math.round(ms)}ms`, { level: "routine" });
 		} else {
 			metric("Thread draw ms", ms);
-			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
+			log("Thread", `Drew ${allTiles().length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
 		}
 		if (ms > 1000) alert("warning", "Cards were slow to draw", `Drawing took ${Math.round(ms)}ms`);
 		const generation = drawGen;
@@ -196,6 +227,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	// Same Space: the cards near a card, in their order (views/thread/space.js).
 	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
+	window.dispatchEvent(new CustomEvent("sy-space-view", { detail: space }));
 	flat = !!space;
 	const visible = space ? space.notes : searchNotes(state.notes, q).sort(byActivity);
 	const close = !!q && !space && lastSearchWasClose();
@@ -213,6 +245,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		// (A search changes no notes, so it leaves the shelf alone.)
 		refreshShelf();
 	}
+	initVirtual();
 	const gen = ++drawGen;
 	const prevTop = thread.scrollTop;
 	// Where home was: at the doorway, or down among the cards.
@@ -335,6 +368,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	end.innerHTML = `${star("end-mark__star", 79, 77)}<p>Nothing is here anymore!</p>`;
 	frag.append(more, end);
 	threadInner.appendChild(frag);
+	threadInner.querySelectorAll(".day__cards").forEach(trackBox);
 	paintSyncMarks();
 	paintPicturesWaiting();
 

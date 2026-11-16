@@ -2,6 +2,7 @@ import { fetchWithDeadline } from "../request.js";
 // Google Drive appDataFolder backup. Sign-in and tokens live in
 // auth.js; every request here asks it for a fresh access token.
 import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
+import { OP_PREFIX } from "../../models/api-ops.js";
 import { VOLUME_PREFIX } from "../../models/volumes.js";
 import { dropAccessToken, getAccessToken } from "./auth.js";
 
@@ -207,6 +208,23 @@ export async function uploadAppFile(name, text) {
 /** An app file's text, unpacked if it was gzipped. */
 export async function downloadAppFile(fileId) {
   return readBackup(await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true }));
+}
+
+/* ---- the Extensions API's files ----------------------------------------------
+   A change asked for through the API waits on Drive as a small file of its
+   own, "sy-api-op-…" (models/api-ops.js), until a sync takes it in
+   (controllers/api-inbox.js). The list of keys and when each was last used
+   are app files like any other (findAppFile, uploadAppFile). */
+
+/** The changes waiting: [{ id, name }], oldest first. */
+export async function listApiOpFiles() {
+  const q = encodeURIComponent(`name contains '${OP_PREFIX}' and trashed = false`);
+  const res = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=1000`);
+  return (res.files || []).filter((f) => f.name.startsWith(OP_PREFIX)).sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+export function deleteAppFile(fileId) {
+  return api(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE', raw: true });
 }
 
 /* ---- attachment files -------------------------------------------------------

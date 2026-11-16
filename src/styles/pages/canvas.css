@@ -145,9 +145,11 @@
 .cv.is-drop {
 	box-shadow: inset 0 0 0 3px var(--cv-accent);
 }
-/* The dots: light, like graph paper. */
+/* The dots: faint, like graph paper, so they guide without competing with
+   what's drawn. Home's canvas cards and the viewer use the same strength. */
 #cv-dot {
 	fill: #c4ccca;
+	fill-opacity: 0.55;
 }
 :root[data-theme="dark"] #cv-dot {
 	fill: #33423f;
@@ -199,6 +201,26 @@
 }
 .cv-handle--split.is-y {
 	cursor: ns-resize;
+}
+/* The fold button on a thing that lines leave: shut or open what it leads to. */
+.cv-fold {
+	cursor: pointer;
+}
+.cv-fold circle {
+	transition: stroke-width 0.12s ease;
+}
+.cv-fold:hover circle {
+	stroke-width: 3;
+}
+.cv-fold text {
+	pointer-events: none;
+}
+/* A line's label sits on a patch of the board's own color. */
+.cv__svg .cv-label-bg {
+	fill: var(--cream-light);
+}
+:root[data-theme="dark"] .cv__svg .cv-label-bg {
+	fill: var(--cream);
 }
 /* Smart-snap guides: thin lines while things line up. */
 .cv-guide {
@@ -485,6 +507,38 @@
 .cv__pop[hidden] {
 	display: none;
 }
+/* The grab bar on top of a right-click or long-press menu (canvas/toolbar.js):
+   drag it to move the menu aside, like the editor's table menus. */
+.cv-pop__grip {
+	position: sticky;
+	top: -10px;
+	z-index: 1;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 20px;
+	margin: -10px -10px 2px;
+	background: var(--white);
+	cursor: grab;
+	touch-action: none;
+}
+.cv-pop__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--sand);
+	pointer-events: none;
+}
+.cv-pop__grip:hover::before,
+.cv__pop.is-moving .cv-pop__grip::before {
+	background: var(--gray);
+}
+.cv__pop.is-moving,
+.cv__pop.is-moving .cv-pop__grip {
+	cursor: grabbing;
+	user-select: none;
+}
 .cv-pop__label {
 	display: flex;
 	align-items: center;
@@ -645,6 +699,11 @@
 	background: var(--white);
 	white-space: nowrap;
 }
+.cv__edit[data-kind="label"] {
+	background: var(--white);
+	border-radius: 5px;
+	text-align: center;
+}
 
 /* A comment, opened. */
 .cv__note {
@@ -759,6 +818,17 @@
 .cv__code-head strong {
 	flex: 1;
 }
+.cv__code-lang {
+	height: 30px;
+	max-width: 132px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-label);
+	font-weight: 500;
+}
 .cv__code-btn {
 	height: 30px;
 	padding: 0 12px;
@@ -837,6 +907,30 @@
 	border-radius: 10px;
 	text-align: left;
 	cursor: grab;
+}
+.cv-picker-face {
+	grid-row: span 2;
+	width: 72px;
+	height: 80px;
+	overflow: hidden;
+	pointer-events: none;
+	border-radius: 6px;
+}
+.cv-picker-face > .tile,
+.cv-picker-face > .box {
+	width: 240px;
+	position: static;
+	opacity: 1;
+	transform: scale(0.3);
+	transform-origin: top left;
+	margin: 0;
+}
+.cv-context-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
 }
 .cv-drawer-item__icon,
 .cv-comp__pic {
@@ -1056,13 +1150,13 @@
 	min-height: 120px;
 	padding: 12px;
 	background-color: var(--cream-light);
-	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 14px 14px;
 	border-radius: inherit;
 	overflow: hidden;
 }
 :root[data-theme="dark"] .cv-face {
-	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
 }
 .cv-face svg {
 	display: block;
@@ -1108,7 +1202,7 @@
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	background-color: var(--cream-light);
-	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 16px 16px;
 	touch-action: none;
 	cursor: grab;
@@ -1117,7 +1211,7 @@
 	outline: none;
 }
 :root[data-theme="dark"] .cv-viewer__stage {
-	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
 }
 .cv-viewer__stage.is-moving {
 	cursor: grabbing;
@@ -1281,6 +1375,7 @@
 .cv-real__holder {
 	transform-origin: 0 0;
 	overflow: hidden;
+	border-radius: var(--r-card);
 	text-align: left;
 	color: var(--black);
 	font: var(--fs-body) / var(--lh-body) var(--f-sans);

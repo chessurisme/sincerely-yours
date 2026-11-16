@@ -155,6 +155,15 @@ export function cardMarkdown(md, max = CARD_TEXT_MAX) {
 	let cut = md.lastIndexOf("\n\n", max);
 	if (cut < max / 2) cut = md.lastIndexOf("\n", max);
 	if (cut < max / 2) cut = max;
+	// A picture kept in the text is one long line with no breaks. A cut through
+	// it leaves `![1.00](data:…` with no end, which shows as raw code on the
+	// card, so the cut moves to just after the picture.
+	const pic = md.lastIndexOf("![", cut);
+	if (pic >= 0) {
+		const close = md.indexOf(")", pic);
+		if (close >= cut && /^!\[[^\]]*\]\(/.test(md.slice(pic, pic + 400))) cut = close + 1;
+	}
+	if (cut >= md.length) return md;
 	let head = md.slice(0, cut);
 	// A code or math block cut open is closed again, the way it began.
 	const open = [];

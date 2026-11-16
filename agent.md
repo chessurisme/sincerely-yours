@@ -9,7 +9,8 @@ when a file's job changes, change its line here in the same commit.
 A private journal and card keeper. Plain HTML, CSS and JavaScript (ES
 modules) on Vite, shipped as a PWA. No framework, no TypeScript. Notes live
 in IndexedDB on the device, with an optional backup to the user's Google
-Drive. `api/` holds a few Vercel functions (reading pages, AI summaries).
+Drive. `api/` holds a few Vercel functions (reading pages, AI summaries,
+and the Extensions API and MCP server for reaching cards from outside).
 
 ## Commands
 
@@ -87,22 +88,48 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
 
 | Part | Files |
 | --- | --- |
-| The doorway (first screen): phrase, search box, shortcuts, Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
+| The doorway (first screen): phrase, shortcuts (Surprise Me, Notepad, Shelf, Canvas), Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
 | The board: up to 10 pinned cards in a plain row | `views/thread/board.js`, `models/board.js` |
 | The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
 
-- **Search box.** There is one `<input id="search">` in `.topbar`. At the
-  doorway (`.app--door`) it sits in the doorway's slot and scrolls away with
-  it; past the doorway it is the bar over the cards. The two do not glide
-  into each other: `syncDoor()` swaps with `.topbar--still` and a fade.
-- **Tabs.** Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
+- **Search box.** There is one `<input id="search">` in `.topbar`. On home the row
+  heads the cards, just after the doorway: it rises with them as they scroll up and
+  sticks at the top at full width (`styles/home/door.css`). The doorway keeps a
+  search box of its own between the phrase and the buttons (`#door-search`, a button):
+  a tap scrolls to the cards and puts the cursor in the real one (`controllers/door.js`). With a background picture the row is frosted glass. `syncDoor()` moves
+  the row to the home scroller or back to the shared header for other tabs; it has no
+  position animation.
+- **Tabs.** The bar at the foot reads Notepad, Home, Shelf, Canvas. Notepad
+  only opens the editor (`#tab-notepad` and the doorway's `#door-notepad`,
+  wired in `controllers/door.js`) and is filled while it is open. The folded
+  editor is hidden (`--editor-peek: 0px`); it rises from the bar when opened. Only the tab you are on shows its word; the
+  others show just their icon, and the word unfolds as you arrive
+  (`.tabs__label`, `styles/home/home.css`). The tab you are on is 1.5 times
+  as wide; the bar is three pills laid on each other (teal under all,
+  gray from Notepad's end, cream under the tab you're on). The teal turns to
+  a turning rainbow when a draft is waiting (`.tabs__tab--draft`, set in `views/composer/composer.js`). Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
   `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
   settings and the reader are pages that slide over home.
+  On home the tabs appear only after the doorway has scrolled completely
+  away (`views/door.js: syncDoor`, `.app--cards-visible`). The initial door
+  phrase is “Sincerely Yours” until the background decodes (1.5 s at most),
+  then a random phrase for the time of day: a new one each open and after
+  10 minutes away, never the last one shown or the placeholder. The hero remains behind the scrolling cards.
+  With a background picture the cards rise on frosted glass, not a solid
+  page: a one-screen sticky pane (`.thread__inner::before`,
+  `styles/home/door.css`), and the search row over the cards is glass too.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and admits small later segments within 1000px of the viewport. Segments
   park at measured heights when out of range (`views/thread/windows.js`).
   Shared grouping is in `views/thread/day-groups.js`, independent of Shelf.
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
+- **Virtual scrolling.** `views/thread/virtual.js`: once placed, cards more
+  than a screen and a half from view leave the page ("parked") and come back
+  as they near it. Each day box keeps its full list (`tilesOf`, `allTiles`,
+  `findTile`); use those, not `querySelectorAll(".tile")`, to reach every
+  thread card. A layout that measures again brings parked cards back first
+  (`masonry.js: bringBack`). A returning card gets its selection, sync edge
+  and loading word again (hooks set in `thread.js`).
 - **Masonry.** `views/thread/masonry.js` places tiles with `translate`;
   `views/thread/pack.js` is the pure packing (tested). Square or wide
   photos and covers are two columns wide (`isBig`). A full layout measures
@@ -133,11 +160,24 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   `article.kind === "wikipedia"`; the stored `article.type` stays
   `"article"` so old backups still read. No line under its title.
 - **Pictures on cards** go through `views/cards/media.js: imageEl`. A big
-  picture kept in the note's text (a data: link) is shown from an 800 px
+  picture kept in the note's text (a data: link) is shown from a 1000 px
   copy, made once while idle and kept in Cache Storage
   (`services/card-thumbs.js`; the making is `card-thumbs-make.js`, loaded
-  late). The copy's size is in its name, so the card has its shape before
-  it loads. The reader shows the picture itself.
+  late), using `card-thumbs-v2`. Image attachments on cards, carousel covers
+  and social cards use it too, keyed by file id and byte size. The copy's
+  size is in its name, so the card has its shape before it loads. The reader
+  and downloads show the original. Animation is never flattened.
+- **Image imports.** `config/images.js` defines separate card, note, Canvas
+  and API sharing budgets. `utils/image-compress.js` loads the encoder late
+  (`image-encode.js`); headers in `image-info.js` avoid decoding at full size
+  and detect animation first. Static Canvas pastes resize/compress until their
+  data URL fits the model's 3 MiB character limit. PNG stays lossless when it
+  fits; oversized photos use high-quality WebP, preserving transparency.
+  Animation that exceeds the limit reports it instead of becoming a still.
+- **Carousels** span two columns where there is room. The next slides peek
+  beside the cover; slide controls are in the reader (`views/cards/carousel.js`).
+  Slides with `kind: "video"` keep their native motion; GIFs remain image files.
+  Same Space's Only images excludes carousel cards, including old cached results.
 - **Masonry heights.** Each tile's own height is kept when measured
   (`masonry.js: measured`); the gap-filling pass once every card is in
   (`scheduleLayout({ measured: true })`) reuses them instead of reading
@@ -174,7 +214,198 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | PDF document lifetime, OCR and rendering | `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf-text.js`, `views/reader/pdf*.js`, `controllers/reader/plain-text.js` |
 | Reminders | `models/reminders.js` data; `services/reminders.js` platform I/O; `controllers/reminder-clock.js` clock and visibility |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
+| Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap) | `controllers/settings/delete-cards.js` |
+| Extensions API and MCP (see below) | `api/v1.js`, `api/mcp.js`, `api/_api-*.js`, `models/api-ops.js`, `controllers/api-inbox.js`, `controllers/settings/extensions.js`, `docs/api.md` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
+
+Same Space's inline bar stays hidden; its See Connections control floats above
+the cards (`controllers/same-space.js`). Lens controls live in the map. The
+map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS).
+Its spring/repulsion model is `models/constellation.js`, and stops when settled.
+Connect to selects card types through the search's `type:` chip; photos start
+in Only photos (`+images`). The worker filters kinds before taking its shortlist.
+`models/space-mood.js` compares saved atmosphere cues; the math worker searches
+the whole index for each lens. Eight-signal connection entries still accept
+old seven-signal backups (`models/space-score.js`). The applied case study and
+its limits are in `docs/same-space-connections.md`.
+
+**Canvas code and folding.** The Code panel speaks four languages
+(`#cv-code-lang`): the canvas's own code (`models/canvas.js: docCode`,
+`parseCode`; every page) and Mermaid (flowchart, mindmap), D2 and JSON Canvas
+(`models/canvas-langs.js: pageCode`, `readCode`; one page, loaded on first
+use, as are the guide `views/canvas/code-guide.js` and
+`controllers/canvas/fold.js`). `readCode` lays code over the page: a thing
+whose id is still there keeps its place and look, a new one is placed by a
+layout (`layered`, `tree`) beside what it joins, and what those languages
+can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON
+Canvas pasted on the board are drawn. Lines have a `label` (double-tap a
+line; on the live board it is drawn in a group over every element,
+`render.js: createBoard` `paintMark`, so nothing covers it, and it hides and
+fades with its line when folded) and a fourth route, `curve`. A thing that lines leave can be
+`collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place
+for that rule; a group folds as one: its parts with no lines go with the part
+a line reaches, and stay if another part is still held by a line in view. A
+group can sit inside another: `group` is the outer id (pick, move, copy) and `sub`
+the inner one, which is the unit that folds; `groupInto` and `peelGroup` in
+`models/canvas.js` keep it, and Ungroup takes off one level). A frame can fold too:
+it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it hides
+in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are
+`models/canvas-layout.js`), and the things under it in its column slide up, or back
+down (`fold.js: toggleFrame`). A frame with `layout` (row, column, grid; the bar's
+Auto layout button; its Gap button sets `gap`, 8 to 48) keeps what it holds in
+order and takes the size that fits: `fold.js: reflow`, run after a move or resize
+ends (`pointer.js` calls the `reflow` hook) and after any fold. What is folded away
+takes no room but keeps its place in the order (`canvas-layout.js`), so opening it puts
+it back. A mind map's close-up (`fold.js: closeUp`, `place`) moves a grouped thing's
+group with it, and leaves what a layout frame holds to the frame,
+`core.js` keeps it out of view and out of picking
+(`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also
+collapses the branches under it, so it opens one step at a time; in a mind map the other
+branches close up, y only, root fixed) and Organize branches (the bar's
+first button on a thing that lines leave: columns to the right, lines set
+right to left). The mind map rules are `models/canvas-mind.js`
+(`foldUnder`, `mindLayout`, `organize`), loaded with `fold.js`, not with
+the app. Opening a thing glides the camera to it and what it let out (`core.js: showBox`, called
+from `fold.js: closeUpView`; not while presenting; grabbing or scrolling the board stops it).
+`core.js` works folding out again only on a "full" touch, not
+while things are dragged ("move", "line"),
+and `render.js: foldMarks` draws the round button (in the overlay on the
+board; in `picture()` for card faces and the reader, where a tap folds for
+that look only, `views/canvas/viewer.js`).
+
+Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
+rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
+kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
+of square size handles (`canvas/pointer.js: paintOverlay`). Element right-clicks use the existing
+selection tools and More actions (`canvas/toolbar.js`). A long press does the same on
+a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger
+is skipped so it can't pick a row. Right-click or a long press on an empty
+spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's
+own copy and a card or box copied elsewhere (`models/copied.js`, set by the
+card's long-press Copy and the box page's Copy). Both menus have a grab bar on top
+(`toolbar.js: dragPop`) that moves them inside the board. Home previews use
+the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
+canvas references fall back to a compact drawing.
+The drawer's Show more button loads another 80 matches so older cards are
+reachable. Cropped image elements and original faces keep rounded corners.
+Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving
+things snaps, only to what is on screen, to edges and middles (`pointer.js: smartSnap`) and to the
+whitespace between things: the same gap to a neighbor that two others have, or
+the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
+Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
+Presenting (Alt+P in, Alt+E out; the menu has it too) is `controllers/canvas/present.js`,
+read on first use with `styles/pages/canvas-present.css`: the editing tools step aside
+and a left rail stays (See all, Previous/Next over the frames or groups, Zoom to what you
+tap, Spotlight, Hide arrows, Auto layout when folding, Collapse/Expand all, Fullscreen).
+A tap on a thing that lines touch starts a journey (J): the thing, every card its lines
+reach and only those lines (a `<style>` hides the rest), centered; tap a card to go on,
+Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens:
+the card, its group, each frame around it, then everything. Shift+tap keeps a card in view
+through the steps (K lets go). Fold buttons show on pointing and work there too.
+Nothing is saved (`cv.present`), and what folding or dragging moved is put back on leaving.
+What lies across the lines shown fades away (`present.js: hideAcross`: a card whole, a frame
+with all it holds, never a frame an end of a line sits in; the geometry is `models/canvas-room.js`,
+tested). When one arrow is shown, its far end also glides up close to the near one (`planArrow`),
+stopping short of anything else in view; all of it goes back when the view moves on
+(`makeRoom`). Boxes and keys are measured where things began (`atHome`), so moved
+things never confuse the next tap. A card, or a frame by its name strip (with all it
+holds, never what is faded), can be pulled by hand; a lock does not stop it, and it
+ends wherever the hand is let go. Turning Spotlight on zooms to what is shown (`spotNow`). `cv.layoutOnFold`
+turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
+canvas's own theme (`io.js: svgOf`).
+Folding hides whole cards (a group's lines leaving any part count as the card's), a
+frame folded away takes what is inside it, and the mind-map close-up only runs when the
+branches already sit where it would put them (`fold.js: mindOrdered`, `closeUp`'s
+`mustSit`), so a hand-placed diagram never moves. A frame with a layout keeps its own
+`kids` (`canvas-layout.js: kidsOf`, `joinFrames`): only what is dragged in or out by
+hand joins or leaves. Copying or duplicating a frame takes what it holds (`withHeld`).
+A cropped picture keeps `iw`, `ih`, `fx`, `fy`, `zoom`; double-click crops it: the size handles move the window while the
+picture stays put, a drag inside moves the picture (`controllers/canvas/crop.js`, its own CSS).
+Canvas versions (the clock in its bar) are kept in the canvas (`doc.versions`,
+`models/canvas-versions.js`; a picture the same as in the next newer version is `SAME`):
+`core.js: takeVersion` keeps the board as it was when a session starts changing it, then
+every ten minutes; 20 are kept besides starred milestones. The list, preview and Restore are
+`controllers/canvas/versions.js` (loaded on first tap, its own CSS).
+The icon finders (the Canvas's and the editor's) search names and Lucide's tags:
+`models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line
+per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from
+`lucide-static`'s tags.json, to run after updating `lucide`).
+
+OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in
+`views/reader/toc.js` does no measurements while closed; when open it searches
+the ordered page boxes before measuring the visible page's headings.
+
+Instagram carousel imports keep native GIF/video files (`extension/sites.js`,
+`extension/send.js`). Saving an older poster-only post again upgrades its
+media in place (`controllers/share-target.js`), keeping the card's notes.
+
+The Shelf's head has round icon buttons: Sort (a menu of orders,
+`#shelf-sort-menu`, wired in `controllers/shelf.js`), Play all and New box.
+
+`controllers/search.js` opens utility commands without redrawing Cards
+underneath. A pending reset is drawn when returning home.
+
+## Extensions API and MCP
+
+Other apps and AI agents reach the cards through `api/v1.js` (REST, at
+`/api/v1/…`) and `api/mcp.js` (MCP at `/mcp`, with its OAuth sign-in). The
+reference is `docs/api.md`, shown at `/api` by `api-docs.html` and
+`src/api-docs/` (a page of its own, like `privacy.html`). Change the API and
+that file together. `vercel.json` maps the addresses; `vite.config.js` does
+the same in dev. The API is named SY in its docs and MCP server ("sy").
+New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
+
+- **No database.** The server reads the caller's Drive backup
+  (`api/_api-drive.js`) with a Google refresh token sealed inside the key or
+  the agent's token (`api/_api-auth.js`, AES-GCM under `API_SECRET`, or one
+  made from `GOOGLE_CLIENT_SECRET`). A locked backup can't be read (403).
+- **Writes are ops.** The server never rewrites the backup. Each change is a
+  small Drive file, `sy-api-op-…`. `models/api-ops.js: applyOps` is the one
+  place that says what an op does: the server lays waiting ops over what it
+  reads, and the app takes them in during a sync (`controllers/api-inbox.js`,
+  loaded by `controllers/sync.js` when a sync runs, and saved in one durable commit), then removes the files once the backup
+  is up. A new kind of write is a new op there, with a test in `tests/api.test.js`.
+- **Keys.** `sy-api-keys.json` on Drive lists the live keys and agents; only
+  the app writes it (`controllers/settings/extensions.js`, loaded on demand
+  with its CSS). The server checks it on every request, so deleting an
+  entry turns the key off. The server writes last-used times to
+  `sy-api-seen.json` and nothing else.
+- **Agent sign-in.** `/oauth/authorize` is the app itself: `router.js` puts
+  the request aside and opens `#/extensions/connect`, where the person
+  allows it. Client ids, codes and tokens are sealed notes, not stored rows.
+- **Card IDs in MCP.** Every MCP tool that takes a card runs its id through
+  `_api-core.js: resolveCardId` (full id, or a start of 6+ characters such as
+  the app's 8-character short id; trash counts; more than one match is a 409
+  "Ambiguous ID"). The REST routes still take the full id. `[[links]]` are
+  saved unescaped (`markdown-schema.js: esc`), and older escaped ones are read
+  back plain (`_api-objects.js: unescapeWikilinks`).
+- `api/_api-core.js` holds what both servers can do; `api/_api-objects.js`
+  is how a card looks from outside and the API's own small search;
+  `api/_api-files.js` checks uploads by their bytes (`sniff`) and reads
+  multipart forms. Pictures and sounds go to Drive as `sy-file-<id>`, and the
+  app reads their size when it takes the card in (`controllers/api-inbox.js`).
+- `api/_api-images.js` makes compact image copies with Sharp for
+  `GET /cards/:id/files/:fileId?optimized=1`, MCP `get_file` with `optimized`
+  and `show_card` automatically. Source attachments stay untouched. Copies
+  are bounded by `config/images.js` (2 MiB/2560 px), cached briefly in memory;
+  originals are capped at 32 MiB/64 MP. GIF/APNG/animated WebP retain frames.
+- Same Space: `loadMind` reads `sincerely-yours-space.json` (the app's
+  connection lists) and `connectionsOf` in `_api-objects.js` gives a card's
+  nearest cards. The API only reads it; the app works the lists out.
+- **Diagrams.** `POST /cards` with `canvas: { format, code }` makes a canvas
+  card, `PUT /cards/:id/canvas` draws on one, `GET …/canvas?format=` gives
+  it back as code; MCP has `draw_canvas`. All go through
+  `_api-core.js: drawCanvas` and `models/canvas-langs.js`, the same reader
+  the Code panel uses. The ops are `create` with a `canvas`, and `canvas.set`.
+- **Runs without a page.** The server reads cards with the app's own rules
+  (`cardType`), so anything those reach must work with no `document`
+  (`utils/palette.js: plainText`). `_api-objects.js: kindOf` calls a card a
+  note if a rule still throws; after a write, `_api-core.js: shownAfterSave`
+  answers with the id even if the card can't be shown. Unknown errors are
+  logged (`console.error`), and a failed write never says "safe to try again".
+- Limits are sent as they are: `GET /usage` (`core.usage`) reports credits,
+  waiting changes, Drive space and warnings. Changes get strictly increasing
+  times (`nextAt` in `_api-drive.js`), so a card and its box keep their order.
 
 ## Styles
 

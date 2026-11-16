@@ -2,13 +2,13 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, newId } from "../../models/canvas.js";
+import { boundsOf, COLOR_LABEL, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup, withHeld } from "../../models/canvas.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
 import { esc, FONT_STACK, lineBox, paint, textBox } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
-import { change, dom, els, elsById, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
+import { change, dom, els, elsById, folded, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
 import { copyPicture, exportPicture } from "./io.js";
 import { lastStyle, pointerHooks } from "./pointer.js";
 
@@ -26,13 +26,13 @@ const OFFERS = {
 	draw: ["pen", "eraser", "pens", "color", "export", "more"],
 	line: ["color", "route", "weight", "dash", "|", "heads", "|", "export", "more"],
 	icon: ["changeIcon", "color", "export", "more"],
-	frame: ["rename", "export", "more"],
-	card: ["openCard", "export", "more"],
-	box: ["openBox", "export", "more"],
+	frame: ["rename", "layout", "export", "more"],
+	card: ["openCard", "appearance", "export", "more"],
+	box: ["openBox", "appearance", "export", "more"],
 	comment: ["openComment", "more"],
 	image: ["export", "more"],
 };
-const ORDER = ["align", "shape", "changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
+const ORDER = ["organize", "align", "shape", "changeIcon", "openCard", "openBox", "appearance", "openComment", "rename", "layout", "gap", "pen", "eraser", "pens", "color", "route", "weight", "dash", "size", "fonts", "textAlign", "|", "heads", "export", "more"];
 
 const LABEL = {
 	align: "Alignment",
@@ -44,11 +44,15 @@ const LABEL = {
 	fonts: "Fonts",
 	textAlign: "Text alignment",
 	route: "Line type",
+	organize: "Organize branches",
 	heads: "Arrowheads",
 	export: "Export selection",
 	more: "More",
+	appearance: "Card and shelf design",
 	changeIcon: "Change icon",
 	rename: "Rename frame",
+	layout: "Auto layout",
+	gap: "Gap",
 	openCard: "Show card",
 	openBox: "Show box",
 	openComment: "Open comment",
@@ -67,6 +71,10 @@ function offersFor(sel) {
 		for (const o of ["changeIcon", "openCard", "openBox", "openComment", "rename", "pen", "eraser", "pens"]) set.delete(o);
 		set.add("export");
 	}
+	// One thing that lines leave: its branches can be set in order, as a mind map.
+	if (sel.length === 1 && folded().sides.has(sel[0].id) && sel[0].type !== "frame") set.add("organize");
+	// A frame that keeps its things in order can say how far apart.
+	if (sel.some((e) => e.type === "frame" && e.layout)) set.add("gap");
 	if (kinds.size > 1) set.delete("|");
 	if (set.has("more") && !set.has("export") && !kinds.has("shape")) set.add("export");
 	// A shape keeps Export under More, as asked; other kinds show it on the bar.
@@ -102,6 +110,11 @@ function barMarkup(offers, sel) {
 				const [f, s] = colorsShown(sel);
 				return button(o, colorIcon(f, s));
 			}
+			if (o === "layout") {
+				const m = sel.find((e) => e.type === "frame")?.layout || "";
+				return button(o, ICONS[m ? `layout${m[0].toUpperCase()}${m.slice(1)}` : "layoutOff"], { pressed: !!m, label: `Auto layout: ${m || "off"}` });
+			}
+			if (o === "gap") return button(o, ICONS.gap, { label: `Gap: ${sel.find((e) => e.type === "frame" && e.layout).gap || 16}` });
 			if (o === "dash") return button(o, ICONS.dash, { pressed: sel.length ? sel.filter((e) => "dash" in e).every((e) => e.dash) : false });
 			if (o === "shape") return button(o, ICONS[(sel.find((e) => e.type === "shape") || {}).shape] || ICONS.shape);
 			if (o === "heads") {
@@ -117,10 +130,12 @@ function barMarkup(offers, sel) {
 					.join("")}</span>`;
 			}
 			if (o === "route") return button(o, ICONS[(allLines[0] || {}).route || "straight"]);
+			if (o === "organize") return button(o, ICONS.distributeV);
 			if (o === "changeIcon") return button(o, ICONS.icon);
 			if (o === "openCard" || o === "openBox") return button(o, ICONS.open);
 			if (o === "openComment") return button(o, ICONS.comment);
 			if (o === "rename") return button(o, ICONS.text);
+			if (o === "appearance") return button(o, ICONS.card);
 			if (o === "size") return button(o, ICONS.size);
 			// Shows how the first text or label lines up now.
 			if (o === "textAlign") return button(o, ICONS[ALIGN_ICON[alignOf(sel.find((e) => "textAlign" in e))]]);
@@ -164,14 +179,17 @@ function openPop(id, html, anchor) {
 	p.innerHTML = html;
 	p.hidden = false;
 	p.dataset.for = id;
+	p.style.maxHeight = "";
 	openFor = id;
 	const root = dom.root.getBoundingClientRect();
 	const a = anchor.getBoundingClientRect();
 	const w = p.offsetWidth;
 	const left = Math.max(8, Math.min(root.width - w - 8, a.left - root.left + a.width / 2 - w / 2));
 	p.style.left = `${left}px`;
-	p.style.bottom = `${root.bottom - a.top + 8}px`;
-	p.style.top = "";
+	const above = a.top - root.top - p.offsetHeight - 8;
+	const below = (a.bottom ?? a.top) - root.top + 8;
+	p.style.top = `${Math.max(8, Math.min(root.height - p.offsetHeight - 8, above >= 8 ? above : below))}px`;
+	p.style.bottom = "";
 	shownKey = "";
 	schedule();
 }
@@ -211,6 +229,8 @@ function colorPanel(sel) {
 function panelFor(id, sel) {
 	const first = sel[0] || {};
 	switch (id) {
+		case "appearance":
+			return `<p class="cv-pop__label">Design</p><div class="cv-pop__list">${["original", "compact"].map((v) => opt("appearance", v, v === "original" ? "Original design" : "Compact icon and label", { on: (first.appearance || "original") === v })).join("")}</div>`;
 		case "shape":
 			return `<p class="cv-pop__label">Shape</p><div class="cv-pop__grid">${SHAPES.map((s) => opt("shape", s, ICONS[s], { on: first.shape === s, label: SHAPE_LABEL[s] })).join("")}</div>`;
 		case "color":
@@ -247,9 +267,15 @@ function panelFor(id, sel) {
 		case "export":
 			return `<p class="cv-pop__label">Export ${cv.selected.size ? "selection" : "page"}</p><div class="cv-pop__list">${opt("export", "png", `${ICONS.image}<span>PNG picture</span>`)}${opt("export", "svg", `${ICONS.code}<span>SVG file</span>`)}</div>`;
 		case "more":
-			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${groupOpts(sel)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
+			return `<div class="cv-pop__list">${opt("copy", "png", `${ICONS.copy}<span>Copy as PNG</span>`)}${opt("copy", "svg", `${ICONS.code}<span>Copy as SVG</span>`)}${opt("export", "png", `${ICONS.download}<span>Export selection</span>`)}<p class="cv-pop__label">${ICONS.order} Change order</p>${opt("order", "front", `${ICONS.front}<span>Bring to front</span>`)}${opt("order", "forward", `${ICONS.forward}<span>Bring forward</span>`)}${opt("order", "backward", `${ICONS.backward}<span>Send backward</span>`)}${opt("order", "back", `${ICONS.back}<span>Send to back</span>`)}<hr />${foldOpt(sel)}${opt("duplicate", "1", `${ICONS.duplicate}<span>Duplicate</span><kbd>Ctrl D</kbd>`)}${groupOpts(sel)}${opt("component", "1", `${ICONS.component}<span>Create component</span><kbd>Ctrl K</kbd>`)}${opt("lock", "1", `${ICONS.lock}<span>${sel.length && sel.every((e) => e.locked) ? "Unlock" : "Lock"}</span><kbd>Alt L</kbd>`)}${opt("delete", "1", `${ICONS.trash}<span>Delete</span><kbd>Del</kbd>`)}</div>`;
 	}
 	return "";
+}
+
+/** Collapse or Expand, for one thing that lines leave. */
+function foldOpt(sel) {
+	if (sel.length !== 1 || !folded().sides.has(sel[0].id)) return "";
+	return sel[0].collapsed ? opt("fold", "1", `${ICONS.unfold}<span>Expand</span>`) : opt("fold", "1", `${ICONS.fold}<span>Collapse</span>`);
 }
 
 // ---- Doing it --------------------------------------------------------------------------
@@ -279,47 +305,77 @@ export function reorder(how) {
 	});
 }
 
+// A group lines up as one block: its things keep their places beside each
+// other and the box around them all is what gets moved. Only when everything
+// picked is a single group do its own things line up with each other.
 function align(how) {
 	const sel = selectedEls().filter((e) => !(isLinear(e) && (e.from || e.to)));
 	const byId = elsById();
 	const boxOf = (e) => (isLinear(e) ? lineBox(e, byId) : bounds(e));
-	const all = boundsOf(sel.map(boxOf).map((b) => ({ ...b, type: "shape" })));
-	if (!all || sel.length < 2) return;
+	const around = (boxes) => boundsOf(boxes.map((b) => ({ ...b, type: "shape" })));
+	const blocks = new Map();
+	for (const e of sel) {
+		const key = e.group || e.id;
+		if (!blocks.has(key)) blocks.set(key, []);
+		blocks.get(key).push(e);
+	}
+	const parts = blocks.size > 1 ? [...blocks.values()] : sel.map((e) => [e]);
+	const units = parts.map((list) => ({ list, box: around(list.map(boxOf)) }));
+	const all = around(units.map((u) => u.box));
+	if (!all || units.length < 2) return;
+	const move = (u, dx, dy) => u.list.forEach((e) => moveBy(e, dx, dy));
 	change(() => {
 		if (how === "spread-x" || how === "spread-y") {
 			const x = how === "spread-x";
-			const list = sel.map((e) => [e, boxOf(e)]).sort((a, b) => (x ? a[1].x - b[1].x : a[1].y - b[1].y));
-			const total = list.reduce((k, [, b]) => k + (x ? b.w : b.h), 0);
+			const list = [...units].sort((p, q) => (x ? p.box.x - q.box.x : p.box.y - q.box.y));
+			const total = list.reduce((k, u) => k + (x ? u.box.w : u.box.h), 0);
 			const gap = ((x ? all.w : all.h) - total) / Math.max(1, list.length - 1);
 			let at = x ? all.x : all.y;
-			for (const [e, b] of list) {
-				moveBy(e, x ? at - b.x : 0, x ? 0 : at - b.y);
-				at += (x ? b.w : b.h) + gap;
+			for (const u of list) {
+				move(u, x ? at - u.box.x : 0, x ? 0 : at - u.box.y);
+				at += (x ? u.box.w : u.box.h) + gap;
 			}
 			return;
 		}
-		for (const e of sel) {
-			const b = boxOf(e);
+		for (const u of units) {
+			const b = u.box;
 			const dx = how === "left" ? all.x - b.x : how === "right" ? all.x + all.w - b.x - b.w : how === "center" ? all.x + all.w / 2 - b.x - b.w / 2 : 0;
 			const dy = how === "top" ? all.y - b.y : how === "bottom" ? all.y + all.h - b.y - b.h : how === "middle" ? all.y + all.h / 2 - b.y - b.h / 2 : 0;
-			moveBy(e, dx, dy);
+			move(u, dx, dy);
 		}
 	});
 }
 
 /** Copies of the picked things, a step down and to the right (lines between copies held to the copies). */
-export function duplicate(list = selectedEls(), offset = 24) {
+export function duplicate(list = selectedEls()) {
 	if (!list.length) return [];
-	const copies = cloneElements(list, offset, offset);
+	// A frame comes with what is inside it.
+	list = withHeld(els(), list);
+	// Duplicating the copies again repeats the step you moved them by, so a row or a
+	// stair can be made by pressing Ctrl+D over and over. Anything else starts at 24.
+	let dx = 24;
+	let dy = 24;
+	const from = boundsOf(list);
+	if (lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id))) {
+		dx = from.x - lastDuplicate.from.x;
+		dy = from.y - lastDuplicate.from.y;
+		// Copies left exactly on top of the original would stack up unseen.
+		if (!dx && !dy) dx = dy = 24;
+	}
+	const copies = cloneElements(list, dx, dy);
 	change(() => els().push(...copies));
 	select(copies.map((c) => c.id));
+	lastDuplicate = { ids: new Set(copies.map((c) => c.id)), from };
 	return copies;
 }
+// The last duplicate: its copies' ids and the box they were copied from.
+let lastDuplicate = null;
 
 // ---- Groups --------------------------------------------------------------------------
 // Things grouped share a `group` id: a tap on one picks them all, and they
 // move, copy and delete together. Grouping things that are already in groups
-// makes one group of them all; Ungroup sets every one free.
+// keeps each of them inside the new one as a smaller group (`sub`: it is what
+// folds as a unit); Ungroup takes off one level at a time.
 
 /** Whether the picked things could be grouped: two or more that aren't already one group. */
 export const canGroup = (sel = selectedEls()) => sel.length > 1 && !(sel[0].group && sel.every((e) => e.group === sel[0].group));
@@ -339,7 +395,7 @@ export function groupSelected() {
 		return false;
 	}
 	const group = newId("g");
-	change(() => sel.forEach((e) => (e.group = group)));
+	change(() => groupInto(sel, group));
 	select(sel.map((e) => e.id));
 	shownKey = "";
 	toast(`Grouped ${sel.length} elements (Ctrl+Shift+G to ungroup)`, 1400);
@@ -353,9 +409,9 @@ export function ungroupSelected() {
 		if (sel.length) toast("Not in a group", 1000);
 		return false;
 	}
-	change(() => sel.forEach((e) => delete e.group));
+	change(() => peelGroup(sel));
 	shownKey = "";
-	toast("Ungrouped: each one moves on its own now", 1400);
+	toast(sel.some((e) => e.group) ? "Took one level off the group" : "Ungrouped: each one moves on its own now", 1400);
 	return true;
 }
 
@@ -401,7 +457,7 @@ function onBar(e) {
 	if (!b) return;
 	const id = b.dataset.bar;
 	const sel = selectedEls();
-	if (["align", "shape", "color", "weight", "size", "fonts", "textAlign", "route", "export", "more"].includes(id)) {
+	if (["align", "shape", "color", "weight", "size", "fonts", "textAlign", "route", "export", "more", "appearance"].includes(id)) {
 		if (openFor === id) return closePop();
 		openPop(id, panelFor(id, sel), b);
 		return;
@@ -459,6 +515,33 @@ function onBar(e) {
 		case "rename":
 			hooks.rename(sel[0]);
 			break;
+		case "organize":
+			pointerHooks.organize(sel[0].id);
+			break;
+		case "gap": {
+			// Tight to wide, one press at a time.
+			const frames = sel.filter((x) => x.type === "frame" && x.layout);
+			const next = FRAME_GAPS[(FRAME_GAPS.indexOf(frames[0]?.gap || 16) + 1) % FRAME_GAPS.length];
+			toast(`Gap: ${next}`, 1000);
+			Promise.resolve(pointerHooks.layout(frames.map((x) => x.id), undefined, next)).then(() => {
+				shownKey = "";
+				schedule();
+			});
+			break;
+		}
+		case "layout": {
+			// Off, then row, column and grid, one press at a time.
+			const frames = sel.filter((x) => x.type === "frame");
+			const order = ["", ...FRAME_LAYOUTS];
+			const next = order[(order.indexOf(frames[0]?.layout || "") + 1) % order.length];
+			toast(next ? `Auto layout: ${next}` : "Auto layout off", 1000);
+			// The button shows the new layout once it is set.
+			Promise.resolve(pointerHooks.layout(frames.map((x) => x.id), next)).then(() => {
+				shownKey = "";
+				schedule();
+			});
+			break;
+		}
 	}
 }
 
@@ -470,6 +553,9 @@ function onPop(e) {
 	const sel = selectedEls();
 	const keepOpen = ["fill", "tone", "stroke", "look", "textColor", "pen-color"].includes(act);
 	switch (act) {
+		case "appearance":
+			apply((x) => { if (x.type === "card" || x.type === "box") hooks.appearance(x, v); });
+			break;
 		case "shape":
 			apply((x) => x.type === "shape" && (x.shape = v));
 			break;
@@ -557,9 +643,19 @@ function onPop(e) {
 		case "component":
 			hooks.component();
 			break;
+		case "fold":
+			if (sel[0]) pointerHooks.fold(sel[0].id);
+			break;
 		case "delete":
 			deleteSelected();
 			return;
+		case "paste": {
+			const run = pasteHere;
+			pasteHere = null;
+			closePop();
+			run?.();
+			return;
+		}
 	}
 	if (keepOpen) {
 		// Swatches stay open, showing the new pick.
@@ -575,7 +671,69 @@ function onPop(e) {
 export function initToolbar() {
 	hooks.bar = paintBar;
 	bar().addEventListener("click", onBar);
-	pop().addEventListener("click", onPop);
+	pop().addEventListener("click", (e) => e.target.closest("[data-bar]") ? onBar(e) : onPop(e));
 	// The bar doesn't take the board's pointer: a tap on it stays on it.
 	for (const el of [bar(), pop()]) el.addEventListener("pointerdown", (e) => e.stopPropagation());
+	pop().addEventListener("pointerdown", (e) => {
+		if (e.target instanceof Element && e.target.hasAttribute("data-pop-grip")) dragPop(e);
+	});
+}
+
+/** Right-click (or a long press) keeps the selection and offers its own tools beside the usual actions. */
+export function openElementMenu(x, y) {
+	const sel = selectedEls();
+	if (!sel.length) return;
+	const tools = offersFor(sel).filter((o) => o !== "more" && o !== "|");
+	openPopAt("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, x, y);
+}
+
+let pasteHere = null; // what the empty spot's Paste does
+
+/** Right-click (or a long press) on an empty spot: Paste, which puts the copy there. */
+export function openPlaceMenu(x, y, paste) {
+	pasteHere = paste;
+	openPopAt("place", `<div class="cv-pop__list">${opt("paste", "1", `${ICONS.paste}<span>Paste</span><kbd>Ctrl V</kbd>`)}</div>`, x, y);
+}
+
+// The grab bar on top of a right-click or long-press menu, as the editor's
+// table menus have: drag it to move the menu off what it covers.
+const GRIP = '<div class="cv-pop__grip" data-pop-grip title="Drag to move" aria-hidden="true"></div>';
+
+/** Moves the pop with a drag on its grip, kept inside the board. */
+function dragPop(e) {
+	if (e.button !== 0) return;
+	e.preventDefault();
+	const grip = e.target;
+	const p = pop();
+	grip.setPointerCapture?.(e.pointerId);
+	const root = dom.root.getBoundingClientRect();
+	const box = p.getBoundingClientRect();
+	const dx = e.clientX - box.left;
+	const dy = e.clientY - box.top;
+	p.classList.add("is-moving");
+	const move = (ev) => {
+		const left = Math.max(8, Math.min(root.width - box.width - 8, ev.clientX - dx - root.left));
+		const top = Math.max(8, Math.min(root.height - box.height - 8, ev.clientY - dy - root.top));
+		p.style.left = `${Math.round(left)}px`;
+		p.style.top = `${Math.round(top)}px`;
+	};
+	const end = () => {
+		p.classList.remove("is-moving");
+		grip.removeEventListener("pointermove", move);
+		grip.removeEventListener("pointerup", end);
+		grip.removeEventListener("pointercancel", end);
+	};
+	grip.addEventListener("pointermove", move);
+	grip.addEventListener("pointerup", end);
+	grip.addEventListener("pointercancel", end);
+}
+
+/** A pop at a point on the screen, its top there, kept on the board. */
+function openPopAt(id, html, x, y) {
+	openPop(id, GRIP + html, { getBoundingClientRect: () => ({ left: x, top: y, width: 0 }) });
+	const root = dom.root.getBoundingClientRect();
+	const p = pop();
+	p.style.maxHeight = `${root.height - 16}px`;
+	p.style.top = `${Math.max(8, Math.min(root.height - p.offsetHeight - 8, y - root.top))}px`;
+	p.style.bottom = "auto";
 }

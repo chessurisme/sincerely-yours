@@ -16,6 +16,7 @@ import { log, metric } from "../../models/telemetry.js";
 import { arcFrom, EASE_OUT } from "../../utils/motion.js";
 import { emptySpaces, fillGaps, packTiles } from "./pack.js";
 import { drawShelves } from "./gap-shelf.js";
+import { isParked, scheduleWindow, setSpot, tilesOf, unparkWhere } from "./virtual.js";
 
 export const CARD_GAP = 12;
 
@@ -32,6 +33,7 @@ const BIG_PHOTO = 0.95;
 function isBig(tile) {
 	const card = tile.querySelector(".card");
 	if (!card) return false;
+	if (card.classList.contains("card--carousel")) return true;
 	const cover = card.classList.contains("card--cover");
 	if (!cover && (!card.classList.contains("card--image") || card.classList.contains("card--video"))) return false;
 	const img = card.querySelector(cover ? ".card__article-image" : ".card__body > .card__image, .card__body > .card__figure > .card__image");
@@ -112,7 +114,8 @@ function dayStart(box, from = 0, reuse = false) {
 		missedLayout = true;
 		return null;
 	}
-	const all = Array.from(box.children); // tiles: card + title
+	// Every tile (card + title), with any parked off the page (views/thread/virtual.js).
+	const all = tilesOf(box);
 	const cols = columnCount();
 	const colW = (full - CARD_GAP * (cols - 1)) / cols;
 	const last = placed.get(box);
@@ -126,10 +129,28 @@ function dayStart(box, from = 0, reuse = false) {
 	return { box, all, cols, colW, last, extend, cards, mosaic, spans, known, inner: cards.map((c) => c.querySelector(".card")) };
 }
 
+const widthOf = (d, i) => (d.spans[i] === 2 ? d.colW * 2 + CARD_GAP : d.colW);
+
+/**
+ * Cards parked off the page (views/thread/virtual.js) come back before they
+ * are measured. With `trust`, only the box's other cards changed, so a parked
+ * card already measured at the width it gets now stays where it is.
+ */
+function bringBack(d, trust) {
+	if (d.known || d.extend) return;
+	const width = new Map(d.cards.map((c, i) => [c, { span: d.spans[i], w: widthOf(d, i) }]));
+	unparkWhere(d.box, (c) => {
+		if (!trust) return true;
+		const m = measured.get(c);
+		const now = width.get(c);
+		return !m || !now || m.span !== now.span || Math.abs(m.w - now.w) > 0.5;
+	});
+}
+
 function dayWrite(d) {
 	// --card-w lets the CSS cap text cards at 3:4.
 	if (!d.known) d.cards.forEach((c, i) => {
-		const w = d.spans[i] === 2 ? d.colW * 2 + CARD_GAP : d.colW;
+		const w = widthOf(d, i);
 		c.classList.toggle("tile--big", d.spans[i] === 2);
 		c.style.width = w + "px";
 		c.style.setProperty("--card-w", w + "px");
@@ -151,10 +172,13 @@ function dayRead(d) {
 		d.clipped = m.map((x) => x.clipped);
 		return;
 	}
-	d.heights = d.cards.map((c) => c.offsetHeight);
-	d.cardHeights = d.inner.map((c) => (c ? c.offsetHeight : 0));
-	d.clipped = d.inner.map((c) => !!c && c.scrollHeight > c.clientHeight + 2);
-	d.cards.forEach((c, i) => measured.set(c, { h: d.heights[i], ch: d.cardHeights[i], clipped: d.clipped[i], span: d.spans[i] }));
+	// A card parked off the page (still there after bringBack) was measured at
+	// this width before and hasn't changed since: its sizes are kept.
+	const kept = d.cards.map((c) => (isParked(c) ? measured.get(c) : null));
+	d.heights = d.cards.map((c, i) => (kept[i] ? kept[i].h : c.offsetHeight));
+	d.cardHeights = d.inner.map((c, i) => (kept[i] ? kept[i].ch : c ? c.offsetHeight : 0));
+	d.clipped = d.inner.map((c, i) => (kept[i] ? kept[i].clipped : !!c && c.scrollHeight > c.clientHeight + 2));
+	d.cards.forEach((c, i) => measured.set(c, { h: d.heights[i], ch: d.cardHeights[i], clipped: d.clipped[i], span: d.spans[i], w: widthOf(d, i) }));
 }
 
 function dayPlace(d) {
@@ -177,6 +201,7 @@ function dayPlace(d) {
 	const { pos, tops, holes } = packed;
 	cards.forEach((c, i) => {
 		c.style.translate = `${pos[i].col * (colW + CARD_GAP)}px ${pos[i].y}px`;
+		setSpot(c, pos[i].y, heights[i]);
 	});
 	placed.set(box, { cols, colW, tops, holes, count: d.all.length });
 	// The spaces still empty on the thread get a little shelf drawn in them.
@@ -187,13 +212,18 @@ function dayPlace(d) {
 /** From this many days on, they are measured together (layoutDays). */
 const MEASURE_TOGETHER = 6;
 
-/** Places several masonries at once: each step over all of them, one reflow in all. Boxes in `reuse` may use the sizes measured before. */
-export function layoutDays(boxes, reuse = null) {
+/**
+ * Places several masonries at once: each step over all of them, one reflow in
+ * all. Boxes in `reuse` may use the sizes measured before. `trustParked`: only
+ * cards in the page changed, so parked ones keep their sizes (bringBack).
+ */
+export function layoutDays(boxes, reuse = null, trustParked = false) {
 	const days = [];
 	for (const box of boxes) {
 		const d = dayStart(box, 0, !!reuse && reuse.has(box));
 		if (d) days.push(d);
 	}
+	days.forEach((d) => bringBack(d, trustParked));
 	// A day far off screen isn't drawn (content-visibility: styles/home/thread.css),
 	// and reading a card's height in one makes the browser lay the page out
 	// just for that day: once per day, which was three seconds for a thousand
@@ -205,6 +235,7 @@ export function layoutDays(boxes, reuse = null) {
 	days.forEach(dayRead);
 	measuring.forEach((box) => box.classList.remove("day__cards--measuring"));
 	days.forEach(dayPlace);
+	scheduleWindow();
 }
 
 /**
@@ -215,9 +246,11 @@ export function layoutDays(boxes, reuse = null) {
 export function layoutDay(box, from = 0) {
 	const d = dayStart(box, from);
 	if (!d) return;
+	bringBack(d, false);
 	dayWrite(d);
 	dayRead(d);
 	dayPlace(d);
+	scheduleWindow();
 }
 
 /** Lays out the whole thread. `reuseSizes`: cards measured before keep those sizes, except in the days in `changed`. */
@@ -230,7 +263,7 @@ export function layoutCards({ reuseSizes = false, changed = null } = {}) {
 	const board = threadInner.querySelector(".board");
 	if (board) sizeBoard(board);
 	const boxes = threadInner.querySelectorAll(".day__cards");
-	layoutDays(boxes, reuseSizes ? new Set([...boxes].filter((b) => !changed || !changed.has(b))) : null);
+	layoutDays(boxes, reuseSizes ? new Set([...boxes].filter((b) => !changed || !changed.has(b))) : null, reuseSizes);
 	// For the Debug page (models/telemetry.js).
 	const n = threadInner.querySelectorAll(".day__cards > .tile").length;
 	if (!n) return;
@@ -251,7 +284,8 @@ function flushLayout() {
 		const t0 = performance.now();
 		let n = 0;
 		const boxes = [...dirtyDays].filter((box) => box.isConnected);
-		layoutDays(boxes);
+		// Only cards in the page report a change of size: the parked ones keep theirs.
+		layoutDays(boxes, null, true);
 		for (const box of boxes) n += box.children.length;
 		if (n) {
 			const ms = performance.now() - t0;

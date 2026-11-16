@@ -9,7 +9,8 @@
 	position: fixed;
 	left: var(--gutter);
 	right: var(--gutter);
-	/* Folded, it sits on the Cards / Shelf bar (home.css). */
+	/* Folded, it waits out of sight behind the bar at the foot (home.css);
+	   the Notepad tab or the doorway's notepad button brings it up. */
 	bottom: calc(var(--tabbar-h) + var(--safe-b));
 	top: calc(100% - var(--editor-peek) - var(--tabbar-h) - var(--safe-b));
 	z-index: 5;
@@ -31,7 +32,13 @@
 		border-radius var(--t-editor) var(--ease-expo),
 		border-color 0.3s ease,
 		background-color 0.4s ease,
-		translate 0.55s var(--ease-expo);
+		translate 0.55s var(--ease-expo),
+		visibility var(--t-editor);
+}
+/* Hidden only once it has finished folding, and shown as soon as it opens,
+   so its "Start typing" button can't be reached while it is out of sight. */
+#editor:not(.editor--open) {
+	visibility: hidden;
 }
 @media (min-width: 520px) {
 	#editor {

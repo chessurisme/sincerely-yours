@@ -397,6 +397,13 @@
 				<circle cx="19" cy="19" r="1" />
 				<circle cx="5" cy="19" r="1" />
 			</symbol>
+			<!-- arrow-up-down (Lucide, ISC license): the shelf's sort. -->
+			<symbol id="i-arrow-up-down" viewBox="0 0 24 24">
+				<path d="m21 16-4 4-4-4" />
+				<path d="M17 20V4" />
+				<path d="m3 8 4-4 4 4" />
+				<path d="M7 4v16" />
+			</symbol>
 			<symbol id="i-plus" viewBox="0 0 24 24">
 				<path d="M5 12h14" />
 				<path d="M12 5v14" />
@@ -537,11 +544,18 @@
 								<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
 							</button>
 						</div>
-						<p class="door__phrase" id="door-phrase"></p>
-						<div class="door__slot" id="door-slot" aria-hidden="true"></div>
+						<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
+						<div class="door__slot" id="door-slot">
+							<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
+							<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
+								<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span>
+							</button>
+						</div>
 						<div class="door__tools" role="group" aria-label="Shortcuts">
-							<button class="door__btn" id="door-notepad" type="button">Notepad</button>
 							<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
+							<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
+								<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
+							</button>
 							<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
 								<svg class="icon icon--16"><use href="#i-archive" /></svg>
 							</button>
@@ -566,18 +580,23 @@
 						<div class="shelf__head">
 							<h1 class="page__title">Shelf</h1>
 							<div class="shelf__head-tools">
-								<label class="sr-only" for="shelf-sort">Sort boxes</label>
-								<select class="shelf__sort" id="shelf-sort">
-									<option value="newest">Newest</option>
-									<option value="name">Name</option>
-									<option value="recent">Last changed</option>
-								</select>
+								<!-- Sort: an icon that opens a short menu of orders (controllers/shelf.js). -->
+								<div class="shelf__sort-wrap">
+									<button class="shelf__icon" id="shelf-sort-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="shelf-sort-menu" aria-label="Sort boxes" title="Sort boxes">
+										<svg class="icon icon--16"><use href="#i-arrow-up-down" /></svg>
+									</button>
+									<ul class="menu shelf__sort-menu" id="shelf-sort-menu" role="menu" hidden>
+										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="newest">Newest<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
+										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="name">Name<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
+										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="recent">Last changed<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
+									</ul>
+								</div>
 								<!-- Every song and recording saved, one after another (controllers/music-player.js). -->
-								<button class="shelf__new shelf__play" id="shelf-play-all" type="button" hidden>
-									<svg class="icon icon--16"><use href="#i-play" /></svg><span>Play all</span>
+								<button class="shelf__icon" id="shelf-play-all" type="button" aria-label="Play all" title="Play all" hidden>
+									<svg class="icon icon--16"><use href="#i-play" /></svg>
 								</button>
-								<button class="shelf__new" id="box-new" type="button">
-									<svg class="icon icon--16"><use href="#i-plus" /></svg><span>New box</span>
+								<button class="shelf__icon" id="box-new" type="button" aria-label="New box" title="New box">
+									<svg class="icon icon--16"><use href="#i-plus" /></svg>
 								</button>
 							</div>
 						</div>
@@ -598,6 +617,12 @@
 						<input class="canvas-head__title" id="cv-title" type="text" placeholder="Untitled canvas" autocomplete="off" enterkeyhint="done" maxlength="200" />
 						<span class="canvas-head__saved" id="cv-saved" role="status" aria-live="polite"></span>
 						<div class="cv__pages" id="cv-pages" role="tablist" aria-label="Canvas pages"></div>
+						<div class="cv-ver" id="cv-ver">
+							<button class="canvas-head__btn" id="cv-versions-btn" type="button" aria-label="Versions" aria-haspopup="listbox" aria-expanded="false" title="Versions">
+								<svg class="icon icon--24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
+							</button>
+							<ul class="versions" id="cv-versions" role="listbox" aria-label="Versions" hidden></ul>
+						</div>
 						<button class="canvas-head__btn" id="cv-menu-btn" type="button" aria-label="Canvas menu" aria-haspopup="menu" aria-expanded="false" title="Canvas menu"></button>
 					</header>
 					<div class="cv__tools" id="cv-tools" role="toolbar" aria-label="Canvas tools"></div>
@@ -613,7 +638,13 @@
 					<aside class="cv__code" id="cv-code" aria-label="Canvas as code" hidden>
 						<header class="cv__code-head">
 							<strong>Code</strong>
-							<span class="cv__code-hint">The picture as text: change it, then Apply.</span>
+							<select class="cv__code-lang" id="cv-code-lang" aria-label="Code language" title="Code language">
+								<option value="sy">Canvas code</option>
+								<option value="mermaid">Mermaid</option>
+								<option value="d2">D2</option>
+								<option value="jsoncanvas">JSON Canvas</option>
+							</select>
+							<span class="cv__code-hint" id="cv-code-hint">The picture as text: change it, then Apply.</span>
 							<button type="button" class="cv__code-btn" id="cv-code-learn" aria-expanded="false" aria-controls="cv-code-guide">How to</button>
 							<button type="button" class="cv__code-btn" id="cv-code-copy">Copy</button>
 							<button type="button" class="cv__code-btn cv__code-btn--on" id="cv-code-apply">Apply</button>
@@ -629,6 +660,9 @@
 							<button type="button" class="cv__code-x" id="cv-cards-close" aria-label="Close"></button>
 						</header>
 						<p class="cv__drawer-hint">Tap a card to add it, or drag it onto the board.</p>
+						<label class="cv__drawer-hint" id="cv-appearance-label">Design
+							<select id="cv-appearance" aria-label="Card and shelf design"><option value="original">Original</option><option value="compact">Compact</option></select>
+						</label>
 						<ul class="cv__drawer-list" id="cv-cards-list"></ul>
 					</div>
 					<ul class="cv__menu menu" id="cv-menu" role="menu" hidden></ul>
@@ -657,17 +691,21 @@
 				</button>
 			</div>
 
-			<!-- Home, Shelf and Canvas: one bar at the foot of the screen, shown on all three (controllers/router.js). -->
-			<nav class="tabbar" id="tabbar" aria-label="Home, shelf or canvas">
+			<!-- Notepad, Home, Shelf and Canvas: one bar at the foot of the screen, shown on the
+			     three tabs (controllers/router.js). Notepad is not a tab of its own: it opens the editor. -->
+			<nav class="tabbar" id="tabbar" aria-label="Notepad, home, shelf or canvas">
 				<div class="tabs">
+					<button class="tabs__tab" id="tab-notepad" type="button" data-tab-path="notepad">
+						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span class="tabs__label"><span>Notepad</span></span>
+					</button>
 					<button class="tabs__tab tabs__tab--on" type="button" data-nav="home" data-tab-path="home" aria-current="page">
-						<svg class="icon icon--16"><use href="#i-house" /></svg><span>Home</span>
+						<svg class="icon icon--16"><use href="#i-house" /></svg><span class="tabs__label"><span>Home</span></span>
 					</button>
 					<button class="tabs__tab" type="button" data-nav="shelf" data-tab-path="shelf">
-						<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+						<svg class="icon icon--16"><use href="#i-archive" /></svg><span class="tabs__label"><span>Shelf</span></span>
 					</button>
 					<button class="tabs__tab" type="button" data-nav="canvas" data-tab-path="canvas">
-						<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
+						<svg class="icon icon--16"><use href="#i-grip" /></svg><span class="tabs__label"><span>Canvas</span></span>
 					</button>
 				</div>
 			</nav>
@@ -779,6 +817,12 @@
 						</button>
 					</li>
 					<li>
+						<button class="row" type="button" data-nav="extensions">
+							<svg class="icon icon--16"><use href="#i-code" /></svg><span class="row__label">Extensions (API)</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="row" type="button" data-nav="legal">
 							<svg class="icon icon--16"><use href="#i-shield" /></svg><span class="row__label">Legal</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
@@ -808,6 +852,10 @@
 						</button>
 						<button class="iconbtn" id="box-pin" type="button" aria-pressed="false" aria-label="Pin to the front of the shelf" title="Pin to the front">
 							<svg class="icon icon--16"><use href="#i-pin" /></svg>
+						</button>
+						<!-- The box's name and cards as words, and the box to paste on a canvas (controllers/shelf.js). -->
+						<button class="iconbtn" id="box-copy" type="button" aria-label="Copy box" title="Copy box">
+							<svg class="icon icon--16"><use href="#i-copy" /></svg>
 						</button>
 						<button class="iconbtn" id="box-rename" type="button" aria-label="Rename box" title="Rename box">
 							<svg class="icon icon--16"><use href="#i-pencil" /></svg>
@@ -1322,6 +1370,13 @@
 						</button>
 					</li>
 					<li>
+						<button class="row" type="button" id="row-delete-cards">
+							<svg class="icon icon--16"><use href="#i-trash" /></svg
+							><span class="row__label">Delete All Cards</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="row" type="button" id="row-download">
 							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg
 							><span class="row__label">Download my data</span
@@ -1453,6 +1508,27 @@
 			</section>
 
 			<!-- Legal: the Privacy Policy and the Terms and Conditions, one row each. -->
+			<!-- Keys and agents that may reach the cards from outside the app
+			     (controllers/settings/extensions.js fills both pages when one opens). -->
+			<section class="page ext-page" tabindex="-1" data-page="extensions" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Extensions (API)</h1>
+				<div id="ext-body"></div>
+			</section>
+			<section class="page ext-page" tabindex="-1" data-page="extensions/connect" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-nav="extensions" aria-label="Close">
+						<svg class="icon icon--24"><use href="#i-x" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title page__title--question" id="ext-connect-title">Connect an agent</h1>
+				<div id="ext-connect-body"></div>
+			</section>
+
 			<section class="page" tabindex="-1" data-page="legal" aria-hidden="true">
 				<header class="page__bar">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
@@ -1894,6 +1970,7 @@
 							Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
 						</button>
 					</li>
+					<li><button class="menu__item" type="button" role="menuitem" data-action="download">Download<svg class="icon icon--16"><use href="#i-download" /></svg></button></li>
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="share">
 							Share<svg class="icon icon--16"><use href="#i-share-2" /></svg>

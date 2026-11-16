@@ -8,7 +8,7 @@ a Substack Note's, with the site's own color along its top:
 
 | Site      | Card type (search with `type:`) | Read from                         |
 | --------- | ------------------------------- | --------------------------------- |
-| Instagram | `instagram-post`                | Instagram's own web API           |
+| Instagram | `instagram-post`, or `carousel` for multi-slide posts | Instagram's own web API |
 | Facebook  | `facebook-post`                 | the page                          |
 | Mastodon  | `mastodon-post`                 | the server's API (any server)     |
 | Bluesky   | `bluesky-post`                  | Bluesky's public API              |
@@ -22,7 +22,13 @@ The site's name works too: `type:instagram`, `type:twitter`, `type:bsky`.
 
 The post's words, who posted it and its pictures come along. The pictures are
 kept in the note (the sites' picture addresses stop working after a while).
-**A video** is kept as its thumbnail with a play button: playing it opens
+Instagram carousels keep GIFs as GIFs and looping video slides as their
+original MP4/WebM files, in slide order. Version 2.0.2 checks the bytes when
+a CDN labels an image incorrectly. Reload the extension after updating its
+files; previously saved JPEG posters need saving again to get their motion.
+Saving an older post again updates its carousel media in place and keeps
+your notes on it.
+**A standalone video** is kept as its thumbnail with a play button: playing it opens
 the post on its own site, so no video files are downloaded or stored.
 
 **Anywhere else**, it saves the page's link. The app then reads the page

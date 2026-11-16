@@ -1,8 +1,9 @@
 // The shelf: making, naming, searching and deleting boxes, and putting
 // cards in them (from the long-press menu's "Add to Box", or the boxes line
 // at the end of a card in the reader).
+import { copyItem } from "../models/copied.js";
 import { db } from "../models/db.js";
-import { boxesWith, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
+import { boxesWith, boxNotes, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
 import { allTags, cleanTag } from "../models/tags.js";
 import { currentReaderNote } from "../models/reader-session.js";
 import { state } from "../models/state.js";
@@ -195,10 +196,38 @@ export function initShelf() {
 		if (box) go(`shelf/${box.dataset.box}`);
 	});
 	document.getElementById("box-new").addEventListener("click", () => newBox());
-	document.getElementById("shelf-sort").addEventListener("change", (e) => {
-		state.shelfSort = e.target.value;
+	// Sort: the icon opens a short menu; a pick sorts the boxes and closes it.
+	const sortBtn = document.getElementById("shelf-sort-btn");
+	const sortMenu = document.getElementById("shelf-sort-menu");
+	const closeSort = ({ focus = false } = {}) => {
+		if (sortMenu.hidden) return;
+		sortMenu.hidden = true;
+		sortBtn.setAttribute("aria-expanded", "false");
+		if (focus) sortBtn.focus({ preventScroll: true });
+	};
+	sortBtn.addEventListener("click", () => {
+		if (!sortMenu.hidden) return closeSort();
+		sortMenu.hidden = false;
+		sortBtn.setAttribute("aria-expanded", "true");
+		(sortMenu.querySelector('[aria-checked="true"]') || sortMenu.querySelector("button")).focus({ preventScroll: true });
+	});
+	sortMenu.addEventListener("click", (e) => {
+		const item = e.target.closest("[data-sort]");
+		if (!item) return;
+		closeSort({ focus: true });
+		if (item.dataset.sort === state.shelfSort) return;
+		state.shelfSort = item.dataset.sort;
 		db.setSetting("shelfSort", state.shelfSort);
 		renderShelf();
+	});
+	sortMenu.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			closeSort({ focus: true });
+		}
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!sortMenu.hidden && !e.target.closest(".shelf__sort-wrap")) closeSort();
 	});
 	// A box's Play, and the shelf's "Play all": the music player takes it from there.
 	document.getElementById("box-play").addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:queue", { detail: { box: openBoxId() } })));
@@ -210,6 +239,22 @@ export function initShelf() {
 		markDirty({ now: true });
 		refreshShelf();
 		toast(pinned ? "Pinned to the front of the shelf" : "Unpinned");
+	});
+
+	// Copy: the box's name and its cards' titles go to the clipboard, and the
+	// box waits to be pasted on a canvas.
+	document.getElementById("box-copy").addEventListener("click", async () => {
+		const box = findBox(openBoxId());
+		if (!box) return;
+		const titles = boxNotes(box).map((n) => n.title || (n.article && n.article.title) || "").filter(Boolean);
+		const text = [box.name, ...titles.map((t) => `- ${t}`)].join("\n");
+		copyItem("box", box.id, text);
+		try {
+			await navigator.clipboard.writeText(text);
+			toast("Copied");
+		} catch (_) {
+			toast("Copied to paste on a canvas");
+		}
 	});
 
 	document.getElementById("box-rename").addEventListener("click", () => {
@@ -229,6 +274,22 @@ export function initShelf() {
 	document.getElementById("box-delete").addEventListener("click", () => {
 		const box = findBox(openBoxId());
 		if (!box) return;
+		if (!boxNotes(box).length) {
+			showSheet({
+				title: "Delete empty box?",
+				text: `Delete “${box.name}”?`,
+				actions: [
+					{ label: "Delete box", style: "outline-danger", onClick: async () => {
+						await deleteBox(box);
+						markDirty({ now: true });
+						go("shelf");
+						toast("Box deleted");
+					} },
+					{ label: "Cancel", style: "white" },
+				],
+			});
+			return;
+		}
 		// Typing the box's name first keeps a box from going by a slip of the finger.
 		const wrap = document.createElement("div");
 		wrap.className = "box-name";

@@ -1,6 +1,6 @@
 /* Carousels. */
 
-/* A carousel: the first slide in front, the next two peeking out to the sides, dots below. */
+/* Slides peek out beside the cover; controls belong to the reader. */
 .card--carousel {
 	padding: var(--sp-md) 0 var(--sp-sm);
 	background: none;

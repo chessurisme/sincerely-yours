@@ -1,14 +1,23 @@
 // Same Space's constellation view: the card as a bright star in the middle,
 // its nearest cards as small stars at their distance, and threads between
 // them (to the middle, and between two neighbours close to each other too).
-// The stars float and can be dragged; a dragged star pulls its threads and
-// the stars on their other end. The sky behind is layers of clouds and stars
-// that move at their own speeds (parallax). Names show on hover or a tap; a
-// tap also focuses that star, and Recenter brings the whole map back.
-import { SPACE_SHOWN } from "../../config/constants.js";
+// Dragging a circle pulls its neighbors through springs and repulsion. GSAP
+// drives entrances and a clock that sleeps once the graph settles. Names
+// and connection reasons appear on focus; Recenter brings the map back.
+import { SPACE_MATCH_MIN, SPACE_SHOWN } from "../../config/constants.js";
+import { gsap } from "gsap";
+import "../../styles/components/constellation.css";
+import { layoutStars, stepStars } from "../../models/constellation.js";
+import { cardType } from "../../models/note.js";
+import { TYPE_LABEL } from "../../models/card-types.js";
 import { shortName } from "../../models/on-this-day.js";
 import { noteByShort, rowFor } from "../../models/space-cache.js";
-import { pairScores } from "../../services/space/index.js";
+import { entryWhy, resort } from "../../models/space-score.js";
+import { cardMoodCues, isPictureCard } from "../../models/space.js";
+import { MOOD_PHRASES, sharedMood } from "../../models/space-mood.js";
+import { pairScores, relatedEntries } from "../../services/space/index.js";
+import { LEANS, spaceBarEl, spaceView } from "../thread/space.js";
+import { searchSpace, searchType } from "../thread/search.js";
 import { reduceMotion } from "../media-queries.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -27,66 +36,22 @@ const svgEl = (tag, attrs = {}) => {
  * null). Close to the middle sits near it; neighbours close to each other
  * drift together. Returns [{ x, y }], the middle first at 0, 0.
  */
-export function layoutStars(scores, pairs) {
-	const n = scores.length;
-	const ring = (s) => R * (0.22 + 0.72 * (1 - s));
-	const pos = scores.map((s, i) => {
-		const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.4;
-		return { x: Math.cos(a) * ring(s), y: Math.sin(a) * ring(s) };
-	});
-	if (pairs) {
-		for (let step = 0; step < 160; step++) {
-			const t = 0.08 * (1 - step / 160);
-			for (let i = 0; i < n; i++) {
-				for (let j = i + 1; j < n; j++) {
-					const dx = pos[j].x - pos[i].x;
-					const dy = pos[j].y - pos[i].y;
-					const d = Math.hypot(dx, dy) || 0.01;
-					const want = R * (1.15 - pairs[i][j]);
-					// Too close always pushes apart; far only pulls when they're alike.
-					const f = d < 14 ? (d - 14) * 0.5 : pairs[i][j] > 0.35 ? (d - want) * 0.05 : 0;
-					const mx = (dx / d) * f * t;
-					const my = (dy / d) * f * t;
-					pos[i].x += mx;
-					pos[i].y += my;
-					pos[j].x -= mx;
-					pos[j].y -= my;
-				}
-			}
-			// Each stays at its own distance from the middle.
-			for (let i = 0; i < n; i++) {
-				const d = Math.hypot(pos[i].x, pos[i].y) || 0.01;
-				const k = ring(scores[i]) / d;
-				pos[i].x *= k;
-				pos[i].y *= k;
-			}
-		}
-	}
-	return [{ x: 0, y: 0 }, ...pos];
-}
-
-const FLOAT = 0.0035; // how hard the stars drift on their own
-const DAMP = 0.86; // what is left of a star's speed each frame
-const PUSH = 14; // stars closer than this push apart
-// The sky: [how far it moves with the map (0 still, 1 with it), stars, smallest, largest].
-const LAYERS = [
-	[0.12, 220, 0.12, 0.35],
-	[0.3, 120, 0.18, 0.5],
-	[0.55, 60, 0.25, 0.7],
-	[0.8, 26, 0.35, 0.9],
-];
-const CLOUDS = ["#9b6bff", "#6bd5ff", "#ff6bd5", "#4b5bff", "#6bffd5", "#ffb86b"];
-const STAR_TINTS = ["#ffffff", "#ffffff", "#dfe8ff", "#fff3d6", "#ffe0f4", "#d6fff4"];
+export { layoutStars };
 
 let open = null;
+let run = 0;
+export const constellationOpen = () => !!open;
+export { close as closeConstellation };
 
 function close() {
+	run++;
 	if (!open) return;
 	const { el, onKey, back, stop } = open;
 	open = null;
 	stop();
-	document.removeEventListener("keydown", onKey);
+	document.removeEventListener("keydown", onKey, true);
 	el.classList.add("constellation--closing");
+	if (!reduceMotion.matches) gsap.to(el, { opacity: 0, duration: 0.2 });
 	setTimeout(() => el.remove(), reduceMotion.matches ? 0 : 300);
 	if (back && back.isConnected) back.focus({ preventScroll: true });
 }
@@ -97,20 +62,30 @@ function close() {
  */
 export async function openConstellation(id, { images = false, onOpen, onHop } = {}) {
 	close();
+	const ticket = ++run;
 	const middle = noteByShort(id);
 	const row = rowFor(id);
 	if (!middle || !row) return;
-	const list = ((images ? row.images : row.all) || []).filter((e) => noteByShort(e.to)).slice(0, SPACE_SHOWN);
+	const mix = LEANS[spaceView.lean] || LEANS.mix;
+	const lean = spaceView.lean;
+	const type = searchType();
+	let list = (images ? row.images : row.all) || [];
+	{
+		list = resort(list, mix);
+		try { const full = await relatedEntries(id, { mix, picturesOnly: images, types: type ? [type] : null }); if (Array.isArray(full)) list = full; } catch (_) { /* the saved list still works */ }
+	}
+	list = list.filter((e) => e.s >= SPACE_MATCH_MIN && e.to !== id && noteByShort(e.to) && (!images || isPictureCard(noteByShort(e.to))) && (!type || cardType(noteByShort(e.to)) === type)).slice(0, SPACE_SHOWN);
 	const ids = list.map((e) => e.to);
 	let pairs = null;
 	try {
-		const got = await pairScores(ids);
+		const got = await pairScores(ids, mix);
 		// The worker leaves out cards it has no numbers for: fit its table to ours.
 		const at = new Map(got.ids.map((x, i) => [x, i]));
 		pairs = ids.map((a) => ids.map((b) => (at.has(a) && at.has(b) ? got.scores[at.get(a)][at.get(b)] : 0)));
 	} catch (_) {
 		pairs = null; // the map still shows, from the distances to the middle alone
 	}
+	if (ticket !== run || lean !== spaceView.lean || type !== searchType()) return;
 	const start = layoutStars(
 		list.map((e) => e.s / 100),
 		pairs,
@@ -123,7 +98,6 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 	el.setAttribute("aria-modal", "true");
 	el.setAttribute("aria-label", `Constellation of ${shortName(middle)}`);
 	el.innerHTML = `
-		<div class="constellation__sky" aria-hidden="true"></div>
 		<header class="constellation__bar">
 			<p class="constellation__title"><svg class="icon icon--16" aria-hidden="true"><use href="#i-orbit" /></svg><span></span></p>
 			<div class="constellation__tools">
@@ -131,7 +105,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 				<button class="constellation__tool constellation__close" type="button" aria-label="Close the map"><svg class="icon icon--24"><use href="#i-x" /></svg></button>
 			</div>
 		</header>
-		<p class="constellation__hint">Drag a star or the sky · pinch or scroll to zoom · tap a star</p>
+		<p class="constellation__hint">Drag a circle and feel its connections · drag the canvas to move · scroll to zoom</p>
 		<div class="constellation__card" hidden>
 			<p class="constellation__name"></p>
 			<p class="constellation__why"></p>
@@ -141,44 +115,24 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 			</div>
 		</div>`;
 	el.querySelector(".constellation__title span").textContent = shortName(middle);
+	const title = el.querySelector(".constellation__title");
+	const heading = document.createElement("div"); heading.className = "constellation__heading";
+	const eyebrow = document.createElement("p"); eyebrow.className = "constellation__eyebrow"; eyebrow.textContent = "YOUR CONNECTED CARDS";
+	title.replaceWith(heading); heading.append(eyebrow, title);
+	const filters = spaceBarEl({ sp: { id, images }, start: middle }, searchSpace()?.trail?.length || 0);
+	filters.hidden = false;
+	filters.className = "constellation__filters";
+	filters.querySelector(".space-bar__title")?.remove();
+	filters.querySelector("[data-space-map]")?.remove();
+	el.querySelector(".constellation__bar").after(filters);
+	const summary = document.createElement("p"); summary.className = "constellation__summary";
+	summary.textContent = list.length ? `${list.length} related cards · Closer circles share more ${lean === "look" ? "of their look and feel" : lean === "color" ? "colors" : lean === "meaning" ? "ideas" : lean === "feeling" ? "of their atmosphere" : "connections"}` : `No related ${type ? `${(TYPE_LABEL[type] || type).toLowerCase()} cards` : images ? "photos" : "cards"} yet. Try another type or lens.`;
+	filters.after(summary);
+	el.querySelector(".constellation__tools").insertAdjacentHTML("afterbegin", `<button type="button" class="constellation__tool" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="constellation__tool" data-zoom="in" aria-label="Zoom in">+</button>`);
 
-	const svg = svgEl("svg", { class: "constellation__map", viewBox: `${-R * 1.25} ${-R * 1.25} ${R * 2.5} ${R * 2.5}`, role: "img", "aria-label": `${shortName(middle)} and ${list.length} cards near it` });
+	const svg = svgEl("svg", { class: "constellation__map", viewBox: `${-R * 1.25} ${-R * 1.25} ${R * 2.5} ${R * 2.5}`, role: "group", tabindex: "0", "aria-label": `${shortName(middle)} and ${list.length} cards near it` });
 
-	// ---- the sky: clouds and stars in layers, the same for the same card ----
-	let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-	const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-	const pick = (arr) => arr[Math.floor(rand() * arr.length)];
-	const defs = svgEl("defs");
-	CLOUDS.forEach((c, i) => {
-		const g = svgEl("radialGradient", { id: `cl-${i}` });
-		g.append(svgEl("stop", { offset: "0%", "stop-color": c, "stop-opacity": "0.55" }), svgEl("stop", { offset: "55%", "stop-color": c, "stop-opacity": "0.14" }), svgEl("stop", { offset: "100%", "stop-color": c, "stop-opacity": "0" }));
-		defs.append(g);
-	});
-	svg.append(defs);
-	const sky = []; // [{ g, f }]
-	const clouds = svgEl("g", { class: "constellation__clouds" });
-	for (let i = 0; i < 9; i++) {
-		clouds.append(svgEl("ellipse", { cx: ((rand() - 0.5) * R * 5).toFixed(1), cy: ((rand() - 0.5) * R * 5).toFixed(1), rx: (R * (0.6 + rand() * 0.9)).toFixed(1), ry: (R * (0.4 + rand() * 0.6)).toFixed(1), fill: `url(#cl-${i % CLOUDS.length})`, transform: `rotate(${Math.round(rand() * 180)})`, opacity: (0.35 + rand() * 0.4).toFixed(2) }));
-	}
-	svg.append(clouds);
-	sky.push({ g: clouds, f: 0.05 });
-	for (const [f, count, small, big] of LAYERS) {
-		const layer = svgEl("g", { class: "constellation__dust" });
-		const spread = R * (4 + f * 3);
-		for (let i = 0; i < count; i++) {
-			const c = svgEl("circle", { cx: ((rand() - 0.5) * spread * 2).toFixed(1), cy: ((rand() - 0.5) * spread * 2).toFixed(1), r: (small + rand() * (big - small)).toFixed(2), fill: pick(STAR_TINTS), opacity: (0.25 + f * 0.5 + rand() * 0.25).toFixed(2) });
-			if (rand() < 0.18) {
-				c.classList.add("constellation__twinkle");
-				c.style.animationDelay = `${(rand() * -6).toFixed(2)}s`;
-				c.style.animationDuration = `${(2.5 + rand() * 4).toFixed(2)}s`;
-			}
-			layer.append(c);
-		}
-		svg.append(layer);
-		sky.push({ g: layer, f });
-	}
-
-	// ---- the stars, as things that move ----
+	// ---- the circles and their connections ----
 	const world = svgEl("g", { class: "constellation__world" });
 	const nodes = [middle, ...list.map((e) => noteByShort(e.to))].map((note, i) => ({
 		note,
@@ -188,39 +142,55 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		y: start[i].y,
 		vx: 0,
 		vy: 0,
-		size: i ? 0.9 + (list[i - 1].s / 100) * 1.3 : 2.6,
-		phase: rand() * Math.PI * 2,
-		speed: 0.6 + rand() * 0.8,
+		mass: 1,
+		size: i ? 1.8 + (list[i - 1].s / 100) * 1.3 : 4,
 		g: null,
 	}));
 	// Each thread keeps the length it was laid out with: the map rests as it was drawn.
 	const links = [];
 	const addLink = (a, b, strength, near) => {
 		const rest = Math.hypot(nodes[b].x - nodes[a].x, nodes[b].y - nodes[a].y);
-		links.push({ a, b, rest, strength, near, cx: (nodes[a].x + nodes[b].x) / 2, cy: (nodes[a].y + nodes[b].y) / 2 });
+		links.push({ a, b, rest, strength, near });
 	};
 	list.forEach((e, i) => addLink(0, i + 1, 0.4 + (e.s / 100) * 0.6, false));
-	if (pairs)
-		for (let i = 0; i < ids.length; i++)
-			for (let j = i + 1; j < ids.length; j++) if (pairs[i][j] >= NEAR_LINE) addLink(i + 1, j + 1, 0.3 + (pairs[i][j] - NEAR_LINE), true);
+	if (pairs) {
+		const seen = new Set();
+		for (let i = 0; i < ids.length; i++) {
+			const near = pairs[i].map((score, j) => ({ score, j })).filter(p => p.j !== i && p.score >= NEAR_LINE).sort((a, b) => b.score - a.score).slice(0, 3);
+			for (const { score, j } of near) {
+				const key = [i, j].sort((a, b) => a - b).join(":");
+				if (seen.has(key)) continue;
+				seen.add(key);
+				addLink(i + 1, j + 1, 0.3 + score - NEAR_LINE, true);
+			}
+		}
+	}
+	for (const n of nodes) {
+		const degree = links.filter(l => nodes[l.a] === n || nodes[l.b] === n).length;
+		n.mass = 1 + Math.min(degree, 8) * 0.12;
+		if (n !== nodes[0]) n.size += Math.min(degree, 6) * 0.1;
+	}
 
 	const threads = svgEl("g", { class: "constellation__lines" });
 	for (const l of links) {
 		const e = nodes[l.b].e;
 		const op = l.near ? 0.25 + (l.strength - 0.3) * 1.6 : 0.18 + (e ? e.s / 100 : 0) * 0.45;
 		l.base = svgEl("path", { class: `constellation__line${l.near ? " constellation__line--near" : ""}`, opacity: Math.min(0.85, op).toFixed(2) });
-		l.pulse = svgEl("path", { class: `constellation__pulse${l.near ? " constellation__pulse--near" : ""}` });
-		l.pulse.style.animationDelay = `${(rand() * -3).toFixed(2)}s`;
-		threads.append(l.base, l.pulse);
+		threads.append(l.base);
 	}
 	world.append(threads);
 	const stars = svgEl("g", { class: "constellation__stars" });
 	nodes.forEach((n, i) => {
 		const g = svgEl("g", { class: `constellation__star${i ? "" : " constellation__star--middle"}`, tabindex: "0", role: "button" });
 		g.setAttribute("aria-label", shortName(n.note));
+		g.setAttribute("aria-pressed", "false");
+		const tints = ["#a5b4fc", "#7dd3fc", "#6ee7b7", "#fcd38a", "#f0abce", "#c4b5fd"];
+		g.style.setProperty("--node-color", tints[[...cardType(n.note)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % tints.length]);
 		g.style.setProperty("--i", String(i));
 		g.dataset.star = String(i);
+		g.dataset.cardId = n.note.id;
 		const label = svgEl("text", { y: n.size + 2, class: "constellation__label" });
+		label.dataset.prominent = String(i < 5);
 		label.textContent = shortName(n.note).slice(0, 28);
 		g.append(svgEl("circle", { r: Math.max(n.size * 3.2, 5), class: "constellation__hit" }), svgEl("circle", { r: n.size * 2.2, class: "constellation__glow" }), svgEl("circle", { r: n.size, class: "constellation__dot" }), label);
 		n.g = g;
@@ -230,9 +200,15 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 	svg.append(world);
 	el.insertBefore(svg, el.querySelector(".constellation__hint"));
 	document.body.append(el);
+	const animations = gsap.context(() => {
+		if (still) return;
+		gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+		gsap.from(stars.querySelectorAll(".constellation__dot"), { scale: 0.25, opacity: 0, transformOrigin: "50% 50%", duration: 0.6, stagger: 0.018, ease: "back.out(1.4)" });
+	}, el);
 
 	// ---- the camera ----
 	const view = { x: 0, y: 0, k: 1 };
+	let halfWidth = 125;
 	let aim = null; // where the camera glides to: { x, y, k }, or { node, k } to follow a star
 	const fit = () => {
 		let ext = 20;
@@ -243,13 +219,13 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 			cy += n.y / nodes.length;
 		}
 		for (const n of nodes) ext = Math.max(ext, Math.abs(n.x - cx) + 10, Math.abs(n.y - cy) + 10);
-		const k = Math.min(1.8, Math.max(0.5, (R * 1.15) / ext));
+		const k = Math.min(1.8, Math.max(0.35, Math.min(halfWidth - 16, R * 1.1) / ext));
 		return { x: -cx * k, y: -cy * k, k };
 	};
 	const paintView = () => {
 		world.setAttribute("transform", `translate(${view.x.toFixed(2)} ${view.y.toFixed(2)}) scale(${view.k.toFixed(4)})`);
 		world.style.setProperty("--k", view.k.toFixed(3));
-		for (const { g, f } of sky) g.setAttribute("transform", `translate(${(view.x * f).toFixed(2)} ${(view.y * f).toFixed(2)}) scale(${(1 + (view.k - 1) * f).toFixed(4)})`);
+		world.classList.toggle("is-zoomed", view.k > 2.3);
 	};
 	Object.assign(view, fit());
 	const clampK = (k) => Math.min(4, Math.max(0.4, k));
@@ -269,134 +245,100 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		view.k = clampK(k);
 		view.x = p.x - w.x * view.k;
 		view.y = p.y - w.y * view.k;
+		paintView();
+		wake();
 	};
 
 	// ---- each frame: the stars float, threads pull, the camera glides ----
 	let dragged = null;
-	let raf = 0;
-	let t = 0;
-	const step = () => {
-		t += 1;
-		for (const l of links) {
-			const a = nodes[l.a];
-			const b = nodes[l.b];
-			const dx = b.x - a.x;
-			const dy = b.y - a.y;
-			const d = Math.hypot(dx, dy) || 0.01;
-			const f = (d - l.rest) * 0.012 * l.strength;
-			const fx = (dx / d) * f;
-			const fy = (dy / d) * f;
-			a.vx += fx;
-			a.vy += fy;
-			b.vx -= fx;
-			b.vy -= fy;
-		}
-		for (let i = 0; i < nodes.length; i++)
-			for (let j = i + 1; j < nodes.length; j++) {
-				const a = nodes[i];
-				const b = nodes[j];
-				const dx = b.x - a.x;
-				const dy = b.y - a.y;
-				const d = Math.hypot(dx, dy) || 0.01;
-				if (d >= PUSH) continue;
-				const f = (PUSH - d) * 0.02;
-				a.vx -= (dx / d) * f;
-				a.vy -= (dy / d) * f;
-				b.vx += (dx / d) * f;
-				b.vy += (dy / d) * f;
-			}
-		for (const n of nodes) {
-			if (n === dragged) continue;
-			if (!still) {
-				n.vx += Math.cos(t * 0.011 * n.speed + n.phase) * FLOAT;
-				n.vy += Math.sin(t * 0.009 * n.speed + n.phase * 1.3) * FLOAT;
-			}
-			// The middle keeps near the middle of the map.
-			if (n === nodes[0]) {
-				n.vx -= n.x * 0.004;
-				n.vy -= n.y * 0.004;
-			}
-			n.vx *= DAMP;
-			n.vy *= DAMP;
-			n.x += n.vx;
-			n.y += n.vy;
-		}
-	};
+	let ticking = false;
+	let quiet = 0;
+	let elapsed = 0;
+	let simulationTime = 0;
+	let energy = 0;
+	const step = () => stepStars(nodes, links, dragged);
+	for (let i = 0; i < 150; i++) step();
+	Object.assign(view, fit());
 	const paintStars = () => {
 		for (const n of nodes) n.g.setAttribute("transform", `translate(${n.x.toFixed(2)} ${n.y.toFixed(2)})`);
 		for (const l of links) {
 			const a = nodes[l.a];
 			const b = nodes[l.b];
-			// A thread is a little slack when its stars are closer than it is long,
-			// and its middle lags behind them: it bends as it's pulled.
-			const mx = (a.x + b.x) / 2;
-			const my = (a.y + b.y) / 2;
-			const d = Math.hypot(b.x - a.x, b.y - a.y) || 0.01;
-			const slack = Math.sqrt(Math.max(0, l.rest * l.rest - d * d)) * 0.35;
-			const tx = mx + (-(b.y - a.y) / d) * slack;
-			const ty = my + ((b.x - a.x) / d) * slack;
-			const ease = still ? 1 : 0.14;
-			l.cx += (tx - l.cx) * ease;
-			l.cy += (ty - l.cy) * ease;
-			const path = `M${a.x.toFixed(2)} ${a.y.toFixed(2)}Q${(2 * l.cx - mx).toFixed(2)} ${(2 * l.cy - my).toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+			const path = `M${a.x.toFixed(2)} ${a.y.toFixed(2)}L${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
 			l.base.setAttribute("d", path);
-			l.pulse.setAttribute("d", path);
 		}
 	};
-	const frame = () => {
-		raf = requestAnimationFrame(frame);
+	const frame = (_, delta) => {
 		if (document.hidden) return;
-		step();
+		const dt = Math.min(50, delta);
+		elapsed += dt;
+		simulationTime = Math.min(50, simulationTime + dt);
+		while (simulationTime >= 16.667) { energy = step(); simulationTime -= 16.667; }
+		let moving = false;
 		if (aim) {
 			const k = aim.k;
 			const goal = aim.node ? { x: -aim.node.x * k, y: -aim.node.y * k, k } : aim;
-			const ease = still ? 1 : 0.1;
+			const ease = still ? 1 : 1 - Math.pow(0.9, dt / 16.667);
 			view.x += (goal.x - view.x) * ease;
 			view.y += (goal.y - view.y) * ease;
 			view.k += (goal.k - view.k) * ease;
-			if (!aim.node && Math.abs(goal.x - view.x) + Math.abs(goal.y - view.y) + Math.abs(goal.k - view.k) * 50 < 0.05) aim = null;
+			moving = Math.abs(goal.x - view.x) + Math.abs(goal.y - view.y) + Math.abs(goal.k - view.k) * 50 > 0.05;
+			if (!aim.node && !moving) aim = null;
 		}
-		paintStars();
-		paintView();
+		paintStars(); paintView();
+		quiet = energy < 0.0005 && !dragged && !moving ? quiet + dt : 0;
+		if (!dragged && (quiet > 450 || elapsed > 10000)) { gsap.ticker.remove(frame); ticking = false; }
 	};
-	paintStars();
-	paintView();
-	raf = requestAnimationFrame(frame);
+	const wake = () => { elapsed = quiet = 0; if (!ticking) { ticking = true; gsap.ticker.add(frame); } };
+	paintStars(); paintView();
+	if (!still) wake();
 
 	// ---- a star chosen: its name, a card, and the camera on it ----
 	const card = el.querySelector(".constellation__card");
 	let chosen = null;
+	const highlight = (index) => {
+		el.classList.toggle("constellation--focus", index !== null);
+		const neighbors = new Set([index]);
+		for (const l of links) {
+			const on = l.a === index || l.b === index;
+			l.base.classList.toggle("constellation__line--lit", on);
+			if (on) { neighbors.add(l.a); neighbors.add(l.b); }
+		}
+		nodes.forEach((n, i) => { n.g.classList.toggle("constellation__star--chosen", i === index); n.g.classList.toggle("constellation__star--lit", neighbors.has(i)); });
+	};
 	const unchoose = () => {
 		chosen = null;
 		card.hidden = true;
-		el.classList.remove("constellation--focus");
-		stars.querySelectorAll(".constellation__star--chosen, .constellation__star--lit").forEach((s) => s.classList.remove("constellation__star--chosen", "constellation__star--lit"));
-		links.forEach((l) => (l.base.classList.remove("constellation__line--lit"), l.pulse.classList.remove("constellation__pulse--lit")));
+		highlight(null);
 		if (aim && aim.node) aim = null;
+		nodes.forEach(n => n.g.setAttribute("aria-pressed", "false"));
 	};
 	const choose = (i) => {
 		unchoose();
 		const n = nodes[i];
 		if (!n) return;
 		chosen = n;
-		el.classList.add("constellation--focus");
-		n.g.classList.add("constellation__star--chosen");
-		for (const l of links) {
-			if (l.a !== i && l.b !== i) continue;
-			nodes[l.a === i ? l.b : l.a].g.classList.add("constellation__star--lit");
-			l.base.classList.add("constellation__line--lit");
-			l.pulse.classList.add("constellation__pulse--lit");
-		}
+		n.g.setAttribute("aria-pressed", "true");
+		highlight(i);
 		card.hidden = false;
 		card.querySelector(".constellation__name").textContent = shortName(n.note);
-		card.querySelector(".constellation__why").textContent = n.e ? `${n.e.s}% close` : "The middle of this map";
+		const why = { meaning: "Similar ideas", look: "Similar look & feel", color: "Shared colors", tags: "Shared tags", box: "Kept together", links: "Linked cards", time: "Saved around the same time" };
+		const cues = sharedMood(cardMoodCues(middle), cardMoodCues(n.note));
+		why.mood = cues.length ? MOOD_PHRASES[cues[0]] || `Shared feeling: ${cues[0]}` : "Similar atmosphere";
+		const reasons = n.e?.parts ? entryWhy(n.e, mix).map(key => why[key]) : [];
+		card.querySelector(".constellation__why").textContent = reasons.length ? reasons.join(" · ") : n.e ? "Related to the card you started from" : "The card you started from";
 		card.querySelector("[data-star-hop]").hidden = n.note === middle;
 		aim = { node: n, k: Math.max(view.k, 1.9) };
+		if (!still) animations.add(() => gsap.fromTo(card, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25 }));
+		wake();
 	};
 	const recenter = () => {
 		unchoose();
 		aim = fit();
+		wake();
 	};
+	stars.addEventListener("pointermove", e => { const star = e.target.closest("[data-star]"); if (star && !dragged && !pointers.size && e.pointerType === "mouse") highlight(Number(star.dataset.star)); });
+	stars.addEventListener("pointerleave", () => { if (!dragged) highlight(chosen ? nodes.indexOf(chosen) : null); });
 
 	// ---- dragging, travelling and zooming ----
 	const pointers = new Map();
@@ -435,6 +377,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 			}
 		}
 		if (!press.moved) return;
+		wake();
 		if (dragged) {
 			const w = toWorld(now.x, now.y);
 			dragged.vx = w.x - dragged.x;
@@ -460,6 +403,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 			// Let go: it keeps a little of its speed, and the threads pull it home.
 			dragged.vx *= 0.5;
 			dragged.vy *= 0.5;
+			wake();
 		}
 		dragged = null;
 		press = null;
@@ -495,14 +439,38 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		if (n && onHop) onHop(n);
 	});
 	el.querySelector("[data-recenter]").addEventListener("click", recenter);
+	el.querySelectorAll("[data-zoom]").forEach(b => b.addEventListener("click", () => { aim = { x: view.x, y: view.y, k: clampK(view.k * (b.dataset.zoom === "in" ? 1.25 : 0.8)) }; wake(); }));
 	el.querySelector(".constellation__close").addEventListener("click", close);
 	const onKey = (e) => {
+		if (e.target === svg) {
+			if (["+", "=", "-"].includes(e.key)) { e.preventDefault(); aim = { x: view.x, y: view.y, k: clampK(view.k * (e.key === "-" ? 0.8 : 1.25)) }; wake(); }
+			if (e.key === "0") recenter();
+			if (e.key.startsWith("Arrow")) { e.preventDefault(); aim = null; const distance = e.shiftKey ? 30 : 10; view.x += e.key === "ArrowLeft" ? distance : e.key === "ArrowRight" ? -distance : 0; view.y += e.key === "ArrowUp" ? distance : e.key === "ArrowDown" ? -distance : 0; paintView(); }
+		}
+		if (e.key === "Tab") {
+			const items = [...el.querySelectorAll('button, [tabindex="0"]')].filter(n => !n.disabled && !n.closest("[hidden]") && n.getClientRects().length);
+			if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
+			else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
+		}
 		if (e.key !== "Escape") return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
 		if (chosen) unchoose();
 		else close();
 	};
-	document.addEventListener("keydown", onKey);
-	open = { el, onKey, back: document.activeElement, stop: () => cancelAnimationFrame(raf) };
+	document.addEventListener("keydown", onKey, true);
+	const observer = new ResizeObserver(() => {
+		halfWidth = 125 * svg.clientWidth / Math.max(1, svg.clientHeight);
+		svg.setAttribute("viewBox", `${-halfWidth} -125 ${halfWidth * 2} 250`);
+		if (!chosen) {
+			if (still) { Object.assign(view, fit()); paintView(); }
+			else { aim = fit(); wake(); }
+		}
+	});
+	observer.observe(svg);
+	const onVisibility = () => { if (document.hidden) { gsap.ticker.remove(frame); ticking = false; } else if (!still) wake(); };
+	document.addEventListener("visibilitychange", onVisibility);
+	open = { el, onKey, back: document.activeElement, stop: () => { gsap.ticker.remove(frame); animations.kill(); observer.disconnect(); document.removeEventListener("visibilitychange", onVisibility); } };
 	requestAnimationFrame(() => el.classList.add("constellation--open"));
 	el.querySelector(".constellation__close").focus({ preventScroll: true });
 }

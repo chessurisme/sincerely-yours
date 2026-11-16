@@ -81,8 +81,14 @@ registerRoute(
   ({ url }) => url.pathname === '/privacy' || url.pathname === '/privacy.html',
   createHandlerBoundToURL('/privacy.html'),
 );
+// /api is the Extensions API's reference, a page of its own like /privacy.
+registerRoute(
+  ({ url, request }) => request.mode === 'navigate' && (url.pathname === '/api' || url.pathname === '/api-docs.html'),
+  createHandlerBoundToURL('/api-docs.html'),
+);
 // Any other navigation (we use hash routes) serves the cached shell when offline.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
+// Not the server's own addresses: the API, the MCP server and its sign-in.
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/mcp(\/|$)/, /^\/\.well-known\//, /^\/oauth\/(register|token)$/] }));
 
 /* ---- runtime caching for third-party assets -------------------------------- */
 

@@ -1,0 +1,270 @@
+/* The Extensions API's reference page (api-docs.html). On its own: none of
+   the app's styles load here. The colors are the app's (styles/base/tokens.css). */
+:root {
+	--bg: #f3f7f6;
+	--panel: #fbfdfc;
+	--ink: #17211f;
+	--gray: #5f6d69;
+	--line: #d9e3e1;
+	--teal: #0e5e63;
+	--soft: #e2ecea;
+	--warn: #ffe1cc;
+	--code-bg: #17211f;
+	--code-ink: #e9f1ef;
+	--serif: "Libre Baskerville", Baskerville, "Iowan Old Style", Georgia, serif;
+	--sans: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+	color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #0f1716;
+		--panel: #152120;
+		--ink: #e9f1ef;
+		--gray: #9fb0ac;
+		--line: #263634;
+		--teal: #6cc7cc;
+		--soft: #1c2b29;
+		--warn: #4a2a16;
+		--code-bg: #0a1110;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+html {
+	scroll-padding-top: 72px;
+	scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font: 400 16px/1.65 var(--sans);
+	-webkit-font-smoothing: antialiased;
+}
+a {
+	color: var(--teal);
+}
+
+.top {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	height: 56px;
+	padding: 0 20px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
+}
+.top__name {
+	font: 400 18px/1 var(--serif);
+	color: var(--ink);
+	text-decoration: none;
+}
+.top__name span {
+	color: var(--teal);
+}
+.top__badge {
+	padding: 2px 8px;
+	border-radius: 50px;
+	background: var(--soft);
+	font-size: 12px;
+	color: var(--gray);
+}
+.top__back {
+	margin-left: auto;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.layout {
+	display: grid;
+	grid-template-columns: 260px minmax(0, 1fr);
+	max-width: 1120px;
+	margin: 0 auto;
+}
+
+.nav {
+	position: sticky;
+	top: 56px;
+	align-self: start;
+	max-height: calc(100vh - 56px);
+	overflow: auto;
+	padding: 24px 12px 40px 20px;
+	font-size: 14px;
+}
+.nav summary {
+	display: none;
+}
+.nav ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.nav__section {
+	margin-bottom: 14px;
+}
+.nav__section > a {
+	font-weight: 600;
+	color: var(--ink);
+}
+.nav a {
+	display: block;
+	padding: 3px 8px;
+	border-radius: 6px;
+	color: var(--gray);
+	text-decoration: none;
+}
+.nav a:hover {
+	color: var(--ink);
+}
+.nav a[aria-current] {
+	background: var(--soft);
+	color: var(--teal);
+}
+
+.doc {
+	min-width: 0;
+	padding: 8px 28px 120px;
+}
+.doc h1 {
+	margin: 40px 0 12px;
+	font: 400 32px/1.25 var(--serif);
+	letter-spacing: -0.02em;
+}
+.doc h2 {
+	margin: 36px 0 8px;
+	font: 600 20px/1.3 var(--sans);
+}
+.doc h3 {
+	margin: 24px 0 6px;
+	font: 600 16px/1.3 var(--sans);
+}
+.doc hr {
+	margin: 56px 0 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.doc p,
+.doc li {
+	text-wrap: pretty;
+}
+.doc blockquote {
+	margin: 16px 0;
+	padding: 12px 16px;
+	border-radius: 10px;
+	background: var(--warn);
+}
+.doc blockquote p {
+	margin: 0;
+}
+
+.doc code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--soft);
+	font: 400 0.86em/1.5 var(--mono);
+	overflow-wrap: anywhere;
+}
+.doc pre {
+	position: relative;
+	margin: 14px 0;
+	padding: 16px;
+	border-radius: 10px;
+	background: var(--code-bg);
+	overflow: auto;
+}
+.doc pre code {
+	padding: 0;
+	background: none;
+	color: var(--code-ink);
+	font-size: 13px;
+	overflow-wrap: normal;
+}
+.copy {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	padding: 4px 10px;
+	border: 1px solid rgba(255, 255, 255, 0.25);
+	border-radius: 6px;
+	background: var(--code-bg);
+	color: var(--code-ink);
+	font: 500 12px/1.4 var(--sans);
+	cursor: pointer;
+}
+
+.table-wrap {
+	margin: 14px 0;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--panel);
+	overflow-x: auto;
+}
+.doc table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+}
+.doc th,
+.doc td {
+	padding: 9px 14px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+.doc th {
+	font-weight: 600;
+	color: var(--gray);
+	white-space: nowrap;
+}
+/* A property name stays on one line. */
+.doc td:first-child code {
+	white-space: nowrap;
+}
+.doc tr:last-child td {
+	border-bottom: 0;
+}
+
+@media (max-width: 860px) {
+	html {
+		scroll-padding-top: 112px;
+	}
+	.layout {
+		display: block;
+	}
+	.nav {
+		top: 56px;
+		z-index: 1;
+		max-height: none;
+		padding: 0;
+		border-bottom: 1px solid var(--line);
+		background: var(--bg);
+	}
+	.nav summary {
+		display: block;
+		padding: 12px 16px;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.nav__list {
+		max-height: 60vh;
+		overflow: auto;
+		padding: 0 8px 16px;
+	}
+	.doc {
+		padding: 0 16px 96px;
+	}
+	.doc h1 {
+		font-size: 26px;
+	}
+}

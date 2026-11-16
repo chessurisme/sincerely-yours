@@ -1,6 +1,7 @@
 // A canvas card's face on Cards: its first page, drawn small.
 import { state } from "../../models/state.js";
 import { picture } from "./render.js";
+import { fillReal, realHolder } from "./real.js";
 
 export function canvasCardEl(n) {
 	const box = document.createElement("div");
@@ -8,9 +9,11 @@ export function canvasCardEl(n) {
 	const page = n.canvas.pages[0];
 	const notes = new Map(state.notes.map((x) => [x.id, x]));
 	const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-	const pic = page && page.elements.length ? picture(page.elements, { theme, byId: new Map(page.elements.map((e) => [e.id, e])), notes, boxes: new Map(state.boxes.map((b) => [b.id, b])), pad: 16, background: false }) : null;
+	const ctx = { notes, boxes: new Map(state.boxes.map((b) => [b.id, b])) };
+	const pic = page && page.elements.length ? picture(page.elements, { theme, byId: new Map(page.elements.map((e) => [e.id, e])), ...ctx, pad: 16, background: false, real: { realHolder } }) : null;
 	if (pic) {
 		box.innerHTML = pic.svg;
+		fillReal(box, ctx);
 		const svg = box.firstElementChild;
 		svg.removeAttribute("width");
 		svg.removeAttribute("height");

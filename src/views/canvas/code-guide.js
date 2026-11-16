@@ -23,15 +23,25 @@ text #no x=192 y=300 text="Not yet" size=s textColor=gray`,
 		id: "mind",
 		name: "A mind map",
 		code: `page "Mind map"
-ellipse #idea x=192 y=160 w=176 h=96 fill=violet tone=bold text="Big idea" textColor=ink
-rectangle #why x=0 y=0 w=144 h=64 fill=yellow text="Why"
-rectangle #how x=432 y=0 w=144 h=64 fill=green text="How"
-rectangle #who x=0 y=352 w=144 h=64 fill=blue text="Who"
-rectangle #when x=432 y=352 w=144 h=64 fill=pink text="When"
-line #l1 from=idea:l to=why:b route=arc bend=0.25
-line #l2 from=idea:r to=how:b route=arc bend=-0.25
-line #l3 from=idea:l to=who:t route=arc bend=-0.25
-line #l4 from=idea:r to=when:t route=arc bend=0.25`,
+ellipse #idea x=0 y=144 w=176 h=96 fill=violet stroke=violet weight=l text="Big idea"
+oval #why x=272 y=32 w=128 h=64 fill=blue stroke=blue text="Why"
+oval #how x=272 y=160 w=128 h=64 fill=green stroke=green text="How"
+oval #who x=272 y=288 w=128 h=64 fill=pink stroke=pink collapsed=1 text="Who"
+oval #why1 x=496 y=0 w=160 h=48 fill=blue stroke=blue text="It helps"
+oval #why2 x=496 y=64 w=160 h=48 fill=blue stroke=blue text="It is fun"
+oval #how1 x=496 y=128 w=160 h=48 fill=green stroke=green text="Start small"
+oval #how2 x=496 y=192 w=160 h=48 fill=green stroke=green text="Ask for help"
+oval #who1 x=496 y=256 w=160 h=48 fill=pink stroke=pink text="Me"
+oval #who2 x=496 y=320 w=160 h=48 fill=pink stroke=pink text="My friends"
+line #l1 from=idea:r to=why:l route=curve stroke=blue
+line #l2 from=idea:r to=how:l route=curve stroke=green
+line #l3 from=idea:r to=who:l route=curve stroke=pink
+line #l4 from=why:r to=why1:l route=curve stroke=blue
+line #l5 from=why:r to=why2:l route=curve stroke=blue
+line #l6 from=how:r to=how1:l route=curve stroke=green
+line #l7 from=how:r to=how2:l route=curve stroke=green
+line #l8 from=who:r to=who1:l route=curve stroke=pink
+line #l9 from=who:r to=who2:l route=curve stroke=pink`,
 	},
 	{
 		id: "board",
@@ -100,7 +110,8 @@ export function codeGuideHTML() {
 	<p>Join two elements by their names and a side: <code>t</code> top, <code>r</code> right, <code>b</code> bottom, <code>l</code> left. The arrow then follows them when they move.</p>
 	<pre><code>arrow #go from=hello:r to=world:l</code></pre>
 	<table>
-		${row("route", "<code>elbow</code> (the usual for arrows), <code>straight</code> or <code>arc</code>")}
+		${row("route", "<code>elbow</code> (the usual for arrows), <code>straight</code>, <code>arc</code> or <code>curve</code> (a soft S, as a mind map's branches)")}
+		${row("label", 'words on the middle of the line, like <code>label="Yes"</code> (or tap the line twice)')}
 		${row("bend", "how far an arc curves, from -1 to 1")}
 		${row("split", "where an elbow turns, from 0 (near the start) to 1 (near the end)")}
 		${row("startHead / endHead", "<code>1</code> or <code>0</code> for a head at that end")}
@@ -108,15 +119,30 @@ export function codeGuideHTML() {
 	</table>
 	<p>A <code>line</code> is an arrow without heads.</p>
 
+	<h3>Fold and unfold</h3>
+	<p>A thing that lines leave can be folded shut: what its lines lead to is put away, and the lines draw back into it. Point at it (or pick it) and press the round button beside it. Shut, the button shows how many things it hides; press it again to let them out, one step at a time: the branches under it were folded shut with it. In a mind map (branches growing to the right) the other branches slide up to close the gap, and make room again when it opens. In code it is <code>collapsed=1</code>.</p>
+	<p><b>Organize branches</b>: pick a thing that lines leave and press the button at the start of the bar. Everything it leads to is set in tidy columns to its right, evenly stacked, with its lines joined right to left. A map you joined up by hand becomes a mind map this way.</p>
+	<pre><code>oval #who x=0 y=0 w=128 h=64 collapsed=1 text="Who"</code></pre>
+
+	<h3>Mermaid, D2 and JSON Canvas</h3>
+	<p>The box at the top of this panel changes the language. The other three show <b>this page</b> only, and say shapes, texts, cards, frames and the lines joining them. Drawings, pictures, icons and comments have no word there: they stay on the page as they are.</p>
+	<ul>
+		<li><b>Mermaid</b>: <code>flowchart TD</code> (or <code>LR</code>) with <code>a[Box] --&gt;|Yes| b{Choice}</code>, and <code>subgraph</code> for a frame. Or <code>mindmap</code>, with each idea indented under the one it grows from.</li>
+		<li><b>D2</b>: <code>a: Hello</code>, <code>a -&gt; b: label</code>, <code>a.shape: diamond</code>, and <code>group: Name { … }</code> for a frame.</li>
+		<li><b>JSON Canvas</b>: the open format Obsidian uses, with a place and a size for every node.</li>
+	</ul>
+	<p>Mermaid and D2 don't say where things are. What is already on the page keeps its place; a new thing lands beside what it is joined to. You can also paste Mermaid or JSON Canvas straight onto the board.</p>
+
 	<h3>Everything else</h3>
 	<table>
 		${row("text", '<code>text #t x=0 y=0 text="Hi" size=l font=serif</code>')}
 		${row("icon", '<code>icon #i x=0 y=0 w=48 h=48 icon=lucide:heart color=red</code> (any Lucide name, or <code>brand:github</code>)')}
-		${row("frame", '<code>frame #f x=0 y=0 w=320 h=224 name="Ideas"</code>')}
+		${row("frame", '<code>frame #f x=0 y=0 w=320 h=224 name="Ideas"</code>. Add <code>layout=row</code> (or <code>column</code>, <code>grid</code>) to keep what is inside in order, and the frame its size; <code>gap=8</code> to <code>48</code> sets the space between things')}
 		${row("comment", '<code>comment #c x=0 y=0 text="Check this"</code> (a numbered pin)')}
 		${row("card / box", "a card or a Shelf box, by its id (<code>noteId=…</code>, <code>boxId=…</code>); easier added with Alt+C and Alt+S")}
-		${row("group", "elements with the same <code>group=</code> name move together")}
+		${row("group", "elements with the same <code>group=</code> name move together; <code>sub=</code> names a smaller group inside it, which folds as one")}
 		${row("locked", "<code>1</code> to keep it from moving")}
+		${row("collapsed", "<code>1</code> to fold away what its lines lead to")}
 	</table>
 
 	<h3>Try one</h3>

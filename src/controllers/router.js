@@ -26,6 +26,25 @@ import { log, metric } from "../models/telemetry.js";
 import { settle } from "../utils/motion.js";
 import { syncDoor } from "../views/door.js";
 
+// An agent (Claude, ChatGPT…) asking to connect sends the person to
+// /oauth/authorize, which is this app. What it asked is put aside for the
+// Connect page (controllers/settings/extensions.js) and the address becomes
+// an ordinary route. It is picked up again after a trip to Google's sign-in.
+const AGENT_KEY = "sy_agent_request";
+try {
+	if (location.pathname === "/oauth/authorize") {
+		const p = new URLSearchParams(location.search);
+		const ask = Object.fromEntries(["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method"].map((k) => [k, p.get(k) || ""]));
+		sessionStorage.setItem(AGENT_KEY, JSON.stringify({ ...ask, at: Date.now() }));
+		history.replaceState(null, "", "/#/extensions/connect");
+	} else if (!location.hash) {
+		const ask = JSON.parse(sessionStorage.getItem(AGENT_KEY) || "null");
+		if (ask && Date.now() - ask.at < 15 * 60 * 1000) history.replaceState(null, "", location.pathname + location.search + "#/extensions/connect");
+	}
+} catch (_) {
+	/* storage blocked: the Connect page says nothing is waiting */
+}
+
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
 const PARENT = {
@@ -35,6 +54,8 @@ const PARENT = {
 	ai: "settings",
 	data: "settings",
 	usage: "settings",
+	extensions: "settings",
+	"extensions/connect": "extensions",
 	legal: "settings",
 	privacy: "legal",
 	terms: "legal",
@@ -122,10 +143,10 @@ async function drawRoute(generation = routeGeneration) {
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	// The Cards / Shelf / Canvas bar: only on those, with the one you're on filled.
+	// The Notepad / Home / Shelf / Canvas bar: only on those, with the one you're on filled.
 	const tabbar = document.getElementById("tabbar");
 	if (tabbar) {
-		const tab = path === "home" || path === "editor" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
+		const tab = path === "editor" ? "notepad" : path === "home" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
 		tabbar.hidden = !tab;
 		tabbar.querySelectorAll("[data-tab-path]").forEach((b) => {
 			const on = b.dataset.tabPath === tab;
@@ -169,6 +190,8 @@ async function drawRoute(generation = routeGeneration) {
 		paintSpaceUsage();
 	}
 	if (path === "ai") openAi();
+	// Loaded when first opened: few people make keys, and home shouldn't wait for it.
+	if (path === "extensions" || path === "extensions/connect") import("./settings/extensions.js").then((m) => m.openExtensions(path));
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();
 	if (!onTab && !readingId) {

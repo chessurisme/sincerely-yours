@@ -5,6 +5,7 @@ import { isSocialPost } from "../models/social.js";
 import { refreshCard } from "./link-cards.js";
 import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
+import { copyItem } from "../models/copied.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { isPlayable } from "../views/reader/music.js";
@@ -19,6 +20,7 @@ import { boxCards, boxPage } from "../views/shelf.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
+import { chooseDownload } from "./downloads.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { chooseBoxes } from "./shelf.js";
@@ -202,6 +204,7 @@ export function initLiftMenu() {
 		if (action === "space") openSameSpace(note);
 		if (action === "refresh") refreshCard(note.id);
 		if (action === "select") startSelecting(note.id);
+		if (action === "download") chooseDownload(note);
 		if (action === "pin") {
 			const result = await togglePin(note);
 			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);
@@ -226,11 +229,15 @@ export function initLiftMenu() {
 			});
 		}
 		if (action === "copy") {
+			// The words go to the clipboard, and the card itself waits to be
+			// pasted on a canvas (a right-click or long press on an empty spot).
+			const text = noteText(note);
+			copyItem("card", note.id, text);
 			try {
-				await navigator.clipboard.writeText(noteText(note));
+				await navigator.clipboard.writeText(text);
 				toast("Copied");
 			} catch (_) {
-				toast("Could not copy on this browser");
+				toast("Copied to paste on a canvas");
 			}
 		}
 		if (action === "share") shareNote(note);

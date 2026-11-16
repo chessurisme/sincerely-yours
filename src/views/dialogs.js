@@ -1,7 +1,12 @@
-// Asking before a link leaves the app.
+// Asking before a link leaves the app (a link to this same site just opens).
 import { showSheet } from "./components/sheet.js";
 
 export function showLinkConfirm(url) {
+	// A link to this same site (like Show in Canvas) is not stepping out: go straight there.
+	if (url.startsWith(location.origin + "/")) {
+		location.assign(url);
+		return;
+	}
 	showSheet({
 		tone: "dark",
 		title: "Stepping out!",

@@ -1,31 +1,42 @@
 // Same Space on the home thread: a "space:…" search shows the cards nearest a
 // card, closest first, read from the cache (models/space-cache.js), or the
-// cards that fit some words ("space: rainy window", asked of the AI). A bar
-// over the cards holds Only images, the vibe dial, the map and the trail.
-import { SPACE_SHOWN, SPACE_WEIGHTS } from "../../config/constants.js";
+// cards that fit some words ("space: rainy window", asked of the AI). Saved
+// candidates show immediately, then each lens checks the full local index.
+// Controls are hidden on the thread and shown inside the connections map.
+import { SPACE_MATCH_MIN, SPACE_SHOWN, SPACE_WEIGHTS } from "../../config/constants.js";
 import { searchNotes } from "../../models/search.js";
 import { resort } from "../../models/space-score.js";
+import { feelingsVersion } from "../../models/feelings.js";
 import { noteByShort, rowFor } from "../../models/space-cache.js";
 import { isPictureCard, parseSpace, withoutSpace } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
+import { TYPE_LABEL } from "../../models/card-types.js";
+import { searchType } from "./search.js";
+// The controller does the searching (controllers/same-space.js); the view only asks.
 let requestVibe = () => {};
 let hasModel = () => false;
+let requestLens = () => Promise.resolve(null);
 export function onVibeSearch(request, ready) { requestVibe = request; hasModel = ready; }
+export function onLensSearch(request) { requestLens = request; }
 export function setVibeResult(words, result) { vibes.set(words, result); }
 
 // The vibe dial: which threads count most. "mix" is SPACE_WEIGHTS as they are.
 export const LEANS = {
 	mix: SPACE_WEIGHTS,
-	meaning: { meaning: 0.8, look: 0.05, color: 0.02, tags: 0.06, box: 0.04, links: 0.02, time: 0.01 },
-	look: { meaning: 0.15, look: 0.65, color: 0.12, tags: 0.03, box: 0.03, links: 0.01, time: 0.01 },
-	color: { meaning: 0.1, look: 0.15, color: 0.7, tags: 0.02, box: 0.02, links: 0.005, time: 0.005 },
+	meaning: { meaning: 0.75, mood: 0.15, look: 0.02, color: 0.01, tags: 0.03, box: 0.02, links: 0.015, time: 0.005 },
+	look: { meaning: 0.12, look: 0.6, color: 0.1, mood: 0.12, tags: 0.02, box: 0.02, links: 0.01, time: 0.01 },
+	color: { meaning: 0.1, look: 0.1, color: 0.65, mood: 0.1, tags: 0.02, box: 0.02, links: 0.005, time: 0.005 },
+	feeling: { meaning: 0.25, look: 0.15, color: 0.1, mood: 0.45, tags: 0.02, box: 0.02, links: 0.005, time: 0.005 },
 };
-export const LEAN_LABEL = { mix: "Mix", meaning: "Meaning", look: "Look", color: "Color" };
+export const LEAN_LABEL = { mix: "Mix", meaning: "Meaning", look: "Look", color: "Color", feeling: "Feeling" };
 
 // What the screen is set to, for this visit: the dial, and the cards hopped through.
 export const spaceView = { lean: "mix" };
 
 const vibes = new Map(); // words -> entries | "pending" | "failed"
+const lenses = new Map(); // card/lens -> entries; the cached shortlist shows while the worker searches
+let lensRun = 0;
+let moodVersion = -1;
 
 /**
  * What a "space:…" search shows: { sp, notes (the card it's near first,
@@ -35,6 +46,7 @@ const vibes = new Map(); // words -> entries | "pending" | "failed"
  * `redraw` is called when an answer that was pending comes in.
  */
 export function spaceResults(q, redraw) {
+	if (moodVersion !== feelingsVersion()) { lenses.clear(); lensRun++; moodVersion = feelingsVersion(); }
 	const sp = parseSpace(q);
 	if (!sp) return null;
 	const rest = withoutSpace(q);
@@ -53,26 +65,42 @@ export function spaceResults(q, redraw) {
 	const start = noteByShort(sp.id);
 	const row = rowFor(sp.id);
 	if (!row) return { sp, notes: [], start, status: start ? "unplaced" : "empty" };
-	const images = sp.images && start && isPictureCard(start);
+	const images = !!sp.images;
 	const weights = LEANS[spaceView.lean] || SPACE_WEIGHTS;
 	let list = (images ? row.images : row.all) || [];
-	if (spaceView.lean !== "mix") list = resort(list, weights);
+	{
+		list = resort(list, weights);
+		const type = searchType();
+		const key = `${sp.id}:${images}:${spaceView.lean}:${type}`;
+		if (!lenses.has(key)) {
+			const run = lensRun;
+			lenses.set(key, null);
+			requestLens(sp.id, { mix: weights, picturesOnly: images, types: type ? [type] : null })
+				.then((entries) => { if (run === lensRun) lenses.set(key, entries); })
+				.catch(() => {})
+				.finally(() => { if (run === lensRun) redraw(); });
+		}
+		const full = lenses.get(key);
+		if (Array.isArray(full)) list = full;
+	}
 	const notes = [];
 	for (const e of list) {
 		const n = noteByShort(e.to);
-		if (!n || n === start) continue;
+		if (!n || n === start || e.s < SPACE_MATCH_MIN || (images && !isPictureCard(n))) continue;
 		notes.push(n);
 	}
 	const near = keep(notes).slice(0, SPACE_SHOWN);
 	// The card Same Space was opened from heads its cards, so what they're
 	// near is always in sight. With nothing near it yet, the empty note shows instead.
-	const shown = near.length && start ? [start, ...near] : near;
+	const shown = near.length && start && (!images || isPictureCard(start)) ? [start, ...near] : near;
 	return { sp, notes: shown, start, status: near.length ? "ok" : "empty", images };
 }
 
 /** Forgets the AI's answers for words (the cards changed). */
 export function forgetVibes() {
 	vibes.clear();
+	lenses.clear();
+	lensRun++;
 }
 
 /** What to say when there's nothing to show. */
@@ -91,6 +119,7 @@ export function spaceEmptyText(res) {
 export function spaceBarEl(res, trailLength) {
 	const bar = document.createElement("div");
 	bar.className = "space-bar";
+	bar.hidden = true;
 	bar.setAttribute("role", "toolbar");
 	bar.setAttribute("aria-label", "Same Space");
 	const title = document.createElement("p");
@@ -100,15 +129,23 @@ export function spaceBarEl(res, trailLength) {
 	bar.append(title);
 	const tools = document.createElement("div");
 	tools.className = "space-bar__tools";
-	if (!res.sp.words && res.start && isPictureCard(res.start)) {
-		const t = document.createElement("button");
-		t.type = "button";
-		t.className = "space-bar__toggle";
-		t.dataset.spaceImages = "";
-		t.setAttribute("role", "switch");
-		t.setAttribute("aria-checked", String(!!res.sp.images));
-		t.innerHTML = `<span class="space-bar__switch" aria-hidden="true"><span></span></span><span>Only images</span>`;
-		tools.append(t);
+	if (!res.sp.words && res.start) {
+		const label = document.createElement("label");
+		label.className = "space-bar__connect";
+		label.textContent = "Connect to";
+		const select = document.createElement("select");
+		select.dataset.spaceConnect = "";
+		select.setAttribute("aria-label", "Connect to");
+		const common = ["note", "article", "music", "album", "playlist", "audio", "video", "pdf", "book", "carousel", "canvas"];
+		const labels = { note: "Notes", article: "Articles", music: "Music", album: "Albums", playlist: "Playlists", audio: "Recordings", video: "Videos", pdf: "PDFs", book: "Books", carousel: "Carousels", canvas: "Canvases" };
+		const option = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
+		select.append(option("all", "All cards"), option("photos", "Only photos"));
+		for (const kind of common) select.append(option(kind, labels[kind]));
+		const more = document.createElement("optgroup"); more.label = "Other card types";
+		for (const [kind, text] of Object.entries(TYPE_LABEL)) if (!common.includes(kind) && !["image", "gallery"].includes(kind)) more.append(option(kind, text));
+		select.append(more);
+		select.value = res.sp.images ? "photos" : searchType() || "all";
+		label.append(select); tools.append(label);
 	}
 	if (!res.sp.words) {
 		const dial = document.createElement("div");

@@ -2,25 +2,17 @@
 // (services/card-thumbs.js). Loaded only when a copy is wanted, so it isn't
 // part of opening the app.
 
-const WIDTH = 800; // two columns on a computer, or a phone's screen, at twice the pixels
+import { optimizeImage } from "../utils/image-encode.js";
 
-/** The picture WIDTH px wide as WebP, with its size, or null when it's already about that small (or the copy isn't smaller). */
+/** A small card copy with its size, or null when the original is already suitable. */
 async function makeCopy(src) {
 	const blob = await (await fetch(src)).blob();
-	// Unpacked off the page's own thread, only to learn its size.
-	const whole = await createImageBitmap(blob);
-	const { width, height } = whole;
-	whole.close?.();
-	if (width <= WIDTH * 1.2) return null;
-	const h = Math.max(1, Math.round((height * WIDTH) / width));
-	const small = await createImageBitmap(blob, { resizeWidth: WIDTH, resizeHeight: h, resizeQuality: "high" });
-	const canvas = document.createElement("canvas");
-	canvas.width = WIDTH;
-	canvas.height = h;
-	canvas.getContext("2d").drawImage(small, 0, 0);
-	small.close?.();
-	const out = await new Promise((r) => canvas.toBlob(r, "image/webp", 0.85));
-	return out && out.size < blob.size ? { blob: out, size: [WIDTH, h] } : null;
+	const out = await optimizeImage(blob, { profile: "card" });
+	if (out === blob || out.size >= blob.size) return null;
+	const bitmap = await createImageBitmap(out);
+	const size = [bitmap.width, bitmap.height];
+	bitmap.close?.();
+	return { blob: out, size };
 }
 
 /** A copy kept from an earlier visit, as a blob: URL ("" for a picture shown as it is), or null when it's gone. */

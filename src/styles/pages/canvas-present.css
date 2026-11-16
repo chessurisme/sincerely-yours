@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Presenting the Canvas (Alt+P): the editing tools step aside and a slim rail
+   stays on the left. Read with controllers/canvas/present.js, when first used.
+   ========================================================================== */
+
+/* Only the board is left: no bar, tools, selection bar, panels, dots or pins. */
+.cv--present .cv__head,
+.cv--present .cv__tools:not(.cv-present),
+.cv--present .cv__view,
+.cv--present .cv__bar,
+.cv--present .cv__pop,
+.cv--present .cv__note,
+.cv--present .cv__code,
+.cv--present .cv__drawer,
+.cv--present .cv__menu,
+.cv--present .cv__edit,
+.cv--present .cv__grid,
+.cv--present [data-type="comment"] {
+	display: none !important;
+}
+.cv--present .cv__svg {
+	cursor: grab;
+}
+
+/* The rail: the usual tool buttons, centered down the left side. */
+.cv--present .cv-present {
+	top: 50%;
+	translate: 0 -50%;
+	max-height: calc(100% - 24px);
+}
+.cv-present__sep {
+	flex: none;
+	width: 22px;
+	height: 1px;
+	margin: 4px 0;
+	background: var(--line);
+}
+
+/* Hide arrows (A): the lines and their labels. */
+.cv--no-arrows [data-type="line"],
+.cv--no-arrows [data-type="arrow"],
+.cv--no-arrows [data-mark] {
+	display: none !important;
+}
+
+/* What lies across a tapped arrow fades away (and back) rather than popping. */
+.cv--present #cv-layer > [data-el] {
+	transition: opacity 0.3s ease;
+}
+
+/* Spotlight (S): everything but what was zoomed to is dimmed. */
+.cv-spot {
+	pointer-events: none;
+}
+.cv-spot path {
+	fill: rgb(13 20 19 / 0.6);
+}
+:root[data-theme="dark"] .cv-spot path {
+	fill: rgb(0 0 0 / 0.7);
+}
+
+/* What is kept in view (Shift+tap): a dashed outline. */
+.cv-kept rect {
+	fill: none;
+	stroke: var(--teal);
+	stroke-width: 2;
+	stroke-dasharray: 6 5;
+}

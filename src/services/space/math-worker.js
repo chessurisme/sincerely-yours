@@ -5,9 +5,9 @@
 // milliseconds even for 10,000 cards.
 //
 // Messages in: { id, op, ... }. Out: { id, ok, result } or { id, ok: false, error }.
-import { SPACE_KEPT, SPACE_WEIGHTS } from "../../config/constants.js";
+import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_WEIGHTS } from "../../config/constants.js";
 import { db } from "../../models/db.js";
-import { blend, cosine, entry, lookScore, meaningScore, NONE, tagWeights, threadParts, topEntries } from "../../models/space-score.js";
+import { cosine, entry, lookScore, meaningScore, neighborsOf, NONE, relationshipScore, tagWeights, threadParts, topEntries } from "../../models/space-score.js";
 
 // short ID -> { id, t, l, pic, c } (numbers) merged with { tags, boxes, links, day, isPicture } (facts)
 const cards = new Map();
@@ -31,6 +31,7 @@ function refreshOne(a, thresholds, withOffers) {
 		if (b === a || !b.t || b.gone) continue;
 		const parts = threadParts(a, b, weights);
 		const e = entry(b.id, parts, SPACE_WEIGHTS);
+		if (e.s < SPACE_MATCH_MIN) continue;
 		all.push(e);
 		if (a.isPicture && b.isPicture) pictures.push(e);
 		if (!withOffers) continue;
@@ -85,11 +86,21 @@ const OPS = {
 		return { lists, offers: out };
 	},
 	/** Closeness between each pair of `ids` (0-1), for the constellation map. */
-	async pairs({ ids }) {
+	async pairs({ ids, weights: mix = SPACE_WEIGHTS }) {
 		await load();
 		const list = ids.map((id) => cards.get(id)).filter((c) => c && c.t);
-		const scores = list.map((a) => list.map((b) => (a === b ? 1 : blend(threadParts(a, b, weights), SPACE_WEIGHTS))));
+		const scores = list.map((a) => list.map((b) => (a === b ? 1 : relationshipScore(threadParts(a, b, weights), mix))));
 		return { ids: list.map((c) => c.id), scores };
+	},
+	/** A different lens searches every placed card, beyond the saved mixed shortlist. */
+	async neighbors({ from, mix = SPACE_WEIGHTS, picturesOnly = false, types = null, descriptors }) {
+		await load();
+		if (descriptors) {
+			const here = new Set();
+			for (const d of descriptors) { here.add(d.id); const c = cards.get(d.id); if (c) Object.assign(c, d, { gone: false }); }
+			for (const c of cards.values()) if (!here.has(c.id)) c.gone = true;
+		}
+		return neighborsOf(cards.get(from), cards.values(), weights, { mix, picturesOnly, types });
 	},
 	/**
 	 * Cards that fit some words ("rainy window, warm light"): pictures by how

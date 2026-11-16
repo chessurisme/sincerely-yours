@@ -106,6 +106,22 @@ async function syncOnce() {
 			if (remote.legacy) remoteStale = true;
 			endSpan();
 		}
+		// What was asked for through the Extensions API waits on Drive: made here
+		// now, and sent up with the backup below (controllers/api-inbox.js).
+		let inbox = null;
+		try {
+			// Loaded here, not with the app: it is only needed once a sync runs.
+			const { takeInApiChanges } = await import("./api-inbox.js");
+			inbox = await takeInApiChanges();
+		} catch (e) {
+			if (isNeedsSignIn(e)) throw e;
+			tlog("Changes from the Extensions API could not be read; trying again next time", "warn");
+		}
+		if (inbox && inbox.changed) {
+			changed += inbox.changed;
+			remoteStale = true;
+			markArriving(inbox.arrived);
+		}
 		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");
 		// Notes first: show what came in before any file moves.
 		if (changed) renderThread({ keepScroll: true });
@@ -158,8 +174,14 @@ async function syncOnce() {
 			if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
 		}
 		if (filesUp) { await collectBackupFiles(); await finishBackupMigration(); }
-			if (backupGen !== dirtyGen) syncAgain = true;
-			await recordSynced(snapshot, { keepFiles: !filesUp });
+		// The backup holds them now: the waiting files can go.
+		if (inbox) {
+			await inbox.clear();
+			// A link that came in alone becomes a card (controllers/link-cards.js).
+			if (inbox.arrived.length) import("./link-cards.js").then((m) => m.resolvePendingArticles());
+		}
+		if (backupGen !== dirtyGen) syncAgain = true;
+		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		setOffline(false);
 		if (dashed && !paintSyncMarks()) toast("Everything you saved offline is on Google Drive now");

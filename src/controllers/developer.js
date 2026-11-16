@@ -306,7 +306,7 @@ function init() {
 		toast("Cards laid out again");
 	});
 	$("#dev-door").addEventListener("click", () => {
-		setPhrase({ fresh: true });
+		setPhrase();
 		reshuffleThemes();
 		renderThread({ keepScroll: true });
 		toast("New phrase and themes on home");

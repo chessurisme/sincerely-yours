@@ -7,6 +7,46 @@
     {
       "source": "/share-target",
       "destination": "/api/share-target"
+    },
+    {
+      "source": "/api",
+      "destination": "/api-docs.html"
+    },
+    {
+      "source": "/api/v1/:path*",
+      "destination": "/api/v1?path=:path*"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/mcp?op=resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/:rest*",
+      "destination": "/api/mcp?op=resource"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/mcp?op=metadata"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/:rest*",
+      "destination": "/api/mcp?op=metadata"
+    },
+    {
+      "source": "/oauth/register",
+      "destination": "/api/mcp?op=register"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "/api/mcp?op=token"
+    },
+    {
+      "source": "/oauth/authorize",
+      "destination": "/index.html"
     }
   ],
   "headers": [

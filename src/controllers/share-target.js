@@ -335,7 +335,12 @@ async function saveInstagram(shared, metas) {
 	const title = realTitle(shared.title) || (author ? `@${author} on Instagram` : "Instagram post");
 	const now = new Date();
 	const twin = state.notes.find((n) => (n.article && n.article.url === post.url) || (n.annotation || "").includes(post.url));
-	if (twin) {
+	const pictures = metas.filter((m) => m.kind === "image");
+	const media = metas.filter((m) => m.kind === "image" || m.kind === "video");
+	const video = metas.find((m) => m.kind === "video");
+	// Saving an old poster-only post again can restore its native motion.
+	const upgrade = twin && post.type === "carousel" && media.length > 1 && (twin.article?.type !== "carousel" || media.some((m, i) => (m.kind === "video" || m.type === "image/gif") && twin.attachments?.[i]?.type !== m.type));
+	if (twin && !upgrade) {
 		let bumped = bumpNote(twin, now);
 		bumped = await saveNoteChange(bumped, { base: twin });
 		renderThread();
@@ -345,18 +350,16 @@ async function saveInstagram(shared, metas) {
 		tellExtension(post, { ok: true, already: true, noteId: bumped.id });
 		return;
 	}
-	const pictures = metas.filter((m) => m.kind === "image");
-	const video = metas.find((m) => m.kind === "video");
-	const note = { id: uid(), title, body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+	const note = twin ? bumpNote(twin, now) : { id: uid(), title, body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
 	const card = { source: "Instagram", provider: "Instagram", license: "", title, description: caption, url: post.url, link: post.url, image: "", fetchedAt: now.toISOString() };
-	if (post.type === "video" && video) {
+	if ((post.type === "video" || (post.type === "carousel" && media.length === 1)) && video) {
 		// The video alone, so it's a video card; the caption and link go in the note on it.
 		note.attachments = [video];
 		note.annotation = [caption, `[See it on Instagram](${post.url})`].filter(Boolean).join("\n\n");
-	} else if (post.type === "carousel" && pictures.length > 1) {
-		note.article = normalizeArticle({ ...card, kind: "carousel", type: "carousel", via: "page", slides: pictures.map((m) => ({ fileId: m.id, src: "", caption: "" })) }, note.createdAt);
-		note.attachments = pictures;
-		note.body = caption;
+	} else if (post.type === "carousel" && media.length > 1) {
+		note.article = normalizeArticle({ ...card, kind: "carousel", type: "carousel", via: "page", slides: media.map((m) => ({ fileId: m.id, src: "", caption: "", ...(m.kind === "video" ? { kind: "video" } : {}) })) }, note.createdAt);
+		note.attachments = media;
+		note.body = twin?.body || caption;
 	} else if (pictures.length) {
 		const p = pictures[0];
 		note.article = normalizeArticle({ ...card, kind: "image", type: "image", via: "file", media: { fileId: p.id, src: "", mime: p.type, bytes: p.size, width: p.w || 0, height: p.h || 0, exif: {}, credit: author ? `@${author}` : "" } }, note.createdAt);
@@ -368,13 +371,16 @@ async function saveInstagram(shared, metas) {
 		note.annotation = `[See it on Instagram](${post.url})`;
 	}
 	if (!note.article) delete note.article;
-	await saveNoteChange(note);
+	// An upgrade keeps the card's place and notes: its base is the card it replaces.
+	await saveNoteChange(note, { base: twin || null });
+	if (!twin) {
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
+	}
 	renderThread();
 	markDirty({ now: true });
-	if (!lockWall.hidden) toast("Saved from Instagram");
+	if (!lockWall.hidden) toast(twin ? "Updated Instagram media" : "Saved from Instagram");
 	else showKept(note.id);
-	tellExtension(post, { ok: true, already: false, noteId: note.id });
+	tellExtension(post, { ok: true, already: !!twin, noteId: note.id });
 }
 
 /**

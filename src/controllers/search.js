@@ -16,6 +16,7 @@ import { go, parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
 let searchInputAt = 0;
+let commandReset = false;
 
 // A search is a step in the browser's history, so Back clears it the way it
 // leaves a page. The first query adds the step; typing more updates it in
@@ -106,7 +107,8 @@ export function openCommandPage(page) {
 	setSearchChips("", [], null);
 	state.query = "";
 	syncSearchState();
-	renderThread({ searching: true });
+	// Opening a utility page must not lay out hundreds of cards behind it.
+	commandReset = true;
 	searchInput.blur();
 	if (history.state && history.state.search) {
 		history.replaceState(null, "", `#/${page}`);
@@ -200,6 +202,10 @@ export function initSearch() {
 	searchInput.addEventListener("input", () => {
 		searchInputAt = performance.now();
 		if (runCommand(false)) return;
+		if (Object.keys(COMMANDS).some((c) => c.startsWith(searchInput.value.trim().toLowerCase())) && searchInput.value.startsWith("/")) {
+			clearTimeout(searchTimer);
+			return;
+		}
 		pullChips();
 		syncSearchState();
 		clearTimeout(searchTimer);
@@ -228,7 +234,13 @@ export function initSearch() {
 		searchInput.focus();
 	});
 	searchClear.addEventListener("click", clearSearch);
-	window.addEventListener("hashchange", () => (searchHref = location.href));
+	window.addEventListener("hashchange", () => {
+		searchHref = location.href;
+		if (commandReset && parseHash().path === "home") {
+			commandReset = false;
+			showSearch((history.state && history.state.search) || "");
+		}
+	});
 
 	window.addEventListener("popstate", () => {
 		const samePage = location.href === searchHref;

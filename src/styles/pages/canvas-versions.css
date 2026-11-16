@@ -1,0 +1,130 @@
+/* ==========================================================================
+   The Canvas's versions (the clock in its bar): the list, as in a card's
+   history (.versions, styles/reader/reader.css), and a version shown over
+   the board. Read with controllers/canvas/versions.js, when first used.
+   ========================================================================== */
+.cv-ver {
+	position: relative;
+	flex: none;
+}
+/* At the bar's right end, the list grows leftward from the clock. */
+.cv-ver .versions {
+	left: auto;
+	right: 0;
+	translate: none;
+	transform-origin: top right;
+	width: min(320px, calc(100vw - 24px));
+}
+.cv-ver__row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+.cv-ver__row .versions__item {
+	flex: 1;
+	min-width: 0;
+}
+.cv-ver__star {
+	flex: none;
+	width: 34px;
+	height: 34px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	color: var(--gray-light);
+}
+.cv-ver__star[aria-pressed="true"] {
+	color: var(--orange-ink);
+}
+.cv-ver__star svg,
+.cv-verview__star svg {
+	width: 18px;
+	height: 18px;
+}
+@media (hover: hover) {
+	.cv-ver__star:hover {
+		background: var(--sand);
+	}
+}
+.cv-ver__note {
+	padding: var(--sp-sm);
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+
+/* A version, shown over the board: read only, with Restore. */
+.cv-verview {
+	position: absolute;
+	inset: 0;
+	z-index: 6;
+	display: flex;
+	flex-direction: column;
+	background: var(--cream);
+}
+.cv-verview__bar {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-xs);
+	padding: calc(var(--safe-t) + 8px) 12px 8px;
+	border-bottom: 1px solid var(--line);
+}
+.cv-verview__when {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 500;
+	color: var(--black);
+}
+.cv-verview__pages {
+	display: flex;
+}
+.cv-verview__pages[hidden] {
+	display: none;
+}
+.cv-verview__btn {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 38px;
+	min-width: 38px;
+	justify-content: center;
+	padding: 0 12px;
+	border-radius: 10px;
+	font: inherit;
+	font-size: var(--fs-label);
+	color: var(--ink);
+}
+.cv-verview__star[aria-pressed="true"] {
+	color: var(--orange-ink);
+}
+.cv-verview__btn--on {
+	background: var(--teal-fill);
+	color: #fff;
+}
+@media (hover: hover) {
+	.cv-verview__btn:not(.cv-verview__btn--on):hover {
+		background: var(--sand);
+	}
+}
+.cv-verview__pic {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	overflow: auto;
+}
+.cv-verview__pic svg {
+	max-width: 100%;
+	max-height: 100%;
+	width: auto;
+	height: auto;
+	border-radius: 12px;
+	box-shadow: 0 0 0 1px var(--line);
+}
+.cv-verview__empty {
+	color: var(--gray);
+}

@@ -155,11 +155,13 @@ const EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif"
  * extension on its name to match; otherwise the file as it is.
  */
 export async function withRealType(file) {
-	if (!VAGUE_TYPE.test(file.type || "")) return file;
+	// Some social CDNs call a GIF (or looping clip) JPEG. Keep its real type.
+	if (!VAGUE_TYPE.test(file.type || "") && file.type !== "image/jpeg") return file;
 	const type = await sniffType(file);
-	if (!type) return file;
+	if (!type || type === file.type) return file;
 	const ext = EXTENSIONS[type];
 	let name = file.name || "Shared file";
+	if (file.type === "image/jpeg" && ext) name = `${name.replace(/\.[a-z0-9]{2,5}$/i, "")}.${ext}`;
 	if (!/\.[a-z0-9]{2,5}$/i.test(name) || /\.(bin|tmp|octet-stream)$/i.test(name)) name = `${name.replace(/\.(bin|tmp|octet-stream)$/i, "")}.${ext}`;
 	return new File([file], name, { type, lastModified: file.lastModified });
 }

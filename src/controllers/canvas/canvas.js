@@ -8,32 +8,38 @@ import { saveNoteChange } from "../../models/note-commands.js";
 // D draw, T text, I icon, F frame, C comment, Z snap on or off; Ctrl+Z / Ctrl+Shift+Z
 // undo and redo, Ctrl+D duplicate, Ctrl+C / X / V copy, cut and paste, Delete,
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
-// ungroup what's picked, Alt+L lock, Ctrl+A pick all,
+// ungroup what's picked, Alt+L lock, Alt+P present and Alt+E edit again, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
-import { boundsOf, cloneElements, docCode, docText, elementCode, frameAround, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
+import { boundsOf, cloneElements, groupInto, withHeld, docCode, docText, elementCode, frameAround, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
+import { copiedItem, pasteSource } from "../../models/copied.js";
 import { db, uid } from "../../models/db.js";
 import { cardType, isCanvas } from "../../models/note.js";
 import { state } from "../../models/state.js";
+import { searchNotes } from "../../models/search.js";
+import { boxesMatching } from "../../models/shelf.js";
+import { shortName } from "../../models/on-this-day.js";
+import { tileEl } from "../../views/cards/card.js";
+import { boxFaceEl } from "../../views/shelf.js";
 import { dayKey } from "../../utils/dates.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
+import { CANVAS_IMAGE_CHARS } from "../../config/images.js";
 import { loadBrands } from "../../views/canvas/brand-icons.js";
 import { closeIconFinder, iconFinderOpen, openIconFinder } from "../../views/canvas/icon-picker.js";
 import { ICONS } from "../../views/canvas/icons.js";
-import { codeGuideHTML, EXAMPLES } from "../../views/canvas/code-guide.js";
 import { realHeight } from "../../views/canvas/real.js";
-import { esc, lineBox, picture, textBox } from "../../views/canvas/render.js";
+import { esc, lineBox, picture, textBox, textWidth } from "../../views/canvas/render.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
 import { markDirty } from "../sync.js";
-import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, forgetHistory, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, zoomTo } from "./core.js";
+import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, markVersionBase, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
 import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
-import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
+import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, openPlaceMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
 
 const TOOLS = [
 	["select", "V", "Selection"],
@@ -51,11 +57,13 @@ const KEY_TOOL = Object.fromEntries(TOOLS.map(([t, k]) => [k.toLowerCase(), t]))
 
 let active = false;
 let loadToken = 0;
-let clip = null; // { els, code, pastes } what Ctrl+C took
+let clip = null; // { els, code, pastes, at } what Ctrl+C took
 let iconSpot = null; // where a new icon goes
 let noteOpen = null; // the comment open: { id, isNew }
 let drawerMode = "cards"; // the drawer's list: cards | components
 let components = null; // [{ id, name, elements, createdAt }] made with Ctrl+K, synced with the settings
+let drawerFaces = null;
+let drawerLimit = 80;
 
 const typing = (t) => t instanceof Element && !!t.closest("input, textarea, select, [contenteditable='true'], .ProseMirror");
 
@@ -67,6 +75,7 @@ function paintTools() {
 		`<span class="cv-tools__sep" aria-hidden="true"></span>` +
 		`<button type="button" class="cv-tool" data-add="cards" title="Add cards (Alt+C)" aria-label="Add cards" aria-keyshortcuts="Alt+C">${ICONS.card}</button>` +
 		`<button type="button" class="cv-tool" data-add="shelves" title="Add shelves (Alt+S)" aria-label="Add shelves" aria-keyshortcuts="Alt+S">${ICONS.shelf}</button>` +
+		`<button type="button" class="cv-tool" data-picture title="Add pictures (P)" aria-label="Add pictures" aria-keyshortcuts="P">${ICONS.image}<kbd>P</kbd></button>` +
 		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap (Z): to the dots and to other elements" aria-label="Snap" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
 }
 
@@ -238,6 +247,7 @@ function deletePage(i = cv.page) {
 		pageChanged();
 		toast("Page deleted");
 	};
+	if (!page.elements.length) return go1();
 	// Typing the words first keeps a page from going by a slip of the finger (as deleting a box asks for its name).
 	const PHRASE = "Delete this page";
 	const wrap = document.createElement("div");
@@ -293,8 +303,10 @@ function menuItems() {
 		["-"],
 		["add-card", "Add a card…", ICONS.card],
 		["components", "Components…", ICONS.component],
-		["picture", "Add a picture…", ICONS.image],
 		["code", "Code (picture ↔ code)", ICONS.code],
+		["present", "Present (Alt+P)", ICONS.fullscreen],
+		// Folding, when something on the page has lines leaving it.
+		...([...folded().sides.keys()].some((id) => elsById().get(id)?.type !== "frame") ? [["fold-all", "Collapse all", ICONS.fold], ["open-all", "Expand all", ICONS.unfold]] : []),
 		["-"],
 		["export-png", "Export page as PNG", ICONS.download],
 		["export-svg", "Export page as SVG", ICONS.download],
@@ -335,8 +347,14 @@ async function onMenu(id) {
 			return openDrawer("components");
 		case "picture":
 			return $("#cv-file").click();
+		case "present":
+			return startPresent();
 		case "code":
 			return openCode();
+		case "fold-all":
+			return (await loadFold()).foldAll(true);
+		case "open-all":
+			return (await loadFold()).foldAll(false);
 		case "export-png":
 			return exportPicture("png", { all: true });
 		case "export-svg":
@@ -369,6 +387,7 @@ function showDoc(doc, { noteId = "", title = "", page = 0, view = null } = {}) {
 	cv.loaded = true;
 	cv.docAt = noteId ? (state.notes.find((n) => n.id === noteId) || {}).updatedAt || "" : "";
 	forgetHistory();
+	markVersionBase();
 	dom.title.value = title;
 	setSaved(noteId ? "Card" : "");
 	forgetRect();
@@ -434,6 +453,7 @@ export async function openCanvas(id = "") {
 /** Leaving the Canvas tab: what waits is saved, and Cards shows the canvas's card as it is now. */
 export function closeCanvas() {
 	if (!active) return;
+	presentCode?.exitPresent();
 	active = false;
 	loadToken++;
 	document.documentElement.classList.remove("cv-on");
@@ -567,27 +587,40 @@ function realSize(kind, id) {
 }
 
 function addBox(id, at) {
-	place(makeElement("box", { boxId: id, w: REAL_SIZE, h: realSize("box", id) }), at);
+	const appearance = $("#cv-appearance").value;
+	place(makeElement("box", { boxId: id, appearance, w: REAL_SIZE, h: appearance === "compact" ? 140 : realSize("box", id) }), at);
 }
 
 function addCard(id, at) {
-	place(makeElement("card", { noteId: id, w: REAL_SIZE, h: realSize("card", id) }), at);
+	const appearance = $("#cv-appearance").value;
+	place(makeElement("card", { noteId: id, appearance, w: REAL_SIZE, h: appearance === "compact" ? 150 : realSize("card", id) }), at);
 }
 
 async function addPictures(files, at = middle()) {
 	const pics = [...files].filter((f) => f.type.startsWith("image/"));
+	const doc = cv.doc, page = currentPage();
 	let x = 0;
 	for (const f of pics) {
-		let src = await fileToDataURL(f).catch(() => "");
-		// A drawing (SVG) or a GIF is turned into a PNG, which the canvas keeps.
-		if (src && !/^data:image\/(?:png|jpe?g|webp);/i.test(src)) src = await rasterize(src);
-		if (!src || src.length > 3 * 1024 * 1024) {
-			toast("That picture is too big for the canvas");
+		let src;
+		try {
+			src = await fileToDataURL(f, { profile: "canvas" });
+			// Vectors are rasterized for the board; animation keeps its original frames.
+			if (/^data:image\/svg\+xml[;,]/i.test(src)) {
+				const png = await rasterize(src);
+				if (!png) throw new Error("This picture couldn't be read");
+				const blob = await (await fetch(png)).blob();
+				src = await fileToDataURL(blob, { profile: "canvas" });
+			}
+			if (!src || src.length > CANVAS_IMAGE_CHARS || !/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(src)) throw new Error("This picture couldn't be made small enough for the canvas");
+		} catch (error) {
+			toast(error.message || "This picture couldn't be inserted");
 			continue;
 		}
+		if (!active || cv.doc !== doc || currentPage() !== page) return;
 		const size = await imageSize(src);
+		if (!active || cv.doc !== doc || currentPage() !== page) return;
 		const k = Math.min(1, 420 / Math.max(size.w, size.h, 1));
-		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k) });
+		const el = makeElement("image", { src, w: Math.round(size.w * k), h: Math.round(size.h * k), iw: size.w, ih: size.h });
 		place(el, [at[0] + x, at[1]]);
 		x += el.w + GRID;
 	}
@@ -703,7 +736,9 @@ function closeNote() {
 
 function openDrawer(mode) {
 	closePops();
+	drawerLimit = 80;
 	drawerMode = mode;
+	$("#cv-appearance-label").hidden = mode === "components";
 	const d = $("#cv-cards");
 	d.hidden = false;
 	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], shelves: ["Add shelves", "Find a box", "Tap a box of the Shelf to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick elements and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
@@ -723,39 +758,39 @@ function hidePanel(el) {
 }
 
 function closeDrawer() {
+	drawerFaces?.disconnect();
 	hidePanel($("#cv-cards"));
 }
 
 const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 async function paintDrawer() {
+	drawerFaces?.disconnect();
 	const list = $("#cv-cards-list");
-	const q = words($("#cv-cards-search").value);
+	const query = $("#cv-cards-search").value;
+	const q = words(query);
 	if (drawerMode === "shelves") {
-		const found = state.boxes.filter((b) => !q.length || q.every((w) => b.name.toLowerCase().includes(w)));
+		const found = boxesMatching(query).map((r) => r.box);
 		list.innerHTML = found.length
 			? found.map((b) => `<li><button type="button" class="cv-drawer-item" draggable="true" data-cv-box="${esc(b.id)}"><span class="cv-drawer-item__icon">${ICONS.shelf}</span><span class="cv-drawer-item__title">${esc(b.name)}</span><span class="cv-drawer-item__type">${b.cards.length} card${b.cards.length === 1 ? "" : "s"}</span></button></li>`).join("")
 			: `<li class="cv-drawer-empty">${state.boxes.length ? "No boxes found." : "No boxes yet: make one on the Shelf."}</li>`;
+		fillDrawerFaces(list, "box");
 		return;
 	}
 	if (drawerMode === "cards") {
-		const found = state.notes
-			.filter((n) => n.id !== cv.noteId)
-			.filter((n) => {
-				if (!q.length) return true;
-				const hay = `${n.title || ""} ${(n.article && n.article.title) || ""} ${n.body || ""} ${TYPE_LABEL[cardType(n)] || ""}`.toLowerCase();
-				return q.every((w) => hay.includes(w));
-			})
-			.slice(0, 80);
+		const candidates = searchNotes(state.notes, query).filter((n) => n.id !== cv.noteId);
+		const found = candidates.slice(0, drawerLimit);
 		list.innerHTML = found.length
 			? found
 					.map((n) => {
 						const type = cardType(n) || "note";
-						const title = n.title || (n.article && n.article.title) || (n.body || "").replace(/[#>*_`[\]()!]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90) || TYPE_LABEL[type];
+						const title = shortName(n) || TYPE_LABEL[type];
 						return `<li><button type="button" class="cv-drawer-item" draggable="true" data-card="${esc(n.id)}">${typeIcon(type, "cv-drawer-item__icon")}<span class="cv-drawer-item__title">${esc(title)}</span><span class="cv-drawer-item__type">${esc(TYPE_LABEL[type] || "")}</span></button></li>`;
 					})
 					.join("")
 			: '<li class="cv-drawer-empty">No cards found.</li>';
+		if (candidates.length > found.length) list.insertAdjacentHTML("beforeend", `<li><button type="button" class="cv-drawer-item" data-drawer-more>Show more cards (${candidates.length - found.length} remaining)</button></li>`);
+		fillDrawerFaces(list, "card");
 		return;
 	}
 	const comps = (await loadComponents()).filter((c) => !q.length || q.every((w) => c.name.toLowerCase().includes(w)));
@@ -767,6 +802,31 @@ async function paintDrawer() {
 				})
 				.join("")
 		: '<li class="cv-drawer-empty">No components yet.</li>';
+}
+
+function fillDrawerFaces(list, kind) {
+	if ($("#cv-appearance").value !== "original") return;
+	// A long library should not build every rich face before the drawer opens.
+	const pending = new WeakMap();
+	drawerFaces = new IntersectionObserver((entries) => {
+		for (const e of entries) {
+			if (!e.isIntersecting) continue;
+			const item = pending.get(e.target);
+			e.target.append(kind === "card" ? tileEl(item) : boxFaceEl(item, 224));
+			drawerFaces.unobserve(e.target);
+		}
+	}, { root: list, rootMargin: "160px" });
+	for (const button of list.querySelectorAll(".cv-drawer-item")) {
+		const item = kind === "card" ? notesMap().get(button.dataset.card) : boxesMap().get(button.dataset.cvBox);
+		if (!item) continue;
+		const preview = document.createElement("span");
+		preview.className = "cv-picker-face";
+		preview.setAttribute("inert", "");
+		preview.setAttribute("aria-hidden", "true");
+		pending.set(preview, item);
+		button.firstElementChild.replaceWith(preview);
+		drawerFaces.observe(preview);
+	}
 }
 
 // ---- Components (Ctrl+K) ---------------------------------------------------------------------
@@ -805,12 +865,13 @@ function createComponent() {
 			const group = list.length > 1 ? newId("g") : "";
 			const kept = JSON.parse(JSON.stringify(list)).map((e) => {
 				delete e.locked;
-				return group ? { ...e, group } : e;
+				return e;
 			});
+			if (group) groupInto(kept, group);
 			all.unshift({ id: newId("c"), name, createdAt: new Date().toISOString(), elements: kept });
 			await db.setSetting(COMPONENTS, all);
 			// The ones on the board become one group too.
-			if (group) change(() => list.forEach((e) => (e.group = group)));
+			if (group) change(() => groupInto(list, group));
 			toast(`Component “${name}” created`);
 		},
 	});
@@ -847,19 +908,82 @@ async function deleteComponent(id) {
 
 // ---- Code ---------------------------------------------------------------------------------------
 
+// The guide and its examples are read only when asked for (How to).
+let guideCode = null;
+const loadGuide = async () => (guideCode ||= await import("../../views/canvas/code-guide.js"));
+// Folding and its motion, loaded at the first fold.
+let foldCode = null;
+const loadFold = async () => (foldCode ||= await import("./fold.js"));
+// Presenting (Alt+P) is read when first wanted.
+let presentCode = null;
+async function startPresent() {
+	if (cv.present) return;
+	presentCode ||= await import("./present.js");
+	presentCode.enterPresent();
+}
+
+// The panel speaks the canvas's own code (every page, nothing left out) or
+// one page in Mermaid, D2 or JSON Canvas (models/canvas-langs.js, loaded when
+// first asked for).
 let codeTimer = 0;
+let codeLang = "sy";
+let langs = null;
+const loadLangs = async () => (langs ||= await import("../../models/canvas-langs.js"));
+/** How wide a new shape's words are, so it is made to fit them. */
+const labelWidth = (s) => textWidth(s, "sans", 20);
+
+const CODE_HINT = {
+	sy: "The picture as text: change it, then Apply.",
+	mermaid: "This page as a Mermaid flowchart or mind map. Drawings, pictures, icons and comments stay as they are.",
+	d2: "This page as D2. Drawings, pictures, icons and comments stay as they are.",
+	jsoncanvas: "This page as JSON Canvas, as Obsidian reads it. Drawings, pictures, icons and comments stay as they are.",
+};
+
+async function showCode() {
+	const lang = codeLang;
+	const text = lang === "sy" ? docCode(cv.doc) : (await loadLangs()).pageCode(lang, els(), { notes: notesMap(), boxes: boxesMap() });
+	if (lang === codeLang) $("#cv-code-text").value = text;
+}
+function setCodeLang(lang) {
+	codeLang = lang;
+	$("#cv-code-lang").value = lang;
+	$("#cv-code-hint").textContent = CODE_HINT[lang];
+	$("#cv-code-errors").textContent = "";
+	return showCode();
+}
 function openCode() {
 	closePops();
 	$("#cv-code").hidden = false;
-	$("#cv-code-errors").textContent = "";
-	$("#cv-code-text").value = docCode(cv.doc);
+	setCodeLang(codeLang);
 }
 function paintCode() {
 	if ($("#cv-code").hidden || document.activeElement === $("#cv-code-text")) return;
 	clearTimeout(codeTimer);
 	codeTimer = setTimeout(() => {
-		if (document.activeElement !== $("#cv-code-text")) $("#cv-code-text").value = docCode(cv.doc);
+		if (document.activeElement !== $("#cv-code-text")) showCode();
 	}, 250);
+}
+
+const showCodeErrors = (errors) => {
+	$("#cv-code-errors").textContent = errors.length ? errors.map((e) => `Line ${e.line}: ${e.why}`).join(" · ") : "";
+};
+
+/** Mermaid, D2 or JSON Canvas laid over this page: what was here keeps its place, and undo brings it back. */
+async function applyLang() {
+	const { readCode } = await loadLangs();
+	const before = elsById();
+	const { elements, errors } = readCode(codeLang, $("#cv-code-text").value, els(), { measure: labelWidth });
+	showCodeErrors(errors);
+	if (!elements) return toast("That couldn't be read: the page is as it was");
+	// Texts that are new, or whose words changed, are measured again.
+	fitTexts(elements.filter((e) => e.type === "text" && (!before.get(e.id) || before.get(e.id).text !== e.text)));
+	const empty = !els().length;
+	change(() => {
+		currentPage().elements = elements;
+	});
+	cv.selected.clear();
+	if (empty) requestAnimationFrame(() => recenter());
+	toast(errors.length ? `Applied, but ${errors.length} line${errors.length === 1 ? " was" : "s were"} left out` : "Applied");
 }
 
 /** Text written as code has no size yet: measured here. */
@@ -868,6 +992,7 @@ function fitTexts(list) {
 }
 
 function applyCode({ toLast = false } = {}) {
+	if (codeLang !== "sy") return applyLang();
 	const { doc, errors } = parseCode($("#cv-code-text").value, cv.doc);
 	fitTexts(doc.pages.flatMap((p) => p.elements));
 	const pageId = currentPage().id;
@@ -882,7 +1007,7 @@ function applyCode({ toLast = false } = {}) {
 	cv.unsaved = true;
 	saveNow();
 	fillIcons(doc.pages.flatMap((p) => p.elements));
-	$("#cv-code-errors").textContent = errors.length ? errors.map((e) => `Line ${e.line}: ${e.why}`).join(" · ") : "";
+	showCodeErrors(errors);
 	toast(errors.length ? `Applied, but ${errors.length} line${errors.length === 1 ? " was" : "s were"} left out` : "Applied");
 }
 
@@ -893,9 +1018,22 @@ const clipCode = (list) => list.map(elementCode).join("\n");
 function copySelection() {
 	const sel = selectedEls();
 	if (!sel.length) return false;
-	const ids = new Set(sel.map((e) => e.id));
-	const list = els().filter((e) => ids.has(e.id));
-	clip = { els: JSON.parse(JSON.stringify(list)), code: clipCode(list), pastes: 0 };
+	// A copied frame takes what is inside it.
+	const list = withHeld(els(), sel);
+	clip = { els: JSON.parse(JSON.stringify(list)), code: clipCode(list), pastes: 0, at: Date.now() };
+	return true;
+}
+
+/** What a paste would put down now: this canvas's copied elements, or a card or box copied elsewhere. */
+const pasteNow = () => pasteSource({ clip, item: copiedItem(), notes: state.notes, boxes: state.boxes });
+
+/** Pastes the last copy with its middle at a board point. Returns false when there's nothing to paste. */
+function pasteAt(at) {
+	const src = pasteNow();
+	if (!src) return false;
+	if (src.kind === "card") addCard(src.id, at);
+	else if (src.kind === "box") addBox(src.id, at);
+	else pasteEls(clip.els, at);
 	return true;
 }
 
@@ -905,6 +1043,14 @@ function onKey(e) {
 	if (typing(e.target)) return;
 	const mod = e.ctrlKey || e.metaKey;
 	const k = e.key.toLowerCase();
+	// Alt+P presents (the tools step aside), Alt+E goes back to editing; while presenting, the keys are its own.
+	if (e.altKey && !mod && (e.code === "KeyP" || e.code === "KeyE")) {
+		e.preventDefault();
+		if (e.code === "KeyP") startPresent();
+		else presentCode?.exitPresent();
+		return;
+	}
+	if (cv.present) return presentCode?.keys(e);
 	if (e.altKey && !mod && (e.code === "KeyC" || e.code === "KeyS")) {
 		e.preventDefault();
 		openDrawer(e.code === "KeyC" ? "cards" : "shelves");
@@ -926,7 +1072,7 @@ function onKey(e) {
 			if (e.shiftKey) ungroupSelected();
 			else groupSelected();
 		}
-		else if (k === "a") select(els().map((x) => x.id));
+		else if (k === "a") select(visibleEls().map((x) => x.id));
 		else if (k === "=" || k === "+") zoomTo(cv.view.z * 1.2);
 		else if (k === "-") zoomTo(cv.view.z / 1.2);
 		else if (k === "0") zoomTo(1);
@@ -939,6 +1085,11 @@ function onKey(e) {
 		return;
 	}
 	if (e.altKey) return;
+	if (k === "p") {
+		e.preventDefault();
+		$("#cv-file").click();
+		return;
+	}
 	if (k === "delete" || k === "backspace") {
 		e.preventDefault();
 		deleteSelected();
@@ -1013,6 +1164,10 @@ async function onPaste(e) {
 	const text = data.getData("text/plain");
 	e.preventDefault();
 	if (files.length) return addPictures(files);
+	// A card or box copied from Cards or the Shelf (its words are on the clipboard).
+	const item = copiedItem();
+	const src = pasteNow();
+	if (item && src && src.kind === item.kind && text === item.text) return pasteAt(middle());
 	if (clip && text === clip.code) {
 		clip.pastes++;
 		const box = boundsOf(clip.els);
@@ -1020,6 +1175,16 @@ async function onPaste(e) {
 		return;
 	}
 	if (!text) return;
+	// A Mermaid diagram or a JSON Canvas pasted: drawn where the page is looking.
+	if (/^\s*(?:%%|flowchart\b|graph\b|mindmap\b|\{)/i.test(text)) {
+		const { readCode, sniffLang } = await loadLangs();
+		const lang = sniffLang(text);
+		const drawn = lang ? readCode(lang, text, [], { measure: labelWidth }).elements : null;
+		if (drawn && drawn.length) {
+			fitTexts(drawn);
+			return pasteEls(drawn, middle());
+		}
+	}
 	// Canvas code pasted: the picture it says.
 	const { doc, errors } = parseCode(text);
 	const pasted = doc.pages.flatMap((p) => p.elements);
@@ -1082,6 +1247,16 @@ export function initCanvas() {
 	});
 
 	pointerHooks.setTool = setTool;
+	pointerHooks.contextMenu = openElementMenu;
+	pointerHooks.emptyMenu = (x, y, at) => {
+		if (!pasteNow()) return false;
+		openPlaceMenu(x, y, () => pasteAt(at));
+		return true;
+	};
+	hooks.appearance = (el, appearance) => {
+		el.appearance = appearance;
+		el.h = appearance === "compact" ? (el.type === "box" ? 140 : 150) : realSize(el.type === "box" ? "box" : "card", el.boxId || el.noteId) * el.w / REAL_SIZE;
+	};
 	pointerHooks.openIcon = openIcon;
 	pointerHooks.openComment = openComment;
 	pointerHooks.openCard = (el) => {
@@ -1094,6 +1269,16 @@ export function initCanvas() {
 		closeNote();
 	};
 	hooks.code = paintCode;
+	pointerHooks.fold = async (id) => (await loadFold()).toggleFold(id);
+	pointerHooks.crop = async (el) => (await import("./crop.js")).startCrop(el);
+	pointerHooks.layout = async (ids, mode, gap) => (await loadFold()).setFrameLayout(ids, mode, gap);
+	// Frames with an auto layout take in what was moved or resized, in the same undo step when the code is in.
+	pointerHooks.reflow = (moved) => {
+		if (!els().some((e) => e.type === "frame" && e.layout)) return;
+		if (foldCode) foldCode.reflowAll(false, moved);
+		else loadFold().then((m) => m.reflowAll(true, moved));
+	};
+	pointerHooks.organize = async (id) => (await loadFold()).organizeMind(id) || toast("These branches join up in more than one way, so they can't be set in order");
 	hooks.rename = (el) => startEdit(el, { field: "name" });
 	hooks.component = createComponent;
 	const paintBar = hooks.bar;
@@ -1103,6 +1288,7 @@ export function initCanvas() {
 	};
 
 	$("#cv-tools").addEventListener("click", (e) => {
+		if (e.target.closest("[data-picture]")) return $("#cv-file").click();
 		const b = e.target.closest(".cv-tool[data-tool]");
 		if (b) return setTool(b.dataset.tool);
 		const add = e.target.closest("[data-add]");
@@ -1140,6 +1326,8 @@ export function initCanvas() {
 		goPage(Number(b.dataset.page));
 		toggleMenu(true);
 	});
+	// Versions: the board as it was (read when first opened).
+	$("#cv-versions-btn").addEventListener("click", async () => (await import("./versions.js")).toggleVersions());
 	$("#cv-menu-btn").addEventListener("click", (e) => {
 		e.stopPropagation();
 		toggleMenu();
@@ -1181,20 +1369,24 @@ export function initCanvas() {
 	// Code.
 	$("#cv-code-close").addEventListener("click", () => hidePanel($("#cv-code")));
 	$("#cv-code-apply").addEventListener("click", () => applyCode());
-	$("#cv-code-learn").addEventListener("click", () => {
+	$("#cv-code-learn").addEventListener("click", async () => {
 		const guide = $("#cv-code-guide");
 		const open = guide.hidden;
-		if (open && !guide.innerHTML) guide.innerHTML = codeGuideHTML();
+		if (open && !guide.innerHTML) guide.innerHTML = (await loadGuide()).codeGuideHTML();
 		guide.hidden = !open;
 		$("#cv-code-learn").setAttribute("aria-expanded", String(open));
 		$("#cv-code-learn").classList.toggle("cv__code-btn--on", open);
 	});
-	$("#cv-code-guide").addEventListener("click", (e) => {
+	$("#cv-code-guide").addEventListener("click", async (e) => {
 		const b = e.target.closest("[data-example]");
 		if (!b) return;
-		const ex = EXAMPLES.find((x) => x.id === b.dataset.example);
+		const ex = (await loadGuide()).EXAMPLES.find((x) => x.id === b.dataset.example);
 		if (!ex) return;
 		// The example goes on a page of its own, after the others.
+		// The examples are canvas code, whatever language the panel was showing.
+		codeLang = "sy";
+		$("#cv-code-lang").value = "sy";
+		$("#cv-code-hint").textContent = CODE_HINT.sy;
 		const ta = $("#cv-code-text");
 		ta.value = `${docCode(cv.doc).trimEnd()}\n\n${ex.code}\n`;
 		applyCode({ toLast: true });
@@ -1203,6 +1395,7 @@ export function initCanvas() {
 		$("#cv-code-learn").classList.remove("cv__code-btn--on");
 		ta.scrollTop = ta.scrollHeight;
 	});
+	$("#cv-code-lang").addEventListener("change", (e) => setCodeLang(e.target.value));
 	$("#cv-code-copy").addEventListener("click", async () => {
 		try {
 			await navigator.clipboard.writeText($("#cv-code-text").value);
@@ -1219,9 +1412,17 @@ export function initCanvas() {
 
 	// The drawer.
 	$("#cv-cards-close").addEventListener("click", closeDrawer);
-	$("#cv-cards-search").addEventListener("input", paintDrawer);
+	$("#cv-cards-search").addEventListener("input", () => { drawerLimit = 80; paintDrawer(); });
+	$("#cv-appearance").addEventListener("change", paintDrawer);
 	$("#cv-cards-search").addEventListener("keydown", (e) => e.key === "Escape" && closeDrawer());
 	$("#cv-cards-list").addEventListener("click", (e) => {
+		if (e.target.closest("[data-drawer-more]")) {
+			const list = $("#cv-cards-list");
+			const top = list.scrollTop;
+			drawerLimit += 80;
+			paintDrawer().then(() => (list.scrollTop = top));
+			return;
+		}
 		const del = e.target.closest("[data-component-del]");
 		if (del) return deleteComponent(del.dataset.componentDel);
 		const boxBtn = e.target.closest("[data-cv-box]");

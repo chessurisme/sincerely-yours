@@ -16,16 +16,17 @@ import { mediumStory } from "../services/link-cards/medium.js";
 import { ArticleError } from "../services/link-cards/page.js";
 import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { toast } from "../views/components/sheet.js";
-import { threadInner } from "../views/elements.js";
 import { fillReader } from "../views/reader/content.js";
 import { renderThread } from "../views/thread/thread.js";
+import { findTile } from "../views/thread/virtual.js";
 import { markDirty } from "./sync.js";
 import { withVersion } from "../models/versions.js";
 
 /** What the card says while it loads: a step, like "Reading Wikipedia…". */
 function markFetching(id, step) {
 	if (step) articleInFlight.set(id, step);
-	const tile = threadInner.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
+	// It may be parked off the page (views/thread/virtual.js).
+	const tile = findTile(id);
 	if (!tile) return;
 	if (step) tile.dataset.fetching = step;
 	else delete tile.dataset.fetching;

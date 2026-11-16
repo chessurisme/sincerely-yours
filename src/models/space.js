@@ -11,14 +11,17 @@ import { wikilinkTargets } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { toLab } from "./space-score.js";
 import { cardEmotions } from "./feelings.js";
+import { moodCues } from "./space-mood.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
 
 // Cards that are a picture: what the "Only images" toggle keeps.
-export const PICTURE_TYPES = ["image", "gallery", "carousel"];
+export const PICTURE_TYPES = ["image", "gallery"];
 
 export function isPictureCard(n) {
 	return PICTURE_TYPES.includes(cardType(n));
 }
+
+export const cardMoodCues = n => moodCues([...(n?.article?.vibe || []), ...cardEmotions(n)]);
 
 /** Whether Same Space is open: there are SPACE_MIN_CARDS cards or more. */
 export function spaceReady(count) {
@@ -56,16 +59,21 @@ export function plainWords(md) {
 export function spaceText(n) {
 	const a = n.article || {};
 	const body = plainWords(n.body);
+	const pages = n.pdfText?.pages;
+	const excerpts = Array.isArray(pages) ? [...new Set([0, Math.floor(pages.length / 2), pages.length - 1])].map(i => plainWords((pages[i]?.markdown || "").slice(0, 900)).slice(0, 280)).filter(Boolean).join("\n") : "";
 	const lines = [
 		(n.title || "").trim(),
 		a.title && a.title !== n.title ? a.title : "",
 		a.summary || "",
+		(n.tags || []).join(", "),
 		Array.isArray(a.vibe) ? a.vibe.join(", ") : "",
 		cardEmotions(n).length ? `Feels ${cardEmotions(n).join(", ")}` : "",
 		a.plot || "",
+		typeof n.pictureText === "string" ? n.pictureText.slice(0, 400) : "",
+		excerpts,
+		plainWords(typeof n.annotation === "string" ? n.annotation : "").slice(0, 400),
 		// A long article's point is in its summary: its text comes after.
 		body || (typeof a.description === "string" ? a.description : ""),
-		(n.tags || []).join(", "),
 		(n.attachments || []).map((f) => f.name).join(", "),
 	];
 	return lines
