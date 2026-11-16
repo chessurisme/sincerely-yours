@@ -288,7 +288,11 @@ reach and only those lines (a `<style>` hides the rest), centered; tap a card to
 Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens:
 the card, its group, each frame around it, then everything. Shift+tap keeps a card in view
 through the steps (K lets go). Fold buttons show on pointing and work there too.
-Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
+Nothing is saved (`cv.present`), and what folding or dragging moved is put back on leaving.
+Cards the shown lines cross step aside, then glide back when the view moves on
+(`present.js: makeRoom`; the maths is `models/canvas-room.js`, tested). A card
+or a frame's name strip can be dragged by hand, a frame with everything it holds.
+Turning Spotlight on zooms to what is shown (`spotNow`). `cv.layoutOnFold`
 turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
 canvas's own theme (`io.js: svgOf`).
 Folding hides whole cards (a group's lines leaving any part count as the card's), a
