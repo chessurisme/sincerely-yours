@@ -29,8 +29,10 @@ export async function allowCall(name, req, perDay) {
 	const day = new Date().toISOString().slice(0, 10);
 	const caller = createHash("sha256").update(callerOf(req)).digest("hex");
 	const k = `${day}:${name}:${caller}`;
-	const url = process.env.UPSTASH_REDIS_REST_URL;
-	const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+	// Upstash added from Vercel's Storage or Marketplace names them KV_REST_API_*
+	// (never the read-only token: counting has to write).
+	const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+	const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 	if (url && token) {
 		if (!/^https:\/\//.test(url)) throw new Error("quota_unavailable");
 		const ttl = Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000) + 60;

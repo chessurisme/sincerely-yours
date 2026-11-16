@@ -330,7 +330,8 @@ The token-exchange function requires `GOOGLE_CLIENT_ID` and
 variables or browser source. `.gitignore` excludes `.env*` and credential JSON.
 
 Hosted shared-key AI/Firecrawl endpoints require `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN`. They return structured 503 responses if durable
+`UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` and `KV_REST_API_TOKEN`, the
+names Upstash gets when added from Vercel's Storage tab). They return structured 503 responses if durable
 quotas are unavailable, rather than spending unbounded provider credit.
 `SHARED_API_DAILY_LIMIT` sets the shared daily request ceiling (default 1000);
 provider billing caps remain a separate operator control. Quota keys contain a
