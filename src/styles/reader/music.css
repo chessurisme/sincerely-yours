@@ -49,12 +49,21 @@
 	font-variant-numeric: tabular-nums;
 	text-align: right;
 }
+.tracks__side {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+}
+.tracks__side:empty {
+	display: none;
+}
 .tracks__play {
 	display: grid;
 	flex: none;
 	place-items: center;
-	width: 24px;
-	height: 24px;
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
@@ -65,7 +74,20 @@
 .tracks__play svg {
 	width: 12px;
 	height: 12px;
+}
+.tracks__icon-play {
 	margin-left: 2px;
+}
+.tracks__icon-stop,
+.tracks__row--playing .tracks__icon-play {
+	display: none;
+}
+.tracks__row--playing .tracks__icon-stop {
+	display: block;
+}
+.tracks__row--playing .tracks__title {
+	color: var(--teal);
+	font-weight: 600;
 }
 .tracks__row--playing .tracks__play {
 	background: var(--teal);
@@ -98,11 +120,11 @@
 	border: 0;
 	border-radius: 50%;
 	background: transparent;
-	color: var(--gray-light);
+	color: var(--gray);
 	cursor: pointer;
 }
 .tracks__lyrics--kept {
-	color: var(--gray);
+	color: var(--ink);
 }
 .tracks__lyrics[aria-pressed="true"] {
 	background: var(--black);

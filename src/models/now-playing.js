@@ -1,8 +1,9 @@
 // What the app's music player is playing: a note's id, or "" (controllers/music-player.js).
 // Where in the song it is, as its player last said: `pos` seconds at `posAt`
 // (performance.now()), going on unless `paused`; `known` once any player
-// has said (Apple Music and Deezer never do).
-export const nowPlaying = { id: "", pos: 0, posAt: 0, paused: true, known: false };
+// has said (Apple Music and Deezer never do). `video`: in a YouTube album or
+// playlist, the song it's on, when known.
+export const nowPlaying = { id: "", pos: 0, posAt: 0, paused: true, known: false, video: "" };
 
 /** Where the song is now, in seconds, or -1 when its player doesn't say. */
 export function playingTime() {

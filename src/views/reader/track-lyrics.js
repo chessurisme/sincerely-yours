@@ -29,7 +29,7 @@ export function trackSongOf(n, track) {
 }
 
 /**
- * Puts a lyrics button after each song's name (in rows ./music.js marked with
+ * Puts a lyrics button beside each song (before its Play) (in rows ./music.js marked with
  * the song's place), lights the one shown, and marks the songs whose lyrics
  * are kept. A tap asks controllers/reader/track-lyrics.js for its lyrics.
  */
@@ -44,7 +44,7 @@ function markTracks(n) {
 			b.setAttribute("aria-label", `Lyrics of ${(list[at] || {}).title || "this song"}`);
 			b.innerHTML = '<svg class="icon icon--16" aria-hidden="true"><use href="#i-mic-vocal" /></svg>';
 			b.addEventListener("click", () => document.dispatchEvent(new CustomEvent("lyrics:track", { detail: { id: n.id, track: at } })));
-			row.querySelector(".tracks__len").before(b);
+			row.querySelector(".tracks__side").prepend(b);
 		}
 		b.setAttribute("aria-pressed", String(!!picked && at === picked.at));
 		b.classList.toggle("tracks__lyrics--kept", kept(list[at]));
