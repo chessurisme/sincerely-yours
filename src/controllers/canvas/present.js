@@ -12,12 +12,14 @@
 // and the two cards it joins. Shift+tap keeps a card in view through the steps
 // (K lets them all go). Fold buttons work here too. Loaded on
 // first use (controllers/canvas/canvas.js), with its own small stylesheet.
-import { bounds, boundsOf, contains, hitTest, isLinear } from "../../models/canvas.js";
+import { bounds, boundsOf, contains, hitTest, isLinear, moveBy } from "../../models/canvas.js";
+import { held } from "../../models/canvas-layout.js";
+import { crosses } from "../../models/canvas-room.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { ICONS } from "../../views/canvas/icons.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { deselect, dom, els, elsById, forgetRect, MIN_Z, saveNow, schedule, svgRect, toBoard, touchAll, visibleEls } from "./core.js";
+import { deselect, dom, els, elsById, forgetRect, MIN_Z, saveNow, schedule, svgRect, toBoard, touch, touchAll, visibleEls } from "./core.js";
 import { pointerHooks } from "./pointer.js";
 
 const svg = (inner) => `<svg class="cv-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
@@ -54,6 +56,11 @@ let panel = null;
 let spot = null;
 let down = null;
 let ranFull = false;
+let home = new Map(); // id -> { x, y }: where a card was before it moved out of the way
+let glideAt = 0;
+let hideStyle = null; // the <style> that fades away what lies across a single arrow
+const hidden = new Set(); // the ids it fades, which taps and pulls then skip
+let drag = null; // a card or frame pulled by hand: { id, x, y, ids, on }
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -151,12 +158,226 @@ function paintKept() {
 	g.innerHTML = [...cards.values()].map((list) => boxOf(list)).map((b) => `<rect x="${b.x - 8}" y="${b.y - 8}" width="${b.w + 16}" height="${b.h + 16}" rx="12" vector-effect="non-scaling-stroke"/>`).join("");
 }
 
+// ---- Making room: what sits between shown cards steps aside -------------------------
+
+const KEEP = 140; // the space left between two things that are drawn close together
+
+/** Slides things to new places (id -> { x, y }) in a moment, then calls done. */
+function glide(to, done) {
+	cancelAnimationFrame(glideAt);
+	const byId = elsById();
+	const from = new Map();
+	for (const id of to.keys()) {
+		const e = byId.get(id);
+		if (e) from.set(id, { x: e.x, y: e.y });
+	}
+	const put = (k) => {
+		for (const [id, p] of to) {
+			const e = byId.get(id);
+			const a = from.get(id);
+			if (!e || !a) continue;
+			e.x = a.x + (p.x - a.x) * k;
+			e.y = a.y + (p.y - a.y) * k;
+			touch(id, "move");
+		}
+	};
+	if (reduced() || !to.size) {
+		put(1);
+		done();
+		return;
+	}
+	const t0 = performance.now();
+	const step = (t) => {
+		const k = Math.min(1, (t - t0) / 360);
+		put(1 - Math.pow(1 - k, 3));
+		if (k < 1) glideAt = requestAnimationFrame(step);
+		else done();
+	};
+	glideAt = requestAnimationFrame(step);
+}
+
+/**
+ * Runs fn with what was moved for room back at its first place, then puts it as
+ * it was. Boxes and keys are always worked out from where things began, so a step
+ * never builds on the one before, and nothing flickers on screen.
+ */
+function atHome(fn) {
+	const byId = elsById();
+	const now = [];
+	for (const [id, p] of home) {
+		const e = byId.get(id);
+		if (!e) continue;
+		now.push([e, e.x, e.y]);
+		e.x = p.x;
+		e.y = p.y;
+	}
+	try {
+		return fn();
+	} finally {
+		for (const [e, x, y] of now) {
+			e.x = x;
+			e.y = y;
+		}
+	}
+}
+
+/** What lies across an arrow's way is faded away (and cannot be tapped or pulled), or all is shown again. */
+function setHidden(ids) {
+	hidden.clear();
+	for (const id of ids) hidden.add(id);
+	hideStyle ||= document.head.appendChild(document.createElement("style"));
+	hideStyle.textContent = hidden.size ? `${[...hidden].map((id) => `.cv--present [data-el="${id}"]`).join(",")} { opacity: 0 !important; pointer-events: none !important; }` : "";
+}
+
+/** A thing as what moves with it: a frame with all it holds, else its card. */
+function unitOf(e, vis) {
+	if (e.type !== "frame") return cardOf(e, vis);
+	const byId = elsById();
+	return [e, ...held(els(), e).map((id) => byId.get(id)).filter((x) => x && !isLinear(x))];
+}
+
+/** The point on one side of a thing, where an arrow meets it (the middle when it has no side). */
+function anchor(e, side) {
+	if (side === "l") return [e.x, e.y + e.h / 2];
+	if (side === "r") return [e.x + e.w, e.y + e.h / 2];
+	if (side === "t") return [e.x + e.w / 2, e.y];
+	if (side === "b") return [e.x + e.w / 2, e.y + e.h];
+	return [e.x + e.w / 2, e.y + e.h / 2];
+}
+
+/** The straight way a line takes between the two things it joins, or null. */
+function wayOf(l) {
+	const byId = elsById();
+	const a = byId.get(l.from.id);
+	const b = byId.get(l.to.id);
+	if (!a || !b) return null;
+	const [x1, y1] = anchor(a, l.from.side);
+	const [x2, y2] = anchor(b, l.to.side);
+	return { x1, y1, x2, y2 };
+}
+
+/**
+ * Whatever lies across the ways of the lines shown is put away: a frame goes with
+ * everything it holds (never one an end of a line sits in), and a card goes whole,
+ * an icon with its name. The ends themselves are never touched.
+ */
+function hideAcross(lines, vis, out) {
+	const byId = elsById();
+	const all = els();
+	const ways = [];
+	const pinned = new Set();
+	for (const l of lines) {
+		const w = wayOf(l);
+		if (!w) continue;
+		ways.push(w);
+		for (const end of [l.from, l.to]) for (const e of unitOf(byId.get(end.id), vis)) pinned.add(e.id);
+	}
+	const ends = vis.filter((e) => pinned.has(e.id)).map(bounds);
+	const across = (b, pad) => ways.some((w) => crosses(w, b, pad));
+	for (const fr of vis) {
+		if (fr.type !== "frame" || pinned.has(fr.id) || ends.some((b) => contains(bounds(fr), b)) || !across(bounds(fr), 16)) continue;
+		out.hide.add(fr.id);
+		for (const id of held(all, fr)) if (!pinned.has(id)) out.hide.add(id);
+	}
+	const cards = new Map();
+	for (const e of vis) {
+		if (isLinear(e) || e.type === "frame" || e.type === "comment" || pinned.has(e.id) || out.hide.has(e.id)) continue;
+		const k = e.sub ? "s" + e.sub : e.group ? "g" + e.group : e.id;
+		cards.set(k, [...(cards.get(k) || []), e]);
+	}
+	for (const list of cards.values()) if (across(boundsOf(list), 12)) for (const e of list) out.hide.add(e.id);
+	return pinned;
+}
+
+/**
+ * One arrow shown on its own: what lies across it is put away, and the far end is
+ * brought up close to the near one, so the two read as joined. Measured where
+ * things began (call it inside atHome).
+ */
+function planArrow(l, vis, out) {
+	const byId = elsById();
+	const a = byId.get(l.from.id);
+	const b = byId.get(l.to.id);
+	const w = wayOf(l);
+	if (!a || !b || !w) return;
+	const pinned = hideAcross([l], vis, out);
+	const A = unitOf(a, vis);
+	const B = unitOf(b, vis);
+	const ba = boundsOf(A);
+	const bb = boundsOf(B);
+	// The far end moves up along the way it lies in, unless it is a card inside a frame that stays.
+	const flat = Math.abs(w.x2 - w.x1) >= Math.abs(w.y2 - w.y1);
+	const sign = Math.sign(flat ? w.x2 - w.x1 : w.y2 - w.y1) || 1;
+	const gap = flat ? (sign > 0 ? bb.x - (ba.x + ba.w) : ba.x - (bb.x + bb.w)) : sign > 0 ? bb.y - (ba.y + ba.h) : ba.y - (bb.y + bb.h);
+	const framed = b.type !== "frame" && vis.some((fr) => fr.type === "frame" && !out.hide.has(fr.id) && contains(bounds(fr), bb));
+	let move = 0;
+	if (gap > KEEP && !framed) {
+		// Stop short of anything else in view, so two things never end up on top of each other.
+		const others = vis.filter((e) => !isLinear(e) && e.type !== "comment" && !pinned.has(e.id) && !out.hide.has(e.id)).map(bounds);
+		const meets = (p, q) => p.x < q.x + q.w + 12 && p.x + p.w + 12 > q.x && p.y < q.y + q.h + 12 && p.y + p.h + 12 > q.y;
+		let part = 10;
+		for (; part > 0; part--) {
+			const m = (-sign * (gap - KEEP) * part) / 10;
+			if (!others.some((o) => meets(flat ? { ...bb, x: bb.x + m } : { ...bb, y: bb.y + m }, o))) break;
+		}
+		move = (-sign * (gap - KEEP) * part) / 10;
+		for (const e of part ? B : []) {
+			out.from.set(e.id, { x: e.x, y: e.y });
+			out.moves.set(e.id, { x: e.x + (flat ? move : 0), y: e.y + (flat ? 0 : move) });
+		}
+	}
+	out.box = boxOf([...A, ...B.map((e) => ({ ...e, x: e.x + (flat ? move : 0), y: e.y + (flat ? 0 : move) }))]);
+}
+
+/**
+ * Sets the board for the lines about to be shown (ids, or null for all of it):
+ * what was moved goes back, and what is in the way is put away.
+ * Returns where the shown things end up as a box, when it is not where they were.
+ */
+function makeRoom(lineIds) {
+	setHidden([]);
+	const byId = elsById();
+	const to = new Map(home); // everything goes home unless it is moved again below
+	let box = null;
+	const lines = (lineIds || []).slice(0, 24).map((id) => byId.get(id)).filter((l) => l && isLinear(l) && l.from && l.to);
+	if (lines.length) {
+		const out = { moves: new Map(), from: new Map(), hide: new Set(), box: null };
+		atHome(() => (lines.length === 1 ? planArrow(lines[0], visibleEls(), out) : hideAcross(lines, visibleEls(), out)));
+		for (const [id, p] of out.moves) {
+			if (!home.has(id)) home.set(id, out.from.get(id));
+			to.set(id, p);
+		}
+		setHidden(out.hide);
+		box = out.box;
+	}
+	if (to.size) {
+		glide(to, () => {
+			// What is back where it began is no longer kept.
+			for (const [id, p] of [...home]) {
+				const e = byId.get(id);
+				if (e && Math.abs(e.x - p.x) < 0.5 && Math.abs(e.y - p.y) < 0.5) home.delete(id);
+			}
+		});
+	}
+	return box;
+}
+
+/** Spotlight turned on or off: dim round what is shown, and zoom in on it. */
+function spotNow() {
+	const shown = lastBox && withKept(lastBox);
+	setSpot(shown);
+	if (shown && prefs.spot && prefs.zoom) flyTo(shown);
+}
+
 function focusBox(box, lines = null) {
+	// Where the shown things end up can differ from where they were (a far end brought close).
+	const placed = makeRoom(lines);
+	const at = placed ? { ...placed, key: box.key } : box;
 	focus = { key: box.key };
-	lastBox = box;
+	lastBox = at;
 	lastLines = lines;
 	setPath(lines);
-	const shown = withKept(box);
+	const shown = withKept(at);
 	if (prefs.zoom) flyTo(shown);
 	setSpot(shown);
 	paintKept();
@@ -180,10 +401,11 @@ function seeAll() {
 	lastBox = null;
 	lastLines = null;
 	setPath(null);
+	makeRoom(null);
 	stepAt = -1;
 	setSpot(null);
 	paintKept();
-	const box = boxOf(visibleEls().filter((e) => e.type !== "comment" && (prefs.arrows || !isLinear(e))));
+	const box = atHome(() => boxOf(visibleEls().filter((e) => e.type !== "comment" && (prefs.arrows || !isLinear(e)))));
 	if (box) flyTo(box, 1.5);
 }
 
@@ -193,7 +415,7 @@ function seeAll() {
 function frameAt(p) {
 	let best = null;
 	for (const f of visibleEls()) {
-		if (f.type !== "frame" || p[0] < f.x || p[0] > f.x + f.w || p[1] < f.y - 24 || p[1] > f.y + f.h) continue;
+		if (f.type !== "frame" || hidden.has(f.id) || p[0] < f.x || p[0] > f.x + f.w || p[1] < f.y - 24 || p[1] > f.y + f.h) continue;
 		if (!best || f.w * f.h < best.w * best.h) best = f;
 	}
 	return best;
@@ -235,7 +457,8 @@ function linked(start, lines, vis) {
 			for (const c of cardOf(e, vis)) if (!ids.has(c.id) && ids.add(c.id)) things.push(c);
 		}
 	}
-	const box = boxOf([...things, ...lines]);
+	// The lines are not in the box: they run between the cards, and the cards may be moved from where a line was last drawn.
+	const box = boxOf(things);
 	return box && { ...box, lines: lines.map((l) => l.id) };
 }
 
@@ -264,25 +487,30 @@ function tap(cx, cy, shift = false) {
 	let hit = null;
 	for (let i = list.length - 1; i >= 0 && !hit; i--) {
 		const e = list[i];
-		if (e.type === "comment" || (isLinear(e) && !prefs.arrows)) continue;
+		if (e.type === "comment" || hidden.has(e.id) || (isLinear(e) && !prefs.arrows)) continue;
 		if (hitTest(e, p, tol, elsById())) hit = e;
 	}
 	hit ||= frameAt(p);
 	if (!hit) return seeAll();
 	if (shift && !isLinear(hit)) return toggleKept(hit);
-	const vis = visibleEls();
-	// An arrow: it, and the two cards it joins.
-	if (isLinear(hit)) {
-		const b = linked([], [hit], vis);
-		return b && go(b, b.lines);
-	}
-	// A journey first (the thing with all its lines and what they reach), then its card, its group, each frame.
-	const first = prefs.journey ? journeyOf(hit, vis) : null;
-	const ladder = [...(first ? [first] : []), ...ladderOf(hit).filter((b) => !first || b.key !== first.key)];
-	const at = focus ? ladder.findIndex((b) => b.key === focus.key) : -1;
-	// Tapping what is already shown goes one wider; past the widest, everything.
-	if (at + 1 >= ladder.length) return seeAll();
-	go(ladder[at + 1], ladder[at + 1].lines || null);
+	// Worked out where things began, so keys and boxes agree from one step to the next.
+	const plan = atHome(() => {
+		const vis = visibleEls();
+		// An arrow: it, and the two cards it joins.
+		if (isLinear(hit)) {
+			const b = linked([], [hit], vis);
+			return b && { box: b, lines: b.lines };
+		}
+		// A journey first (the thing with all its lines and what they reach), then its card, its group, each frame.
+		const first = prefs.journey ? journeyOf(hit, vis) : null;
+		const ladder = [...(first ? [first] : []), ...ladderOf(hit).filter((b) => !first || b.key !== first.key)];
+		const at = focus ? ladder.findIndex((b) => b.key === focus.key) : -1;
+		// Tapping what is already shown goes one wider; past the widest, everything.
+		if (at + 1 >= ladder.length) return "all";
+		return { box: ladder[at + 1], lines: ladder[at + 1].lines || null };
+	});
+	if (plan === "all") return seeAll();
+	if (plan) go(plan.box, plan.lines);
 }
 
 // ---- Stepping: the frames in reading order, else the groups ------------------------
@@ -305,7 +533,7 @@ function steps() {
 }
 
 function step(d) {
-	const list = steps();
+	const list = atHome(steps);
 	if (!list.length) return;
 	stepAt = Math.min(list.length - 1, Math.max(0, stepAt + d));
 	focusBox(list[stepAt]);
@@ -358,7 +586,7 @@ function build() {
 			prefs[k] = !prefs[k];
 			savePrefs();
 			paintRail();
-			if (k === "spot") setSpot(lastBox);
+			if (k === "spot") spotNow();
 			return;
 		}
 		if (k === "edit") exitPresent();
@@ -382,7 +610,7 @@ export function keys(e) {
 		prefs[name] = !prefs[name];
 		savePrefs();
 		paintRail();
-		if (name === "spot") setSpot(lastBox);
+		if (name === "spot") spotNow();
 	};
 	if (["arrowright", "arrowdown", "pagedown", " "].includes(k)) step(1);
 	else if (["arrowleft", "arrowup", "pageup"].includes(k)) step(-1);
@@ -403,10 +631,65 @@ export function keys(e) {
 	e.preventDefault();
 }
 
+/**
+ * What a hand on the board would pull: a card with its group, or a frame by its
+ * name strip, with everything inside it, so what is inside is never left behind.
+ */
+function dragIds(p) {
+	const list = visibleEls().filter((e) => e.type !== "comment" && !isLinear(e) && !hidden.has(e.id));
+	// A frame's name strip first, so a card just under it does not take the grab. The strip is at
+	// least 14 px tall on screen, however far out the board is.
+	const up = Math.max(24, 14 / cv.view.z);
+	for (let i = list.length - 1; i >= 0; i--) {
+		const f = list[i];
+		if (f.type === "frame" && p[0] >= f.x && p[0] <= f.x + f.w && p[1] >= f.y - up && p[1] <= f.y + 8) return [f.id, ...held(els(), f).filter((id) => !hidden.has(id))];
+	}
+	for (let i = list.length - 1; i >= 0; i--) {
+		const e = list[i];
+		if (e.type !== "frame" && hitTest(e, p, 0, elsById())) return cardOf(e, list).map((x) => x.id);
+	}
+	return null;
+}
+
 const onDown = (e) => {
 	down = e.isPrimary && e.button === 0 && !e.target.closest("[data-fold]") ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+	drag = null;
+	const ids = down && dragIds(toBoard(e.clientX, e.clientY));
+	// A card is pulled by hand, so the board does not pan under it. The tap still works.
+	if (ids) {
+		drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ids, on: false };
+		e.stopImmediatePropagation();
+	}
+};
+const onMove = (e) => {
+	if (!drag || e.pointerId !== drag.id) return;
+	if (!drag.on) {
+		if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 6) return;
+		// What was moved for room now stays where it is put.
+		drag.on = true;
+		cancelAnimationFrame(glideAt);
+		for (const id of drag.ids) home.delete(id);
+	}
+	const k = 1 / cv.view.z;
+	const dx = (e.clientX - drag.x) * k;
+	const dy = (e.clientY - drag.y) * k;
+	drag.x = e.clientX;
+	drag.y = e.clientY;
+	const byId = elsById();
+	for (const id of drag.ids) {
+		const t = byId.get(id);
+		// A lock keeps a card from being edited, not from being shown; a locked frame goes with what it holds.
+		if (!t || (isLinear(t) && (t.from || t.to))) continue;
+		moveBy(t, dx, dy);
+		touch(id, isLinear(t) ? "line" : "move");
+	}
+};
+/** The hand is up, wherever it was let go (also outside the board). */
+const endDrag = () => {
+	drag = null;
 };
 const onUp = (e) => {
+	drag = null;
 	const d = down;
 	down = null;
 	if (!d || e.pointerId !== d.id || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 500) return;
@@ -443,7 +726,10 @@ export async function enterPresent() {
 	dom.root.classList.add("cv--present");
 	panel = build();
 	paintRail();
-	dom.svg.addEventListener("pointerdown", onDown);
+	dom.svg.addEventListener("pointerdown", onDown, true);
+	window.addEventListener("pointermove", onMove);
+	window.addEventListener("pointerup", endDrag);
+	window.addEventListener("pointercancel", endDrag);
 	dom.svg.addEventListener("pointerup", onUp);
 	for (const t of REFUSED) dom.root.addEventListener(t, refuse, true);
 	// The tabs step aside too, as in fullscreen.
@@ -462,7 +748,13 @@ export function exitPresent() {
 	cv.present = false;
 	cv.layoutOnFold = true;
 	cancelAnimationFrame(flight);
-	dom.svg.removeEventListener("pointerdown", onDown);
+	cancelAnimationFrame(glideAt);
+	home.clear();
+	drag = null;
+	dom.svg.removeEventListener("pointerdown", onDown, true);
+	window.removeEventListener("pointermove", onMove);
+	window.removeEventListener("pointerup", endDrag);
+	window.removeEventListener("pointercancel", endDrag);
 	dom.svg.removeEventListener("pointerup", onUp);
 	for (const t of REFUSED) dom.root.removeEventListener(t, refuse, true);
 	dom.root.classList.remove("cv--present", "cv--no-arrows");
@@ -478,6 +770,9 @@ export function exitPresent() {
 	kept.clear();
 	pathStyle?.remove();
 	pathStyle = null;
+	hideStyle?.remove();
+	hideStyle = null;
+	hidden.clear();
 	let changed = false;
 	if (JSON.stringify(els()) !== before) {
 		currentPage().elements = JSON.parse(before);

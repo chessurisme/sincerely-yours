@@ -251,7 +251,9 @@ branches close up, y only, root fixed) and Organize branches (the bar's
 first button on a thing that lines leave: columns to the right, lines set
 right to left). The mind map rules are `models/canvas-mind.js`
 (`foldUnder`, `mindLayout`, `organize`), loaded with `fold.js`, not with
-the app. `core.js` works folding out again only on a "full" touch, not
+the app. Opening a thing glides the camera to it and what it let out (`core.js: showBox`, called
+from `fold.js: closeUpView`; not while presenting; grabbing or scrolling the board stops it).
+`core.js` works folding out again only on a "full" touch, not
 while things are dragged ("move", "line"),
 and `render.js: foldMarks` draws the round button (in the overlay on the
 board; in `picture()` for card faces and the reader, where a tap folds for
@@ -286,7 +288,15 @@ reach and only those lines (a `<style>` hides the rest), centered; tap a card to
 Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens:
 the card, its group, each frame around it, then everything. Shift+tap keeps a card in view
 through the steps (K lets go). Fold buttons show on pointing and work there too.
-Nothing edits (`cv.present`), and what folding moved is put back on leaving. `cv.layoutOnFold`
+Nothing is saved (`cv.present`), and what folding or dragging moved is put back on leaving.
+What lies across the lines shown fades away (`present.js: hideAcross`: a card whole, a frame
+with all it holds, never a frame an end of a line sits in; the geometry is `models/canvas-room.js`,
+tested). When one arrow is shown, its far end also glides up close to the near one (`planArrow`),
+stopping short of anything else in view; all of it goes back when the view moves on
+(`makeRoom`). Boxes and keys are measured where things began (`atHome`), so moved
+things never confuse the next tap. A card, or a frame by its name strip (with all it
+holds, never what is faded), can be pulled by hand; a lock does not stop it, and it
+ends wherever the hand is let go. Turning Spotlight on zooms to what is shown (`spotNow`). `cv.layoutOnFold`
 turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the
 canvas's own theme (`io.js: svgOf`).
 Folding hides whole cards (a group's lines leaving any part count as the card's), a

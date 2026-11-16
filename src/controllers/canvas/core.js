@@ -231,34 +231,44 @@ export function panBy(dx, dy) {
 	saveViewSoon();
 }
 
-/** Brings everything on the page into view (or the start, when it's empty). */
-export function recenter({ animate = true } = {}) {
-	const b = svgRect();
-	const box = boundsOf(visibleEls());
-	let target;
-	if (!box) target = { x: b.width / 2, y: b.height / 2, z: 1 };
-	else {
-		const pad = 64;
-		const z = Math.min(1.5, Math.max(MIN_Z, Math.min((b.width - pad * 2) / Math.max(box.w, 1), (b.height - pad * 2 - 120) / Math.max(box.h, 1))));
-		target = { x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z };
-	}
-	if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-		cv.view = target;
-		schedule();
-		saveViewSoon();
-		return;
-	}
+let flight = 0;
+
+/** Glides the view to `to` ({ x, y, z }), or jumps there. A new glide replaces one under way. */
+function flyView(to, animate = true) {
+	cancelAnimationFrame(flight);
 	const from = { ...cv.view };
 	const t0 = performance.now();
+	const still = !animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const step = (t) => {
-		const k = Math.min(1, (t - t0) / 380);
+		const k = still ? 1 : Math.min(1, (t - t0) / 420);
 		const e = 1 - Math.pow(1 - k, 3);
-		cv.view = { x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, z: from.z + (target.z - from.z) * e };
+		cv.view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: from.z + (to.z - from.z) * e };
 		schedule();
-		if (k < 1) requestAnimationFrame(step);
+		if (k < 1) flight = requestAnimationFrame(step);
 		else saveViewSoon();
 	};
-	requestAnimationFrame(step);
+	step(t0);
+}
+
+/** Stops a glide under way (the person grabbed the board). */
+export const stopFlight = () => cancelAnimationFrame(flight);
+
+/**
+ * Glides the board so `box` fills the room on screen, zoomed in as far as `max`.
+ * Opening a folded thing uses it, so a crowded board follows you instead of
+ * leaving you to hunt for what just appeared.
+ */
+export function showBox(box, { max = 1.6, pad = 72, animate = true } = {}) {
+	const b = svgRect();
+	const z = Math.min(max, Math.max(MIN_Z, Math.min((b.width - pad * 2) / Math.max(box.w, 1), (b.height - pad * 2 - 120) / Math.max(box.h, 1))));
+	flyView({ x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z }, animate);
+}
+
+/** Brings everything on the page into view (or the start, when it's empty). */
+export function recenter({ animate = true } = {}) {
+	const box = boundsOf(visibleEls());
+	if (box) showBox(box, { max: 1.5, pad: 64, animate });
+	else flyView({ x: svgRect().width / 2, y: svgRect().height / 2, z: 1 }, animate);
 }
 
 // ---- Picking ---------------------------------------------------------------------------
