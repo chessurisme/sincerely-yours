@@ -9,7 +9,7 @@ import { anchorPoint, bounds, canConnect, contains, elbowFrame, fitDrawing, fitL
 import { cv } from "../../models/canvas-session.js";
 import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
-import { begin, change, deselect, dom, elsById, els, end, folded, getEl, hooks, panBy, schedule, select, selectedEls, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
+import { begin, change, deselect, dom, elsById, els, end, folded, getEl, hooks, panBy, schedule, select, selectedEls, stopFlight, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
 
 const HOLD_MS = 380;
 const SLOP = 8; // px a finger may wander before a press becomes a drag
@@ -1167,6 +1167,9 @@ export const isEditing = () => !!editing;
 export function initPointer() {
 	hooks.overlay = paintOverlay;
 	const svg = dom.svg;
+	// Grabbing or scrolling the board ends a glide under way (an opened box's close-up).
+	svg.addEventListener("pointerdown", stopFlight, true);
+	svg.addEventListener("wheel", stopFlight, { capture: true, passive: true });
 	svg.addEventListener("pointerdown", onDown);
 	svg.addEventListener("pointermove", onMove);
 	svg.addEventListener("pointerup", onUp);

@@ -4,12 +4,12 @@
 // is the doing of it, setting a mind map's branches in order, and the motion: the
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
-import { bounds, foldInfo, isLinear, lineFlow, moveBy } from "../../models/canvas.js";
+import { bounds, boundsOf, foldInfo, isLinear, lineFlow, moveBy } from "../../models/canvas.js";
 import { BAR, held, joinFrames, kidsOf, layoutFrame } from "../../models/canvas-layout.js";
 import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
 import { elementMarkup } from "../../views/canvas/render.js";
-import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, markOf, nodeOf, paintMark, schedule, touch } from "./core.js";
+import { begin, change, ctx, els, elsById, end, foldBusy, folded, getEl, markOf, nodeOf, paintMark, schedule, showBox, touch } from "./core.js";
 
 const TIME = 420; // ms one thing takes to fold
 const STEP = 50; // ms between one ring of things and the next
@@ -253,6 +253,14 @@ function toggleFrame(f) {
 	return true;
 }
 
+/** Zooms the view to an opened thing and the things it just let out (not the lines). */
+function closeUpView(el, shown) {
+	const byId = elsById();
+	const parts = [el, ...shown.map((id) => byId.get(id)).filter((e) => e && !isLinear(e))];
+	const box = boundsOf(parts);
+	if (box) showBox(box);
+}
+
 /** Folds a thing shut, or opens it. Returns whether it could (lines must leave it). */
 export function toggleFold(id) {
 	const el = getEl(id);
@@ -282,6 +290,8 @@ export function toggleFold(id) {
 	for (const x of ids) cv.selected.delete(x);
 	touch(id);
 	if ((ids.length || shift.size) && !matchMedia("(prefers-reduced-motion: reduce)").matches) animate(el, ids, shutting, shift);
+	// Opened: the camera glides to the thing and what it let out, so a crowded board never loses it.
+	if (!shutting && !cv.present && room) closeUpView(el, ids);
 	return true;
 }
 

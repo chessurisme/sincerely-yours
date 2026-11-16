@@ -251,7 +251,9 @@ branches close up, y only, root fixed) and Organize branches (the bar's
 first button on a thing that lines leave: columns to the right, lines set
 right to left). The mind map rules are `models/canvas-mind.js`
 (`foldUnder`, `mindLayout`, `organize`), loaded with `fold.js`, not with
-the app. `core.js` works folding out again only on a "full" touch, not
+the app. Opening a thing glides the camera to it and what it let out (`core.js: showBox`, called
+from `fold.js: closeUpView`; not while presenting; grabbing or scrolling the board stops it).
+`core.js` works folding out again only on a "full" touch, not
 while things are dragged ("move", "line"),
 and `render.js: foldMarks` draws the round button (in the overlay on the
 board; in `picture()` for card faces and the reader, where a tap folds for
