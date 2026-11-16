@@ -44,8 +44,10 @@
 		rotate: 360deg;
 	}
 }
+/* Only up and down: side margins of auto would shrink the pane to the art's
+   width, a narrow strip that scrolls over the middle of the doorway. */
 .thread__inner--empty {
-	margin: auto;
+	margin-block: auto;
 }
 
 .day {
