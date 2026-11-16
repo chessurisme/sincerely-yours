@@ -13,6 +13,7 @@ import { fetchCard } from "../services/link-cards/fetch-card.js";
 import { cacheCard, cachedCard, mayUseFirecrawl } from "../services/link-cards/firecrawl.js";
 import { cardLink, linkSourceName } from "../services/link-cards/links.js";
 import { mediumStory } from "../services/link-cards/medium.js";
+import { isTrackJunk } from "../models/music-tracks.js";
 import { ArticleError } from "../services/link-cards/page.js";
 import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { toast } from "../views/components/sheet.js";
@@ -65,6 +66,17 @@ function retrySoon(id) {
  * use Firecrawl if the note has tries left. `refresh`: read a card's link
  * again and replace what it shows (the card's long-press Refresh).
  */
+// Why the last Refresh of an album or playlist found no songs, in a few plain words.
+let songsWhy = "";
+
+/** Whether a card is an album or playlist with no song list it can show (none, or only PLAY ALL, Shuffle and times). */
+function songless(n) {
+	const a = n && n.article;
+	if (!a || !["album", "playlist"].includes(a.type)) return false;
+	const tracks = (a.music && Array.isArray(a.music.tracks) && a.music.tracks) || [];
+	return !tracks.some((t) => t && typeof t.title === "string" && !isTrackJunk(t.title));
+}
+
 export async function resolveArticle(id, { retry = false, manual = false, refresh = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || (n.article && !refresh) || (n.linkChecked && !retry) || articleInFlight.has(id) || state.offline) return false;
@@ -75,7 +87,9 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 	try {
 		// Firecrawl only for links saved since this device started using it,
 		// never for an automatic retry of an old link; a link read before reuses that card.
-		const firecrawl = (!retry || manual) && (await mayUseFirecrawl(n));
+		// A Refresh the user taps on an album or playlist with no songs may use it again
+		// (one credit), past its two tries: only Firecrawl reads YouTube Music's song lists.
+		const firecrawl = (refresh && songless(n)) || ((!retry || manual) && (await mayUseFirecrawl(n)));
 		const tried = () => {
 			const c = state.notes.find((x) => x.id === id);
 			if (!c) return;
@@ -84,6 +98,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		};
 		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await fetchCard(link, { firecrawl, tried }));
 		if (read.via === "firecrawl") cacheCard(link.url, read);
+		songsWhy = read.songsWhy || "";
 		// A new link's card gets Gemini's summary and tags in place of its long description.
 		// Gemini also gives it a plain title; a seller's "COD" becomes a tag either way.
 		// A card locked from the AI (its metadata's AI button) never goes.
@@ -176,7 +191,8 @@ export async function resolvePendingArticles() {
 export async function refreshCard(id) {
 	if (state.offline) return toast("Refreshing needs a connection");
 	toast("Refreshing the card…");
-	if (await resolveArticle(id, { refresh: true })) toast("Card refreshed");
+	songsWhy = "";
+	if (await resolveArticle(id, { refresh: true })) toast(songsWhy ? `Card refreshed, but no songs: ${songsWhy}` : "Card refreshed");
 }
 
 export function initLinkCards() {

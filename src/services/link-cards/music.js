@@ -3,7 +3,7 @@
 // the track list (with 30-second previews where the service gives them) and
 // the service's own player. All from free sources: oEmbed, the services'
 // public embed pages and APIs, and the page's JSON-LD.
-import { firecrawl } from "./firecrawl.js";
+import { FirecrawlUnavailable, firecrawl } from "./firecrawl.js";
 import { isTrackJunk } from "../../models/music-tracks.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
@@ -200,7 +200,8 @@ async function youtubeThumb(url) {
  * YouTube Music and YouTube playlists: oEmbed for name and artwork; the
  * playlist's own page when oEmbed has nothing (it often doesn't for
  * playlists), which also gives the first videos; Firecrawl for the track
- * list when allowed and the page gave none.
+ * list when allowed and the page gave none. With no songs, `why` says why in
+ * a few plain words (the card's Refresh shows it).
  */
 async function youtube(link, opts) {
 	const list = link.what !== "music";
@@ -209,6 +210,7 @@ async function youtube(link, opts) {
 	const o = await getJSON(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, "YouTube").catch((e) => (e.permanent && !list ? Promise.reject(e) : {}));
 	const page = list && /^PL|^OLAK5uy_|^UU|^FL|^LL/.test(link.id) && (!o.title || !opts.firecrawl) ? await youtubePlaylistPage(link.id) : null;
 	let tracks = (page && page.tracks) || [];
+	let why = list && !tracks.length && !opts.firecrawl ? "Firecrawl wasn't used for this card" : "";
 	if (list && !tracks.length && opts.firecrawl) {
 		try {
 			opts.tried && opts.tried();
@@ -219,8 +221,10 @@ async function youtube(link, opts) {
 			// (read here only, so the app's first load doesn't carry it).
 			const { tracksFromMarkdown } = await import("../../models/music-markdown.js");
 			tracks = tracksFromMarkdown(data.markdown);
-		} catch (_) {
+			if (!tracks.length) why = "the album's page showed none";
+		} catch (e) {
 			tracks = [];
+			why = e instanceof FirecrawlUnavailable ? `${e.message}, try again later` : "Firecrawl couldn't read the album's page";
 		}
 	}
 	const cover = o.thumbnail_url || (page && page.image) || (tracks[0] ? `https://i.ytimg.com/vi/${tracks[0].videoId}/hqdefault.jpg` : "");
@@ -229,6 +233,7 @@ async function youtube(link, opts) {
 		artist: (o.author_name || (page && page.owner) || "").replace(/\s*-\s*Topic$/, ""),
 		image: await youtubeThumb(cover),
 		tracks,
+		why,
 		embed: list ? `https://www.youtube-nocookie.com/embed/videoseries?list=${link.id}` : `https://www.youtube-nocookie.com/embed/${link.id}?autoplay=1`,
 	};
 }
@@ -267,5 +272,7 @@ export async function fetchMusic(link, opts = {}) {
 		},
 		tags: r.genre ? [r.genre.toLowerCase()] : [],
 		body: null,
+		// Not kept (normalizeArticle leaves it out): why no songs were read, for the card's Refresh.
+		...(r.why && !r.tracks.length ? { songsWhy: r.why } : {}),
 	};
 }
