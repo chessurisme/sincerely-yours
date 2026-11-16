@@ -34,3 +34,15 @@ test("independent limiter instances use one atomic Redis quota", async () => {
 		assert.ok(bodies.every((b) => b[0] === "EVAL" && !JSON.stringify(b).includes("192.0.2.45")));
 	} finally { globalThis.fetch = real; delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.UPSTASH_REDIS_REST_TOKEN; }
 });
+
+test("Upstash added from Vercel's Storage tab is read under its KV_REST_API_* names", async () => {
+	const real = globalThis.fetch;
+	process.env.KV_REST_API_URL = "https://kv.example.test"; process.env.KV_REST_API_TOKEN = "synthetic"; process.env.KV_REST_API_READ_ONLY_TOKEN = "read-only";
+	const seen = [];
+	globalThis.fetch = async (url, init) => { seen.push([url, init.headers.Authorization]); return new Response(JSON.stringify({ result: 1 })); };
+	try {
+		const req = { headers: { "x-forwarded-for": "192.0.2.77" } };
+		assert.equal(await allowCall("kv-names", req, 5), true);
+		assert.deepEqual(seen, [["https://kv.example.test", "Bearer synthetic"]]);
+	} finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; delete process.env.KV_REST_API_READ_ONLY_TOKEN; }
+});
