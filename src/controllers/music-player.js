@@ -22,7 +22,8 @@
 // views can't reach this controller), with the note's id. The shelf asks
 // for everything, or a box, with "music:queue" ({ box?: id }).
 import { forgetTime, heardTime, nowPlaying, playingTime } from "../models/now-playing.js";
-import * as att from "../models/attachments.js";
+import * as attView from "../views/attachments.js";
+import * as attFiles from "../services/attachments.js";
 import { isLocalAudio, soloFile } from "../models/note.js";
 import { boxNotes, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
@@ -179,7 +180,7 @@ export function playMusic(id, { keepScope = false } = {}) {
 	if (audio) audio.pause();
 	audio = null;
 	frame = null;
-	att.stopAudio(); // a recording playing on its own card gives way
+	attView.stopAudio(); // a recording playing on its own card gives way
 
 	if (file) {
 		service = "file";
@@ -198,7 +199,7 @@ export function playMusic(id, { keepScope = false } = {}) {
 		for (const ev of ["timeupdate", "play", "pause", "seeked"]) el.addEventListener(ev, told);
 		el.addEventListener("ended", () => audio === el && ended());
 		player.querySelector(".player__stage").replaceChildren(el);
-		att.urlFor(file.id).then((url) => {
+		attFiles.urlFor(file.id).then((url) => {
 			if (audio !== el) return;
 			if (!url) return toast("That recording isn't on this device yet");
 			el.src = url;

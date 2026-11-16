@@ -9,8 +9,8 @@ import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { alert, log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
-import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
-import { LockedBackupError } from "../services/backup-crypto.js";
+import { collectBackupFiles, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
+import { LockedBackupError, finishBackupMigration } from "../services/backup-crypto.js";
 import { askBackupPassword } from "./settings/backup-lock.js";
 import { isSignedIn } from "../services/google/auth.js";
 import { toast } from "../views/components/sheet.js";
@@ -23,7 +23,6 @@ import { setOffline } from "./network.js";
 import { warmNewestCards } from "./offline-cards.js";
 import { explainDashes } from "./offline-notice.js";
 import { renderData } from "./settings/data.js";
-import { takeInApiChanges } from "./api-inbox.js";
 
 const RETRY_MS = 60 * 1000;
 // A sync that finds Drive changed under it runs again, this many times at most (then the next save or pull does).
@@ -57,7 +56,7 @@ export function sync() {
 		syncAgain = true;
 		return syncRun;
 	}
-	syncRun = (async () => {
+	const run = async () => {
 		let result;
 		let runs = 0;
 		do {
@@ -66,7 +65,8 @@ export function sync() {
 			runs++;
 		} while (syncAgain && runs < MAX_RUNS);
 		return result;
-	})().finally(() => {
+	};
+	syncRun = (navigator.locks ? navigator.locks.request("sincerely-yours-sync", run) : run()).finally(() => {
 		syncRun = null;
 	});
 	return syncRun;
@@ -98,7 +98,9 @@ async function syncOnce() {
 			// Cards saved on another device since the last sync: each shows first as a
 			// faux card where it lands (views/thread/arrivals.js). Not a first restore.
 			const had = new Set(state.notes.map((n) => n.id));
-			({ changed, remoteStale } = await mergeRemote(remote));
+			const merged = await mergeRemote(remote);
+				({ changed, remoteStale } = merged);
+				if (merged.settingsKeys.length) window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: merged.settingsKeys }));
 			if (had.size) markArriving(state.notes.filter((n) => !had.has(n.id)).map((n) => n.id));
 			// A backup with its cards still in one file: send it up again, in volumes.
 			if (remote.legacy) remoteStale = true;
@@ -108,6 +110,8 @@ async function syncOnce() {
 		// now, and sent up with the backup below (controllers/api-inbox.js).
 		let inbox = null;
 		try {
+			// Loaded here, not with the app: it is only needed once a sync runs.
+			const { takeInApiChanges } = await import("./api-inbox.js");
 			inbox = await takeInApiChanges();
 		} catch (e) {
 			if (isNeedsSignIn(e)) throw e;
@@ -123,11 +127,14 @@ async function syncOnce() {
 		if (changed) renderThread({ keepScroll: true });
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
-		let missing = [];
+		const backupData = payload();
+		 const backupGen = dirtyGen;
+		 let missing = [];
 		let filesUp = true;
 		const endFiles = trace.span("Upload files");
 		try {
-			missing = await pushFiles();
+			missing = await pushFiles(backupData);
+			filesUp = missing.complete !== false;
 			endFiles();
 		} catch (e) {
 			endFiles(false);
@@ -137,7 +144,8 @@ async function syncOnce() {
 			tlog("Files could not go up; trying again next time", "warn");
 		}
 		let snapshot;
-		if (remoteStale || state.pendingBackup) {
+		if (!filesUp && await db.getSetting("backupFileMigration", false)) throw new Error("The backup lock change is waiting for all attachment files. Restore the missing files and retry.");
+		if (remoteStale || state.pendingBackup || missing.changed) {
 			// Another device may have uploaded since this sync pulled: merge that first,
 			// rather than overwrite it with this device's copy.
 			const seen = remote === "same" ? state.remoteSeen : remote ? remote.modifiedTime : null;
@@ -149,28 +157,30 @@ async function syncOnce() {
 				renderData();
 				return { ok: false, changed };
 			}
-			const gen = dirtyGen;
+			const gen = backupGen;
 			// The snapshot and the upload are taken at the same moment, so they match.
-			snapshot = syncSnapshot(state.notes);
+			snapshot = syncSnapshot(backupData.notes);
 			const endPush = trace.span("Upload backup");
-			const saved = await pushBackup(payload());
+			const saved = await pushBackup(backupData, { fileRefs: missing.refs });
 			endPush();
 			tlog("Backup uploaded", "routine");
 			await seenRemote(saved && saved.modifiedTime);
-			if (gen === dirtyGen) {
+			if (gen === dirtyGen && filesUp) {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
 			}
 		} else {
-			snapshot = syncSnapshot(state.notes);
+			snapshot = syncSnapshot(backupData.notes);
 			if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
 		}
+		if (filesUp) { await collectBackupFiles(); await finishBackupMigration(); }
 		// The backup holds them now: the waiting files can go.
 		if (inbox) {
 			await inbox.clear();
 			// A link that came in alone becomes a card (controllers/link-cards.js).
 			if (inbox.arrived.length) import("./link-cards.js").then((m) => m.resolvePendingArticles());
 		}
+		if (backupGen !== dirtyGen) syncAgain = true;
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		setOffline(false);
@@ -180,15 +190,18 @@ async function syncOnce() {
 		fetchFiles(missing);
 		warmNewestCards();
 		// For Security & Data: when the backup last went up.
-		await db.setSetting("lastBackupAt", new Date().toISOString());
+		if (filesUp) await db.setSetting("lastBackupAt", new Date().toISOString());
 		window.dispatchEvent(new Event("sy-backup-done"));
 		renderData();
-		metric("Sync ok", 1);
+		metric("Sync ok", filesUp ? 1 : 0);
+			metric("Notes sync ok", 1);
+			metric("Files sync ok", filesUp ? 1 : 0);
 		trace.end(true, `${changed} in`, { quiet: !changed });
-		return { ok: true, changed };
+		return { ok: filesUp, changed };
 	} catch (e) {
 		// Stay pending; we'll try again when back online, on the next save or pull.
-		if (isNeedsSignIn(e)) showSignInNeeded();
+		if (e?.code === 412) { syncAgain = true; state.pendingBackup = true; }
+		else if (isNeedsSignIn(e)) showSignInNeeded();
 		// Locked with a password on another device: ask for it, then sync again.
 		else if (e instanceof LockedBackupError) askBackupPassword(e.envelope, () => sync());
 		else if (isNetworkError(e)) setOffline(true);

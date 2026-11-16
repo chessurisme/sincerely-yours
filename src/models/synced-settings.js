@@ -95,7 +95,7 @@ export function normalizeSyncedSettings(raw) {
 	const out = {};
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
 	for (const [key, row] of Object.entries(raw)) {
-		if (!SYNCED_KEYS.has(key) || !row || typeof row !== "object" || !("value" in row)) continue;
+		if (!SYNCED_KEYS.has(key) || !row || typeof row !== "object" || !("value" in row) || !sizeOk(row.value) || (row.at && !Number.isFinite(Date.parse(row.at)))) continue;
 		out[key] = { value: row.value, at: typeof row.at === "string" ? row.at : "" };
 	}
 	return out;

@@ -15,6 +15,7 @@ import { indexPictureColors } from "../services/picture-colors.js";
 import { go, parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
+let searchInputAt = 0;
 let commandReset = false;
 
 // A search is a step in the browser's history, so Back clears it the way it
@@ -133,7 +134,8 @@ export function runSearch() {
 	clearTimeout(searchTimer);
 	state.query = fullQuery();
 	searchHistory(state.query);
-	renderThread({ searching: true });
+	renderThread({ searching: true, inputAt: searchInputAt });
+	searchInputAt = 0;
 }
 
 export function showSearch(q, { trail } = {}) {
@@ -198,6 +200,7 @@ export function initSearch() {
 	// A search left to look at what it found is one worth offering again.
 	searchInput.addEventListener("blur", () => rememberSearch(state.query));
 	searchInput.addEventListener("input", () => {
+		searchInputAt = performance.now();
 		if (runCommand(false)) return;
 		if (Object.keys(COMMANDS).some((c) => c.startsWith(searchInput.value.trim().toLowerCase())) && searchInput.value.startsWith("/")) {
 			clearTimeout(searchTimer);
@@ -206,7 +209,8 @@ export function initSearch() {
 		pullChips();
 		syncSearchState();
 		clearTimeout(searchTimer);
-		searchTimer = setTimeout(runSearch, 120);
+		// Leave room in the input-to-paint budget for matching and layout.
+		searchTimer = setTimeout(runSearch, 60);
 	});
 	searchInput.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {

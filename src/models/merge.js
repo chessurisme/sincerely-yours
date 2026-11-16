@@ -1,6 +1,5 @@
 // Merging notes from Drive or an import with the ones on this device.
 import { db } from "./db.js";
-import { gcFiles } from "./file-cleanup.js";
 import { combineNotes } from "./note-combine.js";
 import { wins } from "./note-schema.js";
 import { mergeBoxes } from "./shelf.js";
@@ -58,7 +57,8 @@ export async function mergeRemote(remote) {
 	}
 	const isDead = (n) => !!deleted[n.id] && deleted[n.id] >= (n.updatedAt || "");
 
-	const byId = new Map(state.notes.map((n) => [n.id, n]));
+	const localById = new Map(state.notes.map((n) => [n.id, n]));
+	const byId = new Map(localById);
 	const remoteById = new Map(remote.notes.map((n) => [n.id, n]));
 	const toPut = [];
 	const toDelete = [];
@@ -97,30 +97,18 @@ export async function mergeRemote(remote) {
 		}
 	}
 
-	// Update memory first, in one step, so a save that lands while IndexedDB
-	// is still writing is not overwritten by this merge.
-	state.notes = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-	state.deleted = deleted;
-	// The trash, joined with Drive's: an entry stays while its own tombstone does.
 	const remoteTrash = remote.trash || [];
-	const trash = mergeTrash(state.trash, remoteTrash, deleted, new Set(byId.keys()));
-	const trashChanged = !sameTrash(trash, state.trash);
-	if (!sameTrash(trash, remoteTrash)) remoteStale = true;
-	state.trash = trash;
-	// The database is written before anything else awaits: a note saved while
-	// this merge runs is written after it, so it isn't overwritten by the
-	// merged copy. (Settings are written as they are now, not as merged.)
-	if (toPut.length) await db.putNotes(toPut, { source: "sync" });
-	for (const id of toDelete) await db.deleteNote(id, { source: "sync" });
-	await db.setSetting("deleted", state.deleted);
-	if (trashChanged) await db.setSetting("trash", state.trash);
+ const trash = mergeTrash(state.trash, remoteTrash, deleted, new Set(byId.keys()));
+ const trashChanged = !sameTrash(trash, state.trash);
+ if (!sameTrash(trash, remoteTrash)) remoteStale = true;
+ await db.commit({ put: toPut.map((note) => ({ note, base: localById.get(note.id), respectDeleted: true })), remove: toDelete.map((id) => ({ id, deletedAt: deleted[id] })), settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]] }, { source: "sync" });
+ state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []);
 	const shelf = await mergeBoxes(remote.boxes, deleted);
 	if (shelf.stale) remoteStale = true;
-	if (toPut.length || toDelete.length || trashChanged) await gcFiles();
 	// Settings that sync: the newer change of each wins (models/synced-settings.js).
 	const settings = await mergeSettings(remote.settings || {});
 	if (settings.stale) remoteStale = true;
-	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, remoteStale };
+	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, settingsKeys: settings.keys, remoteStale };
 }
 
 /**
@@ -134,7 +122,6 @@ async function mergeSettings(remoteSettings) {
 	const keys = take.map(([key]) => key);
 	if (keys.length) {
 		log("Synchronizer", `Settings from another device: ${keys.join(", ")}`, { level: "routine" });
-		if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: keys }));
 	}
 	return { keys, stale };
 }

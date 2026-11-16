@@ -1,0 +1,216 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+
+const example = (id, body = "Original body") => ({ id, title: "Original", body, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", dayKey: "2026-01-01" });
+
+async function seed(page, notes = [], attachment = false) {
+	await page.goto("http://localhost:8081/__test/blank");
+	await page.evaluate(async ({ notes, attachment }) => {
+		const database = await new Promise((resolve, reject) => {
+			const request = indexedDB.open("sincerely-yours", 5);
+			request.onupgradeneeded = () => { for (const name of ["notes", "settings", "files", "space", "space-vectors", "safety"]) request.result.createObjectStore(name, { keyPath: name === "settings" ? "key" : "id" }); };
+			request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+		});
+		await new Promise((resolve, reject) => {
+			const transaction = database.transaction(["notes", "settings", "files"], "readwrite");
+			for (const note of notes) transaction.objectStore("notes").put(note);
+			transaction.objectStore("settings").put({ key: "lastExportAt", value: new Date().toISOString() });
+			if (attachment) transaction.objectStore("files").put({ id: "file1", name: attachment.name || "sample.txt", type: attachment.type || "text/plain", blob: new Blob([attachment.bytes ? new Uint8Array(attachment.bytes) : "payload"], { type: attachment.type || "text/plain" }) });
+			transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
+		}); database.close();
+	}, { notes, attachment });
+	await page.goto("http://localhost:8081/");
+	await expect(page.getByRole("button", { name: "Notepad", exact: true })).toBeVisible();
+}
+
+async function stored(page, store, id) {
+	return page.evaluate(({ store, id }) => new Promise((resolve, reject) => {
+		const request = indexedDB.open("sincerely-yours");
+		request.onsuccess = () => { const database = request.result, row = database.transaction(store).objectStore(store).get(id); row.onsuccess = () => { database.close(); resolve(row.result ?? null); }; row.onerror = () => reject(row.error); };
+		request.onerror = () => reject(request.error);
+	}), { store, id });
+}
+
+async function editor(page, id) {
+	await page.goto(`http://localhost:8081/#/note/${id}`);
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await page.getByRole("radio", { name: "Read", exact: true }).focus();
+	await page.getByRole("radio", { name: "Edit", exact: true }).click();
+	await expect(page.locator("#reader-edit-body .ProseMirror")).toBeVisible();
+}
+
+test.beforeEach(async ({ context }) => {
+	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
+});
+
+test("create, reload, search and open a note", async ({ page }) => {
+	const errors = []; page.on("pageerror", (error) => errors.push(error.message));
+	await seed(page);
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-title").fill("Browser regression");
+	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	const savedId = await page.locator("#thread-inner .card").getAttribute("data-id");
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-title").fill("Browser regression");
+	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	expect(await page.locator("#thread-inner .card").getAttribute("data-id")).toBe(savedId);
+	await page.reload(); await page.locator("#search").fill("searchable");
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	await page.locator("#thread-inner .card").click();
+	await expect(page.locator("#reader-body")).toContainText("Persistent searchable writing");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	expect(errors).toEqual([]);
+});
+
+test("a failed save retains the editor and its durable draft", async ({ page }) => {
+	await seed(page);
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
+	});
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-body .ProseMirror").fill("Keep this draft after a quota failure");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#toast")).toContainText("Could not save");
+	await expect(page.locator("#editor-body .ProseMirror")).toContainText("Keep this draft");
+	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toContain("Keep this draft");
+});
+
+test("two stale editors preserve independent changes", async ({ page, context }) => {
+	await seed(page, [example("two-tabs")]);
+	const other = await context.newPage();
+	await editor(page, "two-tabs"); await editor(other, "two-tabs");
+	await page.locator("#reader-edit-body .ProseMirror").fill("Body changed in tab A");
+	await expect.poll(async () => (await stored(page, "notes", "two-tabs"))?.body).toBe("Body changed in tab A");
+	await other.locator("#reader-title-input").fill("Title changed in tab B");
+	await expect.poll(async () => (await stored(other, "notes", "two-tabs"))?.title).toBe("Title changed in tab B");
+	expect((await stored(other, "notes", "two-tabs")).body).toBe("Body changed in tab A");
+	await other.close();
+});
+
+test("nested modal contains focus and Escape returns to its opener", async ({ page }) => {
+	await seed(page, [example("focus")]);
+	await page.goto("http://localhost:8081/#/note/focus");
+	await page.locator('[data-reader-action="delete"]').click();
+	await expect(page.locator("#sheet")).toBeVisible();
+	for (let i = 0; i < 8; i++) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => !!document.activeElement.closest("#sheet"))).toBe(true); }
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#sheet")).toBeHidden();
+	expect(await page.evaluate(() => document.activeElement.dataset.readerAction)).toBe("delete");
+});
+
+test("share fallback runs under production CSP and saves with consent", async ({ page }) => {
+	await page.goto("http://localhost:8081/__test/blank");
+	await page.evaluate(() => { const form = document.createElement("form"); form.method = "POST"; form.action = "/share-target"; const input = document.createElement("input"); input.name = "text"; input.value = "Shared safely under CSP"; form.append(input); document.body.append(form); form.submit(); });
+	await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await expect.poll(async () => (await stored(page, "settings", "sharedDraft"))?.value ?? null).toBeNull();
+	await page.locator("#search").fill("Shared safely");
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+});
+
+test("a recovery archive restores attachment bytes in a fresh profile", async ({ page, browser }, info) => {
+	const note = { ...example("archive"), attachments: [{ id: "file1", name: "sample.txt", type: "text/plain", size: 7, kind: "file" }] };
+	await seed(page, [note], true); await page.goto("http://localhost:8081/#/data");
+	const downloadEvent = page.waitForEvent("download"); await page.locator("#row-download").click();
+	const download = await downloadEvent, file = info.outputPath("recovery.zip"); await download.saveAs(file);
+	const fresh = await browser.newContext({ viewport: page.viewportSize() }); const restored = await fresh.newPage();
+	await seed(restored); await restored.goto("http://localhost:8081/#/data");
+	await restored.locator("#import-file").setInputFiles(file);
+	await expect.poll(async () => (await stored(restored, "notes", "archive"))?.body).toBe("Original body");
+	const bytes = await restored.evaluate(() => new Promise((resolve) => { const request = indexedDB.open("sincerely-yours"); request.onsuccess = () => { const row = request.result.transaction("files").objectStore("files").get("file1"); row.onsuccess = async () => { resolve(await new Blob([row.result.bytes]).text()); request.result.close(); }; }; }));
+	expect(bytes).toBe("payload"); await fresh.close();
+});
+
+test("large collections mount nearby cards and all notes remain searchable", async ({ page }) => {
+	const notes = Array.from({ length: 1000 }, (_, i) => example(`large-${i}`, `Unique searchable phrase needle${i}`));
+	await seed(page, notes);
+	await expect(page.locator("#thread-inner .card").first()).toBeAttached();
+	expect(await page.locator("#thread-inner .card").count()).toBeLessThan(200);
+	for (const fraction of [1, 0.5, 0, 1]) {
+		await page.evaluate((fraction) => { const scroller = document.getElementById("thread"); scroller.scrollTop = fraction * scroller.scrollHeight; }, fraction);
+		await expect.poll(async () => page.locator("#thread-inner .card").count()).toBeLessThan(200);
+	}
+	await expect(page.locator('#thread-inner .card[data-id="large-999"]')).toBeAttached();
+	await page.locator("#search").fill("needle999");
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	await expect(page.locator("#thread-inner .card")).toContainText("needle999");
+});
+
+test("failed inbound shares remain retryable after reload", async ({ page }) => {
+	await seed(page);
+	await page.evaluate(async () => {
+		const request = indexedDB.open("sincerely-yours");
+		await new Promise((resolve) => { request.onsuccess = () => { const transaction = request.result.transaction("settings", "readwrite"); transaction.objectStore("settings").put({ key: "sharedDraft", value: { at: Date.now(), title: "", text: "Retryable shared writing", files: [] } }); transaction.oncomplete = () => { request.result.close(); resolve(); }; }; });
+	});
+	await page.reload();
+	await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
+	await page.evaluate(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic failure", "QuotaExceededError"); return put.apply(this, args); }; });
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await expect(page.locator("#toast")).toContainText("Could not save what was shared");
+	expect((await stored(page, "settings", "sharedDraft")).value.text).toBe("Retryable shared writing");
+	await page.reload(); await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
+	await page.keyboard.press("Escape");
+	expect((await stored(page, "settings", "sharedDraft")).value.text).toBe("Retryable shared writing");
+});
+
+test("browser magnification is permitted", async ({ page }) => {
+	await seed(page);
+	expect(await page.evaluate(() => document.querySelector('meta[name="viewport"]').content)).not.toMatch(/user-scalable=no|maximum-scale=1/);
+	expect(await page.evaluate(() => { const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+});
+
+test("local PDF pages reopen after reader resource cleanup", async ({ page }) => {
+	const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+	pdf.addPage([500, 700]).drawText("Offline PDF regression", { x: 40, y: 600, font });
+	pdf.addPage([500, 700]).drawText("Second page", { x: 40, y: 600, font });
+	const note = { ...example("pdf", ""), attachments: [{ id: "file1", name: "example.pdf", type: "application/pdf", kind: "file" }] };
+	await seed(page, [note], { name: "example.pdf", type: "application/pdf", bytes: [...await pdf.save()] });
+	await page.goto("http://localhost:8081/#/note/pdf");
+	await expect(page.locator(".pdf-page")).toHaveCount(2);
+	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
+	await page.goto("http://localhost:8081/");
+	await page.goto("http://localhost:8081/#/note/pdf");
+	await expect(page.locator(".pdf-page")).toHaveCount(2);
+	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
+});
+
+test("core screens have no automated WCAG A/AA violations", async ({ page }) => {
+	await seed(page, [example("accessible")]);
+	for (const route of ["", "#/note/accessible", "#/data"]) {
+		await page.goto(`http://localhost:8081/${route}`);
+		await page.evaluate(() => document.fonts.ready);
+		await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+		expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }))).toEqual([]);
+	}
+});
+
+test("installed shell opens saved notes and lazy Canvas while offline", async ({ page, context }) => {
+	await seed(page, [example("offline", "Writing available without a connection")]);
+	await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true })); });
+	await context.setOffline(true);
+	await page.reload(); await page.goto("http://localhost:8081/#/note/offline");
+	await expect(page.locator("#reader-body")).toContainText("Writing available without a connection");
+	await page.goto("http://localhost:8081/#/canvas");
+	await expect(page.locator("#canvas")).toBeVisible();
+	await expect(page.locator("#cv-svg")).toBeVisible();
+	await page.locator('#cv-tools [data-tool="rectangle"]').click();
+	const board = await page.locator("#cv-svg").boundingBox();
+	await page.mouse.move(board.x + board.width * 0.35, board.y + board.height * 0.35);
+	await page.mouse.down();
+	await page.mouse.move(board.x + board.width * 0.6, board.y + board.height * 0.6, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(async () => (await stored(page, "settings", "canvasScratch"))?.value?.doc?.pages[0]?.elements?.length || 0).toBe(1);
+	await page.reload();
+	await expect(page.locator("#cv-svg")).toBeVisible();
+	const savedShape = (await stored(page, "settings", "canvasScratch")).value.doc.pages[0].elements[0];
+	expect(savedShape.type).toBe("shape"); expect(savedShape.shape).toBe("rectangle");
+});

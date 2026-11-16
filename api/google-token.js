@@ -1,3 +1,4 @@
+import { fetchWithDeadline } from "../src/services/request.js";
 // Vercel serverless function: POST /api/google-token
 //
 // Trades a Google sign-in code, or a refresh token saved on the user's
@@ -54,7 +55,7 @@ export default async function handler(req, res) {
 	let googleRes;
 	let data;
 	try {
-		googleRes = await fetch(TOKEN_URL, {
+		googleRes = await fetchWithDeadline(TOKEN_URL, {
 			method: "POST",
 			headers: { "Content-Type": "application/x-www-form-urlencoded" },
 			body: params,

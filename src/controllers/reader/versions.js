@@ -1,7 +1,6 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // Looking at a card's earlier versions, and restoring one.
-import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
-import { state } from "../../models/state.js";
 import { withVersion } from "../../models/versions.js";
 import { dayKey } from "../../utils/dates.js";
 import { diffWords } from "../../utils/word-diff.js";
@@ -71,11 +70,10 @@ async function restoreVersion() {
 	const v = n && n.versions && n.versions[session.preview];
 	if (!v) return;
 	const now = new Date().toISOString();
-	const updated = { ...n, title: v.title, body: v.body, versions: withVersion(n), editedAt: now, updatedAt: now };
+	let updated = { ...n, title: v.title, body: v.body, versions: withVersion(n), editedAt: now, updatedAt: now };
+	updated = await saveNoteChange(updated, { base: n });
 	session.note = updated;
 	session.edited = true;
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-	await db.putNote(updated);
 	markDirty({ now: true });
 	fillReader(updated);
 	toast("Version restored");

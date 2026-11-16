@@ -19,9 +19,9 @@ export function normalizeTrash(list, { check = true } = {}) {
 	if (!Array.isArray(list)) return [];
 	const out = [];
 	for (const e of list) {
-		if (!e || typeof e.trashedAt !== "string" || !e.note || typeof e.note.id !== "string") continue;
+		if (!e || typeof e.trashedAt !== "string" || !Number.isFinite(Date.parse(e.trashedAt)) || !e.note || typeof e.note.id !== "string") continue;
 		const [note] = check ? normalizeNotes([e.note]) : [e.note];
-		if (note) out.push({ trashedAt: e.trashedAt, note });
+		if (note) out.push({ trashedAt: new Date(e.trashedAt).toISOString(), note });
 	}
 	return out.sort((a, b) => (a.trashedAt < b.trashedAt ? 1 : -1));
 }
@@ -31,47 +31,47 @@ export function daysLeft(entry, now = Date.now()) {
 	return Math.max(0, Math.ceil((Date.parse(entry.trashedAt) + TRASH_DAYS * DAY - now) / DAY));
 }
 
-const save = () => db.setSetting("trash", state.trash);
-
 /** Moves notes from the thread into the trash. */
 export async function moveToTrash(notes) {
-	const now = new Date().toISOString();
-	const ids = new Set(notes.map((n) => n.id));
-	for (const id of ids) await db.deleteNote(id);
-	state.notes = state.notes.filter((n) => !ids.has(n.id));
-	state.deleted = { ...state.deleted, ...Object.fromEntries([...ids].map((id) => [id, now])) };
-	state.trash = [...notes.map((note) => ({ trashedAt: now, note })), ...state.trash.filter((e) => !ids.has(e.note.id))];
-	await db.setSetting("deleted", state.deleted);
-	await save();
+ const now = new Date().toISOString();
+ const ids = new Set(notes.map((n) => n.id));
+ const deleted = { ...state.deleted, ...Object.fromEntries([...ids].map((id) => [id, now])) };
+ const trash = [...notes.map((note) => ({ trashedAt: now, note })), ...state.trash.filter((e) => !ids.has(e.note.id))];
+ await db.commit({ remove: [...ids].map((id) => ({ id, trashedAt: now })), settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]], precondition: ({ notes: current }) => {
+  for (const id of ids) if (!current.get(id)) throw new Error("A card was already deleted in another tab. Refresh and try again.");
+ } }, { source: "trash" });
+ state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []);
 }
 
-/** Brings notes back from the trash; returns how many came back. */
+/** Restore the note and remove its tombstone in the same durable commit. */
 export async function restoreFromTrash(ids) {
-	ids = new Set(ids);
-	const now = new Date().toISOString();
-	const back = state.trash.filter((e) => ids.has(e.note.id)).map((e) => ({ ...e.note, updatedAt: now }));
-	if (!back.length) return 0;
-	await db.putNotes(back);
-	state.notes = [...back, ...state.notes.filter((n) => !ids.has(n.id))].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-	state.deleted = { ...state.deleted };
-	back.forEach((n) => delete state.deleted[n.id]);
-	state.trash = state.trash.filter((e) => !ids.has(e.note.id));
-	await db.setSetting("deleted", state.deleted);
-	await save();
-	return back.length;
+ ids = new Set(ids);
+ const now = new Date().toISOString();
+ const back = state.trash.filter((e) => ids.has(e.note.id)).map((e) => ({ ...e.note, updatedAt: now }));
+ if (!back.length) return 0;
+ const deleted = { ...state.deleted }; back.forEach((n) => delete deleted[n.id]);
+ const trash = state.trash.filter((e) => !ids.has(e.note.id));
+ const expected = new Map(state.trash.filter((e) => ids.has(e.note.id)).map((e) => [e.note.id, e.trashedAt]));
+ await db.commit({ put: back, settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]], precondition: ({ notes, settings }) => {
+  const current = new Map((settings.get("trash") || []).map((e) => [e.note.id, e.trashedAt]));
+  for (const [id, at] of expected) if (notes.get(id) || current.get(id) !== at || settings.get("deleted")?.[id] !== at) throw new Error("The Trash changed in another tab. Reopen it and try again.");
+ } }, { source: "restore" });
+ state.notes = [...back, ...state.notes.filter((n) => !ids.has(n.id))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+ state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []); return back.length;
 }
 
-/** Deletes notes in the trash for good. */
 export async function deleteForever(ids) {
-	ids = new Set(ids);
-	if (!ids.size) return 0;
-	const now = new Date().toISOString();
-	const gone = state.trash.filter((e) => ids.has(e.note.id));
-	state.trash = state.trash.filter((e) => !ids.has(e.note.id));
-	state.deleted = { ...state.deleted, ...Object.fromEntries(gone.map((e) => [e.note.id, now])) };
-	await db.setSetting("deleted", state.deleted);
-	await save();
-	return gone.length;
+ ids = new Set(ids);
+ const gone = state.trash.filter((e) => ids.has(e.note.id));
+ if (!gone.length) return 0;
+ const now = new Date().toISOString();
+ const trash = state.trash.filter((e) => !ids.has(e.note.id));
+ const deleted = { ...state.deleted, ...Object.fromEntries(gone.map((e) => [e.note.id, now])) };
+ await db.commit({ settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]], precondition: ({ settings }) => {
+  const current = new Map((settings.get("trash") || []).map((e) => [e.note.id, e.trashedAt]));
+  for (const entry of gone) if (current.get(entry.note.id) !== entry.trashedAt || settings.get("deleted")?.[entry.note.id] !== entry.trashedAt) throw new Error("The Trash changed in another tab. Reopen it and try again.");
+ } }, { source: "delete forever" });
+ state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []); return gone.length;
 }
 
 /** Cards older than TRASH_DAYS leave for good; returns how many. */

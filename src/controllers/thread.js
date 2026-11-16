@@ -1,6 +1,8 @@
 // The home thread: taps, keys and checkboxes on cards, and scrolling. A box
 // on the shelf shows the same cards and takes the same taps.
 import { db } from "../models/db.js";
+import { saveNoteChange } from "../models/note-commands.js";
+import { toast } from "../views/components/sheet.js";
 import { state } from "../models/state.js";
 import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../utils/markdown.js";
 import { fillCard } from "../views/cards/card.js";
@@ -30,6 +32,7 @@ let lastTop = 0;
 let scrollTick = false;
 
 export function initThread() {
+	document.addEventListener("sy-lost-star", (event) => db.setSetting("lostStarToday", event.detail).catch(() => {}));
 	cardResize.observe(threadInner);
 	window.addEventListener("resize", markOverflow);
 	thread.addEventListener(
@@ -127,17 +130,17 @@ function wireCards(root) {
 			if (!note) return;
 			const index = Number(checkbox.dataset.checkboxIndex);
 			const ticked = setCheckboxInMarkdown(note.body, index, checkbox.checked);
-			const updated = {
+			let updated = {
 				...note,
 				body: note.sortChecked ? sortChecklistMarkdown(ticked) : ticked,
 				updatedAt: new Date().toISOString(),
 			};
-			state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+			try { updated = await saveNoteChange(updated, { base: note }); }
+			catch (_) { fillCard(card, note); toast("The checkbox change was not saved. Please try again."); return; }
 			if (updated.body !== ticked) {
 				fillCard(card, updated);
 				scheduleLayout();
 			}
-			await db.putNote(updated);
 			markDirty({ now: true });
 			return;
 		}

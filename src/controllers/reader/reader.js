@@ -1,6 +1,8 @@
+import { trapFocus } from "../../views/focus.js";
+let releaseReaderFocus = null;
 // The reader (#/note/<id>): opening and closing a card, and its links,
 // pictures, keys and scrolling.
-import * as att from "../../models/attachments.js";
+import * as attView from "../../views/attachments.js";
 import { isChecklist } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
 import { hasLyricsTab } from "../../views/reader/lyrics.js";
@@ -26,18 +28,24 @@ import { openLinkedNote, wikilinkClick } from "../note-links.js";
 import { go } from "../router.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 import { confirmRemoveBookmark } from "./bookmarks.js";
-import { openComment } from "./comments.js";
+import { openComment, flushComments } from "./comments.js";
 import { enterEditMode, leaveEditMode } from "./edit-mode.js";
+import { resetPdfView } from "../../views/reader/pdf.js";
+import { resetPdfTextView } from "../../views/reader/pdf-text.js";
+import { closePagePeek } from "../../views/reader/page-peek.js";
+import { releasePdfDocuments } from "../../services/pdf-document.js";
 
-export function openReader(id) {
+function releasePdf() { closePagePeek(); resetPdfView(); resetPdfTextView(); releasePdfDocuments(); }
+
+export async function openReader(id) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n) {
 		go("home");
 		return;
 	}
 	if (session.note) {
-		if (session.note.id !== id) flushAnnotation();
-		leaveEditMode();
+		if ((await flushComments()) === false || (await flushAnnotation()) === false || (await leaveEditMode()) === false) return false;
+		if (session.note.id !== id) releasePdf();
 	}
 	const wasOpen = reader.classList.contains("reader--open");
 	// Followed a link from one card to another: start the new one at its top.
@@ -73,15 +81,16 @@ export function openReader(id) {
 		reader.style.removeProperty("--notes-w");
 		session.edited = false;
 		reader.setAttribute("aria-hidden", "false");
+		 releaseReaderFocus = trapFocus(reader);
 		reader.classList.add("reader--open");
 		setTimeout(() => $("#reader-close").focus({ preventScroll: true }), 50);
 	}
 }
 
-export function closeReader() {
+export async function closeReader() {
 	if (!reader.classList.contains("reader--open")) return;
-	flushAnnotation();
-	leaveEditMode();
+	if ((await flushComments()) === false || (await flushAnnotation()) === false || (await leaveEditMode()) === false) return false;
+	releasePdf();
 	hideHlBar();
 	closeViewer();
 	closeVersions();
@@ -89,7 +98,7 @@ export function closeReader() {
 	readerBody.querySelectorAll("video").forEach((v) => v.pause());
 	readerAtts.querySelectorAll("video").forEach((v) => v.pause());
 	readerAtts.replaceChildren();
-	att.stopAudio();
+	attView.stopAudio();
 	hideHlBar();
 	closeToc();
 	closeBookmarks();
@@ -98,6 +107,7 @@ export function closeReader() {
 		session.edited = false;
 		renderThread({ keepScroll: true });
 	}
+	releaseReaderFocus?.(); releaseReaderFocus = null;
 	reader.classList.remove("reader--open");
 	reader.setAttribute("aria-hidden", "true");
 	setNotesOpen(false);

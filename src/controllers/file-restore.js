@@ -6,7 +6,7 @@
 // in place as its file lands. Every file is saved as soon as it's in, so if
 // the app closes midway the next sync just asks for what's still missing.
 import { openFile } from "../services/backup-crypto.js";
-import * as att from "../models/attachments.js";
+import * as attView from "../views/attachments.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import { isNeedsSignIn } from "../services/drive-sync.js";
@@ -26,7 +26,7 @@ export function fetchFiles(missing) {
 	if (!fileWorkers) fileRun = { done: 0, total: 0, failed: 0 };
 	for (const [id, job] of fresh) fileQueue.set(id, job);
 	fileRun.total += fresh.length;
-	att.expect(fresh.map(([id]) => id));
+	attView.expect(fresh.map(([id]) => id));
 	while (fileWorkers < FILE_WORKERS && fileWorkers < fileQueue.size) fileWorker();
 }
 
@@ -60,11 +60,11 @@ async function fileWorker() {
 				fileRun.failed++;
 				if (isNeedsSignIn(e)) {
 					showSignInNeeded();
-					for (const left of fileQueue.keys()) att.landed(left, false);
+					for (const left of fileQueue.keys()) attView.landed(left, false);
 					fileQueue.clear();
 				}
 			}
-			att.landed(id, ok);
+			attView.landed(id, ok);
 			fileRun.done++;
 			fileProgress();
 		}
@@ -73,7 +73,7 @@ async function fileWorker() {
 		// Stopped early (offline, backup off): the cards stop saying "Fetching…".
 		if (!fileWorkers) {
 			if (fileQueue.size && fileRun.total >= 5) toast("The rest of your files will come back when you're online.", 4000);
-			for (const left of fileQueue.keys()) att.landed(left, false);
+			for (const left of fileQueue.keys()) attView.landed(left, false);
 			fileQueue.clear();
 			fileSoon.clear();
 		}
@@ -90,7 +90,7 @@ function fileProgress() {
 }
 
 export function initFileRestore() {
-	att.onWantSoon((id) => {
+	attView.onWantSoon((id) => {
 		if (fileQueue.has(id)) fileSoon.add(id);
 	});
 }

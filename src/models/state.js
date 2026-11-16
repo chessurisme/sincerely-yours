@@ -1,6 +1,7 @@
 // The app's state: the notes and settings, loaded at start (controllers/app.js).
 
 export const state = {
+	ready: false, // routing waits for local storage to load
 	notes: [], // newest first
 	trash: [], // deleted cards waiting TRASH_DAYS before they go for good: { trashedAt, note }, newest first (models/trash.js)
 	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device (notes and boxes)

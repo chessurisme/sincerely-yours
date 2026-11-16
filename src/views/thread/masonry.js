@@ -108,6 +108,7 @@ const measured = new WeakMap();
 
 /** What's needed to place one masonry, or null when it's hidden. With `reuse`, sizes measured before are used when nothing changed since. */
 function dayStart(box, from = 0, reuse = false) {
+	if (box.dataset.virtual === "off") return null;
 	const full = box.clientWidth;
 	if (full <= 0) {
 		missedLayout = true;

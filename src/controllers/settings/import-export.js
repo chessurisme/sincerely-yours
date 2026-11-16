@@ -1,8 +1,8 @@
 // Settings > Data: downloading all notes as a file, and importing one.
-import { parseBackup, payload } from "../../models/backup.js";
+import { exportArchive, readArchive } from "../../services/backup-archive.js";
+import { restoreBackup } from "../../models/restore.js";
+import { flushWrites } from "../../models/persistence.js";
 import { db } from "../../models/db.js";
-import { mergeNotes } from "../../models/merge.js";
-import { state } from "../../models/state.js";
 import { dayKey } from "../../utils/dates.js";
 import { setAvatar } from "../../views/avatar.js";
 import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
@@ -15,32 +15,25 @@ let importCancelled = false;
 
 // ---- Export -------------------------------------------------------------------
 
-export function exportData() {
-	// The weekly offer to keep a copy (controllers/export-nudge.js) waits a week from now.
-	db.setSetting("lastExportAt", new Date().toISOString());
-	const blob = new Blob([JSON.stringify(payload(), null, 2)], { type: "application/json" });
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = `sincerely-yours-${dayKey(new Date())}.json`;
-	document.body.appendChild(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 4000);
-	showSheet({
-		title: "Downloaded!",
-		text: "Wait for a few seconds to finish download your data. You can close this popup.",
-		actions: [{ label: "Close", style: "dark" }],
-	});
+export async function exportData() {
+ try {
+  await flushWrites();
+  const blob = await exportArchive();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = `sincerely-yours-${dayKey(new Date())}.zip`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  await db.setSetting("lastExportAt", new Date().toISOString());
+  toast("Backup downloaded, including available attachment files");
+ } catch (e) { showSheet({ title: "Backup was not downloaded", text: e.message || "Please try again", actions: [{ label: "Close" }] }); }
 }
 
 // ---- Import -------------------------------------------------------------------
 
-function importFailed() {
+function importFailed(message) {
 	showSheet({
 		tone: "danger",
 		title: "Import Failed",
-		text: "The data you’re trying to import doesn’t belong here. Please try another file.",
+		text: message || "This backup could not be read. Your data was not erased.",
 		actions: [
 			{ label: "Cancel", style: "ghost" },
 			{ label: "Try another file", style: "white", onClick: () => importFile.click() },
@@ -75,30 +68,15 @@ export function initSettingsImportExport() {
 				},
 			],
 		});
-		let text;
 		try {
-			text = await file.text();
-		} catch (_) {
-			hideSheet();
-			importFailed();
-			return;
-		}
-		ui.setProgress(0.1);
-		const data = parseBackup(text);
-		if (!data) {
-			hideSheet();
-			importFailed();
-			return;
-		}
-		const added = await mergeNotes(data.notes, (p) => ui.setProgress(0.1 + p * 0.9), () => importCancelled, data.boxes);
-		if (!state.name && data.name) {
-			state.name = data.name;
-			await db.setSetting("name", state.name);
-			setAvatar();
-		}
-		hideSheet();
-		renderThread();
-		markDirty();
-		toast(importCancelled ? "Import stopped" : `Imported ${added} note${added === 1 ? "" : "s"}`);
+   const archive = await readArchive(file);
+   if (importCancelled) { hideSheet(); return; }
+   ui.update("Saving your verified backup. Keep this page open.");
+   const result = await restoreBackup(archive);
+   hideSheet(); setAvatar(); renderThread(); markDirty();
+   window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: result.settings }));
+   toast(`Imported ${result.added} notes${result.rejected ? `; ${result.rejected} invalid notes were skipped` : ""}${archive.legacy ? "; legacy JSON does not include attachment bytes" : " and attachment files"}`);
+  } catch (e) { hideSheet(); importFailed(e.message); }
+
 	});
 }

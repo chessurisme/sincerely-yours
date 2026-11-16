@@ -1,6 +1,7 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Links between notes ([[Title]]): making a note from a link, following one,
 // and what the editor's [[ picker offers (views/editor/wikilinks.js).
-import { db, uid } from "../models/db.js";
+import { uid } from "../models/db.js";
 import { linkedNote, linkName, linkTarget, noteKind, noteLabel, shortId } from "../models/note-links.js";
 import { byActivity, cardType } from "../models/note.js";
 import { session } from "../models/reader-session.js";
@@ -16,8 +17,7 @@ import { markDirty } from "./sync.js";
 async function createLinkedNote(title) {
 	const now = new Date();
 	const note = { id: uid(), title: title.trim(), body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
-	state.notes.unshift(note);
-	await db.putNote(note);
+	await saveNoteChange(note);
 	markDirty({ now: true });
 	renderThread({ keepScroll: true });
 	toast(`Created “${note.title}”`);

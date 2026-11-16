@@ -97,20 +97,24 @@ export async function takeInApiChanges() {
 	// A new card is filed under the day it was made, by this device's clock.
 	const notes = sized.map((n) => (had.has(n.id) || !next.changed.has(n.id) ? n : { ...n, dayKey: dayKey(new Date(n.createdAt)) }));
 	const toPut = notes.filter((n) => next.changed.has(n.id));
-	if (toPut.length) await db.putNotes(toPut, { source: "api" });
-	for (const id of next.removed) await db.deleteNote(id, { source: "api" });
-	state.notes = notes;
-	if (next.removed.size || toPut.some((n) => state.deleted[n.id])) {
+	const trashChanged = next.removed.size || toPut.some((n) => state.deleted[n.id]);
+	// One commit for the cards, Trash, boxes and the list of files taken in, so a
+	// failure leaves none of it half done; the screen changes only after it lands.
+	// Each card's base is the copy this change was made from, so an edit made
+	// meanwhile in another tab is reconciled rather than overwritten.
+	const before = new Map(state.notes.map((n) => [n.id, n]));
+	const settings = [];
+	if (trashChanged) settings.push(["deleted", next.deleted, null, state.deleted], ["trash", next.trash, null, state.trash]);
+	if (next.boxesChanged) settings.push(["boxes", next.boxes, null, state.boxes]);
+	settings.push([DONE_KEY, [...done, ...fresh.map((f) => f.id)].slice(-REMEMBER)]);
+	const saved = await db.commit({ put: toPut.map((note) => ({ note, base: before.get(note.id) || null, allowMissing: true })), remove: [...next.removed], settings }, { source: "api" });
+	const savedById = new Map(saved.map((n) => [n.id, n]));
+	state.notes = notes.map((n) => savedById.get(n.id) || n);
+	if (trashChanged) {
 		state.deleted = next.deleted;
 		state.trash = next.trash;
-		await db.setSetting("deleted", state.deleted);
-		await db.setSetting("trash", state.trash);
 	}
-	if (next.boxesChanged) {
-		state.boxes = next.boxes;
-		await db.setSetting("boxes", state.boxes);
-	}
-	await db.setSetting(DONE_KEY, [...done, ...fresh.map((f) => f.id)].slice(-REMEMBER));
+	if (next.boxesChanged) state.boxes = next.boxes;
 	const changed = toPut.length + next.removed.size + (next.boxesChanged ? 1 : 0);
 	log("Extensions API", `${ops.length} change${ops.length === 1 ? "" : "s"} taken in`, { level: changed ? "info" : "routine" });
 	return { changed, arrived: toPut.filter((n) => !had.has(n.id)).map((n) => n.id), clear };

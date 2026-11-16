@@ -1,6 +1,6 @@
 // Settings > Data > Delete All Cards: the type-to-confirm sheet and the wipe.
 // Loaded on first tap, since it is not needed to open the app.
-import { gcFiles } from "../../models/file-cleanup.js";
+import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { log } from "../../models/telemetry.js";
 import { deleteForever, moveToTrash } from "../../models/trash.js";

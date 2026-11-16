@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
-import { withRealType } from "../src/models/attachments.js";
+import { withRealType } from "../src/services/attachments.js";
 
 function sender(blob) {
 	const source = readFileSync(new URL("../extension/send.js", import.meta.url), "utf8").replace(/\nrun\(\)\.catch\([^\n]+\);\s*$/, "\nglobalThis.downloadMedia = download;");

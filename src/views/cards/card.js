@@ -1,5 +1,5 @@
 // A note's card on the home thread: every kind of card starts here.
-import * as att from "../../models/attachments.js";
+import * as attView from "../attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
@@ -188,7 +188,7 @@ function fillFace(el, n) {
 	// A picture or PDF kept in the note: shown like the file it is.
 	if (isFileCard(n) && hasAttachments(n)) {
 		el.classList.add("card--attachments");
-		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(n.attachments, "atts atts--stack", { preview: true }));
+		el.querySelector(".card__body").replaceChildren(attView.attachmentsEl(n.attachments, "atts atts--stack", { preview: true }));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, ${TYPE_LABEL[n.article.type]}`);
 		return;
 	}
@@ -212,7 +212,7 @@ function fillFace(el, n) {
 	const files = attachmentNote(n);
 	if (files) {
 		el.classList.add("card--attachments");
-		el.querySelector(".card__body").replaceChildren(att.attachmentsEl(files, "atts atts--stack"));
+		el.querySelector(".card__body").replaceChildren(attView.attachmentsEl(files, "atts atts--stack"));
 		el.setAttribute("aria-label", files.map((a) => a.name).join(", "));
 		return;
 	}
@@ -273,7 +273,7 @@ function fillFace(el, n) {
 	body.querySelectorAll("img").forEach((img) => {
 		img.draggable = false;
 	});
-	if (hasAttachments(n)) body.prepend(att.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
+	if (hasAttachments(n)) body.prepend(attView.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
 }
 
 /**

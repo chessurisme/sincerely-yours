@@ -1,3 +1,4 @@
+import { fetchWithDeadline } from "../request.js";
 // Google Drive appDataFolder backup. Sign-in and tokens live in
 // auth.js; every request here asks it for a fresh access token.
 import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
@@ -7,7 +8,7 @@ import { dropAccessToken, getAccessToken } from "./auth.js";
 
 async function send(path, { method, headers, body, signal }) {
   const token = await getAccessToken();
-  return fetch(path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body, signal });
+  return fetchWithDeadline(path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body, signal }, path.includes("upload") ? 120000 : 30000);
 }
 
 // One Google API request. If Google rejects the token (401), renew it once
@@ -19,7 +20,7 @@ async function api(path, { method = 'GET', body, headers = {}, raw = false, sign
     res = await send(path, { method, headers, body, signal });
   }
   if (res.status === 401) { const err = new Error('unauthorized'); err.code = 401; throw err; }
-  if (!res.ok) { const txt = await res.text().catch(() => ''); throw new Error(`Google returned ${res.status}. ${txt.slice(0, 120)}`); }
+  if (!res.ok) { const error = new Error(`Google returned ${res.status}. Please try again.`); error.code = res.status; throw error; }
   if (raw) return res;
   const ct = res.headers.get('content-type') || '';
   return ct.includes('application/json') ? res.json() : res.text();
@@ -35,7 +36,7 @@ export async function fetchAvatar(url) {
   try {
     const sized = url.replace(/=s\d+(-c)?$/, '=s128-c');
     // Google's photo server often answers 429 when a referrer is sent.
-    const res = await fetch(sized, { mode: 'cors', referrerPolicy: 'no-referrer' });
+    const res = await fetchWithDeadline(sized, { mode: 'cors', referrerPolicy: 'no-referrer' });
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise((resolve) => {
@@ -49,14 +50,24 @@ export async function fetchAvatar(url) {
   }
 }
 
-async function listBackups() {
+export async function listBackups() {
   const q = encodeURIComponent(`name = '${BACKUP_FILE_NAME}' and trashed = false`);
-  const out = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime,size)&pageSize=10`);
-  return out.files || [];
+  const out = []; let page = '';
+  do {
+    const data = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,modifiedTime,createdTime,size)&pageSize=1000${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
+    out.push(...(data.files || [])); page = data.nextPageToken || '';
+  } while (page);
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export async function backupMetadata(file) {
+  const res = await api(`https://www.googleapis.com/drive/v3/files/${file.id}?fields=id,name,modifiedTime,size`, { raw: true });
+  return { ...await res.json(), etag: res.headers.get('etag') };
 }
 
 export async function findBackup() {
-  return (await listBackups())[0] || null;
+  const file = (await listBackups())[0];
+  return file ? backupMetadata(file) : null;
 }
 
 /* The notes backup is gzipped when the browser can (text shrinks to about a
@@ -78,17 +89,18 @@ async function readBackup(res) {
 }
 
 /** Resolves to { id, modifiedTime } of the backup as it now is on Drive. */
-export async function uploadBackup(payload) {
+export async function uploadBackup(payload, { expected } = {}) {
   // Already text when it's locked (services/backup-crypto.js sealed it), or
   // a Blob made a card at a time (utils/json-blob.js).
   const json = typeof payload === 'string' || payload instanceof Blob ? payload : JSON.stringify(payload);
   const packed = await gzip(json);
   const type = packed ? 'application/gzip' : 'application/json';
   const content = packed || json;
-  const existing = (await listBackups())[0];
+  const existing = expected === undefined ? await findBackup() : expected;
   if (existing) {
+    if (!existing.etag) throw new Error('Drive did not provide a write precondition. The previous backup was kept.');
     return api(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`, {
-      method: 'PATCH', headers: { 'Content-Type': type }, body: content,
+      method: 'PATCH', headers: { 'Content-Type': type, 'If-Match': existing.etag }, body: content,
     });
   }
   const boundary = 'sy-' + Date.now();
@@ -143,12 +155,6 @@ export async function uploadVolumeFile(name, payload, existingId) {
   const type = packed ? 'application/gzip' : 'application/json';
   const content = packed || payload;
   const size = typeof content === 'string' ? content.length : content.size;
-  if (existingId) {
-    const saved = await api(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media&fields=id,modifiedTime`, {
-      method: 'PATCH', headers: { 'Content-Type': type }, body: content,
-    });
-    return { ...saved, size };
-  }
   const boundary = 'sy-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   const meta = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: type });
   const body = new Blob([
@@ -241,8 +247,8 @@ export async function listAttachmentFiles() {
 }
 
 /** Resumable upload: one session request, then the bytes in a single PUT (any size). */
-export async function uploadAttachmentFile(id, blob, type) {
-  const meta = JSON.stringify({ name: FILE_PREFIX + id, parents: ['appDataFolder'], mimeType: type || 'application/octet-stream' });
+export async function uploadAttachmentFile(id, blob, type, variant = "") {
+  const meta = JSON.stringify({ name: FILE_PREFIX + id + (variant ? '~' + variant : ''), parents: ['appDataFolder'], mimeType: type || 'application/octet-stream' });
   const start = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type || 'application/octet-stream' },
@@ -251,8 +257,9 @@ export async function uploadAttachmentFile(id, blob, type) {
   });
   const session = start.headers.get('Location');
   if (!session) throw new Error('Google did not start the upload');
-  const res = await fetch(session, { method: 'PUT', headers: { 'Content-Type': type || 'application/octet-stream' }, body: blob });
+  const res = await fetchWithDeadline(session, { method: 'PUT', headers: { 'Content-Type': type || 'application/octet-stream' }, body: blob }, 120000);
   if (!res.ok) throw new Error(`Google returned ${res.status} for an attachment`);
+  return res.json();
 }
 
 /** One file's bytes. Each try gets two minutes; a try that fails or stalls is
@@ -298,4 +305,10 @@ export async function appDataBytes() {
     page = res.nextPageToken || '';
   } while (page);
   return total;
+}
+
+/** A duplicate first backup is removed only if nobody changed it meanwhile. */
+export function deleteBackupCopy(file) {
+ if (!file.etag) return Promise.reject(new Error("The backup copy has no write precondition"));
+ return api(`https://www.googleapis.com/drive/v3/files/${file.id}`, { method: "DELETE", headers: { "If-Match": file.etag }, raw: true });
 }

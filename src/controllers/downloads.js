@@ -1,8 +1,10 @@
 // The reader's copy, download, print, share and delete buttons, and
 // downloading a card: as the thing it is (a PDF card its PDF, a video or song
 // kept in the note its file, a picture card its pictures), or as text or a page.
+import * as attView from "../views/attachments.js";
 import * as att from "../models/attachments.js";
-import { noteImageBlobs, noteImageSources } from "../models/note-images.js";
+import { noteImageBlobs } from "../services/note-images.js";
+import { noteImageSources } from "../views/note-images.js";
 import { noteFileName, notePlainText, withAnnotation } from "../models/note-text.js";
 import { articleCredit, attachmentNote, imageNote, isDocument, isFileCard, isWebArticle, noteText, pdfFile } from "../models/note.js";
 import { session } from "../models/reader-session.js";
@@ -11,7 +13,7 @@ import { zipFiles } from "../utils/zip.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { printNote } from "../views/print.js";
-import { notePdfMarkdown } from "../views/reader/pdf-text.js";
+import { notePdfMarkdown } from "../models/pdf-text.js";
 import { reader } from "../views/reader/elements.js";
 import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
@@ -26,7 +28,7 @@ import { saveEdit } from "./reader/edit-mode.js";
 async function downloadNoteImages(n) {
 	const count = noteImageSources(n).length + (n.attachments || []).filter((a) => a.kind === "image").length;
 	const saveEach = async () => {
-		const images = await noteImageBlobs(n);
+		const images = await noteImageBlobs(n, noteImageSources(n));
 		// A short pause between files, so the browser doesn't drop any.
 		for (const [i, f] of images.entries()) {
 			if (i) await new Promise((r) => setTimeout(r, 250));
@@ -46,7 +48,7 @@ async function downloadNoteImages(n) {
 				label: "One ZIP file",
 				style: "dark",
 				onClick: async () => {
-					const images = await noteImageBlobs(n);
+					const images = await noteImageBlobs(n, noteImageSources(n));
 					if (!images.length) {
 						toast("Could not save the images");
 						return;
@@ -78,7 +80,7 @@ async function downloadKept(files) {
  */
 async function downloadPdf(n) {
 	const file = pdfFile(n);
-	if (file && (await att.download(file))) return;
+	if (file && (await attView.download(file))) return;
 	const a = n.article;
 	const url = a && ((a.media && a.media.src) || a.url);
 	if (!/^https?:\/\//.test(url || "")) {

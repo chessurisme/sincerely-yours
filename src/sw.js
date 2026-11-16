@@ -7,6 +7,7 @@ import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from
 import { NavigationRoute, registerRoute } from "workbox-routing";
 import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
 import { db, uid } from "./models/db.js";
+import { combineSharedDraft } from "./models/shared-draft.js";
 
 // The sign-in helper (/api/google-token) must always reach the network:
 // registered before Workbox, this stops every other handler for /api/
@@ -27,9 +28,10 @@ async function receiveShare(request) {
     // Some apps send an empty file entry along with plain text.
     const files = form.getAll('files').filter((f) => typeof f === 'object' && f && 'size' in f && (f.size > 0 || f.name));
     const metas = [];
+    const storedFiles = [];
     for (const f of files) {
       const meta = { id: uid(), name: f.name || 'Shared file', type: f.type || '', size: f.size };
-      await db.putFile({ ...meta, blob: f });
+      storedFiles.push({ ...meta, bytes: await f.arrayBuffer() });
       metas.push(meta);
     }
     const field = (k) => (typeof form.get(k) === 'string' ? form.get(k).trim() : '');
@@ -45,18 +47,16 @@ async function receiveShare(request) {
     } catch (_) {}
     // A share the page hasn't picked up yet (two in quick succession) is kept
     // and added to; one left over from a page that never finished is not.
-    let prev = await db.getSetting('sharedDraft', null);
-    if (prev && !(prev.at && Date.now() - prev.at < 60 * 1000)) prev = { files: prev.files || [] };
-    await db.setSetting('sharedDraft', {
+    await db.commit({ files: storedFiles, settings: [['sharedDraft', {
       at: Date.now(),
-      title: title || (prev && prev.title) || '',
-      text: [prev && prev.text, text].filter(Boolean).join('\n\n'),
-      files: [...((prev && prev.files) || []), ...metas],
+      title,
+      text,
+      files: metas,
       // Only a share of its own: added to another one, it's just files.
-      card: prev && (prev.text || (prev.files || []).length) ? null : card,
-    });
+      card,
+    }, null, undefined, combineSharedDraft]] });
   } catch (_) {
-    /* nothing usable came through; still open the app */
+    return Response.redirect('/?shared=failed', 303);
   }
   return Response.redirect('/?shared=1', 303);
 }

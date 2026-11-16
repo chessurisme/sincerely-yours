@@ -3,9 +3,10 @@
 // pane's header, with + for a new one.
 import { FIRST_PAGE, notePages, withNewPage, withoutPage, withPageBody } from "../../models/annotation-pages.js";
 import { withCopyBack } from "../../models/note-guard.js";
-import { db, uid } from "../../models/db.js";
+import { uid } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
-import { state } from "../../models/state.js";
+import { saveNoteChange } from "../../models/note-commands.js";
+import { toast } from "../../views/components/sheet.js";
 import { fullDate } from "../../utils/format.js";
 import { trimMarkdown } from "../../utils/markdown.js";
 import { $ } from "../../views/dom.js";
@@ -23,14 +24,22 @@ function openPage(n) {
 }
 
 async function saveNote(updated, source = "notes pad") {
-	session.note = updated;
-	state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
-	await db.putNote(updated, { source });
+	let saved;
+ try { saved = await saveNoteChange(updated, { base: session.annotationBase || currentReaderNote(), source }); }
+ catch (_) { session.annotationFailed = true; toast("Your notes are not saved yet. Keep this page open and try again."); throw new Error("notes_save_failed"); }
+ session.annotationFailed = false;
+ if (session.note?.id === saved.id) { session.note = saved; session.annotationBase = saved; }
 	markDirty();
-	syncSeparatedNotes(updated);
+	syncSeparatedNotes(saved);
 }
 
+let annotationRun = null;
 async function saveAnnotation() {
+ if (annotationRun) { await annotationRun; return saveAnnotation(); }
+ annotationRun = saveAnnotationOnce();
+ try { return await annotationRun; } finally { annotationRun = null; }
+}
+async function saveAnnotationOnce() {
 	clearTimeout(session.annotationTimer);
 	session.annotationTimer = 0;
 	if (!session.note) return;
@@ -50,7 +59,7 @@ async function saveAnnotation() {
 }
 
 export function flushAnnotation() {
-	if (session.annotationTimer) saveAnnotation();
+	if (session.annotationTimer || annotationRun || session.annotationFailed) return saveAnnotation().catch(() => false);
 }
 
 let hintTimer = 0;
@@ -61,12 +70,13 @@ export function onAnnotationInput() {
 	clearTimeout(hintTimer);
 	hintTimer = setTimeout(setNotesHint, 250);
 	clearTimeout(session.annotationTimer);
-	session.annotationTimer = setTimeout(saveAnnotation, 600);
+	session.annotationTimer = setTimeout(() => saveAnnotation().catch(() => {}), 600);
 }
 
 /** Puts page `id` of the open card in the pad. */
 export function mountAnnotation(n, id = FIRST_PAGE) {
-	session.annotationPage = id;
+	session.annotationBase = n;
+	 session.annotationPage = id;
 	const page = openPage(n);
 	session.annotationPage = page.id;
 	const pages = notePages(n);
@@ -154,6 +164,7 @@ export async function bringBackCopy(copy) {
 }
 
 export function initReaderAnnotation() {
+ document.addEventListener("sy-flush-editors", flushAnnotation);
 	// A time in the pad (0:45) moves the reader's video to it.
 	setTimeSeeker(seekReaderVideo);
 	// Leaving the note (not just moving to one of its menus) saves it right away.

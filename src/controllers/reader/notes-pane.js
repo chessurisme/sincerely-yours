@@ -1,3 +1,4 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // The notes pane beside a card: its Notes and Comments tabs, tucking it away
 // and back, and its More menu (copy, download, or make the notes a card of
 // their own).
@@ -88,8 +89,7 @@ async function notesToNote(n) {
 		from: n.id,
 		fromNotes: true,
 	};
-	state.notes.unshift(note);
-	await db.putNote(note);
+	await saveNoteChange(note);
 	session.edited = true; // the thread shows it once the reader closes
 	markDirty({ now: true });
 	toast("Saved as a separate note");
@@ -105,9 +105,8 @@ export async function syncSeparatedNotes(n) {
 		const title = /^Notes on /.test(sep.title || "") ? `Notes on ${linkName(n)}` : sep.title;
 		if (sep.body === body && sep.title === title) continue;
 		const now = new Date().toISOString();
-		const updated = { ...sep, title, body, updatedAt: now, editedAt: now };
-		state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-		await db.putNote(updated);
+		let updated = { ...sep, title, body, updatedAt: now, editedAt: now };
+		updated = await saveNoteChange(updated, { base: sep });
 		session.edited = true;
 		markDirty();
 	}

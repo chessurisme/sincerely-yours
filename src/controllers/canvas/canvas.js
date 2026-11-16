@@ -1,3 +1,4 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // The Canvas tab (#/canvas, or #/canvas/<card id> for a canvas saved as a
 // card): its tools, pages, menu, keys, copy and paste, drag and drop, the
 // cards and components drawers, the code panel and comments. The board
@@ -9,7 +10,7 @@
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
 // ungroup what's picked, Alt+L lock, Alt+P present and Alt+E edit again, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
-import { boundsOf, cloneElements, groupInto, withHeld, docCode, docText, elementCode, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
+import { boundsOf, cloneElements, groupInto, withHeld, docCode, docText, elementCode, frameAround, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { copiedItem, pasteSource } from "../../models/copied.js";
@@ -127,14 +128,10 @@ function frameSelection() {
 	const byId = elsById();
 	const box = boundsOf(sel.map((e) => (isLinear(e) ? lineBox(e, byId) : e)));
 	if (!box) return false;
-	const pad = GRID * 2;
 	const frame = makeElement("frame", {
 		name: `Frame ${els().filter((e) => e.type === "frame").length + 1}`,
-		x: snap(box.x - pad, cv.snap),
-		y: snap(box.y - pad, cv.snap),
+		...frameAround(box, cv.snap),
 	});
-	frame.w = snap(box.x + box.w + pad, cv.snap) - frame.x;
-	frame.h = snap(box.y + box.h + pad, cv.snap) - frame.y;
 	// Behind the first of them, so it holds them rather than covering them.
 	change(() => {
 		const list = els();
@@ -507,9 +504,8 @@ async function saveAsCard() {
 	const doc = JSON.parse(JSON.stringify({ ...cv.doc, updatedAt: now.toISOString() }));
 	const title = cv.title.trim() || `Canvas, ${now.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 	const note = { id: uid(), title, body: docText(doc), createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now), canvas: doc };
-	state.notes.unshift(note);
+	await saveNoteChange(note, { source: "canvas" });
 	state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-	await db.putNote(note, { source: "canvas" });
 	await saveScratch(newDoc(), "");
 	cv.noteId = note.id;
 	cv.title = title;

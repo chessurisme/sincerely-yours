@@ -1,8 +1,7 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // Checklists: a checklist note opens ready to tick and type (edit mode), and
 // can keep its ticked items below the rest ("checked last", saved on the note).
-import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
-import { state } from "../../models/state.js";
 import { sortChecklistMarkdown } from "../../utils/markdown.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderReaderBody, syncSortButton } from "../../views/reader/content.js";
@@ -15,15 +14,14 @@ async function toggleSortChecked() {
 	if (session.mode === "edit") saveEdit();
 	const base = currentReaderNote();
 	const on = !base.sortChecked;
-	const updated = { ...base, updatedAt: new Date().toISOString() };
+	let updated = { ...base, updatedAt: new Date().toISOString() };
 	if (on) {
 		updated.sortChecked = true;
 		updated.body = sortChecklistMarkdown(base.body);
 	} else delete updated.sortChecked;
+	updated = await saveNoteChange(updated, { base: base });
 	session.note = updated;
 	session.edited = true;
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-	await db.putNote(updated);
 	markDirty();
 	syncSortButton(updated);
 	if (session.mode === "edit") readerEditor.setSortChecked(on);

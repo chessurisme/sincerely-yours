@@ -8,7 +8,7 @@
 // the sites' picture addresses stop working after a while. A video itself is
 // not kept: its card shows the thumbnail, and playing it opens the post on
 // its site.
-import { escapeMd } from "../services/link-cards/wikipedia.js";
+import { escapeMd } from "../utils/escape-markdown.js";
 
 /** The sites, by the name the extension sends: their name, card type and where their posts live. */
 export const SOCIAL = {

@@ -4,7 +4,7 @@
 		<meta charset="utf-8" />
 		<meta
 			name="viewport"
-			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
 		/>
 		<title>Sincerely Yours</title>
 		<meta name="description" content="A simple, private space to write your thoughts." />
@@ -1393,7 +1393,7 @@
 				</ul>
 				<p class="page__note" id="drive-status" hidden></p>
 				<p class="page__note" id="backup-health" hidden></p>
-				<input type="file" id="import-file" accept="application/json,.json" hidden />
+				<input type="file" id="import-file" accept="application/json,application/zip,.json,.zip" hidden />
 			</section>
 
 			<section class="page" tabindex="-1" data-page="usage" aria-hidden="true">
@@ -2147,7 +2147,7 @@
 					</section>
 				</article>
 			</div>
-			<div class="reader__divider" id="reader-divider" role="separator" aria-orientation="vertical" aria-label="Resize note" aria-controls="reader-notes" tabindex="0"></div>
+			<div class="reader__divider" id="reader-divider" role="separator" aria-orientation="vertical" aria-label="Resize note" aria-controls="reader-notes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38" tabindex="0"></div>
 			<aside class="reader__notes" id="reader-notes" aria-label="Notes and comments on this card">
 				<button class="reader__notes-bar" id="reader-notes-toggle" type="button" aria-expanded="false" aria-controls="reader-notes-panes">
 					<span class="reader__notes-hint" id="reader-notes-hint">Add note</span>
@@ -2207,7 +2207,7 @@
 								</li>
 							</ul>
 						</div>
-						<div class="reader__annotation" id="reader-annotation"></div>
+						<div class="reader__annotation" id="reader-annotation" tabindex="0" role="region" aria-label="Notes editor"></div>
 					</section>
 					<section class="notes-pane notes-pane--lyrics" id="pane-lyrics" role="tabpanel" aria-labelledby="tab-lyrics" hidden>
 						<div class="lyrics" id="lyrics"></div>
@@ -2292,7 +2292,7 @@
 
 		<!-- ============ BOTTOM SHEET (modals) ============ -->
 		<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-		<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+		<div class="sheet" id="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
 			<header class="sheet__bar">
 				<h2 class="sheet__title" id="sheet-title"></h2>
 				<button class="iconbtn sheet__close" id="sheet-close" type="button" aria-label="Close">

@@ -6,7 +6,7 @@
 // let apps read posts, so its links stay links (extension/ saves them from
 // the browser instead, through the share target).
 import { uid } from "../../models/db.js";
-import { sniffType } from "../../models/attachments.js";
+import { sniffType } from "../attachments.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 
 const MAX_SAVE = 25 * 1024 * 1024; // the most a link's file adds to a note

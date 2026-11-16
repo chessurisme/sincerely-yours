@@ -1,3 +1,4 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Developer settings: hidden until the logo on the About page is tapped five
 // times in a row; then a "Developer" row shows at the foot of Settings
 // (controllers/developer-gate.js, which loads this file when the page opens).
@@ -187,9 +188,8 @@ async function refreshCards(notes, only) {
 					if (fresh) {
 						const article = normalizeArticle({ ...cur.article, ...fresh }, cur.article.fetchedAt || cur.createdAt);
 						const tags = only === "hook" ? cur.tags : normalizeTags([...(cur.tags || []), ...(card.tags || [])]);
-						const updated = { ...cur, article: article || cur.article, ...(tags && tags.length ? { tags } : {}), updatedAt: now };
-						state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-						await db.putNote(updated, { source: "ai-refresh" });
+						let updated = { ...cur, article: article || cur.article, ...(tags && tags.length ? { tags } : {}), updatedAt: now };
+						updated = await saveNoteChange(updated, { base: cur, source: "ai-refresh" });
 					}
 				}
 			}

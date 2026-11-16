@@ -182,6 +182,14 @@ export function boundsOf(els) {
 	return x1 === Infinity ? null : { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
+/** A frame's snapped rectangle, with space around its selected elements. */
+export function frameAround(box, snapping = false) {
+	if (!box) return null;
+	const pad = GRID * 2;
+	const x = snap(box.x - pad, snapping), y = snap(box.y - pad, snapping);
+	return { x, y, w: snap(box.x + box.w + pad, snapping) - x, h: snap(box.y + box.h + pad, snapping) - y };
+}
+
 /** The node at the middle of side `side` of a box. */
 export function anchorPoint(b, side) {
 	if (side === "t") return [b.x + b.w / 2, b.y];

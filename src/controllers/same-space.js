@@ -13,13 +13,13 @@ import { addCards, boxNameTaken, cleanBoxName, createBox } from "../models/shelf
 import { listsFor, onCacheChange, rowFor } from "../models/space-cache.js";
 import { cardsToGo, isPictureCard, parseSpace, spaceReady } from "../models/space.js";
 import { state } from "../models/state.js";
-import { models } from "../services/space/index.js";
+import { models, relatedEntries, vibeSearch } from "../services/space/index.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { home } from "../views/elements.js";
 import { hideLostStar } from "../views/thread/lost-star.js";
 import { searchSpace } from "../views/thread/search.js";
-import { forgetVibes, spaceView } from "../views/thread/space.js";
+import { forgetVibes, spaceView, onLensSearch, onVibeSearch, setVibeResult } from "../views/thread/space.js";
 import { refreshLostStar, renderThread } from "../views/thread/thread.js";
 import { go, parseHash } from "./router.js";
 import { openSpaceSearch, showSearch } from "./search.js";
@@ -162,6 +162,8 @@ async function seeConnections() {
 }
 
 export function initSameSpace() {
+	onVibeSearch((words, redraw) => { vibeSearch(words, { picturesOnly: false }).then((entries) => setVibeResult(words, entries)).catch(() => setVibeResult(words, "failed")).finally(redraw); }, () => !!models.text);
+	onLensSearch((id, options) => relatedEntries(id, options));
 	peek = document.createElement("aside");
 	peek.className = "space-peek";
 	peek.hidden = true;

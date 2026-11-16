@@ -1,7 +1,8 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Link cards: a note that is only a link (Wikipedia, YouTube, GitHub or an
 // article anywhere else) becomes a card for what's behind it. This fetches
 // the card (services/link-cards/) and shows its progress on the thread.
-import * as att from "../models/attachments.js";
+import * as attFiles from "../services/attachments.js";
 import { db } from "../models/db.js";
 import { articleInFlight } from "../models/link-fetches.js";
 import { normalizeArticle } from "../models/note-schema.js";
@@ -79,8 +80,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 			const c = state.notes.find((x) => x.id === id);
 			if (!c) return;
 			const counted = { ...c, firecrawlTries: (c.firecrawlTries || 0) + 1 };
-			state.notes = state.notes.map((x) => (x.id === id ? counted : x));
-			db.putNote(counted);
+			saveNoteChange(counted, { base: c }).catch(() => {});
 		};
 		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await fetchCard(link, { firecrawl, tried }));
 		if (read.via === "firecrawl") cacheCard(link.url, read);
@@ -96,7 +96,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		const { linkChecked, linkReason, ...rest } = cur; // it's a card now
 		// A refresh keeps the card as it was among its versions.
 		if (refresh) rest.versions = withVersion(cur);
-		const updated = {
+		let updated = {
 			...rest,
 			title: refresh ? cur.title : cur.title || a.title,
 			body: a.body || cur.body,
@@ -113,15 +113,14 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		if (Array.isArray(a.files) && a.files.length) {
 			const metas = [];
 			for (const { id: fileId, file } of a.files) {
-				const meta = await att.describe(file, fileId);
+				const meta = await attFiles.describe(file, fileId);
 				await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
-				att.rememberBlob(meta.id, file);
+				attFiles.rememberBlob(meta.id, file);
 				metas.push(meta);
 			}
 			updated.attachments = [...(cur.attachments || []), ...metas];
 		}
-		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-		await db.putNote(updated);
+		updated = await saveNoteChange(updated, { base: cur });
 		markDirty({ now: true });
 		retries.delete(id);
 		if (session.note && session.note.id === id && session.mode === "read" && session.preview < 0) {
@@ -140,18 +139,16 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		}
 		if (e.permanent && cur && cur.body === n.body && (!cur.linkChecked || manual)) {
 			retries.delete(id);
-			const updated = { ...cur, linkChecked: true, linkReason: failReason(e), updatedAt: new Date().toISOString() };
+			let updated = { ...cur, linkChecked: true, linkReason: failReason(e), updatedAt: new Date().toISOString() };
 			// A picture's link the app couldn't keep a copy of (the site won't
 			// hand it over, or it's too big) still shows as the picture.
 			if (/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(new URL(link.url).pathname)) {
 				updated.body = `![](${link.url})`;
-				state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-				await db.putNote(updated);
+				updated = await saveNoteChange(updated, { base: cur });
 				markDirty();
 				return;
 			}
-			state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-			await db.putNote(updated);
+			updated = await saveNoteChange(updated, { base: cur });
 			markDirty();
 			toast(e.hint || `That ${sourceName} link couldn't be loaded, so it stays a link`);
 		} else if (!e.permanent && manual) toast("Couldn't reach the page just now. It will try again soon");

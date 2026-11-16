@@ -50,8 +50,8 @@ export async function pump({ waiting, urls, swapLater, stored, show, cache, copy
 			stored.set(key, size);
 			caches
 				.open(cache)
-				.then((c) => c.put(copyPath(key, size), new Response(keep, { headers: { "Content-Type": keep.type || "application/octet-stream" } })))
-				.catch(() => {});
+				.then((c) => c.put(copyPath(key, size), new Response(keep, { headers: { "Content-Type": keep.type || "application/octet-stream", "Content-Length": String(keep.size), "X-SY-At": String(Date.now()) } })))
+				.then(() => pruneCopies(cache, stored)).catch(() => {});
 			const url = keep.size ? URL.createObjectURL(keep) : "";
 			urls.set(key, url);
 			for (const img of swapLater.get(key) || []) if (url) show(img, key, src, url);
@@ -60,4 +60,27 @@ export async function pump({ waiting, urls, swapLater, stored, show, cache, copy
 	} finally {
 		pumping = false;
 	}
+}
+
+let pruning = null;
+function pruneCopies(name, stored) {
+ if (pruning) return pruning;
+ pruning = (async () => {
+  const cache = await caches.open(name), keys = await cache.keys();
+  let bytes = 0; const rows = [];
+  for (const key of keys) {
+   const response = await cache.match(key);
+   const size = Number(response.headers.get("Content-Length")) || (await response.blob()).size;
+   const at = Number(response.headers.get("X-SY-At")) || 0;
+   rows.push({ key, size, at }); bytes += size;
+  }
+  rows.sort((a, b) => a.at - b.at);
+  let count = rows.length;
+  for (const row of rows) {
+   if (count <= 512 && bytes <= 64 * 1024 * 1024 && (!row.at || Date.now() - row.at < 90 * 86400000)) continue;
+   await cache.delete(row.key); bytes -= row.size; count--;
+   stored.delete(new URL(row.key.url).pathname.split("/").at(-2));
+  }
+ })().finally(() => { pruning = null; });
+ return pruning;
 }

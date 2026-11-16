@@ -1,7 +1,7 @@
 // Comments on passages, and pins on pictures and PDF pages: adding, writing, deleting and finding them.
-import { db, uid } from "../../models/db.js";
+import { uid } from "../../models/db.js";
+import { saveNoteChange } from "../../models/note-commands.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
-import { state } from "../../models/state.js";
 import { toast } from "../../views/components/sheet.js";
 import { $$, autosize } from "../../views/dom.js";
 import { reduceMotion } from "../../views/media-queries.js";
@@ -15,16 +15,18 @@ import { markDirty } from "../sync.js";
 import { showNotesPane, syncSeparatedNotes } from "./notes-pane.js";
 
 let commentTimer = 0;
+let failedComments = null;
 
 async function saveComments(comments) {
 	const base = currentReaderNote();
 	if (!base) return;
 	const updated = { ...base, comments, updatedAt: new Date().toISOString() };
 	if (!comments.length) delete updated.comments;
-	session.note = updated;
+	let saved;
+	try { saved = await saveNoteChange(updated, { base }); session.commentFailed = false; failedComments = null; }
+	catch (_) { failedComments = { id: base.id, comments }; session.commentFailed = true; toast("Could not save the comment. Keep this card open and try again."); return false; }
+	session.note = saved;
 	session.edited = true;
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-	await db.putNote(updated);
 	markDirty();
 	syncSeparatedNotes(updated);
 	// A pin's dot says its comment when pointed at: keep it current.
@@ -36,6 +38,7 @@ export function flushComments() {
 	clearTimeout(commentTimer);
 	commentTimer = 0;
 	const n = currentReaderNote();
+	if (failedComments && n?.id === failedComments.id) return saveComments(failedComments.comments);
 	if (!n || !n.comments) return;
 	let changed = false;
 	const now = new Date().toISOString();
@@ -46,17 +49,17 @@ export function flushComments() {
 		changed = true;
 		return { ...c, text, updatedAt: now };
 	});
-	if (changed) saveComments(comments);
+	if (changed) return saveComments(comments);
 }
 
-export function addComment(range) {
+export async function addComment(range) {
 	const anchor = anchorFor(range);
 	if (!anchor) return;
-	flushComments();
+	if (await flushComments() === false) return;
 	const n = currentReaderNote();
 	const now = new Date().toISOString();
 	const c = { id: uid(), ...anchor, text: "", createdAt: now, updatedAt: now };
-	saveComments([...((n && n.comments) || []), c]);
+	if (await saveComments([...((n && n.comments) || []), c]) === false) return;
 	window.getSelection().removeAllRanges();
 	renderReaderBody(session.note);
 	openComment(c.id, { edit: true });
@@ -64,21 +67,21 @@ export function addComment(range) {
 
 /** A pin on a picture or PDF page (`target`, at x/y from 0 to 1): a new comment, opened in the pane to write. */
 export async function addPinComment(target, x, y) {
-	flushComments();
+	if (await flushComments() === false) return;
 	const n = currentReaderNote();
 	const now = new Date().toISOString();
 	const c = { id: uid(), quote: "", pin: { target, x, y }, text: "", createdAt: now, updatedAt: now };
-	await saveComments([...((n && n.comments) || []), c]);
+	if (await saveComments([...((n && n.comments) || []), c]) === false) return;
 	paintPins(session.note);
 	renderComments();
 	openComment(c.id, { edit: true });
 }
 
-function deleteComment(id) {
+async function deleteComment(id) {
 	const n = currentReaderNote();
 	if (!n || !n.comments) return;
-	flushComments();
-	saveComments(currentReaderNote().comments.filter((c) => c.id !== id));
+	if (await flushComments() === false) return;
+	if (await saveComments(currentReaderNote().comments.filter((c) => c.id !== id)) === false) return;
 	$$(`.comment-mark[data-comment="${id}"]`, readerBody).forEach((m) => m.replaceWith(...m.childNodes));
 	readerBody.normalize();
 	foundComments.delete(id);
@@ -128,6 +131,7 @@ function showPassage(id) {
 }
 
 export function initReaderComments() {
+	document.addEventListener("sy-flush-editors", flushComments);
 	document.addEventListener("visibilitychange", () => {
 		if (document.hidden) flushComments();
 	});
@@ -135,6 +139,7 @@ export function initReaderComments() {
 		if (!e.target.matches(".comment__text")) return;
 		autosize(e.target);
 		clearTimeout(commentTimer);
+		session.commentFailed = true;
 		commentTimer = setTimeout(flushComments, 600);
 	});
 	readerComments.addEventListener("focusout", (e) => {

@@ -39,6 +39,7 @@ export function setNotesHint() {
 export function setNotesOpen(open, { focus = true } = {}) {
 	readerNotes.classList.toggle("reader__notes--open", open);
 	readerNotesToggle.setAttribute("aria-expanded", String(open));
+	syncNotesAccess();
 	if (open && focus && session.notesTab === "notes") annotationEditor.focus();
 }
 
@@ -48,7 +49,17 @@ export function applyNotesHidden() {
 	readerShowNotes.hidden = !hidden;
 	readerShowComments.hidden = !hidden;
 	applyNotesTab();
+	syncNotesAccess();
 }
+
+const wideNotes = window.matchMedia("(min-width: 900px)");
+function syncNotesAccess() {
+	const hidden = state.readerNotesHidden || (!wideNotes.matches && !readerNotes.classList.contains("reader__notes--open"));
+	if (hidden && readerNotes.contains(document.activeElement)) readerNotesToggle.focus({ preventScroll: true });
+	readerNotes.inert = hidden;
+	readerNotes.setAttribute("aria-hidden", String(hidden));
+}
+wideNotes.addEventListener("change", syncNotesAccess);
 
 export function applyNotesTab() {
 	reader.dataset.notesTab = session.notesTab;
@@ -94,6 +105,7 @@ export function renderNotePages() {
 	const n = currentReaderNote();
 	if (!n) return;
 	const pages = notePages(n);
+	strip.setAttribute("role", pages.length > 1 ? "tablist" : "group");
 	const buttons = [];
 	if (pages.length > 1) {
 		pages.forEach((page, i) => {

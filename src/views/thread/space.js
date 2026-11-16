@@ -12,7 +12,13 @@ import { isPictureCard, parseSpace, withoutSpace } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { searchType } from "./search.js";
-import { models, relatedEntries, vibeSearch } from "../../services/space/index.js";
+// The controller does the searching (controllers/same-space.js); the view only asks.
+let requestVibe = () => {};
+let hasModel = () => false;
+let requestLens = () => Promise.resolve(null);
+export function onVibeSearch(request, ready) { requestVibe = request; hasModel = ready; }
+export function onLensSearch(request) { requestLens = request; }
+export function setVibeResult(words, result) { vibes.set(words, result); }
 
 // The vibe dial: which threads count most. "mix" is SPACE_WEIGHTS as they are.
 export const LEANS = {
@@ -46,14 +52,11 @@ export function spaceResults(q, redraw) {
 	const rest = withoutSpace(q);
 	const keep = (notes) => (rest ? searchNotes(notes, rest) : notes);
 	if (sp.words) {
-		if (!models.text) return { sp, notes: [], start: null, status: "nomodel" };
+		if (!hasModel()) return { sp, notes: [], start: null, status: "nomodel" };
 		const got = vibes.get(sp.words);
 		if (!got) {
 			vibes.set(sp.words, "pending");
-			vibeSearch(sp.words, { picturesOnly: false })
-				.then((entries) => vibes.set(sp.words, entries))
-				.catch(() => vibes.set(sp.words, "failed"))
-				.finally(redraw);
+			requestVibe(sp.words, redraw);
 		}
 		if (!Array.isArray(got)) return { sp, notes: [], start: null, status: got === "failed" ? "empty" : "pending" };
 		const notes = keep(got.map((e) => noteByShort(e.to)).filter(Boolean)).slice(0, SPACE_SHOWN);
@@ -72,7 +75,7 @@ export function spaceResults(q, redraw) {
 		if (!lenses.has(key)) {
 			const run = lensRun;
 			lenses.set(key, null);
-			relatedEntries(sp.id, { mix: weights, picturesOnly: images, types: type ? [type] : null })
+			requestLens(sp.id, { mix: weights, picturesOnly: images, types: type ? [type] : null })
 				.then((entries) => { if (run === lensRun) lenses.set(key, entries); })
 				.catch(() => {})
 				.finally(() => { if (run === lensRun) redraw(); });

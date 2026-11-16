@@ -68,3 +68,5 @@ export function revealOnScroll(tile) {
 	if (!seen) tile.dataset.shown = "1";
 	else seen.observe(tile);
 }
+
+export function forgetReveal(tile) { seen?.unobserve(tile); }

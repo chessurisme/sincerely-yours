@@ -9,10 +9,8 @@
 // text). Each page can also take pins (views/reader/pins.js). The open PDF
 // is kept while its card is open, so redrawing the card's marks doesn't load
 // it again.
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import * as att from "../../models/attachments.js";
-import { db } from "../../models/db.js";
-import { pdfFile } from "../../models/note.js";
+import { savedPositions, keepPosition } from "../../models/pdf-positions.js";
+import { acquirePdfDocument, loadPdfjs, pdfDoc as openDoc } from "../../services/pdf-document.js";
 import { readerDoc } from "./elements.js";
 import { pinButton } from "./pictures.js";
 import { PdfComing, waitForPdfFile } from "./pdf-wait.js";
@@ -20,27 +18,18 @@ import { PdfComing, waitForPdfFile } from "./pdf-wait.js";
 // A page wider than this (width over height) is drawn wider than the column and scrolls.
 const WIDE_PAGE = 1.6;
 
-let pdfjs = null;
-async function loadPdfjs() {
-	if (!pdfjs) {
-		pdfjs = await import("pdfjs-dist");
-		pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-	}
-	return pdfjs;
-}
-
-/** The PDF's bytes: the file kept in the note, or else from its link. */
-async function pdfSource(n) {
-	const file = pdfFile(n);
-	const blob = file && (await att.blobFor(file.id));
-	if (blob) return { data: new Uint8Array(await blob.arrayBuffer()) };
-	const a = n.article;
-	const url = a && ((a.media && a.media.src) || a.url);
-	return /^https?:\/\//.test(url || "") ? { url } : null;
-}
-
 // The PDF on show: which note, its pages, and when their text is in place.
 let open = null; // { id, wrap, ready: Promise, doc: Promise }
+let releaseDocument = null;
+let disposePages = () => {};
+export function resetPdfView() {
+	open = null;
+	disposePages(); disposePages = () => {};
+	releaseDocument?.(); releaseDocument = null;
+	clearTimeout(saveTimer);
+	if (watching) readerDoc.removeEventListener("scroll", watching);
+	watching = null;
+}
 
 // Grey sheets with lines shimmering on them stand in for the pages while the PDF opens.
 const SKELETON_PAGES = 2;
@@ -76,6 +65,7 @@ export function pdfPagesEl(n, onText) {
 
 /** Loads the card's PDF into `wrap` (its pages, or a note that it's syncing). */
 function fillPages(n, wrap, onText) {
+	resetPdfView();
 	wrap.replaceChildren();
 	wrap.setAttribute("aria-busy", "true");
 	const status = document.createElement("p");
@@ -84,7 +74,9 @@ function fillPages(n, wrap, onText) {
 	status.dataset.say = "Opening the PDF…";
 	wrap.append(status);
 	for (let i = 0; i < SKELETON_PAGES; i++) wrap.append(skeletonEl());
-	const doc = openDoc(n);
+	const lease = acquirePdfDocument(n);
+	releaseDocument = lease.release;
+	const doc = lease.ready;
 	// A PDF still syncing rejects here, before load() waits for it: handled below, so it isn't an unhandled error.
 	doc.catch(() => {});
 	// Once its pages are laid out: back to where the reader left off, then keep track of where it is.
@@ -116,18 +108,8 @@ function waitForFile(n, fileId, wrap, onText) {
 
 // Where the reader left off in each PDF: the page at the top, and how far down
 // it. Kept on this device (settings, by note ID; the newest KEEP_POSITIONS).
-const POSITIONS = "pdfPositions";
-const KEEP_POSITIONS = 100;
 let saveTimer = 0;
 let watching = null;
-
-async function savedPositions() {
-	try {
-		return (await db.getSetting(POSITIONS, {})) || {};
-	} catch (_) {
-		return {};
-	}
-}
 
 /** The page at the top of the reader, and how far down that page the top is. */
 function topPosition(wrap) {
@@ -147,10 +129,7 @@ function watchPosition(id, wrap) {
 		saveTimer = setTimeout(async () => {
 			const pos = wrap.isConnected ? topPosition(wrap) : null;
 			if (!pos) return;
-			const all = await savedPositions();
-			const next = { ...all, [id]: { ...pos, at: Date.now() } };
-			const kept = Object.fromEntries(Object.entries(next).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP_POSITIONS));
-			await db.setSetting(POSITIONS, kept).catch(() => {});
+			await keepPosition(id, pos).catch(() => {});
 		}, 400);
 	};
 	readerDoc.addEventListener("scroll", watching, { passive: true });
@@ -163,17 +142,6 @@ async function resumeAt(id, wrap) {
 	if (!sheet || !wrap.isConnected) return;
 	const r = sheet.getBoundingClientRect();
 	readerDoc.scrollTop += r.top - readerDoc.getBoundingClientRect().top + pos.offset * r.height - 40;
-}
-
-async function openDoc(n) {
-	const source = await pdfSource(n);
-	if (!source) {
-		const file = pdfFile(n);
-		if (file) throw new PdfComing(file.id);
-		throw new Error("no pdf");
-	}
-	const lib = await loadPdfjs();
-	return lib.getDocument(source).promise;
 }
 
 /** Takes the marks off the pages' words (highlights, comments, bookmarks), to be marked again. */
@@ -221,6 +189,7 @@ const breather = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield
 async function load(docReady, wrap, status, onPlaced) {
 	const lib = await loadPdfjs();
 	const doc = await docReady;
+	if (open?.wrap !== wrap) return;
 	status.dataset.say = `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}`;
 	const pages = [];
 	const bySheet = new WeakMap();
@@ -239,6 +208,8 @@ async function load(docReady, wrap, status, onPlaced) {
 		},
 		{ rootMargin: KEEP_NEAR },
 	);
+	let resize = null;
+	disposePages = () => { near.disconnect(); far.disconnect(); resize?.disconnect(); pages.forEach(release); };
 	let column = wrap.clientWidth;
 	for (let i = 1; i <= doc.numPages; i++) {
 		const page = await doc.getPage(i);
@@ -286,12 +257,13 @@ async function load(docReady, wrap, status, onPlaced) {
 	await onPlaced?.();
 	// The column changes width (the window, the notes pane): pages fit again, and those drawn are drawn again.
 	let lastWidth = wrap.clientWidth;
-	new ResizeObserver(() => {
+	resize = new ResizeObserver(() => {
 		if (!wrap.clientWidth || wrap.clientWidth === lastWidth) return;
 		lastWidth = wrap.clientWidth;
 		pages.forEach((p) => fit(p, lastWidth));
 		pages.filter((p) => p.drawn).forEach((p) => draw(p));
-	}).observe(wrap);
+	});
+	resize.observe(wrap);
 	// The words: from the page at the top of the reader outwards.
 	const top = (topPosition(wrap)?.page || 1) - 1;
 	const order = pages.map((p, i) => ({ p, d: i < top ? (top - i) * 2 + 1 : (i - top) * 2 })).sort((a, b) => a.d - b.d);

@@ -702,7 +702,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				math_inline: (node, v, getPos) => new MathInlineView(node, v, getPos),
 				math_block: (node, v, getPos) => new MathBlockView(node, v, getPos),
 			},
-			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
+			attributes: { role: "textbox", "aria-multiline": "true", spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {
 				if (!view) return;
 				view.updateState(view.state.apply(tr));

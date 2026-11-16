@@ -2,12 +2,12 @@
 // home): once a day, an old card that sits close to what was saved today.
 // The day's pick is kept ("lostStarToday"), so it stays put all day; × puts
 // it away until tomorrow.
-import { db } from "../../models/db.js";
 import { shortName } from "../../models/on-this-day.js";
 import { agoWords, lostStar } from "../../models/space-groups.js";
 import { state } from "../../models/state.js";
 
 let kept = null; // { day, id, near, hidden }
+const keepStar = () => document.dispatchEvent(new CustomEvent("sy-lost-star", { detail: kept }));
 
 /** The pick kept from earlier today (read at start). */
 export function setKeptStar(v) {
@@ -18,7 +18,7 @@ export function setKeptStar(v) {
 export function hideLostStar() {
 	if (!kept) return;
 	kept = { ...kept, hidden: true };
-	db.setSetting("lostStarToday", kept);
+	keepStar();
 }
 
 export function lostStarEl() {
@@ -27,7 +27,7 @@ export function lostStarEl() {
 	if (!star) return null;
 	if (!kept || kept.day !== star.day || kept.id !== star.note.id) {
 		kept = { day: star.day, id: star.note.id, near: star.near && star.near.id };
-		db.setSetting("lostStarToday", kept);
+		keepStar();
 	}
 	if (kept.hidden) return null;
 	const box = document.createElement("section");

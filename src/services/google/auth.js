@@ -1,3 +1,4 @@
+import { fetchWithDeadline } from "../request.js";
 // Google sign-in with the authorization-code flow (full-page redirect).
 //
 // Signing in sends the page to Google, which comes back to "/" with a
@@ -55,7 +56,7 @@ export function hasRefreshToken() {
 async function callTokenServer(body) {
 	let res;
 	try {
-		res = await fetch(TOKEN_ENDPOINT, {
+		res = await fetchWithDeadline(TOKEN_ENDPOINT, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(body),

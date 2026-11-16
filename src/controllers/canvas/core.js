@@ -4,6 +4,7 @@
 import { boundsOf, fitLine, foldInfo, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { db } from "../../models/db.js";
+import { saveNoteChange } from "../../models/note-commands.js";
 import { state } from "../../models/state.js";
 import { createBoard, canvasDefs } from "../../views/canvas/render.js";
 import { fillReal, realHolder } from "../../views/canvas/real.js";
@@ -20,6 +21,7 @@ let frame = 0;
 export const hooks = { overlay: () => {}, bar: () => {}, pages: () => {}, code: () => {}, rename: () => {}, component: () => {}, appearance: () => {} };
 
 export function initCore() {
+ document.addEventListener("sy-flush-editors", saveNow);
 	dom.root = $("#canvas");
 	dom.svg = $("#cv-svg");
 	dom.world = $("#cv-world");
@@ -435,20 +437,28 @@ async function takeVersion() {
 	base = { pages, at: cv.doc.updatedAt };
 }
 
-export async function saveNow() {
+let savingRun = null;
+export function saveNow() {
+	if (!savingRun) savingRun = saveSnapshot().finally(() => { savingRun = null; });
+	return savingRun.then((saved) => saved && cv.unsaved ? saveNow() : saved);
+}
+
+async function saveSnapshot() {
 	clearTimeout(saveTimer);
 	saveTimer = 0;
-	if (!cv.unsaved) return;
+	if (!cv.unsaved) return true;
 	await takeVersion().catch(() => {});
 	cv.unsaved = false;
 	try {
 		if (cv.noteId) await saveCard();
 		else await saveScratch(cv.doc, cv.title);
-		setSaved("Saved");
+		setSaved(cv.unsaved ? "Saving…" : "Saved");
+		return true;
 	} catch (e) {
 		cv.unsaved = true;
 		setSaved("Not saved");
 		console.error("Canvas: couldn't save", e);
+		return false;
 	}
 }
 
@@ -464,15 +474,14 @@ async function saveCard() {
 	const now = new Date().toISOString();
 	const doc = JSON.parse(JSON.stringify(cv.doc));
 	const note = { ...prev, title: cv.title, body: docText(doc), canvas: doc, updatedAt: now, editedAt: now };
-	state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
-	cv.docAt = now;
-	await db.putNote(note, { source: "canvas" });
+	const saved = await saveNoteChange(note, { base: prev, source: "canvas" });
+	if (cv.noteId === note.id) cv.docAt = saved.updatedAt;
 	threadStale = true;
 	markDirty();
 }
 
 /** Saves now if anything waits (leaving the tab or the app). */
 export function flushSave() {
-	if (cv.unsaved) return saveNow();
+	if (cv.unsaved || savingRun) return saveNow();
 	return Promise.resolve();
 }

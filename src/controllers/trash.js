@@ -1,7 +1,7 @@
 // The Trash page (#/trash): deleted cards wait here for TRASH_DAYS. A tap on
 // a card offers to bring it back or delete it for good. Type "trash" in the
 // search to open it (controllers/search.js).
-import { gcFiles } from "../models/file-cleanup.js";
+import { gcFiles } from "../services/file-cleanup.js";
 import { shortId } from "../models/note-links.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
