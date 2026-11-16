@@ -44,5 +44,7 @@
         }
       ]
     }
-  ]
+  ],
+  "buildCommand": "npm run build",
+  "installCommand": "ONNXRUNTIME_NODE_INSTALL=skip npm ci"
 }

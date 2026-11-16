@@ -67,7 +67,7 @@ function normalizeComment(c) {
 const SAFE_ID = /^[\w-]{1,100}$/;
 
 function validNote(n) {
-	return n && typeof n.id === "string" && SAFE_ID.test(n.id) && typeof n.body === "string" && typeof n.createdAt === "string";
+	return n && typeof n.id === "string" && SAFE_ID.test(n.id) && typeof n.body === "string" && typeof n.createdAt === "string" && Number.isFinite(Date.parse(n.createdAt)) && (n.updatedAt === undefined || Number.isFinite(Date.parse(n.updatedAt)));
 }
 
 /** Which kind of link card a stored article is, judged by its URL; null if none. */
@@ -229,9 +229,9 @@ export function normalizeNotes(arr) {
 		id: n.id,
 		title: typeof n.title === "string" ? n.title : "",
 		body: n.body,
-		createdAt: n.createdAt,
-		updatedAt: typeof n.updatedAt === "string" ? n.updatedAt : n.createdAt,
-		dayKey: typeof n.dayKey === "string" ? n.dayKey : dayKey(new Date(n.createdAt)),
+		createdAt: new Date(n.createdAt).toISOString(),
+		updatedAt: new Date(n.updatedAt || n.createdAt).toISOString(),
+		dayKey: dayKey(new Date(n.createdAt)),
 		...(typeof n.annotation === "string" && n.annotation ? { annotation: n.annotation } : {}),
 		// The reader's notes past the first page (models/annotation-pages.js).
 		...(normalizePages(n.annotationPages).length ? { annotationPages: normalizePages(n.annotationPages) } : {}),

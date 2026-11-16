@@ -1,5 +1,5 @@
 // Settings > Usage: Drive storage, Firecrawl credits, Gemini summaries and Marker PDF reading.
-import * as att from "../../models/attachments.js";
+import * as attView from "../attachments.js";
 import { state } from "../../models/state.js";
 import { DAILY } from "../../services/link-cards/summarize.js";
 import { FREE_DOLLARS, FREE_PAGES, PRICE_PER_PAGE } from "../../services/marker-usage.js";
@@ -22,7 +22,7 @@ export function usageLoading(card, word) {
 	if (word) card.querySelector(".usage__total").textContent = word;
 }
 
-const bytes = (n) => att.sizeLabel(n) || "0 B";
+const bytes = (n) => attView.sizeLabel(n) || "0 B";
 const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 
 export function paintDriveUsage(usage) {

@@ -1,5 +1,5 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
 import { articleDetails, canChangeCover, isPostCard, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
 import { nowPlaying } from "../../models/now-playing.js";
 import { isSocialPost, SOCIAL } from "../../models/social.js";
@@ -147,7 +147,7 @@ function siteVideoLink(a, v) {
 	if (typeof v.fileId === "string" && v.fileId) {
 		const img = imageEl({ src: "", alt: "" }, "reader__video-thumb");
 		img.removeAttribute("src");
-		att.urlFor(v.fileId).then((url) => url && (img.src = url));
+		attFiles.urlFor(v.fileId).then((url) => url && (img.src = url));
 		link.append(img);
 	}
 	link.append(playBadge());

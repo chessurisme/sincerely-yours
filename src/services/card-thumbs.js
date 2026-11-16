@@ -124,3 +124,16 @@ const late = () => (maker = maker || import("./card-thumbs-make.js"));
 function pump() {
 	late().then((m) => m.pump({ waiting, urls, swapLater, stored, show, cache: CACHE, copyPath })).catch(() => {});
 }
+
+export function trimThumbnailMemory(active = new Set()) {
+ for (const [key, url] of urls) {
+  if (urls.size <= 160) break;
+  if (active.has(url)) continue;
+  if (url) URL.revokeObjectURL(url);
+  urls.delete(key); loading.delete(key);
+ }
+ for (const [key, nodes] of swapLater) {
+  for (const node of nodes) if (!node.isConnected) nodes.delete(node);
+  if (!nodes.size) { swapLater.delete(key); waiting.delete(key); }
+ }
+}

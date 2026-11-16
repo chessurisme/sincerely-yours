@@ -1,5 +1,6 @@
 // A note as plain text: for copying, downloading and counting words.
-import { markdownToCardHTML } from "../utils/markdown.js";
+import { marked } from "marked";
+import { decodeHTML } from "entities";
 import { DATA_IMAGE_RE, noteText } from "./note.js";
 import { allNotesText } from "./annotation-pages.js";
 
@@ -19,32 +20,25 @@ export function noteFileName(n) {
 	return slug || `note-${n.dayKey}`;
 }
 
-/** The note as plain text: rendered markdown, one blank line between blocks. */
+function plainTokens(tokens, inline = false) {
+ return tokens.map((token) => {
+  if (["image", "hr", "space"].includes(token.type)) return "";
+  if (token.type === "br") return "\n";
+  if (token.type === "html") return decodeHTML(token.text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, ""));
+  if (token.type === "list") return token.items.map((item, i) => {
+   const mark = item.task ? (item.checked ? "[x] " : "[ ] ") : token.ordered ? `${Number(token.start || 1) + i}. ` : "- ";
+   return mark + plainTokens(item.tokens);
+  }).join("\n");
+  if (token.type === "table") return [token.header, ...token.rows].map((row) => row.map((cell) => plainTokens(cell.tokens || [], true)).join(" ")).join("\n");
+  if (token.tokens) return plainTokens(token.tokens, ["strong", "em", "del", "link", "text", "heading", "paragraph"].includes(token.type));
+  return decodeHTML(token.text || "");
+ }).filter(Boolean).join(inline ? "" : "\n\n");
+}
+
+/** Readable text from Markdown tokens, without mounting a DOM or the editor parser. */
 export function notePlainText(n) {
-	const box = document.createElement("div");
-	box.innerHTML = markdownToCardHTML(n.body.replace(DATA_IMAGE_RE, ""));
-	const lines = [];
-	const walk = (el) => {
-		for (const child of el.children) {
-			if (child.matches("ul, ol")) {
-				const ordered = child.tagName === "OL";
-				Array.from(child.children).forEach((li, i) => {
-					const cb = li.querySelector('input[type="checkbox"]');
-					const mark = cb ? (cb.checked ? "[x] " : "[ ] ") : ordered ? `${i + 1}. ` : "- ";
-					lines.push(mark + li.textContent.trim());
-				});
-				lines.push("");
-			} else if (child.matches("blockquote, div")) {
-				walk(child);
-			} else {
-				const t = child.textContent.trim();
-				if (t) lines.push(t, "");
-			}
-		}
-	};
-	walk(box);
-	const body = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-	return n.title ? `${n.title}\n\n${body}` : body;
+ const body = plainTokens(marked.lexer(n.body.replace(DATA_IMAGE_RE, ""))).trim();
+ return n.title ? `${n.title}\n\n${body}` : body;
 }
 
 /** The card's text with its notes and comments after it ("## Notes" heading: markdown). */

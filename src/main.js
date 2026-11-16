@@ -1,3 +1,5 @@
+import { initResources } from "./controllers/resources.js";
+import { initCrossTab } from "./controllers/cross-tab.js";
 // Sincerely Yours: the app's entry point.
 //
 // The code is split by job:
@@ -16,7 +18,7 @@ import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
 import "./styles/index.css";
 import { initAccount } from "./controllers/account.js";
-import { boot, initApp } from "./controllers/app.js";
+import { boot, initApp, showBootError } from "./controllers/app.js";
 import { preloadEditor } from "./views/editor/lazy-editor.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
 import { initComposer } from "./controllers/composer/composer.js";
@@ -30,7 +32,6 @@ import { initLiftMenu } from "./controllers/lift-menu.js";
 import { initLinkCards } from "./controllers/link-cards.js";
 import { initLock } from "./controllers/lock.js";
 import { initNetwork } from "./controllers/network.js";
-import { initNoZoom } from "./controllers/no-zoom.js";
 import { initNoteLinks } from "./controllers/note-links.js";
 import { initOfflineCards } from "./controllers/offline-cards.js";
 import { initOfflinePictures } from "./controllers/offline-pictures.js";
@@ -46,7 +47,7 @@ import { initReaderExtras } from "./controllers/reader/extras.js";
 import { initReaderLyrics } from "./controllers/reader/lyrics.js";
 import { initLyricsRefresh, refreshSavedLyrics } from "./controllers/lyrics-refresh.js";
 import { initReaderTranscript } from "./controllers/reader/transcript.js";
-import { initFootnotesFold } from "./views/footnotes-fold.js";
+import { initFootnotesFold } from "./controllers/footnotes-fold.js";
 import { initReaderHighlights } from "./controllers/reader/highlights.js";
 import { initReaderNotesPane } from "./controllers/reader/notes-pane.js";
 import { initReaderPictureColors } from "./controllers/reader/picture-colors.js";
@@ -59,7 +60,7 @@ import { initSavedPage } from "./controllers/saved-page.js";
 import { initSearchSuggestions } from "./controllers/search-suggestions.js";
 import { initSearch } from "./controllers/search.js";
 import { initShelf } from "./controllers/shelf.js";
-import { initCanvas } from "./controllers/canvas/canvas.js";
+import { initCanvas } from "./controllers/canvas/index.js";
 import { initSpaceIndexer } from "./controllers/space-indexer.js";
 import { initSameSpace } from "./controllers/same-space.js";
 import { initSettingsData } from "./controllers/settings/data.js";
@@ -138,7 +139,6 @@ initReaderHighlights();
 initDownloads();
 initSavedPage();
 initImageViewer();
-initNoZoom();
 initComposerAttachments();
 initComposer();
 initLinkCards();
@@ -155,6 +155,8 @@ initSettingsDisplay();
 initSettingsSearch();
 initFileRestore();
 initSync();
+initCrossTab();
+initResources();
 initSettingsSync();
 initPullToSync();
 initSearch();
@@ -193,7 +195,7 @@ boot().then(() => {
 	setTimeout(maybeNudgeExport, 4000);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
 	setTimeout(refreshSavedLyrics, 8000);
-});
+}).catch(showBootError);
 // A page restored from the back/forward cache skips boot; pick up a share there too.
 window.addEventListener("pageshow", (e) => {
 	if (e.persisted) saveSharedNote();

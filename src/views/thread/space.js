@@ -8,7 +8,10 @@ import { resort } from "../../models/space-score.js";
 import { noteByShort, rowFor } from "../../models/space-cache.js";
 import { isPictureCard, parseSpace, withoutSpace } from "../../models/space.js";
 import { shortName } from "../../models/on-this-day.js";
-import { models, vibeSearch } from "../../services/space/index.js";
+let requestVibe = () => {};
+let hasModel = () => false;
+export function onVibeSearch(request, ready) { requestVibe = request; hasModel = ready; }
+export function setVibeResult(words, result) { vibes.set(words, result); }
 
 // The vibe dial: which threads count most. "mix" is SPACE_WEIGHTS as they are.
 export const LEANS = {
@@ -37,14 +40,11 @@ export function spaceResults(q, redraw) {
 	const rest = withoutSpace(q);
 	const keep = (notes) => (rest ? searchNotes(notes, rest) : notes);
 	if (sp.words) {
-		if (!models.text) return { sp, notes: [], start: null, status: "nomodel" };
+		if (!hasModel()) return { sp, notes: [], start: null, status: "nomodel" };
 		const got = vibes.get(sp.words);
 		if (!got) {
 			vibes.set(sp.words, "pending");
-			vibeSearch(sp.words, { picturesOnly: false })
-				.then((entries) => vibes.set(sp.words, entries))
-				.catch(() => vibes.set(sp.words, "failed"))
-				.finally(redraw);
+			requestVibe(sp.words, redraw);
 		}
 		if (!Array.isArray(got)) return { sp, notes: [], start: null, status: got === "failed" ? "empty" : "pending" };
 		const notes = keep(got.map((e) => noteByShort(e.to)).filter(Boolean)).slice(0, SPACE_SHOWN);

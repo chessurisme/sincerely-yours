@@ -14,7 +14,7 @@
 // iOS, TV, embedded), the video's own page, and last, public Invidious
 // servers, which fetch the captions on their side.
 import { captionTracks, parseTimedText, pickTrack } from "./_youtube-captions.js";
-import { allowCall } from "./_per-caller.js";
+import { checkQuota } from "./_per-caller.js";
 import { parseSubtitles } from "../src/utils/subtitles.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
 
@@ -154,7 +154,7 @@ export default async function handler(req, res) {
 	const want = typeof lang === "string" && /^[\w-]{1,20}$/.test(lang) ? lang : "";
 	const mine = typeof own === "string" && /^[\w-]{1,20}$/.test(own) ? own : "";
 	const wantAuto = typeof auto === "boolean" ? auto : null;
-	if (!allowCall("transcript", req, PER_DAY)) return res.status(429).json({ error: "too_many" });
+	if (!(await checkQuota("transcript", req, res, PER_DAY))) return;
 
 	const deadline = Date.now() + BUDGET_MS;
 	// What each way said, for the reply when none worked: "ANDROID:LOGIN_REQUIRED", "IOS:empty"…

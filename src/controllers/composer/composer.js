@@ -2,12 +2,13 @@
 // a new note or an edit, saving, and its buttons and keys.
 import { saveCurrentDraft } from "../../models/drafts.js";
 import { QUESTIONS } from "../../config/questions.js";
-import * as att from "../../models/attachments.js";
+import * as attView from "../../views/attachments.js";
 import { composer } from "../../models/composer-session.js";
-import { db, uid } from "../../models/db.js";
+import { uid } from "../../models/db.js";
 import { bumpNote, findDuplicate } from "../../models/duplicates.js";
-import { gcFiles } from "../../models/file-cleanup.js";
+import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
+import { saveNoteChange } from "../../models/note-commands.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
@@ -35,6 +36,7 @@ function showDate(when) {
 }
 
 export function openEditor(note = null) {
+	if (saving) return;
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
 		go("editor");
@@ -59,7 +61,8 @@ export function openEditor(note = null) {
 	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => editorBody.focus());
 }
 
-export function closeEditor({ skipDraftSave = false, fromHistory = false } = {}) {
+export function closeEditor({ skipDraftSave = false, fromHistory = false, committed = false } = {}) {
+	if (saving && !committed) return false;
 	if (!state.editing && !skipDraftSave) {
 		// Nothing but blank lines or spaces is kept as no draft at all.
 		const body = editorBody.getMarkdown();
@@ -78,7 +81,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false } = {})
 	}
 	state.editing = null;
 	editorBody.destroy();
-	att.stopAudio();
+	attView.stopAudio();
 	composer.files = [];
 	editorAtts.replaceChildren();
 	gcFiles(); // files added to a note and then dropped (or the edit abandoned)
@@ -86,7 +89,18 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false } = {})
 	editorOpenBtn.setAttribute("aria-expanded", "false");
 }
 
-export async function saveNote() {
+let saving = null;
+export function saveNote() {
+ if (!saving) {
+  editorSave.disabled = true;
+  editor.inert = true;
+  editor.setAttribute("aria-busy", "true");
+  saving = saveOnce().catch(() => { toast("Could not save. Your writing is still here; please try again."); return false; }).finally(() => { saving = null; editor.inert = false; editor.removeAttribute("aria-busy"); refreshSave(); });
+ }
+ return saving;
+}
+
+async function saveOnce() {
 	let body = trimMarkdown(editorBody.getMarkdown());
 	const files = composer.files.slice();
 	if (isEmptyMarkdown(body)) {
@@ -97,9 +111,10 @@ export async function saveNote() {
 	const now = new Date();
 	const when = composer.when;
 	const fileIds = (list) => (list || []).map((a) => a.id).join();
+	const duplicate = !state.editing && findDuplicate(state.notes, { title, body, attachments: files });
 	let note;
 	if (state.editing) {
-		const prev = state.notes.find((n) => n.id === state.editing.id) || state.editing;
+		const prev = state.editing;
 		const changed = body !== prev.body || title !== (prev.title || "") || fileIds(files) !== fileIds(prev.attachments);
 		const redated = when.toISOString() !== prev.createdAt;
 		note = {
@@ -114,18 +129,13 @@ export async function saveNote() {
 		// Edited text goes to the top; a new date picked here goes where it was put.
 		if (redated) delete note.editedAt;
 		else if (changed) note.editedAt = now.toISOString();
-		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
-	} else if (findDuplicate(state.notes, { title, body, attachments: files })) {
+	} else if (duplicate) {
 		// Already a card: bump that one to the top rather than make a twin.
-		note = bumpNote(findDuplicate(state.notes, { title, body, attachments: files }), now);
-		state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
-		state.draft = { title: "", body: "", files: [] };
-		db.setSetting("draftFiles", []);
-		saveCurrentDraft();
+		note = bumpNote(duplicate, now);
+		note = await saveNoteChange(note, { base: duplicate, clearDraft: true });
 		refreshCollapsedHint();
-		await db.putNote(note);
 		editorTitle.value = "";
-		closeEditor({ skipDraftSave: true });
+		closeEditor({ skipDraftSave: true, committed: true });
 		renderThread();
 		markDirty({ now: true });
 		toast("Already saved, so it moved to the top");
@@ -139,24 +149,19 @@ export async function saveNote() {
 			updatedAt: now.toISOString(),
 			dayKey: dayKey(when),
 		};
-		state.notes.unshift(note);
-		state.draft = { title: "", body: "", files: [] };
-		db.setSetting("draftFiles", []);
-		saveCurrentDraft();
-		refreshCollapsedHint();
 	}
 	if (files.length) note.attachments = files;
 	else delete note.attachments;
-	state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 	// Now just a card link (new, or edited to a new link): fetch it afresh.
 	if (cardLink(note.body) && (!state.editing || note.body !== state.editing.body)) {
 		delete note.article;
 		delete note.linkChecked;
 	}
-	await db.putNote(note);
+	note = await saveNoteChange(note, { base: state.editing, clearDraft: !state.editing });
+	refreshCollapsedHint();
 	state.editing = null;
 	editorTitle.value = "";
-	closeEditor({ skipDraftSave: true });
+	closeEditor({ skipDraftSave: true, committed: true });
 	renderThread();
 	markDirty({ now: true });
 	resolveArticle(note.id);

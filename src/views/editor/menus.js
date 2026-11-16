@@ -309,7 +309,7 @@ class Menus {
 
 		this.dock = options.dock || null;
 		this.slash = el("div", this.dock ? "pm-slash pm-slash--dock" : "pm-menu pm-slash");
-		this.slash.setAttribute("role", "listbox");
+		this.slash.setAttribute("role", this.dock ? "toolbar" : "listbox");
 		this.slash.setAttribute("aria-label", "Blocks");
 		if (this.dock) {
 			// Something of the page's own at the very end of the row, after a
@@ -537,6 +537,7 @@ class Menus {
 		if (this.dockKey === key) return;
 		this.dockKey = key;
 		this.slash.classList.toggle("is-typing", !!typing);
+		this.slash.setAttribute("role", typing ? "listbox" : "toolbar");
 		this.slash.replaceChildren(
 			// The text styles lead, except while "/" narrows the row down to blocks.
 			...(typing ? [] : this.dockFormat),
@@ -546,8 +547,7 @@ class Menus {
 				b.type = "button";
 				b.title = item.label;
 				b.setAttribute("aria-label", item.label);
-				b.setAttribute("role", "option");
-				b.setAttribute("aria-selected", String(!!typing && i === this.slashIndex));
+				if (typing) { b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(i === this.slashIndex)); }
 				b.addEventListener("mousedown", (e) => e.preventDefault());
 				b.addEventListener("click", () => this.runSlash(item));
 				return b;

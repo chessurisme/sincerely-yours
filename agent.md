@@ -16,7 +16,10 @@ Drive. `api/` holds a few Vercel functions (reading pages, AI summaries).
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on port 8080 (pinned: Google sign-in needs that origin) |
-| `npm test` | `node --test tests/*.test.js` (models and utils only, no DOM) |
+| `npm test` | Serial Node tests: models, APIs, IndexedDB integration and MVC boundary checks |
+| `npm run test:e2e` | Checked production build and desktop/phone Playwright flows (install Chromium first) |
+| `npm run test:performance` | Isolated model timing checks, separate from functional workers |
+| `npm run test:browser-performance` | Production synthetic fixture, 20 alternating searches per viewport; writes `work/` measurements |
 | `npm run lint` | ESLint over the repo |
 | `npm run build` | Build, then `check-precache` and `check-budget` |
 
@@ -27,8 +30,8 @@ anything that is not needed to open the app should be a dynamic `import()`
 
 ## Working here (Windows)
 
-- Source files use **CRLF** line ends. The Edit tool copes. A Node script
-  that matches multi-line text must strip `\r` first and write CRLF back.
+- Preserve each file's existing line endings. Windows checkouts often use
+  **CRLF**; normalize matching text in scripts and restore its original style.
 - No Python. Use Node for scripts. Bash heredocs mangle backslashes and
   backticks: write a script with the Write tool, then run it.
 - Port 8080 is often taken by the user's own dev server. Use the
@@ -66,7 +69,12 @@ controller. Views reach controllers by dispatching DOM events
 settings, sync flags. A changed note is always a **new object** and
 `state.notes` a new array; many caches are keyed on that identity
 (`WeakMap`), so never mutate a note in place. `src/models/db.js` is the
-IndexedDB wrapper (`putNote`, `getSetting`, `setSetting`).
+IndexedDB wrapper (`commit`, `getSetting`, `setSetting`). Note controllers use
+`models/note-commands.js: saveNoteChange` with the immutable edit base; it
+publishes state only after commit. Multi-store operations use `db.commit`.
+`models/persistence.js` tracks writes for the update/exit guard;
+`models/note-mutation.js` reconciles stale edits inside the transaction.
+`controllers/cross-tab.js` refreshes committed state through BroadcastChannel.
 
 A note: `{ id, title, body (markdown), createdAt, updatedAt, dayKey, tags,
 attachments?, article?, pinnedAt?, doneAt? }`. `article` makes it a link
@@ -91,7 +99,9 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
   settings and the reader are pages that slide over home.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
-  and the rest a few at a time while idle (`drawRest`, `appendCards`).
+  and admits small later segments within 1000px of the viewport. Segments
+  park at measured heights when out of range (`views/thread/windows.js`).
+  Shared grouping is in `views/thread/day-groups.js`, independent of Shelf.
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
 - **Masonry.** `views/thread/masonry.js` places tiles with `translate`;
   `views/thread/pack.js` is the pure packing (tested). Square or wide
@@ -153,12 +163,16 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Reader (an open card) | `controllers/reader/`, `views/reader/`, `styles/reader/` |
 | Editor (ProseMirror) | `controllers/composer/`, `views/editor/`, `views/composer/` |
 | Shelf and boxes | `models/shelf.js`, `views/shelf.js`, `controllers/shelf.js` |
-| Canvas | `controllers/canvas/`, `views/canvas/`, `models/canvas.js` |
+| Canvas | `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, `models/canvas.js` |
 | Surprise Me (8 a day, kept in `localStorage`) | `controllers/surprise.js`, `models/surprise.js`, `api/surprise.js` |
 | Music player (links and recordings; plays everything or one box; loaded on first use from `main.js`) | `controllers/music-player.js`, `models/now-playing.js`, `views/reader/music.js: isPlayable` |
 | Link cards (a lone link becomes a card) | `controllers/link-cards.js`, `services/link-cards/` |
 | Share target and the extension's sends | `controllers/share-target.js`, `api/share-target.js`, `src/sw.js` |
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
+| Recovery ZIP archives and non-destructive restore | `services/backup-archive.js`, `models/restore.js`, `controllers/settings/import-export.js` |
+| Attachment metadata / bytes / DOM | `models/attachments.js`, `services/attachments.js`, `views/attachments.js`; cache trimming in `controllers/resources.js` |
+| PDF document lifetime, OCR and rendering | `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf-text.js`, `views/reader/pdf*.js`, `controllers/reader/plain-text.js` |
+| Reminders | `models/reminders.js` data; `services/reminders.js` platform I/O; `controllers/reminder-clock.js` clock and visibility |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
@@ -177,3 +191,13 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 
 Run `npx eslint .`, `npm test` and `npm run build`, and look at the change
 in the preview at phone width (375) and at a computer's width.
+
+The production browser suite serves exact deployment headers, exercises
+offline shell/Canvas, storage failures, two tabs, sharing, archives, PDFs,
+list admission, focus, zoom and automated WCAG checks. Live Google/AI/OCR,
+native share, real mobile devices and screen readers need separate checks.
+`docs/audit-and-refactoring-plan.md` records the inspected baseline;
+`docs/refactoring-validation.md` records implementation and release limits.
+Drive writers use immutable volumes and exact attachment ids plus conditional
+manifest writes. Do not deploy a protocol change or roll back to an older
+writer without the compatibility/recovery checks in that release document.

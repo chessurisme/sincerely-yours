@@ -123,6 +123,7 @@ export function closePagePeek() {
 	window.removeEventListener("resize", onResize);
 	const back = shown && shown.back;
 	shown = null;
+	kept = null;
 	if (back && back.isConnected) back.focus({ preventScroll: true });
 }
 

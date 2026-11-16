@@ -1,3 +1,4 @@
+import { fetchWithDeadline } from "../src/services/request.js";
 // Vercel serverless function: /api/firecrawl
 //
 //   POST { url, formats: ["html" | "rawHtml" | "markdown"], json: "<schema name>" }
@@ -17,7 +18,7 @@
 // copy of the page (storeInCache: false). Stores nothing, logs nothing.
 import { schemaFor } from "./_firecrawl-schemas.js";
 
-import { allowCall } from "./_per-caller.js";
+import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
 
 const API = "https://api.firecrawl.dev/v2";
@@ -48,7 +49,7 @@ function key() {
 
 async function readUsage(force) {
 	if (!force && usage && Date.now() - usage.at < USAGE_TTL) return usage;
-	const res = await fetch(`${API}/team/credit-usage`, { headers: { Authorization: `Bearer ${key()}` } });
+	const res = await fetchWithDeadline(`${API}/team/credit-usage`, { headers: { Authorization: `Bearer ${key()}` } });
 	if (!res.ok) throw new Error(`usage ${res.status}`);
 	const { data } = await res.json();
 	usage = {
@@ -150,12 +151,12 @@ export default async function handler(req, res) {
 	const no = refusal(u);
 	if (no) return res.status(no.status).json(no);
 	// This caller's own share of the day, counted here rather than in their browser.
-	if (!allowCall("firecrawl", req, PER_CALLER_DAY)) return res.status(429).json({ status: 429, error: "daily_limit", retryAfter: Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000) });
+	if (!(await checkQuota("firecrawl", req, res, PER_CALLER_DAY))) return;
 
 	running++;
 	calls.push(Date.now());
 	try {
-		const fc = await fetch(`${API}/scrape`, {
+		const fc = await fetchWithDeadline(`${API}/scrape`, {
 			method: "POST",
 			headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
 			body: JSON.stringify({ url: url.href, formats, onlyMainContent: true, excludeTags: EXCLUDE_TAGS, proxy: "auto", storeInCache: false, blockAds: true, timeout: 45000 }),

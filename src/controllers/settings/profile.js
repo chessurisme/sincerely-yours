@@ -132,11 +132,7 @@ export function initSettingsProfile() {
 		btn.disabled = true;
 		try {
 			if (isSignedIn()) {
-				try {
-					await drive.deleteBackups();
-				} catch (_) {
-					/* best effort */
-				}
+				await drive.deleteBackups();
 			}
 			await signOutGoogle();
 			await db.wipe();
@@ -152,7 +148,7 @@ export function initSettingsProfile() {
 			location.replace(location.pathname);
 		} catch (e) {
 			btn.disabled = !typedDeletePhrase();
-			toast("Could not finish deleting. Try again.");
+			toast("Deletion did not finish. Some steps may have completed; your remaining data is still here. Please retry.");
 		}
 	});
 }

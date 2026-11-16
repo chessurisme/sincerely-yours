@@ -1,3 +1,4 @@
+import { session } from "../models/reader-session.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
 // change it.
@@ -10,7 +11,7 @@ import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThe
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
-import { closeCanvas, openCanvas } from "./canvas/canvas.js";
+import { closeCanvas, openCanvas } from "./canvas/index.js";
 import { closeEditor } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/reader.js";
 import { renderData } from "./settings/data.js";
@@ -63,10 +64,13 @@ export function go(path, { from = "" } = {}) {
 	location.hash = path === "home" ? "" : `/${path}${from ? `?from=${from}` : ""}`;
 }
 
-export function renderRoute() {
+let routeGeneration = 0;
+export async function renderRoute() {
+ if (!state.ready) return;
+ const generation = ++routeGeneration;
 	const t0 = performance.now();
 	try {
-		drawRoute();
+		await drawRoute(generation);
 	} finally {
 		const ms = performance.now() - t0;
 		const { path } = parseHash();
@@ -75,13 +79,14 @@ export function renderRoute() {
 	}
 }
 
-function drawRoute() {
+async function drawRoute(generation = routeGeneration) {
 	const { path, from } = parseHash();
-	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
+	if (path !== "editor" && editor.classList.contains("editor--open") && closeEditor({ fromHistory: true }) === false) { history.replaceState(history.state, "", "#/editor"); return; }
 	const readingId = path.startsWith("note/") ? path.slice(5) : "";
 	const onCanvas = path === "canvas" || path.startsWith("canvas/");
-	if (readingId) openReader(readingId);
-	else closeReader();
+	const canLeave = readingId ? await openReader(readingId) : await closeReader();
+ if (generation !== routeGeneration) return;
+ if (canLeave === false) { if (session.note) history.replaceState(history.state, "", `#/note/${session.note.id}`); return; }
 	const open = new Set();
 	let p = path;
 	while (p && p !== "home") {

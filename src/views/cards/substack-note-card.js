@@ -3,7 +3,8 @@
 // site's own color), the post's words, its pictures (one wide, or two to a
 // row), and "by" its author at the foot. A video shows its thumbnail with a
 // play badge; it plays on its own site. Its name sits under the card, like a video's.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
+import * as attView from "../attachments.js";
 import { SOCIAL } from "../../models/social.js";
 import { cardText } from "../../utils/format.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
@@ -17,9 +18,9 @@ const MAX_PICTURES = 6;
 function filePicture(fileId, cls) {
 	const img = imageEl({ src: "", alt: "" }, cls);
 	img.removeAttribute("src");
-	att.urlFor(fileId).then((url) => {
+	attFiles.urlFor(fileId).then((url) => {
 		if (url) img.src = url;
-		else att.whenHere(fileId, img, (later) => later && (img.src = later));
+		else attView.whenHere(fileId, img, (later) => later && (img.src = later));
 	});
 	return img;
 }

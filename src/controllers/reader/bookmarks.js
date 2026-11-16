@@ -1,7 +1,7 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // Adding, removing and following bookmarks in the reader.
-import { db, uid } from "../../models/db.js";
+import { uid } from "../../models/db.js";
 import { currentReaderNote, readerBookmarks, session } from "../../models/reader-session.js";
-import { state } from "../../models/state.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { $$ } from "../../views/dom.js";
 import { closeBookmarks, openBookmarks, showBookmark } from "../../views/reader/bookmarks.js";
@@ -13,13 +13,12 @@ import { markDirty } from "../sync.js";
 async function saveBookmarks(list) {
 	const base = currentReaderNote();
 	if (!base) return;
-	const updated = { ...base, updatedAt: new Date().toISOString() };
+	let updated = { ...base, updatedAt: new Date().toISOString() };
 	if (list.length) updated.bookmarks = list;
 	else delete updated.bookmarks;
+	updated = await saveNoteChange(updated, { base: base });
 	session.note = updated;
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
 	renderReaderBody(updated);
-	await db.putNote(updated);
 	markDirty();
 }
 

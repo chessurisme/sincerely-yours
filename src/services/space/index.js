@@ -5,7 +5,7 @@
 // Each worker starts on its first job and closes itself after
 // SPACE_IDLE_CLOSE_MS with nothing to do, so the AI isn't kept in memory.
 import { SPACE_IDLE_CLOSE_MS, SPACE_IMAGE_MB, SPACE_IMAGE_MODEL, SPACE_MODEL_CACHE, SPACE_TEXT_MB, SPACE_TEXT_MODEL, SPACE_VERSION } from "../../config/constants.js";
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../attachments.js";
 import { db } from "../../models/db.js";
 import { shortId } from "../../models/note-links.js";
 import { isPictureCard, lookText, paletteColors, pictureHash, pictureSources, spaceHash, spaceText } from "../../models/space.js";
@@ -213,7 +213,7 @@ export function inputOf(n) {
 }
 
 async function pictureBlob(src) {
-	if (src.startsWith("file:")) return att.blobFor(src.slice(5));
+	if (src.startsWith("file:")) return attFiles.blobFor(src.slice(5));
 	if (src.startsWith("data:")) return (await fetch(src)).blob();
 	return src; // a link: the worker fetches it
 }

@@ -1,7 +1,7 @@
 // The metadata at the end of a card, and the facts under a link card's title.
 import { FACT_TYPES } from "../../models/note.js";
 import { eventCountdown, kindFacts as factsOfKind, listingPrice } from "../../services/link-cards/structured-kinds.js";
-import * as att from "../../models/attachments.js";
+import * as attView from "../attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { SOCIAL_TYPES } from "../../models/social.js";
 import { state } from "../../models/state.js";
@@ -127,7 +127,7 @@ function typeMetaRows(a) {
 	const md = a.media;
 	if ((a.type === "image" || a.type === "pdf") && md) {
 		add("Type", cardText(md.mime));
-		add("Size", cardCount(md.bytes) ? att.sizeLabel(md.bytes) : "");
+		add("Size", cardCount(md.bytes) ? attView.sizeLabel(md.bytes) : "");
 		add("Dimensions", cardCount(md.width) && cardCount(md.height) ? `${md.width} × ${md.height}` : "");
 		add("Pages", cardCount(md.pages) ? cardCount(md.pages).toLocaleString() : "");
 		add("Credit", cardText(md.credit));

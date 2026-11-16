@@ -2,7 +2,8 @@
 // song or a recording, a document for a PDF, and a page of text for an
 // article with no pictures. Videos and sounds don't play from the card: a
 // tap opens them, as it opens any card.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
+import * as attView from "../attachments.js";
 import { soloFile } from "../../models/note.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { playBadge } from "./media.js";
@@ -19,10 +20,10 @@ export function localVideoEl(n) {
 	video.muted = true;
 	video.playsInline = true;
 	video.disablePictureInPicture = true;
-	att.urlFor(meta.id).then((url) => {
+	attFiles.urlFor(meta.id).then((url) => {
 		// "#t=0.1" makes the browser paint the first frame as the poster.
 		if (url) video.src = url + "#t=0.1";
-		else att.whenHere(meta.id, video, (later) => later && (video.src = later + "#t=0.1"));
+		else attView.whenHere(meta.id, video, (later) => later && (video.src = later + "#t=0.1"));
 	});
 	media.append(video, playBadge());
 	return media;
@@ -56,7 +57,7 @@ export function documentCardEl(n) {
 	lines.className = "doc-card__lines";
 	lines.setAttribute("aria-hidden", "true");
 	for (let i = 0; i < 7; i++) lines.append(document.createElement("i"));
-	const from = n.article ? n.article.source : file && file.size ? att.sizeLabel(file.size) : "";
+	const from = n.article ? n.article.source : file && file.size ? attView.sizeLabel(file.size) : "";
 	const foot = Object.assign(document.createElement("span"), { className: "doc-card__foot" });
 	foot.append(Object.assign(document.createElement("span"), { className: "doc-card__badge", textContent: "PDF" }));
 	if (from) foot.append(Object.assign(document.createElement("span"), { className: "doc-card__from", textContent: from }));

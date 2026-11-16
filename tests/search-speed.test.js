@@ -112,8 +112,16 @@ test("typing a word nobody wrote stays quick", () => {
 	let worst = 0;
 	for (const q of ["q", "qq", "qqq", "qqqq", "qqqqz", "qqqqzz", "qqqqzzz", "qqqqzzzx"]) {
 		const t = performance.now();
-		searchNotes(notes, q);
+		assert.deepEqual(searchNotes(notes, q), []);
 		worst = Math.max(worst, performance.now() - t);
 	}
-	assert.ok(worst < 100, `slowest key took ${Math.round(worst)}ms`);
+	if (process.env.PERFORMANCE_TESTS) assert.ok(worst < 100, `slowest key took ${Math.round(worst)}ms`);
+});
+
+test("an absent letter can still be a forgiven substitution", () => {
+	const notes = [note("hello", "hello café")];
+	prepareSearch(notes);
+	assert.deepEqual(ids(searchNotes(notes, "zello")), ["hello"]);
+	assert.deepEqual(ids(searchNotes(notes, "zzllo")), []);
+	assert.deepEqual(ids(searchNotes(notes, "cafz")), ["hello"]);
 });

@@ -1,19 +1,18 @@
+import { tiles, groupByDay, daySection, addTiles, dayGroups } from "./day-groups.js";
+import { windowCards, clearCardWindows } from "./windows.js";
 // The home thread: every note's card, grouped by day.
-import * as att from "../../models/attachments.js";
-import { activityDay, byActivity } from "../../models/note.js";
+import * as attView from "../attachments.js";
+import { byActivity } from "../../models/note.js";
 import { lastSearchWasClose, parseQuery, searchNotes } from "../../models/search.js";
 import { markSearchWords } from "./search-marks.js";
 import { state } from "../../models/state.js";
-import { dayLabel } from "../../utils/dates.js";
-import { articleInFlight } from "../../models/link-fetches.js";
-import { tileEl } from "../cards/card.js";
 import { thread, threadInner } from "../elements.js";
 import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { boardEl } from "./board.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
-import { resetReveal, revealOnScroll, setSlowReveal } from "./reveal.js";
+import { resetReveal, revealOnScroll, setSlowReveal, forgetReveal } from "./reveal.js";
 import { atDoor, doorHeight, doorMore, syncDoor } from "../door.js";
 import { themeBarEl, themesEl } from "./themes.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow, scheduleLayout, setGapFill, watchCover } from "./masonry.js";
@@ -39,7 +38,7 @@ function star(cls, w, h) {
 // so a tile kept here is always current for its note. While typing a search
 // the thread reuses them instead of building every card again (and its
 // pictures stay loaded), which keeps the search quick with many cards.
-const tiles = new WeakMap();
+
 
 // What the last search drew: the notes, in order. A search that finds the same
 // cards again (more letters of a word already found) leaves the thread as it is.
@@ -50,66 +49,6 @@ let flat = false;
 
 // Whether the last draw was of a search: a search that starts brings its cards in afresh.
 let wasSearch = false;
-
-/** The notes by day (`activityDay`), newest day first; one unlabelled group (key null) with dates hidden. */
-function groupByDay(notes) {
-	const days = new Map();
-	if (!state.showDates || flat) return days.set(null, notes);
-	notes.forEach((n) => {
-		const key = activityDay(n);
-		if (!days.has(key)) days.set(key, []);
-		days.get(key).push(n);
-	});
-	return days;
-}
-
-/** A day's block. `continued`: the same day going on under a row of themes, with no heading again. */
-function daySection(key, continued = false) {
-	const day = document.createElement("section");
-	day.className = "day";
-	day.dataset.day = key ?? "";
-	if (key === null || continued) {
-		day.innerHTML = `<div class="day__cards"></div>`;
-	} else {
-		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
-		day.querySelector(".day__label").textContent = dayLabel(key);
-	}
-	return day;
-}
-
-// Newest first; layoutDay() places them round the columns.
-function addTiles(cards, group, onTile, { keep, reuse }) {
-	group.forEach((n) => {
-		const kept = reuse && tiles.get(n);
-		const tile = kept || tileEl(n);
-		// A kept card says whether its link is still loading now, not when it was made.
-		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
-		else if (kept) delete tile.dataset.fetching;
-		// Same Space's "Started here" ring belongs to one drawing; the thread
-		// adds it again below when it should still be there.
-		if (kept) tile.classList.remove("tile--space-start");
-		if (keep) tiles.set(n, tile);
-		cards.appendChild(tile);
-		onTile(tile);
-	});
-}
-
-/**
- * The cards grouped by day, newest day first; inside a day, newest note first.
- * With dates hidden (Display > Show dates), everything is one group with no
- * label. `onTile` sees each tile as it's made. The home thread and a box on
- * the shelf both draw their cards with this; the thread keeps its tiles
- * (`keep`), and reuses them (`reuse`) while searching.
- */
-export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
-	const frag = document.createDocumentFragment();
-	for (const [key, group] of groupByDay(notes)) {
-		const day = daySection(key);
-		addTiles(day.querySelector(".day__cards"), group, onTile, { keep, reuse });
-		frag.appendChild(day);
-	}
-	return frag;
-}
 
 /* With hundreds of cards, building every one before showing any makes the
    thread slow to appear (after signing in, say). So the first cards go in
@@ -122,10 +61,8 @@ const FIRST_PER_COLUMN = 8;
 const MORE_CARDS = 40;
 // While idle, cards go in a few at a time and stop when the idle time is up,
 // so a slow phone never freezes for long between taps.
-const IDLE_CARDS = 4;
 let drawGen = 0;
 
-const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn(null), 16));
 
 // "Found in your cards" comes in the middle of the scroll, again and again:
 // a row of themes after every THEMES_EVERY cards, each row with groups of
@@ -159,7 +96,7 @@ function appendCards(notes, opts) {
 
 function appendRun(notes, opts) {
 	const anchor = threadInner.querySelector(".offline-more");
-	for (const [key, group] of groupByDay(notes)) {
+	for (const [key, group] of groupByDay(notes, flat)) {
 		// The day just before, if these cards are its own. After a row of
 		// themes a day carries on in a new block with no heading of its own.
 		const above = anchor.previousElementSibling;
@@ -183,27 +120,31 @@ function appendRun(notes, opts) {
 	}
 }
 
+function releaseTile(tile) {
+ cardResize.unobserve(tile); forgetReveal(tile); attView.releaseAttachments(tile);
+}
+
 function drawRest(gen, notes, from, opts) {
-	if (from >= notes.length) {
-		// Every card is in: lay the days out once more, the gaps between cards
-		// filled. Each card was measured as it came in, so none is read again.
-		setGapFill(true);
-		scheduleLayout({ measured: true });
-		return;
-	}
-	whenIdle((deadline) => {
-		if (gen !== drawGen) return;
-		let to = from;
-		do {
-			const next = Math.min(notes.length, to + IDLE_CARDS);
-			appendCards(notes.slice(to, next), opts);
-			to = next;
-		} while (to < notes.length && deadline && !deadline.didTimeout && deadline.timeRemaining() > 10);
-		paintPicturesWaiting();
-		markSearchWords(threadInner, searchWords);
-		markOverflow();
-		drawRest(gen, notes, to, opts);
-	});
+ if (gen !== drawGen) return;
+ const anchor = threadInner.querySelector(".offline-more");
+ for (const [key, group] of groupByDay(notes.slice(from), flat)) {
+  for (let start = 0; start < group.length;) {
+   if (themeRound !== null && sinceThemes >= THEMES_EVERY) {
+    const row = themesEl(themeRound++); if (row) threadInner.insertBefore(row, anchor); else themeRound = null;
+    sinceThemes = 0;
+   }
+   const room = themeRound === null ? 40 : Math.min(40, THEMES_EVERY - sinceThemes);
+   const batch = group.slice(start, start + room); start += batch.length; sinceThemes += batch.length;
+   const day = daySection(key, start > batch.length || threadInner.querySelector(`.day[data-day="${key || ""}"]`) !== null);
+   const cards = day.querySelector(".day__cards");
+   threadInner.insertBefore(day, anchor);
+   windowCards(day, batch.length, columnCount(), () => {
+    addTiles(cards, batch, watchTile, opts);
+    requestAnimationFrame(() => { if (cards.isConnected) { layoutDay(cards); paintPicturesWaiting(); markSearchWords(cards, searchWords); } });
+   }, () => { for (const tile of cards.children) releaseTile(tile); for (const n of batch) tiles.delete(n); });
+  }
+ }
+ setGapFill(true); scheduleLayout({ measured: true });
 }
 
 /** Grey shapes where cards will be, while the notes are on their way from Drive. */
@@ -240,6 +181,14 @@ export function renderThread(opts = {}) {
 			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
 		}
 		if (ms > 1000) alert("warning", "Cards were slow to draw", `Drawing took ${Math.round(ms)}ms`);
+		const generation = drawGen;
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			if (generation !== drawGen) return;
+			const painted = performance.now();
+			metric(opts.searching ? "Search first paint ms" : "Thread first paint ms", painted - t0);
+			if (opts.inputAt) metric("Search input to paint ms", painted - opts.inputAt);
+			window.dispatchEvent(new CustomEvent("sy-thread-painted", { detail: { generation, searching: !!opts.searching, ms: painted - t0, inputMs: opts.inputAt ? painted - opts.inputAt : null, cards: threadInner.querySelectorAll(".card").length } }));
+		}));
 	}
 }
 
@@ -276,7 +225,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const before = searching ? new Map() : cardRects();
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
-	if (!reader.classList.contains("reader--open")) att.stopAudio();
+	if (!reader.classList.contains("reader--open")) attView.stopAudio();
+	clearCardWindows(threadInner);
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
 
@@ -318,7 +268,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		threadInner.append(note);
 	}
 	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
-	const frag = dayGroups(visible.slice(0, shown), (tile) => watchTile(tile), opts);
+	const frag = dayGroups(visible.slice(0, shown), (tile) => watchTile(tile), { ...opts, flat, release: releaseTile });
 	// Card pictures load lazily (when near the screen), but the first row or
 	// two are on screen now: those load at once, the very first one ahead of
 	// the rest, so the opening screen is whole sooner.

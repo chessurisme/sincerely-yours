@@ -7,7 +7,7 @@
 // It starts when the search box is first used and after the app has
 // settled, picks up where it left off, and reads a card again only when its
 // picture changes.
-import * as att from "../models/attachments.js";
+import * as attFiles from "./attachments.js";
 import { db } from "../models/db.js";
 import { loadPictureColors, mainColors, pictureColorsData, pictureColorsFor, prunePictureColors, setPictureColors } from "../models/picture-colors.js";
 import { pictureHash, pictureSources } from "../models/space.js";
@@ -28,7 +28,7 @@ export function loadColors() {
 }
 
 async function blobOf(src) {
-	if (src.startsWith("file:")) return att.blobFor(src.slice(5));
+	if (src.startsWith("file:")) return attFiles.blobFor(src.slice(5));
 	if (src.startsWith("data:")) return (await fetch(src)).blob();
 	const res = await fetch(src, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
 	if (!res.ok) throw new Error("picture");

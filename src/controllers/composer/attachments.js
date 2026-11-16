@@ -1,5 +1,5 @@
 // Adding and removing files in the editor (the composer).
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
 import { composer } from "../../models/composer-session.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
@@ -18,11 +18,11 @@ export function saveDraftFiles() {
 async function addFiles(files) {
 	let added = 0;
 	for (const picked of files) {
-		const file = await att.withRealType(picked);
+		const file = await attFiles.withRealType(picked);
 		try {
-			const meta = await att.describe(file);
+			const meta = await attFiles.describe(file);
 			await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
-			att.rememberBlob(meta.id, file);
+			attFiles.rememberBlob(meta.id, file);
 			composer.files.push(meta);
 			added++;
 			renderComposerFiles();

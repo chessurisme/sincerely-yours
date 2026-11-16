@@ -1,5 +1,8 @@
 // Start-up: loads what's saved, shows the notes, picks up a share or a
 // return from Google's sign-in, and starts syncing.
+import { hasPendingWrites, isWriteFailure } from "../models/persistence.js";
+import { cv } from "../models/canvas-session.js";
+import { startReminderClock } from "./reminder-clock.js";
 import { loadDrafts } from "../models/drafts.js";
 import { registerSW } from "virtual:pwa-register";
 import * as att from "../models/attachments.js";
@@ -13,7 +16,7 @@ import * as bio from "../services/biometric.js";
 import { hasRefreshToken, isSignInReturn } from "../services/google/auth.js";
 import { firecrawlSince } from "../services/link-cards/firecrawl.js";
 import { setAvatar } from "../views/avatar.js";
-import { showSheet } from "../views/components/sheet.js";
+import { showSheet, toast } from "../views/components/sheet.js";
 import { refreshCollapsedHint } from "../views/composer/composer.js";
 import { editor } from "../views/composer/elements.js";
 import { lockWall } from "../views/elements.js";
@@ -59,7 +62,7 @@ async function loadState() {
 }
 
 /** No autosave or sync is in flight, so a reload loses nothing. */
-const isSettled = () => !session.annotationTimer && !session.editTimer && !syncRun;
+const isSettled = () => !session.annotationTimer && !session.editTimer && !session.annotationFailed && !session.editFailed && !session.commentFailed && !cv.unsaved && !hasPendingWrites() && !syncRun;
 /** A new version reloads the page, so on its own it waits until nobody's looking and nothing is unsaved. */
 const isQuiet = () => document.hidden && !editor.classList.contains("editor--open") && isSettled();
 
@@ -95,10 +98,15 @@ function startServiceWorker() {
 	new MutationObserver(showBar).observe(editor, { attributes: true, attributeFilter: ["class"] });
 	go.addEventListener("click", () => {
 		go.disabled = true;
-		go.textContent = "Refreshing…";
+		go.textContent = "Saving first…";
+ document.dispatchEvent(new Event("sy-flush-editors"));
 		// Let an autosave or sync finish, but never wait more than a few seconds.
 		const until = Date.now() + 5000;
-		const run = () => (isSettled() || Date.now() > until ? apply() : setTimeout(run, 200));
+		const run = () => {
+ if (isSettled()) return apply();
+ if (Date.now() > until) { go.disabled = false; go.textContent = "Try refresh again"; return; }
+ setTimeout(run, 200);
+ };
 		run();
 	});
 	document.getElementById("update-x").addEventListener("click", () => {
@@ -126,10 +134,11 @@ export async function boot() {
 	const signInReturn = isSignInReturn();
 	state.loadingNotes = !state.notes.length && navigator.onLine && (signInReturn || state.driveBackup);
 	renderThread();
-	renderRoute();
+	state.ready = true;
+	await renderRoute();
 	saveSharedNote();
 	resolvePendingArticles();
-	rem.startClock();
+	startReminderClock();
 	// Coming back from Google's sign-in syncs as part of connecting; any
 	// other fresh open refreshes from Drive (with the pull-to-sync spinner)
 	// to pick up what was saved on other devices.
@@ -139,7 +148,7 @@ export async function boot() {
 			if (state.driveBackup && navigator.onLine) return refreshFromDrive({ onOpen: true });
 			return sync();
 		})
-		.finally(stopLoadingNotes);
+		.catch(() => { state.syncStuck = true; }).finally(stopLoadingNotes);
 	startServiceWorker();
 	// Ask the browser not to clear this site's storage when space runs low.
 	if (state.notes.length) navigator.storage?.persist?.().catch(() => {});
@@ -154,7 +163,16 @@ function stopLoadingNotes() {
 	if (!state.notes.length) renderThread();
 }
 
+export function showBootError() {
+ showSheet({ title: "Your notes could not be opened", text: "Your saved data has not been erased. Check available storage, close other copies of the app, then try again.", dismissible: false, actions: [{ label: "Try again", onClick: () => location.reload() }] });
+}
+
 export function initApp() {
+ window.addEventListener("unhandledrejection", (event) => {
+  if (!isWriteFailure(event.reason)) return;
+  event.preventDefault(); toast("That change could not be saved. Your previous saved data is still here; please retry.");
+ });
+ window.addEventListener("beforeunload", (e) => { if (!isSettled()) { e.preventDefault(); e.returnValue = ""; } });
 	// The database is upgrading (models/db.js) but another open copy of the app on the
 	// old version is holding it; nothing can load or save until that copy closes.
 	window.addEventListener("sy-db-blocked", () => {

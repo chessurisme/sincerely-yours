@@ -1,7 +1,7 @@
 // What this device sent to an AI off the device, and what came back: the
 // "Sent to AI" history in Settings > AI. Only the server's AI (Gemini,
 // api/_ai.js) is off the device; Same Space runs here and sends nothing, so it isn't kept.
-// Kept on this device only (the settings store isn't in the backup), the
+// Included in the optional settings backup, the
 // newest AI_HISTORY_MAX calls.
 //
 // An entry: { at, what ("summary" | "title" | "feelings"), card (its title,
@@ -29,7 +29,6 @@ export function logAiCall(entry) {
 		.then(async () => {
 			const list = await aiHistory();
 			await db.setSetting(KEY, [{ at: new Date().toISOString(), ...entry }, ...list].slice(0, AI_HISTORY_MAX));
-			if (typeof window !== "undefined") window.dispatchEvent(new Event("sy-ai-history"));
 		})
 		.catch(() => {});
 	return chain;
@@ -38,7 +37,6 @@ export function logAiCall(entry) {
 export async function clearAiHistory() {
 	await chain;
 	await db.setSetting(KEY, []);
-	if (typeof window !== "undefined") window.dispatchEvent(new Event("sy-ai-history"));
 }
 
 /** What came back, kept to the parts the app uses. */

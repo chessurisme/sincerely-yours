@@ -9,6 +9,14 @@ import { normalizeNotes, wins } from "../src/models/note-schema.js";
 
 const note = (over = {}) => ({ id: "n1", body: "Hello", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", ...over });
 
+test("conflicting remote body edits retain the losing text as a stable earlier version", () => {
+	const a = note({ body: "Device A", updatedAt: "2026-01-02T00:00:00.000Z" }), b = note({ body: "Device B", updatedAt: "2026-01-03T00:00:00.000Z" });
+	const merged = combineNotes(a, b);
+	assert.equal(merged.body, "Device B"); assert.ok(merged.versions.some((version) => version.body === "Device A"));
+	assert.deepEqual(combineNotes(a, b), combineNotes(b, a));
+	assert.deepEqual(combineNotes(merged, a), merged);
+});
+
 test("the newer edit wins", () => {
 	const old = note();
 	const newer = note({ body: "Hello again", updatedAt: "2026-01-02T00:00:00.000Z" });

@@ -13,14 +13,14 @@ import { addCards, boxNameTaken, cleanBoxName, createBox } from "../models/shelf
 import { listsFor, onCacheChange, rowFor } from "../models/space-cache.js";
 import { cardsToGo, isPictureCard, parseSpace, spaceReady } from "../models/space.js";
 import { state } from "../models/state.js";
-import { models } from "../services/space/index.js";
+import { models, vibeSearch } from "../services/space/index.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { threadInner } from "../views/elements.js";
 import { openConstellation } from "../views/same-space/constellation.js";
 import { hideLostStar } from "../views/thread/lost-star.js";
 import { searchSpace } from "../views/thread/search.js";
-import { forgetVibes, spaceView } from "../views/thread/space.js";
+import { forgetVibes, spaceView, onVibeSearch, setVibeResult } from "../views/thread/space.js";
 import { refreshLostStar, renderThread } from "../views/thread/thread.js";
 import { go, parseHash } from "./router.js";
 import { openSpaceSearch, showSearch } from "./search.js";
@@ -132,6 +132,7 @@ function watchOpening() {
 let redrawTimer = 0;
 
 export function initSameSpace() {
+ onVibeSearch((words, redraw) => { vibeSearch(words, { picturesOnly: false }).then((entries) => setVibeResult(words, entries)).catch(() => setVibeResult(words, "failed")).finally(redraw); }, () => !!models.text);
 	// The rainbow button under a card's calls to action.
 	$("#reader-space").addEventListener("click", (e) => {
 		if (e.target.closest("[data-space-open]")) openSameSpace(currentReaderNote(), { fromReader: true });

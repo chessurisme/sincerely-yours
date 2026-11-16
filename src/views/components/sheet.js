@@ -9,6 +9,24 @@ const closeBtn = document.getElementById('sheet-close');
 const toastEl = document.getElementById('toast');
 
 let current = null;
+let returnFocus = null;
+const background = new Map();
+function containFocus() {
+  for (const child of document.body.children) {
+    if (child === sheet || child === backdrop || child === toastEl || child.contains(sheet)) continue;
+    if (!background.has(child)) background.set(child, child.hasAttribute('inert'));
+    child.setAttribute('inert', '');
+  }
+}
+function releaseFocus() {
+  for (const [child, wasInert] of background) if (!wasInert) child.removeAttribute('inert');
+  background.clear();
+  if (returnFocus?.isConnected && !returnFocus.closest('[inert]')) returnFocus.focus({ preventScroll: true });
+  returnFocus = null;
+}
+function focusables() {
+  return [...sheet.querySelectorAll('button, a[href], input, textarea, select, [tabindex]')].filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+}
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -28,6 +46,8 @@ function el(tag, cls, text) {
  * })
  */
 export function showSheet(opts) {
+  if (current) hideSheet(true);
+  returnFocus = document.activeElement;
   clearTimeout(closing);
   sheet.classList.remove('is-closing');
   backdrop.classList.remove('is-closing');
@@ -57,8 +77,12 @@ export function showSheet(opts) {
       const b = el('button', 'btn btn--' + (a.style || 'dark'), a.label);
       b.type = 'button';
       b.addEventListener('click', async () => {
-        if (a.close !== false) hideSheet();
-        if (a.onClick) await a.onClick();
+        if (b.disabled) return;
+        b.disabled = true;
+        if (a.close !== false) hideSheet(false, true);
+        try { if (a.onClick) await a.onClick(); }
+        catch (_) { toast('Could not finish. Please try again.'); }
+        finally { b.disabled = false; }
       });
       wrap.appendChild(b);
     });
@@ -67,20 +91,24 @@ export function showSheet(opts) {
 
   const dismissible = opts.dismissible !== false;
   closeBtn.hidden = !dismissible;
-  backdrop.onclick = dismissible ? () => { hideSheet(); if (opts.onDismiss) opts.onDismiss(); } : null;
-  closeBtn.onclick = () => { hideSheet(); if (opts.onDismiss) opts.onDismiss(); };
+  backdrop.onclick = dismissible ? () => hideSheet() : null;
+  closeBtn.onclick = () => hideSheet();
 
   backdrop.hidden = false;
   sheet.hidden = false;
-  requestAnimationFrame(() => { const f = bodyEl.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
+  containFocus();
+  requestAnimationFrame(() => { if (current === opts) (focusables()[0] || sheet).focus({ preventScroll: true }); });
   return { setProgress, update(text) { const p = bodyEl.querySelector('.sheet__text'); if (p) p.textContent = text; } };
 }
 
 let closing = 0;
-export function hideSheet(silent) {
+export function hideSheet(silent, action = false) {
   if (sheet.hidden) return;
   backdrop.onclick = null;
+  const previous = current;
   current = null;
+  releaseFocus();
+  if (!action) previous?.onDismiss?.();
   clearTimeout(closing);
   sheet.classList.add('is-closing');
   backdrop.classList.add('is-closing');
@@ -119,5 +147,16 @@ export function toast(msg, ms = TOAST_MIN_MS) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !sheet.hidden && current && current.dismissible !== false) hideSheet();
-});
+  if (!current || sheet.hidden) return;
+  if (e.key === 'Escape') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (current.dismissible !== false) hideSheet();
+  }
+  if (e.key === 'Tab') {
+    const items = focusables();
+    const first = items[0] || sheet, last = items.at(-1) || sheet;
+    if (!items.length || !sheet.contains(document.activeElement) || (e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {
+      e.preventDefault(); (e.shiftKey ? last : first).focus();
+    }
+  }
+}, true);

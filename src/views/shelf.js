@@ -1,4 +1,6 @@
 // The shelf: the boxes, each drawn as a stack of its cards, and the cards in one.
+import { clearCardWindows } from "./thread/windows.js";
+import { releaseAttachments } from "./attachments.js";
 import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
@@ -7,7 +9,7 @@ import { cardHTML, fillCard } from "./cards/card.js";
 import { $ } from "./dom.js";
 import { isPlayable } from "./reader/music.js";
 import { cardHeightChanged, columnCount, layoutDays } from "./thread/masonry.js";
-import { dayGroups } from "./thread/thread.js";
+import { dayGroups } from "./thread/day-groups.js";
 
 export const shelfSearch = $("#shelf-search");
 const shelfSearchWrap = $("#shelf-search-wrap");
@@ -195,13 +197,14 @@ export function renderBox(id) {
 	layoutFrame = 0;
 	layoutAll = true;
 	dirtyDays.clear();
+	clearCardWindows(boxCards);
 	boxCards.replaceChildren();
 	if (!notes.length) {
 		boxCards.innerHTML = `<div class="box__empty"><p>Nothing in here yet. Hold a card on your notes and choose “Add to Box”.</p></div>`;
 		boxCards.firstElementChild.prepend(boxArt([]));
 		return true;
 	}
-	boxCards.append(dayGroups(notes, (tile) => boxResize.observe(tile)));
+	boxCards.append(dayGroups(notes, (tile) => boxResize.observe(tile), { release: (tile) => { boxResize.unobserve(tile); releaseAttachments(tile); } }));
 	boxResize.observe(boxCards);
 	return true;
 }

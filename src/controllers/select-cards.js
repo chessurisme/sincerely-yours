@@ -105,12 +105,14 @@ function addTag() {
 		if (!tag) return toast("Type a tag first");
 		const now = new Date().toISOString();
 		let changed = 0;
-		state.notes = state.notes.map((n) => {
+		const before = new Map(state.notes.map((note) => [note.id, note]));
+		const next = state.notes.map((n) => {
 			if (!selection.ids.has(n.id) || (n.tags || []).includes(tag)) return n;
 			changed++;
 			return { ...n, tags: normalizeTags([...(n.tags || []), tag]), updatedAt: now };
 		});
-		await db.putNotes(state.notes.filter((n) => selection.ids.has(n.id)));
+		await db.commit({ put: next.filter((n) => selection.ids.has(n.id)).map((note) => ({ note, base: before.get(note.id) })) });
+		state.notes = await db.allNotes();
 		markDirty({ now: true });
 		stopSelecting();
 		renderThread({ keepScroll: true });

@@ -12,7 +12,7 @@
 // never calls this. The question is written here, so the app can't send a
 // prompt of its own. Stores nothing, logs nothing.
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
-import { allowCall } from "./_per-caller.js";
+import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
 
 const PER_CALLER_DAY = 60;
@@ -50,7 +50,7 @@ export default async function handler(req, res) {
 	const reason = str(b.reason, 300).trim();
 	const tags = (Array.isArray(b.tags) ? b.tags : []).filter((t) => typeof t === "string").slice(0, 8).map((t) => t.slice(0, 40));
 	if (!title || !reason) return res.status(400).json({ error: "nothing_to_read" });
-	if (!allowCall("surprise", req, PER_CALLER_DAY)) return res.status(429).json({ error: "daily_limit", retryAfter: 3600 });
+	if (!(await checkQuota("surprise", req, res, PER_CALLER_DAY))) return;
 	if (!aiHasRoom()) return res.status(429).json({ error: "slow_down", retryAfter: 60 });
 	const card = [`Kind: ${type || "link"}`, `Title: ${title}`, summary && `Summary: ${summary}`, tags.length && `Tags: ${tags.join(", ")}`, `Reason it was picked: ${reason}`].filter(Boolean).join("\n");
 	const got = await askJson({ system: SYSTEM, text: card, pictures: [], schema: SCHEMA, temperature: 0.7, maxTokens: 200 });

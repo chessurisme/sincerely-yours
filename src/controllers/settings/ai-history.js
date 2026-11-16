@@ -1,3 +1,4 @@
+import { onDatabaseChange } from "../../models/db.js";
 // Settings > AI > Sent to AI: opens the history (views/settings/ai-history.js),
 // keeps the count on its row, and clears it.
 import { AI_HISTORY_MAX, aiHistory, clearAiHistory } from "../../models/ai-history.js";
@@ -34,6 +35,6 @@ async function showHistory() {
 
 export function initAiHistory() {
 	$("#ai-history-btn").addEventListener("click", showHistory);
-	window.addEventListener("sy-ai-history", paintCount);
+	onDatabaseChange(({ settings }) => { if (settings.includes("aiHistory")) paintCount(); });
 	paintCount();
 }

@@ -8,35 +8,9 @@
 // (views/editor/footnote.js), the reader and cards (utils/markdown.js). Its
 // words come from the stylesheet, by the choice on <html>, so every switch
 // on the screen is right at once without being drawn again.
-import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 
 /** Puts the choice on <html>. */
 export function applyFootnotesHidden() {
 	document.documentElement.dataset.footnotes = state.footnotesHidden ? "hidden" : "shown";
-}
-
-export function setFootnotesHidden(hidden) {
-	state.footnotesHidden = hidden;
-	applyFootnotesHidden();
-	db.setSetting("footnotesHidden", hidden);
-}
-
-export function initFootnotesFold() {
-	applyFootnotesHidden();
-	// Pressing it keeps the caret where it is in an editor.
-	document.addEventListener("mousedown", (e) => {
-		if (e.target.closest && e.target.closest(".footnotes-toggle")) e.preventDefault();
-	});
-	document.addEventListener(
-		"click",
-		(e) => {
-			const b = e.target.closest && e.target.closest(".footnotes-toggle");
-			if (!b) return;
-			e.preventDefault();
-			e.stopPropagation();
-			setFootnotesHidden(!state.footnotesHidden);
-		},
-		true,
-	);
 }

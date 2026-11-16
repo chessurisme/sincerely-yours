@@ -13,6 +13,8 @@
 // Datalab's own address. Only a PDF the person asked to read as text is sent
 // (views/reader/pdf-text.js). Stores nothing, logs nothing.
 import { ALLOWED_ORIGIN } from "./_origin.js";
+import { checkQuota } from "./_per-caller.js";
+import { fetchWithDeadline } from "../src/services/request.js";
 
 const API = "https://www.datalab.to/api/v1/convert";
 const DATALAB_HOSTS = ["www.datalab.to", "datalab.to", "api.datalab.to"];
@@ -42,13 +44,7 @@ async function readPdf(req) {
 }
 
 async function call(url, init = {}) {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-	try {
-		return await fetch(url, { ...init, signal: controller.signal });
-	} finally {
-		clearTimeout(timer);
-	}
+	return fetchWithDeadline(url, init, TIMEOUT_MS);
 }
 
 /** An address on Datalab's own server (the key may go there), or null. */
@@ -114,10 +110,17 @@ async function check(req, res) {
 export default async function handler(req, res) {
 	res.setHeader("Cache-Control", "no-store");
 	if (!ALLOWED_ORIGIN.includes(req.headers.origin) && req.method !== "GET") return res.status(403).json({ error: "forbidden" });
-	if (req.method === "GET" && !ALLOWED_ORIGIN.some((o) => (req.headers.referer || "").startsWith(o))) return res.status(403).json({ error: "forbidden" });
+	if (req.method === "GET") {
+		let origin;
+		try { origin = new URL(req.headers.referer).origin; } catch (_) { origin = ""; }
+		if (!ALLOWED_ORIGIN.includes(origin)) return res.status(403).json({ error: "forbidden" });
+	}
 	if (!key()) return res.status(503).json({ error: "not_configured" });
 	try {
-		if (req.method === "POST") return await submit(req, res);
+		if (req.method === "POST") {
+			if (!(await checkQuota("marker", req, res, 100))) return;
+			return await submit(req, res);
+		}
 		if (req.method === "GET") return await check(req, res);
 		return res.status(405).json({ error: "method_not_allowed" });
 	} catch (_) {

@@ -1,14 +1,23 @@
 // A daily limit per caller, on the server, so one person can't spend the
 // shared Firecrawl or Gemini allowance by clearing the app's data (the
 // app's own count lives in the browser). A caller is known by their network
-// address. Per instance: a cold start forgets, so this is a brake, not a wall;
-// the services' own totals (api/firecrawl.js) still hold the account.
+// address. Hosted instances share atomic counters; the bounded in-memory
+// fallback is used only for development.
 
-const seen = new Map(); // `${name}:${caller}` -> { day, count }
+import { createHash } from "node:crypto";
+import { fetchWithDeadline } from "../src/services/request.js";
+
+const seen = new Map();
+const SCRIPT = `local a=tonumber(redis.call('GET',KEYS[1]) or '0')
+local b=tonumber(redis.call('GET',KEYS[2]) or '0')
+if a>=tonumber(ARGV[1]) or b>=tonumber(ARGV[2]) then return 0 end
+redis.call('INCR',KEYS[1]); redis.call('EXPIRE',KEYS[1],ARGV[3])
+redis.call('INCR',KEYS[2]); redis.call('EXPIRE',KEYS[2],ARGV[3])
+return 1`;
 
 /** The caller's address, as Vercel passes it on. */
 export function callerOf(req) {
-	const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+	const fwd = String(req.headers["x-vercel-forwarded-for"] || req.headers["x-forwarded-for"] || "").split(",")[0].trim();
 	return fwd || String(req.headers["x-real-ip"] || "") || "unknown";
 }
 
@@ -16,9 +25,25 @@ export function callerOf(req) {
  * Counts one call for `req`'s caller under `name`; false once they're past
  * `perDay` today (UTC).
  */
-export function allowCall(name, req, perDay) {
+export async function allowCall(name, req, perDay) {
 	const day = new Date().toISOString().slice(0, 10);
-	const k = `${name}:${callerOf(req)}`;
+	const caller = createHash("sha256").update(callerOf(req)).digest("hex");
+	const k = `${day}:${name}:${caller}`;
+	const url = process.env.UPSTASH_REDIS_REST_URL;
+	const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+	if (url && token) {
+		if (!/^https:\/\//.test(url)) throw new Error("quota_unavailable");
+		const ttl = Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000) + 60;
+		const res = await fetchWithDeadline(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(["EVAL", SCRIPT, "2", `sy:quota:${k}`, `sy:quota:${day}:global`, String(perDay), String(Number(process.env.SHARED_API_DAILY_LIMIT) || 1000), String(ttl)]) }, 5000);
+		const data = await res.json();
+		if (!res.ok || data.error || ![0, 1].includes(data.result)) throw new Error("quota_unavailable");
+		return data.result === 1;
+	}
+	if (["production", "preview"].includes(process.env.VERCEL_ENV)) throw new Error("quota_unavailable");
+	if (seen.size >= 5000) {
+		for (const [key, value] of seen) if (value.day !== day) seen.delete(key);
+		if (seen.size >= 5000) return false;
+	}
 	const cur = seen.get(k);
 	const entry = cur && cur.day === day ? cur : { day, count: 0 };
 	if (entry.count >= perDay) return false;
@@ -27,4 +52,14 @@ export function allowCall(name, req, perDay) {
 	// Yesterday's callers are let go, so the map stays small.
 	if (seen.size > 5000) for (const [key, v] of seen) if (v.day !== day) seen.delete(key);
 	return true;
+}
+
+/** Write a structured response without spending provider credit on failure. */
+export async function checkQuota(name, req, res, perDay) {
+	try {
+		if (await allowCall(name, req, perDay)) return true;
+		res.setHeader("Retry-After", "60");
+		res.status(429).json({ error: "daily_limit", retryAfter: 60 });
+	} catch (_) { res.status(503).json({ error: "quota_unavailable" }); }
+	return false;
 }

@@ -5,7 +5,7 @@ import { isSocialPost } from "../models/social.js";
 import { refreshCard } from "./link-cards.js";
 import { startSelecting } from "./select-cards.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
-import { db } from "../models/db.js";
+import { saveNoteChange } from "../models/note-commands.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { isPlayable } from "../views/reader/music.js";
 import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
@@ -215,10 +215,9 @@ export function initLiftMenu() {
 			openDatePicker({
 				date: new Date(note.createdAt),
 				onSave: async (when) => {
-					const updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: new Date().toISOString() };
+					let updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: new Date().toISOString() };
 					delete updated.editedAt;
-					await db.putNote(updated);
-					state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
+					updated = await saveNoteChange(updated, { base: note });
 					state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 					renderThread();
 					markDirty({ now: true });

@@ -326,7 +326,9 @@ function vocabulary(notes) {
 	if (vocabFits(notes)) return vocab;
 	const all = new Set();
 	for (const n of notes) for (const w of wordsOf(record(n))) all.add(w);
-	vocab = { notes: notes.slice(), fv: feelingsVersion(), words: [...all], close: new Map() };
+	const letters = new Set();
+	for (const word of all) for (const letter of word) letters.add(letter);
+	vocab = { notes: notes.slice(), fv: feelingsVersion(), words: [...all], letters, close: new Map() };
 	return vocab;
 }
 
@@ -353,6 +355,11 @@ function closeWords(v, word) {
 	const max = slack(word);
 	const len = word.length;
 	found = new Set();
+	// Every letter absent from the whole vocabulary needs at least one edit.
+	// If even that lower bound is too large, no candidate can be close.
+	if (v.close.size > 200) v.close.clear();
+	let absent = 0;
+	for (const letter of word) if (!v.letters.has(letter) && ++absent > max) { v.close.set(word, found); return found; }
 	for (const w of v.words) {
 		// Too short to be close, even forgiving every slip.
 		if (w.length < len - max) continue;

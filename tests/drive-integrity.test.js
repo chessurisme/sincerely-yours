@@ -1,0 +1,70 @@
+import "fake-indexeddb/auto";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { db } from "../src/models/db.js";
+import { state } from "../src/models/state.js";
+import * as drive from "../src/services/google/drive.js";
+import { fakeDrive } from "./helpers/drive.js";
+
+const note = (id, body = id) => ({ id, body, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", dayKey: "2026-01-01" });
+const payload = (notes) => ({ app: "sincerely-yours", version: 1, notes, boxes: [], trash: [], deleted: {}, settings: {}, usage: {} });
+
+test("Drive generations and file reachability survive conflicts and failures", async (t) => {
+	const fixture = fakeDrive(), realFetch = globalThis.fetch;
+	globalThis.localStorage = { getItem: () => "synthetic", setItem() {}, removeItem() {} };
+	globalThis.fetch = fixture.fetch;
+	await db.wipe(); state.notes = []; state.trash = []; state.homeBackgrounds = []; state.remoteSeen = "";
+	const client = await import("../src/services/drive-sync.js?test=integrity");
+	try {
+		await t.test("the first generation restores complete note volumes", async () => {
+			await client.pullRemote(); await client.pushBackup(payload([note("a")]));
+			const remote = await client.pullRemote({ always: true });
+			assert.equal(remote.notes[0].body, "a"); assert.ok(remote.volumes[0].fileId);
+		});
+		await t.test("a stale manifest cannot overwrite a concurrent writer", async () => {
+			await client.pullRemote({ always: true });
+			const before = await drive.findBackup();
+			const data = await drive.downloadBackup(before.id);
+			await drive.uploadBackup(data, { expected: before });
+			await assert.rejects(client.pushBackup(payload([note("b")])), (error) => error.code === 412);
+			const remote = await client.pullRemote({ always: true });
+			assert.deepEqual(remote.notes.map((n) => n.id), ["a"]);
+			assert.ok(fixture.requests.some((r) => r.method === "PATCH" && r.headers["If-Match"]));
+		});
+		await t.test("a new generation never modifies a previously referenced volume", async () => {
+			const old = (await client.pullRemote({ always: true })).volumes[0].fileId;
+			const bytes = await fixture.files.get(old).blob.arrayBuffer();
+			await client.pushBackup(payload([note("a", "Changed")]));
+			assert.notEqual((await client.pullRemote({ always: true })).volumes[0].fileId, old);
+			assert.deepEqual(await fixture.files.get(old).blob.arrayBuffer(), bytes);
+		});
+		await t.test("files in Trash are migrated/restorable and never collected", async () => {
+			const file = fixture.add("sy-file-trash-file", new Blob(["keep these bytes"]), "2026-01-01T00:00:00.000Z");
+			state.notes = []; state.trash = [{ trashedAt: new Date().toISOString(), note: { ...note("trash"), attachments: [{ id: "trash-file", name: "keep.txt", type: "text/plain" }] } }];
+			await client.pushFiles();
+			assert.ok(fixture.files.has(file.id));
+			assert.ok([...fixture.files.values()].some((f) => f.name === "sy-file-trash-file~plain"));
+			assert.equal(await (await db.getFile("trash-file")).blob.text(), "keep these bytes");
+		});
+		await t.test("a cold client reads attachment references even when modifiedTime is already known", async () => {
+			const data = { ...payload([]), trash: state.trash };
+			const files = await client.pushFiles(data);
+			assert.equal(files.complete, true);
+			await client.pushBackup(data, { fileRefs: files.refs });
+			state.remoteSeen = (await drive.findBackup()).modifiedTime;
+			const cold = await import("../src/services/drive-sync.js?test=cold-refs");
+			await cold.pullRemote();
+			const after = await cold.pushFiles(data);
+			assert.deepEqual(after.refs, files.refs); assert.equal(after.changed, false);
+		});
+		await t.test("duplicate first backups are merged before conditional consolidation", async () => {
+			fixture.add("sincerely-yours-backup.json", new Blob([JSON.stringify(payload([note("independent-first-writer")]))]));
+			const merged = await client.pullRemote();
+			assert.ok(merged.notes.some((n) => n.id === "independent-first-writer"));
+			await client.pushBackup({ ...payload(merged.notes), trash: merged.trash }, { fileRefs: merged.fileRefs });
+			assert.equal((await drive.listBackups()).length, 1);
+			const fresh = await client.pullRemote();
+			assert.ok(fresh.notes.some((n) => n.id === "independent-first-writer"));
+		});
+	} finally { globalThis.fetch = realFetch; delete globalThis.localStorage; }
+});

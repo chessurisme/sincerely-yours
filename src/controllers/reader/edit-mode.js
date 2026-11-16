@@ -1,5 +1,6 @@
 // The reader's read / edit switch, and saving what's edited.
-import { db } from "../../models/db.js";
+import { saveNoteChange } from "../../models/note-commands.js";
+import { toast } from "../../views/components/sheet.js";
 import { wordCount } from "../../models/note-text.js";
 import { isReadOnly } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
@@ -21,6 +22,7 @@ export async function enterEditMode({ focus = true } = {}) {
 	if (isReadOnly(n)) return;
 	hideHlBar();
 	session.editVersioned = false;
+	 session.editBase = n;
 	setModeButtons("edit");
 	placeReaderHead(n);
 	readerTitleInput.value = n.title || "";
@@ -30,9 +32,9 @@ export async function enterEditMode({ focus = true } = {}) {
 }
 
 /** Back to reading: save what was typed and show the card as it now reads. */
-export function leaveEditMode() {
+export async function leaveEditMode() {
 	if (session.mode !== "edit") return;
-	saveEdit();
+	if ((await saveEdit()) === false) return false;
 	readerEditor.destroy();
 	setModeButtons("read");
 	if (session.note) resolveArticle(session.note.id);
@@ -44,13 +46,19 @@ function scheduleEdit() {
 	session.editTimer = setTimeout(saveEdit, 700);
 }
 
-export function saveEdit() {
+let editRun = null;
+export async function saveEdit() {
+ if (editRun) { await editRun; return saveEdit(); }
+ editRun = saveEditOnce();
+ try { return await editRun; } finally { editRun = null; }
+}
+async function saveEditOnce() {
 	clearTimeout(session.editTimer);
 	session.editTimer = 0;
 	if (!session.note || session.mode !== "edit") return;
 	const body = trimMarkdown(readerEditor.getMarkdown());
 	if (isEmptyMarkdown(body)) return; // a card keeps its text; emptying it doesn't save
-	const base = state.notes.find((x) => x.id === session.note.id) || session.note;
+	const base = session.editBase || state.notes.find((x) => x.id === session.note.id) || session.note;
 	const title = readerTitleInput.value.trim();
 	if (body === base.body && title === (base.title || "")) return;
 	const now = new Date().toISOString();
@@ -63,19 +71,23 @@ export function saveEdit() {
 		updated.versions = withVersion(base);
 		session.editVersioned = true;
 	}
-	session.note = updated;
-	session.edited = true;
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-	db.putNote(updated);
-	markDirty();
+	let saved;
+ try { saved = await saveNoteChange(updated, { base, source: "reader edit" }); }
+ catch (_) { session.editFailed = true; toast("This edit is not saved yet. Keep this page open and try again."); return false; }
+ session.editFailed = false;
+ if (!session.note || session.note.id !== saved.id) return true;
+ session.editBase = saved; session.note = saved; session.edited = true;
+ markDirty();
 	syncSortButton(updated);
 	readerMeta.children[3].textContent = fullDate(updated.updatedAt);
 	const words = wordCount(updated);
 	readerMeta.children[5].textContent = words.toLocaleString();
 	readerMeta.children[7].textContent = readingTime(words);
+	 return true;
 }
 
 export function initReaderEditMode() {
+ document.addEventListener("sy-flush-editors", () => { if (session.editTimer) saveEdit(); });
 	// The editing row sticks just under the reader's bar, however tall that is.
 	const bar = document.querySelector("#reader .reader__bar");
 	if (bar && "ResizeObserver" in window) {

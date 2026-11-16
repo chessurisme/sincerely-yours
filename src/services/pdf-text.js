@@ -1,0 +1,313 @@
+// PDF OCR, cache, polling and text extraction. The view supplies a status callback.
+import { pdfFile } from "../models/note.js";
+import * as attFiles from "./attachments.js";
+import { state } from "../models/state.js";
+import { countMarkerPages } from "./marker-usage.js";
+import { splitPdf } from "./pdf-split.js";
+import { notePdfPages, splitPages } from "../models/pdf-text.js";
+import { pdfDoc, acquirePdfDocument } from "./pdf-document.js";
+import { fetchWithDeadline } from "./request.js";
+// What api/marker.js takes (Vercel's own limit is 4.5 MB).
+const MAX_BYTES = 4 * 1024 * 1024;
+// A big PDF's parts: at most this many pages each (shorter parts come back sooner), this many read at once.
+const PART_PAGES = 40;
+const AT_ONCE = 2;
+const POLL_MS = 2500;
+const GIVE_UP_MS = 5 * 60 * 1000;
+// Bump when what's kept changes shape, so old entries are ignored.
+const CACHE = "pdf-markdown-v1";
+
+// Reads in progress, by PDF, so a second press (or the same PDF on another card) waits for the first.
+const running = new Map();
+// A big PDF's parts being read, by PDF and pages: a read started again (after
+// another part failed) waits for these instead of paying for them twice.
+const partsRunning = new Map();
+
+/** What a PDF is known by: its file kept in the note, or else its link. */
+function pdfKey(n) {
+	const file = pdfFile(n);
+	if (file) return `file:${file.id}`;
+	const a = n.article;
+	const url = a && ((a.media && a.media.src) || a.url);
+	return /^https?:\/\//.test(url || "") ? `url:${url}` : null;
+}
+
+const cacheRequest = (key) => new Request(`/__pdf-markdown/${encodeURIComponent(key)}`);
+
+async function cached(key) {
+	try {
+		const hit = await (await caches.open(CACHE)).match(cacheRequest(key));
+		return hit ? await hit.json() : null;
+	} catch (_) {
+		return null; // no Cache Storage here (a private window): read it again
+	}
+}
+
+async function keep(key, value) {
+	try {
+		await (await caches.open(CACHE)).put(cacheRequest(key), new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json" } }));
+	} catch (_) {
+		/* not kept; it's read again next time */
+	}
+}
+
+/** The PDF's bytes: the file kept in the note, or fetched from its link. */
+async function pdfBlob(n) {
+	const file = pdfFile(n);
+	const blob = file && (await attFiles.blobFor(file.id));
+	if (blob) return blob;
+	const key = pdfKey(n);
+	if (!key || !key.startsWith("url:")) return null;
+	const res = await fetchWithDeadline(key.slice(4));
+	return res.ok ? res.blob() : null;
+}
+
+class MarkerError extends Error {}
+
+const WHY = {
+	not_configured: "Reading PDFs as Markdown isn't set up on this server yet.",
+	too_big: "A page of this PDF is too big to send to Marker, even made smaller.",
+	offline: "You're offline, and this PDF hasn't been read as Markdown before.",
+	slow_down: "Marker is busy. Try again in a minute.",
+	timeout: "Marker took too long with this PDF.",
+};
+
+/**
+ * Marker's Markdown split into pages. With paginate on, each page's Markdown
+ * is headed by a line like "{0}------------------------------------------------".
+ */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Sends one PDF (or part of one) to Marker and waits for { markdown, pages }.
+ * `say(text)` tells how it's going. Throws a MarkerError saying why it couldn't.
+ */
+async function sendToMarker(blob, say) {
+	let sent;
+ const deadline = Date.now() + GIVE_UP_MS;
+	for (;;) {
+		if (Date.now() >= deadline) throw new MarkerError("timeout");
+		let res;
+		try {
+			res = await fetchWithDeadline("/api/marker", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: blob });
+		} catch (_) {
+			throw new MarkerError("offline");
+		}
+		sent = await res.json().catch(() => ({}));
+		// Many parts at once can go past the server's few a minute: wait, then send again.
+		if (res.status === 429) {
+			say("Waiting for Marker…");
+			await wait(Math.min(30, Math.max(1, Number(sent.retryAfter) || 30)) * 1000);
+			continue;
+		}
+		if (!res.ok || !sent.check) throw new MarkerError(sent.error || "failed");
+		break;
+	}
+	const started = Date.now();
+	for (;;) {
+		const secs = Math.round((Date.now() - started) / 1000);
+		say(secs >= 5 ? `${secs}s` : "");
+		await wait(POLL_MS);
+		if (Date.now() >= deadline) throw new MarkerError("timeout");
+		let r;
+		try {
+			r = await fetchWithDeadline(`/api/marker?check=${encodeURIComponent(sent.check)}`);
+		} catch (_) {
+			continue; // a dropped connection: ask again
+		}
+		const out = await r.json().catch(() => ({}));
+		if (r.status === 429) {
+			await wait(Math.min(30, Math.max(1, Number(out.retryAfter) || 10)) * 1000);
+			continue;
+		}
+		if (!r.ok) throw new MarkerError(out.error || "failed");
+		if (out.done) return out;
+	}
+}
+
+/**
+ * Has Marker read the whole PDF: at once when it's small enough, else in
+ * parts. Resolves to its pages [{ page, markdown }], numbered as in the PDF.
+ */
+async function askMarker(n, key, onStatus) {
+	if (state.offline) throw new MarkerError("offline");
+	const blob = await pdfBlob(n);
+	if (!blob) throw new MarkerError("offline");
+	if (blob.size <= MAX_BYTES) {
+		onStatus("Sending the PDF to Marker…");
+		const out = await sendToMarker(blob, (t) => onStatus(t === "Waiting for Marker…" ? t : `Marker is reading the PDF${t ? ` · ${t}` : "…"}`));
+		const pages = splitPages(out.markdown);
+		// Counted for the Usage page by what Datalab billed: its page count.
+		countMarkerPages(out.pages || pages.length || 1).catch(() => {});
+		return pages;
+	}
+	let parts;
+	try {
+		parts = await splitPdf(blob, { maxBytes: MAX_BYTES, maxPages: PART_PAGES, pdfjsDoc: await pdfDoc(n), onStatus });
+	} catch (_) {
+		throw new MarkerError("too_big");
+	}
+	const total = parts[parts.length - 1].to;
+	const results = new Array(parts.length);
+	const progress = new Array(parts.length).fill("");
+	let done = 0;
+	const report = () => {
+		const reading = progress.map((t, i) => (t ? `pages ${parts[i].from}–${parts[i].to}` : "")).filter(Boolean);
+		onStatus(`${total} pages in ${parts.length} parts · ${done} done${reading.length ? ` · reading ${reading.join(", ")}` : "…"}`);
+	};
+	report();
+	// One part, read by Marker; kept as soon as it's done.
+	const sendPart = async (part, partKey, say) => {
+		const out = await sendToMarker(part.blob, say);
+		// Marker numbers a part's pages from its own first page: back to the PDF's numbers.
+		const pages = splitPages(out.markdown).map((p) => ({ page: part.from + p.page - 1, markdown: p.markdown }));
+		countMarkerPages(out.pages || part.to - part.from + 1, 0).catch(() => {});
+		if (partKey) await keep(partKey, { pages });
+		return pages;
+	};
+	// Each part is read on its own, a few at a time.
+	const readPart = async (i) => {
+		const part = parts[i];
+		const partKey = key && `${key}#${part.from}-${part.to}`;
+		const hit = partKey && (await cached(partKey));
+		if (hit && Array.isArray(hit.pages)) {
+			results[i] = hit.pages;
+		} else {
+			progress[i] = "…";
+			report();
+			const say = (t) => {
+				progress[i] = t || "…";
+				report();
+			};
+			let run = partKey && partsRunning.get(partKey);
+			if (!run) {
+				run = sendPart(part, partKey, say);
+				if (partKey) {
+					partsRunning.set(partKey, run);
+					run.finally(() => partsRunning.delete(partKey)).catch(() => {});
+				}
+			}
+			results[i] = await run;
+		}
+		progress[i] = "";
+		done++;
+		report();
+	};
+	// Once a part fails, no new part is started: the read stops, and what's done is kept.
+	let next = 0;
+	let failed = false;
+	const worker = async () => {
+		while (next < parts.length && !failed) {
+			try {
+				await readPart(next++);
+			} catch (e) {
+				failed = true;
+				throw e;
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(AT_ONCE, parts.length) }, worker));
+	countMarkerPages(0, 1).catch(() => {});
+	return results.flat();
+}
+
+/** The PDF's own words (pdf.js), page by page, as Markdown paragraphs: no OCR. */
+async function ownWords(n) {
+	const doc = await pdfDoc(n);
+	const pages = [];
+	for (let i = 1; i <= doc.numPages; i++) {
+		const content = await (await doc.getPage(i)).getTextContent();
+		const escape = (t) => t.replace(/([\\`*_[\]#<>|])/g, "\\$1");
+		pages.push({ page: i, markdown: paragraphsOf(content.items).map(escape).join("\n\n") });
+	}
+	return pages;
+}
+
+/** Lines from pdf.js's text items, then paragraphs where the gap between lines is wide or the size changes. */
+function paragraphsOf(items) {
+	const lines = [];
+	let line = null;
+	for (const it of items) {
+		if (typeof it.str !== "string") continue;
+		const y = it.transform ? it.transform[5] : 0;
+		const h = Math.abs(it.height || (it.transform ? it.transform[3] : 0)) || 10;
+		if (!line) line = { text: "", y, h };
+		line.text += it.str;
+		line.h = Math.max(line.h, h);
+		if (it.hasEOL) {
+			lines.push(line);
+			line = null;
+		}
+	}
+	if (line) lines.push(line);
+	const out = [];
+	let para = [];
+	let prev = null;
+	const flush = () => {
+		const text = para.reduce((t, l) => (!t ? l : /[A-Za-z]-$/.test(t) ? t.slice(0, -1) + l : `${t} ${l}`), "").replace(/\s+/g, " ").trim();
+		if (text) out.push(text);
+		para = [];
+	};
+	for (const l of lines) {
+		const text = l.text.trim();
+		if (!text) {
+			flush();
+			prev = null;
+			continue;
+		}
+		// A new paragraph after a wide gap, or where the type changes size (a heading and its text).
+		if (prev && (Math.abs(prev.y - l.y) > Math.max(prev.h, l.h) * 1.7 || Math.abs(prev.h - l.h) > Math.max(prev.h, l.h) * 0.2)) flush();
+		para.push(text);
+		prev = l;
+	}
+	flush();
+	return out;
+}
+
+// Keeps Marker's reading in the note (set by controllers/reader/plain-text.js).
+let keepInNote = () => {};
+export function onPdfRead(fn) {
+	keepInNote = fn;
+}
+
+/** The Markdown kept in the note, if Marker has read its PDF: [{ page, markdown }], or null. */
+/**
+ * The PDF as Markdown: { pages: [{ page, markdown }], from: "marker" | "kept"
+ * | "pdf", why? }. Marker's reading is kept in the note and on the device; it
+ * runs on even if the view is closed meanwhile, so the next look is instant.
+ */
+export async function readPdfMarkdown(n, onStatus) {
+	const own = notePdfPages(n);
+	if (own) return { pages: own, from: "kept" };
+	const key = pdfKey(n);
+	const hit = key && (await cached(key));
+	if (hit && Array.isArray(hit.pages)) {
+		keepInNote(n.id, hit.pages);
+		return { pages: hit.pages, from: "kept" };
+	}
+	let job = key && running.get(key);
+	const lease = acquirePdfDocument(n);
+	lease.ready.catch(() => {});
+	if (!job) {
+		job = askMarker(n, key, (s) => job.status(s)).then(async (pages) => {
+			if (key) await keep(key, { pages, at: new Date().toISOString() });
+			keepInNote(n.id, pages);
+			return pages;
+		});
+		job.listeners = new Set();
+		job.status = (s) => job.listeners.forEach((f) => f(s));
+		job.finally(() => key && running.delete(key)).catch(() => {});
+		if (key) running.set(key, job);
+	}
+	job.listeners.add(onStatus);
+	try {
+		return { pages: await job, from: "marker" };
+	} catch (e) {
+		const why = WHY[e instanceof MarkerError ? e.message : ""] || "Marker couldn't read this PDF.";
+		onStatus("Reading the PDF's own words…");
+		return { pages: await ownWords(n), from: "pdf", why };
+	} finally {
+		job.listeners.delete(onStatus);
+		lease.release();
+	}
+}

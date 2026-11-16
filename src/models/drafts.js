@@ -15,10 +15,6 @@ export function saveCurrentDraft() {
 	return db.setSetting("draft", hasText(state.draft) ? { title, body } : null);
 }
 
-function saveDrafts() {
-	return db.setSetting("drafts", state.drafts);
-}
-
 /** Reads both back at start, from the settings already loaded. */
 export function loadDrafts(setting) {
 	const cur = setting("draft", null);
@@ -40,9 +36,9 @@ export function loadDrafts(setting) {
 export async function putDraftAside() {
 	if (!hasText(state.draft) || state.draft.files.length) return false;
 	if (state.drafts.length >= MAX_DRAFTS) return false;
-	state.drafts = [{ id: uid(), title: state.draft.title, body: state.draft.body, savedAt: new Date().toISOString() }, ...state.drafts];
-	state.draft = { title: "", body: "", files: [] };
-	await Promise.all([saveDrafts(), saveCurrentDraft()]);
+	const drafts = [{ id: uid(), title: state.draft.title, body: state.draft.body, savedAt: new Date().toISOString() }, ...state.drafts];
+	await db.commit({ settings: [["drafts", drafts], ["draft", null], ["draftFiles", []]] });
+	state.drafts = drafts; state.draft = { title: "", body: "", files: [] };
 	return true;
 }
 
@@ -53,15 +49,16 @@ export async function switchToDraft(id) {
 	const rest = state.drafts.filter((d) => d.id !== id);
 	const keep = hasText(state.draft) && !state.draft.files.length ? [{ id: uid(), title: state.draft.title, body: state.draft.body, savedAt: new Date().toISOString() }] : [];
 	if (hasText(state.draft) && state.draft.files.length) return false; // a draft with files can't be put aside yet
-	state.drafts = [...keep, ...rest];
-	state.draft = { title: pick.title, body: pick.body, files: [] };
-	await Promise.all([saveDrafts(), saveCurrentDraft()]);
+	const drafts = [...keep, ...rest], draft = { title: pick.title, body: pick.body, files: [] };
+	await db.commit({ settings: [["drafts", drafts], ["draft", { title: draft.title, body: draft.body }], ["draftFiles", []]] });
+	state.drafts = drafts; state.draft = draft;
 	return true;
 }
 
 export async function deleteDraft(id) {
-	state.drafts = state.drafts.filter((d) => d.id !== id);
-	await saveDrafts();
+	const drafts = state.drafts.filter((d) => d.id !== id);
+	await db.setSetting("drafts", drafts);
+	state.drafts = drafts;
 }
 
 /** A draft's name in a list: its title, or its first line. */

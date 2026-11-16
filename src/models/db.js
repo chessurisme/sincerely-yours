@@ -10,7 +10,21 @@ import { DB_NAME, DB_VERSION } from "../config/constants.js";
 import { hasWriting, lostWriting, sameWriting, writingOf } from "./note-guard.js";
 import { isSyncedKey, noteSyncedSetting, STAMPS_KEY } from "./synced-settings.js";
 
+import { trackWrite } from "./persistence.js";
+import { reconcileEdit, reconcileSetting, sameData } from "./note-mutation.js";
+import { attachmentIndex } from "./attachments.js";
+
 let dbPromise = null;
+const readCache = new Map();
+function rememberNote(note) {
+ if (!note) return note;
+ const previous = readCache.get(note.id);
+ if (previous && sameData(previous, note)) return previous;
+ readCache.set(note.id, note); return note;
+}
+const changeListeners = new Set();
+export function onDatabaseChange(fn) { changeListeners.add(fn); return () => changeListeners.delete(fn); }
+function changed(detail) { for (const fn of changeListeners) { try { fn(detail); } catch (_) { /* committed already */ } } }
 
 const STORES = ['notes', 'settings', 'files', 'space', 'space-vectors', 'safety'];
 
@@ -56,7 +70,7 @@ function keepCopy(safety, old, source, why, force) {
 
 function open() {
   if (dbPromise) return dbPromise;
-  dbPromise = openAt(DB_VERSION);
+  dbPromise = openAt(DB_VERSION).catch((e) => { dbPromise = null; throw e; });
   return dbPromise;
 }
 
@@ -108,72 +122,106 @@ function openAt(version) {
 }
 
 function tx(store, mode, fn) {
-  return open().then((db) => new Promise((resolve, reject) => {
+  const promise = open().then((db) => new Promise((resolve, reject) => {
     const t = db.transaction(store, mode);
     const s = t.objectStore(store);
     let out;
-    try { out = fn(s); } catch (e) { reject(e); return; }
+    try { out = fn(s); } catch (e) { t.abort(); reject(e); return; }
     t.oncomplete = () => resolve(out && typeof out === 'object' && 'result' in out ? out.result : out);
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
   }));
+  return mode === 'readwrite' ? trackWrite(promise) : promise;
 }
 
-/** One transaction over the notes and their safety copies. */
-function guardedTx(fn) {
-  return open().then((db) => new Promise((resolve, reject) => {
-    const t = db.transaction(['notes', 'safety'], 'readwrite');
-    try { fn(t.objectStore('notes'), t.objectStore('safety')); } catch (e) { reject(e); return; }
-    t.oncomplete = () => resolve(true);
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error);
-  }));
-}
-
-/**
- * Writes notes, each after a look at what it replaces: writing that changed
- * is copied to the safety store first (when due), and writing removed
- * without a mark is always copied, and reported.
- */
-function putGuarded(notes, source) {
-  const events = [];
-  return guardedTx((store, safety) => {
-    for (const n of notes) {
-      const req = store.get(n.id);
-      req.onsuccess = () => {
-        const old = req.result;
-        store.put(n);
-        if (!old || sameWriting(old, n)) return;
-        const lost = lostWriting(old, n);
-        if (hasWriting(old)) keepCopy(safety, old, source, lost.any ? 'removed' : 'changed', lost.any);
-        events.push({ id: n.id, source, lost, before: sizeOf(old), after: sizeOf(n) });
-      };
+/** One commit over notes, recovery copies, settings and attachment bytes. */
+function commit({ put = [], remove = [], settings = [], files = [], precondition = null } = {}, { source = 'save' } = {}) {
+  const events = [], saved = [], committedSettings = [];
+  const ids = [...new Set([...put.map((p) => (p.note || p).id), ...remove.map((p) => typeof p === 'string' ? p : p.id)])];
+  const promise = open().then((database) => new Promise((resolve, reject) => {
+    const transaction = database.transaction(['notes', 'safety', 'settings', 'files'], 'readwrite');
+    const notes = transaction.objectStore('notes'), safety = transaction.objectStore('safety'), settingStore = transaction.objectStore('settings');
+    const currentNotes = new Map(), currentSettings = new Map();
+    const keys = [...new Set([...settings.map(([key]) => key), ...(settings.some(([key]) => isSyncedKey(key)) ? [STAMPS_KEY] : [])])];
+    const currentFiles = new Map();
+    const fileIds = files.filter((file) => file.ifAbsent).map((file) => file.id);
+    let remaining = ids.length + keys.length + fileIds.length, failure;
+    transaction.oncomplete = () => resolve(saved);
+    transaction.onerror = transaction.onabort = () => reject(failure || transaction.error || new Error('The save was interrupted'));
+    const apply = () => {
+      try {
+        precondition?.({ notes: currentNotes, settings: currentSettings });
+        for (const entry of put) {
+          const next = entry.note || entry, old = currentNotes.get(next.id);
+          if (entry.respectDeleted && (currentSettings.get('deleted')?.[next.id] || '') >= next.updatedAt) continue;
+          if (entry.base && !old && !entry.allowMissing) throw new Error('This card was deleted in another copy of the app. Your edit is still here.');
+          const note = reconcileEdit(entry.base, next, old);
+          notes.put(note); saved.push(note);
+          if (old && !sameWriting(old, note)) {
+            const lost = lostWriting(old, note);
+            if (hasWriting(old)) keepCopy(safety, old, source, lost.any ? 'removed' : 'changed', lost.any);
+            events.push({ id: note.id, source, lost, before: sizeOf(old), after: sizeOf(note) });
+          }
+        }
+        const values = new Map(settings.map(([key, value, at, base, update]) => [key, { value: update ? update(currentSettings.get(key), value) : reconcileSetting(base, value, currentSettings.get(key)), at }]));
+        for (const entry of remove) {
+          const id = typeof entry === 'string' ? entry : entry.id;
+          const old = currentNotes.get(id);
+          if (entry.deletedAt && old && old.updatedAt > entry.deletedAt) continue;
+          if (old && hasWriting(old)) keepCopy(safety, old, source, 'deleted', true);
+          if (entry.trashedAt && old) {
+            const at = new Date(Math.max(Date.parse(entry.trashedAt), Date.parse(old.updatedAt) + 1)).toISOString();
+            const row = values.get('trash');
+            if (row) row.value = row.value.map((e) => e.note.id === id ? { trashedAt: at, note: old } : e);
+            const tombstones = values.get('deleted'); if (tombstones) tombstones.value[id] = at;
+          }
+          notes.delete(id);
+        }
+        const stamps = { ...(currentSettings.get(STAMPS_KEY) || {}) };
+        let stamped = false;
+        for (const [key, row] of values) {
+          settingStore.put({ key, value: row.value });
+          const at = row.at || new Date().toISOString();
+          committedSettings.push([key, row.value, at, !!row.at]);
+          if (isSyncedKey(key)) { stamps[key] = at; stamped = true; }
+        }
+        if (stamped) settingStore.put({ key: STAMPS_KEY, value: stamps });
+        for (const file of files) {
+          if (file.ifAbsent && currentFiles.get(file.id)) throw new Error('An attachment with this id was added during the import. Please try again.');
+          const { ifAbsent: _, ...record } = file;
+          transaction.objectStore('files').put({ ...record, storedAt: new Date().toISOString() });
+        }
+      } catch (e) { failure = e; transaction.abort(); }
+    };
+    const read = (store, key, map, rowValue) => {
+      const req = store.get(key);
+      req.onsuccess = () => { map.set(key, rowValue ? req.result?.value : req.result); if (--remaining === 0) apply(); };
+    };
+    if (!remaining) apply();
+    else { ids.forEach((id) => read(notes, id, currentNotes)); keys.forEach((key) => read(settingStore, key, currentSettings, true)); fileIds.forEach((id) => read(transaction.objectStore('files'), id, currentFiles)); }
+  })).then((result) => {
+    if (writingListener) for (const e of events) { try { writingListener(e); } catch (_) { /* committed already */ } }
+    for (const [key, value, at, remote] of committedSettings) if (isSyncedKey(key)) {
+      noteSyncedSetting(key, value, at); if (!remote && settingListener) settingListener(key);
     }
-  }).then((ok) => {
-    if (writingListener) for (const e of events) { try { writingListener(e); } catch (_) { /* the save went through */ } }
-    return ok;
+    changed({ ids, settings: settings.map(([key]) => key) }); return result;
   });
+  return trackWrite(promise);
 }
 
 export const db = {
   async allNotes() {
     const notes = await tx('notes', 'readonly', (s) => s.getAll());
-    return notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)); // newest first
+    const ids = new Set(notes.map((n) => n.id));
+    for (const id of readCache.keys()) if (!ids.has(id)) readCache.delete(id);
+    return notes.map(rememberNote).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)); // newest first
   },
-  getNote(id) { return tx('notes', 'readonly', (s) => s.get(id)); },
+  getNote(id) { return tx('notes', 'readonly', (s) => s.get(id)).then(rememberNote); },
   /** Saves notes. `source` says which part of the app saved them, for the Debug page. */
-  putNote(note, { source = 'save' } = {}) { return putGuarded([note], source); },
-  putNotes(notes, { source = 'save' } = {}) { return putGuarded(notes, source); },
-  deleteNote(id, { source = 'delete' } = {}) {
-    return guardedTx((notes, safety) => {
-      const req = notes.get(id);
-      req.onsuccess = () => {
-        // A card going for good keeps a copy of what was written on it.
-        if (req.result && hasWriting(req.result)) keepCopy(safety, req.result, source, 'deleted', true);
-        notes.delete(id);
-      };
-    });
-  },
+  commit,
+  putNote(note, options) { return commit({ put: [note] }, options); },
+  putNotes(notes, options) { return commit({ put: notes }, options); },
+  deleteNote(id, options) { return commit({ remove: [id] }, options); },
   /** The earlier copies of a card's writing kept on this device, oldest first. */
   async safetyCopies(id) {
     const row = await tx('safety', 'readonly', (s) => s.get(id));
@@ -200,18 +248,7 @@ export const db = {
    * with when it changed, in the same write, and the sync hears of it. A
    * value that came from Drive passes `{ at }`, Drive's stamp, instead.
    */
-  setSetting(key, value, { at = null } = {}) {
-    if (!isSyncedKey(key)) return tx('settings', 'readwrite', (s) => s.put({ key, value }));
-    const when = at || new Date().toISOString();
-    return tx('settings', 'readwrite', (s) => {
-      s.put({ key, value });
-      const req = s.get(STAMPS_KEY);
-      req.onsuccess = () => s.put({ key: STAMPS_KEY, value: { ...(req.result && req.result.value), [key]: when } });
-    }).then(() => {
-      noteSyncedSetting(key, value, when);
-      if (!at && settingListener) settingListener(key);
-    });
-  },
+  setSetting(key, value, { at = null } = {}) { return commit({ settings: [[key, value, at]] }); },
   clearSettings() { return tx('settings', 'readwrite', (s) => s.clear()); },
 
   async getFile(id) {
@@ -220,6 +257,7 @@ export const db = {
     return row;
   },
   async putFile(file) {
+    file = { ...file, storedAt: new Date().toISOString() };
     try {
       return await tx('files', 'readwrite', (s) => s.put(file));
     } catch (e) {
@@ -234,6 +272,47 @@ export const db = {
   deleteFile(id) { return tx('files', 'readwrite', (s) => s.delete(id)); },
   fileIds() { return tx('files', 'readonly', (s) => s.getAllKeys()); },
 
+  /** Read reachability and remove expired orphans in one serialized transaction.
+   * A day's grace protects a file staged by a different tab before its note. */
+  collectFiles(active = []) {
+    return trackWrite(open().then((database) => new Promise((resolve, reject) => {
+      const transaction = database.transaction(['notes', 'settings', 'files'], 'readwrite');
+      const notes = transaction.objectStore('notes').openCursor(), files = transaction.objectStore('files').getAllKeys();
+      const values = new Map(), noteFiles = new Set();
+      const keys = ['trash', 'draftFiles', 'homeBackgrounds', 'sharedDraft', 'localFileOrphans'];
+      let remaining = 2 + keys.length; const removed = [];
+      const sweep = () => {
+        if (--remaining) return;
+        const keep = new Set([...active, ...noteFiles, ...attachmentIndex((values.get('trash') || []).map((entry) => entry.note)).keys()]);
+        for (const key of ['draftFiles', 'homeBackgrounds']) for (const file of values.get(key) || []) keep.add(file.id);
+        for (const file of values.get('sharedDraft')?.files || []) keep.add(file.id);
+        const now = Date.now(), old = values.get('localFileOrphans') || {}, noticed = {};
+        for (const id of files.result) {
+          if (keep.has(id)) continue;
+          const at = Number(old[id]) || now;
+          if (now - at >= 86400000) { transaction.objectStore('files').delete(id); removed.push(id); }
+          else noticed[id] = at;
+        }
+        transaction.objectStore('settings').put({ key: 'localFileOrphans', value: noticed });
+      };
+      // Stream notes and read file keys; never clone every attachment's bytes
+      // into memory just to decide which immutable ids are still reachable.
+      notes.onsuccess = () => {
+        const cursor = notes.result;
+        if (!cursor) return sweep();
+        for (const id of attachmentIndex([cursor.value]).keys()) noteFiles.add(id);
+        cursor.continue();
+      };
+      files.onsuccess = sweep;
+      for (const key of keys) {
+        const request = transaction.objectStore('settings').get(key);
+        request.onsuccess = () => { values.set(key, request.result?.value); sweep(); };
+      }
+      transaction.oncomplete = () => resolve(removed);
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    })));
+  },
+
   // Same Space's stores ('space', 'space-vectors'): rows by a card's short ID.
   allRows(store) { return tx(store, 'readonly', (s) => s.getAll()); },
   getRow(store, id) { return tx(store, 'readonly', (s) => s.get(id)); },
@@ -245,13 +324,13 @@ export const db = {
   },
   clearRows(store) { return tx(store, 'readwrite', (s) => s.clear()); },
 
-  async wipe() {
-    await this.clearNotes();
-    await this.clearSettings();
-    await tx('files', 'readwrite', (s) => s.clear());
-    await this.clearRows('space');
-    await this.clearRows('space-vectors');
-    await this.clearRows('safety');
+  wipe() {
+    return trackWrite(open().then((database) => new Promise((resolve, reject) => {
+      const transaction = database.transaction(STORES, 'readwrite');
+      for (const store of STORES) transaction.objectStore(store).clear();
+      transaction.oncomplete = () => { readCache.clear(); changed({ ids: ['*'], settings: ['*'] }); resolve(); };
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    })));
   },
 };
 

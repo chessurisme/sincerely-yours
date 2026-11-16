@@ -1,5 +1,6 @@
 // A carousel's slides: stacked on its card, side by side in the reader.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
+import * as attView from "../attachments.js";
 import { addPictureColors } from "../reader/pictures.js";
 
 /** A slide that can be shown: its file is kept in the note, or it has an address to show from. */
@@ -19,10 +20,10 @@ function slideImage(slide, cls) {
 		img.src = slide.src;
 		return img;
 	}
-	att.urlFor(slide.fileId).then((url) => {
+	attFiles.urlFor(slide.fileId).then((url) => {
 		if (url) return (img.src = url);
 		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
-		att.whenHere(slide.fileId, img, (later) => later && (img.src = later));
+		attView.whenHere(slide.fileId, img, (later) => later && (img.src = later));
 	});
 	return img;
 }

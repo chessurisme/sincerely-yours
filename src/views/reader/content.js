@@ -1,6 +1,6 @@
 // The card in the reader: its text, its files and its metadata.
-import * as att from "../../models/attachments.js";
-import { applyHighlights } from "../../models/highlights.js";
+import * as attView from "../attachments.js";
+import { applyHighlights } from "./highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
 import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isCanvas, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
@@ -239,7 +239,7 @@ export function fillReader(n) {
 	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)) && a !== ownPdf);
 	readerAtts.replaceChildren(
 		// A picture shows whole at its own shape (styles/components/attachments.css).
-		...files.map((meta) => att.attachmentEl(meta)),
+		...files.map((meta) => attView.attachmentEl(meta)),
 	);
 	readerAtts.hidden = !files.length;
 	// A fetched article reads like a book (serif text, hyphenated in its own
