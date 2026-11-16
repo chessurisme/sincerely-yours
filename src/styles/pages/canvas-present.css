@@ -43,6 +43,11 @@
 	display: none !important;
 }
 
+/* What lies across a tapped arrow fades away (and back) rather than popping. */
+.cv--present #cv-layer > [data-el] {
+	transition: opacity 0.3s ease;
+}
+
 /* Spotlight (S): everything but what was zoomed to is dimmed. */
 .cv-spot {
 	pointer-events: none;
