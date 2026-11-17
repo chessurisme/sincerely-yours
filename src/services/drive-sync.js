@@ -120,6 +120,19 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
 	// another device never reads a list that names a volume not yet there.
 	if (expectedBackup === undefined) expectedBackup = await drive.findBackup();
 	 const { list, leftovers } = await pushVolumes(data.notes, { all });
+	// The tag read at the pull can be minutes old by now: files and volumes went up
+	// since. If Drive's copy was last written at that same moment it is the copy
+	// that was merged, so its tag as it is now is the one to check the write by.
+	if (expectedBackup) {
+		const fresh = await drive.findBackup();
+		if (!fresh || fresh.id !== expectedBackup.id || fresh.modifiedTime !== expectedBackup.modifiedTime) {
+			expectedBackup = undefined;
+			const error = new Error("Drive changed during this sync; syncing again");
+			error.code = 412;
+			throw error;
+		}
+		expectedBackup = fresh;
+	}
 	// `notes` stays, empty, so a version of the app from before volumes still reads the file.
 	const plain = { ...data, version: 2, notes: [], volumes: list, fileRefs, ...(unlockedAt ? { unlockedAt } : {}) };
 	const sealed = await sealBackup(await jsonBlob(plain), EXPORT_SIGNATURE);
@@ -225,25 +238,42 @@ export async function pushFiles(data = null) {
  const here = new Set(await db.fileIds()), missing = [], uploads = [], refs = {};
  const byId = new Map(remote.map((file) => [file.id, file]));
  let complete = true;
+ let lost = 0;
  for (const [id, meta] of wanted) {
   const reference = committedFileRefs[id];
-  const current = reference?.variant === variant ? byId.get(reference.id) : null;
+  // On Drive under this lock already: the backup's own file, or one an earlier
+  // sync sent up before its backup could follow (that file is used, not sent again).
+  const current = (reference?.variant === variant ? byId.get(reference.id) : null) || byName.get(`${id}~${variant}`);
   if (current) { refs[id] = { id: current.id, variant }; if (!here.has(id)) missing.push([id, { driveId: current.id, meta }]); continue; }
   const fallback = byName.get(id) || remote.find((file) => file.name.startsWith(`${drive.FILE_PREFIX}${id}~`));
   if (here.has(id) || fallback) uploads.push({ id, meta, fallback });
-  else complete = false;
+  // Neither here nor on Drive: nothing can bring it back, so it can't hold up every sync after.
+  else lost++;
  }
+ if (lost) log("Synchronizer", `${lost} file${lost === 1 ? " is" : "s are"} on no device and not on Drive; skipped`, { level: "warn" });
+ let failure = null;
+ // Each file on its own: one that fails doesn't throw away the ones that went up.
  await inParallel(uploads, UPLOADS_AT_ONCE, async ({ id, meta, fallback }) => {
-  let blob = await attFiles.blobFor(id);
-  if (!blob && fallback) {
-   blob = await openFile(await drive.downloadAttachmentFile(fallback.id), meta.type);
-   await db.putFile({ id, name: meta.name, type: meta.type, size: blob.size, blob });
+  try {
+   let blob = await attFiles.blobFor(id);
+   if (!blob && fallback) {
+    blob = await openFile(await drive.downloadAttachmentFile(fallback.id), meta.type);
+    await db.putFile({ id, name: meta.name, type: meta.type, size: blob.size, blob });
+   }
+   if (!blob) throw new Error("A required backup file is not available");
+   const sealed = await sealFile(blob);
+   const uploaded = await drive.uploadAttachmentFile(id, sealed, sealed === blob ? meta.type : "application/octet-stream", variant);
+   refs[id] = { id: uploaded.id, variant };
+  } catch (e) {
+   failure = failure || e;
+   complete = false;
+   // The copy the backup already names stays named, so it is never collected as a leftover.
+   const old = committedFileRefs[id];
+   if (old && byId.has(old.id)) refs[id] = old;
   }
-  if (!blob) throw new Error("A required backup file is not available");
-  const sealed = await sealFile(blob);
-  const uploaded = await drive.uploadAttachmentFile(id, sealed, sealed === blob ? meta.type : "application/octet-stream", variant);
-  refs[id] = { id: uploaded.id, variant };
  });
+ // Signed out or offline: the whole sync stops and says so.
+ if (failure && (isNeedsSignIn(failure) || isNetworkError(failure))) throw failure;
  // Variants referenced by the previous manifest remain for in-flight readers.
  // Unreferenced note files can be removed after the same grace as before.
  missing.complete = complete; missing.refs = refs;
