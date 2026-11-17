@@ -49,6 +49,10 @@ let service = "";
 let listenTimer = 0;
 let heard = false;
 let endCheck = 0;
+// Where a YouTube album or playlist is (its videos and which one), as it last said.
+let ytList = null;
+// Songs skipped in a row because they can't play here; a whole queue of them stops.
+let skips = 0;
 let fab = null;
 let tucked = false;
 
@@ -189,6 +193,7 @@ export function playMusic(id, { keepScope = false, video = "" } = {}) {
 	clearInterval(listenTimer);
 	clearTimeout(endCheck);
 	heard = false;
+	ytList = null;
 	if (audio) audio.pause();
 	audio = null;
 	frame = null;
@@ -273,6 +278,7 @@ function step(dir) {
 
 export function stop() {
 	clearInterval(listenTimer);
+	ytList = null;
 	clearTimeout(endCheck);
 	nowPlaying.id = "";
 	nowPlaying.video = "";
@@ -545,13 +551,43 @@ function ended() {
 	if (n) step(1);
 }
 
+/**
+ * YouTube won't play this video here: one only for YouTube Music Premium
+ * members, one its owner keeps off other sites (101, 150), or one gone (100).
+ * An album or playlist goes on to its next song; anything else, to the next
+ * saved music. When nothing in the queue can play, the player stops.
+ */
+function cantPlay(code) {
+	const why = code === 100 ? "That video is gone from YouTube" : code === 101 || code === 150 || code === 152 || code === 153 ? "That song plays only on YouTube (it may need Music Premium)" : "YouTube couldn't play that song";
+	const many = queue().length;
+	if (++skips > Math.max(many, ytList ? ytList.videos.length : 0)) {
+		skips = 0;
+		stop();
+		return toast(`${why}, and nothing else here would play`);
+	}
+	if (ytList && ytList.at < ytList.videos.length - 1) {
+		ytList.at += 1;
+		send(frame, { event: "command", func: "nextVideo", args: [] });
+		return toast(`${why}. Skipped to the next one.`);
+	}
+	if (many > 1) {
+		toast(`${why}. Skipped to the next one.`);
+		return step(1);
+	}
+	skips = 0;
+	toast(why);
+}
+
 function onMessage(e) {
 	if (!frame || e.source !== frame.contentWindow || e.origin !== ORIGINS[service]) return;
 	const d = parse(e.data);
 	if (!d) return;
 	if (service === "youtube") {
 		heard = true;
+		if (d.event === "onError") return cantPlay(d.info);
 		const info = d.info && typeof d.info === "object" ? d.info : null;
+		if (info && Array.isArray(info.playlist) && info.playlist.length) ytList = { videos: info.playlist, at: typeof info.playlistIndex === "number" ? info.playlistIndex : ytList ? ytList.at : 0 };
+		else if (info && typeof info.playlistIndex === "number" && ytList) ytList.at = info.playlistIndex;
 		const playerState = d.event === "onStateChange" ? d.info : info && info.playerState;
 		// The list went on to another song: its row and name.
 		const on = info && info.videoData && typeof info.videoData.video_id === "string" ? info.videoData.video_id : "";
@@ -567,6 +603,7 @@ function onMessage(e) {
 			heardTime(playingTime(), playerState !== 1);
 			timeChanged();
 		}
+		if (playerState === 1) skips = 0;
 		if (playerState !== 0) return;
 		// A playlist goes on by itself: it has ended only after its last video.
 		if (info && Array.isArray(info.playlist) && info.playlist.length && info.playlistIndex < info.playlist.length - 1) return;
