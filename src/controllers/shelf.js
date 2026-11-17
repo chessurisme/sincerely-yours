@@ -9,7 +9,6 @@ import { currentReaderNote } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { readerBoxes } from "../views/reader/elements.js";
-import { fillBoxes } from "../views/reader/tags.js";
 import { openBoxId, refreshShelf, renderShelf, shelfGrid, shelfSearch, sizeShelf } from "../views/shelf.js";
 import { go } from "./router.js";
 import { markDirty } from "./sync.js";
@@ -92,7 +91,7 @@ function askBoxName({ title, value = "", tag = "", exceptId = "", save, onSave }
 /** The card open in the reader shows its boxes anew. */
 function refreshReaderBoxes(note) {
 	const open = currentReaderNote();
-	if (open && open.id === note.id) fillBoxes(open);
+	if (open && open.id === note.id) import("../views/reader/tags.js").then((m) => m.fillBoxes(open));
 }
 
 function newBox({ thenAdd } = {}) {

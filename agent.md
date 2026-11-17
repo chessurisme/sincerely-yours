@@ -208,7 +208,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 
 | Feature | Files |
 | --- | --- |
-| Reader (an open card) | `controllers/reader/`, `views/reader/`, `styles/reader/` |
+| Reader (an open card; loaded on first open by `controllers/reader/index.js`, which the router calls, and set up in `reader/all.js` in a fixed order; a finger on a card starts the load) | `controllers/reader/`, `views/reader/`, `styles/reader/` |
 | Editor (ProseMirror) | `controllers/composer/`, `views/editor/`, `views/composer/` |
 | Shelf and boxes | `models/shelf.js`, `views/shelf.js`, `controllers/shelf.js` |
 | Canvas | `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, `models/canvas.js` |

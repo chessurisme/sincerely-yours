@@ -8,7 +8,7 @@ import { isSongLink } from "../models/note.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { findLyrics } from "../services/lyrics.js";
-import { fillLyrics, songOf } from "../views/reader/lyrics.js";
+import { songOf } from "../models/music-tracks.js";
 import { markDirty } from "./sync.js";
 
 const TRIED_KEY = "sy:lyrics-tried";
@@ -55,7 +55,8 @@ async function keep(id, found) {
 	markDirty();
 	if (session.note && session.note.id === id) {
 		session.note = updated;
-		fillLyrics(updated);
+		// The reader is open, so its code is already here.
+		import("../views/reader/lyrics.js").then((m) => m.fillLyrics(updated));
 	}
 }
 

@@ -16,7 +16,6 @@ import { isTrackJunk } from "../models/music-tracks.js";
 import { ArticleError } from "../services/link-cards/page.js";
 import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { toast } from "../views/components/sheet.js";
-import { fillReader } from "../views/reader/content.js";
 import { renderThread } from "../views/thread/thread.js";
 import { findTile } from "../views/thread/virtual.js";
 import { markDirty } from "./sync.js";
@@ -139,7 +138,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		retries.delete(id);
 		if (session.note && session.note.id === id && session.mode === "read" && session.preview < 0) {
 			session.note = updated;
-			fillReader(updated);
+			import("../views/reader/content.js").then((m) => m.fillReader(updated));
 		}
 		return true;
 	} catch (e) {

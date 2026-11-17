@@ -13,7 +13,7 @@ import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
 import { closeCanvas, openCanvas } from "./canvas/index.js";
 import { closeEditor } from "./composer/composer.js";
-import { closeReader, openReader } from "./reader/reader.js";
+import { closeReader, openReader } from "./reader/index.js";
 import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
 import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";

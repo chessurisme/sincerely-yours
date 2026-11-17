@@ -18,8 +18,6 @@ import { reader } from "../views/reader/elements.js";
 import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
-import { flushAnnotation } from "./reader/annotation.js";
-import { saveEdit } from "./reader/edit-mode.js";
 
 /**
  * Save a note's pictures as image files (.png, .webp …), not as text. Several
@@ -165,6 +163,7 @@ export function initDownloads() {
 	reader.addEventListener("click", async (e) => {
 		const btn = e.target.closest("[data-reader-action]");
 		if (!btn || btn.disabled || !session.note) return;
+		const [{ flushAnnotation }, { saveEdit }] = await Promise.all([import("./reader/annotation.js"), import("./reader/edit-mode.js")]);
 		flushAnnotation();
 		if (session.editTimer) saveEdit();
 		const n = session.note;
