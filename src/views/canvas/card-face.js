@@ -1,34 +1,29 @@
-// A canvas card's face on Cards: its first page, drawn small.
-import { state } from "../../models/state.js";
-import { picture } from "./render.js";
-import { fillReal, realHolder } from "./real.js";
+// A canvas card's face on Cards. The drawing code (the Canvas model and its
+// renderer) is only needed when there is a canvas card to show: it loads the
+// first time one is, and the face holds a quiet space until it is drawn. Once
+// loaded, faces are drawn at once.
+let drawer = null;
+let loading = null;
 
 export function canvasCardEl(n) {
 	const box = document.createElement("div");
 	box.className = "cv-face";
-	const page = n.canvas.pages[0];
-	const notes = new Map(state.notes.map((x) => [x.id, x]));
-	const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-	const ctx = { notes, boxes: new Map(state.boxes.map((b) => [b.id, b])) };
-	const pic = page && page.elements.length ? picture(page.elements, { theme, byId: new Map(page.elements.map((e) => [e.id, e])), ...ctx, pad: 16, background: false, real: { realHolder } }) : null;
-	if (pic) {
-		box.innerHTML = pic.svg;
-		fillReal(box, ctx);
-		const svg = box.firstElementChild;
-		svg.removeAttribute("width");
-		svg.removeAttribute("height");
-		svg.setAttribute("aria-hidden", "true");
-		svg.style.aspectRatio = `${Math.max(pic.w, 1)} / ${Math.max(pic.h, 1)}`;
-	} else {
-		box.classList.add("cv-face--empty");
-		box.textContent = "An empty canvas";
+	if (drawer) {
+		drawer.drawCanvasFace(box, n);
+		return box;
 	}
-	const count = n.canvas.pages.length;
-	if (count > 1) {
-		const pages = document.createElement("span");
-		pages.className = "cv-face__pages";
-		pages.textContent = `${count} pages`;
-		box.append(pages);
-	}
+	box.classList.add("cv-face--loading");
+	loading ||= import("./card-face-draw.js").then((m) => (drawer = m));
+	loading.then(
+		(m) => {
+			box.classList.remove("cv-face--loading");
+			m.drawCanvasFace(box, n);
+		},
+		() => {
+			loading = null;
+			box.classList.replace("cv-face--loading", "cv-face--empty");
+			box.textContent = "A canvas";
+		},
+	);
 	return box;
 }
