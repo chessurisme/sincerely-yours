@@ -204,9 +204,13 @@ async function youtube(link, opts) {
 		}
 	}
 	const cover = o.thumbnail_url || (page && page.image) || (tracks[0] ? `https://i.ytimg.com/vi/${tracks[0].videoId}/hqdefault.jpg` : "");
+	// An album's page often names no owner: then whoever most of its songs are by.
+	const byCount = new Map();
+	for (const t of tracks) if (t.artist) byCount.set(t.artist, (byCount.get(t.artist) || 0) + 1);
+	const mostBy = ([...byCount].sort((a, b) => b[1] - a[1])[0] || [""])[0];
 	return {
 		title: o.title || (page && page.title) || (link.what === "album" ? "Album" : list ? "Playlist" : "Music"),
-		artist: (o.author_name || (page && page.owner) || "").replace(/\s*-\s*Topic$/, ""),
+		artist: (o.author_name || (page && page.owner) || mostBy).replace(/\s*-\s*Topic$/, ""),
 		image: await youtubeThumb(cover),
 		tracks,
 		why,

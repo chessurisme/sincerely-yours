@@ -35,10 +35,10 @@ async function findTrackLyrics(n) {
 	}
 	lyricsStatus.set(key, "finding");
 	fillLyrics(n);
-	const { title, artist } = trackSongOf(n, picked.track);
+	const { title, artist, album } = trackSongOf(n, picked.track);
 	let found;
 	try {
-		found = await findLyrics(title, artist);
+		found = await findLyrics(title, artist, album);
 	} catch (_) {
 		lyricsStatus.set(key, "unreachable");
 		const cur = stillOpen(n.id);
