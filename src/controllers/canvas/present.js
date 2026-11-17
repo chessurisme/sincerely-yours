@@ -1,7 +1,8 @@
 // Presenting the Canvas: Alt+P hides the editing tools and leaves a slim rail on
 // the left; Alt+E goes back to editing. While presenting, a tap on a thing zooms
 // to it; tapping it again widens to its group, then the frame around it, then
-// everything. The rail: See all, Previous / Next (the frames in reading order,
+// everything. Build (B, on at first): the board starts with one card and each Next
+// (or tap) shows one more, in the way the arrows read, with its arrows and frame. The rail: See all, Previous / Next (the frames in reading order,
 // else the groups), Zoom to what you tap, Spotlight, Hide arrows, Auto layout
 // when folding, Collapse / Expand all, Fullscreen. Nothing here edits: the board
 // is only looked at, and what folding moved is put back on leaving.
@@ -31,11 +32,12 @@ const I = {
 	zoom: svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/>'),
 	spot: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
 	arrows: svg('<path d="M4 18C13 18 11 6 20 6"/><path d="m3 3 18 18"/>'),
+	build: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1" stroke-dasharray="2 2"/><rect x="3" y="14" width="7" height="7" rx="1" stroke-dasharray="2 2"/><path d="M17.5 14v7M14 17.5h7"/>'),
 	journey: svg('<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>'),
 };
 
 const KEY = "sy-present";
-const DEFAULTS = { zoom: true, spot: false, arrows: true, layout: true, journey: true };
+const DEFAULTS = { zoom: true, spot: false, arrows: true, layout: true, journey: true, build: true };
 const LEFT = 84; // room for the rail on the left, in px
 const MAX_FOCUS = 2.5; // how far a tap zooms in on a small thing
 
@@ -58,6 +60,10 @@ let down = null;
 let ranFull = false;
 let home = new Map(); // id -> { x, y }: where a card was before it moved out of the way
 let glideAt = 0;
+let plan = null; // build: the order the cards are shown in (see buildPlan)
+let built = 0; // build: how many of them are shown now
+let buildStyle = null; // the <style> that fades away what is not shown yet
+const unseen = new Set(); // the ids it fades, which taps and pulls then skip
 let hideStyle = null; // the <style> that fades away what lies across a single arrow
 const hidden = new Set(); // the ids it fades, which taps and pulls then skip
 let drag = null; // a card or frame pulled by hand: { id, x, y, ids, on }
@@ -221,6 +227,9 @@ function atHome(fn) {
 	}
 }
 
+/** Whether a thing is not on the board now: faded across an arrow's way, or not built yet. */
+const gone = (id) => hidden.has(id) || unseen.has(id);
+
 /** What lies across an arrow's way is faded away (and cannot be tapped or pulled), or all is shown again. */
 function setHidden(ids) {
 	hidden.clear();
@@ -369,7 +378,7 @@ function spotNow() {
 	if (shown && prefs.spot && prefs.zoom) flyTo(shown);
 }
 
-function focusBox(box, lines = null) {
+function focusBox(box, lines = null, max = MAX_FOCUS) {
 	// Where the shown things end up can differ from where they were (a far end brought close).
 	const placed = makeRoom(lines);
 	const at = placed ? { ...placed, key: box.key } : box;
@@ -378,7 +387,7 @@ function focusBox(box, lines = null) {
 	lastLines = lines;
 	setPath(lines);
 	const shown = withKept(at);
-	if (prefs.zoom) flyTo(shown);
+	if (prefs.zoom) flyTo(shown, max);
 	setSpot(shown);
 	paintKept();
 }
@@ -397,6 +406,10 @@ function back() {
 }
 
 function seeAll() {
+	if (plan && built < plan.order.length) {
+		built = plan.order.length;
+		applyBuild();
+	}
 	focus = null;
 	lastBox = null;
 	lastLines = null;
@@ -415,7 +428,7 @@ function seeAll() {
 function frameAt(p) {
 	let best = null;
 	for (const f of visibleEls()) {
-		if (f.type !== "frame" || hidden.has(f.id) || p[0] < f.x || p[0] > f.x + f.w || p[1] < f.y - 24 || p[1] > f.y + f.h) continue;
+		if (f.type !== "frame" || gone(f.id) || p[0] < f.x || p[0] > f.x + f.w || p[1] < f.y - 24 || p[1] > f.y + f.h) continue;
 		if (!best || f.w * f.h < best.w * best.h) best = f;
 	}
 	return best;
@@ -481,20 +494,22 @@ function toggleKept(el) {
 }
 
 function tap(cx, cy, shift = false) {
+	// While the board is being built, a tap shows the next card, as Next does.
+	if (building()) return reveal(1);
 	const p = toBoard(cx, cy);
 	const tol = 6 / cv.view.z;
 	const list = visibleEls();
 	let hit = null;
 	for (let i = list.length - 1; i >= 0 && !hit; i--) {
 		const e = list[i];
-		if (e.type === "comment" || hidden.has(e.id) || (isLinear(e) && !prefs.arrows)) continue;
+		if (e.type === "comment" || gone(e.id) || (isLinear(e) && !prefs.arrows)) continue;
 		if (hitTest(e, p, tol, elsById())) hit = e;
 	}
 	hit ||= frameAt(p);
 	if (!hit) return seeAll();
 	if (shift && !isLinear(hit)) return toggleKept(hit);
 	// Worked out where things began, so keys and boxes agree from one step to the next.
-	const plan = atHome(() => {
+	const next = atHome(() => {
 		const vis = visibleEls();
 		// An arrow: it, and the two cards it joins.
 		if (isLinear(hit)) {
@@ -509,9 +524,137 @@ function tap(cx, cy, shift = false) {
 		if (at + 1 >= ladder.length) return "all";
 		return { box: ladder[at + 1], lines: ladder[at + 1].lines || null };
 	});
-	if (plan === "all") return seeAll();
-	if (plan) go(plan.box, plan.lines);
+	if (next === "all") return seeAll();
+	if (next) go(next.box, next.lines);
 }
+
+// ---- Building: one card at a time -------------------------------------------------
+
+const building = () => !!plan && prefs.build && built < plan.order.length;
+
+/**
+ * The order to show the board in. A card is a step (an icon and its name together), and so
+ * is a frame an arrow ends at; any other frame comes with its first card. From the cards
+ * nothing points at, leftmost first, it follows the arrows, nearest first, each row top to
+ * bottom; what no arrow reaches comes last, top to bottom. Measured where things began.
+ */
+function buildPlan() {
+	const all = els().filter((e) => e.type !== "comment");
+	const arrows = all.filter((l) => isLinear(l) && l.from && l.to);
+	const endFrames = new Set(arrows.flatMap((l) => [l.from.id, l.to.id]).filter((id) => all.find((e) => e.id === id)?.type === "frame"));
+	const keyOf = (e) => (e.type === "frame" ? "f" + e.id : e.sub ? "s" + e.sub : e.group ? "g" + e.group : e.id);
+	const units = new Map();
+	const unitOfId = new Map();
+	for (const e of all) {
+		if (isLinear(e) || (e.type === "frame" && !endFrames.has(e.id))) continue;
+		const k = keyOf(e);
+		if (!units.has(k)) units.set(k, { key: k, ids: [], els: [] });
+		units.get(k).ids.push(e.id);
+		units.get(k).els.push(e);
+		unitOfId.set(e.id, k);
+	}
+	for (const u of units.values()) u.box = boundsOf(u.els);
+	const lines = [];
+	const out = new Map([...units.keys()].map((k) => [k, new Set()]));
+	const into = new Map([...units.keys()].map((k) => [k, 0]));
+	for (const l of arrows) {
+		const a = unitOfId.get(l.from.id);
+		const b = unitOfId.get(l.to.id);
+		if (!a || !b) continue;
+		lines.push({ id: l.id, a, b });
+		if (a !== b && !out.get(a).has(b)) {
+			out.get(a).add(b);
+			into.set(b, into.get(b) + 1);
+		}
+	}
+	const byRow = (p, q) => Math.round(p.box.y / 60) - Math.round(q.box.y / 60) || p.box.x - q.box.x;
+	const byColumn = (p, q) => Math.round(p.box.x / 200) - Math.round(q.box.x / 200) || p.box.y - q.box.y;
+	const list = [...units.values()];
+	const sources = list.filter((u) => !into.get(u.key) && out.get(u.key).size).sort(byColumn);
+	const order = [];
+	const seen = new Set();
+	const walk = (first) => {
+		const queue = [first];
+		seen.add(first.key);
+		while (queue.length) {
+			const u = queue.shift();
+			order.push(u);
+			for (const u2 of [...out.get(u.key)].map((k) => units.get(k)).filter((n) => !seen.has(n.key)).sort(byRow)) {
+				seen.add(u2.key);
+				queue.push(u2);
+			}
+		}
+	};
+	for (const u of sources) if (!seen.has(u.key)) walk(u);
+	for (const u of list.sort(byRow)) if (!seen.has(u.key)) walk(u);
+	// A frame shows with the first of the cards it holds, so it is never an empty box on its own.
+	const frames = all.filter((e) => e.type === "frame").map((fr) => ({ id: fr.id, own: endFrames.has(fr.id) ? "f" + fr.id : null, kids: new Set(held(all, fr).map((id) => unitOfId.get(id)).filter(Boolean)) }));
+	return { order, lines, frames, free: arrows.length === all.filter(isLinear).length ? [] : all.filter((e) => isLinear(e) && !(e.from && e.to)).map((e) => e.id), ids: all.map((e) => e.id) };
+}
+
+/** Shows the first `built` steps of the plan, and fades away the rest. */
+function applyBuild() {
+	const shownKeys = new Set(plan.order.slice(0, built).map((u) => u.key));
+	const show = new Set();
+	for (const u of plan.order.slice(0, built)) for (const id of u.ids) show.add(id);
+	for (const fr of plan.frames) if ((fr.own && shownKeys.has(fr.own)) || [...fr.kids].some((k) => shownKeys.has(k))) show.add(fr.id);
+	for (const l of plan.lines) if (shownKeys.has(l.a) && shownKeys.has(l.b)) show.add(l.id);
+	if (built >= plan.order.length) for (const id of plan.free) show.add(id);
+	unseen.clear();
+	for (const id of plan.ids) if (!show.has(id)) unseen.add(id);
+	buildStyle ||= document.head.appendChild(document.createElement("style"));
+	// An arrow's label is a node of its own, over everything, so it goes with its arrow.
+	buildStyle.textContent = unseen.size ? `${[...unseen].map((id) => `.cv--present [data-el="${id}"], .cv--present [data-mark="${id}"]`).join(",")} { opacity: 0 !important; pointer-events: none !important; }` : "";
+}
+
+/** Shows the newest card with the shown ones its arrows join it to, so it is never seen alone. */
+function focusNewest() {
+	const u = plan.order[built - 1];
+	if (!u) return;
+	const near = new Set([u.key]);
+	for (const l of plan.lines) {
+		if (l.a === u.key) near.add(l.b);
+		if (l.b === u.key) near.add(l.a);
+	}
+	const shown = plan.order.slice(0, built).filter((n) => near.has(n.key));
+	const box = atHome(() => boxOf(shown.flatMap((n) => n.els)));
+	if (box) focusBox(box, null, 1.3);
+}
+
+/** One step further (or back). Stays on the first card at the start, and at the last at the end. */
+function reveal(d) {
+	if (!plan) return;
+	const to = Math.min(plan.order.length, Math.max(1, built + d));
+	if (to === built) {
+		if (d > 0) toast("That is everything. Home shows it all.", 1600);
+		return;
+	}
+	built = to;
+	applyBuild();
+	focusNewest();
+}
+
+/** Build turned on (from the first card) or off (everything shown). */
+function startBuild() {
+	plan = buildPlan();
+	if (!plan.order.length) {
+		plan = null;
+		return seeAll();
+	}
+	setPath(null);
+	built = 1;
+	applyBuild();
+	focusNewest();
+}
+function stopBuild() {
+	if (plan) {
+		built = plan.order.length;
+		applyBuild();
+	}
+	plan = null;
+	seeAll();
+}
+const buildPref = () => (prefs.build ? startBuild() : stopBuild());
 
 // ---- Stepping: the frames in reading order, else the groups ------------------------
 
@@ -533,6 +676,7 @@ function steps() {
 }
 
 function step(d) {
+	if (building()) return reveal(d);
 	const list = atHome(steps);
 	if (!list.length) return;
 	stepAt = Math.min(list.length - 1, Math.max(0, stepAt + d));
@@ -549,6 +693,7 @@ const BUTTONS = [
 	["next", "Next (Right arrow or Space)", I.next],
 	"-",
 	["zoom", "Zoom to what you tap (Z)", I.zoom],
+	["build", "Build one card at a time (B)", I.build],
 	["journey", "Journey: a tap follows the thing's lines (J)", I.journey],
 	["spot", "Spotlight (S)", I.spot],
 	["arrows", "Hide arrows (A)", I.arrows],
@@ -560,7 +705,7 @@ const BUTTONS = [
 	["full", "Fullscreen (F)", ICONS.fullscreen],
 ];
 // The switches: what each one does when it is on.
-const SWITCH = { zoom: (v) => v, spot: (v) => v, arrows: (v) => !v, layout: (v) => v, journey: (v) => v };
+const SWITCH = { zoom: (v) => v, spot: (v) => v, arrows: (v) => !v, layout: (v) => v, journey: (v) => v, build: (v) => v };
 
 function paintRail() {
 	if (!panel) return;
@@ -587,6 +732,7 @@ function build() {
 			savePrefs();
 			paintRail();
 			if (k === "spot") spotNow();
+			if (k === "build") buildPref();
 			return;
 		}
 		if (k === "edit") exitPresent();
@@ -611,12 +757,14 @@ export function keys(e) {
 		savePrefs();
 		paintRail();
 		if (name === "spot") spotNow();
+		if (name === "build") buildPref();
 	};
 	if (["arrowright", "arrowdown", "pagedown", " "].includes(k)) step(1);
 	else if (["arrowleft", "arrowup", "pageup"].includes(k)) step(-1);
 	else if (k === "home" || k === "0" || k === "escape") seeAll();
 	else if (k === "backspace") back();
 	else if (k === "j") toggle("journey");
+	else if (k === "b") toggle("build");
 	else if (k === "k") {
 		kept.clear();
 		if (lastBox) focusBox(lastBox, lastLines);
@@ -636,13 +784,13 @@ export function keys(e) {
  * name strip, with everything inside it, so what is inside is never left behind.
  */
 function dragIds(p) {
-	const list = visibleEls().filter((e) => e.type !== "comment" && !isLinear(e) && !hidden.has(e.id));
+	const list = visibleEls().filter((e) => e.type !== "comment" && !isLinear(e) && !gone(e.id));
 	// A frame's name strip first, so a card just under it does not take the grab. The strip is at
 	// least 14 px tall on screen, however far out the board is.
 	const up = Math.max(24, 14 / cv.view.z);
 	for (let i = list.length - 1; i >= 0; i--) {
 		const f = list[i];
-		if (f.type === "frame" && p[0] >= f.x && p[0] <= f.x + f.w && p[1] >= f.y - up && p[1] <= f.y + 8) return [f.id, ...held(els(), f).filter((id) => !hidden.has(id))];
+		if (f.type === "frame" && p[0] >= f.x && p[0] <= f.x + f.w && p[1] >= f.y - up && p[1] <= f.y + 8) return [f.id, ...held(els(), f).filter((id) => !gone(id))];
 	}
 	for (let i = list.length - 1; i >= 0; i--) {
 		const e = list[i];
@@ -737,8 +885,9 @@ export async function enterPresent() {
 	if (ranFull) $('[data-view="full"]')?.click();
 	forgetRect();
 	schedule();
-	seeAll();
-	toast("Presenting. Tap a thing to zoom to it. Alt+E to edit.", 2400);
+	if (prefs.build) startBuild();
+	else seeAll();
+	toast(plan ? "Presenting one card at a time. Tap or press Space for the next. B shows all." : "Presenting. Tap a thing to zoom to it. Alt+E to edit.", 2800);
 }
 
 /** Back to editing: what folding moved while presenting is put back. */
@@ -773,6 +922,10 @@ export function exitPresent() {
 	hideStyle?.remove();
 	hideStyle = null;
 	hidden.clear();
+	buildStyle?.remove();
+	buildStyle = null;
+	unseen.clear();
+	plan = null;
 	let changed = false;
 	if (JSON.stringify(els()) !== before) {
 		currentPage().elements = JSON.parse(before);

@@ -288,6 +288,10 @@ reach and only those lines (a `<style>` hides the rest), centered; tap a card to
 Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens:
 the card, its group, each frame around it, then everything. Shift+tap keeps a card in view
 through the steps (K lets go). Fold buttons show on pointing and work there too.
+Build (B, on at first; `present.js: buildPlan`, `applyBuild`, `reveal`): the board starts with
+one card and each Next, Space or tap shows one more, with its arrow and frame. The order follows
+the arrows from the leftmost cards nothing points at, nearest first; what no arrow reaches comes
+last. What is not shown yet is faded and skipped by taps and pulls (`gone`); Home shows it all.
 Nothing is saved (`cv.present`), and what folding or dragging moved is put back on leaving.
 What lies across the lines shown fades away (`present.js: hideAcross`: a card whole, a frame
 with all it holds, never a frame an end of a line sits in; the geometry is `models/canvas-room.js`,
