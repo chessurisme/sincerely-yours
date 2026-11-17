@@ -27,7 +27,10 @@ and the Extensions API and MCP server for reaching cards from outside).
 The build fails when the first-load script passes **340 KB gzip** or the
 style passes 70 KB (`scripts/check-budget.js`). It sits close to the limit:
 anything that is not needed to open the app should be a dynamic `import()`
-(Surprise Me, the music player, home backgrounds are loaded this way).
+(Surprise Me, the music player, home backgrounds, the link readers behind
+`services/link-cards/fetch-card.js` and the saved-page reader are loaded this way).
+Plain-text copies decode `&copy;` and the like with `utils/html-entities.js`, not
+the `entities` package (23 KB).
 
 ## Working here (Windows)
 

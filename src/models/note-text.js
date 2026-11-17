@@ -1,6 +1,6 @@
 // A note as plain text: for copying, downloading and counting words.
 import { marked } from "marked";
-import { decodeHTML } from "entities";
+import { decodeHTML } from "../utils/html-entities.js";
 import { DATA_IMAGE_RE, noteText } from "./note.js";
 import { allNotesText } from "./annotation-pages.js";
 

@@ -9,7 +9,6 @@ import { normalizeArticle } from "../models/note-schema.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
-import { fetchCard } from "../services/link-cards/fetch-card.js";
 import { cacheCard, cachedCard, mayUseFirecrawl } from "../services/link-cards/firecrawl.js";
 import { cardLink, linkSourceName } from "../services/link-cards/links.js";
 import { mediumStory } from "../services/link-cards/medium.js";
@@ -96,7 +95,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 			const counted = { ...c, firecrawlTries: (c.firecrawlTries || 0) + 1 };
 			saveNoteChange(counted, { base: c }).catch(() => {});
 		};
-		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await fetchCard(link, { firecrawl, tried }));
+		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await (await import("../services/link-cards/fetch-card.js")).fetchCard(link, { firecrawl, tried }));
 		if (read.via === "firecrawl") cacheCard(link.url, read);
 		songsWhy = read.songsWhy || "";
 		// A new link's card gets Gemini's summary and tags in place of its long description.

@@ -13,3 +13,10 @@ test("plain-text export never includes script or embedded image bytes", () => {
 	const text = notePlainText({ body: '<script>privateScript()</script>\n\nSafe\n\n![](data:image/png;base64,AAAA)' });
 	assert.equal(text, "Safe");
 });
+
+test("character codes read back as letters without the entities package", async () => {
+	const { decodeHTML } = await import("../src/utils/html-entities.js");
+	assert.equal(decodeHTML("caf&eacute; &amp; it&#8217;s &#x1F600; &ldquo;hi&rdquo;"), "café & it’s 😀 “hi”");
+	// A name it doesn't know stays as it was written, as a browser shows it.
+	assert.equal(decodeHTML("&bogus; & &#0;"), "&bogus; & �");
+});
