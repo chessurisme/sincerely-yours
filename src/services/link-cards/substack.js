@@ -7,15 +7,7 @@ import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage } from "./page.js";
 import { decodeEntities } from "./web.js";
 import { escapeMd } from "./wikipedia.js";
-
-// substack.com/@name/note/c-123 and substack.com/note/c-123 (on www. or open.).
-const NOTE_RE = /^https?:\/\/(?:(?:www|open)\.)?substack\.com\/(?:@([\w.-]+)\/)?note\/c-(\d+)(?=[/?#]|$)/i;
-
-/** The Substack Note a URL is, as a card link, or null. */
-export function substackNoteLinkOf(url) {
-	const m = NOTE_RE.exec(url);
-	return m ? { kind: "substack-note", handle: m[1] || "", id: m[2], url } : null;
-}
+export { substackNoteLinkOf } from "./link-kinds.js";
 
 /** The note's own object somewhere in Substack's JSON: the one with its id and its text. */
 function findComment(v, id, depth = 0) {

@@ -8,33 +8,9 @@ import { isTrackJunk } from "../../models/music-tracks.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { duration as isoDuration, jsonLd, ldOf } from "./structured.js";
+export { musicLinkOf } from "./link-kinds.js";
 
 // ---- Which links -----------------------------------------------------------------
-
-const TYPE_OF = { track: "music", song: "music", album: "album", playlist: "playlist" };
-
-/** The song, album or playlist a link is: { kind: "music", service, what, id, url }, or null. */
-export function musicLinkOf(url) {
-	let m = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist)\/([A-Za-z0-9]+)/i.exec(url);
-	if (m) return { kind: "music", service: "Spotify", what: TYPE_OF[m[1].toLowerCase()], id: m[2], url };
-	m = /^https?:\/\/(?:geo\.)?music\.apple\.com\/([a-z]{2})\/(album|playlist|song)\/[^/]*\/((?:pl\.)?[\w.-]+)(?:\?(?:[^#]*&)?i=(\d+))?/i.exec(url);
-	if (m) return { kind: "music", service: "Apple Music", what: m[4] ? "music" : TYPE_OF[m[2].toLowerCase()], id: m[4] || m[3], country: m[1], url };
-	m = /^https?:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?(track|album|playlist)\/(\d+)/i.exec(url);
-	if (m) return { kind: "music", service: "Deezer", what: TYPE_OF[m[1].toLowerCase()], id: m[2], url };
-	m = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[\w-]+\/(sets\/)?[\w-]+/i.exec(url);
-	if (m) return { kind: "music", service: "SoundCloud", what: m[1] ? "playlist" : "music", url };
-	m = /^https?:\/\/[\w-]+\.bandcamp\.com\/(album|track)\/[\w-]+/i.exec(url);
-	if (m) return { kind: "music", service: "Bandcamp", what: m[1] === "album" ? "album" : "music", url };
-	m = /^https?:\/\/music\.youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})/i.exec(url);
-	if (m) return { kind: "music", service: "YouTube Music", what: "music", id: m[1], url };
-	// The app's Share button gives "youtube.com/playlist?list=…" with no "www.".
-	m = /^https?:\/\/(?:(music|www|m)\.)?youtube\.com\/(?:playlist\?(?:[^#]*&)?list=([\w-]+)|browse\/(MPREb_[\w-]+))/i.exec(url);
-	if (m) {
-		const album = !!m[3] || /^OLAK5uy_/.test(m[2] || "");
-		return { kind: "music", service: (m[1] || "").toLowerCase() === "music" ? "YouTube Music" : "YouTube", what: album ? "album" : "playlist", id: m[2] || m[3], url };
-	}
-	return null;
-}
 
 const ms = (v) => (Number.isFinite(v) ? Math.round(v / 1000) : null);
 const httpsOnly = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : "");

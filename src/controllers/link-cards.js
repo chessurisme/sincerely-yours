@@ -11,7 +11,7 @@ import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
 import { cacheCard, cachedCard, mayUseFirecrawl } from "../services/link-cards/firecrawl.js";
 import { cardLink, linkSourceName } from "../services/link-cards/links.js";
-import { mediumStory } from "../services/link-cards/medium.js";
+import { mediumStory } from "../services/link-cards/link-kinds.js";
 import { isTrackJunk } from "../models/music-tracks.js";
 import { ArticleError } from "../services/link-cards/page.js";
 import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
