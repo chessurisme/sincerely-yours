@@ -60,9 +60,13 @@ export async function listBackups() {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+// Google's CORS answers never show the ETag header to a page, so the tag is
+// read from Drive v2's JSON body instead. The writes that check it use v2 too,
+// so the tag and the If-Match that sends it back always speak the same version.
+
 export async function backupMetadata(file) {
-  const res = await api(`https://www.googleapis.com/drive/v3/files/${file.id}?fields=id,name,modifiedTime,size`, { raw: true });
-  return { ...await res.json(), etag: res.headers.get('etag') };
+  const m = await api(`https://www.googleapis.com/drive/v2/files/${file.id}?fields=id,modifiedDate,etag`);
+  return { id: m.id, modifiedTime: m.modifiedDate, etag: m.etag };
 }
 
 export async function findBackup() {
@@ -99,9 +103,10 @@ export async function uploadBackup(payload, { expected } = {}) {
   const existing = expected === undefined ? await findBackup() : expected;
   if (existing) {
     if (!existing.etag) throw new Error('Drive did not provide a write precondition. The previous backup was kept.');
-    return api(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`, {
-      method: 'PATCH', headers: { 'Content-Type': type, 'If-Match': existing.etag }, body: content,
+    const saved = await api(`https://www.googleapis.com/upload/drive/v2/files/${existing.id}?uploadType=media&fields=id,modifiedDate`, {
+      method: 'PUT', headers: { 'Content-Type': type, 'If-Match': existing.etag }, body: content,
     });
+    return { id: saved.id, modifiedTime: saved.modifiedDate };
   }
   const boundary = 'sy-' + Date.now();
   const meta = JSON.stringify({ name: BACKUP_FILE_NAME, parents: ['appDataFolder'], mimeType: type });
@@ -310,5 +315,5 @@ export async function appDataBytes() {
 /** A duplicate first backup is removed only if nobody changed it meanwhile. */
 export function deleteBackupCopy(file) {
  if (!file.etag) return Promise.reject(new Error("The backup copy has no write precondition"));
- return api(`https://www.googleapis.com/drive/v3/files/${file.id}`, { method: "DELETE", headers: { "If-Match": file.etag }, raw: true });
+ return api(`https://www.googleapis.com/drive/v2/files/${file.id}`, { method: "DELETE", headers: { "If-Match": file.etag }, raw: true });
 }

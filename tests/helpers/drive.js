@@ -23,12 +23,20 @@ export function fakeDrive() {
 		if (id && method === "GET") {
 			const file = files.get(id); if (!file) return json({ error: "missing" }, 404);
 			if (url.searchParams.get("alt") === "media") return new Response(file.blob);
-			return json(meta(file), 200, { etag: `"v${file.version}"` });
+			// Like the real browser: the ETag header is hidden by CORS, only v2's body carries it.
+			if (url.pathname.startsWith("/drive/v2/")) return json({ id: file.id, title: file.name, fileSize: String(file.blob.size), modifiedDate: file.modifiedTime, etag: `"v${file.version}"` });
+			return json(meta(file));
 		}
 		if (id && method === "PATCH") {
 			const file = files.get(id); if (!file) return json({}, 404);
 			if (init.headers["If-Match"] && init.headers["If-Match"] !== `"v${file.version}"`) return json({}, 412);
 			file.blob = new Blob([init.body]); file.version++; file.modifiedTime = new Date(clock++).toISOString(); return json(meta(file));
+		}
+		if (id && method === "PUT" && url.pathname.startsWith("/upload/drive/v2/")) {
+			const file = files.get(id); if (!file) return json({}, 404);
+			if (init.headers["If-Match"] !== `"v${file.version}"`) return json({}, 412);
+			file.blob = new Blob([init.body]); file.version++; file.modifiedTime = new Date(clock++).toISOString();
+			return json({ id: file.id, modifiedDate: file.modifiedTime });
 		}
 		if (id && method === "DELETE") {
 			const file = files.get(id); if (!file) return json({}, 404);
