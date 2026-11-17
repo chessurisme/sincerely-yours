@@ -199,9 +199,17 @@ async function syncOnce() {
 		trace.end(true, `${changed} in`, { quiet: !changed });
 		return { ok: filesUp, changed };
 	} catch (e) {
+		// Another device wrote first: not a failure, this sync just runs again and merges it.
+		if (e?.code === 412) {
+			syncAgain = true;
+			state.pendingBackup = true;
+			tlog("Drive changed during this sync; syncing again", "warn");
+			trace.end(false, "Drive changed; syncing again");
+			renderData();
+			return { ok: false, changed };
+		}
 		// Stay pending; we'll try again when back online, on the next save or pull.
-		if (e?.code === 412) { syncAgain = true; state.pendingBackup = true; }
-		else if (isNeedsSignIn(e)) showSignInNeeded();
+		if (isNeedsSignIn(e)) showSignInNeeded();
 		// Locked with a password on another device: ask for it, then sync again.
 		else if (e instanceof LockedBackupError) askBackupPassword(e.envelope, () => sync());
 		else if (isNetworkError(e)) setOffline(true);

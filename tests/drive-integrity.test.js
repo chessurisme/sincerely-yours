@@ -57,6 +57,43 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			const after = await cold.pushFiles(data);
 			assert.deepEqual(after.refs, files.refs); assert.equal(after.changed, false);
 		});
+		await t.test("a file that is nowhere any more does not hold up the sync", async () => {
+			const data = { ...payload([{ ...note("lost"), attachments: [{ id: "lost-file", name: "gone.png", type: "image/png" }] }]), trash: [] };
+			const files = await client.pushFiles(data);
+			assert.equal(files.complete, true);
+			assert.equal(files.refs["lost-file"], undefined);
+		});
+		await t.test("one failed upload keeps the others, and a file already sent up is used again", async () => {
+			const att = (id) => ({ id, name: `${id}.txt`, type: "text/plain" });
+			await db.putFile({ id: "ok-file", name: "ok-file.txt", type: "text/plain", size: 2, blob: new Blob(["ok"]) });
+			await db.putFile({ id: "bad-file", name: "bad-file.txt", type: "text/plain", size: 3, blob: new Blob(["bad"]) });
+			const data = { ...payload([{ ...note("two"), attachments: [att("ok-file"), att("bad-file")] }]), trash: [] };
+			const failing = async (raw, init = {}) => {
+				if (init.method === "POST" && String(init.body || "").includes("sy-file-bad-file")) return new Response("{}", { status: 500 });
+				return fixture.fetch(raw, init);
+			};
+			globalThis.fetch = failing;
+			let first;
+			try { first = await client.pushFiles(data); } finally { globalThis.fetch = fixture.fetch; }
+			assert.equal(first.complete, false);
+			assert.ok(first.refs["ok-file"]);
+			const sent = [...fixture.files.values()].filter((f) => f.name === "sy-file-ok-file~plain").length;
+			const second = await client.pushFiles(data);
+			assert.equal(second.complete, true);
+			assert.equal(second.refs["ok-file"].id, first.refs["ok-file"].id);
+			assert.equal([...fixture.files.values()].filter((f) => f.name === "sy-file-ok-file~plain").length, sent);
+		});
+		await t.test("a write checks the backup as it is now, not the tag from minutes before", async () => {
+			const pulled = await client.pullRemote();
+			const file = fixture.files.get(pulled ? (await drive.findBackup()).id : null);
+			// Drive gives the file a new tag without anything written (its metadata moved).
+			file.version++;
+			await client.pushBackup({ ...payload(pulled.notes), trash: pulled.trash }, { fileRefs: pulled.fileRefs });
+			// A real write by someone else in between still stops it.
+			const again = await client.pullRemote();
+			file.version++; file.modifiedTime = new Date(Date.parse(file.modifiedTime) + 1000).toISOString();
+			await assert.rejects(client.pushBackup({ ...payload(again.notes), trash: again.trash }, { fileRefs: again.fileRefs }), (error) => error.code === 412);
+		});
 		await t.test("duplicate first backups are merged before conditional consolidation", async () => {
 			fixture.add("sincerely-yours-backup.json", new Blob([JSON.stringify(payload([note("independent-first-writer")]))]));
 			const merged = await client.pullRemote();
