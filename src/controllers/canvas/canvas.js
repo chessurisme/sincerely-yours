@@ -1217,6 +1217,7 @@ function onDrop(e) {
 // ---- Wiring ---------------------------------------------------------------------------------------
 
 export function initCanvas() {
+	cv.doc ||= newDoc();
 	initCore();
 	initPointer();
 	initToolbar();

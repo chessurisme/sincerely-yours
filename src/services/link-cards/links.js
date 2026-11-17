@@ -1,11 +1,7 @@
 // Which link a note is: each kind of card link, read from the note's text.
 import { chatProvider } from "./chat.js";
-import { mediaLinkOf } from "./files.js";
 import { fontLinkOf } from "./font.js";
-import { bookLinkOf, movieLinkOf } from "./media.js";
-import { mediumStory } from "./medium.js";
-import { musicLinkOf } from "./music.js";
-import { substackNoteLinkOf } from "./substack.js";
+import { bookLinkOf, mediaLinkOf, mediumStory, movieLinkOf, musicLinkOf, substackNoteLinkOf } from "./link-kinds.js";
 import { MORE_SOURCES, moreSiteLinkOf } from "./more-sites.js";
 
 const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\/([^?#\s]+)|w\/index\.php\?(?:[^#\s]*&)?title=([^&#\s]+))/i;

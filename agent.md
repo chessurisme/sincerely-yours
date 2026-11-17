@@ -27,7 +27,10 @@ and the Extensions API and MCP server for reaching cards from outside).
 The build fails when the first-load script passes **340 KB gzip** or the
 style passes 70 KB (`scripts/check-budget.js`). It sits close to the limit:
 anything that is not needed to open the app should be a dynamic `import()`
-(Surprise Me, the music player, home backgrounds are loaded this way).
+(Surprise Me, the music player, home backgrounds, the link readers behind
+`services/link-cards/fetch-card.js` and the saved-page reader are loaded this way).
+Plain-text copies decode `&copy;` and the like with `utils/html-entities.js`, not
+the `entities` package (23 KB).
 
 ## Working here (Windows)
 
@@ -167,6 +170,11 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   and social cards use it too, keyed by file id and byte size. The copy's
   size is in its name, so the card has its shape before it loads. The reader
   and downloads show the original. Animation is never flattened.
+  While a card picture loads its card wears a turning rainbow ring; one that
+  fails shows Retry (`data-pic` set in `card-thumbs.js`, the button is
+  `views/cards/pic-retry.js`, loaded on the first failure; `styles/cards/image.css`).
+  `controllers/resources.js` lets go of picture copies only when no card,
+  parked ones included (`virtual.js: allTiles`), still shows them.
 - **Image imports.** `config/images.js` defines separate card, note, Canvas
   and API sharing budgets. `utils/image-compress.js` loads the encoder late
   (`image-encode.js`); headers in `image-info.js` avoid decoding at full size
@@ -200,7 +208,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 
 | Feature | Files |
 | --- | --- |
-| Reader (an open card) | `controllers/reader/`, `views/reader/`, `styles/reader/` |
+| Reader (an open card; loaded on first open by `controllers/reader/index.js`, which the router calls, and set up in `reader/all.js` in a fixed order; a finger on a card starts the load) | `controllers/reader/`, `views/reader/`, `styles/reader/` |
 | Editor (ProseMirror) | `controllers/composer/`, `views/editor/`, `views/composer/` |
 | Shelf and boxes | `models/shelf.js`, `views/shelf.js`, `controllers/shelf.js` |
 | Canvas | `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, `models/canvas.js` |
@@ -286,7 +294,7 @@ spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's
 own copy and a card or box copied elsewhere (`models/copied.js`, set by the
 card's long-press Copy and the box page's Copy). Both menus have a grab bar on top
 (`toolbar.js: dragPop`) that moves them inside the board. Home previews use
-the original faces too (`canvas/card-face.js`, `canvas/real.js`); recursive
+the original faces too (`canvas/card-face.js`, a shell that loads the drawing in `card-face-draw.js` with the first canvas card; `canvas/real.js`); recursive
 canvas references fall back to a compact drawing.
 The drawer's Show more button loads another 80 matches so older cards are
 reachable. Cropped image elements and original faces keep rounded corners.

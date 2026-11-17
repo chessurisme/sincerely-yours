@@ -1,9 +1,10 @@
 // The Canvas tab's state while it's open (controllers/canvas/): which canvas,
 // which page, what's picked, the tool in hand and where the board is looked at.
-import { newDoc } from "./canvas.js";
+// No import of models/canvas.js: the app reads this (cv.unsaved) on every
+// start, and the Canvas model loads only with the Canvas.
 
 export const cv = {
-	doc: newDoc(), // the canvas on the board (models/canvas.js)
+	doc: null, // the canvas on the board (models/canvas.js), made when the Canvas first loads (initCanvas)
 	noteId: "", // the card it's saved in, or "" for the board kept on this device
 	title: "",
 	page: 0, // index into doc.pages

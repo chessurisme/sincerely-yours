@@ -7,12 +7,10 @@ import { normalizeArticle } from "../models/note-schema.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { cardLink } from "../services/link-cards/links.js";
-import { cardFromSavedPage, SavedPageError } from "../services/link-cards/saved-page.js";
 import { summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { normalizeTags } from "../models/tags.js";
 import { toast } from "../views/components/sheet.js";
 import { reader } from "../views/reader/elements.js";
-import { fillReader } from "../views/reader/content.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
 
@@ -31,6 +29,8 @@ async function fillFromSavedPage(id, file) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || !n.article) return;
 	let card;
+	// The page reader loads the first time a saved page is given, not with the app.
+	const { cardFromSavedPage, SavedPageError } = await import("../services/link-cards/saved-page.js");
 	try {
 		card = await cardFromSavedPage(file, n.article.link || n.article.url);
 	} catch (e) {
@@ -80,7 +80,7 @@ async function fillFromSavedPage(id, file) {
 	renderThread({ keepScroll: true });
 	if (session.note && session.note.id === id) {
 		session.note = updated;
-		fillReader(updated);
+		import("../views/reader/content.js").then((m) => m.fillReader(updated));
 	}
 	toast("Card filled in from the saved page");
 }

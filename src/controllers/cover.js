@@ -8,7 +8,6 @@ import { imageAsDataURL } from "../services/link-cards/image-data.js";
 import { fileToDataURL } from "../utils/image-compress.js";
 import { imageEl } from "../views/cards/media.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
-import { fillArticleParts } from "../views/reader/article.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
 
@@ -96,7 +95,7 @@ async function setCover(n, src, source) {
 	renderThread({ keepScroll: true });
 	if (session.note && session.note.id === updated.id) {
 		session.note = updated;
-		fillArticleParts(updated);
+		import("../views/reader/article.js").then((m) => m.fillArticleParts(updated));
 	}
 	toast("Cover changed");
 }

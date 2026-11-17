@@ -1,0 +1,49 @@
+// Every part of the reader, set up once, the first time a card opens
+// (controllers/reader/index.js loads this file). The order is the one the app
+// always used: some parts must hear a tap before others.
+import { initReaderAnnotation } from "./annotation.js";
+import { initReaderBookmarks } from "./bookmarks.js";
+import { initReaderChecklist } from "./checklist.js";
+import { initReaderComments } from "./comments.js";
+import { initReaderDivider } from "./divider.js";
+import { initReaderEditMode } from "./edit-mode.js";
+import { initReaderExtras } from "./extras.js";
+import { initReaderHighlights } from "./highlights.js";
+import { initReaderLyrics } from "./lyrics.js";
+import { initReaderNotesPane } from "./notes-pane.js";
+import { initReaderPictureColors } from "./picture-colors.js";
+import { initReaderPins } from "./pins.js";
+import { initReaderPlainText } from "./plain-text.js";
+import { initReader } from "./reader.js";
+import { initReaderTags } from "./tags.js";
+import { initReaderToc } from "./toc.js";
+import { initReaderTranscript } from "./transcript.js";
+import { initReaderVersions } from "./versions.js";
+import { initReaderHighlightBar } from "../../views/reader/highlight-bar.js";
+import { initReaderPeek } from "../../views/reader/peek.js";
+
+export { closeReader, openReader } from "./reader.js";
+
+export function initAll() {
+	// Before initReader: a tap on a color circle copies it and goes no further.
+	initReaderPictureColors();
+	initReaderExtras();
+	initReaderLyrics();
+	initReaderTranscript();
+	initReaderPeek();
+	initReaderPins();
+	initReader();
+	initReaderChecklist();
+	initReaderPlainText();
+	initReaderTags();
+	initReaderEditMode();
+	initReaderVersions();
+	initReaderNotesPane();
+	initReaderComments();
+	initReaderBookmarks();
+	initReaderToc();
+	initReaderDivider();
+	initReaderAnnotation();
+	initReaderHighlightBar();
+	initReaderHighlights();
+}

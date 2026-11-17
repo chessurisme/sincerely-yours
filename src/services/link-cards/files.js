@@ -8,40 +8,13 @@
 import { uid } from "../../models/db.js";
 import { sniffType } from "../attachments.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
+export { mediaLinkOf } from "./link-kinds.js";
 
 const MAX_SAVE = 25 * 1024 * 1024; // the most a link's file adds to a note
 
 const host = (url) => new URL(url).hostname.replace(/^www\./, "");
 
 // ---- Which links -----------------------------------------------------------------
-
-const IMAGE_EXT = /\.(?:jpe?g|png|gif|webp|avif)(?:[?#]|$)/i;
-const PDF_EXT = /\.pdf(?:[?#]|$)/i;
-const VIDEO_EXT = /\.(?:mp4|webm|m4v|mov)(?:[?#]|$)/i;
-const COMMONS_RE = /^https?:\/\/(?:commons\.wikimedia\.org|[a-z-]+\.(?:m\.)?wikipedia\.org)\/wiki\/(File:[^?#]+)/i;
-const VIDEO_RES = [
-	["Vimeo", /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d+)/i],
-	["Dailymotion", /^https?:\/\/(?:www\.)?(?:dailymotion\.com\/video|dai\.ly)\/([a-z0-9]+)/i],
-	["TikTok", /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/i],
-];
-const PINTEREST_RE = /^https?:\/\/(?:pin\.it\/[\w]+|(?:[a-z]{2}\.|www\.)?pinterest\.[a-z.]+\/pin\/[\w-]+)/i;
-const INSTAGRAM_RE = /^https?:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/[\w-]+/i;
-
-/** The file or media a link points at: { kind: "file" | "video" | "carousel", ... }, or null. */
-export function mediaLinkOf(url) {
-	const commons = COMMONS_RE.exec(url);
-	if (commons) return { kind: "file", as: "commons", file: decodeURIComponent(commons[1]).replace(/_/g, " "), url };
-	if (IMAGE_EXT.test(url)) return { kind: "file", as: "image", url };
-	if (PDF_EXT.test(url)) return { kind: "file", as: "pdf", url };
-	if (VIDEO_EXT.test(url)) return { kind: "video", provider: "file", url };
-	for (const [name, re] of VIDEO_RES) {
-		const m = re.exec(url);
-		if (m) return { kind: "video", provider: name, id: m[1], url };
-	}
-	if (PINTEREST_RE.test(url)) return { kind: "carousel", provider: "Pinterest", url };
-	if (INSTAGRAM_RE.test(url)) return { kind: "carousel", provider: "Instagram", url };
-	return null;
-}
 
 // ---- Downloads -------------------------------------------------------------------
 

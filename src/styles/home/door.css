@@ -281,7 +281,7 @@
 	display: none;
 }
 .app--noscroll .thread {
-	overscroll-behavior: contain;
+	overscroll-behavior: none;
 }
 
 /* ---- A background picture (Display > Home background) --------------------- */

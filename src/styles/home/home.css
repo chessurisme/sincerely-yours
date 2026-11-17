@@ -312,6 +312,10 @@
 	/* Never sideways: a playing song's CD turns, and its square box, turned,
 	   reaches past a full-width card's edge (styles/cards/media-cards.css). */
 	overflow-x: hidden;
+	/* No bounce at the ends: a fast scroll back up pulled the doorway down
+	   and showed the bare page above it. Pull to sync is its own gesture
+	   (controllers/pull-to-sync.js), so it doesn't need the bounce. */
+	overscroll-behavior-y: none;
 	display: flex;
 	flex-direction: column;
 	-webkit-overflow-scrolling: touch;

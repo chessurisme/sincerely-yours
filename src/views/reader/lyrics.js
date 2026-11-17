@@ -8,10 +8,11 @@
 // in a music app: the line being sung is bright, the ones sung are dimmed,
 // and the pane scrolls to keep the line in view, unless the user is
 // scrolling it. A tapped line jumps the song there.
-import { isLocalAudio, isSongLink, soloFile } from "../../models/note.js";
+import { isLocalAudio, isSongLink } from "../../models/note.js";
 import { nowPlaying, playingTime } from "../../models/now-playing.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { lineAt, lyricsSearchUrl, timedLines } from "../../services/lyrics.js";
+import { songOf } from "../../models/music-tracks.js";
 import { $ } from "../dom.js";
 import { isSyncing, stopSyncing } from "./lyrics-sync.js";
 import { hasMusicPlayer } from "./music.js";
@@ -37,14 +38,7 @@ export function canSync(n) {
 	return isSongLink(n) && !!n.lyrics && hasMusicPlayer(n.article);
 }
 
-/** The song's name and who it's by, for looking its lyrics up. */
-export function songOf(n) {
-	const a = n.article;
-	const file = !a && soloFile(n);
-	const title = n.title || (a && a.title) || (file ? file.name.replace(/\.[^.]+$/, "") : "");
-	const artist = (a && a.music && typeof a.music.artist === "string" && a.music.artist) || "";
-	return { title, artist };
-}
+export { songOf };
 
 export function button(action, label, icon, primary = false) {
 	const b = document.createElement("button");

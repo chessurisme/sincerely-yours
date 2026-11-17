@@ -187,6 +187,9 @@ test("core screens have no automated WCAG A/AA violations", async ({ page }) => 
 	for (const route of ["", "#/note/accessible", "#/data"]) {
 		await page.goto(`http://localhost:8081/${route}`);
 		await page.evaluate(() => document.fonts.ready);
+		// The reader loads when a card first opens: wait for it to open before its fade is measured.
+		if (route.startsWith("#/note/")) await page.locator("#reader.reader--open").waitFor();
+		await page.waitForTimeout(50);
 		await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
 		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
 		expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }))).toEqual([]);
