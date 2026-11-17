@@ -22,6 +22,15 @@ test("a YouTube 'Topic' channel is the artist", () => {
 	assert.deepEqual(lyricsQueries("Bohemian Rhapsody", "Queen - Topic")[0], { track: "Bohemian Rhapsody", artist: "Queen" });
 });
 
+test("an album song with no artist is asked for with its album", () => {
+	const q = lyricsQueries("First Love", "", "First Love");
+	assert.deepEqual(q[0], { track: "First Love", album: "First Love" });
+	assert.ok(q.some((x) => x.q === "First Love First Love"));
+	// Who it's by, when known, comes first and the album isn't needed.
+	assert.ok(!lyricsQueries("First Love", "Utada", "First Love").some((x) => x.album));
+	assert.equal(lyricsSearchUrl("First Love", "", "First Love"), "https://www.google.com/search?q=First%20Love%20First%20Love%20lyrics");
+});
+
 test("the Google search", () => {
 	assert.equal(lyricsSearchUrl("Daughter - Medicine", "SOUND REMEDY"), "https://www.google.com/search?q=Daughter%20Medicine%20lyrics");
 	assert.equal(lyricsSearchUrl("Bohemian Rhapsody (Official Video)", "Queen - Topic"), "https://www.google.com/search?q=Queen%20Bohemian%20Rhapsody%20lyrics");

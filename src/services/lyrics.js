@@ -25,8 +25,12 @@ function splitTitle(t) {
 	return m ? { artist: m[1].trim(), track: m[2].trim() } : null;
 }
 
-/** The ways to ask for a song, closest first: { track, artist } or { q }. */
-export function lyricsQueries(title, artist) {
+/**
+ * The ways to ask for a song, closest first: { track, artist }, { track, album }
+ * or { q }. An album song with no artist known is asked for with its album's
+ * name, so a common title ("First Love") finds the right song.
+ */
+export function lyricsQueries(title, artist, album = "") {
 	const t = tidyTitle(title);
 	const a = (artist || "").replace(/\s*-\s*Topic$/i, "").trim();
 	const out = [];
@@ -37,6 +41,8 @@ export function lyricsQueries(title, artist) {
 	if (t && a) out.push({ track: t, artist: a });
 	const bare = t.replace(/\s*[([][^\])]*[\])]/g, "").trim();
 	if (bare && bare !== t && a) out.push({ track: bare, artist: a });
+	const al = (album || "").trim();
+	if (t && al && !a) out.push({ track: bare || t, album: al }, { q: `${al} ${bare || t}` });
 	if (t) out.push({ q: [a, t].filter(Boolean).join(" ") });
 	const seen = new Set();
 	return out.filter((x) => {
@@ -53,12 +59,12 @@ export function lyricsQueries(title, artist) {
  * reached (offline, down), so the caller can say "try again". `synced` is
  * the timed lyrics (LRC), or "" when LRCLIB only has them untimed.
  */
-export async function findLyrics(title, artist) {
+export async function findLyrics(title, artist, album = "") {
 	let reached = false;
 	// The first untimed (or instrumental) match, kept in case no reading finds them timed.
 	let untimed = null;
-	for (const query of lyricsQueries(title, artist)) {
-		const params = query.q ? { q: query.q } : { track_name: query.track, artist_name: query.artist };
+	for (const query of lyricsQueries(title, artist, album)) {
+		const params = query.q ? { q: query.q } : query.album ? { track_name: query.track, album_name: query.album } : { track_name: query.track, artist_name: query.artist };
 		let list;
 		try {
 			const res = await fetch(`${API}?${new URLSearchParams(params)}`, { headers: { Accept: "application/json" } });
@@ -159,10 +165,11 @@ export function toLrc(lines) {
 		.join("\n");
 }
 
-/** A Google search for a song's lyrics. */
-export function lyricsSearchUrl(title, artist) {
+/** A Google search for a song's lyrics (with its album's name when who it's by isn't known). */
+export function lyricsSearchUrl(title, artist, album = "") {
 	const t = tidyTitle(title);
 	const m = splitTitle(t);
-	const q = (m ? [m.artist, m.track, "lyrics"] : [(artist || "").replace(/\s*-\s*Topic$/i, ""), t, "lyrics"]).filter(Boolean).join(" ");
+	const by = (artist || "").replace(/\s*-\s*Topic$/i, "") || album;
+	const q = (m ? [m.artist, m.track, "lyrics"] : [by, t, "lyrics"]).filter(Boolean).join(" ");
 	return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 }

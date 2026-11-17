@@ -22,10 +22,19 @@ export function trackOf(n) {
 /** Where a song's lookup is kept in `lyricsStatus`. */
 export const trackKey = (n, at) => `${n.id}#${at}`;
 
-/** The song's name and who it's by (the album's artist when it doesn't say), for looking its lyrics up. */
+/**
+ * The song's name, who it's by and its album, for looking its lyrics up. A song
+ * read from a YouTube Music page doesn't say who it's by, and the album often
+ * doesn't either: then whoever most of the album's other songs are by.
+ */
 export function trackSongOf(n, track) {
-	const album = typeof n.article.music.artist === "string" ? n.article.music.artist : "";
-	return { title: track.title, artist: (typeof track.artist === "string" && track.artist) || album };
+	const music = n.article.music;
+	const named = (s) => (typeof s === "string" ? s.replace(/\s*-\s*Topic$/i, "").trim() : "");
+	const count = new Map();
+	for (const t of tracksOf(n)) if (named(t && t.artist)) count.set(named(t.artist), (count.get(named(t.artist)) || 0) + 1);
+	const most = [...count].sort((a, b) => b[1] - a[1])[0];
+	const album = named(n.article.title).replace(/^(?:album|ep|single)\s*[-–—:·•]\s*/i, "");
+	return { title: track.title, artist: named(track.artist) || named(music.artist) || (most ? most[0] : ""), album };
 }
 
 /**
@@ -86,7 +95,7 @@ function fillTrack(n, { at, track }) {
 	const status = lyricsStatus.get(trackKey(n, at));
 	const song = trackSongOf(n, track);
 	const google = Object.assign(button("google", "Search on Google", "search", true), { title: "Opens Google in a new tab: copy the lyrics there, then Paste lyrics here" });
-	google.dataset.url = lyricsSearchUrl(song.title, song.artist);
+	google.dataset.url = lyricsSearchUrl(song.title, song.artist, song.album);
 	const paste = button("paste", "Paste lyrics", "clipboard");
 	const write = button("edit", "Write them", "pencil");
 	if (status === "finding") {
