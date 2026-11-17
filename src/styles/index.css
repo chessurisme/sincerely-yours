@@ -79,4 +79,5 @@
 @import "./reader/palette-phone.css";
 @import "./base/scrollbars.css";
 @import "./content/math.css";
+@import "./content/canvas-block.css";
 @import "./pages/canvas.css";

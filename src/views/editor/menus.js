@@ -17,7 +17,7 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { footnoteIcon, infoIcon, lightbulbIcon, octagonAlertIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon, triangleAlertIcon } from "../icons/lucide.js";
+import { footnoteIcon, infoIcon, workflowIcon, lightbulbIcon, octagonAlertIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon, triangleAlertIcon } from "../icons/lucide.js";
 import { CALLOUT_PRESETS } from "../../models/callouts.js";
 import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
@@ -176,6 +176,7 @@ function slashItems({ toggleTaskItem, pickImages }) {
 		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: block("image") },
 		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: block("code") },
 		{ group: "Advanced", label: "Math", keys: "latex tex equation formula katex", icon: sigmaIcon, run: block("math") },
+		{ group: "Advanced", label: "Canvas", keys: "mermaid diagram flowchart chart mind map draw board boxes", icon: workflowIcon, run: block("canvas") },
 		{ group: "Advanced", label: "Table", keys: "grid", icon: tableIcon, run: block("table") },
 	];
 }

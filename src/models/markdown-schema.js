@@ -24,6 +24,8 @@
 //   `$x^2$`      LaTeX math in a line    `$$` … `$$` a block of math
 //                (drawn by KaTeX, utils/tex.js); a `$` that would read as
 //                math but was typed as text is saved escaped (`\$`)
+//   ```mermaid    a canvas in the note (views/editor/canvas-block.js): a
+//                fenced Mermaid flowchart or mind map, drawn as a little board
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
@@ -116,6 +118,17 @@ const mathBlock = {
 	toDOM: () => ["div", { class: "math-block" }, ["pre", 0]],
 };
 
+// A canvas in the note: one piece, its Mermaid kept whole in `code`.
+const canvasBlock = {
+	attrs: { code: { default: "" } },
+	group: "block",
+	atom: true,
+	selectable: true,
+	draggable: false,
+	parseDOM: [{ tag: "div.canvas-block", getAttrs: (dom) => ({ code: dom.dataset.code || "" }) }],
+	toDOM: (node) => ["div", { class: "canvas-block", "data-code": node.attrs.code }],
+};
+
 // GFM tables hold one line of inline text per cell, so a cell is a paragraph.
 // `align` carries the column's `:---:` alignment through a round trip;
 // `background` is the cell's color, one of TABLE_COLORS.
@@ -204,6 +217,7 @@ export const schema = new Schema({
 		.update("ordered_list", orderedList)
 		.addBefore("code_block", "callout", callout)
 		.addBefore("code_block", "math_block", mathBlock)
+		.addBefore("code_block", "canvas_block", canvasBlock)
 		.append(tables)
 		.append({ math_inline: mathInline }),
 	marks: baseSchema.spec.marks.append(extraMarks),
@@ -442,6 +456,10 @@ tokenizer.core.ruler.after("block", "letter_lists", letterListRule);
 tokenizer.inline.ruler.after("emphasis", "sup", raisedRule("^", "sup"));
 tokenizer.inline.ruler.after("emphasis", "sub", raisedRule("~", "sub"));
 tokenizer.inline.ruler.after("escape", "math_inline", inlineMathRule);
+// A ```mermaid fence is a canvas, not code.
+tokenizer.core.ruler.push("canvas_block", (state) => {
+	for (const tok of state.tokens) if (tok.type === "fence" && /^mermaid\b/i.test(tok.info.trim())) tok.type = "canvas_block";
+});
 tokenizer.block.ruler.before("fence", "math_block", blockMathRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
 
 const parser = new MarkdownParser(schema, tokenizer, {
@@ -455,6 +473,7 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	sub: { mark: "sub" },
 	math_inline: { node: "math_inline", getAttrs: (tok) => ({ tex: tok.content }) },
 	math_block: { block: "math_block", noCloseToken: true },
+	canvas_block: { node: "canvas_block", getAttrs: (tok) => ({ code: tok.content.replace(/\n+$/, "") }) },
 	ordered_list: {
 		block: "ordered_list",
 		getAttrs: (tok, tokens, i) => ({ ...defaultMarkdownParser.tokens.ordered_list.getAttrs(tok, tokens, i), kind: tok.meta?.kind || null }),
@@ -586,6 +605,16 @@ const serializer = new MarkdownSerializer(
 			state.text(node.textContent, false);
 			state.ensureNewLine();
 			state.write("$$");
+			state.closeBlock(node);
+		},
+		canvas_block(state, node) {
+			// A fence longer than any run of backticks inside, so the code can't close it early.
+			const ticks = Math.max(2, ...(node.attrs.code.match(/`+/g) || []).map((t) => t.length)) + 1;
+			const fence = "`".repeat(ticks);
+			state.write(`${fence}mermaid\n`);
+			state.text(node.attrs.code.replace(/\n+$/, ""), false);
+			state.ensureNewLine();
+			state.write(fence);
 			state.closeBlock(node);
 		},
 		math_inline(state, node) {

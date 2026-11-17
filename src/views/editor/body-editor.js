@@ -2,7 +2,7 @@
 // ProseMirror. Images are stored as base64 data URLs (there is no server to
 // host them); text styles cover bold, italic, strike, underline, highlight,
 // code, links, headings, lists, task lists, quotes, code blocks, tables and
-// LaTeX math (math.js).
+// LaTeX math (math.js) and canvases kept as Mermaid (canvas-block.js).
 //
 // The document model and the markdown it reads and writes live in
 // models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
@@ -36,6 +36,7 @@ import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
 import { findPlugin } from "./find.js";
 import { footnotePlugin, insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
+import { CanvasBlockView } from "./canvas-block.js";
 import { blockMathRule, enterBlockMath, inlineMathRule, insertInlineMath, MathBlockView, mathEditingPlugin, MathInlineView, unwrapInlineMath } from "./math.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
@@ -701,6 +702,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				code_block: (node) => new CodeBlockView(node),
 				math_inline: (node, v, getPos) => new MathInlineView(node, v, getPos),
 				math_block: (node, v, getPos) => new MathBlockView(node, v, getPos),
+				canvas_block: (node, v, getPos) => new CanvasBlockView(node, v, getPos),
 			},
 			attributes: { role: "textbox", "aria-multiline": "true", spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {

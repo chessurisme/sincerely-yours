@@ -55,6 +55,16 @@ export function renderReaderContent(title, body, day) {
 	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));
 	addCodeCopy(readerBody);
+	// A canvas kept in the note as Mermaid is drawn in place of its code (loaded the first time).
+	if (readerBody.querySelector("pre > code.language-mermaid")) {
+		const body = readerBody;
+		import("../canvas/inline-canvas.js")
+			.then((m) => {
+				m.drawCanvasBlocks(body);
+				buildToc();
+			})
+			.catch(() => {});
+	}
 	if (pictures) readerBody.querySelectorAll("img").forEach(addPictureColors);
 	resolveWikilinks(readerBody);
 	buildToc();
