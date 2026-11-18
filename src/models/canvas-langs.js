@@ -1175,9 +1175,16 @@ const LANG = {
 /** Whether this is a language a page can be written in, other than the canvas's own. */
 export const isLang = (lang) => Object.hasOwn(LANG, lang);
 
-/** A page's elements as code in `lang`. `ctx`: { notes, boxes } by id, for the words of cards and boxes. */
+/**
+ * A page's elements as code in `lang`. `ctx`: { notes, boxes } by id, for the
+ * words of cards and boxes; `dir` ("TD", "LR") and `mind` (false: never a
+ * mind map) say how it is written, over what the page's shape suggests.
+ */
 export function pageCode(lang, elements, ctx = {}) {
-	return LANG[lang].write(pageGraph(elements, ctx), ctx);
+	const g = pageGraph(elements, ctx);
+	if (ctx.dir) g.dir = ctx.dir;
+	if (ctx.mind === false) g.mind = false;
+	return LANG[lang].write(g, ctx);
 }
 
 /**

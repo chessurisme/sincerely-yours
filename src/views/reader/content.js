@@ -55,6 +55,16 @@ export function renderReaderContent(title, body, day) {
 	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));
 	addCodeCopy(readerBody);
+	// A canvas kept in the note as Mermaid is drawn in place of its code (loaded the first time).
+	if (readerBody.querySelector("pre > code.language-mermaid")) {
+		const body = readerBody;
+		import("../canvas/inline-canvas.js")
+			.then((m) => {
+				m.drawCanvasBlocks(body);
+				buildToc();
+			})
+			.catch(() => {});
+	}
 	if (pictures) readerBody.querySelectorAll("img").forEach(addPictureColors);
 	resolveWikilinks(readerBody);
 	buildToc();
@@ -211,7 +221,7 @@ const BIG_TITLE = ["", "note", "checklist", "article", "wikipedia", "webpage", "
 // (or a quote, set large on its own):
 // it opens whole, and the date, source, title and facts wait under it (above
 // the buttons and metadata). Articles and other cards to read keep them on top.
-const MEDIA_FIRST = ["quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
+const MEDIA_FIRST = ["canvas", "quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
 
 /** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. Editing always has it on top. */
 export function placeReaderHead(n) {
@@ -246,6 +256,8 @@ export function fillReader(n) {
 	// language) and is read-only: the read/edit switch goes away.
 	const article = isArticle(n);
 	reader.classList.toggle("reader--article", article);
+	// A canvas fills the reader's whole side, its notes beside it (styles/pages/canvas.css).
+	reader.classList.toggle("reader--canvas", isCanvas(n));
 	// Only articles and notes keep the big title; anything else gets a small one.
 	reader.classList.toggle("reader--small-title", !BIG_TITLE.includes(cardType(n)));
 	// A PDF is read-only too.

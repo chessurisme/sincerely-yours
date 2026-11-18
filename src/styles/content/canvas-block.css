@@ -1,0 +1,136 @@
+/* A canvas kept in a note as Mermaid (views/editor/canvas-block.js, and drawn
+   in the reader by views/canvas/inline-canvas.js): the board on a soft
+   ground, wide pictures scrolling sideways. In the editor, tapped, it is
+   ringed and its bar of tools shows under it. */
+.canvas-block {
+	margin: 0 0 1em;
+	padding: 0;
+	border-radius: var(--r-card);
+	background: var(--sand);
+}
+.canvas-block__board {
+	display: flex;
+	justify-content: center;
+	padding: 8px;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+.canvas-block__board svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	flex: none;
+}
+.canvas-block__ring {
+	stroke: var(--teal);
+	stroke-width: 2.5;
+}
+.canvas-block__ring--aim {
+	stroke-dasharray: 6 5;
+}
+.canvas-block__empty {
+	margin: 0;
+	padding: 24px 12px;
+	font: italic 400 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+	color: var(--gray);
+}
+
+/* In the editor. */
+.pm-editor .canvas-block {
+	cursor: pointer;
+	transition: box-shadow 0.15s ease;
+}
+.pm-editor .canvas-block:hover {
+	box-shadow: 0 0 0 1px var(--line);
+}
+.pm-editor .canvas-block.is-active {
+	outline: none;
+	box-shadow: 0 0 0 1.5px var(--teal);
+	cursor: default;
+}
+.pm-editor .canvas-block.is-active .canvas-block__board {
+	cursor: crosshair;
+}
+.canvas-block__bar,
+.canvas-block__hint,
+.canvas-block__code {
+	display: none;
+}
+.pm-editor .canvas-block.is-active .canvas-block__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 8px 8px;
+	border-top: 1px solid var(--line);
+}
+.canvas-block__words {
+	flex: 1 1 100%;
+	min-width: 0;
+	padding: 7px 10px;
+	border: 0;
+	border-radius: 8px;
+	outline: 0;
+	background: var(--white);
+	box-shadow: 0 0 0 1px var(--line);
+	font: 400 15px / 1.4 var(--f-sans);
+	color: var(--ink);
+}
+.canvas-block__words:focus {
+	box-shadow: 0 0 0 1.5px var(--teal);
+}
+.canvas-block__words[hidden],
+.canvas-block__btn[hidden] {
+	display: none;
+}
+.canvas-block__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 32px;
+	padding: 4px 10px 4px 8px;
+	border: 0;
+	border-radius: 999px;
+	background: none;
+	font: 500 13px / 1 var(--f-sans);
+	color: var(--ink);
+	cursor: pointer;
+}
+.canvas-block__btn svg {
+	width: 16px;
+	height: 16px;
+}
+.canvas-block__btn:hover:not(:disabled) {
+	background: var(--white);
+}
+.canvas-block__btn.is-on {
+	background: var(--white);
+	box-shadow: 0 0 0 1.5px var(--teal);
+}
+.canvas-block__btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+.pm-editor .canvas-block.is-active .canvas-block__code:not([hidden]) {
+	display: block;
+	box-sizing: border-box;
+	width: calc(100% - 16px);
+	min-height: 120px;
+	margin: 0 8px 8px;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: 8px;
+	outline: 0;
+	resize: vertical;
+	background: var(--white);
+	box-shadow: 0 0 0 1px var(--line);
+	font: 400 13px / 1.5 var(--f-mono);
+	font-variant-ligatures: none;
+	color: var(--ink);
+}
+.pm-editor .canvas-block.is-active .canvas-block__hint:not([hidden]) {
+	display: block;
+	padding: 0 12px 10px;
+	font: 400 13px / 1.4 var(--f-sans);
+	color: var(--gray);
+}

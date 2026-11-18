@@ -1189,18 +1189,53 @@
 
 /* ---- A canvas card in the reader --------------------------------------------- */
 
+/* The canvas fills the reader's whole side, edge to edge and top to bottom
+   (views/reader/content.js sets .reader--canvas): beside the notes on a wide
+   screen, over the notes drawer's bar on a phone. The reader's bar floats over
+   its top, see-through until the page scrolls, and the viewer's own bar
+   (pages, Show in Canvas, zoom) floats over its foot. The date, title and the
+   rest wait under it (MEDIA_FIRST). */
+.reader--canvas {
+	--doc-pad-x: 20px;
+	--cv-stage-h: calc(100dvh - var(--notes-bar) - var(--safe-b));
+}
+.reader--canvas.reader--no-notes {
+	--cv-stage-h: 100dvh;
+}
+/* Its width is measured from the scroller, so the canvas can reach past the text column. */
+.reader--canvas .reader__doc {
+	container-type: inline-size;
+}
+.reader--canvas:not([data-mode="edit"]) .reader__content {
+	padding-top: 0;
+}
+.reader--canvas .reader__stage {
+	display: block;
+	min-height: 0;
+}
+.reader--canvas:not(.reader--scrolled) .reader__bar {
+	background: transparent;
+}
+@media (min-width: 900px) {
+	.reader--canvas {
+		--doc-pad-x: 40px;
+		--cv-stage-h: 100dvh;
+	}
+}
+
 .cv-viewer {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	margin: 4px 0 16px;
+	position: relative;
+	width: calc(100cqw + 2 * var(--doc-pad-x, 0px));
+	margin: 0 calc(50% - 50cqw - var(--doc-pad-x, 0px));
 }
 .cv-viewer__stage {
+	--fit-top: var(--reader-bar-h, 0px);
+	--fit-bottom: 64px;
 	position: relative;
-	height: min(62vh, 520px);
+	height: var(--cv-stage-h, min(62vh, 520px));
+	min-height: 320px;
 	overflow: hidden;
-	border: 1px solid var(--line);
-	border-radius: 14px;
+	border-bottom: 1px solid var(--line);
 	background-color: var(--cream-light);
 	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 16px 16px;
@@ -1208,7 +1243,6 @@
 	cursor: grab;
 	-webkit-user-select: none;
 	user-select: none;
-	outline: none;
 }
 :root[data-theme="dark"] .cv-viewer__stage {
 	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
@@ -1230,38 +1264,72 @@
 	padding: 24px;
 	color: var(--gray);
 }
+/* Floating over the foot of the canvas: pages on the left, zoom on the right,
+   Show in Canvas between them. Only its buttons take taps; the rest of the
+   row lets the canvas be dragged through it. */
 .cv-viewer__bar {
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: 12px;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 8px;
+	pointer-events: none;
+}
+.cv-viewer__bar > * {
+	pointer-events: auto;
 }
 .cv-viewer__pages,
 .cv-viewer__tools {
 	display: flex;
 	gap: 2px;
+	padding: 3px;
+	border-radius: 12px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 6px 18px -10px rgb(10 19 18 / 0.35);
+}
+.cv-viewer__pages {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.cv-viewer__pages:empty {
+	visibility: hidden;
+	padding: 0;
+	box-shadow: none;
+}
+.cv-viewer__tools {
+	flex: none;
+	margin-left: auto;
 }
 .cv-viewer .cv-viewer__cta,
 .cv-viewer .cv-viewer__cta:visited {
 	color: #fff;
 	text-decoration: none;
 }
-/* Show in Canvas: as wide as the reader, like the Same Space button under it. */
 .cv-viewer__cta {
+	flex: none;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	width: 100%;
-	height: 46px;
+	height: 40px;
 	padding: 0 16px;
 	border-radius: var(--r-pill);
 	background: var(--teal-fill);
+	box-shadow: 0 6px 18px -8px rgb(10 19 18 / 0.45);
 	color: #fff;
-	font: 600 var(--fs-body) / 1 var(--f-sans);
+	font: 600 var(--fs-label) / 1 var(--f-sans);
 	letter-spacing: 0.01em;
-	text-decoration: none;
 	transition: scale var(--t-press) var(--ease-out);
+}
+/* With no pages to show, it sits in the middle of the row. */
+.cv-viewer__pages:empty + .cv-viewer__cta {
+	margin-left: auto;
 }
 .cv-viewer__cta:active {
 	scale: var(--press);
@@ -1273,6 +1341,9 @@
 }
 .cv-viewer__cta span {
 	color: #fff;
+}
+.reader--canvas .reader__head {
+	margin-top: var(--sp-lg);
 }
 
 /* The code guide, over the code while it's open. */

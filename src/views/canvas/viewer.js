@@ -1,4 +1,4 @@
-// A canvas card in the reader: its details first, with the canvas as a
+// A canvas card in the reader: the canvas fills the reader's whole side, a
 // preview to roam around (drag or swipe to move, pinch, wheel or the buttons
 // to zoom, page by page) and a button to open it on the Canvas to change it.
 // Things that can fold wear their button: a tap shuts or opens a branch, for
@@ -26,13 +26,13 @@ export function canvasViewerEl(n) {
 		</div>
 		<div class="cv-viewer__bar">
 			<div class="cv-viewer__pages" role="tablist" aria-label="Pages"></div>
+			<a class="cv-viewer__cta" href="#/canvas/${encodeURIComponent(n.id)}" data-nav="canvas/${n.id}">${ICONS.grip}<span>Show in Canvas</span></a>
 			<span class="cv-viewer__tools">
 				<button type="button" class="cv-btn" data-z="out" aria-label="Zoom out" title="Zoom out">${ICONS.zoomOut}</button>
 				<button type="button" class="cv-btn" data-z="in" aria-label="Zoom in" title="Zoom in">${ICONS.zoomIn}</button>
 				<button type="button" class="cv-btn" data-z="fit" aria-label="Re-center" title="Re-center">${ICONS.recenter}</button>
 			</span>
-		</div>
-		<a class="cv-viewer__cta" href="#/canvas/${encodeURIComponent(n.id)}" data-nav="canvas/${n.id}">${ICONS.grip}<span>Show in Canvas</span></a>`;
+		</div>`;
 	const stage = root.querySelector(".cv-viewer__stage");
 	const board = root.querySelector(".cv-viewer__board");
 	const pagesEl = root.querySelector(".cv-viewer__pages");
@@ -40,14 +40,24 @@ export function canvasViewerEl(n) {
 	const apply = () => {
 		board.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
 	};
+	// The stage fills the reader's side, so the reader's bar floats over its top
+	// and this viewer's own bar over its foot: the picture fits in between
+	// (--fit-top, --fit-bottom on the stage, styles/pages/canvas.css).
+	let roamed = false; // moved or zoomed by hand: a new size of the stage leaves it where it is
 	const fit = () => {
+		roamed = false;
 		if (!pic) return;
+		const css = getComputedStyle(stage);
+		const top = parseFloat(css.getPropertyValue("--fit-top")) || 0;
+		const bottom = parseFloat(css.getPropertyValue("--fit-bottom")) || 0;
 		const w = stage.clientWidth || 600;
-		const h = stage.clientHeight || 360;
+		const h = Math.max(120, (stage.clientHeight || 360) - top - bottom);
 		const z = Math.min(2, Math.max(0.05, Math.min(w / pic.w, h / pic.h)));
-		view = { x: (w - pic.w * z) / 2, y: (h - pic.h * z) / 2, z };
+		view = { x: (w - pic.w * z) / 2, y: top + (h - pic.h * z) / 2, z };
 		apply();
 	};
+	// The window, or the notes beside it, changing size: fitted again.
+	if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => !roamed && fit()).observe(stage);
 	const draw = ({ stay = false } = {}) => {
 		const over = folds[page];
 		// The card's own elements are never changed: a fold here is a copy.
@@ -92,6 +102,7 @@ export function canvasViewerEl(n) {
 		const px = cx === undefined ? r.width / 2 : cx - r.left;
 		const py = cy === undefined ? r.height / 2 : cy - r.top;
 		view = { x: px - ((px - view.x) / view.z) * z, y: py - ((py - view.y) / view.z) * z, z };
+		roamed = true;
 		apply();
 	};
 
@@ -124,6 +135,7 @@ export function canvasViewerEl(n) {
 		} else if (now.length === 1 && was.length === 1) {
 			view = { ...start.view, x: start.view.x + now[0][0] - was[0][0], y: start.view.y + now[0][1] - was[0][1] };
 		}
+		roamed = true;
 		apply();
 	});
 	const up = (e) => {
