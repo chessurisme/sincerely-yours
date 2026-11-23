@@ -8,20 +8,34 @@ import { zipFiles, readZipFiles } from "../utils/zip.js";
 
 const digest = async (blob) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export async function exportArchive() {
-	const data = payload();
+/** Every file the cards and the trash use, plus `extra` (home backgrounds, the draft's), by id. */
+export function wantedFiles(data, extra = []) {
 	const wanted = attachmentIndex([...data.notes, ...data.trash.map((e) => e.note)]);
-	for (const meta of [...state.homeBackgrounds, ...state.draft.files]) wanted.set(meta.id, meta);
+	for (const meta of extra) if (meta && typeof meta.id === "string" && meta.id) wanted.set(meta.id, meta);
+	return wanted;
+}
+
+/** The archive itself: `blobs` is [[meta, blob]], one for every file `data` uses. */
+export async function buildArchive(data, blobs, local = {}) {
 	const files = [], entries = [];
-	for (const [id, meta] of wanted) {
-		const row = await db.getFile(id);
-		if (!row?.blob) throw new Error("Some files are missing on this device. Restore them from Drive before downloading a complete backup.");
-		files.push({ ...meta, sha256: await digest(row.blob) });
-		entries.push({ name: `files/${id}`, blob: row.blob });
+	for (const [meta, blob] of blobs) {
+		files.push({ ...meta, sha256: await digest(blob) });
+		entries.push({ name: `files/${meta.id}`, blob });
 	}
-	const manifest = { format: "sincerely-yours-archive", version: 1, data, files, local: { draft: state.draft, drafts: state.drafts } };
+	const manifest = { format: "sincerely-yours-archive", version: 1, data, files, local };
 	entries.unshift({ name: "backup.json", blob: new Blob([JSON.stringify(manifest)], { type: "application/json" }) });
 	return zipFiles(entries);
+}
+
+export async function exportArchive() {
+	const data = payload();
+	const blobs = [];
+	for (const [id, meta] of wantedFiles(data, [...state.homeBackgrounds, ...state.draft.files])) {
+		const row = await db.getFile(id);
+		if (!row?.blob) throw new Error("Some files are missing on this device. Restore them from Drive before downloading a complete backup.");
+		blobs.push([meta, row.blob]);
+	}
+	return buildArchive(data, blobs, { draft: state.draft, drafts: state.drafts });
 }
 
 export async function readArchive(file) {

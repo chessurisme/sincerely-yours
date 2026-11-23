@@ -123,18 +123,27 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			const fresh = await client.pullRemote();
 			assert.ok(fresh.notes.some((n) => n.id === "independent-first-writer"));
 		});
-		await t.test("the Drive download holds every volume's cards and imports as a plain backup", async () => {
-			const { parseBackup } = await import("../src/models/backup.js");
+		await t.test("the Drive download holds every volume's cards and their pictures, and imports", async () => {
+			const { readArchive } = await import("../src/services/backup-archive.js");
+			const { downloadDriveArchive } = await import("../src/services/drive-download.js");
 			const { VOLUME_SIZE } = await import("../src/models/volumes.js");
 			const many = Array.from({ length: VOLUME_SIZE + 3 }, (_, i) => note(`dl-${i}`));
+			many[0] = { ...many[0], attachments: [{ id: "dl-pic", name: "pic.png", type: "image/png", size: 9 }] };
+			await db.putFile({ id: "dl-pic", name: "pic.png", type: "image/png", size: 9, blob: new Blob(["png bytes"]) });
+			state.notes = many; state.trash = [];
 			await client.pullRemote({ always: true });
-			await client.pushBackup(payload(many));
+			const files = await client.pushFiles({ ...payload(many) });
+			await client.pushBackup(payload(many), { fileRefs: files.refs });
+			// Gone from this device: the picture must come from Drive.
+			await db.wipe();
 			const before = fixture.requests.filter((r) => r.method !== "GET").length;
-			const copy = await client.downloadDriveCopy();
-			assert.equal(copy.cards, many.length);
-			const read = parseBackup(copy.text);
-			assert.equal(read.volumes, undefined);
-			assert.deepEqual(read.notes.map((n) => n.id).sort(), many.map((n) => n.id).sort());
+			const steps = [];
+			const copy = await downloadDriveArchive((done, total) => steps.push([done, total]));
+			assert.deepEqual([copy.cards, copy.files, copy.missing], [many.length, 1, 0]);
+			assert.deepEqual(steps.at(-1), [1, 1]);
+			const back = await readArchive(new File([copy.blob], "drive.zip"));
+			assert.deepEqual(back.data.notes.map((n) => n.id).sort(), many.map((n) => n.id).sort());
+			assert.equal(new TextDecoder().decode(back.files[0].bytes), "png bytes");
 			// Reading only: nothing on Drive was written or removed.
 			assert.equal(fixture.requests.filter((r) => r.method !== "GET").length, before);
 		});

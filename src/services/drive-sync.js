@@ -211,38 +211,6 @@ async function pushVolumes(notes, { all = false } = {}) {
 	 return { list, leftovers: allFiles.filter((f) => !live.has(f.id)) };
 }
 
-/**
- * Drive's backup as one file, read straight from Drive and never from this
- * device: the prerequisites with every volume's cards put back in. It leaves
- * the list of volumes out, so Settings > Data can import it like any other
- * backup file. Pictures and other attached files stay on Drive. Changes
- * nothing, here or there. Resolves { text, cards }, or null with no backup.
- */
-export async function downloadDriveCopy() {
-	const [file] = await drive.listBackups();
-	if (!file) return null;
-	const head = JSON.parse(await openBackup(await drive.downloadBackup(file.id)));
-	const list = normalizeVolumeList(head.volumes) || [];
-	let files = null;
-	const byId = new Map();
-	await inParallel(list, VOLUMES_AT_ONCE, async (vol) => {
-		if (!vol.fileId && !files) files = drive.listVolumeFiles().then((all) => new Map(all.map((f) => [volumeNumber(f.name), f])));
-		const where = vol.fileId ? { id: vol.fileId } : (await files).get(vol.n);
-		if (!where) throw new Error(`Volume ${vol.n} is missing on Google Drive`);
-		const data = JSON.parse(await openBackup(await drive.downloadAppFile(where.id)));
-		if (!data || data.app !== EXPORT_SIGNATURE || !Array.isArray(data.notes)) throw new Error(`Volume ${vol.n} couldn't be read`);
-		// The same card in two volumes: the newer copy is kept, as a sync would.
-		for (const note of data.notes) {
-			const cur = byId.get(note.id);
-			if (!cur || wins(note, cur)) byId.set(note.id, note);
-		}
-	});
-	const { volumes: _list, fileRefs: _refs, ...rest } = head;
-	// A backup from before volumes keeps its cards in this one file.
-	const notes = list.length ? [...byId.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))) : Array.isArray(head.notes) ? head.notes : [];
-	return { text: JSON.stringify({ ...rest, notes }), cards: notes.length };
-}
-
 /** When Drive's copy was last written (null when there is none): checked just before an upload. */
 export async function remoteVersion() {
 	const existing = await drive.findBackup();
