@@ -6,7 +6,7 @@
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
-import { wins } from "../models/note-schema.js";
+import { normalizeNotes, wins } from "../models/note-schema.js";
 import { normalizeVolumeList, volumeNumber } from "../models/volumes.js";
 import { buildArchive, wantedFiles } from "./backup-archive.js";
 import { openBackup, openFile } from "./backup-crypto.js";
@@ -42,6 +42,86 @@ async function volumeCards(list) {
 }
 
 /**
+ * Brings back cards that were deleted, from every volume file still on Drive,
+ * listed or not. A delete leaves its old volumes behind for a day before a
+ * sync clears them away (models/orphans.js), so this works only in that time.
+ * Each card comes back once, its newest copy, with its pictures, and with a
+ * fresh `updatedAt`: the delete markers on Drive and on other devices are
+ * older than that, so the next sync keeps the cards instead of deleting them
+ * again. Resolves { blob, cards, files, missing, unread }; `unread` counts
+ * volume files that couldn't be opened (locked under a lost password, or broken).
+ */
+export async function rescueDriveArchive(onStep = () => {}) {
+	const [file] = await drive.listBackups();
+	const head = file ? JSON.parse(await openBackup(await drive.downloadBackup(file.id))) : { app: EXPORT_SIGNATURE, version: 2, notes: [], boxes: [], trash: [], deleted: {}, settings: {} };
+	const volumes = await drive.listVolumeFiles();
+	const byId = new Map();
+	const take = (note) => {
+		const cur = byId.get(note.id);
+		if (!cur || wins(note, cur)) byId.set(note.id, note);
+	};
+	normalizeNotes(Array.isArray(head.notes) ? head.notes : []).forEach(take);
+	let read = 0;
+	let unread = 0;
+	onStep("cards", 0, volumes.length);
+	await each(volumes, async (vol) => {
+		try {
+			const data = JSON.parse(await openBackup(await drive.downloadAppFile(vol.id)));
+			if (data && data.app === EXPORT_SIGNATURE && Array.isArray(data.notes)) normalizeNotes(data.notes).forEach(take);
+			else unread++;
+		} catch (e) {
+			// Signed out or offline: stop, rather than count everything as lost.
+			if (e && (e.message === "needs_sign_in" || e instanceof TypeError)) throw e;
+			unread++;
+		}
+		onStep("cards", ++read, volumes.length);
+	});
+	const now = new Date().toISOString();
+	const notes = [...byId.values()].map((n) => ({ ...n, updatedAt: now })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	const { volumes: _list, fileRefs: _refs, ...rest } = head;
+	// No delete markers go in: the cards in this file are the ones wanted back.
+	return withFiles({ ...rest, notes, deleted: {} }, {}, (done, total) => onStep("files", done, total), { unread });
+}
+
+/** The archive for `data`, with every file it uses fetched from Drive (or from this device). */
+async function withFiles(data, refs, onStep, extra = {}) {
+	const read = parseBackup(data);
+	if (!read || read.rejected) throw new Error("The backup on Google Drive couldn't be read");
+	const backgrounds = read.settings?.homeBackgrounds?.value;
+	const wanted = [...wantedFiles(read, Array.isArray(backgrounds) ? backgrounds : []).values()];
+	const onDrive = await drive.listAttachmentFiles();
+	const byDriveId = new Map(onDrive.map((f) => [f.id, f]));
+	// Every copy of a file on Drive: the backup's own first, then any other (an older lock's, say).
+	const copiesOf = (id) => {
+		const named = onDrive.filter((f) => f.name === `${drive.FILE_PREFIX}${id}` || f.name.startsWith(`${drive.FILE_PREFIX}${id}~`));
+		const ref = byDriveId.get(refs[id]?.id);
+		return ref ? [ref, ...named.filter((f) => f !== ref)] : named;
+	};
+	const blobs = [];
+	let done = 0;
+	let missing = 0;
+	onStep(0, wanted.length);
+	await each(wanted, async (meta) => {
+		let blob = null;
+		for (const copy of copiesOf(meta.id)) {
+			try {
+				blob = await openFile(await drive.downloadAttachmentFile(copy.id), meta.type);
+				break;
+			} catch (e) {
+				// Signed out or offline: stop, rather than count everything as lost.
+				if (e && (e.message === "needs_sign_in" || e instanceof TypeError)) throw e;
+			}
+		}
+		// Not on Drive: this device's own copy is the same file, if it has one.
+		if (!blob) blob = (await db.getFile(meta.id))?.blob || null;
+		if (blob) blobs.push([meta, blob]);
+		else missing++;
+		onStep(++done, wanted.length);
+	});
+	return { blob: await buildArchive(data, blobs), cards: read.notes.length, files: blobs.length, missing, ...extra };
+}
+
+/**
  * Drive's backup as a recovery archive. `onStep(done, total)` follows the
  * files as they come down. Resolves { blob, cards, files, missing }, or null
  * when there is no backup. `missing` counts files Drive no longer has and
@@ -55,33 +135,6 @@ export async function downloadDriveArchive(onStep = () => {}) {
 	const list = normalizeVolumeList(head.volumes) || [];
 	// A backup from before volumes keeps its cards in this one file.
 	const notes = list.length ? await volumeCards(list) : Array.isArray(head.notes) ? head.notes : [];
-	const { volumes: _list, fileRefs: _refs, ...rest } = head;
-	const data = { ...rest, notes };
-	const read = parseBackup(data);
-	if (!read || read.rejected) throw new Error("The backup on Google Drive couldn't be read");
-	const backgrounds = read.settings?.homeBackgrounds?.value;
-	const wanted = [...wantedFiles(read, Array.isArray(backgrounds) ? backgrounds : []).values()];
-
-	// Where each file sits on Drive: the copy the backup names, else any copy by its id.
-	const refs = (head.fileRefs && typeof head.fileRefs === "object" && head.fileRefs) || {};
-	const onDrive = await drive.listAttachmentFiles();
-	const byDriveId = new Map(onDrive.map((f) => [f.id, f]));
-	const byName = new Map(onDrive.map((f) => [f.name.slice(drive.FILE_PREFIX.length), f]));
-	const find = (id) => byDriveId.get(refs[id]?.id) || byName.get(id) || onDrive.find((f) => f.name.startsWith(`${drive.FILE_PREFIX}${id}~`));
-
-	const blobs = [];
-	let done = 0;
-	let missing = 0;
-	onStep(0, wanted.length);
-	await each(wanted, async (meta) => {
-		const there = find(meta.id);
-		let blob = null;
-		if (there) blob = await openFile(await drive.downloadAttachmentFile(there.id), meta.type);
-		// Not on Drive: this device's own copy is the same file, if it has one.
-		else blob = (await db.getFile(meta.id))?.blob || null;
-		if (blob) blobs.push([meta, blob]);
-		else missing++;
-		onStep(++done, wanted.length);
-	});
-	return { blob: await buildArchive(data, blobs), cards: notes.length, files: blobs.length, missing };
+	const { volumes: _list, fileRefs: refs, ...rest } = head;
+	return withFiles({ ...rest, notes }, (refs && typeof refs === "object" && refs) || {}, onStep);
 }
