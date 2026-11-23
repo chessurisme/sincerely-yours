@@ -71,7 +71,11 @@ async function renderDeveloper() {
 		? `Google Drive backup is off. This is how your ${state.notes.length} cards would be split: ${VOLUME_SIZE} to a volume, in the order they were saved.`
 		: list.length
 			? `Your backup is one small file of prerequisites and ${volumes.length} volume${volumes.length === 1 ? "" : "s"} of up to ${VOLUME_SIZE} cards. A sync sends only the volumes that changed.`
-			: "Your backup is still one file. The next sync splits it into volumes.";
+			: // With no cards there is nothing to put in a volume, so an empty list is
+				// the right shape, not a backup that was never split.
+				!state.notes.length
+				? "There are no cards, so there are no volumes. Only the prerequisites are on Google Drive; the deletes stay in them so every device lets go of the same cards."
+				: "Your backup is still one file. The next sync splits it into volumes.";
 	const rows = $("#dev-volumes");
 	rows.replaceChildren();
 	const row = (n, name, size, what, stale) => {
