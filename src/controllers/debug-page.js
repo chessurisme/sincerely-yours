@@ -588,9 +588,35 @@ const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("
  * error log (controllers/error-log.js): no note's text, only counts,
  * timings, kinds of card and short ids. Copies it; resolves whether it could.
  */
+/**
+ * Where the page's elements are, so a report of a "Big page" says which part
+ * is big: the cards on home (with how many cards are on the page, and how many
+ * of those are the heaviest kinds), the Shelf, a box, Canvas, the reader, the
+ * editor, the icons, and the rest.
+ */
+function elementsWhere() {
+	const count = (sel) => {
+		const el = document.querySelector(sel);
+		return el ? el.getElementsByTagName("*").length : 0;
+	};
+	const tiles = [...document.querySelectorAll("#thread-inner .tile")];
+	const kinds = {};
+	for (const t of tiles) {
+		const card = t.querySelector(".card");
+		const kind = card ? [...card.classList].find((c) => c.startsWith("card--") && !/--(grown|clipped|live|big)$/.test(c)) || "card" : "?";
+		const n = t.getElementsByTagName("*").length;
+		kinds[kind] = kinds[kind] || { cards: 0, elements: 0 };
+		kinds[kind].cards++;
+		kinds[kind].elements += n;
+	}
+	const heaviest = Object.entries(kinds).sort((x, y) => y[1].elements - x[1].elements).slice(0, 6);
+	const parts = { all: document.getElementsByTagName("*").length, home: count("#thread"), cardsOnPage: tiles.length, shelf: count("#shelf-grid"), box: count("#box-cards"), canvas: count(".cv"), reader: count(".reader"), editor: count("#editor"), icons: count("svg[style*='display: none'], body > svg"), pages: [...document.querySelectorAll(".page")].reduce((n, p) => n + p.getElementsByTagName("*").length, 0) };
+	return { ...parts, heaviestKinds: Object.fromEntries(heaviest) };
+}
+
 export async function copyReport() {
 	if (!device) device = await deviceId().catch(() => "");
-	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, cardTypes: cardKinds(), picturesInCards: picturesInCards(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
+	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, elements: elementsWhere(), cardTypes: cardKinds(), picturesInCards: picturesInCards(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;

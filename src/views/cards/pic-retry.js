@@ -14,6 +14,7 @@ export function offerRetry(img) {
 		// The same picture again, loaded afresh (services/card-thumbs.js watches it).
 		const src = img.src;
 		img.dataset.pic = "loading";
+		spot.classList.remove("pic-failed");
 		img.removeAttribute("src");
 		img.src = src;
 	});

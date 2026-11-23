@@ -75,3 +75,17 @@ export function factCardEl(n) {
 	wrap.append(text);
 	return wrap;
 }
+
+/**
+ * An app's card: its icon, large, on a card of its own with a colored strip
+ * across the top and a slot like a hang tag's, the way an app sits on a shelf.
+ * Its name goes under the card (views/cards/card.js: tileEl).
+ */
+export function appCardEl(n) {
+	const wrap = el("div", "app-card");
+	wrap.append(el("span", "app-card__slot"));
+	const icon = el("div", "app-card__icon");
+	icon.append(imageEl({ src: n.article.image, alt: "" }, "app-card__image"));
+	wrap.append(icon);
+	return wrap;
+}

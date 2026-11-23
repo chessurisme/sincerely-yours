@@ -1,4 +1,5 @@
 import { session } from "../models/reader-session.js";
+import { scheduleWindow } from "../views/thread/virtual.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
 // change it.
@@ -136,7 +137,9 @@ async function drawRoute(generation = routeGeneration) {
 		app.classList.toggle("app--shelf", path.startsWith("shelf"));
 		app.classList.toggle("app--canvas", onCanvas);
 	}
-	syncDoor();
+	syncDoor({ remembered: true });
+	// Back on the cards: which ones belong in the page is judged again (it waits behind other tabs).
+	if (path === "home") scheduleWindow();
 	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");

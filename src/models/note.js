@@ -68,6 +68,8 @@ export function articleDetails(n) {
 // kept as web pages (kind "web"), so a version of the app from before them
 // shows one as a plain web card instead of nothing.
 export const FACT_TYPES = ["event", "place", "listing", "podcast", "app", "game", "course", "job", "paper", "design"];
+/** An app with its icon: drawn as the icon on a card of its own, its name under it (views/cards/fact-card.js: appCardEl). */
+export const isAppCard = (n) => !!(n && n.article && n.article.type === "app" && n.article.image);
 export const isFactCard = (n) => !!(n && n.article && FACT_TYPES.includes(n.article.type));
 
 /** A web article (or webpage, or recipe) whose card is its cover picture. */

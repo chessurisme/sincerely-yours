@@ -78,8 +78,10 @@
 	}
 }
 
-/* A picture that couldn't load: a quiet space with Retry in its middle (views/cards/media.js). */
-:has(> img[data-pic="failed"]) {
+/* A picture that couldn't load: a quiet space with Retry in its middle (views/cards/media.js).
+   The class is set on the picture's holder (services/card-thumbs.js); a bare
+   :has(> img…) here was checked against every element on the page. */
+.pic-failed {
 	position: relative;
 	min-height: 140px;
 	background: color-mix(in srgb, var(--line) 60%, transparent);

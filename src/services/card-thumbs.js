@@ -119,12 +119,21 @@ function track(img, src) {
 	const first = !asked.has(img);
 	asked.set(img, src);
 	img.dataset.pic = "loading";
+	img.parentElement?.classList.remove("pic-failed");
 	if (!first) return;
-	img.addEventListener("load", () => delete img.dataset.pic);
+	img.addEventListener("load", () => {
+		delete img.dataset.pic;
+		img.parentElement?.classList.remove("pic-failed");
+	});
 	img.addEventListener("error", () => {
 		// A small copy let go to save memory can't be drawn any more: show the picture itself.
 		if (img.src.startsWith("blob:") && img.src !== asked.get(img)) img.src = asked.get(img);
-		else img.dataset.pic = "failed";
+		else {
+			img.dataset.pic = "failed";
+			// The space it leaves (styles/cards/image.css). A class, not a bare :has() rule:
+			// that one was checked against every element on the page at every change.
+			img.parentElement?.classList.add("pic-failed");
+		}
 	});
 }
 

@@ -2,9 +2,9 @@
 import * as attView from "../attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isAppCard, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
 import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../../utils/note-kinds.js";
-import { factCardEl } from "./fact-card.js";
+import { appCardEl, factCardEl } from "./fact-card.js";
 import { codeCardEl, contactCardEl, countdownCardEl, tableCardEl } from "./note-kind-cards.js";
 import { platformOfType, SOCIAL } from "../../models/social.js";
 import { showsUnsynced } from "../../models/sync-status.js";
@@ -47,7 +47,7 @@ export function tileEl(n) {
 	// Videos, books, films, products and records have their name under the card, not on it.
 	// So do a video or recording kept in the note, a Substack Note and a social post.
 	const solo = soloFile(n);
-	const tileTitle = isVideo(n) || isPostCard(n)
+	const tileTitle = isVideo(n) || isPostCard(n) || isAppCard(n)
 		? n.title || n.article.title
 		: isShowcase(n)
 			? showcaseCaption(n)
@@ -102,7 +102,7 @@ export function fillCard(el, n) {
 
 function fillFace(el, n) {
 	const images = imageNote(n);
-	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--wikipedia", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote", "card--canvas", "card--fact", "card--code", "card--table", "card--contact", "card--countdown");
+	el.classList.remove("card--image", "card--gallery", "card--palette", "card--article", "card--cover", "card--wikipedia", "card--attachments", "card--video", "card--short", "card--convo", "card--showcase", "card--carousel", "card--font", "card--doc", "card--page", "card--cd", "card--video-file", "card--snote", "card--canvas", "card--fact", "card--app", "card--code", "card--table", "card--contact", "card--countdown");
 	delete el.dataset.social;
 	if (isCanvas(n)) {
 		el.classList.add("card--canvas");
@@ -114,6 +114,13 @@ function fillFace(el, n) {
 		el.classList.add("card--font");
 		el.querySelector(".card__body").replaceChildren(fontCardEl(n));
 		el.setAttribute("aria-label", `${n.title || n.article.title}, a typeface`);
+		return;
+	}
+	// An app: its icon on a card of its own, its name under the card (views/cards/fact-card.js).
+	if (isAppCard(n)) {
+		el.classList.add("card--app");
+		el.querySelector(".card__body").replaceChildren(appCardEl(n));
+		el.setAttribute("aria-label", `${n.title || n.article.title}, an app from ${n.article.source}`);
 		return;
 	}
 	// What a page says it is: an event, a place, a home, a job… (views/cards/fact-card.js).

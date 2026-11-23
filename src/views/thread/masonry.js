@@ -47,7 +47,7 @@ function isBig(tile) {
 // Cards that look right with more room in them: a note, a checklist, a quote,
 // a post, a palette, a canvas, and a link's title panel or cover. The gaps
 // the masonry leaves are shared between them (views/thread/pack.js: fillGaps).
-const RIGID = ".card--image, .card--gallery, .card--video, .card--showcase, .card--carousel, .card--font, .card--doc, .card--cd, .card--convo, .card--attachments";
+const RIGID = ".card--image, .card--gallery, .card--video, .card--showcase, .card--carousel, .card--font, .card--doc, .card--cd, .card--convo, .card--attachments, .card--app";
 const isFlexible = (card) => !!card && !card.matches(RIGID);
 
 // While the thread is still adding its cards a few at a time, nothing grows:
@@ -106,10 +106,39 @@ const measured = new WeakMap();
 // (layoutCards). Doing all four a day at a time made the browser lay the
 // page out again for every day: seconds, with a thousand cards.
 
+// A day's width, without asking the page for it. Asked right after new cards
+// go in, the browser has to lay them all out just to answer, and then again
+// once their widths are set: two layouts where one does. Every day in the
+// thread (or in a box's page) is as wide as the others, a set amount less than
+// the space it sits in, and that space's width comes free from a
+// ResizeObserver. The amount is read once, from a real measurement.
+const hosts = new WeakMap(); // #thread-inner / #box-cards -> { width, less }
+const hostSize = new ResizeObserver((entries) => {
+	for (const e of entries) {
+		const h = hosts.get(e.target);
+		if (h) h.width = e.contentRect.width;
+	}
+});
+
+function dayWidth(box) {
+	const host = box.closest("#thread-inner, #box-cards");
+	const h = host && hosts.get(host);
+	if (h && h.width > 0 && h.less !== null) return Math.round((h.width - h.less) * 100) / 100;
+	const full = box.clientWidth;
+	if (host && full > 0) {
+		// The layout is fresh now (just read), so these cost nothing more.
+		const s = getComputedStyle(host);
+		const width = host.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+		if (!h) hostSize.observe(host);
+		hosts.set(host, { width, less: width - full });
+	}
+	return full;
+}
+
 /** What's needed to place one masonry, or null when it's hidden. With `reuse`, sizes measured before are used when nothing changed since. */
 function dayStart(box, from = 0, reuse = false) {
 	if (box.dataset.virtual === "off") return null;
-	const full = box.clientWidth;
+	const full = dayWidth(box);
 	if (full <= 0) {
 		missedLayout = true;
 		return null;

@@ -270,21 +270,43 @@ moment like that can spoil how someone feels about the app forever.
 | The Shelf search uses the Cards search's rules | Similarity | `models/search.js`, `models/shelf.js` |
 | A faster Shelf and Shelf search | Aesthetic-usability, Cognitive load, Pareto | `views/shelf.js`, `styles/pages/shelf.css` |
 
-## Next steps
+## Done since, and what is still open
+
+These were the next steps. Each is done, with what was measured.
 
 1. **The same suggestion chips on the Shelf search** (Similarity,
-   Recognition over recall). The chips code in
-   `controllers/search-suggestions.js` is tied to the Home search box. It
-   needs to take any search box before the Shelf can use it.
-2. **A smaller Home page** (Cognitive load, Aesthetic-usability). The
-   performance report showed about 19,700 elements on the page. Days far
-   off screen could skip layout too, like the hidden cards now do on the
-   Shelf.
-3. **Going back to Home** still measures the page right after changing it
-   (`views/door.js: syncDoor` reads `scrollTop` and `offsetHeight`).
-   Keeping those numbers as they change would remove that freeze.
-4. **Making pictures smaller off the main screen work.** The report showed
-   `image-encode` running for 150 ms where it blocks taps. It belongs in a
-   Web Worker.
-5. **Typing in the Home search** took 300 to 700 ms per key in the report.
-   It needs the same "draw once a frame" idea the Shelf search got.
+   Recognition over recall). Done. The Shelf search shows the same row of
+   chips as Home: the kinds of card and the tags in your boxes, narrowed as
+   you type. A tap puts `type:…` or `#tag` in the box
+   (`controllers/shelf-suggestions.js`).
+2. **A smaller Home page** (Cognitive load, Aesthetic-usability). Partly
+   done. Your report showed the Shelf's boxes were about 6,400 of the
+   19,661 elements, and they were still worked out on every change on Home.
+   Off the Shelf they are now skipped (`content-visibility: hidden`). A style
+   rule that every element on the page was checked against (a bare
+   `:has(...)` for pictures that failed to load) is now a plain class. The
+   Debug report now says which part of the page the elements are in, so the
+   next report shows what is left.
+3. **Going back to Home** (Cognitive load). Done. Three places read the
+   page's sizes right after changing it, each making the browser work the
+   whole page out again: the doorway (`views/door.js: syncDoor`), the scroll
+   handler (`controllers/thread.js`), and the code that parks far-off cards
+   (`views/thread/virtual.js`, `windows.js`), which did it once per day of
+   cards. They now read first and change after. On a 460-card test set the
+   work for a trip to the Shelf and back fell from about 1,400 ms to about
+   1,000 ms.
+   **A correction:** the earlier change that hid the *cards* with
+   `content-visibility: hidden` while the Shelf was open was measured
+   afterwards and made the trip slower (bringing every card back cost more
+   than it saved). It was taken out. The Shelf's boxes are the ones hidden
+   that way now, as above.
+4. **Making pictures smaller off the main screen work.** Done. Pictures are
+   drawn smaller and encoded in a Web Worker (`utils/image-encode-worker.js`)
+   where the browser has `OffscreenCanvas`, and on the page where it doesn't.
+   A 4000 × 3000 picture blocked the page for 117 ms before and 0 ms now.
+5. **Typing in the Home search** (Cognitive load). Partly done. Home's search
+   already waited 60 ms after a key. The parts of each key that were the
+   page being worked out again (above) are fixed. On the test set a key still
+   takes about 100 to 140 ms on a fast computer, about half of it the app's
+   own code for matching and drawing the cards. That is what is left to make
+   faster.

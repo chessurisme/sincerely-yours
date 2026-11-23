@@ -2,6 +2,7 @@
 // cards in them (from the long-press menu's "Add to Box", or the boxes line
 // at the end of a card in the reader).
 import { copyItem } from "../models/copied.js";
+import { initShelfSuggestions } from "./shelf-suggestions.js";
 import { db } from "../models/db.js";
 import { boxesWith, boxNotes, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
 import { allTags, cleanTag } from "../models/tags.js";
@@ -169,6 +170,8 @@ export function chooseBoxes(note) {
 }
 
 export function initShelf() {
+	// The same chips under the box as Home's search has (controllers/shelf-suggestions.js).
+	initShelfSuggestions(renderShelf);
 	// Keys typed faster than a frame draw the shelf once, for the last of them.
 	let typing = 0;
 	shelfSearch.addEventListener("input", () => {
