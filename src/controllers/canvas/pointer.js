@@ -5,9 +5,9 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, elbowFrame, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES } from "../../models/canvas.js";
+import { anchorPoint, bounds, canConnect, contains, elbowFrame, elbowMiddle, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
-import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, paint } from "../../views/canvas/render.js";
+import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
 import { begin, change, deselect, dom, elsById, els, end, folded, getEl, hooks, panBy, schedule, select, selectedEls, stopFlight, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
 
@@ -124,11 +124,10 @@ function paintOverlay() {
 				const b = pts[pts.length - 1];
 				out += `<circle class="cv-handle" data-end="1" cx="${r2(a[0])}" cy="${r2(a[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
 				out += `<circle class="cv-handle" data-end="2" cx="${r2(b[0])}" cy="${r2(b[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				if (el.route === "elbow" && pts.length >= 4) {
+				const run = el.route === "elbow" && pts.length >= 4 && elbowMiddle(...lineEnds(el, byId), { from: el.from && el.from.side, to: el.to && el.to.side }, el.split ?? 0.5);
+				if (run) {
 					// The middle run of an elbow: slide it to change where the line turns.
-					const i = Math.floor((pts.length - 1) / 2);
-					const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
-					const across = Math.abs(pts[i][0] - pts[i + 1][0]) < 0.5;
+					const { at: m, across } = run;
 					const w = (across ? 6 : 18) / z;
 					const h = (across ? 18 : 6) / z;
 					out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-split="1" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
@@ -364,7 +363,7 @@ function doResize(p, shift) {
 			el.y = g.sel.length > 1 ? y1 + (s.y - b0.y) * sy : s.y;
 			el.w = Math.max(24, s.w * sx);
 			const size = TEXT_SIZES[el.size] || 20;
-			el.h = wrapText(el.text || " ", el.font, size, el.w).length * lineHeight(size);
+			el.h = wrapText(el.text || " ", el.font, size, el.w, el).length * lineHeight(size);
 		} else if (el.type === "comment") {
 			el.x = x1 + (s.x - b0.x) * sx;
 			el.y = y1 + (s.y - b0.y) * sy;
@@ -1061,13 +1060,57 @@ export function startEdit(el, { isNew = false, field } = {}) {
 	ta.value = el[f] || "";
 	ta.hidden = false;
 	ta.dataset.kind = el.type === "shape" ? "shape" : f === "name" ? "name" : f === "label" ? "label" : "text";
-	for (const n of dom.layer.querySelectorAll(`[data-el="${el.id}"], [data-mark="${el.id}"]`)) n.classList.add("cv-editing");
+	markEditing();
 	positionEditor();
 	requestAnimationFrame(() => {
 		ta.focus({ preventScroll: true });
 		if (!isNew) ta.select();
 	});
 	schedule();
+}
+
+/**
+ * Hides the drawn words of what is being typed in, so only the text box shows
+ * them. Run again after each drawing: a new or redrawn node would otherwise show
+ * its words under the box, a little off, as a second blurred copy.
+ */
+function markEditing() {
+	if (!editing) return;
+	for (const n of dom.layer.querySelectorAll(`[data-el="${editing.id}"], [data-mark="${editing.id}"]`)) n.classList.add("cv-editing");
+}
+
+/**
+ * Turns bold, italic, underline or strike on or off: for the text being typed
+ * in, or else for the picked texts and shapes (on for all unless all have it).
+ * Returns whether anything could take it.
+ */
+export function toggleTextStyle(key) {
+	if (!TEXT_STYLES.includes(key)) return false;
+	const styled = (e) => e && (e.type === "text" || e.type === "shape");
+	if (editing) {
+		const el = getEl(editing.id);
+		// A frame's name and a line's label keep the plain look.
+		if (!styled(el) || editing.field !== "text") return false;
+		el[key] = !el[key];
+		if (el.type === "text") {
+			Object.assign(el, textBox(el));
+			lastStyle.text[key] = el[key];
+		}
+		touch(el.id);
+		positionEditor();
+		return true;
+	}
+	const list = selectedEls().filter(styled);
+	if (!list.length) return false;
+	const on = !list.every((e) => e[key]);
+	change(() =>
+		list.forEach((e) => {
+			e[key] = on;
+			if (e.type === "text") Object.assign(e, textBox(e));
+		}),
+	);
+	if (list.some((e) => e.type === "text")) lastStyle.text[key] = on;
+	return true;
 }
 
 function positionEditor() {
@@ -1080,6 +1123,8 @@ function positionEditor() {
 	const kind = ta.dataset.kind;
 	let size = TEXT_SIZES[el.size] || 20;
 	let font = el.font || "sans";
+	// Labels and frame names are plain; a text's and a shape's words wear their style.
+	let style = kind === "text" || kind === "shape" ? el : null;
 	let x = el.x;
 	let y = el.y;
 	let w = el.w;
@@ -1087,6 +1132,7 @@ function positionEditor() {
 	if (kind === "name") {
 		size = 13;
 		font = "sans";
+		style = null;
 		y = el.y - 22;
 		h = 20;
 		w = Math.max(160, el.w);
@@ -1095,6 +1141,7 @@ function positionEditor() {
 		// A line's label: a small box on its middle.
 		size = LABEL_SIZE;
 		font = "sans";
+		style = null;
 		const [mx, my] = lineMiddle(el, elsById());
 		const lines = String(ta.value || " ").split("\n");
 		w = Math.max(96, ...lines.map((l) => textWidth(l, font, size) + 24));
@@ -1110,9 +1157,12 @@ function positionEditor() {
 	ta.style.fontSize = `${size * z}px`;
 	ta.style.lineHeight = `${lineHeight(size) * z}px`;
 	ta.style.fontFamily = FONT_STACK[font];
+	ta.style.fontWeight = String(fontWeight(font, style));
+	ta.style.fontStyle = style && style.italic ? "italic" : "normal";
+	ta.style.textDecoration = [style && style.underline && "underline", style && style.strike && "line-through"].filter(Boolean).join(" ") || "none";
 	ta.style.color = paint(kind === "name" ? "gray" : kind === "label" ? el.stroke : el.textColor || "ink", 0, theme());
 	if (kind === "shape") {
-		const lines = wrapText(ta.value || " ", font, size, Math.max(10, w - 16)).length;
+		const lines = wrapText(ta.value || " ", font, size, Math.max(10, w - 16), style).length;
 		const top = (h - lines * lineHeight(size)) / 2;
 		ta.style.paddingTop = `${Math.max(0, top) * z}px`;
 		ta.style.paddingInline = `${8 * z}px`;
@@ -1161,11 +1211,14 @@ export function commitEdit() {
 	schedule();
 }
 export const isEditing = () => !!editing;
+/** The keys (with Ctrl or Cmd; "+" means with Shift too) that style a text. */
+export const TEXT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", "+KeyX": "strike" };
 
 // ---- Wiring --------------------------------------------------------------------------------
 
 export function initPointer() {
 	hooks.overlay = paintOverlay;
+	hooks.drawn = markEditing;
 	const svg = dom.svg;
 	// Grabbing or scrolling the board ends a glide under way (an opened box's close-up).
 	svg.addEventListener("pointerdown", stopFlight, true);
@@ -1224,6 +1277,13 @@ export function initPointer() {
 	ta.addEventListener("blur", () => setTimeout(() => editing && document.activeElement !== ta && commitEdit(), 0));
 	ta.addEventListener("keydown", (e) => {
 		e.stopPropagation();
+		// Ctrl/Cmd + B, I, U and Shift+X style the words while typing them.
+		const style = (e.ctrlKey || e.metaKey) && !e.altKey && TEXT_KEYS[e.shiftKey ? `+${e.code}` : e.code];
+		if (style) {
+			e.preventDefault();
+			toggleTextStyle(style);
+			return;
+		}
 		if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)) || (e.key === "Enter" && ta.dataset.kind === "name")) {
 			e.preventDefault();
 			commitEdit();

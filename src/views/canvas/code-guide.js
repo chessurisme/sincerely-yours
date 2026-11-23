@@ -84,6 +84,7 @@ export function codeGuideHTML() {
 		<li>Words with spaces go in "double quotes". Use <code>\\n</code> for a new line.</li>
 		<li>A line starting with <code>#</code> is a note to yourself. It isn't drawn.</li>
 		<li>Leave a detail out, and it uses the usual one.</li>
+		<li>A color is a name (<code>red</code>, <code>blue</code>, …) or any hex color, like <code>#ff6600</code>.</li>
 	</ul>
 
 	<h3>Pages</h3>
@@ -100,6 +101,7 @@ export function codeGuideHTML() {
 		${row("dash", "<code>1</code> for a dashed border")}
 		${row("text", "words inside the shape")}
 		${row("size / font / textColor", "the words' size (<code>s</code>, <code>m</code>, <code>l</code>), font (<code>sans</code>, <code>serif</code>, <code>mono</code>) and color")}
+		${row("bold / italic / underline / strike", "<code>1</code> to style the words that way")}
 		${row("textAlign", "how the words line up: <code>left</code>, <code>center</code> or <code>right</code> (a text starts at the left, a shape's label in the middle)")}
 	</table>
 

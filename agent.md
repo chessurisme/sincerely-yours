@@ -285,6 +285,15 @@ and `render.js: foldMarks` draws the round button (in the overlay on the
 board; in `picture()` for card faces and the reader, where a tap folds for
 that look only, `views/canvas/viewer.js`).
 
+Canvas colors are a name from `COLORS` or any `#rrggbb` picked by hand (the picker at the
+end of each swatch row, `toolbar.js: picker`, `colorize`); `models/canvas.js: colorHex` turns
+either into hex (`render.js: paint` is it), so exports and `canvas-langs.js` read both. Texts and
+shape labels carry `bold`, `italic`, `underline`, `strike` for all their words (the bar's Text
+style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `pointer.js: toggleTextStyle`,
+`TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right. While typing,
+`pointer.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn
+node never shows its words under the text box. An elbow's middle handle is placed by
+`models/canvas.js: elbowMiddle` (from the frame, not by counting the tidied points).
 Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead

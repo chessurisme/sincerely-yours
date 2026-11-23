@@ -13,7 +13,7 @@
 // where things are), near what it is joined to. What the languages can't say
 // stays as it was; what they can say and no longer do is taken away.
 
-import { bounds, COLORS, contains, fitLine, GRID, isLinear, makeElement, newId, normalizeElement, PALETTE } from "./canvas.js";
+import { bounds, colorHex, COLORS, contains, fitLine, GRID, isLinear, makeElement, newId, normalizeElement, PALETTE } from "./canvas.js";
 
 export const LANGS = [
 	["sy", "Canvas code"],
@@ -55,7 +55,7 @@ export function nearestColor(raw) {
 }
 
 /** A shape's fill as a hex color, or undefined when it has none. */
-const fillHex = (el) => (el && el.type === "shape" && el.fill !== "none" ? PALETTE.light[el.fill][el.tone === "bold" ? 2 : 1] : undefined);
+const fillHex = (el) => (el && el.type === "shape" && el.fill !== "none" ? colorHex(el.fill, el.tone === "bold" ? 2 : 1) : undefined);
 
 // ---- A page as a graph -------------------------------------------------------------
 
@@ -195,7 +195,7 @@ function toMermaid(g) {
 			lines.push(`${pad}${mName(n.id)}${a}${mQuote(n.text || " ")}${b}`);
 			const fill = fillHex(n.el);
 			if (n.shape === "text") styles.push(`    style ${mName(n.id)} fill:none,stroke:none`);
-			else if (fill) styles.push(`    style ${mName(n.id)} fill:${fill},stroke:${PALETTE.light[n.el.stroke][0]}`);
+			else if (fill) styles.push(`    style ${mName(n.id)} fill:${fill},stroke:${colorHex(n.el.stroke)}`);
 		}
 	};
 	inside("", 1);
@@ -657,7 +657,7 @@ const J_SIDE = { t: "top", r: "right", b: "bottom", l: "left" };
 const J_SIDE_IN = { top: "t", right: "r", bottom: "b", left: "l" };
 const J_PRESET = { red: "1", orange: "2", yellow: "3", green: "4", teal: "5", violet: "6" };
 const J_PRESET_IN = Object.fromEntries(Object.entries(J_PRESET).map(([k, v]) => [v, k]));
-const jColor = (name) => J_PRESET[name] || PALETTE.light[name][0];
+const jColor = (name) => J_PRESET[name] || colorHex(name);
 const jColorIn = (raw) => (J_PRESET_IN[raw] ? { color: J_PRESET_IN[raw], tone: "light" } : nearestColor(raw));
 
 function toJsonCanvas(g, { notes } = {}) {

@@ -21,7 +21,9 @@
 //            of another element, t | r | b | l), stroke, weight, dash
 //   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
 //   text     text, textColor, size (s | m | l), font (sans | serif | mono),
-//            textAlign (left | center | right; a shape's label has it too)
+//            textAlign (left | center | right; a shape's label has it too),
+//            bold, italic, underline, strike (the whole text's style; a shape's label has them too)
+// A color is one of COLORS, or any "#rrggbb" picked by hand (colorHex gives its light fill).
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
 //   frame    name, layout (row | column | grid: keeps what is inside in order), gap,
@@ -106,6 +108,29 @@ export const LOOK_LABEL = { plain: "Plain", shadow: "Shadow", watercolor: "Water
 export const ROUTES = ["straight", "elbow", "arc", "curve"];
 export const ROUTE_LABEL = { straight: "Straight", elbow: "Elbow", arc: "Arc", curve: "Curve" };
 export const SIDES = ["t", "r", "b", "l"];
+/** How a text or a shape's label can be styled, each on or off for the whole of it. */
+export const TEXT_STYLES = ["bold", "italic", "underline", "strike"];
+export const TEXT_STYLE_LABEL = { bold: "Bold", italic: "Italic", underline: "Underline", strike: "Strikethrough" };
+const NO_STYLE = { bold: false, italic: false, underline: false, strike: false };
+
+/** A color picked by hand: "#rrggbb", in lower case. */
+export const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+
+function mixHex(a, b, t) {
+	const ch = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+	return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) * (1 - t) + ch(b, i) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * A color as hex: which (0 line, 1 light fill, 2 bold fill), in the theme. A
+ * color picked by hand is its own line and bold fill; its light fill is it
+ * washed toward the page, so a light background stays light in either theme.
+ */
+export function colorHex(key, which = 0, theme = "light") {
+	if (isHex(key)) return which === 1 ? mixHex(key.toLowerCase(), theme === "dark" ? "#141e1d" : "#ffffff", 0.8) : key.toLowerCase();
+	const set = PALETTE[theme] || PALETTE.light;
+	return (set[key] || set.ink)[which];
+}
 
 // Limits, so a canvas from a backup can't grow without end.
 const MAX_PAGES = 100;
@@ -133,10 +158,10 @@ export function newPage(n = 1) {
 /** An element of `type` with the usual look, at x, y. */
 export function makeElement(type, props = {}) {
 	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
-	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center" });
+	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center", ...NO_STYLE });
 	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", label: "", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
-	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left" });
+	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left", ...NO_STYLE });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
 	if (type === "frame") Object.assign(base, { name: "Frame", layout: "", gap: 0, fullH: 0, holds: [] });
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
@@ -225,6 +250,22 @@ export function elbowFrame(a, b, sides = {}) {
 	const p2 = sides.to ? [b[0] + de[0] * out, b[1] + de[1] * out] : b;
 	const horizontalFirst = sides.from ? ds[0] !== 0 : Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
 	return { p1, p2, horizontalFirst };
+}
+
+/**
+ * Where an elbow's middle run is, the part its split slides: { at (its middle),
+ * across (true when the run goes up and down, so it slides sideways), len }, or
+ * null when the run has no length. Worked out from the frame, not the drawn
+ * points: points in a straight row are dropped there, which would put a handle
+ * found by counting them on a different run than the one it slides.
+ */
+export function elbowMiddle(a, b, sides = {}, split = 0.5) {
+	const { p1, p2, horizontalFirst } = elbowFrame(a, b, sides);
+	const mx = p1[0] + (p2[0] - p1[0]) * split;
+	const my = p1[1] + (p2[1] - p1[1]) * split;
+	const len = horizontalFirst ? Math.abs(p2[1] - p1[1]) : Math.abs(p2[0] - p1[0]);
+	if (len < 0.5) return null;
+	return horizontalFirst ? { at: [mx, (p1[1] + p2[1]) / 2], across: true, len } : { at: [(p1[0] + p2[0]) / 2, my], across: false, len };
 }
 
 /**
@@ -643,7 +684,8 @@ const SAFE = /^[\w-]{1,80}$/;
 const num = (v, d = 0) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : d);
 const pick = (v, list, d) => (list.includes(v) ? v : d);
 const str = (v, max = MAX_TEXT) => (typeof v === "string" ? v.slice(0, max) : "");
-const color = (v, d = "ink") => pick(v, COLORS, d);
+const color = (v, d = "ink") => (isHex(v) ? v.toLowerCase() : pick(v, COLORS, d));
+const styles = (el) => Object.fromEntries(TEXT_STYLES.map((k) => [k, el[k] === true]));
 
 // Icon drawings are kept as plain [tag, attrs] pairs: only these tags and
 // attributes, numbers and path data, so nothing else can ride along.
@@ -696,6 +738,7 @@ export function normalizeElement(el) {
 				size: pick(el.size, Object.keys(TEXT_SIZES), "m"),
 				font: pick(el.font, FONTS, "sans"),
 				textAlign: pick(el.textAlign, TEXT_ALIGNS, "center"),
+				...styles(el),
 			});
 			break;
 		case "line":
@@ -727,7 +770,7 @@ export function normalizeElement(el) {
 			if (out.points.length % 2) out.points.pop();
 			break;
 		case "text":
-			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans"), textAlign: pick(el.textAlign, TEXT_ALIGNS, "left") });
+			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans"), textAlign: pick(el.textAlign, TEXT_ALIGNS, "left"), ...styles(el) });
 			break;
 		case "icon":
 			Object.assign(out, { icon: /^(?:lucide|brand):[\w-]{1,80}$/.test(el.icon || "") ? el.icon : "", nodes: normalizeNodes(el.nodes), filled: el.filled === true, color: color(el.color) });
@@ -819,7 +862,7 @@ function normalizeVersions(list) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds", "kids"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "bold", "italic", "underline", "strike", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {

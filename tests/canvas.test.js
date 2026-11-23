@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
+import { cloneElements, colorHex, docCode, elbowMiddle, lineEnds, linePoints, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
@@ -419,4 +419,49 @@ test("copying a frame takes what is inside it, and a collapsed one's copy holds 
 	const frame = copies.find((c) => c.type === "frame");
 	assert.equal(frame.holds.length, 3);
 	assert.ok(frame.holds.every((id) => copies.some((c) => c.id === id) && !withAway.some((e) => e.id === id)));
+});
+
+test("a color picked by hand is kept, and drawn as picked", () => {
+	const el = normalizeElement({ id: "t1", type: "text", text: "Hi", textColor: "#FF6600" });
+	assert.equal(el.textColor, "#ff6600");
+	assert.equal(normalizeElement({ id: "t2", type: "text", textColor: "#ff66" }).textColor, "ink");
+	assert.equal(colorHex("#ff6600", 0), "#ff6600");
+	assert.equal(colorHex("#ff6600", 2), "#ff6600");
+	// Its light fill is washed toward the page.
+	assert.equal(colorHex("#ff6600", 1, "light"), "#ffe0cc");
+	assert.equal(colorHex("red", 0), "#d22b24");
+});
+
+test("bold, italic, underline and strike are kept, and go through code", () => {
+	const el = normalizeElement({ id: "t1", type: "text", text: "Hi", bold: true, italic: "yes", strike: true });
+	assert.equal(el.bold, true);
+	assert.equal(el.italic, false);
+	assert.equal(el.strike, true);
+	const doc = { v: 1, pages: [{ id: "p1", name: "Page 1", elements: [el, normalizeElement({ id: "s1", type: "shape", text: "Box", underline: true, fill: "#123456" })] }] };
+	const code = docCode(doc);
+	assert.match(code, /bold=1/);
+	assert.match(code, /fill=#123456/);
+	const back = parseCode(code).doc.pages[0].elements;
+	assert.equal(back[0].bold, true);
+	assert.equal(back[0].strike, true);
+	assert.equal(back[1].underline, true);
+	assert.equal(normalizeElement(back[1]).fill, "#123456");
+});
+
+test("an elbow's middle handle sits on the run it slides, even when its corners are tidied", () => {
+	// Out of a box's foot and into another's left side, the middle run pulled below the start.
+	const boxes = [
+		{ id: "a", type: "shape", x: -288, y: -176, w: 160, h: 112 },
+		{ id: "c", type: "shape", x: -288, y: 176, w: 160, h: 112 },
+	].map((e) => normalizeElement(e));
+	const byId = new Map(boxes.map((e) => [e.id, e]));
+	const arrow = normalizeElement({ id: "l", type: "arrow", route: "elbow", from: { id: "c", side: "b" }, to: { id: "a", side: "l" }, split: -0.03, endHead: true });
+	const sides = { from: "b", to: "l" };
+	const run = elbowMiddle(...lineEnds(arrow, byId), sides, arrow.split);
+	// The run goes across, so it slides up and down.
+	assert.equal(run.across, false);
+	const pts = linePoints(arrow, byId);
+	const onRun = pts.some((p, i) => i && Math.abs(p[1] - run.at[1]) < 0.01 && Math.abs(pts[i - 1][1] - run.at[1]) < 0.01);
+	assert.ok(onRun, "the handle is on a drawn piece of the line");
+	assert.equal(elbowMiddle([0, 0], [0, 100], {}, 0.5), null);
 });
