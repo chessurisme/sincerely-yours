@@ -191,5 +191,45 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			await mergeRemote(await client.pullRemote({ always: true }));
 			assert.ok(kept.every((n) => state.notes.some((m) => m.id === n.id)));
 		});
+		await t.test("cards deleted from the Trash keep their files on Drive for 30 days, and can still be rescued", async () => {
+			const { rescueDriveArchive } = await import("../src/services/drive-download.js");
+			const at = new Date().toISOString();
+			const binned = Array.from({ length: 4 }, (_, i) => ({ trashedAt: at, note: note(`bin-${i}`, `Binned ${i}`) }));
+			binned[0] = { ...binned[0], note: { ...binned[0].note, attachments: [{ id: "bin-pic", name: "b.png", type: "image/png", size: 3 }] } };
+			await db.putFile({ id: "bin-pic", name: "b.png", type: "image/png", size: 3, blob: new Blob(["bin"]) });
+			const live = [note("stay")];
+			const withBin = { ...payload(live), trash: binned, deleted: Object.fromEntries(binned.map((e) => [e.note.id, at])) };
+			state.notes = live; state.trash = binned;
+			await client.pullRemote({ always: true });
+			let files = await client.pushFiles(withBin);
+			await client.pushBackup(withBin, { fileRefs: files.refs });
+			// Empty Trash: their only copy was the backup file itself.
+			const later = new Date(Date.now() + 1000).toISOString();
+			const emptied = { ...payload(live), deleted: Object.fromEntries(binned.map((e) => [e.note.id, later])) };
+			state.trash = [];
+			await client.pullRemote({ always: true });
+			files = await client.pushFiles(emptied);
+			await client.pushBackup(emptied, { fileRefs: files.refs });
+			const remote = await client.pullRemote({ always: true });
+			const keep = Object.keys(remote.keep || {});
+			assert.ok(keep.length >= 2, "the kept list names the cards' own file and the picture");
+			assert.ok(Object.values(remote.keep).every((until) => Date.parse(until) > Date.now() + 29 * 864e5));
+			// Two days on, a sync clears what is unused, but not what is kept.
+			const old = Date.now() - 2 * 864e5;
+			const all = [...fixture.files.values()].map((f) => f.id);
+			await db.setSetting("orphanVolumes", Object.fromEntries(all.map((id) => [id, old])));
+			await db.setSetting("orphanAttachments", Object.fromEntries(all.map((id) => [id, old])));
+			files = await client.pushFiles(emptied);
+			await client.pushBackup(emptied, { fileRefs: files.refs });
+			await client.collectBackupFiles();
+			for (const id of keep) assert.ok(fixture.files.has(id), `kept file ${id} is still on Drive`);
+			const found = await rescueDriveArchive();
+			const { readArchive } = await import("../src/services/backup-archive.js");
+			const back = await readArchive(new File([found.blob], "r.zip"));
+			for (const e of binned) assert.ok(back.data.notes.some((n) => n.id === e.note.id), `${e.note.id} can be rescued`);
+			assert.ok(back.files.some((f) => f.id === "bin-pic"));
+			// The picture is newer than the Empty Trash marker, so a sync keeps it.
+			assert.ok(back.data.notes.every((n) => n.updatedAt > later));
+		});
 	} finally { globalThis.fetch = realFetch; delete globalThis.localStorage; }
 });

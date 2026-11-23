@@ -25,7 +25,7 @@ import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
 import { assignVolumes, listMap, noteJson, volumeJson, volumeName, volumeRev, volumeSpan, VOLUME_SIZE } from "../models/volumes.js";
 import { knownVolumes, pushBackup, seenRemote } from "../services/drive-sync.js";
-import { downloadDriveArchive, rescueDriveArchive } from "../services/drive-download.js";
+import { downloadDriveArchive } from "../services/drive-download.js";
 import { isSignedIn } from "../services/google/auth.js";
 import { LockedBackupError } from "../services/backup-crypto.js";
 import { dayKey } from "../utils/dates.js";
@@ -265,68 +265,6 @@ function saveZip(blob, name) {
 	setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-let rescuing = false;
-
-/**
- * Gathers the deleted cards still on Drive (services/drive-download.js),
- * saves them as a recovery ZIP first, so they are safe on the computer
- * whatever happens next, then offers to bring them back here.
- */
-async function rescue() {
-	rescuing = true;
-	const ui = showSheet({ title: "Looking for your cards", text: "Reading Google Drive…", progress: true, dismissible: false });
-	let found;
-	try {
-		found = await rescueDriveArchive((step, done, total) => {
-			if (!total) return;
-			ui.setProgress(step === "cards" ? (done / total) * 0.3 : 0.3 + (done / total) * 0.7);
-			ui.update(step === "cards" ? `Reading cards: ${done} of ${total} files` : `Pictures and files: ${done} of ${total}`);
-		});
-	} catch (e) {
-		rescuing = false;
-		showSheet({ title: "The rescue stopped", text: driveTrouble(e, "Google Drive couldn't be read just now. Nothing was changed. Try again in a moment."), actions: [{ label: "OK", style: "dark" }] });
-		return;
-	}
-	rescuing = false;
-	if (!found.cards) {
-		showSheet({ title: "No cards were found", text: "Google Drive has no old cards left to bring back.", actions: [{ label: "OK", style: "dark" }] });
-		return;
-	}
-	saveZip(found.blob, `sincerely-yours-rescue-${dayKey(new Date())}.zip`);
-	const what = `${found.cards} card${found.cards === 1 ? "" : "s"} and ${found.files} picture${found.files === 1 ? "" : "s"} or file${found.files === 1 ? "" : "s"}`;
-	const lost = [found.missing ? `${found.missing} file${found.missing === 1 ? " was" : "s were"} already gone, so this can't be brought back here; keep the download.` : "", found.unread ? `${found.unread} old file${found.unread === 1 ? "" : "s"} couldn't be opened.` : ""].filter(Boolean).join(" ");
-	showSheet({
-		title: `Found ${what}`,
-		text: `They are saved in your Downloads as a recovery file. ${lost || "Bring them back now? Your boxes and settings stay as they are."}`,
-		actions: found.missing
-			? [{ label: "OK", style: "dark" }]
-			: [
-					{ label: "Bring them back", style: "dark", onClick: () => bringBack(found.blob) },
-					{ label: "Not now", style: "white" },
-				],
-	});
-}
-
-async function bringBack(blob) {
-	const ui = showSheet({ title: "Bringing your cards back", text: "Keep this page open.", progress: true, dismissible: false });
-	try {
-		const { readArchive } = await import("../services/backup-archive.js");
-		const { restoreBackup } = await import("../models/restore.js");
-		const result = await restoreBackup(await readArchive(new File([blob], "rescue.zip")));
-		ui.setProgress(1);
-		renderThread();
-		markDirty();
-		window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: result.settings }));
-		showSheet({
-			title: `${result.added} card${result.added === 1 ? " is" : "s are"} back`,
-			text: state.driveBackup ? "They go up to Google Drive with the next sync." : "Turn Google Drive backup on again (Settings > Google Drive) so they are saved there too.",
-			actions: [{ label: "OK", style: "dark" }],
-		});
-	} catch (e) {
-		showSheet({ title: "They weren't brought back", text: `${e.message || "Something went wrong."} The recovery file in your Downloads still has them: Settings > Data > Import.`, actions: [{ label: "OK", style: "dark" }] });
-	}
-}
-
 // ── Start ──────────────────────────────────────────────────────────────────
 
 // Wired the first time the page is drawn: this file comes down then, not with the app.
@@ -393,17 +331,8 @@ function init() {
 			value.textContent = "";
 		}
 	});
-	$("#dev-rescue").addEventListener("click", () => {
-		if (!driveReady() || rescuing) return;
-		showSheet({
-			title: "Rescue deleted cards?",
-			text: "This looks through every file still on Google Drive, the old ones too, and gathers every card and picture it finds. It downloads them as one file first, then can bring them back here. Old files are cleared about a day after a delete, so do it soon. Nothing on Drive is changed.",
-			actions: [
-				{ label: "Look for cards", style: "dark", onClick: () => rescue() },
-				{ label: "Cancel", style: "white" },
-			],
-		});
-	});
+	// The same screen as Settings > Data's (controllers/bring-back.js).
+	$("#dev-rescue").addEventListener("click", () => import("./bring-back.js").then((m) => m.openBringBack()));
 	$("#dev-resplit").addEventListener("click", () => {
 		if (!state.driveBackup || !navigator.onLine) {
 			toast(state.driveBackup ? "You're offline" : "Google Drive backup is off");

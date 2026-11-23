@@ -4,7 +4,7 @@ import { combineBackupCopies } from "../models/backup-copies.js";
 // Talking to the Drive backup: the notes file and the attachments.
 import * as att from "../models/attachments.js";
 import * as attFiles from "./attachments.js";
-import { parseBackup } from "../models/backup.js";
+import { normalizeKeep, parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import * as drive from "./google/drive.js";
@@ -26,6 +26,9 @@ let knownList = null;
 let expectedBackup;
 let extraBackups = [];
 let committedFileRefs = {};
+// From the backup as last read or written: its `keep`, and its Trash (models/backup.js: normalizeKeep).
+let committedKeep = {};
+let committedTrash = [];
 
 /** Drive's list of volumes as this device last saw it: [{ n, ids, rev, bytes, seal }]. */
 export async function knownVolumes() {
@@ -113,8 +116,43 @@ export async function pullRemote() {
  const remote = copies.length > 1 ? { ...combineBackupCopies(copies), legacy: true } : copies[0];
  await rememberVolumes(remote.volumes || []);
  committedFileRefs = remote.fileRefs || {};
+ committedKeep = remote.keep || {};
+ committedTrash = remote.trash || [];
  remote.modifiedTime = expectedBackup.modifiedTime;
  return remote;
+}
+
+/** How long Drive keeps the files of cards that left the backup. */
+export const KEEP_DAYS = 30;
+
+/**
+ * Cards that were in the backup and are in it no more (deleted, or deleted
+ * forever from the Trash) keep their files on Drive for KEEP_DAYS, not the
+ * usual day, so they can still be rescued (services/drive-download.js):
+ *   - the old volume files they were in,
+ *   - the pictures and other files that left with them,
+ *   - and the cards that were only in the Trash, written to a volume file of
+ *     their own (number 0, never listed), since their only copy was the
+ *     backup file this write replaces.
+ * Resolves the backup's `keep`: { fileId: until }, carried over from the last
+ * one, with times already past dropped.
+ */
+async function keepAfterDrop(data, before, leftovers, fileRefs) {
+	const keep = normalizeKeep(committedKeep);
+	const now = new Set([...data.notes.map((n) => n.id), ...(data.trash || []).map((e) => e.note.id)]);
+	const dropped = new Set([...before.flatMap((v) => v.ids), ...committedTrash.map((e) => e.note.id)].filter((id) => !now.has(id)));
+	if (!dropped.size) return keep;
+	const until = new Date(Date.now() + KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+	const left = new Set(leftovers.map((f) => f.id));
+	for (const v of before) if (v.fileId && left.has(v.fileId) && v.ids.some((id) => dropped.has(id))) keep[v.fileId] = until;
+	for (const [id, ref] of Object.entries(committedFileRefs)) if (!fileRefs[id]) keep[ref.id] = until;
+	const lastCopies = committedTrash.filter((e) => dropped.has(e.note.id)).map((e) => e.note);
+	if (lastCopies.length) {
+		const saved = await drive.uploadVolumeFile(volumeFile(0), await sealBackup(volumeJson(EXPORT_SIGNATURE, 0, lastCopies), EXPORT_SIGNATURE));
+		keep[saved.id] = until;
+		log("Synchronizer", `${lastCopies.length} card${lastCopies.length === 1 ? "" : "s"} deleted from the Trash kept on Drive for ${KEEP_DAYS} days`, { level: "routine" });
+	}
+	return keep;
 }
 
 /**
@@ -127,7 +165,8 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
 	// The cards go up in their volumes first, then the file that lists them:
 	// another device never reads a list that names a volume not yet there.
 	if (expectedBackup === undefined) expectedBackup = await drive.findBackup();
-	 const { list, leftovers } = await pushVolumes(data.notes, { all });
+	const before = await knownVolumes();
+	const { list, leftovers } = await pushVolumes(data.notes, { all });
 	// The tag read at the pull can be minutes old by now: files and volumes went up
 	// since. If Drive's copy was last written at that same moment it is the copy
 	// that was merged, so its tag as it is now is the one to check the write by.
@@ -141,8 +180,9 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
 		}
 		expectedBackup = fresh;
 	}
+	const keep = await keepAfterDrop(data, before, leftovers, fileRefs);
 	// `notes` stays, empty, so a version of the app from before volumes still reads the file.
-	const plain = { ...data, version: 2, notes: [], volumes: list, fileRefs, ...(unlockedAt ? { unlockedAt } : {}) };
+	const plain = { ...data, version: 2, notes: [], volumes: list, fileRefs, ...(Object.keys(keep).length ? { keep } : {}), ...(unlockedAt ? { unlockedAt } : {}) };
 	const sealed = await sealBackup(await jsonBlob(plain), EXPORT_SIGNATURE);
 	const size = typeof sealed === "string" ? sealed.length : sealed.size;
 	const creating = expectedBackup === null;
@@ -155,6 +195,8 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
  extraBackups = [];
 	 expectedBackup = undefined;
  committedFileRefs = fileRefs;
+ committedKeep = keep;
+ committedTrash = data.trash || [];
 	await rememberVolumes(list);
 	// Sizes, for Security & Data and Developer settings (before Drive's own packing).
 	db.setSetting("prerequisitesSize", size);
@@ -164,7 +206,7 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
   const old = await db.getSetting("orphanVolumes", {});
   // Clear remembered orphan status for every file that the new commit references.
   for (const volume of list) delete old[volume.fileId];
-  const plan = orphanPlan(leftovers, new Set(list.map((v) => v.fileId)), old);
+  const plan = orphanPlan(leftovers, new Set([...list.map((v) => v.fileId), ...Object.keys(keep)]), old);
   await inParallel(plan.remove, VOLUMES_AT_ONCE, (file) => drive.deleteVolumeFile(file.id).catch(() => {}));
   await db.setSetting("orphanVolumes", plan.noticed);
  }
@@ -329,7 +371,7 @@ export function isNetworkError(e) {
 export async function collectBackupFiles() {
  if ((await drive.listBackups()).length !== 1) return;
  const files = await drive.listAttachmentFiles();
- const live = new Set(Object.values(committedFileRefs).map((row) => row.id));
+ const live = new Set([...Object.values(committedFileRefs).map((row) => row.id), ...Object.keys(normalizeKeep(committedKeep))]);
  const old = await db.getSetting("orphanAttachments", {});
  for (const id of live) delete old[id];
  const plan = orphanPlan(files, live, old);

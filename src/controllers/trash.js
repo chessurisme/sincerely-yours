@@ -91,7 +91,7 @@ function confirmForever(ids, { all = false } = {}) {
 	showSheet({
 		tone: "danger",
 		title: all ? "Empty Trash" : "Delete Forever",
-		text: `${n === 1 ? "This card" : `These ${n} cards`} will be gone for good, on every device. This cannot be undone.`,
+		text: `${n === 1 ? "This card" : `These ${n} cards`} will be gone from every device. For a while after, Bring back deleted cards can still find ${n === 1 ? "it" : "them"} in this device's daily copies and on Google Drive.`,
 		actions: [
 			{
 				label: all ? "Yes, empty the Trash" : "Yes, delete forever",
@@ -136,6 +136,8 @@ export function initTrash() {
 	});
 	$("#trash-restore-all").addEventListener("click", () => restore(state.trash.map((e) => e.note.id)));
 	$("#trash-empty").addEventListener("click", () => confirmForever(state.trash.map((e) => e.note.id), { all: true }));
+	// Cards deleted from the Trash, or before it: the daily copies and Google Drive (controllers/bring-back.js).
+	$("#trash-bring-back").addEventListener("click", () => import("./bring-back.js").then((m) => m.openBringBack()));
 	// Cards past their days go for good: at start, and once a day while open.
 	const sweep = async () => {
 		const n = await emptyExpired();

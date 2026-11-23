@@ -227,7 +227,9 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | PDF document lifetime, OCR and rendering | `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf-text.js`, `views/reader/pdf*.js`, `controllers/reader/plain-text.js` |
 | Reminders | `models/reminders.js` data; `services/reminders.js` platform I/O; `controllers/reminder-clock.js` clock and visibility |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
-| Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap) | `controllers/settings/delete-cards.js` |
+| Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap; moves every card to the Trash, never away for good, downloads a recovery ZIP first, offers Undo) | `controllers/settings/delete-cards.js` |
+| Bring back deleted cards (Settings > Data, the Trash's Bring back older, Developer): this device's daily copies (`models/daily-copies.js`, the `copies` store, one a day, the newest 7 plus the fullest older one for 30 days, taken after boot and on a new day in `main.js`; their pictures are kept by `copyFiles` in `db.js: collectFiles`) and Google Drive (`rescueFromDrive`). Brought-back cards are stamped `merge-guard.js: afterMarks`, later than every delete marker (a broken clock is held to a day ahead) | `controllers/bring-back.js` |
+| Big-delete guard: a sync that would take many cards off this device for good asks first (`models/merge-guard.js: lossOf`, `isBigLoss`, 20 cards, or 5 that are a quarter; Trash arrivals and expired Trash don't count). `mergeRemote(remote, { confirmLoss })` answers keep (`keepLoss`: newer than the delete, sent back up), delete, or later (`LOSS_PAUSED`, nothing written; asked again after 10 minutes) | `models/merge-guard.js`, `controllers/loss-guard.js`, `controllers/sync.js`, `controllers/account.js` |
 | Extensions API and MCP (see below) | `api/v1.js`, `api/mcp.js`, `api/_api-*.js`, `models/api-ops.js`, `controllers/api-inbox.js`, `controllers/settings/extensions.js`, `docs/api.md` |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
@@ -460,7 +462,11 @@ native share, real mobile devices and screen readers need separate checks.
 `docs/audit-and-refactoring-plan.md` records the inspected baseline;
 `docs/refactoring-validation.md` records implementation and release limits.
 Drive writers use immutable volumes and exact attachment ids plus conditional
-manifest writes. Each volume in the list carries `sum` (`services/volume-digest.js:
+manifest writes. A write that drops cards (deleted, or deleted from the Trash) puts their old
+volume files and pictures in the backup's `keep` ({ fileId: until }, `KEEP_DAYS` 30,
+`drive-sync.js: keepAfterDrop`, `backup.js: normalizeKeep`), writes Trash-only cards to a
+volume file of their own (number 0, never listed), and every device's orphan clean-up leaves
+kept files alone until then. Each volume in the list carries `sum` (`services/volume-digest.js:
 fileDigest`, over the JSON as written), which proves the file whole; `digest` goes
 through `normalizeNotes`, differs between app versions, and only skips downloads. Do not deploy a protocol change or roll back to an older
 writer without the compatibility/recovery checks in that release document.

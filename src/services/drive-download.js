@@ -6,6 +6,7 @@
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
+import { afterMarks } from "../models/merge-guard.js";
 import { normalizeNotes, wins } from "../models/note-schema.js";
 import { normalizeVolumeList, volumeNumber } from "../models/volumes.js";
 import { buildArchive, wantedFiles } from "./backup-archive.js";
@@ -76,7 +77,8 @@ export async function rescueDriveArchive(onStep = () => {}) {
 		}
 		onStep("cards", ++read, volumes.length);
 	});
-	const now = new Date().toISOString();
+	// Newer than every delete marker, even one from a device whose clock runs ahead.
+	const now = afterMarks(head.deleted);
 	const notes = [...byId.values()].map((n) => ({ ...n, updatedAt: now })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 	const { volumes: _list, fileRefs: _refs, ...rest } = head;
 	// No delete markers go in: the cards in this file are the ones wanted back.
