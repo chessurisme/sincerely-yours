@@ -309,3 +309,24 @@ export function initMotion() {
 		{ capture: true, passive: true },
 	);
 }
+
+// Endless motion held still while it can't be seen: home behind an open card,
+// a closed page off the screen. Running there kept a tab busy nearly all the
+// time. Only endless animations are held (a fade that ends is left to end, or
+// it would wait half done), and only the ones held here are let go again, so
+// one meant to start paused (a record's spin) stays as its CSS says.
+const held = new Map(); // element -> the animations held in it
+
+/** Holds (`on`) or lets go of the endless animations in `el` and below. */
+export function holdEndless(el, on) {
+	if (!el || typeof el.getAnimations !== "function") return;
+	if (on) {
+		const now = el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.effect?.getComputedTiming?.().iterations === Infinity);
+		if (!now.length) return;
+		now.forEach((a) => a.pause());
+		held.set(el, new Set([...(held.get(el) || []), ...now]));
+	} else {
+		for (const a of held.get(el) || []) if (a.playState === "paused") a.play();
+		held.delete(el);
+	}
+}
