@@ -1,4 +1,5 @@
 import { session } from "../models/reader-session.js";
+import { holdEndless } from "../utils/motion.js";
 import { scheduleWindow } from "../views/thread/virtual.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
@@ -87,6 +88,8 @@ export function go(path, { from = "" } = {}) {
 }
 
 let routeGeneration = 0;
+// Whether every page's endless motion has been looked at once (drawRoute).
+let pagesHeld = false;
 export async function renderRoute() {
  if (!state.ready) return;
  const generation = ++routeGeneration;
@@ -123,12 +126,17 @@ async function drawRoute(generation = routeGeneration) {
 	pages.forEach((el) => {
 		const on = open.has(el.dataset.page);
 		const opening = on && !el.classList.contains("page--open");
+		const closing = !on && el.classList.contains("page--open");
 		el.classList.toggle("page--left", el.dataset.page === "settings");
 		el.classList.toggle("page--open", on);
+		// A closed page is off the screen: its endless motion is held (utils/motion.js),
+		// as it closes and, for every page, on the first drawing.
+		if (opening || closing || !pagesHeld) holdEndless(el, !on);
 		// A page that's just arriving: its rows settle in one by one behind it.
 		if (opening) settle(el);
 		el.setAttribute("aria-hidden", String(!on));
 	});
+	pagesHeld = true;
 	// Cards, Shelf and Canvas are the tabs of home, not pages: no page slides in for any.
 	const onTab = path === "home" || path === "editor" || path === "shelf" || onCanvas;
 	// The Shelf tab swaps the thread for the boxes under the same bar. A page

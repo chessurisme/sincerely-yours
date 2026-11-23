@@ -34,7 +34,9 @@ async function stored(page, store, id) {
 
 async function editor(page, id) {
 	await page.goto(`http://localhost:8081/#/note/${id}`);
-	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	// A second tab starts the whole app cold before its reader opens: on a
+	// two-core CI runner, beside the first tab, that has passed five seconds.
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
 	await page.getByRole("radio", { name: "Read", exact: true }).focus();
 	await page.getByRole("radio", { name: "Edit", exact: true }).click();
 	await expect(page.locator("#reader-edit-body .ProseMirror")).toBeVisible();

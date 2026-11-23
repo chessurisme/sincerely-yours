@@ -1,4 +1,5 @@
 import { trapFocus } from "../../views/focus.js";
+import { holdEndless } from "../../utils/motion.js";
 let releaseReaderFocus = null;
 // The reader (#/note/<id>): opening and closing a card, and its links,
 // pictures, keys and scrolling.
@@ -36,6 +37,9 @@ import { closePagePeek } from "../../views/reader/page-peek.js";
 import { releasePdfDocuments } from "../../services/pdf-document.js";
 
 function releasePdf() { closePagePeek(); resetPdfView(); resetPdfTextView(); releasePdfDocuments(); }
+
+// What an open card covers whole.
+const BEHIND = ["#thread", "#tabbar", "#shelf"];
 
 export async function openReader(id) {
 	const n = state.notes.find((x) => x.id === id);
@@ -83,6 +87,10 @@ export async function openReader(id) {
 		reader.setAttribute("aria-hidden", "false");
 		 releaseReaderFocus = trapFocus(reader);
 		reader.classList.add("reader--open");
+		// Home's endless motion (the nudge under the doorway, Same Space's colors,
+		// a draft's rainbow) is held behind the card: drawing it there kept the
+		// page busy all the time, for nothing anyone could see (utils/motion.js).
+		BEHIND.forEach((sel) => holdEndless(document.querySelector(sel), true));
 		setTimeout(() => $("#reader-close").focus({ preventScroll: true }), 50);
 	}
 }
@@ -110,6 +118,7 @@ export async function closeReader() {
 	releaseReaderFocus?.(); releaseReaderFocus = null;
 	reader.classList.remove("reader--open");
 	reader.setAttribute("aria-hidden", "true");
+	BEHIND.forEach((sel) => holdEndless(document.querySelector(sel), false));
 	setNotesOpen(false);
 	annotationEditor.destroy();
 	if (session.returnFocus && session.returnFocus.isConnected) session.returnFocus.focus({ preventScroll: true });

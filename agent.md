@@ -450,6 +450,10 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   `closest("[data-theme]")`: it matches the page. Scope it with a class.
 - Motion helpers are in `utils/motion.js`. Respect
   `prefers-reduced-motion` (`views/media-queries.js: reduceMotion`).
+- Endless motion is held where it can't be seen (`utils/motion.js: holdEndless`): on home,
+  the tab bar and the Shelf behind an open card (`controllers/reader/reader.js`), and on
+  every closed page (`controllers/router.js`). Only endless animations are held, and only
+  those are let go again. Running there, it kept a tab busy nearly all the time.
 - A setting that only matters on a wide screen takes the class
   `only-computer` (hidden under 1024px).
 
