@@ -147,5 +147,49 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			// Reading only: nothing on Drive was written or removed.
 			assert.equal(fixture.requests.filter((r) => r.method !== "GET").length, before);
 		});
+		await t.test("a rescue brings back every card deleted everywhere, and a sync then keeps them", async () => {
+			const { readArchive } = await import("../src/services/backup-archive.js");
+			const { rescueDriveArchive } = await import("../src/services/drive-download.js");
+			const { mergeRemote } = await import("../src/models/merge.js");
+			const { restoreBackup } = await import("../src/models/restore.js");
+			const { VOLUME_SIZE } = await import("../src/models/volumes.js");
+			const kept = Array.from({ length: VOLUME_SIZE + 5 }, (_, i) => note(`rs-${i}`, `Body ${i}`));
+			kept[3] = { ...kept[3], attachments: [{ id: "rs-pic", name: "pic.png", type: "image/png", size: 4 }] };
+			await db.putFile({ id: "rs-pic", name: "pic.png", type: "image/png", size: 4, blob: new Blob(["pic!"]) });
+			state.notes = kept; state.trash = [];
+			await client.pullRemote({ always: true });
+			const files = await client.pushFiles(payload(kept));
+			await client.pushBackup(payload(kept), { fileRefs: files.refs });
+			// Delete All Cards: every card goes, with a marker, and the empty backup goes up.
+			const at = new Date().toISOString();
+			const wiped = { ...payload([]), deleted: Object.fromEntries(kept.map((n) => [n.id, at])) };
+			await client.pullRemote({ always: true });
+			const none = await client.pushFiles(wiped);
+			await client.pushBackup(wiped, { fileRefs: none.refs });
+			assert.equal((await client.pullRemote({ always: true })).notes.length, 0);
+			await db.wipe();
+
+			const steps = [];
+			const found = await rescueDriveArchive((step) => steps.push(step));
+			// Cards from earlier tests are on this Drive too: the rescue finds every old card there is.
+			assert.deepEqual([found.missing, found.unread], [0, 0]);
+			assert.ok(found.cards >= kept.length);
+			assert.ok(steps.includes("cards") && steps.includes("files"));
+			const back = await readArchive(new File([found.blob], "rescue.zip"));
+			const ids = new Set(back.data.notes.map((n) => n.id));
+			assert.ok(kept.every((n) => ids.has(n.id)));
+			assert.equal(back.data.notes.find((n) => n.id === "rs-1").body, "Body 1");
+			assert.equal(new TextDecoder().decode(back.files.find((x) => x.id === "rs-pic").bytes), "pic!");
+			assert.deepEqual(back.data.deleted, {});
+			// Newer than the delete markers: a sync with Drive keeps them instead of deleting them again.
+			assert.ok(back.data.notes.every((n) => n.updatedAt >= at));
+			// Brought back the way the Developer page does it, on a device that still has the markers.
+			state.notes = []; state.trash = []; state.boxes = []; state.deleted = wiped.deleted;
+			await db.setSetting("deleted", wiped.deleted);
+			await restoreBackup(back);
+			assert.ok(kept.every((n) => state.notes.some((m) => m.id === n.id)));
+			await mergeRemote(await client.pullRemote({ always: true }));
+			assert.ok(kept.every((n) => state.notes.some((m) => m.id === n.id)));
+		});
 	} finally { globalThis.fetch = realFetch; delete globalThis.localStorage; }
 });
