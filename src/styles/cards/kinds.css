@@ -10,6 +10,57 @@
 	padding: 0;
 	overflow: hidden;
 }
+/* An app (views/cards/fact-card.js: appCardEl): its icon on a card of its own,
+   a colored strip along the top and a slot like a hang tag's, the name under it. */
+.card--app {
+	padding: 0;
+	overflow: hidden;
+	border-top: 6px solid var(--teal);
+}
+.app-card {
+	position: relative;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1 / 1.12;
+	padding: 22% 16% 14%;
+}
+.app-card__slot {
+	position: absolute;
+	top: 7%;
+	left: 50%;
+	translate: -50% 0;
+	width: 28%;
+	height: 7%;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--line) 70%, transparent);
+}
+/* The round bump on the slot, as on a real tag. */
+.app-card__slot::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	bottom: 60%;
+	translate: -50% 0;
+	width: 34%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: inherit;
+}
+.app-card__icon {
+	width: 100%;
+	aspect-ratio: 1;
+	border-radius: 22%;
+	overflow: hidden;
+	box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.card__body .app-card__image {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	border-radius: 0;
+}
 .fact__media {
 	position: relative;
 }

@@ -63,21 +63,36 @@ export function placeBar() {
 	syncDoor();
 }
 
+// The thread's scroll and the doorway's height as last seen. A change of tab
+// changes the page just before it asks for them, and asking then makes the
+// browser work the whole page out on the spot (twice a trip to the Shelf and
+// back); the thread can't scroll while another tab is in front, so the last
+// ones seen are still right.
+let lastTop = null;
+let lastDoor = 0;
+if (typeof ResizeObserver === "function") new ResizeObserver(([e]) => (lastDoor = e.borderBoxSize?.[0]?.blockSize ?? 0)).observe(door);
+thread.addEventListener("scroll", () => (lastTop = thread.scrollTop), { passive: true });
+
 /**
  * Keeps the doorway and tabs in step with the thread. Called on a
- * scroll, a search, a change of tab and a redraw.
+ * scroll, a search, a change of tab and a redraw. `remembered`: use the
+ * scroll and doorway height last seen (a change of tab, controllers/router.js).
+ * `top`: the scroll, read by the caller before any change (a scroll).
  */
-export function syncDoor() {
+export function syncDoor({ remembered = false, top: given = null } = {}) {
 	const searching = !!state.query.trim();
 	app.classList.toggle("app--searching", searching);
 	const onCards = !app.classList.contains("app--shelf") && !app.classList.contains("app--canvas");
 	// One search input, in normal flow below the hero. Other tabs keep their bar.
 	if (onCards && topbar.parentElement !== thread) thread.insertBefore(topbar, threadInner);
 	else if (!onCards && topbar.parentElement !== home) home.prepend(topbar);
-	const top = thread.scrollTop;
-	app.classList.toggle("app--cards-visible", searching || (onCards && top >= door.offsetHeight - 1 && state.homeScroll));
+	const known = remembered && lastTop !== null && lastDoor > 0;
+	const top = given ?? (known ? lastTop : thread.scrollTop);
+	const doorH = (known || given !== null) && lastDoor > 0 ? lastDoor : door.offsetHeight;
+	lastTop = top;
+	app.classList.toggle("app--cards-visible", searching || (onCards && top >= doorH - 1 && state.homeScroll));
 	const was = atDoor();
-	const on = onCards && !searching && top < door.offsetHeight - 1;
+	const on = onCards && !searching && top < doorH - 1;
 	door.inert = !on;
 	if (on === was) return;
 	app.classList.toggle("app--door", on);

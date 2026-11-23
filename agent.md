@@ -126,6 +126,7 @@ Home is one scroller (`#thread`) with three parts, top to bottom.
   park at measured heights when out of range (`views/thread/windows.js`).
   Shared grouping is in `views/thread/day-groups.js`, independent of Shelf.
   `{ searching: true }` reuses tiles, `{ keepScroll: true }` stays in place.
+- **Reading sizes.** Never read a size right after changing the page: each read lays the page out again. `views/door.js: syncDoor` takes the scroll from its caller (`top`) or the last seen (`remembered`, a change of tab); `windowTiles` and `windows.js` measure every day first, then park; `masonry.js: dayWidth` takes a day's width from a ResizeObserver on its host. Parking waits while the Shelf or Canvas is in front.
 - **Virtual scrolling.** `views/thread/virtual.js`: once placed, cards more
   than a screen and a half from view leave the page ("parked") and come back
   as they near it. Each day box keeps its full list (`tilesOf`, `allTiles`,
@@ -171,13 +172,14 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   size is in its name, so the card has its shape before it loads. The reader
   and downloads show the original. Animation is never flattened.
   While a card picture loads its card wears a turning rainbow ring; one that
-  fails shows Retry (`data-pic` set in `card-thumbs.js`, the button is
+  fails shows Retry (`data-pic` set in `card-thumbs.js`, which also puts `pic-failed` on its holder: never a bare `:has()` rule, checked against every element; the button is
   `views/cards/pic-retry.js`, loaded on the first failure; `styles/cards/image.css`).
   `controllers/resources.js` lets go of picture copies only when no card,
   parked ones included (`virtual.js: allTiles`), still shows them.
 - **Image imports.** `config/images.js` defines separate card, note, Canvas
   and API sharing budgets. `utils/image-compress.js` loads the encoder late
-  (`image-encode.js`); headers in `image-info.js` avoid decoding at full size
+  (`image-encode.js`; the drawing and encoding are `image-shrink.js`, run in
+  `image-encode-worker.js` on an OffscreenCanvas, on the page where there is none); headers in `image-info.js` avoid decoding at full size
   and detect animation first. Static Canvas pastes resize/compress until their
   data URL fits the model's 3 MiB character limit. PNG stays lossless when it
   fits; oversized photos use high-quality WebP, preserving transparency.
@@ -190,6 +192,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   (`masonry.js: measured`); the gap-filling pass once every card is in
   (`scheduleLayout({ measured: true })`) reuses them instead of reading
   every card again. Anything else measures fresh.
+- **App** (`isAppCard`, an app with an icon; `fact-card.js: appCardEl`, `styles/cards/kinds.css`): the icon large on a card of its own, a teal strip on top and a slot like a hang tag's, the name under the card; rigid in the masonry.
 - Adding a kind: `TYPE_LABEL` and `PATHS` in `card-types.js`, a branch in
   `fillFace`, the class in the `classList.remove(...)` list there, a
   plural if it needs one.
@@ -211,7 +214,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Reader (an open card; loaded on first open by `controllers/reader/index.js`, which the router calls, and set up in `reader/all.js` in a fixed order; a finger on a card starts the load) | `controllers/reader/`, `views/reader/`, `styles/reader/` |
 | Editor (ProseMirror) | `controllers/composer/`, `views/editor/`, `views/composer/` |
 | Canvas in a note (the "/" menu's Canvas: a small board kept in the note as a ```` ```mermaid ```` fence, `canvas_block` in `models/markdown-schema.js`; laid out from the code each time, and a change on the board (Add, Link, Delete, Turn, a box's words) written back as Mermaid; Code shows it to write by hand; the drawing loads with the first one, and the reader draws each fence in place of its code) | `views/editor/canvas-block.js`, `models/inline-canvas.js` (tested), `views/canvas/inline-canvas.js`, `styles/content/canvas-block.css` |
-| Shelf and boxes | `models/shelf.js`, `views/shelf.js`, `controllers/shelf.js` |
+| Shelf and boxes (the Shelf search finds a box's cards by the Cards search's rules, `search.js: notesMatching`, slips forgiven only when nothing matches as typed; `renderShelf` keeps boxes that haven't changed and their drawings, `data-sig`/`data-art`, and never reads a size right after changing the page; typing draws once a frame. The thread behind it is only `visibility: hidden`: `content-visibility: hidden` was measured slower, bringing every card back on return. Off the Shelf, its boxes are `content-visibility: hidden`, so Home's changes skip them. Its search has Home's chips, kinds and tags in the boxes, `controllers/shelf-suggestions.js`, filling its own panel through `search-suggest.js: fillSuggestions({ panel })`) | `models/shelf.js`, `views/shelf.js`, `controllers/shelf.js` |
 | Canvas | `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, `models/canvas.js` |
 | A canvas card in the reader (fills the reader's whole side, edge to edge, beside the notes or over the phone's notes drawer; `.reader--canvas`, set in `views/reader/content.js`; its pages, Show in Canvas and zoom float over its foot; the title and details wait under it; it fits again when its size changes, until moved by hand) | `views/canvas/viewer.js`, `styles/pages/canvas.css` |
 | Surprise Me (8 a day, kept in `localStorage`) | `controllers/surprise.js`, `models/surprise.js`, `api/surprise.js` |
@@ -227,9 +230,11 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | PDF document lifetime, OCR and rendering | `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf-text.js`, `views/reader/pdf*.js`, `controllers/reader/plain-text.js` |
 | Reminders | `models/reminders.js` data; `services/reminders.js` platform I/O; `controllers/reminder-clock.js` clock and visibility |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
-| Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap) | `controllers/settings/delete-cards.js` |
+| Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap; moves every card to the Trash, never away for good, downloads a recovery ZIP first, offers Undo) | `controllers/settings/delete-cards.js` |
+| Bring back deleted cards (Settings > Data, the Trash's Bring back older, Developer): this device's daily copies (`models/daily-copies.js`, the `copies` store, one a day, the newest 7 plus the fullest older one for 30 days, taken after boot and on a new day in `main.js`; their pictures are kept by `copyFiles` in `db.js: collectFiles`) and Google Drive (`rescueFromDrive`). Brought-back cards are stamped `merge-guard.js: afterMarks`, later than every delete marker (a broken clock is held to a day ahead) | `controllers/bring-back.js` |
+| Big-delete guard: a sync that would take many cards off this device for good asks first (`models/merge-guard.js: lossOf`, `isBigLoss`, 20 cards, or 5 that are a quarter; Trash arrivals and expired Trash don't count). `mergeRemote(remote, { confirmLoss })` answers keep (`keepLoss`: newer than the delete, sent back up), delete, or later (`LOSS_PAUSED`, nothing written; asked again after 10 minutes) | `models/merge-guard.js`, `controllers/loss-guard.js`, `controllers/sync.js`, `controllers/account.js` |
 | Extensions API and MCP (see below) | `api/v1.js`, `api/mcp.js`, `api/_api-*.js`, `models/api-ops.js`, `controllers/api-inbox.js`, `controllers/settings/extensions.js`, `docs/api.md` |
-| Debug and telemetry (type `/debug` in search) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
+| Debug and telemetry (type `/debug` in search; the copied report says where the page's elements are, `debug-page.js: elementsWhere`) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
 Same Space's inline bar stays hidden; its See Connections control floats above
 the cards (`controllers/same-space.js`). Lens controls live in the map. The
@@ -457,10 +462,15 @@ The production browser suite serves exact deployment headers, exercises
 offline shell/Canvas, storage failures, two tabs, sharing, archives, PDFs,
 list admission, focus, zoom and automated WCAG checks. Live Google/AI/OCR,
 native share, real mobile devices and screen readers need separate checks.
+`docs/design-laws.md` explains the 20 design laws the app follows and what is left to do;
 `docs/audit-and-refactoring-plan.md` records the inspected baseline;
 `docs/refactoring-validation.md` records implementation and release limits.
 Drive writers use immutable volumes and exact attachment ids plus conditional
-manifest writes. Each volume in the list carries `sum` (`services/volume-digest.js:
+manifest writes. A write that drops cards (deleted, or deleted from the Trash) puts their old
+volume files and pictures in the backup's `keep` ({ fileId: until }, `KEEP_DAYS` 30,
+`drive-sync.js: keepAfterDrop`, `backup.js: normalizeKeep`), writes Trash-only cards to a
+volume file of their own (number 0, never listed), and every device's orphan clean-up leaves
+kept files alone until then. Each volume in the list carries `sum` (`services/volume-digest.js:
 fileDigest`, over the JSON as written), which proves the file whole; `digest` goes
 through `normalizeNotes`, differs between app versions, and only skips downloads. Do not deploy a protocol change or roll back to an older
 writer without the compatibility/recovery checks in that release document.

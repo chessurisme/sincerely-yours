@@ -133,9 +133,24 @@ function countLabel(n) {
 
 /** The shelf has as many boxes a row as the thread has cards (Display > Columns). */
 export function sizeShelf() {
-	shelfGrid.style.setProperty("--shelf-cols", columnCount());
+	setColumns();
 	const art = shelfGrid.querySelector(".box__art");
 	if (art && art.clientWidth) shelfGrid.style.setProperty("--box-scale", art.clientWidth / 290);
+}
+
+/**
+ * Sets the columns without reading any size. Reading one right after the boxes
+ * change makes the browser lay out the whole page then and there (a page of
+ * thousands of elements: half a second on a phone), so the drawings' scale is
+ * measured on the next frame instead, and only when the columns changed or it
+ * was never set. A change of width is the ResizeObserver's.
+ */
+function setColumns() {
+	const cols = String(columnCount());
+	if (shelfGrid.style.getPropertyValue("--shelf-cols") === cols && shelfGrid.style.getPropertyValue("--box-scale")) return;
+	shelfGrid.style.setProperty("--shelf-cols", cols);
+	cancelAnimationFrame(shelfFrame);
+	shelfFrame = requestAnimationFrame(sizeShelf);
 }
 // The boxes grow and shrink with their column; their drawings scale along.
 // Only a change of width counts (sizing the drawings changes the height),
@@ -154,9 +169,10 @@ shelfResize.observe(shelfGrid);
 export function renderShelf() {
 	open = { shelf: true, boxId: "" };
 	for (const item of document.querySelectorAll("#shelf-sort-menu [data-sort]")) item.setAttribute("aria-checked", String(item.dataset.sort === state.shelfSort));
-	sizeShelf();
+	setColumns();
 	// "Play all": every song and recording saved, when there are any.
-	$("#shelf-play-all").hidden = !state.notes.some(isPlayable);
+	const playable = state.notes.some(isPlayable);
+	if ($("#shelf-play-all").hidden === playable) $("#shelf-play-all").hidden = !playable;
 	const q = shelfSearch.value;
 	shelfSearchWrap.classList.toggle("search--filled", !!q);
 	const boxes = boxesMatching(q);
@@ -164,23 +180,36 @@ export function renderShelf() {
 		shelfGrid.innerHTML = `<p class="shelf__empty">${q.trim() ? "No box has that name, or a card like that." : "Your shelf is empty. Make a box to keep cards together."}</p>`;
 		return;
 	}
-	shelfGrid.replaceChildren(
-		...boxes.map(({ box: b, found }) => {
-			const notes = boxNotes(b);
-			const btn = document.createElement("button");
-			btn.className = "box";
-			btn.type = "button";
-			btn.dataset.box = b.id;
-			// Found by the cards in it: how many of them match.
-			const count = found ? `${found} of ${countLabel(notes.length)} match` : countLabel(notes.length);
-			btn.setAttribute("aria-label", `${b.name}${b.pinnedAt ? ", pinned" : ""}, ${count}`);
-			const pin = b.pinnedAt ? `<svg class="icon icon--16 box__pin" aria-hidden="true"><use href="#i-pin" /></svg>` : "";
-			btn.innerHTML = `<span class="box__name">${pin}${nameHTML(b.name)}</span><span class="box__count">${count}</span>`;
-			btn.prepend(boxArt(notes));
-			return btn;
-		}),
-	);
-	sizeShelf();
+	// Each box draws up to four real cards. Built afresh on every key typed in
+	// the search and every visit, that was most of a slow shelf: a box that
+	// hasn't changed is kept as it is, and one whose cards haven't is given its
+	// old drawing. Only boxes on the page now are reused, so their pictures
+	// are never ones controllers/resources.js has let go of.
+	const was = new Map([...shelfGrid.querySelectorAll(":scope > .box")].map((el) => [el.dataset.box, el]));
+	const next = boxes.map(({ box: b, found }) => {
+		const notes = boxNotes(b);
+		const art = notes.slice(0, STACK.length).map((n) => `${n.id}@${n.updatedAt}`).join("|");
+		// Found by the cards in it: how many of them match.
+		const count = found ? `${found} of ${countLabel(notes.length)} match` : countLabel(notes.length);
+		const sig = `${b.name}|${b.pinnedAt || ""}|${count}|${art}`;
+		const old = was.get(b.id);
+		if (old && old.dataset.sig === sig) return old;
+		const btn = document.createElement("button");
+		btn.className = "box";
+		btn.type = "button";
+		btn.dataset.box = b.id;
+		btn.dataset.sig = sig;
+		btn.dataset.art = art;
+		btn.setAttribute("aria-label", `${b.name}${b.pinnedAt ? ", pinned" : ""}, ${count}`);
+		const pin = b.pinnedAt ? `<svg class="icon icon--16 box__pin" aria-hidden="true"><use href="#i-pin" /></svg>` : "";
+		btn.innerHTML = `<span class="box__name">${pin}${nameHTML(b.name)}</span><span class="box__count">${count}</span>`;
+		const keep = old && old.dataset.art === art && old.querySelector(":scope > .box__art");
+		btn.prepend(keep || boxArt(notes));
+		return btn;
+	});
+	// The same boxes in the same order: nothing to put on the page.
+	const now = [...shelfGrid.children];
+	if (now.length !== next.length || next.some((el, i) => el !== now[i])) shelfGrid.replaceChildren(...next);
 }
 
 /** Draws a box's page; false if there is no such box (any more). */

@@ -98,7 +98,7 @@ async function syncOnce() {
 			// Cards saved on another device since the last sync: each shows first as a
 			// faux card where it lands (views/thread/arrivals.js). Not a first restore.
 			const had = new Set(state.notes.map((n) => n.id));
-			const merged = await mergeRemote(remote);
+			const merged = await mergeRemote(remote, { confirmLoss });
 				({ changed, remoteStale } = merged);
 				if (merged.settingsKeys.length) window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: merged.settingsKeys }));
 			if (had.size) markArriving(state.notes.filter((n) => !had.has(n.id)).map((n) => n.id));
@@ -199,6 +199,13 @@ async function syncOnce() {
 		trace.end(true, `${changed} in`, { quiet: !changed });
 		return { ok: filesUp, changed };
 	} catch (e) {
+		// Waiting for the person to say whether many deleted cards should go here too: nothing was written.
+		if (e?.code === "LOSS_PAUSED") {
+			tlog("Waiting for an answer before cards are removed from this device", "warn");
+			trace.end(false, "Waiting for an answer");
+			renderData();
+			return { ok: false, changed };
+		}
 		// Another device wrote first: not a failure, this sync just runs again and merges it.
 		if (e?.code === 412) {
 			syncAgain = true;
@@ -223,6 +230,12 @@ async function syncOnce() {
 		return { ok: false, changed };
 	}
 }
+/** Asks before a merge takes many cards off this device (controllers/loss-guard.js, loaded when needed). */
+export async function confirmLoss(loss) {
+	const { askAboutLoss } = await import("./loss-guard.js");
+	return askAboutLoss(loss);
+}
+
 // Google can no longer renew access quietly (revoked, or signed in with the
 // old 1-hour flow): bring back the sign-in button. Only shown in this case.
 export function showSignInNeeded() {

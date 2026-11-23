@@ -149,6 +149,16 @@ for (const ask of ["music:play", "music:toggle", "music:queue"])
 initLyricsRefresh();
 
 boot().then(() => {
+	// Today's copy of the cards (models/daily-copies.js), taken as soon as they are
+	// up, and again when the app comes back on a new day. Loaded late: not needed to open.
+	const dailyCopy = () => import("./models/daily-copies.js").then((m) => m.takeDailyCopy()).catch(() => {});
+	let copiedOn = new Date().toDateString();
+	dailyCopy();
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState !== "visible" || copiedOn === new Date().toDateString()) return;
+		copiedOn = new Date().toDateString();
+		dailyCopy();
+	});
 	// The editor (and KaTeX) aren't in the first download (views/editor/lazy-editor.js):
 	// fetched once the cards are up and the page is idle, so writing opens with no wait.
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));

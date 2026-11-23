@@ -11,7 +11,7 @@
 // and the thread still see every card (`tilesOf`). A layout that must measure
 // cards again puts the box's parked cards back first (`unparkAll`); one that
 // reuses sizes, or only adds cards at the end, never needs them in the page.
-import { thread, threadInner } from "../elements.js";
+import { app, thread, threadInner } from "../elements.js";
 
 // Day box → every tile in it, in order, parked or not.
 const lists = new WeakMap();
@@ -122,16 +122,23 @@ function windowTiles() {
 	const viewH = thread.clientHeight;
 	// Hidden (the Canvas tab): nothing to judge by. It runs again on showing.
 	if (!viewH) return;
+	// Behind the Shelf or Canvas the cards aren't drawn, and measuring them
+	// would make the browser work them out for nothing. Nothing moves there.
+	if (app.classList.contains("app--shelf") || app.classList.contains("app--canvas")) return;
 	const reach = Math.max(800, viewH * REACH);
 	const top = thread.getBoundingClientRect().top;
 	const focused = document.activeElement;
 	let returned = false;
+	// Every day measured first, then cards parked or brought back: a day read
+	// after the one before it changed made the browser lay the page out again, day by day.
+	const days = [];
 	for (const box of threadInner.querySelectorAll(".day__cards")) {
 		const list = lists.get(box);
-		if (!list) continue;
-		const boxTop = box.getBoundingClientRect().top - top;
+		if (list) days.push({ box, list, boxTop: box.getBoundingClientRect().top - top, height: box.offsetHeight });
+	}
+	for (const { box, list, boxTop, height } of days) {
 		// A whole day far away: every card in it goes, with no card looked at.
-		const far = boxTop > viewH + reach || boxTop + box.offsetHeight < -reach;
+		const far = boxTop > viewH + reach || boxTop + height < -reach;
 		list.forEach((tile, i) => {
 			const spot = spots.get(tile);
 			// Not placed yet: it stays till the masonry has measured it.

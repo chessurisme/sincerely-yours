@@ -46,5 +46,18 @@ export function parseBackup(text) {
 	 const rejected = data.notes.length - notes.length + (Array.isArray(data.trash) ? data.trash.length - trash.length : 0) + (Array.isArray(data.boxes) ? data.boxes.length - boxes.length : 0);
 	 const fileRefs = {};
 	 for (const [id, row] of Object.entries(data.fileRefs || {})) if (/^[\w-]{1,100}$/.test(id) && row && /^[\w-]{1,200}$/.test(row.id) && /^(plain|[0-9a-f]{24})$/.test(row.variant)) fileRefs[id] = { id: row.id, variant: row.variant };
-	return { fileRefs, name: typeof data.name === "string" ? data.name : "", notes, ...(rejected ? { rejected } : {}), boxes, deleted, trash, usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings), ...(volumes ? { volumes } : {}) };
+	const keep = normalizeKeep(data.keep);
+	return { fileRefs, ...(Object.keys(keep).length ? { keep } : {}), name: typeof data.name === "string" ? data.name : "", notes, ...(rejected ? { rejected } : {}), boxes, deleted, trash, usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings), ...(volumes ? { volumes } : {}) };
+}
+
+/**
+ * Drive files kept past the usual day after cards left the backup: { fileId:
+ * until }. Every device leaves them alone until then (services/drive-sync.js),
+ * so deleted cards can still be rescued. Times already past are dropped.
+ */
+export function normalizeKeep(keep, now = Date.now()) {
+	const out = {};
+	if (!keep || typeof keep !== "object") return out;
+	for (const [id, until] of Object.entries(keep)) if (/^[\w-]{1,200}$/.test(id) && typeof until === "string" && Date.parse(until) > now) out[id] = new Date(until).toISOString();
+	return out;
 }

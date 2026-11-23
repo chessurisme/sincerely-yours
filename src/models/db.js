@@ -26,7 +26,7 @@ const changeListeners = new Set();
 export function onDatabaseChange(fn) { changeListeners.add(fn); return () => changeListeners.delete(fn); }
 function changed(detail) { for (const fn of changeListeners) { try { fn(detail); } catch (_) { /* committed already */ } } }
 
-const STORES = ['notes', 'settings', 'files', 'space', 'space-vectors', 'safety'];
+const STORES = ['notes', 'settings', 'files', 'space', 'space-vectors', 'safety', 'copies'];
 
 // Safety copies: a card's writing as it was, before it changed. One at most
 // every COPY_GAP_MS while writing goes on, and always before writing is
@@ -92,7 +92,7 @@ function openAt(version) {
       if (!db.objectStoreNames.contains('files')) {
         db.createObjectStore('files', { keyPath: 'id' });
       }
-      for (const name of ['space', 'space-vectors', 'safety']) {
+      for (const name of ['space', 'space-vectors', 'safety', 'copies']) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       }
     };
@@ -279,13 +279,15 @@ export const db = {
       const transaction = database.transaction(['notes', 'settings', 'files'], 'readwrite');
       const notes = transaction.objectStore('notes').openCursor(), files = transaction.objectStore('files').getAllKeys();
       const values = new Map(), noteFiles = new Set();
-      const keys = ['trash', 'draftFiles', 'homeBackgrounds', 'sharedDraft', 'localFileOrphans'];
+      const keys = ['trash', 'draftFiles', 'homeBackgrounds', 'sharedDraft', 'localFileOrphans', 'copyFiles'];
       let remaining = 2 + keys.length; const removed = [];
       const sweep = () => {
         if (--remaining) return;
         const keep = new Set([...active, ...noteFiles, ...attachmentIndex((values.get('trash') || []).map((entry) => entry.note)).keys()]);
         for (const key of ['draftFiles', 'homeBackgrounds']) for (const file of values.get(key) || []) keep.add(file.id);
         for (const file of values.get('sharedDraft')?.files || []) keep.add(file.id);
+        // The daily copies (models/daily-copies.js) bring cards back with their pictures.
+        for (const id of values.get('copyFiles') || []) keep.add(id);
         const now = Date.now(), old = values.get('localFileOrphans') || {}, noticed = {};
         for (const id of files.result) {
           if (keep.has(id)) continue;

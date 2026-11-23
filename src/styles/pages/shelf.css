@@ -16,6 +16,12 @@
 .app--shelf .shelf__scroll {
 	visibility: visible;
 }
+/* Off the Shelf, its boxes (four real cards each: thousands of elements) were
+   still styled and laid out with every change on Cards, a scroll included.
+   Skipped there, and kept as they were for the next visit. */
+.app:not(.app--shelf) .shelf__scroll {
+	content-visibility: hidden;
+}
 .shelf-search,
 .app--shelf #search-wrap,
 .app--shelf .to-top {

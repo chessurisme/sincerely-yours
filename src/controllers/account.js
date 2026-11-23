@@ -18,7 +18,7 @@ import { renderThread } from "../views/thread/thread.js";
 import { saveNote } from "./composer/composer.js";
 import { go } from "./router.js";
 import { renderData } from "./settings/data.js";
-import { sync } from "./sync.js";
+import { confirmLoss, sync } from "./sync.js";
 
 export async function setAvatarSource(src) {
 	state.avatar = src || "";
@@ -126,7 +126,7 @@ async function connectDrive() {
 		let remoteStale = true;
 		if (remote) {
 			let changed;
-			({ changed, remoteStale } = await mergeRemote(remote));
+			({ changed, remoteStale } = await mergeRemote(remote, { confirmLoss }));
 			if (changed) {
 				state.loadingNotes = false;
 				renderThread();

@@ -522,6 +522,8 @@
 						<button class="search__clear" id="shelf-search-clear" type="button" aria-label="Clear search" tabindex="-1">
 							<svg class="icon icon--16"><use href="#i-x" /></svg>
 						</button>
+						<!-- The same chips as Home's search: the kinds of card and tags in the boxes (controllers/shelf-suggestions.js). -->
+						<div class="search-suggest" id="shelf-suggest" hidden></div>
 					</div>
 					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
@@ -1368,6 +1370,13 @@
 						</div>
 					</li>
 					<li>
+						<button class="row" type="button" id="row-bring-back">
+							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg
+							><span class="row__label">Bring back deleted cards</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="row" type="button" id="row-delete-backup">
 							<svg class="icon icon--16"><use href="#i-trash" /></svg
 							><span class="row__label">Delete Google Drive backup</span
@@ -1727,6 +1736,9 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 					<span class="shelf__tools">
+						<button class="shelf__new" id="trash-bring-back" type="button">
+							<svg class="icon icon--16"><use href="#i-history" /></svg>Bring back older
+						</button>
 						<button class="shelf__new" id="trash-restore-all" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg>Restore all
 						</button>
@@ -1808,7 +1820,7 @@
 					</li>
 					<li>
 						<button class="row" id="dev-rescue" type="button">
-							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Rescue deleted cards from Google Drive</span>
+							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
 						</button>
 					</li>
 					<li>

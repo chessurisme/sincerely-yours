@@ -42,15 +42,18 @@ export function initThread() {
 			scrollTick = true;
 			requestAnimationFrame(() => {
 				scrollTick = false;
+				// Both read before anything changes: read after, each made the browser
+				// work the whole page out again.
 				const top = thread.scrollTop;
+				const height = thread.clientHeight;
 				const delta = top - lastTop;
 				// At the very top, the doorway; below it, the bar (views/door.js).
-				syncDoor();
+				syncDoor({ top });
 				if (top < 24 || delta < -6) app.classList.remove("app--scrolled");
 				else if (delta > 6 && top > 60) app.classList.add("app--scrolled");
 				lastTop = top;
 				// Far enough down (two screens), the button back to the top shows.
-				toTop.hidden = top < thread.clientHeight * 2;
+				toTop.hidden = top < height * 2;
 			});
 		},
 		{ passive: true },

@@ -1,6 +1,7 @@
 // Loaded only when an image needs a copy. PNG is preferred for screenshots;
 // a high-quality WebP and then smaller dimensions make oversized images fit.
-import { fitImage, IMAGE_MIN_QUALITY, IMAGE_PROFILES, IMAGE_QUALITY } from "../config/images.js";
+import { IMAGE_PROFILES } from "../config/images.js";
+import { shrinkImage } from "./image-shrink.js";
 import { imageInfo } from "./image-info.js";
 
 export async function optimizeImage(blob, { profile = "note", ...overrides } = {}) {
@@ -23,24 +24,57 @@ export async function optimizeImage(blob, { profile = "note", ...overrides } = {
 	if (!width || !height) throw new Error("This picture couldn't be read");
 	// An already prepared WebP should survive another paste without another lossy encode.
 	if (type === "image/webp" && blob.size <= maxBytes && Math.max(width, height) <= maxDimension) return original;
-	let size = fitImage(width, height, maxDimension);
-	for (let attempt = 0; attempt < 6; attempt++) {
-		const bitmap = await createImageBitmap(original, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high", imageOrientation: "from-image" });
-		const canvas = document.createElement("canvas"); canvas.width = size.width; canvas.height = size.height;
-		try { canvas.getContext("2d").drawImage(bitmap, 0, 0); } finally { bitmap.close?.(); }
-		const encode = (mime, quality) => new Promise(r => canvas.toBlob(r, mime, quality));
-		let result;
-		if (type === "image/png") {
-			result = await encode("image/png");
-			if (result && result.size <= maxBytes) return width === size.width && height === size.height && original.size <= result.size ? original : result;
-		}
-		result = await encode("image/webp", IMAGE_QUALITY);
-		if (result?.size > maxBytes) result = await encode("image/webp", IMAGE_MIN_QUALITY);
-		if (!result) throw new Error("This browser couldn't make a smaller picture");
-		if (result.size <= maxBytes) return canKeep && width === size.width && height === size.height && original.size < result.size && original.size <= maxBytes ? original : result;
-		const ratio = Math.min(0.85, Math.sqrt(maxBytes / result.size) * 0.94);
-		size = fitImage(size.width, size.height, Math.max(1, Math.floor(Math.max(size.width, size.height) * ratio)));
-		await new Promise(r => setTimeout(r, 0));
+	const plan = { width, height, type, maxBytes, maxDimension, canKeep };
+	// In the worker where the browser can (OffscreenCanvas), so the page keeps
+	// answering taps; on the page otherwise, or if the worker can't start.
+	const off = await inWorker(original, plan).catch((e) => (e?.fromWorker ? Promise.reject(new Error(e.message)) : undefined));
+	if (off !== undefined) return off;
+	return shrinkImage(original, plan, pageSurface);
+}
+
+/** A surface on a <canvas> in the page. */
+function pageSurface(w, h) {
+	const canvas = document.createElement("canvas");
+	canvas.width = w;
+	canvas.height = h;
+	return {
+		draw: (bitmap) => canvas.getContext("2d").drawImage(bitmap, 0, 0),
+		encode: (mime, quality) => new Promise((r) => canvas.toBlob(r, mime, quality)),
+	};
+}
+
+let worker = null;
+let nextId = 0;
+const waiting = new Map();
+
+/**
+ * Shrinks in the worker. Resolves the Blob to keep, or rejects: with
+ * `fromWorker` when the picture itself can't be done (the page wouldn't do
+ * better), plain when there's no worker to ask (the page does it then).
+ */
+function inWorker(blob, plan) {
+	if (typeof Worker !== "function" || typeof OffscreenCanvas !== "function" || !OffscreenCanvas.prototype.convertToBlob) return Promise.reject(new Error("No worker"));
+	if (!worker) {
+		worker = new Worker(new URL("./image-encode-worker.js", import.meta.url), { type: "module", name: "image-encode" });
+		worker.onmessage = ({ data }) => {
+			const job = waiting.get(data.id);
+			if (!job) return;
+			waiting.delete(data.id);
+			if (data.error) job.reject(Object.assign(new Error(data.error), { fromWorker: true }));
+			// null: the original is as good, so it is kept.
+			else job.resolve(data.blob || job.blob);
+		};
+		// A worker that can't start (or fails outright): every waiting picture is done on the page.
+		worker.onerror = () => {
+			for (const job of waiting.values()) job.reject(new Error("The worker stopped"));
+			waiting.clear();
+			worker?.terminate();
+			worker = null;
+		};
 	}
-	throw new Error("This picture couldn't be made small enough to insert");
+	const id = ++nextId;
+	return new Promise((resolve, reject) => {
+		waiting.set(id, { blob, resolve, reject });
+		worker.postMessage({ id, blob, plan });
+	});
 }
