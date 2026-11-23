@@ -459,6 +459,7 @@ The production browser suite serves exact deployment headers, exercises
 offline shell/Canvas, storage failures, two tabs, sharing, archives, PDFs,
 list admission, focus, zoom and automated WCAG checks. Live Google/AI/OCR,
 native share, real mobile devices and screen readers need separate checks.
+`docs/design-laws.md` explains the 20 design laws the app follows and what is left to do;
 `docs/audit-and-refactoring-plan.md` records the inspected baseline;
 `docs/refactoring-validation.md` records implementation and release limits.
 Drive writers use immutable volumes and exact attachment ids plus conditional

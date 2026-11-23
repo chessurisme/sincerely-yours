@@ -81,7 +81,7 @@ export async function openBringBack() {
 	}
 	const drive = document.createElement("button");
 	drive.type = "button";
-	drive.className = "btn btn--ghost";
+	drive.className = "btn btn--outline";
 	drive.textContent = "Look on Google Drive";
 	drive.addEventListener("click", () => {
 		hideSheet(false, true);

@@ -1,0 +1,290 @@
+# 20 design laws, and how Sincerely Yours uses them
+
+These are 20 well-known rules about how people see and use apps. For each
+one, this page says what it means in plain words, where the app already
+follows it, and what changed in November 2026 because of it. The last part
+lists what is still left to do.
+
+The changes came from two real problems: a whole journal lost to one delete,
+and a Shelf that froze for half a second at a time.
+
+---
+
+## 1. Aesthetic-usability effect
+
+**What it means:** People think a good-looking app is easier to use. They
+forgive small problems more when it looks nice.
+
+**In the app:** Cards look like real cards. Boxes on the Shelf are drawn as
+small stacks of cards. The front page has a warm phrase and a background
+picture.
+
+**Be careful:** Looking nice can hide real problems. The Shelf looked fine
+but froze on every key. Speed is part of looking good.
+
+**Changed:** The Shelf now opens 2 to 3 times faster and typing in its search
+no longer freezes (`views/shelf.js`).
+
+## 2. Law of proximity
+
+**What it means:** Things close together feel like they belong together.
+
+**In the app:** Settings rows are grouped in short lists. Cards are grouped
+by the day they were saved.
+
+**Changed:** "Bring back deleted cards" sits right next to "Delete All Cards"
+and "Delete Google Drive backup" in Settings > Data. The way back is next to
+the way out. On the Trash page, "Bring back older" sits beside "Restore all"
+and "Empty Trash".
+
+## 3. Von Restorff effect (the odd one out)
+
+**What it means:** The thing that looks different is the thing people notice
+and remember.
+
+**In the app:** The Notepad tab turns into a turning rainbow when a draft is
+waiting. Delete sheets use the red "danger" look.
+
+**Changed:** The new question "Another device deleted 655 cards" uses the red
+danger look. It stands out from everyday messages, so it isn't missed.
+
+## 4. Zeigarnik effect
+
+**What it means:** People remember unfinished tasks better than finished ones.
+An open task keeps asking for attention.
+
+**In the app:** The rainbow Notepad tab says "you have an unfinished draft".
+The sync star and "Changes waiting to upload" show work that isn't done yet.
+
+**Changed:** If you close the big-delete question without answering, syncing
+waits and the question comes back after 10 minutes. It doesn't come back on
+every sync, which would nag. Nothing is lost while it waits.
+
+## 5. Tesler's law (the law of conservation of complexity)
+
+**What it means:** Every task has some hard part that can't be removed. Either
+the app carries it, or the person does. The app should carry it.
+
+**In the app:** Sync merges two devices' changes by itself. Pictures are made
+smaller by themselves.
+
+**Changed:** The hard parts of keeping data safe are now the app's job:
+- A copy of your cards is taken every day by itself (`models/daily-copies.js`).
+- Google Drive keeps deleted cards' files for 30 days by itself
+  (`services/drive-sync.js: keepAfterDrop`).
+- Brought-back cards get a time later than every delete, even from a device
+  whose clock is wrong (`models/merge-guard.js: afterMarks`). You never have
+  to think about clocks.
+
+## 6. Law of Prägnanz (simplicity)
+
+**What it means:** People see a picture in its simplest form. Simple shapes
+are easier to understand.
+
+**In the app:** The tab bar is three simple pills laid on each other. A box
+is one simple stack. Icons come from one simple icon set (Lucide).
+
+**Changed:** The new screens are one title, one or two sentences, and two
+buttons, with no extra boxes or tables.
+
+## 7. Serial position effect
+
+**What it means:** People remember the first and last things in a list best.
+The middle gets lost.
+
+**In the app:** The tab bar starts with Notepad and ends with Canvas.
+
+**Changed:** In "Bring back deleted cards", the newest copy is first. In the
+big-delete question, the safe choice, "Keep them", is first. The risky
+choice comes second, in a lighter style.
+
+## 8. Progressive disclosure
+
+**What it means:** Show only what is needed now. Keep advanced things one
+step away.
+
+**In the app:** The Developer page stays hidden until the About logo is
+tapped five times. Rare features (the reader, Canvas tools, the music player)
+load only when first used.
+
+**Changed:** The rescue tool was only on the hidden Developer page. Now
+everyone can reach it from Settings > Data and the Trash. Inside it, the
+simple choice comes first: pick a day. The slower search on Google Drive is
+one more tap down.
+
+## 9. Law of common region
+
+**What it means:** Things inside the same border or background feel like one
+group.
+
+**In the app:** Each box on the Shelf is one framed area. Settings rows sit
+inside one rounded list. Canvas frames hold the things inside them.
+
+**Changed:** The daily copies are shown as rows in one list inside the Bring
+back sheet, so they read as "your saved days".
+
+## 10. Goal-gradient effect
+
+**What it means:** People try harder and feel better as they see the finish
+line getting closer.
+
+**In the app:** Imports show a progress bar.
+
+**Changed:** The Drive rescue shows two clear steps with counts, "Reading
+cards: 3 of 10 files" and then "Pictures and files: 120 of 340". The
+Developer download counts its files too.
+
+## 11. Law of similarity
+
+**What it means:** Things that look alike are expected to work alike.
+
+**In the app:** The Shelf search looks just like the Cards search.
+
+**Changed:** Before, they looked the same but didn't work the same. The Shelf
+didn't forgive spelling slips and read the words differently. Now it uses the
+Cards search's own rules (`models/search.js: notesMatching`), so "recipie"
+finds "recipe" in both.
+
+**Still to do:** The Cards search shows suggestion chips (kinds of cards,
+tags) under the box. The Shelf search doesn't yet. See "Next steps".
+
+## 12. Recognition over recall
+
+**What it means:** Seeing a choice is easier than remembering it. Show
+options instead of making people type or remember them.
+
+**In the app:** Search suggestions show chips like "Articles" with an icon,
+so nobody has to remember `type:article`.
+
+**Changed:** Bring back deleted cards shows each saved day with its date and
+how many cards it holds. You pick from a list instead of remembering when
+something was deleted.
+
+## 13. Pareto principle (80/20)
+
+**What it means:** About 80% of the use comes from about 20% of the features.
+Put the most effort where most of the use is.
+
+**In the app:** The first download only holds what is needed to open the app
+(a 340 KB limit). Everything else loads later.
+
+**Changed:** The speed work went to the places used most: the Shelf, its
+search, and going back to Cards. The new code for rare things (rescue, daily
+copies, the delete question) loads only when needed. The first download
+grew by about 2 KB, and is still far under its 340 KB limit.
+
+## 14. Occam's razor
+
+**What it means:** When two answers work, pick the simpler one.
+
+**Changed:**
+- Delete All Cards now uses the Trash that was already there, not a new
+  "undo system".
+- The Shelf keeps boxes that didn't change instead of getting a new drawing
+  system.
+- Daily copies hold only the cards' words. Pictures aren't copied again;
+  the app just keeps the ones a copy needs.
+
+## 15. Parkinson's law
+
+**What it means:** Work grows to fill the time it is given. Clear limits keep
+things from dragging on and piling up.
+
+**Changed:** Every safety net has a clear end, so nothing grows forever:
+- The Trash keeps cards for 30 days.
+- Google Drive keeps deleted cards' files for 30 days.
+- The device keeps 7 daily copies, plus the fullest older one for 30 days.
+- An unanswered question comes back after 10 minutes.
+
+## 16. Uniform connectedness
+
+**What it means:** Things joined by a line or a shared color feel more
+connected than things that are only near each other.
+
+**In the app:** On Canvas, arrows join cards, and presenting can follow one
+card's lines at a time. Each day of cards has a line beside its date.
+
+**Changed:** Nothing new here this time.
+
+## 17. Paradox of the active user
+
+**What it means:** People don't read guides. They start using the app right
+away and learn as they go.
+
+**In the app:** Help sits inside the screens, where it is needed.
+
+**Changed:** Safety can't depend on someone reading first. So:
+- The copy before Delete All Cards downloads by itself. You don't have to
+  remember to do it.
+- Daily copies need no setup.
+- Each risky screen says, in one or two sentences, what will happen.
+
+## 18. Cognitive load
+
+**What it means:** People can only keep a little in mind at once. Every
+extra word, choice or wait uses some of it.
+
+**Changed:**
+- The big-delete question has just two buttons with plain words: "Keep them"
+  and "Delete them here too".
+- Freezes count as load too: a screen that stops for half a second breaks
+  your thought. The Shelf freezes are fixed.
+
+## 19. Default effect
+
+**What it means:** Most people keep whatever is set for them. So the default
+must be the safe choice.
+
+**Changed:**
+- **Delete All Cards** now moves cards to the Trash. Erasing for good is
+  never the default.
+- The button says **"Download a copy, then delete"**, so the safe step is
+  part of the default path.
+- Closing the big-delete question without answering means **nothing is
+  deleted**.
+
+## 20. Peak-end rule
+
+**What it means:** People judge an experience by its worst (or best) moment
+and by how it ends, more than by the average.
+
+**In the app:** Losing a whole journal was the worst possible moment. One
+moment like that can spoil how someone feels about the app forever.
+
+**Changed:**
+- That worst moment can't happen from one tap anymore (laws 3, 15, 19).
+- Every hard moment now ends kindly: "655 cards are in the Trash" with
+  **Undo** right there, and "112 cards are back" after a rescue.
+
+---
+
+## What changed, in one table
+
+| Change | Laws it follows | Where |
+| --- | --- | --- |
+| Delete All Cards goes to the Trash, downloads a copy first, offers Undo | Default effect, Peak-end, Paradox of the active user | `controllers/settings/delete-cards.js` |
+| A sync asks before taking many cards off a device | Von Restorff, Cognitive load, Default effect, Zeigarnik | `models/merge-guard.js`, `controllers/loss-guard.js` |
+| Drive keeps deleted cards' files for 30 days | Tesler's law, Parkinson's law | `services/drive-sync.js` |
+| A daily copy on each device | Tesler's law, Paradox of the active user, Occam's razor | `models/daily-copies.js` |
+| Bring back deleted cards, in Settings > Data and the Trash | Progressive disclosure, Proximity, Recognition over recall, Serial position | `controllers/bring-back.js` |
+| The Shelf search uses the Cards search's rules | Similarity | `models/search.js`, `models/shelf.js` |
+| A faster Shelf and Shelf search | Aesthetic-usability, Cognitive load, Pareto | `views/shelf.js`, `styles/pages/shelf.css` |
+
+## Next steps
+
+1. **The same suggestion chips on the Shelf search** (Similarity,
+   Recognition over recall). The chips code in
+   `controllers/search-suggestions.js` is tied to the Home search box. It
+   needs to take any search box before the Shelf can use it.
+2. **A smaller Home page** (Cognitive load, Aesthetic-usability). The
+   performance report showed about 19,700 elements on the page. Days far
+   off screen could skip layout too, like the hidden cards now do on the
+   Shelf.
+3. **Going back to Home** still measures the page right after changing it
+   (`views/door.js: syncDoor` reads `scrollTop` and `offsetHeight`).
+   Keeping those numbers as they change would remove that freeze.
+4. **Making pictures smaller off the main screen work.** The report showed
+   `image-encode` running for 150 ms where it blocks taps. It belongs in a
+   Web Worker.
+5. **Typing in the Home search** took 300 to 700 ms per key in the report.
+   It needs the same "draw once a frame" idea the Shelf search got.
