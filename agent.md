@@ -221,6 +221,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Link cards (a lone link becomes a card) | `controllers/link-cards.js`, `services/link-cards/` |
 | Share target and the extension's sends | `controllers/share-target.js`, `api/share-target.js`, `src/sw.js` |
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
+| Developer page (shown after five taps on the About logo; the volumes, AI refresh, and Download what's on Google Drive: `drive-sync.js: downloadDriveCopy` reads Drive only and saves one importable JSON file, cards without their pictures) | `controllers/developer.js`, `controllers/developer-gate.js` |
 | Recovery ZIP archives and non-destructive restore | `services/backup-archive.js`, `models/restore.js`, `controllers/settings/import-export.js` |
 | Attachment metadata / bytes / DOM | `models/attachments.js`, `services/attachments.js`, `views/attachments.js`; cache trimming in `controllers/resources.js` |
 | PDF document lifetime, OCR and rendering | `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf-text.js`, `views/reader/pdf*.js`, `controllers/reader/plain-text.js` |

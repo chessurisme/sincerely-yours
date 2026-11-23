@@ -123,5 +123,20 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			const fresh = await client.pullRemote();
 			assert.ok(fresh.notes.some((n) => n.id === "independent-first-writer"));
 		});
+		await t.test("the Drive download holds every volume's cards and imports as a plain backup", async () => {
+			const { parseBackup } = await import("../src/models/backup.js");
+			const { VOLUME_SIZE } = await import("../src/models/volumes.js");
+			const many = Array.from({ length: VOLUME_SIZE + 3 }, (_, i) => note(`dl-${i}`));
+			await client.pullRemote({ always: true });
+			await client.pushBackup(payload(many));
+			const before = fixture.requests.filter((r) => r.method !== "GET").length;
+			const copy = await client.downloadDriveCopy();
+			assert.equal(copy.cards, many.length);
+			const read = parseBackup(copy.text);
+			assert.equal(read.volumes, undefined);
+			assert.deepEqual(read.notes.map((n) => n.id).sort(), many.map((n) => n.id).sort());
+			// Reading only: nothing on Drive was written or removed.
+			assert.equal(fixture.requests.filter((r) => r.method !== "GET").length, before);
+		});
 	} finally { globalThis.fetch = realFetch; delete globalThis.localStorage; }
 });
