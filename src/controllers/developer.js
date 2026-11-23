@@ -9,8 +9,9 @@ import { saveNoteChange } from "../models/note-commands.js";
 //       opens one to see what's in it.
 //   Cards and the AI        send every link card to the AI again, or only
 //       write the line under the titles of articles saved before there was one.
-//   Tools                   the Debug page, the trash, a sync, and a few
-//       things to reset.
+//   Tools                   the Debug page, the trash, a sync, a download of
+//       what Google Drive holds with its pictures (a ZIP Settings > Data can
+//       import), and a few things to reset.
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { payload } from "../models/backup.js";
 import { db } from "../models/db.js";
@@ -24,6 +25,9 @@ import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
 import { assignVolumes, listMap, noteJson, volumeJson, volumeName, volumeRev, volumeSpan, VOLUME_SIZE } from "../models/volumes.js";
 import { knownVolumes, pushBackup, seenRemote } from "../services/drive-sync.js";
+import { downloadDriveArchive } from "../services/drive-download.js";
+import { LockedBackupError } from "../services/backup-crypto.js";
+import { dayKey } from "../utils/dates.js";
 import { summaryInput } from "../services/fill-card.js";
 import { canSummarize, summarizeCardStatus } from "../services/link-cards/summarize.js";
 import { showSheet, toast } from "../views/components/sheet.js";
@@ -271,6 +275,43 @@ function init() {
 		const { ok, changed } = await sync();
 		value.textContent = ok ? (changed ? `${changed} came in` : "Up to date") : "Couldn't sync";
 		renderDeveloper().catch(() => {});
+	});
+	$("#dev-drive-download").addEventListener("click", async () => {
+		const value = $("#dev-drive-download-value");
+		if (!state.driveBackup || !navigator.onLine) {
+			toast(state.driveBackup ? "You're offline" : "Google Drive backup is off");
+			return;
+		}
+		if (value.textContent) return; // one at a time
+		value.textContent = "Downloading…";
+		try {
+			const copy = await downloadDriveArchive((done, total) => {
+				if (total) value.textContent = `${done} of ${total} files…`;
+			});
+			if (!copy) {
+				toast("There is no backup on Google Drive yet");
+				return;
+			}
+			value.textContent = "Saving…";
+			const url = URL.createObjectURL(copy.blob);
+			const a = Object.assign(document.createElement("a"), { href: url, download: `sincerely-yours-drive-${dayKey(new Date())}.zip` });
+			document.body.append(a);
+			a.click();
+			a.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 30000);
+			const cards = `${copy.cards} card${copy.cards === 1 ? "" : "s"} and ${copy.files} file${copy.files === 1 ? "" : "s"}`;
+			if (copy.missing)
+				showSheet({
+					title: "Some files weren't there",
+					text: `Downloaded ${cards} from Google Drive. ${copy.missing} file${copy.missing === 1 ? " is" : "s are"} not on Drive or on this device, so the download can be kept as a copy but can't be imported as a whole.`,
+					actions: [{ label: "OK", style: "dark" }],
+				});
+			else toast(`Downloaded ${cards} from Google Drive`, 4000);
+		} catch (e) {
+			toast(e instanceof LockedBackupError ? "The backup is locked. Sync once and type its password, then try again" : "Couldn't download it. Try again", 4000);
+		} finally {
+			value.textContent = "";
+		}
 	});
 	$("#dev-resplit").addEventListener("click", () => {
 		if (!state.driveBackup || !navigator.onLine) {
