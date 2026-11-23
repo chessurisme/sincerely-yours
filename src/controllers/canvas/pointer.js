@@ -5,7 +5,7 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, elbowFrame, elbowLegs, elbowMiddle, legOut, lineSides, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
+import { anchorPoint, bounds, canConnect, contains, lineSides, shapeElbow, tidyRuns, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, linePoints, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
 import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
@@ -124,19 +124,20 @@ function paintOverlay() {
 				const b = pts[pts.length - 1];
 				out += `<circle class="cv-handle" data-end="1" cx="${r2(a[0])}" cy="${r2(a[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
 				out += `<circle class="cv-handle" data-end="2" cx="${r2(b[0])}" cy="${r2(b[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				const elbow = el.route === "elbow" && pts.length >= 4;
-				const ends = elbow && lineEnds(el, byId);
-				// A bar on a run: slide it across the run. data: which run it is.
-				const bar = ({ at: m, across }, data) => {
-					const w = (across ? 6 : 18) / z;
-					const h = (across ? 18 : 6) / z;
-					return `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" ${data} x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				};
-				const run = elbow && elbowMiddle(...ends, lineSides(el), el.split ?? 0.5);
-				// The middle run of an elbow: slide it to change where the line turns.
-				if (run) out += bar(run, 'data-split="1"');
-				// The side pieces: slide one to change how far out of its box the line goes.
-				if (elbow) for (const leg of elbowLegs(...ends, lineSides(el), el.split ?? 0.5)) out += bar(leg, `data-split="1" data-leg="${leg.end}"`);
+				if (el.route === "elbow") {
+					// A bar on each straight piece: slide it across to move the piece. One
+					// through an end puts in new turns there, so the line can go round more.
+					const seg = linePoints(el, byId);
+					for (let k = 0; k < seg.length - 1; k++) {
+						const [p, q] = [seg[k], seg[k + 1]];
+						if (Math.hypot(q[0] - p[0], q[1] - p[1]) * z < 28) continue;
+						const across = Math.abs(p[0] - q[0]) < 0.01;
+						const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+						const w = (across ? 6 : 18) / z;
+						const h = (across ? 18 : 6) / z;
+						out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-seg="${k}" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+					}
+				}
 				if (el.route === "arc") {
 					const c = pts[1];
 					const m = [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4];
@@ -232,7 +233,7 @@ function startMove(p) {
 	// What a thing has folded away goes where it goes.
 	for (const el of sel) for (const id of folded().under.get(el.id) || []) ids.add(id);
 	const moving = els().filter((e) => ids.has(e.id) || (isLinear(e) && e.from && e.to && ids.has(e.from.id) && ids.has(e.to.id)));
-	const start = new Map(moving.map((e) => [e.id, { x: e.x, y: e.y, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 }]));
+	const start = new Map(moving.map((e) => [e.id, { x: e.x, y: e.y, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, runs: e.runs }]));
 	if (!moving.length) {
 		g = { kind: "locked" };
 		return;
@@ -304,7 +305,7 @@ function doMove(p) {
 		const s = g.start.get(el.id);
 		el.x = s.x;
 		el.y = s.y;
-		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
+		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, runs: s.runs });
 		moveBy(el, dx, dy);
 		touch(el.id, isLinear(el) ? "line" : "move");
 	}
@@ -355,6 +356,7 @@ function doResize(p, shift) {
 			el.y1 = y1 + (s.y1 - b0.y) * sy;
 			el.x2 = x1 + (s.x2 - b0.x) * sx;
 			el.y2 = y1 + (s.y2 - b0.y) * sy;
+			if (s.runs && s.runs.length) el.runs = s.runs.map((v, i) => ((i % 2 ? s.runsFrom !== "x" : s.runsFrom === "x") ? x1 + (v - b0.x) * sx : y1 + (v - b0.y) * sy));
 			fitLine(el, elsById());
 		} else if (el.type === "draw") {
 			el.points = s.points.slice();
@@ -385,7 +387,7 @@ function doResize(p, shift) {
 /** Starts dragging one end of a line (1 or 2). */
 function startEnd(el, which) {
 	begin();
-	g = { kind: "end", el, which };
+	g = { kind: "end", el, which, held: JSON.stringify([el.from, el.to]) };
 }
 
 function doEnd(p) {
@@ -620,11 +622,18 @@ function onDown(e) {
 		if (handle) return startResize(p, handle.dataset.handle);
 		const endH = t && t.closest("[data-end]");
 		if (endH && cv.selected.size === 1) return startEnd(selectedEls()[0], Number(endH.dataset.end));
-		const split = t && t.closest("[data-split]");
-		if (split && cv.selected.size === 1) {
-			begin();
-			g = { kind: "split", el: selectedEls()[0], leg: split.getAttribute("data-leg") || "" };
-			return;
+		const seg = t && t.closest("[data-seg]");
+		if (seg && cv.selected.size === 1) {
+			const el = selectedEls()[0];
+			const shaped = shapeElbow(linePoints(el, elsById()), Number(seg.dataset.seg));
+			if (shaped) {
+				begin();
+				el.runs = shaped.runs;
+				el.runsFrom = shaped.runsFrom;
+				g = { kind: "split", el, idx: shaped.idx, axis: shaped.idx % 2 ? (shaped.runsFrom === "x" ? 1 : 0) : shaped.runsFrom === "x" ? 0 : 1 };
+				touch(el.id);
+				return;
+			}
 		}
 		const bend = t && t.closest("[data-bend]");
 		if (bend && cv.selected.size === 1) {
@@ -835,22 +844,11 @@ function onMove(e) {
 			break;
 		}
 		case "split": {
+			// One straight piece of an elbow slides across, where the pointer is.
 			const el = g.el;
-			const [a, b] = lineEnds(el, elsById());
-			if (g.leg) {
-				// A side piece: how far the line goes out of its box before it turns.
-				const at = cv.snap ? [snap(p[0], true), snap(p[1], true)] : p;
-				el[g.leg === "from" ? "outFrom" : "outTo"] = legOut(g.leg, at, a, b, lineSides(el));
-				touch(el.id);
-				break;
-			}
-			const { p1, p2, horizontalFirst } = elbowFrame(a, b, lineSides(el));
-			const i = horizontalFirst ? 0 : 1;
-			const span = p2[i] - p1[i];
-			if (Math.abs(span) > 1) {
-				const at = cv.snap ? snap(p[i], true) : p[i];
-				el.split = Math.max(-2, Math.min(3, r2((at - p1[i]) / span)));
-			}
+			const runs = el.runs.slice();
+			runs[g.idx] = r2(cv.snap ? snap(p[g.axis], true) : p[g.axis]);
+			el.runs = runs;
 			touch(el.id);
 			break;
 		}
@@ -914,8 +912,15 @@ function onUp(e) {
 			pointerHooks.reflow(g.kind === "move" ? [...cv.selected] : null);
 			end();
 			break;
+		case "split": {
+			// Pieces slid to no length are taken out, with the turns they made.
+			const el = g.el;
+			Object.assign(el, tidyRuns(...lineEnds(el, elsById()), lineSides(el)));
+			touch(el.id);
+			end();
+			break;
+		}
 		case "bend":
-		case "split":
 			end();
 			break;
 		case "end": {
@@ -934,6 +939,12 @@ function onUp(e) {
 					fitLine(el, elsById());
 					touch(el.id);
 				}
+			}
+			// Held to another box or side: pieces shaped for the old ones would only tangle.
+			if (g.held && g.held !== JSON.stringify([el.from, el.to]) && el.runs && el.runs.length) {
+				el.runs = [];
+				el.runsFrom = "";
+				touch(el.id);
 			}
 			anchorHint = null;
 			end();

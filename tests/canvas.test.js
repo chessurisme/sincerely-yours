@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, colorHex, docCode, elbowLegs, elbowMiddle, legOut, lineEnds, linePoints, lineSides, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
+import { cloneElements, colorHex, docCode, elbowRuns, lineEnds, linePoints, lineSides, moveBy, shapeElbow, tidyRuns, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
@@ -448,45 +448,87 @@ test("bold, italic, underline and strike are kept, and go through code", () => {
 	assert.equal(normalizeElement(back[1]).fill, "#123456");
 });
 
-test("an elbow's middle handle sits on the run it slides, even when its corners are tidied", () => {
-	// Out of a box's foot and into another's left side, the middle run pulled below the start.
+// The board from the report: three boxes in a column, an arrow from the foot of
+// the lowest round to the left side of the top one.
+function loopBoard() {
 	const boxes = [
 		{ id: "a", type: "shape", x: -288, y: -176, w: 160, h: 112 },
 		{ id: "c", type: "shape", x: -288, y: 176, w: 160, h: 112 },
 	].map((e) => normalizeElement(e));
 	const byId = new Map(boxes.map((e) => [e.id, e]));
 	const arrow = normalizeElement({ id: "l", type: "arrow", route: "elbow", from: { id: "c", side: "b" }, to: { id: "a", side: "l" }, split: -0.03, endHead: true });
-	const sides = { from: "b", to: "l" };
-	const run = elbowMiddle(...lineEnds(arrow, byId), sides, arrow.split);
-	// The run goes across, so it slides up and down.
-	assert.equal(run.across, false);
-	const pts = linePoints(arrow, byId);
-	const onRun = pts.some((p, i) => i && Math.abs(p[1] - run.at[1]) < 0.01 && Math.abs(pts[i - 1][1] - run.at[1]) < 0.01);
-	assert.ok(onRun, "the handle is on a drawn piece of the line");
-	assert.equal(elbowMiddle([0, 0], [0, 100], {}, 0.5), null);
+	return { boxes, byId, arrow };
+}
+const square = (pts) => pts.every((p, i) => !i || Math.abs(p[0] - pts[i - 1][0]) < 0.01 || Math.abs(p[1] - pts[i - 1][1]) < 0.01);
+
+test("shaping an elbow by hand keeps it as drawn, then slides one piece", () => {
+	const { byId, arrow } = loopBoard();
+	const before = linePoints(arrow, byId);
+	// The upright piece on the left (the third of four).
+	const k = before.findIndex((p, i) => i && p[0] === before[i - 1][0] && p[0] < -300) - 1;
+	const shaped = shapeElbow(before, k);
+	Object.assign(arrow, { runs: shaped.runs, runsFrom: shaped.runsFrom });
+	assert.deepEqual(linePoints(arrow, byId), before);
+	const runs = arrow.runs.slice();
+	runs[shaped.idx] = -400;
+	arrow.runs = runs;
+	const after = linePoints(arrow, byId);
+	assert.ok(square(after));
+	assert.ok(after.some((p) => p[0] === -400));
+	// Its ends still hold to the boxes.
+	assert.deepEqual(after[0], [-208, 288]);
+	assert.deepEqual(after[after.length - 1], [-288, -120]);
 });
 
-test("an elbow's side piece can be slid further out of its box", () => {
-	const boxes = [
-		{ id: "a", type: "shape", x: -288, y: -176, w: 160, h: 112 },
-		{ id: "c", type: "shape", x: -288, y: 176, w: 160, h: 112 },
-	].map((e) => normalizeElement(e));
-	const byId = new Map(boxes.map((e) => [e.id, e]));
-	const arrow = normalizeElement({ id: "l", type: "arrow", route: "elbow", from: { id: "c", side: "b" }, to: { id: "a", side: "l" }, split: -0.03, endHead: true });
-	assert.equal(arrow.outTo, 20);
-	const ends = lineEnds(arrow, byId);
-	// Only the upright piece beside the top box's left side: the start goes on straight down.
-	const legs = elbowLegs(...ends, lineSides(arrow), arrow.split);
-	assert.deepEqual(legs.map((l) => [l.end, l.across]), [["to", true]]);
-	assert.equal(legs[0].at[0], -308);
-	// Dragged to x = -400, it goes 112 out of the left side, and is drawn there.
-	arrow.outTo = legOut("to", [-400, 0], ...ends, lineSides(arrow));
-	assert.equal(arrow.outTo, 112);
-	assert.ok(linePoints(arrow, byId).some((p) => p[0] === -400));
-	// Not into the box, and kept through code.
-	assert.equal(legOut("to", [-100, 0], ...ends, lineSides(arrow)), 8);
-	const code = docCode({ v: 1, pages: [{ id: "p1", name: "Page 1", elements: [...boxes, arrow] }] });
-	assert.match(code, /outTo=112/);
-	assert.equal(parseCode(code).doc.pages[0].elements[2].outTo, 112);
-	assert.equal(normalizeElement({ ...arrow, outTo: -5 }).outTo, 8);
+test("sliding a piece through an end puts in new turns, and a bent line can bend more", () => {
+	const { byId, arrow } = loopBoard();
+	const before = linePoints(arrow, byId);
+	// The last piece, into the top box's left side.
+	const shaped = shapeElbow(before, before.length - 2);
+	Object.assign(arrow, { runs: shaped.runs, runsFrom: shaped.runsFrom });
+	const runs = arrow.runs.slice();
+	runs[shaped.idx] = -150; // up past the box's middle
+	arrow.runs = runs;
+	const after = linePoints(arrow, byId);
+	assert.equal(after.length, before.length + 2);
+	assert.ok(square(after));
+	// It still goes into the left side across, from the left.
+	const [p, q] = after.slice(-2);
+	assert.equal(p[1], q[1]);
+	assert.ok(p[0] < q[0]);
+	// Again on the new turns: more pieces, still square.
+	const more = shapeElbow(after, 1);
+	assert.ok(more);
+	Object.assign(arrow, { runs: more.runs, runsFrom: more.runsFrom });
+	assert.ok(square(linePoints(arrow, byId)));
+});
+
+test("a straight elbow can be bent, and pieces slid flat are taken out", () => {
+	const a = [0, 0];
+	const b = [200, 0];
+	const pts = [a, b];
+	const shaped = shapeElbow(pts, 0);
+	const sides = { runs: shaped.runs.slice(), runsFrom: shaped.runsFrom };
+	assert.equal(elbowRuns(a, b, sides).length, 5);
+	sides.runs[shaped.idx] = 60;
+	const bent = routePoints(a, b, "elbow", sides);
+	assert.equal(bent.length, 6);
+	assert.ok(square(bent));
+	// Slid back flat: its runs are taken out and the route is worked out again.
+	sides.runs[shaped.idx] = 0;
+	assert.deepEqual(tidyRuns(a, b, sides), { runs: [], runsFrom: "" });
+});
+
+test("an elbow's pieces move with it and go through code", () => {
+	const el = normalizeElement({ id: "l", type: "arrow", route: "elbow", x1: 0, y1: 0, x2: 200, y2: 100, runs: [50, 80], runsFrom: "x" });
+	moveBy(el, 10, 20);
+	assert.deepEqual(el.runs, [60, 100]);
+	const code = docCode({ v: 1, pages: [{ id: "p1", name: "Page 1", elements: [el] }] });
+	assert.match(code, /runsFrom=x runs="60 100"/);
+	const back = parseCode(code).doc.pages[0].elements[0];
+	assert.deepEqual([back.runs, back.runsFrom], [[60, 100], "x"]);
+	assert.deepEqual(normalizeElement({ ...el, runs: [1, "x"] }).runs, []);
+	assert.deepEqual(normalizeElement({ ...el, runsFrom: "z" }).runs, []);
+	assert.deepEqual(lineSides(el).runs, [60, 100]);
+	assert.ok(lineEnds(el, new Map()));
 });

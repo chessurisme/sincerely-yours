@@ -661,7 +661,12 @@ function onPop(e) {
 			lastStyle.text.font = v;
 			break;
 		case "route":
-			apply((x) => isLinear(x) && (x.route = v));
+			apply((x) => {
+				if (!isLinear(x)) return;
+				x.route = v;
+				// Elbow, chosen again, lets go of the pieces shaped by hand.
+				if (v === "elbow") Object.assign(x, { runs: [], runsFrom: "" });
+			});
 			lastStyle.line.route = v;
 			break;
 		case "align":

@@ -292,10 +292,12 @@ shape labels carry `bold`, `italic`, `underline`, `strike` for all their words (
 style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `pointer.js: toggleTextStyle`,
 `TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right. While typing,
 `pointer.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn
-node never shows its words under the text box. An elbow's middle handle is placed by
-`models/canvas.js: elbowMiddle` (from the frame, not by counting the tidied points); a bar on
-each side piece (where it turns after leaving a box, `elbowLegs`) slides `outFrom`/`outTo`, how far
-it goes out first (`legOut`; `lineSides(el)` is what routing reads).
+node never shows its words under the text box. An elbow shows a bar on each straight piece
+(`pointer.js: paintOverlay`, `data-seg`). The first slide shapes it by hand: `models/canvas.js:
+shapeElbow` keeps it as drawn in `runs`/`runsFrom` (sliding a piece through an end puts two new
+turns there), `elbowRuns` draws from them (its end pieces follow the boxes; a short piece goes in
+where an end needs it), `tidyRuns` takes out pieces slid flat when let go. `lineSides(el)` is what
+routing reads. Choosing Elbow again, or taking an end to another box or side, starts it afresh.
 Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
