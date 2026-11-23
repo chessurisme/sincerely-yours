@@ -2,7 +2,7 @@
 // (only what changed is drawn again), and a whole page or a selection as a
 // picture of its own (for a card's face, export, and copy).
 import { typeIcon, TYPE_LABEL } from "../../models/card-types.js";
-import { bounds, boundsOf, curvePoints, foldInfo, foldSpot, isLinear, lineMiddle, linePoints, lineTrace, PALETTE, PENS, TEXT_SIZES, WEIGHTS } from "../../models/canvas.js";
+import { bounds, boundsOf, colorHex, curvePoints, foldInfo, foldSpot, isLinear, lineMiddle, linePoints, lineTrace, PENS, TEXT_SIZES, WEIGHTS } from "../../models/canvas.js";
 import { cardType } from "../../models/note.js";
 
 const XML = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -15,27 +15,29 @@ export const FONT_STACK = {
 	mono: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
 };
 
-/** A color as hex: which (0 line, 1 light fill, 2 bold fill), in the theme. */
-export function paint(key, which = 0, theme = "light") {
-	const set = PALETTE[theme] || PALETTE.light;
-	return (set[key] || set.ink)[which];
-}
+/** A color as hex: which (0 line, 1 light fill, 2 bold fill), in the theme; a color picked by hand too. */
+export const paint = colorHex;
 
 // ---- Text --------------------------------------------------------------------------
 
 let measureCtx = null;
 const widthCache = new Map();
-/** How wide a line of text is, in board units. */
-export function textWidth(text, font = "sans", size = 20) {
-	const key = `${font}|${size}|${text}`;
+/** The CSS font weight a text is drawn with: bold, or the font's own. */
+export const fontWeight = (font, style) => (style && style.bold ? 700 : font === "serif" ? 400 : 450);
+
+/** How wide a line of text is, in board units. style: the element, for bold and italic. */
+export function textWidth(text, font = "sans", size = 20, style = null) {
+	const b = style && style.bold ? "b" : "";
+	const it = style && style.italic ? "i" : "";
+	const key = `${font}|${size}|${b}${it}|${text}`;
 	const hit = widthCache.get(key);
 	if (hit !== undefined) return hit;
 	if (!measureCtx) measureCtx = (typeof document !== "undefined" && document.createElement("canvas").getContext("2d")) || null;
 	let w;
 	if (measureCtx) {
-		measureCtx.font = `${font === "serif" ? 400 : 450} ${size}px ${FONT_STACK[font] || FONT_STACK.sans}`;
+		measureCtx.font = `${it ? "italic " : ""}${fontWeight(font, style)} ${size}px ${FONT_STACK[font] || FONT_STACK.sans}`;
 		w = measureCtx.measureText(text).width;
-	} else w = text.length * size * 0.55;
+	} else w = text.length * size * (b ? 0.6 : 0.55);
 	if (widthCache.size > 4000) widthCache.clear();
 	widthCache.set(key, w);
 	return w;
@@ -43,24 +45,25 @@ export function textWidth(text, font = "sans", size = 20) {
 
 export const lineHeight = (size) => Math.round(size * 1.35);
 
-/** Text broken into lines no wider than `max` (newlines kept). */
-export function wrapText(text, font, size, max) {
+/** Text broken into lines no wider than `max` (newlines kept). style: the element, for bold and italic. */
+export function wrapText(text, font, size, max, style = null) {
+	const width = (t) => textWidth(t, font, size, style);
 	const out = [];
 	for (const para of String(text).split("\n")) {
-		if (!max || textWidth(para, font, size) <= max) {
+		if (!max || width(para) <= max) {
 			out.push(para);
 			continue;
 		}
 		let line = "";
 		for (const word of para.split(/(\s+)/)) {
 			const next = line + word;
-			if (line && textWidth(next.trimEnd(), font, size) > max) {
+			if (line && width(next.trimEnd()) > max) {
 				out.push(line.trimEnd());
 				line = word.trimStart();
 				// A single word longer than the line: cut it.
-				while (textWidth(line, font, size) > max && line.length > 1) {
+				while (width(line) > max && line.length > 1) {
 					let cut = line.length - 1;
-					while (cut > 1 && textWidth(line.slice(0, cut), font, size) > max) cut--;
+					while (cut > 1 && width(line.slice(0, cut)) > max) cut--;
 					out.push(line.slice(0, cut));
 					line = line.slice(cut);
 				}
@@ -75,18 +78,28 @@ export function wrapText(text, font, size, max) {
 export function textBox(el) {
 	const size = TEXT_SIZES[el.size] || 20;
 	const lines = String(el.text || " ").split("\n");
-	const w = Math.min(640, Math.max(24, ...lines.map((l) => textWidth(l || " ", el.font, size)))) + 4;
-	const wrapped = wrapText(el.text || " ", el.font, size, w);
+	const w = Math.min(640, Math.max(24, ...lines.map((l) => textWidth(l || " ", el.font, size, el)))) + 4;
+	const wrapped = wrapText(el.text || " ", el.font, size, w, el);
 	return { w: Math.ceil(w), h: wrapped.length * lineHeight(size) };
 }
 
 // A text's alignment as SVG's text-anchor.
 const ANCHOR = { left: "start", center: "middle", right: "end" };
 
-function textLines(lines, { x, y, size, font, fill, anchor = "start" }) {
+/** The SVG attributes for a text's style (bold, italic, underline, strike), or "". */
+function styleAttrs(style) {
+	if (!style) return "";
+	let out = style.bold ? ' font-weight="700"' : "";
+	if (style.italic) out += ' font-style="italic"';
+	const lines = [style.underline && "underline", style.strike && "line-through"].filter(Boolean);
+	if (lines.length) out += ` text-decoration="${lines.join(" ")}"`;
+	return out;
+}
+
+function textLines(lines, { x, y, size, font, fill, anchor = "start", style = null }) {
 	const lh = lineHeight(size);
 	const spans = lines.map((l, i) => `<tspan x="${r(x)}" y="${r(y + lh * i + lh / 2)}">${esc(l) || " "}</tspan>`).join("");
-	return `<text font-family="${esc(FONT_STACK[font] || FONT_STACK.sans)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" dominant-baseline="central" style="white-space:pre">${spans}</text>`;
+	return `<text font-family="${esc(FONT_STACK[font] || FONT_STACK.sans)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" dominant-baseline="central"${styleAttrs(style)} style="white-space:pre">${spans}</text>`;
 }
 
 // ---- Shapes ------------------------------------------------------------------------
@@ -179,13 +192,13 @@ function shapeMarkup(el, theme) {
 	if (detail) out += `<path d="${detail}" fill="none" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"${dashOf(sw, el.dash)}/>`;
 	if (el.text) {
 		const size = TEXT_SIZES[el.size] || 20;
-		const lines = wrapText(el.text, el.font, size, Math.max(10, w - 16));
+		const lines = wrapText(el.text, el.font, size, Math.max(10, w - 16), el);
 		const lh = lineHeight(size);
 		const top = el.shape === "cylinder" ? h / 2 + Math.min(h * 0.18, w * 0.3) / 2 : el.shape === "triangle" ? h * 0.62 : h / 2;
 		// Lined up as asked: left and right keep the label's own margin inside the shape.
 		const al = el.textAlign || "center";
 		const x = al === "left" ? 8 : al === "right" ? w - 8 : w / 2;
-		out += textLines(lines, { x, y: top - (lines.length * lh) / 2, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al] });
+		out += textLines(lines, { x, y: top - (lines.length * lh) / 2, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al], style: el });
 	}
 	return out;
 }
@@ -413,10 +426,10 @@ function imageMarkup(el) {
 
 function textMarkup(el, theme) {
 	const size = TEXT_SIZES[el.size] || 20;
-	const lines = wrapText(el.text || "", el.font, size, el.w);
+	const lines = wrapText(el.text || "", el.font, size, el.w, el);
 	const al = el.textAlign || "left";
 	const x = al === "center" ? el.w / 2 : al === "right" ? el.w : 0;
-	return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="transparent"/>${textLines(lines, { x, y: 0, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al] })}`;
+	return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="transparent"/>${textLines(lines, { x, y: 0, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al], style: el })}`;
 }
 
 /**

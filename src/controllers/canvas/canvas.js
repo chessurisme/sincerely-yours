@@ -38,7 +38,7 @@ import { go } from "../router.js";
 import { markDirty } from "../sync.js";
 import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, markVersionBase, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";
-import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit } from "./pointer.js";
+import { commitEdit, initPointer, isEditing, lastStyle, pointerHooks, startEdit, TEXT_KEYS, toggleTextStyle } from "./pointer.js";
 import { closePop, deleteSelected, duplicate, groupSelected, initToolbar, openElementMenu, openPlaceMenu, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
 
 const TOOLS = [
@@ -1064,6 +1064,13 @@ function onKey(e) {
 		return;
 	}
 	if (mod) {
+		// Ctrl/Cmd + B, I, U and Shift+X style the picked texts and shapes.
+		const style = TEXT_KEYS[e.shiftKey ? `+${e.code}` : e.code];
+		if (style && toggleTextStyle(style)) {
+			e.preventDefault();
+			paintUndo();
+			return;
+		}
 		if (k === "z" && !e.shiftKey) undo();
 		else if ((k === "z" && e.shiftKey) || k === "y") redo();
 		else if (k === "d") duplicate();

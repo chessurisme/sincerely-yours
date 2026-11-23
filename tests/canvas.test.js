@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, docCode, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
+import { cloneElements, colorHex, docCode, elbowRuns, lineEnds, linePoints, lineSides, moveBy, shapeElbow, tidyRuns, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
@@ -419,4 +419,116 @@ test("copying a frame takes what is inside it, and a collapsed one's copy holds 
 	const frame = copies.find((c) => c.type === "frame");
 	assert.equal(frame.holds.length, 3);
 	assert.ok(frame.holds.every((id) => copies.some((c) => c.id === id) && !withAway.some((e) => e.id === id)));
+});
+
+test("a color picked by hand is kept, and drawn as picked", () => {
+	const el = normalizeElement({ id: "t1", type: "text", text: "Hi", textColor: "#FF6600" });
+	assert.equal(el.textColor, "#ff6600");
+	assert.equal(normalizeElement({ id: "t2", type: "text", textColor: "#ff66" }).textColor, "ink");
+	assert.equal(colorHex("#ff6600", 0), "#ff6600");
+	assert.equal(colorHex("#ff6600", 2), "#ff6600");
+	// Its light fill is washed toward the page.
+	assert.equal(colorHex("#ff6600", 1, "light"), "#ffe0cc");
+	assert.equal(colorHex("red", 0), "#d22b24");
+});
+
+test("bold, italic, underline and strike are kept, and go through code", () => {
+	const el = normalizeElement({ id: "t1", type: "text", text: "Hi", bold: true, italic: "yes", strike: true });
+	assert.equal(el.bold, true);
+	assert.equal(el.italic, false);
+	assert.equal(el.strike, true);
+	const doc = { v: 1, pages: [{ id: "p1", name: "Page 1", elements: [el, normalizeElement({ id: "s1", type: "shape", text: "Box", underline: true, fill: "#123456" })] }] };
+	const code = docCode(doc);
+	assert.match(code, /bold=1/);
+	assert.match(code, /fill=#123456/);
+	const back = parseCode(code).doc.pages[0].elements;
+	assert.equal(back[0].bold, true);
+	assert.equal(back[0].strike, true);
+	assert.equal(back[1].underline, true);
+	assert.equal(normalizeElement(back[1]).fill, "#123456");
+});
+
+// The board from the report: three boxes in a column, an arrow from the foot of
+// the lowest round to the left side of the top one.
+function loopBoard() {
+	const boxes = [
+		{ id: "a", type: "shape", x: -288, y: -176, w: 160, h: 112 },
+		{ id: "c", type: "shape", x: -288, y: 176, w: 160, h: 112 },
+	].map((e) => normalizeElement(e));
+	const byId = new Map(boxes.map((e) => [e.id, e]));
+	const arrow = normalizeElement({ id: "l", type: "arrow", route: "elbow", from: { id: "c", side: "b" }, to: { id: "a", side: "l" }, split: -0.03, endHead: true });
+	return { boxes, byId, arrow };
+}
+const square = (pts) => pts.every((p, i) => !i || Math.abs(p[0] - pts[i - 1][0]) < 0.01 || Math.abs(p[1] - pts[i - 1][1]) < 0.01);
+
+test("shaping an elbow by hand keeps it as drawn, then slides one piece", () => {
+	const { byId, arrow } = loopBoard();
+	const before = linePoints(arrow, byId);
+	// The upright piece on the left (the third of four).
+	const k = before.findIndex((p, i) => i && p[0] === before[i - 1][0] && p[0] < -300) - 1;
+	const shaped = shapeElbow(before, k);
+	Object.assign(arrow, { runs: shaped.runs, runsFrom: shaped.runsFrom });
+	assert.deepEqual(linePoints(arrow, byId), before);
+	const runs = arrow.runs.slice();
+	runs[shaped.idx] = -400;
+	arrow.runs = runs;
+	const after = linePoints(arrow, byId);
+	assert.ok(square(after));
+	assert.ok(after.some((p) => p[0] === -400));
+	// Its ends still hold to the boxes.
+	assert.deepEqual(after[0], [-208, 288]);
+	assert.deepEqual(after[after.length - 1], [-288, -120]);
+});
+
+test("sliding a piece through an end puts in new turns, and a bent line can bend more", () => {
+	const { byId, arrow } = loopBoard();
+	const before = linePoints(arrow, byId);
+	// The last piece, into the top box's left side.
+	const shaped = shapeElbow(before, before.length - 2);
+	Object.assign(arrow, { runs: shaped.runs, runsFrom: shaped.runsFrom });
+	const runs = arrow.runs.slice();
+	runs[shaped.idx] = -150; // up past the box's middle
+	arrow.runs = runs;
+	const after = linePoints(arrow, byId);
+	assert.equal(after.length, before.length + 2);
+	assert.ok(square(after));
+	// It still goes into the left side across, from the left.
+	const [p, q] = after.slice(-2);
+	assert.equal(p[1], q[1]);
+	assert.ok(p[0] < q[0]);
+	// Again on the new turns: more pieces, still square.
+	const more = shapeElbow(after, 1);
+	assert.ok(more);
+	Object.assign(arrow, { runs: more.runs, runsFrom: more.runsFrom });
+	assert.ok(square(linePoints(arrow, byId)));
+});
+
+test("a straight elbow can be bent, and pieces slid flat are taken out", () => {
+	const a = [0, 0];
+	const b = [200, 0];
+	const pts = [a, b];
+	const shaped = shapeElbow(pts, 0);
+	const sides = { runs: shaped.runs.slice(), runsFrom: shaped.runsFrom };
+	assert.equal(elbowRuns(a, b, sides).length, 5);
+	sides.runs[shaped.idx] = 60;
+	const bent = routePoints(a, b, "elbow", sides);
+	assert.equal(bent.length, 6);
+	assert.ok(square(bent));
+	// Slid back flat: its runs are taken out and the route is worked out again.
+	sides.runs[shaped.idx] = 0;
+	assert.deepEqual(tidyRuns(a, b, sides), { runs: [], runsFrom: "" });
+});
+
+test("an elbow's pieces move with it and go through code", () => {
+	const el = normalizeElement({ id: "l", type: "arrow", route: "elbow", x1: 0, y1: 0, x2: 200, y2: 100, runs: [50, 80], runsFrom: "x" });
+	moveBy(el, 10, 20);
+	assert.deepEqual(el.runs, [60, 100]);
+	const code = docCode({ v: 1, pages: [{ id: "p1", name: "Page 1", elements: [el] }] });
+	assert.match(code, /runsFrom=x runs="60 100"/);
+	const back = parseCode(code).doc.pages[0].elements[0];
+	assert.deepEqual([back.runs, back.runsFrom], [[60, 100], "x"]);
+	assert.deepEqual(normalizeElement({ ...el, runs: [1, "x"] }).runs, []);
+	assert.deepEqual(normalizeElement({ ...el, runsFrom: "z" }).runs, []);
+	assert.deepEqual(lineSides(el).runs, [60, 100]);
+	assert.ok(lineEnds(el, new Map()));
 });

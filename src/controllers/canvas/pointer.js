@@ -5,9 +5,9 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, elbowFrame, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES } from "../../models/canvas.js";
+import { anchorPoint, bounds, canConnect, contains, lineSides, shapeElbow, tidyRuns, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, linePoints, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
-import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, paint } from "../../views/canvas/render.js";
+import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
 import { begin, change, deselect, dom, elsById, els, end, folded, getEl, hooks, panBy, schedule, select, selectedEls, stopFlight, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
 
@@ -124,14 +124,19 @@ function paintOverlay() {
 				const b = pts[pts.length - 1];
 				out += `<circle class="cv-handle" data-end="1" cx="${r2(a[0])}" cy="${r2(a[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
 				out += `<circle class="cv-handle" data-end="2" cx="${r2(b[0])}" cy="${r2(b[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				if (el.route === "elbow" && pts.length >= 4) {
-					// The middle run of an elbow: slide it to change where the line turns.
-					const i = Math.floor((pts.length - 1) / 2);
-					const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
-					const across = Math.abs(pts[i][0] - pts[i + 1][0]) < 0.5;
-					const w = (across ? 6 : 18) / z;
-					const h = (across ? 18 : 6) / z;
-					out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-split="1" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+				if (el.route === "elbow") {
+					// A bar on each straight piece: slide it across to move the piece. One
+					// through an end puts in new turns there, so the line can go round more.
+					const seg = linePoints(el, byId);
+					for (let k = 0; k < seg.length - 1; k++) {
+						const [p, q] = [seg[k], seg[k + 1]];
+						if (Math.hypot(q[0] - p[0], q[1] - p[1]) * z < 28) continue;
+						const across = Math.abs(p[0] - q[0]) < 0.01;
+						const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+						const w = (across ? 6 : 18) / z;
+						const h = (across ? 18 : 6) / z;
+						out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-seg="${k}" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+					}
 				}
 				if (el.route === "arc") {
 					const c = pts[1];
@@ -228,7 +233,7 @@ function startMove(p) {
 	// What a thing has folded away goes where it goes.
 	for (const el of sel) for (const id of folded().under.get(el.id) || []) ids.add(id);
 	const moving = els().filter((e) => ids.has(e.id) || (isLinear(e) && e.from && e.to && ids.has(e.from.id) && ids.has(e.to.id)));
-	const start = new Map(moving.map((e) => [e.id, { x: e.x, y: e.y, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 }]));
+	const start = new Map(moving.map((e) => [e.id, { x: e.x, y: e.y, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, runs: e.runs }]));
 	if (!moving.length) {
 		g = { kind: "locked" };
 		return;
@@ -300,7 +305,7 @@ function doMove(p) {
 		const s = g.start.get(el.id);
 		el.x = s.x;
 		el.y = s.y;
-		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
+		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, runs: s.runs });
 		moveBy(el, dx, dy);
 		touch(el.id, isLinear(el) ? "line" : "move");
 	}
@@ -351,6 +356,7 @@ function doResize(p, shift) {
 			el.y1 = y1 + (s.y1 - b0.y) * sy;
 			el.x2 = x1 + (s.x2 - b0.x) * sx;
 			el.y2 = y1 + (s.y2 - b0.y) * sy;
+			if (s.runs && s.runs.length) el.runs = s.runs.map((v, i) => ((i % 2 ? s.runsFrom !== "x" : s.runsFrom === "x") ? x1 + (v - b0.x) * sx : y1 + (v - b0.y) * sy));
 			fitLine(el, elsById());
 		} else if (el.type === "draw") {
 			el.points = s.points.slice();
@@ -364,7 +370,7 @@ function doResize(p, shift) {
 			el.y = g.sel.length > 1 ? y1 + (s.y - b0.y) * sy : s.y;
 			el.w = Math.max(24, s.w * sx);
 			const size = TEXT_SIZES[el.size] || 20;
-			el.h = wrapText(el.text || " ", el.font, size, el.w).length * lineHeight(size);
+			el.h = wrapText(el.text || " ", el.font, size, el.w, el).length * lineHeight(size);
 		} else if (el.type === "comment") {
 			el.x = x1 + (s.x - b0.x) * sx;
 			el.y = y1 + (s.y - b0.y) * sy;
@@ -381,7 +387,7 @@ function doResize(p, shift) {
 /** Starts dragging one end of a line (1 or 2). */
 function startEnd(el, which) {
 	begin();
-	g = { kind: "end", el, which };
+	g = { kind: "end", el, which, held: JSON.stringify([el.from, el.to]) };
 }
 
 function doEnd(p) {
@@ -616,11 +622,18 @@ function onDown(e) {
 		if (handle) return startResize(p, handle.dataset.handle);
 		const endH = t && t.closest("[data-end]");
 		if (endH && cv.selected.size === 1) return startEnd(selectedEls()[0], Number(endH.dataset.end));
-		const split = t && t.closest("[data-split]");
-		if (split && cv.selected.size === 1) {
-			begin();
-			g = { kind: "split", el: selectedEls()[0] };
-			return;
+		const seg = t && t.closest("[data-seg]");
+		if (seg && cv.selected.size === 1) {
+			const el = selectedEls()[0];
+			const shaped = shapeElbow(linePoints(el, elsById()), Number(seg.dataset.seg));
+			if (shaped) {
+				begin();
+				el.runs = shaped.runs;
+				el.runsFrom = shaped.runsFrom;
+				g = { kind: "split", el, idx: shaped.idx, axis: shaped.idx % 2 ? (shaped.runsFrom === "x" ? 1 : 0) : shaped.runsFrom === "x" ? 0 : 1 };
+				touch(el.id);
+				return;
+			}
 		}
 		const bend = t && t.closest("[data-bend]");
 		if (bend && cv.selected.size === 1) {
@@ -831,15 +844,11 @@ function onMove(e) {
 			break;
 		}
 		case "split": {
+			// One straight piece of an elbow slides across, where the pointer is.
 			const el = g.el;
-			const [a, b] = lineEnds(el, elsById());
-			const { p1, p2, horizontalFirst } = elbowFrame(a, b, { from: el.from && el.from.side, to: el.to && el.to.side });
-			const i = horizontalFirst ? 0 : 1;
-			const span = p2[i] - p1[i];
-			if (Math.abs(span) > 1) {
-				const at = cv.snap ? snap(p[i], true) : p[i];
-				el.split = Math.max(-2, Math.min(3, r2((at - p1[i]) / span)));
-			}
+			const runs = el.runs.slice();
+			runs[g.idx] = r2(cv.snap ? snap(p[g.axis], true) : p[g.axis]);
+			el.runs = runs;
 			touch(el.id);
 			break;
 		}
@@ -903,8 +912,15 @@ function onUp(e) {
 			pointerHooks.reflow(g.kind === "move" ? [...cv.selected] : null);
 			end();
 			break;
+		case "split": {
+			// Pieces slid to no length are taken out, with the turns they made.
+			const el = g.el;
+			Object.assign(el, tidyRuns(...lineEnds(el, elsById()), lineSides(el)));
+			touch(el.id);
+			end();
+			break;
+		}
 		case "bend":
-		case "split":
 			end();
 			break;
 		case "end": {
@@ -923,6 +939,12 @@ function onUp(e) {
 					fitLine(el, elsById());
 					touch(el.id);
 				}
+			}
+			// Held to another box or side: pieces shaped for the old ones would only tangle.
+			if (g.held && g.held !== JSON.stringify([el.from, el.to]) && el.runs && el.runs.length) {
+				el.runs = [];
+				el.runsFrom = "";
+				touch(el.id);
 			}
 			anchorHint = null;
 			end();
@@ -1061,13 +1083,57 @@ export function startEdit(el, { isNew = false, field } = {}) {
 	ta.value = el[f] || "";
 	ta.hidden = false;
 	ta.dataset.kind = el.type === "shape" ? "shape" : f === "name" ? "name" : f === "label" ? "label" : "text";
-	for (const n of dom.layer.querySelectorAll(`[data-el="${el.id}"], [data-mark="${el.id}"]`)) n.classList.add("cv-editing");
+	markEditing();
 	positionEditor();
 	requestAnimationFrame(() => {
 		ta.focus({ preventScroll: true });
 		if (!isNew) ta.select();
 	});
 	schedule();
+}
+
+/**
+ * Hides the drawn words of what is being typed in, so only the text box shows
+ * them. Run again after each drawing: a new or redrawn node would otherwise show
+ * its words under the box, a little off, as a second blurred copy.
+ */
+function markEditing() {
+	if (!editing) return;
+	for (const n of dom.layer.querySelectorAll(`[data-el="${editing.id}"], [data-mark="${editing.id}"]`)) n.classList.add("cv-editing");
+}
+
+/**
+ * Turns bold, italic, underline or strike on or off: for the text being typed
+ * in, or else for the picked texts and shapes (on for all unless all have it).
+ * Returns whether anything could take it.
+ */
+export function toggleTextStyle(key) {
+	if (!TEXT_STYLES.includes(key)) return false;
+	const styled = (e) => e && (e.type === "text" || e.type === "shape");
+	if (editing) {
+		const el = getEl(editing.id);
+		// A frame's name and a line's label keep the plain look.
+		if (!styled(el) || editing.field !== "text") return false;
+		el[key] = !el[key];
+		if (el.type === "text") {
+			Object.assign(el, textBox(el));
+			lastStyle.text[key] = el[key];
+		}
+		touch(el.id);
+		positionEditor();
+		return true;
+	}
+	const list = selectedEls().filter(styled);
+	if (!list.length) return false;
+	const on = !list.every((e) => e[key]);
+	change(() =>
+		list.forEach((e) => {
+			e[key] = on;
+			if (e.type === "text") Object.assign(e, textBox(e));
+		}),
+	);
+	if (list.some((e) => e.type === "text")) lastStyle.text[key] = on;
+	return true;
 }
 
 function positionEditor() {
@@ -1080,6 +1146,8 @@ function positionEditor() {
 	const kind = ta.dataset.kind;
 	let size = TEXT_SIZES[el.size] || 20;
 	let font = el.font || "sans";
+	// Labels and frame names are plain; a text's and a shape's words wear their style.
+	let style = kind === "text" || kind === "shape" ? el : null;
 	let x = el.x;
 	let y = el.y;
 	let w = el.w;
@@ -1087,6 +1155,7 @@ function positionEditor() {
 	if (kind === "name") {
 		size = 13;
 		font = "sans";
+		style = null;
 		y = el.y - 22;
 		h = 20;
 		w = Math.max(160, el.w);
@@ -1095,6 +1164,7 @@ function positionEditor() {
 		// A line's label: a small box on its middle.
 		size = LABEL_SIZE;
 		font = "sans";
+		style = null;
 		const [mx, my] = lineMiddle(el, elsById());
 		const lines = String(ta.value || " ").split("\n");
 		w = Math.max(96, ...lines.map((l) => textWidth(l, font, size) + 24));
@@ -1110,9 +1180,12 @@ function positionEditor() {
 	ta.style.fontSize = `${size * z}px`;
 	ta.style.lineHeight = `${lineHeight(size) * z}px`;
 	ta.style.fontFamily = FONT_STACK[font];
+	ta.style.fontWeight = String(fontWeight(font, style));
+	ta.style.fontStyle = style && style.italic ? "italic" : "normal";
+	ta.style.textDecoration = [style && style.underline && "underline", style && style.strike && "line-through"].filter(Boolean).join(" ") || "none";
 	ta.style.color = paint(kind === "name" ? "gray" : kind === "label" ? el.stroke : el.textColor || "ink", 0, theme());
 	if (kind === "shape") {
-		const lines = wrapText(ta.value || " ", font, size, Math.max(10, w - 16)).length;
+		const lines = wrapText(ta.value || " ", font, size, Math.max(10, w - 16), style).length;
 		const top = (h - lines * lineHeight(size)) / 2;
 		ta.style.paddingTop = `${Math.max(0, top) * z}px`;
 		ta.style.paddingInline = `${8 * z}px`;
@@ -1161,11 +1234,14 @@ export function commitEdit() {
 	schedule();
 }
 export const isEditing = () => !!editing;
+/** The keys (with Ctrl or Cmd; "+" means with Shift too) that style a text. */
+export const TEXT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", "+KeyX": "strike" };
 
 // ---- Wiring --------------------------------------------------------------------------------
 
 export function initPointer() {
 	hooks.overlay = paintOverlay;
+	hooks.drawn = markEditing;
 	const svg = dom.svg;
 	// Grabbing or scrolling the board ends a glide under way (an opened box's close-up).
 	svg.addEventListener("pointerdown", stopFlight, true);
@@ -1224,6 +1300,13 @@ export function initPointer() {
 	ta.addEventListener("blur", () => setTimeout(() => editing && document.activeElement !== ta && commitEdit(), 0));
 	ta.addEventListener("keydown", (e) => {
 		e.stopPropagation();
+		// Ctrl/Cmd + B, I, U and Shift+X style the words while typing them.
+		const style = (e.ctrlKey || e.metaKey) && !e.altKey && TEXT_KEYS[e.shiftKey ? `+${e.code}` : e.code];
+		if (style) {
+			e.preventDefault();
+			toggleTextStyle(style);
+			return;
+		}
 		if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)) || (e.key === "Enter" && ta.dataset.kind === "name")) {
 			e.preventDefault();
 			commitEdit();

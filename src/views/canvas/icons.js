@@ -3,6 +3,11 @@
 // (parallelogram, trapezoid and weight, which Lucide doesn't have).
 import {
 	ALargeSmall,
+	Bold,
+	Italic,
+	Underline,
+	Strikethrough,
+	Pipette,
 	ClipboardPaste,
 	TextAlignStart,
 	TextAlignCenter,
@@ -171,6 +176,11 @@ export const ICONS = {
 	textCenter: fromNode(TextAlignCenter),
 	textRight: fromNode(TextAlignEnd),
 	ungroup: fromNode(Ungroup),
+	bold: fromNode(Bold),
+	italic: fromNode(Italic),
+	underline: fromNode(Underline),
+	strike: fromNode(Strikethrough),
+	pipette: fromNode(Pipette),
 };
 
 /** The Color button: a circle filled with the fill, ringed with the line (or "none"). */

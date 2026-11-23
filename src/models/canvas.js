@@ -16,12 +16,18 @@
 //            arc | curve; an arrow starts as an elbow; a curve leaves square
 //            to the side it holds to, as a mind map's branches do), label
 //            (words on its middle), bend (arc's pull, -1..1), split
-//            (where an elbow's middle run sits between its ends, 0..1), startHead, endHead, from / to
+//            (where an elbow's middle run sits between its ends, 0..1), runs and runsFrom (an
+//            elbow shaped by hand: where each straight piece between its ends lies, in order,
+//            the first on the runsFrom axis ("x": it goes up and down at that x; "y": across
+//            at that y), the rest turning in turn; none: the route is worked out, see
+//            elbowRuns), startHead, endHead, from / to
 //            ({ id, side }: an end held to the node in the middle of a side
 //            of another element, t | r | b | l), stroke, weight, dash
 //   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
 //   text     text, textColor, size (s | m | l), font (sans | serif | mono),
-//            textAlign (left | center | right; a shape's label has it too)
+//            textAlign (left | center | right; a shape's label has it too),
+//            bold, italic, underline, strike (the whole text's style; a shape's label has them too)
+// A color is one of COLORS, or any "#rrggbb" picked by hand (colorHex gives its light fill).
 //   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
 //            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
 //   frame    name, layout (row | column | grid: keeps what is inside in order), gap,
@@ -106,6 +112,29 @@ export const LOOK_LABEL = { plain: "Plain", shadow: "Shadow", watercolor: "Water
 export const ROUTES = ["straight", "elbow", "arc", "curve"];
 export const ROUTE_LABEL = { straight: "Straight", elbow: "Elbow", arc: "Arc", curve: "Curve" };
 export const SIDES = ["t", "r", "b", "l"];
+/** How a text or a shape's label can be styled, each on or off for the whole of it. */
+export const TEXT_STYLES = ["bold", "italic", "underline", "strike"];
+export const TEXT_STYLE_LABEL = { bold: "Bold", italic: "Italic", underline: "Underline", strike: "Strikethrough" };
+const NO_STYLE = { bold: false, italic: false, underline: false, strike: false };
+
+/** A color picked by hand: "#rrggbb", in lower case. */
+export const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+
+function mixHex(a, b, t) {
+	const ch = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+	return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) * (1 - t) + ch(b, i) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * A color as hex: which (0 line, 1 light fill, 2 bold fill), in the theme. A
+ * color picked by hand is its own line and bold fill; its light fill is it
+ * washed toward the page, so a light background stays light in either theme.
+ */
+export function colorHex(key, which = 0, theme = "light") {
+	if (isHex(key)) return which === 1 ? mixHex(key.toLowerCase(), theme === "dark" ? "#141e1d" : "#ffffff", 0.8) : key.toLowerCase();
+	const set = PALETTE[theme] || PALETTE.light;
+	return (set[key] || set.ink)[which];
+}
 
 // Limits, so a canvas from a backup can't grow without end.
 const MAX_PAGES = 100;
@@ -133,10 +162,10 @@ export function newPage(n = 1) {
 /** An element of `type` with the usual look, at x, y. */
 export function makeElement(type, props = {}) {
 	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
-	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center" });
-	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", label: "", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
+	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center", ...NO_STYLE });
+	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", label: "", bend: 0.3, split: 0.5, runs: [], runsFrom: "", startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
-	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left" });
+	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left", ...NO_STYLE });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
 	if (type === "frame") Object.assign(base, { name: "Frame", layout: "", gap: 0, fullH: 0, holds: [] });
 	if (type === "comment") Object.assign(base, { text: "", createdAt: new Date().toISOString(), w: 26, h: 26 });
@@ -198,6 +227,12 @@ export function anchorPoint(b, side) {
 	return [b.x, b.y + b.h / 2];
 }
 
+/** How far an elbow goes straight out of a side before it turns. */
+export const OUT = 20;
+
+/** What an elbow's route needs to know: the sides its ends hold to, and its pieces if shaped by hand. */
+export const lineSides = (el) => ({ from: el.from && el.from.side, to: el.to && el.to.side, runs: el.runs || [], runsFrom: el.runsFrom || "" });
+
 /** Which way a side faces: [dx, dy]. */
 export const sideDir = (side) => ({ t: [0, -1], r: [1, 0], b: [0, 1], l: [-1, 0] })[side] || [0, 0];
 
@@ -218,13 +253,126 @@ export function lineEnds(el, byId) {
  * run goes across (true) or down.
  */
 export function elbowFrame(a, b, sides = {}) {
-	const out = 20;
 	const ds = sideDir(sides.from);
 	const de = sideDir(sides.to);
-	const p1 = sides.from ? [a[0] + ds[0] * out, a[1] + ds[1] * out] : a;
-	const p2 = sides.to ? [b[0] + de[0] * out, b[1] + de[1] * out] : b;
+	const p1 = sides.from ? [a[0] + ds[0] * OUT, a[1] + ds[1] * OUT] : a;
+	const p2 = sides.to ? [b[0] + de[0] * OUT, b[1] + de[1] * OUT] : b;
 	const horizontalFirst = sides.from ? ds[0] !== 0 : Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
 	return { p1, p2, horizontalFirst };
+}
+
+// ---- An elbow shaped by hand -------------------------------------------------------------
+// An elbow is straight pieces, each turning square to the last. One shaped by
+// hand keeps where its middle pieces lie (runs); its first and last pieces
+// go through its ends, so they follow the boxes they hold to.
+
+const other = (axis) => (axis === "x" ? "y" : "x");
+const at = (p, axis) => (axis === "x" ? p[0] : p[1]);
+/** The axis a piece leaving a side lies on: out of the left or right it goes across, at a y. */
+const sideAxis = (side) => (side === "l" || side === "r" ? "y" : "x");
+
+/**
+ * Every piece of an elbow shaped by hand, in order: { axis, at, end } for the
+ * pieces through its ends, { axis, at, stub } for a short piece put in so it
+ * still leaves and reaches a side square to it, and { axis, at, i } for its
+ * runs (i: which). Null when it has no runs.
+ */
+export function elbowRuns(a, b, sides = {}) {
+	const runs = sides.runs || [];
+	if (!runs.length || !sides.runsFrom) return null;
+	const free = runs.map((v, i) => ({ axis: i % 2 ? other(sides.runsFrom) : sides.runsFrom, at: v, i }));
+	const first = free[0];
+	const last = free[free.length - 1];
+	const oA = sides.from ? sideAxis(sides.from) : other(first.axis);
+	const oB = sides.to ? sideAxis(sides.to) : other(last.axis);
+	const list = [{ axis: oA, at: at(a, oA), end: "from" }];
+	if (first.axis === oA) {
+		const d = sideDir(sides.from);
+		list.push({ axis: other(oA), at: at(a, other(oA)) + at(d, other(oA)) * OUT, stub: true });
+	}
+	list.push(...free);
+	if (last.axis === oB) {
+		const d = sideDir(sides.to);
+		list.push({ axis: other(oB), at: at(b, other(oB)) + at(d, other(oB)) * OUT, stub: true });
+	}
+	list.push({ axis: oB, at: at(b, oB), end: "to" });
+	return list;
+}
+
+/** Where two pieces meet. */
+const corner = (p, q) => (p.axis === "x" ? [p.at, q.at] : [q.at, p.at]);
+
+/** Points with the repeats and the points in a straight row left out. */
+function tidy(pts) {
+	const clean = [];
+	for (const p of pts) {
+		const last = clean[clean.length - 1];
+		if (last && Math.abs(last[0] - p[0]) < 0.01 && Math.abs(last[1] - p[1]) < 0.01) continue;
+		clean.push(p);
+	}
+	for (let i = clean.length - 2; i > 0; i--) {
+		const [p, q, r] = [clean[i - 1], clean[i], clean[i + 1]];
+		if ((Math.abs(p[0] - q[0]) < 0.01 && Math.abs(q[0] - r[0]) < 0.01) || (Math.abs(p[1] - q[1]) < 0.01 && Math.abs(q[1] - r[1]) < 0.01)) clean.splice(i, 1);
+	}
+	return clean;
+}
+
+/**
+ * Shapes an elbow by hand from how it is drawn now (pts), to slide its piece
+ * k: { runs, runsFrom, idx (the run that piece is now) }, or null. A piece
+ * through an end can't move off it, so sliding one puts two pieces in there:
+ * a short one out of the end, and the one that slides.
+ */
+export function shapeElbow(pts, k) {
+	const m = pts.length - 1;
+	if (m < 1 || k < 0 || k >= m) return null;
+	const segs = [];
+	for (let i = 0; i < m; i++) {
+		const [p, q] = [pts[i], pts[i + 1]];
+		const upright = Math.abs(p[0] - q[0]) < 0.01;
+		if (!upright && Math.abs(p[1] - q[1]) >= 0.01) return null; // not square
+		segs.push({ axis: upright ? "x" : "y", at: upright ? p[0] : p[1] });
+	}
+	// The short piece out of an end: OUT long, or half the piece when that is shorter.
+	const stub = (seg, from, to) => {
+		const ax = other(seg.axis);
+		const len = at(to, ax) - at(from, ax);
+		return { axis: ax, at: at(from, ax) + Math.sign(len) * Math.min(OUT, Math.abs(len) / 2) };
+	};
+	let list = segs;
+	let idx = k;
+	if (m === 1) {
+		list = [segs[0], stub(segs[0], pts[0], pts[1]), { ...segs[0] }, stub(segs[0], pts[1], pts[0]), { ...segs[0] }];
+		idx = 2;
+	} else if (k === 0) {
+		list = [segs[0], stub(segs[0], pts[0], pts[1]), { ...segs[0] }, ...segs.slice(1)];
+		idx = 2;
+	} else if (k === m - 1) {
+		list = [...segs.slice(0, -1), { ...segs[m - 1] }, stub(segs[m - 1], pts[m], pts[m - 1]), segs[m - 1]];
+		idx = m - 1;
+	}
+	const r2 = (v) => Math.round(v * 100) / 100;
+	return { runs: list.slice(1, -1).map((p) => r2(p.at)), runsFrom: list[1].axis, idx: idx - 1 };
+}
+
+/**
+ * An elbow's runs with the pieces that came to no length taken out (with the
+ * piece after, so the rest still turn in turn): { runs, runsFrom }. With none
+ * left, its route is worked out again.
+ */
+export function tidyRuns(a, b, sides) {
+	const list = elbowRuns(a, b, sides);
+	if (!list) return { runs: [], runsFrom: "" };
+	const free = (p) => p && p.i !== undefined;
+	for (let j = 1; j < list.length - 1; j++) {
+		if (!free(list[j]) || Math.abs(list[j + 1].at - list[j - 1].at) >= 0.5) continue;
+		if (free(list[j + 1])) list.splice(j, 2);
+		else if (free(list[j - 1])) list.splice(j - 1, 2);
+		else list.splice(j, 1);
+		j = 0;
+	}
+	const runs = list.filter(free);
+	return { runs: runs.map((p) => p.at), runsFrom: runs.length ? runs[0].axis : "" };
 }
 
 /**
@@ -233,24 +381,20 @@ export function elbowFrame(a, b, sides = {}) {
  */
 export function routePoints(a, b, route, sides = {}, bend = 0.3, split = 0.5) {
 	if (route === "elbow") {
+		const shaped = elbowRuns(a, b, sides);
+		if (shaped) {
+			const pts = [a];
+			for (let i = 0; i < shaped.length - 1; i++) pts.push(corner(shaped[i], shaped[i + 1]));
+			pts.push(b);
+			return tidy(pts);
+		}
 		const { p1, p2, horizontalFirst } = elbowFrame(a, b, sides);
 		// The middle run sits `split` of the way between the two ends (0.5: halfway).
 		const mx = p1[0] + (p2[0] - p1[0]) * split;
 		const my = p1[1] + (p2[1] - p1[1]) * split;
 		const mid = horizontalFirst ? [[mx, p1[1]], [mx, p2[1]]] : [[p1[0], my], [p2[0], my]];
-		const pts = [a, p1, ...mid, p2, b];
 		// Drop points that repeat or sit in a straight run.
-		const clean = [];
-		for (const p of pts) {
-			const last = clean[clean.length - 1];
-			if (last && Math.abs(last[0] - p[0]) < 0.01 && Math.abs(last[1] - p[1]) < 0.01) continue;
-			clean.push(p);
-		}
-		for (let i = clean.length - 2; i > 0; i--) {
-			const [p, q, r] = [clean[i - 1], clean[i], clean[i + 1]];
-			if ((Math.abs(p[0] - q[0]) < 0.01 && Math.abs(q[0] - r[0]) < 0.01) || (Math.abs(p[1] - q[1]) < 0.01 && Math.abs(q[1] - r[1]) < 0.01)) clean.splice(i, 1);
-		}
-		return clean;
+		return tidy([a, p1, ...mid, p2, b]);
 	}
 	if (route === "arc") {
 		const mx = (a[0] + b[0]) / 2;
@@ -277,7 +421,7 @@ export function routePoints(a, b, route, sides = {}, bend = 0.3, split = 0.5) {
 /** A line's points as drawn (see routePoints). */
 export function linePoints(el, byId) {
 	const [a, b] = lineEnds(el, byId);
-	return routePoints(a, b, el.route, { from: el.from && el.from.side, to: el.to && el.to.side }, el.bend ?? 0.3, el.split ?? 0.5);
+	return routePoints(a, b, el.route, lineSides(el), el.bend ?? 0.3, el.split ?? 0.5);
 }
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
@@ -381,6 +525,7 @@ export function moveBy(el, dx, dy) {
 		el.y1 += dy;
 		el.x2 += dx;
 		el.y2 += dy;
+		if (el.runs && el.runs.length) el.runs = el.runs.map((v, i) => v + (((i % 2 ? other(el.runsFrom) : el.runsFrom) === "x") ? dx : dy));
 	}
 }
 
@@ -643,7 +788,14 @@ const SAFE = /^[\w-]{1,80}$/;
 const num = (v, d = 0) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : d);
 const pick = (v, list, d) => (list.includes(v) ? v : d);
 const str = (v, max = MAX_TEXT) => (typeof v === "string" ? v.slice(0, max) : "");
-const color = (v, d = "ink") => pick(v, COLORS, d);
+const color = (v, d = "ink") => (isHex(v) ? v.toLowerCase() : pick(v, COLORS, d));
+/** An elbow's runs, well-formed: numbers on a known first axis, or none. */
+function runsOf(el) {
+	const runs = Array.isArray(el.runs) ? el.runs.slice(0, 200).filter((v) => typeof v === "number" && Number.isFinite(v)) : [];
+	const from = el.runsFrom === "x" || el.runsFrom === "y" ? el.runsFrom : "";
+	return runs.length && from && runs.length === el.runs.length ? { runs, runsFrom: from } : { runs: [], runsFrom: "" };
+}
+const styles = (el) => Object.fromEntries(TEXT_STYLES.map((k) => [k, el[k] === true]));
 
 // Icon drawings are kept as plain [tag, attrs] pairs: only these tags and
 // attributes, numbers and path data, so nothing else can ride along.
@@ -696,6 +848,7 @@ export function normalizeElement(el) {
 				size: pick(el.size, Object.keys(TEXT_SIZES), "m"),
 				font: pick(el.font, FONTS, "sans"),
 				textAlign: pick(el.textAlign, TEXT_ALIGNS, "center"),
+				...styles(el),
 			});
 			break;
 		case "line":
@@ -709,6 +862,7 @@ export function normalizeElement(el) {
 				label: str(el.label, 200),
 				bend: Math.max(-1, Math.min(1, num(el.bend, 0.3))),
 				split: Math.max(-2, Math.min(3, num(el.split, 0.5))),
+				...runsOf(el),
 				startHead: el.startHead === true,
 				endHead: el.endHead === true,
 				from: bind(el.from),
@@ -727,7 +881,7 @@ export function normalizeElement(el) {
 			if (out.points.length % 2) out.points.pop();
 			break;
 		case "text":
-			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans"), textAlign: pick(el.textAlign, TEXT_ALIGNS, "left") });
+			Object.assign(out, { text: str(el.text), textColor: color(el.textColor), size: pick(el.size, Object.keys(TEXT_SIZES), "m"), font: pick(el.font, FONTS, "sans"), textAlign: pick(el.textAlign, TEXT_ALIGNS, "left"), ...styles(el) });
 			break;
 		case "icon":
 			Object.assign(out, { icon: /^(?:lucide|brand):[\w-]{1,80}$/.test(el.icon || "") ? el.icon : "", nodes: normalizeNodes(el.nodes), filled: el.filled === true, color: color(el.color) });
@@ -819,7 +973,7 @@ function normalizeVersions(list) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds", "kids"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "runsFrom", "runs", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "bold", "italic", "underline", "strike", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {
@@ -888,6 +1042,7 @@ const bare = (s) => (/^[\w.:#+-]+$/.test(s) ? s : quote(s));
 
 function codeValue(k, v) {
 	if (k === "from" || k === "to") return v ? `${v.id}:${v.side}` : null;
+	if (k === "runs") return quote(v.join(" "));
 	if (k === "points") {
 		const pairs = [];
 		for (let i = 0; i < v.length; i += 2) pairs.push(`${v[i]},${v[i + 1]}`);
@@ -908,7 +1063,7 @@ export function elementCode(el) {
 		if (!(k in el) || CODE_SKIP.has(k)) continue;
 		const v = el[k];
 		if (isLinear(el) && ["x", "y", "w", "h"].includes(k)) continue;
-		if (k === "points" && !v.length) continue;
+		if ((k === "points" || k === "runs") && !v.length) continue;
 		if (!["x", "y", "w", "h"].includes(k) && JSON.stringify(v) === JSON.stringify(defaults[k])) continue;
 		if ((k === "locked" || k === "collapsed") && !v) continue;
 		const out = codeValue(k, v);
@@ -970,6 +1125,7 @@ function parseValue(k, v, el) {
 		}
 		return out;
 	}
+	if (k === "runs") return v.trim() ? v.trim().split(/\s+/).map(Number).filter(Number.isFinite) : [];
 	const d = el[k];
 	if (typeof d === "boolean") return v === "1" || v === "true" || v === "yes";
 	if (typeof d === "number") return Number(v);
