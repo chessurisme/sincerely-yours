@@ -16,7 +16,9 @@
 //            arc | curve; an arrow starts as an elbow; a curve leaves square
 //            to the side it holds to, as a mind map's branches do), label
 //            (words on its middle), bend (arc's pull, -1..1), split
-//            (where an elbow's middle run sits between its ends, 0..1), startHead, endHead, from / to
+//            (where an elbow's middle run sits between its ends, 0..1), outFrom / outTo (how far
+//            an elbow goes straight out of the side it holds to before it turns, OUT by
+//            default: what the handle on a side piece slides), startHead, endHead, from / to
 //            ({ id, side }: an end held to the node in the middle of a side
 //            of another element, t | r | b | l), stroke, weight, dash
 //   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
@@ -159,7 +161,7 @@ export function newPage(n = 1) {
 export function makeElement(type, props = {}) {
 	const base = { id: newId(), type, x: 0, y: 0, w: 0, h: 0 };
 	if (type === "shape") Object.assign(base, { shape: "rectangle", fill: "none", tone: "light", stroke: "ink", look: "plain", weight: "m", dash: false, text: "", textColor: "ink", size: "m", font: "sans", textAlign: "center", ...NO_STYLE });
-	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", label: "", bend: 0.3, split: 0.5, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
+	if (type === "line" || type === "arrow") Object.assign(base, { x1: 0, y1: 0, x2: 0, y2: 0, route: type === "arrow" ? "elbow" : "straight", label: "", bend: 0.3, split: 0.5, outFrom: OUT, outTo: OUT, startHead: false, endHead: type === "arrow", from: null, to: null, stroke: "ink", weight: "m", dash: false });
 	if (type === "draw") Object.assign(base, { points: [], stroke: "ink", pen: "m" });
 	if (type === "text") Object.assign(base, { text: "", textColor: "ink", size: "m", font: "sans", textAlign: "left", ...NO_STYLE });
 	if (type === "icon") Object.assign(base, { icon: "", nodes: [], filled: false, color: "ink", w: 48, h: 48 });
@@ -223,6 +225,14 @@ export function anchorPoint(b, side) {
 	return [b.x, b.y + b.h / 2];
 }
 
+/** How far an elbow goes straight out of a side before it turns, unless moved (outFrom, outTo), and its limits. */
+export const OUT = 20;
+export const OUT_MIN = 8;
+export const OUT_MAX = 2000;
+
+/** What an elbow's route needs to know of its ends: the sides it holds to and how far it goes out of each. */
+export const lineSides = (el) => ({ from: el.from && el.from.side, to: el.to && el.to.side, outFrom: el.outFrom ?? OUT, outTo: el.outTo ?? OUT });
+
 /** Which way a side faces: [dx, dy]. */
 export const sideDir = (side) => ({ t: [0, -1], r: [1, 0], b: [0, 1], l: [-1, 0] })[side] || [0, 0];
 
@@ -243,11 +253,12 @@ export function lineEnds(el, byId) {
  * run goes across (true) or down.
  */
 export function elbowFrame(a, b, sides = {}) {
-	const out = 20;
 	const ds = sideDir(sides.from);
 	const de = sideDir(sides.to);
-	const p1 = sides.from ? [a[0] + ds[0] * out, a[1] + ds[1] * out] : a;
-	const p2 = sides.to ? [b[0] + de[0] * out, b[1] + de[1] * out] : b;
+	const o1 = sides.outFrom ?? OUT;
+	const o2 = sides.outTo ?? OUT;
+	const p1 = sides.from ? [a[0] + ds[0] * o1, a[1] + ds[1] * o1] : a;
+	const p2 = sides.to ? [b[0] + de[0] * o2, b[1] + de[1] * o2] : b;
 	const horizontalFirst = sides.from ? ds[0] !== 0 : Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
 	return { p1, p2, horizontalFirst };
 }
@@ -266,6 +277,43 @@ export function elbowMiddle(a, b, sides = {}, split = 0.5) {
 	const len = horizontalFirst ? Math.abs(p2[1] - p1[1]) : Math.abs(p2[0] - p1[0]);
 	if (len < 0.5) return null;
 	return horizontalFirst ? { at: [mx, (p1[1] + p2[1]) / 2], across: true, len } : { at: [(p1[0] + p2[0]) / 2, my], across: false, len };
+}
+
+/**
+ * The side pieces of an elbow: where it turns after going straight out of a
+ * side it holds to, the run there lies across that way out, and sliding it
+ * changes how far out it goes (outFrom, outTo). A list of { end ("from" | "to"),
+ * at (its middle), across (true when it goes up and down, so it slides sideways),
+ * len }; an end whose route goes on straight from its way out has none.
+ */
+export function elbowLegs(a, b, sides = {}, split = 0.5) {
+	const { p1, p2, horizontalFirst } = elbowFrame(a, b, sides);
+	const mx = p1[0] + (p2[0] - p1[0]) * split;
+	const my = p1[1] + (p2[1] - p1[1]) * split;
+	// The corners next to each way out (see routePoints).
+	const near = { from: horizontalFirst ? [mx, p1[1]] : [p1[0], my], to: horizontalFirst ? [mx, p2[1]] : [p2[0], my] };
+	const out = [];
+	for (const [end, p, side] of [["from", p1, sides.from], ["to", p2, sides.to]]) {
+		if (!side) continue;
+		const d = sideDir(side);
+		const q = near[end];
+		const upright = Math.abs(q[0] - p[0]) < 0.01;
+		const flat = Math.abs(q[1] - p[1]) < 0.01;
+		// It must lie across the way out: up and down for a left or right side, flat for the top or foot.
+		if (!(d[0] !== 0 ? upright : flat)) continue;
+		const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+		if (len < 0.5) continue;
+		out.push({ end, at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], across: d[0] !== 0, len });
+	}
+	return out;
+}
+
+/** How far out of its side an end goes for a side piece dragged to point p: a, b the line's ends. */
+export function legOut(end, p, a, b, sides) {
+	const d = sideDir(end === "from" ? sides.from : sides.to);
+	const o = end === "from" ? a : b;
+	const v = (p[0] - o[0]) * d[0] + (p[1] - o[1]) * d[1];
+	return Math.round(Math.max(OUT_MIN, Math.min(OUT_MAX, v)) * 100) / 100;
 }
 
 /**
@@ -318,7 +366,7 @@ export function routePoints(a, b, route, sides = {}, bend = 0.3, split = 0.5) {
 /** A line's points as drawn (see routePoints). */
 export function linePoints(el, byId) {
 	const [a, b] = lineEnds(el, byId);
-	return routePoints(a, b, el.route, { from: el.from && el.from.side, to: el.to && el.to.side }, el.bend ?? 0.3, el.split ?? 0.5);
+	return routePoints(a, b, el.route, lineSides(el), el.bend ?? 0.3, el.split ?? 0.5);
 }
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
@@ -752,6 +800,8 @@ export function normalizeElement(el) {
 				label: str(el.label, 200),
 				bend: Math.max(-1, Math.min(1, num(el.bend, 0.3))),
 				split: Math.max(-2, Math.min(3, num(el.split, 0.5))),
+				outFrom: Math.max(OUT_MIN, Math.min(OUT_MAX, num(el.outFrom, OUT))),
+				outTo: Math.max(OUT_MIN, Math.min(OUT_MAX, num(el.outTo, OUT))),
 				startHead: el.startHead === true,
 				endHead: el.endHead === true,
 				from: bind(el.from),
@@ -862,7 +912,7 @@ function normalizeVersions(list) {
 // Anything left out takes the usual value.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds", "kids"]);
-const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "bold", "italic", "underline", "strike", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
+const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "outFrom", "outTo", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "bold", "italic", "underline", "strike", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];
 
 /** Makes `list` one group, `id`. A group already there stays inside it as a smaller group, not merged away. */
 export function groupInto(list, id) {

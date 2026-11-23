@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, colorHex, docCode, elbowMiddle, lineEnds, linePoints, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
+import { cloneElements, colorHex, docCode, elbowLegs, elbowMiddle, legOut, lineEnds, linePoints, lineSides, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 
@@ -464,4 +464,29 @@ test("an elbow's middle handle sits on the run it slides, even when its corners 
 	const onRun = pts.some((p, i) => i && Math.abs(p[1] - run.at[1]) < 0.01 && Math.abs(pts[i - 1][1] - run.at[1]) < 0.01);
 	assert.ok(onRun, "the handle is on a drawn piece of the line");
 	assert.equal(elbowMiddle([0, 0], [0, 100], {}, 0.5), null);
+});
+
+test("an elbow's side piece can be slid further out of its box", () => {
+	const boxes = [
+		{ id: "a", type: "shape", x: -288, y: -176, w: 160, h: 112 },
+		{ id: "c", type: "shape", x: -288, y: 176, w: 160, h: 112 },
+	].map((e) => normalizeElement(e));
+	const byId = new Map(boxes.map((e) => [e.id, e]));
+	const arrow = normalizeElement({ id: "l", type: "arrow", route: "elbow", from: { id: "c", side: "b" }, to: { id: "a", side: "l" }, split: -0.03, endHead: true });
+	assert.equal(arrow.outTo, 20);
+	const ends = lineEnds(arrow, byId);
+	// Only the upright piece beside the top box's left side: the start goes on straight down.
+	const legs = elbowLegs(...ends, lineSides(arrow), arrow.split);
+	assert.deepEqual(legs.map((l) => [l.end, l.across]), [["to", true]]);
+	assert.equal(legs[0].at[0], -308);
+	// Dragged to x = -400, it goes 112 out of the left side, and is drawn there.
+	arrow.outTo = legOut("to", [-400, 0], ...ends, lineSides(arrow));
+	assert.equal(arrow.outTo, 112);
+	assert.ok(linePoints(arrow, byId).some((p) => p[0] === -400));
+	// Not into the box, and kept through code.
+	assert.equal(legOut("to", [-100, 0], ...ends, lineSides(arrow)), 8);
+	const code = docCode({ v: 1, pages: [{ id: "p1", name: "Page 1", elements: [...boxes, arrow] }] });
+	assert.match(code, /outTo=112/);
+	assert.equal(parseCode(code).doc.pages[0].elements[2].outTo, 112);
+	assert.equal(normalizeElement({ ...arrow, outTo: -5 }).outTo, 8);
 });

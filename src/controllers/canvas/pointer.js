@@ -5,7 +5,7 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, elbowFrame, elbowMiddle, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
+import { anchorPoint, bounds, canConnect, contains, elbowFrame, elbowLegs, elbowMiddle, legOut, lineSides, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
 import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
@@ -124,14 +124,19 @@ function paintOverlay() {
 				const b = pts[pts.length - 1];
 				out += `<circle class="cv-handle" data-end="1" cx="${r2(a[0])}" cy="${r2(a[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
 				out += `<circle class="cv-handle" data-end="2" cx="${r2(b[0])}" cy="${r2(b[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				const run = el.route === "elbow" && pts.length >= 4 && elbowMiddle(...lineEnds(el, byId), { from: el.from && el.from.side, to: el.to && el.to.side }, el.split ?? 0.5);
-				if (run) {
-					// The middle run of an elbow: slide it to change where the line turns.
-					const { at: m, across } = run;
+				const elbow = el.route === "elbow" && pts.length >= 4;
+				const ends = elbow && lineEnds(el, byId);
+				// A bar on a run: slide it across the run. data: which run it is.
+				const bar = ({ at: m, across }, data) => {
 					const w = (across ? 6 : 18) / z;
 					const h = (across ? 18 : 6) / z;
-					out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-split="1" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				}
+					return `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" ${data} x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+				};
+				const run = elbow && elbowMiddle(...ends, lineSides(el), el.split ?? 0.5);
+				// The middle run of an elbow: slide it to change where the line turns.
+				if (run) out += bar(run, 'data-split="1"');
+				// The side pieces: slide one to change how far out of its box the line goes.
+				if (elbow) for (const leg of elbowLegs(...ends, lineSides(el), el.split ?? 0.5)) out += bar(leg, `data-split="1" data-leg="${leg.end}"`);
 				if (el.route === "arc") {
 					const c = pts[1];
 					const m = [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4];
@@ -618,7 +623,7 @@ function onDown(e) {
 		const split = t && t.closest("[data-split]");
 		if (split && cv.selected.size === 1) {
 			begin();
-			g = { kind: "split", el: selectedEls()[0] };
+			g = { kind: "split", el: selectedEls()[0], leg: split.getAttribute("data-leg") || "" };
 			return;
 		}
 		const bend = t && t.closest("[data-bend]");
@@ -832,7 +837,14 @@ function onMove(e) {
 		case "split": {
 			const el = g.el;
 			const [a, b] = lineEnds(el, elsById());
-			const { p1, p2, horizontalFirst } = elbowFrame(a, b, { from: el.from && el.from.side, to: el.to && el.to.side });
+			if (g.leg) {
+				// A side piece: how far the line goes out of its box before it turns.
+				const at = cv.snap ? [snap(p[0], true), snap(p[1], true)] : p;
+				el[g.leg === "from" ? "outFrom" : "outTo"] = legOut(g.leg, at, a, b, lineSides(el));
+				touch(el.id);
+				break;
+			}
+			const { p1, p2, horizontalFirst } = elbowFrame(a, b, lineSides(el));
 			const i = horizontalFirst ? 0 : 1;
 			const span = p2[i] - p1[i];
 			if (Math.abs(span) > 1) {

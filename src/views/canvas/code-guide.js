@@ -116,6 +116,7 @@ export function codeGuideHTML() {
 		${row("label", 'words on the middle of the line, like <code>label="Yes"</code> (or tap the line twice)')}
 		${row("bend", "how far an arc curves, from -1 to 1")}
 		${row("split", "where an elbow turns, from 0 (near the start) to 1 (near the end)")}
+		${row("outFrom / outTo", "how far an elbow goes straight out of the box it starts or ends at before it turns (20 at first)")}
 		${row("startHead / endHead", "<code>1</code> or <code>0</code> for a head at that end")}
 		${row("x1 y1 x2 y2", "the ends, for an arrow not joined to anything")}
 	</table>

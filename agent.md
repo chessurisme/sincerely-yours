@@ -293,7 +293,9 @@ style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `pointer.js: togg
 `TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right. While typing,
 `pointer.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn
 node never shows its words under the text box. An elbow's middle handle is placed by
-`models/canvas.js: elbowMiddle` (from the frame, not by counting the tidied points).
+`models/canvas.js: elbowMiddle` (from the frame, not by counting the tidied points); a bar on
+each side piece (where it turns after leaving a box, `elbowLegs`) slides `outFrom`/`outTo`, how far
+it goes out first (`legOut`; `lineSides(el)` is what routing reads).
 Canvas's Picture tool uses `P`. Its cards/shelves drawer uses the same search
 rules as Cards/Shelf and offers Original/Compact designs; `appearance` is
 kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead
