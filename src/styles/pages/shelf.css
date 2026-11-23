@@ -16,6 +16,12 @@
 .app--shelf .shelf__scroll {
 	visibility: visible;
 }
+/* Hidden, the cards are still laid out with every change on the shelf: with
+   hundreds of them that is most of what made it slow. Skipped instead, and
+   kept as they were, so going back to Cards finds them drawn and in place. */
+.app--shelf .thread {
+	content-visibility: hidden;
+}
 .shelf-search,
 .app--shelf #search-wrap,
 .app--shelf .to-top {

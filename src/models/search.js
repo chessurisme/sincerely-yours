@@ -393,6 +393,23 @@ export function lastSearchWasClose() {
 	return fuzzy;
 }
 
+/**
+ * The cards in `notes` that `q` finds, by the very rules of the Cards search,
+ * spelling slips forgiven the same way (when nothing matches as typed). For
+ * searches over part of the cards, like a box on the Shelf: `all` is every
+ * card, whose words the forgiving reads from. Leaves the Cards search's own
+ * narrowing alone. `q` is the typed search, or one parseQuery has read.
+ */
+export function notesMatching(notes, q, all = notes) {
+	if (typeof q === "string" && !q.trim()) return notes.slice();
+	const query = typeof q === "string" ? parseQuery(q) : q;
+	const found = notes.filter((n) => matches(n, query));
+	if (found.length || !query.words.some((w) => slack(w))) return found;
+	const v = vocabulary(all);
+	const close = query.words.map((w) => (slack(w) ? closeWords(v, w) : null));
+	return notes.filter((n) => matchesClosely(n, query, close));
+}
+
 // The last search, to narrow from while typing goes on.
 let last = null;
 

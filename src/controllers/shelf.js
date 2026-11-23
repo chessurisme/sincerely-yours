@@ -169,7 +169,12 @@ export function chooseBoxes(note) {
 }
 
 export function initShelf() {
-	shelfSearch.addEventListener("input", renderShelf);
+	// Keys typed faster than a frame draw the shelf once, for the last of them.
+	let typing = 0;
+	shelfSearch.addEventListener("input", () => {
+		cancelAnimationFrame(typing);
+		typing = requestAnimationFrame(renderShelf);
+	});
 	shelfSearch.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") shelfSearch.blur();
 	});
