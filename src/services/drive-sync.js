@@ -1,5 +1,5 @@
 import { orphanPlan } from "../models/orphans.js";
-import { volumeDigest } from "./volume-digest.js";
+import { fileDigest, volumeDigest } from "./volume-digest.js";
 import { combineBackupCopies } from "../models/backup-copies.js";
 // Talking to the Drive backup: the notes file and the attachments.
 import * as att from "../models/attachments.js";
@@ -75,8 +75,16 @@ async function pullVolumes(list) {
 		// later). Going on as if it were empty would send this device's copy up
 		// over it, and a device that doesn't have those cards would lose them.
 		if (!data || data.app !== EXPORT_SIGNATURE || !Array.isArray(data.notes)) throw new Error(`Volume ${vol.n} of the backup couldn't be read`);
+		// A file that isn't what was committed stops the sync. Checked on the JSON as
+		// written (`sum`), not on the cleaned-up cards: those differ between versions
+		// of the app, and a device a version behind would stop for good.
+		if (vol.sum && await fileDigest(data.notes) !== vol.sum) throw new Error(`Volume ${vol.n} did not match its committed contents`);
 		const normalized = normalizeNotes(data.notes);
-		if (normalized.length !== data.notes.length || (vol.digest && await volumeDigest(normalized) !== vol.digest)) throw new Error(`Volume ${vol.n} did not match its committed contents`);
+		if (normalized.length !== data.notes.length) throw new Error(`Volume ${vol.n} did not match its committed contents`);
+		// A list from before `sum` only has the cleaned-up digest. Volumes are never
+		// rewritten (each upload is a new file, read by its id), so a difference here
+		// is two versions of the app, not a changed file: note it and go on.
+		if (!vol.sum && vol.digest && await volumeDigest(normalized) !== vol.digest) log("Synchronizer", `Volume ${vol.n} reads differently in this version of the app`, { level: "warn" });
 		normalized.forEach(take);
 		fetched++;
 	});
@@ -187,13 +195,13 @@ async function pushVolumes(notes, { all = false } = {}) {
 		const file = was?.fileId ? allFiles.find((f) => f.id === was.fileId) : files.get(n);
 		// As Drive has it: the same cards, the same versions, under the same lock.
 		if (!all && was && was.fileId && file && was.digest === digest && (was.seal || "") === stamp && was.ids.length === ids.length) {
-			list.push({ n, ids, rev, digest, fileId: was.fileId, bytes: was.bytes || 0, ...(stamp ? { seal: stamp } : {}) });
+			list.push({ n, ids, rev, digest, ...(was.sum ? { sum: was.sum } : {}), fileId: was.fileId, bytes: was.bytes || 0, ...(stamp ? { seal: stamp } : {}) });
 			return;
 		}
 		await pause(); // taps and scrolling go first
 		const sealed = await sealBackup(volumeJson(EXPORT_SIGNATURE, n, cards), EXPORT_SIGNATURE);
 		const saved = await drive.uploadVolumeFile(volumeFile(n), sealed);
-		list.push({ n, ids, rev, digest, fileId: saved.id, bytes: saved.size || 0, ...(stamp ? { seal: stamp } : {}) });
+		list.push({ n, ids, rev, digest, sum: await fileDigest(cards), fileId: saved.id, bytes: saved.size || 0, ...(stamp ? { seal: stamp } : {}) });
 		sent++;
 	});
 	list.sort((a, b) => a.n - b.n);

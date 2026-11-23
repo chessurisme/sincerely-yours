@@ -459,5 +459,7 @@ native share, real mobile devices and screen readers need separate checks.
 `docs/audit-and-refactoring-plan.md` records the inspected baseline;
 `docs/refactoring-validation.md` records implementation and release limits.
 Drive writers use immutable volumes and exact attachment ids plus conditional
-manifest writes. Do not deploy a protocol change or roll back to an older
+manifest writes. Each volume in the list carries `sum` (`services/volume-digest.js:
+fileDigest`, over the JSON as written), which proves the file whole; `digest` goes
+through `normalizeNotes`, differs between app versions, and only skips downloads. Do not deploy a protocol change or roll back to an older
 writer without the compatibility/recovery checks in that release document.
