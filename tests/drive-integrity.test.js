@@ -94,6 +94,26 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			file.version++; file.modifiedTime = new Date(Date.parse(file.modifiedTime) + 1000).toISOString();
 			await assert.rejects(client.pushBackup({ ...payload(again.notes), trash: again.trash }, { fileRefs: again.fileRefs }), (error) => error.code === 412);
 		});
+		await t.test("a volume committed by another version of the app still reads", async () => {
+			await client.pullRemote();
+			await client.pushBackup(payload([note("other-version")]));
+			const backup = await drive.findBackup();
+			const manifest = JSON.parse(await drive.downloadBackup(backup.id));
+			// As an older version wrote it: only the cleaned-up digest, worked out under rules this version doesn't share.
+			manifest.volumes = manifest.volumes.map(({ sum, ...v }) => ({ ...v, digest: "0".repeat(64) }));
+			await drive.uploadBackup(manifest, { expected: backup });
+			const remote = await client.pullRemote();
+			assert.deepEqual(remote.notes.map((n) => n.id), ["other-version"]);
+		});
+		await t.test("a volume file that is not what was committed stops the sync", async () => {
+			await client.pullRemote();
+			await client.pushBackup(payload([note("whole")]));
+			const remote = await client.pullRemote();
+			assert.match(remote.volumes[0].sum, /^[0-9a-f]{64}$/);
+			const file = fixture.files.get(remote.volumes[0].fileId), real = file.blob;
+			file.blob = new Blob([JSON.stringify({ app: "sincerely-yours", kind: "volume", n: remote.volumes[0].n, notes: [note("whole", "Swapped")] })]);
+			try { await assert.rejects(client.pullRemote(), /did not match its committed contents/); } finally { file.blob = real; }
+		});
 		await t.test("duplicate first backups are merged before conditional consolidation", async () => {
 			fixture.add("sincerely-yours-backup.json", new Blob([JSON.stringify(payload([note("independent-first-writer")]))]));
 			const merged = await client.pullRemote();
