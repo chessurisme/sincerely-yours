@@ -62,7 +62,10 @@ async function loadState() {
 }
 
 /** No autosave or sync is in flight, so a reload loses nothing. */
-const isSettled = () => !session.annotationTimer && !session.editTimer && !session.annotationFailed && !session.editFailed && !session.commentFailed && !cv.unsaved && !hasPendingWrites() && !syncRun;
+const isSaved = () => !session.annotationTimer && !session.editTimer && !session.annotationFailed && !session.editFailed && !session.commentFailed && !cv.unsaved && !hasPendingWrites();
+// A sync running is no reason to stop a reload: what it sends is already kept on the
+// device and goes up on the next open. Only the quiet update waits for it.
+const isSettled = () => isSaved() && !syncRun;
 /** A new version reloads the page, so on its own it waits until nobody's looking and nothing is unsaved. */
 const isQuiet = () => document.hidden && !editor.classList.contains("editor--open") && isSettled();
 
@@ -172,7 +175,7 @@ export function initApp() {
   if (!isWriteFailure(event.reason)) return;
   event.preventDefault(); toast("That change could not be saved. Your previous saved data is still here; please retry.");
  });
- window.addEventListener("beforeunload", (e) => { if (!isSettled()) { e.preventDefault(); e.returnValue = ""; } });
+ window.addEventListener("beforeunload", (e) => { if (!isSaved()) { e.preventDefault(); e.returnValue = ""; } });
 	// The database is upgrading (models/db.js) but another open copy of the app on the
 	// old version is holding it; nothing can load or save until that copy closes.
 	window.addEventListener("sy-db-blocked", () => {

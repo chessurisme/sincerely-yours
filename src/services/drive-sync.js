@@ -306,9 +306,15 @@ export function isNeedsSignIn(e) {
 	return !!e && e.message === "needs_sign_in";
 }
 
+// What each browser's fetch says when no answer came back (Chrome, Firefox, Safari).
+// Any other TypeError is a slip in the code, not the network, and must not read as offline.
+const FETCH_FAILED = /failed to fetch|networkerror|load failed|network connection was lost|network request failed|internet connection appears to be offline/i;
+
 /** The request never got an answer: a failed fetch, here or while renewing the token (services/google/auth.js). */
 export function isNetworkError(e) {
-	return e instanceof TypeError || (!!e && /^Could not reach Google/.test(e.message));
+	if (!e) return false;
+	if (e instanceof TypeError) return FETCH_FAILED.test(e.message || "");
+	return /^Could not reach Google/.test(e.message);
 }
 
 /** Called only after the manifest commits with its exact attachment file ids. */
