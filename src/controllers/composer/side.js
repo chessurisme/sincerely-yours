@@ -17,6 +17,14 @@ const pick = $("#editor-side-pick");
 const find = $("#editor-side-find");
 const q = $("#editor-side-q");
 const card = $("#editor-side-card");
+const more = $("#editor-side-more");
+const menu = $("#editor-side-menu");
+
+function openMenu(on) {
+	menu.hidden = !on;
+	more.setAttribute("aria-expanded", String(on));
+	if (on) menu.querySelector("button").focus({ preventScroll: true });
+}
 
 let shownId = "";
 
@@ -71,6 +79,7 @@ export function toggleSplit() {
 
 export function closeSide() {
 	clearTimeout(liveTimer);
+	openMenu(false);
 	setOpen(false);
 	openFind(false, { focus: false });
 }
@@ -99,9 +108,29 @@ export function initSide() {
 	if (wired) return;
 	wired = true;
 	pick.addEventListener("click", () => openFind(find.hidden));
-	$("#editor-side-close").addEventListener("click", () => {
+	const close = () => {
 		closeSide();
 		splitBtn.focus({ preventScroll: true });
+	};
+	$("#editor-side-close").addEventListener("click", close);
+	// A phone's More: the same two choices, out of the way of the card.
+	more.addEventListener("click", () => openMenu(menu.hidden));
+	menu.addEventListener("click", (e) => {
+		const action = e.target.closest("[data-side-action]")?.dataset.sideAction;
+		if (!action) return;
+		openMenu(false);
+		if (action === "pick") openFind(true);
+		else close();
+	});
+	menu.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape") return;
+		// Only the menu closes, not the Notepad.
+		e.stopPropagation();
+		openMenu(false);
+		more.focus({ preventScroll: true });
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!menu.hidden && !e.target.closest("#editor-side-more, #editor-side-menu")) openMenu(false);
 	});
 	let typing = 0;
 	q.addEventListener("input", () => {
