@@ -77,10 +77,6 @@
 .reader__cta[hidden] + .reader__space {
 	margin-top: var(--sp-lg);
 }
-/* Reading mode only: it stays out of the way while the card is edited. */
-.reader[data-mode="edit"] .reader__space {
-	display: none;
-}
 .reader__space-btn {
 	position: relative;
 	display: flex;

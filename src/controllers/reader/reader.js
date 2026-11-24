@@ -4,7 +4,6 @@ let releaseReaderFocus = null;
 // The reader (#/note/<id>): opening and closing a card, and its links,
 // pictures, keys and scrolling.
 import * as attView from "../../views/attachments.js";
-import { isChecklist } from "../../models/note.js";
 import { session } from "../../models/reader-session.js";
 import { hasLyricsTab } from "../../views/reader/lyrics.js";
 import { findLyricsFor } from "./lyrics.js";
@@ -15,7 +14,7 @@ import { showLinkConfirm } from "../../views/dialogs.js";
 import { $, $$ } from "../../views/dom.js";
 import { closeViewer, openViewer, viewer } from "../../views/image-viewer.js";
 import { closeBookmarks } from "../../views/reader/bookmarks.js";
-import { fillReader, opensAsText, setModeButtons } from "../../views/reader/content.js";
+import { fillReader, opensAsText } from "../../views/reader/content.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
 import { showFootnote } from "../../views/reader/footnotes.js";
 import { hideHlBar, hlBar, showHlBar } from "../../views/reader/highlight-bar.js";
@@ -30,7 +29,6 @@ import { go } from "../router.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 import { confirmRemoveBookmark } from "./bookmarks.js";
 import { openComment, flushComments } from "./comments.js";
-import { enterEditMode, leaveEditMode } from "./edit-mode.js";
 import { resetPdfView } from "../../views/reader/pdf.js";
 import { resetPdfTextView } from "../../views/reader/pdf-text.js";
 import { closePagePeek } from "../../views/reader/page-peek.js";
@@ -48,7 +46,7 @@ export async function openReader(id) {
 		return;
 	}
 	if (session.note) {
-		if ((await flushComments()) === false || (await flushAnnotation()) === false || (await leaveEditMode()) === false) return false;
+		if ((await flushComments()) === false || (await flushAnnotation()) === false) return false;
 		if (session.note.id !== id) releasePdf();
 	}
 	const wasOpen = reader.classList.contains("reader--open");
@@ -64,9 +62,7 @@ export async function openReader(id) {
 	closeBookmarks();
 	closeVersions();
 	applyNotesHidden();
-	setModeButtons("read");
 	fillReader(n);
-	if (isChecklist(n)) enterEditMode({ focus: false });
 	// The same card again (a sync redrew it) keeps its page; another starts on page 1.
 	mountAnnotation(n, wasOpen && session.lastNoteId === id ? session.annotationPage : undefined);
 	session.lastNoteId = id;
@@ -97,7 +93,7 @@ export async function openReader(id) {
 
 export async function closeReader() {
 	if (!reader.classList.contains("reader--open")) return;
-	if ((await flushComments()) === false || (await flushAnnotation()) === false || (await leaveEditMode()) === false) return false;
+	if ((await flushComments()) === false || (await flushAnnotation()) === false) return false;
 	releasePdf();
 	hideHlBar();
 	closeViewer();
@@ -141,7 +137,7 @@ export function initReader() {
 		e.currentTarget.blur();
 		readerDoc.focus({ preventScroll: true });
 	});
-	const barAway = () => reader.classList.contains("reader--bar-away") && session.mode !== "edit";
+	const barAway = () => reader.classList.contains("reader--bar-away");
 	readerDoc.addEventListener(
 		"click",
 		(e) => {
@@ -243,7 +239,7 @@ export function initReader() {
 			return;
 		}
 		const mark = e.target.closest("mark[data-hl]");
-		if (mark && !e.target.closest("a[href]") && getSelection().isCollapsed && session.mode === "read") {
+		if (mark && !e.target.closest("a[href]") && getSelection().isCollapsed) {
 			showHlBar({ id: mark.dataset.hl });
 			return;
 		}

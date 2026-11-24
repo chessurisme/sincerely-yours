@@ -12,6 +12,7 @@ export const editorBody = createLazyBodyEditor($("#editor-body"), { onDefine: (w
 export const editorSave = $("#editor-save");
 export const editorShuffle = $("#editor-shuffle");
 export const editorClose = $("#editor-close");
+export const editorSplit = $("#editor-split");
 export const editorImage = $("#editor-image");
 export const editorCheckbox = $("#editor-checkbox");
 export const editorAtts = $("#editor-atts");

@@ -10,9 +10,9 @@ let tocButtons = [];
 let currentIndex = -1;
 
 export function buildToc() {
-	tocHeads = session.mode === "read" && session.preview < 0 ? $$("h1, h2, h3, h4, h5, h6", readerBody) : [];
+	tocHeads = session.preview < 0 ? $$("h1, h2, h3, h4, h5, h6", readerBody) : [];
 	// A PDF read as text with no headings to go by: its pages, then.
-	if (tocHeads.length < 2 && session.mode === "read" && session.preview < 0) {
+	if (tocHeads.length < 2 && session.preview < 0) {
 		const pages = $$(".pdf-text__page", readerBody);
 		if (pages.length > 1) tocHeads = pages;
 	}

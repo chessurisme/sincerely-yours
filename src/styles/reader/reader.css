@@ -62,21 +62,20 @@
 	box-shadow: 0 1px 0 var(--line);
 }
 /* Away: only a strip as tall as the progress line (plus any notch) stays on screen.
-   Kept out while editing; tabbing into it brings it back (main.js). */
-.reader--bar-away:not([data-mode="edit"]) .reader__bar {
+   Tabbing into it brings it back (main.js). */
+.reader--bar-away .reader__bar {
 	translate: 0 calc(-100% + 2px + var(--safe-t));
 	box-shadow: none;
 }
-.reader--bar-away:not([data-mode="edit"]) .reader__bar .reader__progress {
+.reader--bar-away .reader__bar .reader__progress {
 	bottom: 0;
 }
-/* Reading, the bar floats over the card instead of taking room above it, so a
-   card opened with the bar away starts right at the top of the screen. While
-   editing it keeps its room (the tools stay under it). */
-.reader:not([data-mode="edit"]) .reader__bar {
+/* The bar floats over the card instead of taking room above it, so a card
+   opened with the bar away starts right at the top of the screen. */
+.reader .reader__bar {
 	margin-bottom: calc(-1 * var(--reader-bar-h));
 }
-.reader:not([data-mode="edit"]) .reader__content {
+.reader .reader__content {
 	padding-top: calc(var(--safe-t) + var(--sp-lg));
 }
 @media (prefers-reduced-motion: reduce) {
@@ -100,41 +99,18 @@
 .reader--long.reader--scrolled .reader__progress {
 	opacity: 1;
 }
-.reader__modes {
-	display: flex;
-	gap: 2px;
-	padding: 3px;
-	border-radius: var(--r-pill);
-	background: var(--sand);
-}
-.reader__mode {
-	width: 34px;
-	height: 28px;
-	display: grid;
-	place-items: center;
-	border-radius: var(--r-pill);
-	color: var(--gray);
-	transition:
-		background-color 0.15s ease,
-		color 0.15s ease,
-		scale var(--t-press) var(--ease-out);
-}
-.reader__mode:active {
-	scale: var(--press);
-}
-.reader__mode[aria-checked="true"] {
-	background: var(--white);
+/* Edit in Notepad: the pencil, in the reader's teal. */
+.reader__edit {
 	color: var(--teal);
-	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+.reader__edit[hidden] {
+	display: none;
 }
 
 /* --screen-fit: the tallest a picture (a slide, a cover) can stand and still
-   be seen whole with an even margin above and below it. Reading, the bar
-   floats over the card, so that's the whole screen; editing, it's under the bar. */
+   be seen whole with an even margin above and below it. The bar floats over
+   the card, so that's the whole screen. */
 .reader {
-	--screen-fit: calc(100dvh - var(--reader-bar-h) - 2 * var(--sp-md));
-}
-.reader:not([data-mode="edit"]) {
 	--screen-fit: calc(100dvh - var(--safe-t) - 2 * var(--sp-md));
 }
 
@@ -265,7 +241,8 @@
 	text-decoration: underline;
 	text-underline-offset: 2px;
 }
-.reader[data-preview] .reader__mode[data-mode="edit"] {
+/* An earlier version on view is read, not edited. */
+.reader[data-preview] .reader__edit {
 	opacity: 0.4;
 	pointer-events: none;
 }
@@ -310,7 +287,7 @@
 }
 /* Reading, the bar floats (below), so the stage is the whole screen under
    the content's top space: nothing below it shows until the reader scrolls. */
-.reader--media-first:not([data-mode="edit"]) .reader__stage {
+.reader--media-first .reader__stage {
 	min-height: var(--screen-fit);
 }
 .reader--media-first .reader__stage > :last-child {
@@ -330,7 +307,7 @@
 
 /* Reading a picture, song, video…: the same small margin above its content
    as below it, so a tall picture stands the screen's height, balanced. */
-.reader--media-first:not([data-mode="edit"]) .reader__content {
+.reader--media-first .reader__content {
 	padding-top: calc(var(--safe-t) + var(--sp-md));
 }
 /* With no text above it, a picture kept in the note has no gap over it:

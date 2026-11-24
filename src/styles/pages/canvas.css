@@ -1235,12 +1235,11 @@
 .reader--canvas .reader__doc {
 	container-type: inline-size;
 }
-.reader--canvas:not([data-mode="edit"]) .reader__content {
+.reader--canvas .reader__content {
 	padding-top: 0;
 }
 .reader--canvas .reader__stage {
 	display: block;
-	min-height: 0;
 }
 .reader--canvas:not(.reader--scrolled) .reader__bar {
 	background: transparent;

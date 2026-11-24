@@ -62,7 +62,7 @@ async function loadState() {
 }
 
 /** No autosave or sync is in flight, so a reload loses nothing. */
-const isSaved = () => !session.annotationTimer && !session.editTimer && !session.annotationFailed && !session.editFailed && !session.commentFailed && !cv.unsaved && !hasPendingWrites();
+const isSaved = () => !session.annotationTimer && !session.annotationFailed && !session.commentFailed && !cv.unsaved && !hasPendingWrites();
 // A sync running is no reason to stop a reload: what it sends is already kept on the
 // device and goes up on the next open. Only the quiet update waits for it.
 const isSettled = () => isSaved() && !syncRun;

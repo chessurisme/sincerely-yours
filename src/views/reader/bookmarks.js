@@ -13,7 +13,7 @@ import { closeToc } from "./toc.js";
 
 /** A ribbon at the start of each bookmarked passage still in the card. */
 export function paintBookmarks() {
-	if (session.mode === "read" && session.preview < 0) {
+	if (session.preview < 0) {
 		const full = readerBody.textContent;
 		const placed = readerBookmarks()
 			.map((b) => ({ b, at: locate(full, b) }))
@@ -57,7 +57,7 @@ export function showBookmark(id) {
 
 /** The Bookmarks button and its list; only while reading the current version. */
 function buildBookmarkList() {
-	const bookmarks = session.mode === "read" && session.preview < 0 ? readerBookmarks() : [];
+	const bookmarks = session.preview < 0 ? readerBookmarks() : [];
 	readerBookmarksBtn.hidden = !bookmarks.length;
 	closeBookmarks();
 	readerBookmarkList.replaceChildren(

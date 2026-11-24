@@ -50,6 +50,9 @@
 	text-decoration: line-through;
 	opacity: 0.7;
 }
+.reader__body input[type="checkbox"]:not(:disabled) {
+	cursor: pointer;
+}
 .reader__body input[type="checkbox"] {
 	accent-color: var(--ink);
 	width: 1em;
