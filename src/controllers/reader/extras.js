@@ -107,7 +107,7 @@ async function sendToAi(id) {
 		// Open and only being read: the summary and title show at once (not mid-edit).
 		if (session.note && session.note.id === id) {
 			session.note = updated;
-			if (session.mode !== "edit") fillReader(updated);
+			fillReader(updated);
 		}
 	}
 	window.dispatchEvent(new Event("sy-feelings"));

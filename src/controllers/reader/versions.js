@@ -12,13 +12,11 @@ import { reader, readerEyebrow, readerOld, readerVersions } from "../../views/re
 import { hideHlBar } from "../../views/reader/highlight-bar.js";
 import { closeVersions, openVersions } from "../../views/reader/versions.js";
 import { markDirty } from "../sync.js";
-import { leaveEditMode } from "./edit-mode.js";
 
 function previewVersion(i) {
 	const n = currentReaderNote();
 	const v = n && n.versions && n.versions[i];
 	if (!v) return;
-	leaveEditMode();
 	hideHlBar();
 	session.preview = i;
 	reader.dataset.preview = "";

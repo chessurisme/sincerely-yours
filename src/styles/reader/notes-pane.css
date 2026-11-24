@@ -205,9 +205,6 @@
 	.reader__content {
 		padding-top: 18px;
 	}
-	.reader__title-input {
-		font-size: var(--fs-title1);
-	}
 	.reader__divider {
 		position: absolute;
 		top: 0;
@@ -272,7 +269,7 @@
    reading on), the notes drawer's tab tucks away below the screen too, so
    the card has it all; it comes back with the bar. An open drawer stays. */
 @media (max-width: 899px) {
-	.reader--bar-away:not([data-mode="edit"]) .reader__notes:not(.reader__notes--open, .reader__notes--dragging) {
+	.reader--bar-away .reader__notes:not(.reader__notes--open, .reader__notes--dragging) {
 		translate: 0 100%;
 	}
 }

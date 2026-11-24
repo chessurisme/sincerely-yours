@@ -136,7 +136,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		updated = await saveNoteChange(updated, { base: cur });
 		markDirty({ now: true });
 		retries.delete(id);
-		if (session.note && session.note.id === id && session.mode === "read" && session.preview < 0) {
+		if (session.note && session.note.id === id && session.preview < 0) {
 			session.note = updated;
 			import("../views/reader/content.js").then((m) => m.fillReader(updated));
 		}

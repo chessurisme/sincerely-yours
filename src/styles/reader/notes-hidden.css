@@ -6,10 +6,6 @@
 	align-items: center;
 	gap: 6px;
 }
-/* The chevron that tucks the bar away; not while editing, when the bar stays. */
-.reader[data-mode="edit"] .reader__hide-bar {
-	display: none;
-}
 .reader__notes-switch {
 	width: 34px;
 	height: 34px;

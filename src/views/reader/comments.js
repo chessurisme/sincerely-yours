@@ -1,7 +1,7 @@
 // Comments on passages: marking them in the card, and the list beside it.
 import { isAppComment } from "../../models/duplicates.js";
 import { isPin, pinNumber, pinPlace } from "../../models/pins.js";
-import { currentReaderNote, session } from "../../models/reader-session.js";
+import { currentReaderNote } from "../../models/reader-session.js";
 import { clockTime, shortDate } from "../../utils/format.js";
 import { $, $$, autosize } from "../dom.js";
 import { readerBody, readerComments } from "./elements.js";
@@ -17,7 +17,7 @@ export function paintComments() {
 	const n = currentReaderNote();
 	// Pins sit on their pictures (views/reader/pins.js), not on a passage.
 	const comments = ((n && n.comments) || []).filter((c) => !isAppComment(c) && !isPin(c));
-	if (comments.length && session.mode === "read") {
+	if (comments.length) {
 		const full = readerBody.textContent;
 		const placed = comments.map((c) => ({ c, at: locate(full, c) })).filter((x) => x.at >= 0);
 		// Later passages first, so marking one doesn't move the ones before it.
@@ -73,7 +73,7 @@ export function renderComments() {
 			// A pin's comment says which pin and where, in place of a passage.
 			const pinned = isPin(c);
 			const found = pinned ? !!pinSurface(c.pin.target) : foundComments.has(c.id);
-			li.className = "comment" + (pinned ? " comment--pin" : "") + (found || session.mode !== "read" ? "" : " comment--lost");
+			li.className = "comment" + (pinned ? " comment--pin" : "") + (found ? "" : " comment--lost");
 			const quote = document.createElement("button");
 			quote.type = "button";
 			quote.className = pinned ? "comment__quote comment__pin" : "comment__quote";

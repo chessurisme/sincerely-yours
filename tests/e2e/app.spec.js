@@ -37,9 +37,10 @@ async function editor(page, id) {
 	// A second tab starts the whole app cold before its reader opens: on a
 	// two-core CI runner, beside the first tab, that has passed five seconds.
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
-	await page.getByRole("radio", { name: "Read", exact: true }).focus();
-	await page.getByRole("radio", { name: "Edit", exact: true }).click();
-	await expect(page.locator("#reader-edit-body .ProseMirror")).toBeVisible();
+	// A card is edited in the Notepad, the card itself beside the writing.
+	await page.getByRole("button", { name: "Edit in Notepad", exact: true }).click();
+	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
+	await expect(page.locator("#editor-side-card")).toHaveAttribute("data-id", id);
 }
 
 test.beforeEach(async ({ context }) => {
@@ -89,9 +90,13 @@ test("two stale editors preserve independent changes", async ({ page, context })
 	await seed(page, [example("two-tabs")]);
 	const other = await context.newPage();
 	await editor(page, "two-tabs"); await editor(other, "two-tabs");
-	await page.locator("#reader-edit-body .ProseMirror").fill("Body changed in tab A");
+	await page.locator("#editor-body .ProseMirror").fill("Body changed in tab A");
+	await page.locator("#editor-save").click();
 	await expect.poll(async () => (await stored(page, "notes", "two-tabs"))?.body).toBe("Body changed in tab A");
-	await other.locator("#reader-title-input").fill("Title changed in tab B");
+	// Saving goes back to the card's page, showing what was written.
+	await expect(page.locator("#reader-body")).toContainText("Body changed in tab A");
+	await other.locator("#editor-title").fill("Title changed in tab B");
+	await other.locator("#editor-save").click();
 	await expect.poll(async () => (await stored(other, "notes", "two-tabs"))?.title).toBe("Title changed in tab B");
 	expect((await stored(other, "notes", "two-tabs")).body).toBe("Body changed in tab A");
 	await other.close();

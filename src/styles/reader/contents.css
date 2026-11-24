@@ -34,11 +34,6 @@
 	display: none;
 }
 
-/* Editing: just the text — no metadata box. */
-.reader[data-mode="edit"] .reader__meta {
-	display: none;
-}
-
 /* Contents */
 .toc {
 	position: absolute;

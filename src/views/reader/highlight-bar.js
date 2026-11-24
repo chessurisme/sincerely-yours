@@ -31,7 +31,7 @@ function hlButton(html, label, action, extra = "") {
 /** The selection, when it's text of the card being read (not edited, not an old version). */
 export function readerSelection() {
 	const sel = getSelection();
-	if (!sel.rangeCount || sel.isCollapsed || !session.note || session.mode !== "read" || session.preview >= 0) return null;
+	if (!sel.rangeCount || sel.isCollapsed || !session.note || session.preview >= 0) return null;
 	const range = sel.getRangeAt(0);
 	if (!readerBody.contains(range.commonAncestorContainer) || !sel.toString().trim()) return null;
 	if (parsePaletteNote(currentReaderNote().body)) return null;

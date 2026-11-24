@@ -163,9 +163,8 @@ export function initDownloads() {
 	reader.addEventListener("click", async (e) => {
 		const btn = e.target.closest("[data-reader-action]");
 		if (!btn || btn.disabled || !session.note) return;
-		const [{ flushAnnotation }, { saveEdit }] = await Promise.all([import("./reader/annotation.js"), import("./reader/edit-mode.js")]);
+		const { flushAnnotation } = await import("./reader/annotation.js");
 		flushAnnotation();
-		if (session.editTimer) saveEdit();
 		const n = session.note;
 		if (btn.dataset.readerAction === "copy") {
 			try {
@@ -187,8 +186,6 @@ export function initDownloads() {
 					// Nothing of the deleted card may be saved again on the way out.
 					clearTimeout(session.annotationTimer);
 					session.annotationTimer = 0;
-					clearTimeout(session.editTimer);
-					session.editTimer = 0;
 					session.note = null;
 					session.edited = false;
 					$("#reader-close").click();

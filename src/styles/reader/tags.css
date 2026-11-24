@@ -23,9 +23,6 @@
 	font-size: var(--fs-callout);
 	line-height: 1.55;
 }
-.reader[data-mode="edit"] .reader__panel {
-	display: none;
-}
 
 /* Tags: pills that search for themselves; the card's type comes first and stays. */
 .tags {

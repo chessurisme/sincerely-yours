@@ -1,17 +1,16 @@
 import { saveNoteChange } from "../../models/note-commands.js";
-// Checklists: a checklist note opens ready to tick and type (edit mode), and
-// can keep its ticked items below the rest ("checked last", saved on the note).
+// Checklists in the reader: a box is ticked right on the card (the text is
+// changed in the Notepad), and ticked items can be kept below the rest
+// ("checked last", saved on the note).
 import { currentReaderNote, session } from "../../models/reader-session.js";
-import { sortChecklistMarkdown } from "../../utils/markdown.js";
+import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../../utils/markdown.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderReaderBody, syncSortButton } from "../../views/reader/content.js";
-import { readerEditor, readerSortBtn } from "../../views/reader/elements.js";
+import { readerBody, readerSortBtn } from "../../views/reader/elements.js";
 import { markDirty } from "../sync.js";
-import { saveEdit } from "./edit-mode.js";
 
 async function toggleSortChecked() {
 	if (!session.note) return;
-	if (session.mode === "edit") saveEdit();
 	const base = currentReaderNote();
 	const on = !base.sortChecked;
 	let updated = { ...base, updatedAt: new Date().toISOString() };
@@ -24,11 +23,34 @@ async function toggleSortChecked() {
 	session.edited = true;
 	markDirty();
 	syncSortButton(updated);
-	if (session.mode === "edit") readerEditor.setSortChecked(on);
-	else if (updated.body !== base.body) renderReaderBody(updated);
+	if (updated.body !== base.body) renderReaderBody(updated);
 	toast(on ? "Checked items go to the bottom" : "Checked items stay where they are");
+}
+
+async function tick(box) {
+	const base = currentReaderNote();
+	if (!base || session.preview >= 0) return;
+	const ticked = setCheckboxInMarkdown(base.body, Number(box.dataset.checkboxIndex), box.checked);
+	let updated = { ...base, body: base.sortChecked ? sortChecklistMarkdown(ticked) : ticked, updatedAt: new Date().toISOString() };
+	try {
+		updated = await saveNoteChange(updated, { base });
+	} catch (_) {
+		box.checked = !box.checked;
+		toast("The checkbox change was not saved. Please try again.");
+		return;
+	}
+	if (!session.note || session.note.id !== updated.id) return;
+	session.note = updated;
+	session.edited = true;
+	markDirty({ now: true });
+	// Kept in order: a ticked item moves to the bottom, so the list is drawn again.
+	if (updated.body !== ticked) renderReaderBody(updated);
 }
 
 export function initReaderChecklist() {
 	readerSortBtn.addEventListener("click", toggleSortChecked);
+	readerBody.addEventListener("change", (e) => {
+		const box = e.target.closest?.('input[type="checkbox"][data-checkbox-index]');
+		if (box) tick(box);
+	});
 }
