@@ -115,7 +115,8 @@
 /* One row: close, the title, the date and Save. */
 .editor__bar {
 	display: flex;
-	align-items: center;
+	/* With the title's first line, however many lines it wraps to. */
+	align-items: flex-start;
 	gap: var(--sp-sm);
 	min-height: 40px;
 	/* Bleeds 6px past the edges so the icon button optically aligns. */
@@ -126,6 +127,8 @@
    title keeps the room it needs, and it never wraps. */
 .editor__date {
 	flex: none;
+	/* Level with the title's first line (the bar lines things up at the top). */
+	margin-top: 4px;
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
@@ -412,6 +415,15 @@
 	flex: none;
 	color: var(--gray);
 }
+/* The words line up with the card's text under them; the search icon stands in the margin. */
+.editor__side-pick {
+	margin-left: -10px;
+}
+.editor__side-more,
+.editor__side-menu {
+	display: none;
+}
+
 
 /* The finder: a search over the cards and the matches under it. */
 .editor__side-find {
@@ -531,4 +543,54 @@
 	line-height: var(--note-leading);
 	overflow-wrap: anywhere;
 	user-select: text;
+}
+
+/* A phone: no row over the card. Choose another card and Close wait in a More
+   button in the pane's corner, which stays put while the card scrolls. */
+@media (max-width: 899px) {
+	.editor__side {
+		position: relative;
+	}
+	.editor__side-head {
+		position: absolute;
+		top: 6px;
+		right: calc(var(--gutter) - 8px);
+		z-index: 2;
+		padding: 0;
+	}
+	.editor__side-pick,
+	.editor__side-close {
+		display: none;
+	}
+	.editor__side-more {
+		display: grid;
+		border-radius: var(--r-pill);
+		background: var(--cream-light);
+		color: var(--gray);
+	}
+	.editor__side-more[aria-expanded="true"] {
+		background: var(--menu-active);
+		color: var(--teal);
+	}
+	.editor__side-menu:not([hidden]) {
+		display: block;
+		position: absolute;
+		top: 100%;
+		right: 0;
+		z-index: 5;
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* Room for the More button beside the card's first line and the finder's box. */
+	.editor__side-card-head,
+	.editor__side-empty {
+		padding-right: 40px;
+	}
+	.editor__side-find {
+		padding: var(--sp-sm) calc(var(--gutter) + 40px) var(--sp-sm) var(--gutter);
+	}
+	.editor__side-card {
+		padding-top: var(--sp-md);
+	}
 }

@@ -80,7 +80,11 @@ export function openEditor(note = null, { beside = "" } = {}) {
 	app.classList.remove("app--scrolled");
 	editor.classList.add("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "true");
-	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => editorBody.focus());
+	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => {
+		// Measured again at its full width: while the editor rose it was narrower, and a long title came out too tall.
+		autosize(editorTitle);
+		editorBody.focus();
+	});
 }
 
 export function closeEditor({ skipDraftSave = false, fromHistory = false, committed = false } = {}) {
@@ -244,6 +248,8 @@ export function initComposer() {
 	});
 	editorImage.addEventListener("click", () => editorBody.insertImage());
 	editorCheckbox.addEventListener("click", () => editorBody.insertTaskList());
+	// A turned phone or a resized window wraps the title differently.
+	window.addEventListener("resize", () => editor.classList.contains("editor--open") && autosize(editorTitle));
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && editor.classList.contains("editor--open")) closeEditor();
 		if ((e.metaKey || e.ctrlKey) && editor.classList.contains("editor--open")) {

@@ -785,6 +785,22 @@
 						<button class="iconbtn editor__side-close" id="editor-side-close" type="button" aria-label="Close the card beside" title="Close">
 							<svg class="icon icon--16"><use href="#i-x" /></svg>
 						</button>
+						<!-- On a phone the row above folds into this button, so the card has the room. -->
+						<button class="iconbtn editor__side-more" id="editor-side-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-side-menu" aria-label="More" title="More">
+							<svg class="icon icon--16"><use href="#i-ellipsis" /></svg>
+						</button>
+						<ul class="menu editor__side-menu" id="editor-side-menu" role="menu" hidden>
+							<li>
+								<button class="menu__item" type="button" role="menuitem" data-side-action="pick">
+									Choose another card<svg class="icon icon--16"><use href="#i-search" /></svg>
+								</button>
+							</li>
+							<li>
+								<button class="menu__item" type="button" role="menuitem" data-side-action="close">
+									Close the card beside<svg class="icon icon--16"><use href="#i-x" /></svg>
+								</button>
+							</li>
+						</ul>
 					</header>
 					<div class="editor__side-find" id="editor-side-find" hidden>
 						<input class="editor__side-q" id="editor-side-q" type="search" placeholder="Find a card" aria-label="Find a card to show beside" autocomplete="off" />
