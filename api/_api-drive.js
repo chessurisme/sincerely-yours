@@ -249,13 +249,37 @@ export async function loadMind(grant, { needCards = true } = {}) {
 	const spaceData = spaceFile ? await read(spaceFile) : null;
 	out.space = spaceData ? unpackSpace(spaceData) : [];
 	out.bytes = files.reduce((sum, f) => sum + Number(f.size || 0), 0);
-	out.fileIds = new Map(files.filter((f) => f.name.startsWith(FILE_PREFIX)).map((f) => [f.name.slice(FILE_PREFIX.length), f.id]));
+	out.fileIds = fileIdsOf(files, backup && backup.app === EXPORT_SIGNATURE ? backup.fileRefs : null);
 
 	const opFiles = files.filter((f) => f.name.startsWith(OP_PREFIX));
 	const ops = (await inParallel(opFiles, read)).map(normalizeOp).filter(Boolean);
 	out.waiting = opFiles.length;
 	const laid = applyOps(out, ops);
 	return { ...out, notes: laid.notes, boxes: laid.boxes, trash: laid.trash, deleted: laid.deleted, opFiles: opFiles.length };
+}
+
+/**
+ * Where each picture or sound is on Drive: attachment id → Drive file id.
+ * The app sends a file up as "sy-file-<id>~plain" (or "~<lock>" when the
+ * backup is locked, which the server can't open) and names the one it means in
+ * the backup's `fileRefs`; the API's own uploads are plain "sy-file-<id>" until
+ * the app takes them in. Only files the server can read are listed.
+ */
+export function fileIdsOf(files, fileRefs) {
+	const out = new Map();
+	const live = new Set(files.map((f) => f.id));
+	for (const f of files) {
+		if (!f.name.startsWith(FILE_PREFIX)) continue;
+		const rest = f.name.slice(FILE_PREFIX.length);
+		const cut = rest.indexOf("~");
+		if (cut === -1) out.set(rest, f.id);
+		else if (rest.slice(cut + 1) === "plain" && !out.has(rest.slice(0, cut))) out.set(rest.slice(0, cut), f.id);
+	}
+	// The backup's own word wins over a name: an older copy can share it for a while.
+	for (const [id, ref] of Object.entries(fileRefs && typeof fileRefs === "object" ? fileRefs : {})) {
+		if (ref && ref.variant === "plain" && typeof ref.id === "string" && live.has(ref.id)) out.set(id, ref.id);
+	}
+	return out;
 }
 
 // Each change gets its own time, a millisecond after the last, so changes made in
@@ -292,7 +316,7 @@ export async function touchSeen(mind, grant) {
 	}
 }
 
-/** A picture or sound's bytes as Drive has them (under "sy-file-<id>"); null when it's gone. */
+/** A picture or sound's bytes as Drive has them (`fileIdsOf`); null when it's gone. */
 export async function fileBytes(mind, fileId) {
 	const driveId = mind.fileIds.get(fileId);
 	if (!driveId) return null;
