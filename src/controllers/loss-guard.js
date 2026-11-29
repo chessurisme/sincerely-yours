@@ -1,6 +1,6 @@
 // The question a sync asks before it takes many cards off this device
 // (models/merge-guard.js). Loaded the first time it is needed.
-import { showSheet } from "../views/components/sheet.js";
+import { showSheet, toast } from "../views/components/sheet.js";
 
 // Closed without an answer: the sync waits, and asks again after this long
 // rather than every time it runs.
@@ -16,11 +16,16 @@ export function askAboutLoss(loss) {
 	if (Date.now() - laterAt < ASK_AGAIN_MS) return Promise.resolve("later");
 	open = new Promise((resolve) => {
 		let answered = false;
-		const answer = (value) => {
+		// `asked`: the person closed it. Closed by the app instead (another sheet
+		// took its place, the page changed), it is asked again on the next sync.
+		const answer = (value, asked = true) => {
 			if (answered) return;
 			answered = true;
 			open = null;
-			if (value === "later") laterAt = Date.now();
+			if (value === "later" && asked) {
+				laterAt = Date.now();
+				toast("Syncing waits until you choose. New cards stay on this device for now.", 6000);
+			}
 			resolve(value);
 		};
 		const parts = [loss.cards.length ? plural(loss.cards.length, "card") : "", loss.trash.length ? `${plural(loss.trash.length, "card")} from the Trash` : ""].filter(Boolean).join(" and ");
@@ -32,7 +37,7 @@ export function askAboutLoss(loss) {
 				{ label: "Keep them", style: "dark", onClick: () => answer("keep") },
 				{ label: "Delete them here too", style: "ghost", onClick: () => answer("delete") },
 			],
-			onDismiss: () => answer("later"),
+			onDismiss: ({ silent } = {}) => answer("later", !silent),
 		});
 	});
 	return open;
