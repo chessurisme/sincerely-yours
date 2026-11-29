@@ -424,6 +424,9 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   `api/_api-files.js` checks uploads by their bytes (`sniff`) and reads
   multipart forms. Pictures and sounds go to Drive as `sy-file-<id>`, and the
   app reads their size when it takes the card in (`controllers/api-inbox.js`).
+  The app sends its own up as `sy-file-<id>~plain` (`~<lock>` when locked) and
+  names each in the backup's `fileRefs`; `_api-drive.js: fileIdsOf` finds them
+  by that list first, then by name, and never a locked copy.
 - `api/_api-images.js` makes compact image copies with Sharp for
   `GET /cards/:id/files/:fileId?optimized=1`, MCP `get_file` with `optimized`
   and `show_card` automatically. Source attachments stay untouched. Copies

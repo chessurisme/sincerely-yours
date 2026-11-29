@@ -493,6 +493,42 @@ test("the SY API reads the volume file the backup names, not an older one of the
 	assert.ok(drive.files.has(oldId));
 });
 
+test("files: a picture is found under the name the app gives it, and the backup's word wins", async () => {
+	const { fileIdsOf } = await import("../api/_api-drive.js");
+	const files = [
+		{ id: "d1", name: "sy-file-a~plain" },
+		{ id: "d2", name: "sy-file-a~plain" },
+		{ id: "d3", name: "sy-file-b" },
+		{ id: "d4", name: "sy-file-c~0123456789abcdef01234567" },
+		{ id: "d5", name: "sincerely-yours-backup.json" },
+	];
+	const ids = fileIdsOf(files, { a: { id: "d2", variant: "plain" }, c: { id: "d4", variant: "0123456789abcdef01234567" }, gone: { id: "d9", variant: "plain" } });
+	assert.equal(ids.get("a"), "d2", "the copy the backup names, not an older one of the same name");
+	assert.equal(ids.get("b"), "d3", "one the API sent up, not yet taken in");
+	assert.equal(ids.has("c"), false, "a locked copy can't be read here");
+	assert.equal(ids.has("gone"), false);
+	assert.equal(fileIdsOf(files, null).get("a"), "d1", "with no list, a plain copy by its name");
+});
+
+test("the SY API reads card pictures the app sent up as sy-file-<id>~plain", async (t) => {
+	const drive = pretendDrive();
+	t.mock.method(globalThis, "fetch", drive.fetcher);
+	const key = (await call(v1, "POST", "/api/v1?path=keys", { headers: { origin: "https://sincerely-yours-murex.vercel.app" }, body: { refresh_token: "rt-pics", access: "read" } })).json;
+	drive.put(KEYS_FILE, { keys: [{ id: key.id, name: "Test", access: "read", kind: "key", createdAt: "2026-01-01T00:00:00.000Z" }] }, { gz: true });
+	const slide = (n) => Buffer.from(`slide ${n}`);
+	const refs = {};
+	for (const n of [1, 2]) refs[`s${n}`] = { id: drive.put(`sy-file-s${n}~plain`, slide(n)), variant: "plain" };
+	const cards = [note("car", "", { title: "Two slides", attachments: [1, 2].map((n) => ({ id: `s${n}`, name: `s${n}.png`, type: "image/png", size: 7, kind: "image" })) })];
+	const vol = drive.put("sincerely-yours-volume-0001.json", { app: "sincerely-yours", kind: "volume", n: 1, notes: cards }, { gz: true });
+	drive.put("sincerely-yours-backup.json", { app: "sincerely-yours", version: 2, name: "Ada", notes: [], volumes: [{ n: 1, ids: ["car"], rev: "r", bytes: 1, fileId: vol }], fileRefs: refs, boxes: [], deleted: {}, trash: [] }, { gz: true });
+	const get = (path) => call(v1, "GET", `/api/v1?path=${encodeURIComponent(path)}`, { headers: { authorization: `Bearer ${jwt(key, "GET", `/api/v1/${path}`)}` } });
+	for (const n of [1, 2]) {
+		const got = await get(`cards/car/files/s${n}`);
+		assert.equal(got.status, 200, `slide ${n}`);
+		assert.equal(got.raw.toString(), `slide ${n}`);
+	}
+});
+
 test("MCP: an agent signs in, lists its tools, reads, and saves a picture", async (t) => {
 	const drive = pretendDrive();
 	t.mock.method(globalThis, "fetch", drive.fetcher);
