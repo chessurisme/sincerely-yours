@@ -465,6 +465,34 @@ test("the SY API: cards, files, Same Space, canvas, boxes, usage, and keys that 
 	assert.equal((await api("GET", "cards", { key: reader })).status, 403);
 });
 
+test("the SY API reads the volume file the backup names, not an older one of the same name", async (t) => {
+	const drive = pretendDrive();
+	t.mock.method(globalThis, "fetch", drive.fetcher);
+	const key = (await call(v1, "POST", "/api/v1?path=keys", { headers: { origin: "https://sincerely-yours-murex.vercel.app" }, body: { refresh_token: "rt-vol", access: "read" } })).json;
+	drive.put(KEYS_FILE, { keys: [{ id: key.id, name: "Test", access: "read", kind: "key", createdAt: "2026-01-01T00:00:00.000Z" }] }, { gz: true });
+	// The app sends a changed volume up as a new file under the same name; the old one stays a while.
+	const old = [note("a", "one")];
+	const now = [note("a", "one"), note("new1", "made on the phone")];
+	const put = (cards) => drive.put("sincerely-yours-volume-0001.json", { app: "sincerely-yours", kind: "volume", n: 1, notes: cards }, { gz: true });
+	const oldId = put(old);
+	const newId = put(now);
+	const backup = (fileId) => ({ app: "sincerely-yours", version: 2, name: "Ada", notes: [], volumes: [{ n: 1, ids: ["a", "new1"], rev: "r", bytes: 1, fileId }], boxes: [], deleted: {}, trash: [] });
+	const backupId = drive.put("sincerely-yours-backup.json", backup(newId), { gz: true });
+	const list = () => call(v1, "GET", "/api/v1?path=cards", { headers: { authorization: `Bearer ${jwt(key, "GET", "/api/v1/cards")}` } });
+	assert.deepEqual((await list()).json.map((o) => o.id).sort(), ["a", "new1"]);
+	// Listed first, the old copy is still not the one read.
+	const files = [...drive.files.entries()];
+	drive.files.clear();
+	for (const [id, f] of files.reverse()) drive.files.set(id, f);
+	drive.files.get(backupId).modifiedTime = "again";
+	assert.deepEqual((await list()).json.map((o) => o.id).sort(), ["a", "new1"]);
+	// A backup from before fileIds were kept: the newest file of that number.
+	drive.files.get(backupId).body = Buffer.from(JSON.stringify(backup(undefined)));
+	drive.files.get(backupId).modifiedTime = "older app";
+	assert.deepEqual((await list()).json.map((o) => o.id).sort(), ["a", "new1"]);
+	assert.ok(drive.files.has(oldId));
+});
+
 test("MCP: an agent signs in, lists its tools, reads, and saves a picture", async (t) => {
 	const drive = pretendDrive();
 	t.mock.method(globalThis, "fetch", drive.fetcher);

@@ -234,7 +234,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
 | Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap; moves every card to the Trash, never away for good, downloads a recovery ZIP first, offers Undo) | `controllers/settings/delete-cards.js` |
 | Bring back deleted cards (Settings > Data, the Trash's Bring back older, Developer): this device's daily copies (`models/daily-copies.js`, the `copies` store, one a day, the newest 7 plus the fullest older one for 30 days, taken after boot and on a new day in `main.js`; their pictures are kept by `copyFiles` in `db.js: collectFiles`) and Google Drive (`rescueFromDrive`). Brought-back cards are stamped `merge-guard.js: afterMarks`, later than every delete marker (a broken clock is held to a day ahead) | `controllers/bring-back.js` |
-| Big-delete guard: a sync that would take many cards off this device for good asks first (`models/merge-guard.js: lossOf`, `isBigLoss`, 20 cards, or 5 that are a quarter; Trash arrivals and expired Trash don't count). `mergeRemote(remote, { confirmLoss })` answers keep (`keepLoss`: newer than the delete, sent back up), delete, or later (`LOSS_PAUSED`, nothing written; asked again after 10 minutes) | `models/merge-guard.js`, `controllers/loss-guard.js`, `controllers/sync.js`, `controllers/account.js` |
+| Big-delete guard: a sync that would take many cards off this device for good asks first (`models/merge-guard.js: lossOf`, `isBigLoss`, 20 cards, or 5 that are a quarter; Trash arrivals and expired Trash don't count). `mergeRemote(remote, { confirmLoss })` answers keep (`keepLoss`: newer than the delete, sent back up), delete, or later (`LOSS_PAUSED`, nothing written, nothing sent up; asked again after 10 minutes, with a toast saying syncing waits; closed by the app instead, `onDismiss({ silent })`, it is asked again on the next sync) | `models/merge-guard.js`, `controllers/loss-guard.js`, `controllers/sync.js`, `controllers/account.js` |
 | Extensions API and MCP (see below) | `api/v1.js`, `api/mcp.js`, `api/_api-*.js`, `models/api-ops.js`, `controllers/api-inbox.js`, `controllers/settings/extensions.js`, `docs/api.md` |
 | Debug and telemetry (type `/debug` in search; the copied report says where the page's elements are, `debug-page.js: elementsWhere`) | `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings |
 
@@ -396,6 +396,9 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   (`api/_api-drive.js`) with a Google refresh token sealed inside the key or
   the agent's token (`api/_api-auth.js`, AES-GCM under `API_SECRET`, or one
   made from `GOOGLE_CLIENT_SECRET`). A locked backup can't be read (403).
+  A changed volume goes up as a new file under the same name while the old one
+  stays a while, so `loadMind` reads each volume by the list's `fileId` (by
+  name only for an old list, then the newest file of that number).
 - **Writes are ops.** The server never rewrites the backup. Each change is a
   small Drive file, `sy-api-op-…`. `models/api-ops.js: applyOps` is the one
   place that says what an op does: the server lays waiting ops over what it

@@ -218,8 +218,20 @@ export async function loadMind(grant, { needCards = true } = {}) {
 			if (!cur || newer(n, cur)) byId.set(n.id, n);
 		};
 		if (Array.isArray(backup.volumes)) {
-			const byNumber = new Map(files.map((f) => [Number((VOLUME_RE.exec(f.name) || [])[1] || 0), f]));
-			const wanted = backup.volumes.map((v) => byNumber.get(v && v.n)).filter(Boolean);
+			// A changed volume goes up as a new file under the same name, and the old one
+			// stays a while (drive-sync.js: keepAfterDrop), so a name can match several
+			// files. The list names the file it means (fileId); a name alone falls back
+			// to the newest file of that number, never an older copy.
+			const byId = new Map(files.map((f) => [f.id, f]));
+			const byNumber = new Map();
+			for (const f of files) {
+				const m = VOLUME_RE.exec(f.name);
+				if (!m) continue;
+				const n = Number(m[1]);
+				const had = byNumber.get(n);
+				if (!had || (f.modifiedTime || "") > (had.modifiedTime || "")) byNumber.set(n, f);
+			}
+			const wanted = backup.volumes.map((v) => v && ((v.fileId && byId.get(v.fileId)) || byNumber.get(v.n))).filter(Boolean);
 			const volumes = await inParallel(wanted, read);
 			for (const v of volumes) {
 				if (v && v.locked === 1) throw new ApiError(403, "Forbidden", "The backup is locked with a password, so only your own devices can read it.");

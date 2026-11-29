@@ -174,6 +174,23 @@ test("browser magnification is permitted", async ({ page }) => {
 	expect(await page.evaluate(() => { const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
 });
 
+test("on a phone the folded notes drawer's tabs and X answer a tap", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "the drawer folds only on a narrow screen");
+	await seed(page, [example("drawer", "Words to read. ".repeat(200))]);
+	await page.goto("http://localhost:8081/#/note/drawer");
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
+	const notes = page.locator("#reader-notes");
+	await expect(notes).not.toHaveClass(/reader__notes--open/);
+	// Folded, what is tucked below stays out of reach, but the tabs on show do not.
+	expect(await page.locator("#reader-notes-panes").evaluate((el) => el.inert)).toBe(true);
+	await page.locator("#tab-comments").click();
+	await expect(notes).toHaveClass(/reader__notes--open/);
+	await page.locator("#tab-comments").click();
+	await expect(notes).not.toHaveClass(/reader__notes--open/);
+	await page.locator("#reader-notes-close").click();
+	await expect(page.locator("#reader")).toHaveClass(/reader--no-notes/);
+});
+
 test("local PDF pages reopen after reader resource cleanup", async ({ page }) => {
 	const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
 	pdf.addPage([500, 700]).drawText("Offline PDF regression", { x: 40, y: 600, font });

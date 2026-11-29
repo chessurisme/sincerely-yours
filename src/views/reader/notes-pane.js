@@ -53,11 +53,21 @@ export function applyNotesHidden() {
 }
 
 const wideNotes = window.matchMedia("(min-width: 900px)");
+// Hidden with the X, the whole drawer is out of reach. Folded on a phone, its bar
+// and its Note and Comment tabs still show and still answer a tap or a pull
+// (controllers/reader/divider.js); only what is folded away below them is out of reach.
 function syncNotesAccess() {
-	const hidden = state.readerNotesHidden || (!wideNotes.matches && !readerNotes.classList.contains("reader__notes--open"));
-	if (hidden && readerNotes.contains(document.activeElement)) readerNotesToggle.focus({ preventScroll: true });
-	readerNotes.inert = hidden;
-	readerNotes.setAttribute("aria-hidden", String(hidden));
+	const gone = state.readerNotesHidden;
+	const folded = !gone && !wideNotes.matches && !readerNotes.classList.contains("reader__notes--open");
+	const shown = (el) => el === readerNotesToggle || el.classList.contains("reader__notes-head");
+	const away = [...readerNotes.children].filter((el) => !shown(el));
+	if ((gone && readerNotes.contains(document.activeElement)) || (folded && away.some((el) => el.contains(document.activeElement)))) readerNotesToggle.focus({ preventScroll: true });
+	readerNotes.inert = gone;
+	readerNotes.setAttribute("aria-hidden", String(gone));
+	for (const el of away) {
+		el.inert = folded;
+		el.toggleAttribute("aria-hidden", folded);
+	}
 }
 wideNotes.addEventListener("change", syncNotesAccess);
 

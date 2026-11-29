@@ -108,7 +108,8 @@ export function hideSheet(silent, action = false) {
   const previous = current;
   current = null;
   releaseFocus();
-  if (!action) previous?.onDismiss?.();
+  // `silent`: closed by the app (another sheet, a change of page), not by the person.
+  if (!action) previous?.onDismiss?.({ silent: !!silent });
   clearTimeout(closing);
   sheet.classList.add('is-closing');
   backdrop.classList.add('is-closing');
