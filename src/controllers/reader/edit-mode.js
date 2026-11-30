@@ -12,6 +12,7 @@ import { $, autosize } from "../../views/dom.js";
 import { fillReader, placeReaderHead, setModeButtons, syncSortButton } from "../../views/reader/content.js";
 import { readerEditor, readerMeta, readerTitleInput } from "../../views/reader/elements.js";
 import { hideHlBar } from "../../views/reader/highlight-bar.js";
+import { applyNotesHidden, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { resolveArticle } from "../link-cards.js";
 import { markDirty } from "../sync.js";
 
@@ -22,6 +23,13 @@ export async function enterEditMode({ focus = true } = {}) {
 	hideHlBar();
 	session.editVersioned = false;
 	setModeButtons("edit");
+	// Writing gets the room: the notes pane steps aside (its buttons bring it
+	// back), without touching the setting that keeps it tucked away for good.
+	if (!state.readerNotesHidden) {
+		session.notesAwayForEdit = true;
+		setNotesOpen(false, { focus: false });
+		applyNotesHidden();
+	}
 	placeReaderHead(n);
 	readerTitleInput.value = n.title || "";
 	autosize(readerTitleInput);
@@ -35,6 +43,10 @@ export function leaveEditMode() {
 	saveEdit();
 	readerEditor.destroy();
 	setModeButtons("read");
+	if (session.notesAwayForEdit) {
+		session.notesAwayForEdit = false;
+		applyNotesHidden();
+	}
 	if (session.note) resolveArticle(session.note.id);
 	if (session.note) fillReader(state.notes.find((x) => x.id === session.note.id) || session.note);
 }

@@ -43,7 +43,7 @@ export function setNotesOpen(open, { focus = true } = {}) {
 }
 
 export function applyNotesHidden() {
-	const hidden = state.readerNotesHidden;
+	const hidden = state.readerNotesHidden || session.notesAwayForEdit;
 	reader.classList.toggle("reader--no-notes", hidden);
 	readerShowNotes.hidden = !hidden;
 	readerShowComments.hidden = !hidden;

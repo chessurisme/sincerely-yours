@@ -31,6 +31,7 @@ export function showNotesPane(tab) {
 		state.readerNotesHidden = false;
 		db.setSetting("readerNotesHidden", false);
 	}
+	session.notesAwayForEdit = false;
 	session.notesTab = tab;
 	applyNotesHidden();
 	setNotesOpen(true, { focus: tab === "notes" });
@@ -40,6 +41,7 @@ function hideNotesPane() {
 	flushAnnotation();
 	flushComments();
 	state.readerNotesHidden = true;
+	session.notesAwayForEdit = false;
 	setNotesOpen(false);
 	$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
 	applyNotesHidden();

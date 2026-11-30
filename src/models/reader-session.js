@@ -11,6 +11,7 @@ export const session = {
 	preview: -1, // index into the card's versions being looked at; -1 is the current text
 	editVersioned: false, // this edit session already saved the "before" version
 	mode: "read", // every card opens in read mode
+	notesAwayForEdit: false, // editing tucks the notes pane away (the setting stays as it was) until it's asked back
 	editTimer: 0, // a save of the edited card, waiting for typing to pause
 	edited: false, // the card changed here; the thread re-renders on close
 	lastScroll: 0, // where the card was scrolled to, to tell scrolling up from down
