@@ -37,9 +37,11 @@ async function editor(page, id) {
 	// A second tab starts the whole app cold before its reader opens: on a
 	// two-core CI runner, beside the first tab, that has passed five seconds.
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
-	// A card is edited in the Notepad, the card itself beside the writing.
+	// A card is edited in the Notepad with the writing alone; Split puts the card beside it.
 	await page.getByRole("button", { name: "Edit in Notepad", exact: true }).click();
 	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
+	await expect(page.locator("#editor-side")).toBeHidden();
+	await page.locator("#editor-split").click();
 	await expect(page.locator("#editor-side-card")).toHaveAttribute("data-id", id);
 }
 

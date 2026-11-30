@@ -1,5 +1,5 @@
 // A card is edited in the Notepad, never in place: the pencil opens the card
-// there, split, with the card itself beside the writing to read. The reader
+// there with the writing alone; the Split button puts the card beside it. The reader
 // only reads (a checklist is still ticked here: controllers/reader/checklist.js).
 import { isReadOnly } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -14,7 +14,7 @@ export async function editInNotepad() {
 	if ((await flushComments()) === false || (await flushAnnotation()) === false) return;
 	const n = currentReaderNote();
 	if (!n || isReadOnly(n)) return;
-	openEditor(n, { beside: n.id });
+	openEditor(n);
 }
 
 export function initReaderEditMode() {
