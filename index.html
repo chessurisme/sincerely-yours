@@ -638,19 +638,19 @@
 							<div class="door__slot" id="door-slot">
 								<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
 								<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
-									<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search your cards</span>
+									<span>Search your cards</span><svg class="icon icon--16 door__lens" aria-hidden="true"><use href="#i-search" /></svg>
 								</button>
 							</div>
 							<div class="door__tools" role="group" aria-label="Shortcuts">
 								<button class="door__btn door__surprise" id="door-surprise" type="button"><svg class="icon icon--16 door__gift" aria-hidden="true"><use href="#i-gift" /></svg><span>Surprise Me</span></button>
-								<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
-									<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
-								</button>
 								<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
 									<svg class="icon icon--16"><use href="#i-archive" /></svg>
 								</button>
 								<button class="door__btn door__btn--icon" type="button" data-nav="canvas" aria-label="Canvas" title="Canvas">
 									<svg class="icon icon--16"><use href="#i-grip" /></svg>
+								</button>
+								<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="New card" title="New card">
+									<svg class="icon icon--16"><use href="#i-plus" /></svg>
 								</button>
 							</div>
 						</div>

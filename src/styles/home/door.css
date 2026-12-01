@@ -77,9 +77,10 @@
 	/* The words arrive the way a thought does: up out of a blur. */
 	animation: door-in 0.9s var(--ease-expo) both;
 }
-/* The search card: the one raised thing on Home, so the eye lands there
-   first. The search fills its top; the shortcuts sit along its foot, quiet
-   until pointed at. The real search row heads the cards; a tap on this one
+/* The search card: the one raised thing on Home, and the one bright thing:
+   a thin ribbon of teal and peach turns slowly around it, so the eye lands
+   there first. The search fills its top; the shortcuts sit along its foot,
+   quiet until pointed at. The real search row heads the cards; a tap on this one
    takes you there, ready to type (controllers/door.js). */
 .door__composer {
 	position: relative;
@@ -87,17 +88,38 @@
 	width: var(--door-col);
 	border-radius: 20px;
 	background: var(--white);
-	box-shadow:
-		0 0 0 1px var(--line),
-		0 10px 32px -14px rgb(30 70 66 / 0.28);
+	box-shadow: 0 10px 32px -14px rgb(30 70 66 / 0.28);
 	animation: door-in 0.9s 0.06s var(--ease-expo) both;
 	transition: box-shadow 0.35s var(--ease-soft);
 }
+/* The ribbon is a ring of its own, cut out of a turning gradient, so it
+   reads the same over the plain page and over the frosted glass. */
+@property --sy-turn {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+.door__composer::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1.5px;
+	border-radius: inherit;
+	background: conic-gradient(from var(--sy-turn), #4cc1b6, #f5b48a, #e4570f, #9bd8c8, #4cc1b6);
+	mask:
+		linear-gradient(#000 0 0) content-box exclude,
+		linear-gradient(#000 0 0);
+	pointer-events: none;
+	animation: sy-turn 10s linear infinite;
+}
+@keyframes sy-turn {
+	to {
+		--sy-turn: 360deg;
+	}
+}
 @media (hover: hover) {
 	.door__composer:hover {
-		box-shadow:
-			0 0 0 1px var(--line),
-			0 14px 40px -14px rgb(30 70 66 / 0.36);
+		box-shadow: 0 14px 40px -14px rgb(30 70 66 / 0.36);
 	}
 }
 .door__slot {
@@ -109,12 +131,22 @@
 	gap: 10px;
 	width: 100%;
 	height: 64px;
-	padding: 0 var(--door-inset);
+	padding: 0 12px 0 var(--door-inset);
 	border-radius: 20px 20px 0 0;
 	color: var(--gray);
-	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
-	letter-spacing: -0.01em;
+	font: 400 var(--fs-title3) / 1 var(--f-sans);
 	text-align: left;
+}
+.door__search span {
+	flex: 1;
+}
+/* The lens at the end, round and filled, where a writing box keeps its send button. */
+.door__lens {
+	box-sizing: content-box;
+	padding: 10px;
+	border-radius: 50%;
+	background: var(--teal-fill);
+	color: #fff;
 }
 .door__search span {
 	color: rgba(0, 0, 0, 0.6);
@@ -333,75 +365,24 @@
 	-webkit-backdrop-filter: blur(12px);
 	backdrop-filter: blur(12px);
 }
-/* Surprise Me: the one bright thing on Home. A thin ribbon of teal and
-   peach turns slowly around it and a small gift wiggles beside the
-   words: lively to look at, never in a hurry. */
-@property --sy-turn {
-	syntax: "<angle>";
-	inherits: false;
-	initial-value: 0deg;
-}
+/* Surprise Me: second to the search, an outlined pill with its small gift. */
 .door__btn.door__surprise {
 	gap: 8px;
-	padding: 0 18px 0 15px;
-	border: 1.5px solid transparent;
-	background:
-		linear-gradient(var(--cream-light), var(--cream-light)) padding-box,
-		conic-gradient(from var(--sy-turn), #4cc1b6, #f5b48a, #e4570f, #9bd8c8, #4cc1b6) border-box;
-	box-shadow: 0 6px 20px -10px rgb(14 94 99 / 0.45);
-	font-weight: 600;
-	animation: sy-turn 10s linear infinite;
-	transition:
-		box-shadow 0.3s ease,
-		scale var(--t-press) var(--ease-out);
+	padding: 0 16px 0 13px;
+	background: transparent;
+	box-shadow: 0 0 0 1px var(--line);
 }
 .door__btn.door__surprise[aria-busy="true"] {
-	animation:
-		sy-turn 2.5s linear infinite,
-		door-breathe 0.9s var(--ease-in-out) infinite alternate;
+	animation: door-breathe 0.9s var(--ease-in-out) infinite alternate;
 }
 .door--photo .door__btn.door__surprise {
-	background:
-		linear-gradient(#fff, #fff) padding-box,
-		conic-gradient(from var(--sy-turn), #4cc1b6, #f5b48a, #e4570f, #9bd8c8, #4cc1b6) border-box;
+	background: transparent;
+	box-shadow: 0 0 0 1px rgb(0 0 0 / 0.14);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
 }
 .door__gift {
 	color: var(--orange);
-	transform-origin: 50% 90%;
-	animation: sy-wiggle 3.2s var(--ease-in-out) infinite;
-}
-@media (hover: hover) {
-	.door__btn.door__surprise:hover {
-		box-shadow: 0 10px 28px -10px rgb(228 87 15 / 0.5);
-	}
-	.door__surprise:hover .door__gift {
-		animation-duration: 1.4s;
-	}
-}
-@keyframes sy-turn {
-	to {
-		--sy-turn: 360deg;
-	}
-}
-/* A present being given a little shake: it tips side to side, and rests. */
-@keyframes sy-wiggle {
-	0%,
-	60%,
-	100% {
-		rotate: 0deg;
-		scale: 1;
-	}
-	70% {
-		rotate: -9deg;
-		scale: 1.06;
-	}
-	80% {
-		rotate: 8deg;
-		scale: 1.06;
-	}
-	90% {
-		rotate: -4deg;
-	}
 }
 .app--door.app--photo .search__input {
 	background: rgb(255 255 255 / 0.92);
@@ -800,9 +781,9 @@
 @media (prefers-reduced-motion: reduce) {
 	.door__phrase,
 	.door__composer,
+	.door__composer::before,
 	.door__more,
 	.door__surprise,
-	.door__gift,
 	.surprise__star {
 		animation: none;
 	}
