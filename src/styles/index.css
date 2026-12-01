@@ -76,6 +76,7 @@
 @import "./pages/usage.css";
 @import "./pages/trash-debug.css";
 @import "./components/same-space.css";
+@import "./components/share.css";
 @import "./reader/palette-phone.css";
 @import "./base/scrollbars.css";
 @import "./content/math.css";

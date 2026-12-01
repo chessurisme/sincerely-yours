@@ -112,6 +112,16 @@ export const HELP = {
 		points: ["It locks the screen only. The notes saved in this browser aren't scrambled."],
 		tip: "To keep your Google Drive backup private too, turn on Lock backup with a password.",
 	},
+	"shared-links": {
+		title: "Shared by you",
+		lead: "A link to one card that anyone can open for 24 hours.",
+		points: [
+			"It shows only the title, the picture and the link. Your notes, comments and tags never go.",
+			"You can share up to 10 cards at a time. A slot frees up when a link ends or you stop it.",
+			"Articles open on the author's own site. We don't copy them.",
+		],
+		tip: "To share fewer things, stop a link in this list.",
+	},
 	drive: {
 		title: "Google Drive backup",
 		lead: "Keeps a copy of your notes in your own Google Drive.",

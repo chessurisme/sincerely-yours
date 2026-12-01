@@ -149,6 +149,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 | Share target and the extension's sends | `controllers/share-target.js`, `api/share-target.js`, `src/sw.js` |
 | Drive sync and merge | `controllers/sync.js`, `models/merge.js`, `services/drive-sync.js` |
 | Settings pages | `controllers/settings/`, `views/settings/`, markup in `index.html` |
+| 24-hour share links (a card's face only; 10 live links per Google account, counted on the server) | App: `controllers/share-entry.js` (tiny, in the first load; loads the rest on first tap), `controllers/share.js` (the sheets and Settings > Security & Data > Shared by you), `services/share.js`, `models/share.js`. Server: `api/share.js` (create, update, list, stop; Upstash Redis with a 24 h expiry), `api/share-page.js` (the public `/s/:id` page, its picture and countdown script), `api/_share-face.js` (what a face may hold). `vercel.json` rewrites `/s/…`; `sw.js` keeps `/s/` out of the app shell |
 | Debug and telemetry (type `/debug` in search) | `controllers/debug.js`, `models/telemetry.js` |
 
 ## Styles

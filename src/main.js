@@ -27,6 +27,7 @@ import { initFileViewer } from "./controllers/file-viewer.js";
 import { initImageViewer } from "./controllers/image-viewer.js";
 import { initKept } from "./controllers/kept.js";
 import { initLiftMenu } from "./controllers/lift-menu.js";
+import { initShare } from "./controllers/share-entry.js";
 import { initLinkCards } from "./controllers/link-cards.js";
 import { initLock } from "./controllers/lock.js";
 import { initNetwork } from "./controllers/network.js";
@@ -112,6 +113,7 @@ initSelectCards(); // before initThread: a tap while picking only picks
 initThread();
 initDoor(); // home opens on the doorway
 initLiftMenu();
+initShare();
 // Before initReader: a tap on a color circle copies it and goes no further.
 initReaderPictureColors();
 initReaderExtras();

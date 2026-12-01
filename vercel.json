@@ -7,6 +7,18 @@
     {
       "source": "/share-target",
       "destination": "/api/share-target"
+    },
+    {
+      "source": "/s/:id/image",
+      "destination": "/api/share-page?id=:id&part=image"
+    },
+    {
+      "source": "/s/:id/countdown.js",
+      "destination": "/api/share-page?id=:id&part=js"
+    },
+    {
+      "source": "/s/:id",
+      "destination": "/api/share-page?id=:id"
     }
   ],
   "headers": [

@@ -21,6 +21,7 @@ import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
+import { openShare } from "./share-entry.js";
 import { chooseBoxes } from "./shelf.js";
 import { openSameSpace, spaceOpen } from "./same-space.js";
 import { markDirty } from "./sync.js";
@@ -235,6 +236,7 @@ export function initLiftMenu() {
 			}
 		}
 		if (action === "share") shareNote(note);
+		if (action === "share-link") openShare(note);
 		if (action === "delete") confirmDeleteNote(note);
 	});
 }

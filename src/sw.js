@@ -82,7 +82,7 @@ registerRoute(
   createHandlerBoundToURL('/privacy.html'),
 );
 // Any other navigation (we use hash routes) serves the cached shell when offline.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/s\//] }));
 
 /* ---- runtime caching for third-party assets -------------------------------- */
 

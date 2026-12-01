@@ -146,6 +146,7 @@ function deleteMany() {
 				style: "ghost",
 				onClick: async () => {
 					await moveToTrash(notes);
+					import("./share.js").then((m) => m.stopSharesOf(notes));
 					log("Trash", `${n} card${n === 1 ? "" : "s"} moved to Trash`);
 					stopSelecting();
 					renderThread({ keepScroll: true });

@@ -47,7 +47,7 @@ export async function setGoogleLinked(on) {
 
 const DRAFT_KEY = "sy:draft-before-sign-in";
 
-async function signInWithGoogle() {
+export async function signInWithGoogle() {
 	// Sign-in leaves the page for Google, which would strand the app on an error page.
 	if (state.offline) {
 		toast("Connect to the internet to sign in");
