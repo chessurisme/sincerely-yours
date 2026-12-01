@@ -167,6 +167,8 @@ export function normalizeArticle(a, createdAt) {
 	if (["api", "firecrawl", "page", "file", "link", "saved-page"].includes(a.via)) out.via = a.via;
 	if (str(a.provider, 60)) out.provider = str(a.provider, 60);
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
+	// A music card's summary was written from its lyrics (models/lyrics-for-ai.js), so it isn't asked again.
+	if (a.lyricsRead === true && out.summary) out.lyricsRead = true;
 	// The facts the AI found on the card's own text ("Author: …"); an empty list means none were found.
 	if (Array.isArray(a.facts)) out.facts = a.facts.filter((f) => typeof f === "string" && f.trim()).map((f) => f.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);

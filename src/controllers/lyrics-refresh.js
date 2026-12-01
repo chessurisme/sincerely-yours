@@ -53,6 +53,8 @@ async function keep(id, found) {
 	let updated = { ...cur, lyrics: found.text, lyricsFrom: "LRCLIB", ...(found.synced ? { lyricsSynced: found.synced } : {}), updatedAt: new Date().toISOString() };
 	updated = await saveNoteChange(updated, { base: cur });
 	markDirty();
+	// The summary, written again from the lyrics when it was written without them.
+	import("./lyrics-summary.js").then((m) => m.summarizeFromLyrics(id)).catch(() => {});
 	if (session.note && session.note.id === id) {
 		session.note = updated;
 		// The reader is open, so its code is already here.

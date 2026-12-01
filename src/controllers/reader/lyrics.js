@@ -46,6 +46,7 @@ export async function findLyricsFor(n) {
 	if (found && found.text && !cur.lyrics) {
 		lyricsStatus.delete(n.id);
 		await change((x) => ({ ...x, lyrics: found.text, lyricsFrom: "LRCLIB", ...(found.synced ? { lyricsSynced: found.synced } : {}) }));
+		import("../lyrics-summary.js").then((m) => m.summarizeFromLyrics(n.id)).catch(() => {});
 		return;
 	}
 	lyricsStatus.set(n.id, found && found.instrumental ? "instrumental" : "none");
