@@ -17,7 +17,8 @@ import { maybeNudgeExport } from "./controllers/export-nudge.js";
 import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
 import "./styles/index.css";
-import { initAccount } from "./controllers/account.js";
+import { initAccount, unlinkGoogle } from "./controllers/account.js";
+import { state } from "./models/state.js";
 import { boot, initApp, showBootError } from "./controllers/app.js";
 import { preloadEditor } from "./views/editor/lazy-editor.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
@@ -168,6 +169,8 @@ boot().then(() => {
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
 	idle(() => preloadEditor().catch(() => {}), { timeout: 4000 });
 	setTimeout(maybeNudgeExport, 4000);
+	// Signed in from before the age check (COPPA): asked once (controllers/age-check.js).
+	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(() => {}), 2500);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
 	setTimeout(refreshSavedLyrics, 8000);
 }).catch(showBootError);

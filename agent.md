@@ -462,6 +462,24 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 - A setting that only matters on a wide screen takes the class
   `only-computer` (hidden under 1024px).
 
+## Laws the app follows
+
+Three US laws; each rule has a test that fails when it is broken. Details,
+and the screen reader check by hand, are in `docs/laws.md`.
+
+- **ADA (screen readers).** Every picture has `alt` (`alt=""` when it only
+  decorates), every button a name (words, or `aria-label` for an icon), every
+  form field a label. A `role="tablist"` holds only tabs. New screens join the
+  axe checks in `tests/e2e/app.spec.js`; markup is checked by
+  `tests/accessible-names.test.js`.
+- **TCPA (texts).** No text message goes out without a saved yes from the
+  person. The app sends none; `tests/no-texting.test.js` fails if a texting
+  service appears. Build the saved yes before any texting.
+- **COPPA (under 13).** Google sign-in is the sign-up: `controllers/age-check.js`
+  asks the birth month and year first (`models/age.js`) and stops anyone under
+  13. Only `"ok"`/`"under"` is kept, on the device, never the date. Anything new
+  that collects something about a person goes behind this check.
+
 ## Before finishing
 
 Run `npx eslint .`, `npm test` and `npm run build`, and look at the change

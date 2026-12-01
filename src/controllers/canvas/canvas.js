@@ -154,8 +154,11 @@ function setSnap(on) {
 
 function paintPages() {
 	const pages = cv.doc.pages;
+	// The pages are tabs; New page sits beside them, outside the tab list (a list of tabs holds only tabs).
 	$("#cv-pages").innerHTML =
+		`<div class="cv-pages__tabs" role="tablist" aria-label="Canvas pages">` +
 		pages.map((p, i) => `<button type="button" class="cv-page${i === cv.page ? " is-on" : ""}" role="tab" aria-selected="${i === cv.page}" data-page="${i}" title="${esc(p.name)} (double-tap to rename)">${i + 1}</button>`).join("") +
+		`</div>` +
 		`<button type="button" class="cv-page cv-page--add" data-page-add title="New page" aria-label="New page">${ICONS.zoomIn}</button>`;
 }
 

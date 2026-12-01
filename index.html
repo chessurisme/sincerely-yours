@@ -695,7 +695,7 @@
 						<label class="sr-only" for="cv-title">Canvas name</label>
 						<input class="canvas-head__title" id="cv-title" type="text" placeholder="Untitled canvas" autocomplete="off" enterkeyhint="done" maxlength="200" />
 						<span class="canvas-head__saved" id="cv-saved" role="status" aria-live="polite"></span>
-						<div class="cv__pages" id="cv-pages" role="tablist" aria-label="Canvas pages"></div>
+						<div class="cv__pages" id="cv-pages"></div>
 						<div class="cv-ver" id="cv-ver">
 							<button class="canvas-head__btn" id="cv-versions-btn" type="button" aria-label="Versions" aria-haspopup="listbox" aria-expanded="false" title="Versions">
 								<svg class="icon icon--24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
@@ -1005,10 +1005,11 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 				</header>
-				<h1 class="page__title page__title--question">What name should your profile be?</h1>
+				<h1 class="page__title page__title--question" id="name-question">What name should your profile be?</h1>
 				<input
 					class="name-input"
 					id="name-input"
+					aria-labelledby="name-question"
 					type="text"
 					placeholder="Your name"
 					autocomplete="name"
@@ -1722,6 +1723,9 @@
 						Sincerely Yours is not directed at children under 13, and we do not knowingly collect information from
 						them. The app collects no information from anyone at all.
 					</p>
+					<p>
+						Before anyone signs in with Google, the app asks for their birth month and year. Anyone under 13 can't sign in, and a device that was already signed in is signed out; their notes stay only on that device. The app keeps only whether someone may sign in, on that device, never the birth date.
+					</p>
 
 					<h2>Changes</h2>
 					<p>If this policy changes, the new version will be posted here with a new date.</p>
@@ -2140,7 +2144,7 @@
 						<!-- The date, source, title and facts: above the card's text, or under a video, song, picture… so it shows whole first (views/reader/content.js placeReaderHead). -->
 						<div class="reader__head" id="reader-head">
 						<div class="reader__when">
-							<button class="reader__eyebrow" id="reader-eyebrow" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="reader-versions">
+							<button class="reader__eyebrow" id="reader-eyebrow" type="button" title="The card's date and versions" aria-haspopup="listbox" aria-expanded="false" aria-controls="reader-versions">
 								<span id="reader-eyebrow-text"></span>
 								<svg class="icon reader__eyebrow-chevron"><use href="#i-chevron-down" /></svg>
 							</button>
@@ -2175,7 +2179,7 @@
 								<span class="transcript__title"><svg class="icon icon--16" aria-hidden="true"><use href="#i-scroll-text" /></svg><span>Transcript</span><span class="transcript__from" id="transcript-from"></span></span>
 								<button class="transcript__follow" id="transcript-follow" type="button" title="Back to now: follow the video again" hidden><svg class="icon icon--16" aria-hidden="true"><use href="#i-locate" /></svg><span>Back to now</span></button>
 								<div class="transcript__tools" id="transcript-tools"></div>
-								<button class="transcript__icon" id="transcript-toggle" type="button" aria-expanded="true" aria-controls="transcript-panel"><svg class="icon icon--16 transcript__chev" aria-hidden="true"><use href="#i-chevron-down" /></svg></button>
+								<button class="transcript__icon" id="transcript-toggle" type="button" aria-label="Transcript" title="Show or hide the transcript" aria-expanded="true" aria-controls="transcript-panel"><svg class="icon icon--16 transcript__chev" aria-hidden="true"><use href="#i-chevron-down" /></svg></button>
 							</div>
 							<button class="transcript__more" id="transcript-more" type="button" aria-label="Transcript options" title="Transcript options" aria-controls="transcript-bar" aria-expanded="false"><svg class="icon icon--16" aria-hidden="true"><use href="#i-ellipsis" /></svg></button>
 							<input type="file" id="transcript-file" hidden />

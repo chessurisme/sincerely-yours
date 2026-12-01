@@ -413,6 +413,10 @@
 .cv__pages::-webkit-scrollbar {
 	display: none;
 }
+/* The tab list inside it (only the page tabs; New page is beside it) lays out as if it weren't there. */
+.cv-pages__tabs {
+	display: contents;
+}
 .cv-page {
 	flex: none;
 	min-width: 30px;
