@@ -71,6 +71,19 @@ test("a backup from this app is read back", () => {
 	assert.deepEqual(data.deleted, { gone: "2026-01-01T00:00:00.000Z" });
 });
 
+test("a link card with a link no browser can read doesn't stop the backup being read", () => {
+	// The check before it lets these through, but `new URL` can't read them.
+	// One such card used to make the whole read throw, so no card came in.
+	for (const url of ["https://a:b.c/", "https://[.x/", "https://ex.ample:99999/", "https://exa%mple.com/"]) {
+		const odd = note({ id: "odd", article: { kind: "article", url, title: "Odd" } });
+		const data = parseBackup({ app: EXPORT_SIGNATURE, notes: [note(), odd] });
+		assert.deepEqual(data.notes.map((n) => n.id).sort(), ["n1", "odd"], url);
+		const card = data.notes.find((n) => n.id === "odd");
+		assert.equal(card.article?.url, url, `${url} stays a link card`);
+		assert.equal(typeof card.article.source, "string");
+	}
+});
+
 test("a file from somewhere else is refused", () => {
 	assert.equal(parseBackup("{not json"), null);
 	assert.equal(parseBackup(JSON.stringify({ app: "other", notes: [] })), null);
