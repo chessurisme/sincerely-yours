@@ -55,7 +55,7 @@ export async function openReader(id) {
 	// A PDF opens as its pages, or as text once Marker has read it (its Markdown kept in the note).
 	if (!wasOpen || session.plainText !== id) session.plainText = opensAsText(n) ? id : null;
 	// A song, album or recording opens on its Lyrics tab; other cards never do.
-	if (session.lastNoteId !== id) session.notesTab = hasLyricsTab(n) ? "lyrics" : session.notesTab === "lyrics" ? "notes" : session.notesTab;
+	if (session.lastNoteId !== id) session.notesTab = session.notesTab === "lyrics" && !hasLyricsTab(n) ? "details" : session.notesTab;
 	session.note = n;
 	hideHlBar();
 	closeToc();

@@ -226,15 +226,66 @@ const BIG_TITLE = ["", "note", "checklist", "article", "wikipedia", "webpage", "
 // the buttons and metadata). Articles and other cards to read keep them on top.
 const MEDIA_FIRST = ["canvas", "quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
 
-/** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. */
+// With room for the panel beside the card, the card's title, date, summary and
+// buttons live in the panel's Details tab, and the card itself has the page to
+// its own. On a phone, or in a narrow pane, they stay with the card, as before
+// (the panel is only a drawer there). Each part leaves a marker where it began.
+const roomForPanel = window.matchMedia("(min-width: 900px)");
+const homes = new Map();
+const HEAD_PARTS = ["#reader-head"];
+const QUICK_PARTS = ["#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-space"];
+const OTHER_PARTS = ["#reader-saved-page", "#reader-summary", "#reader-plot", "#reader-cta"];
+
+function inPanel() {
+	return roomForPanel.matches && !document.documentElement.classList.contains("panes-narrow");
+}
+
+function moveParts(toPanel) {
+	const where = [[HEAD_PARTS, "#details-head"], [QUICK_PARTS, "#details-quick"], [OTHER_PARTS, "#details-parts"]];
+	for (const [ids, target] of where) {
+		for (const id of ids) {
+			const el = $(id);
+			if (!el) continue;
+			if (!homes.has(id)) {
+				const marker = document.createComment(id);
+				el.before(marker);
+				homes.set(id, marker);
+			}
+			if (toPanel) $(target).append(el);
+			else if (id !== "#reader-head" && el.previousSibling !== homes.get(id)) homes.get(id).after(el);
+		}
+	}
+}
+
+/**
+ * Puts the reader's head (date, source, title, facts) and its buttons in the
+ * panel's Details tab when there's room; otherwise above the card, or under
+ * it for a card that is MEDIA_FIRST.
+ */
 export function placeReaderHead(n) {
 	const below = !!n && MEDIA_FIRST.includes(cardType(n));
 	reader.classList.toggle("reader--media-first", below);
+	const toPanel = inPanel();
+	reader.classList.toggle("reader--details-panel", toPanel);
+	moveParts(toPanel);
+	if (toPanel) return;
 	// Under the stage (the card's own content), which then fills the first screen.
 	const stage = $("#reader-stage");
 	if (below) {
 		if (readerHead.previousElementSibling !== stage) stage.after(readerHead);
 	} else if (readerHead.nextElementSibling !== stage) stage.before(readerHead);
+}
+
+/** The room changed (a window resize, a pane split): the parts go where they belong now. */
+export function watchReaderRoom() {
+	let last = inPanel();
+	const check = () => {
+		if (inPanel() === last) return;
+		last = inPanel();
+		placeReaderHead(session.note);
+	};
+	roomForPanel.addEventListener("change", check);
+	new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 }
 
 export function fillReader(n) {

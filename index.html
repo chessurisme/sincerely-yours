@@ -2217,20 +2217,21 @@
 				</button>
 				<header class="reader__notes-head">
 					<div class="notes-tabs" id="notes-tabs" role="tablist" aria-label="Card panel tabs">
-						<!-- A song's or recording's lyrics: the first tab on those cards, open when they open (views/reader/lyrics.js). -->
-						<button class="notes-tabs__tab" id="tab-lyrics" type="button" role="tab" aria-selected="false" aria-controls="pane-lyrics" data-tab="lyrics" hidden>Lyrics</button>
-						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="true" aria-controls="pane-notes" data-tab="notes">Note</button>
-						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments">
-							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
+						<!-- Details comes first and is the one open when a card opens: the title, summary, buttons and facts (views/reader/content.js: placeReaderHead). -->
+						<button class="notes-tabs__tab" id="tab-details" type="button" role="tab" aria-selected="true" aria-controls="pane-details" data-tab="details"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg><span>Details</span></button>
+						<!-- A song's or recording's lyrics (views/reader/lyrics.js). -->
+						<button class="notes-tabs__tab" id="tab-lyrics" type="button" role="tab" aria-selected="false" aria-controls="pane-lyrics" data-tab="lyrics" tabindex="-1" hidden><svg class="icon icon--16" aria-hidden="true"><use href="#i-mic-vocal" /></svg><span>Lyrics</span></button>
+						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="false" aria-controls="pane-notes" data-tab="notes" tabindex="-1"><svg class="icon icon--16" aria-hidden="true"><use href="#i-notebook-pen" /></svg><span>Note</span></button>
+						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments" tabindex="-1">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-message-square" /></svg><span>Comment</span><span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
-						<button class="notes-tabs__tab" id="tab-details" type="button" role="tab" aria-selected="false" aria-controls="pane-details" data-tab="details" tabindex="-1">Details</button>
 					</div>
 					<button class="iconbtn notes-head__btn notes-head__close" id="reader-notes-close" type="button" aria-label="Hide reader panel" title="Hide">
 						<svg class="icon icon--16"><use href="#i-x" /></svg>
 					</button>
 				</header>
 				<div class="reader__notes-panes" id="reader-notes-panes">
-					<section class="notes-pane notes-pane--notes" id="pane-notes" role="tabpanel" aria-labelledby="tab-notes">
+					<section class="notes-pane notes-pane--notes" id="pane-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
 						<!-- More options: placed at the very end of the note's toolbar, after a line (views/reader/elements.js). -->
 						<div class="notes-head__tools" id="reader-notes-tools">
 							<button class="iconbtn notes-head__btn" id="reader-notes-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="reader-notes-menu" aria-label="More" title="More">
@@ -2280,7 +2281,11 @@
 						<p class="comments__empty" id="reader-comments-empty">Select a passage in the card, then choose Comment.</p>
 						<ol class="comments" id="reader-comments"></ol>
 					</section>
-					<section class="notes-pane notes-pane--details" id="pane-details" role="tabpanel" aria-labelledby="tab-details" hidden>
+					<section class="notes-pane notes-pane--details" id="pane-details" role="tabpanel" aria-labelledby="tab-details">
+						<!-- On a wide screen the card's title, date, summary and buttons live here (views/reader/content.js: placeReaderHead). -->
+						<div class="details-top" id="details-head"></div>
+						<div class="reader__quickrow" id="details-quick" role="group" aria-label="Quick buttons"></div>
+						<div class="details-top" id="details-parts"></div>
 						<section class="reader__panel reader__tags" aria-labelledby="reader-tags-label">
 							<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
 							<ul class="tags" id="reader-tags"></ul>

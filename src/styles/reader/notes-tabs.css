@@ -1,7 +1,9 @@
 /* The notes pane's tabs and parts. */
 
-/* Notes pane head: Note and Comment as folder tabs on a gray strip, the one
-   open joined to the white page under it, and the X at the far end. */
+/* Notes pane head: the tabs are drawn like the tabs across the top of the app
+   (views/strip.js, styles/home/side.css): an icon and a name each, rounded on
+   top, a shade on pointing, and the open one in the page's own color so the two
+   are one piece. The X at the far end hides the panel. */
 .reader__notes-head {
 	flex: none;
 	position: relative;
@@ -9,9 +11,10 @@
 	align-items: flex-end;
 	justify-content: space-between;
 	gap: 8px;
-	min-height: 42px;
-	padding: 6px 8px 0 14px;
+	height: 42px;
+	padding: 0 8px 0 6px;
 	background: var(--sand);
+	border-bottom: 1px solid var(--line);
 }
 .notes-head__close {
 	align-self: center;
@@ -20,78 +23,48 @@
 .notes-tabs {
 	display: flex;
 	align-items: flex-end;
-	gap: 0;
+	gap: 2px;
 	min-width: 0;
-	padding-inline: 10px;
-	margin-inline: -10px;
+	padding-inline: 4px;
 	overflow-x: auto;
 	scrollbar-width: none;
 }
-/* Tabs as in a browser: the ones not open are just their words on the strip,
-   a thin line between them; the open one is the page's own white, rounded on
-   top, and curves out into the page at its foot, so the two are one piece. */
+.notes-tabs::-webkit-scrollbar {
+	display: none;
+}
 .notes-tabs__tab {
 	position: relative;
+	flex: none;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 4px;
-	height: 36px;
-	min-width: 38px;
-	padding: 0 10px;
+	gap: 7px;
+	height: 34px;
+	padding: 0 12px;
 	white-space: nowrap;
 	border-radius: 10px 10px 0 0;
 	background: transparent;
-	color: var(--ink);
-	font-size: calc(14px * var(--text-scale));
-	font-weight: 500;
+	color: var(--gray);
+	font: 500 var(--fs-footnote, 13px) / 1 var(--f-sans);
+	user-select: none;
 	transition:
 		background-color 0.15s ease,
 		color 0.15s ease;
 }
-/* The thin line between two tabs that aren't open (none beside the open one). */
-.notes-tabs__tab:not([hidden]) ~ .notes-tabs__tab:not([aria-selected="true"])::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 10px;
-	bottom: 10px;
-	width: 1px;
-	background: color-mix(in srgb, var(--gray) 40%, transparent);
-}
-.notes-tabs__tab[aria-selected="true"] + .notes-tabs__tab::before {
-	display: none;
-}
-@media (hover: hover) {
-	.notes-tabs__tab:not([aria-selected="true"]):hover {
-		background: color-mix(in srgb, var(--white) 45%, transparent);
-	}
+.notes-tabs__tab .icon {
+	flex: none;
 }
 .notes-tabs__tab[aria-selected="true"] {
 	z-index: 1;
 	background: var(--white);
 	color: var(--black);
-	font-weight: 600;
-	box-shadow: none;
+	box-shadow: 0 1px 0 var(--white);
 }
-/* Its foot curves out into the page on both sides. */
-.notes-tabs__tab[aria-selected="true"]::before,
-.notes-tabs__tab[aria-selected="true"]::after {
-	content: "";
-	position: absolute;
-	bottom: 0;
-	width: 10px;
-	height: 10px;
-	pointer-events: none;
-}
-.notes-tabs__tab[aria-selected="true"]::before {
-	left: -10px;
-	top: auto;
-	background: radial-gradient(circle at 0 0, transparent 10px, var(--white) 10.5px);
-}
-.notes-tabs__tab[aria-selected="true"]::after {
-	right: -10px;
-	background: radial-gradient(circle at 100% 0, transparent 10px, var(--white) 10.5px);
+@media (hover: hover) {
+	.notes-tabs__tab:not([aria-selected="true"]):hover {
+		background: color-mix(in srgb, var(--white) 55%, transparent);
+		color: var(--black);
+	}
 }
 .notes-tabs__count {
 	min-width: 16px;
@@ -684,4 +657,66 @@
 /* The lyrics start a little below the folder tabs, as the note's toolbar does. */
 #pane-lyrics {
 	padding-top: 12px;
+}
+
+/* ---- The Details tab holds the card's title, summary and buttons -------- */
+.details-top {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+.details-top:empty {
+	display: none;
+}
+.details-top .reader__head {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+}
+.details-top .reader__when {
+	justify-content: flex-start;
+}
+.details-top .reader__title {
+	margin: 0;
+	text-align: left;
+	font-size: var(--fs-title3, 22px);
+}
+.details-top .reader__desc,
+.details-top .reader__readtime {
+	margin: 0;
+	text-align: left;
+}
+.details-top .reader__facts {
+	justify-content: flex-start;
+	margin: 0;
+}
+.details-top .reader__panel {
+	margin: 0;
+}
+.reader__quickrow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+.reader__quickrow:empty {
+	display: none;
+}
+.reader__quickrow .iconbtn {
+	flex: none;
+}
+.details-top .reader__source {
+	align-self: flex-start;
+	justify-content: flex-start;
+	margin: 0;
+	text-align: left;
+}
+.details-top .reader__cta {
+	margin: 0;
+}
+.details-top .reader__when {
+	margin: 0;
+	padding: 0;
 }
