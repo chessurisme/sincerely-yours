@@ -71,6 +71,9 @@ export function framePictures(root) {
 		if (img.closest("a[href], .pic-frame, .tracks, .music, .font-specimen")) return;
 		const frame = document.createElement("span");
 		frame.className = "pic-frame";
+		// Its layout (full width, or left or right with words beside it) is the
+		// frame's, unless a captioned figure around it carries it (utils/markdown.js).
+		if (img.dataset.layout && !img.closest("figure[data-layout]")) frame.dataset.layout = img.dataset.layout;
 		img.replaceWith(frame);
 		const scroll = document.createElement("span");
 		scroll.className = "pic-frame__scroll";

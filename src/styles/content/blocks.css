@@ -316,3 +316,84 @@
 		opacity: 1;
 	}
 }
+
+/* ---- A picture's layout (models/picture-layout.js) -------------------------
+   Full width: as wide as the column. Left or right: a part of the column at
+   that side, the words that follow flowing beside it. In the editor it's the
+   picture's own figure; on a card or in the reader the picture, its caption's
+   figure, or the reader's frame round it. A callout's text is a grid cell, so
+   a picture at a side stays inside the callout. On a phone, beside words is
+   too narrow to read: there the picture is full width. */
+.pm-figure[data-layout="full"],
+.pm-figure[data-layout="full"] img,
+.card__body img[data-layout="full"],
+.reader__body img[data-layout="full"],
+figure[data-layout="full"],
+figure[data-layout="full"] img,
+.pic-frame[data-layout="full"],
+.pic-frame[data-layout="full"] .pic-surface,
+.pic-frame[data-layout="full"] img {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	margin-inline: 0;
+}
+.pm-figure[data-layout="left"],
+.pm-figure[data-layout="right"],
+.card__body img[data-layout="left"],
+.card__body img[data-layout="right"],
+.reader__body img[data-layout="left"],
+.reader__body img[data-layout="right"],
+figure[data-layout="left"],
+figure[data-layout="right"],
+.pic-frame[data-layout="left"],
+.pic-frame[data-layout="right"] {
+	float: left;
+	width: 45%;
+	max-width: 45%;
+	margin: 4px 16px 8px 0;
+}
+.pm-figure[data-layout="right"],
+.card__body img[data-layout="right"],
+.reader__body img[data-layout="right"],
+figure[data-layout="right"],
+.pic-frame[data-layout="right"] {
+	float: right;
+	margin: 4px 0 8px 16px;
+}
+:is(.pm-figure, figure, .pic-frame)[data-layout] img,
+.pic-frame[data-layout] .pic-surface,
+figure[data-layout] :is(.pic-frame, .pic-frame__scroll, .pic-surface) {
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+	margin: 0;
+}
+/* Something that must start below a picture at a side: a table, a code block,
+   a divider, a heading. The words of a paragraph or list still flow beside it. */
+:is(.pm-editor .ProseMirror, .card__body, .reader__body) :is(table, .table-wrap, pre, hr, h1, h2, h3) {
+	clear: both;
+}
+/* The note ends below its last picture. */
+.card__body,
+.reader__body,
+.pm-editor .ProseMirror {
+	display: flow-root;
+}
+@media (max-width: 599px) {
+	.pm-figure[data-layout="left"],
+	.pm-figure[data-layout="right"],
+	.card__body img[data-layout="left"],
+	.card__body img[data-layout="right"],
+	.reader__body img[data-layout="left"],
+	.reader__body img[data-layout="right"],
+	figure[data-layout="left"],
+	figure[data-layout="right"],
+	.pic-frame[data-layout="left"],
+	.pic-frame[data-layout="right"] {
+		float: none;
+		width: 100%;
+		max-width: 100%;
+		margin: 4px 0;
+	}
+}

@@ -611,8 +611,11 @@ class ImageView {
 
 	render(node) {
 		this.node = node;
-		const { src, alt, title } = node.attrs;
+		const { src, alt, title, layout } = node.attrs;
 		if (this.img.getAttribute("src") !== src) this.img.src = src;
+		// Full width, or at the left or right with the words beside it (models/picture-layout.js).
+		if (layout) this.dom.dataset.layout = layout;
+		else delete this.dom.dataset.layout;
 		this.img.alt = alt || "";
 		this.caption.textContent = title || "";
 		this.caption.hidden = !title;

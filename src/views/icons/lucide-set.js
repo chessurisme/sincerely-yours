@@ -1,6 +1,11 @@
 // The whole Lucide set (https://lucide.dev, ISC license) plus its "lab" set
-// of beta icons, for callout icons. About 2,500 icons, so the set is its own
+// of beta icons, for callout icons. About 2,800 icons, so the set is its own
 // chunk, loaded the first time a callout needs an icon other than the pencil.
+//
+// Notes keep icons by name. A name Lucide dropped in an update (a lab icon
+// redrawn into the main set under another name) still draws as it did, from
+// config/lucide-retired.json, but isn't offered in the finders any more.
+// docs/lucide-updates.md says how to update without losing one.
 import { pencilIcon } from "./lucide.js";
 
 let loading = null;
@@ -32,7 +37,7 @@ function toSVG(node) {
 /** Loads the set once; resolves to every icon name (kebab-case), sorted. */
 export function loadIconSet() {
 	if (!loading) {
-		loading = Promise.all([import("lucide"), import("@lucide/lab")]).then(([core, lab]) => {
+		loading = Promise.all([import("lucide"), import("@lucide/lab"), import("../../config/lucide-retired.json")]).then(([core, lab, retired]) => {
 			const nodes = new Map();
 			for (const [name, node] of Object.entries(core.icons)) nodes.set(kebab(name), { node, lab: false });
 			for (const [name, node] of Object.entries(lab)) {
@@ -43,6 +48,12 @@ export function loadIconSet() {
 				nodesByName.set(name, node.map(([tag, attrs]) => [tag, Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== "key"))]));
 			}
 			names = [...nodes.keys()].sort();
+			// Dropped names: drawn as before, never offered (after `names` is taken).
+			for (const [name, node] of Object.entries(retired.default || retired)) {
+				if (nodes.has(name)) continue;
+				svgs.set(name, toSVG(node));
+				nodesByName.set(name, node);
+			}
 			for (const [name, { lab }] of nodes) if (lab) labNames.add(name);
 			return names;
 		});

@@ -7,6 +7,7 @@ import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
+import { LAYOUT_AFTER_RE } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
 import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
 import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
@@ -452,6 +453,16 @@ function tidyBlocks(html) {
 		if (width) img.setAttribute("width", width);
 	});
 	// A captioned picture (`![](src "caption")`, the editor's Caption button).
+	// A picture's layout, `{: .left}` right after it (models/picture-layout.js):
+	// taken off the words and put on the picture (its caption's figure, below).
+	root.querySelectorAll("img").forEach((img) => {
+		const next = img.nextSibling;
+		const m = next && next.nodeType === 3 ? LAYOUT_AFTER_RE.exec(next.textContent) : null;
+		if (!m) return;
+		next.textContent = next.textContent.slice(m[0].length).replace(/^[ \t]+/, "");
+		if (!next.textContent) next.remove();
+		img.dataset.layout = m[1];
+	});
 	root.querySelectorAll("img[title]").forEach((img) => {
 		const caption = img.getAttribute("title").trim();
 		if (!caption) return;
@@ -462,6 +473,7 @@ function tidyBlocks(html) {
 		const alone = p && p.tagName === "P" && p.childNodes.length === 1;
 		(alone ? p : img).replaceWith(figure);
 		figure.append(img, text);
+		if (img.dataset.layout) figure.dataset.layout = img.dataset.layout;
 	});
 	// A table's options (models/markdown-schema.js): an all-empty header row
 	// is no header; `{: .header-col .pin-row .pin-col}` under it marks a
@@ -600,7 +612,7 @@ export function quoteNoteToCardHTML({ quote, author }) {
 
 // A note whose whole body is images (and nothing else) renders as an image
 // card — one image fills the card, two or more make a gallery.
-const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)/g;
+const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)(?:\{:\s*\.(?:full|left|right)\s*\})?/g;
 // What may sit between the images: whitespace and the editor's blank-line marks.
 const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
 
@@ -649,7 +661,7 @@ const emptyKnown = new Map();
 const EMPTY_KNOWN_MAX = 5000;
 
 // Markup that may show nothing: tags, entities, pictures, links' addresses.
-const QUIET_MARKUP_RE = /<[^>]*>|&#?\w+;|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)/g;
+const QUIET_MARKUP_RE = /<[^>]*>|&#?\w+;|!\[[^\]]*\]\([^)]*\)(?:\{:\s*\.(?:full|left|right)\s*\})?|\]\([^)]*\)/g;
 // What the quick look can't judge (a link definition and a comment show
 // nothing, though they hold words): those are rendered to be sure.
 const UNSURE_RE = /^[ \t]*\[[^\]]+\]:|<!--/m;
