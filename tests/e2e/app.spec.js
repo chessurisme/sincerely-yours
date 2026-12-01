@@ -325,6 +325,15 @@ test("cards in the side panel open in panes and rename in place", async ({ page 
 	await expect(page.locator("#panes .pane")).toHaveCount(1);
 	await expect(page.locator("#panes .pane")).toContainText("Second card's words");
 	expect(await axe(page), "two panes").toEqual([]);
+	// Drag the line between the panes: the one on the right grows, and stays so.
+	const before = (await page.locator("#panes .pane").boundingBox()).width;
+	const gap = await page.locator(".pane-gap").boundingBox();
+	await page.mouse.move(gap.x + gap.width / 2, 300);
+	await page.mouse.down();
+	await page.mouse.move(gap.x - 150, 300, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(async () => (await page.locator("#panes .pane").boundingBox()).width).toBeGreaterThan(before + 100);
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sy-tabs")).panes[1].w > JSON.parse(localStorage.getItem("sy-tabs")).panes[0].w)).toBe(true);
 	await page.locator("#panes .pane").click({ position: { x: 30, y: 200 } });
 	await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/note/two");
 	await expect(page.locator("#panes .pane")).toContainText("First card's words");

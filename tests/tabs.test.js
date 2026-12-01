@@ -2,7 +2,7 @@
 // own tabs; following the route, opening, splitting, closing and moving.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PANES, MAX_TABS, activeTab, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, startTabs, tabIn } from "../src/models/tabs.js";
+import { MAX_PANES, MAX_TABS, activeTab, evenPanes, paneSpans, resizeAt, closePane, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, startTabs, tabIn } from "../src/models/tabs.js";
 
 const paths = (pane) => pane.list.map((t) => t.path);
 
@@ -115,4 +115,24 @@ test("tabs: kept tabs are checked, old single rows read as one pane, missing pla
 	assert.equal(activeTab(kept).path, "note/x");
 	assert.equal(activeTab(dropMissing(kept, () => false)).path, "home");
 	assert.equal(dropMissing(kept, () => true), kept);
+});
+
+test("tabs: a split takes half its pane's room; dragging the line moves it; closing gives it back", () => {
+	let tabs = followRoute(startTabs(), "note/a");
+	tabs = openPane(tabs, "note/b", 1);
+	tabs = openPane(tabs, "note/c", 2, tabs.panes[1].id);
+	const near = (a, b) => Math.abs(a - b) < 1e-9;
+	let spans = paneSpans(tabs);
+	assert.ok(near(spans[0].f, 0.5) && near(spans[1].f, 0.25) && near(spans[2].f, 0.25));
+	assert.ok(near(spans[2].x, 0.75));
+	tabs = resizeAt(tabs, 0, 0.3);
+	spans = paneSpans(tabs);
+	assert.ok(near(spans[0].f, 0.3) && near(spans[1].f, 0.45), "only the two beside the line change");
+	assert.ok(near(spans[2].f, 0.25));
+	tabs = resizeAt(tabs, 0, 0.99);
+	assert.ok(near(paneSpans(tabs)[1].f, 0.08), "each keeps a little room");
+	const closed = closePane(tabs, tabs.panes[2].id);
+	assert.ok(near(paneSpans(closed)[1].f, 0.33), "its room goes to its left neighbor");
+	assert.ok(paneSpans(evenPanes(tabs)).every((p) => near(p.f, 1 / 3)));
+	assert.equal(readTabs({ panes: [{ id: "p", list: [{ id: "a", path: "home" }], w: -2 }] }).panes[0].w, 1);
 });

@@ -5,15 +5,16 @@
 // does the same for its tab. × or a middle click closes a tab, + opens a new
 // one, Ctrl or Cmd with a click opens a card or place in a new tab, and a tab
 // can be dragged along its row or into another pane. A right-click offers
-// Split right, Duplicate and closing. Kept on this device only.
-import { MAX_PANES, activeTab, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, isTabPath, moveTab, openPane, openTab, paneOf, pickTab, readTabs, splitRight } from "../models/tabs.js";
+// Split right, Duplicate and closing. The line between two panes drags to
+// share the room differently. Kept on this device only.
+import { MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, isTabPath, moveTab, openPane, openTab, paneOf, pickTab, readTabs, splitRight } from "../models/tabs.js";
 import { findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { toast } from "../views/components/sheet.js";
 import { panesEl } from "../views/panes.js";
 import { isDrawer } from "../views/side.js";
-import { drawStrip, strip } from "../views/strip.js";
+import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { go, parseHash } from "./router.js";
 
 const KEY = "sy-tabs";
@@ -172,6 +173,61 @@ export function initStrip() {
 	panesEl.addEventListener("keydown", (e) => {
 		const pane = e.target.closest(".pane");
 		if (pane && e.key === "Enter") set(focusOn(tabs, pane.dataset.paneId));
+	});
+
+	// Dragging the line between two panes. It follows the pointer, and the panes
+	// take their new widths when it's let go: every step would lay the cards out again.
+	const root = document.documentElement;
+	panesEl.addEventListener("pointerdown", (e) => {
+		const gap = e.target.closest(".pane-gap");
+		if (!gap || e.button !== 0) return;
+		e.preventDefault();
+		const index = Number(gap.dataset.gap);
+		const left = roomLeft();
+		const width = roomWidth();
+		const spans = paneSpans(tabs);
+		// Each pane keeps at least 200px.
+		const min = Math.min(0.45, 200 / width);
+		const lo = spans[index].x + min;
+		const hi = spans[index + 1].x + spans[index + 1].f - min;
+		let x = spans[index + 1].x;
+		gap.setPointerCapture(e.pointerId);
+		gap.classList.add("pane-gap--dragging");
+		root.classList.add("panes-resizing");
+		const move = (ev) => {
+			x = Math.min(hi, Math.max(lo, (ev.clientX - left) / width));
+			gap.style.setProperty("--gap-x", String(x));
+		};
+		const end = () => {
+			gap.removeEventListener("pointermove", move);
+			gap.removeEventListener("pointerup", end);
+			gap.removeEventListener("pointercancel", end);
+			gap.classList.remove("pane-gap--dragging");
+			root.classList.remove("panes-resizing");
+			set(resizeAt(tabs, index, x, min), { route: false });
+		};
+		gap.addEventListener("pointermove", move);
+		gap.addEventListener("pointerup", end);
+		gap.addEventListener("pointercancel", end);
+	});
+	// A double-click on a line: every pane the same width again.
+	panesEl.addEventListener("dblclick", (e) => {
+		if (e.target.closest(".pane-gap")) set(evenPanes(tabs), { route: false });
+	});
+	// The arrow keys move a line too, a little at a time; Home makes the widths equal.
+	panesEl.addEventListener("keydown", (e) => {
+		const gap = e.target.closest(".pane-gap");
+		if (!gap) return;
+		const index = Number(gap.dataset.gap);
+		const step = e.key === "ArrowLeft" ? -0.02 : e.key === "ArrowRight" ? 0.02 : 0;
+		if (step) {
+			e.preventDefault();
+			set(resizeAt(tabs, index, paneSpans(tabs)[index + 1].x + step, Math.min(0.45, 200 / roomWidth())), { route: false });
+			panesEl.querySelector(`[data-gap="${index}"]`)?.focus();
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			set(evenPanes(tabs), { route: false });
+		}
 	});
 
 	// Dragging a tab along its row, into another pane's row, or onto a pane.

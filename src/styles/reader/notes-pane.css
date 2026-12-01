@@ -71,7 +71,7 @@
 	.reader__notes .reader__notes-head {
 		min-height: var(--notes-bar);
 		padding-top: 20px;
-		padding-bottom: 10px;
+		padding-bottom: 0; /* the tabs sit on the page under them */
 	}
 	/* Bigger, so they're easy to see and tap at the foot of the card. */
 	.reader__notes .notes-tabs__tab {
@@ -244,8 +244,10 @@
 		border-radius: 0;
 		border-left: 1px solid var(--line);
 		box-shadow: none;
-		padding: 28px 0 0;
+		/* The gray strip of tabs runs to the top; the room above is its own. */
+		padding: 0;
 	}
+
 	.reader__notes-bar {
 		display: none;
 	}

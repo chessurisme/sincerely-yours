@@ -3,12 +3,14 @@
 // tab shows its place's icon and name. Drawn only when a tab, or a name it
 // shows, has changed, so the many redraws of the cards never touch it.
 //
-// The panes split the room beside the side panel into equal columns. The one
-// in focus is the app itself: #app and #reader are placed over its column
-// (--pane-n, --pane-i, styles/home/side.css); the others are views/panes.js.
+// The panes share the room beside the side panel, each its own share
+// (models/tabs.js: paneSpans; the lines between them drag). The one in focus
+// is the app itself: #app and #reader are placed over its column (--live-x,
+// --live-f, styles/home/side.css); the others are views/panes.js.
 import { findBox } from "../models/shelf.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
+import { paneSpans } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPanes } from "./panes.js";
 
@@ -33,15 +35,19 @@ const icon = (name) => `<svg class="icon icon--16" aria-hidden="true"><use href=
 let last = null;
 let drawnSig = "";
 let paneCount = 1;
+let liveShare = 1;
+
+/** Where the room for the panes starts: after the side panel, unless it's folded away. */
+export const roomLeft = () => (root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : 260);
+/** How wide the room for the panes is. */
+export const roomWidth = () => innerWidth - roomLeft();
 
 /**
- * How wide the app's own column is: the window less the side panel, shared
- * among the panes (the cards' columns and the reader's notes go by it).
+ * How wide the app's own column is: its share of the room beside the side
+ * panel (the cards' columns and the reader's notes go by it).
  */
 export function liveWidth() {
-	if (!wide.matches) return innerWidth;
-	const side = root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : 260;
-	return (innerWidth - side) / paneCount;
+	return wide.matches ? roomWidth() * liveShare : innerWidth;
 }
 
 /** The app's column narrower than the reader needs for its notes beside the card. */
@@ -71,13 +77,15 @@ export function drawStrip(tabs = last) {
 	if (!tabs) return;
 	last = tabs;
 	drawPanes(tabs);
-	const sig = `${tabs.focus}|${tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}`).join(",")}`).join("|")}`;
+	const sig = `${tabs.focus}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}`).join(",")}`).join("|")}`;
 	if (sig === drawnSig) return;
 	drawnSig = sig;
 	paneCount = tabs.panes.length;
-	const at = Math.max(0, tabs.panes.findIndex((p) => p.id === tabs.focus));
-	root.style.setProperty("--pane-n", String(paneCount));
-	root.style.setProperty("--pane-i", String(at));
+	const spans = paneSpans(tabs);
+	const live = spans.find((s) => s.id === tabs.focus) || spans[0];
+	liveShare = live.f;
+	root.style.setProperty("--live-x", String(live.x));
+	root.style.setProperty("--live-f", String(live.f));
 	root.classList.toggle("panes-split", paneCount > 1);
 	markNarrow();
 	const rows = tabs.panes.map((p, i) => {
@@ -86,6 +94,7 @@ export function drawStrip(tabs = last) {
 		pane.className = "strip__pane";
 		pane.classList.toggle("strip__pane--focus", focused && paneCount > 1);
 		pane.dataset.paneId = p.id;
+		pane.style.flexGrow = String(spans[i].f);
 		if (i === 0) {
 			// The panel's button, there only while the panel is folded away (styles/home/side.css).
 			const open = document.createElement("button");

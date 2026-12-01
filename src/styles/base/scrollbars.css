@@ -234,13 +234,15 @@
 	display: none;
 }
 
-/* Wide screens: the notes head lines up with the reader's own bar. */
+/* Wide screens: the notes head, a gray strip of folder tabs from the very
+   top, is as tall as the reader's own bar (64px), so the two line up. */
 @media (min-width: 900px) {
 	.reader__notes {
-		padding-top: 14px;
+		padding-top: 0;
 	}
 	.reader__notes-head {
-		min-height: 36px;
+		min-height: 64px;
+		padding-top: 22px;
 	}
 }
 

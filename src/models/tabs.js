@@ -20,7 +20,17 @@ export function isTabPath(path) {
 let made = 0;
 const newId = (p = "t") => `${p}${Date.now().toString(36)}${(made++).toString(36)}`;
 const newTab = (path, usedAt = 0) => ({ id: newId("t"), path: isTabPath(path) ? path : "home", usedAt });
-const newPane = (tab) => ({ id: newId("p"), list: [tab], active: tab.id });
+// `w`: the pane's share of the room, against the others' (dragging the line between two moves it).
+const newPane = (tab, w = 1) => ({ id: newId("p"), list: [tab], active: tab.id, w });
+const share = (w) => (Number.isFinite(Number(w)) && Number(w) > 0 ? Number(w) : 1);
+
+/** Takes a pane out; its share goes to the neighbor on its left (the right, for the first). */
+function dropPane(panes, id) {
+	const at = panes.findIndex((p) => p.id === id);
+	if (at < 0) return panes;
+	const heir = panes[at > 0 ? at - 1 : at + 1];
+	return panes.filter((p) => p.id !== id).map((p) => (heir && p.id === heir.id ? { ...p, w: share(p.w) + share(panes[at].w) } : p));
+}
 
 /** One pane with one tab on Home. */
 export function startTabs(path = "home") {
@@ -37,7 +47,7 @@ export function readTabs(saved) {
 	const rawPanes = Array.isArray(saved?.panes) ? saved.panes : saved?.list ? [{ id: "p0", list: saved.list, active: saved.active }] : [];
 	const panes = rawPanes
 		.slice(0, MAX_PANES)
-		.map((p) => ({ id: typeof p.id === "string" ? p.id : newId("p"), list: readList(p.list), active: p.active }))
+		.map((p) => ({ id: typeof p.id === "string" ? p.id : newId("p"), list: readList(p.list), active: p.active, w: share(p.w) }))
 		.filter((p) => p.list.length)
 		.map((p) => ({ ...p, active: p.list.some((t) => t.id === p.active) ? p.active : p.list[0].id }));
 	if (!panes.length) return startTabs();
@@ -104,16 +114,48 @@ export function duplicateTab(tabs, id, now = Date.now()) {
 }
 
 /**
- * A new pane holding `path`, just right of pane `beside` (the one in focus).
- * The focus stays where it is. Unchanged when there are already MAX_PANES.
+ * A new pane holding `path`, just right of pane `beside` (the one in focus),
+ * taking half of that pane's room. The focus stays where it is. Unchanged
+ * when there are already MAX_PANES.
  */
 export function openPane(tabs, path, now = Date.now(), beside = tabs.focus) {
 	if (tabs.panes.length >= MAX_PANES) return tabs;
 	const at = Math.max(0, tabs.panes.findIndex((p) => p.id === beside));
-	const panes = [...tabs.panes];
-	panes.splice(at + 1, 0, newPane(newTab(path, now)));
+	const half = share(tabs.panes[at].w) / 2;
+	const panes = tabs.panes.map((p, i) => (i === at ? { ...p, w: half } : p));
+	panes.splice(at + 1, 0, newPane(newTab(path, now), half));
 	return { ...tabs, panes };
 }
+
+/** Each pane's share of the room, as fractions that add up to 1, and where each starts. */
+export function paneSpans(tabs) {
+	const total = tabs.panes.reduce((sum, p) => sum + share(p.w), 0);
+	let x = 0;
+	return tabs.panes.map((p) => {
+		const f = share(p.w) / total;
+		const span = { id: p.id, x, f };
+		x += f;
+		return span;
+	});
+}
+
+/**
+ * The line between pane `index` and the next moved: the left one now ends at
+ * `x` (a fraction of the room). Each keeps at least `min` of it.
+ */
+export function resizeAt(tabs, index, x, min = 0.08) {
+	const spans = paneSpans(tabs);
+	const left = spans[index];
+	const right = spans[index + 1];
+	if (!left || !right) return tabs;
+	const end = right.x + right.f;
+	const at = Math.min(end - min, Math.max(left.x + min, x));
+	const total = tabs.panes.reduce((sum, p) => sum + share(p.w), 0);
+	return { ...tabs, panes: tabs.panes.map((p, i) => (i === index ? { ...p, w: (at - left.x) * total } : i === index + 1 ? { ...p, w: (end - at) * total } : p)) };
+}
+
+/** Every pane the same width again. */
+export const evenPanes = (tabs) => ({ ...tabs, panes: tabs.panes.map((p) => ({ ...p, w: 1 })) });
 
 /** Split right: a copy of a tab in a new pane right of its own. */
 export function splitRight(tabs, id, now = Date.now()) {
@@ -126,7 +168,7 @@ export function splitRight(tabs, id, now = Date.now()) {
 export function closePane(tabs, paneId) {
 	const at = tabs.panes.findIndex((p) => p.id === paneId);
 	if (at < 0 || tabs.panes.length === 1) return tabs;
-	const panes = tabs.panes.filter((p) => p.id !== paneId);
+	const panes = dropPane(tabs.panes, paneId);
 	return { panes, focus: tabs.focus === paneId ? panes[Math.min(at, panes.length - 1)].id : tabs.focus };
 }
 
@@ -177,7 +219,8 @@ export function moveTab(tabs, id, paneId, index) {
 		list.splice(Math.max(0, Math.min(index, list.length)), 0, tab);
 		return { ...p, list: list.slice(0, MAX_TABS), active: id };
 	});
-	panes = panes.filter((p) => p.list.length).map((p) => (p.list.some((t) => t.id === p.active) ? p : { ...p, active: p.list[0].id }));
+	for (const empty of panes.filter((p) => !p.list.length)) panes = dropPane(panes, empty.id);
+	panes = panes.map((p) => (p.list.some((t) => t.id === p.active) ? p : { ...p, active: p.list[0].id }));
 	return { panes, focus: to.id };
 }
 
