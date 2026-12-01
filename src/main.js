@@ -63,6 +63,7 @@ import { initThread } from "./controllers/thread.js";
 import { initDoor } from "./controllers/door.js";
 import { initSide } from "./controllers/side.js";
 import { initStrip } from "./controllers/strip.js";
+import { initCardMenu } from "./controllers/card-menu.js";
 import { initDeveloperGate } from "./controllers/developer-gate.js";
 import { initTrash } from "./controllers/trash.js";
 import { initDebug } from "./controllers/debug.js";
@@ -98,6 +99,7 @@ initThread();
 initDoor(); // home opens on the doorway
 initSide(); // the side panel: a drawer on a phone
 initStrip(); // the tabs over the app, on a computer
+initCardMenu(); // the "…" on a card in the side panel
 initLiftMenu();
 initFootnotesFold();
 initSearchSuggestions();

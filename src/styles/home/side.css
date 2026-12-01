@@ -13,6 +13,11 @@
 :root {
 	--side-w: 0px;
 	--strip-h: 0px;
+	/* Panes side by side: the room beside the panel, and where in it (as
+	   fractions) the pane in focus starts and how much it takes (views/strip.js). */
+	--room: calc(100vw - var(--side-w));
+	--live-x: 0;
+	--live-f: 1;
 }
 
 /* ---- The panel ----------------------------------------------------------- */
@@ -140,12 +145,21 @@
 	}
 }
 
-/* The pinned cards' names: they scroll on their own, so the foot stays put. */
-.side__group {
+/* The pinned cards, then every card by date, in one scroll: the foot stays put. */
+.side__scroll {
 	flex: 1 1 auto;
 	min-height: 0;
+	margin: 18px -10px 0;
+	padding: 0 10px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+.side__group {
 	display: flex;
 	flex-direction: column;
+}
+.side__group + .side__group {
 	margin-top: 18px;
 }
 .side__group[hidden] {
@@ -160,23 +174,82 @@
 	text-transform: uppercase;
 }
 .side__list {
-	flex: 1 1 auto;
-	min-height: 0;
 	margin: 0;
 	padding: 0;
-	overflow-y: auto;
 	list-style: none;
-	overscroll-behavior: contain;
-	scrollbar-width: thin;
+}
+/* A date over the cards last written in then, as in a list of chats. */
+.side__when {
+	padding: 12px 12px 4px;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.3 var(--f-sans);
+}
+.side__end {
+	height: 1px;
+}
+/* A card: its name, and its "…" at the right, seen on pointing or on the card you're on. */
+.side__row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	border-radius: 10px;
 }
 .side__link {
 	display: block;
+	flex: 1;
+	min-width: 0;
 	min-height: 0;
-	padding: 9px 12px;
+	padding: 9px 36px 9px 12px;
 	overflow: hidden;
 	font-weight: 400;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+.side__more {
+	position: absolute;
+	right: 4px;
+	width: 28px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+	opacity: 0;
+}
+.side__row:hover .side__more,
+.side__row:focus-within .side__more,
+.side__more[aria-expanded="true"],
+.side__link[aria-current="page"] + .side__more {
+	opacity: 1;
+}
+/* A finger can't point first: the "…" is always there. */
+@media (hover: none) {
+	.side__more {
+		opacity: 1;
+	}
+}
+.side__more[aria-expanded="true"] {
+	background: var(--sand);
+	color: var(--black);
+}
+@media (hover: hover) {
+	.side__more:hover {
+		background: var(--line);
+		color: var(--black);
+	}
+}
+/* Rename, in place of the name. */
+.side__rename {
+	flex: 1;
+	min-width: 0;
+	height: 36px;
+	margin: 2px 0;
+	padding: 0 10px;
+	border: 1.5px solid var(--teal);
+	border-radius: 10px;
+	background: var(--cream-light);
+	color: var(--black);
+	font: 400 var(--fs-callout) / 1.2 var(--f-sans);
 }
 
 .side__foot {
@@ -186,9 +259,6 @@
 	margin-top: auto;
 	padding-top: 10px;
 	border-top: 1px solid var(--line);
-}
-.side__group:not([hidden]) + .side__foot {
-	margin-top: 10px;
 }
 .side__profile {
 	flex: 1;
@@ -359,8 +429,9 @@
 	text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
 }
 
-/* ---- The tabs (a computer only) ----------------------------------------- */
-.strip {
+/* ---- The tabs and the panes (a computer only) --------------------------- */
+.strip,
+.panes {
 	display: none;
 }
 
@@ -373,19 +444,121 @@
 	:root.side-folded {
 		--side-w: 0px;
 	}
-	/* Everything the app places on the screen is placed in the room left. */
+	/* Everything the app places on the screen is placed in the room left: the
+	   column of the pane in focus (all of it, with one pane). */
 	#app {
 		position: fixed;
 		top: var(--strip-h);
-		left: var(--side-w);
-		right: 0;
+		left: calc(var(--side-w) + var(--room) * var(--live-x));
+		width: calc(var(--room) * var(--live-f));
 		bottom: 0;
 		contain: layout;
 	}
 	/* An id: reader.css, read later, places .reader over the whole window. */
 	#reader {
 		top: var(--strip-h);
-		left: var(--side-w);
+		left: calc(var(--side-w) + var(--room) * var(--live-x));
+		right: auto;
+		width: calc(var(--room) * var(--live-f));
+	}
+	/* The panes out of focus, each in its column, a card to read in each. */
+	.panes {
+		display: block;
+	}
+	.pane {
+		position: fixed;
+		top: var(--strip-h);
+		bottom: 0;
+		left: calc(var(--side-w) + var(--room) * var(--pane-x, 0));
+		width: calc(var(--room) * var(--pane-f, 1));
+		z-index: 2;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: var(--sp-md) var(--gutter) var(--sp-lg);
+		background: var(--cream);
+		border-left: 1px solid var(--line);
+		cursor: pointer;
+		contain: strict;
+	}
+	.pane:focus-visible {
+		outline: 2px solid var(--teal);
+		outline-offset: -2px;
+	}
+	.pane::selection,
+	.pane *::selection {
+		background: var(--sand);
+	}
+	/* With panes, the one in focus wears a line on its left too. */
+	:root.panes-split #app,
+	:root.panes-split #reader {
+		box-shadow: inset 1px 0 0 var(--line);
+	}
+	/* The line between two panes: a wide grip, a thin line that shows on
+	   pointing or while dragged (controllers/strip.js). */
+	.pane-gap {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		left: calc(var(--side-w) + var(--room) * var(--gap-x, 0) - 4px);
+		z-index: 31;
+		width: 8px;
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.pane-gap::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 3px;
+		width: 2px;
+		background: transparent;
+		transition: background-color 0.15s ease;
+	}
+	.pane-gap:hover::after,
+	.pane-gap:focus-visible::after,
+	.pane-gap--dragging::after {
+		background: var(--teal);
+	}
+	.pane-gap:focus-visible {
+		outline: none;
+	}
+	/* While a line is dragged, nothing under the pointer takes it, and the cursor stays. */
+	:root.panes-resizing,
+	:root.panes-resizing * {
+		cursor: col-resize !important;
+		user-select: none !important;
+	}
+	:root.panes-resizing iframe {
+		pointer-events: none;
+	}
+	.pane__place {
+		display: grid;
+		place-content: center;
+		gap: 6px;
+		height: 100%;
+		color: var(--gray);
+		text-align: center;
+	}
+	.pane__place-name {
+		margin: 0;
+		color: var(--black);
+		font: italic 900 22px / 1.2 var(--f-serif);
+	}
+	.pane__place-hint {
+		margin: 0;
+		font-size: var(--fs-callout);
+	}
+	/* A narrow pane in focus: the reader's notes step aside, as with Hide the note. */
+	:root.panes-narrow #reader .reader__notes,
+	:root.panes-narrow #reader .reader__divider {
+		display: none !important;
+	}
+	:root.panes-narrow #reader {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	:root.panes-narrow #reader .reader__doc {
+		padding-inline: var(--gutter);
 	}
 	.side {
 		width: var(--side-w);
@@ -432,17 +605,30 @@
 		right: 0;
 		z-index: 30;
 		display: flex;
-		align-items: flex-end;
-		gap: 2px;
 		height: var(--strip-h);
-		padding: 0 8px;
 		background: var(--sand);
 		border-bottom: 1px solid var(--line);
+	}
+	.strip__pane {
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		padding: 0 6px;
+	}
+	.strip__pane + .strip__pane {
+		border-left: 1px solid var(--line);
+	}
+	/* The pane in focus: its row a shade lighter, so it reads as the one at work. */
+	.strip__pane--focus {
+		background: color-mix(in srgb, var(--cream) 45%, var(--sand));
 	}
 	.strip__tabs {
 		display: flex;
 		align-items: flex-end;
 		gap: 2px;
+		flex: 0 1 auto;
 		min-width: 0;
 		overflow-x: auto;
 		scrollbar-width: none;
@@ -455,7 +641,7 @@
 		display: flex;
 		align-items: center;
 		flex: 0 1 200px;
-		min-width: 92px;
+		min-width: 64px;
 		height: 34px;
 		padding-right: 6px;
 		border-radius: 10px 10px 0 0;
@@ -531,6 +717,45 @@
 	}
 }
 
+/* ---- A card to read in a pane out of focus (views/pane-card.js) --------- */
+.pane-card > * {
+	max-width: var(--note-measure);
+	margin-inline: auto;
+}
+.pane-card__when {
+	margin: 0 0 4px;
+	color: var(--teal);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.pane-card__title {
+	margin: 0 0 var(--sp-sm);
+	color: var(--black);
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	text-wrap: balance;
+}
+/* The card's face as on the cards, at the pane's width; nothing in it answers a tap. */
+.pane-card__face {
+	--card-w: 320px;
+	margin-bottom: var(--sp-md);
+}
+.pane-card__face .tile {
+	position: relative;
+	width: 100%;
+	max-width: 420px;
+	translate: none;
+	transform: none;
+}
+.pane-card__body {
+	color: var(--ink);
+	font-size: var(--fs-body);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
 /* ---- The installed app's title bar (Window Controls Overlay) -------------
    Installed from Chrome or Edge on a computer, the app may draw in the window's
    title bar, as browsers do with their tabs: the tabs move up into it, and the
@@ -572,11 +797,11 @@
 		height: var(--strip-h);
 		margin-bottom: 8px;
 	}
-	.strip {
+	.strip__pane:last-child {
 		padding-right: calc(var(--title-r) + 8px);
 	}
-	:root.side-folded .strip {
-		padding-left: max(8px, var(--title-x));
+	:root.side-folded .strip__pane:first-child {
+		padding-left: max(6px, var(--title-x));
 	}
 }
 /* A narrow window: no tabs, but the bar keeps its room and its handle to drag. */

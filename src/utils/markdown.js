@@ -7,6 +7,7 @@ import { marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
+import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
 import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
 import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
@@ -178,6 +179,12 @@ export function cardMarkdown(md, max = CARD_TEXT_MAX) {
 	// Links written as [words][1] find their address further down: keep those lines.
 	const defs = md.slice(cut).split("\n").filter((l) => LINK_DEF_RE.test(l));
 	return defs.length ? `${head}\n\n${defs.join("\n")}` : head;
+}
+
+/** Gives a picture (or what holds it) its width, a percent of its column. */
+export function sizePicture(el, width) {
+	el.dataset.width = String(width);
+	el.style.setProperty("--pic-w", `${width}%`);
 }
 
 export function markdownToCardHTML(md) {
@@ -452,6 +459,18 @@ function tidyBlocks(html) {
 		if (width) img.setAttribute("width", width);
 	});
 	// A captioned picture (`![](src "caption")`, the editor's Caption button).
+	// A picture's layout and width, `{: .left width=40%}` right after it
+	// (models/picture-layout.js): taken off the words and put on the picture
+	// (its caption's figure, below; the reader's frame, views/reader/pictures.js).
+	root.querySelectorAll("img").forEach((img) => {
+		const next = img.nextSibling;
+		const mark = next && next.nodeType === 3 ? readMark(next.textContent) : null;
+		if (!mark) return;
+		next.textContent = next.textContent.slice(mark.length).replace(/^[ \t]+/, "");
+		if (!next.textContent) next.remove();
+		if (mark.layout) img.dataset.layout = mark.layout;
+		if (mark.width) sizePicture(img, mark.width);
+	});
 	root.querySelectorAll("img[title]").forEach((img) => {
 		const caption = img.getAttribute("title").trim();
 		if (!caption) return;
@@ -462,6 +481,8 @@ function tidyBlocks(html) {
 		const alone = p && p.tagName === "P" && p.childNodes.length === 1;
 		(alone ? p : img).replaceWith(figure);
 		figure.append(img, text);
+		if (img.dataset.layout) figure.dataset.layout = img.dataset.layout;
+		if (img.dataset.width) sizePicture(figure, img.dataset.width);
 	});
 	// A table's options (models/markdown-schema.js): an all-empty header row
 	// is no header; `{: .header-col .pin-row .pin-col}` under it marks a
@@ -600,7 +621,7 @@ export function quoteNoteToCardHTML({ quote, author }) {
 
 // A note whose whole body is images (and nothing else) renders as an image
 // card — one image fills the card, two or more make a gallery.
-const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)/g;
+const IMAGE_RE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)(?:\{:[^}\n]{1,40}\})?/g;
 // What may sit between the images: whitespace and the editor's blank-line marks.
 const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
 
@@ -649,7 +670,7 @@ const emptyKnown = new Map();
 const EMPTY_KNOWN_MAX = 5000;
 
 // Markup that may show nothing: tags, entities, pictures, links' addresses.
-const QUIET_MARKUP_RE = /<[^>]*>|&#?\w+;|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)/g;
+const QUIET_MARKUP_RE = /<[^>]*>|&#?\w+;|!\[[^\]]*\]\([^)]*\)(?:\{:[^}\n]{1,40}\})?|\]\([^)]*\)/g;
 // What the quick look can't judge (a link definition and a comment show
 // nothing, though they hold words): those are rendered to be sure.
 const UNSURE_RE = /^[ \t]*\[[^\]]+\]:|<!--/m;
@@ -728,14 +749,25 @@ export function dropEmptyItems(md) {
 // Sets the Nth `- [ ]` / `- [x]` checkbox (in document order, 0-indexed) in a
 // note's raw markdown to checked/unchecked — used to sync a tap on a card's
 // rendered checkbox back into the stored source.
-// Empty items aren't shown (tidyBlocks), so they don't count.
+// Empty items aren't shown (tidyBlocks), so they don't count. Boxes inside a
+// callout or quote (`> - [ ] …`) count, as they show; lines inside a code
+// block don't, as they show as code.
+const TICK_RE = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/;
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;
-	return normalizeTasks(md).replace(/^([ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/gm, (match, prefix, mark, spacing) => {
-		count++;
-		if (count !== index) return match;
-		return `${prefix}[${checked ? "x" : " "}]${spacing}`;
-	});
+	let fence = false;
+	return normalizeTasks(md)
+		.split("\n")
+		.map((line) => {
+			if (/^(?:[ \t]*>)*[ \t]*(```|~~~)/.test(line)) fence = !fence;
+			if (fence) return line;
+			return line.replace(TICK_RE, (match, prefix, mark, spacing) => {
+				count++;
+				if (count !== index) return match;
+				return `${prefix}[${checked ? "x" : " "}]${spacing}`;
+			});
+		})
+		.join("\n");
 }
 
 // ── Checklists ────────────────────────────────────────────────────────────

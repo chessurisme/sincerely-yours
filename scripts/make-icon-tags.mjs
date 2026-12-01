@@ -1,7 +1,8 @@
 // Makes src/config/lucide-tags.txt: a line for each Lucide icon, its name and
 // then only the words it is tagged with (what the icon finders search besides
 // the name). Lucide's own tags.json also has icons we don't ship, and tags that
-// repeat the name, so those are dropped; plain text packs smaller than JSON. Run it after updating `lucide`:
+// repeat the name, so those are dropped; plain text packs smaller than JSON. Run it after updating `lucide`
+// (step 5 of docs/lucide-updates.md):
 //
 //   npm pack lucide-static@<the same version as lucide> && tar -xzf lucide-static-*.tgz package/tags.json
 //   node scripts/make-icon-tags.mjs package/tags.json

@@ -18,6 +18,9 @@ export function withoutDataImages(body) {
 			if (!title) continue;
 			next = header.lastIndex + space + title[0].length;
 		}
+		// A layout or size mark right after the picture (models/picture-layout.js) goes with it.
+		const mark = /^\{:[^}\n]{1,40}\}/.exec(body.slice(next));
+		if (mark) next += mark[0].length;
 		parts.push(body.slice(from, match.index), " ");
 		from = next;
 		header.lastIndex = next;

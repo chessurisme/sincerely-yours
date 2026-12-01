@@ -13,6 +13,7 @@ import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
 import { renderPins } from "../pins.js";
 import { drawStrip } from "../strip.js";
+import { drawSideCards } from "../side-cards.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
 import { resetReveal, revealOnScroll, setSlowReveal, forgetReveal } from "./reveal.js";
 import { syncDoor } from "../door.js";
@@ -216,6 +217,7 @@ export function renderThread(opts = {}) {
 	// the tabs' names follow. Each redraws only what has changed.
 	if (!opts.searching) {
 		renderPins();
+		drawSideCards();
 		drawStrip();
 	}
 	if (!awake) {

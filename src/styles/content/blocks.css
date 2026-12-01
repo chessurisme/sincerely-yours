@@ -316,3 +316,156 @@
 		opacity: 1;
 	}
 }
+
+/* ---- A picture's layout (models/picture-layout.js) -------------------------
+   Full width: as wide as the column. Left or right: a part of the column at
+   that side, the words that follow flowing beside it. In the editor it's the
+   picture's own figure; on a card or in the reader the picture, its caption's
+   figure, or the reader's frame round it. A callout's text is a grid cell, so
+   a picture at a side stays inside the callout. On a phone, beside words is
+   too narrow to read: there the picture is full width. */
+.pm-figure[data-layout="full"],
+.pm-figure[data-layout="full"] img,
+.card__body img[data-layout="full"],
+.reader__body img[data-layout="full"],
+figure[data-layout="full"],
+figure[data-layout="full"] img,
+.pic-frame[data-layout="full"],
+.pic-frame[data-layout="full"] .pic-surface,
+.pic-frame[data-layout="full"] img {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	margin-inline: 0;
+}
+.pm-figure[data-layout="left"],
+.pm-figure[data-layout="right"],
+.card__body img[data-layout="left"],
+.card__body img[data-layout="right"],
+.reader__body img[data-layout="left"],
+.reader__body img[data-layout="right"],
+figure[data-layout="left"],
+figure[data-layout="right"],
+.pic-frame[data-layout="left"],
+.pic-frame[data-layout="right"] {
+	float: left;
+	width: 45%;
+	max-width: 45%;
+	margin: 4px 16px 8px 0;
+}
+.pm-figure[data-layout="right"],
+.card__body img[data-layout="right"],
+.reader__body img[data-layout="right"],
+figure[data-layout="right"],
+.pic-frame[data-layout="right"] {
+	float: right;
+	margin: 4px 0 8px 16px;
+}
+:is(.pm-figure, figure, .pic-frame)[data-layout] img,
+.pic-frame[data-layout] .pic-surface,
+figure[data-layout] :is(.pic-frame, .pic-frame__scroll, .pic-surface) {
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+	margin: 0;
+}
+/* Something that must start below a picture at a side: a table, a code block,
+   a divider, a heading. The words of a paragraph or list still flow beside it. */
+:is(.pm-editor .ProseMirror, .card__body, .reader__body) :is(table, .table-wrap, pre, hr, h1, h2, h3) {
+	clear: both;
+}
+/* The note ends below its last picture. */
+.card__body,
+.reader__body,
+.pm-editor .ProseMirror {
+	display: flow-root;
+}
+@media (max-width: 599px) {
+	.pm-figure[data-layout="left"],
+	.pm-figure[data-layout="right"],
+	.card__body img[data-layout="left"],
+	.card__body img[data-layout="right"],
+	.reader__body img[data-layout="left"],
+	.reader__body img[data-layout="right"],
+	figure[data-layout="left"],
+	figure[data-layout="right"],
+	.pic-frame[data-layout="left"],
+	.pic-frame[data-layout="right"] {
+		float: none;
+		width: 100%;
+		max-width: 100%;
+		margin: 4px 0;
+	}
+}
+
+/* ---- A picture's width, dragged by its corner (models/picture-layout.js) ----
+   A percent of the column it sits in (--pic-w, set with data-width). Same
+   places as the layouts above; last, so it wins over their 45% and 100%. */
+.pm-figure[data-width],
+.card__body img[data-width],
+.reader__body img[data-width],
+figure[data-width],
+.pic-frame[data-width] {
+	width: var(--pic-w);
+	max-width: 100%;
+}
+:is(.pm-figure, figure, .pic-frame)[data-width] img,
+.pic-frame[data-width] .pic-surface,
+figure[data-width] :is(.pic-frame, .pic-frame__scroll, .pic-surface) {
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+}
+/* In the middle of the column, as a picture with no layout is. */
+.reader__body :is(figure, .pic-frame)[data-width]:not([data-layout]),
+.reader__body img[data-width]:not([data-layout]) {
+	margin-inline: auto;
+}
+@media (max-width: 599px) {
+	.pm-figure[data-layout][data-width],
+	.card__body img[data-layout][data-width],
+	.reader__body img[data-layout][data-width],
+	figure[data-layout][data-width],
+	.pic-frame[data-layout][data-width] {
+		width: 100%;
+	}
+}
+
+/* The corner to drag, on a picked picture in the editor. */
+.pm-editor .ProseMirror .pm-figure {
+	position: relative;
+}
+.pm-figure__grip {
+	position: absolute;
+	right: -6px;
+	bottom: -6px;
+	width: 18px;
+	height: 18px;
+	border: 2px solid var(--white);
+	border-radius: 50%;
+	background: var(--teal);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+	cursor: nwse-resize;
+	touch-action: none;
+	display: none;
+}
+.pm-figure.is-picked .pm-figure__grip,
+.pm-figure.is-resizing .pm-figure__grip,
+.pm-figure__grip:focus-visible {
+	display: block;
+}
+/* A picture at the right grows leftward: its corner is at the left. */
+.pm-figure[data-layout="right"] .pm-figure__grip {
+	right: auto;
+	left: -6px;
+	cursor: nesw-resize;
+}
+.pm-figure__grip:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+/* The caption sits under the picture, not under the corner. */
+.pm-figure .pm-figure__caption:not([hidden]) + .pm-figure__grip {
+	bottom: auto;
+	top: calc(100% - 1.6em - 12px);
+}

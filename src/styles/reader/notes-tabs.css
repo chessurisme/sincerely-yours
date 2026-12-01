@@ -1,53 +1,96 @@
 /* The notes pane's tabs and parts. */
 
-/* Notes pane head: the Note and Comment tabs, as words, and the X at the far end. */
+/* Notes pane head: Note and Comment as folder tabs on a gray strip, the one
+   open joined to the white page under it, and the X at the far end. */
 .reader__notes-head {
 	flex: none;
 	position: relative;
 	display: flex;
-	align-items: center;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 0 10px 8px 18px;
+	min-height: 44px;
+	padding: 6px 8px 0 14px;
+	background: var(--sand);
 }
 .notes-head__close {
+	align-self: center;
 	margin-left: auto;
 }
 .notes-tabs {
 	display: flex;
-	gap: 2px;
-	padding: 3px;
-	border-radius: var(--r-pill);
-	background: var(--sand);
+	align-items: flex-end;
+	gap: 0;
 }
+/* Tabs as in a browser: the ones not open are just their words on the strip,
+   a thin line between them; the open one is the page's own white, rounded on
+   top, and curves out into the page at its foot, so the two are one piece. */
 .notes-tabs__tab {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 4px;
-	height: 28px;
+	height: 36px;
 	min-width: 38px;
-	padding: 0 10px;
-	border-radius: var(--r-pill);
-	color: var(--gray);
-	font-size: calc(13px * var(--text-scale));
-	font-weight: 600;
+	padding: 0 18px;
+	border-radius: 10px 10px 0 0;
+	background: transparent;
+	color: var(--ink);
+	font-size: calc(14px * var(--text-scale));
+	font-weight: 500;
 	transition:
 		background-color 0.15s ease,
 		color 0.15s ease;
 }
-.notes-tabs__tab {
-	padding: 0 14px;
+/* The thin line between two tabs that aren't open (none beside the open one). */
+.notes-tabs__tab:not([hidden]) ~ .notes-tabs__tab:not([aria-selected="true"])::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 10px;
+	bottom: 10px;
+	width: 1px;
+	background: color-mix(in srgb, var(--gray) 40%, transparent);
 }
-.notes-tabs__tab[aria-selected="true"] {
-	background: var(--white);
-	color: var(--teal);
-	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+.notes-tabs__tab[aria-selected="true"] + .notes-tabs__tab::before {
+	display: none;
 }
-/* With the sliding pill (utils/motion.js) behind it, the tab itself stays clear. */
+@media (hover: hover) {
+	.notes-tabs__tab:not([aria-selected="true"]):hover {
+		background: color-mix(in srgb, var(--white) 45%, transparent);
+	}
+}
+.notes-tabs__tab[aria-selected="true"],
 .notes-tabs.has-slide-pill > .notes-tabs__tab[aria-selected="true"] {
-	background: transparent;
+	z-index: 1;
+	background: var(--white);
+	color: var(--black);
+	font-weight: 600;
 	box-shadow: none;
+}
+/* Its foot curves out into the page on both sides. */
+.notes-tabs__tab[aria-selected="true"]::before,
+.notes-tabs__tab[aria-selected="true"]::after {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	width: 10px;
+	height: 10px;
+	pointer-events: none;
+}
+.notes-tabs__tab[aria-selected="true"]::before {
+	left: -10px;
+	top: auto;
+	background: radial-gradient(circle at 0 0, transparent 10px, var(--white) 10.5px);
+}
+.notes-tabs__tab[aria-selected="true"]::after {
+	right: -10px;
+	background: radial-gradient(circle at 100% 0, transparent 10px, var(--white) 10.5px);
+}
+/* Folder tabs need no sliding pill behind them (utils/motion.js adds one). */
+.notes-tabs > .slide-pill {
+	display: none;
 }
 .notes-tabs__count {
 	min-width: 16px;
@@ -600,4 +643,8 @@
 	.lyrics__finding span {
 		animation: none;
 	}
+}
+/* The lyrics start a little below the folder tabs, as the note's toolbar does. */
+#pane-lyrics {
+	padding-top: 12px;
 }

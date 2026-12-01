@@ -1,0 +1,88 @@
+/* A small menu at a spot or under a "…" (views/components/pop-menu.js): short
+   rows, the key letter at the right of each, thin lines between groups. */
+.pop {
+	position: fixed;
+	z-index: 60;
+	min-width: 200px;
+	max-width: min(300px, calc(100vw - 16px));
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+	padding: 5px;
+	border-radius: 12px;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 12px 32px rgb(0 0 0 / 0.14);
+	font: 400 var(--fs-callout) / 1.2 var(--f-sans);
+	animation: pop-in 0.14s var(--ease-out) both;
+	outline: none;
+}
+.pop__item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 32px;
+	padding: 0 8px 0 10px;
+	border-radius: 7px;
+	color: inherit;
+	text-align: left;
+	white-space: nowrap;
+}
+.pop__label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.pop__value {
+	color: var(--gray);
+}
+.pop__key {
+	min-width: 16px;
+	display: inline-flex;
+	justify-content: flex-end;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	font-variant-numeric: tabular-nums;
+}
+.pop__item:focus-visible,
+.pop__item[aria-expanded="true"] {
+	background: var(--sand);
+	outline: none;
+}
+@media (hover: hover) {
+	.pop__item:not([disabled]):hover {
+		background: var(--sand);
+	}
+}
+.pop__item[disabled] {
+	opacity: 0.45;
+}
+.pop__item--danger {
+	color: var(--red);
+}
+.pop__item--space .pop__label {
+	background: linear-gradient(90deg, #2f8fd6, #8a5cd6, #3fae7a);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-weight: 600;
+}
+.pop__sep {
+	height: 1px;
+	margin: 5px 6px;
+	background: var(--line);
+}
+@keyframes pop-in {
+	from {
+		opacity: 0;
+		scale: 0.97;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pop {
+		animation: none;
+	}
+}

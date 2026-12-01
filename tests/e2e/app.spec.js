@@ -43,12 +43,9 @@ async function editor(page, id) {
 	// A second tab starts the whole app cold before its reader opens: on a
 	// two-core CI runner, beside the first tab, that has passed five seconds.
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
-	// A card is edited in the Notepad with the writing alone; Split puts the card beside it.
+	// A card is edited in the Notepad with the writing alone (splits are the tabs' now).
 	await page.getByRole("button", { name: "Edit in Notepad", exact: true }).click();
 	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
-	await expect(page.locator("#editor-side")).toBeHidden();
-	await page.locator("#editor-split").click();
-	await expect(page.locator("#editor-side-card")).toHaveAttribute("data-id", id);
 }
 
 test.beforeEach(async ({ context }) => {
@@ -309,4 +306,71 @@ test("sign-in asks for age first and stops anyone under 13", async ({ page }) =>
 	await expect(page.locator("#sheet-title")).toHaveText("Sign-in isn't available");
 	expect(leaving).toEqual([]);
 	expect(page.url()).toContain("localhost:8081");
+});
+
+// The side panel's cards (views/side-cards.js), their "…" menu, and panes side
+// by side (models/tabs.js): a card split right reads in its own pane, a click on
+// that pane brings it into focus, and Rename types in the row itself.
+test("cards in the side panel open in panes and rename in place", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await seed(page, [example("one", "First card's words"), { ...example("two", "Second card's words"), title: "Second" }]);
+	await page.goto("http://localhost:8081/#/note/one");
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
+	const row = page.locator('#side-cards [data-card-row="two"]');
+	await row.hover();
+	await row.locator("[data-card-more]").click();
+	expect(await axe(page), "the card menu").toEqual([]);
+	await page.locator(".pop [data-id=open-in]").click();
+	await page.locator(".pop--sub [data-id=split]").click();
+	await expect(page.locator("#panes .pane")).toHaveCount(1);
+	await expect(page.locator("#panes .pane")).toContainText("Second card's words");
+	expect(await axe(page), "two panes").toEqual([]);
+	// Drag the line between the panes: the one on the right grows, and stays so.
+	const before = (await page.locator("#panes .pane").boundingBox()).width;
+	const gap = await page.locator(".pane-gap").boundingBox();
+	await page.mouse.move(gap.x + gap.width / 2, 300);
+	await page.mouse.down();
+	await page.mouse.move(gap.x - 150, 300, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(async () => (await page.locator("#panes .pane").boundingBox()).width).toBeGreaterThan(before + 100);
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sy-tabs")).panes[1].w > JSON.parse(localStorage.getItem("sy-tabs")).panes[0].w)).toBe(true);
+	await page.locator("#panes .pane").click({ position: { x: 30, y: 200 } });
+	await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/note/two");
+	await expect(page.locator("#panes .pane")).toContainText("First card's words");
+	// Rename: R in the menu, then type in the row.
+	await row.click({ button: "right" });
+	await page.keyboard.press("r");
+	await page.locator(".side__rename").fill("Renamed here");
+	await page.keyboard.press("Enter");
+	await expect.poll(async () => (await stored(page, "notes", "two"))?.title).toBe("Renamed here");
+	// A tab's menu: Close this pane.
+	await page.locator(".strip__pane").first().locator(".strip__tab").first().click({ button: "right" });
+	await page.locator(".pop [data-id=pane]").click();
+	await expect(page.locator(".strip__pane")).toHaveCount(1);
+});
+
+// A callout holds lists, checkboxes and pictures like the rest of a note: the
+// "/" menu puts them inside it, and a tick on a box in it reaches that box.
+test("lists, checkboxes and pictures stay inside a callout", async ({ page }) => {
+	await seed(page);
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-title").fill("Callout lists");
+	await page.locator("#editor-body .ProseMirror").click();
+	const type = (s) => page.keyboard.type(s, { delay: 10 });
+	const slash = async (word) => { await type(`/${word}`); await expect(page.locator(".pm-slash__item").first()).toBeVisible(); await page.keyboard.press("Enter"); };
+	await type("> Intro"); await page.keyboard.press("Enter");
+	await slash("bullet"); await type("dot"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+	await slash("task"); await type("box one"); await page.keyboard.press("Enter"); await type("box two");
+	// One callout holding it all (and the empty line kept after it); no list outside it.
+	await expect(page.locator("#editor-body .ProseMirror > .callout")).toHaveCount(1);
+	await expect(page.locator("#editor-body .ProseMirror > ul, #editor-body .ProseMirror > ol")).toHaveCount(0);
+	await expect(page.locator("#editor-body .callout .task-item")).toHaveCount(2);
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	const id = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => res(q.result[0].id); }; }));
+	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box two");
+	await page.goto(`http://localhost:8081/#/note/${id}`);
+	await page.locator("#reader-body .callout input[type=checkbox]").nth(1).click();
+	await expect.poll(async () => (await stored(page, "notes", id)).body).toContain("> - [x] box two");
+	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box one");
 });

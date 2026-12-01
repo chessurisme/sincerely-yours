@@ -10,7 +10,9 @@
 //   `[1](#fn-1)` a footnote mark; its note is item 1 of the last numbered list
 //   `a. item`    a lettered list (`A.` capitals); `i. item` Roman numerals (`I.`)
 //   `- [ ] item` task item      `<br />`     an empty line (blank paragraph)
-//   `![alt](data:... "caption")` images, kept as base64 data URLs
+//   `![alt](data:... "caption")` images, kept as base64 data URLs; a
+//                `{: .left}`, `{: .right}` or `{: .full}` and `width=40%` right
+//                after one: its layout and size (models/picture-layout.js)
 //   `| a | b |` GFM tables    ``` fenced code
 //                An all-empty header row means the table has none; a
 //                `{: .header-col .pin-row .pin-col}` line under a table
@@ -30,6 +32,7 @@ import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
 import { calloutColorStyle, calloutMarker, parseCalloutMarker } from "./callouts.js";
+import { cleanWidth, layoutMark, readMark } from "./picture-layout.js";
 import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, MarkdownSerializerState, schema as baseSchema } from "prosemirror-markdown";
 import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
@@ -210,8 +213,20 @@ const orderedList = (() => {
 	};
 })();
 
+// A picture: full width, or at the left or right with the words beside it
+// (`layout`; "" is as it always was, at its own size in the middle), and its
+// width as a percent of its column (`width`, dragged by its corner; null: its own).
+const baseImage = baseSchema.spec.nodes.get("image");
+const image = {
+	...baseImage,
+	attrs: { ...baseImage.attrs, layout: { default: "" }, width: { default: null } },
+	parseDOM: [{ tag: "img[src]", getAttrs: (dom) => ({ src: dom.getAttribute("src"), title: dom.getAttribute("title"), alt: dom.getAttribute("alt"), layout: dom.getAttribute("data-layout") || "", width: cleanWidth(dom.getAttribute("data-width")) }) }],
+	toDOM: (node) => ["img", { src: node.attrs.src, alt: node.attrs.alt, title: node.attrs.title, ...(node.attrs.layout ? { "data-layout": node.attrs.layout } : {}), ...(node.attrs.width ? { "data-width": String(node.attrs.width) } : {}) }],
+};
+
 export const schema = new Schema({
 	nodes: baseSchema.spec.nodes
+		.update("image", image)
 		.update("list_item", listItem)
 		.update("bullet_list", tightList("bullet_list"))
 		.update("ordered_list", orderedList)
@@ -442,6 +457,21 @@ function letterListRule(state) {
 	}
 }
 
+// `{: .left width=40%}` right after a picture: its layout and width. Taken off the words after it.
+function pictureLayoutRule(state) {
+	for (const block of state.tokens) {
+		if (block.type !== "inline" || !block.children) continue;
+		const kids = block.children;
+		for (let i = 0; i < kids.length - 1; i++) {
+			if (kids[i].type !== "image" || kids[i + 1].type !== "text") continue;
+			const mark = readMark(kids[i + 1].content);
+			if (!mark) continue;
+			kids[i].meta = { ...kids[i].meta, layout: mark.layout, width: mark.width };
+			kids[i + 1].content = kids[i + 1].content.slice(mark.length);
+		}
+	}
+}
+
 const cellAttrs = (tok) => ({ align: /text-align:\s*(\w+)/.exec(tok.attrGet("style") || "")?.[1] || null });
 
 const tokenizer = MarkdownIt("default", { html: false, breaks: true, linkify: false })
@@ -451,6 +481,7 @@ tokenizer.block.ruler.before("paragraph", "empty_line", emptyLineRule, { alt: ["
 tokenizer.core.ruler.before("inline", "callout", calloutRule);
 tokenizer.core.ruler.after("inline", "task_list", taskListRule);
 tokenizer.core.ruler.after("task_list", "table_options", tableOptionsRule);
+tokenizer.core.ruler.after("table_options", "picture_layout", pictureLayoutRule);
 tokenizer.core.ruler.push("table_cell_paragraph", tableCellParagraphRule);
 tokenizer.core.ruler.after("block", "letter_lists", letterListRule);
 tokenizer.inline.ruler.after("emphasis", "sup", raisedRule("^", "sup"));
@@ -464,6 +495,7 @@ tokenizer.block.ruler.before("fence", "math_block", blockMathRule, { alt: ["para
 
 const parser = new MarkdownParser(schema, tokenizer, {
 	...defaultMarkdownParser.tokens,
+	image: { node: "image", getAttrs: (tok) => ({ ...defaultMarkdownParser.tokens.image.getAttrs(tok), layout: tok.meta?.layout || "", width: tok.meta?.width ?? null }) },
 	callout: { block: "callout", getAttrs: (tok) => ({ icon: tok.meta?.icon || "pencil", color: tok.meta?.color || "" }) },
 	list_item: { block: "list_item", getAttrs: (tok) => ({ checked: tok.meta?.checked ?? null }) },
 	s: { mark: "strike" },
@@ -573,6 +605,10 @@ const ALIGN_RULE = { left: ":---", center: ":---:", right: "---:" };
 const serializer = new MarkdownSerializer(
 	{
 		...defaultMarkdownSerializer.nodes,
+		image(state, node, parent, index) {
+			defaultMarkdownSerializer.nodes.image(state, node, parent, index);
+			state.write(layoutMark(node.attrs.layout, node.attrs.width));
+		},
 		bullet_list(state, node) {
 			state.renderList(node, "  ", () => "- ");
 		},

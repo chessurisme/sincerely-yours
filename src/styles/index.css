@@ -44,6 +44,7 @@
 @import "./pages/reminders.css";
 @import "./pages/shelf.css";
 @import "./components/lift-menu.css";
+@import "./components/pop-menu.css";
 @import "./components/sheet.css";
 @import "./components/help.css";
 @import "./components/timepicker.css";

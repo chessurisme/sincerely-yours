@@ -71,6 +71,15 @@ export function framePictures(root) {
 		if (img.closest("a[href], .pic-frame, .tracks, .music, .font-specimen")) return;
 		const frame = document.createElement("span");
 		frame.className = "pic-frame";
+		// Its layout (full width, or left or right with words beside it) is the
+		// frame's, unless a captioned figure around it carries it (utils/markdown.js).
+		if (!img.closest("figure[data-layout], figure[data-width]")) {
+			if (img.dataset.layout) frame.dataset.layout = img.dataset.layout;
+			if (img.dataset.width) {
+				frame.dataset.width = img.dataset.width;
+				frame.style.setProperty("--pic-w", `${img.dataset.width}%`);
+			}
+		}
 		img.replaceWith(frame);
 		const scroll = document.createElement("span");
 		scroll.className = "pic-frame__scroll";

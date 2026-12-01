@@ -1,33 +1,18 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
-// and a menu offers play (for music), edit, cover, add to box, date, copy,
-// share and delete.
+// and a menu offers play (for music), edit, rename, cover, add to box, date,
+// copy, copy ID, share and delete. What each does is controllers/card-actions.js.
 import { isSocialPost } from "../models/social.js";
-import { refreshCard } from "./link-cards.js";
-import { startSelecting } from "./select-cards.js";
-import { BOARD_SIZE, togglePin } from "../models/board.js";
-import { copyItem } from "../models/copied.js";
-import { saveNoteChange } from "../models/note-commands.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { isPlayable } from "../views/reader/music.js";
-import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
+import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle } from "../models/note.js";
 import { state } from "../models/state.js";
-import { dayKey } from "../utils/dates.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
-import { openDatePicker } from "../views/components/datepicker.js";
-import { toast } from "../views/components/sheet.js";
 import { thread } from "../views/elements.js";
 import { boxCards, boxPage } from "../views/shelf.js";
 import { pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
-import { renderThread } from "../views/thread/thread.js";
-import { openEditor } from "./composer/composer.js";
-import { chooseDownload } from "./downloads.js";
-import { chooseCover } from "./cover.js";
-import { confirmDeleteNote, shareNote } from "./note-actions.js";
-import { chooseBoxes } from "./shelf.js";
-import { openSameSpace, spaceOpen } from "./same-space.js";
-import { markDirty } from "./sync.js";
-import { go } from "./router.js";
+import { spaceOpen } from "./same-space.js";
+import { runCardAction } from "./card-actions.js";
 import { arcFrom, exitMs, reduceMotion, stagger } from "../utils/motion.js";
 
 let pressTimer = 0;
@@ -192,58 +177,11 @@ export function initLiftMenu() {
 		if (e.key === "Escape" && !lift.hidden) closeLift();
 	});
 
-	liftMenu.addEventListener("click", async (e) => {
+	liftMenu.addEventListener("click", (e) => {
 		const btn = e.target.closest("[data-action]");
 		if (!btn || !liftedNote) return;
 		const note = liftedNote;
-		const action = btn.dataset.action;
 		closeLift();
-		// The player (controllers/music-player.js) hears this as the reader's disc does.
-		if (action === "play") document.dispatchEvent(new CustomEvent("music:toggle", { detail: { id: note.id } }));
-		if (action === "edit" && isCanvas(note)) go(`canvas/${note.id}`);
-		else if (action === "edit" && !isReadOnly(note)) openEditor(note);
-		if (action === "cover" && isWebArticle(note)) chooseCover(note);
-		if (action === "box") chooseBoxes(note);
-		if (action === "space") openSameSpace(note);
-		if (action === "refresh") refreshCard(note.id);
-		if (action === "select") startSelecting(note.id);
-		if (action === "download") chooseDownload(note);
-		if (action === "pin") {
-			const result = await togglePin(note);
-			if (result === "full") toast(`Home holds ${BOARD_SIZE} pinned cards. Unpin one first`);
-			else {
-				renderThread({ keepScroll: true });
-				markDirty({ now: true });
-				toast(result === "pinned" ? "Pinned to Home" : "Taken off Home");
-			}
-		}
-		if (action === "date") {
-			openDatePicker({
-				date: new Date(note.createdAt),
-				onSave: async (when) => {
-					let updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: new Date().toISOString() };
-					delete updated.editedAt;
-					updated = await saveNoteChange(updated, { base: note });
-					state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-					renderThread();
-					markDirty({ now: true });
-					toast("Date updated");
-				},
-			});
-		}
-		if (action === "copy") {
-			// The words go to the clipboard, and the card itself waits to be
-			// pasted on a canvas (a right-click or long press on an empty spot).
-			const text = noteText(note);
-			copyItem("card", note.id, text);
-			try {
-				await navigator.clipboard.writeText(text);
-				toast("Copied");
-			} catch (_) {
-				toast("Copied to paste on a canvas");
-			}
-		}
-		if (action === "share") shareNote(note);
-		if (action === "delete") confirmDeleteNote(note);
+		runCardAction(btn.dataset.action, note);
 	});
 }
