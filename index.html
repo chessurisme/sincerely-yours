@@ -517,10 +517,17 @@
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
 			</nav>
-			<section class="side__group" id="side-pins-group" aria-labelledby="side-pins-title" hidden>
-				<h2 class="side__label" id="side-pins-title">Pinned</h2>
-				<ul class="side__list" id="side-pins"></ul>
-			</section>
+			<!-- The pinned cards, then every card by date (views/side-cards.js); one scroll for both. -->
+			<div class="side__scroll">
+				<section class="side__group" id="side-pins-group" aria-labelledby="side-pins-title" hidden>
+					<h2 class="side__label" id="side-pins-title">Pinned</h2>
+					<ul class="side__list" id="side-pins"></ul>
+				</section>
+				<section class="side__group" id="side-cards-group" aria-labelledby="side-cards-title" hidden>
+					<h2 class="side__label" id="side-cards-title">Cards</h2>
+					<ul class="side__list" id="side-cards"></ul>
+				</section>
+			</div>
 			<div class="side__foot">
 				<button class="side__item side__profile" type="button" data-open-profile>
 					<span class="side__avatar"><span class="avatar__letter" aria-hidden="true">&amp;</span><img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden /></span
@@ -534,6 +541,8 @@
 		<!-- The tabs over the app, on a computer (views/strip.js, controllers/strip.js):
 		     each open card, box, canvas or view keeps its own tab. -->
 		<nav class="strip" id="strip" aria-label="Open tabs" data-beside></nav>
+		<!-- The panes out of focus, side by side with the app (views/panes.js). -->
+		<div class="panes" id="panes" data-beside></div>
 
 		<!-- app--door: home opens on the doorway (views/door.js). On from the first paint, so nothing slides away as the page loads. -->
 		<div id="app" class="app app--door">
@@ -810,10 +819,6 @@
 						<button class="editor__action" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
 							<svg class="icon icon--16"><use href="#i-paperclip" /></svg>
 						</button>
-						<!-- Split: a card beside the writing (controllers/composer/side.js). -->
-						<button class="editor__action editor__split" id="editor-split" type="button" aria-pressed="false" aria-controls="editor-side" aria-label="Show a card beside" title="Show a card beside">
-							<svg class="icon icon--16"><use href="#i-columns-2" /></svg>
-						</button>
 						<button
 							class="editor__action editor__shuffle"
 							id="editor-shuffle"
@@ -824,39 +829,6 @@
 						</button>
 					</div>
 				</div>
-				<!-- Split: a card to read while writing. Another card can be chosen here, but none opens
-				     its full page from here (views/composer/side.js, controllers/composer/side.js). -->
-				<aside class="editor__side" id="editor-side" aria-label="Card beside the Notepad" hidden>
-					<header class="editor__side-head">
-						<button class="editor__side-pick" id="editor-side-pick" type="button" aria-expanded="false" aria-controls="editor-side-find">
-							<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Choose another card</span>
-						</button>
-						<button class="iconbtn editor__side-close" id="editor-side-close" type="button" aria-label="Close the card beside" title="Close">
-							<svg class="icon icon--16"><use href="#i-x" /></svg>
-						</button>
-						<!-- On a phone the row above folds into this button, so the card has the room. -->
-						<button class="iconbtn editor__side-more" id="editor-side-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-side-menu" aria-label="More" title="More">
-							<svg class="icon icon--16"><use href="#i-ellipsis" /></svg>
-						</button>
-						<ul class="menu editor__side-menu" id="editor-side-menu" role="menu" hidden>
-							<li>
-								<button class="menu__item" type="button" role="menuitem" data-side-action="pick">
-									Choose another card<svg class="icon icon--16"><use href="#i-search" /></svg>
-								</button>
-							</li>
-							<li>
-								<button class="menu__item" type="button" role="menuitem" data-side-action="close">
-									Close the card beside<svg class="icon icon--16"><use href="#i-x" /></svg>
-								</button>
-							</li>
-						</ul>
-					</header>
-					<div class="editor__side-find" id="editor-side-find" hidden>
-						<input class="editor__side-q" id="editor-side-q" type="search" placeholder="Find a card" aria-label="Find a card to show beside" autocomplete="off" />
-						<ul class="editor__side-results" id="editor-side-results" aria-label="Cards"></ul>
-					</div>
-					<article class="editor__side-card" id="editor-side-card" tabindex="0" aria-live="polite"></article>
-				</aside>
 			</section>
 
 			<!-- ============ PAGES (settings and sub-pages) ============ -->
@@ -2036,6 +2008,11 @@
 						</button>
 					</li>
 					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="rename">
+							Rename<svg class="icon icon--16"><use href="#i-pencil" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="refresh">
 							Refresh Card<svg class="icon icon--16"><use href="#i-refresh" /></svg>
 						</button>
@@ -2073,6 +2050,11 @@
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="copy">
 							Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="copy-id">
+							Copy ID<svg class="icon icon--16"><use href="#i-clipboard" /></svg>
 						</button>
 					</li>
 					<li><button class="menu__item" type="button" role="menuitem" data-action="download">Download<svg class="icon icon--16"><use href="#i-download" /></svg></button></li>

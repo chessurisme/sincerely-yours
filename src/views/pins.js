@@ -8,6 +8,7 @@ import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
 import { tileEl } from "./cards/card.js";
 import { $ } from "./dom.js";
+import { cardRow } from "./side-cards.js";
 
 /** How many faces Home draws: each one is a real card, so a few, not all. */
 export const PINS_SHOWN = 12;
@@ -41,18 +42,6 @@ function pinEl(n) {
 	return tile;
 }
 
-function sideItem(n) {
-	const li = document.createElement("li");
-	const b = document.createElement("button");
-	b.type = "button";
-	b.className = "side__link";
-	b.dataset.nav = `note/${n.id}`;
-	b.dataset.sidePath = `note/${n.id}`;
-	b.textContent = shortName(n);
-	li.append(b);
-	return li;
-}
-
 /** Puts the pinned cards on Home and in the side panel, if they changed. */
 export function renderPins() {
 	if (drawnName !== state.name) {
@@ -67,7 +56,7 @@ export function renderPins() {
 	drawnSig = sig;
 
 	sideGroup.hidden = !notes.length;
-	sideList.replaceChildren(...notes.map(sideItem));
+	sideList.replaceChildren(...notes.map(cardRow));
 
 	pinsRow.hidden = !notes.length;
 	if (!notes.length) {

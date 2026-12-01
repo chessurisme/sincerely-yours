@@ -1,13 +1,20 @@
-// The tabs across the top on a computer (index.html #strip; the rules are
-// models/tabs.js, the taps controllers/strip.js). Each tab shows its place's
-// icon and name. Drawn only when a tab, or a name it shows, has changed, so
-// the many redraws of the cards never touch it.
+// The tabs across the top on a computer, a row for each pane (index.html
+// #strip; the rules are models/tabs.js, the taps controllers/strip.js). Each
+// tab shows its place's icon and name. Drawn only when a tab, or a name it
+// shows, has changed, so the many redraws of the cards never touch it.
+//
+// The panes split the room beside the side panel into equal columns. The one
+// in focus is the app itself: #app and #reader are placed over its column
+// (--pane-n, --pane-i, styles/home/side.css); the others are views/panes.js.
 import { findBox } from "../models/shelf.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
 import { $ } from "./dom.js";
+import { drawPanes } from "./panes.js";
 
 export const strip = $("#strip");
+const root = document.documentElement;
+const wide = matchMedia("(min-width: 1024px)");
 
 const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], shelf: ["archive", "Shelf"], canvas: ["grip", "Canvas"] };
 
@@ -25,49 +32,85 @@ const icon = (name) => `<svg class="icon icon--16" aria-hidden="true"><use href=
 
 let last = null;
 let drawnSig = "";
+let paneCount = 1;
+
+/**
+ * How wide the app's own column is: the window less the side panel, shared
+ * among the panes (the cards' columns and the reader's notes go by it).
+ */
+export function liveWidth() {
+	if (!wide.matches) return innerWidth;
+	const side = root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : 260;
+	return (innerWidth - side) / paneCount;
+}
+
+/** The app's column narrower than the reader needs for its notes beside the card. */
+function markNarrow() {
+	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && liveWidth() < 900);
+}
+addEventListener("resize", markNarrow);
+
+function tabEl(t, on) {
+	// A tab is two buttons side by side: its name (which brings it to the
+	// front) and its ×. The one in front of the pane in focus is the page you're on.
+	const tab = document.createElement("div");
+	tab.className = "strip__tab";
+	tab.dataset.tabId = t.id;
+	tab.draggable = true;
+	tab.classList.toggle("strip__tab--on", on);
+	const [ic, name] = placeOf(t.path);
+	tab.title = name;
+	tab.innerHTML = `<button class="strip__pick" type="button">${icon(ic)}<span class="strip__name"></span></button><button class="strip__close" type="button" data-tab-close>${icon("x")}</button>`;
+	tab.firstElementChild.lastElementChild.textContent = name;
+	tab.querySelector(".strip__close").setAttribute("aria-label", `Close ${name}`);
+	return tab;
+}
 
 /** Draws the tabs (or leaves them, when nothing they show has changed). `tabs` may be left out to redraw the last ones. */
 export function drawStrip(tabs = last) {
 	if (!tabs) return;
 	last = tabs;
-	const places = tabs.list.map((t) => placeOf(t.path));
-	const sig = `${tabs.active}|${tabs.list.map((t, i) => `${t.id}:${places[i].join(":")}`).join("|")}`;
+	drawPanes(tabs);
+	const sig = `${tabs.focus}|${tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}`).join(",")}`).join("|")}`;
 	if (sig === drawnSig) return;
 	drawnSig = sig;
-	const row = document.createElement("div");
-	row.className = "strip__tabs";
-	tabs.list.forEach((t, i) => {
-		// A tab is two buttons side by side: its name (which brings it to the
-		// front) and its ×. The one in front is the page you're on.
-		const tab = document.createElement("div");
-		tab.className = "strip__tab";
-		tab.dataset.tabId = t.id;
-		tab.draggable = true;
-		const on = t.id === tabs.active;
-		tab.classList.toggle("strip__tab--on", on);
-		const [ic, name] = places[i];
-		tab.title = name;
-		tab.innerHTML = `<button class="strip__pick" type="button">${icon(ic)}<span class="strip__name"></span></button><button class="strip__close" type="button" data-tab-close>${icon("x")}</button>`;
-		const pick = tab.firstElementChild;
-		if (on) pick.setAttribute("aria-current", "page");
-		pick.lastElementChild.textContent = name;
-		tab.querySelector(".strip__close").setAttribute("aria-label", `Close ${name}`);
-		row.append(tab);
+	paneCount = tabs.panes.length;
+	const at = Math.max(0, tabs.panes.findIndex((p) => p.id === tabs.focus));
+	root.style.setProperty("--pane-n", String(paneCount));
+	root.style.setProperty("--pane-i", String(at));
+	root.classList.toggle("panes-split", paneCount > 1);
+	markNarrow();
+	const rows = tabs.panes.map((p, i) => {
+		const focused = p.id === tabs.focus;
+		const pane = document.createElement("div");
+		pane.className = "strip__pane";
+		pane.classList.toggle("strip__pane--focus", focused && paneCount > 1);
+		pane.dataset.paneId = p.id;
+		if (i === 0) {
+			// The panel's button, there only while the panel is folded away (styles/home/side.css).
+			const open = document.createElement("button");
+			open.type = "button";
+			open.className = "strip__btn";
+			open.dataset.sideOpen = "";
+			open.setAttribute("aria-label", "Show the menu");
+			open.title = "Show the menu";
+			open.innerHTML = icon("panel-left");
+			pane.append(open);
+		}
+		const row = document.createElement("div");
+		row.className = "strip__tabs";
+		row.append(...p.list.map((t) => tabEl(t, t.id === p.active)));
+		const pick = row.querySelector(".strip__tab--on .strip__pick");
+		if (pick && focused) pick.setAttribute("aria-current", "page");
+		const add = document.createElement("button");
+		add.type = "button";
+		add.className = "strip__btn";
+		add.dataset.tabNew = "";
+		add.setAttribute("aria-label", "New tab");
+		add.title = "New tab";
+		add.innerHTML = icon("plus");
+		pane.append(row, add);
+		return pane;
 	});
-	const add = document.createElement("button");
-	add.type = "button";
-	add.className = "strip__btn";
-	add.dataset.tabNew = "";
-	add.setAttribute("aria-label", "New tab");
-	add.title = "New tab";
-	add.innerHTML = icon("plus");
-	// The panel's button, there only while the panel is folded away (styles/home/side.css).
-	const open = document.createElement("button");
-	open.type = "button";
-	open.className = "strip__btn";
-	open.dataset.sideOpen = "";
-	open.setAttribute("aria-label", "Show the menu");
-	open.title = "Show the menu";
-	open.innerHTML = icon("panel-left");
-	strip.replaceChildren(open, row, add);
+	strip.replaceChildren(...rows);
 }

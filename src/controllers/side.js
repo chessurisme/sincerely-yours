@@ -5,6 +5,7 @@
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
 import { $ } from "../views/dom.js";
 import { pinsRow } from "../views/pins.js";
+import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
 import { go, openCardsSearch } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
@@ -29,9 +30,13 @@ export function initSide() {
 	// Every button that opens the panel: Home's, the cards' bar, the canvas's, the tabs'.
 	document.addEventListener("click", (e) => {
 		if (!e.target.closest("[data-side-open]")) return;
-		if (isDrawer()) setDrawer(true);
+		if (isDrawer()) {
+			setDrawer(true);
+			drawSideCards();
+		}
 		else {
 			setFolded(false);
+			drawSideCards();
 			rememberFolded(false);
 		}
 	});
@@ -51,7 +56,7 @@ export function initSide() {
 	});
 	// On a phone a choice closes the drawer, even one that changes nothing (the place you're on).
 	side.addEventListener("click", (e) => {
-		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close")) setDrawer(false);
+		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more]")) setDrawer(false);
 	});
 	// Grown past a phone's width with the drawer open: the panel is just there.
 	matchMedia("(min-width: 1024px)").addEventListener("change", () => setDrawer(false));

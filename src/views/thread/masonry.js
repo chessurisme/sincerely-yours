@@ -16,6 +16,7 @@ import { arcFrom, EASE_OUT } from "../../utils/motion.js";
 import { emptySpaces, fillGaps, packTiles } from "./pack.js";
 import { drawShelves } from "./gap-shelf.js";
 import { isParked, scheduleWindow, setSpot, tilesOf, unparkWhere } from "./virtual.js";
+import { liveWidth } from "../strip.js";
 
 export const CARD_GAP = 12;
 
@@ -58,7 +59,8 @@ export function setGapFill(on) {
 }
 
 export function columnCount() {
-	const w = window.innerWidth;
+	// The app's own column: the window less the side panel, shared among panes (views/strip.js).
+	const w = liveWidth();
 	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
 }
 

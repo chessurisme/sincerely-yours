@@ -1,70 +1,118 @@
-// The tabs over the app (models/tabs.js): following the route, opening,
-// closing and the cap on how many stay open.
+// The tabs over the app (models/tabs.js): panes side by side, each with its
+// own tabs; following the route, opening, splitting, closing and moving.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_TABS, activeTab, closeTab, dropMissing, followRoute, isTabPath, moveTab, openTab, pickTab, readTabs, startTabs } from "../src/models/tabs.js";
+import { MAX_PANES, MAX_TABS, activeTab, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, startTabs, tabIn } from "../src/models/tabs.js";
+
+const paths = (pane) => pane.list.map((t) => t.path);
 
 test("tabs: only places are tabs; settings and the editor are not", () => {
 	for (const p of ["home", "cards", "shelf", "canvas", "shelf/b1", "canvas/c1", "note/n1"]) assert.ok(isTabPath(p), p);
 	for (const p of ["settings", "editor", "display/theme", "note/", "trash"]) assert.ok(!isTabPath(p), p);
 });
 
-test("tabs: a route moves the tab in front, or brings forward a tab already there", () => {
+test("tabs: a route moves the tab in front of the pane in focus, or brings forward one already there", () => {
 	let tabs = startTabs();
 	tabs = followRoute(tabs, "cards", 1);
-	assert.equal(tabs.list.length, 1);
 	assert.equal(activeTab(tabs).path, "cards");
 	tabs = openTab(tabs, "note/a", 2);
-	assert.equal(tabs.list.length, 2);
-	assert.equal(activeTab(tabs).path, "note/a");
 	tabs = followRoute(tabs, "cards", 3);
-	assert.equal(tabs.list.length, 2, "the Cards tab comes forward, none is added");
+	assert.equal(focusPane(tabs).list.length, 2, "the Cards tab comes forward, none is added");
 	assert.equal(activeTab(tabs).path, "cards");
-	assert.equal(followRoute(tabs, "settings"), tabs, "settings leaves the tabs alone");
-	assert.equal(followRoute(tabs, "cards"), tabs, "the same place changes nothing");
+	assert.equal(followRoute(tabs, "settings"), tabs);
+	assert.equal(followRoute(tabs, "cards"), tabs);
 });
 
-test("tabs: a new tab goes just after the one in front", () => {
-	let tabs = startTabs();
-	tabs = openTab(tabs, "cards", 1);
-	tabs = pickTab(tabs, tabs.list[0].id, 2);
-	tabs = openTab(tabs, "shelf", 3);
-	assert.deepEqual(tabs.list.map((t) => t.path), ["home", "shelf", "cards"]);
+test("tabs: split right puts a copy in a new pane; the focus stays", () => {
+	let tabs = followRoute(startTabs(), "note/a");
+	const first = focusPane(tabs);
+	tabs = splitRight(tabs, tabIn(first).id, 1);
+	assert.equal(tabs.panes.length, 2);
+	assert.deepEqual(paths(tabs.panes[1]), ["note/a"]);
+	assert.equal(tabs.focus, first.id);
+	// Many panes, like a notebook app, up to MAX_PANES.
+	for (let i = 0; i < 20; i++) tabs = openPane(tabs, `note/${i}`, 2 + i);
+	assert.equal(tabs.panes.length, MAX_PANES);
 });
 
-test("tabs: closing hands the front to a neighbor, and the last tab only goes home", () => {
+test("tabs: a route only changes the pane in focus", () => {
+	let tabs = followRoute(startTabs(), "note/a");
+	tabs = openPane(tabs, "cards", 1);
+	tabs = followRoute(tabs, "shelf", 2);
+	assert.deepEqual(paths(tabs.panes[0]), ["shelf"]);
+	assert.deepEqual(paths(tabs.panes[1]), ["cards"]);
+	tabs = focusOn(tabs, tabs.panes[1].id);
+	assert.equal(activeTab(tabs).path, "cards");
+	tabs = followRoute(tabs, "note/b", 3);
+	assert.deepEqual(paths(tabs.panes[1]), ["note/b"]);
+	assert.deepEqual(paths(tabs.panes[0]), ["shelf"]);
+});
+
+test("tabs: picking a tab focuses its pane", () => {
 	let tabs = startTabs();
-	tabs = openTab(tabs, "cards", 1);
-	tabs = openTab(tabs, "shelf", 2);
-	tabs = pickTab(tabs, tabs.list[1].id, 3);
-	tabs = closeTab(tabs, tabs.active);
-	assert.equal(activeTab(tabs).path, "shelf", "the right-hand neighbor");
-	tabs = closeTab(tabs, tabs.active);
-	assert.equal(activeTab(tabs).path, "home", "at the end, the left one");
-	tabs = followRoute(tabs, "note/x");
-	tabs = closeTab(tabs, tabs.active);
-	assert.equal(tabs.list.length, 1);
+	tabs = openPane(tabs, "note/x", 1);
+	const other = tabs.panes[1];
+	tabs = pickTab(tabs, tabIn(other).id, 2);
+	assert.equal(tabs.focus, other.id);
+	assert.equal(activeTab(tabs).path, "note/x");
+});
+
+test("tabs: closing a pane's last tab closes the pane; the very last only goes home", () => {
+	let tabs = startTabs();
+	tabs = openPane(tabs, "note/x", 1);
+	tabs = focusOn(tabs, tabs.panes[1].id);
+	tabs = closeTab(tabs, activeTab(tabs).id);
+	assert.equal(tabs.panes.length, 1);
 	assert.equal(activeTab(tabs).path, "home");
+	tabs = followRoute(tabs, "note/y");
+	tabs = closeTab(tabs, activeTab(tabs).id);
+	assert.equal(tabs.panes.length, 1);
+	assert.equal(activeTab(tabs).path, "home");
+});
+
+test("tabs: duplicate, close others, close to the right, within a pane", () => {
+	let tabs = startTabs();
+	tabs = openTab(tabs, "cards", 1);
+	tabs = openTab(tabs, "note/a", 2);
+	tabs = openTab(tabs, "shelf", 3);
+	const cards = focusPane(tabs).list[1];
+	const dup = duplicateTab(tabs, cards.id, 4);
+	assert.deepEqual(paths(focusPane(dup)), ["home", "cards", "cards", "note/a", "shelf"]);
+	assert.equal(activeTab(dup).path, "cards");
+	assert.notEqual(activeTab(dup).id, cards.id);
+	assert.deepEqual(paths(focusPane(closeOthers(tabs, cards.id))), ["cards"]);
+	const left = closeRight(tabs, cards.id);
+	assert.deepEqual(paths(focusPane(left)), ["home", "cards"]);
+	assert.equal(activeTab(left).id, cards.id, "the front was closed: this tab takes it");
+});
+
+test("tabs: a tab dragged to another pane moves there; an emptied pane closes", () => {
+	let tabs = followRoute(startTabs(), "note/a");
+	tabs = openPane(tabs, "cards", 1);
+	const a = activeTab(tabs);
+	const right = tabs.panes[1];
+	tabs = moveTab(tabs, a.id, right.id, 0);
+	assert.equal(tabs.panes.length, 1);
+	assert.deepEqual(paths(tabs.panes[0]), ["note/a", "cards"]);
+	assert.equal(activeTab(tabs).path, "note/a");
 });
 
 test("tabs: past the cap, the tab used longest ago closes", () => {
 	let tabs = startTabs();
 	for (let i = 1; i < MAX_TABS; i++) tabs = openTab(tabs, `note/${i}`, 10 + i);
-	assert.equal(tabs.list.length, MAX_TABS);
 	tabs = openTab(tabs, "note/new", 100);
-	assert.equal(tabs.list.length, MAX_TABS);
-	assert.ok(!tabs.list.some((t) => t.path === "home"), "Home (used at 0) went");
-	assert.equal(activeTab(tabs).path, "note/new");
+	assert.equal(focusPane(tabs).list.length, MAX_TABS);
+	assert.ok(!focusPane(tabs).list.some((t) => t.path === "home"));
 });
 
-test("tabs: kept tabs are checked, moved and cleaned", () => {
-	assert.equal(readTabs(null).list.length, 1);
-	assert.equal(readTabs({ list: [{ id: "a", path: "settings" }] }).list[0].path, "home");
-	const kept = readTabs({ list: [{ id: "a", path: "cards" }, { id: "b", path: "note/x" }], active: "zzz" });
-	assert.equal(kept.active, "a");
-	const moved = moveTab(kept, "a", 5);
-	assert.deepEqual(moved.list.map((t) => t.id), ["b", "a"]);
-	const cleaned = dropMissing(kept, (p) => p !== "note/x");
-	assert.equal(cleaned.list[1].path, "home");
+test("tabs: kept tabs are checked, old single rows read as one pane, missing places go home", () => {
+	assert.equal(readTabs(null).panes.length, 1);
+	const old = readTabs({ list: [{ id: "a", path: "cards" }, { id: "b", path: "note/x" }], active: "b" });
+	assert.equal(old.panes.length, 1);
+	assert.equal(activeTab(old).path, "note/x");
+	const kept = readTabs({ panes: [{ id: "p1", list: [{ id: "a", path: "settings" }] }, { id: "p2", list: [{ id: "b", path: "note/x" }], active: "b" }], focus: "zz" });
+	assert.equal(kept.panes.length, 1, "a pane with nothing valid is dropped");
+	assert.equal(activeTab(kept).path, "note/x");
+	assert.equal(activeTab(dropMissing(kept, () => false)).path, "home");
 	assert.equal(dropMissing(kept, () => true), kept);
 });

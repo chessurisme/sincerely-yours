@@ -16,7 +16,7 @@ import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { refreshCollapsedHint, refreshSave, scheduleRefreshSave } from "../../views/composer/composer.js";
-import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorSplit, editorTitle } from "../../views/composer/elements.js";
+import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorTitle } from "../../views/composer/elements.js";
 import { autosize } from "../../views/dom.js";
 import { app } from "../../views/elements.js";
 import { renderThread } from "../../views/thread/thread.js";
@@ -34,26 +34,8 @@ function showDate(when) {
 	editorDate.setAttribute("aria-label", `Change date, ${dayLabel(when)}`);
 }
 
-// Split (a card beside the writing) is loaded the first time it is asked for.
-let sideMod = null;
-let sideLoading = null;
-const loadSide = () =>
-	(sideLoading ||= import("./side.js")
-		.then((m) => {
-			m.initSide();
-			return (sideMod = m);
-		})
-		.catch((e) => {
-			sideLoading = null;
-			throw e;
-		}));
-
-/**
- * Opens the Notepad on a new note, or on `note` to edit it. `beside` is the id of
- * a card to show in a pane beside the writing (split): opening a card's Edit from
- * its page puts the card itself there.
- */
-export function openEditor(note = null, { beside = "" } = {}) {
+/** Opens the Notepad on a new note, or on `note` to edit it. */
+export function openEditor(note = null) {
 	if (saving) return;
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
@@ -68,12 +50,9 @@ export function openEditor(note = null, { beside = "" } = {}) {
 		onChange: () => {
 			scheduleRefreshSave();
 			scheduleDraftSave();
-			sideMod?.editorChanged();
 		},
 		sortChecked: !!(note && note.sortChecked),
 	});
-	sideMod?.resetSide();
-	if (beside) loadSide().then((m) => state.editing === note && m.showBeside(beside)).catch(() => {});
 	syncDraftsButton();
 	composer.files = [...((note ? note.attachments : state.draft.files) || [])];
 	renderComposerFiles();
@@ -106,7 +85,6 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 		}
 	}
 	state.editing = null;
-	sideMod?.resetSide();
 	editorBody.destroy();
 	attView.stopAudio();
 	composer.files = [];
@@ -209,7 +187,6 @@ export function initComposer() {
 	editorOpenBtn.addEventListener("click", () => openEditor(null));
 	initDrafts(() => openEditor(null));
 	editorClose.addEventListener("click", closeEditor);
-	editorSplit.addEventListener("click", () => loadSide().then((m) => m.toggleSplit()).catch(() => toast("Split could not open. Check your connection and try again.")));
 	editorSave.addEventListener("click", saveNote);
 	editorDate.addEventListener("click", () => {
 		openDatePicker({
@@ -225,7 +202,6 @@ export function initComposer() {
 		autosize(editorTitle);
 		scheduleRefreshSave();
 		scheduleDraftSave();
-		sideMod?.editorChanged();
 	});
 	editorTitle.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
