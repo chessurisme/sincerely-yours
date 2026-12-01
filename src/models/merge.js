@@ -11,6 +11,7 @@ import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
 import { compareSyncedSettings } from "./synced-settings.js";
 import { isBigLoss, keepLoss, lossOf } from "./merge-guard.js";
+import { keptTombstone, sameTime } from "./sync-plan.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
 // the same way, before the notes.
@@ -112,7 +113,9 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 		}
 	}
 
-	let remoteStale = Object.keys(deleted).some((id) => deleted[id] !== remote.deleted[id]);
+	// Drive keeps tombstones in one form (models/backup.js: parseBackup). One written here
+	// another way, or one Drive can't hold, is not Drive being behind.
+	let remoteStale = Object.keys(deleted).some((id) => keptTombstone(id, deleted[id]) && !sameTime(deleted[id], remote.deleted[id]));
 	if (!remoteStale) {
 		for (const n of byId.values()) {
 			const r = remoteById.get(n.id);
@@ -129,14 +132,28 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
  const trash = mergeTrash(localTrash, remoteTrash, deleted, new Set(byId.keys()));
  const trashChanged = !sameTrash(trash, state.trash);
  if (!sameTrash(trash, remoteTrash)) remoteStale = true;
- await db.commit({ put: toPut.map((note) => ({ note, base: baseById.get(note.id), respectDeleted: true })), remove: toDelete.map((id) => ({ id, deletedAt: deleted[id] })), settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]] }, { source: "sync" });
- state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []);
+ const deletedChanged = !sameTombstones(deleted, state.deleted);
+ // Nothing came in (most syncs): nothing is written and the cards aren't read back,
+ // so state.notes keeps its identity and every cache keyed on it stays warm.
+ if (toPut.length || toDelete.length || deletedChanged || trashChanged) {
+  const settings = [...(deletedChanged ? [["deleted", deleted, null, state.deleted]] : []), ...(trashChanged ? [["trash", trash, null, state.trash]] : [])];
+  await db.commit({ put: toPut.map((note) => ({ note, base: baseById.get(note.id), respectDeleted: true })), remove: toDelete.map((id) => ({ id, deletedAt: deleted[id] })), settings }, { source: "sync" });
+  if (toPut.length || toDelete.length) state.notes = await db.allNotes();
+  if (deletedChanged) state.deleted = await db.getSetting("deleted", {});
+  if (trashChanged) state.trash = await db.getSetting("trash", []);
+ }
 	const shelf = await mergeBoxes(remote.boxes, deleted);
 	if (shelf.stale) remoteStale = true;
 	// Settings that sync: the newer change of each wins (models/synced-settings.js).
 	const settings = await mergeSettings(remote.settings || {});
 	if (settings.stale) remoteStale = true;
 	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, settingsKeys: settings.keys, remoteStale };
+}
+
+/** The same tombstones, the same times. */
+function sameTombstones(a, b) {
+	const keys = Object.keys(a);
+	return keys.length === Object.keys(b).length && keys.every((id) => a[id] === b[id]);
 }
 
 /**

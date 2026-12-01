@@ -3,6 +3,7 @@
 // a PDF, its Markdown is saved in the note, so it syncs and the card opens
 // as text. The page-number button shows each page's number at its side.
 import { saveNoteChange } from "../../models/note-commands.js";
+import { samePdfText } from "../../models/pdf-text.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { renderReaderBody, syncPageNumsButton, syncTextButton } from "../../views/reader/content.js";
@@ -14,6 +15,8 @@ import { markDirty } from "../sync.js";
 async function keepPdfText(id, pages) {
 	const base = state.notes.find((x) => x.id === id);
 	if (!base || !Array.isArray(pages) || !pages.length) return;
+	// Read again with the same words (opened once more): saving it would only send the card up again.
+	if (samePdfText(base.pdfText, pages)) return;
 	const updated = { ...base, pdfText: { pages, at: new Date().toISOString() }, updatedAt: new Date().toISOString() };
 	const saved = await saveNoteChange(updated, { base });
 	markDirty();

@@ -1,5 +1,6 @@
 import { orphanPlan } from "../models/orphans.js";
 import { fileDigest, volumeDigest } from "./volume-digest.js";
+import { readVolume } from "./volume-read.js";
 import { combineBackupCopies } from "../models/backup-copies.js";
 // Talking to the Drive backup: the notes file and the attachments.
 import * as att from "../models/attachments.js";
@@ -11,7 +12,7 @@ import * as drive from "./google/drive.js";
 import { openBackup, openFile, sealBackup, sealFile, sealStamp, fileVariant } from "./backup-crypto.js";
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { jsonBlob } from "../utils/json-blob.js";
-import { normalizeNotes, wins } from "../models/note-schema.js";
+import { wins } from "../models/note-schema.js";
 import { assignVolumes, listMap, normalizeVolumeList, volumeFile, volumeJson, volumeNumber, volumeRev } from "../models/volumes.js";
 import { log } from "../models/telemetry.js";
 
@@ -65,25 +66,22 @@ async function pullVolumes(list) {
 		if (!vol.fileId && !files) files = drive.listVolumeFiles().then((all) => new Map(all.map((f) => [volumeNumber(f.name), f])));
 		const file = vol.fileId ? { id: vol.fileId } : (await files).get(vol.n);
 		if (!file) throw new Error(`Volume ${vol.n} of the backup is missing`);
-		let data = null;
-		try {
-			data = JSON.parse(await openBackup(await drive.downloadAppFile(file.id)));
-		} catch (e) {
-			// Locked with a password this device doesn't have: the sync asks for it.
-			if (e && e.envelope) throw e;
-			if (!(e instanceof SyntaxError)) throw e;
-			data = null;
-		}
+		// Parsed, summed and cleaned up in a worker (services/volume-read.js), once:
+		// a plain volume isn't parsed on the page first just to see it isn't locked.
+		const raw = await drive.downloadAppFile(file.id);
+		let read = await readVolume(raw, { sum: !!vol.sum });
+		// Locked (a password this device doesn't have throws, and the sync asks for it).
+		if (read.sealed) read = await readVolume(await openBackup(raw), { sum: !!vol.sum });
 		// A volume that is there but can't be read stops the sync (it tries again
 		// later). Going on as if it were empty would send this device's copy up
 		// over it, and a device that doesn't have those cards would lose them.
-		if (!data || data.app !== EXPORT_SIGNATURE || !Array.isArray(data.notes)) throw new Error(`Volume ${vol.n} of the backup couldn't be read`);
+		if (!read.ok) throw new Error(`Volume ${vol.n} of the backup couldn't be read`);
 		// A file that isn't what was committed stops the sync. Checked on the JSON as
 		// written (`sum`), not on the cleaned-up cards: those differ between versions
 		// of the app, and a device a version behind would stop for good.
-		if (vol.sum && await fileDigest(data.notes) !== vol.sum) throw new Error(`Volume ${vol.n} did not match its committed contents`);
-		const normalized = normalizeNotes(data.notes);
-		if (normalized.length !== data.notes.length) throw new Error(`Volume ${vol.n} did not match its committed contents`);
+		if (vol.sum && read.sum !== vol.sum) throw new Error(`Volume ${vol.n} did not match its committed contents`);
+		const normalized = read.notes;
+		if (normalized.length !== read.count) throw new Error(`Volume ${vol.n} did not match its committed contents`);
 		// A list from before `sum` only has the cleaned-up digest. Volumes are never
 		// rewritten (each upload is a new file, read by its id), so a difference here
 		// is two versions of the app, not a changed file: note it and go on.
