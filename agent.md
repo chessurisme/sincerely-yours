@@ -255,6 +255,11 @@ Same Space's inline bar stays hidden; its See Connections control floats above
 the cards (`controllers/same-space.js`). Lens controls live in the map. The
 map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS).
 Its spring/repulsion model is `models/constellation.js`, and stops when settled.
+Its motion copies a recorded graph view (evidence in `.reanimate/stars/`, not committed):
+the stars burst out from a third of their spread to 120% in 0.13 s and ease back by 0.5 s;
+a held star stays exactly under the pointer, zoom included (stars never take the press sink),
+its neighbours trail it like a comet and stop where it is let go (no fling); the rest fade to
+0.28 over 0.3 s; the wheel glides around the cursor; names fade in from zoom 2.
 Connect to selects card types through the search's `type:` chip; photos start
 in Only photos (`+images`). The worker filters kinds before taking its shortlist.
 `models/space-mood.js` compares saved atmosphere cues; the math worker searches

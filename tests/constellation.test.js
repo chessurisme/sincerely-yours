@@ -14,6 +14,27 @@ test("a held star pulls its connected neighbor without being moved by the simula
 	assert.ok(neighbor.x < 20, "the other end follows the dragged star");
 });
 
+test("a fast drag leaves its neighbor trailing at a steady distance, then it comes back without bouncing past", () => {
+	// About 600 px/s on screen, as in the reference recording of a grabbed star.
+	const held = node(0), neighbor = node(30);
+	const links = [{ a: 0, b: 1, rest: 30, strength: 0.8 }];
+	const gaps = [];
+	for (let i = 0; i < 120; i++) {
+		held.x -= 3.4;
+		stepStars([held, neighbor], links, held);
+		gaps.push(neighbor.x - held.x);
+	}
+	const late = gaps.slice(-30);
+	assert.ok(Math.max(...late) - Math.min(...late) < 6, "the trail holds its length instead of falling further behind");
+	assert.ok(late[0] > 50 && late[0] < 110, `the thread stretches to a comet's tail (${late[0].toFixed(1)})`);
+	let least = Infinity;
+	for (let i = 0; i < 120; i++) {
+		stepStars([held, neighbor], links, held);
+		least = Math.min(least, neighbor.x - held.x);
+	}
+	assert.ok(least > 24, "it comes back near its thread's length, never swinging through the held star");
+});
+
 test("overlapping circles separate and a connected graph settles without escaping", () => {
 	const nodes = [node(0), node(0), node(15, 20), node(-15, 20)];
 	const links = [1, 2, 3].map(b => ({ a: 0, b, rest: 35, strength: 0.8 }));
