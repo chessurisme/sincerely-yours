@@ -235,7 +235,7 @@ export function renderBox(id) {
 	clearCardWindows(boxCards);
 	boxCards.replaceChildren();
 	if (!notes.length) {
-		boxCards.innerHTML = `<div class="box__empty"><p>Nothing in here yet. Hold a card on your notes and choose “Add to Box”.</p></div>`;
+		boxCards.innerHTML = `<div class="box__empty"><p>Nothing in here yet. Drag a card here, or hold one on your notes and choose “Add to Box”.</p></div>`;
 		boxCards.firstElementChild.prepend(boxArt([]));
 		return true;
 	}

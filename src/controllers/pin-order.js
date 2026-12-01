@@ -1,7 +1,8 @@
 // Reordering the side panel's Pinned list by hand. Grab a pinned box or card
 // (on a phone, press and hold first, so a finger can still scroll) and it
 // lifts and follows the pointer up or down while the others slide aside.
-// Boxes move among boxes, cards among cards. Let go, and it takes a pin time
+// Boxes move among boxes, cards among cards; a card let go over a box (a
+// pinned one, or one on the Shelf) goes into it instead (controllers/drop-to-box.js). Let go, and it takes a pin time
 // between its new neighbors (models/board.js: pinTimeBetween), so Home's
 // pinned row and the Shelf keep the same order, and it syncs like any pin.
 // Every size is read once, when the drag begins.
@@ -12,6 +13,7 @@ import { $ } from "../views/dom.js";
 import { reduceMotion } from "../views/media-queries.js";
 import { refreshShelf } from "../views/shelf.js";
 import { renderThread } from "../views/thread/thread.js";
+import { boxAt, dropInBox, lightBox } from "./drop-to-box.js";
 import { markDirty } from "./sync.js";
 
 const START_PX = 6;
@@ -47,7 +49,7 @@ export function initPinOrder() {
 				drag = begin(list, item, y0);
 			}
 			ev.preventDefault();
-			follow(drag, ev.clientY);
+			follow(drag, ev.clientX, ev.clientY);
 		};
 		const up = () => {
 			stop();
@@ -58,6 +60,8 @@ export function initPinOrder() {
 			ev.preventDefault();
 			stop();
 			drag.to = drag.from;
+			drag.box = null;
+			lightBox(null);
 			finish(drag);
 		};
 		function stop() {
@@ -89,7 +93,13 @@ function begin(list, item, y0) {
 	return { kind, item, items, boxes, from, to: from, y0, h: boxes[from].height };
 }
 
-function follow(d, y) {
+function follow(d, x, y) {
+	// A card over a box: that box lights, and the list stays as it was.
+	if (d.kind === "card") {
+		d.box = boxAt(document.elementFromPoint(x, y));
+		lightBox(d.box);
+		d.item.classList.toggle("side-pin--boxing", !!d.box);
+	}
 	const dy = y - d.y0;
 	const top = d.boxes[0].top - d.boxes[d.from].top;
 	const bottom = d.boxes[d.boxes.length - 1].bottom - d.boxes[d.from].bottom;
@@ -118,9 +128,13 @@ async function finish(d) {
 	setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
 	const settle = () => {
 		for (const li of d.items) li.style.translate = "";
-		d.item.classList.remove("side-pin--lifted");
+		d.item.classList.remove("side-pin--lifted", "side-pin--boxing");
 		root.classList.remove("pin-dragging");
 	};
+	if (d.box) {
+		settle();
+		return dropInBox(d.box.id, idOf(d.item));
+	}
 	if (d.to === d.from) {
 		d.item.style.translate = "";
 		setTimeout(settle, reduceMotion.matches ? 0 : 200);

@@ -4,4 +4,5 @@ export const composer = {
 	files: [], // attachment metadata of the note being written; blobs are already stored
 	when: new Date(), // the note's date (the editor's date button changes it)
 	routePushed: false, // opening the editor added #/editor to the history
+	intoBox: "", // a box's id: the new note goes into it when saved (the box's New note)
 };
