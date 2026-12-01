@@ -6,24 +6,29 @@
 // one, Ctrl or Cmd with a click opens a card or place in a new tab, and a tab
 // can be dragged along its row, into another pane, or to a pane's side to
 // split it (controllers/tab-drag.js). A right-click offers
-// Split right, Duplicate and closing. The line between two panes drags to
+// Pin, Mute, Refresh, Add to group, Split right, Duplicate and closing; a pinned
+// tab is only its icon and keeps to the start of its row; a group's chip opens
+// its own menu (rename, color, ungroup, close). A muted tab silences the music
+// player while it is in front. The line between two panes drags to
 // share the room differently. Kept on this device only.
-import { MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight } from "../models/tabs.js";
+import { GROUP_COLORS, MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight, toggleMute, togglePin, ungroup } from "../models/tabs.js";
 import { parkedEdits } from "../models/composer-session.js";
 import { findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
-import { toast } from "../views/components/sheet.js";
+import { showSheet, toast } from "../views/components/sheet.js";
 import { panesEl } from "../views/panes.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
-import { go, parseHash } from "./router.js";
+import { go, parseHash, renderRoute } from "./router.js";
+import { renderThread } from "../views/thread/thread.js";
 import { initTabDrag } from "./tab-drag.js";
 
 const KEY = "sy-tabs";
 let tabs = null;
 let started = false;
+let muted = false;
 
 function load() {
 	try {
@@ -54,6 +59,12 @@ function set(next, { route = true } = {}) {
 		for (const id of parkedEdits.keys()) if (!paneOf(tabs, id)) parkedEdits.delete(id);
 	}
 	drawStrip(tabs);
+	// A muted tab silences the music while it is the one in front.
+	const silent = !!after.muted;
+	if (silent !== muted) {
+		muted = silent;
+		document.dispatchEvent(new CustomEvent("music:mute", { detail: { muted } }));
+	}
 	if (!route || (editing && !switching)) return;
 	if (switching && resumeTabEdit(after.id, after.path)) return;
 	if (parseHash().path !== after.path) go(after.path);
@@ -94,12 +105,85 @@ export function openInSplit(path) {
 	set(openPane(tabs, path));
 }
 
+/** Redraws a tab's place from scratch: Cards and Home redraw their cards, any page is drawn again. */
+function refreshTab(id) {
+	set(pickTab(tabs, id));
+	const path = activeTab(tabs).path;
+	if (path === "home" || path === "cards") renderThread();
+	renderRoute();
+	toast("Refreshed");
+}
+
+function nameGroup(title, current, done) {
+	const wrap = document.createElement("div");
+	wrap.className = "rename-form";
+	const label = document.createElement("label");
+	label.htmlFor = "group-name-input";
+	label.className = "sr-only";
+	label.textContent = "Group name";
+	const input = document.createElement("input");
+	input.id = "group-name-input";
+	input.className = "rename-form__input";
+	input.type = "text";
+	input.maxLength = 40;
+	input.value = current;
+	input.placeholder = "Name this group";
+	wrap.append(label, input);
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			wrap.closest(".sheet")?.querySelector(".sheet__actions .btn")?.click();
+		}
+	});
+	showSheet({ title, content: wrap, actions: [{ label: "Save", style: "dark", onClick: () => done(input.value.trim()) }] });
+	requestAnimationFrame(() => {
+		input.focus();
+		input.select();
+	});
+}
+
+const COLOR_NAME = (c) => c[0].toUpperCase() + c.slice(1);
+
+/** The menu on a group's chip: name, color, ungroup, close its tabs. */
+function groupMenu(chip, at) {
+	const gid = chip.dataset.groupId;
+	const group = tabs.groups?.[gid];
+	if (!group) return;
+	openPopMenu({
+		items: [
+			{ id: "rename", label: "Rename group", key: "R" },
+			{ id: "color", label: "Color", sub: GROUP_COLORS.map((c) => ({ id: `color:${c}`, label: COLOR_NAME(c), value: c === group.color ? "✓" : "" })) },
+			"-",
+			{ id: "ungroup", label: "Ungroup", key: "U" },
+			{ id: "close", label: "Close group", key: "W", danger: true },
+		],
+		at,
+		label: "Tab group",
+		onPick: (what) => {
+			if (what === "rename") nameGroup("Rename group", group.name, (name) => set(groupEdit(tabs, gid, { name }), { route: false }));
+			else if (what.startsWith("color:")) set(groupEdit(tabs, gid, { color: what.slice(6) }), { route: false });
+			else if (what === "ungroup") set(ungroup(tabs, gid), { route: false });
+			else if (what === "close") set(closeGroup(tabs, gid));
+		},
+	});
+}
+
 function tabMenu(tabEl, at) {
 	const id = tabEl.dataset.tabId;
 	const pane = paneOf(tabs, id);
 	if (!pane) return;
+	const tab = pane.list.find((t) => t.id === id);
 	const last = pane.list[pane.list.length - 1].id === id;
+	const groups = Object.entries(tabs.groups || {});
+	const groupItems = [{ id: "group:new", label: "New group" }];
+	for (const [gid, g] of groups) if (tab.group !== gid) groupItems.push({ id: `group:${gid}`, label: g.name || "Unnamed group" });
+	if (tab.group) groupItems.push("-", { id: "group:leave", label: "Remove from group" });
 	const items = [
+		{ id: "pin", label: tab.pinned ? "Unpin tab" : "Pin tab", key: "P" },
+		{ id: "mute", label: tab.muted ? "Unmute tab" : "Mute tab", key: "M" },
+		{ id: "refresh", label: "Refresh", key: "F" },
+		{ id: "group", label: "Add to group", sub: groupItems, disabled: !!tab.pinned, title: tab.pinned ? "Unpin it first" : "" },
+		"-",
 		{ id: "split", label: "Split right", key: "V", disabled: tabs.panes.length >= MAX_PANES, title: tabs.panes.length >= MAX_PANES ? `Up to ${MAX_PANES} panes` : "" },
 		{ id: "duplicate", label: "Duplicate", key: "U" },
 		"-",
@@ -107,12 +191,18 @@ function tabMenu(tabEl, at) {
 		{ id: "others", label: "Close others", key: "O", disabled: pane.list.length === 1 },
 		{ id: "right", label: "Close tabs to the right", key: "R", disabled: last },
 	];
-	if (tabs.panes.length > 1) items.push({ id: "pane", label: "Close this pane", key: "P" });
+	if (tabs.panes.length > 1) items.push({ id: "pane", label: "Close this pane", key: "X" });
 	openPopMenu({
 		items,
 		at,
 		label: "Tab",
 		onPick: (what) => {
+			if (what === "pin") set(togglePin(tabs, id), { route: false });
+			if (what === "mute") set(toggleMute(tabs, id), { route: false });
+			if (what === "refresh") refreshTab(id);
+			if (what === "group:new") nameGroup("New group", "", (name) => set(groupNew(tabs, id, name), { route: false }));
+			if (what === "group:leave") set(groupLeave(tabs, id), { route: false });
+			if (what.startsWith("group:") && what !== "group:new" && what !== "group:leave") set(groupAdd(tabs, id, what.slice(6)), { route: false });
 			if (what === "split") set(splitRight(tabs, id));
 			if (what === "duplicate") set(duplicateTab(tabs, id));
 			if (what === "close") set(closeTab(tabs, id));
@@ -135,12 +225,22 @@ export function initStrip() {
 	strip.addEventListener("click", (e) => {
 		const add = e.target.closest("[data-tab-new]");
 		if (add) return set(openTab(tabs, "home", Date.now(), { pane: add.closest(".strip__pane").dataset.paneId }));
+		const chip = e.target.closest(".strip__group");
+		if (chip) {
+			const r = chip.getBoundingClientRect();
+			return groupMenu(chip, { x: r.left, y: r.bottom + 4 });
+		}
 		const tab = e.target.closest(".strip__tab");
 		if (!tab) return;
 		if (e.target.closest("[data-tab-close]")) set(closeTab(tabs, tab.dataset.tabId));
 		else set(pickTab(tabs, tab.dataset.tabId));
 	});
 	strip.addEventListener("contextmenu", (e) => {
+		const chip = e.target.closest(".strip__group");
+		if (chip) {
+			e.preventDefault();
+			return groupMenu(chip, { x: e.clientX, y: e.clientY });
+		}
 		const tab = e.target.closest(".strip__tab");
 		if (!tab) return;
 		e.preventDefault();
@@ -148,7 +248,7 @@ export function initStrip() {
 	});
 	// A middle click closes a tab, as in a browser.
 	strip.addEventListener("auxclick", (e) => {
-		const tab = e.button === 1 && e.target.closest(".strip__tab");
+		const tab = e.button === 1 && e.target.closest(".strip__tab:not(.strip__tab--pinned)");
 		if (tab) {
 			e.preventDefault();
 			set(closeTab(tabs, tab.dataset.tabId));
@@ -167,7 +267,7 @@ export function initStrip() {
 			const next = pane.list[(at + (e.key === "ArrowRight" ? 1 : -1) + pane.list.length) % pane.list.length];
 			set(pickTab(tabs, next.id));
 			strip.querySelector(`[data-tab-id="${CSS.escape(next.id)}"] .strip__pick`)?.focus();
-		} else if (e.key === "Delete") set(closeTab(tabs, tab.dataset.tabId));
+		} else if (e.key === "Delete" && !tab.classList.contains("strip__tab--pinned")) set(closeTab(tabs, tab.dataset.tabId));
 		else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
 			e.preventDefault();
 			const r = tab.getBoundingClientRect();

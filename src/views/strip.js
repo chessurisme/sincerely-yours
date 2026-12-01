@@ -10,7 +10,7 @@
 import { findBox } from "../models/shelf.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
-import { paneSpans } from "../models/tabs.js";
+import { isSettingsPath, paneSpans } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPanes } from "./panes.js";
 
@@ -20,9 +20,15 @@ const wide = matchMedia("(min-width: 1024px)");
 
 const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], shelf: ["archive", "Shelf"], canvas: ["grip", "Canvas"] };
 
+const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
+
 /** A tab's icon and name, from its route. */
 export function placeOf(path) {
 	if (PLACES[path]) return PLACES[path];
+	if (isSettingsPath(path)) {
+		const head = path.split("/")[0];
+		return [head === "trash" ? "trash" : "settings", SETTINGS_NAMES[head] || "Settings"];
+	}
 	const [kind, id] = [path.slice(0, path.indexOf("/")), path.slice(path.indexOf("/") + 1)];
 	if (kind === "shelf") return ["archive", findBox(id)?.name || "A box"];
 	const note = state.notes.find((n) => n.id === id);
@@ -56,7 +62,10 @@ function markNarrow() {
 }
 addEventListener("resize", markNarrow);
 
-function tabEl(t, on) {
+/** What the strip shows of a group, for the signature that decides a redraw. */
+const groupSig = (g) => (g ? `${g.name}~${g.color}` : "");
+
+function tabEl(t, on, group) {
 	// A tab is two buttons side by side: its name (which brings it to the
 	// front) and its ×. The one in front of the pane in focus is the page you're on.
 	const tab = document.createElement("div");
@@ -64,10 +73,19 @@ function tabEl(t, on) {
 	tab.dataset.tabId = t.id;
 	tab.classList.toggle("strip__tab--on", on);
 	const [ic, name] = placeOf(t.path);
-	tab.title = name;
-	tab.innerHTML = `<button class="strip__pick" type="button">${icon(ic)}<span class="strip__name"></span></button><button class="strip__close" type="button" data-tab-close>${icon("x")}</button>`;
-	tab.firstElementChild.lastElementChild.textContent = name;
-	tab.querySelector(".strip__close").setAttribute("aria-label", `Close ${name}`);
+	tab.title = t.muted ? `${name} (muted)` : name;
+	tab.classList.toggle("strip__tab--pinned", !!t.pinned);
+	tab.classList.toggle("strip__tab--muted", !!t.muted);
+	if (group) {
+		tab.classList.add("strip__tab--grouped");
+		tab.dataset.group = t.group;
+		tab.dataset.color = group.color;
+	}
+	// A pinned tab is only its icon and has no ×; a muted one wears a small crossed speaker.
+	tab.innerHTML = `<button class="strip__pick" type="button">${icon(ic)}<span class="strip__name"></span>${t.muted ? `<span class="strip__muted">${icon("volume-x")}</span>` : ""}</button>${t.pinned ? "" : `<button class="strip__close" type="button" data-tab-close>${icon("x")}</button>`}`;
+	tab.querySelector(".strip__name").textContent = name;
+	tab.querySelector(".strip__pick").setAttribute("aria-label", `${t.pinned ? "Pinned tab: " : ""}${name}${t.muted ? ", muted" : ""}`);
+	tab.querySelector(".strip__close")?.setAttribute("aria-label", `Close ${name}`);
 	return tab;
 }
 
@@ -76,7 +94,7 @@ export function drawStrip(tabs = last) {
 	if (!tabs) return;
 	last = tabs;
 	drawPanes(tabs);
-	const sig = `${tabs.focus}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}`).join(",")}`).join("|")}`;
+	const sig = `${tabs.focus}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|")}`;
 	if (sig === drawnSig) return;
 	drawnSig = sig;
 	paneCount = tabs.panes.length;
@@ -107,7 +125,25 @@ export function drawStrip(tabs = last) {
 		}
 		const row = document.createElement("div");
 		row.className = "strip__tabs";
-		row.append(...p.list.map((t) => tabEl(t, t.id === p.active)));
+		// A group's name and color come once, as a chip, before its first tab in this row.
+		const seen = new Set();
+		for (const t of p.list) {
+			const group = t.group ? tabs.groups?.[t.group] : null;
+			if (group && !seen.has(t.group)) {
+				seen.add(t.group);
+				const chip = document.createElement("button");
+				chip.type = "button";
+				chip.className = "strip__group";
+				chip.dataset.groupId = t.group;
+				chip.dataset.color = group.color;
+				chip.textContent = group.name;
+				chip.title = group.name ? `Group: ${group.name}` : "Tab group";
+				chip.setAttribute("aria-label", `Tab group ${group.name || "(no name)"}`);
+				chip.classList.toggle("strip__group--bare", !group.name);
+				row.append(chip);
+			}
+			row.append(tabEl(t, t.id === p.active, group));
+		}
 		const pick = row.querySelector(".strip__tab--on .strip__pick");
 		if (pick && focused) pick.setAttribute("aria-current", "page");
 		const add = document.createElement("button");

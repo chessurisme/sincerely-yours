@@ -6,7 +6,7 @@
 // changes; its scroll stays. Between each two panes, a line to drag
 // (.pane-gap, controllers/strip.js) moves the room between them.
 import { state } from "../models/state.js";
-import { paneSpans } from "../models/tabs.js";
+import { isSettingsPath, paneSpans } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPaneCard } from "./pane-card.js";
 
@@ -19,7 +19,7 @@ function placeEl(path) {
 	box.className = "pane__place";
 	const name = document.createElement("p");
 	name.className = "pane__place-name";
-	name.textContent = PLACE[path] || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : "This card isn't here anymore");
+	name.textContent = PLACE[path] || (isSettingsPath(path) ? "Settings" : "") || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : "This card isn't here anymore");
 	const hint = document.createElement("p");
 	hint.className = "pane__place-hint";
 	hint.textContent = "Click to show it here";
