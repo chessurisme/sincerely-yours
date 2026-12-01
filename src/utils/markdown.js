@@ -774,13 +774,23 @@ export function dropEmptyItems(md) {
 // callout or quote (`> - [ ] …`) count, as they show; lines inside a code
 // block don't, as they show as code.
 const TICK_RE = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/;
+const TICK_FENCE_RE = /^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})(.*)$/;
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;
-	let fence = false;
+	// The mark that opened the code block we are in, or "" outside one. Only a
+	// line of the same mark, at least as long and with nothing after it, closes
+	// it, as the cards' markdown reader does, so a ~~~ line inside ``` is code.
+	let fence = "";
 	return normalizeTasks(md)
 		.split("\n")
 		.map((line) => {
-			if (/^(?:[ \t]*>)*[ \t]*(```|~~~)/.test(line)) fence = !fence;
+			const f = TICK_FENCE_RE.exec(line);
+			if (!fence) {
+				if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = f[1];
+			} else {
+				if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = "";
+				return line;
+			}
 			if (fence) return line;
 			return line.replace(TICK_RE, (match, prefix, mark, spacing) => {
 				count++;

@@ -73,3 +73,13 @@ test("callouts: a tick on a box inside one changes that box", () => {
 	assert.match(setCheckboxInMarkdown(md, 2, true), /^- \[ \] code, not a box$/m);
 	assert.equal(setCheckboxInMarkdown(setCheckboxInMarkdown(md, 0, true), 0, false), md);
 });
+
+test("callouts: a code block closes only on its own kind of fence, as the cards draw it", () => {
+	// A ~~~ line inside ``` and a ``` line inside ```` are both code, so the
+	// card shows three boxes: one, two and three.
+	const md = "- [ ] one\n```\n~~~\n- [ ] code\n```\n- [ ] two\n\n````\n```\n- [ ] more code\n````\n- [ ] three";
+	assert.match(setCheckboxInMarkdown(md, 1, true), /^- \[x\] two$/m);
+	assert.match(setCheckboxInMarkdown(md, 1, true), /^- \[ \] code$/m);
+	assert.match(setCheckboxInMarkdown(md, 2, true), /^- \[x\] three$/m);
+	assert.match(setCheckboxInMarkdown(md, 2, true), /^- \[ \] more code$/m);
+});
