@@ -66,6 +66,46 @@
 .reader__quick .iconbtn {
 	flex: none;
 }
+/* With room for the panel, the foot of the reader is gone: its buttons are in the panel's Details tab.
+   The bar stays only as a line for the Contents and Bookmarks lists to open from. */
+.reader--details-panel {
+	--reader-bar-h: 0px;
+}
+.reader--details-panel .reader__quick {
+	min-height: 0;
+	height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+.reader--details-panel .reader__tools,
+.reader--details-panel .reader__close {
+	display: none;
+}
+/* The chevron that brings a hidden panel back: at the foot, on the panel's side. */
+.reader__reveal {
+	display: none;
+	position: absolute;
+	right: 14px;
+	bottom: 14px;
+	z-index: 9;
+	width: 40px;
+	height: 40px;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 6px 18px rgba(0, 0, 0, 0.14);
+	transition: scale var(--t-press, 0.15s) var(--ease-out);
+}
+.reader__reveal:active {
+	scale: var(--press, 0.96);
+}
+.reader--details-panel.reader--no-notes .reader__reveal {
+	display: grid;
+}
 :root:not(.panes-narrow) .reader:not(.reader--no-notes) #reader-show-details {
 	display: none;
 }

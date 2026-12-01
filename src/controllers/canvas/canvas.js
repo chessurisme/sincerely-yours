@@ -30,6 +30,7 @@ import { closeIconFinder, iconFinderOpen, openIconFinder } from "../../views/can
 import { ICONS } from "../../views/canvas/icons.js";
 import { realHeight } from "../../views/canvas/real.js";
 import { esc, lineBox, picture, textBox, textWidth } from "../../views/canvas/render.js";
+import { closePopMenu, openPopMenu } from "../../views/components/pop-menu.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
@@ -298,45 +299,59 @@ function deletePage(i = cv.page) {
 
 // ---- The canvas menu ---------------------------------------------------------------------
 
+// The same small menu as a card's in the side panel (views/components/pop-menu.js):
+// short rows with a key letter, lines between groups, arrows to move, Escape to close.
 function menuItems() {
 	const card = !!cv.noteId;
-	const items = [
-		["new", "New canvas", ICONS.newPage],
-		card ? ["show-card", "Saved as a card", ICONS.check] : ["save-card", "Save as a card", ICONS.save],
-		["-"],
-		["add-card", "Add a card…", ICONS.card],
-		["components", "Components…", ICONS.component],
-		["code", "Code (picture ↔ code)", ICONS.code],
-		["present", "Present (Alt+P)", ICONS.fullscreen],
+	return [
+		{ id: "new", label: "New canvas", key: "N" },
+		card ? { id: "show-card", label: "Saved as a card", value: "✓", key: "S" } : { id: "save-card", label: "Save as a card", key: "S" },
+		"-",
+		{ id: "add-card", label: "Add a card…", key: "A" },
+		{ id: "components", label: "Components…", key: "C" },
+		{ id: "code", label: "Code (picture ↔ code)", key: "D" },
+		{ id: "present", label: "Present", key: "P", title: "Alt+P" },
 		// Folding, when something on the page has lines leaving it.
-		...([...folded().sides.keys()].some((id) => elsById().get(id)?.type !== "frame") ? [["fold-all", "Collapse all", ICONS.fold], ["open-all", "Expand all", ICONS.unfold]] : []),
-		["-"],
-		["export-png", "Export page as PNG", ICONS.download],
-		["export-svg", "Export page as SVG", ICONS.download],
-		["-"],
-		["new-page", "New page", ICONS.zoomIn],
-		["rename-page", "Rename page", ICONS.text],
-		["delete-page", "Delete page", ICONS.trash],
+		...([...folded().sides.keys()].some((id) => elsById().get(id)?.type !== "frame")
+			? [
+					{ id: "fold-all", label: "Collapse all", key: "L" },
+					{ id: "open-all", label: "Expand all", key: "E" },
+				]
+			: []),
+		"-",
+		{ id: "export-png", label: "Export page as PNG", key: "G" },
+		{ id: "export-svg", label: "Export page as SVG", key: "V" },
+		"-",
+		{ id: "new-page", label: "New page", key: "W" },
+		{ id: "rename-page", label: "Rename page", key: "R" },
+		{ id: "delete-page", label: "Delete page", key: "X", danger: true },
 	];
-	return items.map(([id, label, icon]) => (id === "-" ? '<li role="separator" class="cv-menu__sep"></li>' : `<li role="none"><button class="menu__item${id === "delete-page" ? " menu__item--danger" : ""}" type="button" role="menuitem" data-cv-menu="${id}">${esc(label)}${icon}</button></li>`)).join("");
 }
 
+let menuClosedAt = 0;
 function toggleMenu(force) {
-	const menu = $("#cv-menu");
-	const open = force ?? menu.hidden;
 	const btn = $("#cv-menu-btn");
-	btn.setAttribute("aria-expanded", String(open));
+	const open = force ?? btn.getAttribute("aria-expanded") !== "true";
 	if (!open) {
-		menu.hidden = true;
+		closePopMenu();
+		btn.setAttribute("aria-expanded", "false");
 		return;
 	}
 	closePops();
-	menu.innerHTML = menuItems();
-	menu.hidden = false;
+	btn.setAttribute("aria-expanded", "true");
+	openPopMenu({
+		items: menuItems(),
+		anchor: btn,
+		label: "Canvas",
+		onClose: () => {
+			menuClosedAt = performance.now();
+			btn.setAttribute("aria-expanded", "false");
+		},
+		onPick: onMenu,
+	});
 }
 
 async function onMenu(id) {
-	toggleMenu(false);
 	switch (id) {
 		case "new":
 			return newCanvas();
@@ -373,7 +388,7 @@ async function onMenu(id) {
 
 function closePops() {
 	closePop();
-	$("#cv-menu").hidden = true;
+	closePopMenu();
 	$("#cv-menu-btn").setAttribute("aria-expanded", "false");
 	closeIconFinder();
 }
@@ -1106,7 +1121,7 @@ function onKey(e) {
 		return;
 	}
 	if (k === "escape") {
-		if (!$("#cv-pop").hidden || !$("#cv-menu").hidden) closePops();
+		if (!$("#cv-pop").hidden) closePops();
 		else if (!$("#cv-code").hidden) hidePanel($("#cv-code"));
 		else if (!$("#cv-cards").hidden) closeDrawer();
 		else if (cv.tool !== "select") setTool("select");
@@ -1341,14 +1356,11 @@ export function initCanvas() {
 	$("#cv-versions-btn").addEventListener("click", async () => (await import("./versions.js")).toggleVersions());
 	$("#cv-menu-btn").addEventListener("click", (e) => {
 		e.stopPropagation();
+		// A tap on the button while the menu is open closes it (the menu closed itself on the press, just before).
+		if (performance.now() - menuClosedAt < 300) return;
 		toggleMenu();
 	});
-	$("#cv-menu").addEventListener("click", (e) => {
-		const b = e.target.closest("[data-cv-menu]");
-		if (b) onMenu(b.dataset.cvMenu);
-	});
 	document.addEventListener("pointerdown", (e) => {
-		if (!$("#cv-menu").hidden && !e.target.closest("#cv-menu, #cv-menu-btn")) toggleMenu(false);
 		// Taps on the board close it themselves (pointer.js), after any new pin is down.
 		if (noteOpen && !e.target.closest("#cv-note, #cv-svg")) closeNote();
 	});

@@ -787,29 +787,6 @@
 	color: var(--red);
 }
 
-/* The canvas's menu, under its button. */
-.cv__menu {
-	position: absolute;
-	z-index: 6;
-	top: calc(56px + var(--safe-t));
-	right: 12px;
-	margin-top: 0;
-	max-height: calc(100% - 16px);
-	overflow-y: auto;
-}
-.cv__menu[hidden] {
-	display: none;
-}
-.cv__menu .menu__item svg {
-	width: 16px;
-	height: 16px;
-}
-.cv-menu__sep {
-	height: 1px;
-	margin: 2px 0;
-	background: var(--line);
-}
-
 /* The code panel and the cards / components drawer: on the right (a sheet on a phone). */
 .cv__code,
 .cv__drawer {

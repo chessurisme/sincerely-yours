@@ -579,7 +579,10 @@
 	--box-scale: calc(126 / 284);
 	display: grid;
 	place-items: center;
-	background: var(--sand);
+	/* The cards stand on the page itself: no fill and no outline behind them. */
+	background: none;
+	box-shadow: none;
+	overflow: visible;
 	color: var(--teal);
 }
 .home-pin__frame--box .box__art {
@@ -605,6 +608,9 @@
 		box-shadow:
 			0 0 0 1px var(--line),
 			0 8px 24px rgb(0 0 0 / 0.1);
+	}
+	.home-pin:hover .home-pin__frame--box {
+		box-shadow: none;
 	}
 }
 .home-pin__name {

@@ -12,7 +12,7 @@
 	justify-content: space-between;
 	gap: 8px;
 	height: 42px;
-	padding: 0 8px 0 6px;
+	padding: 0 6px 0 0px;
 	background: var(--sand);
 	border-bottom: 1px solid var(--line);
 }
@@ -50,9 +50,6 @@
 	transition:
 		background-color 0.15s ease,
 		color 0.15s ease;
-}
-.notes-tabs__tab .icon {
-	flex: none;
 }
 .notes-tabs__tab[aria-selected="true"] {
 	z-index: 1;
@@ -665,28 +662,34 @@
 }
 
 /* ---- The Details tab holds the card's title, summary and buttons -------- */
-.details-top {
-	display: flex;
-	flex-direction: column;
+/* The parts moved into Details sit in the pane's own column: a part that is hidden leaves no gap. */
+.notes-pane--details {
 	gap: 12px;
-	margin-bottom: 12px;
 }
-.details-top:empty {
-	display: none;
+.details-top {
+	display: contents;
 }
+/* The head: the date small above, the title under it, both on the panel's left edge. */
 .details-top .reader__head {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 6px;
+	gap: 4px;
+	padding: 4px 4px 0;
 }
 .details-top .reader__when {
 	justify-content: flex-start;
 }
+.details-top .reader__eyebrow {
+	margin-left: -8px;
+	color: var(--teal);
+}
 .details-top .reader__title {
 	margin: 0;
 	text-align: left;
-	font-size: var(--fs-title3, 22px);
+	font-size: 24px;
+	line-height: 1.2;
+	text-wrap: pretty;
 }
 .details-top .reader__desc,
 .details-top .reader__readtime {
@@ -700,17 +703,37 @@
 .details-top .reader__panel {
 	margin: 0;
 }
+/* The card's quick buttons in one tidy bar: tools on the left, Same Space and Close on the right. */
 .reader__quickrow {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
+	gap: 2px;
+	padding: 4px;
+	border-radius: 14px;
+	background: var(--sand);
 }
 .reader__quickrow:empty {
 	display: none;
 }
 .reader__quickrow .iconbtn {
 	flex: none;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	color: var(--gray);
+}
+.reader__quickrow .reader__edit {
+	color: var(--teal);
+}
+.reader__quickrow #reader-space {
+	margin-left: auto;
+}
+@media (hover: hover) {
+	.reader__quickrow .iconbtn:hover {
+		background: var(--white);
+		color: var(--black);
+	}
 }
 .details-top .reader__source {
 	align-self: flex-start;
@@ -724,4 +747,9 @@
 .details-top .reader__when {
 	margin: 0;
 	padding: 0;
+}
+/* The pane's own gap spaces its parts: the cards' usual top margins would double it. */
+.notes-pane--details > .reader__panel,
+.notes-pane--details > .reader__meta {
+	margin-top: 0;
 }

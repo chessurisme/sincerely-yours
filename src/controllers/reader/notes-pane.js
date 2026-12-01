@@ -11,7 +11,7 @@ import { dayKey } from "../../utils/dates.js";
 import { toast } from "../../views/components/sheet.js";
 import { $, $$ } from "../../views/dom.js";
 import { commentOrder } from "../../views/reader/comments.js";
-import { annotationEditor, notesMenu, notesMore, readerBody, readerNotes, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
+import { annotationEditor, notesMenu, notesMore, reader, readerBody, readerNotes, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
 import { applyNotesHidden, applyNotesTab, closeNotesMenu, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
 import { deletePage, duplicatePage, flushAnnotation } from "./annotation.js";
@@ -45,7 +45,8 @@ function hideNotesPane() {
 	$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
 	applyNotesHidden();
 	db.setSetting("readerNotesHidden", true);
-	readerShowNotes.focus({ preventScroll: true });
+	// With room for the panel the bar at the foot is gone: the chevron brings it back.
+	(reader.classList.contains("reader--details-panel") ? $("#reader-notes-reveal") : readerShowNotes).focus({ preventScroll: true });
 }
 
 /** The notes, then each comment under its passage, as markdown. */
@@ -120,6 +121,10 @@ export function initReaderNotesPane() {
 		$("#tab-details").focus({ preventScroll: true });
 	});
 	$("#reader-notes-close").addEventListener("click", hideNotesPane);
+	$("#reader-notes-reveal").addEventListener("click", () => {
+		showNotesPane(session.notesTab || "details");
+		$(`#tab-${session.notesTab || "details"}`).focus({ preventScroll: true });
+	});
 
 	notesMore.addEventListener("click", () => {
 		const open = notesMenu.hidden;
