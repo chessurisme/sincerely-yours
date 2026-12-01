@@ -18,6 +18,7 @@ import { reader } from "../views/reader/elements.js";
 import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
+import { openShare } from "./share-entry.js";
 
 /**
  * Save a note's pictures as image files (.png, .webp …), not as text. Several
@@ -180,6 +181,7 @@ export function initDownloads() {
 		if (btn.dataset.readerAction === "cover" && (isWebArticle(n) || (n.article && n.article.type === "product"))) chooseCover(n);
 		if (btn.dataset.readerAction === "download") chooseDownload(n);
 		if (btn.dataset.readerAction === "share") shareNote(n);
+		if (btn.dataset.readerAction === "share-link") openShare(n);
 		if (btn.dataset.readerAction === "delete") {
 			confirmDeleteNote(n, {
 				onDeleted: () => {

@@ -17,6 +17,7 @@ import { chooseDownload } from "./downloads.js";
 import { refreshCard } from "./link-cards.js";
 import { confirmDeleteNote, shareNote } from "./note-actions.js";
 import { go } from "./router.js";
+import { openShare } from "./share-entry.js";
 import { openSameSpace } from "./same-space.js";
 import { startSelecting } from "./select-cards.js";
 import { chooseBoxes } from "./shelf.js";
@@ -163,6 +164,9 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 			break;
 		case "share":
 			shareNote(note);
+			break;
+		case "share-link":
+			openShare(note);
 			break;
 		case "delete":
 			confirmDeleteNote(note);

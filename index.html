@@ -1371,6 +1371,18 @@
 					Biometric authentication isn't available on this device or browser.
 				</p>
 
+				<h2 class="rows-group__title">Sharing</h2>
+				<ul class="rows rows--top-line">
+					<li class="rows__line">
+						<button class="row" type="button" id="shared-links-btn">
+							<svg class="icon icon--16"><use href="#i-external-link" /></svg><span class="row__label">Shared by you</span
+							><span class="row__value" id="shared-links-value"></span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+						<button class="info-btn" type="button" data-info="shared-links" aria-label="About Shared by you"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
+					</li>
+				</ul>
+
 				<h2 class="rows-group__title">Data</h2>
 				<ul class="rows rows--top-line">
 					<li>
@@ -2053,6 +2065,11 @@
 						</button>
 					</li>
 					<li>
+						<button class="menu__item" type="button" role="menuitem" data-action="share-link">
+							Share for 24 hours<svg class="icon icon--16"><use href="#i-external-link" /></svg>
+						</button>
+					</li>
+					<li>
 						<button class="menu__item menu__item--danger" type="button" role="menuitem" data-action="delete">
 							Delete<svg class="icon icon--16"><use href="#i-trash" /></svg>
 						</button>
@@ -2278,6 +2295,9 @@
 								</button>
 								<button class="reader__action" type="button" data-reader-action="share" aria-label="Share" title="Share">
 									<svg class="icon icon--16"><use href="#i-share-2" /></svg>
+								</button>
+								<button class="reader__action" type="button" data-reader-action="share-link" aria-label="Share for 24 hours" title="Share for 24 hours">
+									<svg class="icon icon--16"><use href="#i-external-link" /></svg>
 								</button>
 								<button class="reader__action reader__action--danger" type="button" data-reader-action="delete" aria-label="Delete note" title="Delete note">
 									<svg class="icon icon--16"><use href="#i-trash" /></svg>

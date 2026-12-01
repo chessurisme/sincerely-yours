@@ -31,6 +31,7 @@
     "@huggingface/transformers": "4.3.1",
     "@lucide/lab": "^0.19.0",
     "@mozilla/readability": "^0.6.0",
+    "@upstash/redis": "^1.41.1",
     "defuddle": "^0.19.5",
     "dompurify": "^3.4.15",
     "entities": "^4.5.0",
