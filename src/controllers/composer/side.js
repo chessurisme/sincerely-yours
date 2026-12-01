@@ -1,6 +1,6 @@
 // Split in the Notepad: a card beside the writing, to read while writing.
-// Opening a card's Edit puts the card itself there; the Split button in the
-// bar shows or hides the pane. Another card can be chosen in it (its finder,
+// The pane starts hidden; the Split button in the bar shows it (the card being
+// written first) or hides it. Another card can be chosen in it (its finder,
 // or a [[link]] in what it shows), but nothing there opens a card's page: the
 // pane only shows. Loaded on first use (controllers/composer/composer.js).
 import { notesMatching } from "../../models/search.js";
