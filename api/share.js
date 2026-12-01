@@ -1,4 +1,6 @@
-// Vercel serverless function: POST /api/share
+// Vercel serverless function: POST /api/share, and GET for the public page
+// (/s/:id: vercel.json sends it here, api/_share-page.js draws it). Both live in
+// one function because the Hobby plan allows 12 and the app already uses 11.
 //
 // 24-hour links to one card's face (api/_share-face.js). The person must be
 // signed in with Google: the cap of 10 live links is counted here, on the
@@ -17,27 +19,15 @@
 // never the ID itself. The key is a secret this server already has (the Redis
 // token), so no new setting is needed.
 import { createHmac, randomBytes } from "node:crypto";
-import { Redis } from "@upstash/redis";
 import { ALLOWED_ORIGIN } from "./_origin.js";
-import { allowCall } from "./_per-caller.js";
+import { checkQuota } from "./_per-caller.js";
 import { cleanFace, SHARE_LIMIT, SHARE_SECONDS, validId } from "./_share-face.js";
+import { sharePage } from "./_share-page.js";
+import { ownerKey, redis, shareKey } from "./_share-store.js";
 
 const TOKEN_INFO = "https://oauth2.googleapis.com/tokeninfo";
 const PER_CALLER_DAY = 200;
 
-// Preview builds share the live Redis, so each environment keeps its own keys.
-const PREFIX = `sy:${(process.env.VERCEL_ENV || "local").trim()}:`;
-const shareKey = (id) => `${PREFIX}share:${id}`;
-const ownerKey = (owner) => `${PREFIX}owner:${owner}`;
-
-let client;
-function redis() {
-	const url = process.env.KV_REST_API_URL;
-	const token = process.env.KV_REST_API_TOKEN;
-	if (!url || !token) return null;
-	if (!client) client = new Redis({ url, token });
-	return client;
-}
 
 // Drops the ended links, then adds this one unless the person already has the
 // limit. One step, so two quick taps can't both slip under the cap.
@@ -83,13 +73,17 @@ async function whoIs(req) {
 }
 
 export default async function handler(req, res) {
+	// A GET is someone opening a link (/s/:id, api/_share-page.js); the app's
+	// own calls are all POSTs.
+	if (req.method === "GET" || req.method === "HEAD") return sharePage(req, res);
 	res.setHeader("Cache-Control", "no-store");
 	const origin = ALLOWED_ORIGIN.find((o) => o === req.headers.origin);
 	if (!origin) return res.status(403).json({ error: "forbidden" });
 	if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
 	const db = redis();
 	if (!db) return res.status(503).json({ error: "not_configured" });
-	if (!allowCall("share", req, PER_CALLER_DAY)) return res.status(429).json({ error: "slow_down", retryAfter: 3600 });
+	// Answers 429 (past the day's limit) or 503 (no way to count) itself.
+	if (!(await checkQuota("share", req, res, PER_CALLER_DAY))) return;
 
 	const owner = await whoIs(req);
 	if (!owner) return res.status(401).json({ error: "needs_sign_in" });

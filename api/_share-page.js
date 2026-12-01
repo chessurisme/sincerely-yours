@@ -1,25 +1,16 @@
-// Vercel serverless function: GET /s/:id  (vercel.json sends it here)
+// The public page of a 24-hour link, GET /s/:id. It is not a function of its
+// own (Vercel's Hobby plan allows 12): api/share.js hands it every GET, and
+// vercel.json sends /s/… there.
 //
-// The public page of a 24-hour link: one card's face (api/_share-face.js), a
+// One card's face (api/_share-face.js), a
 // countdown, and a button that opens the original. Also serves the picture
 // (/s/:id/image, for the page and for link previews) and the few lines of
 // script that tick the countdown (/s/:id/countdown.js): the site's security
 // header only lets scripts come from this origin, so none can sit in the page.
 // Nothing here is cached, so a stopped or ended link closes at once.
 // Everything from a card is escaped: it came from the open web.
-import { Redis } from "@upstash/redis";
 import { isArticleKind, validId } from "./_share-face.js";
-
-const PREFIX = `sy:${(process.env.VERCEL_ENV || "local").trim()}:`;
-
-let client;
-function redis() {
-	const url = process.env.KV_REST_API_URL;
-	const token = process.env.KV_REST_API_TOKEN;
-	if (!url || !token) return null;
-	if (!client) client = new Redis({ url, token });
-	return client;
-}
+import { redis, shareKey } from "./_share-store.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -81,7 +72,7 @@ function clock(s) {
 	return `${Math.floor(s / 3600)}h ${p(Math.floor((s % 3600) / 60))}m ${p(s % 60)}s`;
 }
 
-export default async function handler(req, res) {
+export async function sharePage(req, res) {
 	res.setHeader("Cache-Control", "no-store");
 	res.setHeader("X-Robots-Tag", "noindex, nofollow");
 	if (req.method !== "GET" && req.method !== "HEAD") return res.status(405).end();
@@ -98,7 +89,7 @@ export default async function handler(req, res) {
 
 	let record;
 	try {
-		record = await db.get(`${PREFIX}share:${id}`);
+		record = await db.get(shareKey(id));
 	} catch (_) {
 		return gone(res, 502, "This card can't be shown right now.", "Please try again in a little while.");
 	}
