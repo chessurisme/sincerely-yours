@@ -264,6 +264,12 @@ the stars burst out from a third of their spread to 120% in 0.13 s and ease back
 a held star stays exactly under the pointer, zoom included (stars never take the press sink),
 its neighbours trail it like a comet and stop where it is let go (no fling); the rest fade to
 0.28 over 0.3 s; the wheel glides around the cursor; names fade in from zoom 2.
+Its rail on the left (like the Canvas's) switches to the whole space (`openSpace`): every placed
+card, joined to its two closest (`models/constellation.js: spaceLinks`), arriving oldest first at
+6.5 a second (40 s at most) beside a star it joins (`arrivalSpot`), on a grid-based step
+(`stepSpace`) that grows a disc of `spaceRadius`; Replay plays it again. Stars are small and glow
+in their card's mood-meter color (`feelingOf`). The map has no lens or type controls: it follows
+Same Space's.
 Connect to selects card types through the search's `type:` chip; photos start
 in Only photos (`+images`). The worker filters kinds before taking its shortlist.
 `models/space-mood.js` compares saved atmosphere cues; the math worker searches
