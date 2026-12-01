@@ -1,0 +1,240 @@
+/* The editor's pop-ups: the equation window (views/editor/math-popup.js) and
+   the link window (views/editor/link-popup.js). Loaded with them. */
+.popup {
+	position: fixed;
+	inset: 0;
+	z-index: 130;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding: min(8vh, 72px) 12px 12px;
+}
+.popup[hidden] {
+	display: none;
+}
+.popup__backdrop {
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--black) 38%, transparent);
+}
+.popup__box {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: min(100%, 720px);
+	max-height: 100%;
+	padding: 16px 18px;
+	overflow-y: auto;
+	border-radius: 20px;
+	background: var(--cream-light, var(--white));
+	color: var(--black);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--line);
+}
+.popup__box--small {
+	width: min(100%, 440px);
+}
+.popup__head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.popup__title {
+	flex: 1;
+	margin: 0;
+	font: 600 var(--fs-body, 16px) / 1.2 var(--f-sans);
+}
+.popup__x {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+}
+.popup__seg {
+	display: inline-flex;
+	padding: 2px;
+	border-radius: 10px;
+	background: var(--sand);
+}
+.popup__seg-btn {
+	padding: 5px 10px;
+	border-radius: 8px;
+	color: var(--gray);
+	font: 500 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+}
+.popup__seg-btn[aria-pressed="true"] {
+	background: var(--white);
+	color: var(--black);
+	box-shadow: 0 0 0 1px var(--line);
+}
+.popup__foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.popup__foot .btn {
+	width: auto;
+	min-width: 88px;
+	padding-inline: 16px;
+}
+.popup__keys {
+	margin-right: auto;
+	color: var(--gray);
+	font: 400 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+}
+.popup__keys kbd {
+	padding: 1px 5px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	font: inherit;
+}
+.popup__remove {
+	margin-right: auto;
+}
+.popup__remove[hidden] {
+	display: none;
+}
+.popup__field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	color: var(--gray);
+	font: 500 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+}
+.popup__input {
+	padding: 9px 12px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--white);
+	color: var(--black);
+	font: 400 16px / 1.3 var(--f-sans);
+}
+.popup__input:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 0;
+}
+.popup__chip,
+.popup__tab {
+	flex: none;
+	padding: 6px 12px;
+	border-radius: var(--r-pill, 999px);
+	color: var(--gray);
+	font: 500 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+}
+.popup__chip[aria-pressed="true"],
+.popup__tab[aria-selected="true"] {
+	background: var(--sand);
+	color: var(--black);
+}
+.link-popup__open {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--teal);
+	font: 500 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+	overflow-wrap: anywhere;
+}
+.link-popup__open--off {
+	color: var(--gray);
+	pointer-events: none;
+}
+
+/* The equation window: the math drawn, its LaTeX, and the parts to build it from. */
+.math-popup__preview {
+	display: grid;
+	place-items: center;
+	min-height: 96px;
+	padding: 14px;
+	overflow-x: auto;
+	border-radius: 14px;
+	background: var(--white);
+	box-shadow: inset 0 0 0 1px var(--line);
+	font-size: 1.35em;
+}
+.math-popup__preview--empty {
+	color: var(--gray);
+	font: 400 var(--fs-callout, 15px) / 1.4 var(--f-sans);
+}
+.math-popup__tex {
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--white);
+	color: var(--ink);
+	font: 400 14px / 1.5 var(--f-mono);
+	resize: vertical;
+}
+.math-popup__tex:focus-visible {
+	outline: 2px solid var(--teal);
+}
+.math-popup__tabs,
+.math-popup__groups {
+	display: flex;
+	gap: 4px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.math-popup__tabs {
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 8px;
+}
+.math-popup__grid {
+	min-height: 150px;
+	max-height: 240px;
+	overflow-y: auto;
+}
+.math-popup__grid--structures {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+	gap: 8px;
+	align-content: start;
+}
+.math-popup__part {
+	display: grid;
+	place-items: center;
+	min-height: 60px;
+	padding: 8px 4px;
+	overflow: hidden;
+	border-radius: 10px;
+	background: var(--white);
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: var(--black);
+	font-size: 0.95em;
+}
+.math-popup__section {
+	margin: 10px 2px 4px;
+	color: var(--gray);
+	font: 500 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+}
+.math-popup__chars {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+	gap: 4px;
+}
+.math-popup__char {
+	height: 38px;
+	border-radius: 8px;
+	background: var(--white);
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: var(--black);
+	font: 400 18px / 1 var(--f-serif, serif);
+}
+@media (hover: hover) {
+	.math-popup__part:hover,
+	.math-popup__char:hover,
+	.popup__chip:hover,
+	.popup__tab:hover {
+		background: var(--sand);
+	}
+}
+@media (max-width: 600px) {
+	.popup__keys {
+		display: none;
+	}
+}
