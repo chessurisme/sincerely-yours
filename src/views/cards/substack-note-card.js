@@ -3,23 +3,26 @@
 // site's own color), the post's words, its pictures (one wide, or two to a
 // row), and "by" its author at the foot. A video shows its thumbnail with a
 // play badge; it plays on its own site. Its name sits under the card, like a video's.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
+import * as attView from "../attachments.js";
 import { SOCIAL } from "../../models/social.js";
 import { cardText } from "../../utils/format.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { imageEl, playBadge } from "./media.js";
 import { nameLink } from "./card.js";
+import { cardPicture } from "../../services/card-thumbs.js";
 
 // At most this many pictures on the card; the rest are in the reader.
 const MAX_PICTURES = 6;
 
 /** A picture kept in the note, shown from its file (it may still be on its way from another device). */
-function filePicture(fileId, cls) {
+function filePicture(fileId, cls, files = []) {
 	const img = imageEl({ src: "", alt: "" }, cls);
 	img.removeAttribute("src");
-	att.urlFor(fileId).then((url) => {
-		if (url) img.src = url;
-		else att.whenHere(fileId, img, (later) => later && (img.src = later));
+	const show = (url) => cardPicture(img, url, files.find((f) => f.id === fileId));
+	attFiles.urlFor(fileId).then((url) => {
+		if (url) show(url);
+		else attView.whenHere(fileId, img, (later) => later && show(later));
 	});
 	return img;
 }
@@ -48,7 +51,7 @@ export function substackNoteCardEl(n) {
 	if (site && p.video && typeof p.video === "object") {
 		const media = document.createElement("div");
 		media.className = "card__snote-video";
-		if (typeof p.video.fileId === "string" && p.video.fileId) media.append(filePicture(p.video.fileId, "card__snote-pic"));
+		if (typeof p.video.fileId === "string" && p.video.fileId) media.append(filePicture(p.video.fileId, "card__snote-pic", n.attachments));
 		else media.append(Object.assign(document.createElement("div"), { className: "card__snote-pic card__video-blank" }));
 		media.append(playBadge());
 		wrap.append(media);
@@ -61,7 +64,7 @@ export function substackNoteCardEl(n) {
 		// The lead picture kept in the note (offline) stands in for the first one.
 		const first = /^data:image\//.test(a.image || "") ? a.image : "";
 		pics.slice(0, MAX_PICTURES).forEach((x, i) => {
-			if (typeof x.fileId === "string") return grid.append(filePicture(x.fileId, "card__snote-pic"));
+			if (typeof x.fileId === "string") return grid.append(filePicture(x.fileId, "card__snote-pic", n.attachments));
 			const src = i === 0 && first ? first : x.src.replace(/\/w_\d+,/, "/w_600,");
 			grid.append(imageEl({ src, alt: "" }, "card__snote-pic"));
 		});

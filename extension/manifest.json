@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sincerely Yours: Save from the Web",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Saves what you're looking at into Sincerely Yours: social posts (Instagram, Facebook, Mastodon, Bluesky, X, Threads, LinkedIn, TikTok, Tumblr) as post cards, and any other page as a link card.",
   "action": {
     "default_title": "Save this to Sincerely Yours",

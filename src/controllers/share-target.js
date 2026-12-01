@@ -1,10 +1,12 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Shared into the app (the manifest's share_target; sw.js stores what came
 // in): saved as a note of its own once the person says it was them.
-import * as att from "../models/attachments.js";
+import * as attFiles from "../services/attachments.js";
 import { db, uid } from "../models/db.js";
+import { sameData } from "../models/note-mutation.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { bumpNote, findDuplicate } from "../models/duplicates.js";
-import { gcFiles } from "../models/file-cleanup.js";
+import { gcFiles } from "../services/file-cleanup.js";
 import { socialArticle, socialPostOf } from "../models/social.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
@@ -48,7 +50,8 @@ async function saveSharedOnce() {
 	if (sharedParam !== null) history.replaceState(null, "", location.pathname + location.hash);
 	// Too big for the server to pass on (only when the service worker wasn't there to take it).
 	if (sharedParam === "too-big") toast("That was too big to share in. Open the app once, then share it again", 4000);
-	const shared = await db.getSetting("sharedDraft", null).catch(() => null);
+	if (sharedParam === "failed") toast("The share could not be stored. Please free some space and share it again.");
+		const shared = await db.getSetting("sharedDraft", null).catch(() => null);
 	if (!shared) return;
 	toTell = null;
 	// Any website can POST a form to /share-target, so nothing is saved until
@@ -62,13 +65,15 @@ async function saveSharedOnce() {
 		try {
 			await saveShared(shared);
 		} catch (_) {
-			toast("Could not save what was shared");
-			tellExtension(shared.card, { ok: false });
+			toast("Could not save what was shared. It is kept here; reopen the app to try again.");
+			sendToExtension(shared.card, { ok: false });
+			return;
 		}
 	} else tellExtension(shared.card, { ok: false, declined: true });
-	// Cleared even when saving failed, so a bad share isn't retried (and
-	// merged into the next one) on every open.
-	await db.setSetting("sharedDraft", null);
+	// Clear only after a durable save or an explicit discard.
+	let cleared = false;
+	await db.commit({ settings: [["sharedDraft", null, null, undefined, (current) => { cleared = sameData(current, shared); return cleared ? null : current; }]] });
+	if (!cleared) toast("Another share arrived. Reopen the app to review what is waiting.");
 	// Only now does the extension hear how it went: it closes this tab when
 	// it does, and a share left behind would swallow the next one.
 	if (toTell) sendToExtension(...toTell);
@@ -133,7 +138,7 @@ function askToSave(shared) {
 				{ label: "Save", style: "dark", onClick: () => finish("save") },
 				{ label: "Don't save", style: "outline", onClick: () => finish("discard") },
 			],
-			onDismiss: () => finish("discard"),
+			onDismiss: () => finish("later"),
 		});
 	});
 }
@@ -161,14 +166,14 @@ export async function saveDroppedFiles(files) {
 async function saveShared(shared, { announce = true } = {}) {
 	const metas = [];
 	for (const f of shared.files || []) {
-		const blob = await att.blobFor(f.id).catch(() => null);
+		const blob = await attFiles.blobFor(f.id).catch(() => null);
 		if (!blob) continue;
 		// A picture shared from a website often comes as "application/octet-stream":
 		// find what it really is, and keep it as that.
-		const file = await att.withRealType(new File([blob], f.name || "Shared file", { type: f.type || blob.type || "" }));
+		const file = await attFiles.withRealType(new File([blob], f.name || "Shared file", { type: f.type || blob.type || "" }));
 		if (file.type !== (f.type || blob.type || "")) await db.putFile({ id: f.id, name: file.name, type: file.type, size: file.size, blob: file }).catch(() => {});
 		// A file the browser can't measure is still kept, as a plain file.
-		metas.push(await att.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
+		metas.push(await attFiles.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
 	}
 	// A post sent by the extension (extension/): a social post's card.
 	if (socialPostOf(shared.card)) return saveSocial(shared, metas);
@@ -203,9 +208,8 @@ async function saveShared(shared, { announce = true } = {}) {
 		const twin = findDuplicate(state.notes, { title, body: isEmptyMarkdown(body) ? "" : body, attachments: metas });
 		if (twin) {
 			// Already a card: bump that one to the top, and let go of the copies.
-			const bumped = bumpNote(twin, now);
-			await db.putNote(bumped);
-			state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+			let bumped = bumpNote(twin, now);
+			bumped = await saveNoteChange(bumped, { base: twin });
 			renderThread();
 			markDirty({ now: true });
 			if (!lockWall.hidden || !announce) toast("Already saved, so it moved to the top");
@@ -224,8 +228,7 @@ async function saveShared(shared, { announce = true } = {}) {
 		};
 		if (metas.length) note.attachments = metas;
 		// The note owns the files before the share lets go of them.
-		await db.putNote(note);
-		state.notes.unshift(note);
+		await saveNoteChange(note);
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 		renderThread();
 		markDirty({ now: true });
@@ -248,7 +251,7 @@ async function saveMarkdownFiles(metas, { announce }) {
 	const done = [];
 	for (const m of metas) {
 		if (!isMarkdownFile(m)) continue;
-		const blob = await att.blobFor(m.id).catch(() => null);
+		const blob = await attFiles.blobFor(m.id).catch(() => null);
 		const text = blob && blob.size <= MAX_MARKDOWN_BYTES ? await blob.text().catch(() => null) : null;
 		if (text == null || text.includes("\u0000")) continue; // not really text
 		const { title, body } = markdownFileToNote(m.name, text);
@@ -257,17 +260,15 @@ async function saveMarkdownFiles(metas, { announce }) {
 		const now = new Date();
 		const twin = findDuplicate(state.notes, { title, body, attachments: [] });
 		if (twin) {
-			const bumped = bumpNote(twin, now);
-			await db.putNote(bumped);
-			state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+			let bumped = bumpNote(twin, now);
+			bumped = await saveNoteChange(bumped, { base: twin });
 			renderThread();
 			markDirty({ now: true });
 			toast("Already saved, so it moved to the top");
 			continue;
 		}
 		const note = { id: uid(), title, body: trimMarkdown(body), createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
-		await db.putNote(note);
-		state.notes.unshift(note);
+		await saveNoteChange(note);
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 		renderThread();
 		markDirty({ now: true });
@@ -288,9 +289,8 @@ async function saveSocial(shared, metas) {
 	const now = new Date();
 	const twin = state.notes.find((n) => (n.article && (n.article.url === post.url || n.article.link === post.url)) || (n.annotation || "").includes(post.url));
 	if (twin) {
-		const bumped = bumpNote(twin, now);
-		await db.putNote(bumped);
-		state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+		let bumped = bumpNote(twin, now);
+		bumped = await saveNoteChange(bumped, { base: twin });
 		renderThread();
 		markDirty({ now: true });
 		if (!lockWall.hidden) toast("Already saved, so it moved to the top");
@@ -307,8 +307,7 @@ async function saveSocial(shared, metas) {
 	const used = new Set([...(a.post.images || []).map((x) => x.fileId), a.post.video && a.post.video.fileId].filter(Boolean));
 	const kept = metas.filter((m) => used.has(m.id));
 	if (kept.length) note.attachments = kept;
-	await db.putNote(note);
-	state.notes.unshift(note);
+	await saveNoteChange(note);
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 	renderThread();
 	markDirty({ now: true });
@@ -336,10 +335,14 @@ async function saveInstagram(shared, metas) {
 	const title = realTitle(shared.title) || (author ? `@${author} on Instagram` : "Instagram post");
 	const now = new Date();
 	const twin = state.notes.find((n) => (n.article && n.article.url === post.url) || (n.annotation || "").includes(post.url));
-	if (twin) {
-		const bumped = bumpNote(twin, now);
-		await db.putNote(bumped);
-		state.notes = state.notes.map((n) => (n.id === bumped.id ? bumped : n));
+	const pictures = metas.filter((m) => m.kind === "image");
+	const media = metas.filter((m) => m.kind === "image" || m.kind === "video");
+	const video = metas.find((m) => m.kind === "video");
+	// Saving an old poster-only post again can restore its native motion.
+	const upgrade = twin && post.type === "carousel" && media.length > 1 && (twin.article?.type !== "carousel" || media.some((m, i) => (m.kind === "video" || m.type === "image/gif") && twin.attachments?.[i]?.type !== m.type));
+	if (twin && !upgrade) {
+		let bumped = bumpNote(twin, now);
+		bumped = await saveNoteChange(bumped, { base: twin });
 		renderThread();
 		markDirty({ now: true });
 		if (!lockWall.hidden) toast("Already saved, so it moved to the top");
@@ -347,18 +350,16 @@ async function saveInstagram(shared, metas) {
 		tellExtension(post, { ok: true, already: true, noteId: bumped.id });
 		return;
 	}
-	const pictures = metas.filter((m) => m.kind === "image");
-	const video = metas.find((m) => m.kind === "video");
-	const note = { id: uid(), title, body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
+	const note = twin ? bumpNote(twin, now) : { id: uid(), title, body: "", createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now) };
 	const card = { source: "Instagram", provider: "Instagram", license: "", title, description: caption, url: post.url, link: post.url, image: "", fetchedAt: now.toISOString() };
-	if (post.type === "video" && video) {
+	if ((post.type === "video" || (post.type === "carousel" && media.length === 1)) && video) {
 		// The video alone, so it's a video card; the caption and link go in the note on it.
 		note.attachments = [video];
 		note.annotation = [caption, `[See it on Instagram](${post.url})`].filter(Boolean).join("\n\n");
-	} else if (post.type === "carousel" && pictures.length > 1) {
-		note.article = normalizeArticle({ ...card, kind: "carousel", type: "carousel", via: "page", slides: pictures.map((m) => ({ fileId: m.id, src: "", caption: "" })) }, note.createdAt);
-		note.attachments = pictures;
-		note.body = caption;
+	} else if (post.type === "carousel" && media.length > 1) {
+		note.article = normalizeArticle({ ...card, kind: "carousel", type: "carousel", via: "page", slides: media.map((m) => ({ fileId: m.id, src: "", caption: "", ...(m.kind === "video" ? { kind: "video" } : {}) })) }, note.createdAt);
+		note.attachments = media;
+		note.body = twin?.body || caption;
 	} else if (pictures.length) {
 		const p = pictures[0];
 		note.article = normalizeArticle({ ...card, kind: "image", type: "image", via: "file", media: { fileId: p.id, src: "", mime: p.type, bytes: p.size, width: p.w || 0, height: p.h || 0, exif: {}, credit: author ? `@${author}` : "" } }, note.createdAt);
@@ -370,14 +371,16 @@ async function saveInstagram(shared, metas) {
 		note.annotation = `[See it on Instagram](${post.url})`;
 	}
 	if (!note.article) delete note.article;
-	await db.putNote(note);
-	state.notes.unshift(note);
+	// An upgrade keeps the card's place and notes: its base is the card it replaces.
+	await saveNoteChange(note, { base: twin || null });
+	if (!twin) {
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
+	}
 	renderThread();
 	markDirty({ now: true });
-	if (!lockWall.hidden) toast("Saved from Instagram");
+	if (!lockWall.hidden) toast(twin ? "Updated Instagram media" : "Saved from Instagram");
 	else showKept(note.id);
-	tellExtension(post, { ok: true, already: false, noteId: note.id });
+	tellExtension(post, { ok: true, already: !!twin, noteId: note.id });
 }
 
 /**
@@ -403,19 +406,18 @@ function sendToExtension(card, result) {
  * search: one look at the picture gives both.
  */
 async function nameSharedPicture(noteId, fileId) {
-	const blob = await att.blobFor(fileId).catch(() => null);
+	const blob = await attFiles.blobFor(fileId).catch(() => null);
 	if (!blob) return;
 	const { title, words, status } = await readPictures([blob]);
 	const cur = status === "ok" && state.notes.find((n) => n.id === noteId);
 	if (!cur || (cur.title && cur.pictureTextFor)) return;
-	const updated = { ...cur, updatedAt: new Date().toISOString() };
+	let updated = { ...cur, updatedAt: new Date().toISOString() };
 	if (!cur.title && title) updated.title = title;
 	if (!cur.pictureTextFor) {
 		updated.pictureTextFor = picturesKey(cur);
 		if (words) updated.pictureText = words;
 	}
-	await db.putNote(updated);
-	state.notes = state.notes.map((n) => (n.id === noteId ? updated : n));
+	updated = await saveNoteChange(updated, { base: cur });
 	renderThread({ keepScroll: true });
 	markDirty();
 }

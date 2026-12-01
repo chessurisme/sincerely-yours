@@ -1,15 +1,25 @@
 // A carousel's slides: stacked on its card, side by side in the reader.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
+import * as attView from "../attachments.js";
 import { addPictureColors } from "../reader/pictures.js";
+import { cardPicture } from "../../services/card-thumbs.js";
 
 /** A slide that can be shown: its file is kept in the note, or it has an address to show from. */
 const showable = (s) => s && (typeof s.fileId === "string" || /^https:\/\//.test(s.src || ""));
 
 /** A slide's picture, from the file kept in the note (or from its address, when there's none). */
-function slideImage(slide, cls) {
-	const img = document.createElement("img");
+function slideImage(slide, cls, viewer = false, files = []) {
+	const video = slide.kind === "video";
+	const img = document.createElement(video ? "video" : "img");
 	img.className = cls;
-	img.alt = slide.caption || "";
+	if (video) {
+		img.controls = viewer;
+		img.muted = true;
+		img.loop = true;
+		img.playsInline = true;
+		img.preload = "metadata";
+		img.setAttribute("aria-label", slide.caption || "Video slide");
+	} else img.alt = slide.caption || "";
 	// Pins on a slide know it by its file (its address changes each time it opens).
 	img.dataset.pinKey = `slide:${slide.fileId || slide.src || ""}`;
 	img.draggable = false;
@@ -19,10 +29,14 @@ function slideImage(slide, cls) {
 		img.src = slide.src;
 		return img;
 	}
-	att.urlFor(slide.fileId).then((url) => {
-		if (url) return (img.src = url);
+	const show = (url) => {
+		if (viewer || video) img.src = url;
+		else cardPicture(img, url, files.find((f) => f.id === slide.fileId));
+	};
+	attFiles.urlFor(slide.fileId).then((url) => {
+		if (url) return show(url);
 		if (/^https:\/\//.test(slide.src || "")) img.src = slide.src;
-		att.whenHere(slide.fileId, img, (later) => later && (img.src = later));
+		attView.whenHere(slide.fileId, img, (later) => later && show(later));
 	});
 	return img;
 }
@@ -33,15 +47,11 @@ export function carouselCardEl(n) {
 	wrap.className = "carousel-card";
 	const stack = document.createElement("div");
 	stack.className = "carousel-card__stack";
-	// Behind: the next two slides, one to each side; in front: the first.
-	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--right"));
-	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--left"));
-	stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front"));
-	const dots = document.createElement("div");
-	dots.className = "carousel-card__dots";
-	dots.setAttribute("aria-hidden", "true");
-	slides.slice(0, 8).forEach((_, i) => dots.append(Object.assign(document.createElement("span"), { className: i ? "carousel-card__dot" : "carousel-card__dot carousel-card__dot--on" })));
-	wrap.append(stack, dots);
+	// The next two slides peek out; controls stay in the reader.
+	if (slides[2]) stack.append(slideImage(slides[2], "carousel-card__slide carousel-card__slide--right", false, n.attachments));
+	if (slides[1]) stack.append(slideImage(slides[1], "carousel-card__slide carousel-card__slide--left", false, n.attachments));
+	if (slides[0]) stack.append(slideImage(slides[0], "carousel-card__slide carousel-card__slide--front", false, n.attachments));
+	wrap.append(stack);
 	return wrap;
 }
 
@@ -58,17 +68,17 @@ export function carouselViewerEl(n, label = "") {
 		const fig = document.createElement("figure");
 		fig.className = "carousel__slide";
 		fig.setAttribute("aria-label", `Picture ${i + 1} of ${slides.length}`);
-		const img = slideImage(s, "carousel__image");
+		const img = slideImage(s, "carousel__image", true);
 		fig.append(img);
 		// Each slide's colors, in its corner, to copy (as on a picture card).
-		addPictureColors(img);
+		if (s.kind !== "video") addPictureColors(img);
 		if (s.caption && s.caption !== n.article.title) fig.append(Object.assign(document.createElement("figcaption"), { textContent: s.caption }));
 		track.append(fig);
 	});
 	// Arrows on either side, there while the carousel is pointed at (or focused).
 	const go = (dir) => {
 		const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + dir;
-		if (track.children[i]) track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+		if (track.children[i]) track.children[i].scrollIntoView({ block: "nearest", inline: "center" });
 	};
 	const arrows = [-1, 1].map((dir) => {
 		const b = document.createElement("button");
@@ -90,7 +100,7 @@ export function carouselViewerEl(n, label = "") {
 		d.type = "button";
 		d.className = "carousel__dot";
 		d.setAttribute("aria-label", `Picture ${i + 1}`);
-		d.addEventListener("click", () => track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }));
+		d.addEventListener("click", () => track.children[i].scrollIntoView({ block: "nearest", inline: "center" }));
 		dots.append(d);
 		return d;
 	});
@@ -99,7 +109,12 @@ export function carouselViewerEl(n, label = "") {
 		dotEls.forEach((d, j) => d.classList.toggle("carousel__dot--on", j === i));
 		arrows[0].disabled = i <= 0;
 		arrows[1].disabled = i >= slides.length - 1;
+		track.querySelectorAll("video").forEach((v) => {
+			if (wrap.closest(".reader--open") && v.closest(".carousel__slide") === track.children[i]) v.play().catch(() => {});
+			else v.pause();
+		});
 	};
+	track.querySelectorAll("video").forEach((v) => v.addEventListener("loadeddata", mark));
 	track.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
 	requestAnimationFrame(mark);
 	const stage = document.createElement("div");

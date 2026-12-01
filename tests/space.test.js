@@ -25,6 +25,12 @@ import {
 } from "../src/models/space-score.js";
 import { cardsToGo, isPictureCard, parseSpace, pictureSources, plainWords, spaceHash, spaceReady, spaceText, withoutSpace } from "../src/models/space.js";
 
+test("Only images excludes carousel cards", () => {
+	const carousel = { id: "slides", body: "", article: { type: "carousel", title: "Slides", slides: [{ src: "https://example.com/a.png" }] } };
+	assert.equal(isPictureCard(carousel), false);
+	assert.equal(isPictureCard({ id: "picture", body: "![](https://example.com/a.png)" }), true);
+});
+
 const at = "2026-01-01T00:00:00.000Z";
 const note = (id, body, extra = {}) => ({ id, body, title: "", createdAt: at, updatedAt: at, dayKey: "2026-01-01", ...extra });
 
@@ -154,4 +160,18 @@ test("the Drive file: lists packed and read back, junk left out", () => {
 	assert.deepEqual(back[0].images, rows.get("aaaa1111").images);
 	assert.deepEqual(unpackSpace({ app: "other", cards: {} }), []);
 	assert.deepEqual(unpackSpace({ ...data, cards: { "BAD ID": data.cards.aaaa1111, ok123: ["x", ["nope"]] } }), []);
+});
+
+test("a card's pictures and their fingerprint are worked out once per note", async () => {
+	const { pictureHash, pictureSources, spaceHash } = await import("../src/models/space.js");
+	const pic = `data:image/webp;base64,${"A".repeat(5000)}`;
+	const n = { id: "p1", body: `![](${pic})` };
+	const first = pictureSources(n);
+	assert.deepEqual([...first], [pic]);
+	assert.equal(pictureSources(n), first, "the same list is handed back");
+	assert.equal(pictureHash(n), spaceHash(pic), "the fingerprint is the same as before");
+	// A changed note is a new object: its pictures are read again.
+	const changed = { ...n, body: "![](https://example.com/a.jpg)" };
+	assert.deepEqual([...pictureSources(changed)], ["https://example.com/a.jpg"]);
+	assert.equal(pictureHash({ id: "p2", body: "no pictures" }), "");
 });

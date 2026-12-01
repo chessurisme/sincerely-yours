@@ -1,13 +1,14 @@
 /* ==========================================================================
    Note reader — tap a card to read it whole. Phones: one scrolling page with
    the note drawer tucked at the bottom. Wide screens: the card on the left,
-   the note always open on the right. Metadata closes the card in both.
+   the card panel on the right. Quick actions sit below the card.
    ========================================================================== */
 
 .reader {
-	--notes-bar: 68px; /* the notes head: 20 + 38 (tabs) + 10 */
+	--notes-bar: 44px; /* the folded drawer: 12px above 32px tabs */
+	--reader-drawer-space: calc(var(--notes-bar) + var(--safe-b));
 	--doc-pad-t: calc(20px + var(--safe-t));
-	--reader-bar-h: calc(56px + var(--safe-t)); /* 10 + 36 + 10 */
+	--reader-bar-h: 48px;
 	position: fixed;
 	inset: 0;
 	z-index: 25;
@@ -16,10 +17,6 @@
 	opacity: 0;
 	translate: 0 16px;
 	visibility: hidden;
-	transition:
-		opacity 0.24s var(--ease-expo),
-		translate 0.32s var(--ease-expo),
-		visibility 0s linear 0.32s;
 }
 .reader--open {
 	opacity: 1;
@@ -31,52 +28,62 @@
 		visibility 0s;
 }
 
+.reader__main {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	padding-bottom: var(--reader-drawer-space);
+}
+
 .reader__doc {
 	position: relative;
+	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: var(--doc-pad-t) 20px calc(var(--notes-bar) + 28px + var(--safe-b));
+	padding: var(--doc-pad-t) var(--doc-pad-x, 20px) 28px;
 }
 
-/* Close on the right and the read/edit switch on the left on phones; flipped on wide screens.
-   It is pinned to the top, slides out of the way while reading on and back on
-   any scroll up; on a long card a thin line along its edge shows how far
-   through you are, and that line stays when the bar is away. */
-.reader__bar {
-	position: sticky;
-	top: calc(-1 * var(--doc-pad-t)); /* sticky measures from inside the padding */
-	z-index: 3;
+.reader__quick {
+	position: relative;
+	z-index: 8;
+	flex: none;
 	display: flex;
-	flex-direction: row-reverse;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	margin: calc(-1 * var(--doc-pad-t)) -20px 0;
-	padding: calc(10px + var(--safe-t)) 10px 10px 12px;
+	gap: 4px;
+	min-height: var(--reader-bar-h);
+	padding: 6px 10px;
+	border-top: 1px solid var(--line);
 	background: var(--cream);
-	transition:
-		box-shadow 0.2s ease,
-		translate 0.35s var(--ease-expo);
 }
-.reader--scrolled .reader__bar {
-	box-shadow: 0 1px 0 var(--line);
+.reader__quick .reader__tools {
+	flex: 1;
+	flex-wrap: wrap;
 }
-/* Away: only a strip as tall as the progress line (plus any notch) stays on screen.
-   Kept out while editing; tabbing into it brings it back (main.js). */
-.reader--bar-away:not([data-mode="edit"]) .reader__bar {
-	translate: 0 calc(-100% + 2px + var(--safe-t));
-	box-shadow: none;
+.reader__quick .iconbtn {
+	flex: none;
 }
-.reader--bar-away:not([data-mode="edit"]) .reader__bar .reader__progress {
+:root:not(.panes-narrow) .reader:not(.reader--no-notes) #reader-show-details {
+	display: none;
+}
+@media (max-width: 899px) {
+	.reader--no-notes .reader__quick {
+		padding-bottom: max(6px, var(--safe-b));
+	}
+}
+
+.reader__progress {
 	bottom: 0;
 }
-/* Reading, the bar floats over the card instead of taking room above it, so a
-   card opened with the bar away starts right at the top of the screen. While
-   editing it keeps its room (the tools stay under it). */
-.reader:not([data-mode="edit"]) .reader__bar {
+/* The bar floats over the card instead of taking room above it, so a card
+   opened with the bar away starts right at the top of the screen. */
+.reader .reader__bar {
 	margin-bottom: calc(-1 * var(--reader-bar-h));
 }
-.reader:not([data-mode="edit"]) .reader__content {
+.reader .reader__content {
 	padding-top: calc(var(--safe-t) + var(--sp-lg));
 }
 @media (prefers-reduced-motion: reduce) {
@@ -88,7 +95,7 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: -1px;
+	top: -1px;
 	height: 2px;
 	background: var(--teal);
 	transform-origin: 0 50%;
@@ -100,48 +107,19 @@
 .reader--long.reader--scrolled .reader__progress {
 	opacity: 1;
 }
-.reader__modes {
-	display: flex;
-	gap: 2px;
-	padding: 3px;
-	border-radius: var(--r-pill);
-	background: var(--sand);
-}
-.reader__mode {
-	width: 34px;
-	height: 28px;
-	display: grid;
-	place-items: center;
-	border-radius: var(--r-pill);
-	color: var(--gray);
-	transition:
-		background-color 0.15s ease,
-		color 0.15s ease,
-		scale var(--t-press) var(--ease-out);
-}
-.reader__mode:active {
-	scale: var(--press);
-}
-.reader__mode[aria-checked="true"] {
-	background: var(--white);
+/* Edit in Notepad: the pencil, in the reader's teal. */
+.reader__edit {
 	color: var(--teal);
-	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
+}
+.reader__edit[hidden] {
+	display: none;
 }
 
 /* --screen-fit: the tallest a picture (a slide, a cover) can stand and still
-   be seen whole with an even margin above and below it. Reading, the bar
-   floats over the card, so that's the whole screen; editing, it's under the bar. */
+   be seen whole with an even margin above and below it. The bar floats over
+   the card, so that's the whole screen. */
 .reader {
-	--screen-fit: calc(100dvh - var(--reader-bar-h) - 2 * var(--sp-md));
-}
-.reader:not([data-mode="edit"]) {
-	--screen-fit: calc(100dvh - var(--safe-t) - 2 * var(--sp-md));
-}
-
-/* The card fills the first screen; the metadata waits below it, found by scrolling. */
-.reader__content {
-	min-height: calc(100dvh - var(--reader-bar-h));
-	padding-top: 4px;
+	--screen-fit: calc(100dvh - var(--strip-h) - var(--reader-bar-h) - var(--reader-drawer-space) - var(--doc-pad-t) - var(--sp-md));
 }
 
 .reader__article {
@@ -265,7 +243,8 @@
 	text-decoration: underline;
 	text-underline-offset: 2px;
 }
-.reader[data-preview] .reader__mode[data-mode="edit"] {
+/* An earlier version on view is read, not edited. */
+.reader[data-preview] .reader__edit {
 	opacity: 0.4;
 	pointer-events: none;
 }
@@ -310,7 +289,7 @@
 }
 /* Reading, the bar floats (below), so the stage is the whole screen under
    the content's top space: nothing below it shows until the reader scrolls. */
-.reader--media-first:not([data-mode="edit"]) .reader__stage {
+.reader--media-first .reader__stage {
 	min-height: var(--screen-fit);
 }
 .reader--media-first .reader__stage > :last-child {
@@ -330,7 +309,7 @@
 
 /* Reading a picture, song, video…: the same small margin above its content
    as below it, so a tall picture stands the screen's height, balanced. */
-.reader--media-first:not([data-mode="edit"]) .reader__content {
+.reader--media-first .reader__content {
 	padding-top: calc(var(--safe-t) + var(--sp-md));
 }
 /* With no text above it, a picture kept in the note has no gap over it:

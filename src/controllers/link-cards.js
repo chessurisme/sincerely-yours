@@ -1,30 +1,31 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Link cards: a note that is only a link (Wikipedia, YouTube, GitHub or an
 // article anywhere else) becomes a card for what's behind it. This fetches
 // the card (services/link-cards/) and shows its progress on the thread.
-import * as att from "../models/attachments.js";
+import * as attFiles from "../services/attachments.js";
 import { db } from "../models/db.js";
 import { articleInFlight } from "../models/link-fetches.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
-import { fetchCard } from "../services/link-cards/fetch-card.js";
 import { cacheCard, cachedCard, mayUseFirecrawl } from "../services/link-cards/firecrawl.js";
 import { cardLink, linkSourceName } from "../services/link-cards/links.js";
-import { mediumStory } from "../services/link-cards/medium.js";
+import { mediumStory } from "../services/link-cards/link-kinds.js";
+import { isTrackJunk } from "../models/music-tracks.js";
 import { ArticleError } from "../services/link-cards/page.js";
 import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { toast } from "../views/components/sheet.js";
-import { threadInner } from "../views/elements.js";
-import { fillReader } from "../views/reader/content.js";
 import { renderThread } from "../views/thread/thread.js";
+import { findTile } from "../views/thread/virtual.js";
 import { markDirty } from "./sync.js";
 import { withVersion } from "../models/versions.js";
 
 /** What the card says while it loads: a step, like "Reading Wikipedia…". */
 function markFetching(id, step) {
 	if (step) articleInFlight.set(id, step);
-	const tile = threadInner.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
+	// It may be parked off the page (views/thread/virtual.js).
+	const tile = findTile(id);
 	if (!tile) return;
 	if (step) tile.dataset.fetching = step;
 	else delete tile.dataset.fetching;
@@ -63,6 +64,17 @@ function retrySoon(id) {
  * use Firecrawl if the note has tries left. `refresh`: read a card's link
  * again and replace what it shows (the card's long-press Refresh).
  */
+// Why the last Refresh of an album or playlist found no songs, in a few plain words.
+let songsWhy = "";
+
+/** Whether a card is an album or playlist with no song list it can show (none, or only PLAY ALL, Shuffle and times). */
+function songless(n) {
+	const a = n && n.article;
+	if (!a || !["album", "playlist"].includes(a.type)) return false;
+	const tracks = (a.music && Array.isArray(a.music.tracks) && a.music.tracks) || [];
+	return !tracks.some((t) => t && typeof t.title === "string" && !isTrackJunk(t.title));
+}
+
 export async function resolveArticle(id, { retry = false, manual = false, refresh = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || (n.article && !refresh) || (n.linkChecked && !retry) || articleInFlight.has(id) || state.offline) return false;
@@ -73,16 +85,18 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 	try {
 		// Firecrawl only for links saved since this device started using it,
 		// never for an automatic retry of an old link; a link read before reuses that card.
-		const firecrawl = (!retry || manual) && (await mayUseFirecrawl(n));
+		// A Refresh the user taps on an album or playlist with no songs may use it again
+		// (one credit), past its two tries: only Firecrawl reads YouTube Music's song lists.
+		const firecrawl = (refresh && songless(n)) || ((!retry || manual) && (await mayUseFirecrawl(n)));
 		const tried = () => {
 			const c = state.notes.find((x) => x.id === id);
 			if (!c) return;
 			const counted = { ...c, firecrawlTries: (c.firecrawlTries || 0) + 1 };
-			state.notes = state.notes.map((x) => (x.id === id ? counted : x));
-			db.putNote(counted);
+			saveNoteChange(counted, { base: c }).catch(() => {});
 		};
-		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await fetchCard(link, { firecrawl, tried }));
+		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await (await import("../services/link-cards/fetch-card.js")).fetchCard(link, { firecrawl, tried }));
 		if (read.via === "firecrawl") cacheCard(link.url, read);
+		songsWhy = read.songsWhy || "";
 		// A new link's card gets Gemini's summary and tags in place of its long description.
 		// Gemini also gives it a plain title; a seller's "COD" becomes a tag either way.
 		// A card locked from the AI (its metadata's AI button) never goes.
@@ -95,7 +109,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		const { linkChecked, linkReason, ...rest } = cur; // it's a card now
 		// A refresh keeps the card as it was among its versions.
 		if (refresh) rest.versions = withVersion(cur);
-		const updated = {
+		let updated = {
 			...rest,
 			title: refresh ? cur.title : cur.title || a.title,
 			body: a.body || cur.body,
@@ -112,20 +126,19 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		if (Array.isArray(a.files) && a.files.length) {
 			const metas = [];
 			for (const { id: fileId, file } of a.files) {
-				const meta = await att.describe(file, fileId);
+				const meta = await attFiles.describe(file, fileId);
 				await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
-				att.rememberBlob(meta.id, file);
+				attFiles.rememberBlob(meta.id, file);
 				metas.push(meta);
 			}
 			updated.attachments = [...(cur.attachments || []), ...metas];
 		}
-		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-		await db.putNote(updated);
+		updated = await saveNoteChange(updated, { base: cur });
 		markDirty({ now: true });
 		retries.delete(id);
-		if (session.note && session.note.id === id && session.mode === "read" && session.preview < 0) {
+		if (session.note && session.note.id === id && session.preview < 0) {
 			session.note = updated;
-			fillReader(updated);
+			import("../views/reader/content.js").then((m) => m.fillReader(updated));
 		}
 		return true;
 	} catch (e) {
@@ -139,18 +152,16 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		}
 		if (e.permanent && cur && cur.body === n.body && (!cur.linkChecked || manual)) {
 			retries.delete(id);
-			const updated = { ...cur, linkChecked: true, linkReason: failReason(e), updatedAt: new Date().toISOString() };
+			let updated = { ...cur, linkChecked: true, linkReason: failReason(e), updatedAt: new Date().toISOString() };
 			// A picture's link the app couldn't keep a copy of (the site won't
 			// hand it over, or it's too big) still shows as the picture.
 			if (/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(new URL(link.url).pathname)) {
 				updated.body = `![](${link.url})`;
-				state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-				await db.putNote(updated);
+				updated = await saveNoteChange(updated, { base: cur });
 				markDirty();
 				return;
 			}
-			state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-			await db.putNote(updated);
+			updated = await saveNoteChange(updated, { base: cur });
 			markDirty();
 			toast(e.hint || `That ${sourceName} link couldn't be loaded, so it stays a link`);
 		} else if (!e.permanent && manual) toast("Couldn't reach the page just now. It will try again soon");
@@ -178,14 +189,18 @@ export async function resolvePendingArticles() {
 export async function refreshCard(id) {
 	if (state.offline) return toast("Refreshing needs a connection");
 	toast("Refreshing the card…");
-	if (await resolveArticle(id, { refresh: true })) toast("Card refreshed");
+	songsWhy = "";
+	if (await resolveArticle(id, { refresh: true })) toast(songsWhy ? `Card refreshed, but no songs: ${songsWhy}` : "Card refreshed");
 }
 
 export function initLinkCards() {
-	// "Try again" on a link that couldn't be read (views/cards/card.js).
+	// "Try again" on a link that couldn't be read (views/cards/card.js), and
+	// Refresh on an album whose songs couldn't be read (views/reader/music.js).
 	document.addEventListener(
 		"click",
 		(e) => {
+			const again = e.target.closest("[data-card-refresh]");
+			if (again) return refreshCard(again.dataset.cardRefresh);
 			const btn = e.target.closest("[data-link-retry]");
 			if (!btn) return;
 			e.preventDefault();

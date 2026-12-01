@@ -1,3 +1,4 @@
+import { fetchWithDeadline } from "../request.js";
 // Google sign-in with the authorization-code flow (full-page redirect).
 //
 // Signing in sends the page to Google, which comes back to "/" with a
@@ -37,6 +38,15 @@ function needsSignIn() {
 	return new Error("needs_sign_in");
 }
 
+/**
+ * This device's refresh token, for making an Extensions API key or
+ * connecting an agent (controllers/settings/extensions.js): the server
+ * seals it inside the key, so the key can read this account's backup.
+ */
+export function refreshToken() {
+	return readRefresh() || "";
+}
+
 /** True when this device holds a refresh token (the user is signed in). */
 export function hasRefreshToken() {
 	return !!readRefresh();
@@ -46,7 +56,7 @@ export function hasRefreshToken() {
 async function callTokenServer(body) {
 	let res;
 	try {
-		res = await fetch(TOKEN_ENDPOINT, {
+		res = await fetchWithDeadline(TOKEN_ENDPOINT, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(body),

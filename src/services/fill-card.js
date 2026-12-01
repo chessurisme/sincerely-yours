@@ -10,7 +10,7 @@
 //     (services/feelings.js).
 // Never a card locked from the AI. Every call shows in "Sent to AI". This
 // only asks; controllers/reader/extras.js puts what came back on the card.
-import * as att from "../models/attachments.js";
+import * as attFiles from "./attachments.js";
 import { soloFile } from "../models/note.js";
 import { feelingText, pictureSources } from "../models/space.js";
 import { cardsToFeel, sendCard as sendFeelings } from "./feelings.js";
@@ -55,7 +55,7 @@ export function picturesKey(n) {
 
 /** A picture's file, from a card's source ("file:<id>", a data: or https: address), or null. */
 async function blobOf(src) {
-	if (src.startsWith("file:")) return att.blobFor(src.slice(5)).catch(() => null);
+	if (src.startsWith("file:")) return attFiles.blobFor(src.slice(5)).catch(() => null);
 	try {
 		const res = await fetch(src);
 		return res.ok ? await res.blob() : null;
@@ -69,7 +69,7 @@ async function keptPictures(n) {
 	const a = n.article;
 	if (!a || (a.type !== "image" && a.type !== "carousel")) return [];
 	const ids = (n.attachments || []).filter((f) => f.kind === "image").map((f) => f.id).slice(0, 3);
-	const files = await Promise.all(ids.map(async (id) => ({ id, file: await att.blobFor(id).catch(() => null) })));
+	const files = await Promise.all(ids.map(async (id) => ({ id, file: await attFiles.blobFor(id).catch(() => null) })));
 	return files.filter((f) => f.file);
 }
 

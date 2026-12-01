@@ -101,3 +101,55 @@
 	border-radius: var(--r-pill);
 	transition: width 0.25s var(--ease-in-out);
 }
+
+/* The age check before Google sign-in (controllers/age-check.js): two labeled
+   menus side by side, and a line that says what's missing. */
+.age-form {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--sp-sm);
+	margin-top: var(--sp-md);
+}
+.age-form__field {
+	display: grid;
+	gap: 6px;
+	font-weight: 500;
+}
+.age-form__field select {
+	height: 48px;
+	padding: 0 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-input, 12px);
+	background: var(--cream-light);
+	color: var(--black);
+	font: inherit;
+}
+.age-form__error {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--orange-ink);
+	font-weight: 500;
+}
+.age-form__error:empty {
+	display: none;
+}
+
+/* Rename, from a card's long-press menu (controllers/card-actions.js). */
+.rename-form {
+	margin-top: var(--sp-md);
+}
+.rename-form__input {
+	width: 100%;
+	height: 48px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--cream-light);
+	color: var(--black);
+	font: inherit;
+	font-size: 16px; /* no zoom on a phone */
+}
+.rename-form__input:focus {
+	outline: none;
+	border-color: var(--teal);
+}

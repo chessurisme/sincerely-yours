@@ -4,7 +4,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-	{ ignores: ["dist/", "node_modules/", "public/", "extension/"] },
+	{ ignores: ["dist/", "node_modules/", "public/", "extension/", "test-results/", "playwright-report/", "work/"] },
 	js.configs.recommended,
 	{
 		languageOptions: {
@@ -20,5 +20,5 @@ export default [
 			"no-empty": ["error", { allowEmptyCatch: true }],
 		},
 	},
-	{ files: ["api/**", "scripts/**", "tests/**", "vite.config.js", "eslint.config.js"], languageOptions: { globals: { ...globals.node } } },
+	{ files: ["api/**", "scripts/**", "tests/**", "vite.config.js", "eslint.config.js", "playwright.config.js"], languageOptions: { globals: { ...globals.node } } },
 ];

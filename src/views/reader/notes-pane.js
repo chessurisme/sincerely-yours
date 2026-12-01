@@ -9,7 +9,6 @@ import { allNotesText, notePages } from "../../models/annotation-pages.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
-import { slidePill } from "../../utils/motion.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, readerNotes, readerNotesHint, readerNotesToggle, readerSaved, readerShowComments, readerShowNotes } from "./elements.js";
 
 /** The tick in the notes footer: shown once the note is saved, gone while there's typing to save. */
@@ -39,16 +38,37 @@ export function setNotesHint() {
 export function setNotesOpen(open, { focus = true } = {}) {
 	readerNotes.classList.toggle("reader__notes--open", open);
 	readerNotesToggle.setAttribute("aria-expanded", String(open));
+	syncNotesAccess();
 	if (open && focus && session.notesTab === "notes") annotationEditor.focus();
 }
 
 export function applyNotesHidden() {
-	const hidden = state.readerNotesHidden || session.notesAwayForEdit;
+	const hidden = state.readerNotesHidden;
 	reader.classList.toggle("reader--no-notes", hidden);
 	readerShowNotes.hidden = !hidden;
 	readerShowComments.hidden = !hidden;
 	applyNotesTab();
+	syncNotesAccess();
 }
+
+const wideNotes = window.matchMedia("(min-width: 900px)");
+// Hidden with the X, the whole drawer is out of reach. Folded on a phone, its bar
+// and its Note and Comment tabs still show and still answer a tap or a pull
+// (controllers/reader/divider.js); only what is folded away below them is out of reach.
+function syncNotesAccess() {
+	const gone = state.readerNotesHidden;
+	const folded = !gone && !wideNotes.matches && !readerNotes.classList.contains("reader__notes--open");
+	const shown = (el) => el === readerNotesToggle || el.classList.contains("reader__notes-head");
+	const away = [...readerNotes.children].filter((el) => !shown(el));
+	if (folded && away.some((el) => el.contains(document.activeElement))) $(`#tab-${session.notesTab}`).focus({ preventScroll: true });
+	readerNotes.inert = gone;
+	readerNotes.setAttribute("aria-hidden", String(gone));
+	for (const el of away) {
+		el.inert = folded;
+		el.toggleAttribute("aria-hidden", folded);
+	}
+}
+wideNotes.addEventListener("change", syncNotesAccess);
 
 export function applyNotesTab() {
 	reader.dataset.notesTab = session.notesTab;
@@ -57,9 +77,9 @@ export function applyNotesTab() {
 		t.setAttribute("aria-selected", String(on));
 		t.tabIndex = on ? 0 : -1;
 	});
-	slidePill($("#notes-tabs"));
 	$("#pane-notes").hidden = session.notesTab !== "notes";
 	$("#pane-lyrics").hidden = session.notesTab !== "lyrics";
+	$("#pane-details").hidden = session.notesTab !== "details";
 	// More (Copy, Download, …) works on both tabs: on Comment it sits over the
 	// comments; on Note, back at the end of the note's toolbar.
 	const tools = $("#reader-notes-tools");
@@ -94,6 +114,7 @@ export function renderNotePages() {
 	const n = currentReaderNote();
 	if (!n) return;
 	const pages = notePages(n);
+	strip.setAttribute("role", pages.length > 1 ? "tablist" : "group");
 	const buttons = [];
 	if (pages.length > 1) {
 		pages.forEach((page, i) => {

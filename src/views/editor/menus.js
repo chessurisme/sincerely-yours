@@ -17,7 +17,8 @@ import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
 import { downloadImage } from "../../utils/image-compress.js";
-import { footnoteIcon, infoIcon, lightbulbIcon, octagonAlertIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon, triangleAlertIcon } from "../icons/lucide.js";
+import { panelLeftIcon, panelRightIcon, rectangleHorizontalIcon } from "../icons/lucide.js";
+import { footnoteIcon, infoIcon, workflowIcon, lightbulbIcon, octagonAlertIcon, radicalIcon, searchIcon, sigmaIcon, subscriptIcon, superscriptIcon, triangleAlertIcon } from "../icons/lucide.js";
 import { CALLOUT_PRESETS } from "../../models/callouts.js";
 import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
@@ -176,6 +177,7 @@ function slashItems({ toggleTaskItem, pickImages }) {
 		{ group: "Advanced", label: "Image", keys: "picture photo", icon: imageIcon, run: block("image") },
 		{ group: "Advanced", label: "Code block", keys: "pre", icon: codeIcon, run: block("code") },
 		{ group: "Advanced", label: "Math", keys: "latex tex equation formula katex", icon: sigmaIcon, run: block("math") },
+		{ group: "Advanced", label: "Canvas", keys: "mermaid diagram flowchart chart mind map draw board boxes", icon: workflowIcon, run: block("canvas") },
 		{ group: "Advanced", label: "Table", keys: "grid", icon: tableIcon, run: block("table") },
 	];
 }
@@ -247,6 +249,20 @@ class Menus {
 			}),
 			button(typeIcon, "Caption", () => this.openCaptionEdit()),
 		);
+		// Its layout: full width, or at the left or right with the words beside
+		// it (models/picture-layout.js). The one it has is lit; choosing it again
+		// puts the picture back as it was, at its own size in the middle.
+		this.layoutButtons = [
+			["full", rectangleHorizontalIcon, "Full width"],
+			["left", panelLeftIcon, "Left, words beside it"],
+			["right", panelRightIcon, "Right, words beside it"],
+		].map(([layout, icon, label]) => {
+			const b = button(icon, label, () => this.setImageLayout(layout));
+			b.dataset.layout = layout;
+			b.setAttribute("aria-pressed", "false");
+			return b;
+		});
+		this.imageBar.append(...this.layoutButtons);
 		this.captionForm = el("form", "pm-menu pm-link-form pm-caption-form");
 		this.captionInput = el("input", "pm-link-form__input");
 		this.captionInput.type = "text";
@@ -309,7 +325,7 @@ class Menus {
 
 		this.dock = options.dock || null;
 		this.slash = el("div", this.dock ? "pm-slash pm-slash--dock" : "pm-menu pm-slash");
-		this.slash.setAttribute("role", "listbox");
+		this.slash.setAttribute("role", this.dock ? "toolbar" : "listbox");
 		this.slash.setAttribute("aria-label", "Blocks");
 		if (this.dock) {
 			// Something of the page's own at the very end of the row, after a
@@ -434,6 +450,12 @@ class Menus {
 		if (img) {
 			this.hideAll(this.imageBar);
 			const dom = view.nodeDOM(img.pos);
+			const layout = img.node.attrs.layout || "";
+			for (const b of this.layoutButtons) {
+				const on = b.dataset.layout === layout;
+				b.classList.toggle("is-active", on);
+				b.setAttribute("aria-pressed", String(on));
+			}
 			if (dom) {
 				// Inside the picture's top edge, clear of the text above it.
 				const rect = dom.getBoundingClientRect();
@@ -537,6 +559,7 @@ class Menus {
 		if (this.dockKey === key) return;
 		this.dockKey = key;
 		this.slash.classList.toggle("is-typing", !!typing);
+		this.slash.setAttribute("role", typing ? "listbox" : "toolbar");
 		this.slash.replaceChildren(
 			// The text styles lead, except while "/" narrows the row down to blocks.
 			...(typing ? [] : this.dockFormat),
@@ -546,8 +569,7 @@ class Menus {
 				b.type = "button";
 				b.title = item.label;
 				b.setAttribute("aria-label", item.label);
-				b.setAttribute("role", "option");
-				b.setAttribute("aria-selected", String(!!typing && i === this.slashIndex));
+				if (typing) { b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(i === this.slashIndex)); }
 				b.addEventListener("mousedown", (e) => e.preventDefault());
 				b.addEventListener("click", () => this.runSlash(item));
 				return b;
@@ -658,6 +680,17 @@ class Menus {
 	selectedImage() {
 		const { selection } = this.view.state;
 		return selection instanceof NodeSelection && selection.node.type === nodes.image ? { node: selection.node, pos: selection.from } : null;
+	}
+
+	/** Sets the selected picture's layout, or takes it off when it already has it. */
+	setImageLayout(layout) {
+		const img = this.selectedImage();
+		if (!img) return;
+		const next = img.node.attrs.layout === layout ? "" : layout;
+		const tr = this.view.state.tr.setNodeMarkup(img.pos, null, { ...img.node.attrs, layout: next });
+		tr.setSelection(NodeSelection.create(tr.doc, img.pos));
+		this.view.dispatch(tr);
+		this.view.focus();
 	}
 
 	openCaptionEdit() {

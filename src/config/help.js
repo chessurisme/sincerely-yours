@@ -22,12 +22,6 @@ export const HELP = {
 	}),
 
 	// ---- Display ----
-	homeScroll: {
-		title: "Cards under the search",
-		lead: "Home opens on a few words and the search box. This decides whether your cards wait below it.",
-		points: ["On: scroll down from the search box and your cards are there, newest first.", "Off: home is only the search box. Cards show when you search for them.", "Shelf and Canvas are one tap away under the search box either way."],
-		tip: "Opening on a pause instead of a feed helps you remember why you came.",
-	},
 	dates: {
 		title: "Show dates",
 		lead: "Sorts your cards by the day you made them.",
@@ -35,8 +29,8 @@ export const HELP = {
 	},
 	columns: {
 		title: "Columns on a computer",
-		lead: "How many cards sit side by side on a big screen.",
-		points: ["This is for screens 1,024 pixels wide or more, like a laptop.", "Phones and tablets choose their own number of columns."],
+		lead: "Sets the maximum columns for Cards and the Shelf.",
+		points: ["The layout uses fewer columns when the sidebar, a split pane, or a smaller screen leaves less room."],
 	},
 	wrap: {
 		title: "Wrap tables and code",

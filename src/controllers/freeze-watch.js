@@ -118,6 +118,9 @@ function record(f) {
 	f.route = route();
 	f.domNodes = document.getElementsByTagName("*").length;
 	f.heapMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
+	// What the page was holding: pictures, and animations that make the browser draw every frame.
+	f.images = document.images.length;
+	f.animations = document.getAnimations?.().filter((a) => a.playState === "running").length ?? null;
 	f.action = lastAction && f.t - lastAction.t < 5000 ? { ...lastAction, ago: Math.max(0, f.t - Math.round(f.duration) - lastAction.t) } : null;
 	f.running = traces.filter((tr) => !tr.end).map((tr) => tr.name);
 	// What the app said in the 2 seconds before it froze (routine lines too: they hold the timings).

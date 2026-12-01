@@ -15,6 +15,8 @@ import { indexPictureColors } from "../services/picture-colors.js";
 import { go, parseHash, renderRoute } from "./router.js";
 
 let searchTimer = 0;
+let searchInputAt = 0;
+let commandReset = false;
 
 // A search is a step in the browser's history, so Back clears it the way it
 // leaves a page. The first query adds the step; typing more updates it in
@@ -105,7 +107,8 @@ export function openCommandPage(page) {
 	setSearchChips("", [], null);
 	state.query = "";
 	syncSearchState();
-	renderThread({ searching: true });
+	// Opening a utility page must not lay out hundreds of cards behind it.
+	commandReset = true;
 	searchInput.blur();
 	if (history.state && history.state.search) {
 		history.replaceState(null, "", `#/${page}`);
@@ -131,11 +134,14 @@ export function runSearch() {
 	clearTimeout(searchTimer);
 	state.query = fullQuery();
 	searchHistory(state.query);
-	renderThread({ searching: true });
+	renderThread({ searching: true, inputAt: searchInputAt });
+	searchInputAt = 0;
 }
 
 export function showSearch(q, { trail } = {}) {
 	clearTimeout(searchTimer);
+	// A search shows its cards on Cards: from Home or the reader, it goes there.
+	if (q.trim() && parseHash().path !== "cards") go("cards");
 	const sp = parseSpace(q);
 	q = q.replace(SPACE_RE, " ").replace(VIBE_RE, " ");
 	const m = TYPE_RE.exec(q);
@@ -151,12 +157,12 @@ export function showSearch(q, { trail } = {}) {
 }
 
 /**
- * Opens a Same Space search ("space:…") on home as its own step in the
+ * Opens a Same Space search ("space:…") on Cards as its own step in the
  * history: Back goes to wherever it was opened from (the card before, on a
  * hop). `replace` takes the place of the step it's opened from (the reader).
  */
 export function openSpaceSearch(q, { trail = [], replace = false } = {}) {
-	const url = location.pathname + location.search;
+	const url = location.pathname + location.search + "#/cards";
 	const st = { search: q, trail };
 	if (replace) history.replaceState(st, "", url);
 	else history.pushState(st, "", url);
@@ -196,11 +202,17 @@ export function initSearch() {
 	// A search left to look at what it found is one worth offering again.
 	searchInput.addEventListener("blur", () => rememberSearch(state.query));
 	searchInput.addEventListener("input", () => {
+		searchInputAt = performance.now();
 		if (runCommand(false)) return;
+		if (Object.keys(COMMANDS).some((c) => c.startsWith(searchInput.value.trim().toLowerCase())) && searchInput.value.startsWith("/")) {
+			clearTimeout(searchTimer);
+			return;
+		}
 		pullChips();
 		syncSearchState();
 		clearTimeout(searchTimer);
-		searchTimer = setTimeout(runSearch, 120);
+		// Leave room in the input-to-paint budget for matching and layout.
+		searchTimer = setTimeout(runSearch, 60);
 	});
 	searchInput.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
@@ -224,7 +236,13 @@ export function initSearch() {
 		searchInput.focus();
 	});
 	searchClear.addEventListener("click", clearSearch);
-	window.addEventListener("hashchange", () => (searchHref = location.href));
+	window.addEventListener("hashchange", () => {
+		searchHref = location.href;
+		if (commandReset && parseHash().path === "cards") {
+			commandReset = false;
+			showSearch((history.state && history.state.search) || "");
+		}
+	});
 
 	window.addEventListener("popstate", () => {
 		const samePage = location.href === searchHref;
@@ -235,7 +253,7 @@ export function initSearch() {
 			if (state.query.trim()) searchHistory(state.query);
 			return;
 		}
-		if (parseHash().path !== "home") return; // the search waits under the open page
+		if (parseHash().path !== "cards") return; // the search waits under the open page
 		const q = (history.state && history.state.search) || "";
 		// Coming home from another page keeps the search, unless this step has its own.
 		if (q !== state.query && (samePage || q)) showSearch(q, { trail: (history.state && history.state.trail) || [] });

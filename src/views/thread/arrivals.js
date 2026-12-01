@@ -11,6 +11,7 @@
 // thread hands every tile it draws to arriveTile().
 import { articleInFlight } from "../../models/link-fetches.js";
 import { reduceMotion } from "../media-queries.js";
+import { isParked } from "./virtual.js";
 
 /** The least a faux card shows, so it reads as a card on its way. */
 const FAUX_MS = 900;
@@ -56,7 +57,8 @@ export function arriveTile(tile) {
 	tile.classList.add("tile--arriving");
 	const check = () => {
 		// Drawn again meanwhile: the new tile has its own faux card and its own wait.
-		if (!tile.isConnected) return;
+		// (Parked off the page while the screen is elsewhere is still this drawing.)
+		if (!tile.isConnected && !isParked(tile)) return;
 		// A link still being read stays a faux card till its card is ready.
 		if (articleInFlight.has(id)) return void setTimeout(check, 250);
 		arriving.delete(id);

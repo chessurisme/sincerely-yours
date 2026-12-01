@@ -12,9 +12,6 @@
 	font-family: var(--f-sans);
 	hyphens: manual;
 }
-.reader[data-mode="edit"] .transcript {
-	display: none;
-}
 /* A video card's stage is centred on the first screen; with the transcript
    under the video it can be taller than that, and then starts at its top
    rather than spilling over it. */
@@ -221,8 +218,8 @@
 .transcript__finding span {
 	height: 9px;
 	border-radius: 5px;
-	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
-	animation: usageShimmer 1.4s linear infinite;
+	background: var(--sand);
+	animation: loading-tone 1.4s ease-in-out infinite alternate;
 }
 .transcript__finding span:nth-child(2) {
 	width: 86%;

@@ -4,6 +4,8 @@
 // Until then a card is see-through (styles/home/thread.css hides a tile
 // with no data-shown). With less motion asked for, cards just show.
 import { reduceMotion } from "../media-queries.js";
+import { threadInner } from "../elements.js";
+import { allTiles } from "./virtual.js";
 
 const RISE = [
 	{ opacity: 0, transform: "translateY(24px) scale(0.98)" },
@@ -51,7 +53,10 @@ const seen =
  */
 export function resetReveal(root) {
 	if (!seen || reduceMotion.matches) return;
-	root.querySelectorAll(".day__cards > .tile[data-shown]").forEach((tile) => {
+	// The thread's cards parked off the page too (views/thread/virtual.js).
+	const tiles = root === threadInner ? allTiles() : root.querySelectorAll(".day__cards > .tile");
+	tiles.forEach((tile) => {
+		if (!tile.dataset.shown) return;
 		delete tile.dataset.shown;
 		seen.observe(tile);
 	});
@@ -63,3 +68,5 @@ export function revealOnScroll(tile) {
 	if (!seen) tile.dataset.shown = "1";
 	else seen.observe(tile);
 }
+
+export function forgetReveal(tile) { seen?.unobserve(tile); }

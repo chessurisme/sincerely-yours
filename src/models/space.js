@@ -11,14 +11,17 @@ import { wikilinkTargets } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { toLab } from "./space-score.js";
 import { cardEmotions } from "./feelings.js";
+import { moodCues } from "./space-mood.js";
 import { cardType, DATA_IMAGE_RE } from "./note.js";
 
 // Cards that are a picture: what the "Only images" toggle keeps.
-export const PICTURE_TYPES = ["image", "gallery", "carousel"];
+export const PICTURE_TYPES = ["image", "gallery"];
 
 export function isPictureCard(n) {
 	return PICTURE_TYPES.includes(cardType(n));
 }
+
+export const cardMoodCues = n => moodCues([...(n?.article?.vibe || []), ...cardEmotions(n)]);
 
 /** Whether Same Space is open: there are SPACE_MIN_CARDS cards or more. */
 export function spaceReady(count) {
@@ -56,16 +59,21 @@ export function plainWords(md) {
 export function spaceText(n) {
 	const a = n.article || {};
 	const body = plainWords(n.body);
+	const pages = n.pdfText?.pages;
+	const excerpts = Array.isArray(pages) ? [...new Set([0, Math.floor(pages.length / 2), pages.length - 1])].map(i => plainWords((pages[i]?.markdown || "").slice(0, 900)).slice(0, 280)).filter(Boolean).join("\n") : "";
 	const lines = [
 		(n.title || "").trim(),
 		a.title && a.title !== n.title ? a.title : "",
 		a.summary || "",
+		(n.tags || []).join(", "),
 		Array.isArray(a.vibe) ? a.vibe.join(", ") : "",
 		cardEmotions(n).length ? `Feels ${cardEmotions(n).join(", ")}` : "",
 		a.plot || "",
+		typeof n.pictureText === "string" ? n.pictureText.slice(0, 400) : "",
+		excerpts,
+		plainWords(typeof n.annotation === "string" ? n.annotation : "").slice(0, 400),
 		// A long article's point is in its summary: its text comes after.
 		body || (typeof a.description === "string" ? a.description : ""),
-		(n.tags || []).join(", "),
 		(n.attachments || []).map((f) => f.name).join(", "),
 	];
 	return lines
@@ -94,8 +102,24 @@ export function lookText(n) {
 	return text.split(/\s+/).slice(0, MAX_LOOK_WORDS).join(" ");
 }
 
-/** The card's pictures, best first: a file kept in the note ("file:<id>"), a pasted one, or a link. */
+// A pasted picture is kept in the note's text, often hundreds of KB of it.
+// Finding it and fingerprinting it read every letter, and doing that for
+// every card each time the search box was tapped froze the page for half a
+// second. A changed note is a new object, so each note's answer is kept.
+const sourcesKnown = new WeakMap();
+const hashKnown = new WeakMap();
+
+/** The card's pictures, best first: a file kept in the note ("file:<id>"), a pasted one, or a link. Read only: the list is shared. */
 export function pictureSources(n) {
+	if (n && typeof n === "object") {
+		let known = sourcesKnown.get(n);
+		if (!known) sourcesKnown.set(n, (known = Object.freeze(findPictureSources(n))));
+		return known;
+	}
+	return findPictureSources(n);
+}
+
+function findPictureSources(n) {
 	const a = n.article || {};
 	const out = [];
 	for (const f of n.attachments || []) if (f.kind === "image") out.push(`file:${f.id}`);
@@ -120,8 +144,11 @@ export function spaceHash(text) {
 
 /** What the picture model would see: the first picture's source, fingerprinted (a pasted picture is long). */
 export function pictureHash(n) {
+	if (n && typeof n === "object" && hashKnown.has(n)) return hashKnown.get(n);
 	const first = pictureSources(n)[0];
-	return first ? spaceHash(first) : "";
+	const hash = first ? spaceHash(first) : "";
+	if (n && typeof n === "object") hashKnown.set(n, hash);
+	return hash;
 }
 
 /** A palette card's colors as Lab, for the color thread (null for other cards). */

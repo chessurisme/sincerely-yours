@@ -1,9 +1,10 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // Highlights: the toolbar over selected text (six colours, comment, bookmark,
 // define, extract, copy) and over a highlight (recolour or remove).
-import { db, uid } from "../../models/db.js";
-import { HIGHLIGHT_COLORS, highlightFromRange } from "../../models/highlights.js";
+import { uid } from "../../models/db.js";
+import { HIGHLIGHT_COLORS } from "../../models/highlights.js";
+import { highlightFromRange } from "../../views/reader/highlights.js";
 import { currentReaderNote, readerHighlights, session } from "../../models/reader-session.js";
-import { state } from "../../models/state.js";
 import { singleWord } from "../../services/dictionary.js";
 import { dayKey } from "../../utils/dates.js";
 import { fullDate } from "../../utils/format.js";
@@ -24,14 +25,13 @@ let hlPressing = false; // a press on the bar, which may clear the selection on 
 async function saveHighlights(list) {
 	const base = currentReaderNote();
 	if (!base) return;
-	const updated = { ...base, updatedAt: new Date().toISOString() };
+	let updated = { ...base, updatedAt: new Date().toISOString() };
 	if (list.length) updated.highlights = list;
 	else delete updated.highlights;
+	updated = await saveNoteChange(updated, { base: base });
 	session.note = updated;
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
 	renderReaderBody(updated);
 	readerMeta.children[3].textContent = fullDate(updated.updatedAt);
-	await db.putNote(updated);
 	markDirty();
 }
 
@@ -77,8 +77,7 @@ async function extractToNote(text) {
 	} else body = `${asQuote(text)}${source ? `\n\n— ${source}` : ""}`;
 	const now = new Date();
 	const note = { id: uid(), title: "", body, createdAt: now.toISOString(), updatedAt: now.toISOString(), dayKey: dayKey(now), from: from.id };
-	state.notes.unshift(note);
-	await db.putNote(note);
+	await saveNoteChange(note);
 	session.edited = true; // the thread shows the new card once the reader closes
 	markDirty({ now: true });
 	toast("Saved as a new note");

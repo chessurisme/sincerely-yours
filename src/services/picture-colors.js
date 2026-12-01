@@ -7,15 +7,16 @@
 // It starts when the search box is first used and after the app has
 // settled, picks up where it left off, and reads a card again only when its
 // picture changes.
-import * as att from "../models/attachments.js";
+import * as attFiles from "./attachments.js";
 import { db } from "../models/db.js";
 import { loadPictureColors, mainColors, pictureColorsData, pictureColorsFor, prunePictureColors, setPictureColors } from "../models/picture-colors.js";
-import { pictureSources, spaceHash } from "../models/space.js";
+import { pictureHash, pictureSources } from "../models/space.js";
 import { state } from "../models/state.js";
 
 const KEY = "pictureColors";
 const SIDE = 24; // the tiny copy's side, in pixels
 const SAVE_EVERY = 12; // cards read between saves
+const SLICE_MS = 8; // the most the check runs before letting the page answer
 
 let loaded = null;
 let running = false;
@@ -27,7 +28,7 @@ export function loadColors() {
 }
 
 async function blobOf(src) {
-	if (src.startsWith("file:")) return att.blobFor(src.slice(5));
+	if (src.startsWith("file:")) return attFiles.blobFor(src.slice(5));
 	if (src.startsWith("data:")) return (await fetch(src)).blob();
 	const res = await fetch(src, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
 	if (!res.ok) throw new Error("picture");
@@ -37,7 +38,9 @@ async function blobOf(src) {
 async function colorsOf(src) {
 	const blob = await blobOf(src);
 	if (!blob) return [];
-	const bitmap = await createImageBitmap(blob);
+	// Made tiny while it's decoded, off the page's own thread: drawing a whole
+	// 1600 px picture down to 24 px here held the page up for each card.
+	const bitmap = await createImageBitmap(blob, { resizeWidth: SIDE, resizeHeight: SIDE, resizeQuality: "low" }).catch(() => createImageBitmap(blob));
 	const canvas = document.createElement("canvas");
 	canvas.width = SIDE;
 	canvas.height = SIDE;
@@ -60,10 +63,17 @@ export async function indexPictureColors() {
 	try {
 		await loadColors();
 		let unsaved = prunePictureColors(new Set(state.notes.map((n) => n.id))) ? 1 : 0;
+		let since = performance.now();
 		for (const n of state.notes.slice()) {
+			// The first look at a pasted picture reads all of it: a break now
+			// and then, so a tap on the search box never waits for every card.
+			if (performance.now() - since > SLICE_MS) {
+				await idle();
+				since = performance.now();
+			}
 			const src = pictureSources(n)[0];
 			if (!src) continue;
-			const hash = spaceHash(src);
+			const hash = pictureHash(n);
 			if (pictureColorsFor(n.id) === hash) continue;
 			// A link's picture can't be fetched offline: left for next time.
 			if (src.startsWith("https:") && !navigator.onLine) continue;
@@ -75,6 +85,7 @@ export async function indexPictureColors() {
 				// Can't be read (a site that won't share it, or offline): no colors, and not asked again for this picture.
 			}
 			setPictureColors(n.id, hash, colors);
+			since = performance.now();
 			if (++unsaved >= SAVE_EVERY) {
 				await db.setSetting(KEY, pictureColorsData());
 				unsaved = 0;

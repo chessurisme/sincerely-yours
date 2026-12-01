@@ -1,6 +1,5 @@
 // The reader's elements. The reader (#/note/<id>) shows the whole card, a
-// note of your own beside it (saved with the card as `annotation`), and its
-// metadata at the end.
+// panel with personal notes, comments, and card details beside it.
 import { showDefinition } from "../definition-sheet.js";
 import { $ } from "../dom.js";
 import { createLazyBodyEditor } from "../editor/lazy-editor.js";
@@ -21,10 +20,6 @@ export const readerAnnotation = $("#reader-annotation");
 // The note's toolbar ends with the pane's More button (Copy, Download, …), after a line.
 export const annotationEditor = createLazyBodyEditor(readerAnnotation, { onDefine: (w) => showDefinition(w), dock: true, dockEnd: $("#reader-notes-tools") });
 export const readerSaved = $("#reader-saved");
-export const readerTitleInput = $("#reader-title-input");
-export const readerEditBody = $("#reader-edit-body");
-// Editing a saved card keeps the same row of styles and blocks as a new note, over the text.
-export const readerEditor = createLazyBodyEditor(readerEditBody, { onDefine: (w) => showDefinition(w), dock: true, dockClass: "reader__edit-dock", dockWhileEditing: true });
 export const readerDivider = $("#reader-divider");
 export const readerEyebrowText = $("#reader-eyebrow-text");
 export const readerSource = $("#reader-source");

@@ -31,9 +31,9 @@ function vercelDevApi() {
 		name: "vercel-dev-api",
 		apply: "serve",
 		configureServer(server) {
-			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_", "DATALAB_"]);
+			const env = loadEnv(server.config.mode, process.cwd(), ["GOOGLE_", "FIRECRAWL_", "GEMINI_", "DATALAB_", "FEELINGS_", "UPSTASH_", "AI_", "API_"]);
 			for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-			for (const name of ["google-token", "article", "firecrawl", "summarize", "surprise", "marker", "transcript"]) {
+			for (const name of ["google-token", "article", "firecrawl", "summarize", "feelings", "surprise", "marker", "transcript"]) {
 				server.middlewares.use(`/api/${name}`, async (req, res) => {
 					// /api/marker reads the PDF's bytes itself, so its body is passed on untouched.
 					if (name !== "marker") {
@@ -55,6 +55,32 @@ function vercelDevApi() {
 					await handler(req, res);
 				});
 			}
+			// The Extensions API and the MCP server, at the addresses vercel.json
+			// gives them on the live site. Each reads its own body.
+			const serve = async (name, req, res, query) => {
+				for (const h of ["origin", "referer"]) {
+					if (/^http:\/\/localhost:\d+/.test(req.headers[h] || "")) req.headers[h] = req.headers[h].replace(/^http:\/\/localhost:\d+/, "http://localhost:8080");
+				}
+				const own = (req.url || "").split("?")[1] || "";
+				req.url = `/api/${name}?${[query, own].filter(Boolean).join("&")}`;
+				const { default: handler } = await server.ssrLoadModule(`/api/${name}.js`);
+				await handler(req, res);
+			};
+			server.middlewares.use((req, res, next) => {
+				const path = (req.url || "").split("?")[0];
+				if (path === "/api") {
+					// The reference page (docs/api.md), as /api on the live site.
+					req.url = "/api-docs.html";
+					return next();
+				}
+				if (path.startsWith("/api/v1/") || path === "/api/v1") return serve("v1", req, res, `path=${encodeURIComponent(path.slice(8))}`);
+				if (path === "/mcp" || path === "/api/mcp") return serve("mcp", req, res, "");
+				if (path.startsWith("/.well-known/oauth-protected-resource")) return serve("mcp", req, res, "op=resource");
+				if (path.startsWith("/.well-known/oauth-authorization-server")) return serve("mcp", req, res, "op=metadata");
+				if (path === "/oauth/register") return serve("mcp", req, res, "op=register");
+				if (path === "/oauth/token") return serve("mcp", req, res, "op=token");
+				next();
+			});
 			// What another app shares when the service worker isn't there to catch it
 			// (vercel.json rewrites /share-target the same way). It reads the
 			// multipart body itself, so it's passed on untouched.
@@ -104,12 +130,13 @@ export default defineConfig({
 	server: { port: 8080, strictPort: true },
 	preview: { port: 8080, strictPort: true },
 	// Hashed bundles go to dist/build/ so they never collide with public/assets/.
-	// privacy.html is a real page of its own, so it's built alongside the app.
+	// privacy.html is a real page of its own, so it's built alongside the app;
+	// so is api-docs.html, the Extensions API's reference (shown at /api).
 	build: {
 		target: "es2020",
 		assetsDir: "build",
 		rollupOptions: {
-			input: { main: "index.html", privacy: "privacy.html" },
+			input: { main: "index.html", privacy: "privacy.html", "api-docs": "api-docs.html" },
 			// The Canvas's brand icons (Simple Icons, ~4 MB): one chunk of their own,
 			// loaded only when the icon finder's Brands tab opens.
 			output: { manualChunks: (id) => (id.includes("node_modules/simple-icons/") ? "brand-icons" : undefined) },
@@ -136,6 +163,9 @@ export default defineConfig({
 				start_url: "/",
 				scope: "/",
 				display: "standalone",
+				// Installed on a computer (Chrome, Edge), the app may draw in the window's title
+				// bar: the tabs move up into it (styles/home/side.css, window-controls-overlay).
+				display_override: ["window-controls-overlay", "standalone"],
 				orientation: "portrait",
 				background_color: "#f3f7f6",
 				theme_color: "#f3f7f6",

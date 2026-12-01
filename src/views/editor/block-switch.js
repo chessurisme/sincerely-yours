@@ -4,7 +4,8 @@
 //   - a bullet list asked to be numbered (or a checklist) becomes that list;
 //   - the block it already is switches back to plain text (a toggle);
 //   - a picture or divider that's tapped is replaced by the new block;
-//   - in a table, the new block goes on a line under it (an empty table is replaced).
+//   - in a table, the new block goes on a line under it (an empty table is replaced);
+//   - in a callout or quote, a list, heading, picture or other block stays inside it.
 // Everything happens in one step, so a single undo puts it all back.
 import { setBlockType, wrapIn } from "prosemirror-commands";
 import { liftListItem, wrapInList } from "prosemirror-schema-list";
@@ -112,11 +113,15 @@ function switchList(c, kind) {
 	return true;
 }
 
-/** Takes the line out of every list, callout and quote, and makes it plain text. */
-function plainLine(c) {
+/**
+ * Takes the line out of every list and makes it plain text. A callout or a
+ * quote around it stays, unless `all` (a callout, a quote or plain text was
+ * asked for): a list, a heading or a picture chosen in a callout goes in it.
+ */
+function plainLine(c, all = true) {
 	for (let i = 0; i < 12; i++) {
 		const { $from, $to } = c.state.selection;
-		const inner = around($from, [nodes.list_item, ...WRAPPERS]);
+		const inner = around($from, all ? [nodes.list_item, ...WRAPPERS] : [nodes.list_item]);
 		if (!inner) break;
 		if (inner.node.type === nodes.list_item) {
 			if (!c.run(liftListItem(nodes.list_item))) break;
@@ -159,6 +164,20 @@ function placeBlocks(blocks, offset) {
 	};
 }
 
+// A new canvas (views/editor/canvas-block.js) starts as one box, picked so its bar shows.
+// Kept the same as models/inline-canvas.js: START, which isn't loaded with the editor.
+const CANVAS_START = 'flowchart TD\n    n1["Idea"]';
+function placeCanvas(state, dispatch) {
+	const { $from } = state.selection;
+	const empty = $from.parent.content.size === 0;
+	const start = empty ? $from.before() : $from.after();
+	const blocks = [nodes.canvas_block.create({ code: CANVAS_START }), nodes.paragraph.create()];
+	const tr = empty ? state.tr.replaceWith(start, $from.after(), blocks) : state.tr.insert(start, blocks);
+	tr.setSelection(NodeSelection.create(tr.doc, start));
+	dispatch(tr.scrollIntoView());
+	return true;
+}
+
 // A new table is plain: no header row or column until its row or column menu adds one.
 function createTable(rows = 3, cols = 3) {
 	const row = () => nodes.table_row.create(null, Array.from({ length: cols }, () => nodes.table_cell.createAndFill()));
@@ -188,6 +207,8 @@ function makeCommand(kind, toggleTaskItem, look) {
 			return placeBlocks([nodes.horizontal_rule.create(), nodes.paragraph.create()], 2);
 		case "table":
 			return placeBlocks([createTable(), nodes.paragraph.create()], 4);
+		case "canvas":
+			return placeCanvas;
 		default:
 			return () => true;
 	}
@@ -198,7 +219,7 @@ const LINE_AFTER = { callout: () => nodes.callout, code: () => nodes.code_block,
 
 /**
  * Turns the cursor's line into `kind`: "paragraph", "heading1".."heading6",
- * "callout", "quote", "bullet", "ordered", "task", "code", "math", "divider",
+ * "callout", "quote", "bullet", "ordered", "task", "code", "math", "canvas", "divider",
  * "table" or "image" (which then calls `pickImages`). A callout can come with
  * its `look` ({ icon, color }, a preset from models/callouts.js).
  */
@@ -210,7 +231,7 @@ export function applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfte
 		return true;
 	}
 	const toggledOff = kind !== "paragraph" && currentKind(c.state) === kind;
-	plainLine(c);
+	plainLine(c, ["callout", "quote", "paragraph"].includes(kind));
 	if (!toggledOff && kind !== "image") {
 		c.run(makeCommand(kind, toggleTaskItem, look));
 		if (LINE_AFTER[kind] && addLineAfter) {

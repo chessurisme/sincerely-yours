@@ -1,5 +1,5 @@
 // Taps on attachment cards anywhere, and downloading a file.
-import * as att from "../models/attachments.js";
+import * as attView from "../views/attachments.js";
 import { findAttachment } from "../models/find-attachment.js";
 import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
@@ -8,7 +8,7 @@ import { openFileView } from "../views/file-viewer.js";
 export async function downloadAttachment(id) {
 	const meta = findAttachment(id);
 	if (!meta) return;
-	if (await att.download(meta)) return;
+	if (await attView.download(meta)) return;
 	toast(state.driveBackup ? "This file hasn't come down from Google Drive yet. Pull down to sync." : "This file isn't on this device");
 }
 

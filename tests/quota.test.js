@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { allowCall, checkQuota } from "../api/_per-caller.js";
+
+test("development quota is enforced", async () => {
+	const req = { headers: { "x-forwarded-for": "192.0.2.15" } };
+	assert.equal(await allowCall("unit", req, 1), true);
+	assert.equal(await allowCall("unit", req, 1), false);
+});
+
+test("production refuses shared-key calls without durable quotas", async () => {
+	const previous = process.env.VERCEL_ENV; process.env.VERCEL_ENV = "production";
+	const result = { setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+	try {
+		assert.equal(await checkQuota("unit", { headers: {} }, result, 1), false);
+		assert.equal(result.code, 503); assert.equal(result.body.error, "quota_unavailable");
+	} finally { if (previous === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = previous; }
+});
+
+test("independent limiter instances use one atomic Redis quota", async () => {
+	const real = globalThis.fetch;
+	process.env.UPSTASH_REDIS_REST_URL = "https://quota.example.test"; process.env.UPSTASH_REDIS_REST_TOKEN = "synthetic";
+	const used = new Map(), bodies = [];
+	globalThis.fetch = async (_url, init) => {
+		const command = JSON.parse(init.body); bodies.push(command);
+		const key = command[3], count = used.get(key) || 0;
+		const allowed = count < Number(command[5]); if (allowed) used.set(key, count + 1);
+		return new Response(JSON.stringify({ result: allowed ? 1 : 0 }));
+	};
+	try {
+		const other = await import("../api/_per-caller.js?instance=other");
+		const req = { headers: { "x-forwarded-for": "192.0.2.45" } };
+		assert.equal(await allowCall("distributed", req, 1), true); assert.equal(await other.allowCall("distributed", req, 1), false);
+		assert.ok(bodies.every((b) => b[0] === "EVAL" && !JSON.stringify(b).includes("192.0.2.45")));
+	} finally { globalThis.fetch = real; delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.UPSTASH_REDIS_REST_TOKEN; }
+});
+
+test("Upstash added from Vercel's Storage tab is read under its KV_REST_API_* names", async () => {
+	const real = globalThis.fetch;
+	process.env.KV_REST_API_URL = "https://kv.example.test"; process.env.KV_REST_API_TOKEN = "synthetic"; process.env.KV_REST_API_READ_ONLY_TOKEN = "read-only";
+	const seen = [];
+	globalThis.fetch = async (url, init) => { seen.push([url, init.headers.Authorization]); return new Response(JSON.stringify({ result: 1 })); };
+	try {
+		const req = { headers: { "x-forwarded-for": "192.0.2.77" } };
+		assert.equal(await allowCall("kv-names", req, 5), true);
+		assert.deepEqual(seen, [["https://kv.example.test", "Bearer synthetic"]]);
+	} finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; delete process.env.KV_REST_API_READ_ONLY_TOKEN; }
+});

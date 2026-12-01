@@ -1,6 +1,6 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Changing a link card's cover picture.
-import * as att from "../models/attachments.js";
-import { db } from "../models/db.js";
+import * as attFiles from "../services/attachments.js";
 import { coverCandidates } from "../models/note.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
@@ -8,7 +8,6 @@ import { imageAsDataURL } from "../services/link-cards/image-data.js";
 import { fileToDataURL } from "../utils/image-compress.js";
 import { imageEl } from "../views/cards/media.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
-import { fillArticleParts } from "../views/reader/article.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
 
@@ -44,7 +43,7 @@ export function chooseCover(n) {
 		img.loading = "lazy";
 		// A product's option shows from the copy kept in the note, and says which it is.
 		const slide = slideFor(n, src);
-		if (slide && slide.fileId) att.urlFor(slide.fileId).then((url) => url && (img.src = url));
+		if (slide && slide.fileId) attFiles.urlFor(slide.fileId).then((url) => url && (img.src = url));
 		const label = i === 0 ? "The site's cover" : slide ? `Option: ${slide.caption || i}` : `Picture ${i} in the article`;
 		grid.append(tile(label, img, () => setCover(n, src, i === 0 ? undefined : src), src === current));
 	});
@@ -60,7 +59,7 @@ function slideFor(n, src) {
 /** A product option's picture from the copy kept in the note, as a data URL; or "". */
 async function slideDataURL(n, src) {
 	const slide = slideFor(n, src);
-	const blob = slide && slide.fileId ? await att.blobFor(slide.fileId) : null;
+	const blob = slide && slide.fileId ? await attFiles.blobFor(slide.fileId) : null;
 	if (!blob) return "";
 	try {
 		return await fileToDataURL(new File([blob], "cover", { type: blob.type }));
@@ -90,14 +89,13 @@ async function setCover(n, src, source) {
 	const article = { ...cur.article, image, originalImage: original };
 	if (source) article.coverSource = source;
 	else delete article.coverSource;
-	const updated = { ...cur, article, updatedAt: new Date().toISOString() };
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-	await db.putNote(updated);
+	let updated = { ...cur, article, updatedAt: new Date().toISOString() };
+	updated = await saveNoteChange(updated, { base: cur });
 	markDirty();
 	renderThread({ keepScroll: true });
 	if (session.note && session.note.id === updated.id) {
 		session.note = updated;
-		fillArticleParts(updated);
+		import("../views/reader/article.js").then((m) => m.fillArticleParts(updated));
 	}
 	toast("Cover changed");
 }

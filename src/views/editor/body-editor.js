@@ -2,7 +2,7 @@
 // ProseMirror. Images are stored as base64 data URLs (there is no server to
 // host them); text styles cover bold, italic, strike, underline, highlight,
 // code, links, headings, lists, task lists, quotes, code blocks, tables and
-// LaTeX math (math.js).
+// LaTeX math (math.js) and canvases kept as Mermaid (canvas-block.js).
 //
 // The document model and the markdown it reads and writes live in
 // models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
@@ -18,7 +18,8 @@ import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingI
 import { keymap } from "prosemirror-keymap";
 import { Fragment, Slice } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
-import { EditorState, Plugin, TextSelection } from "prosemirror-state";
+import { EditorState, NodeSelection, Plugin, TextSelection } from "prosemirror-state";
+import { MAX_WIDTH, MIN_WIDTH, cleanWidth } from "../../models/picture-layout.js";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
@@ -30,12 +31,13 @@ import { codeCopyButton } from "../code-copy.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
-import { calloutColorStyle } from "../../models/callouts.js";
+import { calloutColorStyle, parseCalloutMarker } from "../../models/callouts.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
-import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
+import { addLineAfter, addSpaceAfterCode, lineAfterRule } from "./line-after.js";
 import { findPlugin } from "./find.js";
 import { footnotePlugin, insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
+import { CanvasBlockView } from "./canvas-block.js";
 import { blockMathRule, enterBlockMath, inlineMathRule, insertInlineMath, MathBlockView, mathEditingPlugin, MathInlineView, unwrapInlineMath } from "./math.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
@@ -151,7 +153,9 @@ export function insertImages(view, srcs, pos) {
 	if ($pos.parent.type === nodes.paragraph && $pos.parent.content.size === 0 && $pos.depth > 0) {
 		tr = tr.replaceWith($pos.before(), $pos.after(), images);
 	} else if ($pos.depth > 0 && !$pos.parent.type.spec.code) {
-		const after = $pos.after(1);
+		// Right under the line, in whatever holds it (a callout, a list item, a
+		// quote), not after the whole block it sits in.
+		const after = $pos.after();
 		tr = tr.insert(after, images);
 	} else {
 		tr = tr.replaceSelectionWith(images[0]);
@@ -338,12 +342,30 @@ const dividerRule = new InputRule(/^(?:---|___|\*\*\*)$/, (state, _match, start,
 	return tr.setSelection(TextSelection.near(tr.doc.resolve($start.before() + 2)));
 });
 
+// In a new quote, a bracket turns its first line into a callout.
+const quoteToCallout = new InputRule(/^\[$/, (state, _match, start) => {
+	const $start = state.doc.resolve(start);
+	const depth = $start.depth - 1;
+	if (depth < 1 || $start.node(depth).type !== nodes.blockquote || $start.index(depth) !== 0 || $start.parent.content.size) return null;
+	return addLineAfter(state.tr.setNodeMarkup($start.before(depth), nodes.callout), nodes.callout);
+});
+
+const calloutLookRule = new InputRule(/^!([^\]\s]{1,40})\]$/, (state, match, start, end) => {
+	const $start = state.doc.resolve(start);
+	const depth = $start.depth - 1;
+	if (depth < 1 || $start.node(depth).type !== nodes.callout || $start.index(depth) !== 0) return null;
+	const look = parseCalloutMarker(match[1]);
+	return state.tr.delete(start, end).setNodeMarkup($start.before(depth), null, look);
+});
+
 function buildInputRules() {
 	return inputRules({
 		rules: [
 			textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (m) => ({ level: m[1].length })),
-			// `> ` starts a callout with the pencil; the slash menu still has Quote.
-			lineAfterRule(wrappingInputRule(/^\s*>\s$/, nodes.callout, { icon: "pencil" }), nodes.callout),
+			wrappingInputRule(/^\s*>\s$/, nodes.blockquote, null, () => false),
+			lineAfterRule(wrappingInputRule(/^\s*>\s+\[$/, nodes.callout), nodes.callout),
+			quoteToCallout,
+			calloutLookRule,
 			taskRule,
 			wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list),
 			wrappingInputRule(
@@ -593,23 +615,126 @@ class CodeBlockView {
 }
 
 // A picture shows its caption underneath (set with the image bar's Caption
-// button); the caption itself is edited there, not typed in place.
+// button); the caption itself is edited there, not typed in place. Picked, it
+// shows a corner to drag for its width (a percent of the column it sits in,
+// models/picture-layout.js); the arrow keys on the corner change it by 5, and
+// a double-click on it puts the picture back at its own size.
 class ImageView {
-	constructor(node) {
+	constructor(node, view, getPos) {
+		this.view = view;
+		this.getPos = getPos;
 		this.dom = document.createElement("span");
 		this.dom.className = "pm-figure";
 		this.img = document.createElement("img");
 		this.caption = document.createElement("span");
 		this.caption.className = "pm-figure__caption";
 		this.caption.contentEditable = "false";
-		this.dom.append(this.img, this.caption);
+		this.grip = document.createElement("span");
+		this.grip.className = "pm-figure__grip";
+		this.grip.contentEditable = "false";
+		this.grip.tabIndex = 0;
+		this.grip.setAttribute("role", "slider");
+		this.grip.setAttribute("aria-label", "Picture width");
+		this.grip.setAttribute("aria-valuemin", String(MIN_WIDTH));
+		this.grip.setAttribute("aria-valuemax", String(MAX_WIDTH));
+		this.grip.title = "Drag to resize. Double-click for its own size";
+		this.dom.append(this.img, this.caption, this.grip);
+		this.grip.addEventListener("pointerdown", (e) => this.startResize(e));
+		this.grip.addEventListener("keydown", (e) => this.keyResize(e));
+		this.grip.addEventListener("dblclick", (e) => {
+			e.preventDefault();
+			this.setWidth(null);
+		});
 		this.render(node);
+	}
+
+	/** The column the picture's width is a share of: the block it sits in. */
+	columnWidth() {
+		const block = this.dom.closest("p, li, td, th, .callout__body, blockquote") || this.dom.parentElement;
+		return Math.max(1, block ? block.clientWidth : 1);
+	}
+
+	/** The width it shows at now, as a percent of its column. */
+	shownWidth() {
+		return cleanWidth((this.img.getBoundingClientRect().width / this.columnWidth()) * 100) ?? MAX_WIDTH;
+	}
+
+	showWidth(width) {
+		if (width) {
+			this.dom.dataset.width = String(width);
+			this.dom.style.setProperty("--pic-w", `${width}%`);
+		} else {
+			delete this.dom.dataset.width;
+			this.dom.style.removeProperty("--pic-w");
+		}
+		// Not on the page yet (being made): no size to read; the corner says it once it's used.
+		this.grip.setAttribute("aria-valuenow", String(width || (this.dom.isConnected ? this.shownWidth() : MAX_WIDTH)));
+	}
+
+	/** Keeps the width in the note (a full-width picture dragged becomes one at its own place). */
+	setWidth(width) {
+		const pos = this.getPos();
+		if (typeof pos !== "number") return;
+		const attrs = { ...this.node.attrs, width: cleanWidth(width) };
+		if (attrs.width && attrs.layout === "full") attrs.layout = "";
+		const tr = this.view.state.tr.setNodeMarkup(pos, null, attrs);
+		tr.setSelection(NodeSelection.create(tr.doc, pos));
+		this.view.dispatch(tr);
+	}
+
+	startResize(e) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const rect = this.img.getBoundingClientRect();
+		const column = this.columnWidth();
+		// A picture at the right grows leftward from its right edge; any other, rightward from its left.
+		const fromRight = this.node.attrs.layout === "right";
+		let width = this.shownWidth();
+		this.grip.setPointerCapture(e.pointerId);
+		this.dom.classList.add("is-resizing");
+		const move = (ev) => {
+			const px = fromRight ? rect.right - ev.clientX : ev.clientX - rect.left;
+			width = cleanWidth((px / column) * 100);
+			this.showWidth(width);
+		};
+		const end = () => {
+			this.grip.removeEventListener("pointermove", move);
+			this.grip.removeEventListener("pointerup", end);
+			this.grip.removeEventListener("pointercancel", end);
+			this.dom.classList.remove("is-resizing");
+			this.setWidth(width);
+		};
+		this.grip.addEventListener("pointermove", move);
+		this.grip.addEventListener("pointerup", end);
+		this.grip.addEventListener("pointercancel", end);
+	}
+
+	keyResize(e) {
+		const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+		if (step) {
+			e.preventDefault();
+			e.stopPropagation();
+			this.setWidth((this.node.attrs.width || this.shownWidth()) + step);
+			requestAnimationFrame(() => this.grip.focus());
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			this.setWidth(null);
+		}
+	}
+
+	stopEvent(e) {
+		return !!e.target.closest?.(".pm-figure__grip");
 	}
 
 	render(node) {
 		this.node = node;
-		const { src, alt, title } = node.attrs;
+		const { src, alt, title, layout } = node.attrs;
 		if (this.img.getAttribute("src") !== src) this.img.src = src;
+		// Full width, or at the left or right with the words beside it (models/picture-layout.js).
+		if (layout) this.dom.dataset.layout = layout;
+		else delete this.dom.dataset.layout;
+		this.showWidth(node.attrs.width);
 		this.img.alt = alt || "";
 		this.caption.textContent = title || "";
 		this.caption.hidden = !title;
@@ -623,10 +748,12 @@ class ImageView {
 
 	selectNode() {
 		this.img.classList.add("ProseMirror-selectednode");
+		this.dom.classList.add("is-picked");
 	}
 
 	deselectNode() {
 		this.img.classList.remove("ProseMirror-selectednode");
+		this.dom.classList.remove("is-picked");
 	}
 
 	ignoreMutation() {
@@ -655,13 +782,13 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 
 	let sortChecked = false;
 
-	async function mount(markdown, { onChange, placeholder = "Start typing here...", label, sortChecked: sort = false, timecodes = false } = {}) {
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label = "Note text", sortChecked: sort = false, timecodes = false, snapshot } = {}) {
 		sortChecked = sort;
 		destroy();
 		const host = document.createElement("div");
 		host.className = "pm-editor";
 		root.append(host);
-		const state = EditorState.create({
+		const state = snapshot || EditorState.create({
 			doc: parseMarkdown(markdown),
 			plugins: [
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
@@ -696,13 +823,14 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 			state,
 			nodeViews: {
 				list_item: (node, v, getPos) => new ListItemView(node, v, getPos, () => sortChecked),
-				image: (node) => new ImageView(node),
+				image: (node, v, getPos) => new ImageView(node, v, getPos),
 				callout: (node, v, getPos) => new CalloutView(node, v, getPos),
 				code_block: (node) => new CodeBlockView(node),
 				math_inline: (node, v, getPos) => new MathInlineView(node, v, getPos),
 				math_block: (node, v, getPos) => new MathBlockView(node, v, getPos),
+				canvas_block: (node, v, getPos) => new CanvasBlockView(node, v, getPos),
 			},
-			attributes: { spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
+			attributes: { role: "textbox", "aria-multiline": "true", spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {
 				if (!view) return;
 				view.updateState(view.state.apply(tr));
@@ -737,20 +865,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		if (dock && dockWhileEditing) dock.hidden = true;
 	}
 
-	// Commands from the composer's own buttons. Focus goes back through the
-	// ProseMirror view so the native cursor matches ProseMirror's selection.
-	function insertImage() {
-		if (!view) return;
-		view.focus();
-		pickImages(view);
-	}
-
-	function insertTaskList() {
-		if (!view) return;
-		toggleTaskItem(view.state, view.dispatch);
-		view.focus();
-	}
-
 	// Adds `markdown` at the end of the note, then an empty line with the
 	// cursor on it, ready to write beneath (the reader's "comment" button).
 	function appendMarkdown(markdown) {
@@ -775,6 +889,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		}
 	}
 
-	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, insertImage, insertTaskList, appendMarkdown };
+	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, snapshot: () => view?.state, appendMarkdown };
 }
 

@@ -14,7 +14,7 @@
 
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
-import { allowCall } from "./_per-caller.js";
+import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
 
 export const MAX_CARDS = 20; // cards in one call
@@ -94,7 +94,7 @@ export default async function handler(req, res) {
 
 	const cards = readCards(readBody(req).cards);
 	if (!cards.length) return res.status(400).json({ error: "nothing_to_read" });
-	if (!allowCall("feelings", req, PER_CALLER_DAY)) return res.status(429).json({ error: "daily_limit", retryAfter: Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000) });
+	if (!(await checkQuota("feelings", req, res, PER_CALLER_DAY))) return;
 	if (!aiHasRoom()) return res.status(429).json({ error: "slow_down", retryAfter: 60 });
 
 	const text = cards.map((c) => `Card ${c.id}:\n${c.text}`).join("\n\n---\n\n");

@@ -8,6 +8,7 @@
 @import "./base/elements.css";
 @import "./home/home.css";
 @import "./home/door.css";
+@import "./home/side.css";
 @import "./home/backgrounds.css";
 @import "./home/offline.css";
 @import "./home/pull-to-sync.css";
@@ -43,6 +44,7 @@
 @import "./pages/reminders.css";
 @import "./pages/shelf.css";
 @import "./components/lift-menu.css";
+@import "./components/pop-menu.css";
 @import "./components/sheet.css";
 @import "./components/help.css";
 @import "./components/timepicker.css";
@@ -80,4 +82,5 @@
 @import "./reader/palette-phone.css";
 @import "./base/scrollbars.css";
 @import "./content/math.css";
+@import "./content/canvas-block.css";
 @import "./pages/canvas.css";

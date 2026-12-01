@@ -158,8 +158,8 @@
 .usage--loading .usage__bar,
 .usage--loading .usage__legend::before,
 .usage--loading .usage__legend::after {
-	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
-	animation: usageShimmer 1.4s linear infinite;
+	background: var(--sand);
+	animation: loading-tone 1.4s ease-in-out infinite alternate;
 }
 .usage--loading .usage__legend::before,
 .usage--loading .usage__legend::after {
@@ -172,19 +172,11 @@
 .usage--loading .usage__legend::after {
 	width: 64px;
 }
-@keyframes usageShimmer {
-	from {
-		background-position: 100% 0;
-	}
-	to {
-		background-position: 0 0;
-	}
-}
 /* A file on its way: the card keeps its size, shimmers, and says so. */
 .att--coming {
 	min-height: 64px;
-	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
-	animation: usageShimmer 1.4s linear infinite;
+	background: var(--sand);
+	animation: loading-tone 1.4s ease-in-out infinite alternate;
 }
 .att--missing.att--coming {
 	opacity: 1;

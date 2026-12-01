@@ -25,6 +25,11 @@ function combineAnnotations(winner = "", loser = "") {
 /** The two copies as one. Returns the winning copy itself when the other adds nothing. */
 export function combineNotes(a, b) {
 	const [winner, loser] = wins(a, b) ? [a, b] : [b, a];
+	const snapshots = [...(winner.versions || []), ...(loser.versions || [])];
+	if (winner.body !== loser.body || (winner.title || "") !== (loser.title || "")) snapshots.push({ title: loser.title || "", body: loser.body, savedAt: loser.updatedAt || loser.createdAt });
+	const unique = new Map(snapshots.map((snapshot) => [JSON.stringify(snapshot), snapshot]));
+	const versions = [...unique.values()].sort((x, y) => y.savedAt.localeCompare(x.savedAt) || JSON.stringify(x).localeCompare(JSON.stringify(y))).slice(0, 20);
+	const versionsChanged = JSON.stringify(versions) !== JSON.stringify(winner.versions || []);
 	const annotation = combineAnnotations(winner.annotation, loser.annotation);
 	const lists = {};
 	for (const key of ["comments", "highlights", "bookmarks", "annotationPages"]) {
@@ -32,8 +37,8 @@ export function combineNotes(a, b) {
 		const list = unionById(mine, loser[key] || []);
 		if (JSON.stringify(list) !== JSON.stringify(ordered(mine))) lists[key] = list;
 	}
-	if (annotation === (winner.annotation || "") && !Object.keys(lists).length) return winner;
+	if (annotation === (winner.annotation || "") && !Object.keys(lists).length && !versionsChanged) return winner;
 	// Newer than both by a hair, and the same on every device that does this.
 	const updatedAt = new Date(Date.parse(winner.updatedAt) + 1).toISOString();
-	return { ...winner, ...lists, ...(annotation ? { annotation } : {}), updatedAt };
+	return { ...winner, ...lists, ...(versions.length ? { versions } : {}), ...(annotation ? { annotation } : {}), updatedAt };
 }

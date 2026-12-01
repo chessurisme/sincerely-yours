@@ -1,8 +1,8 @@
 // Same Space: the rainbow button under a card's calls to action in the
 // reader, "Same Space" in a card's menu (long press, right-click), and what
 // they open: a search ("space:3f2a9c1d") whose rainbow chip says Same Space,
-// showing the cards nearest that card. Also the bar over those cards (Only
-// images, the vibe dial, the map, keeping the trail), the 50-card rule and
+// showing the cards nearest that card. Also its floating connections control,
+// the map's lenses, keeping the trail, the 50-card rule and
 // the lost star's ×.
 import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { db } from "../models/db.js";
@@ -13,14 +13,13 @@ import { addCards, boxNameTaken, cleanBoxName, createBox } from "../models/shelf
 import { listsFor, onCacheChange, rowFor } from "../models/space-cache.js";
 import { cardsToGo, isPictureCard, parseSpace, spaceReady } from "../models/space.js";
 import { state } from "../models/state.js";
-import { models } from "../services/space/index.js";
+import { models, relatedEntries, vibeSearch } from "../services/space/index.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
-import { threadInner } from "../views/elements.js";
-import { openConstellation } from "../views/same-space/constellation.js";
+import { home } from "../views/elements.js";
 import { hideLostStar } from "../views/thread/lost-star.js";
 import { searchSpace } from "../views/thread/search.js";
-import { forgetVibes, spaceView } from "../views/thread/space.js";
+import { forgetVibes, spaceView, onLensSearch, onVibeSearch, setVibeResult } from "../views/thread/space.js";
 import { refreshLostStar, renderThread } from "../views/thread/thread.js";
 import { go, parseHash } from "./router.js";
 import { openSpaceSearch, showSearch } from "./search.js";
@@ -81,9 +80,10 @@ export async function openSameSpace(note, { fromReader = false, images } = {}) {
 		row = rowFor(id);
 	}
 	const here = searchSpace();
+	if (!here) spaceView.lean = isPictureCard(note) ? "look" : "mix";
 	const trail = here && here.id && here.id !== id ? [...(here.trail || []), here.id].slice(-12) : [];
-	// A picture shows only pictures near it, unless Only images is off.
-	const onlyImages = images ?? (isPictureCard(note) && !!(row && row.images && row.images.length));
+	// Photos start with photos; Connect to can broaden the results to other kinds.
+	const onlyImages = images ?? isPictureCard(note);
 	openSpaceSearch(`space:${id}${onlyImages ? "+images" : ""}`, { trail, replace: fromReader && parseHash().path.startsWith("note/") });
 }
 
@@ -130,14 +130,74 @@ function watchOpening() {
 }
 
 let redrawTimer = 0;
+let graph = null;
+let mapLoading = false;
+let peek = null;
+let peekKey = "";
+let peekDismissed = false;
+let currentSpace = null;
+
+function syncPeek() {
+	if (!peek) return;
+	peek.hidden = !currentSpace?.start || !parseSpace(state.query)?.id || peekDismissed || parseHash().path !== "home";
+}
+
+async function seeConnections() {
+	const sp = parseSpace(state.query);
+	if (!sp?.id || mapLoading) return;
+	const query = state.query;
+	const button = peek.querySelector("[data-space-map]");
+	mapLoading = true;
+	button.setAttribute("aria-busy", "true");
+	try {
+		graph = await import("../views/same-space/constellation.js");
+		if (state.query !== query || peekDismissed || parseHash().path !== "home") return;
+		await graph.openConstellation(sp.id, { images: sp.images, onHop: (n) => openSameSpace(n), onOpen: (n) => go(`note/${n.id}`) });
+	} catch (_) {
+		toast("Connections couldn't open. Please try again");
+	} finally {
+		mapLoading = false;
+		button.removeAttribute("aria-busy");
+	}
+}
 
 export function initSameSpace() {
+	onVibeSearch((words, redraw) => { vibeSearch(words, { picturesOnly: false }).then((entries) => setVibeResult(words, entries)).catch(() => setVibeResult(words, "failed")).finally(redraw); }, () => !!models.text);
+	onLensSearch((id, options) => relatedEntries(id, options));
+	peek = document.createElement("aside");
+	peek.className = "space-peek";
+	peek.hidden = true;
+	peek.setAttribute("aria-label", "Same Space connections");
+	peek.innerHTML = `<button type="button" class="space-peek__go" data-space-map><svg class="icon icon--16" aria-hidden="true"><use href="#i-orbit" /></svg><span>See Connections</span></button><button type="button" class="space-peek__x" data-space-dismiss aria-label="Dismiss See Connections"><svg class="icon icon--16" aria-hidden="true"><use href="#i-x" /></svg></button>`;
+	home.append(peek);
+	window.addEventListener("sy-space-view", ({ detail }) => {
+		const key = detail?.sp.id || detail?.sp.words || "";
+		if (key !== peekKey) peekDismissed = false;
+		peekKey = key;
+		currentSpace = detail;
+		if (!detail?.start) graph?.closeConstellation();
+		syncPeek();
+	});
+	window.addEventListener("hashchange", () => {
+		syncPeek();
+		if (parseHash().path !== "home") graph?.closeConstellation();
+	});
+	document.addEventListener("change", e => {
+		const select = e.target.closest("[data-space-connect]");
+		const sp = parseSpace(state.query);
+		if (!select || !sp?.id) return;
+		const kind = select.value;
+		let query = state.query.replace(/(?:^|\s)type:[^\s]+/gi, " ").replace(/space:([a-z0-9]+)(\+images)?/i, (_, id) => `space:${id}${kind === "photos" ? "+images" : ""}`).replace(/\s+/g, " ").trim();
+		if (kind !== "all" && kind !== "photos") query += ` type:${kind}`;
+		reopen(query);
+		if (graph?.constellationOpen()) seeConnections();
+	});
 	// The rainbow button under a card's calls to action.
 	$("#reader-space").addEventListener("click", (e) => {
 		if (e.target.closest("[data-space-open]")) openSameSpace(currentReaderNote(), { fromReader: true });
 	});
-	// The bar over Same Space's cards, and the lost star's ×.
-	threadInner.addEventListener("click", (e) => {
+	// The floating control, the map's lenses, and the lost star's ×.
+	document.addEventListener("click", (e) => {
 		const q = state.query;
 		const sp = parseSpace(q);
 		if (e.target.closest("[data-lost-star-hide]")) {
@@ -146,13 +206,21 @@ export function initSameSpace() {
 			return;
 		}
 		if (!sp) return;
+		if (e.target.closest("[data-space-dismiss]")) {
+			peekDismissed = true;
+			syncPeek();
+			graph?.closeConstellation();
+			return;
+		}
 		if (e.target.closest("[data-space-images]")) {
 			reopen(q.replace(/space:([a-z0-9]+)(\+images)?/i, (_, id, img) => `space:${id}${img ? "" : "+images"}`));
+			if (graph?.constellationOpen()) seeConnections();
 		} else if (e.target.closest("[data-space-lean]")) {
 			spaceView.lean = e.target.closest("[data-space-lean]").dataset.spaceLean;
 			renderThread({ searching: true, keepScroll: true });
+			if (graph?.constellationOpen()) seeConnections();
 		} else if (e.target.closest("[data-space-map]")) {
-			openConstellation(sp.id, { images: sp.images, onHop: (n) => openSameSpace(n), onOpen: (n) => go(`note/${n.id}`) });
+			seeConnections();
 		} else if (e.target.closest("[data-space-keep]")) keepTrail();
 	});
 	// Lists changed (a card placed, a sync): a Same Space search on screen shows them.

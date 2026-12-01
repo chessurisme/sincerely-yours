@@ -3,31 +3,7 @@ import { trimLeftovers } from "../../utils/article-text.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage } from "./page.js";
 import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./web.js";
-
-/**
- * A Medium story a link points at: { id, feed, url }, or null. Medium turns
- * away every request that isn't a browser it has checked, so stories are read
- * from Medium's own RSS feed for the writer or publication instead. Feeds
- * hold the latest stories in full; an older one isn't in it.
- */
-export function mediumStory(url) {
-	let u;
-	try {
-		u = new URL(url);
-	} catch (_) {
-		return null;
-	}
-	const host = u.hostname.replace(/^www\./, "").toLowerCase();
-	const parts = u.pathname.split("/").filter(Boolean);
-	const id = (/(?:^|-)([0-9a-f]{10,16})$/.exec(parts[parts.length - 1] || "") || [])[1];
-	if (!id) return null;
-	const clean = `${u.origin}${u.pathname}`;
-	// medium.com/@writer/story-id, medium.com/publication/story-id, medium.com/p/id (no feed to read)
-	if (host === "medium.com") return parts.length >= 2 ? { id, feed: parts[0] === "p" ? "" : `https://medium.com/feed/${parts[0]}`, url: clean } : null;
-	// writer.medium.com/story-id
-	if (/^[a-z0-9-]+\.medium\.com$/.test(host)) return { id, feed: `https://${host}/feed`, url: clean };
-	return null;
-}
+export { mediumStory } from "./link-kinds.js";
 
 // Medium stories are read through Freedium, a mirror that serves Medium's
 // stories as plain pages. Only the reading goes through it: the card links

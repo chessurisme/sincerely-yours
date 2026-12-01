@@ -1,0 +1,524 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+
+const example = (id, body = "Original body") => ({ id, title: "Original", body, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", dayKey: "2026-01-01" });
+
+async function seed(page, notes = [], attachment = false, boxes = []) {
+	await page.goto("http://localhost:8081/__test/blank");
+	await page.evaluate(async ({ notes, attachment, boxes }) => {
+		const database = await new Promise((resolve, reject) => {
+			const request = indexedDB.open("sincerely-yours", 5);
+			request.onupgradeneeded = () => { for (const name of ["notes", "settings", "files", "space", "space-vectors", "safety"]) request.result.createObjectStore(name, { keyPath: name === "settings" ? "key" : "id" }); };
+			request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+		});
+		await new Promise((resolve, reject) => {
+			const transaction = database.transaction(["notes", "settings", "files"], "readwrite");
+			for (const note of notes) transaction.objectStore("notes").put(note);
+			transaction.objectStore("settings").put({ key: "lastExportAt", value: new Date().toISOString() });
+			if (boxes.length) transaction.objectStore("settings").put({ key: "boxes", value: boxes });
+			if (attachment) transaction.objectStore("files").put({ id: "file1", name: attachment.name || "sample.txt", type: attachment.type || "text/plain", blob: new Blob([attachment.bytes ? new Uint8Array(attachment.bytes) : "payload"], { type: attachment.type || "text/plain" }) });
+			transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
+		}); database.close();
+	}, { notes, attachment, boxes });
+	await page.goto("http://localhost:8081/");
+	await expect(page.getByRole("button", { name: "Notepad", exact: true })).toBeVisible();
+}
+
+// Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
+async function cards(page) {
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	await expect(page.locator("#app")).toHaveClass(/app--cards/);
+}
+
+async function stored(page, store, id) {
+	return page.evaluate(({ store, id }) => new Promise((resolve, reject) => {
+		const request = indexedDB.open("sincerely-yours");
+		request.onsuccess = () => { const database = request.result, row = database.transaction(store).objectStore(store).get(id); row.onsuccess = () => { database.close(); resolve(row.result ?? null); }; row.onerror = () => reject(row.error); };
+		request.onerror = () => reject(request.error);
+	}), { store, id });
+}
+
+async function editor(page, id) {
+	await page.goto(`http://localhost:8081/#/note/${id}`);
+	// A second tab starts the whole app cold before its reader opens: on a
+	// two-core CI runner, beside the first tab, that has passed five seconds.
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
+	// A card is edited in the Notepad with the writing alone (splits are the tabs' now).
+	await page.getByRole("button", { name: "Edit in Notepad", exact: true }).click();
+	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
+}
+
+test.beforeEach(async ({ context }) => {
+	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
+});
+
+test("create, reload, search and open a note", async ({ page }, info) => {
+	const errors = []; page.on("pageerror", (error) => errors.push(error.message));
+	await seed(page);
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-title").fill("Browser regression");
+	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await cards(page);
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	const savedId = await page.locator("#thread-inner .card").getAttribute("data-id");
+	const newLabel = info.project.name === "phone" ? "New note" : "New Card";
+	await page.getByRole("button", { name: newLabel, exact: true }).click();
+	await page.locator("#editor-title").fill("Browser regression");
+	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	expect(await page.locator("#thread-inner .card").getAttribute("data-id")).toBe(savedId);
+	await page.reload(); await page.locator("#search").fill("searchable");
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	await page.locator("#thread-inner .card").click();
+	await expect(page.locator("#reader-body")).toContainText("Persistent searchable writing");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	expect(errors).toEqual([]);
+});
+
+test("a failed save retains the editor and its durable draft", async ({ page }) => {
+	await seed(page);
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
+	});
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-body .ProseMirror").fill("Keep this draft after a quota failure");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#toast")).toContainText("Could not save");
+	await expect(page.locator("#editor-body .ProseMirror")).toContainText("Keep this draft");
+	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toContain("Keep this draft");
+});
+
+test("two stale editors preserve independent changes", async ({ page, context }) => {
+	await seed(page, [example("two-tabs")]);
+	const other = await context.newPage();
+	await editor(page, "two-tabs"); await editor(other, "two-tabs");
+	await page.locator("#editor-body .ProseMirror").fill("Body changed in tab A");
+	await page.locator("#editor-save").click();
+	await expect.poll(async () => (await stored(page, "notes", "two-tabs"))?.body).toBe("Body changed in tab A");
+	// Saving goes back to the card's page, showing what was written.
+	await expect(page.locator("#reader-body")).toContainText("Body changed in tab A");
+	await other.locator("#editor-title").fill("Title changed in tab B");
+	await other.locator("#editor-save").click();
+	await expect.poll(async () => (await stored(other, "notes", "two-tabs"))?.title).toBe("Title changed in tab B");
+	expect((await stored(other, "notes", "two-tabs")).body).toBe("Body changed in tab A");
+	await other.close();
+});
+
+test("nested modal contains focus and Escape returns to its opener", async ({ page }) => {
+	await seed(page, [example("focus")]);
+	await page.goto("http://localhost:8081/#/note/focus");
+	await page.getByRole("tab", { name: "Details" }).click();
+	await page.locator('[data-reader-action="delete"]').click();
+	await expect(page.locator("#sheet")).toBeVisible();
+	for (let i = 0; i < 8; i++) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => !!document.activeElement.closest("#sheet"))).toBe(true); }
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#sheet")).toBeHidden();
+	expect(await page.evaluate(() => document.activeElement.dataset.readerAction)).toBe("delete");
+});
+
+test("share fallback runs under production CSP and saves with consent", async ({ page }) => {
+	await page.goto("http://localhost:8081/__test/blank");
+	await page.evaluate(() => { const form = document.createElement("form"); form.method = "POST"; form.action = "/share-target"; const input = document.createElement("input"); input.name = "text"; input.value = "Shared safely under CSP"; form.append(input); document.body.append(form); form.submit(); });
+	await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await expect.poll(async () => (await stored(page, "settings", "sharedDraft"))?.value ?? null).toBeNull();
+	await cards(page);
+	await page.locator("#search").fill("Shared safely");
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+});
+
+test("a recovery archive restores attachment bytes in a fresh profile", async ({ page, browser }, info) => {
+	const note = { ...example("archive"), attachments: [{ id: "file1", name: "sample.txt", type: "text/plain", size: 7, kind: "file" }] };
+	await seed(page, [note], true); await page.goto("http://localhost:8081/#/data");
+	const downloadEvent = page.waitForEvent("download"); await page.locator("#row-download").click();
+	const download = await downloadEvent, file = info.outputPath("recovery.zip"); await download.saveAs(file);
+	const fresh = await browser.newContext({ viewport: page.viewportSize() }); const restored = await fresh.newPage();
+	await seed(restored); await restored.goto("http://localhost:8081/#/data");
+	await restored.locator("#import-file").setInputFiles(file);
+	await expect.poll(async () => (await stored(restored, "notes", "archive"))?.body).toBe("Original body");
+	const bytes = await restored.evaluate(() => new Promise((resolve) => { const request = indexedDB.open("sincerely-yours"); request.onsuccess = () => { const row = request.result.transaction("files").objectStore("files").get("file1"); row.onsuccess = async () => { resolve(await new Blob([row.result.bytes]).text()); request.result.close(); }; }; }));
+	expect(bytes).toBe("payload"); await fresh.close();
+});
+
+test("large collections mount nearby cards and all notes remain searchable", async ({ page }) => {
+	const notes = Array.from({ length: 1000 }, (_, i) => example(`large-${i}`, `Unique searchable phrase needle${i}`));
+	await seed(page, notes);
+	await cards(page);
+	await expect(page.locator("#thread-inner .card").first()).toBeAttached();
+	expect(await page.locator("#thread-inner .card").count()).toBeLessThan(200);
+	for (const fraction of [1, 0.5, 0, 1]) {
+		await page.evaluate((fraction) => { const scroller = document.getElementById("thread"); scroller.scrollTop = fraction * scroller.scrollHeight; }, fraction);
+		await expect.poll(async () => page.locator("#thread-inner .card").count()).toBeLessThan(200);
+	}
+	await expect(page.locator('#thread-inner .card[data-id="large-999"]')).toBeAttached();
+	await page.locator("#search").fill("needle999");
+	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
+	await expect(page.locator("#thread-inner .card")).toContainText("needle999");
+});
+
+test("failed inbound shares remain retryable after reload", async ({ page }) => {
+	await seed(page);
+	await page.evaluate(async () => {
+		const request = indexedDB.open("sincerely-yours");
+		await new Promise((resolve) => { request.onsuccess = () => { const transaction = request.result.transaction("settings", "readwrite"); transaction.objectStore("settings").put({ key: "sharedDraft", value: { at: Date.now(), title: "", text: "Retryable shared writing", files: [] } }); transaction.oncomplete = () => { request.result.close(); resolve(); }; }; });
+	});
+	await page.reload();
+	await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
+	await page.evaluate(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic failure", "QuotaExceededError"); return put.apply(this, args); }; });
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await expect(page.locator("#toast")).toContainText("Could not save what was shared");
+	expect((await stored(page, "settings", "sharedDraft")).value.text).toBe("Retryable shared writing");
+	await page.reload(); await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
+	await page.keyboard.press("Escape");
+	expect((await stored(page, "settings", "sharedDraft")).value.text).toBe("Retryable shared writing");
+});
+
+test("browser magnification is permitted", async ({ page }) => {
+	await seed(page);
+	expect(await page.evaluate(() => document.querySelector('meta[name="viewport"]').content)).not.toMatch(/user-scalable=no|maximum-scale=1/);
+	expect(await page.evaluate(() => { const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+});
+
+test("pages, switches and the sidebar do not slide horizontally", async ({ page }, info) => {
+	await seed(page);
+	if (info.project.name === "phone") {
+		await page.locator(".door__menu").click();
+		await expect(page.locator("#side")).toBeVisible();
+		await expect(page.locator("#side")).toHaveCSS("translate", "none");
+		await page.locator("#side-close").click();
+		await expect(page.locator("#side")).toBeHidden();
+	}
+	await page.goto("http://localhost:8081/#/display");
+	const display = page.locator('[data-page="display"]');
+	await expect(display).toBeVisible();
+	await expect(display).toHaveCSS("translate", "none");
+	const knob = display.locator(".toggle__knob").first();
+	await expect(knob).toHaveCSS("transition-property", "all");
+	await expect(knob).toHaveCSS("transition-duration", "0s");
+});
+
+test("on a phone the folded notes drawer's tabs and X answer a tap", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "the drawer folds only on a narrow screen");
+	await seed(page, [example("drawer", "Words to read. ".repeat(200))]);
+	await page.goto("http://localhost:8081/#/note/drawer");
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
+	const notes = page.locator("#reader-notes");
+	await expect(notes).not.toHaveClass(/reader__notes--open/);
+	// Folded, what is tucked below stays out of reach, but the tabs on show do not.
+	expect(await page.locator("#reader-notes-panes").evaluate((el) => el.inert)).toBe(true);
+	await page.locator("#tab-comments").click();
+	await expect(notes).toHaveClass(/reader__notes--open/);
+	await page.locator("#tab-comments").click();
+	await expect(notes).not.toHaveClass(/reader__notes--open/);
+	await page.locator("#reader-notes-close").click();
+	await expect(page.locator("#reader")).toHaveClass(/reader--no-notes/);
+	await page.getByRole("button", { name: "Show details" }).click();
+	await expect(page.getByRole("tabpanel", { name: "Details" })).toBeVisible();
+});
+
+test("comments save and open web links and wikilinks", async ({ page }) => {
+	const note = example("comment-links");
+	const comment = { id: "existing-comment", quote: note.body, text: "An existing plain comment.", createdAt: note.createdAt };
+	await seed(page, [{ ...note, comments: [comment] }, { ...example("other-card"), title: "Other Card" }]);
+	await page.goto("http://localhost:8081/#/note/comment-links");
+	await expect(page.getByRole("tab", { name: /Comment/ })).toBeVisible();
+	await page.getByRole("tab", { name: /Comment/ }).click();
+	const row = page.locator('[data-comment="existing-comment"].comment');
+	const input = row.getByRole("textbox");
+	await expect(input).toHaveValue(comment.text);
+	const text = "See [the guide](https://example.com/guide), https://example.org, and [[Other Card]].\n<b>Literal text</b>";
+	await input.fill(text);
+	await input.press("Tab");
+	await expect(row.getByRole("link", { name: "the guide" })).toHaveAttribute("href", "https://example.com/guide");
+	await expect(row.getByRole("link", { name: "https://example.org" })).toBeVisible();
+	await expect(row.getByText("<b>Literal text</b>", { exact: false })).toBeVisible();
+	await expect(row.locator("b")).toHaveCount(0);
+	await row.getByRole("link", { name: "the guide" }).click();
+	await expect(page.locator("#sheet-title")).toHaveText("Stepping out!");
+	await page.locator("#sheet").getByRole("button", { name: "Cancel" }).click();
+	await row.getByRole("button", { name: "Edit comment" }).click();
+	await expect(input).toHaveValue(text);
+	await input.fill(`${text}\nEdited.`);
+	await input.press("Tab");
+	await row.getByRole("link", { name: "Linked note: Other Card" }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Other Card");
+	await expect.poll(async () => (await stored(page, "notes", note.id))?.comments[0].text).toBe(`${text}\nEdited.`);
+});
+
+test("pinned boxes open from Home and have sidebar options", async ({ page }, info) => {
+	const date = "2026-01-01T00:00:00.000Z";
+	const box = { id: "project-box", name: "Project box", cards: [], pinnedAt: date, createdAt: date, updatedAt: date };
+	await seed(page, [], false, [box]);
+	const pins = page.getByRole("main").getByRole("region", { name: "Pinned" });
+	const pin = pins.getByRole("button", { name: /Project box/ });
+	await pin.click();
+	await expect(page.locator("#box-title")).toHaveText("Project box");
+	await page.goto("http://localhost:8081/");
+	if (info.project.name === "phone") await page.locator(".door__menu").click();
+	await page.getByRole("button", { name: "Options for Project box" }).click();
+	await page.getByRole("menuitem", { name: /Rename box/ }).click();
+	await page.getByRole("textbox", { name: "Box name" }).fill("Renamed project");
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await expect(pins.getByRole("button", { name: /Renamed project/ })).toBeVisible();
+});
+
+test("the sidebar resumes a saved draft with its plus button", async ({ page }, info) => {
+	await seed(page);
+	const openSidebar = async () => {
+		if (info.project.name === "phone") await page.locator(".door__menu").click();
+	};
+	await openSidebar();
+	await page.getByRole("button", { name: "New Card", exact: true }).click();
+	await expect(page.locator(".pm-dock #editor-attach")).toBeVisible();
+	await page.locator("#editor-body .ProseMirror").fill("Work in progress");
+	await page.locator("#editor-close").click();
+	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toContain("Work in progress");
+	await page.reload();
+	await openSidebar();
+	const resume = page.getByRole("button", { name: "Continue", exact: true });
+	await expect(resume).toHaveClass(/side__item--draft/);
+	await expect(resume.locator("use")).toHaveAttribute("href", "#i-plus");
+	await resume.click();
+	await expect(page.locator("#editor-body .ProseMirror")).toContainText("Work in progress");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#tab-notepad")).toHaveText("New Card");
+});
+
+test("the reader's details and bottom controls work together", async ({ page }) => {
+	await seed(page, [example("details")]);
+	await page.goto("http://localhost:8081/#/note/details");
+	await page.getByRole("tab", { name: "Details" }).click();
+	const details = page.getByRole("tabpanel", { name: "Details" });
+	await expect(details.getByRole("heading", { name: "Metadata" })).toBeVisible();
+	await details.getByRole("button", { name: "Add tag" }).click();
+	const tag = details.getByRole("combobox", { name: "New tag" });
+	await tag.fill("project");
+	await tag.press("Enter");
+	await expect.poll(async () => (await stored(page, "notes", "details"))?.tags).toEqual(["project"]);
+	await tag.press("Escape");
+	await expect(page.locator(".reader__quick").getByRole("button", { name: /Same Space/ })).toHaveCount(1);
+	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+	await expect(page.locator(".reader__bar")).toHaveCount(0);
+	const quick = await page.locator(".reader__quick").boundingBox();
+	const doc = await page.locator("#reader-doc").boundingBox();
+	expect(quick.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1);
+	const header = await page.locator(".reader__notes-head").boundingBox();
+	const tab = await page.getByRole("tab", { name: "Details" }).boundingBox();
+	expect(tab.y - header.y).toBeLessThanOrEqual(12);
+	expect(await axe(page), "the Details tab").toEqual([]);
+});
+
+test("local PDF pages reopen after reader resource cleanup", async ({ page }) => {
+	const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+	pdf.addPage([500, 700]).drawText("Offline PDF regression", { x: 40, y: 600, font });
+	pdf.addPage([500, 700]).drawText("Second page", { x: 40, y: 600, font });
+	const note = { ...example("pdf", ""), attachments: [{ id: "file1", name: "example.pdf", type: "application/pdf", kind: "file" }] };
+	await seed(page, [note], { name: "example.pdf", type: "application/pdf", bytes: [...await pdf.save()] });
+	await page.goto("http://localhost:8081/#/note/pdf");
+	await expect(page.locator(".pdf-page")).toHaveCount(2);
+	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
+	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+	await cards(page);
+	await expect(page.locator("#reader-body")).toBeEmpty();
+	await page.goto("http://localhost:8081/#/note/pdf");
+	await expect(page.locator(".pdf-page")).toHaveCount(2);
+	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
+});
+
+test("core screens have no automated WCAG A/AA violations", async ({ page }) => {
+	await seed(page, [example("accessible")]);
+	for (const route of ["", "#/cards", "#/note/accessible", "#/data"]) {
+		await page.goto(`http://localhost:8081/${route}`);
+		await page.evaluate(() => document.fonts.ready);
+		// The reader loads when a card first opens: wait for it to open before its fade is measured.
+		if (route.startsWith("#/note/")) await page.locator("#reader.reader--open").waitFor();
+		await page.waitForTimeout(50);
+		await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+		expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }))).toEqual([]);
+	}
+});
+
+test("installed shell opens saved notes and lazy Canvas while offline", async ({ page, context }) => {
+	await seed(page, [example("offline", "Writing available without a connection")]);
+	await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true })); });
+	await context.setOffline(true);
+	await page.reload(); await page.goto("http://localhost:8081/#/note/offline");
+	await expect(page.locator("#reader-body")).toContainText("Writing available without a connection");
+	await page.goto("http://localhost:8081/#/canvas");
+	await expect(page.locator("#canvas")).toBeVisible();
+	await expect(page.locator("#cv-svg")).toBeVisible();
+	await page.locator('#cv-tools [data-tool="rectangle"]').click();
+	const board = await page.locator("#cv-svg").boundingBox();
+	await page.mouse.move(board.x + board.width * 0.35, board.y + board.height * 0.35);
+	await page.mouse.down();
+	await page.mouse.move(board.x + board.width * 0.6, board.y + board.height * 0.6, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(async () => (await stored(page, "settings", "canvasScratch"))?.value?.doc?.pages[0]?.elements?.length || 0).toBe(1);
+	await page.reload();
+	await expect(page.locator("#cv-svg")).toBeVisible();
+	const savedShape = (await stored(page, "settings", "canvasScratch")).value.doc.pages[0].elements[0];
+	expect(savedShape.type).toBe("shape"); expect(savedShape.shape).toBe("rectangle");
+});
+
+// ADA: the views, pages and panels a person moves through, each checked by axe
+// with the same WCAG A/AA rules as the core screens.
+async function axe(page) {
+	await page.evaluate(() => document.fonts.ready);
+	await page.waitForTimeout(50);
+	await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
+}
+
+test("every view, page and panel has no automated WCAG A/AA violations", async ({ page }, info) => {
+	await seed(page, [{ ...example("pinned"), pinnedAt: "2026-01-02T00:00:00.000Z" }, example("plain")]);
+	for (const route of ["#/shelf", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
+		await page.goto(`http://localhost:8081/${route}`);
+		expect(await axe(page), route).toEqual([]);
+	}
+	// Cards with a search under way.
+	await page.goto("http://localhost:8081/#/cards");
+	await page.locator("#search").fill("Original");
+	await expect(page.locator("#thread-inner .card").first()).toBeVisible();
+	expect(await axe(page), "a search").toEqual([]);
+	// The editor, open.
+	await page.goto("http://localhost:8081/");
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
+	expect(await axe(page), "the editor").toEqual([]);
+	// The side panel as a phone's drawer.
+	if (info.project.name === "phone") {
+		await page.goto("http://localhost:8081/");
+		await page.locator(".door__menu").click();
+		await expect(page.locator("#side")).toBeVisible();
+		expect(await axe(page), "the drawer").toEqual([]);
+	}
+});
+
+// COPPA: Google sign-in is the app's sign-up. It asks the birth month and year
+// first; under 13 it stops, keeps only "under" (never the date), and stays stopped.
+test("sign-in asks for age first and stops anyone under 13", async ({ page }) => {
+	await seed(page);
+	const leaving = []; page.on("request", (r) => { if (r.url().includes("accounts.google.com")) leaving.push(r.url()); });
+	await page.goto("http://localhost:8081/#/profile");
+	await page.locator("#profile-login").click();
+	await expect(page.locator("#sheet-title")).toHaveText("Before you sign in");
+	expect(await axe(page), "the age question").toEqual([]);
+	await page.getByLabel("Birth month").selectOption("1");
+	await page.getByLabel("Birth year").selectOption(String(new Date().getFullYear() - 8));
+	await page.locator("#sheet").getByRole("button", { name: "Continue", exact: true }).click();
+	await expect(page.locator("#sheet-title")).toHaveText("Sign-in isn't available");
+	expect((await stored(page, "settings", "ageCheck"))?.value).toBe("under");
+	await page.locator("#sheet").getByRole("button", { name: "OK", exact: true }).click();
+	// Asked again on this device, it stays stopped without a second chance to answer.
+	await page.locator("#profile-login").click();
+	await expect(page.locator("#sheet-title")).toHaveText("Sign-in isn't available");
+	expect(leaving).toEqual([]);
+	expect(page.url()).toContain("localhost:8081");
+});
+
+// The side panel's cards (views/side-cards.js), their "…" menu, and panes side
+// by side (models/tabs.js): a card split right reads in its own pane, a click on
+// that pane brings it into focus, and Rename types in the row itself.
+test("cards in the side panel open in panes and rename in place", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await seed(page, [example("one", "First card's words"), { ...example("two", "Second card's words"), title: "Second" }]);
+	await page.goto("http://localhost:8081/#/note/one");
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
+	const row = page.locator('#side-cards [data-card-row="two"]');
+	await row.hover();
+	await row.locator("[data-card-more]").click();
+	expect(await axe(page), "the card menu").toEqual([]);
+	await page.locator(".pop [data-id=open-in]").click();
+	await page.locator(".pop--sub [data-id=split]").click();
+	await expect(page.locator("#panes .pane")).toHaveCount(1);
+	await expect(page.locator("#panes .pane")).toContainText("Second card's words");
+	expect(await axe(page), "two panes").toEqual([]);
+	// Drag the line between the panes: the one on the right grows, and stays so.
+	const before = (await page.locator("#panes .pane").boundingBox()).width;
+	const gap = await page.locator(".pane-gap").boundingBox();
+	await page.mouse.move(gap.x + gap.width / 2, 300);
+	await page.mouse.down();
+	await page.mouse.move(gap.x - 150, 300, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(async () => (await page.locator("#panes .pane").boundingBox()).width).toBeGreaterThan(before + 100);
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sy-tabs")).panes[1].w > JSON.parse(localStorage.getItem("sy-tabs")).panes[0].w)).toBe(true);
+	await page.locator("#panes .pane").click({ position: { x: 30, y: 200 } });
+	await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/note/two");
+	await expect(page.locator("#panes .pane")).toContainText("First card's words");
+	// Rename: R in the menu, then type in the row.
+	await row.click({ button: "right" });
+	await page.keyboard.press("r");
+	await page.locator(".side__rename").fill("Renamed here");
+	await page.keyboard.press("Enter");
+	await expect.poll(async () => (await stored(page, "notes", "two"))?.title).toBe("Renamed here");
+	// A tab's menu: Close this pane.
+	await page.locator(".strip__pane").first().locator(".strip__tab").first().click({ button: "right" });
+	await page.locator(".pop [data-id=pane]").click();
+	await expect(page.locator(".strip__pane")).toHaveCount(1);
+});
+
+test("switching app tabs preserves unfinished card edits independently", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "app tabs are available on a computer");
+	await seed(page, [{ ...example("first-edit"), title: "First card" }, { ...example("second-edit"), title: "Second card" }]);
+	await page.goto("http://localhost:8081/#/note/first-edit");
+	const tabs = page.locator("#strip");
+	const first = tabs.getByRole("button", { name: "First card", exact: true });
+	await expect(first).toBeVisible();
+	await page.locator('#side-cards [data-card-row="second-edit"] .side__link').click({ modifiers: ["Control"] });
+	const second = tabs.getByRole("button", { name: "Second card", exact: true });
+	await first.click();
+	const edit = page.getByRole("button", { name: "Edit in Notepad" });
+	const body = page.locator("#editor-body .ProseMirror");
+	await edit.click();
+	await page.locator("#editor-title").fill("First edited title");
+	await body.fill("Unsaved first edit");
+	await second.click();
+	await expect(page.locator("#reader-title")).toHaveText("Second card");
+	await edit.click();
+	await body.fill("Unsaved second edit");
+	await first.click();
+	await expect(page.locator("#editor-title")).toHaveValue("First edited title");
+	await expect(body).toHaveText("Unsaved first edit");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#reader-title")).toHaveText("First edited title");
+	await second.click();
+	await expect(body).toHaveText("Unsaved second edit");
+});
+
+// A callout holds lists, checkboxes and pictures like the rest of a note: the
+// "/" menu puts them inside it, and a tick on a box in it reaches that box.
+test("lists, checkboxes and pictures stay inside a callout", async ({ page }) => {
+	await seed(page);
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-title").fill("Callout lists");
+	await page.locator("#editor-body .ProseMirror").click();
+	const type = (s) => page.keyboard.type(s, { delay: 10 });
+	const slash = async (word) => { await type(`/${word}`); await expect(page.locator(".pm-slash__item").first()).toBeVisible(); await page.keyboard.press("Enter"); };
+	await type("> ");
+	await expect(page.locator("#editor-body blockquote")).toHaveCount(1);
+	await type("[!info|blue]");
+	await expect(page.locator("#editor-body .callout")).toHaveAttribute("data-color", "blue");
+	await type("Intro"); await page.keyboard.press("Enter");
+	await slash("bullet"); await type("dot"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+	await slash("task"); await type("box one"); await page.keyboard.press("Enter"); await type("box two");
+	// One callout holding it all (and the empty line kept after it); no list outside it.
+	await expect(page.locator("#editor-body .ProseMirror > .callout")).toHaveCount(1);
+	await expect(page.locator("#editor-body .ProseMirror > ul, #editor-body .ProseMirror > ol")).toHaveCount(0);
+	await expect(page.locator("#editor-body .callout .task-item")).toHaveCount(2);
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	const id = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => res(q.result[0].id); }; }));
+	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box two");
+	await page.goto(`http://localhost:8081/#/note/${id}`);
+	await page.locator("#reader-body .callout input[type=checkbox]").nth(1).click();
+	await expect.poll(async () => (await stored(page, "notes", id)).body).toContain("> - [x] box two");
+	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box one");
+});

@@ -1,39 +1,26 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
-// and a menu offers play (for music), edit, cover, add to box, date, copy,
-// share and delete.
+// and a menu offers play (for music), edit, rename, cover, add to box, date,
+// copy, copy ID, share and delete. What each does is controllers/card-actions.js.
 import { isSocialPost } from "../models/social.js";
-import { refreshCard } from "./link-cards.js";
-import { startSelecting } from "./select-cards.js";
-import { BOARD_SIZE, togglePin } from "../models/board.js";
-import { db } from "../models/db.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { isPlayable } from "../views/reader/music.js";
-import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle, noteText } from "../models/note.js";
+import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle } from "../models/note.js";
 import { state } from "../models/state.js";
-import { dayKey } from "../utils/dates.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
-import { openDatePicker } from "../views/components/datepicker.js";
-import { toast } from "../views/components/sheet.js";
 import { thread } from "../views/elements.js";
 import { boxCards, boxPage } from "../views/shelf.js";
+import { pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
-import { renderThread } from "../views/thread/thread.js";
-import { openEditor } from "./composer/composer.js";
-import { chooseCover } from "./cover.js";
-import { confirmDeleteNote, shareNote } from "./note-actions.js";
-import { openShare } from "./share-entry.js";
-import { chooseBoxes } from "./shelf.js";
-import { openSameSpace, spaceOpen } from "./same-space.js";
-import { markDirty } from "./sync.js";
-import { go } from "./router.js";
-import { arcFrom, exitMs, reduceMotion, stagger } from "../utils/motion.js";
+import { spaceOpen } from "./same-space.js";
+import { runCardAction } from "./card-actions.js";
+import { exitMs, reduceMotion, settleVertically, stagger } from "../utils/motion.js";
 
 let pressTimer = 0;
 let pressStart = null;
 let liftedNote = null;
 let selectedLiftCard = null;
 let liftFocusTimer = 0;
-// Where the lifted card came from, so it can glide there and back.
+// The original card's position and size for the vertical lift.
 let liftFrom = null;
 
 export function cancelPress() {
@@ -71,7 +58,7 @@ export function openLift(note, card = null) {
 	// A card made from a link can read it again (prices, a page that changed).
 	// A social post was read on its site by the extension: the app can't read it again.
 	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url)) || isSocialPost(note);
-	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
+	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Home" : "Pin to Home";
 	// Same Space looks faded until there are 50 cards (a tap says how many to go).
 	liftMenu.querySelector('[data-action="space"]').classList.toggle("menu__item--locked", !spaceOpen());
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
@@ -79,10 +66,9 @@ export function openLift(note, card = null) {
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
 	lift.querySelector(".lift__stage").scrollTop = 0;
-	// The card rises out of its own place on an arc (one card, moved, not a
-	// copy faded in), and the menu's actions settle in under it, 30ms apart.
+	// The card rises vertically and the menu's actions settle in underneath it.
 	liftFrom = targetCard && targetCard.isConnected ? targetCard.getBoundingClientRect() : null;
-	liftCard.classList.toggle("card--flying", !!(liftFrom && arcFrom(liftCard, liftFrom, { duration: 450 })));
+	liftCard.classList.toggle("card--flying", !!settleVertically(liftCard, liftFrom, { duration: 450 }));
 	stagger(liftMenu);
 	requestAnimationFrame(() => {
 		// A cover card is a picture with its title on it: no fade over its foot.
@@ -111,8 +97,7 @@ function closeLift() {
 	liftedNote = null;
 	clearSelectedLiftCard();
 	clearTimeout(liftClosing);
-	// Out the way it came, 20% quicker: the menu shrinks back toward the
-	// card, the card glides home, and what's underneath is usable at once.
+	// The menu shrinks and the card settles vertically as the overlay fades.
 	const home = liftFrom;
 	liftFrom = null;
 	if (reduceMotion.matches) {
@@ -123,9 +108,8 @@ function closeLift() {
 	lift.classList.add("is-closing");
 	if (home) {
 		const now = liftCard.getBoundingClientRect();
-		const dx = home.left - now.left;
 		const dy = home.top - now.top;
-		liftCard.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${home.width / now.width || 1})`, opacity: 0 }], {
+		liftCard.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${dy}px) scale(${home.width / now.width || 1})`, opacity: 0 }], {
 			duration: exitMs(450),
 			easing: "cubic-bezier(0.645, 0.045, 0.355, 1)",
 			fill: "forwards",
@@ -141,7 +125,8 @@ function closeLift() {
 /** Long press and right-click on the cards inside `root`, which scrolls in `scroller`. */
 function wirePress(root, scroller) {
 	root.addEventListener("pointerdown", (e) => {
-		const card = e.target.closest(".card");
+		// A pinned card on Home is one link, its face inert: the press finds the card in it.
+		const card = e.target.closest(".card") || e.target.closest(".home-pin")?.querySelector(".card");
 		if (!card || e.button !== 0) return;
 		if (e.target.closest('.card__body input[type="checkbox"], .card__body a[href]')) return;
 		cancelPress();
@@ -175,6 +160,7 @@ function wirePress(root, scroller) {
 export function initLiftMenu() {
 	wirePress(thread, thread);
 	wirePress(boxCards, boxPage);
+	wirePress(pinsRow, pinsRow);
 
 	lift.addEventListener("pointerdown", (e) => {
 		if (e.target.closest("[data-lift-close]")) closeLift();
@@ -188,55 +174,11 @@ export function initLiftMenu() {
 		if (e.key === "Escape" && !lift.hidden) closeLift();
 	});
 
-	liftMenu.addEventListener("click", async (e) => {
+	liftMenu.addEventListener("click", (e) => {
 		const btn = e.target.closest("[data-action]");
 		if (!btn || !liftedNote) return;
 		const note = liftedNote;
-		const action = btn.dataset.action;
 		closeLift();
-		// The player (controllers/music-player.js) hears this as the reader's disc does.
-		if (action === "play") document.dispatchEvent(new CustomEvent("music:toggle", { detail: { id: note.id } }));
-		if (action === "edit" && isCanvas(note)) go(`canvas/${note.id}`);
-		else if (action === "edit" && !isReadOnly(note)) openEditor(note);
-		if (action === "cover" && isWebArticle(note)) chooseCover(note);
-		if (action === "box") chooseBoxes(note);
-		if (action === "space") openSameSpace(note);
-		if (action === "refresh") refreshCard(note.id);
-		if (action === "select") startSelecting(note.id);
-		if (action === "pin") {
-			const result = await togglePin(note);
-			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);
-			else {
-				renderThread({ keepScroll: true });
-				markDirty({ now: true });
-				toast(result === "pinned" ? "Pinned to the board" : "Taken off the board");
-			}
-		}
-		if (action === "date") {
-			openDatePicker({
-				date: new Date(note.createdAt),
-				onSave: async (when) => {
-					const updated = { ...note, createdAt: when.toISOString(), dayKey: dayKey(when), updatedAt: new Date().toISOString() };
-					delete updated.editedAt;
-					await db.putNote(updated);
-					state.notes = state.notes.map((n) => (n.id === updated.id ? updated : n));
-					state.notes.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-					renderThread();
-					markDirty({ now: true });
-					toast("Date updated");
-				},
-			});
-		}
-		if (action === "copy") {
-			try {
-				await navigator.clipboard.writeText(noteText(note));
-				toast("Copied");
-			} catch (_) {
-				toast("Could not copy on this browser");
-			}
-		}
-		if (action === "share") shareNote(note);
-		if (action === "share-link") openShare(note);
-		if (action === "delete") confirmDeleteNote(note);
+		runCardAction(btn.dataset.action, note);
 	});
 }

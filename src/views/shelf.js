@@ -1,13 +1,16 @@
 // The shelf: the boxes, each drawn as a stack of its cards, and the cards in one.
+import { clearCardWindows } from "./thread/windows.js";
+import { releaseAttachments } from "./attachments.js";
 import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { escapeHTML } from "../utils/html.js";
 import { cardHTML, fillCard } from "./cards/card.js";
 import { $ } from "./dom.js";
+import { renderPins } from "./pins.js";
 import { isPlayable } from "./reader/music.js";
-import { columnCount, layoutDay } from "./thread/masonry.js";
-import { dayGroups } from "./thread/thread.js";
+import { cardHeightChanged, columnCount, layoutDays } from "./thread/masonry.js";
+import { dayGroups } from "./thread/day-groups.js";
 
 export const shelfSearch = $("#shelf-search");
 const shelfSearchWrap = $("#shelf-search-wrap");
@@ -23,9 +26,24 @@ let open = { shelf: false, boxId: "" };
 // A box's cards are laid out as on the thread, one masonry per day; they
 // re-lay as the page or a card changes size (the window, a picture loading).
 let layoutFrame = 0;
-const boxResize = new ResizeObserver(() => {
-	cancelAnimationFrame(layoutFrame);
-	layoutFrame = requestAnimationFrame(layoutBox);
+let boxWidth = 0;
+let layoutAll = true;
+const dirtyDays = new Set();
+const boxResize = new ResizeObserver((entries) => {
+	for (const e of entries) {
+		if (e.target === boxCards) {
+			const w = e.contentRect.width;
+			if (w > 0 && Math.abs(w - boxWidth) > 1) {
+				boxWidth = w;
+				layoutAll = true;
+			}
+		} else {
+			const h = e.borderBoxSize?.[0]?.blockSize ?? e.contentRect.height;
+			const day = e.target.parentElement;
+			if (h > 0 && day?.classList.contains("day__cards") && cardHeightChanged(e.target, h)) dirtyDays.add(day);
+		}
+	}
+	if ((layoutAll || dirtyDays.size) && !layoutFrame) layoutFrame = requestAnimationFrame(layoutBox);
 });
 
 // A box on the shelf is its cards, stacked like a small deck: the newest on
@@ -55,6 +73,11 @@ function stackCard(note, { r, x, y }) {
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");
 	fillCard(card, note);
+	if (card.querySelector(".cd")) {
+		slot.classList.add("box__card--cd");
+		slot.style.height = `${CARD_W}px`;
+		slot.style.setProperty("--card-zoom-h", `${CARD_W * CARD_ZOOM}px`);
+	}
 	return slot;
 }
 
@@ -109,11 +132,26 @@ function countLabel(n) {
 	return `${n} card${n === 1 ? "" : "s"}`;
 }
 
-/** The shelf has as many boxes a row as the thread has cards (Display > Columns). */
+/** Size the Shelf from the room its boxes actually have. */
 export function sizeShelf() {
-	shelfGrid.style.setProperty("--shelf-cols", columnCount());
+	setColumns();
 	const art = shelfGrid.querySelector(".box__art");
 	if (art && art.clientWidth) shelfGrid.style.setProperty("--box-scale", art.clientWidth / 290);
+}
+
+/**
+ * Sets the columns without reading any size. Reading one right after the boxes
+ * change makes the browser lay out the whole page then and there (a page of
+ * thousands of elements: half a second on a phone), so the drawings' scale is
+ * measured on the next frame instead, and only when the columns changed or it
+ * was never set. A change of width is the ResizeObserver's.
+ */
+function setColumns() {
+	const cols = String(columnCount(shelfWidth || undefined));
+	if (shelfGrid.style.getPropertyValue("--shelf-cols") === cols && shelfGrid.style.getPropertyValue("--box-scale")) return;
+	shelfGrid.style.setProperty("--shelf-cols", cols);
+	cancelAnimationFrame(shelfFrame);
+	shelfFrame = requestAnimationFrame(sizeShelf);
 }
 // The boxes grow and shrink with their column; their drawings scale along.
 // Only a change of width counts (sizing the drawings changes the height),
@@ -131,10 +169,11 @@ shelfResize.observe(shelfGrid);
 
 export function renderShelf() {
 	open = { shelf: true, boxId: "" };
-	$("#shelf-sort").value = state.shelfSort;
-	sizeShelf();
+	for (const item of document.querySelectorAll("#shelf-sort-menu [data-sort]")) item.setAttribute("aria-checked", String(item.dataset.sort === state.shelfSort));
+	setColumns();
 	// "Play all": every song and recording saved, when there are any.
-	$("#shelf-play-all").hidden = !state.notes.some(isPlayable);
+	const playable = state.notes.some(isPlayable);
+	if ($("#shelf-play-all").hidden === playable) $("#shelf-play-all").hidden = !playable;
 	const q = shelfSearch.value;
 	shelfSearchWrap.classList.toggle("search--filled", !!q);
 	const boxes = boxesMatching(q);
@@ -142,23 +181,36 @@ export function renderShelf() {
 		shelfGrid.innerHTML = `<p class="shelf__empty">${q.trim() ? "No box has that name, or a card like that." : "Your shelf is empty. Make a box to keep cards together."}</p>`;
 		return;
 	}
-	shelfGrid.replaceChildren(
-		...boxes.map(({ box: b, found }) => {
-			const notes = boxNotes(b);
-			const btn = document.createElement("button");
-			btn.className = "box";
-			btn.type = "button";
-			btn.dataset.box = b.id;
-			// Found by the cards in it: how many of them match.
-			const count = found ? `${found} of ${countLabel(notes.length)} match` : countLabel(notes.length);
-			btn.setAttribute("aria-label", `${b.name}${b.pinnedAt ? ", pinned" : ""}, ${count}`);
-			const pin = b.pinnedAt ? `<svg class="icon icon--16 box__pin" aria-hidden="true"><use href="#i-pin" /></svg>` : "";
-			btn.innerHTML = `<span class="box__name">${pin}${nameHTML(b.name)}</span><span class="box__count">${count}</span>`;
-			btn.prepend(boxArt(notes));
-			return btn;
-		}),
-	);
-	sizeShelf();
+	// Each box draws up to four real cards. Built afresh on every key typed in
+	// the search and every visit, that was most of a slow shelf: a box that
+	// hasn't changed is kept as it is, and one whose cards haven't is given its
+	// old drawing. Only boxes on the page now are reused, so their pictures
+	// are never ones controllers/resources.js has let go of.
+	const was = new Map([...shelfGrid.querySelectorAll(":scope > .box")].map((el) => [el.dataset.box, el]));
+	const next = boxes.map(({ box: b, found }) => {
+		const notes = boxNotes(b);
+		const art = notes.slice(0, STACK.length).map((n) => `${n.id}@${n.updatedAt}`).join("|");
+		// Found by the cards in it: how many of them match.
+		const count = found ? `${found} of ${countLabel(notes.length)} match` : countLabel(notes.length);
+		const sig = `${b.name}|${b.pinnedAt || ""}|${count}|${art}`;
+		const old = was.get(b.id);
+		if (old && old.dataset.sig === sig) return old;
+		const btn = document.createElement("button");
+		btn.className = "box";
+		btn.type = "button";
+		btn.dataset.box = b.id;
+		btn.dataset.sig = sig;
+		btn.dataset.art = art;
+		btn.setAttribute("aria-label", `${b.name}${b.pinnedAt ? ", pinned" : ""}, ${count}`);
+		const pin = b.pinnedAt ? `<svg class="icon icon--16 box__pin" aria-hidden="true"><use href="#i-pin" /></svg>` : "";
+		btn.innerHTML = `<span class="box__name">${pin}${nameHTML(b.name)}</span><span class="box__count">${count}</span>`;
+		const keep = old && old.dataset.art === art && old.querySelector(":scope > .box__art");
+		btn.prepend(keep || boxArt(notes));
+		return btn;
+	});
+	// The same boxes in the same order: nothing to put on the page.
+	const now = [...shelfGrid.children];
+	if (now.length !== next.length || next.some((el, i) => el !== now[i])) shelfGrid.replaceChildren(...next);
 }
 
 /** Draws a box's page; false if there is no such box (any more). */
@@ -176,21 +228,31 @@ export function renderBox(id) {
 	// The box's own music, one after another (controllers/music-player.js).
 	$("#box-play").hidden = !notes.some(isPlayable);
 	boxResize.disconnect();
+	cancelAnimationFrame(layoutFrame);
+	layoutFrame = 0;
+	layoutAll = true;
+	dirtyDays.clear();
+	clearCardWindows(boxCards);
 	boxCards.replaceChildren();
 	if (!notes.length) {
-		boxCards.innerHTML = `<div class="box__empty"><p>Nothing in here yet. Hold a card on your notes and choose “Add to Box”.</p></div>`;
+		boxCards.innerHTML = `<div class="box__empty"><p>Nothing in here yet. Drag a card here, or hold one on your notes and choose “Add to Box”.</p></div>`;
 		boxCards.firstElementChild.prepend(boxArt([]));
 		return true;
 	}
-	boxCards.append(dayGroups(notes, (tile) => boxResize.observe(tile)));
+	boxCards.append(dayGroups(notes, (tile) => boxResize.observe(tile), { release: (tile) => { boxResize.unobserve(tile); releaseAttachments(tile); } }));
 	boxResize.observe(boxCards);
 	return true;
 }
 
 export function layoutBox() {
+	layoutFrame = 0;
 	if (!open.boxId) return;
-	boxCards.querySelectorAll(".day__cards").forEach((day) => {
-		layoutDay(day);
+	// A picture loading changes its own day, not every card in the box.
+	const days = layoutAll ? [...boxCards.querySelectorAll(".day__cards")] : [...dirtyDays].filter((d) => d.isConnected);
+	layoutDays(days);
+	layoutAll = false;
+	dirtyDays.clear();
+	days.forEach((day) => {
 		// Glide only after the first placement, as on the thread.
 		requestAnimationFrame(() => day.classList.add("day__cards--live"));
 	});
@@ -200,10 +262,15 @@ export function layoutBox() {
 export function closeShelf() {
 	open = { shelf: false, boxId: "" };
 	boxResize.disconnect();
+	cancelAnimationFrame(layoutFrame);
+	layoutFrame = 0;
+	dirtyDays.clear();
 }
 
 /** Redraws whichever shelf page is open, after the notes or boxes change. */
 export function refreshShelf() {
+	// A pinned box's name and cards are in the side panel too.
+	renderPins();
 	if (open.boxId) renderBox(open.boxId);
 	else if (open.shelf) renderShelf();
 }

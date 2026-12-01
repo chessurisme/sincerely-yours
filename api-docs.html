@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>API — SY</title>
+		<meta name="description" content="The SY API (Sincerely Yours' Extensions API): reach your cards from your own scripts and AI agents." />
+		<meta name="theme-color" content="#f3f7f6" />
+		<link rel="icon" href="/assets/app-icons/icon-192.png" />
+	</head>
+	<body>
+		<!-- The reference for the Extensions API, shown at /api. Its words are
+		     docs/api.md; src/api-docs/main.js turns them into this page. -->
+		<header class="top">
+			<a class="top__name" href="/api">SY <span>API</span></a>
+			<span class="top__badge">Beta</span>
+			<a class="top__back" href="/#/extensions">Open the app</a>
+		</header>
+		<div class="layout">
+			<nav class="nav" id="nav" aria-label="Contents">
+				<details class="nav__fold" id="nav-fold" open>
+					<summary>Contents</summary>
+					<ul class="nav__list" id="nav-list"></ul>
+				</details>
+			</nav>
+			<main class="doc" id="doc"></main>
+		</div>
+		<script type="module" src="/src/api-docs/main.js"></script>
+	</body>
+</html>

@@ -1,0 +1,204 @@
+// Pinned boxes and cards on Home and in the side panel. In the side panel a
+// box can unfold to show its cards. Home shows the pins as small framed faces.
+import { boardNotes } from "../models/board.js";
+import { shortName } from "../models/on-this-day.js";
+import { boxNotes, orderBoxes } from "../models/shelf.js";
+import { state } from "../models/state.js";
+import { tileEl } from "./cards/card.js";
+import { $ } from "./dom.js";
+import { cardRow } from "./side-cards.js";
+
+/** How many of a pinned box's cards the side panel lists; "See all" opens the box. */
+const BOX_ROWS = 8;
+const FOLDED_KEY = "sy-side-folded";
+
+/** The pinned boxes (and "pinned", for the whole group) folded away on this device. */
+export function foldedSide() {
+	try {
+		return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) || "[]"));
+	} catch (_) {
+		return new Set();
+	}
+}
+
+/** Folds a pinned box, or the whole group, away or open, and remembers it. */
+export function setSideFold(id, open) {
+	const folded = foldedSide();
+	if (open) folded.delete(id);
+	else folded.add(id);
+	try {
+		localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+	} catch (_) {
+		/* private mode: it opens again next time */
+	}
+}
+
+const svg = (name, cls) => `<svg class="icon icon--16 ${cls}" aria-hidden="true"><use href="#i-${name}" /></svg>`;
+
+/** A pinned box in the side panel: its icon (a chevron on pointing) that folds it, its name, and its first cards under it. */
+function boxRow(box, notes, folded) {
+	const li = document.createElement("li");
+	li.className = "side__box";
+	li.dataset.boxRow = box.id;
+	const head = document.createElement("div");
+	head.className = "side__row side__row--box";
+	const listId = `side-box-${box.id}`;
+	const fold = document.createElement("button");
+	fold.type = "button";
+	fold.className = "side__fold";
+	fold.dataset.sideFold = box.id;
+	fold.setAttribute("aria-expanded", String(!folded));
+	fold.setAttribute("aria-controls", listId);
+	fold.setAttribute("aria-label", `Show the cards in ${box.name}`);
+	fold.title = folded ? "Open" : "Fold";
+	fold.innerHTML = svg("archive", "side__fold-box") + svg("chevron-down", "side__fold-chev");
+	const link = document.createElement("button");
+	link.type = "button";
+	link.className = "side__link";
+	link.dataset.nav = `shelf/${box.id}`;
+	link.dataset.sidePath = `shelf/${box.id}`;
+	const name = document.createElement("span");
+	name.className = "side__title";
+	name.textContent = box.name;
+	link.append(name);
+	const more = document.createElement("button");
+	more.type = "button";
+	more.className = "side__more";
+	more.dataset.boxMore = box.id;
+	more.setAttribute("aria-label", `Options for ${box.name}`);
+	more.setAttribute("aria-haspopup", "menu");
+	more.setAttribute("aria-expanded", "false");
+	more.innerHTML = svg("ellipsis", "");
+	head.append(fold, link, more);
+	const list = document.createElement("ul");
+	list.className = "side__list side__sub";
+	list.id = listId;
+	list.hidden = folded;
+	list.append(...notes.slice(0, BOX_ROWS).map(cardRow));
+	if (notes.length > BOX_ROWS || !notes.length) {
+		const more = document.createElement("li");
+		more.className = "side__row";
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "side__link side__link--more";
+		b.dataset.nav = `shelf/${box.id}`;
+		b.textContent = notes.length ? `See all ${notes.length}` : "No cards yet";
+		more.append(b);
+		list.append(more);
+	}
+	li.append(head, list);
+	return li;
+}
+
+/** How many pins of each kind Home shows. */
+export const PINS_SHOWN = 12;
+
+export const pinsRow = $("#pins");
+const doorMore = $("#door-more");
+const sideGroup = $("#side-pins-group");
+const sideList = $("#side-pins");
+const sideName = $("#side-name");
+
+// What was drawn last: the pinned cards' ids and when each last changed.
+let drawnSig = "";
+let drawnName = null;
+let drawnHome = "";
+
+/** A pinned card on Home: its face in a small frame, its name under it. */
+function pinEl(n) {
+	const tile = tileEl(n);
+	tile.classList.add("home-pin");
+	// The whole of it is one link: the face inside is a picture of the card,
+	// so its checkboxes and links don't take taps or focus of their own.
+	tile.tabIndex = 0;
+	tile.setAttribute("role", "link");
+	const frame = document.createElement("div");
+	frame.className = "home-pin__frame";
+	frame.inert = true;
+	frame.append(...tile.childNodes);
+	const name = document.createElement("p");
+	name.className = "home-pin__name";
+	name.textContent = shortName(n);
+	tile.append(frame, name);
+	return tile;
+}
+
+/** A pinned box on Home opens the box on the Shelf. */
+function boxPinEl(box, count) {
+	const pin = document.createElement("button");
+	pin.type = "button";
+	pin.className = "home-pin home-pin--box";
+	pin.dataset.nav = `shelf/${box.id}`;
+	const frame = document.createElement("span");
+	frame.className = "home-pin__frame home-pin__frame--box";
+	frame.innerHTML = svg("archive", "") + '<span class="home-pin__box-count"></span>';
+	frame.lastElementChild.textContent = `${count} card${count === 1 ? "" : "s"}`;
+	const name = document.createElement("span");
+	name.className = "home-pin__name";
+	name.textContent = box.name;
+	pin.append(frame, name);
+	return pin;
+}
+
+/** Puts the pinned boxes and cards on Home and in the side panel, if they changed. */
+export function renderPins() {
+	if (drawnName !== state.name) {
+		drawnName = state.name;
+		sideName.textContent = state.name || "Profile";
+	}
+	const notes = boardNotes();
+	const boxes = orderBoxes(state.boxes.filter((b) => b.pinnedAt)).map((box) => ({ box, cards: boxNotes(box) }));
+	const noteSig = notes.map((n) => `${n.id}@${n.updatedAt}`).join(" ");
+	const boxSig = boxes.map(({ box, cards }) => [box.id, box.updatedAt, cards.length, cards.slice(0, BOX_ROWS).map((n) => `${n.id}@${n.updatedAt}`)]);
+	const sig = JSON.stringify([noteSig, boxSig]);
+	// The "All your cards" link under Home's row, once there are cards.
+	doorMore.hidden = !state.notes.length;
+	if (sig === drawnSig) return;
+	drawnSig = sig;
+
+	const folded = foldedSide();
+	sideGroup.hidden = !notes.length && !boxes.length;
+	sideList.hidden = folded.has("pinned");
+	sideGroup.querySelector("[data-side-fold]").setAttribute("aria-expanded", String(!sideList.hidden));
+	sideList.replaceChildren(...boxes.map(({ box, cards }) => boxRow(box, cards, folded.has(box.id))), ...notes.map(cardRow));
+	const homeBoxes = boxes.slice(0, PINS_SHOWN);
+	const homeSig = JSON.stringify([noteSig, boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length])]);
+	if (homeSig === drawnHome) return;
+	drawnHome = homeSig;
+
+	pinsRow.hidden = !notes.length && !boxes.length;
+	if (pinsRow.hidden) {
+		pinsRow.replaceChildren();
+		return;
+	}
+	const head = document.createElement("div");
+	head.className = "home-pins__head";
+	const title = document.createElement("h2");
+	title.className = "home-pins__title";
+	title.id = "home-pins-title";
+	title.textContent = "Pinned";
+	head.append(title);
+	const links = document.createElement("div");
+	links.className = "home-pins__links";
+	if (notes.length > 1) {
+		const all = document.createElement("button");
+		all.type = "button";
+		all.className = "home-pins__all";
+		all.dataset.pinsAll = "";
+		all.textContent = boxes.length ? "See all pinned cards" : notes.length > PINS_SHOWN ? `See all ${notes.length}` : "See all";
+		links.append(all);
+	}
+	if (boxes.length > PINS_SHOWN) {
+		const all = document.createElement("button");
+		all.type = "button";
+		all.className = "home-pins__all";
+		all.dataset.nav = "shelf";
+		all.textContent = "See all boxes";
+		links.append(all);
+	}
+	if (links.childElementCount) head.append(links);
+	const row = document.createElement("div");
+	row.className = "home-pins__row";
+	row.append(...homeBoxes.map(({ box, cards }) => boxPinEl(box, cards.length)), ...notes.slice(0, PINS_SHOWN).map(pinEl));
+	pinsRow.replaceChildren(head, row);
+}

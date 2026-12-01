@@ -9,43 +9,9 @@
 //     Commons, Wikipedia's small one only when there's nothing better.
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { imdbIdIn, isbnOf, jsonLd, ldOf } from "./structured.js";
+export { bookLinkOf, movieLinkOf } from "./link-kinds.js";
 
 // ---- Which links -----------------------------------------------------------------
-
-const BOOK_RES = [
-	[/^https?:\/\/(?:www\.)?openlibrary\.org\/(works|books)\/(OL\d+[WM])/i, (m) => ({ olKey: `/${m[1].toLowerCase()}/${m[2]}` })],
-	[/^https?:\/\/(?:www\.)?openlibrary\.org\/isbn\/([\dX-]{10,17})/i, (m) => ({ isbn: m[1].replace(/-/g, "") })],
-	[/^https?:\/\/(?:www\.)?goodreads\.com\/(?:\w+\/)?book\/show\/\d+/i, () => ({ page: true })],
-	[/^https?:\/\/books\.google\.[a-z.]+\/books\?(?:[^#]*&)?id=([\w-]+)/i, (m) => ({ googleId: m[1] })],
-	[/^https?:\/\/(?:www\.)?google\.[a-z.]+\/books\/edition\/[^/]*\/([\w-]+)/i, (m) => ({ googleId: m[1] })],
-	// Amazon's book pages use the ISBN-10 as the product id.
-	[/^https?:\/\/(?:www\.)?amazon\.[a-z.]+\/(?:[^/]+\/)?(?:dp|gp\/product)\/(\d{9}[\dX])(?=[/?#]|$)/i, (m) => ({ isbn: m[1] })],
-	[/^https?:\/\/(?:www\.)?(?:isbnsearch\.org\/isbn|isbndb\.com\/book)\/([\dX-]{10,17})/i, (m) => ({ isbn: m[1].replace(/-/g, "") })],
-];
-
-/** The book a link is about: { kind: "book", url, isbn?, olKey?, googleId?, page? }, or null. */
-export function bookLinkOf(url) {
-	for (const [re, f] of BOOK_RES) {
-		const m = re.exec(url);
-		if (m) return { kind: "book", url, ...f(m) };
-	}
-	return null;
-}
-
-const MOVIE_RES = [
-	[/^https?:\/\/(?:www\.|m\.)?imdb\.com\/(?:[a-z]{2}\/)?title\/(tt\d{6,9})/i, (m) => ({ imdbId: m[1] })],
-	[/^https?:\/\/(?:www\.)?letterboxd\.com\/film\/[\w-]+/i, () => ({ page: true })],
-	[/^https?:\/\/(?:www\.)?themoviedb\.org\/(?:movie|tv)\/\d+/i, () => ({ page: true })],
-];
-
-/** The film a link is about: { kind: "movies", url, imdbId?, page? }, or null. */
-export function movieLinkOf(url) {
-	for (const [re, f] of MOVIE_RES) {
-		const m = re.exec(url);
-		if (m) return { kind: "movies", url, ...f(m) };
-	}
-	return null;
-}
 
 const host = (url) => new URL(url).hostname.replace(/^www\./, "");
 const httpsOnly = (src) => (typeof src === "string" && /^https?:\/\//.test(src) ? src.replace(/^http:/, "https:") : "");

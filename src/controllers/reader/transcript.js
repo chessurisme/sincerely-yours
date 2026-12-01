@@ -4,7 +4,7 @@
 // the note), again on Find again, or read from a subtitle file: picked
 // (Load subtitles), dropped on it, or already attached to the note.
 // Opening a card still doesn't reach YouTube: only playing it, or a press.
-import * as att from "../../models/attachments.js";
+import * as attFiles from "../../services/attachments.js";
 import { db } from "../../models/db.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
@@ -116,7 +116,7 @@ export async function transcriptFor(n) {
 	if (!file) return;
 	let cues = [];
 	try {
-		const blob = await att.blobFor(file.id);
+		const blob = await attFiles.blobFor(file.id);
 		if (blob && blob.size <= MAX_FILE) cues = await readSubtitles(blob, file.name);
 	} catch (_) {
 		return;

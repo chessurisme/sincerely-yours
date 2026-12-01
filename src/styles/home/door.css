@@ -1,40 +1,50 @@
 /* ==========================================================================
    The doorway — what home opens on (controllers/door.js)
    ==========================================================================
-   A few words, the search box and a few ways in, alone on the first screen:
-   walking through a door makes a mind let go of what it was doing, so the
-   app opens on a pause instead of a feed. The cards are one scroll below.
-
-   The search box is home's own top bar. While the doorway shows (.app--door)
-   the bar rests in the doorway's slot; scrolling to the cards, or searching,
-   lets it rise to the top of the screen where it has always been. */
+   A few words, the search box, a few ways in and the pinned cards, alone on
+   a screen of their own: walking through a door makes a mind let go of what
+   it was doing, so the app opens on a pause instead of a feed. The cards are
+   their own view (#/cards), a tap away. */
 
 .door {
-	position: relative;
-	flex: none;
-	height: 100%;
-	display: flex;
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	display: none;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	flex-direction: column;
 	align-items: center;
-	padding: var(--safe-t) var(--gutter) 0;
+	padding: var(--safe-t) var(--gutter) var(--safe-b);
 	translate: 0 var(--pull, 0px);
+}
+/* Home shows the doorway alone: the cards, their bar and buttons wait in
+   their own view, hidden (not taken out), so going back finds them as they were. */
+.app--door .door {
+	display: flex;
+}
+.app--door .thread,
+.app--door .pull,
+.app--door .to-top {
+	visibility: hidden;
+}
+.app--door .home > .topbar {
+	display: none;
+}
+/* Even a short collection has a whole screen beyond the doorway. */
+.app:not(.app--searching) .thread__inner {
+	min-height: 100%;
+	flex-shrink: 0;
 }
 .home--pull-release .door {
 	transition: translate 0.55s var(--ease-expo);
 }
-/* The search box sits at the golden section of the room left over: 0.382 of
-   it above the phrase, 0.618 below the buttons. */
-.door::before {
-	content: "";
-	flex: 382 1 0;
-}
+/* Equal flexible space above and below the Home content. */
+.door::before,
 .door::after {
 	content: "";
-	flex: 618 1 0;
-}
-/* While searching there is no doorway: the cards found start at the top. */
-.app--searching .door {
-	display: none;
+	flex: 1 1 0;
 }
 
 .door__phrase {
@@ -49,11 +59,49 @@
 	/* The words arrive the way a thought does: up out of a blur. */
 	animation: door-in 0.9s var(--ease-expo) both;
 }
-/* Where the top bar rests (its height: the search box). */
+/* The doorway's search box. The real search row heads the cards (below); this
+   one, between the phrase and the buttons, looks like it, and a tap takes you
+   to the cards with that row at the top, ready to type (controllers/door.js). */
 .door__slot {
 	flex: none;
+	display: flex;
+	justify-content: center;
 	width: 100%;
+	margin-top: var(--sp-md);
+	animation: door-in 0.9s 0.06s var(--ease-expo) both;
+}
+.door__search {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: min(100%, max(60vw, 420px));
 	height: 52px;
+	padding: 0 15px;
+	border-radius: var(--r-card);
+	background: var(--sand);
+	color: var(--gray);
+	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
+	letter-spacing: -0.01em;
+	text-align: left;
+	transition:
+		background-color 0.35s var(--ease-soft),
+		box-shadow 0.35s var(--ease-soft),
+		scale var(--t-press) var(--ease-out);
+}
+.door__search span {
+	color: rgba(0, 0, 0, 0.6);
+}
+:root[data-theme="dark"] .door__search span {
+	color: rgba(255, 255, 255, 0.6);
+}
+.door__search:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.door__search:hover {
+		background: var(--white);
+		box-shadow: 8px 8px 33px rgba(86, 96, 112, 0.18);
+	}
 }
 .door__tools {
 	position: relative;
@@ -100,12 +148,11 @@
 	pointer-events: none;
 }
 
-/* "Your cards", at the foot: the cards are a scroll (or a tap) away. */
+/* "All your cards", under the pinned row: Cards is a tap away. */
 .door__more {
-	position: absolute;
-	left: 50%;
-	bottom: calc(var(--sp-lg) + var(--safe-b));
-	translate: -50% 0;
+	position: relative;
+	flex: none;
+	margin-top: var(--sp-md);
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -118,9 +165,6 @@
 }
 .door__more[hidden] {
 	display: none;
-}
-.door__more .icon {
-	animation: door-nudge 1.8s var(--ease-in-out) infinite;
 }
 
 @keyframes door-in {
@@ -136,46 +180,26 @@
 		scale: 0.97;
 	}
 }
-@keyframes door-nudge {
-	50% {
-		translate: 0 3px;
-	}
-}
 
-/* ---- The doorway's search box ---------------------------------------------- */
-/* The box at the doorway and the bar over the cards are two things: neither
-   glides into the other. At the doorway the box sits in its slot and scrolls
-   away with the page (views/door.js sets --door-scroll); past it, the bar
-   over the cards fades in at the top on its own. */
-.app--door .topbar {
-	translate: 0 calc(var(--door-y, 0px) - var(--door-scroll, 0px) + var(--pull, 0px));
-	background: transparent;
-	/* Never wider than a search box wants to be, in the middle of the screen. */
-	padding-inline: max(var(--gutter), calc(50% - 300px));
-	/* Only its fading for the background's preview: it never travels. */
-	transition:
-		opacity 0.35s ease,
-		visibility 0.35s ease;
+/* The search stays still in the hero, then sticks above the cards.
+   Its position comes from scrolling, with no transition or forced reflow. */
+.thread > .topbar {
+	position: sticky;
+	top: 0;
+	flex: none;
+	width: 100%;
+	z-index: 2;
+	translate: none;
+	transition: none;
 }
-.home--pull-release .app--door .topbar,
-.app--door .home--pull-release .topbar {
-	transition: translate 0.55s var(--ease-expo);
-}
-/* Placed without a move the first time, when the window changes size, and
-   when one box gives way to the other. */
-.topbar--still {
-	transition: none !important;
-}
-/* The menu and the avatar belong to the bar over the cards; the doorway has
-   its own in its corner. */
-.app--door .topbar__btn,
-.app--door .offline-pill {
+.thread > .topbar > .topbar__btn {
 	display: none;
 }
-/* The suggestions span the box alone here: there are no buttons beside it. */
-.app--door .search-suggest {
-	left: 0;
-	right: 0;
+.thread__inner {
+	position: relative;
+	z-index: 1;
+	background: var(--cream);
+	padding-top: var(--gutter);
 }
 
 /* ---- Settings and the profile, in the doorway's corner ---------------------- */
@@ -216,30 +240,9 @@
 	color: var(--cream);
 	font: italic 900 17px/1 var(--f-serif);
 }
-/* The bar at the foot and the folded editor wait below the screen with the cards. */
-.tabbar {
-	translate: 0 0;
-	transition: translate 0.6s var(--ease-expo);
-}
-.app--door .tabbar {
-	translate: 0 110%;
-}
-/* Further than when the cards scroll: the bar at the foot isn't there to cover it. */
+/* The folded editor waits below the screen on Home. */
 .app--door #editor:not(.editor--open) {
-	translate: 0 calc(120% + var(--tabbar-h) + var(--safe-b));
-}
-.app--door .to-top {
-	display: none;
-}
-
-/* ---- Display > Cards under the search: off ------------------------------- */
-/* Home is the doorway alone; the cards show only for a search. */
-.app--noscroll:not(.app--searching) .thread__inner,
-.app--noscroll .door__more {
-	display: none;
-}
-.app--noscroll .thread {
-	overscroll-behavior: contain;
+	translate: 0 calc(120% + var(--safe-b));
 }
 
 /* ---- A background picture (Display > Home background) --------------------- */
@@ -291,10 +294,12 @@
 		visibility 0.35s ease;
 }
 .app--peek .door__phrase,
+.app--peek .door__slot,
 .app--peek .door__tools,
 .app--peek .door__corner,
 .app--peek .door__more,
-.app--peek.app--door .topbar {
+.app--peek .door__menu,
+.app--peek .home-pins {
 	opacity: 0;
 	visibility: hidden;
 }
@@ -302,8 +307,10 @@
 	cursor: pointer;
 }
 .door--photo .door__btn,
+.door--photo .door__search,
 .door--photo .door__corner-btn:not(.door__corner-btn--avatar),
 .door--photo .door__peek,
+.door--photo .door__menu,
 .door--photo .door__more {
 	background: rgb(255 255 255 / 0.86);
 	color: #111;
@@ -316,6 +323,38 @@
 }
 .app--door.app--photo .search__input::placeholder {
 	color: rgb(0 0 0 / 0.55);
+}
+/* Over a picture the cards rise on frosted glass, so the picture stays in the
+   room instead of going behind a wall. The glass is one screen tall and
+   sticks in place: blurring a pane as long as the whole thread would cost
+   far more than the one screen that shows. A browser without the blur, or a
+   person who asked for less see-through, keeps the plain page. */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+	@media not (prefers-reduced-transparency: reduce) {
+		.app--photo:not(.app--searching) .thread__inner {
+			background: transparent;
+		}
+		.app--photo:not(.app--searching) .thread__inner::before {
+			content: "";
+			position: sticky;
+			top: 0;
+			z-index: -1;
+			display: block;
+			height: 100lvh;
+			/* Out to the pane's edges, and no room taken from the cards. */
+			margin: calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) -100lvh;
+			background: color-mix(in srgb, var(--cream) 68%, transparent);
+			-webkit-backdrop-filter: blur(28px) saturate(1.3);
+			backdrop-filter: blur(28px) saturate(1.3);
+			pointer-events: none;
+		}
+		/* The search row heading the cards is glass too, not a solid band. */
+		.app--photo:not(.app--searching) .thread > .topbar {
+			background: color-mix(in srgb, var(--cream) 68%, transparent);
+			-webkit-backdrop-filter: blur(28px) saturate(1.3);
+			backdrop-filter: blur(28px) saturate(1.3);
+		}
+	}
 }
 
 /* ---- Results arriving ------------------------------------------------------ */
@@ -677,12 +716,10 @@
 	.door__tools,
 	.door__corner,
 	.door__more,
-	.door__more .icon,
 	.surprise__star {
 		animation: none;
 	}
-	.topbar,
-	.tabbar {
+	.topbar {
 		transition: none;
 	}
 }
@@ -737,30 +774,14 @@
 .surprise__actions .btn[hidden] {
 	display: none;
 }
-/* Coming back to one already seen: no wait, and it slides in from the side it came from. */
-.surprise--back .surprise__card {
-	animation: surprise-from-left 0.45s var(--ease-expo) both;
-}
-.surprise--forth .surprise__card {
-	animation: surprise-from-right 0.45s var(--ease-expo) both;
-}
+/* Returning to an earlier surprise fades it in immediately. */
+.surprise--back .surprise__card,
+.surprise--forth .surprise__card,
 .surprise--back .surprise__why,
 .surprise--forth .surprise__why,
 .surprise--back .surprise__actions,
 .surprise--forth .surprise__actions {
 	animation: fade 0.3s ease both;
-}
-@keyframes surprise-from-left {
-	from {
-		opacity: 0;
-		translate: -24px 0;
-	}
-}
-@keyframes surprise-from-right {
-	from {
-		opacity: 0;
-		translate: 24px 0;
-	}
 }
 /* A feeling, a fact or a question: a card of its own, the words set large. */
 .surprise__note {

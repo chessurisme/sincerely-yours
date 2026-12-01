@@ -1,20 +1,22 @@
+import { tiles, groupByDay, daySection, addTiles, dayGroups } from "./day-groups.js";
+import { windowCards, clearCardWindows } from "./windows.js";
 // The home thread: every note's card, grouped by day.
-import * as att from "../../models/attachments.js";
-import { activityDay, byActivity } from "../../models/note.js";
+import * as attView from "../attachments.js";
+import { byActivity } from "../../models/note.js";
+import { articleInFlight } from "../../models/link-fetches.js";
 import { lastSearchWasClose, parseQuery, searchNotes } from "../../models/search.js";
 import { markSearchWords } from "./search-marks.js";
 import { state } from "../../models/state.js";
-import { dayLabel } from "../../utils/dates.js";
-import { articleInFlight } from "../../models/link-fetches.js";
-import { tileEl } from "../cards/card.js";
 import { thread, threadInner } from "../elements.js";
 import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
-import { boardEl } from "./board.js";
+import { renderPins } from "../pins.js";
+import { drawStrip } from "../strip.js";
+import { drawSideCards } from "../side-cards.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
-import { resetReveal, revealOnScroll, setSlowReveal } from "./reveal.js";
-import { atDoor, doorHeight, doorMore, syncDoor } from "../door.js";
+import { resetReveal, revealOnScroll, setSlowReveal, forgetReveal } from "./reveal.js";
+import { syncDoor } from "../door.js";
 import { themeBarEl, themesEl } from "./themes.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow, scheduleLayout, setGapFill, watchCover } from "./masonry.js";
 import { THEMES_EVERY } from "../../models/door.js";
@@ -23,6 +25,9 @@ import { lostStarEl } from "./lost-star.js";
 import { spaceBarEl, spaceEmptyText, spaceResults, spaceView } from "./space.js";
 import { searchSpace } from "./search.js";
 import { alert, log, metric } from "../../models/telemetry.js";
+import { selection } from "../../models/selection.js";
+import { showsUnsynced } from "../../models/sync-status.js";
+import { allTiles, initVirtual, setVirtualHooks, tilesOf, trackBox } from "./virtual.js";
 
 /** A tile on the thread is re-placed when its size changes, and brought in when it scrolls into view. */
 function watchTile(tile) {
@@ -32,6 +37,31 @@ function watchTile(tile) {
 	arriveTile(tile);
 }
 
+// Cards far from the screen leave the page and come back as they near it
+// (views/thread/virtual.js). One that comes back is brought up to date: what
+// changed while it was away (picked, synced, its link read) was painted only
+// on the cards in the page.
+let byId = { notes: null, map: null };
+const noteOf = (id) => {
+	if (byId.notes !== state.notes) byId = { notes: state.notes, map: new Map(state.notes.map((n) => [n.id, n])) };
+	return byId.map.get(id);
+};
+setVirtualHooks({
+	watch: (tile) => cardResize.observe(tile),
+	unwatch: (tile) => cardResize.unobserve(tile),
+	returned(tile) {
+		const id = tile.dataset.id;
+		const n = noteOf(id);
+		tile.classList.toggle("tile--unsynced", !!n && showsUnsynced(n));
+		tile.classList.toggle("tile--selected", selection.active && selection.ids.has(id));
+		if (articleInFlight.has(id)) tile.dataset.fetching = articleInFlight.get(id);
+		else delete tile.dataset.fetching;
+	},
+	shown() {
+		if (searchWords.length) markSearchWords(threadInner, searchWords);
+	},
+});
+
 function star(cls, w, h) {
 	return `<img class="${cls}" src="/assets/star.svg" alt="" width="${w}" height="${h}">`;
 }
@@ -39,7 +69,7 @@ function star(cls, w, h) {
 // so a tile kept here is always current for its note. While typing a search
 // the thread reuses them instead of building every card again (and its
 // pictures stay loaded), which keeps the search quick with many cards.
-const tiles = new WeakMap();
+
 
 // What the last search drew: the notes, in order. A search that finds the same
 // cards again (more letters of a word already found) leaves the thread as it is.
@@ -50,66 +80,6 @@ let flat = false;
 
 // Whether the last draw was of a search: a search that starts brings its cards in afresh.
 let wasSearch = false;
-
-/** The notes by day (`activityDay`), newest day first; one unlabelled group (key null) with dates hidden. */
-function groupByDay(notes) {
-	const days = new Map();
-	if (!state.showDates || flat) return days.set(null, notes);
-	notes.forEach((n) => {
-		const key = activityDay(n);
-		if (!days.has(key)) days.set(key, []);
-		days.get(key).push(n);
-	});
-	return days;
-}
-
-/** A day's block. `continued`: the same day going on under a row of themes, with no heading again. */
-function daySection(key, continued = false) {
-	const day = document.createElement("section");
-	day.className = "day";
-	day.dataset.day = key ?? "";
-	if (key === null || continued) {
-		day.innerHTML = `<div class="day__cards"></div>`;
-	} else {
-		day.innerHTML = `<div class="day__head"><span class="day__label"></span><span class="day__line"></span></div><div class="day__cards"></div>`;
-		day.querySelector(".day__label").textContent = dayLabel(key);
-	}
-	return day;
-}
-
-// Newest first; layoutDay() places them round the columns.
-function addTiles(cards, group, onTile, { keep, reuse }) {
-	group.forEach((n) => {
-		const kept = reuse && tiles.get(n);
-		const tile = kept || tileEl(n);
-		// A kept card says whether its link is still loading now, not when it was made.
-		if (kept && articleInFlight.has(n.id)) tile.dataset.fetching = articleInFlight.get(n.id);
-		else if (kept) delete tile.dataset.fetching;
-		// Same Space's "Started here" ring belongs to one drawing; the thread
-		// adds it again below when it should still be there.
-		if (kept) tile.classList.remove("tile--space-start");
-		if (keep) tiles.set(n, tile);
-		cards.appendChild(tile);
-		onTile(tile);
-	});
-}
-
-/**
- * The cards grouped by day, newest day first; inside a day, newest note first.
- * With dates hidden (Display > Show dates), everything is one group with no
- * label. `onTile` sees each tile as it's made. The home thread and a box on
- * the shelf both draw their cards with this; the thread keeps its tiles
- * (`keep`), and reuses them (`reuse`) while searching.
- */
-export function dayGroups(notes, onTile, { keep = false, reuse = false } = {}) {
-	const frag = document.createDocumentFragment();
-	for (const [key, group] of groupByDay(notes)) {
-		const day = daySection(key);
-		addTiles(day.querySelector(".day__cards"), group, onTile, { keep, reuse });
-		frag.appendChild(day);
-	}
-	return frag;
-}
 
 /* With hundreds of cards, building every one before showing any makes the
    thread slow to appear (after signing in, say). So the first cards go in
@@ -122,10 +92,8 @@ const FIRST_PER_COLUMN = 8;
 const MORE_CARDS = 40;
 // While idle, cards go in a few at a time and stop when the idle time is up,
 // so a slow phone never freezes for long between taps.
-const IDLE_CARDS = 4;
 let drawGen = 0;
 
-const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn(null), 16));
 
 // "Found in your cards" comes in the middle of the scroll, again and again:
 // a row of themes after every THEMES_EVERY cards, each row with groups of
@@ -159,7 +127,7 @@ function appendCards(notes, opts) {
 
 function appendRun(notes, opts) {
 	const anchor = threadInner.querySelector(".offline-more");
-	for (const [key, group] of groupByDay(notes)) {
+	for (const [key, group] of groupByDay(notes, flat)) {
 		// The day just before, if these cards are its own. After a row of
 		// themes a day carries on in a new block with no heading of its own.
 		const above = anchor.previousElementSibling;
@@ -174,35 +142,42 @@ function appendRun(notes, opts) {
 		const cards = day.querySelector(".day__cards");
 		// No glide for cards that are only now arriving: they'd fly in from the corner.
 		cards.classList.remove("day__cards--live");
-		const before = cards.children.length;
+		// Counted with the cards parked off the page (views/thread/virtual.js).
+		const before = tilesOf(cards).length;
 		addTiles(cards, group, (tile) => watchTile(tile), opts);
+		trackBox(cards);
 		// Only the new cards are measured and placed, under the ones already there.
 		// (If a kept card moved in from earlier in the day, everything is placed again.)
-		layoutDay(cards, cards.children.length === before + group.length ? before : 0);
+		layoutDay(cards, tilesOf(cards).length === before + group.length ? before : 0);
 		requestAnimationFrame(() => requestAnimationFrame(() => cards.classList.add("day__cards--live")));
 	}
 }
 
+function releaseTile(tile) {
+ cardResize.unobserve(tile); forgetReveal(tile); attView.releaseAttachments(tile);
+}
+
 function drawRest(gen, notes, from, opts) {
-	if (from >= notes.length) {
-		// Every card is in: lay the days out once more, the gaps between cards filled.
-		setGapFill(true);
-		scheduleLayout();
-		return;
-	}
-	whenIdle((deadline) => {
-		if (gen !== drawGen) return;
-		let to = from;
-		do {
-			const next = Math.min(notes.length, to + IDLE_CARDS);
-			appendCards(notes.slice(to, next), opts);
-			to = next;
-		} while (to < notes.length && deadline && !deadline.didTimeout && deadline.timeRemaining() > 10);
-		paintPicturesWaiting();
-		markSearchWords(threadInner, searchWords);
-		markOverflow();
-		drawRest(gen, notes, to, opts);
-	});
+ if (gen !== drawGen) return;
+ const anchor = threadInner.querySelector(".offline-more");
+ for (const [key, group] of groupByDay(notes.slice(from), flat)) {
+  for (let start = 0; start < group.length;) {
+   if (themeRound !== null && sinceThemes >= THEMES_EVERY) {
+    const row = themesEl(themeRound++); if (row) threadInner.insertBefore(row, anchor); else themeRound = null;
+    sinceThemes = 0;
+   }
+   const room = themeRound === null ? 40 : Math.min(40, THEMES_EVERY - sinceThemes);
+   const batch = group.slice(start, start + room); start += batch.length; sinceThemes += batch.length;
+   const day = daySection(key, start > batch.length || threadInner.querySelector(`.day[data-day="${key || ""}"]`) !== null);
+   const cards = day.querySelector(".day__cards");
+   threadInner.insertBefore(day, anchor);
+   windowCards(day, batch.length, columnCount(), () => {
+    addTiles(cards, batch, watchTile, opts);
+    requestAnimationFrame(() => { if (cards.isConnected) { layoutDay(cards); paintPicturesWaiting(); markSearchWords(cards, searchWords); } });
+   }, () => { for (const tile of cards.children) releaseTile(tile); for (const n of batch) tiles.delete(n); });
+  }
+ }
+ setGapFill(true); scheduleLayout({ measured: true });
 }
 
 /** Grey shapes where cards will be, while the notes are on their way from Drive. */
@@ -224,8 +199,32 @@ function skeletonHTML() {
 // The words of the search on show, marked on the cards (search-marks.js).
 let searchWords = [];
 
+// Cards is drawn the first time it is opened, not when the app starts: Home
+// opens on the doorway and its pinned cards, and many visits never need the
+// whole thread (controllers/router.js calls wakeCards).
+let awake = false;
+
+/** Cards is opening: the thread is drawn now if it never was. */
+export function wakeCards() {
+	if (awake) return;
+	awake = true;
+	renderThread();
+}
+
 /** Draws the thread, and times it for the Debug page (models/telemetry.js). */
 export function renderThread(opts = {}) {
+	// The cards changed (or a search did): Home's pinned row, the side panel and
+	// the tabs' names follow. Each redraws only what has changed.
+	if (!opts.searching) {
+		renderPins();
+		drawSideCards();
+		drawStrip();
+	}
+	if (!awake) {
+		// An open box shows the same cards, and is drawn again with them.
+		if (!opts.searching) refreshShelf();
+		return;
+	}
 	const t0 = performance.now();
 	try {
 		drawThread(opts);
@@ -233,12 +232,20 @@ export function renderThread(opts = {}) {
 		const ms = performance.now() - t0;
 		if (opts.searching) {
 			metric("Search ms", ms);
-			log("Search", `${threadInner.querySelectorAll(".tile").length} cards shown in ${Math.round(ms)}ms`, { level: "routine" });
+			log("Search", `${allTiles().length} cards shown in ${Math.round(ms)}ms`, { level: "routine" });
 		} else {
 			metric("Thread draw ms", ms);
-			log("Thread", `Drew ${threadInner.querySelectorAll(".tile").length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
+			log("Thread", `Drew ${allTiles().length} of ${state.notes.length} cards in ${Math.round(ms)}ms`, { level: "routine" });
 		}
 		if (ms > 1000) alert("warning", "Cards were slow to draw", `Drawing took ${Math.round(ms)}ms`);
+		const generation = drawGen;
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			if (generation !== drawGen) return;
+			const painted = performance.now();
+			metric(opts.searching ? "Search first paint ms" : "Thread first paint ms", painted - t0);
+			if (opts.inputAt) metric("Search input to paint ms", painted - opts.inputAt);
+			window.dispatchEvent(new CustomEvent("sy-thread-painted", { detail: { generation, searching: !!opts.searching, ms: painted - t0, inputMs: opts.inputAt ? painted - opts.inputAt : null, cards: threadInner.querySelectorAll(".card").length } }));
+		}));
 	}
 }
 
@@ -246,6 +253,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const q = state.query.trim().toLowerCase();
 	// Same Space: the cards near a card, in their order (views/thread/space.js).
 	const space = q ? spaceResults(q, () => renderThread({ searching: true, keepScroll: true })) : null;
+	window.dispatchEvent(new CustomEvent("sy-space-view", { detail: space }));
 	flat = !!space;
 	const visible = space ? space.notes : searchNotes(state.notes, q).sort(byActivity);
 	const close = !!q && !space && lastSearchWasClose();
@@ -254,7 +262,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	searchWords = asked ? [...asked.words, ...asked.hues.map((h) => h.word)] : [];
 	if (searching) {
 		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
-		// The same cards, and the board shown or not as before: nothing to draw.
+		// The same cards as before: nothing to draw.
 		if (drawn && drawn.notes === state.notes && drawn.key === key) return;
 		drawn = { notes: state.notes, key };
 	} else {
@@ -263,19 +271,17 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		// (A search changes no notes, so it leaves the shelf alone.)
 		refreshShelf();
 	}
+	initVirtual();
 	const gen = ++drawGen;
 	const prevTop = thread.scrollTop;
-	// Where home was: at the doorway, or down among the cards.
-	const wasAtDoor = atDoor() || prevTop < doorHeight() / 2;
 	const starting = !!q && !wasSearch;
 	wasSearch = !!q;
 	setSlowReveal(!!q);
-	// The doorway's "Your cards" shows once there are cards to go to.
-	doorMore.hidden = !state.homeScroll || !state.notes.length;
 	const before = searching ? new Map() : cardRects();
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
-	if (!reader.classList.contains("reader--open")) att.stopAudio();
+	if (!reader.classList.contains("reader--open")) attView.stopAudio();
+	clearCardWindows(threadInner);
 	threadInner.innerHTML = "";
 	threadInner.className = "thread__inner";
 
@@ -317,7 +323,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		threadInner.append(note);
 	}
 	let shown = Math.min(visible.length, FIRST_CARDS, columnCount() * FIRST_PER_COLUMN);
-	const frag = dayGroups(visible.slice(0, shown), (tile) => watchTile(tile), opts);
+	const frag = dayGroups(visible.slice(0, shown), (tile) => watchTile(tile), { ...opts, flat, release: releaseTile });
 	// Card pictures load lazily (when near the screen), but the first row or
 	// two are on screen now: those load at once, the very first one ahead of
 	// the rest, so the opening screen is whole sooner.
@@ -326,8 +332,6 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		img.loading = "eager";
 		if (i === 0) img.fetchPriority = "high";
 	});
-	// The cork board of pinned cards heads the thread (not while searching).
-	const board = q ? null : boardEl();
 	// Same Space's bar over its cards.
 	if (space) {
 		threadInner.classList.add("thread__inner--space");
@@ -363,10 +367,6 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		box.append(head, list);
 		frag.prepend(box);
 	}
-	if (board) {
-		frag.prepend(board);
-		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
-	}
 	// Groups found in what's saved come in the middle of the scroll: a row
 	// after every fifty cards (appendCards), never over the first ones.
 	sinceThemes = shown;
@@ -384,6 +384,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	end.innerHTML = `${star("end-mark__star", 79, 77)}<p>Nothing is here anymore!</p>`;
 	frag.append(more, end);
 	threadInner.appendChild(frag);
+	threadInner.querySelectorAll(".day__cards").forEach(trackBox);
 	paintSyncMarks();
 	paintPicturesWaiting();
 
@@ -396,9 +397,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		appendCards(visible.slice(shown, to), opts);
 		shown = to;
 	}
-	// A search starts at its first card; home, at the doorway if that's where
-	// it was, else at the newest cards (a card just saved shows).
-	thread.scrollTop = keepScroll ? prevTop : q || wasAtDoor || searching ? 0 : doorHeight();
+	// A search, and a fresh drawing, start at the first card (a card just saved shows).
+	thread.scrollTop = keepScroll ? prevTop : 0;
 	syncDoor();
 	// A search that has just begun: its cards arrive afresh, slowly.
 	if (starting) resetReveal(threadInner);

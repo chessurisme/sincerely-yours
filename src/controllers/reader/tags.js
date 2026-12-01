@@ -1,5 +1,5 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // Adding, removing and searching a card's tags.
-import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { allTags, cleanTag, normalizeTags } from "../../models/tags.js";
@@ -18,9 +18,8 @@ async function setTags(id, fn) {
 	if (!cur) return;
 	const tags = normalizeTags(fn(cur.tags || []));
 	const { tags: _old, ...rest } = cur;
-	const updated = { ...rest, ...(tags.length ? { tags } : {}), updatedAt: new Date().toISOString() };
-	state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-	await db.putNote(updated);
+	let updated = { ...rest, ...(tags.length ? { tags } : {}), updatedAt: new Date().toISOString() };
+	updated = await saveNoteChange(updated, { base: cur });
 	markDirty();
 	session.edited = true;
 	if (session.note && session.note.id === id) {
@@ -38,7 +37,7 @@ function searchTag(tag) {
 /** Back to the notes with `q` in the search box. */
 function searchFor(q) {
 	closeReader();
-	go("home");
+	go("cards");
 	searchHistory(q);
 	showSearch(q);
 }

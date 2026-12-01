@@ -1,6 +1,6 @@
 // The card in the reader: its text, its files and its metadata.
-import * as att from "../../models/attachments.js";
-import { applyHighlights } from "../../models/highlights.js";
+import * as attView from "../attachments.js";
+import { applyHighlights } from "./highlights.js";
 import { backlinkCount } from "../../models/note-links.js";
 import { wordCount } from "../../models/note-text.js";
 import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isCanvas, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
@@ -20,14 +20,12 @@ import { fillArticleParts } from "./article.js";
 import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
-import { reader, readerAtts, readerHead, readerBody, readerEditBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle, readerTitleInput } from "./elements.js";
+import { reader, readerAtts, readerHead, readerBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle } from "./elements.js";
 import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
 import { notePdfPages, pdfTextEl } from "./pdf-text.js";
-import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
-import { hideHlBar } from "./highlight-bar.js";
 import { aiButton, articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
@@ -49,12 +47,27 @@ export function renderReaderContent(title, body, day) {
 		return;
 	}
 	readerBody.innerHTML = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(body);
-	readerBody.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-		cb.disabled = true;
+	// The card's own boxes are ticked right here (controllers/reader/checklist.js); an
+	// earlier version's, or a fetched page's, only show.
+	const cur = currentReaderNote();
+	const tickable = session.preview < 0 && !!cur && !isReadOnly(cur) && body === cur.body;
+	readerBody.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
+		cb.disabled = !tickable;
+		if (tickable) cb.dataset.checkboxIndex = String(i);
 		labelCheckbox(cb);
 	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));
 	addCodeCopy(readerBody);
+	// A canvas kept in the note as Mermaid is drawn in place of its code (loaded the first time).
+	if (readerBody.querySelector("pre > code.language-mermaid")) {
+		const body = readerBody;
+		import("../canvas/inline-canvas.js")
+			.then((m) => {
+				m.drawCanvasBlocks(body);
+				buildToc();
+			})
+			.catch(() => {});
+	}
 	if (pictures) readerBody.querySelectorAll("img").forEach(addPictureColors);
 	resolveWikilinks(readerBody);
 	buildToc();
@@ -115,7 +128,7 @@ export function renderReaderBody(n) {
 	else if (isDocument(n) && session.plainText === n.id) {
 		const text = pdfTextEl(n, () => {
 			const cur = currentReaderNote();
-			if (!cur || cur.id !== n.id || !readerBody.contains(text) || session.mode !== "read") return;
+			if (!cur || cur.id !== n.id || !readerBody.contains(text)) return;
 			applyHighlights(readerBody, cur.highlights);
 			paintComments();
 			paintBookmarks();
@@ -131,7 +144,7 @@ export function renderReaderBody(n) {
 	else if (isDocument(n)) {
 		const pages = pdfPagesEl(n, () => {
 			const cur = currentReaderNote();
-			if (!cur || cur.id !== n.id || !readerBody.contains(pages) || session.mode !== "read") return;
+			if (!cur || cur.id !== n.id || !readerBody.contains(pages)) return;
 			applyHighlights(readerBody, cur.highlights);
 			paintComments();
 			paintBookmarks();
@@ -211,11 +224,11 @@ const BIG_TITLE = ["", "note", "checklist", "article", "wikipedia", "webpage", "
 // (or a quote, set large on its own):
 // it opens whole, and the date, source, title and facts wait under it (above
 // the buttons and metadata). Articles and other cards to read keep them on top.
-const MEDIA_FIRST = ["quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
+const MEDIA_FIRST = ["canvas", "quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
 
-/** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. Editing always has it on top. */
+/** Puts the reader's head (date, source, title, facts) above the card, or under it for a card that is MEDIA_FIRST. */
 export function placeReaderHead(n) {
-	const below = !!n && session.mode !== "edit" && MEDIA_FIRST.includes(cardType(n));
+	const below = !!n && MEDIA_FIRST.includes(cardType(n));
 	reader.classList.toggle("reader--media-first", below);
 	// Under the stage (the card's own content), which then fills the first screen.
 	const stage = $("#reader-stage");
@@ -239,17 +252,19 @@ export function fillReader(n) {
 	const files = (n.attachments || []).filter((a) => !(slideIds && slideIds.has(a.id)) && a !== ownPdf);
 	readerAtts.replaceChildren(
 		// A picture shows whole at its own shape (styles/components/attachments.css).
-		...files.map((meta) => att.attachmentEl(meta)),
+		...files.map((meta) => attView.attachmentEl(meta)),
 	);
 	readerAtts.hidden = !files.length;
 	// A fetched article reads like a book (serif text, hyphenated in its own
 	// language) and is read-only: the read/edit switch goes away.
 	const article = isArticle(n);
 	reader.classList.toggle("reader--article", article);
+	// A canvas fills the reader's whole side, its notes beside it (styles/pages/canvas.css).
+	reader.classList.toggle("reader--canvas", isCanvas(n));
 	// Only articles and notes keep the big title; anything else gets a small one.
 	reader.classList.toggle("reader--small-title", !BIG_TITLE.includes(cardType(n)));
 	// A PDF is read-only too.
-	$("#reader-modes").hidden = isReadOnly(n);
+	$("#reader-edit").hidden = isReadOnly(n);
 	syncSortButton(n);
 	syncTextButton(n);
 	if (article && n.article.lang) readerBody.lang = n.article.lang;
@@ -270,7 +285,6 @@ export function fillReader(n) {
 	fillTags(n);
 	fillBoxes(n);
 	fillExtras(n);
-	resetPeek(n);
 	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
 	rows.push(["ID", idChip(n)], ["AI", aiButton(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
@@ -286,21 +300,4 @@ export function fillReader(n) {
 			return [dt, dd];
 		}),
 	);
-}
-
-// ---- Read / edit -------------------------------------------------------------
-
-export function setModeButtons(mode) {
-	session.mode = mode;
-	reader.dataset.mode = mode;
-	$$("#reader-modes [data-mode]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === mode)));
-	const editing = mode === "edit";
-	readerTitle.hidden = editing;
-	readerBody.hidden = editing;
-	readerTitleInput.hidden = !editing;
-	readerEditBody.hidden = !editing;
-	if (editing) {
-		hideHlBar();
-		buildToc();
-	}
 }

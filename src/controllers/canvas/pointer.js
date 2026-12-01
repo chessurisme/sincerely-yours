@@ -5,19 +5,22 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, elbowFrame, fitDrawing, fitLine, hitTest, lineEnds, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES } from "../../models/canvas.js";
+import { anchorPoint, bounds, canConnect, contains, lineSides, shapeElbow, tidyRuns, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, linePoints, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
-import { lineBox, lineHeight, linePath, strokePath, textBox, wrapText, FONT_STACK, paint } from "../../views/canvas/render.js";
+import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
-import { begin, change, deselect, dom, elsById, els, end, getEl, hooks, panBy, schedule, select, selectedEls, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
+import { begin, change, deselect, dom, elsById, els, end, folded, getEl, hooks, panBy, schedule, select, selectedEls, stopFlight, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
 
 const HOLD_MS = 380;
 const SLOP = 8; // px a finger may wander before a press becomes a drag
+let heldAt = 0; // when a long press last opened a menu
+let skipClickUntil = 0; // the click from lifting that finger, which would land on the menu
 const r2 = (n) => Math.round(n * 100) / 100;
 
 let g = null; // the gesture under way
 const pointers = new Map(); // pointerId -> { x, y } on screen
 let hoverId = "";
+let overId = ""; // the element under the mouse with the Select tool: its fold button shows
 let anchorHint = null; // { id, side } the end being dragged would hold to
 let marquee = null; // { x, y, w, h } on the board
 let live = null; // a stroke being drawn: { pts }
@@ -25,6 +28,7 @@ let eraser = null; // the eraser's spot: [x, y]
 let spaceDown = false;
 let lastTap = { id: "", at: 0, x: 0, y: 0 };
 let editing = null; // text being typed in place: { id, field, isNew }
+let gapMod = null; // models/canvas-gaps.js, read on the first move: it isn't needed to open the app
 let guides = []; // smart-snap guides while moving: [{ x } | { y }] on the board
 
 // What the rest of the Canvas does when a tool finishes, or something is opened.
@@ -34,6 +38,13 @@ export const pointerHooks = {
 	openComment: () => {},
 	openCard: () => {},
 	closePops: () => {},
+	contextMenu: () => {},
+	emptyMenu: () => false, // the empty spot's menu (Paste); false when there's nothing to offer
+	fold: () => {}, // folds a thing shut or opens it (controllers/canvas/fold.js)
+	reflow: () => {}, // frames with an auto layout take in what was moved or resized (fold.js)
+	layout: () => {}, // gives frames an auto layout and gap, or takes them off (fold.js)
+	crop: () => {}, // adjusts which part of a cropped picture shows (controllers/canvas/crop.js)
+	organize: () => {}, // sets the branches under a thing in order, as a mind map
 };
 
 const tol = () => 6 / cv.view.z;
@@ -42,9 +53,10 @@ const tol = () => 6 / cv.view.z;
 function hitAt(p, { connectable = false, skip = null } = {}) {
 	const list = els();
 	const byId = elsById();
+	const gone = folded().hidden;
 	for (let i = list.length - 1; i >= 0; i--) {
 		const el = list[i];
-		if (skip && skip.has(el.id)) continue;
+		if ((skip && skip.has(el.id)) || gone.has(el.id)) continue;
 		if (connectable && !canConnect(el)) continue;
 		if (hitTest(el, p, tol(), byId)) return el;
 	}
@@ -61,7 +73,7 @@ function anchorAt(p, skip) {
 	let best = null;
 	for (let i = list.length - 1; i >= 0; i--) {
 		const el = list[i];
-		if (!canConnect(el) || (skip && skip.has(el.id))) continue;
+		if (!canConnect(el) || (skip && skip.has(el.id)) || folded().hidden.has(el.id)) continue;
 		const b = bounds(el);
 		if (p[0] < b.x - reach || p[1] < b.y - reach || p[0] > b.x + b.w + reach || p[1] > b.y + b.h + reach) continue;
 		const inside = p[0] >= b.x && p[1] >= b.y && p[0] <= b.x + b.w && p[1] <= b.y + b.h;
@@ -101,6 +113,8 @@ function paintOverlay() {
 	let out = "";
 	const sel = selectedEls();
 	const busy = g && ["move", "pan", "pinch"].includes(g.kind);
+	// With Arrow or Line in hand the round nodes take over, so no square handles.
+	const joining = cv.tool === "arrow" || cv.tool === "line";
 	for (const el of sel) {
 		if (isLinear(el)) {
 			const { d, pts } = linePath(el, byId);
@@ -110,14 +124,19 @@ function paintOverlay() {
 				const b = pts[pts.length - 1];
 				out += `<circle class="cv-handle" data-end="1" cx="${r2(a[0])}" cy="${r2(a[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
 				out += `<circle class="cv-handle" data-end="2" cx="${r2(b[0])}" cy="${r2(b[1])}" r="${r2(6 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
-				if (el.route === "elbow" && pts.length >= 4) {
-					// The middle run of an elbow: slide it to change where the line turns.
-					const i = Math.floor((pts.length - 1) / 2);
-					const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
-					const across = Math.abs(pts[i][0] - pts[i + 1][0]) < 0.5;
-					const w = (across ? 6 : 18) / z;
-					const h = (across ? 18 : 6) / z;
-					out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-split="1" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+				if (el.route === "elbow") {
+					// A bar on each straight piece: slide it across to move the piece. One
+					// through an end puts in new turns there, so the line can go round more.
+					const seg = linePoints(el, byId);
+					for (let k = 0; k < seg.length - 1; k++) {
+						const [p, q] = [seg[k], seg[k + 1]];
+						if (Math.hypot(q[0] - p[0], q[1] - p[1]) * z < 28) continue;
+						const across = Math.abs(p[0] - q[0]) < 0.01;
+						const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+						const w = (across ? 6 : 18) / z;
+						const h = (across ? 18 : 6) / z;
+						out += `<rect class="cv-handle cv-handle--split${across ? " is-x" : " is-y"}" data-seg="${k}" x="${r2(m[0] - w / 2)}" y="${r2(m[1] - h / 2)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3 / z)}" stroke-width="${r2(1.5 / z)}"/>`;
+					}
 				}
 				if (el.route === "arc") {
 					const c = pts[1];
@@ -141,7 +160,7 @@ function paintOverlay() {
 		const pad = 4 / z;
 		out += `<rect class="cv-sel" x="${r2(b.x - pad)}" y="${r2(b.y - pad)}" width="${r2(b.w + pad * 2)}" height="${r2(b.h + pad * 2)}" stroke-width="${r2(1.5 / z)}"/>`;
 		const one = sel.length === 1 ? sel[0] : null;
-		const resizable = !busy && !(one && one.type === "comment") && !sel.some((e) => e.locked);
+		const resizable = !busy && !joining && !(one && one.type === "comment") && !sel.some((e) => e.locked);
 		if (sel.some((e) => e.locked)) out += `<g class="cv-lockmark" transform="translate(${r2(b.x + b.w + pad + 4 / z)} ${r2(b.y - pad - 18 / z)}) scale(${r2(0.6 / z)})"><rect x="-3" y="-3" width="30" height="30" rx="8"/><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g>`;
 		if (resizable) {
 			const list = one && one.type === "text" ? ["e", "w"] : HANDLES;
@@ -156,15 +175,27 @@ function paintOverlay() {
 	// the pointer, on the one picked, and on the one an end is being dragged to.
 	// Only with the Arrow or Line tool in hand: picking something shows its size handles instead.
 	const nodeFor = new Set();
-	if (!busy && (cv.tool === "arrow" || cv.tool === "line")) {
+	if (!busy && joining) {
 		if (hoverId) nodeFor.add(hoverId);
+		for (const el of sel) if (!isLinear(el)) nodeFor.add(el.id);
 		// A finger has no hover: every node shows, ready to be dragged from.
-		if (dom.root.dataset.touch === "1") for (const el of els()) if (canConnect(el)) nodeFor.add(el.id);
+		if (dom.root.dataset.touch === "1") for (const el of els()) if (canConnect(el) && !folded().hidden.has(el.id)) nodeFor.add(el.id);
 	}
 	if (anchorHint) nodeFor.add(anchorHint.id);
 	for (const id of nodeFor) {
 		const el = byId.get(id);
 		if (el && canConnect(el)) out += nodesMarkup(el, z);
+	}
+	// Fold buttons: always on what is folded shut; on what could fold, when it
+	// is under the mouse or picked.
+	const fold = folded();
+	if (fold.sides.size && !busy) {
+		const shown = [];
+		for (const id of fold.sides.keys()) {
+			const el = byId.get(id);
+			if (el && (el.collapsed || id === overId || (sel.length === 1 && sel[0].id === id && !joining))) shown.push(el);
+		}
+		out += foldMarks(shown, fold, { all: true, theme: theme(), z });
 	}
 	for (const gd of guides) {
 		out += "x" in gd ? `<line class="cv-guide" x1="${r2(gd.x)}" x2="${r2(gd.x)}" y1="${r2(gd.y1)}" y2="${r2(gd.y2)}" stroke-width="${r2(1 / z)}"/>` : `<line class="cv-guide" y1="${r2(gd.y)}" y2="${r2(gd.y)}" x1="${r2(gd.x1)}" x2="${r2(gd.x2)}" stroke-width="${r2(1 / z)}"/>`;
@@ -199,8 +230,10 @@ function startMove(p) {
 	}
 	// Locked things stay put.
 	for (const el of els()) if (el.locked) ids.delete(el.id);
+	// What a thing has folded away goes where it goes.
+	for (const el of sel) for (const id of folded().under.get(el.id) || []) ids.add(id);
 	const moving = els().filter((e) => ids.has(e.id) || (isLinear(e) && e.from && e.to && ids.has(e.from.id) && ids.has(e.to.id)));
-	const start = new Map(moving.map((e) => [e.id, { x: e.x, y: e.y, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 }]));
+	const start = new Map(moving.map((e) => [e.id, { x: e.x, y: e.y, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, runs: e.runs }]));
 	if (!moving.length) {
 		g = { kind: "locked" };
 		return;
@@ -209,16 +242,29 @@ function startMove(p) {
 	const box = boxes.length ? boxes.reduce((a, c) => { const x = Math.min(a.x, c.x); const y = Math.min(a.y, c.y); return { x, y, w: Math.max(a.x + a.w, c.x + c.w) - x, h: Math.max(a.y + a.h, c.y + c.h) - y }; }) : bounds(moving[0]);
 	const movingIds = new Set(moving.map((e) => e.id));
 	// What it can line up with: everything else that has a box (not lines, nor the frame it sits in).
-	const others = els().filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment").map(bounds);
+	// Only what is on screen: lining up with something out of sight would look like a jump for no reason.
+	const r = svgRect();
+	const { x: vx, y: vy, z: vz } = cv.view;
+	const seen = (b) => b.x + b.w >= -vx / vz && b.y + b.h >= -vy / vz && b.x <= (r.width - vx) / vz && b.y <= (r.height - vy) / vz;
+	const others = els()
+		.filter((e) => !movingIds.has(e.id) && !isLinear(e) && e.type !== "comment" && !folded().hidden.has(e.id))
+		.map(bounds)
+		.filter(seen);
 	g = { kind: "move", p0: p, moving, start, box, others };
+	// The gaps between things are worked out once the code is in.
+	import("../../models/canvas-gaps.js").then((m) => {
+		gapMod = m;
+		if (g?.others === others) g.gaps = m.existingGaps(others);
+	});
 }
 
 /**
  * Smart snapping: the moving box's edges and middle line up with another
  * thing's edges and middle (an icon lands in the middle of a box), within a
- * few pixels. Returns the nudges and the guides to draw.
+ * few pixels, or keeps a gap that two other things already have
+ * (models/canvas-gaps.js). Returns the nudges and the guides to draw.
  */
-function smartSnap(box, others, dx, dy) {
+function smartSnap(box, others, gaps, dx, dy) {
 	const reach = 6 / cv.view.z;
 	const xs = [box.x + dx, box.x + dx + box.w / 2, box.x + dx + box.w];
 	const ys = [box.y + dy, box.y + dy + box.h / 2, box.y + dy + box.h];
@@ -238,18 +284,18 @@ function smartSnap(box, others, dx, dy) {
 			}
 		}
 	}
-	const out = [];
 	const nb = { x: box.x + dx + (bestX ? bestX.d : 0), y: box.y + dy + (bestY ? bestY.d : 0), w: box.w, h: box.h };
-	if (bestX) out.push({ x: bestX.x, y1: Math.min(nb.y, bestX.o.y) - 8, y2: Math.max(nb.y + nb.h, bestX.o.y + bestX.o.h) + 8 });
-	if (bestY) out.push({ y: bestY.y, x1: Math.min(nb.x, bestY.o.x) - 8, x2: Math.max(nb.x + nb.w, bestY.o.x + bestY.o.w) + 8 });
-	return { sx: bestX ? bestX.d : null, sy: bestY ? bestY.d : null, guides: out };
+	const ax = bestX && { x: bestX.x, y1: Math.min(nb.y, bestX.o.y) - 8, y2: Math.max(nb.y + nb.h, bestX.o.y + bestX.o.h) + 8 };
+	const ay = bestY && { y: bestY.y, x1: Math.min(nb.x, bestY.o.x) - 8, x2: Math.max(nb.x + nb.w, bestY.o.x + bestY.o.w) + 8 };
+	const r = { sx: bestX ? bestX.d : null, sy: bestY ? bestY.d : null, ax, ay };
+	return gaps ? gapMod.withGaps(r, box, others, gaps, dx, dy, reach) : { ...r, guides: [ax, ay].filter(Boolean) };
 }
 
 function doMove(p) {
 	let dx = p[0] - g.p0[0];
 	let dy = p[1] - g.p0[1];
 	// Lining up with other things comes first; the dots after (when Snap is on).
-	const smart = cv.snap ? smartSnap(g.box, g.others, dx, dy) : { sx: null, sy: null, guides: [] };
+	const smart = cv.snap ? smartSnap(g.box, g.others, g.gaps, dx, dy) : { sx: null, sy: null, guides: [] };
 	guides = smart.guides;
 	if (smart.sx !== null) dx += smart.sx;
 	else if (cv.snap) dx = snap(g.box.x + dx, true) - g.box.x;
@@ -259,9 +305,9 @@ function doMove(p) {
 		const s = g.start.get(el.id);
 		el.x = s.x;
 		el.y = s.y;
-		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
+		if (isLinear(el)) Object.assign(el, { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, runs: s.runs });
 		moveBy(el, dx, dy);
-		touch(el.id, isLinear(el) ? "full" : "move");
+		touch(el.id, isLinear(el) ? "line" : "move");
 	}
 }
 
@@ -310,6 +356,7 @@ function doResize(p, shift) {
 			el.y1 = y1 + (s.y1 - b0.y) * sy;
 			el.x2 = x1 + (s.x2 - b0.x) * sx;
 			el.y2 = y1 + (s.y2 - b0.y) * sy;
+			if (s.runs && s.runs.length) el.runs = s.runs.map((v, i) => ((i % 2 ? s.runsFrom !== "x" : s.runsFrom === "x") ? x1 + (v - b0.x) * sx : y1 + (v - b0.y) * sy));
 			fitLine(el, elsById());
 		} else if (el.type === "draw") {
 			el.points = s.points.slice();
@@ -323,7 +370,7 @@ function doResize(p, shift) {
 			el.y = g.sel.length > 1 ? y1 + (s.y - b0.y) * sy : s.y;
 			el.w = Math.max(24, s.w * sx);
 			const size = TEXT_SIZES[el.size] || 20;
-			el.h = wrapText(el.text || " ", el.font, size, el.w).length * lineHeight(size);
+			el.h = wrapText(el.text || " ", el.font, size, el.w, el).length * lineHeight(size);
 		} else if (el.type === "comment") {
 			el.x = x1 + (s.x - b0.x) * sx;
 			el.y = y1 + (s.y - b0.y) * sy;
@@ -340,7 +387,7 @@ function doResize(p, shift) {
 /** Starts dragging one end of a line (1 or 2). */
 function startEnd(el, which) {
 	begin();
-	g = { kind: "end", el, which };
+	g = { kind: "end", el, which, held: JSON.stringify([el.from, el.to]) };
 }
 
 function doEnd(p) {
@@ -496,6 +543,7 @@ function doMarquee(p) {
 	const byId = elsById();
 	const ids = new Set(g.base);
 	for (const el of els()) {
+		if (folded().hidden.has(el.id)) continue;
 		const b = isLinear(el) ? lineBox(el, byId) : bounds(el);
 		// A frame is picked only when it's wholly inside; anything else when touched.
 		if (el.type === "frame" ? contains(marquee, b) : overlaps(marquee, b)) ids.add(el.id);
@@ -550,12 +598,18 @@ function onDown(e) {
 	const p = toBoard(e.clientX, e.clientY);
 	const touchInput = e.pointerType === "touch";
 	if (dom.root.dataset.touch !== (touchInput ? "1" : "0")) dom.root.dataset.touch = touchInput ? "1" : "0";
+	const t = e.target instanceof Element ? e.target : null;
+	// A fold button: shut or open what it leads to (with the hand too, as when presenting).
+	const foldBtn = e.button === 0 && t && t.closest("[data-fold]");
+	if (foldBtn) {
+		pointerHooks.fold(foldBtn.dataset.fold);
+		return;
+	}
 	if (e.button === 1 || spaceDown || cv.tool === "hand") {
 		e.preventDefault();
 		startPan(e);
 		return;
 	}
-	const t = e.target instanceof Element ? e.target : null;
 	const tool = cv.tool;
 	const node = t && t.closest("[data-node]");
 	// A node at the middle of a side: drag out an arrow held to it.
@@ -568,11 +622,18 @@ function onDown(e) {
 		if (handle) return startResize(p, handle.dataset.handle);
 		const endH = t && t.closest("[data-end]");
 		if (endH && cv.selected.size === 1) return startEnd(selectedEls()[0], Number(endH.dataset.end));
-		const split = t && t.closest("[data-split]");
-		if (split && cv.selected.size === 1) {
-			begin();
-			g = { kind: "split", el: selectedEls()[0] };
-			return;
+		const seg = t && t.closest("[data-seg]");
+		if (seg && cv.selected.size === 1) {
+			const el = selectedEls()[0];
+			const shaped = shapeElbow(linePoints(el, elsById()), Number(seg.dataset.seg));
+			if (shaped) {
+				begin();
+				el.runs = shaped.runs;
+				el.runsFrom = shaped.runsFrom;
+				g = { kind: "split", el, idx: shaped.idx, axis: shaped.idx % 2 ? (shaped.runsFrom === "x" ? 1 : 0) : shaped.runsFrom === "x" ? 0 : 1 };
+				touch(el.id);
+				return;
+			}
 		}
 		const bend = t && t.closest("[data-bend]");
 		if (bend && cv.selected.size === 1) {
@@ -589,6 +650,22 @@ function onDown(e) {
 				navigator.vibrate?.(8);
 				const base = new Set(cv.selected);
 				if (g.hit) base.add(g.hit.id);
+				const [cx, cy] = g.c0;
+				// A hold on a thing opens its menu, as a right-click does; on an
+				// empty spot, Paste when something is copied. Dragging on from
+				// there still picks things with a box, as before.
+				if (g.hit) {
+					if (!cv.selected.has(g.hit.id)) select([g.hit.id]);
+					heldAt = performance.now();
+					g = { kind: "held", p0: g.p0, c0: g.c0, base };
+					pointerHooks.contextMenu(cx, cy);
+					return;
+				}
+				if (pointerHooks.emptyMenu(cx, cy, g.p0)) {
+					heldAt = performance.now();
+					g = { kind: "held", p0: g.p0, c0: g.c0, base };
+					return;
+				}
 				g = { kind: "marquee", p0: g.p0, base, hold: true };
 				doMarquee(g.p0);
 			}, HOLD_MS);
@@ -676,6 +753,35 @@ function onDown(e) {
 	}
 }
 
+// ---- Dragging to an edge: the board comes along -------------------------------------
+// Near an edge of the board, what is being dragged (a thing, a size handle, an
+// arrow's end, a picking box) carries the board that way, faster the nearer it gets.
+const EDGE = 48; // px from the edge where the board starts to move
+const EDGE_SPEED = 16; // px a frame, right at the edge
+const EDGE_KINDS = new Set(["move", "resize", "end", "bend", "split", "marquee", "box"]);
+const edge = { frame: 0, e: null };
+
+function edgePan(e) {
+	edge.e = e;
+	if (edge.frame) return;
+	const tick = () => {
+		edge.frame = 0;
+		if (!g || !EDGE_KINDS.has(g.kind) || !edge.e) return;
+		const r = svgRect();
+		const { clientX: x, clientY: y } = edge.e;
+		const push = (d) => (d < EDGE ? ((EDGE - Math.max(0, d)) / EDGE) * EDGE_SPEED : 0);
+		const vx = push(x - r.left) - push(r.right - x);
+		const vy = push(y - r.top) - push(r.bottom - y);
+		if (!vx && !vy) return;
+		panBy(vx, vy);
+		// The dragged thing keeps up with the board (the hand hasn't moved, the board has).
+		edge.frame = -1;
+		onMove(edge.e);
+		edge.frame = requestAnimationFrame(tick);
+	};
+	edge.frame = requestAnimationFrame(tick);
+}
+
 function onMove(e) {
 	if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 	if (!g) {
@@ -686,6 +792,7 @@ function onMove(e) {
 		if (pointers.size >= 2) doPinch();
 		return;
 	}
+	if (EDGE_KINDS.has(g.kind)) edgePan(e);
 	const p = toBoard(e.clientX, e.clientY);
 	switch (g.kind) {
 		case "pan":
@@ -702,6 +809,13 @@ function onMove(e) {
 			} else startPan({ clientX: g.c0[0], clientY: g.c0[1] });
 			break;
 		}
+		case "held":
+			// The menu is open; a drag from the hold picks with a box instead.
+			if (Math.hypot(e.clientX - g.c0[0], e.clientY - g.c0[1]) < SLOP) return;
+			pointerHooks.closePops();
+			g = { kind: "marquee", p0: g.p0, base: g.base, hold: true };
+			doMarquee(p);
+			break;
 		case "pre-move":
 			if (Math.hypot(e.clientX - g.c0[0], e.clientY - g.c0[1]) < 3) return;
 			startMove(g.p0);
@@ -730,15 +844,11 @@ function onMove(e) {
 			break;
 		}
 		case "split": {
+			// One straight piece of an elbow slides across, where the pointer is.
 			const el = g.el;
-			const [a, b] = lineEnds(el, elsById());
-			const { p1, p2, horizontalFirst } = elbowFrame(a, b, { from: el.from && el.from.side, to: el.to && el.to.side });
-			const i = horizontalFirst ? 0 : 1;
-			const span = p2[i] - p1[i];
-			if (Math.abs(span) > 1) {
-				const at = cv.snap ? snap(p[i], true) : p[i];
-				el.split = Math.max(-2, Math.min(3, r2((at - p1[i]) / span)));
-			}
+			const runs = el.runs.slice();
+			runs[g.idx] = r2(cv.snap ? snap(p[g.axis], true) : p[g.axis]);
+			el.runs = runs;
 			touch(el.id);
 			break;
 		}
@@ -779,6 +889,10 @@ function onUp(e) {
 	const kind = g.kind;
 	cancelHold();
 	switch (kind) {
+		case "held":
+			// The menu opened under the finger: lifting it isn't a pick.
+			skipClickUntil = performance.now() + 500;
+			break;
 		case "press":
 			// A tap: pick what's under it, or let go of everything.
 			if (g.hit) {
@@ -795,8 +909,18 @@ function onUp(e) {
 			break;
 		case "move":
 		case "resize":
+			pointerHooks.reflow(g.kind === "move" ? [...cv.selected] : null);
+			end();
+			break;
+		case "split": {
+			// Pieces slid to no length are taken out, with the turns they made.
+			const el = g.el;
+			Object.assign(el, tidyRuns(...lineEnds(el, elsById()), lineSides(el)));
+			touch(el.id);
+			end();
+			break;
+		}
 		case "bend":
-		case "split":
 			end();
 			break;
 		case "end": {
@@ -815,6 +939,12 @@ function onUp(e) {
 					fitLine(el, elsById());
 					touch(el.id);
 				}
+			}
+			// Held to another box or side: pieces shaped for the old ones would only tangle.
+			if (g.held && g.held !== JSON.stringify([el.from, el.to]) && el.runs && el.runs.length) {
+				el.runs = [];
+				el.runsFrom = "";
+				touch(el.id);
 			}
 			anchorHint = null;
 			end();
@@ -878,10 +1008,12 @@ function maybeDoubleTap(hit, e) {
 		return;
 	}
 	if (hit.type === "text" || hit.type === "shape") startEdit(hit);
+	else if (isLinear(hit)) startEdit(hit, { field: "label" });
 	else if (hit.type === "frame") startEdit(hit, { field: "name" });
 	else if (hit.type === "comment") pointerHooks.openComment(hit);
 	else if (hit.type === "card") pointerHooks.openCard(hit);
 	else if (hit.type === "icon") pointerHooks.openIcon(null, hit);
+	else if (hit.type === "image") pointerHooks.crop(hit);
 }
 
 let hoverFrame = 0;
@@ -899,8 +1031,21 @@ function hover(e) {
 			const hit = hitAt(p, { connectable: true });
 			id = hit ? hit.id : "";
 		}
-		const hit = cv.tool === "select" ? hitAt(p) : null;
-		dom.root.classList.toggle("is-over", !!hit || !!onNode);
+		// While presenting (the hand in use), pointing at a thing still shows its fold button.
+		const picking = cv.tool === "select" || cv.present;
+		const hit = picking ? hitAt(p) : null;
+		const onFold = t && t.closest("[data-fold]");
+		dom.root.classList.toggle("is-over", !!hit || !!onNode || !!onFold);
+		// The fold button sits just off the thing: it stays while the mouse crosses to it.
+		let over = onFold ? onFold.dataset.fold : hit && folded().sides.has(hit.id) ? hit.id : "";
+		if (!over && overId && picking) {
+			const was = getEl(overId);
+			if (was && hitTest({ ...was, type: "image" }, p, 32 / cv.view.z)) over = overId;
+		}
+		if (over !== overId) {
+			overId = over;
+			schedule();
+		}
 		if (cv.tool === "draw" && cv.pen.mode === "eraser") {
 			eraser = p;
 			schedule();
@@ -937,14 +1082,58 @@ export function startEdit(el, { isNew = false, field } = {}) {
 	const ta = $("#cv-edit");
 	ta.value = el[f] || "";
 	ta.hidden = false;
-	ta.dataset.kind = el.type === "shape" ? "shape" : f === "name" ? "name" : "text";
-	dom.layer.querySelector(`[data-el="${el.id}"]`)?.classList.add("cv-editing");
+	ta.dataset.kind = el.type === "shape" ? "shape" : f === "name" ? "name" : f === "label" ? "label" : "text";
+	markEditing();
 	positionEditor();
 	requestAnimationFrame(() => {
 		ta.focus({ preventScroll: true });
 		if (!isNew) ta.select();
 	});
 	schedule();
+}
+
+/**
+ * Hides the drawn words of what is being typed in, so only the text box shows
+ * them. Run again after each drawing: a new or redrawn node would otherwise show
+ * its words under the box, a little off, as a second blurred copy.
+ */
+function markEditing() {
+	if (!editing) return;
+	for (const n of dom.layer.querySelectorAll(`[data-el="${editing.id}"], [data-mark="${editing.id}"]`)) n.classList.add("cv-editing");
+}
+
+/**
+ * Turns bold, italic, underline or strike on or off: for the text being typed
+ * in, or else for the picked texts and shapes (on for all unless all have it).
+ * Returns whether anything could take it.
+ */
+export function toggleTextStyle(key) {
+	if (!TEXT_STYLES.includes(key)) return false;
+	const styled = (e) => e && (e.type === "text" || e.type === "shape");
+	if (editing) {
+		const el = getEl(editing.id);
+		// A frame's name and a line's label keep the plain look.
+		if (!styled(el) || editing.field !== "text") return false;
+		el[key] = !el[key];
+		if (el.type === "text") {
+			Object.assign(el, textBox(el));
+			lastStyle.text[key] = el[key];
+		}
+		touch(el.id);
+		positionEditor();
+		return true;
+	}
+	const list = selectedEls().filter(styled);
+	if (!list.length) return false;
+	const on = !list.every((e) => e[key]);
+	change(() =>
+		list.forEach((e) => {
+			e[key] = on;
+			if (e.type === "text") Object.assign(e, textBox(e));
+		}),
+	);
+	if (list.some((e) => e.type === "text")) lastStyle.text[key] = on;
+	return true;
 }
 
 function positionEditor() {
@@ -957,6 +1146,8 @@ function positionEditor() {
 	const kind = ta.dataset.kind;
 	let size = TEXT_SIZES[el.size] || 20;
 	let font = el.font || "sans";
+	// Labels and frame names are plain; a text's and a shape's words wear their style.
+	let style = kind === "text" || kind === "shape" ? el : null;
 	let x = el.x;
 	let y = el.y;
 	let w = el.w;
@@ -964,9 +1155,22 @@ function positionEditor() {
 	if (kind === "name") {
 		size = 13;
 		font = "sans";
+		style = null;
 		y = el.y - 22;
 		h = 20;
 		w = Math.max(160, el.w);
+	}
+	if (kind === "label") {
+		// A line's label: a small box on its middle.
+		size = LABEL_SIZE;
+		font = "sans";
+		style = null;
+		const [mx, my] = lineMiddle(el, elsById());
+		const lines = String(ta.value || " ").split("\n");
+		w = Math.max(96, ...lines.map((l) => textWidth(l, font, size) + 24));
+		h = lines.length * lineHeight(size);
+		x = mx - w / 2;
+		y = my - h / 2;
 	}
 	const [sx, sy] = toScreen(x, y);
 	ta.style.left = `${sx - root.left}px`;
@@ -976,9 +1180,12 @@ function positionEditor() {
 	ta.style.fontSize = `${size * z}px`;
 	ta.style.lineHeight = `${lineHeight(size) * z}px`;
 	ta.style.fontFamily = FONT_STACK[font];
-	ta.style.color = paint(kind === "name" ? "gray" : el.textColor || "ink", 0, theme());
+	ta.style.fontWeight = String(fontWeight(font, style));
+	ta.style.fontStyle = style && style.italic ? "italic" : "normal";
+	ta.style.textDecoration = [style && style.underline && "underline", style && style.strike && "line-through"].filter(Boolean).join(" ") || "none";
+	ta.style.color = paint(kind === "name" ? "gray" : kind === "label" ? el.stroke : el.textColor || "ink", 0, theme());
 	if (kind === "shape") {
-		const lines = wrapText(ta.value || " ", font, size, Math.max(10, w - 16)).length;
+		const lines = wrapText(ta.value || " ", font, size, Math.max(10, w - 16), style).length;
 		const top = (h - lines * lineHeight(size)) / 2;
 		ta.style.paddingTop = `${Math.max(0, top) * z}px`;
 		ta.style.paddingInline = `${8 * z}px`;
@@ -1007,7 +1214,7 @@ export function commitEdit() {
 	ta.hidden = true;
 	ta.blur();
 	const el = getEl(id);
-	dom.layer.querySelector(`[data-el="${id}"]`)?.classList.remove("cv-editing");
+	for (const n of dom.layer.querySelectorAll(`[data-el="${id}"], [data-mark="${id}"]`)) n.classList.remove("cv-editing");
 	if (el && el.type === "text" && !String(el.text || "").trim()) {
 		const i = els().indexOf(el);
 		if (i >= 0) els().splice(i, 1);
@@ -1027,12 +1234,18 @@ export function commitEdit() {
 	schedule();
 }
 export const isEditing = () => !!editing;
+/** The keys (with Ctrl or Cmd; "+" means with Shift too) that style a text. */
+export const TEXT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", "+KeyX": "strike" };
 
 // ---- Wiring --------------------------------------------------------------------------------
 
 export function initPointer() {
 	hooks.overlay = paintOverlay;
+	hooks.drawn = markEditing;
 	const svg = dom.svg;
+	// Grabbing or scrolling the board ends a glide under way (an opened box's close-up).
+	svg.addEventListener("pointerdown", stopFlight, true);
+	svg.addEventListener("wheel", stopFlight, { capture: true, passive: true });
 	svg.addEventListener("pointerdown", onDown);
 	svg.addEventListener("pointermove", onMove);
 	svg.addEventListener("pointerup", onUp);
@@ -1047,7 +1260,31 @@ export function initPointer() {
 		}
 	});
 	svg.addEventListener("wheel", onWheel, { passive: false });
-	svg.addEventListener("contextmenu", (e) => e.preventDefault());
+	document.addEventListener(
+		"click",
+		(e) => {
+			if (performance.now() > skipClickUntil) return;
+			skipClickUntil = 0;
+			e.preventDefault();
+			e.stopPropagation();
+		},
+		true,
+	);
+	svg.addEventListener("contextmenu", (e) => {
+		e.preventDefault();
+		// A phone's own long-press menu event: the hold has opened the menu already.
+		if (performance.now() - heldAt < 1000) return;
+		if (editing) commitEdit();
+		const p = toBoard(e.clientX, e.clientY);
+		const hit = hitAt(p);
+		if (!hit) {
+			pointerHooks.closePops();
+			pointerHooks.emptyMenu(e.clientX, e.clientY, p);
+			return;
+		}
+		if (!cv.selected.has(hit.id)) select([hit.id]);
+		pointerHooks.contextMenu(e.clientX, e.clientY);
+	});
 	// Safari's own pinch on a trackpad.
 	let gz = 1;
 	svg.addEventListener("gesturestart", (e) => {
@@ -1063,6 +1300,13 @@ export function initPointer() {
 	ta.addEventListener("blur", () => setTimeout(() => editing && document.activeElement !== ta && commitEdit(), 0));
 	ta.addEventListener("keydown", (e) => {
 		e.stopPropagation();
+		// Ctrl/Cmd + B, I, U and Shift+X style the words while typing them.
+		const style = (e.ctrlKey || e.metaKey) && !e.altKey && TEXT_KEYS[e.shiftKey ? `+${e.code}` : e.code];
+		if (style) {
+			e.preventDefault();
+			toggleTextStyle(style);
+			return;
+		}
 		if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)) || (e.key === "Enter" && ta.dataset.kind === "name")) {
 			e.preventDefault();
 			commitEdit();

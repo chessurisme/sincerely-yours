@@ -1,6 +1,6 @@
 /* Summary, tags and metadata. */
 
-/* Summary, then tags, then metadata: one stack of cards after the text. */
+/* Stack the summary panels in the article and the panels on the Details tab. */
 .reader__panel ~ .reader__panel,
 .reader__panel ~ .reader__meta {
 	margin-top: var(--sp-sm);
@@ -22,9 +22,6 @@
 	color: var(--ink);
 	font-size: var(--fs-callout);
 	line-height: 1.55;
-}
-.reader[data-mode="edit"] .reader__panel {
-	display: none;
 }
 
 /* Tags: pills that search for themselves; the card's type comes first and stays. */
@@ -127,7 +124,9 @@
 	content: ":";
 }
 .reader__meta-list dd {
+	min-width: 0;
 	margin: 0;
+	overflow-wrap: anywhere;
 	color: var(--ink);
 	font-variant-numeric: tabular-nums;
 }

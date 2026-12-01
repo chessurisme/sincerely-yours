@@ -3,37 +3,14 @@
 // the track list (with 30-second previews where the service gives them) and
 // the service's own player. All from free sources: oEmbed, the services'
 // public embed pages and APIs, and the page's JSON-LD.
-import { firecrawl } from "./firecrawl.js";
+import { FirecrawlUnavailable, firecrawl } from "./firecrawl.js";
+import { isTrackJunk } from "../../models/music-tracks.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
 import { duration as isoDuration, jsonLd, ldOf } from "./structured.js";
+export { musicLinkOf } from "./link-kinds.js";
 
 // ---- Which links -----------------------------------------------------------------
-
-const TYPE_OF = { track: "music", song: "music", album: "album", playlist: "playlist" };
-
-/** The song, album or playlist a link is: { kind: "music", service, what, id, url }, or null. */
-export function musicLinkOf(url) {
-	let m = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist)\/([A-Za-z0-9]+)/i.exec(url);
-	if (m) return { kind: "music", service: "Spotify", what: TYPE_OF[m[1].toLowerCase()], id: m[2], url };
-	m = /^https?:\/\/(?:geo\.)?music\.apple\.com\/([a-z]{2})\/(album|playlist|song)\/[^/]*\/((?:pl\.)?[\w.-]+)(?:\?(?:[^#]*&)?i=(\d+))?/i.exec(url);
-	if (m) return { kind: "music", service: "Apple Music", what: m[4] ? "music" : TYPE_OF[m[2].toLowerCase()], id: m[4] || m[3], country: m[1], url };
-	m = /^https?:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?(track|album|playlist)\/(\d+)/i.exec(url);
-	if (m) return { kind: "music", service: "Deezer", what: TYPE_OF[m[1].toLowerCase()], id: m[2], url };
-	m = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[\w-]+\/(sets\/)?[\w-]+/i.exec(url);
-	if (m) return { kind: "music", service: "SoundCloud", what: m[1] ? "playlist" : "music", url };
-	m = /^https?:\/\/[\w-]+\.bandcamp\.com\/(album|track)\/[\w-]+/i.exec(url);
-	if (m) return { kind: "music", service: "Bandcamp", what: m[1] === "album" ? "album" : "music", url };
-	m = /^https?:\/\/music\.youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})/i.exec(url);
-	if (m) return { kind: "music", service: "YouTube Music", what: "music", id: m[1], url };
-	// The app's Share button gives "youtube.com/playlist?list=…" with no "www.".
-	m = /^https?:\/\/(?:(music|www|m)\.)?youtube\.com\/(?:playlist\?(?:[^#]*&)?list=([\w-]+)|browse\/(MPREb_[\w-]+))/i.exec(url);
-	if (m) {
-		const album = !!m[3] || /^OLAK5uy_/.test(m[2] || "");
-		return { kind: "music", service: (m[1] || "").toLowerCase() === "music" ? "YouTube Music" : "YouTube", what: album ? "album" : "playlist", id: m[2] || m[3], url };
-	}
-	return null;
-}
 
 const ms = (v) => (Number.isFinite(v) ? Math.round(v / 1000) : null);
 const httpsOnly = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : "");
@@ -169,7 +146,7 @@ async function youtubePlaylistPage(id) {
 				if (r && /^[\w-]{11}$/.test(r.videoId || "") && !seen.has(r.videoId)) {
 					seen.add(r.videoId);
 					const title = ytText(r.title);
-					if (title) tracks.push({ n: tracks.length + 1, title, artist: ytText(r.shortBylineText).replace(/\s*-\s*Topic$/, ""), duration: Number(r.lengthSeconds) || null, preview: "", videoId: r.videoId });
+					if (title && !isTrackJunk(title)) tracks.push({ n: tracks.length + 1, title, artist: ytText(r.shortBylineText).replace(/\s*-\s*Topic$/, ""), duration: Number(r.lengthSeconds) || null, preview: "", videoId: r.videoId });
 					return;
 				}
 				if (!owner && v.ownerText) owner = ytText(v.ownerText);
@@ -199,7 +176,8 @@ async function youtubeThumb(url) {
  * YouTube Music and YouTube playlists: oEmbed for name and artwork; the
  * playlist's own page when oEmbed has nothing (it often doesn't for
  * playlists), which also gives the first videos; Firecrawl for the track
- * list when allowed and the page gave none.
+ * list when allowed and the page gave none. With no songs, `why` says why in
+ * a few plain words (the card's Refresh shows it).
  */
 async function youtube(link, opts) {
 	const list = link.what !== "music";
@@ -208,26 +186,34 @@ async function youtube(link, opts) {
 	const o = await getJSON(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, "YouTube").catch((e) => (e.permanent && !list ? Promise.reject(e) : {}));
 	const page = list && /^PL|^OLAK5uy_|^UU|^FL|^LL/.test(link.id) && (!o.title || !opts.firecrawl) ? await youtubePlaylistPage(link.id) : null;
 	let tracks = (page && page.tracks) || [];
+	let why = list && !tracks.length && !opts.firecrawl ? "Firecrawl wasn't used for this card" : "";
 	if (list && !tracks.length && opts.firecrawl) {
 		try {
 			opts.tried && opts.tried();
-			const data = await firecrawl(watch, { formats: ["markdown"] });
-			const seen = new Set();
-			for (const m of (data.markdown || "").matchAll(/\[([^\]\n]{2,200})\]\((https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})[^)\s]*)\)/g)) {
-				if (seen.has(m[3]) || /^!\[/.test(m[1])) continue;
-				seen.add(m[3]);
-				tracks.push({ n: tracks.length + 1, title: m[1].replace(/\\(.)/g, "$1").trim(), artist: "", duration: null, preview: "", videoId: m[3] });
-			}
-		} catch (_) {
+			// YouTube Music's own page lists an album's songs plainly, with their times.
+			const scrape = link.service === "YouTube Music" ? `https://music.youtube.com/playlist?list=${link.id}` : watch;
+			const data = await firecrawl(scrape, { formats: ["markdown"] });
+			// Each video's name only: not its time, picture or the PLAY ALL and Shuffle buttons
+			// (read here only, so the app's first load doesn't carry it).
+			const { tracksFromMarkdown } = await import("../../models/music-markdown.js");
+			tracks = tracksFromMarkdown(data.markdown);
+			if (!tracks.length) why = "the album's page showed none";
+		} catch (e) {
 			tracks = [];
+			why = e instanceof FirecrawlUnavailable ? `${e.message}, try again later` : "Firecrawl couldn't read the album's page";
 		}
 	}
 	const cover = o.thumbnail_url || (page && page.image) || (tracks[0] ? `https://i.ytimg.com/vi/${tracks[0].videoId}/hqdefault.jpg` : "");
+	// An album's page often names no owner: then whoever most of its songs are by.
+	const byCount = new Map();
+	for (const t of tracks) if (t.artist) byCount.set(t.artist, (byCount.get(t.artist) || 0) + 1);
+	const mostBy = ([...byCount].sort((a, b) => b[1] - a[1])[0] || [""])[0];
 	return {
 		title: o.title || (page && page.title) || (link.what === "album" ? "Album" : list ? "Playlist" : "Music"),
-		artist: (o.author_name || (page && page.owner) || "").replace(/\s*-\s*Topic$/, ""),
+		artist: (o.author_name || (page && page.owner) || mostBy).replace(/\s*-\s*Topic$/, ""),
 		image: await youtubeThumb(cover),
 		tracks,
+		why,
 		embed: list ? `https://www.youtube-nocookie.com/embed/videoseries?list=${link.id}` : `https://www.youtube-nocookie.com/embed/${link.id}?autoplay=1`,
 	};
 }
@@ -266,5 +252,7 @@ export async function fetchMusic(link, opts = {}) {
 		},
 		tags: r.genre ? [r.genre.toLowerCase()] : [],
 		body: null,
+		// Not kept (normalizeArticle leaves it out): why no songs were read, for the card's Refresh.
+		...(r.why && !r.tracks.length ? { songsWhy: r.why } : {}),
 	};
 }

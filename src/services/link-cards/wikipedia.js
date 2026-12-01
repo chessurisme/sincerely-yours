@@ -5,13 +5,8 @@ import { ArticleError } from "./page.js";
 const DROP_SECTIONS = /^(references|notes|citations|sources|footnotes|external links|see also|further reading|bibliography|works cited|notes and references)$/i;
 
 /** Plain text that markdown (and the app's ==highlight== / ++underline++) leaves alone. */
-export function escapeMd(line) {
-	return line
-		.replace(/([\\`*_[\]<>|~])/g, "\\$1")
-		.replace(/==/g, "=\\=")
-		.replace(/\+\+/g, "+\\+")
-		.replace(/^(\s*)(#{1,6}\s|[-+]\s|\d+[.)]\s|>)/, "$1\\$2");
-}
+export { escapeMd } from "../../utils/escape-markdown.js";
+import { escapeMd } from "../../utils/escape-markdown.js";
 
 /** `![](src "caption")`, the editor's captioned picture. */
 function imageMd(src, caption) {

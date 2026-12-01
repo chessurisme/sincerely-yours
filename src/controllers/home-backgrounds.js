@@ -1,13 +1,13 @@
 // Saved home background photos: the collection, its file storage, and the
 // next photo shown at the start of each app session.
-import * as att from "../models/attachments.js";
+import * as attFiles from "../services/attachments.js";
 import { db, uid } from "../models/db.js";
 import { MAX_HOME_BACKGROUNDS, nextHomeBackground, normalizeHomeBackgrounds } from "../models/home-backgrounds.js";
 import { state } from "../models/state.js";
 import { showSheet, hideSheet, isSheetOpen, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { applyDoor } from "../views/door.js";
-import { gcFiles } from "../models/file-cleanup.js";
+import { gcFiles } from "../services/file-cleanup.js";
 
 const BG_SIDES = [1600, 1200, 900];
 const BG_MAX_BYTES = 700 * 1024;
@@ -123,7 +123,7 @@ export function openBackgroundPicker() {
 		});
 		item.append(remove);
 		grid.append(item);
-		att.urlFor(background.id).then((url) => {
+		attFiles.urlFor(background.id).then((url) => {
 			if (url && img.isConnected) img.src = url;
 		}).catch((error) => {
 			console.error("Could not load a saved home background", error);
@@ -160,7 +160,7 @@ export async function addBackgrounds(files) {
 		const meta = { id: uid(), name: file.name || "Home background.jpg", type: blob.type, size: blob.size };
 		try {
 			await db.putFile({ ...meta, blob });
-			att.rememberBlob(meta.id, blob);
+			attFiles.rememberBlob(meta.id, blob);
 			added.push(meta);
 		} catch (error) {
 			console.error(`Could not save background ${file.name}`, error);
@@ -197,7 +197,7 @@ export async function refreshBackground() {
 		return;
 	}
 	try {
-		const url = await att.urlFor(id);
+		const url = await attFiles.urlFor(id);
 		if (request !== backgroundLoad || state.homeBackgroundId !== id) return;
 		state.homeBackgroundUrl = url || "";
 	} catch (error) {
@@ -224,7 +224,7 @@ async function migrateOldBackground() {
 		if (!blob.type.startsWith("image/")) throw new Error("The saved background isn't an image");
 		meta = { id: uid(), name: "Home background.jpg", type: blob.type, size: blob.size };
 		await db.putFile({ ...meta, blob });
-		att.rememberBlob(meta.id, blob);
+		attFiles.rememberBlob(meta.id, blob);
 		await db.setSetting("homeBackgrounds", [...state.homeBackgrounds, meta]);
 		saved = true;
 		state.homeBackgrounds = normalizeHomeBackgrounds([...state.homeBackgrounds, meta]);
@@ -236,7 +236,7 @@ async function migrateOldBackground() {
 		if (!saved && meta) {
 			try {
 				await db.deleteFile(meta.id);
-				att.forget(meta.id);
+				attFiles.forget(meta.id);
 			} catch (cleanupError) {
 				console.error("Could not clean up the old home background", cleanupError);
 			}

@@ -1,17 +1,16 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Filling a Shopee or Lazada card in from the product page the user saved
 // from their own browser (services/link-cards/saved-page.js).
-import * as att from "../models/attachments.js";
+import * as attFiles from "../services/attachments.js";
 import { db } from "../models/db.js";
 import { normalizeArticle } from "../models/note-schema.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { cardLink } from "../services/link-cards/links.js";
-import { cardFromSavedPage, SavedPageError } from "../services/link-cards/saved-page.js";
 import { summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { normalizeTags } from "../models/tags.js";
 import { toast } from "../views/components/sheet.js";
 import { reader } from "../views/reader/elements.js";
-import { fillReader } from "../views/reader/content.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
 
@@ -30,6 +29,8 @@ async function fillFromSavedPage(id, file) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || !n.article) return;
 	let card;
+	// The page reader loads the first time a saved page is given, not with the app.
+	const { cardFromSavedPage, SavedPageError } = await import("../services/link-cards/saved-page.js");
 	try {
 		card = await cardFromSavedPage(file, n.article.link || n.article.url);
 	} catch (e) {
@@ -55,13 +56,13 @@ async function fillFromSavedPage(id, file) {
 	const oldSlides = new Set((cur.article.slides || []).map((s) => s && s.fileId).filter(Boolean));
 	const metas = [];
 	for (const { id: fileId, file } of card.files || []) {
-		const meta = await att.describe(file, fileId);
+		const meta = await attFiles.describe(file, fileId);
 		await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: meta.size, blob: file });
-		att.rememberBlob(meta.id, file);
+		attFiles.rememberBlob(meta.id, file);
 		metas.push(meta);
 	}
 	const attachments = [...(cur.attachments || []).filter((a) => !oldSlides.has(a.id)), ...metas];
-	const updated = {
+	let updated = {
 		...cur,
 		// The card's own title and text change with it; ones the user wrote stay.
 		title: !cur.title || cur.title === cur.article.title ? article.title : cur.title,
@@ -74,13 +75,12 @@ async function fillFromSavedPage(id, file) {
 	if (tags.length) updated.tags = tags;
 	if (attachments.length) updated.attachments = attachments;
 	else delete updated.attachments;
-	state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-	await db.putNote(updated);
+	updated = await saveNoteChange(updated, { base: cur });
 	markDirty({ now: true });
 	renderThread({ keepScroll: true });
 	if (session.note && session.note.id === id) {
 		session.note = updated;
-		fillReader(updated);
+		import("../views/reader/content.js").then((m) => m.fillReader(updated));
 	}
 	toast("Card filled in from the saved page");
 }

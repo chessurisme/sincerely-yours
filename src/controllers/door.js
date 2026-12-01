@@ -1,20 +1,22 @@
-// The doorway's buttons (views/door.js draws it): Notepad opens the editor,
-// Surprise Me picks a card (controllers/surprise.js), "Your cards" scrolls
-// to them. And Display > Cards under the search and Home backgrounds.
-import { db } from "../models/db.js";
-import { state } from "../models/state.js";
+// The doorway's buttons (views/door.js draws it): its search box opens Cards
+// ready to type, Notepad opens the editor, Surprise Me picks a card
+// (controllers/surprise.js). And Display > Home backgrounds.
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
-import { applyDoor, door, doorHeight, doorMore, doorPeek, openDoor, placeBar, setPeek, syncDoor } from "../views/door.js";
-import { app, thread } from "../views/elements.js";
-import { reduceMotion } from "../utils/motion.js";
-import { renderThread } from "../views/thread/thread.js";
+import { door, doorPeek, openDoor, setPeek } from "../views/door.js";
+import { app } from "../views/elements.js";
+import { openCardsSearch } from "./router.js";
 
 export function initDoor() {
 	openDoor();
-	window.addEventListener("resize", () => placeBar({ still: true }));
 
-	$("#door-notepad").addEventListener("click", () => $("#editor-open").click());
+	// The doorway's search box: Cards opens with the cursor in its search row.
+	$("#door-search").addEventListener("click", (e) => {
+		e.stopPropagation();
+		openCardsSearch();
+	});
+	// Notepad is both a doorway shortcut and the side panel's New note.
+	for (const id of ["#door-notepad", "#tab-notepad"]) $(id).addEventListener("click", () => $("#editor-open").click());
 	// Surprise Me's code comes down on its first press (the button breathes meanwhile).
 	$("#door-surprise").addEventListener("click", (e) => {
 		const btn = e.currentTarget;
@@ -36,18 +38,6 @@ export function initDoor() {
 	door.addEventListener("click", () => setPeek(false));
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape") setPeek(false);
-	});
-	doorMore.addEventListener("click", () => {
-		thread.scrollTo({ top: doorHeight(), behavior: reduceMotion.matches ? "auto" : "smooth" });
-	});
-
-	// Display > Cards under the search.
-	$("#toggle-home-scroll").addEventListener("click", async () => {
-		state.homeScroll = !state.homeScroll;
-		applyDoor();
-		await db.setSetting("homeScroll", state.homeScroll);
-		renderThread();
-		syncDoor();
 	});
 
 	// The collection editor is only needed when the user opens it.

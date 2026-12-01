@@ -95,7 +95,7 @@ export function normalizeSyncedSettings(raw) {
 	const out = {};
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
 	for (const [key, row] of Object.entries(raw)) {
-		if (!SYNCED_KEYS.has(key) || !row || typeof row !== "object" || !("value" in row)) continue;
+		if (!SYNCED_KEYS.has(key) || !row || typeof row !== "object" || !("value" in row) || !sizeOk(row.value) || (row.at && !Number.isFinite(Date.parse(row.at)))) continue;
 		out[key] = { value: row.value, at: typeof row.at === "string" ? row.at : "" };
 	}
 	return out;
@@ -111,8 +111,16 @@ export function compareSyncedSettings(remote) {
 	let stale = false;
 	for (const key of SYNCED_KEYS) {
 		const r = remote[key];
-		const have = values.has(key) && values.get(key) !== undefined && sizeOk(values.get(key));
+		const here = values.has(key) && values.get(key) !== undefined;
 		const mine = stamps[key] || "";
+		// Too big to send (a Canvas board full of pictures): it stays on this
+		// device, and Drive's copy replaces it only when it truly changed later.
+		// Treating it as missing let an older board on Drive wipe the newer one here.
+		if (here && !sizeOk(values.get(key))) {
+			if (r && r.at > mine) take.push([key, r.value, r.at]);
+			continue;
+		}
+		const have = here;
 		// The same time on both (two copies from before settings synced): Drive's wins, so devices agree.
 		const tie = r && have && r.at === mine && JSON.stringify(r.value) !== JSON.stringify(values.get(key));
 		if (r && (!have || r.at > mine || tie)) take.push([key, r.value, r.at]);

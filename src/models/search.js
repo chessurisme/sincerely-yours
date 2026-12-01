@@ -8,7 +8,8 @@ import { state } from "./state.js";
 import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardEmotions, feelingsVersion } from "./feelings.js";
-import { cardType, DATA_IMAGE_RE } from "./note.js";
+import { cardType } from "./note.js";
+import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
 import { withoutSpace } from "./space.js";
 
@@ -178,12 +179,22 @@ const records = new WeakMap();
 function record(n) {
 	let r = records.get(n);
 	// Feelings found since (models/feelings.js) are new words to search.
-	if (r && r.fv === feelingsVersion() && r.pv === pictureColorsVersion()) return r;
+	if (r && r.fv === feelingsVersion()) {
+		// Colors found in pictures since change only the card's colors. They
+		// come in a card at a time while a search is being typed; building
+		// every card's text again for each one (pictures cut out of hundreds
+		// of KB of text) made those searches slow.
+		if (r.pv !== pictureColorsVersion()) {
+			r.colors = undefined;
+			r.pv = pictureColorsVersion();
+		}
+		return r;
+	}
 	const files = (n.attachments || []).map((a) => a.name).join("\n");
 	const comments = (n.comments || []).map((c) => c.text || "").join("\n");
 	const emotions = cardEmotions(n);
 	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : "";
-	const body = (n.body || "").replace(DATA_IMAGE_RE, " ");
+	const body = withoutDataImages(n.body || "");
 	r = {
 		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${n.pictureText || ""}\n${emotions.join("\n")}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
@@ -193,6 +204,7 @@ function record(n) {
 		by: n.article ? `${n.article.byline || ""}\n${((n.article.book && n.article.book.authors) || []).join("\n")}`.toLowerCase() : "",
 		// The day it was saved, and the day it's filed under (they differ when its date was changed).
 		days: [n.createdAt ? dayKey(new Date(n.createdAt)) : "", n.dayKey || ""].filter(Boolean),
+		plain: body, // the text without its pictures, for the colors written in it
 		colors: undefined, // worked out when a search first asks for a color
 		fv: feelingsVersion(),
 		pv: pictureColorsVersion(), // colors found in pictures since are new things to find
@@ -204,7 +216,7 @@ function record(n) {
 
 /** A card's colors as [r, g, b] each: those written on it (a palette, colors in a note), and its picture's main ones. */
 function colorsOf(n, r) {
-	if (r.colors === undefined) r.colors = [...findColors((n.body || "").replace(DATA_IMAGE_RE, " ")).map((c) => rgbOf(c.css)).filter(Boolean), ...pictureColorsOf(n)];
+	if (r.colors === undefined) r.colors = [...findColors(r.plain).map((c) => rgbOf(c.css)).filter(Boolean), ...pictureColorsOf(n)];
 	return r.colors;
 }
 
@@ -314,7 +326,9 @@ function vocabulary(notes) {
 	if (vocabFits(notes)) return vocab;
 	const all = new Set();
 	for (const n of notes) for (const w of wordsOf(record(n))) all.add(w);
-	vocab = { notes: notes.slice(), fv: feelingsVersion(), words: [...all], close: new Map() };
+	const letters = new Set();
+	for (const word of all) for (const letter of word) letters.add(letter);
+	vocab = { notes: notes.slice(), fv: feelingsVersion(), words: [...all], letters, close: new Map() };
 	return vocab;
 }
 
@@ -341,6 +355,11 @@ function closeWords(v, word) {
 	const max = slack(word);
 	const len = word.length;
 	found = new Set();
+	// Every letter absent from the whole vocabulary needs at least one edit.
+	// If even that lower bound is too large, no candidate can be close.
+	if (v.close.size > 200) v.close.clear();
+	let absent = 0;
+	for (const letter of word) if (!v.letters.has(letter) && ++absent > max) { v.close.set(word, found); return found; }
 	for (const w of v.words) {
 		// Too short to be close, even forgiving every slip.
 		if (w.length < len - max) continue;
@@ -372,6 +391,23 @@ let fuzzy = false;
 /** Whether the last search found only close matches (a spelling slip forgiven). */
 export function lastSearchWasClose() {
 	return fuzzy;
+}
+
+/**
+ * The cards in `notes` that `q` finds, by the very rules of the Cards search,
+ * spelling slips forgiven the same way (when nothing matches as typed). For
+ * searches over part of the cards, like a box on the Shelf: `all` is every
+ * card, whose words the forgiving reads from. Leaves the Cards search's own
+ * narrowing alone. `q` is the typed search, or one parseQuery has read.
+ */
+export function notesMatching(notes, q, all = notes) {
+	if (typeof q === "string" && !q.trim()) return notes.slice();
+	const query = typeof q === "string" ? parseQuery(q) : q;
+	const found = notes.filter((n) => matches(n, query));
+	if (found.length || !query.words.some((w) => slack(w))) return found;
+	const v = vocabulary(all);
+	const close = query.words.map((w) => (slack(w) ? closeWords(v, w) : null));
+	return notes.filter((n) => matchesClosely(n, query, close));
 }
 
 // The last search, to narrow from while typing goes on.

@@ -159,7 +159,7 @@ export function normalizeVolumeList(list) {
 	for (const v of list) {
 		if (!v || !Number.isInteger(v.n) || v.n < 1 || seen.has(v.n) || !Array.isArray(v.ids)) continue;
 		seen.add(v.n);
-		out.push({ n: v.n, ids: v.ids.filter((id) => typeof id === "string"), rev: typeof v.rev === "string" ? v.rev : "", bytes: Number.isFinite(v.bytes) ? v.bytes : 0, ...(typeof v.seal === "string" && v.seal ? { seal: v.seal } : {}) });
+		out.push({ n: v.n, ids: v.ids.filter((id) => typeof id === "string"), rev: typeof v.rev === "string" ? v.rev : "", bytes: Number.isFinite(v.bytes) ? v.bytes : 0, ...(typeof v.digest === "string" && /^[0-9a-f]{64}$/.test(v.digest) ? { digest: v.digest } : {}), ...(typeof v.sum === "string" && /^[0-9a-f]{64}$/.test(v.sum) ? { sum: v.sum } : {}), ...(typeof v.fileId === "string" && /^[\w-]{1,200}$/.test(v.fileId) ? { fileId: v.fileId } : {}), ...(typeof v.seal === "string" && v.seal ? { seal: v.seal } : {}) });
 	}
 	return out.sort((a, b) => a.n - b.n);
 }

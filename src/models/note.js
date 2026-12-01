@@ -11,7 +11,8 @@ import { isSocialPost, SOCIAL_TYPES } from "./social.js";
 // Pasted images live in the markdown as base64 data URLs. They are pulled
 // out of copied/shared text (they would be megabytes of gibberish) and shared
 // as real image files instead.
-export const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)/g;
+// A layout or size mark right after one (`{: .left width=40%}`, models/picture-layout.js) goes with it.
+export const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)(?:\{:[^}\n]{1,40}\})?/g;
 
 export function noteText(n) {
 	const body = n.body.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
@@ -68,6 +69,8 @@ export function articleDetails(n) {
 // kept as web pages (kind "web"), so a version of the app from before them
 // shows one as a plain web card instead of nothing.
 export const FACT_TYPES = ["event", "place", "listing", "podcast", "app", "game", "course", "job", "paper", "design"];
+/** An app with its icon: drawn as the icon on a card of its own, its name under it (views/cards/fact-card.js: appCardEl). */
+export const isAppCard = (n) => !!(n && n.article && n.article.type === "app" && n.article.image);
 export const isFactCard = (n) => !!(n && n.article && FACT_TYPES.includes(n.article.type));
 
 /** A web article (or webpage, or recipe) whose card is its cover picture. */
@@ -230,6 +233,21 @@ export function cardType(n) {
 	return type;
 }
 
+/**
+ * How many cards there are of each kind, most first: [[type, count], …].
+ * A note that fits no kind is counted as "note". The Debug page and its
+ * report show it, since some kinds (covers, galleries) cost far more to
+ * draw than others.
+ */
+export function cardTypeCounts(notes) {
+	const counts = new Map();
+	for (const n of notes) {
+		const type = cardType(n) || "note";
+		counts.set(type, (counts.get(type) || 0) + 1);
+	}
+	return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+}
+
 function workOutCardType(n) {
 	const type = noteType(n);
 	if (type || !n) return type;
@@ -283,7 +301,7 @@ export function isSubstackNote(n) {
 
 /** A Substack Note's words for the reader: its pictures left out (they show as a carousel, substackNoteSlides). */
 export function substackNoteText(n) {
-	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)(?:\{:[^}\n]{1,40}\})?[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** A post's card: a Substack Note, or a social post (models/social.js) drawn like one. */

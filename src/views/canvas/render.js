@@ -2,7 +2,7 @@
 // (only what changed is drawn again), and a whole page or a selection as a
 // picture of its own (for a card's face, export, and copy).
 import { typeIcon, TYPE_LABEL } from "../../models/card-types.js";
-import { bounds, boundsOf, curvePoints, isLinear, linePoints, PALETTE, PENS, TEXT_SIZES, WEIGHTS } from "../../models/canvas.js";
+import { bounds, boundsOf, colorHex, curvePoints, foldInfo, foldSpot, isLinear, lineMiddle, linePoints, lineTrace, PENS, TEXT_SIZES, WEIGHTS } from "../../models/canvas.js";
 import { cardType } from "../../models/note.js";
 
 const XML = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -15,27 +15,29 @@ export const FONT_STACK = {
 	mono: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
 };
 
-/** A color as hex: which (0 line, 1 light fill, 2 bold fill), in the theme. */
-export function paint(key, which = 0, theme = "light") {
-	const set = PALETTE[theme] || PALETTE.light;
-	return (set[key] || set.ink)[which];
-}
+/** A color as hex: which (0 line, 1 light fill, 2 bold fill), in the theme; a color picked by hand too. */
+export const paint = colorHex;
 
 // ---- Text --------------------------------------------------------------------------
 
 let measureCtx = null;
 const widthCache = new Map();
-/** How wide a line of text is, in board units. */
-export function textWidth(text, font = "sans", size = 20) {
-	const key = `${font}|${size}|${text}`;
+/** The CSS font weight a text is drawn with: bold, or the font's own. */
+export const fontWeight = (font, style) => (style && style.bold ? 700 : font === "serif" ? 400 : 450);
+
+/** How wide a line of text is, in board units. style: the element, for bold and italic. */
+export function textWidth(text, font = "sans", size = 20, style = null) {
+	const b = style && style.bold ? "b" : "";
+	const it = style && style.italic ? "i" : "";
+	const key = `${font}|${size}|${b}${it}|${text}`;
 	const hit = widthCache.get(key);
 	if (hit !== undefined) return hit;
 	if (!measureCtx) measureCtx = (typeof document !== "undefined" && document.createElement("canvas").getContext("2d")) || null;
 	let w;
 	if (measureCtx) {
-		measureCtx.font = `${font === "serif" ? 400 : 450} ${size}px ${FONT_STACK[font] || FONT_STACK.sans}`;
+		measureCtx.font = `${it ? "italic " : ""}${fontWeight(font, style)} ${size}px ${FONT_STACK[font] || FONT_STACK.sans}`;
 		w = measureCtx.measureText(text).width;
-	} else w = text.length * size * 0.55;
+	} else w = text.length * size * (b ? 0.6 : 0.55);
 	if (widthCache.size > 4000) widthCache.clear();
 	widthCache.set(key, w);
 	return w;
@@ -43,24 +45,25 @@ export function textWidth(text, font = "sans", size = 20) {
 
 export const lineHeight = (size) => Math.round(size * 1.35);
 
-/** Text broken into lines no wider than `max` (newlines kept). */
-export function wrapText(text, font, size, max) {
+/** Text broken into lines no wider than `max` (newlines kept). style: the element, for bold and italic. */
+export function wrapText(text, font, size, max, style = null) {
+	const width = (t) => textWidth(t, font, size, style);
 	const out = [];
 	for (const para of String(text).split("\n")) {
-		if (!max || textWidth(para, font, size) <= max) {
+		if (!max || width(para) <= max) {
 			out.push(para);
 			continue;
 		}
 		let line = "";
 		for (const word of para.split(/(\s+)/)) {
 			const next = line + word;
-			if (line && textWidth(next.trimEnd(), font, size) > max) {
+			if (line && width(next.trimEnd()) > max) {
 				out.push(line.trimEnd());
 				line = word.trimStart();
 				// A single word longer than the line: cut it.
-				while (textWidth(line, font, size) > max && line.length > 1) {
+				while (width(line) > max && line.length > 1) {
 					let cut = line.length - 1;
-					while (cut > 1 && textWidth(line.slice(0, cut), font, size) > max) cut--;
+					while (cut > 1 && width(line.slice(0, cut)) > max) cut--;
 					out.push(line.slice(0, cut));
 					line = line.slice(cut);
 				}
@@ -75,18 +78,28 @@ export function wrapText(text, font, size, max) {
 export function textBox(el) {
 	const size = TEXT_SIZES[el.size] || 20;
 	const lines = String(el.text || " ").split("\n");
-	const w = Math.min(640, Math.max(24, ...lines.map((l) => textWidth(l || " ", el.font, size)))) + 4;
-	const wrapped = wrapText(el.text || " ", el.font, size, w);
+	const w = Math.min(640, Math.max(24, ...lines.map((l) => textWidth(l || " ", el.font, size, el)))) + 4;
+	const wrapped = wrapText(el.text || " ", el.font, size, w, el);
 	return { w: Math.ceil(w), h: wrapped.length * lineHeight(size) };
 }
 
 // A text's alignment as SVG's text-anchor.
 const ANCHOR = { left: "start", center: "middle", right: "end" };
 
-function textLines(lines, { x, y, size, font, fill, anchor = "start" }) {
+/** The SVG attributes for a text's style (bold, italic, underline, strike), or "". */
+function styleAttrs(style) {
+	if (!style) return "";
+	let out = style.bold ? ' font-weight="700"' : "";
+	if (style.italic) out += ' font-style="italic"';
+	const lines = [style.underline && "underline", style.strike && "line-through"].filter(Boolean);
+	if (lines.length) out += ` text-decoration="${lines.join(" ")}"`;
+	return out;
+}
+
+function textLines(lines, { x, y, size, font, fill, anchor = "start", style = null }) {
 	const lh = lineHeight(size);
 	const spans = lines.map((l, i) => `<tspan x="${r(x)}" y="${r(y + lh * i + lh / 2)}">${esc(l) || " "}</tspan>`).join("");
-	return `<text font-family="${esc(FONT_STACK[font] || FONT_STACK.sans)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" dominant-baseline="central" style="white-space:pre">${spans}</text>`;
+	return `<text font-family="${esc(FONT_STACK[font] || FONT_STACK.sans)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" dominant-baseline="central"${styleAttrs(style)} style="white-space:pre">${spans}</text>`;
 }
 
 // ---- Shapes ------------------------------------------------------------------------
@@ -179,13 +192,13 @@ function shapeMarkup(el, theme) {
 	if (detail) out += `<path d="${detail}" fill="none" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"${dashOf(sw, el.dash)}/>`;
 	if (el.text) {
 		const size = TEXT_SIZES[el.size] || 20;
-		const lines = wrapText(el.text, el.font, size, Math.max(10, w - 16));
+		const lines = wrapText(el.text, el.font, size, Math.max(10, w - 16), el);
 		const lh = lineHeight(size);
 		const top = el.shape === "cylinder" ? h / 2 + Math.min(h * 0.18, w * 0.3) / 2 : el.shape === "triangle" ? h * 0.62 : h / 2;
 		// Lined up as asked: left and right keep the label's own margin inside the shape.
 		const al = el.textAlign || "center";
 		const x = al === "left" ? 8 : al === "right" ? w - 8 : w / 2;
-		out += textLines(lines, { x, y: top - (lines.length * lh) / 2, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al] });
+		out += textLines(lines, { x, y: top - (lines.length * lh) / 2, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al], style: el });
 	}
 	return out;
 }
@@ -208,6 +221,10 @@ export function linePath(el, byId) {
 		const [a, c, b] = pts;
 		const curve = curvePoints(a, c, b, 12);
 		return { d: `M${r(a[0])} ${r(a[1])}Q${r(c[0])} ${r(c[1])} ${r(b[0])} ${r(b[1])}`, start: [a, curve[1]], end: [b, curve[curve.length - 2]], pts };
+	}
+	if (el.route === "curve") {
+		const [a, c1, c2, b] = pts;
+		return { d: `M${r(a[0])} ${r(a[1])}C${r(c1[0])} ${r(c1[1])} ${r(c2[0])} ${r(c2[1])} ${r(b[0])} ${r(b[1])}`, start: [a, c1], end: [b, c2], pts };
 	}
 	const d = el.route === "elbow" ? roundedPath(pts, 12) : `M${pts.map((p) => `${r(p[0])} ${r(p[1])}`).join("L")}`;
 	return { d, start: [pts[0], pts[1]], end: [pts[pts.length - 1], pts[pts.length - 2]], pts };
@@ -235,7 +252,7 @@ export function roundedPath(pts, radius) {
 	return `${d}L${r(last[0])} ${r(last[1])}`;
 }
 
-function lineMarkup(el, byId, theme) {
+function lineMarkup(el, byId, theme, bare) {
 	const sw = WEIGHTS[el.weight] || 2.5;
 	const color = paint(el.stroke, 0, theme);
 	const { d, start, end } = linePath(el, byId);
@@ -244,6 +261,50 @@ function lineMarkup(el, byId, theme) {
 	const head = (pair) => `<path d="${headPath(pair[0], pair[1], sw)}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
 	if (el.startHead) out += head(start);
 	if (el.endHead) out += head(end);
+	// On the live board the label is drawn in a layer of its own (createBoard), above everything.
+	if (el.label && !bare) out += labelMarkup(el, byId, theme);
+	return out;
+}
+
+export const LABEL_SIZE = 13;
+/** A line's label: its words on a patch of the page's color, on its middle. */
+function labelMarkup(el, byId, theme) {
+	const [mx, my] = lineMiddle(el, byId);
+	const lines = String(el.label).split("\n").slice(0, 4);
+	const lh = lineHeight(LABEL_SIZE);
+	const w = Math.max(...lines.map((l) => textWidth(l, "sans", LABEL_SIZE))) + 12;
+	const h = lines.length * lh + 4;
+	return `<rect class="cv-label-bg" x="${r(mx - w / 2)}" y="${r(my - h / 2)}" width="${r(w)}" height="${r(h)}" rx="5" fill="${theme === "dark" ? "#0d1413" : "#ffffff"}"/>${textLines(lines, { x: mx, y: my - (lines.length * lh) / 2, size: LABEL_SIZE, font: "sans", fill: paint(el.stroke, 0, theme), anchor: "middle" })}`;
+}
+
+// ---- Folding ------------------------------------------------------------------------
+
+/**
+ * The round button on a thing that can be folded: how many things it hides
+ * when it is shut, a minus when it is open. `z` keeps it one size on the
+ * live board however far in the board is zoomed.
+ */
+export function foldMark(el, side, { shut, count = 0, z = 1, theme = "light" }) {
+	const [x, y] = foldSpot(el, side, 18 / z);
+	const teal = paint("teal", shut ? 0 : 1, theme);
+	const edge = paint("teal", 0, theme);
+	const ink = shut ? (theme === "dark" ? "#0d1413" : "#ffffff") : edge;
+	const label = shut ? `Open: ${count} folded away` : "Fold away what this leads to";
+	const inner = shut
+		? `<text y="0.5" font-family="${esc(FONT_STACK.sans)}" font-size="${count > 99 ? 8 : 11}" font-weight="700" fill="${ink}" text-anchor="middle" dominant-baseline="central">${count > 99 ? "99+" : count || "+"}</text>`
+		: `<path d="M-4.5 0H4.5" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>`;
+	return `<g class="cv-fold${shut ? " is-shut" : ""}" data-fold="${esc(el.id)}" transform="translate(${r(x)} ${r(y)}) scale(${r(1 / z)})"><title>${label}</title><circle r="10" fill="${teal}" stroke="${edge}" stroke-width="1.5"/>${inner}</g>`;
+}
+
+/** The fold buttons for a set of elements: the shut ones, or every one that can fold (`all`). */
+export function foldMarks(els, fold, { all = false, theme = "light", z = 1 } = {}) {
+	let out = "";
+	for (const el of els) {
+		const side = fold.sides.get(el.id);
+		if (!side || fold.hidden.has(el.id)) continue;
+		const shut = !!el.collapsed;
+		if (shut || all) out += foldMark(el, side, { shut, count: fold.count.get(el.id) || 0, z, theme });
+	}
 	return out;
 }
 
@@ -356,15 +417,19 @@ function cardMarkup(el, notes, theme) {
 
 function imageMarkup(el) {
 	if (!el.src) return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="#e2ecea"/>`;
-	return `<image href="${esc(el.src)}" width="${r(el.w)}" height="${r(el.h)}" preserveAspectRatio="xMidYMid slice"/>`;
+	const clip = `cv-image-${esc(el.id)}`;
+	// Cropped, it shows the part chosen (fx, fy) at the zoom chosen; with no size of its own, the middle.
+	const k = el.iw && el.ih ? Math.max(el.w / el.iw, el.h / el.ih) * (el.zoom || 1) : 0;
+	const box = k ? `x="${r((el.w - el.iw * k) * (el.fx ?? 0.5))}" y="${r((el.h - el.ih * k) * (el.fy ?? 0.5))}" width="${r(el.iw * k)}" height="${r(el.ih * k)}" preserveAspectRatio="none"` : `width="${r(el.w)}" height="${r(el.h)}" preserveAspectRatio="xMidYMid slice"`;
+	return `<clipPath id="${clip}"><rect width="${r(el.w)}" height="${r(el.h)}" rx="${r(Math.min(12, el.w / 2, el.h / 2))}"/></clipPath><image href="${esc(el.src)}" ${box} clip-path="url(#${clip})"/>`;
 }
 
 function textMarkup(el, theme) {
 	const size = TEXT_SIZES[el.size] || 20;
-	const lines = wrapText(el.text || "", el.font, size, el.w);
+	const lines = wrapText(el.text || "", el.font, size, el.w, el);
 	const al = el.textAlign || "left";
 	const x = al === "center" ? el.w / 2 : al === "right" ? el.w : 0;
-	return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="transparent"/>${textLines(lines, { x, y: 0, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al] })}`;
+	return `<rect width="${r(el.w)}" height="${r(el.h)}" fill="transparent"/>${textLines(lines, { x, y: 0, size, font: el.font, fill: paint(el.textColor, 0, theme), anchor: ANCHOR[al], style: el })}`;
 }
 
 /**
@@ -380,7 +445,7 @@ export function elementMarkup(el, ctx) {
 			return shapeMarkup(el, theme);
 		case "line":
 		case "arrow":
-			return lineMarkup(el, ctx.byId, theme);
+			return lineMarkup(el, ctx.byId, theme, ctx.live);
 		case "draw":
 			return drawMarkup(el, theme);
 		case "text":
@@ -412,19 +477,27 @@ export function canvasDefs() {
 
 /**
  * A set of elements as a standalone SVG picture, fitted with a margin.
- * Returns { svg, w, h } or null when there's nothing to draw.
+ * Returns { svg, w, h, x, y } (x, y: the board point at its top left corner)
+ * or null when there's nothing to draw. `folds: "all"` puts a fold button on
+ * everything that can fold, not only on what is folded shut.
  */
-export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, background = true, maxSize = 0, real = null } = {}) {
+export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, background = true, maxSize = 0, real = null, folds = "shut" } = {}) {
+	// What is folded away isn't in the picture; what hides it wears its button.
+	const fold = foldInfo(byId ? [...byId.values()] : els);
+	if (fold.hidden.size) els = els.filter((el) => !fold.hidden.has(el.id));
+	const marks = foldMarks(els, fold, { all: folds === "all", theme });
+	const marked = marks ? els.filter((el) => fold.sides.has(el.id) && (el.collapsed || folds === "all")).map((el) => { const [x, y] = foldSpot(el, fold.sides.get(el.id)); return { x: x - 11, y: y - 11, w: 22, h: 22 }; }) : [];
 	// Lines are measured where they're drawn, following what they hold to;
 	// a frame's name sits above it, and a comment's words beside it.
-	const box = boundsOf(
-		els.map((el) => {
+	const box = boundsOf([
+		...els.map((el) => {
 			if (isLinear(el)) return lineBox(el, byId);
 			if (el.type === "frame") return { x: el.x, y: el.y - 24, w: el.w, h: el.h + 24 };
 			if (el.type === "comment" && el.text) return { x: el.x, y: el.y, w: el.w + 270, h: Math.max(el.h, 8 * lineHeight(13) + 14) };
 			return bounds(el);
 		}),
-	);
+		...marked,
+	]);
 	if (!box) return null;
 	const w = Math.ceil(box.w + pad * 2);
 	const h = Math.ceil(box.h + pad * 2);
@@ -434,19 +507,29 @@ export function picture(els, { theme = "light", byId, notes, boxes, pad = 24, ba
 	const ctx = { theme, byId, notes, boxes, live: false, pinNum: (id) => pins.indexOf(id) + 1, ...(real || {}) };
 	const bg = background ? `<rect x="${r(box.x - pad)}" y="${r(box.y - pad)}" width="${w}" height="${h}" fill="${theme === "dark" ? "#0d1413" : "#ffffff"}"/>` : "";
 	const body = els.map((el) => `<g${moveOf(el) ? ` transform="${moveOf(el)}"` : ""}>${elementMarkup(el, ctx)}</g>`).join("");
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r(w * scale)}" height="${r(h * scale)}" viewBox="${r(box.x - pad)} ${r(box.y - pad)} ${w} ${h}"><defs>${canvasDefs()}</defs>${bg}${body}</svg>`;
-	return { svg, w: w * scale, h: h * scale };
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r(w * scale)}" height="${r(h * scale)}" viewBox="${r(box.x - pad)} ${r(box.y - pad)} ${w} ${h}"><defs>${canvasDefs()}</defs>${bg}${body}${marks}</svg>`;
+	return { svg, w: w * scale, h: h * scale, x: box.x - pad, y: box.y - pad };
 }
 
 /** A line's box as drawn. */
 export function lineBox(el, byId) {
-	let pts = linePoints(el, byId);
-	if (el.route === "arc") pts = curvePoints(pts[0], pts[1], pts[2]);
+	const pts = lineTrace(el, byId);
 	const xs = pts.map((p) => p[0]);
 	const ys = pts.map((p) => p[1]);
-	const x = Math.min(...xs);
-	const y = Math.min(...ys);
-	return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+	let x = Math.min(...xs);
+	let y = Math.min(...ys);
+	let x2 = Math.max(...xs);
+	let y2 = Math.max(...ys);
+	if (el.label) {
+		// Its label can reach past the line itself.
+		const [mx, my] = lineMiddle(el, byId);
+		const w = Math.max(...String(el.label).split("\n").map((l) => textWidth(l, "sans", LABEL_SIZE))) / 2 + 6;
+		x = Math.min(x, mx - w);
+		x2 = Math.max(x2, mx + w);
+		y = Math.min(y, my - 12);
+		y2 = Math.max(y2, my + 12);
+	}
+	return { x, y, w: x2 - x, h: y2 - y };
 }
 
 // ---- The live board ------------------------------------------------------------------
@@ -460,11 +543,32 @@ export function createBoard(layer) {
 	const nodes = new Map();
 	let order = "";
 	const ns = "http://www.w3.org/2000/svg";
+	// Line labels sit in a group over all the elements, so a line or shape drawn
+	// later never covers one: it shows for as long as its line does.
+	const labels = document.createElementNS(ns, "g");
+	labels.style.pointerEvents = "none";
+	const marks = new Map();
+	function dropMark(id) {
+		marks.get(id)?.remove();
+		marks.delete(id);
+	}
+	function paintMark(el, ctx) {
+		if (!isLinear(el) || !el.label) return dropMark(el.id);
+		let m = marks.get(el.id);
+		if (!m) {
+			m = document.createElementNS(ns, "g");
+			m.dataset.mark = el.id;
+			marks.set(el.id, m);
+			labels.append(m);
+		}
+		m.innerHTML = labelMarkup(el, ctx.byId, ctx.theme || "light");
+	}
 	function paintNode(g, el, ctx) {
 		const t = moveOf(el);
 		if (t) g.setAttribute("transform", t);
 		else g.removeAttribute("transform");
 		g.innerHTML = elementMarkup(el, ctx);
+		paintMark(el, ctx);
 		if (ctx.fillReal && (el.type === "card" || el.type === "box")) ctx.fillReal(g, ctx);
 	}
 	return {
@@ -473,6 +577,7 @@ export function createBoard(layer) {
 			if (!dirty) {
 				for (const g of nodes.values()) g.remove();
 				nodes.clear();
+				for (const id of [...marks.keys()]) dropMark(id);
 				const frag = document.createDocumentFragment();
 				for (const el of elements) {
 					const g = document.createElementNS(ns, "g");
@@ -482,7 +587,7 @@ export function createBoard(layer) {
 					nodes.set(el.id, g);
 					frag.append(g);
 				}
-				layer.append(frag);
+				layer.append(frag, labels);
 				order = elements.map((e) => e.id).join(" ");
 				return;
 			}
@@ -492,6 +597,7 @@ export function createBoard(layer) {
 				if (!el) {
 					if (g) g.remove();
 					nodes.delete(id);
+					dropMark(id);
 					continue;
 				}
 				if (!g) {
@@ -514,8 +620,12 @@ export function createBoard(layer) {
 					if (g) layer.append(g);
 				}
 			}
+			if (layer.lastChild !== labels) layer.append(labels);
 		},
 		/** The <g> an element is drawn in. */
 		node: (id) => nodes.get(id),
+		/** The <g> a line's label is drawn in (above everything), and drawing it again. */
+		mark: (id) => marks.get(id),
+		paintMark,
 	};
 }

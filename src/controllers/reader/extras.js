@@ -1,6 +1,6 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // The reader's calls to action (views/reader/extras.js): ticking a card off,
 // buying a product; and writing a song's lyrics (the Lyrics tab, ./lyrics.js).
-import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { normalizeArticle } from "../../models/note-schema.js";
@@ -21,9 +21,8 @@ import { saveFile } from "../../utils/download.js";
 export async function change(fn) {
 	const cur = currentReaderNote();
 	if (!cur) return null;
-	const updated = { ...fn(cur), updatedAt: new Date().toISOString() };
-	state.notes = state.notes.map((x) => (x.id === updated.id ? updated : x));
-	await db.putNote(updated);
+	let updated = { ...fn(cur), updatedAt: new Date().toISOString() };
+	updated = await saveNoteChange(updated, { base: cur });
 	markDirty({ now: true });
 	session.edited = true;
 	if (session.note && session.note.id === updated.id) session.note = updated;
@@ -90,7 +89,7 @@ async function sendToAi(id) {
 	const { filled, patch, status } = await fillMissing(n);
 	const cur = state.notes.find((x) => x.id === id);
 	if (cur && (patch.article || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
-		const updated = { ...cur, updatedAt: new Date().toISOString() };
+		let updated = { ...cur, updatedAt: new Date().toISOString() };
 		if (patch.article && cur.article) updated.article = normalizeArticle({ ...cur.article, ...patch.article }, cur.createdAt) || cur.article;
 		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
 		// A title typed meanwhile wins.
@@ -102,14 +101,13 @@ async function sendToAi(id) {
 			else delete updated.pictureText;
 		}
 		// Saved even when the card was closed while the AI worked.
-		state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-		await db.putNote(updated);
+		updated = await saveNoteChange(updated, { base: cur });
 		markDirty({ now: true });
 		renderThread({ keepScroll: true });
 		// Open and only being read: the summary and title show at once (not mid-edit).
 		if (session.note && session.note.id === id) {
 			session.note = updated;
-			if (session.mode !== "edit") fillReader(updated);
+			fillReader(updated);
 		}
 	}
 	window.dispatchEvent(new Event("sy-feelings"));
@@ -126,7 +124,7 @@ export function initReaderExtras() {
 		const { id, locked } = e.detail || {};
 		const n = currentReaderNote();
 		if (!n || n.id !== id) return;
-		const updated = await change(({ aiLocked, ...rest }) => (locked ? { ...rest, aiLocked: true } : rest));
+		let updated = await change(({ aiLocked, ...rest }) => (locked ? { ...rest, aiLocked: true } : rest));
 		window.dispatchEvent(new Event("sy-feelings"));
 		if (updated) toast(locked ? "Locked. This card is never sent to the AI" : "Unlocked. You can send it to the AI");
 	});
@@ -158,7 +156,7 @@ export function initReaderExtras() {
 		if (contact && btn.dataset.cta === "mail") location.href = `mailto:${contact.emails[0]}`;
 		if (contact && btn.dataset.cta === "vcard") saveFile(`${fileName(contact.name)}.vcf`, contactVcard(contact), "text/vcard");
 		if (btn.dataset.cta === "done") {
-			const updated = await change(({ doneAt, ...rest }) => (doneAt ? rest : { ...rest, doneAt: new Date().toISOString() }));
+			let updated = await change(({ doneAt, ...rest }) => (doneAt ? rest : { ...rest, doneAt: new Date().toISOString() }));
 			if (updated) toast(updated.doneAt ? "Ticked off" : "Not done yet, then");
 		}
 	});

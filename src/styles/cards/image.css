@@ -29,3 +29,84 @@
 	object-fit: cover;
 	object-position: center top;
 }
+
+/* A card picture still on its way: a rainbow turns around the card
+   (data-pic, set in services/card-thumbs.js). It waits a moment first, so a
+   picture that is already here never flashes it. The Same Space ring and a
+   card still being read keep their own ::before. */
+@property --pic-spin {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+.tile:not(.tile--space-start, [data-fetching]) > .card:has(img[data-pic="loading"])::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	padding: 2px;
+	border-radius: inherit;
+	background: conic-gradient(from var(--pic-spin), #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+	animation:
+		pic-ring-in 0.3s 0.4s both,
+		pic-spin 2.4s linear infinite;
+}
+/* A picture whose shape isn't known yet would be no height at all: it holds a space for the ring to go around. */
+.card img[data-pic="loading"]:not([height]) {
+	min-height: 140px;
+	background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+@keyframes pic-ring-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes pic-spin {
+	to {
+		--pic-spin: 360deg;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.tile > .card:has(img[data-pic="loading"])::before {
+		animation: pic-ring-in 0.3s 0.4s both;
+	}
+}
+
+/* A picture that couldn't load: a quiet space with Retry in its middle (views/cards/media.js).
+   The class is set on the picture's holder (services/card-thumbs.js); a bare
+   :has(> img…) here was checked against every element on the page. */
+.pic-failed {
+	position: relative;
+	min-height: 140px;
+	background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+img[data-pic="failed"] {
+	visibility: hidden;
+}
+.pic-retry {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	translate: -50% -50%;
+	z-index: 2;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+	cursor: pointer;
+}
+.pic-retry:active {
+	scale: var(--press);
+}

@@ -19,7 +19,8 @@ export async function paintBackupLock() {
 	const at = await db.getSetting("lastBackupAt", "");
 	const size = await db.getSetting("lastBackupSize", 0);
 	health.hidden = !state.driveBackup || !at;
-	if (at) health.textContent = `Last backed up ${agoLabel(at)}${size ? `, about ${sizeLabel(size)}` : ""}.`;
+	if (await db.getSetting("backupFileMigration", false)) { health.hidden = false; health.textContent = "Backup lock change is waiting for all files to sync"; return; }
+	 if (at) health.textContent = `Last backed up ${agoLabel(at)}${size ? `, about ${sizeLabel(size)}` : ""}.`;
 }
 
 function agoLabel(iso) {
@@ -53,7 +54,7 @@ function askNewPassword() {
 	wrap.append(first, again);
 	showSheet({
 		title: "Lock Backup",
-		text: `Choose a password of at least ${MIN_LENGTH} characters. If it's forgotten, the backup can't be opened by anyone, us included.`,
+		text: `Choose a password of at least ${MIN_LENGTH} characters. If it's forgotten, the backup can't be opened by anyone, us included. Keep the app open until the backup finishes. This protects the Drive backup; this device and downloaded recovery files remain readable without the password.`,
 		content: wrap,
 		actions: [
 			{
@@ -68,7 +69,7 @@ function askNewPassword() {
 					hideSheet();
 					markDirty({ now: true });
 					paintBackupLock();
-					toast("Backup locked. It goes up scrambled from now on");
+					toast("Backup lock queued. Keep the app open while its files are protected and uploaded");
 				},
 			},
 			{ label: "Cancel", style: "white" },
@@ -89,7 +90,7 @@ function confirmUnlock() {
 					await db.setSetting("backupUnlockedAt", await unlock());
 					markDirty({ now: true });
 					paintBackupLock();
-					toast("Backup unlocked");
+					toast("Backup unlock queued. Keep the app open while its files are migrated");
 				},
 			},
 			{ label: "Cancel", style: "white" },

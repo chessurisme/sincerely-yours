@@ -264,7 +264,6 @@
 	border-radius: 50%;
 	background: var(--white);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-	transition: transform 0.3s var(--ease-in-out);
 }
 .pm-table-menu__switch.is-on {
 	background: var(--teal-fill);

@@ -1,3 +1,5 @@
+import { initResources } from "./controllers/resources.js";
+import { initCrossTab } from "./controllers/cross-tab.js";
 // Sincerely Yours: the app's entry point.
 //
 // The code is split by job:
@@ -15,8 +17,9 @@ import { maybeNudgeExport } from "./controllers/export-nudge.js";
 import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
 import "./styles/index.css";
-import { initAccount } from "./controllers/account.js";
-import { boot, initApp } from "./controllers/app.js";
+import { initAccount, unlinkGoogle } from "./controllers/account.js";
+import { state } from "./models/state.js";
+import { boot, initApp, showBootError } from "./controllers/app.js";
 import { preloadEditor } from "./views/editor/lazy-editor.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
 import { initComposer } from "./controllers/composer/composer.js";
@@ -31,36 +34,19 @@ import { initShare } from "./controllers/share-entry.js";
 import { initLinkCards } from "./controllers/link-cards.js";
 import { initLock } from "./controllers/lock.js";
 import { initNetwork } from "./controllers/network.js";
-import { initNoZoom } from "./controllers/no-zoom.js";
 import { initNoteLinks } from "./controllers/note-links.js";
 import { initOfflineCards } from "./controllers/offline-cards.js";
 import { initOfflinePictures } from "./controllers/offline-pictures.js";
 import { initPullToSync } from "./controllers/pull-to-sync.js";
-import { initReaderAnnotation } from "./controllers/reader/annotation.js";
-import { initReaderBookmarks } from "./controllers/reader/bookmarks.js";
-import { initReaderChecklist } from "./controllers/reader/checklist.js";
-import { initReaderPlainText } from "./controllers/reader/plain-text.js";
-import { initReaderComments } from "./controllers/reader/comments.js";
-import { initReaderDivider } from "./controllers/reader/divider.js";
-import { initReaderEditMode } from "./controllers/reader/edit-mode.js";
-import { initReaderExtras } from "./controllers/reader/extras.js";
-import { initReaderLyrics } from "./controllers/reader/lyrics.js";
 import { initLyricsRefresh, refreshSavedLyrics } from "./controllers/lyrics-refresh.js";
-import { initReaderTranscript } from "./controllers/reader/transcript.js";
-import { initFootnotesFold } from "./views/footnotes-fold.js";
-import { initReaderHighlights } from "./controllers/reader/highlights.js";
-import { initReaderNotesPane } from "./controllers/reader/notes-pane.js";
-import { initReaderPictureColors } from "./controllers/reader/picture-colors.js";
-import { initReader } from "./controllers/reader/reader.js";
-import { initReaderTags } from "./controllers/reader/tags.js";
-import { initReaderToc } from "./controllers/reader/toc.js";
-import { initReaderVersions } from "./controllers/reader/versions.js";
+import { initFootnotesFold } from "./controllers/footnotes-fold.js";
 import { initRouter } from "./controllers/router.js";
+import { initReaderLoading } from "./controllers/reader/index.js";
 import { initSavedPage } from "./controllers/saved-page.js";
 import { initSearchSuggestions } from "./controllers/search-suggestions.js";
 import { initSearch } from "./controllers/search.js";
 import { initShelf } from "./controllers/shelf.js";
-import { initCanvas } from "./controllers/canvas/canvas.js";
+import { initCanvas } from "./controllers/canvas/index.js";
 import { initSpaceIndexer } from "./controllers/space-indexer.js";
 import { initSameSpace } from "./controllers/same-space.js";
 import { initSettingsData } from "./controllers/settings/data.js";
@@ -76,13 +62,13 @@ import { initSync } from "./controllers/sync.js";
 import { initSettingsSync } from "./controllers/settings-sync.js";
 import { initThread } from "./controllers/thread.js";
 import { initDoor } from "./controllers/door.js";
+import { initSide } from "./controllers/side.js";
+import { initStrip } from "./controllers/strip.js";
+import { initCardMenu } from "./controllers/card-menu.js";
 import { initDeveloperGate } from "./controllers/developer-gate.js";
 import { initTrash } from "./controllers/trash.js";
 import { initDebug } from "./controllers/debug.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
-import { initReaderHighlightBar } from "./views/reader/highlight-bar.js";
-import { initReaderPeek } from "./views/reader/peek.js";
-import { initReaderPins } from "./controllers/reader/pins.js";
 import { initMotion } from "./utils/motion.js";
 
 // The styles are in (imported above): the page can show (index.html hides it until now).
@@ -112,38 +98,20 @@ initFileViewer();
 initSelectCards(); // before initThread: a tap while picking only picks
 initThread();
 initDoor(); // home opens on the doorway
+initSide(); // the side panel: a drawer on a phone
+initStrip(); // the tabs over the app, on a computer
+initCardMenu(); // the "…" on a card in the side panel
 initLiftMenu();
 initShare();
-// Before initReader: a tap on a color circle copies it and goes no further.
-initReaderPictureColors();
-initReaderExtras();
-initReaderLyrics();
-initReaderTranscript();
 initFootnotesFold();
-initReaderPeek();
-initReaderPins();
-initReader();
-initReaderChecklist();
-initReaderPlainText();
-initReaderTags();
 initSearchSuggestions();
-initReaderEditMode();
-initReaderVersions();
-initReaderNotesPane();
-initReaderComments();
-initReaderBookmarks();
-initReaderToc();
-initReaderDivider();
-initReaderAnnotation();
-initReaderHighlightBar();
-initReaderHighlights();
 initDownloads();
 initSavedPage();
 initImageViewer();
-initNoZoom();
 initComposerAttachments();
 initComposer();
 initLinkCards();
+initReaderLoading();
 initRouter();
 initSettingsProfile();
 initSettingsReminders();
@@ -157,6 +125,8 @@ initSettingsDisplay();
 initSettingsSearch();
 initFileRestore();
 initSync();
+initCrossTab();
+initResources();
 initSettingsSync();
 initPullToSync();
 initSearch();
@@ -188,14 +158,26 @@ for (const ask of ["music:play", "music:toggle", "music:queue"])
 initLyricsRefresh();
 
 boot().then(() => {
+	// Today's copy of the cards (models/daily-copies.js), taken as soon as they are
+	// up, and again when the app comes back on a new day. Loaded late: not needed to open.
+	const dailyCopy = () => import("./models/daily-copies.js").then((m) => m.takeDailyCopy()).catch(() => {});
+	let copiedOn = new Date().toDateString();
+	dailyCopy();
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState !== "visible" || copiedOn === new Date().toDateString()) return;
+		copiedOn = new Date().toDateString();
+		dailyCopy();
+	});
 	// The editor (and KaTeX) aren't in the first download (views/editor/lazy-editor.js):
 	// fetched once the cards are up and the page is idle, so writing opens with no wait.
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
 	idle(() => preloadEditor().catch(() => {}), { timeout: 4000 });
 	setTimeout(maybeNudgeExport, 4000);
+	// Signed in from before the age check (COPPA): asked once (controllers/age-check.js).
+	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(() => {}), 2500);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
 	setTimeout(refreshSavedLyrics, 8000);
-});
+}).catch(showBootError);
 // A page restored from the back/forward cache skips boot; pick up a share there too.
 window.addEventListener("pageshow", (e) => {
 	if (e.persisted) saveSharedNote();

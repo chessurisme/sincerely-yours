@@ -9,7 +9,7 @@
 // merge the same way: the most recent change to a box wins, and a deleted
 // box leaves a tombstone in state.deleted so an older copy can't bring it back.
 import { db, uid } from "./db.js";
-import { boxHolds, parseQuery, matches } from "./search.js";
+import { boxHolds, matches, notesMatching, parseQuery } from "./search.js";
 import { cleanTag } from "./tags.js";
 import { state } from "./state.js";
 
@@ -84,19 +84,28 @@ export function orderBoxes(list, sort = state.shelfSort) {
  * inside them. Each as { box, found } — found: how many of its cards match,
  * when it's found by its cards rather than its name (0 otherwise).
  */
-export function boxesMatching(query) {
-	const q = query.trim().toLowerCase();
+export function boxesMatching(typed) {
+	const q = typed.trim().toLowerCase();
 	const boxes = orderBoxes(state.boxes);
 	if (!q) return boxes.map((box) => ({ box, found: 0 }));
-	const out = [];
-	for (const box of boxes) {
-		if (box.name.toLowerCase().includes(q)) out.push({ box, found: 0 });
-		else {
-			const found = boxNotes(box).filter((n) => matches(n, parseQuery(q))).length;
-			if (found) out.push({ box, found });
+	// The cards in a box are found by the Cards search's own rules (models/search.js):
+	// the same words, `type:`, `#tag` and the rest, read once, not once a card.
+	const query = parseQuery(typed);
+	const look = (forgive) => {
+		const out = [];
+		for (const box of boxes) {
+			if (box.name.toLowerCase().includes(q)) out.push({ box, found: 0 });
+			else {
+				const notes = boxNotes(box);
+				const found = (forgive ? notesMatching(notes, query, state.notes) : notes.filter((n) => matches(n, query))).length;
+				if (found) out.push({ box, found });
+			}
 		}
-	}
-	return out;
+		return out;
+	};
+	// As there, a spelling slip is forgiven only when nothing matches as typed.
+	const exact = look(false);
+	return exact.length ? exact : look(true);
 }
 
 /** Pins the box to the front of the shelf, or takes it off. Returns whether it's pinned now. */
@@ -107,12 +116,27 @@ export async function togglePinBox(box) {
 	return !pinnedAt;
 }
 
+/** Gives a pinned box a new pin time (models/board.js: pinTimeBetween), which moves it among the pinned. */
+export async function setBoxPinTime(id, pinnedAt) {
+	const box = findBox(id);
+	if (!box || !box.pinnedAt) return;
+	await putBox({ ...box, pinnedAt, updatedAt: new Date().toISOString() });
+}
+
 /**
  * The notes in a box that still exist: the ones put there, in the box's
  * order, then (a smart box) every other card with its tag, newest first.
  */
+// The cards by id, made once for each state.notes (a new array on every change), not once a box.
+const byIdOf = new WeakMap();
+function notesById() {
+	let byId = byIdOf.get(state.notes);
+	if (!byId) byIdOf.set(state.notes, (byId = new Map(state.notes.map((n) => [n.id, n]))));
+	return byId;
+}
+
 export function boxNotes(box) {
-	const byId = new Map(state.notes.map((n) => [n.id, n]));
+	const byId = notesById();
 	const put = box.cards.map((id) => byId.get(id)).filter(Boolean);
 	if (!box.tag) return put;
 	const there = new Set(box.cards);

@@ -18,11 +18,11 @@
 		gap: 10px;
 		padding: 0 14px;
 		text-align: left;
-		translate: -4px 0;
+		translate: none;
 	}
 	.swatch--active .swatch__info,
 	.swatch:focus-within .swatch__info {
-		translate: 0 0;
+		translate: none;
 	}
 	.swatch__name {
 		max-width: none;
@@ -32,10 +32,11 @@
 	}
 }
 
-/* Wide screens: the notes head sits at the top of the side pane. */
+/* Wide screens: the notes head sits at the top of the side pane, with no room
+   under it, so the open tab joins the page below. */
 @media (min-width: 900px) {
 	.reader__notes-head {
-		padding: 0 16px 12px 24px;
+		padding: 0 16px 0 24px;
 	}
 	.notes-pane__label {
 		margin: 0 28px 6px;
@@ -49,7 +50,7 @@
 	.toc {
 		left: auto;
 		right: 18px;
-		transform-origin: top right;
+		transform-origin: bottom right;
 	}
 }
 

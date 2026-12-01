@@ -107,6 +107,17 @@ test("one long line with no breaks is still cut", () => {
 	assert.equal(cardMarkdown(md).length, CARD_TEXT_MAX);
 });
 
+test("a picture kept in the text is never cut in half", () => {
+	const pic = "![1.00](data:image/webp;base64," + "A".repeat(20000) + ")";
+	const md = "hello\n\n" + pic + "\n\nafter";
+	const out = cardMarkdown(md);
+	assert.ok(out.includes(pic), "the whole picture stays");
+	assert.ok(out.endsWith(")"));
+	// A picture that ends before the cut doesn't move it.
+	const early = "![a](x.png)\n\n" + "filler words here\n".repeat(1500);
+	assert.ok(cardMarkdown(early).length < early.length);
+});
+
 test("a code or math block cut open is closed", () => {
 	const code = "intro\n\n```js\n" + "let x = 1;\n".repeat(2000) + "```\n\nafter";
 	const out = cardMarkdown(code);
@@ -135,4 +146,13 @@ test("checklist boxes keep their order, so ticking one on a card ticks the right
 	const lines = out.split("\n");
 	assert.ok(lines.length > 100 && lines.length < 1500);
 	lines.forEach((l, i) => assert.equal(l, `- [ ] task ${i}`));
+});
+
+test("a [[link]] to another card is saved as typed, not escaped", () => {
+	const round = (md) => serializeMarkdown(parseMarkdown(md));
+	assert.equal(round("See [[b659ef49]] and [[My note]]."), "See [[b659ef49]] and [[My note]].");
+	assert.equal(round("[[b659ef49]] first"), "[[b659ef49]] first");
+	// Lone brackets keep their escapes, and so does [[a]](url), which would read back as a link.
+	assert.equal(round("a \\[x\\] b"), "a \\[x\\] b");
+	assert.equal(round("\\[\\[a\\]\\](u)"), "\\[\\[a\\]\\](u)");
 });

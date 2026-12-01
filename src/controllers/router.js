@@ -1,3 +1,9 @@
+import { session } from "../models/reader-session.js";
+import { holdEndless } from "../utils/motion.js";
+import { scheduleWindow } from "../views/thread/virtual.js";
+import { wakeCards } from "../views/thread/thread.js";
+import { markSide, setDrawer } from "../views/side.js";
+import { followTabs } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
 // change it.
@@ -5,14 +11,14 @@ import { state } from "../models/state.js";
 import { hideSheet } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
 import { $, $$ } from "../views/dom.js";
-import { app } from "../views/elements.js";
+import { app, searchInput } from "../views/elements.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
-import { closeCanvas, openCanvas } from "./canvas/canvas.js";
+import { closeCanvas, openCanvas } from "./canvas/index.js";
 import { closeEditor } from "./composer/composer.js";
-import { closeReader, openReader } from "./reader/reader.js";
+import { closeReader, openReader } from "./reader/index.js";
 import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
 import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";
@@ -23,7 +29,27 @@ import { closeDebug, renderDebug } from "./debug.js";
 import { openDeveloperPage } from "./developer-gate.js";
 import { log, metric } from "../models/telemetry.js";
 import { settle } from "../utils/motion.js";
+import { openQuickSettings } from "./quick-settings.js";
 import { syncDoor } from "../views/door.js";
+
+// An agent (Claude, ChatGPT…) asking to connect sends the person to
+// /oauth/authorize, which is this app. What it asked is put aside for the
+// Connect page (controllers/settings/extensions.js) and the address becomes
+// an ordinary route. It is picked up again after a trip to Google's sign-in.
+const AGENT_KEY = "sy_agent_request";
+try {
+	if (location.pathname === "/oauth/authorize") {
+		const p = new URLSearchParams(location.search);
+		const ask = Object.fromEntries(["client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method"].map((k) => [k, p.get(k) || ""]));
+		sessionStorage.setItem(AGENT_KEY, JSON.stringify({ ...ask, at: Date.now() }));
+		history.replaceState(null, "", "/#/extensions/connect");
+	} else if (!location.hash) {
+		const ask = JSON.parse(sessionStorage.getItem(AGENT_KEY) || "null");
+		if (ask && Date.now() - ask.at < 15 * 60 * 1000) history.replaceState(null, "", location.pathname + location.search + "#/extensions/connect");
+	}
+} catch (_) {
+	/* storage blocked: the Connect page says nothing is waiting */
+}
 
 const pages = $$(".page");
 const pageBackdrop = $("#page-backdrop");
@@ -34,6 +60,8 @@ const PARENT = {
 	ai: "settings",
 	data: "settings",
 	usage: "settings",
+	extensions: "settings",
+	"extensions/connect": "extensions",
 	legal: "settings",
 	privacy: "legal",
 	terms: "legal",
@@ -63,10 +91,48 @@ export function go(path, { from = "" } = {}) {
 	location.hash = path === "home" ? "" : `/${path}${from ? `?from=${from}` : ""}`;
 }
 
-export function renderRoute() {
+/** Which view a route shows. A settings page, the editor, or a card opens over the current view. */
+function viewOf(path) {
+	if (path === "home") return "home";
+	if (path === "cards") return "cards";
+	if (path === "shelf" || path.startsWith("shelf/")) return "shelf";
+	if (path === "canvas" || path.startsWith("canvas/")) return "canvas";
+	return "";
+}
+
+/**
+ * Puts a view in front at once (the route follows): Home's doorway, the
+ * cards, the boxes or the canvas. The others stay as they were, hidden, so
+ * coming back finds them where they were left. Cards is drawn the first time.
+ */
+export function showView(view) {
+	app.classList.toggle("app--door", view === "home");
+	app.classList.toggle("app--cards", view === "cards");
+	app.classList.toggle("app--shelf", view === "shelf");
+	app.classList.toggle("app--canvas", view === "canvas");
+	if (view === "cards") wakeCards();
+	syncDoor();
+}
+
+/**
+ * Cards, ready to type in its search row. The view is put in front within
+ * the tap, so the cursor can go in (a phone opens its keyboard only then).
+ */
+export function openCardsSearch() {
+	showView("cards");
+	if (parseHash().path !== "cards") go("cards");
+	searchInput.focus({ preventScroll: true });
+}
+
+let routeGeneration = 0;
+// Whether every page's endless motion has been looked at once (drawRoute).
+let pagesHeld = false;
+export async function renderRoute() {
+ if (!state.ready) return;
+ const generation = ++routeGeneration;
 	const t0 = performance.now();
 	try {
-		drawRoute();
+		await drawRoute(generation);
 	} finally {
 		const ms = performance.now() - t0;
 		const { path } = parseHash();
@@ -75,13 +141,14 @@ export function renderRoute() {
 	}
 }
 
-function drawRoute() {
+async function drawRoute(generation = routeGeneration) {
 	const { path, from } = parseHash();
-	if (path !== "editor" && editor.classList.contains("editor--open")) closeEditor({ fromHistory: true });
+	if (path !== "editor" && editor.classList.contains("editor--open") && closeEditor({ fromHistory: true }) === false) { history.replaceState(history.state, "", "#/editor"); return; }
 	const readingId = path.startsWith("note/") ? path.slice(5) : "";
 	const onCanvas = path === "canvas" || path.startsWith("canvas/");
-	if (readingId) openReader(readingId);
-	else closeReader();
+	const canLeave = readingId ? await openReader(readingId) : await closeReader();
+ if (generation !== routeGeneration) return;
+ if (canLeave === false) { if (session.note) history.replaceState(history.state, "", `#/note/${session.note.id}`); return; }
 	const open = new Set();
 	let p = path;
 	while (p && p !== "home") {
@@ -89,46 +156,37 @@ function drawRoute() {
 		if (from === "home" && p === "profile") break;
 		p = parentOf(p);
 	}
-	// Settings (opened from the hamburger) always slides to/from the left; every
-	// other page always slides to/from the right — a fixed property of which
-	// page this is, not of whichever path is currently being navigated to, so
-	// the direction can't go stale from a previous navigation.
 	pages.forEach((el) => {
 		const on = open.has(el.dataset.page);
 		const opening = on && !el.classList.contains("page--open");
-		el.classList.toggle("page--left", el.dataset.page === "settings");
+		const closing = !on && el.classList.contains("page--open");
 		el.classList.toggle("page--open", on);
-		// A page that's just arriving: its rows settle in one by one behind it.
-		if (opening) settle(el);
+		// A closed page is off the screen: its endless motion is held (utils/motion.js),
+		// as it closes and, for every page, on the first drawing.
+		if (opening || closing || !pagesHeld) holdEndless(el, !on);
+		// A page that's just arriving: its rows settle in one by one behind it
+		// (not Settings or Profile, which just appear).
+		if (opening && el.dataset.page !== "settings" && el.dataset.page !== "profile") settle(el);
 		el.setAttribute("aria-hidden", String(!on));
 	});
-	// Cards, Shelf and Canvas are the tabs of home, not pages: no page slides in for any.
-	const onTab = path === "home" || path === "editor" || path === "shelf" || onCanvas;
-	// The Shelf tab swaps the thread for the boxes under the same bar. A page
-	// opened from a tab (settings, a box) keeps that tab under it.
-	if (onTab || path.startsWith("shelf/")) {
-		app.classList.toggle("app--shelf", path.startsWith("shelf"));
-		app.classList.toggle("app--canvas", onCanvas);
-	}
-	syncDoor();
+	pagesHeld = true;
+	// A page opened from Home, Cards, Shelf or Canvas keeps that view under it.
+	const view = viewOf(path);
+	const onTab = path === "editor" || (view !== "" && !path.startsWith("shelf/"));
+	if (view) showView(view);
+	else syncDoor();
+	// Back on the cards: which ones belong in the page is judged again (it waits behind other views).
+	if (view === "cards") scheduleWindow();
+	// The side panel lights where you are; a phone's drawer closes on the way; the tabs follow.
+	markSide(path);
+	setDrawer(false);
+	followTabs(path);
 	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	// The Cards / Shelf / Canvas bar: only on those, with the one you're on filled.
-	const tabbar = document.getElementById("tabbar");
-	if (tabbar) {
-		const tab = path === "home" || path === "editor" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
-		tabbar.hidden = !tab;
-		tabbar.querySelectorAll("[data-tab-path]").forEach((b) => {
-			const on = b.dataset.tabPath === tab;
-			b.classList.toggle("tabs__tab--on", on);
-			if (on) b.setAttribute("aria-current", "page");
-			else b.removeAttribute("aria-current");
-		});
-	}
 	if (path === "shelf") renderShelf();
 	else if (path.startsWith("shelf/")) {
 		// The box was deleted (here or on another device): back to the shelf.
@@ -164,6 +222,8 @@ function drawRoute() {
 		paintSpaceUsage();
 	}
 	if (path === "ai") openAi();
+	// Loaded when first opened: few people make keys, and home shouldn't wait for it.
+	if (path === "extensions" || path === "extensions/connect") import("./settings/extensions.js").then((m) => m.openExtensions(path));
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();
 	if (!onTab && !readingId) {
@@ -202,7 +262,6 @@ export function initRouter() {
 		if (history.length > 1) history.back();
 		else go("home");
 	});
-	$("#btn-menu").addEventListener("click", () => go("settings"));
-	// The avatar in home's bar (on either tab) opens Profile as its own page.
-	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => go("profile", { from: "home" })));
+	// The avatar (the side panel's, Home's, the cards' bar) opens the quick settings menu.
+	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => openQuickSettings(btn)));
 }

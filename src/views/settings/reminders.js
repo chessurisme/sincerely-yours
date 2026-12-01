@@ -1,6 +1,5 @@
 // Settings > Notifications: the reminders list.
 import * as rem from "../../models/reminders.js";
-import { openPicker } from "../components/timepicker.js";
 import { $ } from "../dom.js";
 
 export const toggleRem = $("#toggle-reminders");
@@ -32,20 +31,7 @@ export function renderReminders() {
       </button>`;
 		li.querySelector(".reminder__label").textContent = d.label;
 		li.querySelector(".reminder__time").textContent = d.time;
-		li.querySelector(".reminder__edit").addEventListener("click", () => {
-			openPicker({
-				hour: t.hour,
-				minute: t.minute,
-				onSave: async ({ hour, minute }) => {
-					await rem.updateReminder(t.id, hour, minute);
-					renderReminders();
-				},
-				onDelete: async () => {
-					await rem.removeReminder(t.id);
-					renderReminders();
-				},
-			});
-		});
+		li.querySelector(".reminder__edit").addEventListener("click", () => remList.dispatchEvent(new CustomEvent("reminder:edit", { bubbles: true, detail: t.id })));
 		remList.appendChild(li);
 	});
 }

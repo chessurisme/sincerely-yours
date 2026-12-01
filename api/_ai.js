@@ -1,3 +1,4 @@
+import { fetchWithDeadline } from "../src/services/request.js";
 // The AI behind the server functions (api/summarize.js, api/feelings.js).
 // They all ask through askJson(), so swapping Gemini for another AI is a
 // change here alone: write one more provider with the same `ask`, add it to
@@ -34,18 +35,9 @@ export function geminiSchema(s) {
 }
 
 async function geminiCall(model, key, body) {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-	try {
-		return await fetch(`${GEMINI_API}/${model}:generateContent`, {
-			method: "POST",
-			signal: controller.signal,
-			headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-			body: JSON.stringify(body),
-		});
-	} finally {
-		clearTimeout(timer);
-	}
+ return fetchWithDeadline(`${GEMINI_API}/${model}:generateContent`, {
+  method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body),
+ }, TIMEOUT_MS);
 }
 
 const gemini = {

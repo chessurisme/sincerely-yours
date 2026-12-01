@@ -1,10 +1,14 @@
+import { orphanPlan } from "../models/orphans.js";
+import { fileDigest, volumeDigest } from "./volume-digest.js";
+import { combineBackupCopies } from "../models/backup-copies.js";
 // Talking to the Drive backup: the notes file and the attachments.
 import * as att from "../models/attachments.js";
-import { parseBackup } from "../models/backup.js";
+import * as attFiles from "./attachments.js";
+import { normalizeKeep, parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import * as drive from "./google/drive.js";
-import { openBackup, sealBackup, sealFile, sealStamp } from "./backup-crypto.js";
+import { openBackup, openFile, sealBackup, sealFile, sealStamp, fileVariant } from "./backup-crypto.js";
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { jsonBlob } from "../utils/json-blob.js";
 import { normalizeNotes, wins } from "../models/note-schema.js";
@@ -19,6 +23,12 @@ import { log } from "../models/telemetry.js";
 const LIST_KEY = "volumeList";
 const VOLUMES_AT_ONCE = 4;
 let knownList = null;
+let expectedBackup;
+let extraBackups = [];
+let committedFileRefs = {};
+// From the backup as last read or written: its `keep`, and its Trash (models/backup.js: normalizeKeep).
+let committedKeep = {};
+let committedTrash = [];
 
 /** Drive's list of volumes as this device last saw it: [{ n, ids, rev, bytes, seal }]. */
 export async function knownVolumes() {
@@ -47,14 +57,14 @@ async function pullVolumes(list) {
 	let fetched = 0;
 	await inParallel(list, VOLUMES_AT_ONCE, async (vol) => {
 		const mine = vol.ids.map((id) => byId.get(id));
-		if (vol.rev && mine.every(Boolean) && volumeRev(mine) === vol.rev) {
+		if (mine.every(Boolean) && (vol.digest ? await volumeDigest(mine) === vol.digest : vol.rev && volumeRev(mine) === vol.rev)) {
 			mine.forEach(take);
 			return;
 		}
 		// Only now is the list of files needed (most syncs fetch no volume at all).
-		if (!files) files = drive.listVolumeFiles().then((all) => new Map(all.map((f) => [volumeNumber(f.name), f])));
-		const file = (await files).get(vol.n);
-		if (!file) return;
+		if (!vol.fileId && !files) files = drive.listVolumeFiles().then((all) => new Map(all.map((f) => [volumeNumber(f.name), f])));
+		const file = vol.fileId ? { id: vol.fileId } : (await files).get(vol.n);
+		if (!file) throw new Error(`Volume ${vol.n} of the backup is missing`);
 		let data = null;
 		try {
 			data = JSON.parse(await openBackup(await drive.downloadAppFile(file.id)));
@@ -68,7 +78,17 @@ async function pullVolumes(list) {
 		// later). Going on as if it were empty would send this device's copy up
 		// over it, and a device that doesn't have those cards would lose them.
 		if (!data || data.app !== EXPORT_SIGNATURE || !Array.isArray(data.notes)) throw new Error(`Volume ${vol.n} of the backup couldn't be read`);
-		normalizeNotes(data.notes).forEach(take);
+		// A file that isn't what was committed stops the sync. Checked on the JSON as
+		// written (`sum`), not on the cleaned-up cards: those differ between versions
+		// of the app, and a device a version behind would stop for good.
+		if (vol.sum && await fileDigest(data.notes) !== vol.sum) throw new Error(`Volume ${vol.n} did not match its committed contents`);
+		const normalized = normalizeNotes(data.notes);
+		if (normalized.length !== data.notes.length) throw new Error(`Volume ${vol.n} did not match its committed contents`);
+		// A list from before `sum` only has the cleaned-up digest. Volumes are never
+		// rewritten (each upload is a new file, read by its id), so a difference here
+		// is two versions of the app, not a changed file: note it and go on.
+		if (!vol.sum && vol.digest && await volumeDigest(normalized) !== vol.digest) log("Synchronizer", `Volume ${vol.n} reads differently in this version of the app`, { level: "warn" });
+		normalized.forEach(take);
 		fetched++;
 	});
 	log("Synchronizer", `${fetched} of ${list.length} volume${list.length === 1 ? "" : "s"} fetched`, { level: "routine" });
@@ -78,25 +98,61 @@ async function pullVolumes(list) {
 /** Download and parse the Drive copy: null if there is none yet, "same" if it
  *  hasn't changed since this device last saw it (nothing to download).
  *  `always` downloads it anyway (signing in). */
-export async function pullRemote({ always = false } = {}) {
-	const existing = await drive.findBackup();
-	if (!existing) return null;
-	if (!always && existing.modifiedTime && existing.modifiedTime === state.remoteSeen) return "same";
-	// A locked backup is opened with this device's key (or throws LockedBackupError).
-	const remote = parseBackup(await openBackup(await drive.downloadBackup(existing.id)));
-	if (!remote) return remote;
-	if (remote.volumes) {
-		// The cards are in volumes: bring down the ones this device doesn't have as they are.
-		remote.notes = await pullVolumes(remote.volumes);
-		await rememberVolumes(remote.volumes);
-	} else {
-		// A backup from before volumes (or written by an older version of the app):
-		// its cards are in the file. The sync that follows splits it.
-		remote.legacy = true;
-		await rememberVolumes([]);
+export async function pullRemote() {
+ const candidates = await drive.listBackups();
+ expectedBackup = candidates.length ? await drive.backupMetadata(candidates[0]) : null;
+ extraBackups = await Promise.all(candidates.slice(1).map((file) => drive.backupMetadata(file)));
+ if (!expectedBackup) return null;
+ // Read the small manifest on every run. A persisted modifiedTime alone does
+ // not restore this process's exact file references or verify a cold start.
+ const copies = [];
+ for (const file of candidates) {
+  const remote = parseBackup(await openBackup(await drive.downloadBackup(file.id)));
+  if (!remote || remote.rejected) throw new Error("The backup could not be read; the existing copy was kept");
+  if (remote.volumes) remote.notes = await pullVolumes(remote.volumes);
+  else remote.legacy = true;
+  copies.push(remote);
+ }
+ const remote = copies.length > 1 ? { ...combineBackupCopies(copies), legacy: true } : copies[0];
+ await rememberVolumes(remote.volumes || []);
+ committedFileRefs = remote.fileRefs || {};
+ committedKeep = remote.keep || {};
+ committedTrash = remote.trash || [];
+ remote.modifiedTime = expectedBackup.modifiedTime;
+ return remote;
+}
+
+/** How long Drive keeps the files of cards that left the backup. */
+export const KEEP_DAYS = 30;
+
+/**
+ * Cards that were in the backup and are in it no more (deleted, or deleted
+ * forever from the Trash) keep their files on Drive for KEEP_DAYS, not the
+ * usual day, so they can still be rescued (services/drive-download.js):
+ *   - the old volume files they were in,
+ *   - the pictures and other files that left with them,
+ *   - and the cards that were only in the Trash, written to a volume file of
+ *     their own (number 0, never listed), since their only copy was the
+ *     backup file this write replaces.
+ * Resolves the backup's `keep`: { fileId: until }, carried over from the last
+ * one, with times already past dropped.
+ */
+async function keepAfterDrop(data, before, leftovers, fileRefs) {
+	const keep = normalizeKeep(committedKeep);
+	const now = new Set([...data.notes.map((n) => n.id), ...(data.trash || []).map((e) => e.note.id)]);
+	const dropped = new Set([...before.flatMap((v) => v.ids), ...committedTrash.map((e) => e.note.id)].filter((id) => !now.has(id)));
+	if (!dropped.size) return keep;
+	const until = new Date(Date.now() + KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+	const left = new Set(leftovers.map((f) => f.id));
+	for (const v of before) if (v.fileId && left.has(v.fileId) && v.ids.some((id) => dropped.has(id))) keep[v.fileId] = until;
+	for (const [id, ref] of Object.entries(committedFileRefs)) if (!fileRefs[id]) keep[ref.id] = until;
+	const lastCopies = committedTrash.filter((e) => dropped.has(e.note.id)).map((e) => e.note);
+	if (lastCopies.length) {
+		const saved = await drive.uploadVolumeFile(volumeFile(0), await sealBackup(volumeJson(EXPORT_SIGNATURE, 0, lastCopies), EXPORT_SIGNATURE));
+		keep[saved.id] = until;
+		log("Synchronizer", `${lastCopies.length} card${lastCopies.length === 1 ? "" : "s"} deleted from the Trash kept on Drive for ${KEEP_DAYS} days`, { level: "routine" });
 	}
-	remote.modifiedTime = existing.modifiedTime;
-	return remote;
+	return keep;
 }
 
 /**
@@ -104,22 +160,56 @@ export async function pullRemote({ always = false } = {}) {
  * lock on; plain otherwise, saying when the lock was taken off (so other
  * devices take theirs off too).
  */
-export async function pushBackup(data, { all = false } = {}) {
+export async function pushBackup(data, { all = false, fileRefs = committedFileRefs } = {}) {
 	const unlockedAt = await db.getSetting("backupUnlockedAt", "");
 	// The cards go up in their volumes first, then the file that lists them:
 	// another device never reads a list that names a volume not yet there.
+	if (expectedBackup === undefined) expectedBackup = await drive.findBackup();
+	const before = await knownVolumes();
 	const { list, leftovers } = await pushVolumes(data.notes, { all });
+	// The tag read at the pull can be minutes old by now: files and volumes went up
+	// since. If Drive's copy was last written at that same moment it is the copy
+	// that was merged, so its tag as it is now is the one to check the write by.
+	if (expectedBackup) {
+		const fresh = await drive.findBackup();
+		if (!fresh || fresh.id !== expectedBackup.id || fresh.modifiedTime !== expectedBackup.modifiedTime) {
+			expectedBackup = undefined;
+			const error = new Error("Drive changed during this sync; syncing again");
+			error.code = 412;
+			throw error;
+		}
+		expectedBackup = fresh;
+	}
+	const keep = await keepAfterDrop(data, before, leftovers, fileRefs);
 	// `notes` stays, empty, so a version of the app from before volumes still reads the file.
-	const plain = { ...data, version: 2, notes: [], volumes: list, ...(unlockedAt ? { unlockedAt } : {}) };
+	const plain = { ...data, version: 2, notes: [], volumes: list, fileRefs, ...(Object.keys(keep).length ? { keep } : {}), ...(unlockedAt ? { unlockedAt } : {}) };
 	const sealed = await sealBackup(await jsonBlob(plain), EXPORT_SIGNATURE);
 	const size = typeof sealed === "string" ? sealed.length : sealed.size;
-	const saved = await drive.uploadBackup(sealed);
+	const creating = expectedBackup === null;
+ const saved = await drive.uploadBackup(sealed, { expected: expectedBackup });
+ if (creating) {
+  const canonical = (await drive.listBackups())[0];
+  if (canonical && canonical.id !== saved.id) { const error = new Error("Another device created the first backup; merging both copies"); error.code = 412; throw error; }
+ }
+ for (const extra of extraBackups) await drive.deleteBackupCopy(extra).catch(() => {});
+ extraBackups = [];
+	 expectedBackup = undefined;
+ committedFileRefs = fileRefs;
+ committedKeep = keep;
+ committedTrash = data.trash || [];
 	await rememberVolumes(list);
 	// Sizes, for Security & Data and Developer settings (before Drive's own packing).
 	db.setSetting("prerequisitesSize", size);
 	db.setSetting("lastBackupSize", size + list.reduce((sum, v) => sum + (v.bytes || 0), 0));
 	// Volumes no card is in any more go last, once nothing lists them.
-	await inParallel(leftovers, VOLUMES_AT_ONCE, (f) => drive.deleteVolumeFile(f.id).catch(() => {}));
+	if ((await drive.listBackups()).length === 1) {
+  const old = await db.getSetting("orphanVolumes", {});
+  // Clear remembered orphan status for every file that the new commit references.
+  for (const volume of list) delete old[volume.fileId];
+  const plan = orphanPlan(leftovers, new Set([...list.map((v) => v.fileId), ...Object.keys(keep)]), old);
+  await inParallel(plan.remove, VOLUMES_AT_ONCE, (file) => drive.deleteVolumeFile(file.id).catch(() => {}));
+  await db.setSetting("orphanVolumes", plan.noticed);
+ }
 	return saved;
 }
 
@@ -134,30 +224,33 @@ async function pushVolumes(notes, { all = false } = {}) {
 	const known = await knownVolumes();
 	const knownByN = new Map(known.map((v) => [v.n, v]));
 	const plan = assignVolumes(notes, listMap(known));
-	const files = new Map((await drive.listVolumeFiles()).map((f) => [volumeNumber(f.name), f]));
+	const allFiles = await drive.listVolumeFiles();
+	 const files = new Map(allFiles.map((f) => [volumeNumber(f.name), f]));
 	const stamp = await sealStamp();
 	const list = [];
 	let sent = 0;
 	await inParallel([...plan], VOLUMES_AT_ONCE, async ([n, cards]) => {
 		const rev = volumeRev(cards);
+		const digest = await volumeDigest(cards);
 		const ids = cards.map((c) => c.id);
 		const was = knownByN.get(n);
-		const file = files.get(n);
+		const file = was?.fileId ? allFiles.find((f) => f.id === was.fileId) : files.get(n);
 		// As Drive has it: the same cards, the same versions, under the same lock.
-		if (!all && was && file && was.rev === rev && (was.seal || "") === stamp && was.ids.length === ids.length) {
-			list.push({ n, ids, rev, bytes: was.bytes || 0, ...(stamp ? { seal: stamp } : {}) });
+		if (!all && was && was.fileId && file && was.digest === digest && (was.seal || "") === stamp && was.ids.length === ids.length) {
+			list.push({ n, ids, rev, digest, ...(was.sum ? { sum: was.sum } : {}), fileId: was.fileId, bytes: was.bytes || 0, ...(stamp ? { seal: stamp } : {}) });
 			return;
 		}
 		await pause(); // taps and scrolling go first
 		const sealed = await sealBackup(volumeJson(EXPORT_SIGNATURE, n, cards), EXPORT_SIGNATURE);
-		const saved = await drive.uploadVolumeFile(volumeFile(n), sealed, file && file.id);
-		list.push({ n, ids, rev, bytes: saved.size || 0, ...(stamp ? { seal: stamp } : {}) });
+		const saved = await drive.uploadVolumeFile(volumeFile(n), sealed);
+		list.push({ n, ids, rev, digest, sum: await fileDigest(cards), fileId: saved.id, bytes: saved.size || 0, ...(stamp ? { seal: stamp } : {}) });
 		sent++;
 	});
 	list.sort((a, b) => a.n - b.n);
 	log("Synchronizer", `${sent} of ${list.length} volume${list.length === 1 ? "" : "s"} uploaded`, { level: "routine" });
 	// Only volumes this device knew of and has merged: one it never read is never removed.
-	return { list, leftovers: [...files].filter(([n]) => !plan.has(n) && knownByN.has(n)).map(([, f]) => f) };
+	const live = new Set(list.map((v) => v.fileId));
+	 return { list, leftovers: allFiles.filter((f) => !live.has(f.id)) };
 }
 
 /** When Drive's copy was last written (null when there is none): checked just before an upload. */
@@ -181,36 +274,61 @@ export async function seenRemote(modifiedTime) {
  * device lacks are queued for fetchFiles, which brings them down in the
  * background, so the notes never wait for them.
  */
-export async function pushFiles() {
-	const wanted = att.attachmentIndex(state.notes);
-	const homeBackgrounds = await db.getSetting("homeBackgrounds", state.homeBackgrounds);
+export async function pushFiles(data = null) {
+	const wanted = att.attachmentIndex([...(data?.notes || state.notes), ...(data?.trash || state.trash).map((e) => e.note)]);
+	const homeBackgrounds = data ? data.settings?.homeBackgrounds?.value || [] : await db.getSetting("homeBackgrounds", state.homeBackgrounds);
 	if (Array.isArray(homeBackgrounds)) {
 		for (const background of homeBackgrounds) {
 			if (background && typeof background.id === "string" && background.id) wanted.set(background.id, background);
 		}
 	}
 	const remote = await drive.listAttachmentFiles();
-	const onDrive = new Map(remote.map((f) => [f.name.slice(drive.FILE_PREFIX.length), f]));
-	const here = new Set(await db.fileIds());
-	const missing = [];
-	const toUpload = [];
-	for (const [id, meta] of wanted) {
-		const r = onDrive.get(id);
-		if (here.has(id) && !r) toUpload.push([id, meta]);
-		else if (!here.has(id) && r) missing.push([id, { driveId: r.id, meta }]);
-	}
-	// A few at a time, not one after another: many new cards' files go up much sooner.
-	await inParallel(toUpload, UPLOADS_AT_ONCE, async ([id, meta]) => {
-		const blob = await att.blobFor(id);
-		// Scrambled first while the backup is locked.
-		if (blob) {
-			const sealed = await sealFile(blob);
-			await drive.uploadAttachmentFile(id, sealed, sealed === blob ? meta.type : "application/octet-stream");
-		}
-	});
-	const DAY = 24 * 60 * 60 * 1000;
-	const leftovers = [...onDrive].filter(([id, f]) => !wanted.has(id) && Date.now() - Date.parse(f.createdTime) > DAY);
-	await inParallel(leftovers, UPLOADS_AT_ONCE, ([, f]) => drive.deleteAttachmentFile(f.id).catch(() => {}));
+ const variant = await fileVariant();
+ const byName = new Map(remote.map((file) => [file.name.slice(drive.FILE_PREFIX.length), file]));
+ const here = new Set(await db.fileIds()), missing = [], uploads = [], refs = {};
+ const byId = new Map(remote.map((file) => [file.id, file]));
+ let complete = true;
+ let lost = 0;
+ for (const [id, meta] of wanted) {
+  const reference = committedFileRefs[id];
+  // On Drive under this lock already: the backup's own file, or one an earlier
+  // sync sent up before its backup could follow (that file is used, not sent again).
+  const current = (reference?.variant === variant ? byId.get(reference.id) : null) || byName.get(`${id}~${variant}`);
+  if (current) { refs[id] = { id: current.id, variant }; if (!here.has(id)) missing.push([id, { driveId: current.id, meta }]); continue; }
+  const fallback = byName.get(id) || remote.find((file) => file.name.startsWith(`${drive.FILE_PREFIX}${id}~`));
+  if (here.has(id) || fallback) uploads.push({ id, meta, fallback });
+  // Neither here nor on Drive: nothing can bring it back, so it can't hold up every sync after.
+  else lost++;
+ }
+ if (lost) log("Synchronizer", `${lost} file${lost === 1 ? " is" : "s are"} on no device and not on Drive; skipped`, { level: "warn" });
+ let failure = null;
+ // Each file on its own: one that fails doesn't throw away the ones that went up.
+ await inParallel(uploads, UPLOADS_AT_ONCE, async ({ id, meta, fallback }) => {
+  try {
+   let blob = await attFiles.blobFor(id);
+   if (!blob && fallback) {
+    blob = await openFile(await drive.downloadAttachmentFile(fallback.id), meta.type);
+    await db.putFile({ id, name: meta.name, type: meta.type, size: blob.size, blob });
+   }
+   if (!blob) throw new Error("A required backup file is not available");
+   const sealed = await sealFile(blob);
+   const uploaded = await drive.uploadAttachmentFile(id, sealed, sealed === blob ? meta.type : "application/octet-stream", variant);
+   refs[id] = { id: uploaded.id, variant };
+  } catch (e) {
+   failure = failure || e;
+   complete = false;
+   // The copy the backup already names stays named, so it is never collected as a leftover.
+   const old = committedFileRefs[id];
+   if (old && byId.has(old.id)) refs[id] = old;
+  }
+ });
+ // Signed out or offline: the whole sync stops and says so.
+ if (failure && (isNeedsSignIn(failure) || isNetworkError(failure))) throw failure;
+ // Variants referenced by the previous manifest remain for in-flight readers.
+ // Unreferenced note files can be removed after the same grace as before.
+ missing.complete = complete; missing.refs = refs;
+ missing.changed = Object.keys(refs).length !== Object.keys(committedFileRefs).length || Object.entries(refs).some(([id, ref]) => ref.id !== committedFileRefs[id]?.id || ref.variant !== committedFileRefs[id]?.variant);
+
 	return missing;
 }
 
@@ -238,7 +356,25 @@ export function isNeedsSignIn(e) {
 	return !!e && e.message === "needs_sign_in";
 }
 
+// What each browser's fetch says when no answer came back (Chrome, Firefox, Safari).
+// Any other TypeError is a slip in the code, not the network, and must not read as offline.
+const FETCH_FAILED = /failed to fetch|networkerror|load failed|network connection was lost|network request failed|internet connection appears to be offline/i;
+
 /** The request never got an answer: a failed fetch, here or while renewing the token (services/google/auth.js). */
 export function isNetworkError(e) {
-	return e instanceof TypeError || (!!e && /^Could not reach Google/.test(e.message));
+	if (!e) return false;
+	if (e instanceof TypeError) return FETCH_FAILED.test(e.message || "");
+	return /^Could not reach Google/.test(e.message);
+}
+
+/** Called only after the manifest commits with its exact attachment file ids. */
+export async function collectBackupFiles() {
+ if ((await drive.listBackups()).length !== 1) return;
+ const files = await drive.listAttachmentFiles();
+ const live = new Set([...Object.values(committedFileRefs).map((row) => row.id), ...Object.keys(normalizeKeep(committedKeep))]);
+ const old = await db.getSetting("orphanAttachments", {});
+ for (const id of live) delete old[id];
+ const plan = orphanPlan(files, live, old);
+ await inParallel(plan.remove, UPLOADS_AT_ONCE, (file) => drive.deleteAttachmentFile(file.id).catch(() => {}));
+ await db.setSetting("orphanAttachments", plan.noticed);
 }

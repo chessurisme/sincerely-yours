@@ -21,7 +21,13 @@
 .app--canvas #editor:not(.editor--open) {
 	display: none;
 }
-.cv-full .tabbar {
+/* Full screen: the canvas has the whole window, without the side panel or the tabs. */
+.cv-full {
+	--side-w: 0px;
+	--strip-h: 0px;
+}
+.cv-full .side,
+.cv-full .strip {
 	display: none;
 }
 .cv-full .cv {
@@ -145,9 +151,11 @@
 .cv.is-drop {
 	box-shadow: inset 0 0 0 3px var(--cv-accent);
 }
-/* The dots: light, like graph paper. */
+/* The dots: faint, like graph paper, so they guide without competing with
+   what's drawn. Home's canvas cards and the viewer use the same strength. */
 #cv-dot {
 	fill: #c4ccca;
+	fill-opacity: 0.55;
 }
 :root[data-theme="dark"] #cv-dot {
 	fill: #33423f;
@@ -199,6 +207,26 @@
 }
 .cv-handle--split.is-y {
 	cursor: ns-resize;
+}
+/* The fold button on a thing that lines leave: shut or open what it leads to. */
+.cv-fold {
+	cursor: pointer;
+}
+.cv-fold circle {
+	transition: stroke-width 0.12s ease;
+}
+.cv-fold:hover circle {
+	stroke-width: 3;
+}
+.cv-fold text {
+	pointer-events: none;
+}
+/* A line's label sits on a patch of the board's own color. */
+.cv__svg .cv-label-bg {
+	fill: var(--cream-light);
+}
+:root[data-theme="dark"] .cv__svg .cv-label-bg {
+	fill: var(--cream);
 }
 /* Smart-snap guides: thin lines while things line up. */
 .cv-guide {
@@ -385,6 +413,10 @@
 .cv__pages::-webkit-scrollbar {
 	display: none;
 }
+/* The tab list inside it (only the page tabs; New page is beside it) lays out as if it weren't there. */
+.cv-pages__tabs {
+	display: contents;
+}
 .cv-page {
 	flex: none;
 	min-width: 30px;
@@ -485,6 +517,38 @@
 .cv__pop[hidden] {
 	display: none;
 }
+/* The grab bar on top of a right-click or long-press menu (canvas/toolbar.js):
+   drag it to move the menu aside, like the editor's table menus. */
+.cv-pop__grip {
+	position: sticky;
+	top: -10px;
+	z-index: 1;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 20px;
+	margin: -10px -10px 2px;
+	background: var(--white);
+	cursor: grab;
+	touch-action: none;
+}
+.cv-pop__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--sand);
+	pointer-events: none;
+}
+.cv-pop__grip:hover::before,
+.cv__pop.is-moving .cv-pop__grip::before {
+	background: var(--gray);
+}
+.cv__pop.is-moving,
+.cv__pop.is-moving .cv-pop__grip {
+	cursor: grabbing;
+	user-select: none;
+}
 .cv-pop__label {
 	display: flex;
 	align-items: center;
@@ -573,6 +637,35 @@
 .cv-swatch[data-none] {
 	background: linear-gradient(135deg, transparent 45%, var(--red) 45% 55%, transparent 55%), var(--white);
 }
+/* The picker for any color: a rainbow ring, or the color picked by hand. The
+   real input sits under it, unseen, so a tap opens the system picker. */
+.cv-pick {
+	position: relative;
+	cursor: pointer;
+}
+.cv-pick input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+.cv-swatch--pick {
+	display: grid;
+	place-items: center;
+	color: var(--ink);
+	background:
+		radial-gradient(circle, var(--white) 52%, transparent 54%),
+		conic-gradient(#f03e3e, #fab005, #40c057, #15aabf, #4c6ef5, #be4bdb, #f03e3e);
+}
+.cv-swatch--pick[style] {
+	background: var(--c);
+}
+.cv-swatch--pick svg {
+	width: 12px;
+	height: 12px;
+}
 .cv-pop__swatches .cv-opt.is-on {
 	background: none;
 	box-shadow: inset 0 0 0 2px var(--cv-accent);
@@ -644,6 +737,11 @@
 .cv__edit[data-kind="name"] {
 	background: var(--white);
 	white-space: nowrap;
+}
+.cv__edit[data-kind="label"] {
+	background: var(--white);
+	border-radius: 5px;
+	text-align: center;
 }
 
 /* A comment, opened. */
@@ -727,19 +825,13 @@
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
-	animation: cvSlide var(--t-sheet) var(--ease-expo) both;
+	animation: fade var(--t-sheet) var(--ease-expo) both;
 	-webkit-user-select: text;
 	user-select: text;
 }
 .cv__code[hidden],
 .cv__drawer[hidden] {
 	display: none;
-}
-@keyframes cvSlide {
-	from {
-		opacity: 0;
-		translate: 24px 0;
-	}
 }
 .cv__code-head,
 .cv__drawer-head {
@@ -758,6 +850,17 @@
 }
 .cv__code-head strong {
 	flex: 1;
+}
+.cv__code-lang {
+	height: 30px;
+	max-width: 132px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-label);
+	font-weight: 500;
 }
 .cv__code-btn {
 	height: 30px;
@@ -837,6 +940,30 @@
 	border-radius: 10px;
 	text-align: left;
 	cursor: grab;
+}
+.cv-picker-face {
+	grid-row: span 2;
+	width: 72px;
+	height: 80px;
+	overflow: hidden;
+	pointer-events: none;
+	border-radius: 6px;
+}
+.cv-picker-face > .tile,
+.cv-picker-face > .box {
+	width: 240px;
+	position: static;
+	opacity: 1;
+	transform: scale(0.3);
+	transform-origin: top left;
+	margin: 0;
+}
+.cv-context-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
 }
 .cv-drawer-item__icon,
 .cv-comp__pic {
@@ -1056,13 +1183,13 @@
 	min-height: 120px;
 	padding: 12px;
 	background-color: var(--cream-light);
-	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 14px 14px;
 	border-radius: inherit;
 	overflow: hidden;
 }
 :root[data-theme="dark"] .cv-face {
-	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
 }
 .cv-face svg {
 	display: block;
@@ -1095,29 +1222,54 @@
 
 /* ---- A canvas card in the reader --------------------------------------------- */
 
+/* The canvas fills the reader's whole side, edge to edge and top to bottom
+   (views/reader/content.js sets .reader--canvas): beside the notes on a wide
+   screen and above the notes drawer on a phone. The viewer's own bar
+   (pages, Show in Canvas, zoom) floats over its foot. The date, title and the
+   rest wait under it (MEDIA_FIRST). */
+.reader--canvas {
+	--doc-pad-x: 20px;
+	--cv-stage-h: calc(100dvh - var(--strip-h) - var(--reader-bar-h) - var(--reader-drawer-space) - var(--doc-pad-t));
+}
+/* Its width is measured from the scroller, so the canvas can reach past the text column. */
+.reader--canvas .reader__doc {
+	container-type: inline-size;
+}
+.reader--canvas .reader__content {
+	padding-top: 0;
+}
+.reader--canvas .reader__stage {
+	display: block;
+}
+@media (min-width: 900px) {
+	.reader--canvas {
+		--doc-pad-x: 40px;
+	}
+}
+
 .cv-viewer {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	margin: 4px 0 16px;
+	position: relative;
+	width: calc(100cqw + 2 * var(--doc-pad-x, 0px));
+	margin: 0 calc(50% - 50cqw - var(--doc-pad-x, 0px));
 }
 .cv-viewer__stage {
+	--fit-top: var(--reader-bar-h, 0px);
+	--fit-bottom: 64px;
 	position: relative;
-	height: min(62vh, 520px);
+	height: var(--cv-stage-h, min(62vh, 520px));
+	min-height: 320px;
 	overflow: hidden;
-	border: 1px solid var(--line);
-	border-radius: 14px;
+	border-bottom: 1px solid var(--line);
 	background-color: var(--cream-light);
-	background-image: radial-gradient(circle, #c4ccca 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(196 204 202 / 0.55) 1px, transparent 1.2px);
 	background-size: 16px 16px;
 	touch-action: none;
 	cursor: grab;
 	-webkit-user-select: none;
 	user-select: none;
-	outline: none;
 }
 :root[data-theme="dark"] .cv-viewer__stage {
-	background-image: radial-gradient(circle, #33423f 1px, transparent 1.2px);
+	background-image: radial-gradient(circle, rgb(51 66 63 / 0.55) 1px, transparent 1.2px);
 }
 .cv-viewer__stage.is-moving {
 	cursor: grabbing;
@@ -1136,38 +1288,72 @@
 	padding: 24px;
 	color: var(--gray);
 }
+/* Floating over the foot of the canvas: pages on the left, zoom on the right,
+   Show in Canvas between them. Only its buttons take taps; the rest of the
+   row lets the canvas be dragged through it. */
 .cv-viewer__bar {
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: 12px;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 8px;
+	pointer-events: none;
+}
+.cv-viewer__bar > * {
+	pointer-events: auto;
 }
 .cv-viewer__pages,
 .cv-viewer__tools {
 	display: flex;
 	gap: 2px;
+	padding: 3px;
+	border-radius: 12px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 6px 18px -10px rgb(10 19 18 / 0.35);
+}
+.cv-viewer__pages {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.cv-viewer__pages:empty {
+	visibility: hidden;
+	padding: 0;
+	box-shadow: none;
+}
+.cv-viewer__tools {
+	flex: none;
+	margin-left: auto;
 }
 .cv-viewer .cv-viewer__cta,
 .cv-viewer .cv-viewer__cta:visited {
 	color: #fff;
 	text-decoration: none;
 }
-/* Show in Canvas: as wide as the reader, like the Same Space button under it. */
 .cv-viewer__cta {
+	flex: none;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	width: 100%;
-	height: 46px;
+	height: 40px;
 	padding: 0 16px;
 	border-radius: var(--r-pill);
 	background: var(--teal-fill);
+	box-shadow: 0 6px 18px -8px rgb(10 19 18 / 0.45);
 	color: #fff;
-	font: 600 var(--fs-body) / 1 var(--f-sans);
+	font: 600 var(--fs-label) / 1 var(--f-sans);
 	letter-spacing: 0.01em;
-	text-decoration: none;
 	transition: scale var(--t-press) var(--ease-out);
+}
+/* With no pages to show, it sits in the middle of the row. */
+.cv-viewer__pages:empty + .cv-viewer__cta {
+	margin-left: auto;
 }
 .cv-viewer__cta:active {
 	scale: var(--press);
@@ -1179,6 +1365,9 @@
 }
 .cv-viewer__cta span {
 	color: #fff;
+}
+.reader--canvas .reader__head {
+	margin-top: var(--sp-lg);
 }
 
 /* The code guide, over the code while it's open. */
@@ -1281,6 +1470,7 @@
 .cv-real__holder {
 	transform-origin: 0 0;
 	overflow: hidden;
+	border-radius: var(--r-card);
 	text-align: left;
 	color: var(--black);
 	font: var(--fs-body) / var(--lh-body) var(--f-sans);

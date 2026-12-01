@@ -6,7 +6,7 @@ import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { pullRemote, pushBackup, seenRemote } from "../services/drive-sync.js";
-import { finishGoogleSignIn, isSignedIn, startGoogleSignIn } from "../services/google/auth.js";
+import { finishGoogleSignIn, isSignedIn, signOutGoogle, startGoogleSignIn } from "../services/google/auth.js";
 import * as drive from "../services/google/drive.js";
 import { setAvatar } from "../views/avatar.js";
 import { toast } from "../views/components/sheet.js";
@@ -18,7 +18,7 @@ import { renderThread } from "../views/thread/thread.js";
 import { saveNote } from "./composer/composer.js";
 import { go } from "./router.js";
 import { renderData } from "./settings/data.js";
-import { sync } from "./sync.js";
+import { confirmLoss, sync } from "./sync.js";
 
 export async function setAvatarSource(src) {
 	state.avatar = src || "";
@@ -56,6 +56,14 @@ export async function signInWithGoogle() {
 	// Already signed in on this device (e.g. backup switched off and on
 	// again): no need to leave the page.
 	if (state.googleLinked && !state.needsSignIn && isSignedIn()) return connectDrive();
+	// Signing in is signing up: no one under 13 (COPPA, controllers/age-check.js).
+	try {
+		const { mayGoogleSignIn } = await import("./age-check.js");
+		if (!(await mayGoogleSignIn())) return false;
+	} catch (_) {
+		toast("Connect to the internet to sign in");
+		return false;
+	}
 	try {
 		if (editor.classList.contains("editor--open")) {
 			if (!state.editing) state.draft = { title: editorTitle.value, body: editorBody.getMarkdown(), files: composer.files.slice() };
@@ -67,6 +75,15 @@ export async function signInWithGoogle() {
 		toast(e.message || "Could not open Google sign-in");
 	}
 	return false;
+}
+
+/** Signs this device out of Google: backup off, the account unlinked. The notes stay. */
+export async function unlinkGoogle() {
+	await signOutGoogle();
+	state.driveBackup = false;
+	await db.setSetting("driveBackup", false);
+	await seenRemote("");
+	await setGoogleLinked(false);
 }
 
 export function restoreDraft() {
@@ -126,7 +143,7 @@ async function connectDrive() {
 		let remoteStale = true;
 		if (remote) {
 			let changed;
-			({ changed, remoteStale } = await mergeRemote(remote));
+			({ changed, remoteStale } = await mergeRemote(remote, { confirmLoss }));
 			if (changed) {
 				state.loadingNotes = false;
 				renderThread();

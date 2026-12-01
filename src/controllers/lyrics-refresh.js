@@ -1,14 +1,14 @@
+import { saveNoteChange } from "../models/note-commands.js";
 // Saved songs get their lyrics again from LRCLIB, timed, so they follow the
 // song as it plays (views/reader/lyrics.js). In the background, one song at
 // a time, while there's a connection: every saved song whose lyrics aren't
 // timed yet, unless the user wrote or pasted them (those are left alone).
 // A song LRCLIB has no timing for is asked about again after a week.
-import { db } from "../models/db.js";
 import { isSongLink } from "../models/note.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { findLyrics } from "../services/lyrics.js";
-import { fillLyrics, songOf } from "../views/reader/lyrics.js";
+import { songOf } from "../models/music-tracks.js";
 import { markDirty } from "./sync.js";
 
 const TRIED_KEY = "sy:lyrics-tried";
@@ -50,13 +50,13 @@ async function keep(id, found) {
 	if (!cur || !wantsTimedLyrics(cur) || !found || !found.text) return;
 	// Untimed again: only kept when the note had none.
 	if (!found.synced && cur.lyrics) return;
-	const updated = { ...cur, lyrics: found.text, lyricsFrom: "LRCLIB", ...(found.synced ? { lyricsSynced: found.synced } : {}), updatedAt: new Date().toISOString() };
-	state.notes = state.notes.map((x) => (x.id === id ? updated : x));
-	await db.putNote(updated);
+	let updated = { ...cur, lyrics: found.text, lyricsFrom: "LRCLIB", ...(found.synced ? { lyricsSynced: found.synced } : {}), updatedAt: new Date().toISOString() };
+	updated = await saveNoteChange(updated, { base: cur });
 	markDirty();
 	if (session.note && session.note.id === id) {
 		session.note = updated;
-		fillLyrics(updated);
+		// The reader is open, so its code is already here.
+		import("../views/reader/lyrics.js").then((m) => m.fillLyrics(updated));
 	}
 }
 

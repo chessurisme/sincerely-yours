@@ -1,0 +1,1128 @@
+/* ==========================================================================
+   The side panel, the tabs over the app, and the pinned cards on Home
+   ==========================================================================
+   On a computer the side panel stays at the left (it can fold away) and the
+   tabs sit across the top, like a notebook app. The app (#app), and the open
+   card (#reader), fit in the room left beside and under them: #app is the
+   box its views, pages and editor are placed in. On a phone the panel is a
+   drawer that opens over everything, and there are no tabs.
+
+   Folding the panel is instant, not animated: every step of a sliding width
+   would lay all the cards out again. */
+
+:root {
+	--side-w: 0px;
+	--strip-h: 0px;
+	/* Panes side by side: the room beside the panel, and where in it (as
+	   fractions) the pane in focus starts and how much it takes (views/strip.js). */
+	--room: calc(100vw - var(--side-w));
+	--live-x: 0;
+	--live-f: 1;
+}
+
+/* ---- The panel ----------------------------------------------------------- */
+.side {
+	position: fixed;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	width: min(86vw, 300px);
+	padding: calc(var(--safe-t) + 12px) 10px calc(var(--safe-b) + 10px);
+	background: var(--cream-light);
+	border-right: 1px solid var(--line);
+	color: var(--black);
+	visibility: hidden;
+}
+:root.side-open .side {
+	visibility: visible;
+	box-shadow: 8px 0 40px rgb(0 0 0 / 0.18);
+}
+.side-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 39;
+	background: rgb(0 0 0 / 0.32);
+	animation: fade 0.25s var(--ease-out) both;
+}
+.side-backdrop[hidden] {
+	display: none;
+}
+
+.side__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 4px 0 8px;
+	margin-bottom: 8px;
+}
+.side__logo {
+	flex: none;
+	width: 22px;
+	height: auto;
+}
+.side__name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font: italic 900 18px / 1.1 var(--f-serif);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.side__icon {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	color: var(--gray);
+	transition:
+		background-color 0.15s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.side__icon:active {
+	scale: var(--press);
+}
+
+.side__nav {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.side__item,
+.side__link {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 40px;
+	padding: 0 12px;
+	border-radius: 10px;
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1.2 var(--f-sans);
+	text-align: left;
+	transition:
+		background-color 0.15s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.side__item .icon {
+	flex: none;
+	color: var(--gray);
+}
+.side__item:active,
+.side__link:active {
+	scale: 0.98;
+}
+.side__item[aria-current="page"],
+.side__link[aria-current="page"] {
+	background: var(--sand);
+}
+.side__item[aria-current="page"] .icon {
+	color: var(--teal);
+}
+/* The Continue button lights up while a draft waits. */
+.side__item--new.side__item--draft {
+	background: var(--orange-soft);
+	color: var(--orange-ink);
+	box-shadow: 0 0 12px color-mix(in srgb, var(--orange) 30%, transparent);
+}
+.side__item--draft .icon {
+	color: var(--orange-ink);
+	animation: door-breathe 1.2s var(--ease-in-out) infinite alternate;
+}
+@media (hover: hover) {
+	.side__item:hover,
+	.side__link:hover,
+	.side__icon:hover {
+		background: var(--sand);
+		color: var(--black);
+	}
+}
+
+/* The pinned cards, then every card by date, in one scroll: the foot stays put. */
+.side__scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	margin: 18px -10px 0;
+	padding: 0 10px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+.side__group {
+	display: flex;
+	flex-direction: column;
+}
+/* A clear gap between the panel's sections (Pinned, Cards). */
+.side__group + .side__group {
+	margin-top: 28px;
+}
+.side__group[hidden] {
+	display: none;
+}
+.side__label {
+	margin: 0 0 4px;
+	padding: 0 12px;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 24px var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.side__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+/* A date over the cards last written in then, as in a list of chats, with
+   room above it so each day reads as its own short group. */
+.side__when {
+	padding: 22px 12px 6px;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.3 var(--f-sans);
+}
+.side__when:first-child {
+	padding-top: 6px;
+}
+.side__end {
+	height: 1px;
+}
+/* A little room between two pinned boxes, and after the last one. */
+.side__box + .side__box,
+.side__box + .side__row {
+	margin-top: 6px;
+}
+/* A card: its name, and its "…" at the right, seen on pointing or on the card you're on. */
+.side__row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	border-radius: 10px;
+}
+.side__link {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	padding: 9px 36px 9px 12px;
+	font-weight: 400;
+}
+/* The card's kind: small, thin and gray, a hint beside the name and never louder than it. */
+.side__kind {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: var(--gray);
+	opacity: 0.7;
+	stroke-width: 1.75;
+}
+.side__title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.side__more {
+	position: absolute;
+	right: 4px;
+	width: 28px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+	opacity: 0;
+}
+.side__row:hover .side__more,
+.side__row:focus-within .side__more,
+.side__more[aria-expanded="true"],
+.side__link[aria-current="page"] + .side__more {
+	opacity: 1;
+}
+/* A finger can't point first: the "…" is always there. */
+@media (hover: none) {
+	.side__more {
+		opacity: 1;
+	}
+}
+.side__more[aria-expanded="true"] {
+	background: var(--sand);
+	color: var(--black);
+}
+@media (hover: hover) {
+	.side__more:hover {
+		background: var(--line);
+		color: var(--black);
+	}
+}
+/* The Pinned label folds the whole group away. */
+.side__label-fold {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 -6px;
+	padding: 0 6px;
+	border-radius: 6px;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+.side__label-fold .icon {
+	width: 12px;
+	height: 12px;
+	transition: rotate 0.2s var(--ease-out);
+}
+.side__label-fold[aria-expanded="false"] .icon {
+	rotate: -90deg;
+}
+@media (hover: hover) {
+	.side__label-fold:hover {
+		color: var(--black);
+	}
+}
+.side__list[hidden] {
+	display: none;
+}
+/* A pinned box: its icon, its name, and its cards under it on a thin line.
+   Pointing at the box (or a keyboard on its icon) turns the icon into a
+   chevron, which folds the cards away or opens them. */
+.side__row--box .side__fold {
+	flex: none;
+	position: relative;
+	width: 26px;
+	height: 28px;
+	margin-left: 6px;
+	display: grid;
+	place-items: center;
+	border-radius: 6px;
+	color: var(--ink);
+}
+.side__fold .icon {
+	grid-area: 1 / 1;
+	transition:
+		opacity 0.15s ease,
+		rotate 0.2s var(--ease-out);
+}
+.side__fold-chev {
+	opacity: 0;
+	color: var(--gray);
+}
+.side__fold[aria-expanded="false"] .side__fold-chev {
+	rotate: -90deg;
+}
+.side__row--box:hover .side__fold-box,
+.side__fold:focus-visible .side__fold-box {
+	opacity: 0;
+}
+.side__row--box:hover .side__fold-chev,
+.side__fold:focus-visible .side__fold-chev {
+	opacity: 1;
+}
+/* A finger can't point first: the chevron shows on a phone, beside nothing to hover. */
+@media (hover: none) {
+	.side__fold-box {
+		opacity: 0;
+	}
+	.side__fold-chev {
+		opacity: 1;
+	}
+}
+@media (hover: hover) {
+	.side__fold:hover {
+		background: var(--line);
+	}
+}
+.side__row--box .side__link {
+	padding-left: 4px;
+	padding-right: 34px;
+}
+.side__sub {
+	margin: 2px 0 6px 19px;
+	border-left: 1px solid var(--line);
+}
+.side__sub .side__link {
+	padding-left: 12px;
+}
+.side__link--more {
+	color: var(--gray);
+	font-size: var(--fs-caption);
+}
+/* Reordering the pinned by hand (controllers/pin-order.js): the one held
+   lifts over the list, and the others slide aside. */
+:root.pin-dragging #side-pins > li {
+	transition: translate 0.2s var(--ease-out);
+}
+:root.pin-dragging,
+:root.pin-dragging * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+#side-pins > li.side-pin--lifted {
+	position: relative;
+	z-index: 2;
+	border-radius: 10px;
+	background: var(--cream);
+	box-shadow:
+		0 10px 24px rgba(0, 0, 0, 0.14),
+		0 2px 6px rgba(0, 0, 0, 0.08);
+	scale: 1.02;
+	transition: scale 0.15s var(--ease-out), box-shadow 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root.pin-dragging #side-pins > li,
+	#side-pins > li.side-pin--lifted {
+		transition: none;
+		scale: none;
+	}
+}
+/* The held card goes through to what's under it (a box it may drop into), and
+   fades a little over a box. */
+#side-pins > li.side-pin--lifted {
+	pointer-events: none;
+}
+#side-pins > li.side-pin--boxing {
+	opacity: 0.6;
+}
+/* A box a dragged card would go into (controllers/drop-to-box.js): on the
+   Shelf, in the side panel, or an open box's page. */
+.box-drop--over {
+	border-radius: 12px;
+	background-color: color-mix(in srgb, var(--teal) 12%, transparent);
+	box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--teal) 55%, transparent);
+	transition:
+		background-color 0.15s ease,
+		box-shadow 0.15s ease;
+}
+.box-page.box-drop--over {
+	border-radius: 0;
+	box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--teal) 55%, transparent);
+}
+/* Rename, in place of the name. */
+.side__rename {
+	flex: 1;
+	min-width: 0;
+	height: 36px;
+	margin: 2px 0;
+	padding: 0 10px;
+	border: 1.5px solid var(--teal);
+	border-radius: 10px;
+	background: var(--cream-light);
+	color: var(--black);
+	font: 400 var(--fs-callout) / 1.2 var(--f-sans);
+}
+
+.side__foot {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: auto;
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+.side__profile {
+	flex: 1;
+	min-width: 0;
+	padding-left: 6px;
+}
+.side__avatar {
+	position: relative;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 50%;
+	background: var(--orange);
+	color: var(--cream);
+	font: italic 900 15px / 1 var(--f-serif);
+}
+.side__who {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* ---- The buttons that open the panel ------------------------------------- */
+/* On Home, in the top left corner, like Settings and the profile on the right. */
+.door__menu {
+	position: absolute;
+	top: calc(var(--safe-t) + var(--gutter));
+	left: var(--gutter);
+	z-index: 1;
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--ink);
+	animation: door-in 0.9s 0.2s var(--ease-expo) both;
+	transition:
+		background-color 0.2s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.door__menu:active {
+	scale: var(--press);
+}
+/* On Cards, the bar's menu button is back at its start, and New note at its end. */
+.thread > .topbar > #btn-menu,
+.thread > .topbar > #btn-new {
+	display: grid;
+}
+.topbar__new {
+	display: none;
+}
+
+/* ---- The pinned boxes and cards on Home --------------------------------- */
+.home-pins {
+	position: relative;
+	flex: none;
+	width: fit-content;
+	max-width: min(100%, 880px);
+	margin-top: var(--sp-lg);
+	animation: door-in 0.9s 0.18s var(--ease-expo) both;
+}
+.home-pins[hidden] {
+	display: none;
+}
+.home-pins__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	padding: 0 2px 8px;
+}
+.home-pins__links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.home-pins__title {
+	margin: 0;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 24px var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.home-pins__all {
+	padding: 4px 8px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+}
+@media (hover: hover) {
+	.home-pins__all:hover {
+		background: var(--sand);
+		color: var(--black);
+	}
+	.door__menu:hover {
+		background: var(--cream-light);
+		box-shadow: 0 0 0 1px var(--line);
+	}
+}
+/* One row that scrolls sideways; each card a small frame over its name. */
+.home-pins__row {
+	display: flex;
+	gap: var(--pin-gap, 14px);
+	overflow-x: auto;
+	/* Room for the frames' shadow, or the scrolling row cuts it off. */
+	padding: 4px 2px 10px;
+	scroll-snap-type: x proximity;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+.home-pins__row::-webkit-scrollbar {
+	display: none;
+}
+.home-pin {
+	--home-pin-w: 168px;
+	flex: none;
+	width: var(--home-pin-w);
+	scroll-snap-align: start;
+	cursor: pointer;
+	/* Off screen in the row, a card skips its drawing. */
+	content-visibility: auto;
+	contain-intrinsic-size: var(--home-pin-w) 160px;
+}
+/* The card is drawn at a usual card's width and zoomed down into a frame
+   that shows its top, the way a page's preview shows its first lines. */
+.home-pin__frame {
+	--card-w: 260px;
+	height: 126px;
+	overflow: hidden;
+	border-radius: 12px;
+	background: var(--cream-light);
+	box-shadow: 0 0 0 1px var(--line);
+	transition:
+		box-shadow 0.2s ease,
+		translate 0.2s var(--ease-out);
+}
+.home-pin__frame:not(.home-pin__frame--box) > * {
+	width: 260px;
+	zoom: calc(168 / 260);
+}
+.home-pin__frame > .tile__title {
+	display: none;
+}
+.home-pin--box {
+	text-align: left;
+}
+.home-pin__frame--box {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 10px;
+	background: var(--sand);
+	color: var(--teal);
+}
+.home-pin__frame--box > .icon {
+	width: 30px;
+	height: 30px;
+}
+.home-pin__box-count {
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
+}
+.home-pin .card {
+	box-shadow: none;
+}
+.home-pin:active .home-pin__frame {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.home-pin:hover .home-pin__frame {
+		translate: 0 -2px;
+		box-shadow:
+			0 0 0 1px var(--line),
+			0 8px 24px rgb(0 0 0 / 0.1);
+	}
+}
+.home-pin__name {
+	display: block;
+	margin: 8px 2px 0;
+	overflow: hidden;
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1.25 var(--f-sans);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.door--photo .home-pins__title,
+.door--photo .home-pins__all,
+.door--photo .home-pin__name {
+	color: #fff;
+	text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+/* ---- The tabs and the panes (a computer only) --------------------------- */
+.strip,
+.panes {
+	display: none;
+}
+
+/* ---- A computer: the panel stays, the tabs show ---------------------------- */
+@media (min-width: 1024px) {
+	:root {
+		--side-w: 260px;
+		--strip-h: 42px;
+	}
+	:root.side-folded {
+		--side-w: 0px;
+	}
+	/* Everything the app places on the screen is placed in the room left: the
+	   column of the pane in focus (all of it, with one pane). */
+	#app {
+		position: fixed;
+		top: var(--strip-h);
+		left: calc(var(--side-w) + var(--room) * var(--live-x));
+		width: calc(var(--room) * var(--live-f));
+		bottom: 0;
+		contain: layout;
+	}
+	/* An id: reader.css, read later, places .reader over the whole window. */
+	#reader {
+		top: var(--strip-h);
+		left: calc(var(--side-w) + var(--room) * var(--live-x));
+		right: auto;
+		width: calc(var(--room) * var(--live-f));
+	}
+	/* The panes out of focus, each in its column, a card to read in each. */
+	.panes {
+		display: block;
+	}
+	.pane {
+		position: fixed;
+		top: var(--strip-h);
+		bottom: 0;
+		left: calc(var(--side-w) + var(--room) * var(--pane-x, 0));
+		width: calc(var(--room) * var(--pane-f, 1));
+		z-index: 2;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: var(--sp-md) var(--gutter) var(--sp-lg);
+		background: var(--cream);
+		border-left: 1px solid var(--line);
+		cursor: pointer;
+		contain: strict;
+	}
+	.pane:focus-visible {
+		outline: 2px solid var(--teal);
+		outline-offset: -2px;
+	}
+	.pane::selection,
+	.pane *::selection {
+		background: var(--sand);
+	}
+	/* With panes, the one in focus wears a line on its left too. */
+	:root.panes-split #app,
+	:root.panes-split #reader {
+		box-shadow: inset 1px 0 0 var(--line);
+	}
+	/* The line between two panes: a wide grip, a thin line that shows on
+	   pointing or while dragged (controllers/strip.js). */
+	.pane-gap {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		left: calc(var(--side-w) + var(--room) * var(--gap-x, 0) - 4px);
+		z-index: 31;
+		width: 8px;
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.pane-gap::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 3px;
+		width: 2px;
+		background: transparent;
+		transition: background-color 0.15s ease;
+	}
+	.pane-gap:hover::after,
+	.pane-gap:focus-visible::after,
+	.pane-gap--dragging::after {
+		background: var(--teal);
+	}
+	.pane-gap:focus-visible {
+		outline: none;
+	}
+	/* While a line is dragged, nothing under the pointer takes it, and the cursor stays. */
+	:root.panes-resizing,
+	:root.panes-resizing * {
+		cursor: col-resize !important;
+		user-select: none !important;
+	}
+	:root.panes-resizing iframe {
+		pointer-events: none;
+	}
+	.pane__place {
+		display: grid;
+		place-content: center;
+		gap: 6px;
+		height: 100%;
+		color: var(--gray);
+		text-align: center;
+	}
+	.pane__place-name {
+		margin: 0;
+		color: var(--black);
+		font: italic 900 22px / 1.2 var(--f-serif);
+	}
+	.pane__place-hint {
+		margin: 0;
+		font-size: var(--fs-callout);
+	}
+	/* A narrow pane gives the card its full width. Details can open over it. */
+	:root.panes-narrow #reader .reader__notes:not(.reader__notes--open),
+	:root.panes-narrow #reader .reader__divider {
+		display: none !important;
+	}
+	:root.panes-narrow #reader .reader__notes--open {
+		position: absolute;
+		inset: 0 0 0 auto;
+		width: min(100%, 420px);
+		box-shadow: -6px 0 24px rgb(6 22 21 / 0.12);
+	}
+	:root.panes-narrow #reader {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	:root.panes-narrow #reader .reader__doc {
+		padding-inline: var(--gutter);
+	}
+	.side {
+		width: var(--side-w);
+		translate: none;
+		visibility: visible;
+		transition: none;
+		box-shadow: none;
+		background: var(--cream);
+	}
+	:root.side-folded .side {
+		display: none;
+	}
+	.side-backdrop {
+		display: none;
+	}
+	/* The panel is there: its buttons aren't needed elsewhere. */
+	:root:not(.side-folded) [data-side-open] {
+		display: none !important;
+	}
+	/* Folded away, the tabs' own button brings it back: no second one on the page. */
+	.thread > .topbar > #btn-menu,
+	.thread > .topbar > #btn-new,
+	.door__menu,
+	.cv__side {
+		display: none;
+	}
+	.home-pins {
+		--pin-gap: 18px;
+	}
+	.home-pin {
+		--home-pin-w: 200px;
+	}
+	.home-pin__frame {
+		height: 150px;
+	}
+	.home-pin__frame:not(.home-pin__frame--box) > * {
+		zoom: calc(200 / 260);
+	}
+
+	.strip {
+		position: fixed;
+		top: 0;
+		left: var(--side-w);
+		right: 0;
+		z-index: 30;
+		display: flex;
+		height: var(--strip-h);
+		background: var(--sand);
+		border-bottom: 1px solid var(--line);
+	}
+	.strip__pane {
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		padding: 0 6px;
+	}
+	.strip__pane + .strip__pane {
+		border-left: 1px solid var(--line);
+	}
+	/* The pane in focus: its row a shade lighter, so it reads as the one at work. */
+	.strip__pane--focus {
+		background: color-mix(in srgb, var(--cream) 45%, var(--sand));
+	}
+	.strip__tabs {
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.strip__tabs::-webkit-scrollbar {
+		display: none;
+	}
+	.strip__tab {
+		position: relative;
+		display: flex;
+		align-items: center;
+		flex: 0 1 200px;
+		min-width: 64px;
+		height: 34px;
+		padding-right: 6px;
+		border-radius: 10px 10px 0 0;
+		color: var(--gray);
+		font: 500 var(--fs-footnote, 13px) / 1 var(--f-sans);
+		user-select: none;
+		transition: background-color 0.15s ease;
+	}
+	.strip__tab--on {
+		background: var(--cream);
+		color: var(--black);
+		box-shadow: 0 1px 0 var(--cream);
+	}
+	.strip__pick {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		padding: 0 4px 0 12px;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: default;
+	}
+	.strip__pick .icon {
+		flex: none;
+	}
+	.strip__name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.strip__close,
+	.strip__btn {
+		flex: none;
+		width: 24px;
+		height: 24px;
+		display: grid;
+		place-items: center;
+		border-radius: 6px;
+		color: var(--gray);
+	}
+	.strip__close {
+		opacity: 0;
+	}
+	.strip__tab--on .strip__close,
+	.strip__tab:hover .strip__close,
+	.strip__close:focus-visible {
+		opacity: 1;
+	}
+	.strip__btn {
+		width: 30px;
+		height: 30px;
+		margin-bottom: 3px;
+	}
+	/* Dragging a tab (controllers/tab-drag.js): the tabs move aside to make
+	   room, its own place is left empty, and a copy follows the pointer. */
+	:root.tab-dragging,
+	:root.tab-dragging * {
+		cursor: grabbing !important;
+	}
+	.strip__tab--lifted {
+		visibility: hidden;
+	}
+	.strip__ghost {
+		position: fixed;
+		top: 0;
+		left: 0;
+		z-index: 90;
+		background: var(--cream);
+		color: var(--black);
+		border-radius: 10px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+		pointer-events: none;
+		transition:
+			scale 0.18s var(--ease-out),
+			rotate 0.18s var(--ease-out),
+			box-shadow 0.18s ease;
+	}
+	.strip__ghost .strip__close {
+		opacity: 1;
+	}
+	.strip__ghost--up {
+		scale: 1.05;
+		rotate: -2deg;
+		box-shadow:
+			0 12px 28px rgba(0, 0, 0, 0.18),
+			0 2px 6px rgba(0, 0, 0, 0.1);
+	}
+	/* Where a drop would go over a pane: its half for a split, all of it for a move. */
+	.tab-zone {
+		position: fixed;
+		z-index: 80;
+		display: grid;
+		place-items: center;
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--teal) 16%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--teal) 55%, transparent);
+		pointer-events: none;
+		opacity: 0;
+		scale: 0.97;
+		transition:
+			opacity 0.16s ease,
+			scale 0.2s var(--ease-out),
+			top 0.2s var(--ease-out),
+			height 0.2s var(--ease-out);
+	}
+	.tab-zone--on {
+		opacity: 1;
+		scale: 1;
+	}
+	.tab-zone--full {
+		background: color-mix(in srgb, var(--gray) 12%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gray) 40%, transparent);
+	}
+	.tab-zone__label {
+		padding: 6px 14px;
+		border-radius: var(--r-pill);
+		background: var(--teal);
+		color: var(--white);
+		font: 600 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+	}
+	.tab-zone--full .tab-zone__label {
+		background: var(--gray);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:root.tab-dragging .strip__tab,
+		.strip__ghost,
+		.tab-zone {
+			transition: opacity 0.1s ease;
+		}
+		.strip__ghost--up {
+			rotate: none;
+			scale: none;
+		}
+	}
+	@media (hover: hover) {
+		.strip__tab:not(.strip__tab--on):hover {
+			background: color-mix(in srgb, var(--cream) 55%, transparent);
+			color: var(--black);
+		}
+		.strip__close:hover,
+		.strip__btn:hover {
+			background: var(--line);
+			color: var(--black);
+		}
+	}
+}
+
+/* ---- A card to read in a pane out of focus (views/pane-card.js) --------- */
+.pane-card > * {
+	max-width: var(--note-measure);
+	margin-inline: auto;
+}
+.pane-card__when {
+	margin: 0 0 4px;
+	color: var(--teal);
+	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.pane-card__title {
+	margin: 0 0 var(--sp-sm);
+	color: var(--black);
+	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	text-wrap: balance;
+}
+/* The card's face as on the cards, at the pane's width; nothing in it answers a tap. */
+.pane-card__face {
+	--card-w: 320px;
+	margin-bottom: var(--sp-md);
+}
+.pane-card__face .tile {
+	position: relative;
+	width: 100%;
+	max-width: 420px;
+	translate: none;
+	transform: none;
+}
+.pane-card__body {
+	color: var(--ink);
+	font-size: var(--fs-body);
+	line-height: var(--note-leading);
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+/* ---- The installed app's title bar (Window Controls Overlay) -------------
+   Installed from Chrome or Edge on a computer, the app may draw in the window's
+   title bar, as browsers do with their tabs: the tabs move up into it, and the
+   window's own buttons float over one end of it (the right; the left on a Mac).
+   env(titlebar-area-*) says where those buttons leave room. The bar's empty
+   parts still drag the window; tabs and buttons don't. In a browser tab, and
+   with the usual title bar, nothing here applies. */
+@media (display-mode: window-controls-overlay) {
+	:root {
+		--title-x: env(titlebar-area-x, 0px);
+		/* What the window's buttons cover at the bar's right end. */
+		--title-r: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+	}
+	.strip,
+	.side__head {
+		-webkit-app-region: drag;
+		app-region: drag;
+	}
+	.strip button,
+	.strip__tab,
+	.side__head button {
+		-webkit-app-region: no-drag;
+		app-region: no-drag;
+	}
+	/* On a Mac the window's buttons sit at the left, over the panel's head. */
+	.side__head {
+		padding-left: max(8px, var(--title-x));
+	}
+}
+@media (display-mode: window-controls-overlay) and (min-width: 1024px) {
+	:root {
+		--strip-h: max(42px, env(titlebar-area-height, 33px));
+	}
+	/* The panel's head is part of the title bar, level with the tabs. */
+	.side {
+		padding-top: 0;
+	}
+	.side__head {
+		height: var(--strip-h);
+		margin-bottom: 8px;
+	}
+	.strip__pane:last-child {
+		padding-right: calc(var(--title-r) + 8px);
+	}
+	:root.side-folded .strip__pane:first-child {
+		padding-left: max(6px, var(--title-x));
+	}
+}
+/* A narrow window: no tabs, but the bar keeps its room and its handle to drag. */
+@media (display-mode: window-controls-overlay) and (max-width: 1023.98px) {
+	:root {
+		--strip-h: env(titlebar-area-height, 33px);
+	}
+	#app {
+		position: fixed;
+		top: var(--strip-h);
+		left: 0;
+		right: 0;
+		bottom: 0;
+		contain: layout;
+	}
+	#reader {
+		top: var(--strip-h);
+	}
+	.strip {
+		display: block;
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 30;
+		height: var(--strip-h);
+		background: var(--cream);
+	}
+	.strip > * {
+		display: none;
+	}
+	.side {
+		padding-top: calc(var(--strip-h) + 12px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.side,
+	.side__item--draft .icon,
+	:root.side-open .side,
+	.side-backdrop,
+	.home-pins,
+	.door__menu,
+	.home-pin__frame {
+		animation: none;
+		transition: none;
+	}
+}

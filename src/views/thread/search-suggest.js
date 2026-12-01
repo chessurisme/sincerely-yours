@@ -104,9 +104,10 @@ const short = (s, n = 30) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
  *   cards    { id, label, type }: cards whose name is being typed, to open
  *   values   { fill, label, color? }: what can follow "on:", "color:", "is:"…
  *   filters  { insert, label }: the finer ways to search, to start one
+ *   panel    where the row goes: Home's (the default), or the Shelf's
  */
 export function fillSuggestions(types, tags, pages = [], moods = [], more = {}) {
-	const { recents = [], cards = [], values = [], filters = [] } = more;
+	const { recents = [], cards = [], values = [], filters = [], panel = suggestPanel } = more;
 	const rows = [];
 	if (pages.length) rows.push(row("Open a page", pages.map((p) => chip("suggest-chip--page", p.label, icon(p.icon), p.action ? { suggestAction: p.action } : { suggestPage: p.page }))));
 	if (values.length) rows.push(row("Choices", values.map((v) => chip("suggest-chip--value", v.label, v.color ? dot(v.color) : "", { suggestFill: v.fill }))));
@@ -116,11 +117,11 @@ export function fillSuggestions(types, tags, pages = [], moods = [], more = {}) 
 	if (tags.length) rows.push(row("Tags", tags.map((t) => chip("suggest-chip--tag", t, `<span class="suggest-chip__hash" aria-hidden="true">#</span>`, { suggestTag: t }))));
 	if (moods.length) rows.push(row("Moods", moods.map((m) => chip("suggest-chip--mood", m.label, m.color ? `<span class="suggest-chip__dot" aria-hidden="true" style="background:${MOOD_DOT[m.color]}"></span>` : "", { suggestMood: m.value }))));
 	if (filters.length) rows.push(row("Search by", filters.map((f) => chip("suggest-chip--filter", f.label, "", { suggestInsert: f.insert }))));
-	const opening = suggestPanel.hidden;
-	suggestPanel.replaceChildren(...rows);
-	suggestPanel.scrollLeft = 0;
-	suggestPanel.hidden = !rows.length;
-	if (opening && rows.length) stagger(suggestPanel);
+	const opening = panel.hidden;
+	panel.replaceChildren(...rows);
+	panel.scrollLeft = 0;
+	panel.hidden = !rows.length;
+	if (opening && rows.length) stagger(panel);
 }
 
 export function hideSuggestions() {

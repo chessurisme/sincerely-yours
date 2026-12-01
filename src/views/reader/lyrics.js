@@ -8,10 +8,11 @@
 // in a music app: the line being sung is bright, the ones sung are dimmed,
 // and the pane scrolls to keep the line in view, unless the user is
 // scrolling it. A tapped line jumps the song there.
-import { isLocalAudio, isSongLink, soloFile } from "../../models/note.js";
+import { isLocalAudio, isSongLink } from "../../models/note.js";
 import { nowPlaying, playingTime } from "../../models/now-playing.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { lineAt, lyricsSearchUrl, timedLines } from "../../services/lyrics.js";
+import { songOf } from "../../models/music-tracks.js";
 import { $ } from "../dom.js";
 import { isSyncing, stopSyncing } from "./lyrics-sync.js";
 import { hasMusicPlayer } from "./music.js";
@@ -21,6 +22,11 @@ const box = $("#lyrics");
 // What the open card's lyrics are doing, by note id, for this session:
 // "finding", "none" (LRCLIB has none), "instrumental", "unreachable".
 export const lyricsStatus = new Map();
+
+// The album song whose lyrics the tab shows, by note id, for this session:
+// its place in `article.music.tracks`. None: the album's own lyrics. Those
+// songs' lyrics are drawn by ./track-lyrics.js, loaded when an album opens.
+export const shownTrack = new Map();
 
 /** Whether a card has a Lyrics tab: a song, an album, or a recording kept in the note. */
 export function hasLyricsTab(n) {
@@ -32,16 +38,9 @@ export function canSync(n) {
 	return isSongLink(n) && !!n.lyrics && hasMusicPlayer(n.article);
 }
 
-/** The song's name and who it's by, for looking its lyrics up. */
-export function songOf(n) {
-	const a = n.article;
-	const file = !a && soloFile(n);
-	const title = n.title || (a && a.title) || (file ? file.name.replace(/\.[^.]+$/, "") : "");
-	const artist = (a && a.music && typeof a.music.artist === "string" && a.music.artist) || "";
-	return { title, artist };
-}
+export { songOf };
 
-function button(action, label, icon, primary = false) {
+export function button(action, label, icon, primary = false) {
 	const b = document.createElement("button");
 	b.type = "button";
 	b.className = `lyrics__btn${primary ? " lyrics__btn--primary" : ""}`;
@@ -51,8 +50,8 @@ function button(action, label, icon, primary = false) {
 	return b;
 }
 
-const say = (text) => Object.assign(document.createElement("p"), { className: "lyrics__say", textContent: text });
-const btns = (...list) => {
+export const say = (text) => Object.assign(document.createElement("p"), { className: "lyrics__say", textContent: text });
+export const btns = (...list) => {
 	const row = document.createElement("div");
 	row.className = "lyrics__btns";
 	row.append(...list);
@@ -66,6 +65,11 @@ export function fillLyrics(n) {
 	stopSyncing();
 	$("#tab-lyrics").hidden = !hasLyricsTab(n);
 	if (!hasLyricsTab(n)) return box.replaceChildren();
+	if (n.article && n.article.type === "album") {
+		// Each song's lyrics button lit or not, and the song's lyrics when one is picked.
+		import("./track-lyrics.js").then((m) => m.fillAlbum(n));
+		if (shownTrack.has(n.id)) return;
+	}
 	if (n.lyrics) {
 		const lines = timedLines(n.lyricsSynced);
 		const text = lines.length ? timedText(lines) : Object.assign(document.createElement("p"), { className: "lyrics__text", textContent: n.lyrics });

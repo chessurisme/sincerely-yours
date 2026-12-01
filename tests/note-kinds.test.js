@@ -85,3 +85,17 @@ test("each is its own kind of card, and other notes are still notes", () => {
 	assert.equal(cardType(note("A plain thought about Dec 20.")), "note");
 	assert.equal(cardType(note("- [ ] milk\n- [ ] eggs")), "checklist");
 });
+
+test("cards are counted by kind, most first", async () => {
+	const { cardTypeCounts } = await import("../src/models/note.js");
+	const notes = [
+		{ id: "a", body: "Just a few words." },
+		{ id: "b", body: "More words here." },
+		{ id: "c", body: "```js\nx\n```" },
+	];
+	const counts = cardTypeCounts(notes);
+	assert.equal(counts.reduce((sum, [, n]) => sum + n, 0), 3);
+	assert.deepEqual(counts[counts.length - 1], ["code", 1]);
+	assert.equal(counts[0][1], 2);
+	assert.deepEqual(cardTypeCounts([]), []);
+});

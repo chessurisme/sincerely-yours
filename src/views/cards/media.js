@@ -1,4 +1,19 @@
 // Pictures on cards: one picture, a gallery, a play badge.
+import { cardPicture } from "../../services/card-thumbs.js";
+
+// A card picture that failed to load gets a Retry button over its place.
+// An image's error doesn't bubble, so it is caught on the way down, then read
+// once the picture's own handler has said whether it really failed.
+if (typeof document !== "undefined") {
+	document.addEventListener(
+		"error",
+		(e) => {
+			const img = e.target;
+			if (img instanceof HTMLImageElement) setTimeout(() => img.dataset.pic === "failed" && import("./pic-retry.js").then((m) => m.offerRetry(img)));
+		},
+		true,
+	);
+}
 
 export function imageEl(image, cls) {
 	const img = document.createElement("img");
@@ -6,7 +21,8 @@ export function imageEl(image, cls) {
 	// Before src: a picture far down the thread loads only when it comes near.
 	img.loading = "lazy";
 	img.decoding = "async";
-	img.src = image.src;
+	// A big picture kept in the card is shown from a small copy (services/card-thumbs.js).
+	cardPicture(img, image.src);
 	img.alt = image.alt;
 	img.draggable = false;
 	return img;

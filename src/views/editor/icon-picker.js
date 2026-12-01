@@ -6,7 +6,8 @@
 // color changes the callout and leaves the picker open.
 import { calloutColorStyle, CALLOUT_COLORS, CALLOUT_PRESETS, isCustomColor, isLucideIcon } from "../../models/callouts.js";
 import { myPresets, removePreset, savePreset } from "../../models/callout-presets.js";
-import { iconSVG, iconSVGNow, loadIconSet } from "../icons/lucide-set.js";
+import { searchIcons } from "../../models/icon-search.js";
+import { iconSVG, iconSVGNow, loadIconSet, loadIconTags } from "../icons/lucide-set.js";
 
 // Common emoji with words to find them by. Any other emoji can be typed or
 // pasted into the search box.
@@ -274,8 +275,7 @@ function render() {
 		note.textContent = "Loading icons…";
 		return;
 	}
-	const words = query.split(/[\s-]+/).filter(Boolean);
-	const found = words.length ? names.filter((n) => words.every((w) => n.includes(w))) : names;
+	const found = searchIcons(names, picker.tags, query, names.length);
 	for (const name of found.slice(0, MAX_ICONS)) cell(name, iconSVGNow(name), name.replace(/-/g, " "));
 	note.textContent = !found.length
 		? root.querySelector(".icon-picker__presets").hidden
@@ -335,6 +335,15 @@ export function openIconPicker(anchor, current, onPick, onClose, { color = "", o
 		picker.mine = list;
 		if (!root.hidden) renderPresets(searchQuery());
 	});
+	// What the icons are tagged with, so "home" finds the house; names alone if it can't load.
+	if (!picker.tags) {
+		loadIconTags()
+			.then((tags) => {
+				picker.tags = tags;
+				if (!root.hidden && picker.names) render();
+			})
+			.catch(() => {});
+	}
 	if (!picker.names) {
 		loadIconSet()
 			.then((names) => {

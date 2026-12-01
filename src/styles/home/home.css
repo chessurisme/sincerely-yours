@@ -29,92 +29,6 @@
 	translate: 0 -110%;
 }
 
-/* Cards | Shelf | Canvas: a bar at the foot of the screen, under the folded editor.
-   Both tabs are home, under the same top bar (styles/pages/shelf.css). The
-   tab you're on is filled; the other is a tap away. */
-.tabbar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 12;
-	padding: 8px var(--gutter) calc(8px + var(--safe-b));
-	background: var(--cream);
-	border-top: 1px solid var(--line);
-}
-.tabbar[hidden] {
-	display: none;
-}
-@media (min-width: 520px) {
-	.tabbar .tabs {
-		max-width: calc(var(--col) - 2 * var(--gutter));
-		margin-inline: auto;
-	}
-}
-.tabs {
-	position: relative;
-	display: flex;
-	gap: 4px;
-	padding: 4px;
-	background: var(--sand);
-	border-radius: var(--r-pill);
-}
-/* The filled pill behind the tab you're on is one element that slides from
-   tab to tab (the same thing moved, not one hidden and another shown),
-   easing in and out because it's already on screen. */
-.tabs::before {
-	content: "";
-	position: absolute;
-	top: 4px;
-	bottom: 4px;
-	left: 4px;
-	width: calc((100% - 16px) / 3);
-	border-radius: var(--r-pill);
-	background: var(--cream-light);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-	transition: translate 0.4s var(--ease-in-out);
-}
-.tabs:has(.tabs__tab--on:nth-child(2))::before {
-	translate: calc(100% + 4px) 0;
-}
-.tabs:has(.tabs__tab--on:nth-child(3))::before {
-	translate: calc(200% + 8px) 0;
-}
-.tabs:not(:has(.tabs__tab--on))::before {
-	opacity: 0;
-}
-.tabs__tab {
-	position: relative; /* over the pill */
-}
-.tabs__tab {
-	flex: 1;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	height: 32px;
-	border-radius: var(--r-pill);
-	color: var(--gray);
-	font-size: var(--fs-callout);
-	font-weight: 500;
-	transition:
-		background-color 0.2s ease,
-		color 0.2s ease,
-		scale 0.15s ease;
-}
-.tabs__tab:active {
-	scale: var(--press);
-}
-.tabs__tab--on {
-	color: var(--black);
-	pointer-events: none;
-}
-@media (hover: hover) {
-	.tabs__tab:not(.tabs__tab--on):hover {
-		color: var(--black);
-	}
-}
-
 .topbar__btn {
 	width: 52px;
 	height: 52px;
@@ -222,6 +136,10 @@
 	/* Never sideways: a playing song's CD turns, and its square box, turned,
 	   reaches past a full-width card's edge (styles/cards/media-cards.css). */
 	overflow-x: hidden;
+	/* No bounce at the ends: a fast scroll back up pulled the doorway down
+	   and showed the bare page above it. Pull to sync is its own gesture
+	   (controllers/pull-to-sync.js), so it doesn't need the bounce. */
+	overscroll-behavior-y: none;
 	display: flex;
 	flex-direction: column;
 	-webkit-overflow-scrolling: touch;
@@ -317,6 +235,12 @@
 	.search-suggest {
 		left: -60px;
 		right: -60px;
+	}
+	/* In home's scroller the buttons are hidden (styles/home/door.css), so the
+	   box is the whole row already: reaching past it went off the screen. */
+	.thread > .topbar .search-suggest {
+		left: 0;
+		right: 0;
 	}
 }
 .search-suggest::-webkit-scrollbar {

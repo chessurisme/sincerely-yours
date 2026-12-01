@@ -1,8 +1,8 @@
+import { saveNoteChange } from "../../models/note-commands.js";
 // A picture card's color circles (views/reader/content.js): a tap copies one
 // color; a right-click or long press on them (or the picture) offers to make a palette card of
 // them all, copy them, or share them.
-import { db, uid } from "../../models/db.js";
-import { state } from "../../models/state.js";
+import { uid } from "../../models/db.js";
 import { dayKey } from "../../utils/dates.js";
 import { inkOn } from "../../utils/palette.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
@@ -29,8 +29,7 @@ async function makePaletteCard(colors) {
 		updatedAt: now.toISOString(),
 		dayKey: dayKey(now),
 	};
-	await db.putNote(note);
-	state.notes.unshift(note);
+	await saveNoteChange(note);
 	renderThread();
 	markDirty({ now: true });
 	toast("Palette card made");

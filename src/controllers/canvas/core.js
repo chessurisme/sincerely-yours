@@ -1,9 +1,10 @@
 // The Canvas's core, shared by its controllers: the board's elements and how
 // they're drawn (only what changed, once a frame), undo and redo, picking,
 // where the board is on screen, and saving (to the card, or to this device).
-import { boundsOf, fitLine, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
+import { boundsOf, fitLine, foldInfo, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { db } from "../../models/db.js";
+import { saveNoteChange } from "../../models/note-commands.js";
 import { state } from "../../models/state.js";
 import { createBoard, canvasDefs } from "../../views/canvas/render.js";
 import { fillReal, realHolder } from "../../views/canvas/real.js";
@@ -17,9 +18,10 @@ const dirty = new Map();
 let full = true;
 let frame = 0;
 // What the other parts paint after the board: the picking marks, the selection's bar.
-export const hooks = { overlay: () => {}, bar: () => {}, pages: () => {}, code: () => {}, rename: () => {}, component: () => {} };
+export const hooks = { overlay: () => {}, bar: () => {}, pages: () => {}, code: () => {}, rename: () => {}, component: () => {}, appearance: () => {}, drawn: () => {} };
 
 export function initCore() {
+ document.addEventListener("sy-flush-editors", saveNow);
 	dom.root = $("#canvas");
 	dom.svg = $("#cv-svg");
 	dom.world = $("#cv-world");
@@ -76,11 +78,53 @@ export function pinNum(id) {
 	return "";
 }
 
+// ---- Folding ------------------------------------------------------------------------
+
+let fold = foldInfo([]);
+let foldDrawn = new Set(); // ids put out of view on the board
+/** What folding does to this page now (models/canvas.js: foldInfo). */
+export const folded = () => fold;
+/** Ids in the middle of folding or opening (controllers/canvas/fold.js): left in view until it ends. */
+export const foldBusy = new Set();
+/** The elements in view: all of them but what is folded away. */
+export const visibleEls = () => (fold.hidden.size ? els().filter((e) => !fold.hidden.has(e.id)) : els());
+/** The <g> an element is drawn in. */
+export const nodeOf = (id) => board.node(id);
+/** A line's label <g>, which sits over everything, and drawing it again. */
+export const markOf = (id) => board.mark(id);
+export const paintMark = (el, c) => board.paintMark(el, c);
+/** Shows or hides an element's <g> and its label's. */
+const shown = (id, on) => {
+	for (const n of [board.node(id), board.mark(id)]) if (n) n.style.display = on ? "" : "none";
+};
+
+/** Works out what is folded away, and takes it out of view (or brings it back). */
+function refold() {
+	fold = foldInfo(els());
+	for (const id of foldDrawn) {
+		if (fold.hidden.has(id) && !foldBusy.has(id)) continue;
+		shown(id, true);
+		foldDrawn.delete(id);
+	}
+	for (const id of fold.hidden) {
+		// What is out of view can't stay picked.
+		cv.selected.delete(id);
+		if (foldDrawn.has(id) || foldBusy.has(id)) continue;
+		if (!board.node(id)) continue;
+		shown(id, false);
+		foldDrawn.add(id);
+	}
+}
+
 export const ctx = (extra = {}) => ({ theme: theme(), byId, notes: notesMap(), boxes: boxesMap(), pinNum, live: true, realHolder, fillReal, ...extra });
 
 // ---- Drawing, once a frame ----------------------------------------------------------
 
-/** Marks an element to draw again: "move" when only its place changed. */
+/**
+ * Marks an element to draw again: "move" when only its place changed, "line"
+ * for a line drawn again because an end of it moved. Neither changes what
+ * is folded away, so only "full" has that worked out again.
+ */
 export function touch(id, kind = "full") {
 	if (dirty.get(id) === "full") return;
 	dirty.set(id, kind);
@@ -104,16 +148,23 @@ function flush() {
 		board.draw(els(), null, ctx());
 		full = false;
 		dirty.clear();
+		foldDrawn = new Set();
+		refold();
 	} else if (dirty.size) {
 		reindex();
 		const changed = new Set(dirty.keys());
+		// While things are only dragged about, folding stays as it was: not worked out each frame.
+		let made = false;
+		for (const kind of dirty.values()) if (kind === "full") made = true;
 		for (const l of linesTo(els(), changed)) {
 			fitLine(l, byId);
-			dirty.set(l.id, "full");
+			if (dirty.get(l.id) !== "full") dirty.set(l.id, "line");
 		}
 		board.draw(els(), dirty, ctx());
 		dirty.clear();
+		if (made) refold();
 	}
+	hooks.drawn();
 	paintView();
 	hooks.overlay();
 	hooks.bar();
@@ -183,34 +234,44 @@ export function panBy(dx, dy) {
 	saveViewSoon();
 }
 
-/** Brings everything on the page into view (or the start, when it's empty). */
-export function recenter({ animate = true } = {}) {
-	const b = svgRect();
-	const box = boundsOf(els());
-	let target;
-	if (!box) target = { x: b.width / 2, y: b.height / 2, z: 1 };
-	else {
-		const pad = 64;
-		const z = Math.min(1.5, Math.max(MIN_Z, Math.min((b.width - pad * 2) / Math.max(box.w, 1), (b.height - pad * 2 - 120) / Math.max(box.h, 1))));
-		target = { x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z };
-	}
-	if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-		cv.view = target;
-		schedule();
-		saveViewSoon();
-		return;
-	}
+let flight = 0;
+
+/** Glides the view to `to` ({ x, y, z }), or jumps there. A new glide replaces one under way. */
+function flyView(to, animate = true) {
+	cancelAnimationFrame(flight);
 	const from = { ...cv.view };
 	const t0 = performance.now();
+	const still = !animate || Math.abs(to.x - from.x) > 0.5 || matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const step = (t) => {
-		const k = Math.min(1, (t - t0) / 380);
+		const k = still ? 1 : Math.min(1, (t - t0) / 420);
 		const e = 1 - Math.pow(1 - k, 3);
-		cv.view = { x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, z: from.z + (target.z - from.z) * e };
+		cv.view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: from.z + (to.z - from.z) * e };
 		schedule();
-		if (k < 1) requestAnimationFrame(step);
+		if (k < 1) flight = requestAnimationFrame(step);
 		else saveViewSoon();
 	};
-	requestAnimationFrame(step);
+	step(t0);
+}
+
+/** Stops a glide under way (the person grabbed the board). */
+export const stopFlight = () => cancelAnimationFrame(flight);
+
+/**
+ * Glides the board so `box` fills the room on screen, zoomed in as far as `max`.
+ * Opening a folded thing uses it, so a crowded board follows you instead of
+ * leaving you to hunt for what just appeared.
+ */
+export function showBox(box, { max = 1.6, pad = 72, animate = true } = {}) {
+	const b = svgRect();
+	const z = Math.min(max, Math.max(MIN_Z, Math.min((b.width - pad * 2) / Math.max(box.w, 1), (b.height - pad * 2 - 120) / Math.max(box.h, 1))));
+	flyView({ x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z }, animate);
+}
+
+/** Brings everything on the page into view (or the start, when it's empty). */
+export function recenter({ animate = true } = {}) {
+	const box = boundsOf(visibleEls());
+	if (box) showBox(box, { max: 1.5, pad: 64, animate });
+	else flyView({ x: svgRect().width / 2, y: svgRect().height / 2, z: 1 }, animate);
 }
 
 // ---- Picking ---------------------------------------------------------------------------
@@ -352,19 +413,53 @@ export function saveLast() {
 	return db.setSetting(LAST, { noteId: cv.noteId, page: cv.page, view: cv.view }).catch(() => {});
 }
 
-export async function saveNow() {
+// ---- Versions: the board as it was, kept now and then (models/canvas-versions.js) ----------
+
+const VERSION_EVERY = 10 * 60 * 1000;
+let base = null; // the board as last saved: { pages (JSON), at }
+let lastVersion = 0;
+
+/** Versions start from the board as it is now (a canvas opened, or one put back). `taken`: one was just made. */
+export function markVersionBase(taken = false) {
+	base = { pages: JSON.stringify(cv.doc.pages), at: cv.doc.updatedAt || new Date().toISOString() };
+	lastVersion = taken ? Date.now() : 0;
+}
+
+/** Before a save: the board as it was before this session's changes (then every ten minutes) is kept as a version. */
+async function takeVersion() {
+	if (!base) return;
+	const pages = JSON.stringify(cv.doc.pages);
+	if (pages === base.pages) return;
+	if (Date.now() - lastVersion >= VERSION_EVERY) {
+		const { addVersion } = await import("../../models/canvas-versions.js");
+		cv.doc.versions = addVersion(cv.doc.versions || [], JSON.parse(base.pages), base.at);
+		lastVersion = Date.now();
+	}
+	base = { pages, at: cv.doc.updatedAt };
+}
+
+let savingRun = null;
+export function saveNow() {
+	if (!savingRun) savingRun = saveSnapshot().finally(() => { savingRun = null; });
+	return savingRun.then((saved) => saved && cv.unsaved ? saveNow() : saved);
+}
+
+async function saveSnapshot() {
 	clearTimeout(saveTimer);
 	saveTimer = 0;
-	if (!cv.unsaved) return;
+	if (!cv.unsaved) return true;
+	await takeVersion().catch(() => {});
 	cv.unsaved = false;
 	try {
 		if (cv.noteId) await saveCard();
 		else await saveScratch(cv.doc, cv.title);
-		setSaved("Saved");
+		setSaved(cv.unsaved ? "Saving…" : "Saved");
+		return true;
 	} catch (e) {
 		cv.unsaved = true;
 		setSaved("Not saved");
 		console.error("Canvas: couldn't save", e);
+		return false;
 	}
 }
 
@@ -380,15 +475,14 @@ async function saveCard() {
 	const now = new Date().toISOString();
 	const doc = JSON.parse(JSON.stringify(cv.doc));
 	const note = { ...prev, title: cv.title, body: docText(doc), canvas: doc, updatedAt: now, editedAt: now };
-	state.notes = state.notes.map((n) => (n.id === note.id ? note : n));
-	cv.docAt = now;
-	await db.putNote(note, { source: "canvas" });
+	const saved = await saveNoteChange(note, { base: prev, source: "canvas" });
+	if (cv.noteId === note.id) cv.docAt = saved.updatedAt;
 	threadStale = true;
 	markDirty();
 }
 
 /** Saves now if anything waits (leaving the tab or the app). */
 export function flushSave() {
-	if (cv.unsaved) return saveNow();
+	if (cv.unsaved || savingRun) return saveNow();
 	return Promise.resolve();
 }

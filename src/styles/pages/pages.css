@@ -26,26 +26,14 @@
 	padding: calc(var(--sp-md) + var(--safe-t)) var(--sp-md) calc(var(--sp-lg) + var(--safe-b));
 	background: var(--cream);
 	overflow-y: auto;
-	translate: 100% 0;
 	visibility: hidden;
 	z-index: 10;
-	/* Leaving: 20% quicker than arriving. */
-	transition:
-		translate var(--t-panel-out) var(--ease-expo),
-		visibility 0s linear var(--t-panel-out);
 }
 .page:focus {
 	outline: none;
 }
-.page--left {
-	translate: -100% 0;
-}
 .page--open {
-	translate: 0 0;
 	visibility: visible;
-	transition:
-		translate var(--t-panel) var(--ease-expo),
-		visibility 0s;
 }
 .page[data-page="profile"],
 .page[data-page="notifications"],
@@ -96,6 +84,12 @@
 .confirm-input::placeholder {
 	color: var(--cream-light);
 	opacity: 0.5;
+}
+/* In a sheet the page's white text would vanish, so follow the sheet's color. */
+.sheet .confirm-input {
+	color: inherit;
+	border-bottom-color: currentColor;
+	margin-bottom: var(--sp-md);
 }
 .confirm-input:focus {
 	outline: 0;

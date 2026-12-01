@@ -1,6 +1,5 @@
 // Merging notes from Drive or an import with the ones on this device.
 import { db } from "./db.js";
-import { gcFiles } from "./file-cleanup.js";
 import { combineNotes } from "./note-combine.js";
 import { wins } from "./note-schema.js";
 import { mergeBoxes } from "./shelf.js";
@@ -11,6 +10,7 @@ import { keepWriting } from "./note-guard.js";
 import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
 import { compareSyncedSettings } from "./synced-settings.js";
+import { isBigLoss, keepLoss, lossOf } from "./merge-guard.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
 // the same way, before the notes.
@@ -50,15 +50,41 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 // whether that is an edit (updatedAt) or a delete (tombstone time).
 // Returns how many notes changed here and whether Drive is missing anything
 // this device has (so the caller knows to upload).
-export async function mergeRemote(remote) {
+//
+// `confirmLoss(loss)`, when given, is asked before a merge takes many cards
+// off this device for good (models/merge-guard.js). It resolves "delete" to
+// go on, "keep" to keep them (and send them back to Drive), or "later" to stop
+// this merge with nothing written (an error with code "LOSS_PAUSED").
+export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 	if (remote.usage) await mergeUsage(remote.usage);
-	const deleted = { ...state.deleted };
+	let deleted = { ...state.deleted };
 	for (const [id, at] of Object.entries(remote.deleted)) {
 		if (at > (deleted[id] || "")) deleted[id] = at;
 	}
 	const isDead = (n) => !!deleted[n.id] && deleted[n.id] >= (n.updatedAt || "");
 
-	const byId = new Map(state.notes.map((n) => [n.id, n]));
+	let localNotes = state.notes;
+	let localTrash = state.trash;
+	const keptByAnswer = new Set();
+	if (confirmLoss) {
+		const loss = lossOf({ notes: state.notes, trash: state.trash, deleted, remoteNotes: remote.notes, remoteTrash: remote.trash || [] });
+		if (isBigLoss(loss)) {
+			const answer = await confirmLoss(loss);
+			log("Data guard", `A sync would take ${loss.cards.length + loss.trash.length} cards off this device; the answer was "${answer}"`, { level: "warn" });
+			if (answer === "keep") {
+				({ notes: localNotes, trash: localTrash, deleted } = keepLoss({ notes: state.notes, trash: state.trash, deleted }, loss));
+				loss.cards.forEach((id) => keptByAnswer.add(id));
+			} else if (answer !== "delete") {
+				const error = new Error("Waiting for your answer before cards are removed from this device");
+				error.code = "LOSS_PAUSED";
+				throw error;
+			}
+		}
+	}
+
+	const baseById = new Map(state.notes.map((n) => [n.id, n]));
+	const localById = new Map(localNotes.map((n) => [n.id, n]));
+	const byId = new Map(localById);
 	const remoteById = new Map(remote.notes.map((n) => [n.id, n]));
 	const toPut = [];
 	const toDelete = [];
@@ -77,6 +103,8 @@ export async function mergeRemote(remote) {
 		}
 	});
 	if (kept) log("Data guard", `Sync kept writing on ${kept} card${kept === 1 ? "" : "s"} that the other copy was missing`, { level: "warn" });
+	// Kept by the person's answer: written here with their fresh time.
+	for (const id of keptByAnswer) if (byId.get(id) === localById.get(id)) toPut.push(byId.get(id));
 	for (const n of byId.values()) {
 		if (isDead(n)) {
 			byId.delete(n.id);
@@ -97,30 +125,18 @@ export async function mergeRemote(remote) {
 		}
 	}
 
-	// Update memory first, in one step, so a save that lands while IndexedDB
-	// is still writing is not overwritten by this merge.
-	state.notes = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-	state.deleted = deleted;
-	// The trash, joined with Drive's: an entry stays while its own tombstone does.
 	const remoteTrash = remote.trash || [];
-	const trash = mergeTrash(state.trash, remoteTrash, deleted, new Set(byId.keys()));
-	const trashChanged = !sameTrash(trash, state.trash);
-	if (!sameTrash(trash, remoteTrash)) remoteStale = true;
-	state.trash = trash;
-	// The database is written before anything else awaits: a note saved while
-	// this merge runs is written after it, so it isn't overwritten by the
-	// merged copy. (Settings are written as they are now, not as merged.)
-	if (toPut.length) await db.putNotes(toPut, { source: "sync" });
-	for (const id of toDelete) await db.deleteNote(id, { source: "sync" });
-	await db.setSetting("deleted", state.deleted);
-	if (trashChanged) await db.setSetting("trash", state.trash);
+ const trash = mergeTrash(localTrash, remoteTrash, deleted, new Set(byId.keys()));
+ const trashChanged = !sameTrash(trash, state.trash);
+ if (!sameTrash(trash, remoteTrash)) remoteStale = true;
+ await db.commit({ put: toPut.map((note) => ({ note, base: baseById.get(note.id), respectDeleted: true })), remove: toDelete.map((id) => ({ id, deletedAt: deleted[id] })), settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]] }, { source: "sync" });
+ state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []);
 	const shelf = await mergeBoxes(remote.boxes, deleted);
 	if (shelf.stale) remoteStale = true;
-	if (toPut.length || toDelete.length || trashChanged) await gcFiles();
 	// Settings that sync: the newer change of each wins (models/synced-settings.js).
 	const settings = await mergeSettings(remote.settings || {});
 	if (settings.stale) remoteStale = true;
-	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, remoteStale };
+	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, settingsKeys: settings.keys, remoteStale };
 }
 
 /**
@@ -134,7 +150,6 @@ async function mergeSettings(remoteSettings) {
 	const keys = take.map(([key]) => key);
 	if (keys.length) {
 		log("Synchronizer", `Settings from another device: ${keys.join(", ")}`, { level: "routine" });
-		if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: keys }));
 	}
 	return { keys, stale };
 }
