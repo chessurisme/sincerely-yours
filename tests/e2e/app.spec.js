@@ -24,6 +24,12 @@ async function seed(page, notes = [], attachment = false) {
 	await expect(page.getByRole("button", { name: "Notepad", exact: true })).toBeVisible();
 }
 
+// Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
+async function cards(page) {
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	await expect(page.locator("#app")).toHaveClass(/app--cards/);
+}
+
 async function stored(page, store, id) {
 	return page.evaluate(({ store, id }) => new Promise((resolve, reject) => {
 		const request = indexedDB.open("sincerely-yours");
@@ -57,9 +63,11 @@ test("create, reload, search and open a note", async ({ page }) => {
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
 	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await cards(page);
 	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
 	const savedId = await page.locator("#thread-inner .card").getAttribute("data-id");
-	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	// On Cards, New note (the cards' bar on a phone, the side panel on a computer).
+	await page.getByRole("button", { name: "New note", exact: true }).click();
 	await page.locator("#editor-title").fill("Browser regression");
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
@@ -121,6 +129,7 @@ test("share fallback runs under production CSP and saves with consent", async ({
 	await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
 	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
 	await expect.poll(async () => (await stored(page, "settings", "sharedDraft"))?.value ?? null).toBeNull();
+	await cards(page);
 	await page.locator("#search").fill("Shared safely");
 	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
 });
@@ -141,6 +150,7 @@ test("a recovery archive restores attachment bytes in a fresh profile", async ({
 test("large collections mount nearby cards and all notes remain searchable", async ({ page }) => {
 	const notes = Array.from({ length: 1000 }, (_, i) => example(`large-${i}`, `Unique searchable phrase needle${i}`));
 	await seed(page, notes);
+	await cards(page);
 	await expect(page.locator("#thread-inner .card").first()).toBeAttached();
 	expect(await page.locator("#thread-inner .card").count()).toBeLessThan(200);
 	for (const fraction of [1, 0.5, 0, 1]) {
@@ -210,7 +220,7 @@ test("local PDF pages reopen after reader resource cleanup", async ({ page }) =>
 
 test("core screens have no automated WCAG A/AA violations", async ({ page }) => {
 	await seed(page, [example("accessible")]);
-	for (const route of ["", "#/note/accessible", "#/data"]) {
+	for (const route of ["", "#/cards", "#/note/accessible", "#/data"]) {
 		await page.goto(`http://localhost:8081/${route}`);
 		await page.evaluate(() => document.fonts.ready);
 		// The reader loads when a card first opens: wait for it to open before its fade is measured.
@@ -242,4 +252,61 @@ test("installed shell opens saved notes and lazy Canvas while offline", async ({
 	await expect(page.locator("#cv-svg")).toBeVisible();
 	const savedShape = (await stored(page, "settings", "canvasScratch")).value.doc.pages[0].elements[0];
 	expect(savedShape.type).toBe("shape"); expect(savedShape.shape).toBe("rectangle");
+});
+
+// ADA: the views, pages and panels a person moves through, each checked by axe
+// with the same WCAG A/AA rules as the core screens.
+async function axe(page) {
+	await page.evaluate(() => document.fonts.ready);
+	await page.waitForTimeout(50);
+	await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
+}
+
+test("every view, page and panel has no automated WCAG A/AA violations", async ({ page }, info) => {
+	await seed(page, [{ ...example("pinned"), pinnedAt: "2026-01-02T00:00:00.000Z" }, example("plain")]);
+	for (const route of ["#/shelf", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
+		await page.goto(`http://localhost:8081/${route}`);
+		expect(await axe(page), route).toEqual([]);
+	}
+	// Cards with a search under way.
+	await page.goto("http://localhost:8081/#/cards");
+	await page.locator("#search").fill("Original");
+	await expect(page.locator("#thread-inner .card").first()).toBeVisible();
+	expect(await axe(page), "a search").toEqual([]);
+	// The editor, open.
+	await page.goto("http://localhost:8081/");
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
+	expect(await axe(page), "the editor").toEqual([]);
+	// The side panel as a phone's drawer.
+	if (info.project.name === "phone") {
+		await page.goto("http://localhost:8081/");
+		await page.locator(".door__menu").click();
+		await expect(page.locator("#side")).toBeVisible();
+		expect(await axe(page), "the drawer").toEqual([]);
+	}
+});
+
+// COPPA: Google sign-in is the app's sign-up. It asks the birth month and year
+// first; under 13 it stops, keeps only "under" (never the date), and stays stopped.
+test("sign-in asks for age first and stops anyone under 13", async ({ page }) => {
+	await seed(page);
+	const leaving = []; page.on("request", (r) => { if (r.url().includes("accounts.google.com")) leaving.push(r.url()); });
+	await page.goto("http://localhost:8081/#/profile");
+	await page.locator("#profile-login").click();
+	await expect(page.locator("#sheet-title")).toHaveText("Before you sign in");
+	expect(await axe(page), "the age question").toEqual([]);
+	await page.getByLabel("Birth month").selectOption("1");
+	await page.getByLabel("Birth year").selectOption(String(new Date().getFullYear() - 8));
+	await page.locator("#sheet").getByRole("button", { name: "Continue", exact: true }).click();
+	await expect(page.locator("#sheet-title")).toHaveText("Sign-in isn't available");
+	expect((await stored(page, "settings", "ageCheck"))?.value).toBe("under");
+	await page.locator("#sheet").getByRole("button", { name: "OK", exact: true }).click();
+	// Asked again on this device, it stays stopped without a second chance to answer.
+	await page.locator("#profile-login").click();
+	await expect(page.locator("#sheet-title")).toHaveText("Sign-in isn't available");
+	expect(leaving).toEqual([]);
+	expect(page.url()).toContain("localhost:8081");
 });

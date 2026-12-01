@@ -1,16 +1,14 @@
-// The doorway: what home opens on. A few words and ways in fill the first
-// screen; the search row and cards are a scroll below it
-// (styles/home/door.css says why). This file keeps it in step with the
-// thread: whether it shows, where the search bar rests, its words and its
-// background picture. controllers/door.js wires its buttons.
+// The doorway: Home. A few words, the search box, a few ways in and the
+// pinned cards (views/pins.js), on a screen of their own; the cards are their
+// own view, Cards (styles/home/door.css says why). This file keeps it in step:
+// whether it shows, where the search bar rests, its words and its background
+// picture. controllers/door.js wires its buttons.
 import { doorPhrase } from "../models/door.js";
 import { state } from "../models/state.js";
 import { $ } from "./dom.js";
 import { app, home, thread, threadInner } from "./elements.js";
-import { resetReveal } from "./thread/reveal.js";
 
 export const door = $("#door");
-export const doorMore = $("#door-more");
 export const doorPeek = $("#door-peek");
 const phrase = $("#door-phrase");
 const bg = $("#door-bg");
@@ -47,61 +45,26 @@ export function setPeek(on) {
 	doorPeek.querySelector("use").setAttribute("href", on ? "#i-eye-off" : "#i-eye");
 }
 
-/** How tall the doorway is on the thread (0 while a search hides it). */
-export const doorHeight = () => door.offsetHeight;
-
 /** Whether home is showing the doorway now. */
 export const atDoor = () => app.classList.contains("app--door");
 
 /**
- * Keeps the search row on the active tab, with CSS doing its sticky placement.
- * On home it heads the cards, just after the doorway: it rises with them and
- * sticks at the top. The input never moves in the DOM, so typing into it never
- * loses focus.
+ * Keeps the doorway and the search row in step with the view in front
+ * (controllers/router.js sets .app--door, .app--cards, .app--shelf,
+ * .app--canvas). On Cards the row heads the cards and sticks at the top; on
+ * the Shelf it searches the boxes. The input never moves while it's in use,
+ * so typing into it never loses focus. Reads no sizes: cheap on every scroll.
  */
-export function placeBar() {
-	syncDoor();
-}
-
-// The thread's scroll and the doorway's height as last seen. A change of tab
-// changes the page just before it asks for them, and asking then makes the
-// browser work the whole page out on the spot (twice a trip to the Shelf and
-// back); the thread can't scroll while another tab is in front, so the last
-// ones seen are still right.
-let lastTop = null;
-let lastDoor = 0;
-if (typeof ResizeObserver === "function") new ResizeObserver(([e]) => (lastDoor = e.borderBoxSize?.[0]?.blockSize ?? 0)).observe(door);
-thread.addEventListener("scroll", () => (lastTop = thread.scrollTop), { passive: true });
-
-/**
- * Keeps the doorway and tabs in step with the thread. Called on a
- * scroll, a search, a change of tab and a redraw. `remembered`: use the
- * scroll and doorway height last seen (a change of tab, controllers/router.js).
- * `top`: the scroll, read by the caller before any change (a scroll).
- */
-export function syncDoor({ remembered = false, top: given = null } = {}) {
-	const searching = !!state.query.trim();
-	app.classList.toggle("app--searching", searching);
-	const onCards = !app.classList.contains("app--shelf") && !app.classList.contains("app--canvas");
-	// One search input, in normal flow below the hero. Other tabs keep their bar.
+export function syncDoor() {
+	app.classList.toggle("app--searching", !!state.query.trim());
+	const onCards = app.classList.contains("app--cards");
 	if (onCards && topbar.parentElement !== thread) thread.insertBefore(topbar, threadInner);
 	else if (!onCards && topbar.parentElement !== home) home.prepend(topbar);
-	const known = remembered && lastTop !== null && lastDoor > 0;
-	const top = given ?? (known ? lastTop : thread.scrollTop);
-	const doorH = (known || given !== null) && lastDoor > 0 ? lastDoor : door.offsetHeight;
-	lastTop = top;
-	app.classList.toggle("app--cards-visible", searching || (onCards && top >= doorH - 1 && state.homeScroll));
-	const was = atDoor();
-	const on = onCards && !searching && top < doorH - 1;
+	const on = atDoor();
 	door.inert = !on;
-	if (on === was) return;
-	app.classList.toggle("app--door", on);
 	if (!on) setPeek(false);
-	if (on) {
-		// Back at the start: the cards rise in again on the next scroll down.
-		resetReveal(threadInner);
-	}
 }
+
 
 // The last phrase shown, so the next open picks a different one. An app kept
 // open for days used to hold one phrase the whole time, so a new one is also
@@ -132,9 +95,8 @@ document.addEventListener("visibilitychange", () => {
 	else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS && realPhrase) setPhrase();
 });
 
-/** Display > Cards under the search, and Home background, put on screen. */
+/** Display > Home background, put on screen. */
 export function applyDoor() {
-	app.classList.toggle("app--noscroll", !state.homeScroll);
 	const photo = state.homeBackgroundUrl || state.homeBackground || "";
 	if (photo !== background) {
 		background = photo;
@@ -157,23 +119,17 @@ export function applyDoor() {
 	app.classList.toggle("app--photo", !!photo);
 	if (photo) bg.style.setProperty("--door-photo", `url("${photo}")`);
 	else bg.style.removeProperty("--door-photo");
-	doorMore.hidden = !state.homeScroll || !state.notes.length;
 	doorPeek.hidden = !photo;
 	if (!photo) setPeek(false);
 	const value = document.getElementById("home-bg-value");
 	if (value) value.textContent = state.homeBackgrounds.length
 		? `${state.homeBackgrounds.length} of 20`
 		: state.homeBackground ? "Your photo" : "None";
-	const toggle = document.getElementById("toggle-home-scroll");
-	if (toggle) toggle.setAttribute("aria-checked", String(!!state.homeScroll));
 }
 
 /** Home starts at the doorway: before the first draw, so nothing moves into place. */
 export function openDoor() {
 	app.classList.add("app--door");
 	applyDoor();
-	placeBar({ still: true });
-	// The doorway's size changes with the window and the phrase's lines.
-	if (window.ResizeObserver) new ResizeObserver(() => placeBar({ still: true })).observe(door);
-	document.fonts?.ready.then(() => placeBar({ still: true }));
+	syncDoor();
 }

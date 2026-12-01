@@ -87,40 +87,37 @@ by `models/note-schema.js: normalizeArticle`.
 
 ## Home
 
-Home is one scroller (`#thread`) with three parts, top to bottom.
+The app has four views, states of `#app` set by `controllers/router.js:
+showView` (`.app--door`, `.app--cards`, `.app--shelf`, `.app--canvas`), not
+pages. Views not in front stay hidden, not taken out, so going back finds them
+as they were. Settings, a box, the editor and the reader slide over the view
+under them.
 
 | Part | Files |
 | --- | --- |
-| The doorway (first screen): phrase, shortcuts (Surprise Me, Notepad, Shelf, Canvas), Settings and profile in the top right corner, background picture and its preview eye | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
-| The board: up to 10 pinned cards in a plain row | `views/thread/board.js`, `models/board.js` |
-| The thread: cards grouped by day | `views/thread/thread.js`, `controllers/thread.js` |
+| Home (`#/`, the doorway): phrase, search box, shortcuts (Surprise Me, Notepad, Shelf, Canvas), the pinned cards, Settings and profile in the top right corner, the menu in the top left, background picture and its preview eye. Calm: no thread | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
+| Pinned cards: up to 100 (`models/board.js: BOARD_SIZE`, also in `api-ops.js`). Home draws the first 12 as small framed faces with names (`.home-pin`, never `.pin`: the reader uses that); "See all" searches `is:pinned` on Cards. Their names are in the side panel too. Redrawn only when a pinned card changes | `views/pins.js`, `controllers/side.js`, `styles/home/side.css` |
+| Cards (`#/cards`): the thread, cards grouped by day. Drawn the first time Cards opens (`thread.js: wakeCards`; before that `renderThread` only updates the pins, tabs and an open box) | `views/thread/thread.js`, `controllers/thread.js` |
+| The side panel: New note (`#tab-notepad`, wears `.tabs__tab--draft` while a draft waits), Search, Home, Cards, Shelf, Canvas, the pinned names, profile and Settings. On a computer (1024px and up) it stays at the left and folds away (kept in `localStorage`); on a phone it is a drawer opened by any `[data-side-open]` button | `views/side.js`, `controllers/side.js`, `styles/home/side.css` |
+| Tabs (a computer only): each tab holds a route (Home, Cards, Shelf, a box, a canvas, a card). Only the one in front is drawn; the rest are records. They follow the route, Ctrl/Cmd+click opens a card or place in a new tab, middle click closes, drag reorders, 12 at most. Kept in `localStorage` | `models/tabs.js` (tested), `views/strip.js`, `controllers/strip.js` |
 
-- **Search box.** There is one `<input id="search">` in `.topbar`. On home the row
-  heads the cards, just after the doorway: it rises with them as they scroll up and
-  sticks at the top at full width (`styles/home/door.css`). The doorway keeps a
-  search box of its own between the phrase and the buttons (`#door-search`, a button):
-  a tap scrolls to the cards and puts the cursor in the real one (`controllers/door.js`). With a background picture the row is frosted glass. `syncDoor()` moves
-  the row to the home scroller or back to the shared header for other tabs; it has no
-  position animation.
-- **Tabs.** The bar at the foot reads Notepad, Home, Shelf, Canvas. Notepad
-  only opens the editor (`#tab-notepad` and the doorway's `#door-notepad`,
-  wired in `controllers/door.js`) and is filled while it is open. The folded
-  editor is hidden (`--editor-peek: 0px`); it rises from the bar when opened. Only the tab you are on shows its word; the
-  others show just their icon, and the word unfolds as you arrive
-  (`.tabs__label`, `styles/home/home.css`). The tab you are on is 1.5 times
-  as wide; the bar is three pills laid on each other (teal under all,
-  gray from Notepad's end, cream under the tab you're on). The teal turns to
-  a turning rainbow when a draft is waiting (`.tabs__tab--draft`, set in `views/composer/composer.js`). Home, Shelf and Canvas are states of `#app` (`.app--shelf`,
-  `.app--canvas`), not pages. `controllers/router.js` owns the hash routes;
-  settings and the reader are pages that slide over home.
-  On home the tabs appear only after the doorway has scrolled completely
-  away (`views/door.js: syncDoor`, `.app--cards-visible`). The initial door
-  phrase is “Sincerely Yours” until the background decodes (1.5 s at most),
-  then a random phrase for the time of day: a new one each open and after
-  10 minutes away, never the last one shown or the placeholder. The hero remains behind the scrolling cards.
-  With a background picture the cards rise on frosted glass, not a solid
-  page: a one-screen sticky pane (`.thread__inner::before`,
-  `styles/home/door.css`), and the search row over the cards is glass too.
+- **Room beside the panel.** On a computer `#app` is `position: fixed` inside the
+  room the panel and tabs leave (`--side-w`, `--strip-h`) with `contain: layout`,
+  so every fixed thing inside it (pages, editor, views) is placed there. `#reader`,
+  outside `#app`, is moved there too. `views/focus.js: trapFocus` leaves
+  `[data-beside]` (the panel and tabs) in reach while a card is open. Folding is
+  instant: a sliding width would lay the cards out again on every frame.
+- **Search box.** There is one `<input id="search">` in `.topbar`. On Cards the row
+  heads the cards and sticks at the top (`styles/home/door.css`), with the menu
+  button at its start and New note at its end on a phone (`#btn-new`). On the Shelf
+  the same bar searches boxes; on Home it is hidden. The doorway's search box
+  (`#door-search`) and the panel's Search call `router.js: openCardsSearch`, which
+  shows Cards within the tap so the cursor (and a phone's keyboard) can go in.
+  `syncDoor()` moves the row between Cards and the shared header; it reads no sizes.
+  A search is Cards' own: `showSearch` goes to `#/cards`, and its history steps live there.
+- **Doorway words.** The initial phrase is “Sincerely Yours” until the background
+  decodes (1.5 s at most), then a random phrase for the time of day: a new one each
+  open and after 10 minutes away, never the last one shown or the placeholder.
 - **Drawing the thread.** `renderThread()` draws the first cards at once
   and admits small later segments within 1000px of the viewport. Segments
   park at measured heights when out of range (`views/thread/windows.js`).
@@ -459,11 +456,29 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 - Motion helpers are in `utils/motion.js`. Respect
   `prefers-reduced-motion` (`views/media-queries.js: reduceMotion`).
 - Endless motion is held where it can't be seen (`utils/motion.js: holdEndless`): on home,
-  the tab bar and the Shelf behind an open card (`controllers/reader/reader.js`), and on
+  the doorway and the Shelf behind an open card (`controllers/reader/reader.js`), and on
   every closed page (`controllers/router.js`). Only endless animations are held, and only
   those are let go again. Running there, it kept a tab busy nearly all the time.
 - A setting that only matters on a wide screen takes the class
   `only-computer` (hidden under 1024px).
+
+## Laws the app follows
+
+Three US laws; each rule has a test that fails when it is broken. Details,
+and the screen reader check by hand, are in `docs/laws.md`.
+
+- **ADA (screen readers).** Every picture has `alt` (`alt=""` when it only
+  decorates), every button a name (words, or `aria-label` for an icon), every
+  form field a label. A `role="tablist"` holds only tabs. New screens join the
+  axe checks in `tests/e2e/app.spec.js`; markup is checked by
+  `tests/accessible-names.test.js`.
+- **TCPA (texts).** No text message goes out without a saved yes from the
+  person. The app sends none; `tests/no-texting.test.js` fails if a texting
+  service appears. Build the saved yes before any texting.
+- **COPPA (under 13).** Google sign-in is the sign-up: `controllers/age-check.js`
+  asks the birth month and year first (`models/age.js`) and stops anyone under
+  13. Only `"ok"`/`"under"` is kept, on the device, never the date. Anything new
+  that collects something about a person goes behind this check.
 
 ## Before finishing
 

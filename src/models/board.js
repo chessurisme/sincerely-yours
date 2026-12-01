@@ -1,10 +1,10 @@
-// The board at the top of home: up to ten cards pinned there, the
-// newest pin first. A card keeps when it was pinned (note.pinnedAt), so the
+// The pinned cards: on Home (views/pins.js) and in the side panel, up to a
+// hundred, the newest pin first. A card keeps when it was pinned (note.pinnedAt), so the
 // board syncs and backs up with the notes.
 import { db } from "./db.js";
 import { state } from "./state.js";
 
-export const BOARD_SIZE = 10;
+export const BOARD_SIZE = 100;
 
 /** The pinned cards, newest pin first. */
 export function boardNotes() {

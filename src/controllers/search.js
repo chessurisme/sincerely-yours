@@ -140,6 +140,8 @@ export function runSearch() {
 
 export function showSearch(q, { trail } = {}) {
 	clearTimeout(searchTimer);
+	// A search shows its cards on Cards: from Home or the reader, it goes there.
+	if (q.trim() && parseHash().path !== "cards") go("cards");
 	const sp = parseSpace(q);
 	q = q.replace(SPACE_RE, " ").replace(VIBE_RE, " ");
 	const m = TYPE_RE.exec(q);
@@ -155,12 +157,12 @@ export function showSearch(q, { trail } = {}) {
 }
 
 /**
- * Opens a Same Space search ("space:…") on home as its own step in the
+ * Opens a Same Space search ("space:…") on Cards as its own step in the
  * history: Back goes to wherever it was opened from (the card before, on a
  * hop). `replace` takes the place of the step it's opened from (the reader).
  */
 export function openSpaceSearch(q, { trail = [], replace = false } = {}) {
-	const url = location.pathname + location.search;
+	const url = location.pathname + location.search + "#/cards";
 	const st = { search: q, trail };
 	if (replace) history.replaceState(st, "", url);
 	else history.pushState(st, "", url);
@@ -236,7 +238,7 @@ export function initSearch() {
 	searchClear.addEventListener("click", clearSearch);
 	window.addEventListener("hashchange", () => {
 		searchHref = location.href;
-		if (commandReset && parseHash().path === "home") {
+		if (commandReset && parseHash().path === "cards") {
 			commandReset = false;
 			showSearch((history.state && history.state.search) || "");
 		}
@@ -251,7 +253,7 @@ export function initSearch() {
 			if (state.query.trim()) searchHistory(state.query);
 			return;
 		}
-		if (parseHash().path !== "home") return; // the search waits under the open page
+		if (parseHash().path !== "cards") return; // the search waits under the open page
 		const q = (history.state && history.state.search) || "";
 		// Coming home from another page keeps the search, unless this step has its own.
 		if (q !== state.query && (samePage || q)) showSearch(q, { trail: (history.state && history.state.trail) || [] });

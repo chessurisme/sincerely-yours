@@ -28,7 +28,7 @@ import { docText, normalizeCanvas } from "./canvas.js";
 export const OP_PREFIX = "sy-api-op-";
 export const KEYS_FILE = "sy-api-keys.json";
 export const SEEN_FILE = "sy-api-seen.json";
-export const BOARD_SIZE = 10;
+export const BOARD_SIZE = 100; // models/board.js: the pinned cards on Home
 export const MAX_BOX_NAME = 40;
 const MAX_BODY = 2_000_000;
 const SAFE_ID = /^[\w-]{1,100}$/;

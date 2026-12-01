@@ -11,7 +11,6 @@
 import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
-import { sizeBoard } from "./board.js";
 import { log, metric } from "../../models/telemetry.js";
 import { arcFrom, EASE_OUT } from "../../utils/motion.js";
 import { emptySpaces, fillGaps, packTiles } from "./pack.js";
@@ -289,8 +288,6 @@ export function layoutCards({ reuseSizes = false, changed = null } = {}) {
 		return;
 	}
 	const t0 = performance.now();
-	const board = threadInner.querySelector(".board");
-	if (board) sizeBoard(board);
 	const boxes = threadInner.querySelectorAll(".day__cards");
 	layoutDays(boxes, reuseSizes ? new Set([...boxes].filter((b) => !changed || !changed.has(b))) : null, reuseSizes);
 	// For the Debug page (models/telemetry.js).
@@ -358,7 +355,7 @@ export const cardResize = new ResizeObserver((entries) => {
 		}
 		const day = el.parentElement;
 		if (!day || !day.classList.contains("day__cards")) {
-			layoutAll = true; // the cork board, or anything else
+			layoutAll = true; // anything else that changed size
 			layoutFresh = true;
 			continue;
 		}

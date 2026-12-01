@@ -427,7 +427,7 @@ Tags are kept in small letters. Adding a tag that is already there does nothing.
 
 ## Pin and unpin
 
-`POST /cards/:id/pin` pins a card to the board at the top of home. The board holds 10 cards; one more answers `422`.
+`POST /cards/:id/pin` pins a card to Home, where pinned cards show first. Up to 100 cards can be pinned; one more answers `422`.
 
 `DELETE /cards/:id/pin` takes it off. Doing either twice is the same as once.
 

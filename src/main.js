@@ -17,7 +17,8 @@ import { maybeNudgeExport } from "./controllers/export-nudge.js";
 import { initSettingsSearch } from "./controllers/settings/search.js";
 import { initSelectCards } from "./controllers/select-cards.js";
 import "./styles/index.css";
-import { initAccount } from "./controllers/account.js";
+import { initAccount, unlinkGoogle } from "./controllers/account.js";
+import { state } from "./models/state.js";
 import { boot, initApp, showBootError } from "./controllers/app.js";
 import { preloadEditor } from "./views/editor/lazy-editor.js";
 import { initComposerAttachments } from "./controllers/composer/attachments.js";
@@ -60,6 +61,8 @@ import { initSync } from "./controllers/sync.js";
 import { initSettingsSync } from "./controllers/settings-sync.js";
 import { initThread } from "./controllers/thread.js";
 import { initDoor } from "./controllers/door.js";
+import { initSide } from "./controllers/side.js";
+import { initStrip } from "./controllers/strip.js";
 import { initDeveloperGate } from "./controllers/developer-gate.js";
 import { initTrash } from "./controllers/trash.js";
 import { initDebug } from "./controllers/debug.js";
@@ -93,6 +96,8 @@ initFileViewer();
 initSelectCards(); // before initThread: a tap while picking only picks
 initThread();
 initDoor(); // home opens on the doorway
+initSide(); // the side panel: a drawer on a phone
+initStrip(); // the tabs over the app, on a computer
 initLiftMenu();
 initFootnotesFold();
 initSearchSuggestions();
@@ -164,6 +169,8 @@ boot().then(() => {
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
 	idle(() => preloadEditor().catch(() => {}), { timeout: 4000 });
 	setTimeout(maybeNudgeExport, 4000);
+	// Signed in from before the age check (COPPA): asked once (controllers/age-check.js).
+	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(() => {}), 2500);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
 	setTimeout(refreshSavedLyrics, 8000);
 }).catch(showBootError);

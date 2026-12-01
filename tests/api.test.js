@@ -12,7 +12,7 @@ import { photoFixture } from "./image-fixture.js";
 process.env.GOOGLE_CLIENT_ID = "client";
 process.env.GOOGLE_CLIENT_SECRET = "a-secret-for-tests";
 
-const { applyOps, normalizeOp, KEYS_FILE, OP_PREFIX } = await import("../src/models/api-ops.js");
+const { applyOps, BOARD_SIZE, normalizeOp, KEYS_FILE, OP_PREFIX } = await import("../src/models/api-ops.js");
 const objects = await import("../api/_api-objects.js");
 const { parseQuery, search, dateRange, sameLink, shortId, connectionsOf } = objects;
 const { sniff, parseMultipart, boundaryOf, cleanFileName } = await import("../api/_api-files.js");
@@ -99,10 +99,13 @@ test("ops: boxes, and a smart box's tagged card taken out by hand", () => {
 	assert.equal(out.boxes.some((b) => b.id === "q"), false);
 });
 
-test("ops: the board holds ten, and a bad op is turned away", () => {
-	const notes = Array.from({ length: 11 }, (_, i) => ({ ...note("a", "x"), id: `n${i}`, ...(i < 10 ? { pinnedAt: "2026-01-01" } : {}) }));
-	const out = applyOps({ notes, boxes: [], trash: [], deleted: {} }, [op(1, "pin", { noteId: "n10", on: true })]);
-	assert.equal(out.notes.find((n) => n.id === "n10").pinnedAt, undefined);
+test("ops: Home holds BOARD_SIZE pinned cards, and a bad op is turned away", () => {
+	const notes = Array.from({ length: BOARD_SIZE + 1 }, (_, i) => ({ ...note("a", "x"), id: `n${i}`, ...(i < BOARD_SIZE ? { pinnedAt: "2026-01-01" } : {}) }));
+	const out = applyOps({ notes, boxes: [], trash: [], deleted: {} }, [op(1, "pin", { noteId: `n${BOARD_SIZE}`, on: true })]);
+	assert.equal(out.notes.find((n) => n.id === `n${BOARD_SIZE}`).pinnedAt, undefined);
+	// One under the limit still pins.
+	const room = applyOps({ notes: notes.slice(1), boxes: [], trash: [], deleted: {} }, [op(1, "pin", { noteId: `n${BOARD_SIZE}`, on: true })]);
+	assert.ok(room.notes.find((n) => n.id === `n${BOARD_SIZE}`).pinnedAt);
 	assert.equal(normalizeOp({ id: "x", at: "nope", type: "delete", noteId: "a" }), null);
 	assert.equal(normalizeOp(op(1, "create", { note: { id: "../x", body: "b" } })), null);
 	assert.equal(normalizeOp(op(1, "explode", {})), null);

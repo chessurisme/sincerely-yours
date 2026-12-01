@@ -1,29 +1,36 @@
 /* ==========================================================================
    The doorway — what home opens on (controllers/door.js)
    ==========================================================================
-   A few words, the search box and a few ways in, alone on the first screen:
-   walking through a door makes a mind let go of what it was doing, so the
-   app opens on a pause instead of a feed. The cards are one scroll below.
-
-   The hero stays behind the incoming cards. Home's search row follows it
-   in the scroller and sticks at the top without a moving transition. */
+   A few words, the search box, a few ways in and the pinned cards, alone on
+   a screen of their own: walking through a door makes a mind let go of what
+   it was doing, so the app opens on a pause instead of a feed. The cards are
+   their own view (#/cards), a tap away. */
 
 .door {
-	position: sticky;
-	top: 0;
-	z-index: 0;
-	flex: none;
-	height: 100%;
-	display: flex;
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	display: none;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	flex-direction: column;
 	align-items: center;
 	padding: var(--safe-t) var(--gutter) 0;
 	translate: 0 var(--pull, 0px);
 }
-/* The tabs belong to the cards, once the doorway is completely behind us. */
-.app:not(.app--shelf):not(.app--canvas):not(.app--cards-visible) .tabbar {
+/* Home shows the doorway alone: the cards, their bar and buttons wait in
+   their own view, hidden (not taken out), so going back finds them as they were. */
+.app--door .door {
+	display: flex;
+}
+.app--door .thread,
+.app--door .pull,
+.app--door .to-top {
 	visibility: hidden;
-	pointer-events: none;
+}
+.app--door .home > .topbar {
+	display: none;
 }
 /* Even a short collection has a whole screen beyond the doorway. */
 .app:not(.app--searching) .thread__inner {
@@ -42,10 +49,6 @@
 .door::after {
 	content: "";
 	flex: 618 1 0;
-}
-/* While searching there is no doorway: the cards found start at the top. */
-.app--searching .door {
-	display: none;
 }
 
 .door__phrase {
@@ -149,12 +152,11 @@
 	pointer-events: none;
 }
 
-/* "Your cards", at the foot: the cards are a scroll (or a tap) away. */
+/* "All your cards", under the pinned row: Cards is a tap away. */
 .door__more {
-	position: absolute;
-	left: 50%;
-	bottom: calc(var(--sp-lg) + var(--safe-b));
-	translate: -50% 0;
+	position: relative;
+	flex: none;
+	margin-top: var(--sp-md);
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -168,9 +170,6 @@
 .door__more[hidden] {
 	display: none;
 }
-.door__more .icon {
-	animation: door-nudge 1.8s var(--ease-in-out) infinite;
-}
 
 @keyframes door-in {
 	from {
@@ -183,11 +182,6 @@
 	to {
 		opacity: 0.55;
 		scale: 0.97;
-	}
-}
-@keyframes door-nudge {
-	50% {
-		translate: 0 3px;
 	}
 }
 
@@ -204,14 +198,6 @@
 }
 .thread > .topbar > .topbar__btn {
 	display: none;
-}
-/* The row heads the cards: it rises with them out of the doorway, and sticks
-   at the top once it gets there. */
-.app--door:not(.app--searching) .thread > .topbar {
-	translate: 0 var(--pull, 0px);
-}
-.home--pull-release .thread > .topbar {
-	transition: translate 0.55s var(--ease-expo);
 }
 .thread__inner {
 	position: relative;
@@ -258,30 +244,9 @@
 	color: var(--cream);
 	font: italic 900 17px/1 var(--f-serif);
 }
-/* The bar at the foot and the folded editor wait below the screen with the cards. */
-.tabbar {
-	translate: 0 0;
-	transition: translate 0.6s var(--ease-expo);
-}
-.app--door .tabbar {
-	translate: 0 110%;
-}
-/* Further than when the cards scroll: the bar at the foot isn't there to cover it. */
+/* The folded editor waits below the screen on Home. */
 .app--door #editor:not(.editor--open) {
-	translate: 0 calc(120% + var(--tabbar-h) + var(--safe-b));
-}
-.app--door .to-top {
-	display: none;
-}
-
-/* ---- Display > Cards under the search: off ------------------------------- */
-/* Home is the doorway alone; the cards show only for a search. */
-.app--noscroll:not(.app--searching) .thread__inner,
-.app--noscroll .door__more {
-	display: none;
-}
-.app--noscroll .thread {
-	overscroll-behavior: none;
+	translate: 0 calc(120% + var(--safe-b));
 }
 
 /* ---- A background picture (Display > Home background) --------------------- */
@@ -337,7 +302,8 @@
 .app--peek .door__tools,
 .app--peek .door__corner,
 .app--peek .door__more,
-.app--peek .thread > .topbar {
+.app--peek .door__menu,
+.app--peek .home-pins {
 	opacity: 0;
 	visibility: hidden;
 }
@@ -348,6 +314,7 @@
 .door--photo .door__search,
 .door--photo .door__corner-btn:not(.door__corner-btn--avatar),
 .door--photo .door__peek,
+.door--photo .door__menu,
 .door--photo .door__more {
 	background: rgb(255 255 255 / 0.86);
 	color: #111;
@@ -753,12 +720,10 @@
 	.door__tools,
 	.door__corner,
 	.door__more,
-	.door__more .icon,
 	.surprise__star {
 		animation: none;
 	}
-	.topbar,
-	.tabbar {
+	.topbar {
 		transition: none;
 	}
 }

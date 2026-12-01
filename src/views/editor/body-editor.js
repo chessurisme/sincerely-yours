@@ -656,7 +656,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 
 	let sortChecked = false;
 
-	async function mount(markdown, { onChange, placeholder = "Start typing here...", label, sortChecked: sort = false, timecodes = false } = {}) {
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label = "Note text", sortChecked: sort = false, timecodes = false } = {}) {
 		sortChecked = sort;
 		destroy();
 		const host = document.createElement("div");

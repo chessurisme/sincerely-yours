@@ -37,7 +37,7 @@ import { releasePdfDocuments } from "../../services/pdf-document.js";
 function releasePdf() { closePagePeek(); resetPdfView(); resetPdfTextView(); releasePdfDocuments(); }
 
 // What an open card covers whole.
-const BEHIND = ["#thread", "#tabbar", "#shelf"];
+const BEHIND = ["#thread", "#door", "#shelf"];
 
 export async function openReader(id) {
 	const n = state.notes.find((x) => x.id === id);

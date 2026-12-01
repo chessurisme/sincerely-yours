@@ -1,6 +1,9 @@
 import { session } from "../models/reader-session.js";
 import { holdEndless } from "../utils/motion.js";
 import { scheduleWindow } from "../views/thread/virtual.js";
+import { wakeCards } from "../views/thread/thread.js";
+import { markSide, setDrawer } from "../views/side.js";
+import { followTabs } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
 // change it.
@@ -8,7 +11,7 @@ import { state } from "../models/state.js";
 import { hideSheet } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
 import { $, $$ } from "../views/dom.js";
-import { app } from "../views/elements.js";
+import { app, searchInput } from "../views/elements.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
@@ -87,6 +90,39 @@ export function go(path, { from = "" } = {}) {
 	location.hash = path === "home" ? "" : `/${path}${from ? `?from=${from}` : ""}`;
 }
 
+/** Which view a route shows: Home, Cards, the Shelf or Canvas. Others (settings, the editor, a card) slide over the last one. */
+function viewOf(path) {
+	if (path === "home") return "home";
+	if (path === "cards") return "cards";
+	if (path === "shelf" || path.startsWith("shelf/")) return "shelf";
+	if (path === "canvas" || path.startsWith("canvas/")) return "canvas";
+	return "";
+}
+
+/**
+ * Puts a view in front at once (the route follows): Home's doorway, the
+ * cards, the boxes or the canvas. The others stay as they were, hidden, so
+ * coming back finds them where they were left. Cards is drawn the first time.
+ */
+export function showView(view) {
+	app.classList.toggle("app--door", view === "home");
+	app.classList.toggle("app--cards", view === "cards");
+	app.classList.toggle("app--shelf", view === "shelf");
+	app.classList.toggle("app--canvas", view === "canvas");
+	if (view === "cards") wakeCards();
+	syncDoor();
+}
+
+/**
+ * Cards, ready to type in its search row. The view is put in front within
+ * the tap, so the cursor can go in (a phone opens its keyboard only then).
+ */
+export function openCardsSearch() {
+	showView("cards");
+	if (parseHash().path !== "cards") go("cards");
+	searchInput.focus({ preventScroll: true });
+}
+
 let routeGeneration = 0;
 // Whether every page's endless motion has been looked at once (drawRoute).
 let pagesHeld = false;
@@ -137,35 +173,24 @@ async function drawRoute(generation = routeGeneration) {
 		el.setAttribute("aria-hidden", String(!on));
 	});
 	pagesHeld = true;
-	// Cards, Shelf and Canvas are the tabs of home, not pages: no page slides in for any.
-	const onTab = path === "home" || path === "editor" || path === "shelf" || onCanvas;
-	// The Shelf tab swaps the thread for the boxes under the same bar. A page
-	// opened from a tab (settings, a box) keeps that tab under it.
-	if (onTab || path.startsWith("shelf/")) {
-		app.classList.toggle("app--shelf", path.startsWith("shelf"));
-		app.classList.toggle("app--canvas", onCanvas);
-	}
-	syncDoor({ remembered: true });
-	// Back on the cards: which ones belong in the page is judged again (it waits behind other tabs).
-	if (path === "home") scheduleWindow();
+	// Home, Cards, Shelf and Canvas are views of the app, not pages: no page
+	// slides in for any. A page opened from one (settings, a box) keeps it under it.
+	const view = viewOf(path);
+	const onTab = path === "editor" || (view !== "" && !path.startsWith("shelf/"));
+	if (view) showView(view);
+	else syncDoor();
+	// Back on the cards: which ones belong in the page is judged again (it waits behind other views).
+	if (view === "cards") scheduleWindow();
+	// The side panel lights where you are; a phone's drawer closes on the way; the tabs follow.
+	markSide(path);
+	setDrawer(false);
+	followTabs(path);
 	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	// The Notepad / Home / Shelf / Canvas bar: only on those, with the one you're on filled.
-	const tabbar = document.getElementById("tabbar");
-	if (tabbar) {
-		const tab = path === "editor" ? "notepad" : path === "home" ? "home" : path === "shelf" ? "shelf" : onCanvas ? "canvas" : "";
-		tabbar.hidden = !tab;
-		tabbar.querySelectorAll("[data-tab-path]").forEach((b) => {
-			const on = b.dataset.tabPath === tab;
-			b.classList.toggle("tabs__tab--on", on);
-			if (on) b.setAttribute("aria-current", "page");
-			else b.removeAttribute("aria-current");
-		});
-	}
 	if (path === "shelf") renderShelf();
 	else if (path.startsWith("shelf/")) {
 		// The box was deleted (here or on another device): back to the shelf.
@@ -241,7 +266,6 @@ export function initRouter() {
 		if (history.length > 1) history.back();
 		else go("home");
 	});
-	$("#btn-menu").addEventListener("click", () => go("settings"));
 	// The avatar in home's bar (on either tab) opens Profile as its own page.
 	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => go("profile", { from: "home" })));
 }

@@ -2,7 +2,6 @@
 import { db } from "../../models/db.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { state } from "../../models/state.js";
-import { seenRemote } from "../../services/drive-sync.js";
 import { isSignedIn, signOutGoogle } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
@@ -10,7 +9,7 @@ import { setAvatar } from "../../views/avatar.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { logoutYes, pictureFrameImg, pictureFrameLetter } from "../../views/settings/profile.js";
-import { setAvatarSource, setGoogleLinked } from "../account.js";
+import { setAvatarSource, unlinkGoogle } from "../account.js";
 import { go } from "../router.js";
 import { markDirty, sync, syncRun, syncTimer } from "../sync.js";
 import { exportData } from "./import-export.js";
@@ -102,11 +101,7 @@ export function initSettingsProfile() {
 				return;
 			}
 		}
-		await signOutGoogle();
-		state.driveBackup = false;
-		await db.setSetting("driveBackup", false);
-		await seenRemote("");
-		await setGoogleLinked(false);
+		await unlinkGoogle();
 		resetLogout();
 		go("home");
 		toast("Logged out. Your notes are still on this device.");
