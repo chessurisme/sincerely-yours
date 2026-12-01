@@ -64,6 +64,12 @@ export function openEditor(note = null, { box = "", resumed = null } = {}) {
 		sortChecked: !!(note && note.sortChecked),
 		snapshot: resumed?.snapshot,
 	});
+	// The files below are drawn (and Save checked) before the editor's code may
+	// have arrived, when the text still reads as empty. Check Save again once the
+	// text is in, or a draft opened on a cold load shows its words and a dead Save.
+	Promise.resolve(ready).then(() => {
+		if (turn === editorTurn) refreshSave();
+	});
 	syncDraftsButton();
 	composer.files = [...(resumed?.files || (note ? note.attachments : state.draft.files) || [])];
 	renderComposerFiles();
