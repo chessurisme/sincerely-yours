@@ -188,25 +188,113 @@
 	text-align: right;
 }
 
-/* FileCard: a single-row pill — blue extension badge, then the name in the
-   article serif. Tapping it opens the file viewer. */
+/* FileCard: a file the app can't show inside itself. Its family's icon, the
+   name in the article serif over what it is and how big, and a chevron.
+   Tapping it opens the file viewer. */
 .att--file {
 	display: flex;
 	align-items: center;
 	gap: 14px;
 	width: 100%;
-	min-height: 56px;
-	padding: 12px 22px 12px 14px;
+	min-height: 64px;
+	padding: 12px 14px;
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
+	box-shadow: inset 0 0 0 1px var(--att-line);
+	transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+	.att--file:hover {
+		background: color-mix(in srgb, var(--att-bg), var(--att-ink) 5%);
+	}
+	.att--file:hover .att__go {
+		translate: 2px 0;
+	}
+}
+.att--file:active {
+	scale: var(--press);
+}
+/* Each family wears its own color (models/attachments.js: fileKind). */
+[data-family] {
+	--file-c: #5f6b6a;
+}
+[data-family="archive"] { --file-c: #a0620c; }
+[data-family="doc"] { --file-c: #2557d6; }
+[data-family="sheet"] { --file-c: #1d7a4c; }
+[data-family="slides"] { --file-c: #c4511d; }
+[data-family="pdf"] { --file-c: #c8312b; }
+[data-family="book"] { --file-c: #8a5a2b; }
+[data-family="app"] { --file-c: #6a44c4; }
+[data-family="disk"] { --file-c: #4b5563; }
+[data-family="code"] { --file-c: #2f6670; }
+[data-family="text"] { --file-c: #55636b; }
+[data-family="font"] { --file-c: #5b4f8a; }
+[data-family="design"] { --file-c: #b0346f; }
+[data-family="data"] { --file-c: #1f6d8f; }
+[data-family="image"] { --file-c: #0f7d73; }
+[data-family="video"] { --file-c: #b42f55; }
+[data-family="audio"] { --file-c: #7a3fb0; }
+.att__icon {
+	position: relative;
+	flex: none;
+	display: grid;
+	place-items: end center;
+	width: 34px;
+	height: 41px;
+	color: var(--file-c);
+}
+.att__icon svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.att__icon-page {
+	fill: currentColor;
+}
+.att__icon-fold {
+	fill: #fff;
+	opacity: 0.35;
+}
+.att__icon-ext {
+	position: relative;
+	margin-bottom: 7px;
+	color: #fff;
+	font: 700 8.5px / 1 var(--f-sans);
+	letter-spacing: 0.03em;
+}
+.att__text {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	gap: 3px;
+}
+.att__info {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
+	font-variant-numeric: tabular-nums;
+}
+.att__go {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: var(--gray);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: translate 0.15s var(--ease-out);
 }
 .att__ext {
 	flex: none;
 	min-width: 38px;
 	padding: 6px 9px;
 	border-radius: 7px;
-	background: var(--att-badge);
+	background: var(--file-c, var(--att-badge));
 	color: #fff;
 	font: 400 9.5px / 1 var(--f-sans);
 	letter-spacing: 0.04em;
@@ -296,8 +384,7 @@
 	width: 100%;
 }
 .atts--row .att--file {
-	width: auto;
-	max-width: 100%;
+	width: min(100%, 380px);
 }
 .reader__atts {
 	margin-top: 20px;
@@ -321,8 +408,19 @@
 }
 .editor__atts .att--audio,
 .editor__atts .att--file {
-	height: 48px;
-	min-height: 48px;
+	height: 52px;
+	min-height: 52px;
+}
+.editor__atts .att--file {
+	padding: 8px 12px;
+}
+.editor__atts .att__icon {
+	width: 28px;
+	height: 34px;
+}
+.editor__atts .att__icon-ext {
+	margin-bottom: 5px;
+	font-size: 7.5px;
 }
 .editor__atts .att--audio {
 	width: min(240px, calc(100vw - 72px));

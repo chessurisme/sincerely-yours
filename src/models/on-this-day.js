@@ -26,6 +26,8 @@ export function shortName(n) {
 			.split("\n")
 			.map((l) => l.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/^[#>*\-\s\d.]+|\[[ xX]\]\s*/g, "").replace(/[*_~=+`]/g, "").trim())
 			.find(Boolean) ||
+		// A card of only files is called by its first file.
+		(n.attachments && n.attachments[0] && n.attachments[0].name) ||
 		"A card";
 	return first.length > 60 ? `${first.slice(0, 59)}…` : first;
 }
