@@ -4,7 +4,7 @@
 import { copyItem } from "../models/copied.js";
 import { initShelfSuggestions } from "./shelf-suggestions.js";
 import { db } from "../models/db.js";
-import { boxesWith, boxNotes, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
+import { SHELF_SORTS, boxesWith, boxNotes, boxNameTaken, cleanBoxName, createBox, deleteBox, findBox, MAX_BOX_NAME, renameBox, setBoxTag, toggleCard, togglePinBox } from "../models/shelf.js";
 import { allTags, cleanTag } from "../models/tags.js";
 import { currentReaderNote } from "../models/reader-session.js";
 import { state } from "../models/state.js";
@@ -15,6 +15,8 @@ import { isPlayable } from "../views/reader/music.js";
 import { isDrawer, setDrawer, side } from "../views/side.js";
 import { openBoxId, refreshShelf, renderShelf, shelfGrid, shelfSearch, sizeShelf } from "../views/shelf.js";
 import { go, parseHash } from "./router.js";
+import { pinsRow } from "../views/pins.js";
+import { searchHistory, showSearch } from "./search.js";
 import { openInNewTab, openInSplit } from "./strip.js";
 import { markDirty } from "./sync.js";
 
@@ -186,6 +188,30 @@ const boxActions = {
 		refreshShelf();
 		toast(pinned ? "Pinned to the front of the shelf" : "Unpinned");
 	},
+	/** The cards of this box, searched on Cards (the "in:" word, the box's name with dashes). */
+	"search-in"(box) {
+		const q = `in:${box.name.trim().replace(/\s+/g, "-")}`;
+		go("cards");
+		showSearch(q);
+		searchHistory(q);
+	},
+	/** A second box with the same cards (and tag), named "… copy". */
+	async duplicate(box) {
+		let name = cleanBoxName(`${box.name} copy`);
+		for (let n = 2; boxNameTaken(name); n++) name = cleanBoxName(`${box.name} copy ${n}`);
+		await createBox(name, { tag: box.tag || "", cards: box.cards });
+		markDirty({ now: true });
+		refreshShelf();
+		toast(`Made ${name}`);
+	},
+	async "copy-id"(box) {
+		try {
+			await navigator.clipboard.writeText(box.id);
+			toast("Copied the box's ID");
+		} catch (_) {
+			toast("Could not copy");
+		}
+	},
 	async copy(box) {
 		const titles = boxNotes(box).map((n) => n.title || (n.article && n.article.title) || "").filter(Boolean);
 		const text = [box.name, ...titles.map((t) => `- ${t}`)].join("\n");
@@ -273,36 +299,70 @@ const boxActions = {
 	},
 };
 
-function openBoxMenu(button, at) {
-	const box = findBox(button.dataset.boxMore);
-	if (!box) return;
-	const items = [];
+/**
+ * A box's menu, from its "…" in the side panel, or a right-click on it (in the
+ * panel, on the Shelf, or pinned on Home). It runs the same actions as the box page.
+ */
+function showBoxMenu(box, { at = null, anchor = null, onClose } = {}) {
+	const items = [{ id: "open", label: "Open", key: "O" }];
 	if (!isDrawer()) {
 		items.push({ id: "open-in", label: "Open in", sub: [{ id: "tab", label: "New tab", key: "T" }, { id: "split", label: "Split right", key: "V" }] });
 	}
+	items.push("-");
 	if (boxNotes(box).some(isPlayable)) items.push({ id: "play", label: "Play box", key: "Y" });
 	items.push(
 		{ id: "new-note", label: "New card in this box", key: "N" },
+		{ id: "search-in", label: "Search in this box", key: "S", disabled: !boxNotes(box).length },
+		"-",
 		{ id: "rename", label: "Rename box", key: "R" },
-		{ id: "copy", label: "Copy box", key: "C" },
+		{ id: "duplicate", label: "Duplicate box", key: "U" },
 		{ id: "pin", label: box.pinnedAt ? "Unpin box" : "Pin box", key: "P" },
+		"-",
+		{ id: "copy", label: "Copy box", key: "C" },
+		{ id: "copy-id", label: "Copy box ID", key: "I" },
 		"-",
 		{ id: "delete", label: "Delete box", key: "D", danger: true },
 	);
-	button.setAttribute("aria-expanded", "true");
 	openPopMenu({
 		items,
-		...(at ? { at } : { anchor: button }),
+		...(at ? { at } : { anchor }),
 		label: box.name,
-		onClose: () => button.setAttribute("aria-expanded", "false"),
+		onClose,
 		onPick: (action) => {
 			if (isDrawer()) setDrawer(false);
 			const current = findBox(box.id);
 			if (!current) return;
 			const path = `shelf/${box.id}`;
-			if (action === "tab") openInNewTab(path);
+			if (action === "open") go(path);
+			else if (action === "tab") openInNewTab(path);
 			else if (action === "split") openInSplit(path);
 			else boxActions[action]?.(current);
+		},
+	});
+}
+
+function openBoxMenu(button, at) {
+	const box = findBox(button.dataset.boxMore);
+	if (!box) return;
+	button.setAttribute("aria-expanded", "true");
+	showBoxMenu(box, { at, anchor: button, onClose: () => button.setAttribute("aria-expanded", "false") });
+}
+
+/** The menu on empty room on the Shelf: a new box, the order, Play all. */
+function showShelfMenu(at) {
+	const sorts = Object.entries(SHELF_SORTS).map(([id, label]) => ({ id: `sort:${id}`, label, value: id === state.shelfSort ? "✓" : "" }));
+	openPopMenu({
+		items: [{ id: "new", label: "New box", key: "N" }, { id: "sort", label: "Sort by", sub: sorts }, { id: "play", label: "Play all", key: "Y", disabled: !state.notes.some(isPlayable) }],
+		at,
+		label: "Shelf",
+		onPick: (what) => {
+			if (what === "new") newBox();
+			else if (what === "play") document.dispatchEvent(new CustomEvent("music:queue", { detail: {} }));
+			else if (what.startsWith("sort:") && what.slice(5) !== state.shelfSort) {
+				state.shelfSort = what.slice(5);
+				db.setSetting("shelfSort", state.shelfSort);
+				renderShelf();
+			}
 		},
 	});
 }
@@ -341,6 +401,21 @@ export function initShelf() {
 		if (box) go(`shelf/${box.dataset.box}`);
 	});
 	document.getElementById("box-new").addEventListener("click", () => newBox());
+	// A right-click on a box (on the Shelf, or pinned on Home) offers its menu; on empty room, the Shelf's.
+	shelfGrid.addEventListener("contextmenu", (e) => {
+		const tile = e.target.closest("[data-box]");
+		const box = tile && findBox(tile.dataset.box);
+		e.preventDefault();
+		if (box) showBoxMenu(box, { at: { x: e.clientX, y: e.clientY } });
+		else showShelfMenu({ x: e.clientX, y: e.clientY });
+	});
+	pinsRow.addEventListener("contextmenu", (e) => {
+		const pin = e.target.closest(".home-pin--box");
+		const box = pin && findBox(pin.dataset.nav.slice(6));
+		if (!box) return;
+		e.preventDefault();
+		showBoxMenu(box, { at: { x: e.clientX, y: e.clientY } });
+	});
 	// Sort: the icon opens a short menu; a pick sorts the boxes and closes it.
 	const sortBtn = document.getElementById("shelf-sort-btn");
 	const sortMenu = document.getElementById("shelf-sort-menu");
@@ -376,7 +451,7 @@ export function initShelf() {
 	});
 	// The box page and sidebar run the same actions.
 	for (const action of Object.keys(boxActions)) {
-		document.getElementById(`box-${action}`).addEventListener("click", () => {
+		document.getElementById(`box-${action}`)?.addEventListener("click", () => {
 			const box = findBox(openBoxId());
 			if (box) boxActions[action](box);
 		});
