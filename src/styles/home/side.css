@@ -531,6 +531,88 @@
 	}
 }
 
+/* ---- The installed app's title bar (Window Controls Overlay) -------------
+   Installed from Chrome or Edge on a computer, the app may draw in the window's
+   title bar, as browsers do with their tabs: the tabs move up into it, and the
+   window's own buttons float over one end of it (the right; the left on a Mac).
+   env(titlebar-area-*) says where those buttons leave room. The bar's empty
+   parts still drag the window; tabs and buttons don't. In a browser tab, and
+   with the usual title bar, nothing here applies. */
+@media (display-mode: window-controls-overlay) {
+	:root {
+		--title-x: env(titlebar-area-x, 0px);
+		/* What the window's buttons cover at the bar's right end. */
+		--title-r: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+	}
+	.strip,
+	.side__head {
+		-webkit-app-region: drag;
+		app-region: drag;
+	}
+	.strip button,
+	.strip__tab,
+	.side__head button {
+		-webkit-app-region: no-drag;
+		app-region: no-drag;
+	}
+	/* On a Mac the window's buttons sit at the left, over the panel's head. */
+	.side__head {
+		padding-left: max(8px, var(--title-x));
+	}
+}
+@media (display-mode: window-controls-overlay) and (min-width: 1024px) {
+	:root {
+		--strip-h: max(42px, env(titlebar-area-height, 33px));
+	}
+	/* The panel's head is part of the title bar, level with the tabs. */
+	.side {
+		padding-top: 0;
+	}
+	.side__head {
+		height: var(--strip-h);
+		margin-bottom: 8px;
+	}
+	.strip {
+		padding-right: calc(var(--title-r) + 8px);
+	}
+	:root.side-folded .strip {
+		padding-left: max(8px, var(--title-x));
+	}
+}
+/* A narrow window: no tabs, but the bar keeps its room and its handle to drag. */
+@media (display-mode: window-controls-overlay) and (max-width: 1023.98px) {
+	:root {
+		--strip-h: env(titlebar-area-height, 33px);
+	}
+	#app {
+		position: fixed;
+		top: var(--strip-h);
+		left: 0;
+		right: 0;
+		bottom: 0;
+		contain: layout;
+	}
+	#reader {
+		top: var(--strip-h);
+	}
+	.strip {
+		display: block;
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 30;
+		height: var(--strip-h);
+		background: var(--cream);
+	}
+	.strip > * {
+		display: none;
+	}
+	.side {
+		padding-top: calc(var(--strip-h) + 12px);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.side,
 	:root.side-open .side,
