@@ -109,22 +109,11 @@
 	gap: 10px;
 	width: 100%;
 	height: 64px;
-	padding: 0 12px 0 var(--door-inset);
+	padding: 0 var(--door-inset);
 	border-radius: 20px 20px 0 0;
 	color: var(--gray);
 	font: 400 var(--fs-title3) / 1 var(--f-sans);
 	text-align: left;
-}
-.door__search span {
-	flex: 1;
-}
-/* The lens at the end, round and filled, where a writing box keeps its send button. */
-.door__lens {
-	box-sizing: content-box;
-	padding: 10px;
-	border-radius: 50%;
-	background: var(--teal-fill);
-	color: #fff;
 }
 .door__search span {
 	color: rgba(0, 0, 0, 0.6);
