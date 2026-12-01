@@ -4,14 +4,25 @@
 // address. Hosted instances share atomic counters; the bounded in-memory
 // fallback is used only for development.
 //
-// Each feature also has a pool for everyone together (SHARED_API_DAILY_LIMIT
-// a day, 1000 if unset), its own, so many callers using up the summaries
-// leave the moods, Surprise Me and link reading working.
+// Each feature also has a pool for everyone together, its own, so many
+// callers using up the summaries leave the moods, Surprise Me and link
+// reading working. SHARED_API_DAILY_LIMIT (1000 a day if unset) is all of
+// them together, split by POOL_SHARE, so the day's spend stays as it was.
 
 import { createHash } from "node:crypto";
 import { fetchWithDeadline } from "../src/services/request.js";
 
 const seen = new Map();
+
+/** Each feature's share of the shared daily ceiling (together, 1). */
+export const POOL_SHARE = { summarize: 0.35, feelings: 0.2, firecrawl: 0.1, transcript: 0.1, surprise: 0.1, share: 0.1, marker: 0.05 };
+const OTHER_SHARE = 0.05;
+
+/** A feature's pool for the day, out of `total` for all of them; at least one call. */
+export function poolLimit(name, total) {
+	const share = Object.hasOwn(POOL_SHARE, name) ? POOL_SHARE[name] : OTHER_SHARE;
+	return Math.max(1, Math.floor(total * share));
+}
 const SCRIPT = `local a=tonumber(redis.call('GET',KEYS[1]) or '0')
 local b=tonumber(redis.call('GET',KEYS[2]) or '0')
 if a>=tonumber(ARGV[1]) or b>=tonumber(ARGV[2]) then return 0 end
@@ -40,7 +51,7 @@ export async function allowCall(name, req, perDay) {
 	if (url && token) {
 		if (!/^https:\/\//.test(url)) throw new Error("quota_unavailable");
 		const ttl = Math.ceil((new Date().setUTCHours(24, 0, 0, 0) - Date.now()) / 1000) + 60;
-		const res = await fetchWithDeadline(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(["EVAL", SCRIPT, "2", `sy:quota:${k}`, `sy:quota:${day}:global:${name}`, String(perDay), String(Number(process.env.SHARED_API_DAILY_LIMIT) || 1000), String(ttl)]) }, 5000);
+		const res = await fetchWithDeadline(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(["EVAL", SCRIPT, "2", `sy:quota:${k}`, `sy:quota:${day}:global:${name}`, String(perDay), String(poolLimit(name, Number(process.env.SHARED_API_DAILY_LIMIT) || 1000)), String(ttl)]) }, 5000);
 		const data = await res.json();
 		if (!res.ok || data.error || ![0, 1].includes(data.result)) throw new Error("quota_unavailable");
 		return data.result === 1;
