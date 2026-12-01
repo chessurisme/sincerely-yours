@@ -574,19 +574,22 @@
 .home-pin--box {
 	text-align: left;
 }
+/* A box shows its stacked cards, the Shelf's own drawing (a 290 x 284 stage) scaled to the frame's height. */
 .home-pin__frame--box {
+	--box-scale: calc(126 / 284);
 	display: grid;
-	place-content: center;
-	justify-items: center;
-	gap: 10px;
+	place-items: center;
 	background: var(--sand);
 	color: var(--teal);
 }
-.home-pin__frame--box > .icon {
-	width: 30px;
-	height: 30px;
+.home-pin__frame--box .box__art {
+	width: calc(290px * var(--box-scale));
+	height: calc(284px * var(--box-scale));
+	margin: 0;
 }
 .home-pin__box-count {
+	display: block;
+	margin: 2px 2px 0;
 	color: var(--gray);
 	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
 }
@@ -790,6 +793,9 @@
 	}
 	.home-pin__frame {
 		height: 150px;
+	}
+	.home-pin__frame--box {
+		--box-scale: calc(150 / 284);
 	}
 	.home-pin__frame:not(.home-pin__frame--box) > * {
 		zoom: calc(200 / 260);

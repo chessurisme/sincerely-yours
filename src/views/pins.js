@@ -7,6 +7,7 @@ import { state } from "../models/state.js";
 import { tileEl } from "./cards/card.js";
 import { $ } from "./dom.js";
 import { cardRow } from "./side-cards.js";
+import { boxArt } from "./shelf.js";
 
 /** How many of a pinned box's cards the side panel lists; "See all" opens the box. */
 const BOX_ROWS = 8;
@@ -123,7 +124,7 @@ function pinEl(n) {
 	return tile;
 }
 
-/** A pinned box on Home opens the box on the Shelf. */
+/** A pinned box on Home opens the box on the Shelf, drawn as the Shelf draws it: its newest cards stacked. */
 function boxPinEl(box, count) {
 	const pin = document.createElement("button");
 	pin.type = "button";
@@ -131,12 +132,14 @@ function boxPinEl(box, count) {
 	pin.dataset.nav = `shelf/${box.id}`;
 	const frame = document.createElement("span");
 	frame.className = "home-pin__frame home-pin__frame--box";
-	frame.innerHTML = svg("archive", "") + '<span class="home-pin__box-count"></span>';
-	frame.lastElementChild.textContent = `${count} card${count === 1 ? "" : "s"}`;
+	frame.append(boxArt(boxNotes(box)));
 	const name = document.createElement("span");
 	name.className = "home-pin__name";
 	name.textContent = box.name;
-	pin.append(frame, name);
+	const total = document.createElement("span");
+	total.className = "home-pin__box-count";
+	total.textContent = `${count} card${count === 1 ? "" : "s"}`;
+	pin.append(frame, name, total);
 	return pin;
 }
 
@@ -162,7 +165,7 @@ export function renderPins() {
 	sideGroup.querySelector("[data-side-fold]").setAttribute("aria-expanded", String(!sideList.hidden));
 	sideList.replaceChildren(...boxes.map(({ box, cards }) => boxRow(box, cards, folded.has(box.id))), ...notes.map(cardRow));
 	const homeBoxes = boxes.slice(0, PINS_SHOWN);
-	const homeSig = JSON.stringify([noteSig, boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length])]);
+	const homeSig = JSON.stringify([noteSig, boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length, cards.slice(0, 4).map((n) => `${n.id}@${n.updatedAt}`)])]);
 	if (homeSig === drawnHome) return;
 	drawnHome = homeSig;
 
