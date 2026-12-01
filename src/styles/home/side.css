@@ -128,7 +128,6 @@
 .side__item--new.side__item--draft {
 	background: var(--orange-soft);
 	color: var(--orange-ink);
-	box-shadow: 0 0 12px color-mix(in srgb, var(--orange) 30%, transparent);
 }
 .side__item--draft .icon {
 	color: var(--orange-ink);
