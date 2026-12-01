@@ -56,19 +56,15 @@
 	align-items: center;
 	gap: 8px;
 	min-height: 40px;
-	padding: 0 4px 0 8px;
+	padding: 0 4px 0 12px;
 	margin-bottom: 8px;
-}
-.side__logo {
-	flex: none;
-	width: 22px;
-	height: auto;
 }
 .side__name {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	font: italic 900 18px / 1.1 var(--f-serif);
+	/* The app's name in plain words: no mark, no weight. */
+	font: 400 var(--fs-body) / 1.1 var(--f-sans);
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }

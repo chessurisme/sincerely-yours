@@ -277,7 +277,7 @@
 	backdrop-filter: blur(12px);
 }
 /* Surprise Me: the one bright thing on Home. A thin ribbon of teal and
-   peach turns slowly around it and a small sparkle breathes beside the
+   peach turns slowly around it and a small gift wiggles beside the
    words: lively to look at, never in a hurry. */
 @property --sy-turn {
 	syntax: "<angle>";
@@ -308,16 +308,17 @@
 		linear-gradient(#fff, #fff) padding-box,
 		conic-gradient(from var(--sy-turn), #4cc1b6, #f5b48a, #e4570f, #9bd8c8, #4cc1b6) border-box;
 }
-.door__spark {
+.door__gift {
 	color: var(--orange);
-	animation: sy-twinkle 2.6s var(--ease-in-out) infinite alternate;
+	transform-origin: 50% 90%;
+	animation: sy-wiggle 3.2s var(--ease-in-out) infinite;
 }
 @media (hover: hover) {
 	.door__btn.door__surprise:hover {
 		box-shadow: 0 10px 28px -10px rgb(228 87 15 / 0.5);
 	}
-	.door__surprise:hover .door__spark {
-		animation-duration: 0.9s;
+	.door__surprise:hover .door__gift {
+		animation-duration: 1.4s;
 	}
 }
 @keyframes sy-turn {
@@ -325,16 +326,24 @@
 		--sy-turn: 360deg;
 	}
 }
-@keyframes sy-twinkle {
-	from {
-		opacity: 0.7;
-		scale: 0.86;
-		rotate: -10deg;
+/* A present being given a little shake: it tips side to side, and rests. */
+@keyframes sy-wiggle {
+	0%,
+	60%,
+	100% {
+		rotate: 0deg;
+		scale: 1;
 	}
-	to {
-		opacity: 1;
-		scale: 1.08;
+	70% {
+		rotate: -9deg;
+		scale: 1.06;
+	}
+	80% {
 		rotate: 8deg;
+		scale: 1.06;
+	}
+	90% {
+		rotate: -4deg;
 	}
 }
 .app--door.app--photo .search__input {
@@ -736,7 +745,7 @@
 	.door__tools,
 	.door__more,
 	.door__surprise,
-	.door__spark,
+	.door__gift,
 	.surprise__star {
 		animation: none;
 	}
