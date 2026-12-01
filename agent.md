@@ -400,7 +400,7 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 
 - **No database.** The server reads the caller's Drive backup
   (`api/_api-drive.js`) with a Google refresh token sealed inside the key or
-  the agent's token (`api/_api-auth.js`, AES-GCM under `API_SECRET`, or one
+  the agent's token (`api/_api-auth.js`, AES-GCM under `API_SECRET` with each kind's prefix sealed in, and a grant's `from` checked against its list entry's `kind`; or one
   made from `GOOGLE_CLIENT_SECRET`). A locked backup can't be read (403).
   A changed volume goes up as a new file under the same name while the old one
   stays a while, so `loadMind` reads each volume by the list's `fileId` (by

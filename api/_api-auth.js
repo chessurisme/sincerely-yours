@@ -30,28 +30,63 @@ export const configured = () => !!serverKey("seal") && !!(process.env.GOOGLE_CLI
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
 
-/** `data` (an object) scrambled into text only this server can read. */
+/**
+ * `data` (an object) scrambled into text only this server can read. The
+ * prefix is sealed in with it, so one kind can't be passed off as another
+ * by writing a different prefix in front (a key id, which goes out in plain
+ * view, as an access token that needs no secret).
+ */
 export function seal(prefix, data) {
 	const iv = randomBytes(12);
 	const cipher = createCipheriv("aes-256-gcm", serverKey("seal"), iv);
+	cipher.setAAD(Buffer.from(prefix));
 	const body = Buffer.concat([cipher.update(JSON.stringify(data), "utf8"), cipher.final()]);
 	return prefix + b64url(Buffer.concat([iv, cipher.getAuthTag(), body]));
 }
 
-/** What `seal` scrambled, or null when it isn't ours, was changed, or has run out (`exp`, in seconds). */
-export function unseal(prefix, text) {
-	if (typeof text !== "string" || !text.startsWith(prefix) || text.length > 6000) return null;
+function open(raw, prefix) {
 	try {
-		const raw = Buffer.from(text.slice(prefix.length), "base64url");
 		const decipher = createDecipheriv("aes-256-gcm", serverKey("seal"), raw.subarray(0, 12));
+		if (prefix) decipher.setAAD(Buffer.from(prefix));
 		decipher.setAuthTag(raw.subarray(12, 28));
 		const data = JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8"));
-		if (!data || typeof data !== "object") return null;
-		if (data.exp && data.exp < Date.now() / 1000) return null;
-		return data;
+		return data && typeof data === "object" ? data : null;
 	} catch (_) {
 		return null;
 	}
+}
+
+// What each kind held before the prefix was sealed in. Keys, refresh tokens
+// and clients made then live on, so they are still read, but only when what
+// they hold is the shape of their own kind: a key id (no `exp`) is never an
+// access token, a sign-in code (`cc`) never anything else. A key id and a
+// refresh token look alike; the person's list tells them apart (loadMind).
+const OLD_SHAPE = {
+	sy_: (d) => !("exp" in d) && !("cc" in d),
+	syr_: (d) => !("exp" in d) && !("cc" in d),
+	syt_: (d) => "exp" in d && !("cc" in d) && !("ru" in d),
+	syx_: (d) => "cc" in d && "exp" in d,
+	syc_: (d) => Array.isArray(d.uris),
+	syp_: (d) => "d" in d && "exp" in d,
+};
+
+/** What `seal` scrambled, or null when it isn't ours, was changed, isn't this kind, or has run out (`exp`, in seconds). */
+export function unseal(prefix, text) {
+	if (typeof text !== "string" || !text.startsWith(prefix) || text.length > 6000) return null;
+	let raw;
+	try {
+		raw = Buffer.from(text.slice(prefix.length), "base64url");
+	} catch (_) {
+		return null;
+	}
+	let data = open(raw, prefix);
+	if (!data) {
+		const old = open(raw, null);
+		data = old && OLD_SHAPE[prefix]?.(old) ? old : null;
+	}
+	if (!data) return null;
+	if (data.exp && data.exp < Date.now() / 1000) return null;
+	return data;
 }
 
 export const newId = () => b64url(randomBytes(16));
@@ -75,7 +110,7 @@ function bearer(req) {
 /**
  * Checks a signed request (the docs' Authentication page): a JWT signed with
  * the key's secret, naming this method and path, not yet run out.
- * Resolves the grant { id, rt, access }, or null.
+ * Resolves the grant { id, rt, access, from: "key" }, or null.
  */
 export function grantFromJwt(req, method, paths) {
 	const parts = bearer(req).split(".");
@@ -97,7 +132,7 @@ export function grantFromJwt(req, method, paths) {
 	// A minute's grace for clocks that disagree; a token good for more than an hour is turned away.
 	if (!Number.isFinite(claims.exp) || claims.exp < now - 60 || claims.exp > now + 3660) return null;
 	if (String(claims.method || "").toUpperCase() !== method || !paths.includes(claims.path)) return null;
-	return grant;
+	return { ...grant, from: "key" };
 }
 
 /**
@@ -109,14 +144,14 @@ export function grantFromToken(req) {
 	const token = bearer(req);
 	if (token.startsWith("syt_")) {
 		const grant = unseal("syt_", token);
-		return grant && grant.id && grant.rt ? grant : null;
+		return grant && grant.id && grant.rt ? { ...grant, from: "agent" } : null;
 	}
 	const at = token.indexOf(":");
 	if (at < 0) return null;
 	const grant = unseal("sy_", token.slice(0, at));
 	if (!grant || !grant.id || !grant.rt) return null;
 	const given = Buffer.from(token.slice(at + 1));
-	return same(Buffer.from(secretFor(grant.id)), given) ? grant : null;
+	return same(Buffer.from(secretFor(grant.id)), given) ? { ...grant, from: "key" } : null;
 }
 
 /** PKCE: whether `verifier` is the one `challenge` was made from (S256). */

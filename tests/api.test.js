@@ -2,7 +2,7 @@
 // files, Same Space and usage, and both servers end to end against a pretend
 // Google Drive.
 import assert from "node:assert/strict";
-import { createHash, createHmac } from "node:crypto";
+import { createCipheriv, createHash, createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
@@ -203,6 +203,23 @@ test("keys: a signed request is good only for its method and path, and only whil
 	assert.equal(auth.unseal("sy_", key.kid.slice(0, -2) + "AA"), null);
 	assert.equal(auth.grantFromToken(req(`${key.kid}:${key.secret}`)).rt, "google-refresh");
 	assert.equal(auth.grantFromToken(req(`${key.kid}:wrong`)), null);
+});
+
+test("keys: one kind of sealed text can't be passed off as another", () => {
+	// The key id goes out in plain view in every signed request; its secret is
+	// what proves the caller. With every kind sealed alike, writing "syt_" or
+	// "syr_" in front of a key id made a token that needed no secret and never
+	// ran out, and a sign-in code (in a web address) made a token without PKCE.
+	const key = auth.makeKey("google-refresh", "full");
+	const body = key.kid.slice("sy_".length);
+	const req = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+	assert.equal(auth.grantFromToken(req(`syt_${body}`)), null, "a key id is not an access token");
+	assert.equal(auth.unseal("syr_", `syr_${body}`), null, "a key id is not a refresh token");
+	const code = auth.seal("syx_", { id: "g", rt: "r", access: "full", cc: "c", ru: "https://x.test/cb", exp: Math.floor(Date.now() / 1000) + 60 });
+	assert.equal(auth.grantFromToken(req(`syt_${code.slice(4)}`)), null, "a sign-in code is not an access token");
+	const token = auth.seal("syt_", { id: "g", rt: "r", access: "full", exp: Math.floor(Date.now() / 1000) + 60 });
+	assert.equal(auth.grantFromToken(req(token)).from, "agent");
+	assert.equal(auth.grantFromToken(req(`${key.kid}:${key.secret}`)).from, "key");
 });
 
 /* ---- the servers, against a pretend Drive --------------------------------------- */
@@ -633,6 +650,24 @@ test("MCP show_card: shows the card as a short confirmation and fields, with a p
 	const caller = await signIn("rt-show");
 	const restKey = auth.makeKey("rt-show", "read");
 	mine.put(KEYS_FILE, { keys: [{ id: caller.id, name: "Claude", access: "read", kind: "agent" }, { id: restKey.id, name: "Reader", access: "read", kind: "key" }] });
+
+	// A key made before kinds were sealed in looks just like a refresh token
+	// made then. Passed off as one, it is swapped for an access token; but the
+	// list says the grant is a key, so the token is turned away.
+	const oldSeal = (data) => {
+		const k = createHash("sha256").update(`sincerely-yours:seal:${process.env.GOOGLE_CLIENT_SECRET}`).digest();
+		const iv = Buffer.alloc(12, 7);
+		const c = createCipheriv("aes-256-gcm", k, iv);
+		const body = Buffer.concat([c.update(JSON.stringify(data), "utf8"), c.final()]);
+		return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64url");
+	};
+	const oldKid = oldSeal({ id: restKey.id, rt: "rt-show", access: "read" });
+	const hello = (token) => call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${token}` }, body: { jsonrpc: "2.0", id: 1, method: "initialize", params: {} } });
+	assert.equal((await hello(`syt_${oldKid}`)).status, 401, "an old key id is not an access token");
+	const swapped = (await call(mcp, "POST", "/api/mcp?op=token", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: `syr_${oldKid}` }).toString() })).json;
+	if (swapped.access_token) assert.equal((await hello(swapped.access_token)).status, 401, "an old key id is not a refresh token");
+	assert.equal((await hello(`sy_${oldKid}:${restKey.secret}`)).status, 200, "an old key still works with its secret");
+	assert.equal((await hello(caller.token)).status, 200);
 
 	const PHOTO = Buffer.concat([PNG, Buffer.alloc(50, 9)]);
 	const large = await photoFixture();

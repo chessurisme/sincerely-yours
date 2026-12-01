@@ -198,6 +198,9 @@ export async function loadMind(grant, { needCards = true } = {}) {
 	const keys = keysFile ? await read(keysFile) : null;
 	const entry = keys && Array.isArray(keys.keys) ? keys.keys.find((k) => k && k.id === grant.id) : null;
 	if (!entry) throw new ApiError(401, "Unauthorized", "This key has been deleted.");
+	// A key is used with its secret, an agent with the tokens it signed in for
+	// (grant.from, api/_api-auth.js); neither may stand in for the other.
+	if (grant.from && (entry.kind === "agent" ? "agent" : "key") !== grant.from) throw new ApiError(401, "Unauthorized", "This key has been deleted.");
 
 	const seenFile = named(SEEN_FILE);
 	const out = { rt, entry, seenFile, seen: (seenFile && (await read(seenFile))) || {}, name: "", notes: [], boxes: [], trash: [], deleted: {}, waiting: 0, hasBackup: false };
