@@ -1,7 +1,6 @@
 // A PDF in the reader, laid out like an article: its pages one under another,
 // each a sheet as wide as the column, drawn by pdf.js (Mozilla, Apache-2.0)
-// as they scroll near. The card's summary, tags and details follow below, as
-// on any card. pdf.js loads only when a PDF is opened.
+// as they scroll near. pdf.js loads only when a PDF is opened.
 //
 // Each page has pdf.js's text layer over it: the page's words, invisible and
 // in place, so they can be selected, highlighted, commented on and
@@ -86,6 +85,7 @@ function fillPages(n, wrap, onText) {
 	};
 	const ready = load(doc, wrap, status, placed)
 		.catch((e) => {
+			if (open?.wrap !== wrap) return;
 			if (e instanceof PdfComing) return waitForFile(n, e.fileId, wrap, onText);
 			status.dataset.say = "This PDF can't be shown here. Download it to read it.";
 			status.classList.add("pdf-pages__status--error");
@@ -209,7 +209,14 @@ async function load(docReady, wrap, status, onPlaced) {
 		{ rootMargin: KEEP_NEAR },
 	);
 	let resize = null;
-	disposePages = () => { near.disconnect(); far.disconnect(); resize?.disconnect(); pages.forEach(release); };
+	let textLayer = null;
+	disposePages = () => {
+		near.disconnect();
+		far.disconnect();
+		resize?.disconnect();
+		textLayer?.cancel();
+		pages.forEach(release);
+	};
 	let column = wrap.clientWidth;
 	for (let i = 1; i <= doc.numPages; i++) {
 		const page = await doc.getPage(i);
@@ -255,6 +262,7 @@ async function load(docReady, wrap, status, onPlaced) {
 		far.observe(sheet);
 	}
 	await onPlaced?.();
+	if (open?.wrap !== wrap) return;
 	// The column changes width (the window, the notes pane): pages fit again, and those drawn are drawn again.
 	let lastWidth = wrap.clientWidth;
 	resize = new ResizeObserver(() => {
@@ -270,7 +278,9 @@ async function load(docReady, wrap, status, onPlaced) {
 	for (const { p } of order) {
 		// Another PDF opened in its place: this one's words aren't wanted now.
 		if (open?.wrap !== wrap) return;
-		await new lib.TextLayer({ textContentSource: p.page.streamTextContent(), container: p.words, viewport: p.vp }).render().catch(() => {});
+		textLayer = new lib.TextLayer({ textContentSource: p.page.streamTextContent(), container: p.words, viewport: p.vp });
+		await textLayer.render().catch(() => {});
+		textLayer = null;
 		await breather();
 	}
 }

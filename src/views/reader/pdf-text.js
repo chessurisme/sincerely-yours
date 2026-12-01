@@ -61,6 +61,7 @@ function fillText(n, wrap, onText) {
 	wrap.append(status, skeleton);
 	const ready = readPdfMarkdown(n, (text) => (status.dataset.say = text))
 		.then(async ({ pages, from, why }) => {
+			if (open?.wrap !== wrap) return;
 			skeleton.remove();
 			const count = `${pages.length} page${pages.length === 1 ? "" : "s"}`;
 			status.dataset.say = from === "pdf" ? `${count} · the PDF's own words` : `${count} · Markdown`;
@@ -112,6 +113,7 @@ function fillText(n, wrap, onText) {
 			}
 		})
 		.catch((e) => {
+			if (open?.wrap !== wrap) return;
 			skeleton.remove();
 			if (e instanceof PdfComing) return waitForPdfFile(e.fileId, wrap, status, () => fillText(n, wrap, onText));
 			status.dataset.say = "This PDF can't be read here.";

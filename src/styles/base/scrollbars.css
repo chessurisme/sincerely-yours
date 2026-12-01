@@ -26,26 +26,6 @@
 	cursor: inherit;
 }
 
-/* Notes pane tabs: the same small pill as the reader's Read / Edit switch,
-   each tab its word ("Note", "Comment"). */
-.notes-tabs__tab {
-	position: relative;
-	width: auto;
-	min-width: 0;
-	height: 28px;
-	padding: 0 14px;
-}
-.notes-tabs__count {
-	position: absolute;
-	top: -4px;
-	right: -4px;
-	min-width: 15px;
-	padding: 0 4px;
-	background: var(--orange);
-	color: #fff;
-	font-size: 9px;
-	line-height: 15px;
-}
 .notes-menu {
 	position: absolute;
 	top: calc(100% + 4px);
@@ -232,18 +212,6 @@
 }
 .pm-editor .ProseMirror .pm-figure__caption[hidden] {
 	display: none;
-}
-
-/* Wide screens: the notes head, a gray strip of folder tabs from the very
-   top, is as tall as the reader's own bar (64px), so the two line up. */
-@media (min-width: 900px) {
-	.reader__notes {
-		padding-top: 0;
-	}
-	.reader__notes-head {
-		min-height: 64px;
-		padding-top: 22px;
-	}
 }
 
 /* Home cards (and the long-press preview) set their text a size down from

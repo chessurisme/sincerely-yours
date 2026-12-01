@@ -46,7 +46,7 @@ export function initSettingsDisplay() {
 		renderThread({ keepScroll: true });
 	});
 
-	// Display > Columns on a computer: how many columns the thread has from 1024px up.
+	// The maximum column count for Cards, the Shelf, and cards in a box.
 	$("#columns-options").addEventListener("click", async (e) => {
 		const b = e.target.closest("[data-columns-option]");
 		if (!b) return;

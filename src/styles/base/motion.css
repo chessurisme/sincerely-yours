@@ -8,9 +8,9 @@
     2. Dropdowns take 150–250ms.         12. …and shrink back into it.
     3. List rows arrive 30ms apart.      13. Nothing everyday bounces.
     4. Pressed buttons sink to 0.97.     14. Nothing tweens while held.
-    5. A moving knob stretches 12%.      15. Exits are 20% shorter.
+    5. Switch knobs change in place.    15. Exits are 20% shorter.
     6. Details settle in one by one.     16. Old and new states overlap.
-    7. Objects travel on arcs.           17. Reveals and colour use masks.
+    7. Horizontal changes are instant.  17. Reveals and colour use masks.
     8. Success gives a pulse.            18. Icons crossfade with a blur.
     9. Moves on screen ease in and out.  19. Drags rubber-band past the ends.
    10. Popovers start at 0.95.           20. One element, one identity, moved.
@@ -218,43 +218,15 @@
 	animation: iconIn 0.2s var(--ease-out) both;
 }
 
-/* A sliding pill behind the selected tab (slidePill() in utils/motion.js). */
-.has-slide-pill {
-	position: relative;
-}
-.has-slide-pill > :not(.slide-pill) {
-	position: relative;
-}
-.slide-pill {
-	position: absolute;
-	top: 0;
-	left: 0;
-	border-radius: var(--r-pill);
-	background: var(--white);
-	box-shadow: 0 1px 2px rgba(6, 22, 21, 0.1);
-	pointer-events: none;
-	transition:
-		translate 0.35s var(--ease-in-out),
-		width 0.35s var(--ease-in-out),
-		opacity 0.2s var(--ease-out);
-}
-
-/* A switch's knob stretches 12% as it slides, then settles (rule 5). Every
-   knob takes the same 0.3s to cross, easing in and out. */
-@keyframes knobStretch {
-	50% {
-		scale: var(--knob-stretch) 1;
-	}
-}
-.knob-stretch .toggle__knob,
-.knob-stretch .space-bar__switch span,
-.pm-table-menu__switch.knob-stretch::after {
-	animation: knobStretch 0.3s var(--ease-in-out);
-}
-
 /* Masked reveal for anything that opens downwards in place. */
 .mask-reveal {
 	animation: maskReveal 0.35s var(--ease-out) both;
+}
+
+@keyframes loading-tone {
+	to {
+		background-color: var(--line);
+	}
 }
 
 /* Shared-element moves (rule 20) through the View Transitions API: one
@@ -289,13 +261,8 @@ html.vt-mask::view-transition-new(root) {
 	.settle > *,
 	.is-pulsing,
 	.icon-swap > *,
-	.mask-reveal,
-	.knob-stretch *,
-	.knob-stretch::after {
+	.mask-reveal {
 		animation: none;
-	}
-	.slide-pill {
-		transition: none;
 	}
 	:where(button, [role="button"], .btn, summary):active {
 		scale: 1;

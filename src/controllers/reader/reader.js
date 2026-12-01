@@ -74,15 +74,12 @@ export async function openReader(id) {
 	if (!wasOpen) {
 		session.returnFocus = document.activeElement;
 		readerDoc.scrollTop = 0;
-		session.lastScroll = 0;
-		// A card opens with its bar tucked away, so the card has the whole
-		// screen; a tap at the top or a scroll up brings it back.
-		reader.classList.add("reader--bar-away");
 		reader.style.removeProperty("--notes-w");
 		session.edited = false;
 		reader.setAttribute("aria-hidden", "false");
 		 releaseReaderFocus = trapFocus(reader);
 		reader.classList.add("reader--open");
+		scheduleReaderProgress();
 		// Home's endless motion (the nudge under the doorway, Same Space's colors,
 		// a draft's rainbow) is held behind the card: drawing it there kept the
 		// page busy all the time, for nothing anyone could see (utils/motion.js).
@@ -94,16 +91,16 @@ export async function openReader(id) {
 export async function closeReader() {
 	if (!reader.classList.contains("reader--open")) return;
 	if ((await flushComments()) === false || (await flushAnnotation()) === false) return false;
-	releasePdf();
 	hideHlBar();
 	closeViewer();
 	closeVersions();
 	readerVideo.replaceChildren();
 	readerBody.querySelectorAll("video").forEach((v) => v.pause());
+	readerBody.replaceChildren();
+	releasePdf();
 	readerAtts.querySelectorAll("video").forEach((v) => v.pause());
 	readerAtts.replaceChildren();
 	attView.stopAudio();
-	hideHlBar();
 	closeToc();
 	closeBookmarks();
 	session.note = null;
@@ -123,38 +120,6 @@ export async function closeReader() {
 
 export function initReader() {
 	readerDoc.addEventListener("scroll", scheduleReaderProgress, { passive: true });
-	// Tabbing to close or read/edit brings the bar back.
-	// Only a keyboard's focus: the reader puts focus on Close as it opens, which
-	// shouldn't bring back the bar it opened with tucked away.
-	$(".reader__bar").addEventListener("focusin", (e) => e.target.matches(":focus-visible") && reader.classList.remove("reader--bar-away"));
-	// The bar away: a tap along the top of the screen brings it back (and does nothing else,
-	// so it doesn't also open the picture under it), as does pulling down or scrolling up at the top.
-	const showBar = () => reader.classList.remove("reader--bar-away");
-	// The chevron in the bar tucks it away at once, for the whole screen to read on.
-	$("#reader-hide-bar").addEventListener("click", (e) => {
-		reader.classList.add("reader--bar-away");
-		// Focus left on it would bring the bar back for a keyboard; it moves to the card.
-		e.currentTarget.blur();
-		readerDoc.focus({ preventScroll: true });
-	});
-	const barAway = () => reader.classList.contains("reader--bar-away");
-	readerDoc.addEventListener(
-		"click",
-		(e) => {
-			// A real tap only (a key's "click" has no place on the screen), and never one on a button.
-			if (!barAway() || e.detail === 0 || e.target.closest(".reader__bar button, .reader__bar a")) return;
-			const top = readerDoc.getBoundingClientRect().top;
-			if (e.clientY - top > $(".reader__bar").offsetHeight) return;
-			e.preventDefault();
-			e.stopPropagation();
-			showBar();
-		},
-		true,
-	);
-	readerDoc.addEventListener("wheel", (e) => e.deltaY < -2 && readerDoc.scrollTop <= 0 && barAway() && showBar(), { passive: true });
-	let touchY = null;
-	readerDoc.addEventListener("touchstart", (e) => (touchY = readerDoc.scrollTop <= 0 ? e.touches[0].clientY : null), { passive: true });
-	readerDoc.addEventListener("touchmove", (e) => touchY !== null && e.touches[0].clientY - touchY > 24 && barAway() && showBar(), { passive: true });
 	window.addEventListener("resize", scheduleReaderProgress);
 	// New content, late images and edits change the card's length.
 	new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));

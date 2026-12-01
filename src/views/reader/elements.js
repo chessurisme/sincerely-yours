@@ -1,6 +1,5 @@
 // The reader's elements. The reader (#/note/<id>) shows the whole card, a
-// note of your own beside it (saved with the card as `annotation`), and its
-// metadata at the end.
+// panel with personal notes, comments, and card details beside it.
 import { showDefinition } from "../definition-sheet.js";
 import { $ } from "../dom.js";
 import { createLazyBodyEditor } from "../editor/lazy-editor.js";

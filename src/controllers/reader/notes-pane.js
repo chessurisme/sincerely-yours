@@ -115,6 +115,10 @@ export async function syncSeparatedNotes(n) {
 export function initReaderNotesPane() {
 	readerShowNotes.addEventListener("click", () => showNotesPane("notes"));
 	readerShowComments.addEventListener("click", () => showNotesPane("comments"));
+	$("#reader-show-details").addEventListener("click", () => {
+		showNotesPane("details");
+		$("#tab-details").focus({ preventScroll: true });
+	});
 	$("#reader-notes-close").addEventListener("click", hideNotesPane);
 
 	notesMore.addEventListener("click", () => {

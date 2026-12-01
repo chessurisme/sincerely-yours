@@ -15,11 +15,9 @@
 	box-shadow:
 		-5px -5px 22px rgba(0, 0, 0, 0.06),
 		11px 11px 22px rgba(0, 0, 0, 0.14);
-	animation: pop 0.38s var(--ease-pop) both;
+	animation: pop 0.38s var(--ease-pop) backwards;
 	transform-origin: bottom right;
-	transition:
-		translate 0.32s var(--ease-out),
-		opacity 0.32s var(--ease-out);
+	transition: opacity 0.32s var(--ease-out);
 }
 .player[hidden] {
 	display: none;
@@ -53,10 +51,9 @@
 .player.is-dragging .player__frame {
 	pointer-events: none;
 }
-/* Tucked away: slid off the nearer side (how far is set as it goes), still
-   there, so the music goes on. */
+/* The player fades out while the recording keeps playing. */
 .player--tucked {
-	translate: calc(100% + var(--gutter) + 24px) 0;
+	animation: none;
 	opacity: 0;
 	pointer-events: none;
 }
@@ -65,6 +62,7 @@
    tap it to bring the bar back. */
 .player-fab {
 	position: fixed;
+	left: max(calc(var(--side-w) + var(--gutter)), var(--disc-x, 0px));
 	z-index: 28;
 	width: 56px;
 	height: 56px;
@@ -82,7 +80,6 @@
 	-webkit-tap-highlight-color: transparent;
 	animation: pop 0.38s var(--ease-pop) both;
 	transition:
-		left 0.28s var(--ease-out),
 		top 0.28s var(--ease-out),
 		scale 0.15s ease;
 }

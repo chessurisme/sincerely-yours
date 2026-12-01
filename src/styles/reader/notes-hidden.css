@@ -18,8 +18,8 @@
 .reader--no-notes .reader__divider {
 	display: none !important;
 }
-.reader--no-notes .reader__doc {
-	padding-bottom: calc(28px + var(--safe-b));
+.reader--no-notes {
+	--reader-drawer-space: 0px;
 }
 .reader__title {
 	margin: 0 0 var(--sp-lg);

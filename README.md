@@ -128,11 +128,9 @@ icons and name live there.
 - **Thread order:** newest at the top, oldest at the bottom; the stack sits just
   above the editor when short; scroll down for older days; the star + "Nothing
   is here anymore!" marks the end.
-- **Layout:** the thread spans the full window width. Each day's cards form a
-  masonry, newest first, going round the columns in order (1 2 3, then 4
-  under 1, 5 under 2 …) with each card right under the one above it: one
-  column on phones, two from 640px, three from 1024px. Cards glide to their
-  new place on resize, text-size changes, saves, deletes and search.
+- **Layout:** Cards and the Shelf fit columns to their available width, up to
+  the Display setting. Each day's cards form a masonry, newest first. Cards
+  switch columns immediately and settle vertically as their positions change.
   **Display > Show dates** off hides the date labels and lines and puts every
   card in one continuous masonry, newest first. The settings pages and the lock
   screen span the full width too; sheets, the long-press view and the editor
@@ -306,13 +304,10 @@ icons and name live there.
 
 ## Motion
 
-Transitions follow mymind's curves: `cubic-bezier(0.16, 1, 0.3, 1)` over
-0.6–0.8s for panels, sheets and the editor; a small overshoot
-(`cubic-bezier(0.34, 1.25, 0.64, 1)`) for the long-press menu and toggle knob.
-Settings slides in from the left (the menu button's side); Profile opened from
-the avatar slides in from the right. The top bar and editor tuck away when you
-scroll into older entries and come back when you scroll toward the newest.
-All of it is in the `:root` motion tokens in `src/styles/base/tokens.css`.
+Pages and the sidebar appear in place. Horizontal changes such as moving
+between columns, tabs, or carousel images take effect immediately. Fades,
+vertical transitions, and direct dragging remain. Motion tokens are in
+`src/styles/base/tokens.css`.
 
 ## Editing content
 

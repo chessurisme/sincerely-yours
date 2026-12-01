@@ -2,7 +2,7 @@
 import { composer } from "../../models/composer-session.js";
 import { state } from "../../models/state.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
-import { editorBody, editorHint, editorSave, editorShuffle, editorTitle } from "./elements.js";
+import { editorBody, editorHint, editorSave } from "./elements.js";
 
 const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 
@@ -17,7 +17,6 @@ export function refreshSave() {
 	const count = document.getElementById("editor-words");
 	if (count) count.textContent = words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"}` : "";
 	editorSave.disabled = isEmptyMarkdown(bodyText) && !composer.files.length;
-	editorShuffle.disabled = !!(editorTitle.value.trim() || bodyText);
 }
 
 /**
@@ -47,18 +46,15 @@ const DRAFT_LINES = [
 
 /**
  * The folded editor's line: "Start typing here...", or, with a draft waiting,
- * a line saying so in plain text, with a rainbow border round the folded editor. Only something written counts: blank lines,
- * spaces or an empty bullet left behind are no draft (the Save button's rule).
+ * a line saying so in plain text. The side panel also offers to continue it.
  */
 export function refreshCollapsedHint() {
 	const waiting = !!(!isEmptyMarkdown(state.draft.body) || state.draft.title.trim() || state.draft.files.length);
 	editorHint.classList.toggle("editor__hint-text--draft", waiting);
 	document.getElementById("editor")?.classList.toggle("editor--draft", waiting);
-	// The editor is out of sight while folded, so the Notepad tab wears the rainbow instead.
 	const tab = document.getElementById("tab-notepad");
-	if (tab) {
-		tab.classList.toggle("tabs__tab--draft", waiting);
-		tab.title = waiting ? "Notepad: a draft is waiting" : "Notepad";
-	}
+	tab.classList.toggle("side__item--draft", waiting);
+	tab.lastElementChild.textContent = waiting ? "Continue" : "New Card";
+	tab.title = waiting ? "Continue your draft" : "New Card";
 	editorHint.textContent = waiting ? DRAFT_LINES[Math.floor(Math.random() * DRAFT_LINES.length)] : "Start typing here...";
 }

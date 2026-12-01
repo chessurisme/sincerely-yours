@@ -70,27 +70,23 @@
 	}
 }
 
-/* ---- The reader's rainbow button, under the calls to action ---------------- */
+/* ---- The reader's rainbow button, with the quick actions ------------------ */
 .reader__space {
-	margin: var(--sp-xs) 0 0;
-}
-.reader__cta[hidden] + .reader__space {
-	margin-top: var(--sp-lg);
+	flex: none;
 }
 .reader__space-btn {
 	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
-	width: 100%;
-	height: 46px;
-	padding: 0 16px;
+	gap: 6px;
+	height: 34px;
+	padding: 0 10px;
 	border-radius: var(--r-pill);
 	/* No fill: the rainbow is only its edge and its words. */
 	background: transparent;
 	color: var(--space-ink);
-	font: 600 var(--fs-body) / 1 var(--f-sans);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
 	letter-spacing: 0.01em;
 	transition:
 		scale var(--t-press) var(--ease-out),
@@ -310,7 +306,6 @@
 	height: 14px;
 	border-radius: 50%;
 	background: #fff;
-	transition: transform 0.3s var(--ease-knob);
 }
 .space-bar__toggle[aria-checked="true"] .space-bar__switch {
 	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
@@ -844,7 +839,7 @@
                     it too. Not while the card is still fetching: that state
                     has its own ::before (reader/conversation.css).
      .card          a soft glow under it, drifting through the rainbow's colors
-     ::after        the "Started here" label, with a light sweeping across it
+     ::after        the "Started here" label
    All of it comes in once, softly, and stands still for reduced motion. */
 @property --space-spin {
 	syntax: "<angle>";
@@ -885,17 +880,12 @@
 	z-index: 4;
 	padding: 2px 10px 2px 8px;
 	border-radius: var(--r-pill);
-	/* The ink, with a band of light that sweeps across it. */
-	background:
-		linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%) 150% 0 / 250% 100% no-repeat,
-		var(--ink);
+	background: var(--ink);
 	color: var(--white);
 	font: 600 var(--fs-caption) / 1.4 var(--f-sans);
 	pointer-events: none;
 	box-shadow: 0 2px 10px -2px rgb(155 107 255 / 0.45);
-	animation:
-		space-start-in 0.8s var(--ease-expo) 0.1s both,
-		space-sheen 4.5s var(--ease-soft) 1s infinite;
+	animation: space-start-in 0.8s var(--ease-expo) 0.1s both;
 }
 @keyframes space-spin {
 	to {
@@ -920,16 +910,6 @@
 		box-shadow: 0 6px 28px -6px rgb(255 107 213 / 0.45);
 	}
 }
-/* The light crosses the label in the first part, then rests. */
-@keyframes space-sheen {
-	0% {
-		background-position: 150% 0, 0 0;
-	}
-	35%,
-	100% {
-		background-position: -50% 0, 0 0;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
 	.tile--space-start > .card::before,
 	.tile--space-start::after,
@@ -941,9 +921,31 @@
 	}
 }
 
-/* Connections takes no room from the cards, like the reader's Details tab. */
+/* Connections floats over the Cards results. */
 .space-bar[hidden] { display: none; }
 .space-peek { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + var(--editor-peek) + var(--safe-b) + 16px); z-index: 9; display: flex; align-items: center; gap: 6px; translate: -50% 0; }
 .space-peek[hidden] { display: none; }
 .space-peek > button { flex: none; box-shadow: 0 8px 20px -8px #0a131280; }
 .space-peek [data-space-map][aria-busy="true"] { opacity: 0.65; cursor: progress; }
+
+.space-peek__go {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 38px;
+	padding: 0 14px 0 18px;
+	border-radius: var(--r-pill);
+	background: var(--black);
+	color: var(--white);
+	font: 600 var(--fs-callout) / 1 var(--f-sans);
+}
+.space-peek__x {
+	width: 30px;
+	height: 30px;
+	display: grid;
+	place-items: center;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: var(--white);
+	color: var(--ink);
+}

@@ -18,11 +18,11 @@
 		gap: 10px;
 		padding: 0 14px;
 		text-align: left;
-		translate: -4px 0;
+		translate: none;
 	}
 	.swatch--active .swatch__info,
 	.swatch:focus-within .swatch__info {
-		translate: 0 0;
+		translate: none;
 	}
 	.swatch__name {
 		max-width: none;
@@ -50,7 +50,7 @@
 	.toc {
 		left: auto;
 		right: 18px;
-		transform-origin: top right;
+		transform-origin: bottom right;
 	}
 }
 

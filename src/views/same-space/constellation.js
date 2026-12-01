@@ -278,7 +278,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		if (aim) {
 			const k = aim.k;
 			const goal = aim.node ? { x: -aim.node.x * k, y: -aim.node.y * k, k } : aim;
-			const ease = still ? 1 : 1 - Math.pow(0.9, dt / 16.667);
+			const ease = still || Math.abs(goal.x - view.x) > 0.5 ? 1 : 1 - Math.pow(0.9, dt / 16.667);
 			view.x += (goal.x - view.x) * ease;
 			view.y += (goal.y - view.y) * ease;
 			view.k += (goal.k - view.k) * ease;

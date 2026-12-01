@@ -17,8 +17,7 @@
 
 .reader__notes {
 	position: fixed;
-	/* Over everything in the card it slides up over: a PDF's words (1), pins
-	   (2), page buttons and the bar (3), the details peek (6). */
+	/* Above the card, its pins and its quick controls. */
 	z-index: 10;
 	left: 0;
 	right: 0;
@@ -58,7 +57,7 @@
 	}
 	.reader__notes-bar,
 	.reader__notes-head {
-		touch-action: none;
+		touch-action: pan-x;
 		cursor: ns-resize;
 	}
 }
@@ -70,13 +69,13 @@
 @media (max-width: 899px) {
 	.reader__notes .reader__notes-head {
 		min-height: var(--notes-bar);
-		padding-top: 20px;
+		padding-top: 12px;
 		padding-bottom: 0; /* the tabs sit on the page under them */
 	}
 	/* Bigger, so they're easy to see and tap at the foot of the card. */
 	.reader__notes .notes-tabs__tab {
 		height: 32px;
-		padding: 0 18px;
+		padding: 0 10px;
 		font-size: calc(14px * var(--text-scale));
 	}
 }
@@ -180,8 +179,9 @@
 /* Wide screens: split — the card on the left, the note always open on the right. */
 @media (min-width: 900px) {
 	.reader {
-		--doc-pad-t: 48px;
-		--reader-bar-h: 64px; /* 14 + 36 + 14 */
+		--doc-pad-t: 24px;
+		--doc-pad-x: 40px;
+		--reader-drawer-space: 0px;
 		--notes-w: 38.2%;
 		grid-template-columns: minmax(0, 1fr) var(--notes-w);
 		grid-template-rows: minmax(0, 1fr);
@@ -193,17 +193,6 @@
 		cursor: col-resize;
 		-webkit-user-select: none;
 		user-select: none;
-	}
-	.reader__doc {
-		padding: 48px 40px 64px;
-	}
-	.reader__bar {
-		margin: -48px -40px 0;
-		padding: 14px 18px 14px 14px;
-		flex-direction: row;
-	}
-	.reader__content {
-		padding-top: 18px;
 	}
 	.reader__divider {
 		position: absolute;
@@ -264,15 +253,6 @@
 	}
 	.reader__annotation .pm-editor {
 		--editor-font-size: var(--fs-body);
-	}
-}
-
-/* Phones: while the reader's bar is tucked away (a card just opened, or
-   reading on), the notes drawer's tab tucks away below the screen too, so
-   the card has it all; it comes back with the bar. An open drawer stays. */
-@media (max-width: 899px) {
-	.reader--bar-away .reader__notes:not(.reader__notes--open, .reader__notes--dragging) {
-		translate: 0 100%;
 	}
 }
 

@@ -825,19 +825,13 @@
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
-	animation: cvSlide var(--t-sheet) var(--ease-expo) both;
+	animation: fade var(--t-sheet) var(--ease-expo) both;
 	-webkit-user-select: text;
 	user-select: text;
 }
 .cv__code[hidden],
 .cv__drawer[hidden] {
 	display: none;
-}
-@keyframes cvSlide {
-	from {
-		opacity: 0;
-		translate: 24px 0;
-	}
 }
 .cv__code-head,
 .cv__drawer-head {
@@ -1230,16 +1224,12 @@
 
 /* The canvas fills the reader's whole side, edge to edge and top to bottom
    (views/reader/content.js sets .reader--canvas): beside the notes on a wide
-   screen, over the notes drawer's bar on a phone. The reader's bar floats over
-   its top, see-through until the page scrolls, and the viewer's own bar
+   screen and above the notes drawer on a phone. The viewer's own bar
    (pages, Show in Canvas, zoom) floats over its foot. The date, title and the
    rest wait under it (MEDIA_FIRST). */
 .reader--canvas {
 	--doc-pad-x: 20px;
-	--cv-stage-h: calc(100dvh - var(--notes-bar) - var(--safe-b));
-}
-.reader--canvas.reader--no-notes {
-	--cv-stage-h: 100dvh;
+	--cv-stage-h: calc(100dvh - var(--strip-h) - var(--reader-bar-h) - var(--reader-drawer-space) - var(--doc-pad-t));
 }
 /* Its width is measured from the scroller, so the canvas can reach past the text column. */
 .reader--canvas .reader__doc {
@@ -1251,13 +1241,9 @@
 .reader--canvas .reader__stage {
 	display: block;
 }
-.reader--canvas:not(.reader--scrolled) .reader__bar {
-	background: transparent;
-}
 @media (min-width: 900px) {
 	.reader--canvas {
 		--doc-pad-x: 40px;
-		--cv-stage-h: 100dvh;
 	}
 }
 

@@ -4,9 +4,9 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const example = (id, body = "Original body") => ({ id, title: "Original", body, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", dayKey: "2026-01-01" });
 
-async function seed(page, notes = [], attachment = false) {
+async function seed(page, notes = [], attachment = false, boxes = []) {
 	await page.goto("http://localhost:8081/__test/blank");
-	await page.evaluate(async ({ notes, attachment }) => {
+	await page.evaluate(async ({ notes, attachment, boxes }) => {
 		const database = await new Promise((resolve, reject) => {
 			const request = indexedDB.open("sincerely-yours", 5);
 			request.onupgradeneeded = () => { for (const name of ["notes", "settings", "files", "space", "space-vectors", "safety"]) request.result.createObjectStore(name, { keyPath: name === "settings" ? "key" : "id" }); };
@@ -16,10 +16,11 @@ async function seed(page, notes = [], attachment = false) {
 			const transaction = database.transaction(["notes", "settings", "files"], "readwrite");
 			for (const note of notes) transaction.objectStore("notes").put(note);
 			transaction.objectStore("settings").put({ key: "lastExportAt", value: new Date().toISOString() });
+			if (boxes.length) transaction.objectStore("settings").put({ key: "boxes", value: boxes });
 			if (attachment) transaction.objectStore("files").put({ id: "file1", name: attachment.name || "sample.txt", type: attachment.type || "text/plain", blob: new Blob([attachment.bytes ? new Uint8Array(attachment.bytes) : "payload"], { type: attachment.type || "text/plain" }) });
 			transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
 		}); database.close();
-	}, { notes, attachment });
+	}, { notes, attachment, boxes });
 	await page.goto("http://localhost:8081/");
 	await expect(page.getByRole("button", { name: "Notepad", exact: true })).toBeVisible();
 }
@@ -52,7 +53,7 @@ test.beforeEach(async ({ context }) => {
 	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
 });
 
-test("create, reload, search and open a note", async ({ page }) => {
+test("create, reload, search and open a note", async ({ page }, info) => {
 	const errors = []; page.on("pageerror", (error) => errors.push(error.message));
 	await seed(page);
 	await page.getByRole("button", { name: "Notepad", exact: true }).click();
@@ -63,8 +64,8 @@ test("create, reload, search and open a note", async ({ page }) => {
 	await cards(page);
 	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
 	const savedId = await page.locator("#thread-inner .card").getAttribute("data-id");
-	// On Cards, New note (the cards' bar on a phone, the side panel on a computer).
-	await page.getByRole("button", { name: "New note", exact: true }).click();
+	const newLabel = info.project.name === "phone" ? "New note" : "New Card";
+	await page.getByRole("button", { name: newLabel, exact: true }).click();
 	await page.locator("#editor-title").fill("Browser regression");
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
@@ -112,6 +113,7 @@ test("two stale editors preserve independent changes", async ({ page, context })
 test("nested modal contains focus and Escape returns to its opener", async ({ page }) => {
 	await seed(page, [example("focus")]);
 	await page.goto("http://localhost:8081/#/note/focus");
+	await page.getByRole("tab", { name: "Details" }).click();
 	await page.locator('[data-reader-action="delete"]').click();
 	await expect(page.locator("#sheet")).toBeVisible();
 	for (let i = 0; i < 8; i++) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => !!document.activeElement.closest("#sheet"))).toBe(true); }
@@ -183,6 +185,24 @@ test("browser magnification is permitted", async ({ page }) => {
 	expect(await page.evaluate(() => { const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
 });
 
+test("pages, switches and the sidebar do not slide horizontally", async ({ page }, info) => {
+	await seed(page);
+	if (info.project.name === "phone") {
+		await page.locator(".door__menu").click();
+		await expect(page.locator("#side")).toBeVisible();
+		await expect(page.locator("#side")).toHaveCSS("translate", "none");
+		await page.locator("#side-close").click();
+		await expect(page.locator("#side")).toBeHidden();
+	}
+	await page.goto("http://localhost:8081/#/display");
+	const display = page.locator('[data-page="display"]');
+	await expect(display).toBeVisible();
+	await expect(display).toHaveCSS("translate", "none");
+	const knob = display.locator(".toggle__knob").first();
+	await expect(knob).toHaveCSS("transition-property", "all");
+	await expect(knob).toHaveCSS("transition-duration", "0s");
+});
+
 test("on a phone the folded notes drawer's tabs and X answer a tap", async ({ page }, info) => {
 	test.skip(info.project.name !== "phone", "the drawer folds only on a narrow screen");
 	await seed(page, [example("drawer", "Words to read. ".repeat(200))]);
@@ -198,6 +218,100 @@ test("on a phone the folded notes drawer's tabs and X answer a tap", async ({ pa
 	await expect(notes).not.toHaveClass(/reader__notes--open/);
 	await page.locator("#reader-notes-close").click();
 	await expect(page.locator("#reader")).toHaveClass(/reader--no-notes/);
+	await page.getByRole("button", { name: "Show details" }).click();
+	await expect(page.getByRole("tabpanel", { name: "Details" })).toBeVisible();
+});
+
+test("comments save and open web links and wikilinks", async ({ page }) => {
+	const note = example("comment-links");
+	const comment = { id: "existing-comment", quote: note.body, text: "An existing plain comment.", createdAt: note.createdAt };
+	await seed(page, [{ ...note, comments: [comment] }, { ...example("other-card"), title: "Other Card" }]);
+	await page.goto("http://localhost:8081/#/note/comment-links");
+	await expect(page.getByRole("tab", { name: /Comment/ })).toBeVisible();
+	await page.getByRole("tab", { name: /Comment/ }).click();
+	const row = page.locator('[data-comment="existing-comment"].comment');
+	const input = row.getByRole("textbox");
+	await expect(input).toHaveValue(comment.text);
+	const text = "See [the guide](https://example.com/guide), https://example.org, and [[Other Card]].\n<b>Literal text</b>";
+	await input.fill(text);
+	await input.press("Tab");
+	await expect(row.getByRole("link", { name: "the guide" })).toHaveAttribute("href", "https://example.com/guide");
+	await expect(row.getByRole("link", { name: "https://example.org" })).toBeVisible();
+	await expect(row.getByText("<b>Literal text</b>", { exact: false })).toBeVisible();
+	await expect(row.locator("b")).toHaveCount(0);
+	await row.getByRole("link", { name: "the guide" }).click();
+	await expect(page.locator("#sheet-title")).toHaveText("Stepping out!");
+	await page.locator("#sheet").getByRole("button", { name: "Cancel" }).click();
+	await row.getByRole("button", { name: "Edit comment" }).click();
+	await expect(input).toHaveValue(text);
+	await input.fill(`${text}\nEdited.`);
+	await input.press("Tab");
+	await row.getByRole("link", { name: "Linked note: Other Card" }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Other Card");
+	await expect.poll(async () => (await stored(page, "notes", note.id))?.comments[0].text).toBe(`${text}\nEdited.`);
+});
+
+test("pinned boxes open from Home and have sidebar options", async ({ page }, info) => {
+	const date = "2026-01-01T00:00:00.000Z";
+	const box = { id: "project-box", name: "Project box", cards: [], pinnedAt: date, createdAt: date, updatedAt: date };
+	await seed(page, [], false, [box]);
+	const pins = page.getByRole("main").getByRole("region", { name: "Pinned" });
+	const pin = pins.getByRole("button", { name: /Project box/ });
+	await pin.click();
+	await expect(page.locator("#box-title")).toHaveText("Project box");
+	await page.goto("http://localhost:8081/");
+	if (info.project.name === "phone") await page.locator(".door__menu").click();
+	await page.getByRole("button", { name: "Options for Project box" }).click();
+	await page.getByRole("menuitem", { name: /Rename box/ }).click();
+	await page.getByRole("textbox", { name: "Box name" }).fill("Renamed project");
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await expect(pins.getByRole("button", { name: /Renamed project/ })).toBeVisible();
+});
+
+test("the sidebar resumes a saved draft with its plus button", async ({ page }, info) => {
+	await seed(page);
+	const openSidebar = async () => {
+		if (info.project.name === "phone") await page.locator(".door__menu").click();
+	};
+	await openSidebar();
+	await page.getByRole("button", { name: "New Card", exact: true }).click();
+	await expect(page.locator(".pm-dock #editor-attach")).toBeVisible();
+	await page.locator("#editor-body .ProseMirror").fill("Work in progress");
+	await page.locator("#editor-close").click();
+	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toContain("Work in progress");
+	await page.reload();
+	await openSidebar();
+	const resume = page.getByRole("button", { name: "Continue", exact: true });
+	await expect(resume).toHaveClass(/side__item--draft/);
+	await expect(resume.locator("use")).toHaveAttribute("href", "#i-plus");
+	await resume.click();
+	await expect(page.locator("#editor-body .ProseMirror")).toContainText("Work in progress");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#tab-notepad")).toHaveText("New Card");
+});
+
+test("the reader's details and bottom controls work together", async ({ page }) => {
+	await seed(page, [example("details")]);
+	await page.goto("http://localhost:8081/#/note/details");
+	await page.getByRole("tab", { name: "Details" }).click();
+	const details = page.getByRole("tabpanel", { name: "Details" });
+	await expect(details.getByRole("heading", { name: "Metadata" })).toBeVisible();
+	await details.getByRole("button", { name: "Add tag" }).click();
+	const tag = details.getByRole("combobox", { name: "New tag" });
+	await tag.fill("project");
+	await tag.press("Enter");
+	await expect.poll(async () => (await stored(page, "notes", "details"))?.tags).toEqual(["project"]);
+	await tag.press("Escape");
+	await expect(page.locator(".reader__quick").getByRole("button", { name: /Same Space/ })).toHaveCount(1);
+	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+	await expect(page.locator(".reader__bar")).toHaveCount(0);
+	const quick = await page.locator(".reader__quick").boundingBox();
+	const doc = await page.locator("#reader-doc").boundingBox();
+	expect(quick.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1);
+	const header = await page.locator(".reader__notes-head").boundingBox();
+	const tab = await page.getByRole("tab", { name: "Details" }).boundingBox();
+	expect(tab.y - header.y).toBeLessThanOrEqual(12);
+	expect(await axe(page), "the Details tab").toEqual([]);
 });
 
 test("local PDF pages reopen after reader resource cleanup", async ({ page }) => {
@@ -209,7 +323,9 @@ test("local PDF pages reopen after reader resource cleanup", async ({ page }) =>
 	await page.goto("http://localhost:8081/#/note/pdf");
 	await expect(page.locator(".pdf-page")).toHaveCount(2);
 	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
-	await page.goto("http://localhost:8081/");
+	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+	await cards(page);
+	await expect(page.locator("#reader-body")).toBeEmpty();
 	await page.goto("http://localhost:8081/#/note/pdf");
 	await expect(page.locator(".pdf-page")).toHaveCount(2);
 	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
@@ -349,6 +465,34 @@ test("cards in the side panel open in panes and rename in place", async ({ page 
 	await expect(page.locator(".strip__pane")).toHaveCount(1);
 });
 
+test("switching app tabs preserves unfinished card edits independently", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "app tabs are available on a computer");
+	await seed(page, [{ ...example("first-edit"), title: "First card" }, { ...example("second-edit"), title: "Second card" }]);
+	await page.goto("http://localhost:8081/#/note/first-edit");
+	const tabs = page.locator("#strip");
+	const first = tabs.getByRole("button", { name: "First card", exact: true });
+	await expect(first).toBeVisible();
+	await page.locator('#side-cards [data-card-row="second-edit"] .side__link').click({ modifiers: ["Control"] });
+	const second = tabs.getByRole("button", { name: "Second card", exact: true });
+	await first.click();
+	const edit = page.getByRole("button", { name: "Edit in Notepad" });
+	const body = page.locator("#editor-body .ProseMirror");
+	await edit.click();
+	await page.locator("#editor-title").fill("First edited title");
+	await body.fill("Unsaved first edit");
+	await second.click();
+	await expect(page.locator("#reader-title")).toHaveText("Second card");
+	await edit.click();
+	await body.fill("Unsaved second edit");
+	await first.click();
+	await expect(page.locator("#editor-title")).toHaveValue("First edited title");
+	await expect(body).toHaveText("Unsaved first edit");
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#reader-title")).toHaveText("First edited title");
+	await second.click();
+	await expect(body).toHaveText("Unsaved second edit");
+});
+
 // A callout holds lists, checkboxes and pictures like the rest of a note: the
 // "/" menu puts them inside it, and a tick on a box in it reaches that box.
 test("lists, checkboxes and pictures stay inside a callout", async ({ page }) => {
@@ -358,7 +502,11 @@ test("lists, checkboxes and pictures stay inside a callout", async ({ page }) =>
 	await page.locator("#editor-body .ProseMirror").click();
 	const type = (s) => page.keyboard.type(s, { delay: 10 });
 	const slash = async (word) => { await type(`/${word}`); await expect(page.locator(".pm-slash__item").first()).toBeVisible(); await page.keyboard.press("Enter"); };
-	await type("> Intro"); await page.keyboard.press("Enter");
+	await type("> ");
+	await expect(page.locator("#editor-body blockquote")).toHaveCount(1);
+	await type("[!info|blue]");
+	await expect(page.locator("#editor-body .callout")).toHaveAttribute("data-color", "blue");
+	await type("Intro"); await page.keyboard.press("Enter");
 	await slash("bullet"); await type("dot"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
 	await slash("task"); await type("box one"); await page.keyboard.press("Enter"); await type("box two");
 	// One callout holding it all (and the empty line kept after it); no list outside it.

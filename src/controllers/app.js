@@ -2,6 +2,7 @@
 // return from Google's sign-in, and starts syncing.
 import { hasPendingWrites, isWriteFailure } from "../models/persistence.js";
 import { cv } from "../models/canvas-session.js";
+import { parkedEdits } from "../models/composer-session.js";
 import { startReminderClock } from "./reminder-clock.js";
 import { loadDrafts } from "../models/drafts.js";
 import { registerSW } from "virtual:pwa-register";
@@ -62,7 +63,7 @@ async function loadState() {
 }
 
 /** No autosave or sync is in flight, so a reload loses nothing. */
-const isSaved = () => !session.annotationTimer && !session.annotationFailed && !session.commentFailed && !cv.unsaved && !hasPendingWrites();
+const isSaved = () => !session.annotationTimer && !session.annotationFailed && !session.commentFailed && !cv.unsaved && !parkedEdits.size && !hasPendingWrites();
 // A sync running is no reason to stop a reload: what it sends is already kept on the
 // device and goes up on the next open. Only the quiet update waits for it.
 const isSettled = () => isSaved() && !syncRun;

@@ -16,7 +16,7 @@
 	overscroll-behavior: contain;
 	flex-direction: column;
 	align-items: center;
-	padding: var(--safe-t) var(--gutter) 0;
+	padding: var(--safe-t) var(--gutter) var(--safe-b);
 	translate: 0 var(--pull, 0px);
 }
 /* Home shows the doorway alone: the cards, their bar and buttons wait in
@@ -40,15 +40,11 @@
 .home--pull-release .door {
 	transition: translate 0.55s var(--ease-expo);
 }
-/* The search box sits at the golden section of the room left over: 0.382 of
-   it above the phrase, 0.618 below the buttons. */
-.door::before {
-	content: "";
-	flex: 382 1 0;
-}
+/* Equal flexible space above and below the Home content. */
+.door::before,
 .door::after {
 	content: "";
-	flex: 618 1 0;
+	flex: 1 1 0;
 }
 
 .door__phrase {
@@ -778,30 +774,14 @@
 .surprise__actions .btn[hidden] {
 	display: none;
 }
-/* Coming back to one already seen: no wait, and it slides in from the side it came from. */
-.surprise--back .surprise__card {
-	animation: surprise-from-left 0.45s var(--ease-expo) both;
-}
-.surprise--forth .surprise__card {
-	animation: surprise-from-right 0.45s var(--ease-expo) both;
-}
+/* Returning to an earlier surprise fades it in immediately. */
+.surprise--back .surprise__card,
+.surprise--forth .surprise__card,
 .surprise--back .surprise__why,
 .surprise--forth .surprise__why,
 .surprise--back .surprise__actions,
 .surprise--forth .surprise__actions {
 	animation: fade 0.3s ease both;
-}
-@keyframes surprise-from-left {
-	from {
-		opacity: 0;
-		translate: -24px 0;
-	}
-}
-@keyframes surprise-from-right {
-	from {
-		opacity: 0;
-		translate: 24px 0;
-	}
 }
 /* A feeling, a fact or a question: a card of its own, the words set large. */
 .surprise__note {

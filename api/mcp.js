@@ -139,6 +139,7 @@ const MCP_FILE_TEXT = Math.ceil(MCP_FILE_BYTES / 3) * 4;
 const SHOW_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 // A short summary for show_card: a link card's summary, else the card's first words.
 const SHORT = 280;
+const CARD_MARKDOWN = "For an inline comment or quote, prefix its lines with `> `. For a callout, start with `> [!info|blue]` on its own line, then prefix its body lines with `> `. Omit `|blue` for the default color. Passage-linked comments belong to the reader's Comment tab.";
 // How long a picture link from show_card works: the chat loads it right away.
 const PICTURE_LINK_MS = 10 * 60 * 1000;
 
@@ -275,7 +276,7 @@ const TOOLS = [
 		write: true,
 		cost: COST.write,
 		description: "Save a new written note (Markdown). It appears in the app the next time the app syncs.",
-		inputSchema: obj({ content: { ...S, description: "The note, as Markdown." }, title: S, tags: tagsIn, boxes: boxesIn }, ["content"]),
+		inputSchema: obj({ content: { ...S, description: `The note, as Markdown. ${CARD_MARKDOWN}` }, title: S, tags: tagsIn, boxes: boxesIn }, ["content"]),
 		run: (mind, grant, a, origin) => saved(mind, grant, { content: a.content, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin),
 	},
 	{
@@ -328,7 +329,7 @@ const TOOLS = [
 		write: true,
 		cost: COST.write,
 		description: "Change a card: its title, whether it's done (completed), whether it's pinned to the board, its tags, or (written notes only) its whole text. Send only what should change.",
-		inputSchema: obj({ id: ID, title: S, completed: { type: "boolean" }, pinned: { type: "boolean" }, add_tags: tagsIn, remove_tags: tagsIn, content: { ...S, description: "New Markdown for a written note. Replaces all of it." } }, ["id"]),
+		inputSchema: obj({ id: ID, title: S, completed: { type: "boolean" }, pinned: { type: "boolean" }, add_tags: tagsIn, remove_tags: tagsIn, content: { ...S, description: `New Markdown for a written note. Replaces all of it. ${CARD_MARKDOWN}` } }, ["id"]),
 		run: async (mind, grant, a, origin) => {
 			const id = cardId(mind, a.id);
 			let out = core.getCard(mind, id, origin);
@@ -409,7 +410,7 @@ async function answer(msg, grant, res, origin) {
 				capabilities: { tools: { listChanged: false } },
 				serverInfo: { name: "sy", title: "SY", version: "1.0.0" },
 				instructions:
-					"SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere.",
+					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${CARD_MARKDOWN}`,
 			});
 		case "ping":
 			return ok({});

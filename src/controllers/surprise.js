@@ -146,7 +146,7 @@ function noteCard(s) {
 	return el;
 }
 
-/** Puts the surprise at `at` on show. `how`: "new" (it lands), "back" or "forth" (it slides). */
+/** Shows the surprise at `at`, with a fade when revisiting one. */
 function draw(how) {
 	const s = series[at];
 	if (!s) return;

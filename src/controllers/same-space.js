@@ -168,7 +168,7 @@ export function initSameSpace() {
 	peek.className = "space-peek";
 	peek.hidden = true;
 	peek.setAttribute("aria-label", "Same Space connections");
-	peek.innerHTML = `<button type="button" class="reader__peek-go" data-space-map><svg class="icon icon--16" aria-hidden="true"><use href="#i-orbit" /></svg><span>See Connections</span></button><button type="button" class="reader__peek-x" data-space-dismiss aria-label="Dismiss See Connections"><svg class="icon icon--16" aria-hidden="true"><use href="#i-x" /></svg></button>`;
+	peek.innerHTML = `<button type="button" class="space-peek__go" data-space-map><svg class="icon icon--16" aria-hidden="true"><use href="#i-orbit" /></svg><span>See Connections</span></button><button type="button" class="space-peek__x" data-space-dismiss aria-label="Dismiss See Connections"><svg class="icon icon--16" aria-hidden="true"><use href="#i-x" /></svg></button>`;
 	home.append(peek);
 	window.addEventListener("sy-space-view", ({ detail }) => {
 		const key = detail?.sp.id || detail?.sp.words || "";

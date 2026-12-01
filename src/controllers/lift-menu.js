@@ -13,14 +13,14 @@ import { pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { spaceOpen } from "./same-space.js";
 import { runCardAction } from "./card-actions.js";
-import { arcFrom, exitMs, reduceMotion, stagger } from "../utils/motion.js";
+import { exitMs, reduceMotion, settleVertically, stagger } from "../utils/motion.js";
 
 let pressTimer = 0;
 let pressStart = null;
 let liftedNote = null;
 let selectedLiftCard = null;
 let liftFocusTimer = 0;
-// Where the lifted card came from, so it can glide there and back.
+// The original card's position and size for the vertical lift.
 let liftFrom = null;
 
 export function cancelPress() {
@@ -66,10 +66,9 @@ export function openLift(note, card = null) {
 	liftCard.classList.remove("card--clipped");
 	lift.hidden = false;
 	lift.querySelector(".lift__stage").scrollTop = 0;
-	// The card rises out of its own place on an arc (one card, moved, not a
-	// copy faded in), and the menu's actions settle in under it, 30ms apart.
+	// The card rises vertically and the menu's actions settle in underneath it.
 	liftFrom = targetCard && targetCard.isConnected ? targetCard.getBoundingClientRect() : null;
-	liftCard.classList.toggle("card--flying", !!(liftFrom && arcFrom(liftCard, liftFrom, { duration: 450 })));
+	liftCard.classList.toggle("card--flying", !!settleVertically(liftCard, liftFrom, { duration: 450 }));
 	stagger(liftMenu);
 	requestAnimationFrame(() => {
 		// A cover card is a picture with its title on it: no fade over its foot.
@@ -98,8 +97,7 @@ function closeLift() {
 	liftedNote = null;
 	clearSelectedLiftCard();
 	clearTimeout(liftClosing);
-	// Out the way it came, 20% quicker: the menu shrinks back toward the
-	// card, the card glides home, and what's underneath is usable at once.
+	// The menu shrinks and the card settles vertically as the overlay fades.
 	const home = liftFrom;
 	liftFrom = null;
 	if (reduceMotion.matches) {
@@ -110,9 +108,8 @@ function closeLift() {
 	lift.classList.add("is-closing");
 	if (home) {
 		const now = liftCard.getBoundingClientRect();
-		const dx = home.left - now.left;
 		const dy = home.top - now.top;
-		liftCard.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${home.width / now.width || 1})`, opacity: 0 }], {
+		liftCard.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${dy}px) scale(${home.width / now.width || 1})`, opacity: 0 }], {
 			duration: exitMs(450),
 			easing: "cubic-bezier(0.645, 0.045, 0.355, 1)",
 			fill: "forwards",

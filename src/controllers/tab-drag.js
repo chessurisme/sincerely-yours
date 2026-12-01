@@ -1,9 +1,9 @@
 // Dragging a tab (controllers/strip.js hands it the tabs). The tab lifts off
 // its row and follows the pointer, tilted a little, while the row closes up
-// behind it. Over a row of tabs, the tabs slide apart where it would land.
+// behind it. Over a row of tabs, the tabs make room where it would land.
 // Over a pane, a tinted area shows what a drop does: its left or right side
 // splits the pane there (models/tabs.js: splitTo), its middle moves the tab
-// into that pane. On release the tab glides into its new place; Escape, or a
+// into that pane. On release the tab takes its new place; Escape, or a
 // drop on nothing, sends it back. Every size is read once, when the drag
 // begins, so moving the pointer never lays the page out again.
 import { MAX_PANES, moveTab, paneOf, paneSpans, splitTo } from "../models/tabs.js";
@@ -84,7 +84,7 @@ function begin(tab, x0, y0, tabs) {
 	root.classList.add("tab-dragging");
 	// The lift itself: the copy grows and tilts a little as it leaves the row.
 	requestAnimationFrame(() => ghost.classList.add("strip__ghost--up"));
-	return { id, tab, ghost, zone, from, bar, rows, dx: x0 - from.left, dy: y0 - from.top, w: from.width + GAP, x: from.left, y: from.top, spot: null, raw: null };
+	return { id, tab, ghost, zone, bar, rows, dx: x0 - from.left, dy: y0 - from.top, w: from.width + GAP, spot: null, raw: null };
 }
 
 /** Where a drop at (x, y) would put the tab, or null for nowhere. */
@@ -115,9 +115,7 @@ function spotAt(d, x, y, tabs) {
 const LABEL = { left: "Split left", right: "Split right", into: "Move here", full: `Up to ${MAX_PANES} panes` };
 
 function follow(d, x, y, tabs) {
-	d.x = x - d.dx;
-	d.y = y - d.dy;
-	d.ghost.style.translate = `${d.x}px ${d.y}px`;
+	d.ghost.style.translate = `${x - d.dx}px ${y - d.dy}px`;
 	const spot = spotAt(d, x, y, tabs);
 	const was = d.raw;
 	d.raw = spot;
@@ -127,7 +125,7 @@ function follow(d, x, y, tabs) {
 	showZone(d, spot && spot.kind !== "row" ? spot : null);
 }
 
-/** The tabs slide apart where the dragged one would land, and close up where it left. */
+/** The tabs make room where the dragged one would land and close the old gap. */
 function shiftRows(d, spot) {
 	for (const row of d.rows) {
 		const others = row.tabs.filter((t) => t.id !== d.id);
@@ -164,7 +162,7 @@ function showZone(d, spot) {
 	d.zone.classList.add("tab-zone--on");
 }
 
-/** Lets go: the tabs change, and the floating copy glides into the tab's new place (or back to its old one). */
+/** Lets go: remove the floating copy and show the tab in its place. */
 function finish(d, get, set) {
 	// The click that ends a drag is not a tap on the tab.
 	const swallow = (e) => e.stopPropagation();
@@ -181,23 +179,8 @@ function finish(d, get, set) {
 	d.zone.classList.remove("tab-zone--on");
 	setTimeout(() => d.zone.remove(), ms(200));
 	if (next !== before) set(next);
-	else for (const row of d.rows) for (const t of row.tabs) t.el.style.translate = "";
-
-	// Where it lands: the drawn tab, kept out of sight until the copy reaches it.
-	const landed = strip.querySelector(`[data-tab-id="${CSS.escape(d.id)}"]`) || d.tab;
-	landed.classList.add("strip__tab--lifted");
-	const to = landed.isConnected ? landed.getBoundingClientRect() : d.from;
-	d.ghost.classList.remove("strip__ghost--up");
-	const glide = d.ghost.animate([{ translate: `${d.x}px ${d.y}px`, width: d.ghost.style.width }, { translate: `${to.left}px ${to.top}px`, width: `${to.width}px` }], {
-		duration: ms(next === before ? 240 : 200),
-		easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-		fill: "forwards",
-	});
-	const done = () => {
-		landed.classList.remove("strip__tab--lifted");
-		d.tab.classList.remove("strip__tab--lifted");
-		d.ghost.remove();
-		root.classList.remove("tab-dragging");
-	};
-	glide.finished.then(done, done);
+	for (const row of d.rows) for (const t of row.tabs) t.el.style.translate = "";
+	d.tab.classList.remove("strip__tab--lifted");
+	d.ghost.remove();
+	root.classList.remove("tab-dragging");
 }

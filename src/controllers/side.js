@@ -58,7 +58,7 @@ export function initSide() {
 	});
 	// On a phone a choice closes the drawer, even one that changes nothing (the place you're on).
 	side.addEventListener("click", (e) => {
-		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-side-fold]")) setDrawer(false);
+		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-box-more], [data-side-fold]")) setDrawer(false);
 	});
 	// A pinned box's icon (a chevron on pointing), or the Pinned label: folds its list away or opens it.
 	side.addEventListener("click", (e) => {
@@ -92,11 +92,11 @@ export function initSide() {
 			searchHistory("is:pinned");
 			return;
 		}
-		const pin = e.target.closest(".home-pin");
+		const pin = e.target.closest(".home-pin[data-id]");
 		if (pin) go(`note/${pin.dataset.id}`);
 	});
 	pinsRow.addEventListener("keydown", (e) => {
-		const pin = e.target.closest(".home-pin");
+		const pin = e.target.closest(".home-pin[data-id]");
 		if (pin && (e.key === "Enter" || e.key === " ")) {
 			e.preventDefault();
 			go(`note/${pin.dataset.id}`);

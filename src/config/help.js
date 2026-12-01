@@ -29,8 +29,8 @@ export const HELP = {
 	},
 	columns: {
 		title: "Columns on a computer",
-		lead: "How many cards sit side by side on a big screen.",
-		points: ["This is for screens 1,024 pixels wide or more, like a laptop.", "Phones and tablets choose their own number of columns."],
+		lead: "Sets the maximum columns for Cards and the Shelf.",
+		points: ["The layout uses fewer columns when the sidebar, a split pane, or a smaller screen leaves less room."],
 	},
 	wrap: {
 		title: "Wrap tables and code",

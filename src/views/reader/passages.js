@@ -32,16 +32,17 @@ export function anchorFor(range) {
 }
 
 /** Where a comment's passage starts in `full`, or -1 if it's gone. */
-export function locate(full, c) {
+export function locate(full, { quote, prefix = "", suffix = "" }) {
+	if (!quote) return -1;
 	let best = -1;
 	let bestScore = -1;
-	for (let i = full.indexOf(c.quote); i !== -1; i = full.indexOf(c.quote, i + 1)) {
+	for (let i = full.indexOf(quote); i !== -1; i = full.indexOf(quote, i + 1)) {
 		let score = 0;
 		const before = full.slice(0, i);
-		while (score < c.prefix.length && before[before.length - 1 - score] === c.prefix[c.prefix.length - 1 - score]) score++;
-		const after = full.slice(i + c.quote.length);
+		while (score < prefix.length && before[before.length - 1 - score] === prefix[prefix.length - 1 - score]) score++;
+		const after = full.slice(i + quote.length);
 		let s2 = 0;
-		while (s2 < c.suffix.length && after[s2] === c.suffix[s2]) s2++;
+		while (s2 < suffix.length && after[s2] === suffix[s2]) s2++;
 		if (score + s2 > bestScore) {
 			best = i;
 			bestScore = score + s2;

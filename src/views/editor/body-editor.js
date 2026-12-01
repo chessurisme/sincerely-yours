@@ -31,9 +31,9 @@ import { codeCopyButton } from "../code-copy.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
-import { calloutColorStyle } from "../../models/callouts.js";
+import { calloutColorStyle, parseCalloutMarker } from "../../models/callouts.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
-import { addSpaceAfterCode, lineAfterRule } from "./line-after.js";
+import { addLineAfter, addSpaceAfterCode, lineAfterRule } from "./line-after.js";
 import { findPlugin } from "./find.js";
 import { footnotePlugin, insertFootnote } from "./footnote.js";
 import { mathGhostPlugin } from "./math-ghost.js";
@@ -342,12 +342,30 @@ const dividerRule = new InputRule(/^(?:---|___|\*\*\*)$/, (state, _match, start,
 	return tr.setSelection(TextSelection.near(tr.doc.resolve($start.before() + 2)));
 });
 
+// In a new quote, a bracket turns its first line into a callout.
+const quoteToCallout = new InputRule(/^\[$/, (state, _match, start) => {
+	const $start = state.doc.resolve(start);
+	const depth = $start.depth - 1;
+	if (depth < 1 || $start.node(depth).type !== nodes.blockquote || $start.index(depth) !== 0 || $start.parent.content.size) return null;
+	return addLineAfter(state.tr.setNodeMarkup($start.before(depth), nodes.callout), nodes.callout);
+});
+
+const calloutLookRule = new InputRule(/^!([^\]\s]{1,40})\]$/, (state, match, start, end) => {
+	const $start = state.doc.resolve(start);
+	const depth = $start.depth - 1;
+	if (depth < 1 || $start.node(depth).type !== nodes.callout || $start.index(depth) !== 0) return null;
+	const look = parseCalloutMarker(match[1]);
+	return state.tr.delete(start, end).setNodeMarkup($start.before(depth), null, look);
+});
+
 function buildInputRules() {
 	return inputRules({
 		rules: [
 			textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (m) => ({ level: m[1].length })),
-			// `> ` starts a callout with the pencil; the slash menu still has Quote.
-			lineAfterRule(wrappingInputRule(/^\s*>\s$/, nodes.callout, { icon: "pencil" }), nodes.callout),
+			wrappingInputRule(/^\s*>\s$/, nodes.blockquote, null, () => false),
+			lineAfterRule(wrappingInputRule(/^\s*>\s+\[$/, nodes.callout), nodes.callout),
+			quoteToCallout,
+			calloutLookRule,
 			taskRule,
 			wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list),
 			wrappingInputRule(
@@ -764,13 +782,13 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 
 	let sortChecked = false;
 
-	async function mount(markdown, { onChange, placeholder = "Start typing here...", label = "Note text", sortChecked: sort = false, timecodes = false } = {}) {
+	async function mount(markdown, { onChange, placeholder = "Start typing here...", label = "Note text", sortChecked: sort = false, timecodes = false, snapshot } = {}) {
 		sortChecked = sort;
 		destroy();
 		const host = document.createElement("div");
 		host.className = "pm-editor";
 		root.append(host);
-		const state = EditorState.create({
+		const state = snapshot || EditorState.create({
 			doc: parseMarkdown(markdown),
 			plugins: [
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
@@ -847,20 +865,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		if (dock && dockWhileEditing) dock.hidden = true;
 	}
 
-	// Commands from the composer's own buttons. Focus goes back through the
-	// ProseMirror view so the native cursor matches ProseMirror's selection.
-	function insertImage() {
-		if (!view) return;
-		view.focus();
-		pickImages(view);
-	}
-
-	function insertTaskList() {
-		if (!view) return;
-		toggleTaskItem(view.state, view.dispatch);
-		view.focus();
-	}
-
 	// Adds `markdown` at the end of the note, then an empty line with the
 	// cursor on it, ready to write beneath (the reader's "comment" button).
 	function appendMarkdown(markdown) {
@@ -885,6 +889,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		}
 	}
 
-	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, insertImage, insertTaskList, appendMarkdown };
+	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, snapshot: () => view?.state, appendMarkdown };
 }
 
