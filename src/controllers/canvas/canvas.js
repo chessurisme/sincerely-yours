@@ -311,28 +311,56 @@ function menuItems() {
 		// Folding, when something on the page has lines leaving it.
 		...([...folded().sides.keys()].some((id) => elsById().get(id)?.type !== "frame") ? [["fold-all", "Collapse all", ICONS.fold], ["open-all", "Expand all", ICONS.unfold]] : []),
 		["-"],
-		["export-png", "Export page as PNG", ICONS.download],
-		["export-svg", "Export page as SVG", ICONS.download],
+		["export-png", "Export page as PNG", ICONS.exportPng],
+		["export-svg", "Export page as SVG", ICONS.exportSvg],
 		["-"],
 		["new-page", "New page", ICONS.zoomIn],
 		["rename-page", "Rename page", ICONS.text],
 		["delete-page", "Delete page", ICONS.trash],
 	];
-	return items.map(([id, label, icon]) => (id === "-" ? '<li role="separator" class="cv-menu__sep"></li>' : `<li role="none"><button class="menu__item${id === "delete-page" ? " menu__item--danger" : ""}" type="button" role="menuitem" data-cv-menu="${id}">${esc(label)}${icon}</button></li>`)).join("");
+	// A divider is the line between two groups: the item before it keeps none of its own, so there is one line, not two.
+	return items
+		.map(([id, label, icon], i) =>
+			id === "-"
+				? '<li role="separator" class="cv-menu__sep"></li>'
+				: `<li role="none"><button class="menu__item${id === "delete-page" ? " menu__item--danger" : ""}${items[i + 1]?.[0] === "-" ? " menu__item--group-end" : ""}" type="button" role="menuitem" data-cv-menu="${id}">${esc(label)}${icon}</button></li>`,
+		)
+		.join("");
 }
 
-function toggleMenu(force) {
+function toggleMenu(force, { focus = false } = {}) {
 	const menu = $("#cv-menu");
 	const open = force ?? menu.hidden;
 	const btn = $("#cv-menu-btn");
 	btn.setAttribute("aria-expanded", String(open));
 	if (!open) {
+		const hadFocus = menu.contains(document.activeElement);
 		menu.hidden = true;
+		if (focus || hadFocus) btn.focus({ preventScroll: true });
 		return;
 	}
 	closePops();
 	menu.innerHTML = menuItems();
 	menu.hidden = false;
+	// The first row has the focus, so the arrow keys work at once (a mouse click on the button shows no ring).
+	menu.querySelector(".menu__item")?.focus({ preventScroll: true });
+}
+
+/** The menu's keys: arrows and Home/End move along its rows, Escape or Tab closes it. */
+function onMenuKey(e) {
+	const rows = [...$("#cv-menu").querySelectorAll(".menu__item")];
+	const at = rows.indexOf(document.activeElement);
+	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+		e.preventDefault();
+		rows[(at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]?.focus();
+	} else if (e.key === "Home" || e.key === "End") {
+		e.preventDefault();
+		rows[e.key === "Home" ? 0 : rows.length - 1]?.focus();
+	} else if (e.key === "Escape") {
+		e.preventDefault();
+		e.stopPropagation();
+		toggleMenu(false, { focus: true });
+	} else if (e.key === "Tab") toggleMenu(false, { focus: true });
 }
 
 async function onMenu(id) {
@@ -1347,6 +1375,7 @@ export function initCanvas() {
 		const b = e.target.closest("[data-cv-menu]");
 		if (b) onMenu(b.dataset.cvMenu);
 	});
+	$("#cv-menu").addEventListener("keydown", onMenuKey);
 	document.addEventListener("pointerdown", (e) => {
 		if (!$("#cv-menu").hidden && !e.target.closest("#cv-menu, #cv-menu-btn")) toggleMenu(false);
 		// Taps on the board close it themselves (pointer.js), after any new pin is down.

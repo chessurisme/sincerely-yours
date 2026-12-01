@@ -804,10 +804,14 @@
 	width: 16px;
 	height: 16px;
 }
+/* The line between two groups: the row before it draws none of its own. */
 .cv-menu__sep {
 	height: 1px;
-	margin: 2px 0;
+	margin: 0;
 	background: var(--line);
+}
+.cv__menu .menu__item--group-end {
+	border-bottom: 0;
 }
 
 /* The code panel and the cards / components drawer: on the right (a sheet on a phone). */
