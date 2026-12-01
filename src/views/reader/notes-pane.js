@@ -89,6 +89,7 @@ export function applyNotesTab() {
 		if (dock && tools.parentElement !== dock) dock.append(tools);
 	}
 	$("#notes-delete-page").parentElement.classList.toggle("is-off", session.notesTab !== "notes");
+	$("#notes-duplicate-page").parentElement.classList.toggle("is-off", session.notesTab !== "notes");
 	// The footer (pages, "Saved") belongs to the note.
 	$("#reader-notes-foot").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";

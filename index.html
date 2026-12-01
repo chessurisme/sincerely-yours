@@ -2240,9 +2240,15 @@
 							<ul class="menu notes-menu" id="reader-notes-menu" role="menu" hidden>
 								<li>
 									<button class="menu__item" type="button" role="menuitem" data-notes-action="copy">
-										Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
+										Copy as Markdown<svg class="icon icon--16"><use href="#i-copy" /></svg>
 									</button>
 								</li>
+								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="copy-text">
+										Copy as plain text<svg class="icon icon--16"><use href="#i-clipboard" /></svg>
+									</button>
+								</li>
+								<li class="notes-menu__sep" role="separator"></li>
 								<li>
 									<button class="menu__item" type="button" role="menuitem" data-notes-action="highlights">
 										Copy highlights<svg class="icon icon--16"><use href="#i-highlighter" /></svg>
@@ -2254,10 +2260,22 @@
 									</button>
 								</li>
 								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="count">
+										Word count<svg class="icon icon--16"><use href="#i-scan-text" /></svg>
+									</button>
+								</li>
+								<li class="notes-menu__sep" role="separator"></li>
+								<li>
+									<button class="menu__item" type="button" role="menuitem" data-notes-action="duplicate-page" id="notes-duplicate-page">
+										Duplicate this page<svg class="icon icon--16"><use href="#i-copy" /></svg>
+									</button>
+								</li>
+								<li>
 									<button class="menu__item" type="button" role="menuitem" data-notes-action="delete-page" id="notes-delete-page">
 										Delete this page<svg class="icon icon--16"><use href="#i-trash" /></svg>
 									</button>
 								</li>
+								<li class="notes-menu__sep" role="separator"></li>
 								<li>
 									<button class="menu__item" type="button" role="menuitem" data-notes-action="copies">
 										Earlier copies<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg>

@@ -390,9 +390,14 @@
 .comments-tools:empty {
 	display: none;
 }
-/* "Delete this page" is for the note's pages only. */
+/* "Delete this page" and "Duplicate this page" are for the note's pages only. */
 .notes-menu li.is-off {
 	display: none;
+}
+.notes-menu__sep {
+	height: 1px;
+	margin: 4px 8px;
+	background: var(--line);
 }
 /* A small dot on the Note tab when there's a note to open. */
 .notes-tabs__tab--filled::after {

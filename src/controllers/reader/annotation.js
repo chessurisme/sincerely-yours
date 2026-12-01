@@ -128,6 +128,21 @@ export async function addPage() {
 	annotationEditor.focus();
 }
 
+/** A copy of the page in the pad, as a page of its own right after the last one, opened in the pad. */
+export async function duplicatePage() {
+	if (!session.note) return;
+	await saveAnnotation();
+	const n = currentReaderNote();
+	const body = openPage(n).body;
+	const id = uid();
+	const now = new Date().toISOString();
+	await saveNote({ ...withPageBody(withNewPage(n, id, now), id, body, now), updatedAt: now });
+	mountAnnotation(currentReaderNote(), id);
+	setNoteSaved(false);
+	setNotesHint();
+	annotationEditor.focus();
+}
+
 /** Deletes the page in the pad (the first page is cleared instead), and opens the one before it. */
 export async function deletePage() {
 	if (!session.note) return;

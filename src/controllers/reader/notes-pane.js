@@ -11,10 +11,10 @@ import { dayKey } from "../../utils/dates.js";
 import { toast } from "../../views/components/sheet.js";
 import { $, $$ } from "../../views/dom.js";
 import { commentOrder } from "../../views/reader/comments.js";
-import { notesMenu, notesMore, readerBody, readerNotes, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
+import { annotationEditor, notesMenu, notesMore, readerBody, readerNotes, readerShowComments, readerShowNotes } from "../../views/reader/elements.js";
 import { applyNotesHidden, applyNotesTab, closeNotesMenu, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
-import { deletePage, flushAnnotation } from "./annotation.js";
+import { deletePage, duplicatePage, flushAnnotation } from "./annotation.js";
 import { showEarlierCopies } from "./earlier-copies.js";
 import { flushComments } from "./comments.js";
 import { chooseNotesDownload } from "./notes-download.js";
@@ -142,6 +142,22 @@ export function initReaderNotesPane() {
 		if (action === "download") chooseNotesDownload(n);
 		if (action === "extract") notesToNote(n);
 		if (action === "delete-page") deletePage();
+		if (action === "duplicate-page") duplicatePage();
+		if (action === "count") {
+			const text = (session.notesTab === "notes" ? annotationEditor.getText() : notesMarkdown(n)).trim();
+			const words = text ? text.split(/\s+/).length : 0;
+			toast(`${words} ${words === 1 ? "word" : "words"}, ${text.length} characters`);
+		}
+		if (action === "copy-text") {
+			const text = (session.notesTab === "notes" ? annotationEditor.getText() : allNotesText(n)).trim();
+			if (!text) return toast("Nothing to copy yet");
+			try {
+				await navigator.clipboard.writeText(text);
+				toast("Copied as plain text");
+			} catch (_) {
+				toast("Could not copy on this browser");
+			}
+		}
 		if (action === "copies") showEarlierCopies(n);
 		if (action === "highlights") {
 			// Every highlight on the card, in the order they're in the text, as quotes.
