@@ -9,8 +9,12 @@ import { $ } from "../views/dom.js";
 const TAPS = 5; // on the About logo
 const TAP_GAP_MS = 600; // each within this long of the one before
 
-/** Shows the Developer row in Settings while Developer settings are on. */
+/**
+ * Shows the Developer row in Settings, and Settings > Data's Bring back deleted
+ * cards, while Developer settings are on.
+ */
 export function paintDeveloperRow() {
+	document.getElementById("row-bring-back-item").hidden = !devMode();
 	const rows = $("#settings-rows");
 	let li = document.getElementById("dev-row");
 	if (!devMode()) {
