@@ -104,7 +104,9 @@ as they were. Settings and box pages appear over the current view.
   room the panel and tabs leave (`--side-w`, `--strip-h`) with `contain: layout`,
   so every fixed thing inside it (pages, editor, views) is placed there. `#reader`,
   outside `#app`, is moved there too. `views/focus.js: trapFocus` leaves
-  `[data-beside]` (the panel and tabs) in reach while a card is open. Folding is
+  `[data-beside]` (the panel and tabs) in reach while a card is open. It never makes
+  `#app` inert (that restyled every element in it on each open and close): `aria-modal`
+  keeps screen readers in the card and a `focusin` guard brings stray focus back. Folding is
   instant: a sliding width would lay the cards out again on every frame.
 - **The installed app's title bar.** The manifest asks for `window-controls-overlay`
   (`vite.config.js: display_override`), so in Chrome or Edge, once installed, the
@@ -467,7 +469,15 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 - Endless motion is held where it can't be seen (`utils/motion.js: holdEndless`): on home,
   the doorway and the Shelf behind an open card (`controllers/reader/reader.js`), and on
   every closed page (`controllers/router.js`). Only endless animations are held, and only
-  those are let go again. Running there, it kept a tab busy nearly all the time.
+  those are let go again. Running there, it kept a tab busy nearly all the time. The hold
+  waits for the next drawn frame: asked at once, `getAnimations` styled the whole thread.
+- Hidden is skipped, not only invisible: closed pages and the closed reader are
+  `content-visibility: hidden` (`styles/pages/pages.css`, `styles/reader/reader.css`), as
+  is the Shelf off the Shelf; theme rows on Cards are `content-visibility: auto`, and a
+  taken-down day box is plain (static, not skipped) so hit tests don't walk hundreds of layers.
+- Fonts are loaded at start (`main.js`, JetBrains Mono): one arriving later made the browser
+  measure every word on the page again. Long background loops pause for a drawn frame
+  (`requestAnimationFrame` then `setTimeout`), never `scheduler.yield()`, which skips it.
 - A setting that only matters on a wide screen takes the class
   `only-computer` (hidden under 1024px).
 

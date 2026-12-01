@@ -183,8 +183,11 @@ function letGoFar() {
 	}
 }
 
-/** A pause, so what's waiting (a tap, a scroll, a frame) goes first. */
-const breather = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+/** A pause, so what's waiting (a tap, a scroll, a frame) goes first. scheduler.yield()
+ *  came straight back ahead of the frame: five pieces ran in one, a quarter
+ *  second each time, even after the card was put away. This waits for the
+ *  frame to be drawn, then lets a tap or scroll go before the next piece. */
+const breather = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 async function load(docReady, wrap, status, onPlaced) {
 	const lib = await loadPdfjs();
