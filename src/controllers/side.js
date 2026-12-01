@@ -4,9 +4,11 @@
 // Search opens Cards ready to type. And the pinned cards on Home
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
 import { $ } from "../views/dom.js";
-import { pinsRow } from "../views/pins.js";
+import { pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
+import { initDropToBox } from "./drop-to-box.js";
+import { initPinOrder } from "./pin-order.js";
 import { go, openCardsSearch } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
 
@@ -56,10 +58,27 @@ export function initSide() {
 	});
 	// On a phone a choice closes the drawer, even one that changes nothing (the place you're on).
 	side.addEventListener("click", (e) => {
-		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more]")) setDrawer(false);
+		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-side-fold]")) setDrawer(false);
+	});
+	// A pinned box's icon (a chevron on pointing), or the Pinned label: folds its list away or opens it.
+	side.addEventListener("click", (e) => {
+		const fold = e.target.closest("[data-side-fold]");
+		if (!fold) return;
+		const list = document.getElementById(fold.getAttribute("aria-controls"));
+		if (!list) return;
+		const open = list.hidden;
+		list.hidden = !open;
+		fold.setAttribute("aria-expanded", String(open));
+		if (fold.title) fold.title = open ? "Fold" : "Open";
+		setSideFold(fold.dataset.sideFold, open);
 	});
 	// Grown past a phone's width with the drawer open: the panel is just there.
 	matchMedia("(min-width: 1024px)").addEventListener("change", () => setDrawer(false));
+
+	// The pinned boxes and cards: grabbed, they move up or down.
+	initPinOrder();
+	// Any card dragged onto a box goes into it.
+	initDropToBox();
 
 	$("#side-search").addEventListener("click", openCardsSearch);
 	// New note on the cards' bar (a phone) opens the editor, as the panel's does.

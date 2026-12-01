@@ -239,6 +239,11 @@ export function initShelf() {
 	// A box's Play, and the shelf's "Play all": the music player takes it from there.
 	document.getElementById("box-play").addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:queue", { detail: { box: openBoxId() } })));
 	document.getElementById("shelf-play-all").addEventListener("click", () => document.dispatchEvent(new CustomEvent("music:queue", { detail: {} })));
+	// New note: the Notepad, and the note goes into this box when it's saved.
+	document.getElementById("box-new-note").addEventListener("click", () => {
+		const id = openBoxId();
+		if (id) import("./composer/composer.js").then((m) => m.openEditor(null, { box: id }));
+	});
 	document.getElementById("box-pin").addEventListener("click", async () => {
 		const box = findBox(openBoxId());
 		if (!box) return;

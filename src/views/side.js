@@ -33,11 +33,11 @@ export function setFolded(folded) {
 /** Whether the panel is the drawer kind now (a phone or a narrow window). */
 export const isDrawer = () => !matchMedia("(min-width: 1024px)").matches;
 
-/** Lights the place `path` is in: its row, or a pinned card's name. */
+/** Lights the place `path` is in: its row, or a pinned card's or box's name. */
 export function markSide(path) {
 	const place = path.startsWith("shelf") ? "shelf" : path.startsWith("canvas") ? "canvas" : path;
 	for (const el of $$("[data-side-path]", side)) {
-		if (el.dataset.sidePath === place) el.setAttribute("aria-current", "page");
+		if (el.dataset.sidePath === place || el.dataset.sidePath === path) el.setAttribute("aria-current", "page");
 		else el.removeAttribute("aria-current");
 	}
 }

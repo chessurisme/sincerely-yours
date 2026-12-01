@@ -9,7 +9,8 @@
 let open = null;
 
 /**
- * items: [{ id, label, key?, danger?, disabled?, title?, sub?: items } | "-"]
+ * items: [{ id, label, key?, icon?, value?, danger?, disabled?, title?, sub?: items } | { head } | "-"]
+ * icon: a sprite name (#i-…) shown before the label; head: a quiet line of words, not a row.
  * at: { x, y } (a right-click) or anchor: the button it opens from.
  * onPick(id): what was chosen. onClose(): it closed, chosen or not.
  */
@@ -44,7 +45,7 @@ export function openPopMenu({ items, at = null, anchor = null, label = "Menu", o
 			return;
 		}
 		sub?.remove();
-		const item = items.find((i) => i !== "-" && i.id === btn.dataset.id);
+		const item = items.find((i) => i !== "-" && !i.head && i.id === btn.dataset.id);
 		sub = build(item.sub, item.label);
 		sub.classList.add("pop--sub");
 		sub.dataset.of = item.id;
@@ -142,6 +143,13 @@ function build(items, label) {
 			menu.append(sep);
 			continue;
 		}
+		if (item.head) {
+			const head = document.createElement("div");
+			head.className = "pop__head";
+			head.textContent = item.head;
+			menu.append(head);
+			continue;
+		}
 		const b = document.createElement("button");
 		b.type = "button";
 		b.className = `pop__item${item.danger ? " pop__item--danger" : ""}${item.className ? ` ${item.className}` : ""}`;
@@ -150,6 +158,7 @@ function build(items, label) {
 		b.dataset.id = item.id;
 		if (item.disabled) b.disabled = true;
 		if (item.title) b.title = item.title;
+		if (item.icon) b.insertAdjacentHTML("beforeend", `<svg class="icon icon--16 pop__icon" aria-hidden="true"><use href="#i-${item.icon}" /></svg>`);
 		const name = document.createElement("span");
 		name.className = "pop__label";
 		name.textContent = item.label;

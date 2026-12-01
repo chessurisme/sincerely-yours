@@ -159,8 +159,9 @@
 	display: flex;
 	flex-direction: column;
 }
+/* A clear gap between the panel's sections (Pinned, Cards). */
 .side__group + .side__group {
-	margin-top: 18px;
+	margin-top: 28px;
 }
 .side__group[hidden] {
 	display: none;
@@ -178,14 +179,23 @@
 	padding: 0;
 	list-style: none;
 }
-/* A date over the cards last written in then, as in a list of chats. */
+/* A date over the cards last written in then, as in a list of chats, with
+   room above it so each day reads as its own short group. */
 .side__when {
-	padding: 12px 12px 4px;
+	padding: 22px 12px 6px;
 	color: var(--gray);
 	font: 500 var(--fs-caption) / 1.3 var(--f-sans);
 }
+.side__when:first-child {
+	padding-top: 6px;
+}
 .side__end {
 	height: 1px;
+}
+/* A little room between two pinned boxes, and after the last one. */
+.side__box + .side__box,
+.side__box + .side__row {
+	margin-top: 6px;
 }
 /* A card: its name, and its "…" at the right, seen on pointing or on the card you're on. */
 .side__row {
@@ -195,13 +205,28 @@
 	border-radius: 10px;
 }
 .side__link {
-	display: block;
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	flex: 1;
 	min-width: 0;
 	min-height: 0;
 	padding: 9px 36px 9px 12px;
-	overflow: hidden;
 	font-weight: 400;
+}
+/* The card's kind: small, thin and gray, a hint beside the name and never louder than it. */
+.side__kind {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: var(--gray);
+	opacity: 0.7;
+	stroke-width: 1.75;
+}
+.side__title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
@@ -237,6 +262,149 @@
 		background: var(--line);
 		color: var(--black);
 	}
+}
+/* The Pinned label folds the whole group away. */
+.side__label-fold {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 -6px;
+	padding: 0 6px;
+	border-radius: 6px;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+.side__label-fold .icon {
+	width: 12px;
+	height: 12px;
+	transition: rotate 0.2s var(--ease-out);
+}
+.side__label-fold[aria-expanded="false"] .icon {
+	rotate: -90deg;
+}
+@media (hover: hover) {
+	.side__label-fold:hover {
+		color: var(--black);
+	}
+}
+.side__list[hidden] {
+	display: none;
+}
+/* A pinned box: its icon, its name, and its cards under it on a thin line.
+   Pointing at the box (or a keyboard on its icon) turns the icon into a
+   chevron, which folds the cards away or opens them. */
+.side__row--box .side__fold {
+	flex: none;
+	position: relative;
+	width: 26px;
+	height: 28px;
+	margin-left: 6px;
+	display: grid;
+	place-items: center;
+	border-radius: 6px;
+	color: var(--ink);
+}
+.side__fold .icon {
+	grid-area: 1 / 1;
+	transition:
+		opacity 0.15s ease,
+		rotate 0.2s var(--ease-out);
+}
+.side__fold-chev {
+	opacity: 0;
+	color: var(--gray);
+}
+.side__fold[aria-expanded="false"] .side__fold-chev {
+	rotate: -90deg;
+}
+.side__row--box:hover .side__fold-box,
+.side__fold:focus-visible .side__fold-box {
+	opacity: 0;
+}
+.side__row--box:hover .side__fold-chev,
+.side__fold:focus-visible .side__fold-chev {
+	opacity: 1;
+}
+/* A finger can't point first: the chevron shows on a phone, beside nothing to hover. */
+@media (hover: none) {
+	.side__fold-box {
+		opacity: 0;
+	}
+	.side__fold-chev {
+		opacity: 1;
+	}
+}
+@media (hover: hover) {
+	.side__fold:hover {
+		background: var(--line);
+	}
+}
+.side__row--box .side__link {
+	padding-left: 4px;
+	padding-right: 12px;
+}
+.side__sub {
+	margin: 2px 0 6px 19px;
+	border-left: 1px solid var(--line);
+}
+.side__sub .side__link {
+	padding-left: 12px;
+}
+.side__link--more {
+	color: var(--gray);
+	font-size: var(--fs-caption);
+}
+/* Reordering the pinned by hand (controllers/pin-order.js): the one held
+   lifts over the list, and the others slide aside. */
+:root.pin-dragging #side-pins > li {
+	transition: translate 0.2s var(--ease-out);
+}
+:root.pin-dragging,
+:root.pin-dragging * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+#side-pins > li.side-pin--lifted {
+	position: relative;
+	z-index: 2;
+	border-radius: 10px;
+	background: var(--cream);
+	box-shadow:
+		0 10px 24px rgba(0, 0, 0, 0.14),
+		0 2px 6px rgba(0, 0, 0, 0.08);
+	scale: 1.02;
+	transition: scale 0.15s var(--ease-out), box-shadow 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root.pin-dragging #side-pins > li,
+	#side-pins > li.side-pin--lifted {
+		transition: none;
+		scale: none;
+	}
+}
+/* The held card goes through to what's under it (a box it may drop into), and
+   fades a little over a box. */
+#side-pins > li.side-pin--lifted {
+	pointer-events: none;
+}
+#side-pins > li.side-pin--boxing {
+	opacity: 0.6;
+}
+/* A box a dragged card would go into (controllers/drop-to-box.js): on the
+   Shelf, in the side panel, or an open box's page. */
+.box-drop--over {
+	border-radius: 12px;
+	background-color: color-mix(in srgb, var(--teal) 12%, transparent);
+	box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--teal) 55%, transparent);
+	transition:
+		background-color 0.15s ease,
+		box-shadow 0.15s ease;
+}
+.box-page.box-drop--over {
+	border-radius: 0;
+	box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--teal) 55%, transparent);
 }
 /* Rename, in place of the name. */
 .side__rename {
@@ -701,8 +869,93 @@
 		height: 30px;
 		margin-bottom: 3px;
 	}
-	.strip__tab--dragging {
-		opacity: 0.5;
+	/* Dragging a tab (controllers/tab-drag.js): the tabs slide aside to make
+	   room, its own place is left empty, and a copy follows the pointer. */
+	:root.tab-dragging,
+	:root.tab-dragging * {
+		cursor: grabbing !important;
+	}
+	:root.tab-dragging .strip__tab {
+		transition:
+			translate 0.2s var(--ease-out),
+			background-color 0.15s ease;
+	}
+	.strip__tab--lifted {
+		visibility: hidden;
+	}
+	.strip__ghost {
+		position: fixed;
+		top: 0;
+		left: 0;
+		z-index: 90;
+		background: var(--cream);
+		color: var(--black);
+		border-radius: 10px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+		pointer-events: none;
+		transition:
+			scale 0.18s var(--ease-out),
+			rotate 0.18s var(--ease-out),
+			box-shadow 0.18s ease;
+	}
+	.strip__ghost .strip__close {
+		opacity: 1;
+	}
+	.strip__ghost--up {
+		scale: 1.05;
+		rotate: -2deg;
+		box-shadow:
+			0 12px 28px rgba(0, 0, 0, 0.18),
+			0 2px 6px rgba(0, 0, 0, 0.1);
+	}
+	/* Where a drop would go over a pane: its half for a split, all of it for a move. */
+	.tab-zone {
+		position: fixed;
+		z-index: 80;
+		display: grid;
+		place-items: center;
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--teal) 16%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--teal) 55%, transparent);
+		pointer-events: none;
+		opacity: 0;
+		scale: 0.97;
+		transition:
+			opacity 0.16s ease,
+			scale 0.2s var(--ease-out),
+			left 0.2s var(--ease-out),
+			top 0.2s var(--ease-out),
+			width 0.2s var(--ease-out),
+			height 0.2s var(--ease-out);
+	}
+	.tab-zone--on {
+		opacity: 1;
+		scale: 1;
+	}
+	.tab-zone--full {
+		background: color-mix(in srgb, var(--gray) 12%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gray) 40%, transparent);
+	}
+	.tab-zone__label {
+		padding: 6px 14px;
+		border-radius: var(--r-pill);
+		background: var(--teal);
+		color: var(--white);
+		font: 600 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+	}
+	.tab-zone--full .tab-zone__label {
+		background: var(--gray);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:root.tab-dragging .strip__tab,
+		.strip__ghost,
+		.tab-zone {
+			transition: opacity 0.1s ease;
+		}
+		.strip__ghost--up {
+			rotate: none;
+			scale: none;
+		}
 	}
 	@media (hover: hover) {
 		.strip__tab:not(.strip__tab--on):hover {

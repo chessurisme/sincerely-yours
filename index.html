@@ -514,10 +514,14 @@
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
 			</nav>
-			<!-- The pinned cards, then every card by date (views/side-cards.js); one scroll for both. -->
+			<!-- The pinned boxes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
 			<div class="side__scroll">
 				<section class="side__group" id="side-pins-group" aria-labelledby="side-pins-title" hidden>
-					<h2 class="side__label" id="side-pins-title">Pinned</h2>
+					<h2 class="side__label" id="side-pins-title">
+						<button class="side__label-fold" type="button" data-side-fold="pinned" aria-expanded="true" aria-controls="side-pins">
+							Pinned<svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+						</button>
+					</h2>
 					<ul class="side__list" id="side-pins"></ul>
 				</section>
 				<section class="side__group" id="side-cards-group" aria-labelledby="side-cards-title" hidden>
@@ -526,7 +530,7 @@
 				</section>
 			</div>
 			<div class="side__foot">
-				<button class="side__item side__profile" type="button" data-open-profile>
+				<button class="side__item side__profile" type="button" data-open-profile aria-haspopup="menu" aria-expanded="false">
 					<span class="side__avatar"><span class="avatar__letter" aria-hidden="true">&amp;</span><img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden /></span
 					><span class="side__who" id="side-name">Profile</span>
 				</button>
@@ -593,7 +597,7 @@
 					<button class="topbar__btn topbar__new" id="btn-new" type="button" aria-label="New note" title="New note">
 						<svg class="icon icon--24"><use href="#i-notebook-pen" /></svg>
 					</button>
-					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
+					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-haspopup="menu" aria-expanded="false" aria-label="Quick settings">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
 					</button>
@@ -616,7 +620,7 @@
 						<button class="door__corner-btn" type="button" data-nav="settings" aria-label="Settings" title="Settings">
 							<svg class="icon icon--16"><use href="#i-settings" /></svg>
 						</button>
-						<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-label="Open profile" title="Profile">
+						<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-haspopup="menu" aria-expanded="false" aria-label="Quick settings" title="Quick settings">
 							<span class="avatar__letter" aria-hidden="true">&amp;</span>
 							<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
 						</button>
@@ -915,6 +919,10 @@
 						<!-- The box's songs and recordings, one after another in the music player (controllers/music-player.js). -->
 						<button class="iconbtn" id="box-play" type="button" aria-label="Play this box's music" title="Play this box's music" hidden>
 							<svg class="icon icon--16"><use href="#i-play" /></svg>
+						</button>
+						<!-- A new note that goes straight into this box when saved (controllers/shelf.js). -->
+						<button class="iconbtn" id="box-new-note" type="button" aria-label="New note in this box" title="New note in this box">
+							<svg class="icon icon--16"><use href="#i-square-pen" /></svg>
 						</button>
 						<button class="iconbtn" id="box-pin" type="button" aria-pressed="false" aria-label="Pin to the front of the shelf" title="Pin to the front">
 							<svg class="icon icon--16"><use href="#i-pin" /></svg>

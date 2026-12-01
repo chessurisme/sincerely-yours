@@ -224,6 +224,34 @@ export function moveTab(tabs, id, paneId, index) {
 	return { panes, focus: to.id };
 }
 
+/**
+ * A tab dropped on a pane's left or right side: it leaves its row and becomes
+ * a new pane on that side, taking half of that pane's room, in focus. A pane
+ * it leaves empty closes. Unchanged when the tab is alone in the pane it is
+ * dropped on (it would only split from itself), or when there's no room for
+ * another pane.
+ */
+export function splitTo(tabs, id, paneId, side = "right") {
+	const from = paneOf(tabs, id);
+	const to = tabs.panes.find((p) => p.id === paneId);
+	if (!from || !to || (from.id === to.id && from.list.length === 1)) return tabs;
+	if (from.list.length > 1 && tabs.panes.length >= MAX_PANES) return tabs;
+	const tab = from.list.find((t) => t.id === id);
+	const at = from.list.findIndex((t) => t.id === id);
+	let panes = tabs.panes.map((p) => {
+		if (p.id !== from.id) return p;
+		const list = p.list.filter((t) => t.id !== id);
+		return { ...p, list, active: p.active === id && list.length ? list[Math.min(at, list.length - 1)].id : p.active };
+	});
+	const half = share(to.w) / 2;
+	const fresh = newPane(tab, half);
+	const where = panes.findIndex((p) => p.id === to.id);
+	panes = panes.map((p) => (p.id === to.id ? { ...p, w: half } : p));
+	panes.splice(side === "left" ? where : where + 1, 0, fresh);
+	if (from.list.length === 1) panes = dropPane(panes, from.id);
+	return { panes, focus: fresh.id };
+}
+
 /** Tabs whose card, box or canvas is gone (deleted here or on another device) go back to Home. */
 export function dropMissing(tabs, exists) {
 	let changed = false;

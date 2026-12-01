@@ -4,10 +4,11 @@
 // tab to the front of its pane and puts that pane in focus; a click on a pane
 // does the same for its tab. × or a middle click closes a tab, + opens a new
 // one, Ctrl or Cmd with a click opens a card or place in a new tab, and a tab
-// can be dragged along its row or into another pane. A right-click offers
+// can be dragged along its row, into another pane, or to a pane's side to
+// split it (controllers/tab-drag.js). A right-click offers
 // Split right, Duplicate and closing. The line between two panes drags to
 // share the room differently. Kept on this device only.
-import { MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, isTabPath, moveTab, openPane, openTab, paneOf, pickTab, readTabs, splitRight } from "../models/tabs.js";
+import { MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight } from "../models/tabs.js";
 import { findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
@@ -16,6 +17,7 @@ import { panesEl } from "../views/panes.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { go, parseHash } from "./router.js";
+import { initTabDrag } from "./tab-drag.js";
 
 const KEY = "sy-tabs";
 let tabs = null;
@@ -230,46 +232,8 @@ export function initStrip() {
 		}
 	});
 
-	// Dragging a tab along its row, into another pane's row, or onto a pane.
-	let dragged = "";
-	const dropSpot = (e) => {
-		const row = e.target.closest(".strip__pane");
-		if (row) {
-			const others = [...row.querySelectorAll(".strip__tab")].filter((t) => t.dataset.tabId !== dragged);
-			const index = others.findIndex((t) => {
-				const r = t.getBoundingClientRect();
-				return e.clientX < r.left + r.width / 2;
-			});
-			return { pane: row.dataset.paneId, index: index < 0 ? others.length : index };
-		}
-		const pane = e.target.closest(".pane");
-		return pane ? { pane: pane.dataset.paneId, index: Infinity } : null;
-	};
-	const over = (e) => {
-		if (dragged && dropSpot(e)) e.preventDefault();
-	};
-	const drop = (e) => {
-		const spot = dragged && dropSpot(e);
-		if (!spot) return;
-		e.preventDefault();
-		set(moveTab(tabs, dragged, spot.pane, spot.index));
-	};
-	strip.addEventListener("dragstart", (e) => {
-		const tab = e.target.closest(".strip__tab");
-		if (!tab) return;
-		dragged = tab.dataset.tabId;
-		tab.classList.add("strip__tab--dragging");
-		e.dataTransfer.effectAllowed = "move";
-		e.dataTransfer.setData("text/plain", "");
-	});
-	for (const el of [strip, panesEl]) {
-		el.addEventListener("dragover", over);
-		el.addEventListener("drop", drop);
-	}
-	strip.addEventListener("dragend", () => {
-		dragged = "";
-		strip.querySelector(".strip__tab--dragging")?.classList.remove("strip__tab--dragging");
-	});
+	// Dragging a tab along its row, into another pane, or to a pane's side to split it.
+	initTabDrag({ get: () => tabs, set });
 
 	// Ctrl or Cmd with a click: a card, or a place in the side panel, opens in a
 	// new tab. Caught before the cards' own taps, on a computer only.

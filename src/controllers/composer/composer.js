@@ -8,6 +8,7 @@ import { bumpNote, findDuplicate } from "../../models/duplicates.js";
 import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { saveNoteChange } from "../../models/note-commands.js";
+import { addCards, findBox } from "../../models/shelf.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
@@ -19,6 +20,7 @@ import { refreshCollapsedHint, refreshSave, scheduleRefreshSave } from "../../vi
 import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorTitle } from "../../views/composer/elements.js";
 import { autosize } from "../../views/dom.js";
 import { app } from "../../views/elements.js";
+import { refreshShelf } from "../../views/shelf.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { resolveArticle } from "../link-cards.js";
@@ -34,9 +36,13 @@ function showDate(when) {
 	editorDate.setAttribute("aria-label", `Change date, ${dayLabel(when)}`);
 }
 
-/** Opens the Notepad on a new note, or on `note` to edit it. */
-export function openEditor(note = null) {
+/**
+ * Opens the Notepad on a new note, or on `note` to edit it. `box`: a box's
+ * id; the new note goes into that box when it's saved (a box's New note).
+ */
+export function openEditor(note = null, { box = "" } = {}) {
 	if (saving) return;
+	composer.intoBox = note ? "" : box;
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
 		go("editor");
@@ -85,6 +91,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 		}
 	}
 	state.editing = null;
+	composer.intoBox = "";
 	editorBody.destroy();
 	attView.stopAudio();
 	composer.files = [];
@@ -138,12 +145,13 @@ async function saveOnce() {
 		// Already a card: bump that one to the top rather than make a twin.
 		note = bumpNote(duplicate, now);
 		note = await saveNoteChange(note, { base: duplicate, clearDraft: true });
+		const boxed = await putInBox(note.id);
 		refreshCollapsedHint();
 		editorTitle.value = "";
 		closeEditor({ skipDraftSave: true, committed: true });
 		renderThread();
 		markDirty({ now: true });
-		toast("Already saved, so it moved to the top");
+		toast(boxed ? `Already saved, so it moved to the top of ${boxed}` : "Already saved, so it moved to the top");
 		return;
 	} else {
 		note = {
@@ -163,13 +171,24 @@ async function saveOnce() {
 		delete note.linkChecked;
 	}
 	note = await saveNoteChange(note, { base: state.editing, clearDraft: !state.editing });
+	const boxed = state.editing ? "" : await putInBox(note.id);
 	refreshCollapsedHint();
 	state.editing = null;
 	editorTitle.value = "";
 	closeEditor({ skipDraftSave: true, committed: true });
 	renderThread();
 	markDirty({ now: true });
+	if (boxed) toast(`Saved in ${boxed}`);
 	resolveArticle(note.id);
+}
+
+/** A new note opened from a box goes into it. Returns the box's name, or "" when there's none. */
+async function putInBox(noteId) {
+	const box = composer.intoBox && findBox(composer.intoBox);
+	if (!box) return "";
+	await addCards(box, [noteId]);
+	refreshShelf();
+	return box.name;
 }
 
 export function initComposer() {

@@ -1,13 +1,15 @@
 // The cards in the side panel, under the pinned ones: every card, the latest
 // first, in groups by when it was last written in (Today, Yesterday, the
 // last 7 days, the last 30, then by month), like a list of chats. Each row is
-// a link to the card and a "…" for its menu (controllers/card-menu.js).
+// a link to the card, led by a small gray icon of its kind (models/card-types.js),
+// and a "…" for its menu (controllers/card-menu.js).
 //
 // Only the first rows are drawn; more come as the list scrolls near its end.
 // It's drawn only while the panel shows (a phone's drawer open, a computer's
 // panel not folded away), and again only when the cards have changed.
 import { shortName } from "../models/on-this-day.js";
-import { activityAt, byActivity } from "../models/note.js";
+import { typeIcon } from "../models/card-types.js";
+import { activityAt, byActivity, cardType } from "../models/note.js";
 import { state } from "../models/state.js";
 import { $ } from "./dom.js";
 import { drawerOpen } from "./side.js";
@@ -22,7 +24,7 @@ let drawnFor = null; // the state.notes array last drawn
 let shown = STEP;
 let sorted = [];
 
-/** One row: the card's name (a link), and its "…". The pinned list uses it too. */
+/** One row: the card's kind and name (a link), and its "…". The pinned list uses it too. */
 export function cardRow(n) {
 	const li = document.createElement("li");
 	li.className = "side__row";
@@ -33,7 +35,12 @@ export function cardRow(n) {
 	b.className = "side__link";
 	b.dataset.nav = `note/${n.id}`;
 	b.dataset.sidePath = `note/${n.id}`;
-	b.textContent = name;
+	// The kind's icon stays quiet (gray, small) so the names still lead.
+	b.innerHTML = typeIcon(cardType(n) || "note", "side__kind");
+	const label = document.createElement("span");
+	label.className = "side__title";
+	label.textContent = name;
+	b.append(label);
 	const more = document.createElement("button");
 	more.type = "button";
 	more.className = "side__more";
@@ -142,7 +149,8 @@ export function renameRow(row, current, done) {
 		input.remove();
 		link.hidden = false;
 		if (keep && value.trim() !== current.trim()) {
-			link.textContent = value.trim() || link.textContent;
+			const label = link.querySelector(".side__title");
+			label.textContent = value.trim() || label.textContent;
 			done(value);
 		} else done(null);
 		link.focus({ preventScroll: true });
