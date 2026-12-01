@@ -23,19 +23,9 @@
 	border-radius: var(--r-card) var(--r-card) 0 0;
 	overflow: hidden;
 	translate: 0 0;
-	transition:
-		top var(--t-editor) var(--ease-expo),
-		bottom var(--t-editor) var(--ease-expo),
-		left var(--t-editor) var(--ease-expo),
-		right var(--t-editor) var(--ease-expo),
-		padding var(--t-editor) var(--ease-expo),
-		border-radius var(--t-editor) var(--ease-expo),
-		border-color 0.3s ease,
-		background-color 0.4s ease,
-		translate 0.55s var(--ease-expo),
-		visibility var(--t-editor);
+	/* It opens and closes at once: no sliding or growing, so writing starts the moment it is tapped. */
 }
-/* Hidden only once it has finished folding, and shown as soon as it opens,
+/* Hidden the moment it closes, and shown as soon as it opens,
    so its "Start typing" button can't be reached while it is out of sight. */
 #editor:not(.editor--open) {
 	visibility: hidden;
@@ -85,7 +75,6 @@
 	color: var(--ink);
 	line-height: var(--lh-ui);
 	translate: 0 -16px;
-	transition: opacity 0.2s ease;
 }
 
 .editor--open .editor__hint {
@@ -98,18 +87,12 @@
 .editor__box {
 	opacity: 0;
 	visibility: hidden;
-	transition:
-		opacity 0.3s ease,
-		visibility 0s linear 0.3s;
 }
 .editor--open .editor__bar,
 .editor--open .editor__title,
 .editor--open .editor__box {
 	opacity: 1;
 	visibility: visible;
-	transition:
-		opacity 0.35s ease 0.25s,
-		visibility 0s;
 }
 
 /* One row: close, the title, the date and Save. */

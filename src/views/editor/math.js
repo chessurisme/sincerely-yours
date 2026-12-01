@@ -1,11 +1,13 @@
 // LaTeX math in the editor (models/markdown-schema.js has the nodes, utils/tex.js draws them).
 //   - `$x^2$` typed in a line becomes math there; Backspace just after it
 //     turns it back into its TeX, to fix;
-//   - tapping math in a line opens a small box under it to change its TeX,
-//     the math redrawn as you type (Enter or Escape closes it; emptied, it's gone);
-//   - `$$` and a space (or Enter) on an empty line starts a block of math, as
+//   - tapping math in a line opens the equation pop-up (views/editor/math-popup.js)
+//     to write it: the math drawn as you type, with structures and symbols to
+//     build it from (emptied, it's gone);
+//   - `$` and a space (or Enter) on an empty line starts a block of math, as
 //     does Math in the "/" menu: its TeX is typed straight in, the math drawn
-//     under it, and only the math shows once the cursor leaves it;
+//     under it, and only the math shows once the cursor leaves it; tapping the
+//     drawn math opens the same pop-up;
 //   - Mod-Shift-M makes the selected words math, or puts in new math to fill.
 import { InputRule } from "prosemirror-inputrules";
 import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
@@ -78,7 +80,7 @@ export function insertInlineMath(state, dispatch) {
 
 // ── How math looks in the editor ──────────────────────────────────────────
 
-/** Math in a line: drawn; tapped, a box opens under it to change its TeX. */
+/** Math in a line: drawn; tapped, the equation pop-up opens to change it. */
 export class MathInlineView {
 	constructor(node, view, getPos) {
 		this.node = node;
@@ -103,81 +105,51 @@ export class MathInlineView {
 		const changed = node.attrs.tex !== this.node.attrs.tex;
 		this.node = node;
 		if (changed) this.render();
-		if (this.box && document.activeElement !== this.input) this.input.value = node.attrs.tex;
-		if (this.box) this.place();
 		return true;
 	}
 
 	selectNode() {
 		this.dom.classList.add("ProseMirror-selectednode");
-		if (this.view.editable) this.openBox();
+		if (this.view.editable) this.openPopup();
 	}
 
 	deselectNode() {
 		this.dom.classList.remove("ProseMirror-selectednode");
-		this.closeBox();
 	}
 
-	openBox() {
-		if (this.box) return;
-		this.box = document.createElement("div");
-		this.box.className = "math-edit";
-		this.input = document.createElement("input");
-		this.input.type = "text";
-		this.input.className = "math-edit__input";
-		this.input.value = this.node.attrs.tex;
-		this.input.placeholder = "LaTeX, like \\frac{a}{b}";
-		this.input.spellcheck = false;
-		this.input.autocapitalize = "off";
-		this.input.setAttribute("aria-label", "Math, as LaTeX");
-		const hint = document.createElement("span");
-		hint.className = "math-edit__hint";
-		hint.textContent = "Enter";
-		this.box.append(this.input, hint);
-		this.box.addEventListener("mousedown", (e) => e.stopPropagation());
-		this.input.addEventListener("input", () => this.commit(false));
-		this.input.addEventListener("keydown", (e) => {
-			if (e.key === "Enter" || e.key === "Escape" || e.key === "Tab") {
-				e.preventDefault();
-				e.stopPropagation();
-				this.commit(true);
-			}
-		});
-		this.input.addEventListener("blur", () => setTimeout(() => this.box && !this.box.contains(document.activeElement) && this.leaveIfEmpty(), 0));
-		document.body.append(this.box);
-		this.place();
-		// After the click that selected it is over, so it doesn't take the focus back.
-		requestAnimationFrame(() => {
-			if (!this.input) return;
-			this.input.focus({ preventScroll: true });
-			this.input.select();
-		});
+	/** Opens the pop-up on this math (once: the selection changing while it is open does not open another). */
+	openPopup() {
+		if (this.popup) return;
+		this.popup = true;
+		import("./math-popup.js")
+			.then(({ openMathPopup }) =>
+				openMathPopup({
+					tex: this.node.attrs.tex,
+					onApply: (tex) => this.apply(tex),
+					onClose: () => {
+						this.popup = false;
+						this.leaveIfEmpty();
+						this.view.focus();
+					},
+				}),
+			)
+			.catch(() => (this.popup = false));
 	}
 
-	place() {
-		const r = this.dom.getBoundingClientRect();
-		const vw = document.documentElement.clientWidth;
-		const w = this.box.offsetWidth;
-		this.box.style.left = `${Math.round(Math.min(Math.max(8, r.left + r.width / 2 - w / 2), vw - w - 8))}px`;
-		this.box.style.top = `${Math.round(r.bottom + 8)}px`;
-	}
-
-	/** Writes the box's TeX into the math; `done` closes the box and puts the cursor after the math. */
-	commit(done) {
+	/** Writes the pop-up's TeX into the math; emptied, the math is taken out. The cursor goes after it. */
+	apply(tex) {
 		const pos = this.getPos();
-		if (pos == null || !this.input) return;
-		const tex = this.input.value;
+		if (pos == null) return;
 		const { state } = this.view;
 		let tr = state.tr;
-		if (tex !== this.node.attrs.tex) tr = tr.setNodeMarkup(pos, null, { tex });
-		if (done) {
-			if (!tex.trim()) {
-				tr = tr.delete(pos, pos + this.node.nodeSize);
-				tr.setSelection(TextSelection.create(tr.doc, pos));
-			} else tr.setSelection(TextSelection.create(tr.doc, pos + this.node.nodeSize));
-		} else if (tr.docChanged) tr.setSelection(NodeSelection.create(tr.doc, pos));
-		if (tr.docChanged || done) this.view.dispatch(tr);
-		if (done) this.view.focus();
+		if (!tex.trim()) {
+			tr = tr.delete(pos, pos + this.node.nodeSize);
+			tr.setSelection(TextSelection.create(tr.doc, pos));
+		} else {
+			if (tex !== this.node.attrs.tex) tr = tr.setNodeMarkup(pos, null, { tex });
+			tr.setSelection(TextSelection.create(tr.doc, pos + this.node.nodeSize));
+		}
+		this.view.dispatch(tr);
 	}
 
 	leaveIfEmpty() {
@@ -187,23 +159,12 @@ export class MathInlineView {
 		this.view.dispatch(this.view.state.tr.delete(pos, pos + this.node.nodeSize));
 	}
 
-	closeBox() {
-		if (!this.box) return;
-		this.box.remove();
-		this.box = null;
-		this.input = null;
-	}
-
-	stopEvent(e) {
-		return !!this.box && this.box.contains(e.target);
+	stopEvent() {
+		return false;
 	}
 
 	ignoreMutation() {
 		return true;
-	}
-
-	destroy() {
-		this.closeBox();
 	}
 }
 
@@ -221,14 +182,29 @@ export class MathBlockView {
 		this.preview = document.createElement("div");
 		this.preview.className = "math-block__math";
 		this.preview.contentEditable = "false";
-		// Tapping the math puts the cursor at the end of its TeX, to change it.
+		// Tapping the math opens the equation pop-up on its TeX.
 		this.preview.addEventListener("mousedown", (e) => {
 			if (!view.editable) return;
 			e.preventDefault();
 			const pos = getPos();
 			if (pos == null) return;
 			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + this.node.nodeSize - 1)));
-			view.focus();
+			import("./math-popup.js")
+				.then(({ openMathPopup }) =>
+					openMathPopup({
+						tex: this.node.textContent,
+						block: true,
+						onApply: (tex) => {
+							const at = getPos();
+							if (at == null) return;
+							const { state } = view;
+							const content = tex ? schema.text(tex) : null;
+							view.dispatch(state.tr.replaceWith(at + 1, at + 1 + this.node.content.size, content || []));
+						},
+						onClose: () => view.focus(),
+					}),
+				)
+				.catch(() => {});
 		});
 		this.dom.append(pre, this.preview);
 		this.render();

@@ -128,7 +128,6 @@
 .side__item--new.side__item--draft {
 	background: var(--orange-soft);
 	color: var(--orange-ink);
-	box-shadow: 0 0 12px color-mix(in srgb, var(--orange) 30%, transparent);
 }
 .side__item--draft .icon {
 	color: var(--orange-ink);
@@ -575,19 +574,22 @@
 .home-pin--box {
 	text-align: left;
 }
+/* A box shows its stacked cards, the Shelf's own drawing (a 290 x 284 stage) scaled to the frame's height. */
 .home-pin__frame--box {
+	--box-scale: calc(126 / 284);
 	display: grid;
-	place-content: center;
-	justify-items: center;
-	gap: 10px;
+	place-items: center;
 	background: var(--sand);
 	color: var(--teal);
 }
-.home-pin__frame--box > .icon {
-	width: 30px;
-	height: 30px;
+.home-pin__frame--box .box__art {
+	width: calc(290px * var(--box-scale));
+	height: calc(284px * var(--box-scale));
+	margin: 0;
 }
 .home-pin__box-count {
+	display: block;
+	margin: 2px 2px 0;
 	color: var(--gray);
 	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
 }
@@ -792,6 +794,9 @@
 	.home-pin__frame {
 		height: 150px;
 	}
+	.home-pin__frame--box {
+		--box-scale: calc(150 / 284);
+	}
 	.home-pin__frame:not(.home-pin__frame--box) > * {
 		zoom: calc(200 / 260);
 	}
@@ -899,6 +904,69 @@
 		height: 30px;
 		margin-bottom: 3px;
 	}
+	/* A pinned tab is only its icon, at the start of the row. */
+	.strip__tab--pinned {
+		flex: none;
+		min-width: 0;
+		width: 38px;
+		padding-right: 0;
+	}
+	.strip__tab--pinned .strip__pick {
+		justify-content: center;
+		padding: 0;
+	}
+	.strip__tab--pinned .strip__name {
+		display: none;
+	}
+	.strip__muted {
+		flex: none;
+		display: grid;
+		place-items: center;
+		color: var(--gray);
+	}
+	.strip__muted .icon {
+		width: 14px;
+		height: 14px;
+	}
+	/* Tab groups: a colored chip with the name, and a line of the same color under its tabs. */
+	.strip__group {
+		flex: none;
+		align-self: center;
+		max-width: 120px;
+		margin: 0 2px 3px 4px;
+		padding: 3px 9px;
+		border-radius: var(--r-pill, 999px);
+		background: var(--group, var(--gray));
+		color: #fff;
+		font: 600 var(--fs-caption, 12px) / 1.2 var(--f-sans);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.strip__group--bare {
+		min-width: 14px;
+		height: 14px;
+		padding: 0;
+	}
+	.strip__tab--grouped::after {
+		content: "";
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 3px;
+		background: var(--group, var(--gray));
+		border-radius: 2px;
+	}
+	[data-color="blue"] { --group: #3b7ddd; }
+	[data-color="teal"] { --group: #1f9a97; }
+	[data-color="green"] { --group: #3f9a4a; }
+	[data-color="yellow"] { --group: #c79a14; }
+	[data-color="orange"] { --group: #d9732a; }
+	[data-color="red"] { --group: #d04a4a; }
+	[data-color="pink"] { --group: #d0508f; }
+	[data-color="purple"] { --group: #8a5bd0; }
+	[data-color="gray"] { --group: #6f737a; }
 	/* Dragging a tab (controllers/tab-drag.js): the tabs move aside to make
 	   room, its own place is left empty, and a copy follows the pointer. */
 	:root.tab-dragging,

@@ -76,9 +76,9 @@ export function openEditor(note = null, { box = "", resumed = null } = {}) {
 	app.classList.remove("app--scrolled");
 	editor.classList.add("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "true");
-	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => {
+	ready.then(() => {
 		if (turn !== editorTurn) return;
-		// Measured again at its full width: while the editor rose it was narrower, and a long title came out too tall.
+		// Measured again at its full width, now that the editor is open.
 		autosize(editorTitle);
 		editorBody.focus();
 	});

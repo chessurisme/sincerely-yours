@@ -206,6 +206,7 @@ export function playMusic(id, { keepScope = false, video = "" } = {}) {
 		el.controls = true;
 		el.autoplay = true;
 		el.preload = "auto";
+		el.muted = silenced;
 		el.setAttribute("aria-label", name);
 		audio = el;
 		const told = () => {
@@ -517,6 +518,17 @@ function seek(seconds) {
 	timeChanged();
 }
 
+// A muted tab (models/tabs.js) silences the player while it is in front: a
+// recording's own <audio>, and the services that take a mute command.
+let silenced = false;
+function mute(on) {
+	silenced = !!on;
+	if (audio) audio.muted = silenced;
+	else if (!frame) return;
+	else if (service === "youtube") send(frame, { event: "command", func: silenced ? "mute" : "unMute", args: [] });
+	else if (service === "soundcloud") send(frame, { method: "setVolume", value: silenced ? 0 : 100 });
+}
+
 function send(target, msg) {
 	if (target.contentWindow) target.contentWindow.postMessage(typeof msg === "string" ? msg : JSON.stringify(msg), ORIGINS[service]);
 }
@@ -651,6 +663,7 @@ export function initMusicPlayer() {
 	});
 	// A newly drawn reader asks for its disc and button to show what's playing.
 	document.addEventListener("music:sync", syncDiscs);
+	document.addEventListener("music:mute", (e) => mute(e.detail && e.detail.muted));
 	// A tapped line of the lyrics: the song goes there.
 	document.addEventListener("music:seek", (e) => e.detail && e.detail.id === nowPlaying.id && seek(e.detail.seconds));
 }

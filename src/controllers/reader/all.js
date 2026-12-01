@@ -1,6 +1,7 @@
 // Every part of the reader, set up once, the first time a card opens
 // (controllers/reader/index.js loads this file). The order is the one the app
 // always used: some parts must hear a tap before others.
+import { watchReaderRoom } from "../../views/reader/content.js";
 import { initReaderAnnotation } from "./annotation.js";
 import { initReaderBookmarks } from "./bookmarks.js";
 import { initReaderChecklist } from "./checklist.js";
@@ -37,6 +38,7 @@ export function initAll() {
 	initReaderEditMode();
 	initReaderVersions();
 	initReaderNotesPane();
+	watchReaderRoom();
 	initReaderComments();
 	initReaderBookmarks();
 	initReaderToc();

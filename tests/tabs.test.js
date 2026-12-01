@@ -2,13 +2,83 @@
 // own tabs; following the route, opening, splitting, closing and moving.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PANES, MAX_TABS, activeTab, evenPanes, paneSpans, resizeAt, closePane, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, splitTo, startTabs, tabIn } from "../src/models/tabs.js";
+import { GROUP_COLORS, closeGroup, groupAdd, groupEdit, groupLeave, groupNew, isSettingsPath, toggleMute, togglePin, ungroup, MAX_PANES, MAX_TABS, activeTab, evenPanes, paneSpans, resizeAt, closePane, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, splitTo, startTabs, tabIn } from "../src/models/tabs.js";
 
 const paths = (pane) => pane.list.map((t) => t.path);
 
-test("tabs: only places are tabs; settings and the editor are not", () => {
-	for (const p of ["home", "cards", "shelf", "canvas", "shelf/b1", "canvas/c1", "note/n1"]) assert.ok(isTabPath(p), p);
-	for (const p of ["settings", "editor", "display/theme", "note/", "trash"]) assert.ok(!isTabPath(p), p);
+test("tabs: places and the Settings pages are tabs; the editor is not", () => {
+	for (const p of ["home", "cards", "shelf", "canvas", "shelf/b1", "canvas/c1", "note/n1", "settings", "display/theme", "trash"]) assert.ok(isTabPath(p), p);
+	for (const p of ["editor", "note/", "nonsense"]) assert.ok(!isTabPath(p), p);
+	assert.ok(isSettingsPath("profile/name") && !isSettingsPath("cards"));
+});
+
+test("tabs: Settings gets a tab of its own and its pages share it", () => {
+	let tabs = followRoute(startTabs(), "cards", 1);
+	tabs = followRoute(tabs, "settings", 2);
+	assert.deepEqual(paths(focusPane(tabs)), ["cards", "settings"]);
+	assert.equal(activeTab(tabs).path, "settings");
+	tabs = followRoute(tabs, "display", 3);
+	assert.deepEqual(paths(focusPane(tabs)), ["cards", "display"], "a page inside Settings moves the same tab");
+	tabs = followRoute(tabs, "cards", 4);
+	assert.equal(activeTab(tabs).path, "cards");
+	assert.equal(focusPane(tabs).list.length, 2, "Settings stays as a tab to come back to");
+	tabs = followRoute(tabs, "usage", 5);
+	assert.equal(focusPane(tabs).list.length, 2, "it is reused, not added again");
+	assert.equal(activeTab(tabs).path, "usage");
+});
+
+test("tabs: a pinned tab stays at the start, survives close others, and loses its group", () => {
+	let tabs = followRoute(startTabs(), "cards", 1);
+	tabs = openTab(tabs, "shelf", 2);
+	tabs = openTab(tabs, "canvas", 3);
+	const canvas = activeTab(tabs);
+	tabs = togglePin(tabs, canvas.id);
+	assert.deepEqual(paths(focusPane(tabs)), ["canvas", "cards", "shelf"]);
+	assert.ok(focusPane(tabs).list[0].pinned);
+	tabs = closeOthers(tabs, tabs.panes[0].list[2].id);
+	assert.deepEqual(paths(focusPane(tabs)), ["canvas", "shelf"], "the pin is kept");
+	tabs = togglePin(tabs, canvas.id);
+	assert.ok(!focusPane(tabs).list[0].pinned);
+	const shelf = focusPane(tabs).list[1];
+	tabs = groupNew(tabs, shelf.id, "Work");
+	tabs = togglePin(tabs, shelf.id);
+	assert.equal(focusPane(tabs).list[0].group, undefined, "a pinned tab is in no group");
+	assert.deepEqual(tabs.groups, {}, "an empty group goes");
+});
+
+test("tabs: mute is a flag a tab keeps", () => {
+	let tabs = startTabs();
+	const id = activeTab(tabs).id;
+	tabs = toggleMute(tabs, id);
+	assert.equal(activeTab(tabs).muted, true);
+	assert.equal(readTabs(JSON.parse(JSON.stringify(tabs))).panes[0].list[0].muted, true);
+	tabs = toggleMute(tabs, id);
+	assert.equal(activeTab(tabs).muted, undefined);
+});
+
+test("tabs: groups gather tabs, take a name and color, and go when empty", () => {
+	let tabs = followRoute(startTabs(), "cards", 1);
+	tabs = openTab(tabs, "shelf", 2);
+	tabs = openTab(tabs, "canvas", 3);
+	const [a, , c] = focusPane(tabs).list;
+	tabs = groupNew(tabs, a.id, "Read");
+	const gid = focusPane(tabs).list[0].group;
+	assert.ok(gid && tabs.groups[gid].name === "Read" && GROUP_COLORS.includes(tabs.groups[gid].color));
+	tabs = groupAdd(tabs, c.id, gid);
+	assert.deepEqual(paths(focusPane(tabs)), ["cards", "canvas", "shelf"], "the new member sits next to the group");
+	tabs = groupEdit(tabs, gid, { name: "Later", color: "red" });
+	assert.deepEqual(tabs.groups[gid], { name: "Later", color: "red" });
+	tabs = groupLeave(tabs, a.id);
+	assert.ok(tabs.groups[gid], "one tab left in it");
+	tabs = closeGroup(tabs, gid);
+	assert.deepEqual(paths(focusPane(tabs)), ["cards", "shelf"]);
+	assert.deepEqual(tabs.groups, {});
+	tabs = openTab(tabs, "cards", 9);
+	tabs = groupNew(tabs, activeTab(tabs).id);
+	const g2 = activeTab(tabs).group;
+	tabs = ungroup(tabs, g2);
+	assert.equal(activeTab(tabs).group, undefined);
+	assert.deepEqual(tabs.groups, {});
 });
 
 test("tabs: a route moves the tab in front of the pane in focus, or brings forward one already there", () => {
@@ -19,7 +89,7 @@ test("tabs: a route moves the tab in front of the pane in focus, or brings forwa
 	tabs = followRoute(tabs, "cards", 3);
 	assert.equal(focusPane(tabs).list.length, 2, "the Cards tab comes forward, none is added");
 	assert.equal(activeTab(tabs).path, "cards");
-	assert.equal(followRoute(tabs, "settings"), tabs);
+	assert.equal(followRoute(tabs, "editor"), tabs);
 	assert.equal(followRoute(tabs, "cards"), tabs);
 });
 
@@ -110,7 +180,7 @@ test("tabs: kept tabs are checked, old single rows read as one pane, missing pla
 	const old = readTabs({ list: [{ id: "a", path: "cards" }, { id: "b", path: "note/x" }], active: "b" });
 	assert.equal(old.panes.length, 1);
 	assert.equal(activeTab(old).path, "note/x");
-	const kept = readTabs({ panes: [{ id: "p1", list: [{ id: "a", path: "settings" }] }, { id: "p2", list: [{ id: "b", path: "note/x" }], active: "b" }], focus: "zz" });
+	const kept = readTabs({ panes: [{ id: "p1", list: [{ id: "a", path: "editor" }] }, { id: "p2", list: [{ id: "b", path: "note/x" }], active: "b" }], focus: "zz" });
 	assert.equal(kept.panes.length, 1, "a pane with nothing valid is dropped");
 	assert.equal(activeTab(kept).path, "note/x");
 	assert.equal(activeTab(dropMissing(kept, () => false)).path, "home");

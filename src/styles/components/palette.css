@@ -1,0 +1,166 @@
+/* The Search pop-up (views/palette.js): a centered card, loaded with it. */
+.palette {
+	position: fixed;
+	inset: 0;
+	z-index: 120;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding: min(12vh, 96px) 12px 12px;
+}
+.palette[hidden] {
+	display: none;
+}
+.palette__backdrop {
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--black) 38%, transparent);
+}
+.palette__box {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: min(100%, 640px);
+	max-height: min(100%, 560px);
+	background: var(--cream-light, var(--cream));
+	color: var(--black);
+	border-radius: 24px;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--line);
+	overflow: hidden;
+}
+.palette__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 18px 20px 6px;
+}
+.palette__input {
+	flex: 1;
+	min-width: 0;
+	font: 400 var(--fs-body, 16px) / 1.4 var(--f-sans);
+	color: var(--black);
+	background: none;
+	border: 0;
+	outline: 0;
+	appearance: none;
+}
+.palette__input::placeholder {
+	color: var(--gray);
+}
+.palette__input::-webkit-search-cancel-button {
+	display: none;
+}
+.palette__x {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--black);
+}
+.palette__kinds {
+	display: flex;
+	gap: 4px;
+	padding: 8px 14px 12px;
+	border-bottom: 1px solid var(--line);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.palette__kind {
+	flex: none;
+	padding: 6px 12px;
+	border-radius: 10px;
+	font: 500 var(--fs-body, 16px) / 1.2 var(--f-sans);
+	color: var(--black);
+}
+.palette__kind--on {
+	background: var(--sand);
+}
+.palette__list {
+	flex: 1;
+	min-height: 120px;
+	overflow-y: auto;
+	padding: 6px 12px 12px;
+	overscroll-behavior: contain;
+}
+.palette__group {
+	margin: 14px 8px 6px;
+	font: 400 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+	color: var(--gray);
+}
+.palette__none {
+	margin: 28px 8px;
+	color: var(--gray);
+	text-align: center;
+}
+.palette__row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	padding: 11px 12px;
+	border-radius: 12px;
+	text-align: left;
+	color: var(--gray);
+	font: 400 var(--fs-body, 16px) / 1.3 var(--f-sans);
+}
+.palette__row--on {
+	background: var(--sand);
+	color: var(--black);
+}
+.palette__lead {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 20px;
+}
+.palette__lead svg {
+	width: 20px;
+	height: 20px;
+}
+.palette__title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.palette__row--on .palette__title {
+	color: var(--black);
+}
+.palette__sub {
+	margin-left: 6px;
+	color: var(--gray);
+}
+.palette__hint {
+	flex: none;
+	font-size: var(--fs-footnote, 13px);
+	color: var(--gray);
+}
+.palette__keys {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	padding: 12px 20px;
+	border-top: 1px solid var(--line);
+	font: 400 var(--fs-footnote, 13px) / 1.2 var(--f-sans);
+	color: var(--gray);
+}
+.palette__keys kbd {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 3px 7px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	font: inherit;
+}
+.palette__keys-end {
+	margin-left: auto;
+}
+/* A phone has no keys to show. */
+@media (hover: none), (max-width: 600px) {
+	.palette__keys {
+		display: none;
+	}
+}

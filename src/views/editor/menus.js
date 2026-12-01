@@ -300,29 +300,6 @@ class Menus {
 			}),
 		);
 
-		this.linkForm = el("form", "pm-menu pm-link-form");
-		// "example.org" isn't a valid URL to the browser; normalizeHref fixes it up.
-		this.linkForm.noValidate = true;
-		this.linkInput = el("input", "pm-link-form__input");
-		this.linkInput.type = "url";
-		this.linkInput.placeholder = "Paste a link";
-		this.linkInput.setAttribute("aria-label", "Link address");
-		const confirm = el("button", "pm-menu__btn", checkIcon);
-		confirm.type = "submit";
-		confirm.title = "Apply link";
-		this.linkForm.append(this.linkInput, confirm);
-		this.linkForm.addEventListener("submit", (e) => {
-			e.preventDefault();
-			this.applyLink();
-		});
-		this.linkInput.addEventListener("keydown", (e) => {
-			if (e.key === "Escape") {
-				e.preventDefault();
-				this.closeLinkEdit();
-			}
-		});
-		this.linkInput.addEventListener("blur", () => setTimeout(() => this.update(), 0));
-
 		this.dock = options.dock || null;
 		this.slash = el("div", this.dock ? "pm-slash pm-slash--dock" : "pm-menu pm-slash");
 		this.slash.setAttribute("role", this.dock ? "toolbar" : "listbox");
@@ -387,7 +364,7 @@ class Menus {
 			this.dockFormat = [...this.dockMarks, this.dockClear, this.dockLink, this.dockMath, this.dockFootnote, this.dockFind, ...(options.onDefine ? [this.dockDefine] : []), el("span", "pm-dock__sep")];
 		}
 
-		this.all = [this.toolbar, this.linkTip, this.linkForm, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
+		this.all = [this.toolbar, this.linkTip, ...(this.dock ? [] : [this.slash]), this.imageBar, this.captionForm];
 		for (const node of this.all) {
 			node.hidden = true;
 			document.body.append(node);
@@ -411,16 +388,9 @@ class Menus {
 		if (view.isDestroyed) return;
 		const { state } = view;
 
+		// While the link pop-up is open the small menus stay out of its way.
 		if (this.linkEdit) {
-			this.hideAll(this.linkForm);
-			if (document.activeElement !== this.linkInput) {
-				this.linkEdit = null;
-				this.linkForm.hidden = true;
-			} else {
-				const start = view.coordsAtPos(this.linkEdit.from);
-				const end = view.coordsAtPos(this.linkEdit.to);
-				place(this.linkForm, (start.left + end.left) / 2, start.top, end.bottom);
-			}
+			this.hideAll();
 			return;
 		}
 
@@ -731,31 +701,48 @@ class Menus {
 		this.openLinkEdit({ from, to, href: "" });
 	}
 
+	/** Opens the link pop-up (views/editor/link-popup.js) on the words and address of `link`. */
 	openLinkEdit(link) {
-		if (!link) return;
+		if (!link || this.linkEdit) return;
 		this.linkEdit = link;
-		this.linkInput.value = link.href;
-		this.linkForm.hidden = false;
-		this.linkInput.focus();
-		this.linkInput.select();
-		this.update();
+		const text = this.view.state.doc.textBetween(link.from, link.to, " ");
+		import("./link-popup.js")
+			.then(({ openLinkPopup }) =>
+				openLinkPopup({
+					text,
+					href: link.href,
+					normalize: normalizeHref,
+					onApply: (result) => this.applyLink(link, result),
+					onRemove: () => this.removeLink(link),
+					onClose: () => {
+						this.linkEdit = null;
+						this.view.focus();
+						this.update();
+					},
+				}),
+			)
+			.catch(() => (this.linkEdit = null));
 	}
 
-	applyLink() {
-		const edit = this.linkEdit;
-		if (!edit) return;
-		const href = normalizeHref(this.linkInput.value);
-		let tr = this.view.state.tr.removeMark(edit.from, edit.to, marks.link);
-		if (href) tr = tr.addMark(edit.from, edit.to, marks.link.create({ href }));
+	/** Sets the link: its words may have changed too (no words and no selection: the address itself is shown). */
+	applyLink(edit, { text, href: raw }) {
+		const href = normalizeHref(raw);
+		const { state } = this.view;
+		const old = state.doc.textBetween(edit.from, edit.to, " ");
+		const words = text.trim() || (old ? "" : href);
+		let tr = state.tr;
+		let to = edit.to;
+		if (words && words !== old) {
+			tr = tr.replaceWith(edit.from, edit.to, schema.text(words, state.doc.resolve(edit.from).marks()));
+			to = edit.from + words.length;
+		}
+		tr = tr.removeMark(edit.from, to, marks.link);
+		if (href) tr = tr.addMark(edit.from, to, marks.link.create({ href }));
 		this.view.dispatch(tr);
-		this.closeLinkEdit();
 	}
 
-	closeLinkEdit() {
-		this.linkEdit = null;
-		this.linkForm.hidden = true;
-		this.view.focus();
-		this.update();
+	removeLink(edit) {
+		this.view.dispatch(this.view.state.tr.removeMark(edit.from, edit.to, marks.link));
 	}
 
 	destroy() {
