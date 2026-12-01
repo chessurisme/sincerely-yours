@@ -130,12 +130,13 @@ export function initImageViewer() {
 
 	// Pictures never bring up the browser's own press menu (save, share, open in
 	// a new tab) or drag out of the page: the app's long-press menu, the viewer's
-	// download button and the editor's image buttons do those jobs.
+	// download button and the editor's image buttons do those jobs. In the
+	// editor (ProseMirror) a picture still drags, to move it in the note.
 	document.addEventListener("contextmenu", (e) => {
 		if (e.target.closest && e.target.closest("img")) e.preventDefault();
 	});
 	document.addEventListener("dragstart", (e) => {
-		if (e.target.closest && e.target.closest("img") && !e.target.closest(".milkdown")) e.preventDefault();
+		if (e.target.closest && e.target.closest("img") && !e.target.closest(".ProseMirror")) e.preventDefault();
 	});
 	$("#viewer-in").addEventListener("click", () => zoomAt(view.scale * 1.5, ...stageCenter(), true));
 	$("#viewer-out").addEventListener("click", () => zoomAt(view.scale / 1.5, ...stageCenter(), true));

@@ -19,6 +19,7 @@ import { showEarlierCopies } from "./earlier-copies.js";
 import { flushComments } from "./comments.js";
 import { chooseNotesDownload } from "./notes-download.js";
 import { allNotesText } from "../../models/annotation-pages.js";
+import { portablePictures } from "../../models/picture-layout.js";
 
 function setNotesTab(tab, { focus = false } = {}) {
 	session.notesTab = tab;
@@ -178,7 +179,8 @@ export function initReaderNotesPane() {
 			}
 		}
 		if (action === "copy") {
-			const text = notesMarkdown(n);
+			// For other apps: pictures at a side as <img> (models/picture-layout.js).
+			const text = portablePictures(notesMarkdown(n));
 			if (!text) {
 				toast("Nothing to copy yet");
 				return;

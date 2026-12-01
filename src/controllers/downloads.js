@@ -14,6 +14,7 @@ import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { printNote } from "../views/print.js";
 import { notePdfMarkdown } from "../models/pdf-text.js";
+import { portablePictures } from "../models/picture-layout.js";
 import { reader } from "../views/reader/elements.js";
 import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
@@ -144,7 +145,8 @@ export function chooseDownload(n) {
 				onClick: () => {
 					let md = n.title ? `# ${n.title}\n\n${n.body.trim()}` : n.body.trim();
 					if (n.article) md += `\n\n---\n\nSource: [${n.article.source}](${n.article.url})${n.article.license ? `, ${n.article.license}` : ""}`;
-					saveFile(`${name}.md`, withAnnotation(n, md, "## Notes"), "text/markdown;charset=utf-8");
+					// Pictures at a side as <img>, so other apps draw them beside the words.
+					saveFile(`${name}.md`, portablePictures(withAnnotation(n, md, "## Notes")), "text/markdown;charset=utf-8");
 				},
 			},
 			{

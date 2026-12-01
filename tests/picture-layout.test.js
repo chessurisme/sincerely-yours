@@ -51,3 +51,27 @@ test("picture size: a width alone or with a layout saves as it was, in a callout
 	assert.equal(readMark("{: }"), null, "an empty mark is no mark");
 	assert.equal(noteText({ body: "Hi ![](data:image/png;base64,AAAA){: .right width=30%} there", title: "" }), "Hi  there");
 });
+
+import { portablePictures } from "../src/models/picture-layout.js";
+
+test("markdown for other apps: a laid-out picture is an <img> with align and width", () => {
+	assert.equal(portablePictures("Words ![cat](https://x.test/a.png){: .left width=40%} more"), 'Words <img src="https://x.test/a.png" alt="cat" align="left" width="40%"> more');
+	assert.equal(portablePictures("![](a.png){: .right}"), '<img src="a.png" alt="" align="right" width="45%">', "a side picture with no width takes the app's 45%");
+	assert.equal(portablePictures("![](a.png){: .full}"), '<img src="a.png" alt="" width="100%">');
+	assert.equal(portablePictures("![](a.png){: width=30%}"), '<img src="a.png" alt="" width="30%">');
+	assert.equal(portablePictures('![a \\[b\\]](a.png "Say \\"hi\\""){: .left}'), '<img src="a.png" alt="a [b]" title="Say &quot;hi&quot;" align="left" width="45%">', "escapes are read, quotes are made safe");
+	assert.equal(portablePictures("![](a\\(1\\).png){: .left}"), '<img src="a(1).png" alt="" align="left" width="45%">');
+});
+
+test("markdown for other apps: plain pictures, other marks and code stay as written", () => {
+	assert.equal(portablePictures("![](a.png) and text"), "![](a.png) and text");
+	assert.equal(portablePictures("| a |\n| - |\n{: .wide}"), "| a |\n| - |\n{: .wide}");
+	const code = "```md\n![](a.png){: .left}\n```";
+	assert.equal(portablePictures(`${code}\n\n![](b.png){: .left}`), `${code}\n\n<img src="b.png" alt="" align="left" width="45%">`);
+	assert.equal(portablePictures(""), "");
+});
+
+test("markdown for other apps: what the editor saves comes out as an <img>", () => {
+	const md = serializeMarkdown(parseMarkdown("Before ![x](https://x.test/a_b.png){: .right width=35%} after"));
+	assert.match(portablePictures(md), /<img src="https:\/\/x\.test\/a_b\.png" alt="x" align="right" width="35%">/);
+});
