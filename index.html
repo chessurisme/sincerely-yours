@@ -514,10 +514,14 @@
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
 			</nav>
-			<!-- The pinned cards, then every card by date (views/side-cards.js); one scroll for both. -->
+			<!-- The pinned boxes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
 			<div class="side__scroll">
 				<section class="side__group" id="side-pins-group" aria-labelledby="side-pins-title" hidden>
-					<h2 class="side__label" id="side-pins-title">Pinned</h2>
+					<h2 class="side__label" id="side-pins-title">
+						<button class="side__label-fold" type="button" data-side-fold="pinned" aria-expanded="true" aria-controls="side-pins">
+							Pinned<svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+						</button>
+					</h2>
 					<ul class="side__list" id="side-pins"></ul>
 				</section>
 				<section class="side__group" id="side-cards-group" aria-labelledby="side-cards-title" hidden>

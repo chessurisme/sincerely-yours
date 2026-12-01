@@ -253,6 +253,99 @@
 		color: var(--black);
 	}
 }
+/* The Pinned label folds the whole group away. */
+.side__label-fold {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 -6px;
+	padding: 0 6px;
+	border-radius: 6px;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+.side__label-fold .icon {
+	width: 12px;
+	height: 12px;
+	transition: rotate 0.2s var(--ease-out);
+}
+.side__label-fold[aria-expanded="false"] .icon {
+	rotate: -90deg;
+}
+@media (hover: hover) {
+	.side__label-fold:hover {
+		color: var(--black);
+	}
+}
+.side__list[hidden] {
+	display: none;
+}
+/* A pinned box: its icon, its name, and its cards under it on a thin line.
+   Pointing at the box (or a keyboard on its icon) turns the icon into a
+   chevron, which folds the cards away or opens them. */
+.side__row--box .side__fold {
+	flex: none;
+	position: relative;
+	width: 26px;
+	height: 28px;
+	margin-left: 6px;
+	display: grid;
+	place-items: center;
+	border-radius: 6px;
+	color: var(--ink);
+}
+.side__fold .icon {
+	grid-area: 1 / 1;
+	transition:
+		opacity 0.15s ease,
+		rotate 0.2s var(--ease-out);
+}
+.side__fold-chev {
+	opacity: 0;
+	color: var(--gray);
+}
+.side__fold[aria-expanded="false"] .side__fold-chev {
+	rotate: -90deg;
+}
+.side__row--box:hover .side__fold-box,
+.side__fold:focus-visible .side__fold-box {
+	opacity: 0;
+}
+.side__row--box:hover .side__fold-chev,
+.side__fold:focus-visible .side__fold-chev {
+	opacity: 1;
+}
+/* A finger can't point first: the chevron shows on a phone, beside nothing to hover. */
+@media (hover: none) {
+	.side__fold-box {
+		opacity: 0;
+	}
+	.side__fold-chev {
+		opacity: 1;
+	}
+}
+@media (hover: hover) {
+	.side__fold:hover {
+		background: var(--line);
+	}
+}
+.side__row--box .side__link {
+	padding-left: 4px;
+	padding-right: 12px;
+}
+.side__sub {
+	margin: 2px 0 6px 19px;
+	border-left: 1px solid var(--line);
+}
+.side__sub .side__link {
+	padding-left: 12px;
+}
+.side__link--more {
+	color: var(--gray);
+	font-size: var(--fs-caption);
+}
 /* Rename, in place of the name. */
 .side__rename {
 	flex: 1;

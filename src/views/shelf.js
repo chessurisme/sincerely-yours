@@ -7,6 +7,7 @@ import { state } from "../models/state.js";
 import { escapeHTML } from "../utils/html.js";
 import { cardHTML, fillCard } from "./cards/card.js";
 import { $ } from "./dom.js";
+import { renderPins } from "./pins.js";
 import { isPlayable } from "./reader/music.js";
 import { cardHeightChanged, columnCount, layoutDays } from "./thread/masonry.js";
 import { dayGroups } from "./thread/day-groups.js";
@@ -268,6 +269,8 @@ export function closeShelf() {
 
 /** Redraws whichever shelf page is open, after the notes or boxes change. */
 export function refreshShelf() {
+	// A pinned box's name and cards are in the side panel too.
+	renderPins();
 	if (open.boxId) renderBox(open.boxId);
 	else if (open.shelf) renderShelf();
 }
