@@ -51,3 +51,25 @@ test("a callout can have a color of the person's own", () => {
 	assert.deepEqual(parseCalloutMarker("star|#8A2BE2"), { icon: "star", color: "#8a2be2" });
 	assert.deepEqual(parseCalloutMarker("star|#12"), { icon: "star", color: "" });
 });
+
+// Lists, checkboxes and pictures inside a callout: they keep their place when
+// saved, and a tick on a box in a callout reaches that box, not another.
+import { setCheckboxInMarkdown } from "../src/utils/markdown.js";
+
+test("callouts: lists, checkboxes and a picture inside one save as they were", () => {
+	const md = "> [!info]\n> Intro\n>\n> - one\n> - two\n>   - nested\n>\n> 1. first\n> 2. second\n>\n> - [ ] task one\n> - [x] task two\n>\n> ![a picture](data:image/png;base64,AAAA)";
+	const doc = parseMarkdown(md);
+	const kids = [];
+	doc.firstChild.forEach((n) => kids.push(n.type.name));
+	assert.deepEqual(kids, ["paragraph", "bullet_list", "ordered_list", "bullet_list", "paragraph"], "everything stays in the callout");
+	assert.equal(serializeMarkdown(doc), md);
+});
+
+test("callouts: a tick on a box inside one changes that box", () => {
+	const md = "> [!info]\n> - [ ] task one\n> - [ ] task two\n\n```\n- [ ] code, not a box\n```\n\n- [ ] outside";
+	assert.match(setCheckboxInMarkdown(md, 1, true), /^> - \[x\] task two$/m);
+	assert.match(setCheckboxInMarkdown(md, 1, true), /^> - \[ \] task one$/m);
+	assert.match(setCheckboxInMarkdown(md, 2, true), /^- \[x\] outside$/m, "a line in a code block isn't a box");
+	assert.match(setCheckboxInMarkdown(md, 2, true), /^- \[ \] code, not a box$/m);
+	assert.equal(setCheckboxInMarkdown(setCheckboxInMarkdown(md, 0, true), 0, false), md);
+});

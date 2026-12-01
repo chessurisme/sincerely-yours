@@ -4,7 +4,8 @@
 //   - a bullet list asked to be numbered (or a checklist) becomes that list;
 //   - the block it already is switches back to plain text (a toggle);
 //   - a picture or divider that's tapped is replaced by the new block;
-//   - in a table, the new block goes on a line under it (an empty table is replaced).
+//   - in a table, the new block goes on a line under it (an empty table is replaced);
+//   - in a callout or quote, a list, heading, picture or other block stays inside it.
 // Everything happens in one step, so a single undo puts it all back.
 import { setBlockType, wrapIn } from "prosemirror-commands";
 import { liftListItem, wrapInList } from "prosemirror-schema-list";
@@ -112,11 +113,15 @@ function switchList(c, kind) {
 	return true;
 }
 
-/** Takes the line out of every list, callout and quote, and makes it plain text. */
-function plainLine(c) {
+/**
+ * Takes the line out of every list and makes it plain text. A callout or a
+ * quote around it stays, unless `all` (a callout, a quote or plain text was
+ * asked for): a list, a heading or a picture chosen in a callout goes in it.
+ */
+function plainLine(c, all = true) {
 	for (let i = 0; i < 12; i++) {
 		const { $from, $to } = c.state.selection;
-		const inner = around($from, [nodes.list_item, ...WRAPPERS]);
+		const inner = around($from, all ? [nodes.list_item, ...WRAPPERS] : [nodes.list_item]);
 		if (!inner) break;
 		if (inner.node.type === nodes.list_item) {
 			if (!c.run(liftListItem(nodes.list_item))) break;
@@ -226,7 +231,7 @@ export function applyBlock(view, kind, { toggleTaskItem, pickImages, addLineAfte
 		return true;
 	}
 	const toggledOff = kind !== "paragraph" && currentKind(c.state) === kind;
-	plainLine(c);
+	plainLine(c, ["callout", "quote", "paragraph"].includes(kind));
 	if (!toggledOff && kind !== "image") {
 		c.run(makeCommand(kind, toggleTaskItem, look));
 		if (LINE_AFTER[kind] && addLineAfter) {

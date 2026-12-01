@@ -152,7 +152,9 @@ export function insertImages(view, srcs, pos) {
 	if ($pos.parent.type === nodes.paragraph && $pos.parent.content.size === 0 && $pos.depth > 0) {
 		tr = tr.replaceWith($pos.before(), $pos.after(), images);
 	} else if ($pos.depth > 0 && !$pos.parent.type.spec.code) {
-		const after = $pos.after(1);
+		// Right under the line, in whatever holds it (a callout, a list item, a
+		// quote), not after the whole block it sits in.
+		const after = $pos.after();
 		tr = tr.insert(after, images);
 	} else {
 		tr = tr.replaceSelectionWith(images[0]);

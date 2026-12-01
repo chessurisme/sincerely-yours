@@ -728,14 +728,25 @@ export function dropEmptyItems(md) {
 // Sets the Nth `- [ ]` / `- [x]` checkbox (in document order, 0-indexed) in a
 // note's raw markdown to checked/unchecked — used to sync a tap on a card's
 // rendered checkbox back into the stored source.
-// Empty items aren't shown (tidyBlocks), so they don't count.
+// Empty items aren't shown (tidyBlocks), so they don't count. Boxes inside a
+// callout or quote (`> - [ ] …`) count, as they show; lines inside a code
+// block don't, as they show as code.
+const TICK_RE = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/;
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;
-	return normalizeTasks(md).replace(/^([ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/gm, (match, prefix, mark, spacing) => {
-		count++;
-		if (count !== index) return match;
-		return `${prefix}[${checked ? "x" : " "}]${spacing}`;
-	});
+	let fence = false;
+	return normalizeTasks(md)
+		.split("\n")
+		.map((line) => {
+			if (/^(?:[ \t]*>)*[ \t]*(```|~~~)/.test(line)) fence = !fence;
+			if (fence) return line;
+			return line.replace(TICK_RE, (match, prefix, mark, spacing) => {
+				count++;
+				if (count !== index) return match;
+				return `${prefix}[${checked ? "x" : " "}]${spacing}`;
+			});
+		})
+		.join("\n");
 }
 
 // ── Checklists ────────────────────────────────────────────────────────────

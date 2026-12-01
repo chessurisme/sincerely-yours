@@ -348,3 +348,29 @@ test("cards in the side panel open in panes and rename in place", async ({ page 
 	await page.locator(".pop [data-id=pane]").click();
 	await expect(page.locator(".strip__pane")).toHaveCount(1);
 });
+
+// A callout holds lists, checkboxes and pictures like the rest of a note: the
+// "/" menu puts them inside it, and a tick on a box in it reaches that box.
+test("lists, checkboxes and pictures stay inside a callout", async ({ page }) => {
+	await seed(page);
+	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.locator("#editor-title").fill("Callout lists");
+	await page.locator("#editor-body .ProseMirror").click();
+	const type = (s) => page.keyboard.type(s, { delay: 10 });
+	const slash = async (word) => { await type(`/${word}`); await expect(page.locator(".pm-slash__item").first()).toBeVisible(); await page.keyboard.press("Enter"); };
+	await type("> Intro"); await page.keyboard.press("Enter");
+	await slash("bullet"); await type("dot"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+	await slash("task"); await type("box one"); await page.keyboard.press("Enter"); await type("box two");
+	// One callout holding it all (and the empty line kept after it); no list outside it.
+	await expect(page.locator("#editor-body .ProseMirror > .callout")).toHaveCount(1);
+	await expect(page.locator("#editor-body .ProseMirror > ul, #editor-body .ProseMirror > ol")).toHaveCount(0);
+	await expect(page.locator("#editor-body .callout .task-item")).toHaveCount(2);
+	await page.locator("#editor-save").click();
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	const id = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => res(q.result[0].id); }; }));
+	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box two");
+	await page.goto(`http://localhost:8081/#/note/${id}`);
+	await page.locator("#reader-body .callout input[type=checkbox]").nth(1).click();
+	await expect.poll(async () => (await stored(page, "notes", id)).body).toContain("> - [x] box two");
+	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box one");
+});
