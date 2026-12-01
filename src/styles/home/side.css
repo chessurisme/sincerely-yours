@@ -478,12 +478,13 @@
 }
 
 /* ---- The pinned boxes and cards on Home --------------------------------- */
+/* Second to the search card: in its column, well below it, with a small gray
+   label and gray names, so they wait to be found instead of asking to be seen. */
 .home-pins {
 	position: relative;
 	flex: none;
-	width: fit-content;
-	max-width: min(100%, 880px);
-	margin-top: var(--sp-lg);
+	width: var(--door-col, min(100%, 720px));
+	margin-top: clamp(44px, 9vh, 88px);
 	animation: door-in 0.9s 0.18s var(--ease-expo) both;
 }
 .home-pins[hidden] {
@@ -493,7 +494,7 @@
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	padding: 0 2px 8px;
+	padding: 0 calc(var(--door-inset, 20px) - 8px) 6px var(--door-inset, 20px);
 }
 .home-pins__links {
 	display: flex;
@@ -503,9 +504,7 @@
 .home-pins__title {
 	margin: 0;
 	color: var(--gray);
-	font: 600 var(--fs-caption) / 24px var(--f-sans);
-	letter-spacing: var(--ls-caps);
-	text-transform: uppercase;
+	font: 500 var(--fs-callout) / 28px var(--f-sans);
 }
 .home-pins__all {
 	padding: 4px 8px;
@@ -533,6 +532,8 @@
 	scroll-snap-type: x proximity;
 	scrollbar-width: none;
 	overscroll-behavior-x: contain;
+	/* A card cut off by the column's edge fades out, a hint that the row goes on. */
+	mask: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
 .home-pins__row::-webkit-scrollbar {
 	display: none;
@@ -609,12 +610,18 @@
 			0 8px 24px rgb(0 0 0 / 0.1);
 	}
 }
+/* A pin's name comes forward only when pointed at. */
+@media (hover: hover) {
+	.door:not(.door--photo) .home-pin:hover .home-pin__name {
+		color: var(--black);
+	}
+}
 .home-pin__name {
 	display: block;
 	margin: 8px 2px 0;
 	overflow: hidden;
-	color: var(--black);
-	font: 500 var(--fs-callout) / 1.25 var(--f-sans);
+	color: var(--gray);
+	font: 400 var(--fs-callout) / 1.25 var(--f-sans);
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }

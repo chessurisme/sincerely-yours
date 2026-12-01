@@ -7,6 +7,11 @@
    their own view (#/cards), a tap away. */
 
 .door {
+	/* One column for the search card, its shortcuts and the pins: their shared
+	   left edge is the line the eye follows down the page. */
+	--door-col: min(100%, 720px);
+	/* Where words start inside that column, the search's and the Pinned label's. */
+	--door-inset: 20px;
 	position: absolute;
 	inset: 0;
 	z-index: 3;
@@ -40,16 +45,29 @@
 .home--pull-release .door {
 	transition: translate 0.55s var(--ease-expo);
 }
-/* Equal flexible space above and below the Home content. */
-.door::before,
+/* The phrase and the search card rest on a line a little past the middle,
+   so the card's own middle sits at the screen's middle whatever is pinned.
+   The pins hang below it and may run past the fold: they are there to find,
+   not to look at first. A short screen lets the hero grow past its share. */
+.door__hero {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	width: 100%;
+	min-height: 57%;
+	padding-top: 72px;
+}
 .door::after {
 	content: "";
 	flex: 1 1 0;
+	min-height: var(--sp-xl);
 }
 
 .door__phrase {
 	position: relative;
-	margin: 0 0 var(--sp-lg);
+	margin: 0 0 var(--sp-xl);
 	max-width: 100%;
 	color: var(--black);
 	font: italic 900 clamp(30px, 7.2vw, 46px) / 1.1 var(--f-serif);
@@ -59,34 +77,44 @@
 	/* The words arrive the way a thought does: up out of a blur. */
 	animation: door-in 0.9s var(--ease-expo) both;
 }
-/* The doorway's search box. The real search row heads the cards (below); this
-   one, between the phrase and the buttons, looks like it, and a tap takes you
-   to the cards with that row at the top, ready to type (controllers/door.js). */
-.door__slot {
+/* The search card: the one raised thing on Home, so the eye lands there
+   first. The search fills its top; the shortcuts sit along its foot, quiet
+   until pointed at. The real search row heads the cards; a tap on this one
+   takes you there, ready to type (controllers/door.js). */
+.door__composer {
+	position: relative;
 	flex: none;
-	display: flex;
-	justify-content: center;
-	width: 100%;
-	margin-top: var(--sp-md);
+	width: var(--door-col);
+	border-radius: 20px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 10px 32px -14px rgb(30 70 66 / 0.28);
 	animation: door-in 0.9s 0.06s var(--ease-expo) both;
+	transition: box-shadow 0.35s var(--ease-soft);
+}
+@media (hover: hover) {
+	.door__composer:hover {
+		box-shadow:
+			0 0 0 1px var(--line),
+			0 14px 40px -14px rgb(30 70 66 / 0.36);
+	}
+}
+.door__slot {
+	display: block;
 }
 .door__search {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	width: min(100%, max(60vw, 420px));
-	height: 52px;
-	padding: 0 15px;
-	border-radius: var(--r-card);
-	background: var(--sand);
+	width: 100%;
+	height: 64px;
+	padding: 0 var(--door-inset);
+	border-radius: 20px 20px 0 0;
 	color: var(--gray);
 	font: italic 300 var(--fs-title3) / 1 var(--f-serif);
 	letter-spacing: -0.01em;
 	text-align: left;
-	transition:
-		background-color 0.35s var(--ease-soft),
-		box-shadow 0.35s var(--ease-soft),
-		scale var(--t-press) var(--ease-out);
 }
 .door__search span {
 	color: rgba(0, 0, 0, 0.6);
@@ -94,24 +122,15 @@
 :root[data-theme="dark"] .door__search span {
 	color: rgba(255, 255, 255, 0.6);
 }
-.door__search:active {
-	scale: var(--press);
-}
-@media (hover: hover) {
-	.door__search:hover {
-		background: var(--white);
-		box-shadow: 8px 8px 33px rgba(86, 96, 112, 0.18);
-	}
-}
 .door__tools {
-	position: relative;
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 8px;
-	margin-top: var(--sp-md);
-	max-width: 100%;
-	animation: door-in 0.9s 0.12s var(--ease-expo) both;
+	align-items: center;
+	gap: 4px;
+	padding: 0 12px 12px;
+}
+/* Surprise Me at the start of the foot, the ways in at its end. */
+.door__tools > .door__surprise {
+	margin-right: auto;
 }
 .door__btn {
 	flex: none;
@@ -132,6 +151,23 @@
 .door__btn--icon {
 	width: 40px;
 	padding: 0;
+}
+/* Inside the card the icons are bare, the way a writing box's tools are. */
+.door__tools > .door__btn--icon {
+	width: 36px;
+	height: 36px;
+	background: transparent;
+	color: var(--gray);
+}
+.door__tools > .door__btn {
+	height: 36px;
+}
+@media (hover: hover) {
+	.door__tools > .door__btn--icon:hover {
+		background: var(--sand);
+		box-shadow: none;
+		color: var(--black);
+	}
 }
 .door__btn:active {
 	scale: var(--press);
@@ -248,15 +284,19 @@
 	scale: var(--press);
 }
 .door__phrase,
-.door__tools,
 .door__more {
 	transition:
 		opacity 0.35s ease,
 		visibility 0.35s ease;
 }
+.door__composer {
+	transition:
+		box-shadow 0.35s var(--ease-soft),
+		opacity 0.35s ease,
+		visibility 0.35s ease;
+}
 .app--peek .door__phrase,
-.app--peek .door__slot,
-.app--peek .door__tools,
+.app--peek .door__composer,
 .app--peek .door__more,
 .app--peek .door__menu,
 .app--peek .home-pins {
@@ -266,8 +306,25 @@
 .app--peek .door {
 	cursor: pointer;
 }
-.door--photo .door__btn,
-.door--photo .door__search,
+/* Over a picture the search card is frosted glass, its words dark on light
+   in either theme. */
+.door--photo .door__composer {
+	background: rgb(255 255 255 / 0.86);
+	box-shadow: 0 10px 32px -12px rgb(0 0 0 / 0.4);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+}
+.door--photo .door__search span,
+.door--photo .door__tools > .door__btn--icon {
+	color: rgb(0 0 0 / 0.6);
+}
+@media (hover: hover) {
+	.door--photo .door__tools > .door__btn--icon:hover {
+		background: rgb(0 0 0 / 0.07);
+		color: #111;
+	}
+}
+.door--photo .door__btn:not(.door__tools > .door__btn--icon),
 .door--photo .door__peek,
 .door--photo .door__menu,
 .door--photo .door__more {
@@ -742,7 +799,7 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.door__phrase,
-	.door__tools,
+	.door__composer,
 	.door__more,
 	.door__surprise,
 	.door__gift,
