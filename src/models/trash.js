@@ -7,6 +7,7 @@
 //   - Restore puts the note back with a newer updatedAt, which wins over the tombstone.
 //   - Delete forever writes a newer tombstone, which drops the trash entry everywhere.
 // So an entry stays only while its tombstone is the one it was trashed with.
+import { trustedISO } from "./clock.js";
 import { db } from "./db.js";
 import { normalizeNotes } from "./note-schema.js";
 import { state } from "./state.js";
@@ -33,7 +34,8 @@ export function daysLeft(entry, now = Date.now()) {
 
 /** Moves notes from the thread into the trash. */
 export async function moveToTrash(notes) {
- const now = new Date().toISOString();
+ // By the server's clock: a device running ahead would make a delete no edit can beat.
+ const now = trustedISO();
  const ids = new Set(notes.map((n) => n.id));
  const deleted = { ...state.deleted, ...Object.fromEntries([...ids].map((id) => [id, now])) };
  const trash = [...notes.map((note) => ({ trashedAt: now, note })), ...state.trash.filter((e) => !ids.has(e.note.id))];
@@ -64,7 +66,7 @@ export async function deleteForever(ids) {
  ids = new Set(ids);
  const gone = state.trash.filter((e) => ids.has(e.note.id));
  if (!gone.length) return 0;
- const now = new Date().toISOString();
+ const now = trustedISO();
  const trash = state.trash.filter((e) => !ids.has(e.note.id));
  const deleted = { ...state.deleted, ...Object.fromEntries(gone.map((e) => [e.note.id, now])) };
  await db.commit({ settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]], precondition: ({ settings }) => {

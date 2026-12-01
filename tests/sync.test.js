@@ -203,3 +203,28 @@ test("a volume is read once, with the same sum and cards as on the page", async 
 	assert.deepEqual(await readVolumeText("{not json"), { ok: false });
 	assert.deepEqual(await readVolumeText(JSON.stringify({ app: "other", notes: [] })), { ok: false });
 });
+
+test("a delete from a clock far ahead is pulled back to now, so later edits can win again", async () => {
+	await db.wipe();
+	loadSyncedSettings(new Map());
+	const now = Date.now();
+	const fresh = new Date(now).toISOString();
+	const kept = note({ id: "kept", updatedAt: fresh });
+	await db.putNotes([kept]);
+	state.notes = await db.allNotes();
+	state.deleted = {};
+	state.trash = [];
+	state.boxes = [];
+	await db.setSetting("deleted", {});
+	await db.setSetting("trash", []);
+	// Another device, its clock at 2099, deleted a card of its own and sent its marker up.
+	const far = "2099-01-01T00:00:00.000Z";
+	const theirs = note({ id: "theirs" });
+	const remote = { notes: [{ ...kept }], boxes: [], settings: {}, deleted: { theirs: far }, trash: [{ trashedAt: far, note: theirs }] };
+	await mergeRemote(remote);
+	const mark = state.deleted.theirs;
+	assert.ok(mark && mark < far, `the marker is pulled back (${mark})`);
+	assert.ok(Date.parse(mark) <= now + 2 * 60 * 1000, "to about now");
+	assert.equal(state.trash.find((e) => e.note.id === "theirs")?.trashedAt, mark, "its Trash entry stays with it");
+	assert.ok(state.notes.some((n) => n.id === "kept"));
+});
