@@ -1,0 +1,107 @@
+/* 24-hour share links: the sheets on a card and the Settings > Shared by you list. */
+
+.share {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.share__link {
+	width: 100%;
+	padding: 10px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-card);
+	background: var(--cream-light);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.875rem;
+	text-overflow: ellipsis;
+}
+
+.share__left,
+.share__count,
+.share__fine,
+.share__nudge,
+.share__empty {
+	margin: 0;
+	color: var(--gray);
+	font-size: 0.875rem;
+}
+
+.share__left {
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.share__changed {
+	margin: 0;
+	color: var(--orange-ink);
+	font-size: 0.8125rem;
+}
+
+.share__facts {
+	margin: 0;
+	padding-left: 1.2em;
+	color: var(--ink);
+	font-size: 0.875rem;
+}
+
+.share__facts li + li {
+	margin-top: 4px;
+}
+
+.share-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.share-row {
+	padding: 12px 0;
+	border-top: 1px solid var(--line);
+}
+
+.share-row:first-child {
+	border-top: 0;
+}
+
+.share-row__head {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.share-row__title {
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+
+.share-row__head .share__left {
+	color: var(--gray);
+}
+
+.share-row__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.share-row__btn {
+	padding: 6px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	cursor: pointer;
+}
+
+.share-row__btn:hover {
+	background: var(--menu-active);
+}
+
+.share-row__btn--danger {
+	color: var(--red);
+}

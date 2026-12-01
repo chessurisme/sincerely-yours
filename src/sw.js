@@ -88,7 +88,7 @@ registerRoute(
 );
 // Any other navigation (we use hash routes) serves the cached shell when offline.
 // Not the server's own addresses: the API, the MCP server and its sign-in.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/mcp(\/|$)/, /^\/\.well-known\//, /^\/oauth\/(register|token)$/] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/s\//, /^\/mcp(\/|$)/, /^\/\.well-known\//, /^\/oauth\/(register|token)$/] }));
 
 /* ---- runtime caching for third-party assets -------------------------------- */
 

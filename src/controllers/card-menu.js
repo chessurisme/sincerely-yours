@@ -40,6 +40,7 @@ function itemsFor(note) {
 		{ id: "copy-id", label: "Copy ID", key: "I", value: shortId(note) },
 		{ id: "download", label: "Download", key: "W" },
 		{ id: "share", label: "Share", key: "H" },
+		{ id: "share-link", label: "Share for 24 hours", key: "G" },
 		"-",
 		{ id: "delete", label: "Delete", key: "D", danger: true },
 	);

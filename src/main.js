@@ -30,6 +30,7 @@ import { initFileViewer } from "./controllers/file-viewer.js";
 import { initImageViewer } from "./controllers/image-viewer.js";
 import { initKept } from "./controllers/kept.js";
 import { initLiftMenu } from "./controllers/lift-menu.js";
+import { initShare } from "./controllers/share-entry.js";
 import { initLinkCards } from "./controllers/link-cards.js";
 import { initLock } from "./controllers/lock.js";
 import { initNetwork } from "./controllers/network.js";
@@ -101,6 +102,7 @@ initSide(); // the side panel: a drawer on a phone
 initStrip(); // the tabs over the app, on a computer
 initCardMenu(); // the "…" on a card in the side panel
 initLiftMenu();
+initShare();
 initFootnotesFold();
 initSearchSuggestions();
 initDownloads();

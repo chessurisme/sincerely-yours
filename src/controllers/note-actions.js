@@ -44,6 +44,7 @@ export function confirmDeleteNote(note, { onDeleted } = {}) {
 				style: "ghost",
 				onClick: async () => {
 					await moveToTrash([note]);
+					import("./share.js").then((m) => m.stopSharesOf([note]));
 					log("Trash", `1 card moved to Trash (${shortId(note)})`);
 					renderThread({ keepScroll: true });
 					markDirty({ now: true });
