@@ -491,7 +491,9 @@ and the screen reader check by hand, are in `docs/laws.md`.
 - **COPPA (under 13).** Google sign-in is the sign-up: `controllers/age-check.js`
   asks the birth month and year first (`models/age.js`) and stops anyone under
   13. Only `"ok"`/`"under"` is kept, on the device, never the date. Anything new
-  that collects something about a person goes behind this check.
+  that collects something about a person goes behind this check. A person's own
+  pictures (Send to AI, naming a shared picture, a picture card's summary) go to the AI only
+  when signed in and past it (`services/ai-gate.js: picturesMayGo`, `models/age.js: mayShareWithAi`).
 
 ## Before finishing
 

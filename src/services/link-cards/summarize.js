@@ -11,6 +11,7 @@
 import { cleanEmotions } from "../../config/emotions.js";
 import { answerOf, logAiCall } from "../../models/ai-history.js";
 import { db } from "../../models/db.js";
+import { picturesMayGo } from "../ai-gate.js";
 
 export const DAILY = 100;
 
@@ -148,8 +149,11 @@ async function summarize(a) {
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
 	// A series is summarized like a film (a plot, not the ending).
 	const type = a.type === "tv" ? "movies" : a.type || a.kind;
-	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: await cardPictures(a) };
-	if (!input.text && !input.pictures.length && !input.details) return keep("empty");
+	// A picture card's own pictures go only once the person may share them (services/ai-gate.js);
+	// its words from the open web go either way.
+	const mine = (a.type === "image" || a.type === "carousel") && !(await picturesMayGo()) ? [] : null;
+	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), pictures: mine || (await cardPictures(a)) };
+	if (!input.text && !input.pictures.length && !input.details) return keep(mine ? "needs_sign_in" : "empty");
 	const small = input.pictures.length ? await cardPictures(a, HISTORY_SIDE) : [];
 	let res;
 	try {
@@ -230,6 +234,8 @@ export function readPictures(blobs) {
 
 async function askPicture(blobs, side = PICTURE_SIDE) {
 	const none = (status) => ({ title: "", words: "", status });
+	// A person's own pictures: signed in and past the age check first (COPPA).
+	if (!(await picturesMayGo())) return none("needs_sign_in");
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return none("busy");
 	const list = blobs.filter(Boolean).slice(0, 3);

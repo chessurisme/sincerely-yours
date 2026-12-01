@@ -37,3 +37,13 @@ export function birthYears(now = new Date()) {
 	const y = now.getFullYear();
 	return Array.from({ length: 101 }, (_, i) => y - i);
 }
+
+/**
+ * Whether a person's own pictures may go to the AI (Send to AI, naming a
+ * shared picture, a picture card's summary). A child's photo is personal
+ * information, and anything collected about a person waits for the check:
+ * signed in, and the check said "ok". Public pages' words don't need it.
+ */
+export function mayShareWithAi({ signedIn, age } = {}) {
+	return signedIn === true && age === "ok";
+}

@@ -107,7 +107,7 @@ export function cardAiState(n) {
 }
 
 // Worst first: what the button says when parts didn't come.
-const RANK = ["off", "nokey", "offline", "busy", "failed"];
+const RANK = ["needs_sign_in", "off", "nokey", "offline", "busy", "failed"];
 const worse = (a, b) => (RANK.indexOf(a) !== -1 && (RANK.indexOf(b) === -1 || RANK.indexOf(a) < RANK.indexOf(b)) ? a : b);
 
 /**
