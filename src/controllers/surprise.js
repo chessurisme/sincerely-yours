@@ -26,7 +26,6 @@ import { tileEl } from "../views/cards/card.js";
 import { toast } from "../views/components/sheet.js";
 import { editorTitle } from "../views/composer/elements.js";
 import { $ } from "../views/dom.js";
-import { dayKey } from "../utils/dates.js";
 import { reduceMotion } from "../utils/motion.js";
 import { go, parseHash } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
@@ -34,7 +33,6 @@ import { searchHistory, showSearch } from "./search.js";
 const box = $("#surprise");
 const cardBox = $("#surprise-card");
 const whyEl = $("#surprise-why");
-const countEl = $("#surprise-count");
 const backBtn = $("#surprise-back");
 const openBtn = $("#surprise-open");
 const nextBtn = $("#surprise-again");
@@ -57,31 +55,6 @@ let run = 0;
 let resume = false;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Eight surprises a day, no more: a few are a treat, and an endless "Next"
-// is only a feed. How many were seen today is kept on this device.
-const DAILY = 8;
-const DAY_KEY = "sy-surprise-day";
-const doneEl = $("#surprise-done");
-
-/** How many surprises have been shown today. */
-function seenToday() {
-	try {
-		const kept = JSON.parse(localStorage.getItem(DAY_KEY) || "null");
-		return kept && kept.day === dayKey(new Date()) ? Math.max(0, Number(kept.count) || 0) : 0;
-	} catch (_) {
-		return series.length; // no storage: this visit's count
-	}
-}
-
-/** One more shown today. */
-function countToday() {
-	try {
-		localStorage.setItem(DAY_KEY, JSON.stringify({ day: dayKey(new Date()), count: seenToday() + 1 }));
-	} catch (_) {
-		/* fine: the limit is then per visit */
-	}
-}
 
 /** The AI's line for a link card, or "" when it can't be asked in time. */
 async function warmLine(note, reason) {
@@ -161,13 +134,6 @@ function draw(how) {
 	cardBox.classList.toggle("surprise__card--tap", s.kind === "card" && !!note);
 	whyEl.textContent = s.text;
 	if (s.by) whyEl.append(Object.assign(document.createElement("span"), { className: "surprise__why-by", textContent: `Written by ${s.by}` }));
-	// "3 of 8": where this one is among today's eight (not "1 of 1").
-	const today = seenToday();
-	countEl.textContent = `${Math.max(1, Math.min(DAILY, today - series.length + at + 1))} of ${DAILY}`;
-	// The last of today's: nothing comes after it till tomorrow.
-	const last = at === series.length - 1 && today >= DAILY;
-	nextBtn.hidden = last;
-	doneEl.hidden = !last;
 	backBtn.hidden = at === 0;
 	// A card that fits is shown whole; a long one fades out at its foot.
 	requestAnimationFrame(() => cardBox.classList.toggle("surprise__card--whole", cardBox.scrollHeight <= cardBox.clientHeight + 1));
@@ -199,7 +165,6 @@ async function more(btn) {
 	}
 	series.push(next);
 	at = series.length - 1;
-	countToday();
 	draw("new");
 }
 
@@ -213,7 +178,7 @@ function step(by) {
 	} else if (at < series.length - 1) {
 		at++;
 		draw("forth");
-	} else if (seenToday() < DAILY) more(null);
+	} else more(null);
 }
 
 /** Closes the overlay. The series is kept for this visit: Surprise Me opens it where it was. */
@@ -269,18 +234,12 @@ export function surprise(btn) {
 		btn.removeAttribute("aria-busy");
 		return;
 	}
-	if (btn && series.length && seenToday() < DAILY) return more(btn);
+	if (btn && series.length) return more(btn);
 	if (series.length && at >= 0) {
 		if (btn) btn.removeAttribute("aria-busy");
 		box.classList.remove("is-closing");
 		box.hidden = false;
 		draw("forth");
-		return;
-	}
-	// Today's eight were seen before the app was opened again: none till tomorrow.
-	if (seenToday() >= DAILY) {
-		if (btn) btn.removeAttribute("aria-busy");
-		toast(`You've had today's ${DAILY} surprises. More tomorrow`);
 		return;
 	}
 	more(btn);
