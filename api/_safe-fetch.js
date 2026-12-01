@@ -33,6 +33,7 @@ for (const [net, bits] of [
 	["::", 128],
 	["::1", 128],
 	["::", 96], // IPv4-compatible (::a.b.c.d)
+	["::ffff:0:0:0", 96], // IPv4-translated (SIIT): an IPv4 address inside
 	["64:ff9b::", 96], // NAT64: an IPv4 address inside
 	["64:ff9b:1::", 48],
 	["100::", 64], // discard
