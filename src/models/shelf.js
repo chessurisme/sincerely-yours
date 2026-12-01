@@ -116,6 +116,13 @@ export async function togglePinBox(box) {
 	return !pinnedAt;
 }
 
+/** Gives a pinned box a new pin time (models/board.js: pinTimeBetween), which moves it among the pinned. */
+export async function setBoxPinTime(id, pinnedAt) {
+	const box = findBox(id);
+	if (!box || !box.pinnedAt) return;
+	await putBox({ ...box, pinnedAt, updatedAt: new Date().toISOString() });
+}
+
 /**
  * The notes in a box that still exist: the ones put there, in the box's
  * order, then (a smart box) every other card with its tag, newest first.

@@ -70,6 +70,18 @@
 	color: transparent;
 	font-weight: 600;
 }
+.pop__icon {
+	flex: none;
+	color: var(--ink);
+}
+.pop__head {
+	padding: 6px 10px 4px;
+	overflow: hidden;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
 .pop__sep {
 	height: 1px;
 	margin: 5px 6px;

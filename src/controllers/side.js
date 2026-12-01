@@ -7,6 +7,7 @@ import { $ } from "../views/dom.js";
 import { pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
+import { initPinOrder } from "./pin-order.js";
 import { go, openCardsSearch } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
 
@@ -72,6 +73,9 @@ export function initSide() {
 	});
 	// Grown past a phone's width with the drawer open: the panel is just there.
 	matchMedia("(min-width: 1024px)").addEventListener("change", () => setDrawer(false));
+
+	// The pinned boxes and cards: grabbed, they move up or down.
+	initPinOrder();
 
 	$("#side-search").addEventListener("click", openCardsSearch);
 	// New note on the cards' bar (a phone) opens the editor, as the panel's does.

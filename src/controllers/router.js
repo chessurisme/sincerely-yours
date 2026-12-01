@@ -29,6 +29,7 @@ import { closeDebug, renderDebug } from "./debug.js";
 import { openDeveloperPage } from "./developer-gate.js";
 import { log, metric } from "../models/telemetry.js";
 import { settle } from "../utils/motion.js";
+import { openQuickSettings } from "./quick-settings.js";
 import { syncDoor } from "../views/door.js";
 
 // An agent (Claude, ChatGPT…) asking to connect sends the person to
@@ -168,8 +169,9 @@ async function drawRoute(generation = routeGeneration) {
 		// A closed page is off the screen: its endless motion is held (utils/motion.js),
 		// as it closes and, for every page, on the first drawing.
 		if (opening || closing || !pagesHeld) holdEndless(el, !on);
-		// A page that's just arriving: its rows settle in one by one behind it.
-		if (opening) settle(el);
+		// A page that's just arriving: its rows settle in one by one behind it
+		// (not Settings or Profile, which just appear).
+		if (opening && el.dataset.page !== "settings" && el.dataset.page !== "profile") settle(el);
 		el.setAttribute("aria-hidden", String(!on));
 	});
 	pagesHeld = true;
@@ -266,6 +268,6 @@ export function initRouter() {
 		if (history.length > 1) history.back();
 		else go("home");
 	});
-	// The avatar in home's bar (on either tab) opens Profile as its own page.
-	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => go("profile", { from: "home" })));
+	// The avatar (the side panel's, Home's, the cards' bar) opens the quick settings menu.
+	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => openQuickSettings(btn)));
 }

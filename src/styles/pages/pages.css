@@ -47,6 +47,11 @@
 		translate var(--t-panel) var(--ease-expo),
 		visibility 0s;
 }
+/* Settings and Profile just appear and go, with no slide. */
+.page[data-page="settings"],
+.page[data-page="profile"] {
+	transition: none;
+}
 .page[data-page="profile"],
 .page[data-page="notifications"],
 .page[data-page="display"],

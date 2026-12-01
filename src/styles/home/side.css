@@ -346,6 +346,34 @@
 	color: var(--gray);
 	font-size: var(--fs-caption);
 }
+/* Reordering the pinned by hand (controllers/pin-order.js): the one held
+   lifts over the list, and the others slide aside. */
+:root.pin-dragging #side-pins > li {
+	transition: translate 0.2s var(--ease-out);
+}
+:root.pin-dragging,
+:root.pin-dragging * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+#side-pins > li.side-pin--lifted {
+	position: relative;
+	z-index: 2;
+	border-radius: 10px;
+	background: var(--cream);
+	box-shadow:
+		0 10px 24px rgba(0, 0, 0, 0.14),
+		0 2px 6px rgba(0, 0, 0, 0.08);
+	scale: 1.02;
+	transition: scale 0.15s var(--ease-out), box-shadow 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root.pin-dragging #side-pins > li,
+	#side-pins > li.side-pin--lifted {
+		transition: none;
+		scale: none;
+	}
+}
 /* Rename, in place of the name. */
 .side__rename {
 	flex: 1;
