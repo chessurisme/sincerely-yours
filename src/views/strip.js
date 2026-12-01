@@ -62,7 +62,6 @@ function tabEl(t, on) {
 	const tab = document.createElement("div");
 	tab.className = "strip__tab";
 	tab.dataset.tabId = t.id;
-	tab.draggable = true;
 	tab.classList.toggle("strip__tab--on", on);
 	const [ic, name] = placeOf(t.path);
 	tab.title = name;

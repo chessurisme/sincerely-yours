@@ -2,7 +2,7 @@
 // own tabs; following the route, opening, splitting, closing and moving.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PANES, MAX_TABS, activeTab, evenPanes, paneSpans, resizeAt, closePane, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, startTabs, tabIn } from "../src/models/tabs.js";
+import { MAX_PANES, MAX_TABS, activeTab, evenPanes, paneSpans, resizeAt, closePane, closeOthers, closeRight, closeTab, dropMissing, duplicateTab, focusOn, focusPane, followRoute, isTabPath, moveTab, openPane, openTab, pickTab, readTabs, splitRight, splitTo, startTabs, tabIn } from "../src/models/tabs.js";
 
 const paths = (pane) => pane.list.map((t) => t.path);
 
@@ -135,4 +135,33 @@ test("tabs: a split takes half its pane's room; dragging the line moves it; clos
 	assert.ok(near(paneSpans(closed)[1].f, 0.33), "its room goes to its left neighbor");
 	assert.ok(paneSpans(evenPanes(tabs)).every((p) => near(p.f, 1 / 3)));
 	assert.equal(readTabs({ panes: [{ id: "p", list: [{ id: "a", path: "home" }], w: -2 }] }).panes[0].w, 1);
+});
+
+test("tabs: a tab dropped on a pane's side becomes a new pane there, taking half its room", () => {
+	let tabs = openTab(startTabs("cards"), "note/a", 1);
+	const [pane] = tabs.panes;
+	const a = activeTab(tabs);
+	tabs = splitTo(tabs, a.id, pane.id, "right");
+	assert.equal(tabs.panes.length, 2);
+	assert.deepEqual(tabs.panes.map(paths), [["cards"], ["note/a"]]);
+	assert.equal(tabs.focus, tabs.panes[1].id, "the new pane takes the focus");
+	assert.deepEqual(paneSpans(tabs).map((s) => s.f), [0.5, 0.5]);
+	// Back to the left of the first: its old pane closes, its room goes to the neighbor.
+	tabs = splitTo(tabs, a.id, tabs.panes[0].id, "left");
+	assert.deepEqual(tabs.panes.map(paths), [["note/a"], ["cards"]]);
+	assert.deepEqual(paneSpans(tabs).map((s) => s.f), [0.25, 0.75]);
+	// A lone tab can't split from its own pane.
+	assert.equal(splitTo(tabs, a.id, tabs.panes[0].id, "right"), tabs);
+});
+
+test("tabs: no split past the most panes, unless the tab's own pane closes", () => {
+	let tabs = startTabs();
+	for (let i = 1; i < MAX_PANES; i++) tabs = openPane(tabs, `note/${i}`, i);
+	const last = tabs.panes[MAX_PANES - 1];
+	const full = openTab(tabs, "cards", 99, { pane: last.id });
+	assert.equal(splitTo(full, activeTab(full).id, full.panes[0].id), full, "a full set of panes takes no more");
+	const lone = tabIn(last);
+	const moved = splitTo(tabs, lone.id, tabs.panes[0].id, "left");
+	assert.equal(moved.panes.length, MAX_PANES);
+	assert.equal(tabIn(moved.panes[0]).id, lone.id);
 });
