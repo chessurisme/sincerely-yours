@@ -9,6 +9,9 @@ const load = () => import("./share.js");
 export const openShare = (note) => load().then((m) => m.openShare(note));
 
 export function initShare() {
-	const row = $("#shared-links-btn");
-	if (row) row.addEventListener("click", () => load().then((m) => m.showShared()));
+	// Two doors to the same list: Settings, and Security & Data > Sharing.
+	for (const id of ["#settings-shared-links", "#shared-links-btn"]) {
+		const row = $(id);
+		if (row) row.addEventListener("click", () => load().then((m) => m.showShared()));
+	}
 }

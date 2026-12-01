@@ -1,9 +1,11 @@
 // 24-hour share links: what a link shows, and the rules around it. No DOM and
 // no network here (services/share.js talks to api/share.js).
 //
-// A link shows a card's face and nothing more: its kind, title, link, the
-// site's name, the line under an article's title, and one picture. A note's
-// own writing, comments, tags and boxes are never part of it.
+// A link shows a card's face: its kind, title, link, the site's name, the line
+// under an article's title, and one picture. A note the person wrote (no link
+// behind it) also carries its words, since for such a note the words are the
+// card. A link card's own notes, and every card's comments, tags and boxes, are
+// never part of it.
 import { TYPE_LABEL } from "./card-types.js";
 import { cardType } from "./note.js";
 
@@ -11,10 +13,38 @@ export const SHARE_LIMIT = 10; // live links per Google account (api/_share-face
 export const SHARE_HOURS = 24;
 export const SHARE_PICTURE_PX = 1000; // the picture is shrunk to this on its longest side
 export const SHARE_PICTURE_CHARS = 200_000; // and kept under this many characters of base64
+export const SHARE_TEXT_MAX = 100_000; // a note's words, at most (api/_share-face.js says the same)
 
 const MD_PICTURE = /!\[[^\]]*\]\(\s*<?([^)\s>]+)/;
 
 const isWeb = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
+
+const MD_PICTURES = /!\[[^\]]*\]\([^)]*\)(?:\{:[^}\n]{1,40}\})?/g;
+const WIKILINK = /\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g;
+const CALLOUT_MARK = /^([ \t]*>[ \t]*)\[![\w-]+(?:\|[\w#-]+)?\][+-]?[ \t]*/gm;
+
+/**
+ * The words a note sends: its markdown without the pictures (the link carries
+ * one cover of its own), with a link to another note read as its name and a
+ * callout's `[!info]` mark taken off. Empty for a card with a link behind it:
+ * what it says is on the site, and any notes on it stay private.
+ */
+export function shareText(note) {
+	if (!note || note.article || typeof note.body !== "string") return "";
+	return note.body
+		.replace(/\r\n?/g, "\n")
+		.replace(MD_PICTURES, "")
+		.replace(WIKILINK, (_m, name, label) => label || name)
+		.replace(CALLOUT_MARK, "$1")
+		.replace(/\n{3,}/g, "\n\n")
+		.trim();
+}
+
+/** Why a card can't be shared: "empty" (nothing to show) or "long" (its words pass the limit); "" when it can. */
+export function shareProblem(note) {
+	if (!canShareNote(note)) return "empty";
+	return shareText(note).length > SHARE_TEXT_MAX ? "long" : "";
+}
 
 /** A short mark of some text, to tell whether it changed. */
 function mark(text) {
@@ -44,22 +74,23 @@ export function shareFace(note, { from = "", image = "", imageUrl = "" } = {}) {
 		url: a && isWeb(a.url) ? a.url : "",
 		source: (a && typeof a.source === "string" && a.source) || "",
 		hook: (a && typeof a.hook === "string" && a.hook) || "",
+		text: shareText(note),
 		from: String(from || "").trim(),
 		image,
 		imageUrl,
 	};
 }
 
-/** Whether there is anything to show: a title, a link or a picture. */
+/** Whether there is anything to show: a title, a link, a picture or words. */
 export function canShareNote(note) {
 	const a = note && note.article;
-	return !!(note && ((note.title || "").trim() || (a && (a.title || isWeb(a.url))) || pictureRefOf(note)));
+	return !!(note && ((note.title || "").trim() || (a && (a.title || isWeb(a.url))) || pictureRefOf(note) || shareText(note)));
 }
 
-/** A mark of what a link shows. It changes when the title, link, line or picture does, and not when the note's own writing does. */
+/** A mark of what a link shows. It changes when the title, link, line, words or picture does, and not when comments, tags or a link card's own notes do. */
 export function faceRev(note) {
 	const f = shareFace(note);
-	return mark([f.title, f.url, f.hook, pictureRefOf(note)].join("\n"));
+	return mark([f.title, f.url, f.hook, f.text, pictureRefOf(note)].join("\n"));
 }
 
 /** Whether the card has changed since this link (from the server's list) was made or last updated. */
