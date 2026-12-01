@@ -238,7 +238,7 @@
 	height: var(--card-zoom-h);
 }
 .box__card > .card:is(.card--cover, .card--image, .card--video, .card--palette) > .card__body,
-.box__card .card--palette .palette,
+.box__card .card--palette .color-strip,
 .box__card .card--cover .card__article-media,
 .box__card .card--video .card__video,
 .box__card .card--image .card__figure {
