@@ -5,7 +5,7 @@ import { saveNoteChange } from "../models/note-commands.js";
 import { toast } from "../views/components/sheet.js";
 import { state } from "../models/state.js";
 import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../utils/markdown.js";
-import { fillCard } from "../views/cards/card.js";
+import { fillCard, relabelCard } from "../views/cards/card.js";
 import { showLinkConfirm } from "../views/dialogs.js";
 import { app, thread, threadInner } from "../views/elements.js";
 import { lift } from "../views/lift-menu.js";
@@ -103,7 +103,7 @@ function wireCards(root) {
 			if (updated.body !== ticked) {
 				fillCard(card, updated);
 				scheduleLayout();
-			}
+			} else relabelCard(card, updated); // "2 of 5 done" for screen readers
 			markDirty({ now: true });
 			return;
 		}

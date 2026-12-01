@@ -502,7 +502,11 @@ and the screen reader check by hand, are in `docs/laws.md`.
 
 - **ADA (screen readers).** Every picture has `alt` (`alt=""` when it only
   decorates), every button a name (words, or `aria-label` for an icon), every
-  form field a label. A `role="tablist"` holds only tabs. New screens join the
+  form field a label. A `role="tablist"` holds only tabs. Among the cards a card
+  is one item: one name on the card (`views/cards/card.js: asOneItem`, `models/card-label.js`:
+  "Groceries, a checklist, 2 of 5 done"), its insides hidden from screen readers and out of
+  the Tab order (they still work with a tap; a tick updates the name, `relabelCard`).
+  Opened in the reader, its checkboxes and links are reached one by one. New screens join the
   axe checks in `tests/e2e/app.spec.js`; markup is checked by
   `tests/accessible-names.test.js`.
 - **TCPA (texts).** No text message goes out without a saved yes from the
