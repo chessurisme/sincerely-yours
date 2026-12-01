@@ -180,6 +180,44 @@
 	border: 2px dashed var(--line);
 	box-shadow: none;
 }
+/* A card of only files: its first file's icon, name and size, in the middle. */
+.box__card--file::after {
+	display: none;
+}
+.box__file {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 100%;
+	padding: 16px 14px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	text-align: center;
+}
+.box__file-icon {
+	width: 56px;
+	height: 67px;
+	margin-bottom: 8px;
+}
+.box__file-icon .att__icon-ext {
+	margin-bottom: 11px;
+	font-size: 12px;
+}
+.box__file-name {
+	display: -webkit-box;
+	max-width: 100%;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font: 700 15px / 1.25 var(--f-book);
+	overflow-wrap: anywhere;
+}
+.box__file-info {
+	color: var(--gray);
+	font: 500 11px / 1.2 var(--f-sans);
+}
 /* Drawn a bit larger and zoomed down (views/shelf.js CARD_ZOOM = 1.4), so
    the text on the top card is big enough to read. */
 .box__card > .card {

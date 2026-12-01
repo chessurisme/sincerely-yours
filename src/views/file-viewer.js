@@ -20,6 +20,7 @@ export async function openFileView(id) {
 	fileviewMeta = meta;
 	fileviewReturnFocus = document.activeElement;
 	$("#fileview-ext").textContent = att.extensionOf(meta.name, meta.type);
+	$("#fileview-ext").dataset.family = att.fileKind(meta.name, meta.type).family;
 	$("#fileview-name").textContent = meta.name;
 	fileviewBody.replaceChildren();
 	fileview.hidden = false;
@@ -58,16 +59,14 @@ export async function openFileView(id) {
 	const here = !!(await attFiles.blobFor(meta.id));
 	const box = document.createElement("div");
 	box.className = "fileview__empty";
-	const badge = document.createElement("span");
-	badge.className = "att__ext fileview__badge";
-	badge.textContent = att.extensionOf(meta.name, meta.type);
+	const badge = attView.fileIconEl(meta, "att__icon fileview__icon");
 	const name = document.createElement("p");
 	name.className = "fileview__empty-name";
 	name.textContent = meta.name;
 	const info = document.createElement("p");
 	info.className = "fileview__empty-text";
 	info.textContent = here
-		? `${attView.sizeLabel(meta.size)} · This file can't be shown here. Download it to open it in another app.`
+		? `${attView.fileInfo(meta)}. This file can't be shown here. Download it to open it in another app.`
 		: state.driveBackup
 			? "This file hasn't come down from Google Drive yet. Pull down on your notes to sync."
 			: "This file isn't on this device.";

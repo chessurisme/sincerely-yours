@@ -13,6 +13,16 @@
 .fileview[hidden] {
 	display: none;
 }
+/* On a computer it opens in the room beside the side panel and under the
+   tabs, as the reader does, so the panel never covers its Close. */
+@media (min-width: 1024px) {
+	.fileview {
+		top: var(--strip-h);
+		left: calc(var(--side-w) + var(--room) * var(--live-x, 0));
+		right: auto;
+		width: calc(var(--room) * var(--live-f, 1));
+	}
+}
 .fileview__bar {
 	display: flex;
 	align-items: center;
@@ -96,10 +106,14 @@
 	margin: 12vh auto 0;
 	text-align: center;
 }
-.fileview__badge {
-	padding: 10px 14px;
-	border-radius: 10px;
-	font-size: 13px;
+.fileview__icon {
+	width: 64px;
+	height: 77px;
+	margin-bottom: var(--sp-xs);
+}
+.fileview__icon .att__icon-ext {
+	margin-bottom: 13px;
+	font-size: 14px;
 }
 .fileview__empty-name {
 	margin: var(--sp-xs) 0 0;

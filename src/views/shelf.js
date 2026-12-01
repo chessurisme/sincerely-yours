@@ -1,6 +1,7 @@
 // The shelf: the boxes, each drawn as a stack of its cards, and the cards in one.
 import { clearCardWindows } from "./thread/windows.js";
-import { releaseAttachments } from "./attachments.js";
+import { fileIconEl, fileInfo, releaseAttachments } from "./attachments.js";
+import { baseName } from "../models/attachments.js";
 import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
@@ -73,12 +74,33 @@ function stackCard(note, { r, x, y }) {
 	const card = slot.firstElementChild;
 	card.removeAttribute("tabindex");
 	fillCard(card, note);
+	// A card of only files the app can't show (a ZIP, a document): its first
+	// file's big icon, name and size, not a thin bar on an empty card.
+	const files = note.attachments || [];
+	if (card.classList.contains("card--attachments") && files.length && files.every((a) => a.kind === "file")) {
+		slot.classList.add("box__card--file");
+		slot.replaceChildren(fileFace(files));
+		return slot;
+	}
 	if (card.querySelector(".cd")) {
 		slot.classList.add("box__card--cd");
 		slot.style.height = `${CARD_W}px`;
 		slot.style.setProperty("--card-zoom-h", `${CARD_W * CARD_ZOOM}px`);
 	}
 	return slot;
+}
+
+function fileFace(files) {
+	const face = document.createElement("div");
+	face.className = "box__file";
+	const name = document.createElement("span");
+	name.className = "box__file-name";
+	name.textContent = baseName(files[0].name);
+	const info = document.createElement("span");
+	info.className = "box__file-info";
+	info.textContent = files.length > 1 ? `${fileInfo(files[0])} · ${files.length - 1} more` : fileInfo(files[0]);
+	face.append(fileIconEl(files[0], "att__icon box__file-icon"), name, info);
+	return face;
 }
 
 /**

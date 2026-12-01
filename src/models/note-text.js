@@ -4,8 +4,9 @@ import { decodeHTML } from "../utils/html-entities.js";
 import { DATA_IMAGE_RE, noteText } from "./note.js";
 import { allNotesText } from "./annotation-pages.js";
 
+/** The words written: a file's name is not a word in the note. */
 export function wordCount(n) {
-	const text = noteText(n).replace(/!\[[^\]]*\]\([^)]*\)/g, "");
+	const text = noteText(n.attachments ? { ...n, attachments: [] } : n).replace(/!\[[^\]]*\]\([^)]*\)/g, "");
 	return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
 }
 

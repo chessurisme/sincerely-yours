@@ -195,6 +195,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   (`masonry.js: measured`); the gap-filling pass once every card is in
   (`scheduleLayout({ measured: true })`) reuses them instead of reading
   every card again. Anything else measures fresh.
+- **Files the app can't show** (a ZIP, a document, an app): `views/attachments.js: fileCard`, a page icon in its family's color (`models/attachments.js: fileKind`, tested; colors by `data-family` in `styles/components/attachments.css`), the name, "ZIP archive · 46 MB" and a chevron. In a box's stack a card of only files shows its first file large (`views/shelf.js: fileFace`). The file viewer opens beside the side panel on a computer (`styles/components/file-viewer.css`). Details shows "Files" instead of words for a card with no words; `wordCount` skips file names.
 - **App** (`isAppCard`, an app with an icon; `fact-card.js: appCardEl`, `styles/cards/kinds.css`): the icon large on a card of its own, a teal strip on top and a slot like a hang tag's, the name under the card; rigid in the masonry.
 - Adding a kind: `TYPE_LABEL` and `PATHS` in `card-types.js`, a branch in
   `fillFace`, the class in the `classList.remove(...)` list there, a

@@ -288,6 +288,12 @@ export function watchReaderRoom() {
 	new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 }
 
+/** "1 file · 46.1 MB", or "3 files · 2.4 MB". */
+function filesLabel(list) {
+	const bytes = list.reduce((sum, a) => sum + (a.size || 0), 0);
+	return [`${list.length} file${list.length === 1 ? "" : "s"}`, attView.sizeLabel(bytes)].filter(Boolean).join(" · ");
+}
+
 export function fillReader(n) {
 	placeReaderHead(n);
 	fillArticleParts(n);
@@ -326,8 +332,13 @@ export function fillReader(n) {
 	const rows = [
 		["Date Added", fullDate(n.createdAt)],
 		["Last Edited", fullDate(n.updatedAt || n.createdAt)],
-		["Words", words.toLocaleString()],
-		["Reading Time", readingTime(words)],
+		// A card of files and no words says how much it holds, not "0 words".
+		...(!words && n.attachments?.length
+			? [["Files", filesLabel(n.attachments)]]
+			: [
+					["Words", words.toLocaleString()],
+					["Reading Time", readingTime(words)],
+				]),
 	];
 	if (n.article) {
 		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);

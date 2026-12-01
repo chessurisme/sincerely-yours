@@ -1,6 +1,6 @@
 // Attachment markup, playback controls and file-arrival presentation.
 import { parseSubtitles, isSubtitleName, subtitlesLength, timecode } from "../utils/subtitles.js";
-import { baseName, extensionOf } from "../models/attachments.js";
+import { baseName, extensionOf, fileKind } from "../models/attachments.js";
 import { blobFor, urlFor, readText } from "../services/attachments.js";
 const PEAK_COUNT = 56;
 
@@ -280,14 +280,38 @@ function audioCard(meta) {
 	return card;
 }
 
+const OPEN = `<svg class="att__go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+
+/** A page with a folded corner in the file family's color, its extension on it. */
+export function fileIconEl(meta, cls = "att__icon") {
+	const { family } = fileKind(meta.name, meta.type);
+	const icon = el("span", cls, { "aria-hidden": "true", "data-family": family });
+	icon.innerHTML = `<svg viewBox="0 0 40 48"><path class="att__icon-page" d="M6 0h20l14 14v28a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6z"/><path class="att__icon-fold" d="M26 0v8a6 6 0 0 0 6 6h8z"/></svg>`;
+	const ext = el("span", "att__icon-ext");
+	const label = extensionOf(meta.name, meta.type);
+	ext.textContent = label.length > 5 ? label.slice(0, 4) : label;
+	icon.append(ext);
+	return icon;
+}
+
+/** "ZIP archive · 46.1 MB" */
+export function fileInfo(meta) {
+	return [fileKind(meta.name, meta.type).label, fmtSize(meta.size)].filter(Boolean).join(" · ");
+}
+
+// A file the app can't show inside itself (an archive, a document, an app):
+// its family's icon, its name, what it is and how big, and a chevron to open.
 function fileCard(meta) {
 	const card = el("button", "att att--file", { type: "button", title: meta.name });
-	const badge = el("span", "att__ext");
-	badge.textContent = extensionOf(meta.name, meta.type);
+	const text = el("span", "att__text");
 	const name = el("span", "att__name");
 	name.textContent = baseName(meta.name);
-	card.append(badge, name);
-	card.setAttribute("aria-label", `Open ${meta.name}${meta.size ? ", " + fmtSize(meta.size) : ""}`);
+	const info = el("span", "att__info");
+	info.textContent = fileInfo(meta);
+	text.append(name, info);
+	card.append(fileIconEl(meta), text);
+	card.insertAdjacentHTML("beforeend", OPEN);
+	card.setAttribute("aria-label", `Open ${meta.name}, ${fileInfo(meta)}`);
 	card.dataset.download = meta.id;
 	withURL(card, meta, () => {});
 	return card;
