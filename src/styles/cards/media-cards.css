@@ -135,7 +135,7 @@
 	--cd-pad: 2%;
 }
 
-/* A document: a sheet of paper, its corner turned down. */
+/* A document uses light paper and dark ink in both themes. */
 .card--doc {
 	padding: var(--sp-sm) var(--sp-md) var(--sp-md);
 	background: none;
@@ -175,7 +175,7 @@
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
 	font: 700 var(--fs-title3) / var(--lh-title) var(--f-serif);
-	color: var(--black);
+	color: #0a1312;
 	overflow-wrap: break-word;
 	text-wrap: balance;
 }
@@ -216,7 +216,7 @@
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	font: 500 var(--fs-caption) / 1.3 var(--f-sans);
-	color: var(--gray);
+	color: #596763;
 }
 
 /* An article with no pictures: a picture of its page, the text set small. */

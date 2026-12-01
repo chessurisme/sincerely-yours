@@ -316,6 +316,23 @@ test("the reader's details and bottom controls work together", async ({ page }) 
 	expect(await axe(page), "the Details tab").toEqual([]);
 });
 
+test("PDF card mock-ups keep dark ink on light paper when the theme changes", async ({ page }) => {
+	const note = { ...example("pdf", ""), attachments: [{ id: "file1", name: "example.pdf", type: "application/pdf", kind: "file", size: 4096 }] };
+	await page.emulateMedia({ colorScheme: "light" });
+	await seed(page, [note]);
+	await cards(page);
+	const sheet = page.locator("#thread-inner .doc-card");
+	for (const theme of ["light", "dark"]) {
+		await page.emulateMedia({ colorScheme: theme });
+		await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+		await expect(sheet).toBeVisible();
+		await expect(sheet).toHaveCSS("background-color", "rgb(255, 253, 248)");
+		await expect(sheet.locator(".doc-card__title")).toHaveText(note.title);
+		await expect(sheet.locator(".doc-card__title")).toHaveCSS("color", "rgb(10, 19, 18)");
+		await expect(sheet.locator(".doc-card__from")).toHaveCSS("color", "rgb(89, 103, 99)");
+	}
+});
+
 test("local PDF pages reopen after reader resource cleanup", async ({ page }) => {
 	const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
 	pdf.addPage([500, 700]).drawText("Offline PDF regression", { x: 40, y: 600, font });

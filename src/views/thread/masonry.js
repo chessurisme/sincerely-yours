@@ -13,8 +13,7 @@ import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
 import { log, metric } from "../../models/telemetry.js";
 import { settleVertically, EASE_OUT } from "../../utils/motion.js";
-import { emptySpaces, fillGaps, packTiles } from "./pack.js";
-import { drawShelves } from "./gap-shelf.js";
+import { fillGaps, packTiles } from "./pack.js";
 import { isParked, scheduleWindow, setSpot, tilesOf, unparkWhere } from "./virtual.js";
 import { liveWidth } from "../strip.js";
 
@@ -156,7 +155,7 @@ function dayStart(box, from = 0, reuse = false) {
 	const spans = cards.map((c) => (mosaic && isBig(c) ? 2 : 1));
 	// Same columns, same cards, each measured at the width it has now.
 	const known = reuse && !extend && last && last.cols === cols && last.colW === colW && last.count === all.length && cards.every((c, i) => measured.get(c)?.span === spans[i]);
-	return { box, all, cols, colW, last, extend, cards, mosaic, spans, known, inner: cards.map((c) => c.querySelector(".card")) };
+	return { box, all, cols, colW, last, extend, cards, spans, known, inner: cards.map((c) => c.querySelector(".card")) };
 }
 
 const widthOf = (d, i) => (d.spans[i] === 2 ? d.colW * 2 + CARD_GAP : d.colW);
@@ -212,7 +211,7 @@ function dayRead(d) {
 }
 
 function dayPlace(d) {
-	const { box, cols, colW, extend, last, cards, inner, heights, cardHeights, mosaic } = d;
+	const { box, cols, colW, extend, last, cards, inner, heights, cardHeights } = d;
 	inner.forEach((c, i) => c?.classList.toggle("card--clipped", d.clipped[i]));
 	const items = heights.map((h, i) => ({ h, span: d.spans[i], flex: isFlexible(inner[i]) }));
 	let packed = packTiles(items, cols, CARD_GAP, extend ? last : null);
@@ -235,8 +234,6 @@ function dayPlace(d) {
 		setSpot(c, pos[i].y, heights[i]);
 	});
 	placed.set(box, { cols, colW, tops, holes, count: d.all.length });
-	// The spaces still empty on the thread get a little shelf drawn in them.
-	drawShelves(box, mosaic ? emptySpaces(packed, CARD_GAP) : [], colW, CARD_GAP);
 	box.style.height = Math.max(0, Math.max(...tops) - CARD_GAP) + "px";
 }
 
