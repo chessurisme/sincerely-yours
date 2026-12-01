@@ -23,12 +23,13 @@
 	animation: toastOut 0.28s var(--ease-out) both; /* 20% quicker than it came */
 }
 
-/* The new-version bar: a toast that stays until it is answered. Top of the
-   screen, so it never covers the composer or the toasts. */
+/* The new-version bar: a toast that stays until it is answered. At the foot
+   of the screen, where a thumb reaches it; at the top it sat under the tabs
+   and the installed app's title bar, which a click drags instead. */
 .update-bar {
 	position: fixed;
 	left: 50%;
-	top: calc(12px + var(--safe-t));
+	bottom: calc(24px + var(--safe-b));
 	translate: -50% 0;
 	z-index: 60;
 	display: flex;
@@ -36,6 +37,7 @@
 	gap: var(--sp-xs);
 	max-width: calc(100% - 32px);
 	padding: var(--sp-2xs) var(--sp-2xs) var(--sp-2xs) var(--sp-md);
+	app-region: no-drag;
 	border-radius: var(--r-pill);
 	background: var(--ink);
 	font-size: var(--fs-callout);
@@ -51,7 +53,8 @@
 	text-overflow: ellipsis;
 }
 .update-bar__go {
-	padding: var(--sp-2xs) var(--sp-sm);
+	min-height: 44px;
+	padding: var(--sp-2xs) var(--sp-md);
 	border-radius: var(--r-pill);
 	background: var(--cream);
 	color: var(--ink);
@@ -68,14 +71,18 @@
 .update-bar__x {
 	display: grid;
 	place-items: center;
-	width: 32px;
-	height: 32px;
+	width: 44px;
+	height: 44px;
 	border-radius: 50%;
 	color: inherit;
 }
 @keyframes updateIn {
 	from {
 		opacity: 0;
-		translate: -50% -16px;
+		translate: -50% 16px;
 	}
+}
+/* A toast while the bar waits sits just above it, never under it. */
+body:has(> #update-bar:not([hidden])) > .toast {
+	bottom: calc(88px + var(--safe-b));
 }
