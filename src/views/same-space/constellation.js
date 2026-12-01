@@ -203,13 +203,16 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 	const animations = gsap.context(() => {
 		if (still) return;
 		gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3 });
-		gsap.from(stars.querySelectorAll(".constellation__dot"), { scale: 0.25, opacity: 0, transformOrigin: "50% 50%", duration: 0.6, stagger: 0.018, ease: "back.out(1.4)" });
+		// Every star shows at once, as the burst below begins: no stagger.
+		// clearProps hands opacity back to the stylesheet, which fades the stars a held one isn't joined to.
+		gsap.from(stars.querySelectorAll(".constellation__star"), { opacity: 0, duration: 0.15, ease: "power1.out", clearProps: "opacity" });
 	}, el);
 
 	// ---- the camera ----
 	const view = { x: 0, y: 0, k: 1 };
 	let halfWidth = 125;
 	let aim = null; // where the camera glides to: { x, y, k }, or { node, k } to follow a star
+	let glide = null; // a wheel zoom on its way: { k, px, py, wx, wy }, the point (px, py) holding world point (wx, wy)
 	const fit = () => {
 		let ext = 20;
 		let cx = 0;
@@ -225,7 +228,11 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 	const paintView = () => {
 		world.setAttribute("transform", `translate(${view.x.toFixed(2)} ${view.y.toFixed(2)}) scale(${view.k.toFixed(4)})`);
 		world.style.setProperty("--k", view.k.toFixed(3));
-		world.classList.toggle("is-zoomed", view.k > 2.3);
+		// Names fade in as the map is zoomed in past where it opens (1.8 at most):
+		// the closest ones first, the rest a little later.
+		const fade = (from, to) => Math.min(1, Math.max(0, (view.k - from) / (to - from))).toFixed(3);
+		world.style.setProperty("--names-near", fade(2, 2.8));
+		world.style.setProperty("--names", fade(2.8, 3.6));
 	};
 	Object.assign(view, fit());
 	const clampK = (k) => Math.min(4, Math.max(0.4, k));
@@ -251,14 +258,34 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 
 	// ---- each frame: the stars float, threads pull, the camera glides ----
 	let dragged = null;
+	let grip = null; // the pointer holding `dragged`, on screen: { x, y }
 	let ticking = false;
 	let quiet = 0;
 	let elapsed = 0;
 	let simulationTime = 0;
 	let energy = 0;
+	let burst = null; // the opening timeline, while it runs
 	const step = () => stepStars(nodes, links, dragged);
 	for (let i = 0; i < 150; i++) step();
 	Object.assign(view, fit());
+	// Opening: the stars begin bunched at under a third of their spread, burst
+	// out a fifth past their places in about 0.13 s, hold there a moment, then
+	// ease back in by about 0.5 s. The camera stays on the settled map, so the
+	// group grows to fill it. The springs wait until the burst is over;
+	// grabbing a star ends it at once.
+	if (!still) {
+		const home = nodes.map((n) => ({ x: n.x, y: n.y }));
+		const spread = { s: 0.3 };
+		const place = () => nodes.forEach((n, i) => { n.x = home[i].x * spread.s; n.y = home[i].y * spread.s; n.vx = n.vy = 0; });
+		place();
+		animations.add(() => {
+			burst = gsap.timeline({ paused: true, onUpdate: place, onComplete: () => { burst = null; } })
+				.to(spread, { s: 1.2, duration: 0.13, ease: "power3.out" })
+				.to(spread, { s: 1, duration: 0.3, delay: 0.06, ease: "power2.out" });
+		});
+		// Building the map takes a while; started at once, the burst would be half over by its first frame.
+		requestAnimationFrame(() => requestAnimationFrame(() => burst?.play()));
+	}
 	const paintStars = () => {
 		for (const n of nodes) n.g.setAttribute("transform", `translate(${n.x.toFixed(2)} ${n.y.toFixed(2)})`);
 		for (const l of links) {
@@ -272,9 +299,26 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		if (document.hidden) return;
 		const dt = Math.min(50, delta);
 		elapsed += dt;
-		simulationTime = Math.min(50, simulationTime + dt);
-		while (simulationTime >= 16.667) { energy = step(); simulationTime -= 16.667; }
 		let moving = false;
+		if (glide) {
+			// Wheel zoom glides to its scale around the point it began at, so that
+			// point stays under the cursor the whole way.
+			view.k += (glide.k - view.k) * (1 - Math.pow(0.8, dt / 16.667));
+			if (Math.abs(glide.k - view.k) < 0.0005) view.k = glide.k;
+			view.x = glide.px - glide.wx * view.k;
+			view.y = glide.py - glide.wy * view.k;
+			moving = view.k !== glide.k;
+			if (!moving) glide = null;
+		}
+		if (dragged && grip) {
+			// A held star stays under the pointer, even while the map zooms under it.
+			const w = toWorld(grip.x, grip.y);
+			dragged.x = w.x;
+			dragged.y = w.y;
+		}
+		simulationTime = Math.min(50, simulationTime + dt);
+		while (simulationTime >= 16.667) { if (!burst) energy = step(); simulationTime -= 16.667; }
+		if (burst) moving = true;
 		if (aim) {
 			const k = aim.k;
 			const goal = aim.node ? { x: -aim.node.x * k, y: -aim.node.y * k, k } : aim;
@@ -282,7 +326,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 			view.x += (goal.x - view.x) * ease;
 			view.y += (goal.y - view.y) * ease;
 			view.k += (goal.k - view.k) * ease;
-			moving = Math.abs(goal.x - view.x) + Math.abs(goal.y - view.y) + Math.abs(goal.k - view.k) * 50 > 0.05;
+			moving = moving || Math.abs(goal.x - view.x) + Math.abs(goal.y - view.y) + Math.abs(goal.k - view.k) * 50 > 0.05;
 			if (!aim.node && !moving) aim = null;
 		}
 		paintStars(); paintView();
@@ -328,13 +372,13 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		const reasons = n.e?.parts ? entryWhy(n.e, mix).map(key => why[key]) : [];
 		card.querySelector(".constellation__why").textContent = reasons.length ? reasons.join(" · ") : n.e ? "Related to the card you started from" : "The card you started from";
 		card.querySelector("[data-star-hop]").hidden = n.note === middle;
-		aim = { node: n, k: Math.max(view.k, 1.9) };
+		glide = null; aim = { node: n, k: Math.max(view.k, 1.9) };
 		if (!still) animations.add(() => gsap.fromTo(card, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25 }));
 		wake();
 	};
 	const recenter = () => {
 		unchoose();
-		aim = fit();
+		glide = null; aim = fit();
 		wake();
 	};
 	stars.addEventListener("pointermove", e => { const star = e.target.closest("[data-star]"); if (star && !dragged && !pointers.size && e.pointerType === "mouse") highlight(Number(star.dataset.star)); });
@@ -364,7 +408,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		pointers.set(e.pointerId, now);
 		if (pointers.size === 2 && pinch) {
 			const [a, b] = [...pointers.values()];
-			aim = null;
+			aim = glide = null;
 			zoomAt((pinch.k * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
 			return;
 		}
@@ -372,22 +416,24 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		if (!press.moved && Math.hypot(now.x - press.x, now.y - press.y) > 4) {
 			press.moved = true;
 			if (press.star >= 0) {
+				burst?.progress(1);
 				dragged = nodes[press.star];
 				el.classList.add("constellation--dragging");
+				// The held star and its threads stay lit while the rest fade back.
+				highlight(press.star);
 			}
 		}
 		if (!press.moved) return;
 		wake();
 		if (dragged) {
+			grip = now;
 			const w = toWorld(now.x, now.y);
-			dragged.vx = w.x - dragged.x;
-			dragged.vy = w.y - dragged.y;
 			dragged.x = w.x;
 			dragged.y = w.y;
 		} else {
 			const m = svg.getScreenCTM();
 			const per = m ? 1 / m.a : 1;
-			aim = null;
+			aim = glide = null;
 			view.x += (now.x - last.x) * per;
 			view.y += (now.y - last.y) * per;
 		}
@@ -400,12 +446,14 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 			else if (chosen) unchoose();
 		}
 		if (dragged) {
-			// Let go: it keeps a little of its speed, and the threads pull it home.
-			dragged.vx *= 0.5;
-			dragged.vy *= 0.5;
+			// Let go: it stops where it was dropped, no fling, and the threads
+			// draw it back into the group; the faded stars come back up.
+			dragged.vx = dragged.vy = 0;
+			highlight(chosen ? nodes.indexOf(chosen) : null);
 			wake();
 		}
 		dragged = null;
+		grip = null;
 		press = null;
 		el.classList.remove("constellation--dragging");
 	};
@@ -416,7 +464,12 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		(e) => {
 			e.preventDefault();
 			aim = null;
-			zoomAt(view.k * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+			// Each notch adds to where the glide is headed, around the point under the cursor now.
+			const p = svgPoint(e.clientX, e.clientY);
+			const k = clampK((glide ? glide.k : view.k) * Math.exp(-e.deltaY * 0.0015));
+			if (still) { zoomAt(k, e.clientX, e.clientY); return; }
+			glide = { k, px: p.x, py: p.y, wx: (p.x - view.x) / view.k, wy: (p.y - view.y) / view.k };
+			wake();
 		},
 		{ passive: false },
 	);
@@ -439,13 +492,13 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		if (n && onHop) onHop(n);
 	});
 	el.querySelector("[data-recenter]").addEventListener("click", recenter);
-	el.querySelectorAll("[data-zoom]").forEach(b => b.addEventListener("click", () => { aim = { x: view.x, y: view.y, k: clampK(view.k * (b.dataset.zoom === "in" ? 1.25 : 0.8)) }; wake(); }));
+	el.querySelectorAll("[data-zoom]").forEach(b => b.addEventListener("click", () => { glide = null; aim = { x: view.x, y: view.y, k: clampK(view.k * (b.dataset.zoom === "in" ? 1.25 : 0.8)) }; wake(); }));
 	el.querySelector(".constellation__close").addEventListener("click", close);
 	const onKey = (e) => {
 		if (e.target === svg) {
-			if (["+", "=", "-"].includes(e.key)) { e.preventDefault(); aim = { x: view.x, y: view.y, k: clampK(view.k * (e.key === "-" ? 0.8 : 1.25)) }; wake(); }
+			if (["+", "=", "-"].includes(e.key)) { e.preventDefault(); glide = null; aim = { x: view.x, y: view.y, k: clampK(view.k * (e.key === "-" ? 0.8 : 1.25)) }; wake(); }
 			if (e.key === "0") recenter();
-			if (e.key.startsWith("Arrow")) { e.preventDefault(); aim = null; const distance = e.shiftKey ? 30 : 10; view.x += e.key === "ArrowLeft" ? distance : e.key === "ArrowRight" ? -distance : 0; view.y += e.key === "ArrowUp" ? distance : e.key === "ArrowDown" ? -distance : 0; paintView(); }
+			if (e.key.startsWith("Arrow")) { e.preventDefault(); aim = glide = null; const distance = e.shiftKey ? 30 : 10; view.x += e.key === "ArrowLeft" ? distance : e.key === "ArrowRight" ? -distance : 0; view.y += e.key === "ArrowUp" ? distance : e.key === "ArrowDown" ? -distance : 0; paintView(); }
 		}
 		if (e.key === "Tab") {
 			const items = [...el.querySelectorAll('button, [tabindex="0"]')].filter(n => !n.disabled && !n.closest("[hidden]") && n.getClientRects().length);
@@ -464,7 +517,7 @@ export async function openConstellation(id, { images = false, onOpen, onHop } = 
 		svg.setAttribute("viewBox", `${-halfWidth} -125 ${halfWidth * 2} 250`);
 		if (!chosen) {
 			if (still) { Object.assign(view, fit()); paintView(); }
-			else { aim = fit(); wake(); }
+			else { glide = null; aim = fit(); wake(); }
 		}
 	});
 	observer.observe(svg);

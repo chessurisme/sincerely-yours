@@ -40,6 +40,11 @@ export function layoutStars(scores, pairs) {
 }
 
 
+// The fastest a star moves in one step. High enough that a held star's
+// neighbours can keep up with a quick drag and trail it like a comet's tail,
+// instead of falling further and further behind.
+const MAX_STEP = 8;
+
 /** Advances one 60 Hz step. A held node still pulls on its neighbors. Returns motion energy. */
 export function stepStars(nodes, links, held = null) {
 	for (const link of links) {
@@ -65,8 +70,8 @@ export function stepStars(nodes, links, held = null) {
 	for (const [i, node] of nodes.entries()) {
 		if (node === held) { node.vx = node.vy = 0; continue; }
 		const gravity = i ? 0.00035 : 0.003;
-		node.vx = Math.max(-3, Math.min(3, (node.vx - node.x * gravity) * 0.88));
-		node.vy = Math.max(-3, Math.min(3, (node.vy - node.y * gravity) * 0.88));
+		node.vx = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vx - node.x * gravity) * 0.88));
+		node.vy = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vy - node.y * gravity) * 0.88));
 		node.x += node.vx; node.y += node.vy;
 		energy += node.vx * node.vx + node.vy * node.vy;
 	}

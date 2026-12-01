@@ -48,20 +48,25 @@
 .constellation__summary { margin: 12px 28px 0; color: #9bafc1; font-size: 12px; }
 .constellation__map { display: block; flex: 1; width: 100%; min-height: 0; touch-action: none; user-select: none; cursor: grab; }
 .constellation__map:active, .constellation--dragging .constellation__map { cursor: grabbing; }
-.constellation__line { fill: none; stroke: #91a9bd; stroke-width: 0.8px; vector-effect: non-scaling-stroke; transition: opacity 0.2s, stroke 0.2s; }
+.constellation__line { fill: none; stroke: #91a9bd; stroke-width: 0.8px; vector-effect: non-scaling-stroke; transition: opacity 0.3s, stroke 0.3s; }
 .constellation__line--near { stroke: #89bdb5; }
-.constellation__star { cursor: grab; outline: none; transition: opacity 0.2s; }
+/* Pointing at or holding a star fades the rest over 0.3 s, and back again on letting go. */
+.constellation__star { cursor: grab; outline: none; transition: opacity 0.3s; }
+/* Stars are buttons, but a held one must stay under the pointer: no press sink (base/motion.css), which shrank it toward the map's corner. */
+.constellation__star, .constellation__star:active { scale: none; }
 .constellation__hit { fill: transparent; }
 .constellation__glow { fill: #91b1d009; }
 .constellation__dot { fill: var(--node-color, #a9c2da); stroke: #e1edfa55; stroke-width: 0.35; }
 .constellation__star--middle .constellation__dot { fill: #e7c58e; stroke: #f5deb3; }
 .constellation__star--middle .constellation__glow { fill: #e7c58e18; }
 .constellation__star--chosen .constellation__glow, .constellation__star:focus-visible .constellation__glow { fill: #81c9d255; }
-.constellation__label { fill: #bdcad8; font: 450 calc(5.5px / var(--k, 1)) var(--f-sans); dominant-baseline: hanging; text-anchor: middle; pointer-events: none; opacity: 0; paint-order: stroke; stroke: #111820; stroke-width: calc(2px / var(--k, 1)); transition: opacity 0.2s; }
-.constellation__world.is-zoomed .constellation__label[data-prominent="true"] { opacity: 0.7; }
+.constellation__label { fill: #bdcad8; font: 450 calc(5.5px / var(--k, 1)) var(--f-sans); dominant-baseline: hanging; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #111820; stroke-width: calc(2px / var(--k, 1)); transition: opacity 0.3s; }
+/* Names fade in with the zoom: --names and --names-near are set each frame by paintView in views/same-space/constellation.js. */
+.constellation__label { opacity: calc(0.6 * var(--names, 0)); }
+.constellation__label[data-prominent="true"] { opacity: calc(0.75 * var(--names-near, 0)); }
 .constellation__star--middle .constellation__label { fill: #f0d8b2; opacity: 0.9; }
 .constellation__star:hover .constellation__label, .constellation__star:focus-visible .constellation__label, .constellation__star--chosen .constellation__label { opacity: 1; }
-.constellation--focus .constellation__star:not(.constellation__star--chosen, .constellation__star--lit) { opacity: 0.16; }
+.constellation--focus .constellation__star:not(.constellation__star--chosen, .constellation__star--lit) { opacity: 0.28; }
 .constellation--focus .constellation__line:not(.constellation__line--lit) { opacity: 0.04; }
 .constellation__line--lit { opacity: 0.85; stroke: #9ed5d5; stroke-width: 1.3px; }
 .constellation__hint { margin: 0; padding: 12px 20px max(22px, env(safe-area-inset-bottom)); color: #7d92a6; font: 400 12px/1.5 var(--f-sans); text-align: center; }
