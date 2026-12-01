@@ -180,6 +180,42 @@
 	overflow-x: auto;
 	scrollbar-width: none;
 }
+.math-popup__groups::-webkit-scrollbar {
+	display: none;
+}
+/* The row of kinds is longer than the window: a chevron at the end that has more says so, and a tap scrolls to it. */
+.math-popup__bar {
+	position: relative;
+}
+.math-popup__more {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	z-index: 1;
+	width: 44px;
+	display: flex;
+	align-items: center;
+	color: var(--black);
+}
+.math-popup__more[hidden] {
+	display: none;
+}
+.math-popup__more--next {
+	right: 0;
+	justify-content: flex-end;
+	padding-right: 2px;
+	background: linear-gradient(to left, var(--cream-light, var(--white)) 55%, transparent);
+}
+.math-popup__more--prev {
+	left: 0;
+	justify-content: flex-start;
+	padding-left: 2px;
+	background: linear-gradient(to right, var(--cream-light, var(--white)) 55%, transparent);
+}
+.math-popup__more .icon {
+	width: 18px;
+	height: 18px;
+}
 .math-popup__tabs {
 	border-bottom: 1px solid var(--line);
 	padding-bottom: 8px;

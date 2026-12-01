@@ -6,6 +6,16 @@
 
 const chars = (s) => s.trim().split(/\s+/);
 
+// A currency sign is not math: "$" would start math mode, and most of the others
+// have no math glyph. They go in as text (a few have their own command).
+const CURRENCY_TEX = { $: "\\$", "£": "\\pounds", "¥": "\\yen" };
+
+/** What a symbol button puts in the LaTeX box: the character itself, or the LaTeX that draws it right. */
+export function symbolTex(group, char) {
+	if (group !== "Currency") return char;
+	return CURRENCY_TEX[char] || `\\text{${char}}`;
+}
+
 /** Characters, in groups with a title each. KaTeX reads them as they are. */
 export const SYMBOL_GROUPS = [
 	{

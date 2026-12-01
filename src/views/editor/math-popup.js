@@ -7,7 +7,7 @@
 // cursor, around any selected words; Tab jumps to the next empty {}.
 // Loaded the first time math is edited (views/editor/math.js).
 import "../../styles/editor/popups.css";
-import { STRUCTURE_GROUPS, SYMBOL_GROUPS } from "../../config/equation-palette.js";
+import { STRUCTURE_GROUPS, SYMBOL_GROUPS, symbolTex } from "../../config/equation-palette.js";
 import { loadMath, mathReady, texToHTML } from "../../utils/tex.js";
 
 let root = null;
@@ -46,7 +46,15 @@ function build() {
 				<button type="button" role="tab" class="popup__tab" data-tab="structures" aria-selected="true">Structures</button>
 				<button type="button" role="tab" class="popup__tab" data-tab="symbols" aria-selected="false">Symbols</button>
 			</div>
-			<div class="math-popup__groups" role="group" aria-label="Kinds"></div>
+			<div class="math-popup__bar">
+				<button type="button" class="math-popup__more math-popup__more--prev" data-scroll="-1" aria-label="Show earlier kinds" tabindex="-1" hidden>
+					<svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+				</button>
+				<div class="math-popup__groups" role="group" aria-label="Kinds"></div>
+				<button type="button" class="math-popup__more math-popup__more--next" data-scroll="1" aria-label="Show more kinds" tabindex="-1" hidden>
+					<svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+				</button>
+			</div>
 			<div class="math-popup__grid" role="group" aria-label="Choose one"></div>
 			<footer class="popup__foot">
 				<span class="popup__keys"><kbd>Tab</kbd> next part · <kbd>Ctrl</kbd> <kbd>Enter</kbd> done</span>
@@ -72,6 +80,14 @@ function drawPreview() {
 	box.innerHTML = texToHTML(tex, current.mode === "professional");
 }
 
+/** Shows a chevron at an end of the row of kinds when there is more beyond it (and takes it away when there is not). */
+function syncMore() {
+	const row = q(".math-popup__groups");
+	const room = row.scrollWidth - row.clientWidth;
+	q(".math-popup__more--prev").hidden = row.scrollLeft < 4;
+	q(".math-popup__more--next").hidden = room < 4 || row.scrollLeft > room - 4;
+}
+
 /** The kinds in the tab in use, and the first one's parts. */
 function drawGroups() {
 	const groups = current.tab === "structures" ? STRUCTURE_GROUPS : SYMBOL_GROUPS;
@@ -85,7 +101,9 @@ function drawGroups() {
 			return b;
 		}),
 	);
+	row.scrollLeft = 0;
 	drawGrid();
+	requestAnimationFrame(syncMore);
 }
 
 /** The parts of the kind in use. */
@@ -113,7 +131,7 @@ function drawGrid() {
 			b.type = "button";
 			b.title = c;
 			b.setAttribute("aria-label", c);
-			b.dataset.tex = c;
+			b.dataset.tex = symbolTex(SYMBOL_GROUPS[current.group].name, c);
 			wrap.append(b);
 		}
 		grid.append(wrap);
@@ -175,6 +193,12 @@ export function openMathPopup({ tex = "", block = false, onApply, onClose }) {
 			if (!current) return;
 			if (e.target.closest("[data-popup-close]")) return close(false);
 			if (e.target.closest("[data-popup-apply]")) return close(true);
+			const more = e.target.closest("[data-scroll]");
+			if (more) {
+				const row = q(".math-popup__groups");
+				row.scrollBy({ left: Number(more.dataset.scroll) * row.clientWidth * 0.7, behavior: "smooth" });
+				return;
+			}
 			const mode = e.target.closest("[data-mode]");
 			if (mode) {
 				current.mode = mode.dataset.mode;
@@ -192,6 +216,7 @@ export function openMathPopup({ tex = "", block = false, onApply, onClose }) {
 			if (chip) {
 				current.group = Number(chip.dataset.group);
 				for (const b of root.querySelectorAll("[data-group]")) b.setAttribute("aria-pressed", String(b === chip));
+				chip.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
 				return drawGrid();
 			}
 			const part = e.target.closest("[data-tex]");
@@ -202,6 +227,8 @@ export function openMathPopup({ tex = "", block = false, onApply, onClose }) {
 			if (e.target.closest(".math-popup__part, .math-popup__char")) e.preventDefault();
 		});
 		q(".math-popup__tex").addEventListener("input", drawPreview);
+		q(".math-popup__groups").addEventListener("scroll", syncMore, { passive: true });
+		window.addEventListener("resize", () => current && syncMore());
 		root.addEventListener("keydown", (e) => {
 			if (!current) return;
 			// Keys typed here are for the pop-up alone: the app's own shortcuts (save, search…) stay out.

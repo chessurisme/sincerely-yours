@@ -2,7 +2,7 @@
 // balanced LaTeX with one place for the cursor, each symbol group has symbols.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STRUCTURE_GROUPS, SYMBOL_GROUPS } from "../src/config/equation-palette.js";
+import { STRUCTURE_GROUPS, SYMBOL_GROUPS, symbolTex } from "../src/config/equation-palette.js";
 
 const balanced = (tex) => {
 	let depth = 0;
@@ -39,4 +39,11 @@ test("equation pop-up: every symbol group has characters, none empty or repeated
 			assert.ok(s.chars.every((c) => c.length > 0), g.name);
 		}
 	}
+});
+
+test("equation pop-up: currency signs go in as text, so \"$\" cannot start math mode", () => {
+	assert.equal(symbolTex("Currency", "$"), "\\$");
+	assert.equal(symbolTex("Currency", "£"), "\\pounds");
+	assert.equal(symbolTex("Currency", "₱"), "\\text{₱}");
+	assert.equal(symbolTex("Greek letters", "α"), "α", "other groups are put in as they are");
 });

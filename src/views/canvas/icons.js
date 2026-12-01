@@ -3,8 +3,6 @@
 // (parallelogram, trapezoid and weight, which Lucide doesn't have).
 import {
 	ALargeSmall,
-	FileCode,
-	FileImage,
 	Bold,
 	Italic,
 	Underline,
@@ -113,8 +111,6 @@ export const ICONS = {
 	weight: svg('<path d="M10 15.5h4"/><path d="M12 4v11.5"/><path d="m17 21.5 1-1.5-1-1.5"/><path d="M6 6.5V5a1 1 0 011-1h10a1 1 0 011 1v1.5"/><path d="M7 18.5 6 20h12"/><path d="M7 21.5 6 20"/>'),
 	dash: fromNode(LineStyle),
 	download: fromNode(Download),
-	exportPng: fromNode(FileImage),
-	exportSvg: fromNode(FileCode),
 	order: fromNode(Layers),
 	arrowLeft: fromNode(ArrowLeft),
 	arrowRight: fromNode(ArrowRight),
