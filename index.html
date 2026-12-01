@@ -625,16 +625,6 @@
 					<button class="door__menu" type="button" data-side-open aria-label="Open the menu" title="Menu">
 						<svg class="icon icon--16"><use href="#i-menu" /></svg>
 					</button>
-					<!-- Settings and the profile: quiet buttons in the top right corner. -->
-					<div class="door__corner" role="group" aria-label="Settings and profile">
-						<button class="door__corner-btn" type="button" data-nav="settings" aria-label="Settings" title="Settings">
-							<svg class="icon icon--16"><use href="#i-settings" /></svg>
-						</button>
-						<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-haspopup="menu" aria-expanded="false" aria-label="Quick settings" title="Quick settings">
-							<span class="avatar__letter" aria-hidden="true">&amp;</span>
-							<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
-						</button>
-					</div>
 					<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
 					<div class="door__slot" id="door-slot">
 						<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
@@ -643,7 +633,7 @@
 						</button>
 					</div>
 					<div class="door__tools" role="group" aria-label="Shortcuts">
-						<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
+						<button class="door__btn door__surprise" id="door-surprise" type="button"><svg class="icon icon--16 door__spark" aria-hidden="true"><use href="#i-sparkles" /></svg><span>Surprise Me</span></button>
 						<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
 							<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
 						</button>

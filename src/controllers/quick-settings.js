@@ -1,4 +1,4 @@
-// Quick settings: a tap on the avatar (the side panel's, Home's corner, the
+// Quick settings: a tap on the avatar (the side panel's, the
 // cards' bar) opens a short menu beside it, not the Profile page: your name
 // on top, then the places you go most in Settings, a Theme you can change
 // right there, and Log out when signed in. It is the small menu of the card

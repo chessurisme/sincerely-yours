@@ -202,44 +202,6 @@
 	padding-top: var(--gutter);
 }
 
-/* ---- Settings and the profile, in the doorway's corner ---------------------- */
-.door__corner {
-	position: absolute;
-	top: calc(var(--safe-t) + var(--gutter));
-	right: var(--gutter);
-	z-index: 1;
-	display: flex;
-	gap: 8px;
-	animation: door-in 0.9s 0.2s var(--ease-expo) both;
-}
-.door__corner-btn {
-	position: relative;
-	width: 40px;
-	height: 40px;
-	display: grid;
-	place-items: center;
-	overflow: hidden;
-	border-radius: 50%;
-	background: var(--sand);
-	color: var(--ink);
-	transition:
-		background-color 0.2s ease,
-		scale var(--t-press) var(--ease-out);
-}
-.door__corner-btn:active {
-	scale: var(--press);
-}
-@media (hover: hover) {
-	.door__corner-btn:hover {
-		background: var(--cream-light);
-		box-shadow: 0 0 0 1px var(--line);
-	}
-}
-.door__corner-btn--avatar {
-	background: var(--orange);
-	color: var(--cream);
-	font: italic 900 17px/1 var(--f-serif);
-}
 /* The folded editor waits below the screen on Home. */
 .app--door #editor:not(.editor--open) {
 	translate: 0 calc(120% + var(--safe-b));
@@ -287,7 +249,6 @@
 }
 .door__phrase,
 .door__tools,
-.door__corner,
 .door__more {
 	transition:
 		opacity 0.35s ease,
@@ -296,7 +257,6 @@
 .app--peek .door__phrase,
 .app--peek .door__slot,
 .app--peek .door__tools,
-.app--peek .door__corner,
 .app--peek .door__more,
 .app--peek .door__menu,
 .app--peek .home-pins {
@@ -308,7 +268,6 @@
 }
 .door--photo .door__btn,
 .door--photo .door__search,
-.door--photo .door__corner-btn:not(.door__corner-btn--avatar),
 .door--photo .door__peek,
 .door--photo .door__menu,
 .door--photo .door__more {
@@ -316,6 +275,67 @@
 	color: #111;
 	-webkit-backdrop-filter: blur(12px);
 	backdrop-filter: blur(12px);
+}
+/* Surprise Me: the one bright thing on Home. A thin ribbon of teal and
+   peach turns slowly around it and a small sparkle breathes beside the
+   words: lively to look at, never in a hurry. */
+@property --sy-turn {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+.door__btn.door__surprise {
+	gap: 8px;
+	padding: 0 18px 0 15px;
+	border: 1.5px solid transparent;
+	background:
+		linear-gradient(var(--cream-light), var(--cream-light)) padding-box,
+		conic-gradient(from var(--sy-turn), #4cc1b6, #f5b48a, #e4570f, #9bd8c8, #4cc1b6) border-box;
+	box-shadow: 0 6px 20px -10px rgb(14 94 99 / 0.45);
+	font-weight: 600;
+	animation: sy-turn 10s linear infinite;
+	transition:
+		box-shadow 0.3s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.door__btn.door__surprise[aria-busy="true"] {
+	animation:
+		sy-turn 2.5s linear infinite,
+		door-breathe 0.9s var(--ease-in-out) infinite alternate;
+}
+.door--photo .door__btn.door__surprise {
+	background:
+		linear-gradient(#fff, #fff) padding-box,
+		conic-gradient(from var(--sy-turn), #4cc1b6, #f5b48a, #e4570f, #9bd8c8, #4cc1b6) border-box;
+}
+.door__spark {
+	color: var(--orange);
+	animation: sy-twinkle 2.6s var(--ease-in-out) infinite alternate;
+}
+@media (hover: hover) {
+	.door__btn.door__surprise:hover {
+		box-shadow: 0 10px 28px -10px rgb(228 87 15 / 0.5);
+	}
+	.door__surprise:hover .door__spark {
+		animation-duration: 0.9s;
+	}
+}
+@keyframes sy-turn {
+	to {
+		--sy-turn: 360deg;
+	}
+}
+@keyframes sy-twinkle {
+	from {
+		opacity: 0.7;
+		scale: 0.86;
+		rotate: -10deg;
+	}
+	to {
+		opacity: 1;
+		scale: 1.08;
+		rotate: 8deg;
+	}
 }
 .app--door.app--photo .search__input {
 	background: rgb(255 255 255 / 0.92);
@@ -714,8 +734,9 @@
 @media (prefers-reduced-motion: reduce) {
 	.door__phrase,
 	.door__tools,
-	.door__corner,
 	.door__more,
+	.door__surprise,
+	.door__spark,
 	.surprise__star {
 		animation: none;
 	}
