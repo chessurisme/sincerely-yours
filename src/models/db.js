@@ -180,6 +180,10 @@ function commit({ put = [], remove = [], settings = [], files = [], precondition
         const stamps = { ...(currentSettings.get(STAMPS_KEY) || {}) };
         let stamped = false;
         for (const [key, row] of values) {
+          // A synced setting saved again as it was (the same avatar, a pane shown that was
+          // already shown) gets no new stamp and is not reported: the sync has nothing to send.
+          const before = currentSettings.get(key);
+          if (isSyncedKey(key) && !row.at && before !== undefined && sameData(before, row.value)) continue;
           settingStore.put({ key, value: row.value });
           const at = row.at || new Date().toISOString();
           committedSettings.push([key, row.value, at, !!row.at]);

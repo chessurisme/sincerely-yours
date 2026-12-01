@@ -4,12 +4,35 @@ import { normalizeNotes } from "../models/note-schema.js";
 import { noteJson } from "../models/volumes.js";
 const hashes = new WeakMap();
 const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((n) => n.toString(16).padStart(2, "0")).join("");
-export async function volumeDigest(notes) {
-	const values = await Promise.all(notes.map((note) => {
-		if (!hashes.has(note)) hashes.set(note, sha(JSON.stringify(normalizeNotes([note])[0])));
-		return hashes.get(note);
-	}));
-	return sha(values.join("|"));
+
+// A card not hashed yet is turned into JSON on this thread (a card of pictures takes
+// a while). After SLICE_MS of that, the page gets a turn before the next card, so
+// the first sync of a big library doesn't freeze it for seconds.
+const SLICE_MS = 8;
+let sliceFrom = 0;
+async function breathe() {
+	const now = performance.now();
+	if (now - sliceFrom < SLICE_MS) return;
+	if (sliceFrom) await (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+	sliceFrom = performance.now();
+}
+
+/** Each card's hash, worked out in slices; a card already hashed costs nothing. */
+async function hashAll(notes, cache, text) {
+	const values = [];
+	for (const note of notes) {
+		if (!cache.has(note)) {
+			await breathe();
+			// Another digest may have hashed it while this one waited.
+			if (!cache.has(note)) cache.set(note, sha(text(note)));
+		}
+		values.push(cache.get(note));
+	}
+	return sha((await Promise.all(values)).join("|"));
+}
+
+export function volumeDigest(notes) {
+	return hashAll(notes, hashes, (note) => JSON.stringify(normalizeNotes([note])[0]));
 }
 
 // The cards exactly as the volume file holds them. The digest above goes through
@@ -17,10 +40,6 @@ export async function volumeDigest(notes) {
 // field, say), so two devices on different versions get different answers for the
 // same file. This one only depends on the JSON, so it is what proves a file whole.
 const sums = new WeakMap();
-export async function fileDigest(notes) {
-	const values = await Promise.all(notes.map((note) => {
-		if (!sums.has(note)) sums.set(note, sha(noteJson(note).json));
-		return sums.get(note);
-	}));
-	return sha(values.join("|"));
+export function fileDigest(notes) {
+	return hashAll(notes, sums, (note) => noteJson(note).json);
 }

@@ -9,6 +9,7 @@ import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { alert, log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
+import { LAZY_KEYS, LAZY_MS, dirtyTracker, driveDiffers } from "../models/sync-plan.js";
 import { collectBackupFiles, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
 import { LockedBackupError, finishBackupMigration } from "../services/backup-crypto.js";
 import { askBackupPassword } from "./settings/backup-lock.js";
@@ -32,21 +33,38 @@ const FOREGROUND_GAP_MS = 30 * 1000;
 let lastStartedAt = 0;
 
 export let syncTimer = 0;
-let dirtyGen = 0; // bumps on every local change, so a sync only clears "pending" for what it uploaded
+let syncTimerAt = 0;
+// Counts every local change, so a sync only clears "pending" for what it uploaded (models/sync-plan.js).
+const dirty = dirtyTracker();
 export let syncRun = null;
 let syncAgain = false;
 
 /** Queue local changes for Drive. Saves, deletes, date changes and
  *  checkbox ticks sync right away ({ now: true }); a change that lands
- *  mid-sync just makes that sync run once more. */
-export async function markDirty({ now = false } = {}) {
-	dirtyGen++;
-	state.pendingBackup = true;
-	await db.setSetting("pendingBackup", true);
-	clearTimeout(syncTimer);
-	syncTimer = setTimeout(sync, now ? 0 : 1200);
+ *  mid-sync just makes that sync run once more. A `lazy` change (where
+ *  you are in a PDF) waits for the next sync, or LAZY_MS at most, and never
+ *  makes a running sync go round again. */
+export async function markDirty({ now = false, lazy = false } = {}) {
+	dirty.mark({ lazy });
+	if (!state.pendingBackup) {
+		state.pendingBackup = true;
+		await db.setSetting("pendingBackup", true);
+	}
+	scheduleSync(lazy ? LAZY_MS : now ? 0 : 1200, { soonest: lazy });
 	paintSyncMarks();
 	explainDashes();
+}
+
+/** A sync in `ms`. `soonest`: only if none is due sooner (a lazy change never puts one off). */
+function scheduleSync(ms, { soonest = false } = {}) {
+	const at = Date.now() + ms;
+	if (soonest && syncTimer && syncTimerAt <= at) return;
+	clearTimeout(syncTimer);
+	syncTimerAt = at;
+	syncTimer = setTimeout(() => {
+		syncTimer = 0;
+		sync();
+	}, ms);
 }
 
 /** Resolves to { ok, changed }. Runs one at a time; a call that arrives
@@ -128,8 +146,8 @@ async function syncOnce() {
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
 		const backupData = payload();
-		 const backupGen = dirtyGen;
-		 let missing = [];
+		const backupGen = dirty.snapshot();
+		let missing = [];
 		let filesUp = true;
 		const endFiles = trace.span("Upload files");
 		try {
@@ -145,7 +163,19 @@ async function syncOnce() {
 		}
 		let snapshot;
 		if (!filesUp && await db.getSetting("backupFileMigration", false)) throw new Error("The backup lock change is waiting for all attachment files. Restore the missing files and retry.");
-		if (remoteStale || state.pendingBackup || missing.changed) {
+		// Sent up for a local change, files that went up, a first backup, an old one-file
+		// backup or Extensions API changes (their files go once the backup holds them).
+		let upload = !!(state.pendingBackup || missing.changed || !remote || remote.legacy || (inbox && inbox.changed));
+		// Only the merge asks: Drive is checked first, in the merge's own terms, so
+		// a difference in how something is written doesn't send the backup every sync.
+		if (!upload && remoteStale) {
+			const behind = remote === "same" ? "cards" : driveDiffers(backupData, remote);
+			if (behind) {
+				upload = true;
+				tlog(`Drive is behind on its ${behind}`, "routine");
+			} else tlog("Drive already holds all of this; nothing sent", "routine");
+		}
+		if (upload) {
 			// Another device may have uploaded since this sync pulled: merge that first,
 			// rather than overwrite it with this device's copy.
 			const seen = remote === "same" ? state.remoteSeen : remote ? remote.modifiedTime : null;
@@ -157,7 +187,6 @@ async function syncOnce() {
 				renderData();
 				return { ok: false, changed };
 			}
-			const gen = backupGen;
 			// The snapshot and the upload are taken at the same moment, so they match.
 			snapshot = syncSnapshot(backupData.notes);
 			const endPush = trace.span("Upload backup");
@@ -165,11 +194,14 @@ async function syncOnce() {
 			endPush();
 			tlog("Backup uploaded", "routine");
 			await seenRemote(saved && saved.modifiedTime);
-			if (gen === dirtyGen && filesUp) {
+			if (filesUp) dirty.uploaded(backupGen);
+			if (dirty.since(backupGen).clean && filesUp) {
 				state.pendingBackup = false;
 				await db.setSetting("pendingBackup", false);
 			}
 		} else {
+			// Nothing was waiting: Drive holds every change made before this sync began.
+			dirty.uploaded(backupGen);
 			snapshot = syncSnapshot(backupData.notes);
 			if (remote && remote !== "same") await seenRemote(remote.modifiedTime);
 		}
@@ -180,7 +212,8 @@ async function syncOnce() {
 			// A link that came in alone becomes a card (controllers/link-cards.js).
 			if (inbox.arrived.length) import("./link-cards.js").then((m) => m.resolvePendingArticles());
 		}
-		if (backupGen !== dirtyGen) syncAgain = true;
+		// A change that came in while this ran: an urgent one goes up now, a lazy one keeps its timer.
+		if (dirty.since(backupGen).again) syncAgain = true;
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		setOffline(false);
@@ -246,7 +279,7 @@ export function showSignInNeeded() {
 
 export function initSync() {
 	// A setting that syncs (callout presets, Canvas components, the theme…) changed here: send it up.
-	onSyncedSettingChange(() => markDirty());
+	onSyncedSettingChange((key) => markDirty({ lazy: LAZY_KEYS.has(key) }));
 	window.addEventListener("online", sync);
 	window.addEventListener("sy-network", () => {
 		paintSyncMarks();
@@ -255,7 +288,7 @@ export function initSync() {
 	// Wi-Fi with no internet behind it never says when it's back: keep asking
 	// while something is waiting.
 	setInterval(() => {
-		if (state.driveBackup && navigator.onLine && !document.hidden && isSignedIn() && (state.offline || state.syncStuck || state.pendingBackup)) sync();
+		if (state.driveBackup && navigator.onLine && !document.hidden && isSignedIn() && (state.offline || state.syncStuck || (state.pendingBackup && dirty.urgentWaiting()))) sync();
 	}, RETRY_MS);
 	// Coming back to the app (switching tabs, reopening the PWA) picks up changes
 	// made on other devices.

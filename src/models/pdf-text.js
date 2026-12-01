@@ -21,3 +21,10 @@ export function notePdfMarkdown(n) {
 	const pages = notePdfPages(n);
 	return pages ? joinBrokenPages(pages).map((p) => p.markdown).filter(Boolean).join("\n\n").trim() : "";
 }
+
+/** Whether a PDF's kept Markdown (a note's `pdfText`) already holds these pages, word for word. */
+export function samePdfText(kept, pages) {
+	const have = kept && Array.isArray(kept.pages) ? kept.pages : null;
+	if (!have || !Array.isArray(pages) || have.length !== pages.length) return false;
+	return pages.every((p, i) => p && have[i] && p.page === have[i].page && p.markdown === have[i].markdown);
+}
