@@ -440,6 +440,10 @@
 				<path d="M16 9a5 5 0 0 1 0 6" />
 				<path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
 			</symbol>
+			<symbol id="i-power" viewBox="0 0 24 24">
+				<path d="M12 2v10" />
+				<path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+			</symbol>
 			<symbol id="i-refresh" viewBox="0 0 24 24">
 				<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
 				<path d="M21 3v5h-5" />
@@ -1846,6 +1850,46 @@
 				</header>
 				<h1 class="page__title">Developer</h1>
 				<p class="page__text dev__lead">Tools for looking under the hood. Nothing here is needed to use the app.</p>
+				<!-- When something looks wrong: start again, sync, fetch what's on Drive, bring cards back. -->
+				<h2 class="dev__head">Recovery</h2>
+				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" id="dev-restart" type="button">
+							<svg class="icon icon--16"><use href="#i-power" /></svg><span class="row__label">Restart the app</span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-sync" type="button">
+							<svg class="icon icon--16"><use href="#i-refresh" /></svg><span class="row__label">Sync now</span><span class="row__value" id="dev-sync-value"></span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-drive-download" type="button">
+							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg><span class="row__label">Download what's on Google Drive</span><span class="row__value" id="dev-drive-download-value"></span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-rescue" type="button">
+							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
+						</button>
+					</li>
+					<li>
+						<button class="row" type="button" data-nav="trash">
+							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Trash</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-resplit" type="button">
+							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Upload every volume again</span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-relayout" type="button">
+							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg><span class="row__label">Lay the cards out again</span>
+						</button>
+					</li>
+				</ul>
 				<h2 class="dev__head">Saved on Google Drive</h2>
 				<p class="dev__note" id="dev-drive-note"></p>
 				<ul class="rows rows--top-line dev__volumes" id="dev-volumes"></ul>
@@ -1870,37 +1914,6 @@
 						<button class="row" type="button" data-nav="debug">
 							<svg class="icon icon--16"><use href="#i-gauge" /></svg><span class="row__label">Debug log and vitals</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="row" type="button" data-nav="trash">
-							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Trash</span
-							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-sync" type="button">
-							<svg class="icon icon--16"><use href="#i-refresh" /></svg><span class="row__label">Sync now</span><span class="row__value" id="dev-sync-value"></span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-drive-download" type="button">
-							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg><span class="row__label">Download what's on Google Drive</span><span class="row__value" id="dev-drive-download-value"></span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-rescue" type="button">
-							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-resplit" type="button">
-							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Upload every volume again</span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-relayout" type="button">
-							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg><span class="row__label">Lay the cards out again</span>
 						</button>
 					</li>
 					<li>

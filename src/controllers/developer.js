@@ -291,6 +291,9 @@ function init() {
 	$("#dev-ai-refresh").addEventListener("click", () => askRefresh(linkCards(), "all"));
 	$("#dev-ai-hooks").addEventListener("click", () => askRefresh(noHook(), "hook"));
 
+	// Restart: app.js saves what's waiting first, then loads the page again.
+	$("#dev-restart").addEventListener("click", () => document.dispatchEvent(new Event("sy-restart")));
+
 	$("#dev-sync").addEventListener("click", async () => {
 		const value = $("#dev-sync-value");
 		if (!state.driveBackup) {
