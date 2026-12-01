@@ -134,9 +134,18 @@ export function runSearch() {
 	clearTimeout(searchTimer);
 	state.query = fullQuery();
 	searchHistory(state.query);
+	const t0 = performance.now();
 	renderThread({ searching: true, inputAt: searchInputAt });
+	lastSearchMs = performance.now() - t0;
 	searchInputAt = 0;
 }
+
+// How long the last search took to draw. A search that takes longer than a
+// key takes to type queued every key behind the one before: a word typed
+// quickly froze the box for seconds. The wait after a key grows with it, so
+// a word typed quickly is searched once.
+let lastSearchMs = 0;
+const typingWait = () => Math.min(350, Math.max(60, lastSearchMs));
 
 export function showSearch(q, { trail } = {}) {
 	clearTimeout(searchTimer);
@@ -212,7 +221,7 @@ export function initSearch() {
 		syncSearchState();
 		clearTimeout(searchTimer);
 		// Leave room in the input-to-paint budget for matching and layout.
-		searchTimer = setTimeout(runSearch, 60);
+		searchTimer = setTimeout(runSearch, typingWait());
 	});
 	searchInput.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {

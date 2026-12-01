@@ -260,7 +260,10 @@ export function layoutDays(boxes, reuse = null, trustParked = false) {
 	// just for that day: once per day, which was three seconds for a thousand
 	// cards. With many days to place they are all drawn for the measuring, so
 	// it is one layout for all of them (a tenth of the time).
-	const measuring = days.filter((d) => !d.known).length > MEASURE_TOGETHER ? days.map((d) => d.box) : [];
+	// Only the days that read sizes: a day whose sizes are known reads none,
+	// and drawing it too only made the browser lay it out for nothing.
+	const unknown = days.filter((d) => !d.known);
+	const measuring = unknown.length > MEASURE_TOGETHER ? unknown.map((d) => d.box) : [];
 	measuring.forEach((box) => box.classList.add("day__cards--measuring"));
 	days.forEach(dayWrite);
 	days.forEach(dayRead);

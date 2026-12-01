@@ -244,15 +244,30 @@ export function initMotion() {
 // it would wait half done), and only the ones held here are let go again, so
 // one meant to start paused (a record's spin) stays as its CSS says.
 const held = new Map(); // element -> the animations held in it
+// Holds waiting for the page to be drawn: element -> the timer.
+const waiting = new Map();
 
 /** Holds (`on`) or lets go of the endless animations in `el` and below. */
 export function holdEndless(el, on) {
 	if (!el || typeof el.getAnimations !== "function") return;
+	clearTimeout(waiting.get(el));
+	waiting.delete(el);
 	if (on) {
-		const now = el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.effect?.getComputedTiming?.().iterations === Infinity);
-		if (!now.length) return;
-		now.forEach((a) => a.pause());
-		held.set(el, new Set([...(held.get(el) || []), ...now]));
+		// Asked right after the page changed (a card opening, a page closing),
+		// getAnimations made the browser style the whole thread there and then:
+		// half a second on a big one. Once the frame is drawn the styles are
+		// ready, and finding the animations costs next to nothing. A moment of
+		// motion behind the card on its way in is all that waiting lets through.
+		const after = () => {
+			waiting.delete(el);
+			const now = el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.effect?.getComputedTiming?.().iterations === Infinity);
+			if (!now.length) return;
+			now.forEach((a) => a.pause());
+			held.set(el, new Set([...(held.get(el) || []), ...now]));
+		};
+		if (typeof requestAnimationFrame !== "function") return after();
+		requestAnimationFrame(() => waiting.has(el) && waiting.set(el, setTimeout(after, 0)));
+		waiting.set(el, 0);
 	} else {
 		for (const a of held.get(el) || []) if (a.playState === "paused") a.play();
 		held.delete(el);

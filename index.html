@@ -150,6 +150,12 @@
 				<rect height="4" rx="1" ry="1" width="8" x="8" y="2" />
 				<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
 			</symbol>
+			<symbol id="i-gift" viewBox="0 0 24 24">
+				<path d="M12 7v14" />
+				<path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" />
+				<path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5" />
+				<rect x="3" y="7" width="18" height="4" rx="1" />
+			</symbol>
 			<symbol id="i-sparkles" viewBox="0 0 24 24">
 				<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
 				<path d="M20 2v4" />
@@ -497,7 +503,6 @@
 		<div class="side-backdrop" id="side-backdrop" hidden></div>
 		<aside class="side" id="side" aria-label="Menu" data-beside>
 			<div class="side__head">
-				<img class="side__logo" src="/assets/star.svg" alt="" width="22" height="21" />
 				<span class="side__name">Sincerely Yours</span>
 				<button class="side__icon" id="side-close" type="button" aria-label="Close the menu" title="Close the menu">
 					<svg class="icon icon--16"><use href="#i-panel-left" /></svg>
@@ -625,16 +630,6 @@
 					<button class="door__menu" type="button" data-side-open aria-label="Open the menu" title="Menu">
 						<svg class="icon icon--16"><use href="#i-menu" /></svg>
 					</button>
-					<!-- Settings and the profile: quiet buttons in the top right corner. -->
-					<div class="door__corner" role="group" aria-label="Settings and profile">
-						<button class="door__corner-btn" type="button" data-nav="settings" aria-label="Settings" title="Settings">
-							<svg class="icon icon--16"><use href="#i-settings" /></svg>
-						</button>
-						<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-haspopup="menu" aria-expanded="false" aria-label="Quick settings" title="Quick settings">
-							<span class="avatar__letter" aria-hidden="true">&amp;</span>
-							<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
-						</button>
-					</div>
 					<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
 					<div class="door__slot" id="door-slot">
 						<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
@@ -643,7 +638,7 @@
 						</button>
 					</div>
 					<div class="door__tools" role="group" aria-label="Shortcuts">
-						<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
+						<button class="door__btn door__surprise" id="door-surprise" type="button"><svg class="icon icon--16 door__gift" aria-hidden="true"><use href="#i-gift" /></svg><span>Surprise Me</span></button>
 						<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
 							<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
 						</button>
