@@ -10,6 +10,7 @@
 // Nothing here is cached, so a stopped or ended link closes at once.
 // Everything from a card is escaped: it came from the open web.
 import { isArticleKind, validId } from "./_share-face.js";
+import { renderText } from "./_share-text.js";
 import { redis, shareKey } from "./_share-store.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -37,7 +38,8 @@ const CSS = `
 @media (prefers-color-scheme:dark){:root{--bg:#0d1413;--face:#141e1d;--ink:#e2ebe9;--gray:#8c9c98;--line:#243231;--sand:#1b2928;--teal:#4cc1b6;--fill:#16807a}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{width:100%;max-width:520px;background:var(--face);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.wrap{width:100%;max-width:520px}.wrap--wide{max-width:720px}
+main{width:100%;background:var(--face);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .pic{display:block;width:100%;max-height:60vh;object-fit:contain;background:var(--sand)}
 .body{padding:28px 24px 24px;text-align:center}
 .chip{display:inline-block;padding:2px 12px;border-radius:50px;background:var(--sand);color:var(--gray);font-size:13px}
@@ -47,6 +49,16 @@ h1{margin:14px 0 6px;font:400 28px/1.25 "Libre Baskerville",Baskerville,"Iowan O
 .btn{display:inline-block;margin-top:22px;padding:11px 26px;border-radius:50px;background:var(--fill);color:#fff;font-size:14px;letter-spacing:.04em;text-decoration:none;text-transform:uppercase}
 .btn:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 .why{margin:12px 0 0;color:var(--gray);font-size:14px}
+.text{margin:22px 0 0;text-align:left;font-size:17px;line-height:1.7;overflow-wrap:anywhere}
+.text>:first-child{margin-top:0}.text>:last-child{margin-bottom:0}
+.text h1,.text h2,.text h3,.text h4{margin:1.4em 0 .5em;font:400 1.35em/1.3 "Libre Baskerville",Baskerville,"Iowan Old Style",Georgia,serif}
+.text p,.text ul,.text ol,.text pre,.text table{margin:0 0 1em}
+.text ul,.text ol{padding-left:1.4em}
+.text blockquote{margin:0 0 1em;padding:2px 0 2px 16px;border-left:3px solid var(--line);color:var(--gray)}
+.text code{padding:1px 5px;border-radius:5px;background:var(--sand);font:.88em ui-monospace,Menlo,Consolas,monospace}
+.text pre{padding:12px 14px;border-radius:8px;background:var(--sand);overflow-x:auto}.text pre code{padding:0;background:none}
+.text a{color:var(--teal)}.text hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+.text table{border-collapse:collapse;display:block;overflow-x:auto}.text th,.text td{padding:6px 10px;border:1px solid var(--line)}
 .left{margin:26px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--gray);font-size:14px}
 .left b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .gone{padding:48px 24px;text-align:center}
@@ -54,8 +66,8 @@ h1{margin:14px 0 6px;font:400 28px/1.25 "Libre Baskerville",Baskerville,"Iowan O
 footer{margin-top:18px;text-align:center;font-size:13px;color:var(--gray)}
 `;
 
-function shell(title, inner, { head = "", script = "" } = {}) {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title>${head}<style>${CSS}</style></head><body><div style="width:100%;max-width:520px">${inner}<footer>Sincerely Yours</footer></div>${script}</body></html>`;
+function shell(title, inner, { head = "", script = "", wide = false } = {}) {
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title>${head}<style>${CSS}</style></head><body><div class="wrap${wide ? " wrap--wide" : ""}">${inner}<footer>Sincerely Yours</footer></div>${script}</body></html>`;
 }
 
 function gone(res, status, title, line) {
@@ -122,7 +134,7 @@ export async function sharePage(req, res) {
 
 	const button = f.url ? `<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${article ? "Read at the source" : "Open link"}</a>` : "";
 	const why = f.url && article ? `<p class="why">We don't copy articles. Read it where the author published it.</p>` : "";
-	const inner = `<main>${picture ? `<img class="pic" src="${esc(picture)}" alt="" referrerpolicy="no-referrer">` : ""}<div class="body"><span class="chip">${esc(label)}</span><h1>${esc(title)}</h1><p class="from">Shared from ${esc(from)}</p>${f.hook ? `<p class="hook">${esc(f.hook)}</p>` : ""}${button}${why}<p class="left">This card goes private in <b id="left" data-end="${record.expiresAt}">${clock(left)}</b></p></div></main>`;
+	const inner = `<main>${picture ? `<img class="pic" src="${esc(picture)}" alt="" referrerpolicy="no-referrer">` : ""}<div class="body"><span class="chip">${esc(label)}</span><h1>${esc(title)}</h1><p class="from">Shared from ${esc(from)}</p>${f.hook ? `<p class="hook">${esc(f.hook)}</p>` : ""}${f.text ? `<div class="text">${renderText(f.text)}</div>` : ""}${button}${why}<p class="left">This card goes private in <b id="left" data-end="${record.expiresAt}">${clock(left)}</b></p></div></main>`;
 	res.status(200).setHeader("Content-Type", "text/html; charset=utf-8");
-	return res.send(shell(title, inner, { head, script: `<script src="/s/${id}/countdown.js" defer></script>` }));
+	return res.send(shell(title, inner, { head, wide: !!f.text, script: `<script src="/s/${id}/countdown.js" defer></script>` }));
 }

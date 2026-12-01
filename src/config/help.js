@@ -110,11 +110,13 @@ export const HELP = {
 		title: "Shared by you",
 		lead: "A link to one card that anyone can open for 24 hours.",
 		points: [
-			"It shows only the title, the picture and the link. Your notes, comments and tags never go.",
+			"A note you wrote shows its title, its words and one picture. Anyone with the link can read it.",
+			"A card with a link shows only the title, the picture and the link. Your own notes on it never go.",
+			"Comments, tags and boxes never go with any card.",
 			"You can share up to 10 cards at a time. A slot frees up when a link ends or you stop it.",
 			"Articles open on the author's own site. We don't copy them.",
 		],
-		tip: "To share fewer things, stop a link in this list.",
+		tip: "A note can be shared up to 100,000 characters long. To share fewer things, stop a link in this list.",
 	},
 	drive: {
 		title: "Google Drive backup",

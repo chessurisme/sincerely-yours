@@ -2,7 +2,7 @@
 // "Shared by you" list in Settings (Security & Data). The network part
 // (services/share.js) is loaded the first time it's needed, so opening the
 // app doesn't pay for it.
-import { canShareNote, changedSince, faceRev, SHARE_LIMIT, timeLeft } from "../models/share.js";
+import { changedSince, faceRev, SHARE_LIMIT, SHARE_TEXT_MAX, shareProblem, shareText, timeLeft } from "../models/share.js";
 import { state } from "../models/state.js";
 import { isSignedIn } from "../services/google/auth.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
@@ -192,13 +192,19 @@ async function make(note) {
 }
 
 function askConfirm(note) {
+	// A note you wrote is its words, so they go; a card with a link behind it
+	// shows only its face and sends none of your own notes on it.
+	const writing = !!shareText(note);
 	const list = el("ul", "share__facts");
-	for (const line of ["What they see: the title, the picture and the link.", "What they don't see: your notes, comments, tags and boxes.", "Articles open on the author's site."]) list.append(el("li", "", line));
+	const lines = writing
+		? ["What they see: the title, your words and one picture.", "What they don't see: comments, tags and boxes."]
+		: ["What they see: the title, the picture and the link.", "What they don't see: your notes, comments, tags and boxes.", "Articles open on the author's site."];
+	for (const line of lines) list.append(el("li", "", line));
 	const box = el("div", "share");
 	box.append(list, el("p", "share__fine", "We keep a scrambled copy of your Google ID for 24 hours to count your shares."));
 	showSheet({
-		title: "Share this card?",
-		text: "Anyone with the link can see this card for 24 hours. Then it goes private.",
+		title: writing ? "Share this note?" : "Share this card?",
+		text: writing ? "Anyone with the link can read this note for 24 hours. Then it goes private." : "Anyone with the link can see this card for 24 hours. Then it goes private.",
 		content: box,
 		actions: [
 			{ label: "Make link", style: "dark", close: false, onClick: () => make(note) },
@@ -209,7 +215,9 @@ function askConfirm(note) {
 
 /** The card menu's "Share for 24 hours". */
 export async function openShare(note) {
-	if (!canShareNote(note)) return toast("This card has no title, link or picture to share.");
+	const blocked = shareProblem(note);
+	if (blocked === "empty") return toast("This card has no title, link, picture or words to share.");
+	if (blocked === "long") return toast(`This note is too long to share (over ${SHARE_TEXT_MAX.toLocaleString("en-US")} characters).`);
 	if (state.offline) return toast(PROBLEM.offline);
 	if (!signedIn()) return askSignIn();
 	stopTick();
@@ -240,8 +248,37 @@ export async function openShare(note) {
 // ---- Settings > Shared by you --------------------------------------------------
 
 function paintCount(n) {
-	const v = $("#shared-links-value");
-	if (v) v.textContent = n ? `${n} of ${SHARE_LIMIT}` : "";
+	for (const id of ["#shared-links-value", "#settings-shared-links-value"]) {
+		const v = $(id);
+		if (v) v.textContent = n ? `${n} of ${SHARE_LIMIT}` : "";
+	}
+}
+
+/** Ends every live link at once, after asking. */
+function confirmStopAll(shares) {
+	stopTick();
+	showSheet({
+		tone: "danger",
+		title: "Stop all sharing",
+		text: `Stop sharing all ${shares.length} cards? Every link stops working right away.`,
+		actions: [
+			{
+				label: "Stop all",
+				style: "ghost",
+				onClick: async () => {
+					try {
+						const svc = await loadService();
+						await Promise.all(shares.map((s) => svc.stopShare(s.id)));
+						toast("Stopped sharing. The links no longer work.");
+					} catch (e) {
+						problem(e, "Couldn't stop every share. Try again.");
+					}
+					showShared();
+				},
+			},
+			{ label: "Keep", style: "white", onClick: showShared },
+		],
+	});
 }
 
 function row(share) {
@@ -304,7 +341,7 @@ export async function showShared() {
 		title: "Shared by you",
 		text: "Cards you've shared. Every link goes private by itself after 24 hours.",
 		content: box,
-		actions: [{ label: "Done", style: "white" }],
+		actions: list.shares.length > 1 ? [{ label: "Done", style: "white" }, { label: "Stop all", style: "outline-danger", close: false, onClick: () => confirmStopAll(list.shares) }] : [{ label: "Done", style: "white" }],
 	});
 }
 
