@@ -139,7 +139,7 @@ let currentSpace = null;
 
 function syncPeek() {
 	if (!peek) return;
-	peek.hidden = !currentSpace?.start || !parseSpace(state.query)?.id || peekDismissed || parseHash().path !== "home";
+	peek.hidden = !currentSpace?.start || !parseSpace(state.query)?.id || peekDismissed || parseHash().path !== "cards";
 }
 
 async function seeConnections() {
@@ -151,7 +151,7 @@ async function seeConnections() {
 	button.setAttribute("aria-busy", "true");
 	try {
 		graph = await import("../views/same-space/constellation.js");
-		if (state.query !== query || peekDismissed || parseHash().path !== "home") return;
+		if (state.query !== query || peekDismissed || parseHash().path !== "cards") return;
 		await graph.openConstellation(sp.id, { images: sp.images, onHop: (n) => openSameSpace(n), onOpen: (n) => go(`note/${n.id}`) });
 	} catch (_) {
 		toast("Connections couldn't open. Please try again");
@@ -180,7 +180,7 @@ export function initSameSpace() {
 	});
 	window.addEventListener("hashchange", () => {
 		syncPeek();
-		if (parseHash().path !== "home") graph?.closeConstellation();
+		if (parseHash().path !== "cards") graph?.closeConstellation();
 	});
 	document.addEventListener("change", e => {
 		const select = e.target.closest("[data-space-connect]");
