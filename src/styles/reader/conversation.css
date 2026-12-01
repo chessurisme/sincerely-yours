@@ -118,11 +118,11 @@
 	padding: 0;
 	overflow: hidden;
 }
-.palette {
+.color-strip {
 	display: flex;
 	aspect-ratio: 16 / 10;
 }
-.palette__swatch {
+.color-strip__swatch {
 	flex: 1;
 }
 
