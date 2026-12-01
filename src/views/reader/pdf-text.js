@@ -128,8 +128,11 @@ function fillText(n, wrap, onText) {
 // How long the text view works before letting a frame through, while it fills in.
 const SLICE_MS = 12;
 
-/** A pause, so what's waiting (a tap, a scroll, a frame) goes first. */
-const breather = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+/** A pause, so what's waiting (a tap, a scroll, a frame) goes first. scheduler.yield()
+ *  came straight back ahead of the frame: five pieces ran in one, a quarter
+ *  second each time, even after the card was put away. This waits for the
+ *  frame to be drawn, then lets a tap or scroll go before the next piece. */
+const breather = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 /** About how tall a page of Markdown is once shown: its lines at the column's width, its paragraphs' gaps. */
 function estimatedHeight(markdown) {

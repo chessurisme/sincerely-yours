@@ -157,6 +157,12 @@ for (const ask of ["music:play", "music:toggle", "music:queue"])
 	});
 initLyricsRefresh();
 
+// The reader's mono face (dates, details) was first asked for when a card
+// opened, and a font arriving makes the browser measure every word on the
+// page again: with Cards drawn, half a second on the first card. Fetched now,
+// while the page is small, it costs next to nothing.
+document.fonts?.load('400 1em "JetBrains Mono"').catch(() => {});
+
 boot().then(() => {
 	// Today's copy of the cards (models/daily-copies.js), taken as soon as they are
 	// up, and again when the app comes back on a new day. Loaded late: not needed to open.

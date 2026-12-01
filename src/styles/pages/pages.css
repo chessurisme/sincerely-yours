@@ -35,6 +35,13 @@
 .page--open {
 	visibility: visible;
 }
+/* A closed page was only invisible: its rows (thousands of elements across
+   every page) were still styled and laid out each time Cards measured a card
+   or the pointer moved. Skipped while closed, kept as they were for the next
+   visit, as the Shelf's boxes are (styles/pages/shelf.css). */
+.page:not(.page--open) {
+	content-visibility: hidden;
+}
 .page[data-page="profile"],
 .page[data-page="notifications"],
 .page[data-page="display"],

@@ -18,6 +18,11 @@
 	translate: 0 16px;
 	visibility: hidden;
 }
+/* Closed, the reader keeps its panel and tabs: skipped like a closed page
+   (styles/pages/pages.css), not just invisible. */
+.reader:not(.reader--open) {
+	content-visibility: hidden;
+}
 .reader--open {
 	opacity: 1;
 	translate: 0 0;

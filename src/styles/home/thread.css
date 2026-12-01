@@ -21,6 +21,18 @@
 .day__cards--measuring {
 	content-visibility: visible;
 }
+/* A day taken down (views/thread/windows.js) holds only its height. Skipped
+   and positioned, each was a layer of its own that the browser went through
+   whenever the pointer moved and on every scrolled frame: hundreds on a long
+   thread, a hit test three times slower. Plain, it costs nearly nothing; its
+   cards come back long before it is in sight, and its shelves with them. */
+.day__cards[data-virtual="off"] {
+	position: static;
+	content-visibility: visible;
+}
+.day__cards[data-virtual="off"]::before {
+	display: none;
+}
 .day__cards > .tile {
 	position: absolute;
 	top: 0;
@@ -273,6 +285,15 @@
 }
 .themes + .day {
 	margin-top: 0;
+}
+/* A row of themes comes every 50 cards and is never parked as cards are:
+   on a long thread, a thousand buttons and hundreds of pictures were laid
+   out, painted and searched under the pointer on every scroll. Out of sight
+   they are skipped. One row is about 170px high; once seen, its own height
+   is remembered. */
+.thread__inner > .themes {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 170px;
 }
 
 /* ---- A card that has just arrived (views/thread/arrivals.js) --------------- */
