@@ -72,6 +72,18 @@
 		#111;
 	box-shadow: 0 2px 8px rgba(10, 19, 18, 0.35);
 }
+/* On a dark page a black record vanished. Here it is a shade lighter, with a
+   thin bright rim and the two soft shines light makes across real grooves. */
+:root[data-theme="dark"] .showcase__record {
+	background:
+		radial-gradient(circle, #d8d2c4 0 9%, #0d0d0d 9.5% 11%, transparent 11.5%),
+		conic-gradient(from 20deg, transparent 0 6%, rgb(255 255 255 / 0.16) 11%, transparent 17% 50%, rgb(255 255 255 / 0.12) 61%, transparent 67%),
+		repeating-radial-gradient(circle, #2a2d2d 0 1.5px, #363a3a 1.5px 3px),
+		#2e3131;
+	box-shadow:
+		0 0 0 1px rgb(255 255 255 / 0.18),
+		0 2px 12px rgb(0 0 0 / 0.6);
+}
 /* A playlist: its cover with two more stacked up behind it. */
 .showcase--playlist .showcase__art {
 	margin: 10px 10px 0 0;

@@ -13,6 +13,7 @@
 import * as attFiles from "./attachments.js";
 import { soloFile } from "../models/note.js";
 import { feelingText, pictureSources } from "../models/space.js";
+import { lyricsForAi, summaryMissesLyrics } from "../models/lyrics-for-ai.js";
 import { cardsToFeel, sendCard as sendFeelings } from "./feelings.js";
 import { canSummarize, readPictures, summarizeCardStatus } from "./link-cards/summarize.js";
 
@@ -75,7 +76,7 @@ async function keptPictures(n) {
 
 /** What a link card sends for its summary: what it was fetched with, and the text kept in the note. */
 export async function summaryInput(n) {
-	return { ...n.article, body: n.body || "", files: await keptPictures(n) };
+	return { ...n.article, body: n.body || "", files: await keptPictures(n), lyrics: lyricsForAi(n) };
 }
 
 /** What the AI could still fill in on a card: some of "summary", "tidy" (its tags, title and facts), "title", "words", "feelings". */
@@ -85,6 +86,8 @@ export function missingParts(n) {
 	const a = n.article;
 	// The picture count is left out here (it needs the files); a picture card is summarized when it's sent.
 	if (a && !a.summary && (canSummarize({ ...a, body: n.body }) || a.type === "image" || a.type === "carousel")) out.push("summary");
+	// A song summarized before its lyrics came: written again, from them.
+	else if (summaryMissesLyrics(n)) out.push("summary");
 	// A card with a summary the AI never tidied (no facts list yet): its title, tags and facts are looked at once.
 	else if (a && a.summary && a.facts === undefined && canSummarize({ ...a, body: n.body })) out.push("tidy");
 	if (!a && !(n.title || "").trim() && pictureOf(n)) out.push("title");
@@ -130,10 +133,11 @@ export async function fillMissing(n) {
 	const miss = (why) => (status = status === "ok" ? why : worse(why, status));
 	try {
 		if (parts.includes("summary") || parts.includes("tidy")) {
-			const { card, status: got } = await summarizeCardStatus(await summaryInput(n));
+			const input = await summaryInput(n);
+			const { card, status: got } = await summarizeCardStatus(input);
 			if (got === "ok") {
 				const { summary, plot, hook, book, vibe, emotions, facts } = card;
-				patch.article = { summary, ...(plot ? { plot } : {}), ...(hook ? { hook } : {}), ...(book ? { book } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}), ...(Array.isArray(facts) ? { facts } : {}) };
+				patch.article = { summary, ...(plot ? { plot } : {}), ...(hook ? { hook } : {}), ...(book ? { book } : {}), ...(vibe ? { vibe } : {}), ...(emotions ? { emotions } : {}), ...(Array.isArray(facts) ? { facts } : {}), ...(input.lyrics ? { lyricsRead: true } : {}) };
 				// The cleaned title (the AI's, in English or the card's own language), when it changed.
 				if (card.title && card.title !== n.article.title) {
 					patch.article.title = card.title;

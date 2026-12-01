@@ -211,14 +211,6 @@
 	display: flex;
 	flex-direction: column;
 }
-.notes-pane__label {
-	display: none;
-	margin: 0 18px 6px;
-	font: 600 calc(9px * var(--text-scale)) / 1.4 var(--f-sans);
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--gray);
-}
 /* One tab's pane fills the pad. */
 .notes-pane {
 	flex: 1;

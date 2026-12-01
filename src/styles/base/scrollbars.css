@@ -197,10 +197,15 @@
 }
 .pm-editor .ProseMirror .pm-figure {
 	display: block;
+}
+/* Not on a picture at a side: that keeps its room from the words (styles/content/blocks.css). */
+.pm-editor .ProseMirror .pm-figure:not([data-layout="left"], [data-layout="right"]) {
 	margin: 4px 0;
 }
 .pm-editor .ProseMirror .pm-figure img {
 	margin: 0;
+	/* A picture can be dragged to another place in the note. */
+	cursor: grab;
 }
 .pm-editor .ProseMirror .pm-figure__caption {
 	display: block;

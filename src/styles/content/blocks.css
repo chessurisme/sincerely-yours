@@ -351,7 +351,8 @@ figure[data-layout="right"],
 	float: left;
 	width: 45%;
 	max-width: 45%;
-	margin: 4px 16px 8px 0;
+	/* Room between the picture and the words beside it, and under it, so they don't crowd it. */
+	margin: 4px 20px 12px 0;
 }
 .pm-figure[data-layout="right"],
 .card__body img[data-layout="right"],
@@ -359,7 +360,7 @@ figure[data-layout="right"],
 figure[data-layout="right"],
 .pic-frame[data-layout="right"] {
 	float: right;
-	margin: 4px 0 8px 16px;
+	margin: 4px 0 12px 20px;
 }
 :is(.pm-figure, figure, .pic-frame)[data-layout] img,
 .pic-frame[data-layout] .pic-surface,

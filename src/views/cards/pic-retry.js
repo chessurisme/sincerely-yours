@@ -6,6 +6,8 @@ export function offerRetry(img) {
 	btn.type = "button";
 	btn.className = "pic-retry";
 	btn.innerHTML = `<svg class="icon icon--16" aria-hidden="true"><use href="#i-refresh" /></svg>Retry`;
+	// Among the cards a card is one stop (views/cards/card.js: asOneItem): Retry is tapped, not tabbed to.
+	if (img.closest(".card")) btn.tabIndex = -1;
 	btn.addEventListener("click", (e) => {
 		// Only the picture tries again: the card doesn't open.
 		e.stopPropagation();

@@ -446,11 +446,3 @@
 	font-size: var(--fs-callout);
 	line-height: var(--lh-ui);
 }
-/* On a box's page and face: the tag that fills it. */
-.box__smart {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	color: var(--orange-ink);
-	font-weight: 600;
-}

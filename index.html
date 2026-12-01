@@ -440,6 +440,10 @@
 				<path d="M16 9a5 5 0 0 1 0 6" />
 				<path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
 			</symbol>
+			<symbol id="i-power" viewBox="0 0 24 24">
+				<path d="M12 2v10" />
+				<path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+			</symbol>
 			<symbol id="i-refresh" viewBox="0 0 24 24">
 				<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
 				<path d="M21 3v5h-5" />
@@ -630,24 +634,30 @@
 					<button class="door__menu" type="button" data-side-open aria-label="Open the menu" title="Menu">
 						<svg class="icon icon--16"><use href="#i-menu" /></svg>
 					</button>
-					<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
-					<div class="door__slot" id="door-slot">
-						<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
-						<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
-							<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span>
-						</button>
-					</div>
-					<div class="door__tools" role="group" aria-label="Shortcuts">
-						<button class="door__btn door__surprise" id="door-surprise" type="button"><svg class="icon icon--16 door__gift" aria-hidden="true"><use href="#i-gift" /></svg><span>Surprise Me</span></button>
-						<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
-							<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
-						</button>
-						<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
-							<svg class="icon icon--16"><use href="#i-archive" /></svg>
-						</button>
-						<button class="door__btn door__btn--icon" type="button" data-nav="canvas" aria-label="Canvas" title="Canvas">
-							<svg class="icon icon--16"><use href="#i-grip" /></svg>
-						</button>
+					<!-- The phrase and the search card sit at the middle of the screen; the pins wait below them. -->
+					<div class="door__hero">
+						<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
+						<!-- One raised card, like a writing box: the search on top, the shortcuts along its foot. -->
+						<div class="door__composer">
+							<div class="door__slot" id="door-slot">
+								<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
+								<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
+									<span>Search your cards</span>
+								</button>
+							</div>
+							<div class="door__tools" role="group" aria-label="Shortcuts">
+								<button class="door__btn door__surprise" id="door-surprise" type="button"><svg class="icon icon--16 door__gift" aria-hidden="true"><use href="#i-gift" /></svg><span>Surprise Me</span></button>
+								<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
+									<svg class="icon icon--16"><use href="#i-archive" /></svg>
+								</button>
+								<button class="door__btn door__btn--icon" type="button" data-nav="canvas" aria-label="Canvas" title="Canvas">
+									<svg class="icon icon--16"><use href="#i-grip" /></svg>
+								</button>
+								<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="New card" title="New card">
+									<svg class="icon icon--16"><use href="#i-plus" /></svg>
+								</button>
+							</div>
+						</div>
 					</div>
 					<!-- The pinned boxes and cards (views/pins.js). -->
 					<section class="home-pins" id="pins" aria-labelledby="home-pins-title" hidden></section>
@@ -1428,7 +1438,8 @@
 							</button>
 						</div>
 					</li>
-					<li>
+					<!-- Shown only while Developer settings are on (controllers/developer-gate.js). -->
+					<li id="row-bring-back-item" hidden>
 						<button class="row" type="button" id="row-bring-back">
 							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg
 							><span class="row__label">Bring back deleted cards</span
@@ -1798,7 +1809,8 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 					<span class="shelf__tools">
-						<button class="shelf__new" id="trash-bring-back" type="button">
+						<!-- Shown only while Developer settings are on (controllers/developer-gate.js). -->
+						<button class="shelf__new" id="trash-bring-back" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-history" /></svg>Bring back older
 						</button>
 						<button class="shelf__new" id="trash-restore-all" type="button" hidden>
@@ -1838,6 +1850,46 @@
 				</header>
 				<h1 class="page__title">Developer</h1>
 				<p class="page__text dev__lead">Tools for looking under the hood. Nothing here is needed to use the app.</p>
+				<!-- When something looks wrong: start again, sync, fetch what's on Drive, bring cards back. -->
+				<h2 class="dev__head">Recovery</h2>
+				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" id="dev-restart" type="button">
+							<svg class="icon icon--16"><use href="#i-power" /></svg><span class="row__label">Restart the app</span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-sync" type="button">
+							<svg class="icon icon--16"><use href="#i-refresh" /></svg><span class="row__label">Sync now</span><span class="row__value" id="dev-sync-value"></span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-drive-download" type="button">
+							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg><span class="row__label">Download what's on Google Drive</span><span class="row__value" id="dev-drive-download-value"></span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-rescue" type="button">
+							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
+						</button>
+					</li>
+					<li>
+						<button class="row" type="button" data-nav="trash">
+							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Trash</span
+							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-resplit" type="button">
+							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Upload every volume again</span>
+						</button>
+					</li>
+					<li>
+						<button class="row" id="dev-relayout" type="button">
+							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg><span class="row__label">Lay the cards out again</span>
+						</button>
+					</li>
+				</ul>
 				<h2 class="dev__head">Saved on Google Drive</h2>
 				<p class="dev__note" id="dev-drive-note"></p>
 				<ul class="rows rows--top-line dev__volumes" id="dev-volumes"></ul>
@@ -1862,37 +1914,6 @@
 						<button class="row" type="button" data-nav="debug">
 							<svg class="icon icon--16"><use href="#i-gauge" /></svg><span class="row__label">Debug log and vitals</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="row" type="button" data-nav="trash">
-							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Trash</span
-							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-sync" type="button">
-							<svg class="icon icon--16"><use href="#i-refresh" /></svg><span class="row__label">Sync now</span><span class="row__value" id="dev-sync-value"></span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-drive-download" type="button">
-							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg><span class="row__label">Download what's on Google Drive</span><span class="row__value" id="dev-drive-download-value"></span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-rescue" type="button">
-							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-resplit" type="button">
-							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Upload every volume again</span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-relayout" type="button">
-							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg><span class="row__label">Lay the cards out again</span>
 						</button>
 					</li>
 					<li>

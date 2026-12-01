@@ -159,15 +159,6 @@
 }
 /* A reveal through a mask (rule 17): the content is uncovered, top down,
    rather than faded or slid. */
-@keyframes maskReveal {
-	from {
-		clip-path: inset(0 0 100% 0 round var(--r-card));
-	}
-	to {
-		clip-path: inset(0 0 0 0 round var(--r-card));
-	}
-}
-
 /* --------------------------------------------------------------------------
    Press (rule 4): every button sinks to 0.97 while it's held, and eases
    back when let go. Zero specificity, so a part's own rules still win.
@@ -218,11 +209,6 @@
 	animation: iconIn 0.2s var(--ease-out) both;
 }
 
-/* Masked reveal for anything that opens downwards in place. */
-.mask-reveal {
-	animation: maskReveal 0.35s var(--ease-out) both;
-}
-
 @keyframes loading-tone {
 	to {
 		background-color: var(--line);
@@ -260,8 +246,7 @@ html.vt-mask::view-transition-new(root) {
 	.stagger > *,
 	.settle > *,
 	.is-pulsing,
-	.icon-swap > *,
-	.mask-reveal {
+	.icon-swap > * {
 		animation: none;
 	}
 	:where(button, [role="button"], .btn, summary):active {

@@ -3,6 +3,8 @@
 // logs, trends, traces, what is changing, alerts and service goals (SLOs).
 // Everything comes from models/telemetry.js and stays on this device. It never
 // shows a note's text: only counts, timings, kinds of card and short ids.
+// The page's own styles come with its code, not with the app.
+import "../styles/pages/debug.css";
 import { TYPE_LABEL } from "../models/card-types.js";
 import { db } from "../models/db.js";
 import { shortId } from "../models/note-links.js";

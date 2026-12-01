@@ -91,7 +91,7 @@ function confirmForever(ids, { all = false } = {}) {
 	showSheet({
 		tone: "danger",
 		title: all ? "Empty Trash" : "Delete Forever",
-		text: `${n === 1 ? "This card" : `These ${n} cards`} will be gone from every device. For a while after, Bring back deleted cards can still find ${n === 1 ? "it" : "them"} in this device's daily copies and on Google Drive.`,
+		text: `${n === 1 ? "This card" : `These ${n} cards`} will be gone from every device, and can't be brought back.`,
 		actions: [
 			{
 				label: all ? "Yes, empty the Trash" : "Yes, delete forever",

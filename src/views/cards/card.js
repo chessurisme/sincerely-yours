@@ -2,7 +2,8 @@
 import * as attView from "../attachments.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
-import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isAppCard, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, soloFile } from "../../models/note.js";
+import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isAppCard, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, noteText, soloFile } from "../../models/note.js";
+import { cardLabel } from "../../models/card-label.js";
 import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../../utils/note-kinds.js";
 import { appCardEl, factCardEl } from "./fact-card.js";
 import { codeCardEl, contactCardEl, countdownCardEl, tableCardEl } from "./note-kind-cards.js";
@@ -61,6 +62,8 @@ export function tileEl(n) {
 		t.className = "tile__title";
 		t.textContent = tileTitle;
 		t.title = tileTitle;
+		// The card's own name says it already (asOneItem).
+		t.setAttribute("aria-hidden", "true");
 		tile.append(t);
 	}
 	return tile;
@@ -98,6 +101,36 @@ export function fillCard(el, n) {
 		done.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>`;
 		el.append(done);
 	}
+	asOneItem(el, n);
+}
+
+/** The name of a note, checklist or picture card (models/card-label.js). */
+function noteLabel(n) {
+	const images = imageNote(n);
+	return cardLabel({ title: n.title, body: n.body, text: noteText(n), pictures: images ? images.length : 0, quote: !!parseQuoteNote(n.body), done: !!n.doneAt });
+}
+
+/** A checklist ticked on the card: its name says the new count, the card isn't drawn again. */
+export function relabelCard(el, n) {
+	el.setAttribute("aria-label", noteLabel(n));
+}
+
+// What can be reached inside a card: its checkboxes, links, players and buttons.
+const FOCUSABLE = "a[href], button, input, select, textarea, video, audio, iframe, [tabindex]";
+
+/**
+ * Among the cards, a card is one item: a screen reader says its one name
+ * ("Groceries, a checklist, 2 of 5 done") and Tab goes card to card, instead
+ * of stopping at each checkbox and link inside. They still work with a tap
+ * or a click; opened in the reader, they are reached one by one. Kinds with
+ * a name of their own keep it; notes, checklists and pictures get one here.
+ */
+function asOneItem(el, n) {
+	let label = el.getAttribute("aria-label") || noteLabel(n);
+	if (n.doneAt && !label.endsWith(", done")) label += ", done";
+	el.setAttribute("aria-label", label);
+	for (const part of el.children) part.setAttribute("aria-hidden", "true");
+	for (const inner of el.querySelectorAll(FOCUSABLE)) inner.tabIndex = -1;
 }
 
 function fillFace(el, n) {

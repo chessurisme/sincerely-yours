@@ -51,6 +51,7 @@ async function findTrackLyrics(n) {
 	if (found && found.text && track && !track.lyrics) {
 		lyricsStatus.delete(key);
 		await change((x) => withTrack(x, at, (t) => ({ ...t, lyrics: found.text, lyricsFrom: "LRCLIB" })));
+		import("../lyrics-summary.js").then((m) => m.summarizeFromLyrics(n.id)).catch(() => {});
 		return;
 	}
 	lyricsStatus.set(key, found && found.instrumental ? "instrumental" : "none");

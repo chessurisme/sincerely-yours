@@ -5,6 +5,7 @@ import { saveFile } from "../../utils/download.js";
 import { showSheet } from "../../views/components/sheet.js";
 import { commentOrder } from "../../views/reader/comments.js";
 import { allNotesText } from "../../models/annotation-pages.js";
+import { portablePictures } from "../../models/picture-layout.js";
 
 function notesExport(n, format) {
 	const notes = allNotesText(n);
@@ -47,7 +48,7 @@ export function chooseNotesDownload(n) {
 		title: "Download notes",
 		text: "Your notes and comments on this card, in the format you choose.",
 		actions: [
-			{ label: "Markdown (.md)", style: "outline", onClick: () => saveFile(`${name}.md`, notesExport(n, "md"), "text/markdown;charset=utf-8") },
+			{ label: "Markdown (.md)", style: "outline", onClick: () => saveFile(`${name}.md`, portablePictures(notesExport(n, "md")), "text/markdown;charset=utf-8") },
 			{ label: "Plain text (.txt)", style: "outline", onClick: () => saveFile(`${name}.txt`, notesExport(n, "txt"), "text/plain;charset=utf-8") },
 			{ label: "JSON (.json)", style: "dark", onClick: () => saveFile(`${name}.json`, notesExport(n, "json"), "application/json") },
 		],

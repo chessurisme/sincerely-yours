@@ -15,6 +15,15 @@ let tags = []; // the tags searched for, in the order they were added
 // through on the way, oldest first, for the stars in the chip). Or null.
 let space = null;
 
+// The text starts after the chips, by their width as drawn. Read when the
+// browser lays them out, never right after drawing them: drawn while the bar
+// was hidden (another view in front), they read 0 wide, and the words sat
+// under them. A hidden bar reports 0 too, so that is skipped until it shows.
+new ResizeObserver(([entry]) => {
+	const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+	if (!chipsBox.hidden && width) searchWrap.style.setProperty("--type-w", `${Math.ceil(width) + 8}px`);
+}).observe(chipsBox);
+
 export const searchType = () => type;
 export const searchTags = () => tags.slice();
 export const searchSpace = () => space;
@@ -60,9 +69,7 @@ function drawChips() {
 	chipsBox.replaceChildren(...chips);
 	chipsBox.hidden = !chips.length;
 	searchWrap.classList.toggle("search--typed", chips.length > 0);
-	// The text starts after the chips.
-	if (chips.length) searchWrap.style.setProperty("--type-w", `${chipsBox.offsetWidth + 8}px`);
-	else searchWrap.style.removeProperty("--type-w");
+	if (!chips.length) searchWrap.style.removeProperty("--type-w");
 	syncSearchState();
 }
 

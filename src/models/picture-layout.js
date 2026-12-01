@@ -35,3 +35,39 @@ export function readMark(text) {
 	if (!m || (!m[1] && !m[2])) return null;
 	return { layout: m[1] || "", width: cleanWidth(m[2]), length: m[0].length };
 }
+
+// ── Markdown for other apps ─────────────────────────────────────────────────
+// Other Markdown apps don't know the `{: .left}` mark: they show it as words,
+// and the picture sits in the line, against a word. So a note saved or copied
+// as Markdown writes each picture that has a layout or width as an <img> with
+// `align` and `width`, which GitHub, Obsidian, Typora and VS Code all draw
+// with the words beside it, as the PDF does. The note itself keeps the mark.
+
+const DEFAULT_SIDE_WIDTH = 45; // a picture at a side with no width of its own (styles/content/blocks.css)
+const PICTURE_MARK_RE = /!\[((?:[^\]\\]|\\.)*)\]\(\s*(<[^>\n]*>|(?:[^\s()\\]|\\.)+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)(\{:[^}\n]*\})/g;
+const unescapeMd = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/** One picture and its mark as an <img> other apps draw at its side, or null to leave it. */
+function pictureTag(alt, src, title, markText) {
+	const mark = readMark(markText);
+	if (!mark) return null;
+	const url = src.startsWith("<") ? src.slice(1, -1) : unescapeMd(src);
+	const width = mark.layout === "full" ? 100 : mark.width ?? (mark.layout ? DEFAULT_SIDE_WIDTH : null);
+	const parts = [`src="${attr(url)}"`, `alt="${attr(unescapeMd(alt))}"`];
+	if (title) parts.push(`title="${attr(unescapeMd(title))}"`);
+	if (mark.layout === "left" || mark.layout === "right") parts.push(`align="${mark.layout}"`);
+	if (width !== null) parts.push(`width="${width}%"`);
+	return `<img ${parts.join(" ")}>`;
+}
+
+/** A note's markdown with its laid-out pictures as <img> tags, for other apps. Code is left as it is. */
+export function portablePictures(md) {
+	const text = String(md || "");
+	if (!text.includes("{:")) return text;
+	// Fenced code is kept as written: split on fences, change only the parts outside them.
+	return text
+		.split(/(^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[ \t]*$)/m)
+		.map((part, i) => (i % 2 ? part : part.replace(PICTURE_MARK_RE, (whole, alt, src, title, mark) => pictureTag(alt, src, title, mark) ?? whole)))
+		.join("");
+}

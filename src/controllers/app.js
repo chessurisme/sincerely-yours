@@ -70,6 +70,27 @@ const isSettled = () => isSaved() && !syncRun;
 /** A new version reloads the page, so on its own it waits until nobody's looking and nothing is unsaved. */
 const isQuiet = () => document.hidden && !editor.classList.contains("editor--open") && isSettled();
 
+// Developer > Recovery's Restart (an "sy-restart" event): the page loads again
+// once nothing is left unsaved, as an update does. Never over the editor:
+// what's typed there doesn't survive a reload. A save that takes too long
+// leaves the app as it is.
+document.addEventListener("sy-restart", async () => {
+	if (editor.classList.contains("editor--open")) {
+		toast("Close the note you're writing first");
+		return;
+	}
+	document.dispatchEvent(new Event("sy-flush-editors"));
+	const until = Date.now() + 5000;
+	while (!isSaved()) {
+		if (Date.now() > until) {
+			toast("Still saving. Try again in a moment");
+			return;
+		}
+		await new Promise((done) => setTimeout(done, 200));
+	}
+	location.reload();
+});
+
 const UPDATE_CHECK_MS = 30 * 60 * 1000;
 
 function startServiceWorker() {
