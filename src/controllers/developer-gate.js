@@ -10,11 +10,12 @@ const TAPS = 5; // on the About logo
 const TAP_GAP_MS = 600; // each within this long of the one before
 
 /**
- * Shows the Developer row in Settings, and Settings > Data's Bring back deleted
- * cards, while Developer settings are on.
+ * Shows the Developer row in Settings, Settings > Data's Bring back deleted
+ * cards and the Trash's Bring back older, while Developer settings are on.
  */
 export function paintDeveloperRow() {
 	document.getElementById("row-bring-back-item").hidden = !devMode();
+	document.getElementById("trash-bring-back").hidden = !devMode();
 	const rows = $("#settings-rows");
 	let li = document.getElementById("dev-row");
 	if (!devMode()) {

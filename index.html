@@ -1805,7 +1805,8 @@
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
 					<span class="shelf__tools">
-						<button class="shelf__new" id="trash-bring-back" type="button">
+						<!-- Shown only while Developer settings are on (controllers/developer-gate.js). -->
+						<button class="shelf__new" id="trash-bring-back" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-history" /></svg>Bring back older
 						</button>
 						<button class="shelf__new" id="trash-restore-all" type="button" hidden>
