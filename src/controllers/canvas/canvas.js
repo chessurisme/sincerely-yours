@@ -1,4 +1,7 @@
 import { saveNoteChange } from "../../models/note-commands.js";
+// The board's own styles come with its code, not with the app (the board
+// stays hidden until they're in: styles/pages/canvas.css).
+import "../../styles/pages/canvas-board.css";
 // The Canvas tab (#/canvas, or #/canvas/<card id> for a canvas saved as a
 // card): its tools, pages, menu, keys, copy and paste, drag and drop, the
 // cards and components drawers, the code panel and comments. The board

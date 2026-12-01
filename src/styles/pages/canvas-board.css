@@ -1,0 +1,1108 @@
+/* ==========================================================================
+   Canvas: the board, its tools, pages, bar and panels
+   ==========================================================================
+   Loaded with the board's code the first time Canvas opens
+   (controllers/canvas/canvas.js), not with the app: card faces and the
+   reader's canvas viewer only need styles/pages/canvas.css. Until it arrives
+   the board stays hidden (canvas.css), so it never shows unstyled. */
+
+/* Here at last: the board shows. */
+.app--canvas .cv {
+	visibility: visible;
+}
+
+/* The canvas's bar, along the top of the board. */
+.cv__head {
+	position: absolute;
+	z-index: 4;
+	top: 0;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-xs);
+	height: calc(56px + var(--safe-t));
+	padding: var(--safe-t) 8px 0 var(--sp-md);
+	background: color-mix(in srgb, var(--cream) 92%, transparent);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	border-bottom: 1px solid var(--line);
+}
+.canvas-head__title {
+	flex: 1;
+	min-width: 60px;
+	height: 40px;
+	padding: 0 8px;
+	margin-left: -8px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	font: inherit;
+	font-size: var(--fs-heading);
+	font-weight: 500;
+	color: var(--black);
+	outline: none;
+	text-overflow: ellipsis;
+}
+.canvas-head__title:focus {
+	background: var(--sand);
+}
+.canvas-head__title::placeholder {
+	color: var(--gray);
+}
+.canvas-head__saved {
+	flex: none;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	white-space: nowrap;
+}
+.canvas-head__btn {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--r-card);
+	color: var(--black);
+}
+.canvas-head__btn:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.canvas-head__btn:hover {
+		background: var(--sand);
+	}
+}
+@media (max-width: 520px) {
+	.canvas-head__saved {
+		display: none;
+	}
+}
+.cv__svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+	touch-action: none;
+	cursor: default;
+}
+/* The plain pointer for every tool (no crosshair): only writing shows the
+   text cursor, and moving the board the hand. */
+.cv[data-in-hand="text"] .cv__svg {
+	cursor: text;
+}
+.cv-node-hit,
+.cv-handle[data-end],
+.cv-handle--bend {
+	cursor: default;
+}
+.cv.is-grab .cv__svg {
+	cursor: grab;
+}
+.cv.is-panning .cv__svg {
+	cursor: grabbing;
+}
+.cv.is-drop {
+	box-shadow: inset 0 0 0 3px var(--cv-accent);
+}
+.cv-editing text {
+	visibility: hidden;
+}
+
+/* What's picked, and its handles. */
+.cv-sel,
+.cv-sel-one,
+.cv-marquee {
+	fill: none;
+	stroke: var(--cv-accent);
+	pointer-events: none;
+}
+.cv-sel-one {
+	stroke-opacity: 0.5;
+}
+.cv-marquee {
+	fill: color-mix(in srgb, var(--cv-accent) 8%, transparent);
+	stroke-dasharray: 4 3;
+}
+.cv-sel-line {
+	fill: none;
+	stroke: var(--cv-accent);
+	stroke-opacity: 0.45;
+	pointer-events: none;
+}
+.cv-handle {
+	fill: #fff;
+	stroke: var(--cv-accent);
+	cursor: nwse-resize;
+}
+.cv-handle[data-handle="n"],
+.cv-handle[data-handle="s"] {
+	cursor: ns-resize;
+}
+.cv-handle[data-handle="e"],
+.cv-handle[data-handle="w"] {
+	cursor: ew-resize;
+}
+.cv-handle[data-handle="ne"],
+.cv-handle[data-handle="sw"] {
+	cursor: nesw-resize;
+}
+.cv-handle--split.is-x {
+	cursor: ew-resize;
+}
+.cv-handle--split.is-y {
+	cursor: ns-resize;
+}
+/* A line's label sits on a patch of the board's own color. */
+.cv__svg .cv-label-bg {
+	fill: var(--cream-light);
+}
+:root[data-theme="dark"] .cv__svg .cv-label-bg {
+	fill: var(--cream);
+}
+/* Smart-snap guides: thin lines while things line up. */
+.cv-guide {
+	stroke: #f43f5e;
+	pointer-events: none;
+}
+.cv-handle--bend {
+	fill: var(--cv-accent);
+}
+/* The nodes in the middle of each side, where arrows hold on. */
+.cv-node {
+	fill: #fff;
+	stroke: var(--cv-accent);
+	pointer-events: none;
+	transition: r 0.12s ease;
+}
+.cv-node.is-on {
+	fill: var(--cv-accent);
+}
+.cv-node-hit {
+	fill: transparent;
+}
+.cv-live {
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+.cv-eraser {
+	fill: color-mix(in srgb, var(--red) 10%, transparent);
+	stroke: var(--red);
+	pointer-events: none;
+}
+.cv-lockmark {
+	pointer-events: none;
+}
+.cv-lockmark rect:first-child {
+	fill: var(--cv-accent);
+	stroke: none;
+}
+.cv-lockmark rect + rect,
+.cv-lockmark path {
+	fill: none;
+	stroke: #fff;
+	stroke-width: 2.5;
+	stroke-linecap: round;
+}
+
+/* ---- Floating bars ---------------------------------------------------------- */
+
+.cv__tools,
+.cv__view,
+.cv__bar {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 4px 18px rgb(0 0 0 / 0.08);
+}
+/* The key buttons: a rail down the left side, then Add cards and Add
+   shelves, then Snap. Kept short screens scrollable. */
+.cv__tools {
+	top: calc(56px + var(--safe-t) + 12px);
+	left: 12px;
+	max-height: calc(100% - 56px - var(--safe-t) - 24px);
+	flex-direction: column;
+	overflow-x: hidden;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+.cv__tools::-webkit-scrollbar {
+	display: none;
+}
+.cv-tool kbd {
+	position: absolute;
+	right: 3px;
+	bottom: 1px;
+	font: 500 9px/1 var(--f-sans);
+	color: var(--gray-light);
+}
+.cv-tool[aria-pressed="true"] kbd {
+	color: var(--cv-accent);
+}
+.cv-tools__sep {
+	flex: none;
+	width: 22px;
+	height: 1px;
+	margin: 4px 0;
+	background: var(--line);
+}
+.cv-view__sep,
+.cv-bar__sep {
+	flex: none;
+	width: 1px;
+	height: 22px;
+	margin: 0 4px;
+	background: var(--line);
+}
+.cv-bar__group {
+	display: flex;
+	gap: 2px;
+	padding: 0 2px;
+	border-radius: 10px;
+	background: var(--sand);
+}
+
+/* Undo, redo, zoom, re-center and fullscreen, bottom right. */
+.cv__view {
+	right: 12px;
+	bottom: 12px;
+}
+.cv-view__zoom {
+	min-width: 48px;
+	height: 38px;
+	border-radius: 10px;
+	font-size: var(--fs-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
+}
+@media (hover: hover) {
+	.cv-view__zoom:hover {
+		background: var(--sand);
+	}
+}
+
+/* Pages, in the canvas's bar, like the notes pad's. */
+.cv__pages {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	max-width: 40%;
+	padding: 3px;
+	border-radius: 10px;
+	background: var(--sand);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.cv__pages::-webkit-scrollbar {
+	display: none;
+}
+/* The tab list inside it (only the page tabs; New page is beside it) lays out as if it weren't there. */
+.cv-pages__tabs {
+	display: contents;
+}
+.cv-page--add svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* The bar for what's picked, at the foot. */
+.cv__bar {
+	left: 50%;
+	bottom: 12px;
+	translate: -50% 0;
+	max-width: calc(100% - 24px);
+	overflow-x: auto;
+	scrollbar-width: none;
+	animation: cvBarIn var(--t-menu) var(--ease-out) both;
+}
+.cv__bar[hidden] {
+	display: none;
+}
+.cv-dot {
+	width: var(--d);
+	height: var(--d);
+	border-radius: 50%;
+	background: currentColor;
+}
+
+/* On a phone: smaller buttons, no key letters, and the bar for what's
+   picked sits above the view controls. */
+@media (max-width: 640px) {
+	.cv-tool kbd {
+		display: none;
+	}
+	.cv-tool {
+		width: 36px;
+		height: 36px;
+	}
+	.cv-view__zoom {
+		display: none;
+	}
+	.cv__bar {
+		bottom: 64px;
+	}
+	.cv__pages {
+		max-width: 34%;
+	}
+}
+
+/* ---- Panels ------------------------------------------------------------------ */
+
+.cv__pop {
+	position: absolute;
+	z-index: 5;
+	width: max-content;
+	max-width: min(320px, calc(100% - 16px));
+	max-height: min(60vh, 440px);
+	overflow-y: auto;
+	padding: 10px;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
+	animation: pop var(--t-menu) var(--ease-out) both;
+	transform-origin: bottom center;
+}
+.cv__pop[hidden] {
+	display: none;
+}
+/* The grab bar on top of a right-click or long-press menu (canvas/toolbar.js):
+   drag it to move the menu aside, like the editor's table menus. */
+.cv-pop__grip {
+	position: sticky;
+	top: -10px;
+	z-index: 1;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 20px;
+	margin: -10px -10px 2px;
+	background: var(--white);
+	cursor: grab;
+	touch-action: none;
+}
+.cv-pop__grip::before {
+	content: "";
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--sand);
+	pointer-events: none;
+}
+.cv-pop__grip:hover::before,
+.cv__pop.is-moving .cv-pop__grip::before {
+	background: var(--gray);
+}
+.cv__pop.is-moving,
+.cv__pop.is-moving .cv-pop__grip {
+	cursor: grabbing;
+	user-select: none;
+}
+.cv-pop__label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 6px 4px 6px;
+	font-size: var(--fs-caption);
+	font-weight: 500;
+	color: var(--gray);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.cv-pop__label:first-child {
+	margin-top: 0;
+}
+.cv-pop__label svg {
+	width: 14px;
+	height: 14px;
+}
+.cv-pop__grid {
+	display: grid;
+	grid-template-columns: repeat(4, 44px);
+	gap: 4px;
+}
+.cv-pop__swatches {
+	display: grid;
+	grid-template-columns: repeat(6, 34px);
+	gap: 4px;
+}
+.cv-pop__list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 200px;
+}
+.cv-pop__list hr {
+	margin: 4px 2px;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.cv-opt {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	min-height: 34px;
+	border-radius: 9px;
+	color: var(--ink);
+	font-size: var(--fs-callout);
+}
+.cv-pop__grid .cv-opt {
+	height: 44px;
+}
+.cv-pop__list .cv-opt {
+	justify-content: flex-start;
+	padding: 6px 10px;
+	text-align: left;
+}
+.cv-pop__list .cv-opt span:not([class]) {
+	flex: 1;
+}
+.cv-opt svg {
+	width: 20px;
+	height: 20px;
+	flex: none;
+}
+.cv-opt kbd {
+	font: 500 var(--fs-caption) var(--f-sans);
+	color: var(--gray-light);
+}
+.cv-opt.is-on {
+	background: color-mix(in srgb, var(--cv-accent) 14%, transparent);
+	color: var(--cv-accent);
+}
+@media (hover: hover) {
+	.cv-opt:not(.is-on):hover {
+		background: var(--sand);
+	}
+}
+.cv-swatch {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--c);
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.cv-swatch[data-none] {
+	background: linear-gradient(135deg, transparent 45%, var(--red) 45% 55%, transparent 55%), var(--white);
+}
+/* The picker for any color: a rainbow ring, or the color picked by hand. The
+   real input sits under it, unseen, so a tap opens the system picker. */
+.cv-pick {
+	position: relative;
+	cursor: pointer;
+}
+.cv-pick input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+.cv-swatch--pick {
+	display: grid;
+	place-items: center;
+	color: var(--ink);
+	background:
+		radial-gradient(circle, var(--white) 52%, transparent 54%),
+		conic-gradient(#f03e3e, #fab005, #40c057, #15aabf, #4c6ef5, #be4bdb, #f03e3e);
+}
+.cv-swatch--pick[style] {
+	background: var(--c);
+}
+.cv-swatch--pick svg {
+	width: 12px;
+	height: 12px;
+}
+.cv-pop__swatches .cv-opt.is-on {
+	background: none;
+	box-shadow: inset 0 0 0 2px var(--cv-accent);
+}
+.cv-seg {
+	display: flex;
+	gap: 2px;
+	margin-top: 6px;
+	padding: 2px;
+	background: var(--sand);
+	border-radius: 10px;
+}
+.cv-seg .cv-opt {
+	flex: 1;
+	padding: 0 10px;
+	font-size: var(--fs-label);
+}
+.cv-seg .cv-opt.is-on {
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.cv-weight {
+	width: 40px;
+	height: var(--w);
+	border-radius: 9px;
+	background: currentColor;
+}
+.cv-size {
+	width: 40px;
+	font-family: var(--f-sans);
+	font-weight: 500;
+}
+.cv-size--s {
+	font-size: 13px;
+}
+.cv-size--m {
+	font-size: 17px;
+}
+.cv-size--l {
+	font-size: 23px;
+}
+.cv-font {
+	width: 40px;
+	font-size: 18px;
+}
+
+/* Typing in place: a text box laid exactly over the words. */
+.cv__edit {
+	position: absolute;
+	z-index: 4;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	outline: 1.5px dashed var(--cv-accent);
+	outline-offset: 2px;
+	background: transparent;
+	resize: none;
+	overflow: hidden;
+	white-space: pre-wrap;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.cv__edit[data-kind="shape"] {
+	text-align: center;
+	outline-style: solid;
+	outline-color: transparent;
+}
+.cv__edit[data-kind="name"] {
+	background: var(--white);
+	white-space: nowrap;
+}
+.cv__edit[data-kind="label"] {
+	background: var(--white);
+	border-radius: 5px;
+	text-align: center;
+}
+
+/* A comment, opened. */
+.cv__note {
+	position: absolute;
+	z-index: 5;
+	width: 260px;
+	padding: 10px;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
+	animation: pop var(--t-menu) var(--ease-out) both;
+}
+.cv__note[hidden] {
+	display: none;
+}
+.cv__note-text {
+	width: 100%;
+	min-height: 72px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--sand);
+	font: inherit;
+	color: var(--ink);
+	resize: vertical;
+	outline: none;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.cv__note-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 6px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv__note-del {
+	padding: 4px 8px;
+	border-radius: 8px;
+	color: var(--red);
+}
+
+/* The code panel and the cards / components drawer: on the right (a sheet on a phone). */
+.cv__code,
+.cv__drawer {
+	position: absolute;
+	z-index: 6;
+	top: calc(56px + var(--safe-t) + 8px);
+	right: 8px;
+	bottom: 8px;
+	width: min(420px, calc(100% - 16px));
+	display: flex;
+	flex-direction: column;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 10px 32px rgb(0 0 0 / 0.14);
+	animation: fade var(--t-sheet) var(--ease-expo) both;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.cv__code[hidden],
+.cv__drawer[hidden] {
+	display: none;
+}
+.cv__code-head,
+.cv__drawer-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 10px;
+	border-bottom: 1px solid var(--line);
+}
+.cv__code-hint {
+	flex: 1 1 100%;
+	order: 5;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv__code-head strong {
+	flex: 1;
+}
+.cv__code-lang {
+	height: 30px;
+	max-width: 132px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--white);
+	color: var(--ink);
+	font-size: var(--fs-label);
+	font-weight: 500;
+}
+.cv__code-btn {
+	height: 30px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font-size: var(--fs-label);
+	font-weight: 500;
+}
+.cv__code-btn--on {
+	background: var(--teal-fill);
+	color: #fff;
+}
+.cv__code-x {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+}
+.cv__code-x svg {
+	width: 18px;
+	height: 18px;
+}
+.cv__code-text {
+	flex: 1;
+	padding: 12px;
+	border: 0;
+	background: none;
+	resize: none;
+	outline: none;
+	font: 12px/1.6 var(--f-mono);
+	color: var(--ink);
+	tab-size: 2;
+}
+.cv__code-errors {
+	max-height: 30%;
+	overflow-y: auto;
+	padding: 0 12px;
+	font-size: var(--fs-caption);
+	color: var(--red);
+}
+.cv__code-errors:not(:empty) {
+	padding: 8px 12px;
+	border-top: 1px solid var(--line);
+}
+.cv__drawer-search {
+	flex: 1;
+	height: 36px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font: inherit;
+	color: var(--ink);
+	outline: none;
+}
+.cv__drawer-hint {
+	padding: 8px 12px 4px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv__drawer-list {
+	flex: 1;
+	overflow-y: auto;
+	padding: 4px 6px 10px;
+	list-style: none;
+	margin: 0;
+}
+.cv-drawer-item {
+	width: 100%;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	column-gap: 10px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	text-align: left;
+	cursor: grab;
+}
+.cv-picker-face {
+	grid-row: span 2;
+	width: 72px;
+	height: 80px;
+	overflow: hidden;
+	pointer-events: none;
+	border-radius: 6px;
+}
+.cv-picker-face > .tile,
+.cv-picker-face > .box {
+	width: 240px;
+	position: static;
+	opacity: 1;
+	transform: scale(0.3);
+	transform-origin: top left;
+	margin: 0;
+}
+.cv-context-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
+}
+.cv-drawer-item__icon,
+.cv-comp__pic {
+	grid-row: span 2;
+	width: 20px;
+	height: 20px;
+	color: var(--gray);
+}
+.cv-comp__pic {
+	width: 48px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+}
+.cv-comp__pic svg {
+	max-width: 48px;
+	max-height: 40px;
+}
+.cv-drawer-item__title {
+	font-size: var(--fs-callout);
+	color: var(--ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cv-drawer-item__type {
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+@media (hover: hover) {
+	.cv-drawer-item:hover {
+		background: var(--sand);
+	}
+}
+.cv-comp {
+	position: relative;
+}
+.cv-comp__del {
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	translate: 0 -50%;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	color: var(--gray);
+}
+.cv-comp__del svg {
+	width: 16px;
+	height: 16px;
+}
+.cv-drawer-empty {
+	padding: 24px 12px;
+	text-align: center;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+
+/* The icon finder: in the middle of the screen. */
+.cv-finder {
+	position: fixed;
+	z-index: 60;
+	left: 50%;
+	top: 50%;
+	translate: -50% -50%;
+	width: min(440px, calc(100vw - 24px));
+	height: min(520px, calc(100dvh - 120px));
+	display: flex;
+	flex-direction: column;
+	background: var(--white);
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	box-shadow: 0 20px 60px rgb(0 0 0 / 0.22);
+	animation: pop var(--t-menu) var(--ease-out) both;
+}
+.cv-finder[hidden] {
+	display: none;
+}
+/* The grip at the top: drag it (or the head's empty space) to move the panel. */
+.cv-finder__grip {
+	display: flex;
+	justify-content: center;
+	padding: 6px 0 0;
+	cursor: grab;
+	touch-action: none;
+}
+.cv-finder__grip span {
+	width: 36px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--gray-light);
+}
+.cv-finder__head {
+	cursor: grab;
+	touch-action: none;
+}
+.cv-finder.is-dragging,
+.cv-finder.is-dragging .cv-finder__grip,
+.cv-finder.is-dragging .cv-finder__head {
+	cursor: grabbing;
+	user-select: none;
+}
+.cv-finder.is-moved {
+	animation: none;
+}
+.cv-finder__head {
+	display: flex;
+	gap: 6px;
+	padding: 4px 10px 6px;
+}
+.cv-finder__search {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 12px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--gray);
+}
+.cv-finder__search svg,
+.cv-finder__close svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.cv-finder__search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: var(--ink);
+	outline: none;
+}
+.cv-finder__close {
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+}
+.cv-finder__list {
+	flex: 1;
+	overflow-y: auto;
+	padding: 0 0 10px;
+}
+.cv-finder__label {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	margin: 0;
+	padding: 8px 12px 6px;
+	background: var(--white);
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--ink);
+}
+.cv-finder__label span {
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--gray);
+}
+.cv-finder__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+	align-content: start;
+	gap: 4px;
+	padding: 4px 10px 10px;
+}
+.cv-finder__cell {
+	aspect-ratio: 1;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	color: var(--ink);
+}
+.cv-finder__cell svg {
+	width: 24px;
+	height: 24px;
+}
+.cv-finder__cell[aria-selected="true"] {
+	background: color-mix(in srgb, var(--cv-accent, #3b82f6) 14%, transparent);
+}
+@media (hover: hover) {
+	.cv-finder__cell:hover {
+		background: var(--sand);
+	}
+}
+.cv-finder__note {
+	padding: 0 12px 10px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.cv-finder__note:empty {
+	display: none;
+}
+
+/* A comment's pin number, over its words (like a pin on a picture). */
+.cv__note-num {
+	margin: 0 0 6px;
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	color: var(--orange-ink);
+}
+
+/* The code guide, over the code while it's open. */
+.cv__code-guide {
+	flex: 1;
+	overflow-y: auto;
+	padding: 4px 14px 16px;
+	border-bottom: 1px solid var(--line);
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+	color: var(--ink);
+}
+.cv__code-guide[hidden] {
+	display: none;
+}
+.cv__code-guide:not([hidden]) + .cv__code-text {
+	flex: 0 0 30%;
+}
+.cv__code-guide h3 {
+	margin: 16px 0 6px;
+	font-size: var(--fs-heading);
+	font-weight: 600;
+}
+.cv__code-guide p,
+.cv__code-guide ul {
+	margin: 0 0 8px;
+}
+.cv__code-guide ul {
+	padding-left: 18px;
+}
+.cv__code-guide code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--sand);
+	font: 12px/1.5 var(--f-mono);
+}
+.cv__code-guide pre {
+	margin: 6px 0 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--sand);
+	overflow-x: auto;
+}
+.cv__code-guide pre code {
+	padding: 0;
+	background: none;
+}
+.cv__code-guide table {
+	width: 100%;
+	margin: 4px 0 10px;
+	border-collapse: collapse;
+}
+.cv__code-guide th,
+.cv__code-guide td {
+	padding: 5px 6px;
+	border-top: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+	font-weight: 400;
+}
+.cv__code-guide th {
+	white-space: nowrap;
+}
+.cv-guide__examples {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+/* Offline: the canvas still works and saves on this device; the bar says so. */
+.cv.is-offline .canvas-head__saved::after {
+	content: "Offline";
+	margin-left: 6px;
+	padding: 2px 8px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	color: var(--ink);
+}
+@media (max-width: 520px) {
+	.cv.is-offline .canvas-head__saved {
+		display: inline;
+		font-size: 0;
+	}
+	.cv.is-offline .canvas-head__saved::after {
+		font-size: var(--fs-caption);
+	}
+}
+@keyframes cvBarIn {
+	from {
+		opacity: 0;
+		translate: -50% 8px;
+	}
+}

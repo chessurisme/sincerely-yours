@@ -22,7 +22,7 @@ async function seed(page, notes = [], attachment = false, boxes = []) {
 		}); database.close();
 	}, { notes, attachment, boxes });
 	await page.goto("http://localhost:8081/");
-	await expect(page.getByRole("button", { name: "Notepad", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "New card", exact: true })).toBeVisible();
 }
 
 // Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
@@ -56,7 +56,7 @@ test.beforeEach(async ({ context }) => {
 test("create, reload, search and open a note", async ({ page }, info) => {
 	const errors = []; page.on("pageerror", (error) => errors.push(error.message));
 	await seed(page);
-	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.getByRole("button", { name: "New card", exact: true }).click();
 	await page.locator("#editor-title").fill("Browser regression");
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
@@ -86,7 +86,7 @@ test("a failed save retains the editor and its durable draft", async ({ page }) 
 		const put = IDBObjectStore.prototype.put;
 		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
 	});
-	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.getByRole("button", { name: "New card", exact: true }).click();
 	await page.locator("#editor-body .ProseMirror").fill("Keep this draft after a quota failure");
 	await page.locator("#editor-save").click();
 	await expect(page.locator("#toast")).toContainText("Could not save");
@@ -392,7 +392,7 @@ test("every view, page and panel has no automated WCAG A/AA violations", async (
 	expect(await axe(page), "a search").toEqual([]);
 	// The editor, open.
 	await page.goto("http://localhost:8081/");
-	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.getByRole("button", { name: "New card", exact: true }).click();
 	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
 	expect(await axe(page), "the editor").toEqual([]);
 	// The side panel as a phone's drawer.
@@ -499,7 +499,7 @@ test("switching app tabs preserves unfinished card edits independently", async (
 // "/" menu puts them inside it, and a tick on a box in it reaches that box.
 test("lists, checkboxes and pictures stay inside a callout", async ({ page }) => {
 	await seed(page);
-	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	await page.getByRole("button", { name: "New card", exact: true }).click();
 	await page.locator("#editor-title").fill("Callout lists");
 	await page.locator("#editor-body .ProseMirror").click();
 	const type = (s) => page.keyboard.type(s, { delay: 10 });
