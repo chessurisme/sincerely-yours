@@ -8,6 +8,7 @@
 // Boxes are kept in settings ("boxes"), go into the backup with the notes and
 // merge the same way: the most recent change to a box wins, and a deleted
 // box leaves a tombstone in state.deleted so an older copy can't bring it back.
+import { trustedISO } from "./clock.js";
 import { db, uid } from "./db.js";
 import { boxHolds, matches, notesMatching, parseQuery } from "./search.js";
 import { cleanTag } from "./tags.js";
@@ -184,7 +185,7 @@ export function setBoxTag(box, tag) {
 
 export async function deleteBox(box) {
 	state.boxes = state.boxes.filter((b) => b.id !== box.id);
-	state.deleted = { ...state.deleted, [box.id]: new Date().toISOString() };
+	state.deleted = { ...state.deleted, [box.id]: trustedISO() };
 	await saveBoxes();
 	await db.setSetting("deleted", state.deleted);
 }

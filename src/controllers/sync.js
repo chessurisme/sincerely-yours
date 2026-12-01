@@ -21,6 +21,7 @@ import { renderThread } from "../views/thread/thread.js";
 import { markArriving } from "../views/thread/arrivals.js";
 import { fetchFiles } from "./file-restore.js";
 import { setOffline } from "./network.js";
+import { readServerTime } from "../services/clock.js";
 import { warmNewestCards } from "./offline-cards.js";
 import { explainDashes } from "./offline-notice.js";
 import { renderData } from "./settings/data.js";
@@ -116,6 +117,8 @@ async function syncOnce() {
 			// Cards saved on another device since the last sync: each shows first as a
 			// faux card where it lands (views/thread/arrivals.js). Not a first restore.
 			const had = new Set(state.notes.map((n) => n.id));
+			// The server's time first: no delete marker may be later than it (models/clock.js).
+			await readServerTime();
 			const merged = await mergeRemote(remote, { confirmLoss });
 				({ changed, remoteStale } = merged);
 				if (merged.settingsKeys.length) window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: merged.settingsKeys }));

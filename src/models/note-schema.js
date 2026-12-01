@@ -104,6 +104,17 @@ function plainData(v, depth = 0) {
 	return null;
 }
 
+// The site a link is on, for a card's source line. articleKind lets through
+// links `new URL` can't read ("https://a:b.c/"), and a throw here would stop
+// the whole backup being read; so such a link keeps the words before its path.
+function hostOf(url) {
+	try {
+		return new URL(url).hostname.replace(/^www\./, "");
+	} catch (_) {
+		return (/^https?:\/\/([^/?#]+)/i.exec(url)?.[1] || "").replace(/^www\./, "").slice(0, 120);
+	}
+}
+
 export function normalizeArticle(a, createdAt) {
 	const kind = articleKind(a);
 	if (!kind) return null;
@@ -115,7 +126,7 @@ export function normalizeArticle(a, createdAt) {
 	const out = {
 		kind,
 		type,
-		source: SOURCE_BY_KIND[kind] || str(a.source, 120) || new URL(a.url).hostname.replace(/^www\./, ""),
+		source: SOURCE_BY_KIND[kind] || str(a.source, 120) || hostOf(a.url),
 		license: kind === "wikipedia" ? "CC BY-SA 4.0" : kind === "youtube" ? "" : str(a.license, 120),
 		url: a.url,
 		link: typeof a.link === "string" ? a.link : a.url,

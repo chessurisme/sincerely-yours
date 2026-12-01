@@ -6,6 +6,7 @@ import { state } from "../../models/state.js";
 import { normalizeArticle } from "../../models/note-schema.js";
 import { normalizeTags } from "../../models/tags.js";
 import { fillMissing } from "../../services/fill-card.js";
+import { isSignedIn } from "../../services/google/auth.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
 import { $ } from "../../views/dom.js";
@@ -68,6 +69,7 @@ const AI_SAID = {
 	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
 	offline: "No connection. Try again when you're online",
 	failed: "That didn't work. Try again later",
+	needs_sign_in: "Sign in with Google to send your pictures to the AI",
 };
 const FILLED = { summary: "a summary", tags: "tags", title: "a title", words: "the words in its pictures", feelings: "feelings" };
 
@@ -111,10 +113,40 @@ async function sendToAi(id) {
 		}
 	}
 	window.dispatchEvent(new Event("sy-feelings"));
+	if (status === "needs_sign_in") return askToSignIn(id);
 	if (status === "sent") return toast("Nothing is missing on this card");
 	if (filled.length && status === "ok") return toast(`Filled in ${listed(filled)}`);
 	if (filled.length) return toast(`Filled in ${listed(filled)}. ${AI_SAID[status] || AI_SAID.failed}`, 5000);
 	toast(AI_SAID[status] || AI_SAID.failed);
+}
+
+/**
+ * A person's own pictures go to the AI only once they are signed in and past
+ * the age check (models/age.js: mayShareWithAi, COPPA). Signed in already but
+ * never asked: the age question now, then the card is sent again. Signed out:
+ * Google sign-in, which asks the age first (controllers/account.js).
+ */
+function askToSignIn(id) {
+	showSheet({
+		title: "Sign in to send pictures",
+		text: "Your pictures go to the AI only after you sign in with Google and confirm your age. Words from public web pages don't need this.",
+		actions: [
+			{ label: "Not now", style: "ghost" },
+			{
+				label: "Sign in",
+				style: "dark",
+				onClick: async () => {
+					if (isSignedIn()) {
+						const { mayGoogleSignIn } = await import("../age-check.js");
+						if (await mayGoogleSignIn()) sendToAi(id);
+						return;
+					}
+					const { signInWithGoogle } = await import("../account.js");
+					await signInWithGoogle();
+				},
+			},
+		],
+	});
 }
 
 export function initReaderExtras() {

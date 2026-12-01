@@ -55,6 +55,23 @@ export function keepLoss({ notes, trash, deleted }, loss, at = new Date().toISOS
 }
 
 /**
+ * Delete markers no later than `limit` (ms; trustedNow and a little room): a
+ * marker past it came from a clock running ahead, and would beat every later
+ * edit for good, so it is pulled back to the limit. A Trash entry belongs to its
+ * marker by having the same time (models/trash.js: mergeTrash), so it moves too.
+ * Resolves { deleted, trash }: the same objects when nothing was past it.
+ */
+export function capMarks({ deleted, trash }, limit) {
+	const cap = new Date(limit).toISOString();
+	const late = Object.entries(deleted || {}).filter(([, at]) => at > cap);
+	const lateTrash = (trash || []).some((e) => e.trashedAt > cap);
+	if (!late.length && !lateTrash) return { deleted, trash };
+	const next = { ...deleted };
+	for (const [id] of late) next[id] = cap;
+	return { deleted: next, trash: (trash || []).map((e) => (e.trashedAt > cap ? { ...e, trashedAt: cap } : e)) };
+}
+
+/**
  * A time later than now and than every delete marker given: what brought-back
  * cards are stamped with. A marker more than a day ahead is a broken clock,
  * not a delete to beat: following it would make these copies outrank every

@@ -10,7 +10,8 @@ import { keepWriting } from "./note-guard.js";
 import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
 import { compareSyncedSettings } from "./synced-settings.js";
-import { isBigLoss, keepLoss, lossOf } from "./merge-guard.js";
+import { capMarks, isBigLoss, keepLoss, lossOf } from "./merge-guard.js";
+import { trustedNow } from "./clock.js";
 import { keptTombstone, sameTime } from "./sync-plan.js";
 
 // Merge notes by id; the newer updatedAt wins (see wins()). Boxes come in
@@ -56,24 +57,33 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 // off this device for good (models/merge-guard.js). It resolves "delete" to
 // go on, "keep" to keep them (and send them back to Drive), or "later" to stop
 // this merge with nothing written (an error with code "LOSS_PAUSED").
+// Room for honest clocks a little apart before a delete marker counts as ahead.
+const MARK_ROOM_MS = 60 * 1000;
+
 export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 	if (remote.usage) await mergeUsage(remote.usage);
 	let deleted = { ...state.deleted };
 	for (const [id, at] of Object.entries(remote.deleted)) {
 		if (at > (deleted[id] || "")) deleted[id] = at;
 	}
+	// A marker from a clock running ahead (here or elsewhere) would beat every
+	// later edit for good: none may be later than now by the server's clock.
+	let localTrash = state.trash;
+	let remoteTrash = remote.trash || [];
+	const limit = trustedNow() + MARK_ROOM_MS;
+	({ deleted, trash: localTrash } = capMarks({ deleted, trash: localTrash }, limit));
+	remoteTrash = capMarks({ deleted: {}, trash: remoteTrash }, limit).trash;
 	const isDead = (n) => !!deleted[n.id] && deleted[n.id] >= (n.updatedAt || "");
 
 	let localNotes = state.notes;
-	let localTrash = state.trash;
 	const keptByAnswer = new Set();
 	if (confirmLoss) {
-		const loss = lossOf({ notes: state.notes, trash: state.trash, deleted, remoteNotes: remote.notes, remoteTrash: remote.trash || [] });
+		const loss = lossOf({ notes: state.notes, trash: localTrash, deleted, remoteNotes: remote.notes, remoteTrash });
 		if (isBigLoss(loss)) {
 			const answer = await confirmLoss(loss);
 			log("Data guard", `A sync would take ${loss.cards.length + loss.trash.length} cards off this device; the answer was "${answer}"`, { level: "warn" });
 			if (answer === "keep") {
-				({ notes: localNotes, trash: localTrash, deleted } = keepLoss({ notes: state.notes, trash: state.trash, deleted }, loss));
+				({ notes: localNotes, trash: localTrash, deleted } = keepLoss({ notes: state.notes, trash: localTrash, deleted }, loss));
 				loss.cards.forEach((id) => keptByAnswer.add(id));
 			} else if (answer !== "delete") {
 				const error = new Error("Waiting for your answer before cards are removed from this device");
@@ -128,10 +138,10 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 		}
 	}
 
-	const remoteTrash = remote.trash || [];
  const trash = mergeTrash(localTrash, remoteTrash, deleted, new Set(byId.keys()));
  const trashChanged = !sameTrash(trash, state.trash);
- if (!sameTrash(trash, remoteTrash)) remoteStale = true;
+ // Against Drive's own copy: a time pulled back here is a change to send up.
+ if (!sameTrash(trash, remote.trash || [])) remoteStale = true;
  const deletedChanged = !sameTombstones(deleted, state.deleted);
  // Nothing came in (most syncs): nothing is written and the cards aren't read back,
  // so state.notes keeps its identity and every cache keyed on it stays warm.

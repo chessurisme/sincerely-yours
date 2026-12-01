@@ -1,7 +1,7 @@
 // The age check before Google sign-in (models/age.js, COPPA).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGE_KEY, ageFrom, ageOutcome, birthYears } from "../src/models/age.js";
+import { AGE_KEY, ageFrom, ageOutcome, birthYears, mayShareWithAi } from "../src/models/age.js";
 import { isSyncedKey } from "../src/models/synced-settings.js";
 
 const now = new Date(2026, 11, 1); // 1 December 2026
@@ -28,4 +28,14 @@ test("age: the outcome stays on this device and the years go back a hundred", ()
 	const years = birthYears(now);
 	assert.equal(years[0], 2026);
 	assert.equal(years.at(-1), 1926);
+});
+
+test("age: a person's own pictures go to the AI only once signed in and past the age check", () => {
+	// A child's photo is personal information under COPPA; the app's rule is
+	// that anything collected about a person waits for the check.
+	assert.equal(mayShareWithAi({ signedIn: true, age: "ok" }), true);
+	assert.equal(mayShareWithAi({ signedIn: false, age: "ok" }), false, "signed out");
+	assert.equal(mayShareWithAi({ signedIn: true, age: null }), false, "never asked");
+	assert.equal(mayShareWithAi({ signedIn: true, age: "under" }), false, "under 13");
+	assert.equal(mayShareWithAi({}), false);
 });

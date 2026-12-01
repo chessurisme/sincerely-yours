@@ -38,8 +38,28 @@ export function pinTimeBetween(newer, older, now = Date.now()) {
 	if (Number.isNaN(a) && Number.isNaN(b)) t = now;
 	else if (Number.isNaN(a)) t = Math.max(now, b + 1);
 	else if (Number.isNaN(b)) t = a - 1000;
-	else t = Math.floor((a + b) / 2);
+	else t = a - b >= 2 ? Math.floor((a + b) / 2) : a - 1;
 	return new Date(t).toISOString();
+}
+
+/**
+ * Where a pin dropped at `to` goes in `times` (the other pins' pinnedAt, newest
+ * first): its own time, and the pins under it that must step down a millisecond
+ * each to stay below it. Halving the gap runs out after about ten drops into
+ * the same place, and two pins with one time could swap; so the ones in the way
+ * move, and only as far as they must.
+ */
+export function pinPlaces(times, to, now = Date.now()) {
+	const when = pinTimeBetween(times[to - 1] || null, times[to] || null, now);
+	const moved = [];
+	let above = Date.parse(when);
+	for (let i = to; i < times.length; i++) {
+		const t = Date.parse(times[i]);
+		if (Number.isNaN(t) || t < above) break;
+		above -= 1;
+		moved.push({ index: i, pinnedAt: new Date(above).toISOString() });
+	}
+	return { when, moved };
 }
 
 /** Gives a pinned card a new pin time (pinTimeBetween), which moves it on the board. */

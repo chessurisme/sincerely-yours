@@ -2,7 +2,7 @@
 // of speech, examples), then Wiktionary, which also knows abbreviations and
 // internet words ("tl;dr", "imo") and most hyphenated compounds. Both answer
 // browsers directly; nothing goes through a server of ours.
-import DOMPurify from "dompurify";
+import { purify } from "../utils/purify.js";
 
 // A word: letters or digits, joined by at most single inner marks — hyphen,
 // apostrophe, period, semicolon, ampersand, slash ("well-known", "don't",
@@ -54,7 +54,7 @@ async function freeDictionary(word) {
 
 const htmlText = (html) => {
 	const box = document.createElement("div");
-	box.innerHTML = DOMPurify.sanitize(html || "");
+	box.innerHTML = purify(html || "");
 	return box.textContent.replace(/\s+/g, " ").trim();
 };
 

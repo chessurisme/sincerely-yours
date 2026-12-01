@@ -7,6 +7,7 @@ import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { pullRemote, pushBackup, seenRemote } from "../services/drive-sync.js";
 import { finishGoogleSignIn, isSignedIn, signOutGoogle, startGoogleSignIn } from "../services/google/auth.js";
+import { readServerTime } from "../services/clock.js";
 import * as drive from "../services/google/drive.js";
 import { setAvatar } from "../views/avatar.js";
 import { toast } from "../views/components/sheet.js";
@@ -143,6 +144,7 @@ async function connectDrive() {
 		let remoteStale = true;
 		if (remote) {
 			let changed;
+			await readServerTime();
 			({ changed, remoteStale } = await mergeRemote(remote, { confirmLoss }));
 			if (changed) {
 				state.loadingNotes = false;

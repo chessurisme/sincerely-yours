@@ -1,6 +1,6 @@
 // Renders a note's markdown body to sanitized HTML for the card view, so
 // bullets, checklists, and images show as themselves rather than raw syntax.
-import DOMPurify from "dompurify";
+import { purify } from "./purify.js";
 import { footnotesToggleEl } from "../views/footnotes-toggle.js";
 import { pictureWidth } from "./picture-width.js";
 import { Marked, marked } from "marked";
@@ -192,7 +192,7 @@ export function sizePicture(el, width) {
 export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
-	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
+	const clean = purify(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
 	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean))));
 }
 
@@ -208,7 +208,7 @@ const commentMarkdown = new Marked({
 
 /** Inline Markdown for comment links. HTML stays visible as text, and images never load. */
 export function commentLinkHTML(text) {
-	return DOMPurify.sanitize(commentMarkdown.parseInline(text), {
+	return purify(commentMarkdown.parseInline(text), {
 		ALLOWED_TAGS: ["a", "br", "code", "del", "em", "strong"],
 		ALLOWED_ATTR: ["href", "title", "class", "data-wikilink"],
 		ALLOW_DATA_ATTR: false,
@@ -628,8 +628,8 @@ export function quoteNoteMarkdown(quote, author = "") {
 }
 
 export function quoteNoteToCardHTML({ quote, author }) {
-	const quoteHTML = DOMPurify.sanitize(marked.parseInline(quote));
-	const authorHTML = author ? DOMPurify.sanitize(marked.parseInline(author)) : "";
+	const quoteHTML = purify(marked.parseInline(quote));
+	const authorHTML = author ? purify(marked.parseInline(author)) : "";
 	// A long quote is set a size smaller in the reader, so it still fits the screen.
 	const long = quote.length > 220 ? " card__quote-text--long" : "";
 	return addColorSwatches(
@@ -774,13 +774,23 @@ export function dropEmptyItems(md) {
 // callout or quote (`> - [ ] …`) count, as they show; lines inside a code
 // block don't, as they show as code.
 const TICK_RE = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/;
+const TICK_FENCE_RE = /^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})(.*)$/;
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;
-	let fence = false;
+	// The mark that opened the code block we are in, or "" outside one. Only a
+	// line of the same mark, at least as long and with nothing after it, closes
+	// it, as the cards' markdown reader does, so a ~~~ line inside ``` is code.
+	let fence = "";
 	return normalizeTasks(md)
 		.split("\n")
 		.map((line) => {
-			if (/^(?:[ \t]*>)*[ \t]*(```|~~~)/.test(line)) fence = !fence;
+			const f = TICK_FENCE_RE.exec(line);
+			if (!fence) {
+				if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = f[1];
+			} else {
+				if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = "";
+				return line;
+			}
 			if (fence) return line;
 			return line.replace(TICK_RE, (match, prefix, mark, spacing) => {
 				count++;

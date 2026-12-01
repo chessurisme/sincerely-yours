@@ -3,10 +3,10 @@
 // lifts and follows the pointer up or down while the others slide aside.
 // Boxes move among boxes, cards among cards; a card let go over a box (a
 // pinned one, or one on the Shelf) goes into it instead (controllers/drop-to-box.js). Let go, and it takes a pin time
-// between its new neighbors (models/board.js: pinTimeBetween), so Home's
+// between its new neighbors (models/board.js: pinPlaces), so Home's
 // pinned row and the Shelf keep the same order, and it syncs like any pin.
 // Every size is read once, when the drag begins.
-import { boardNotes, pinTimeBetween, setPinTime } from "../models/board.js";
+import { boardNotes, pinPlaces, setPinTime } from "../models/board.js";
 import { findBox, orderBoxes, setBoxPinTime } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { $ } from "../views/dom.js";
@@ -143,17 +143,16 @@ async function finish(d) {
 	// The order as it is (newest pin first), without the moved one, then its new neighbors.
 	const id = idOf(d.item);
 	const order = (d.kind === "box" ? orderBoxes(state.boxes.filter((b) => b.pinnedAt)) : boardNotes()).filter((x) => x.id !== id);
-	const newer = order[d.to - 1]?.pinnedAt || null;
-	const older = order[d.to]?.pinnedAt || null;
-	const when = pinTimeBetween(newer, older);
+	const { when, moved } = pinPlaces(
+		order.map((x) => x.pinnedAt),
+		d.to,
+	);
 	settle();
-	if (d.kind === "box") {
-		if (!findBox(id)) return;
-		await setBoxPinTime(id, when);
-		refreshShelf();
-	} else {
-		await setPinTime(id, when);
-		renderThread({ keepScroll: true });
-	}
+	const setTime = d.kind === "box" ? setBoxPinTime : setPinTime;
+	if (d.kind === "box" && !findBox(id)) return;
+	await setTime(id, when);
+	for (const m of moved) await setTime(order[m.index].id, m.pinnedAt);
+	if (d.kind === "box") refreshShelf();
+	else renderThread({ keepScroll: true });
 	markDirty({ now: true });
 }

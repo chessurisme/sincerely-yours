@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowCall, checkQuota } from "../api/_per-caller.js";
+import { allowCall, checkQuota, poolLimit, POOL_SHARE } from "../api/_per-caller.js";
 
 test("development quota is enforced", async () => {
 	const req = { headers: { "x-forwarded-for": "192.0.2.15" } };
@@ -45,4 +45,37 @@ test("Upstash added from Vercel's Storage tab is read under its KV_REST_API_* na
 		assert.equal(await allowCall("kv-names", req, 5), true);
 		assert.deepEqual(seen, [["https://kv.example.test", "Bearer synthetic"]]);
 	} finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; delete process.env.KV_REST_API_READ_ONLY_TOKEN; }
+});
+
+test("each feature has its own shared daily pool, so one used up leaves the others working", async () => {
+	const real = globalThis.fetch;
+	process.env.UPSTASH_REDIS_REST_URL = "https://quota.example.test"; process.env.UPSTASH_REDIS_REST_TOKEN = "synthetic"; process.env.SHARED_API_DAILY_LIMIT = "10";
+	const used = new Map();
+	// Acts out the script: refused when the caller's or the pool's count is full.
+	globalThis.fetch = async (_url, init) => {
+		const [, , , mine, pool, perDay, poolMax] = JSON.parse(init.body);
+		const ok = (used.get(mine) || 0) < Number(perDay) && (used.get(pool) || 0) < Number(poolMax);
+		if (ok) { used.set(mine, (used.get(mine) || 0) + 1); used.set(pool, (used.get(pool) || 0) + 1); }
+		return new Response(JSON.stringify({ result: ok ? 1 : 0 }));
+	};
+	try {
+		// Many callers (many addresses) use up the summaries' pool...
+		for (let i = 1; i <= 3; i++) await allowCall("summarize", { headers: { "x-forwarded-for": `198.51.100.${i}` } }, 150);
+		assert.equal(await allowCall("summarize", { headers: { "x-forwarded-for": "203.0.113.9" } }, 150), false);
+		// ...and the moods and Surprise Me still answer.
+		assert.equal(await allowCall("feelings", { headers: { "x-forwarded-for": "203.0.113.9" } }, 150), true);
+		assert.equal(await allowCall("surprise", { headers: { "x-forwarded-for": "203.0.113.9" } }, 150), true);
+	} finally { globalThis.fetch = real; delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.UPSTASH_REDIS_REST_TOKEN; delete process.env.SHARED_API_DAILY_LIMIT; }
+});
+
+test("the shared daily ceiling is the total, split between the features", () => {
+	// One pool for each, but together no more than the ceiling: 1000 a day unless set.
+	const total = 1000;
+	const sum = Object.keys(POOL_SHARE).reduce((n, name) => n + poolLimit(name, total), 0);
+	assert.ok(sum <= total, `the pools add up to ${sum}`);
+	assert.equal(poolLimit("summarize", total), 350);
+	assert.equal(poolLimit("marker", total), 50);
+	assert.equal(poolLimit("something-new", total), 50, "a feature not listed gets a small share");
+	assert.equal(poolLimit("marker", 3), 1, "never none at all");
+	for (const name of ["feelings", "firecrawl", "marker", "share", "summarize", "surprise", "transcript"]) assert.ok(name in POOL_SHARE, name);
 });
