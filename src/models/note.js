@@ -11,8 +11,8 @@ import { isSocialPost, SOCIAL_TYPES } from "./social.js";
 // Pasted images live in the markdown as base64 data URLs. They are pulled
 // out of copied/shared text (they would be megabytes of gibberish) and shared
 // as real image files instead.
-// A layout mark right after one (`{: .left}`, models/picture-layout.js) goes with it.
-export const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)(?:\{:\s*\.(?:full|left|right)\s*\})?/g;
+// A layout or size mark right after one (`{: .left width=40%}`, models/picture-layout.js) goes with it.
+export const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)(?:\{:[^}\n]{1,40}\})?/g;
 
 export function noteText(n) {
 	const body = n.body.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
@@ -301,7 +301,7 @@ export function isSubstackNote(n) {
 
 /** A Substack Note's words for the reader: its pictures left out (they show as a carousel, substackNoteSlides). */
 export function substackNoteText(n) {
-	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)(?:\{:\s*\.(?:full|left|right)\s*\})?[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+	return (n.body || "").replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)(?:\{:[^}\n]{1,40}\})?[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** A post's card: a Substack Note, or a social post (models/social.js) drawn like one. */

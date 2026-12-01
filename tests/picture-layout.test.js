@@ -32,3 +32,22 @@ test("picture layout: the mark goes with the picture in plain text", () => {
 	assert.doesNotMatch(withoutDataImages(body), /\{:/);
 	assert.ok(parseImageNote("![](data:image/png;base64,AAAA){: .full}"), "a note of one picture is still a picture card");
 });
+
+import { cleanWidth, readMark } from "../src/models/picture-layout.js";
+
+test("picture size: a width alone or with a layout saves as it was, in a callout too", () => {
+	for (const md of ["![](https://x.test/a.png){: width=40%}", "![](https://x.test/a.png){: .right width=30%} words", "> [!info]\n> ![](https://x.test/a.png){: .left width=55%} beside"]) {
+		assert.equal(serializeMarkdown(parseMarkdown(md)), md, md);
+	}
+	const doc = parseMarkdown("![](a.png){: .left width=25%}");
+	let attrs = null;
+	doc.descendants((n) => {
+		if (n.type.name === "image") attrs = n.attrs;
+	});
+	assert.equal(attrs.layout, "left");
+	assert.equal(attrs.width, 25);
+	assert.equal(layoutMark("", 140), "{: width=100%}", "never past the column");
+	assert.equal(cleanWidth(3), 10, "never smaller than a tenth");
+	assert.equal(readMark("{: }"), null, "an empty mark is no mark");
+	assert.equal(noteText({ body: "Hi ![](data:image/png;base64,AAAA){: .right width=30%} there", title: "" }), "Hi  there");
+});
