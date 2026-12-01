@@ -94,18 +94,6 @@ export function packTiles(items, cols, gap, start) {
 	return { pos, tops, holes };
 }
 
-/**
- * The empty spaces left in a masonry, to draw in: the holes, and the foot of
- * every column shorter than the tallest. Each is a column and a top and
- * bottom edge, the gaps between cards left out.
- */
-export function emptySpaces({ tops, holes }, gap) {
-	const bottom = Math.max(...tops) - gap;
-	const out = holes.map((h) => ({ col: h.col, top: h.top, bottom: h.end - gap }));
-	tops.forEach((t, col) => out.push({ col, top: t, bottom }));
-	return out.filter((s) => s.bottom - s.top > 0);
-}
-
 // ── Filling the gaps ────────────────────────────────────────────────────────
 //
 // What packing leaves empty (the space under the shorter column beside a big

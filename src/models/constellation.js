@@ -17,7 +17,7 @@ export function layoutStars(scores, pairs) {
 				for (let j = i + 1; j < n; j++) {
 					const dx = pos[j].x - pos[i].x;
 					const dy = pos[j].y - pos[i].y;
-					const d = Math.hypot(dx, dy) || 0.01;
+					const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
 					const want = R * (1.15 - pairs[i][j]);
 					// Too close always pushes apart; far only pulls when they're alike.
 					const f = d < 14 ? (d - 14) * 0.5 : pairs[i][j] > 0.35 ? (d - want) * 0.05 : 0;
@@ -61,9 +61,10 @@ export function stepStars(nodes, links, held = null) {
 	for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
 		const a = nodes[i], b = nodes[j];
 		const dx = b.x - a.x || 0.01, dy = b.y - a.y || 0.01;
-		const distance = Math.hypot(dx, dy);
+		const distanceSquared = dx * dx + dy * dy;
+		const distance = Math.sqrt(distanceSquared);
 		const gap = a.size + b.size + 7;
-		const force = 20 / (distance * distance + 16) + Math.max(0, gap - distance) * 0.07;
+		const force = 20 / (distanceSquared + 16) + Math.max(0, gap - distance) * 0.07;
 		const x = dx / distance * force, y = dy / distance * force;
 		a.vx -= x / a.mass; a.vy -= y / a.mass;
 		b.vx += x / b.mass; b.vy += y / b.mass;
@@ -172,10 +173,11 @@ export function stepSpace(nodes, links, held = null) {
 				// Each pair once: by position in the nodes' own order.
 				if (b.order <= a.order) continue;
 				const dx = b.x - a.x || 0.01, dy = b.y - a.y || 0.01;
-				const distance = Math.hypot(dx, dy);
-				if (distance > SPACE_REACH) continue;
+				const distanceSquared = dx * dx + dy * dy;
+				if (distanceSquared > SPACE_REACH * SPACE_REACH) continue;
+				const distance = Math.sqrt(distanceSquared);
 				const gap = a.size + b.size + 6;
-				const force = 160 / (distance * distance + 16) * (1 - distance / SPACE_REACH) + Math.max(0, gap - distance) * 0.07;
+				const force = 160 / (distanceSquared + 16) * (1 - distance / SPACE_REACH) + Math.max(0, gap - distance) * 0.07;
 				const x = dx / distance * force, y = dy / distance * force;
 				a.vx -= x / a.mass; a.vy -= y / a.mass;
 				b.vx += x / b.mass; b.vy += y / b.mass;

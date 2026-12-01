@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptySpaces, packTiles } from "../src/views/thread/pack.js";
+import { packTiles } from "../src/views/thread/pack.js";
 
 const G = 10;
 
@@ -68,14 +68,6 @@ test("a hole is only filled by cards close after it", () => {
 	assert.notEqual(pos.at(-1).y, 10);
 });
 
-test("empty spaces: holes and the short columns' feet", () => {
-	const spaces = emptySpaces({ tops: [110, 60, 210], holes: [{ col: 1, top: 10, end: 50, reach: 3 }] }, G);
-	assert.deepEqual(spaces, [
-		{ col: 1, top: 10, bottom: 40 },
-		{ col: 0, top: 110, bottom: 200 },
-		{ col: 1, top: 60, bottom: 200 },
-	]);
-});
 
 // ── Filling the gaps (fillGaps) ─────────────────────────────────────────────
 import { fillGaps, PHI } from "../src/views/thread/pack.js";

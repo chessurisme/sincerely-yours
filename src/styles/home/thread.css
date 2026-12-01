@@ -388,26 +388,6 @@
 	}
 }
 
-/* A little shelf of books, drawn faintly in the spaces the cards leave
-   empty (views/thread/gap-shelf.js). Each shelf is a mask over the theme's
-   own grey, so it suits light and dark alike. */
-.day__cards--shelves::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	background-color: var(--gray);
-	opacity: 0.16;
-	-webkit-mask-image: var(--shelf-masks);
-	mask-image: var(--shelf-masks);
-	-webkit-mask-position: var(--shelf-where);
-	mask-position: var(--shelf-where);
-	-webkit-mask-size: var(--shelf-sizes);
-	mask-size: var(--shelf-sizes);
-	-webkit-mask-repeat: no-repeat;
-	mask-repeat: no-repeat;
-}
-
 /* Cards on the thread wait, see-through, till they scroll into view, then
    fade in and rise a little (views/thread/reveal.js). */
 @media (prefers-reduced-motion: no-preference) {
