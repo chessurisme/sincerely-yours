@@ -328,7 +328,7 @@ Hosted shared-key AI/Firecrawl endpoints require `UPSTASH_REDIS_REST_URL` and
 `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` and `KV_REST_API_TOKEN`, the
 names Upstash gets when added from Vercel's Storage tab). They return structured 503 responses if durable
 quotas are unavailable, rather than spending unbounded provider credit.
-`SHARED_API_DAILY_LIMIT` sets the shared daily request ceiling (default 1000);
+`SHARED_API_DAILY_LIMIT` sets each feature's shared daily request ceiling (default 1000; summaries, moods, Surprise Me, link reading and the rest each have their own, so one used up leaves the others working);
 provider billing caps remain a separate operator control. Quota keys contain a
 hash of the deployment-provided caller address, not note content. Restrict
 direct access to the trusted hosting proxy; do not trust client-supplied
