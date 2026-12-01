@@ -616,25 +616,112 @@
 	max-height: 100%;
 	min-height: 0;
 }
+/* The words, the count and the buttons: under the card on a phone, beside it
+   on a wide screen. */
+.surprise__side {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--sp-md);
+	width: 100%;
+}
 .surprise__close {
 	position: absolute;
 	top: calc(var(--safe-t) + var(--gutter));
 	right: var(--gutter);
 }
-/* Waiting: the star turns, slowly at first and then quicker (anticipation), and settles. */
-.surprise__star {
-	width: 64px;
-	height: auto;
-	animation: surprise-spin 1.1s cubic-bezier(0.6, 0, 0.9, 0.4) infinite;
+/* Waiting: a card's shape where the card will be, with three soft blobs of
+   color (new colors each time, set in surprise.js) drifting inside it and a
+   light passing over, and grey lines where the words will be. */
+.surprise__skeleton {
+	position: relative;
+	flex: 0 1 auto;
+	width: 100%;
+	aspect-ratio: var(--skel-ratio, 4 / 5);
+	max-height: min(44vh, 400px);
+	max-height: min(44dvh, 400px);
+	min-height: 160px;
+	overflow: hidden;
+	border-radius: var(--r-card);
+	background: var(--white);
+	box-shadow: 0 24px 60px -24px rgb(10 19 18 / 0.45);
+	animation: surprise-card 0.6s var(--ease-expo) both;
 }
-.surprise__wait {
-	margin: 0;
-	color: var(--gray);
-	font: italic 400 var(--fs-body) / 1.3 var(--f-serif);
+.surprise__skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+	translate: -100% 0;
+	animation: surprise-shine 1.6s 0.3s var(--ease-in-out) infinite;
 }
-.surprise--found .surprise__star,
-.surprise--found .surprise__wait {
+.surprise__blob {
+	position: absolute;
+	width: 70%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: hsl(var(--h, 170) 70% 68% / 0.7);
+	filter: blur(28px);
+	animation: surprise-drift 4.5s var(--ease-in-out) infinite alternate;
+}
+.surprise__blob:nth-child(1) {
+	--h: var(--h1);
+	top: -15%;
+	left: -15%;
+}
+.surprise__blob:nth-child(2) {
+	--h: var(--h2);
+	right: -20%;
+	top: 30%;
+	animation-duration: 5.5s;
+	animation-direction: alternate-reverse;
+}
+.surprise__blob:nth-child(3) {
+	--h: var(--h3);
+	left: 10%;
+	bottom: -25%;
+	animation-duration: 6.5s;
+}
+:root[data-theme="dark"] .surprise__blob {
+	background: hsl(var(--h, 170) 55% 45% / 0.6);
+}
+:root[data-theme="dark"] .surprise__skeleton::after {
+	background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.12) 50%, transparent 70%);
+}
+.surprise__lines {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	animation: fade 0.4s 0.15s ease both;
+}
+.surprise__lines span {
+	width: 90%;
+	height: 14px;
+	border-radius: 7px;
+	background: color-mix(in srgb, var(--gray) 22%, transparent);
+	animation: surprise-pulse 1.2s var(--ease-in-out) infinite alternate;
+}
+.surprise__lines span:nth-child(2) {
+	width: 72%;
+	animation-delay: 0.15s;
+}
+.surprise__lines span:nth-child(3) {
+	width: 38%;
+	animation-delay: 0.3s;
+}
+.surprise--found .surprise__skeleton,
+.surprise--found .surprise__lines {
 	display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.surprise__skeleton::after,
+	.surprise__blob,
+	.surprise__lines span {
+		animation: none;
+	}
 }
 .surprise__card,
 .surprise__why,
@@ -697,6 +784,7 @@
 	mask-image: none !important;
 }
 .surprise__why,
+.surprise__count,
 .surprise__actions {
 	flex: none;
 }
@@ -724,9 +812,20 @@
 	line-height: 48px;
 	text-align: center;
 }
-@keyframes surprise-spin {
+@keyframes surprise-shine {
 	to {
-		rotate: 360deg;
+		translate: 100% 0;
+	}
+}
+@keyframes surprise-drift {
+	to {
+		translate: 18% 14%;
+		scale: 1.2;
+	}
+}
+@keyframes surprise-pulse {
+	to {
+		opacity: 0.45;
 	}
 }
 @keyframes surprise-card {
@@ -844,6 +943,17 @@
 }
 
 /* ---- Surprise Me: a series, and surprises that aren't cards ----------------- */
+.surprise__count {
+	display: none;
+	margin: 0;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1 var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.surprise--found .surprise__count {
+	display: block;
+}
 .surprise__actions .surprise__back {
 	width: 48px;
 	padding: 0;
@@ -888,10 +998,60 @@
 	font-style: italic;
 	font-weight: 400;
 }
+/* The thanks after today's eight: the gift, and the ribbon's colors. */
+.surprise__note--thanks {
+	background: linear-gradient(160deg, var(--white) 45%, color-mix(in srgb, #4cc1b6 18%, var(--white)) 75%, color-mix(in srgb, #f5b48a 26%, var(--white)));
+}
+.surprise__note-gift {
+	display: block;
+	margin: 0 auto var(--sp-md);
+	color: var(--orange);
+	animation: sy-wiggle 3.2s var(--ease-in-out) infinite;
+}
 .surprise__note--feeling {
 	background: linear-gradient(160deg, var(--white) 55%, color-mix(in srgb, var(--feel, var(--orange)) 22%, var(--white)));
 }
 
 .surprise__actions #surprise-open[hidden] {
 	display: none;
+}
+.surprise__count:empty {
+	display: none;
+}
+
+/* A wide screen: two boxes side by side, the card on the left with room to be
+   seen whole, and its words and buttons on the right. */
+@media (min-width: 760px) {
+	.surprise__stage {
+		display: grid;
+		grid-template-columns: minmax(0, 440px) minmax(0, 320px);
+		align-items: center;
+		column-gap: 56px;
+		width: min(816px, 100%);
+		height: 100%;
+	}
+	.surprise__skeleton,
+	.surprise__card {
+		grid-area: 1 / 1;
+	}
+	.surprise__side {
+		grid-area: 1 / 2;
+		align-items: flex-start;
+	}
+	.surprise__skeleton,
+	.surprise--found .surprise__card {
+		max-height: min(78vh, 640px);
+		max-height: min(78dvh, 640px);
+	}
+	.surprise__lines {
+		align-items: flex-start;
+	}
+	.surprise--found .surprise__why {
+		-webkit-line-clamp: 9;
+		line-clamp: 9;
+		text-align: left;
+	}
+	.surprise--found .surprise__actions {
+		justify-content: flex-start;
+	}
 }

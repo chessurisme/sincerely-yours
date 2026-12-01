@@ -26,6 +26,7 @@ import { tileEl } from "../views/cards/card.js";
 import { toast } from "../views/components/sheet.js";
 import { editorTitle } from "../views/composer/elements.js";
 import { $ } from "../views/dom.js";
+import { dayKey } from "../utils/dates.js";
 import { reduceMotion } from "../utils/motion.js";
 import { go, parseHash } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
@@ -33,6 +34,8 @@ import { searchHistory, showSearch } from "./search.js";
 const box = $("#surprise");
 const cardBox = $("#surprise-card");
 const whyEl = $("#surprise-why");
+const countEl = $("#surprise-count");
+const skeleton = $("#surprise-skeleton");
 const backBtn = $("#surprise-back");
 const openBtn = $("#surprise-open");
 const nextBtn = $("#surprise-again");
@@ -43,10 +46,11 @@ const AI_WAIT_MS = 3500; // the most the AI's line is waited for
 // The mood meter's colors, for a feeling's card (config/emotions.js: MOODS).
 const MOOD_TINT = { yellow: "#e0a800", green: "#4f9d69", blue: "#3f78c8", red: "#d0553f" };
 
-// This visit's series: every surprise shown, in order, and which one is on show.
+// Today's series: every surprise shown today, in order, and which one is on show.
 // Each is { kind, kicker?, title?, text, note?, by?, action? }.
 let series = [];
 let at = -1;
+let seriesDay = "";
 // The cards and questions shown this visit, so each new one is new.
 const seenCards = new Set();
 const asked = new Set();
@@ -55,6 +59,75 @@ let run = 0;
 let resume = false;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Eight new surprises a day, no more: a few are a treat, and an endless "Next"
+// is only a feed. Today's are kept on this device, so once the eight are out
+// they can still be opened and looked through again until tomorrow.
+const DAILY = 8;
+const TODAY_KEY = "sy-surprise-today";
+
+const full = () => series.length >= DAILY;
+
+/** After today's eight, a ninth slide says thanks and that they stay till tomorrow. */
+function thanks() {
+	const name = (state.name || "").trim().split(/\s+/)[0];
+	return {
+		kind: "thanks",
+		kicker: "That's today's eight",
+		title: name ? `Thanks, ${name}!` : "Thanks!",
+		text: "Today's gifts stay here. Open Surprise Me again any time today to look back through them, and new ones come tomorrow.",
+		action: { label: "See them again", again: true },
+	};
+}
+
+/** The slide at `at`: one of today's, or the thanks just after the eighth. */
+const shown = () => (at === series.length && full() ? thanks() : series[at]);
+
+/** New colors and a new shape for the waiting card each time. */
+function shuffleSkeleton() {
+	const h = Math.floor(Math.random() * 360);
+	skeleton.style.setProperty("--h1", String(h));
+	skeleton.style.setProperty("--h2", String((h + 70 + Math.random() * 60) % 360));
+	skeleton.style.setProperty("--h3", String((h + 190 + Math.random() * 60) % 360));
+	skeleton.style.setProperty("--skel-ratio", ["4 / 5", "1 / 1", "3 / 4", "5 / 4"][Math.floor(Math.random() * 4)]);
+}
+
+/** Today's series as kept, or [] on a new day. A card keeps only its id. */
+function loadToday() {
+	try {
+		const kept = JSON.parse(localStorage.getItem(TODAY_KEY) || "null");
+		return kept && kept.day === dayKey(new Date()) && Array.isArray(kept.series) ? kept.series.slice(0, DAILY) : [];
+	} catch (_) {
+		return [];
+	}
+}
+
+function keepToday() {
+	try {
+		const kept = series.map((s) => (s.note ? { ...s, note: { id: s.note.id } } : s));
+		localStorage.setItem(TODAY_KEY, JSON.stringify({ day: seriesDay, series: kept }));
+	} catch (_) {
+		/* fine: today's series then lasts for this visit */
+	}
+}
+
+/** Picks up today's series (kept, or this visit's), or starts afresh on a new day. */
+function catchUp() {
+	const today = dayKey(new Date());
+	if (seriesDay === today && series.length) return;
+	const kept = loadToday();
+	if (seriesDay !== today || kept.length) {
+		series = kept;
+		at = series.length - 1;
+		seenCards.clear();
+		asked.clear();
+		for (const s of series) {
+			if (s.note) seenCards.add(s.note.id);
+			if (s.kind === "reflection") asked.add(s.title);
+		}
+	}
+	seriesDay = today;
+}
 
 /** The AI's line for a link card, or "" when it can't be asked in time. */
 async function warmLine(note, reason) {
@@ -113,6 +186,7 @@ function noteCard(s) {
 	const feeling = s.kind === "feeling" && s.action && /^mood:/.test(s.action.search || "") ? s.action.search.slice(5).replace(/-/g, " ") : "";
 	const tint = feeling && MOOD_TINT[moodOf(feeling)];
 	if (tint) el.style.setProperty("--feel", tint);
+	if (s.kind === "thanks") el.insertAdjacentHTML("beforeend", '<svg class="icon icon--24 surprise__note-gift" aria-hidden="true"><use href="#i-gift" /></svg>');
 	const kicker = Object.assign(document.createElement("p"), { className: "surprise__note-kicker", textContent: s.kicker || "" });
 	const title = Object.assign(document.createElement("h2"), { className: "surprise__note-title", textContent: s.title || "" });
 	el.append(kicker, title);
@@ -121,7 +195,7 @@ function noteCard(s) {
 
 /** Shows the surprise at `at`, with a fade when revisiting one. */
 function draw(how) {
-	const s = series[at];
+	const s = shown();
 	if (!s) return;
 	// A card deleted since it was shown: say so in its place.
 	const note = s.kind === "card" ? state.notes.find((n) => n.id === s.note.id) : null;
@@ -134,6 +208,10 @@ function draw(how) {
 	cardBox.classList.toggle("surprise__card--tap", s.kind === "card" && !!note);
 	whyEl.textContent = s.text;
 	if (s.by) whyEl.append(Object.assign(document.createElement("span"), { className: "surprise__why-by", textContent: `Written by ${s.by}` }));
+	// "3 of 8": where this one is among today's eight (none on the thanks).
+	countEl.textContent = s.kind === "thanks" ? "" : `${at + 1} of ${DAILY}`;
+	// The thanks is the end: nothing new comes after it till tomorrow.
+	nextBtn.hidden = s.kind === "thanks";
 	backBtn.hidden = at === 0;
 	// A card that fits is shown whole; a long one fades out at its foot.
 	requestAnimationFrame(() => cardBox.classList.toggle("surprise__card--whole", cardBox.scrollHeight <= cardBox.clientHeight + 1));
@@ -153,6 +231,7 @@ async function more(btn) {
 	const mine = ++run;
 	box.classList.remove("surprise--found", "surprise--back", "surprise--forth", "is-closing");
 	box.hidden = false;
+	shuffleSkeleton();
 	if (btn) btn.setAttribute("aria-busy", "true");
 	// The wait and the making run together; it lands when both are done.
 	const [next] = await Promise.all([make(), wait(reduceMotion.matches ? 0 : WAIT_MS)]);
@@ -165,6 +244,7 @@ async function more(btn) {
 	}
 	series.push(next);
 	at = series.length - 1;
+	keepToday();
 	draw("new");
 }
 
@@ -175,10 +255,11 @@ function step(by) {
 		if (at <= 0) return;
 		at--;
 		draw("back");
-	} else if (at < series.length - 1) {
+	} else if (at < series.length - 1 || (at === series.length - 1 && full())) {
+		// The next one already seen, or the thanks after the eighth.
 		at++;
 		draw("forth");
-	} else more(null);
+	} else if (!full()) more(null);
 }
 
 /** Closes the overlay. The series is kept for this visit: Surprise Me opens it where it was. */
@@ -198,10 +279,14 @@ function close() {
 
 /** What the surprise on show offers: open its card, show some cards, or write about a question. */
 function act() {
-	const s = series[at];
+	const s = shown();
 	const action = s && s.action;
 	if (!action) return;
-	if (action.open) {
+	if (action.again) {
+		// From the thanks back to the first of today's.
+		at = 0;
+		draw("back");
+	} else if (action.open) {
 		// Coming back from the card returns here.
 		resume = true;
 		close();
@@ -234,7 +319,11 @@ export function surprise(btn) {
 		btn.removeAttribute("aria-busy");
 		return;
 	}
-	if (btn && series.length) return more(btn);
+	catchUp();
+	// A new one each press, until today's eight are out. After that the press
+	// opens the thanks, with a way back through them.
+	if (btn && series.length && !full()) return more(btn);
+	if (btn && full()) at = series.length;
 	if (series.length && at >= 0) {
 		if (btn) btn.removeAttribute("aria-busy");
 		box.classList.remove("is-closing");
