@@ -36,22 +36,11 @@
 .card__body .carousel-card__slide--right {
 	translate: 20% 0;
 }
-.carousel-card__dots,
 .carousel__dots {
 	display: flex;
 	justify-content: center;
 	gap: 5px;
 	margin-top: var(--sp-sm);
-}
-.carousel-card__dot {
-	width: 6px;
-	height: 6px;
-	border-radius: var(--r-pill);
-	background: var(--gray-light);
-}
-.carousel-card__dot--on {
-	width: 18px;
-	background: var(--black);
 }
 
 /* In the reader: the slides side by side, one at a time, to swipe through. */

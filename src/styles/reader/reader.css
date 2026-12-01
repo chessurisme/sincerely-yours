@@ -123,18 +123,8 @@
 .reader__progress {
 	bottom: 0;
 }
-/* The bar floats over the card instead of taking room above it, so a card
-   opened with the bar away starts right at the top of the screen. */
-.reader .reader__bar {
-	margin-bottom: calc(-1 * var(--reader-bar-h));
-}
 .reader .reader__content {
 	padding-top: calc(var(--safe-t) + var(--sp-lg));
-}
-@media (prefers-reduced-motion: reduce) {
-	.reader__bar {
-		transition: box-shadow 0.2s ease;
-	}
 }
 .reader__progress {
 	position: absolute;

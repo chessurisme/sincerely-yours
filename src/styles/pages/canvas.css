@@ -463,12 +463,6 @@
 		translate: -50% 8px;
 	}
 }
-.cv-btn__aa {
-	font: 600 15px/1 var(--f-sans);
-}
-.cv-btn__aa small {
-	font-size: 11px;
-}
 .cv-dot {
 	width: var(--d);
 	height: var(--d);

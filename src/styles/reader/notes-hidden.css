@@ -6,14 +6,6 @@
 	align-items: center;
 	gap: 6px;
 }
-.reader__notes-switch {
-	width: 34px;
-	height: 34px;
-	color: var(--gray);
-}
-.reader__notes-switch[aria-pressed="true"] {
-	color: var(--teal);
-}
 .reader--no-notes .reader__notes,
 .reader--no-notes .reader__divider {
 	display: none !important;
