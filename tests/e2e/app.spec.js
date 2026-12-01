@@ -302,7 +302,9 @@ test("the reader's details and bottom controls work together", async ({ page }) 
 	await tag.press("Enter");
 	await expect.poll(async () => (await stored(page, "notes", "details"))?.tags).toEqual(["project"]);
 	await tag.press("Escape");
-	await expect(page.locator(".reader__quick").getByRole("button", { name: /Same Space/ })).toHaveCount(1);
+	// With room for the panel the quick buttons live in Details; on a phone they stay in the bottom bar.
+	const wide = page.viewportSize().width >= 900;
+	await expect((wide ? details : page.locator(".reader__quick")).getByRole("button", { name: /Same Space/ })).toHaveCount(1);
 	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
 	await expect(page.locator(".reader__bar")).toHaveCount(0);
 	const quick = await page.locator(".reader__quick").boundingBox();
