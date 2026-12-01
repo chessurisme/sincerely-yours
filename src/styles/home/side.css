@@ -567,6 +567,10 @@
 .home-pin__frame:not(.home-pin__frame--box) > * {
 	width: 260px;
 	zoom: calc(168 / 260);
+	/* What the frame cuts off fades out instead of stopping mid-line. The
+	   frame shows the card's first 195px (126 / (168 / 260), and the same on
+	   a computer), so the fade sits at its foot whatever the card holds. */
+	mask: linear-gradient(#000 150px, transparent 195px) 0 0 / 100% 195px no-repeat;
 }
 .home-pin__frame > .tile__title {
 	display: none;
@@ -574,15 +578,14 @@
 .home-pin--box {
 	text-align: left;
 }
-/* A box shows its stacked cards, the Shelf's own drawing (a 290 x 284 stage) scaled to the frame's height. */
+/* A box shows its stacked cards, the Shelf's own drawing (a 290 x 284 stage)
+   scaled to fit inside the same frame a pinned card has, on a tinted fill, so
+   boxes and cards read as one row. */
 .home-pin__frame--box {
-	--box-scale: calc(126 / 284);
+	--box-scale: calc(110 / 284);
 	display: grid;
 	place-items: center;
-	/* The cards stand on the page itself: no fill and no outline behind them. */
-	background: none;
-	box-shadow: none;
-	overflow: visible;
+	background: var(--sand);
 	color: var(--teal);
 }
 .home-pin__frame--box .box__art {
@@ -609,9 +612,6 @@
 			0 0 0 1px var(--line),
 			0 8px 24px rgb(0 0 0 / 0.1);
 	}
-	.home-pin:hover .home-pin__frame--box {
-		box-shadow: none;
-	}
 }
 .home-pin__name {
 	display: block;
@@ -621,6 +621,17 @@
 	font: 500 var(--fs-callout) / 1.25 var(--f-sans);
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+/* Over a picture, a box's fill is frosted glass, so the picture shows through. */
+.door--photo .home-pin__frame--box {
+	background: rgb(255 255 255 / 0.3);
+	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4);
+	-webkit-backdrop-filter: blur(14px) saturate(1.2);
+	backdrop-filter: blur(14px) saturate(1.2);
+}
+:root[data-theme="dark"] .door--photo .home-pin__frame--box {
+	background: rgb(0 0 0 / 0.3);
+	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
 }
 .door--photo .home-pins__title,
 .door--photo .home-pins__all,
@@ -801,7 +812,7 @@
 		height: 150px;
 	}
 	.home-pin__frame--box {
-		--box-scale: calc(150 / 284);
+		--box-scale: calc(132 / 284);
 	}
 	.home-pin__frame:not(.home-pin__frame--box) > * {
 		zoom: calc(200 / 260);
