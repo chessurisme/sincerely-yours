@@ -78,7 +78,8 @@
 	border: 0;
 	background: none;
 }
-.reader--details-panel .reader__tools {
+.reader--details-panel .reader__tools,
+.reader--details-panel .reader__close {
 	display: none;
 }
 /* The chevron that brings a hidden panel back: at the foot, on the panel's side. */

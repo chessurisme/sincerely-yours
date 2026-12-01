@@ -51,9 +51,6 @@
 		background-color 0.15s ease,
 		color 0.15s ease;
 }
-.notes-tabs__tab .icon {
-	flex: none;
-}
 .notes-tabs__tab[aria-selected="true"] {
 	z-index: 1;
 	background: var(--white);
@@ -731,9 +728,6 @@
 }
 .reader__quickrow #reader-space {
 	margin-left: auto;
-}
-.reader__quickrow #reader-close {
-	margin-left: 4px;
 }
 @media (hover: hover) {
 	.reader__quickrow .iconbtn:hover {
