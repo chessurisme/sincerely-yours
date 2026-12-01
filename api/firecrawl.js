@@ -116,7 +116,14 @@ function pickMeta(meta = {}) {
 
 export default async function handler(req, res) {
 	res.setHeader("Cache-Control", "no-store");
-	if (!ALLOWED_ORIGIN.includes(req.headers.origin) && !(req.method === "GET" && ALLOWED_ORIGIN.some((o) => (req.headers.referer || "").startsWith(o)))) {
+	// A GET from the app sends no Origin, only the page it came from. That
+	// page's own origin is compared whole: "https://<the app>.evil.example"
+	// starts with the app's address too.
+	let from = "";
+	try {
+		from = new URL(req.headers.referer).origin;
+	} catch (_) {}
+	if (!ALLOWED_ORIGIN.includes(req.headers.origin) && !(req.method === "GET" && ALLOWED_ORIGIN.includes(from))) {
 		return res.status(403).json({ error: "forbidden" });
 	}
 	if (!key()) return res.status(503).json({ error: "not_configured" });
