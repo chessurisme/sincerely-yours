@@ -26,6 +26,7 @@ import { tileEl } from "../views/cards/card.js";
 import { toast } from "../views/components/sheet.js";
 import { editorTitle } from "../views/composer/elements.js";
 import { $ } from "../views/dom.js";
+import { dayKey } from "../utils/dates.js";
 import { reduceMotion } from "../utils/motion.js";
 import { go, parseHash } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
@@ -33,6 +34,8 @@ import { searchHistory, showSearch } from "./search.js";
 const box = $("#surprise");
 const cardBox = $("#surprise-card");
 const whyEl = $("#surprise-why");
+const countEl = $("#surprise-count");
+const doneEl = $("#surprise-done");
 const backBtn = $("#surprise-back");
 const openBtn = $("#surprise-open");
 const nextBtn = $("#surprise-again");
@@ -43,10 +46,11 @@ const AI_WAIT_MS = 3500; // the most the AI's line is waited for
 // The mood meter's colors, for a feeling's card (config/emotions.js: MOODS).
 const MOOD_TINT = { yellow: "#e0a800", green: "#4f9d69", blue: "#3f78c8", red: "#d0553f" };
 
-// This visit's series: every surprise shown, in order, and which one is on show.
+// Today's series: every surprise shown today, in order, and which one is on show.
 // Each is { kind, kicker?, title?, text, note?, by?, action? }.
 let series = [];
 let at = -1;
+let seriesDay = "";
 // The cards and questions shown this visit, so each new one is new.
 const seenCards = new Set();
 const asked = new Set();
@@ -55,6 +59,51 @@ let run = 0;
 let resume = false;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Eight new surprises a day, no more: a few are a treat, and an endless "Next"
+// is only a feed. Today's are kept on this device, so once the eight are out
+// they can still be opened and looked through again until tomorrow.
+const DAILY = 8;
+const TODAY_KEY = "sy-surprise-today";
+
+const full = () => series.length >= DAILY;
+
+/** Today's series as kept, or [] on a new day. A card keeps only its id. */
+function loadToday() {
+	try {
+		const kept = JSON.parse(localStorage.getItem(TODAY_KEY) || "null");
+		return kept && kept.day === dayKey(new Date()) && Array.isArray(kept.series) ? kept.series.slice(0, DAILY) : [];
+	} catch (_) {
+		return [];
+	}
+}
+
+function keepToday() {
+	try {
+		const kept = series.map((s) => (s.note ? { ...s, note: { id: s.note.id } } : s));
+		localStorage.setItem(TODAY_KEY, JSON.stringify({ day: seriesDay, series: kept }));
+	} catch (_) {
+		/* fine: today's series then lasts for this visit */
+	}
+}
+
+/** Picks up today's series (kept, or this visit's), or starts afresh on a new day. */
+function catchUp() {
+	const today = dayKey(new Date());
+	if (seriesDay === today && series.length) return;
+	const kept = loadToday();
+	if (seriesDay !== today || kept.length) {
+		series = kept;
+		at = series.length - 1;
+		seenCards.clear();
+		asked.clear();
+		for (const s of series) {
+			if (s.note) seenCards.add(s.note.id);
+			if (s.kind === "reflection") asked.add(s.title);
+		}
+	}
+	seriesDay = today;
+}
 
 /** The AI's line for a link card, or "" when it can't be asked in time. */
 async function warmLine(note, reason) {
@@ -134,6 +183,12 @@ function draw(how) {
 	cardBox.classList.toggle("surprise__card--tap", s.kind === "card" && !!note);
 	whyEl.textContent = s.text;
 	if (s.by) whyEl.append(Object.assign(document.createElement("span"), { className: "surprise__why-by", textContent: `Written by ${s.by}` }));
+	// "3 of 8": where this one is among today's eight.
+	countEl.textContent = `${at + 1} of ${DAILY}`;
+	// The last of today's: nothing new comes after it till tomorrow.
+	const last = at === series.length - 1 && full();
+	nextBtn.hidden = last;
+	doneEl.hidden = !last;
 	backBtn.hidden = at === 0;
 	// A card that fits is shown whole; a long one fades out at its foot.
 	requestAnimationFrame(() => cardBox.classList.toggle("surprise__card--whole", cardBox.scrollHeight <= cardBox.clientHeight + 1));
@@ -165,6 +220,7 @@ async function more(btn) {
 	}
 	series.push(next);
 	at = series.length - 1;
+	keepToday();
 	draw("new");
 }
 
@@ -178,7 +234,7 @@ function step(by) {
 	} else if (at < series.length - 1) {
 		at++;
 		draw("forth");
-	} else more(null);
+	} else if (!full()) more(null);
 }
 
 /** Closes the overlay. The series is kept for this visit: Surprise Me opens it where it was. */
@@ -234,7 +290,10 @@ export function surprise(btn) {
 		btn.removeAttribute("aria-busy");
 		return;
 	}
-	if (btn && series.length) return more(btn);
+	catchUp();
+	// A new one each press, until today's eight are out. After that the press
+	// opens them again, at the last, to look back through.
+	if (btn && series.length && !full()) return more(btn);
 	if (series.length && at >= 0) {
 		if (btn) btn.removeAttribute("aria-busy");
 		box.classList.remove("is-closing");
