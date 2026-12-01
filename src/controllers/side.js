@@ -1,7 +1,7 @@
 // The side panel (views/side.js): on a phone, a drawer that the menu buttons
 // open and a tap outside, Escape or a choice closes; on a computer, always
 // there, and folded away (remembered on this device) by its own button.
-// Search opens Cards ready to type. And the pinned cards on Home
+// Search opens a pop-up with the cursor in it (controllers/palette.js, loaded on the first tap). And the pinned cards on Home
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
 import { $ } from "../views/dom.js";
 import { pinsRow, setSideFold } from "../views/pins.js";
@@ -9,7 +9,7 @@ import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
 import { initDropToBox } from "./drop-to-box.js";
 import { initPinOrder } from "./pin-order.js";
-import { go, openCardsSearch } from "./router.js";
+import { go } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
 
 const FOLDED_KEY = "sy-side-folded";
@@ -80,7 +80,10 @@ export function initSide() {
 	// Any card dragged onto a box goes into it.
 	initDropToBox();
 
-	$("#side-search").addEventListener("click", openCardsSearch);
+	const searchBtn = $("#side-search");
+	// Fetched as the pointer arrives, so the pop-up is there by the tap.
+	searchBtn.addEventListener("pointerenter", () => import("./palette.js"), { once: true });
+	searchBtn.addEventListener("click", () => import("./palette.js").then((m) => m.openPalette()));
 	// New note on the cards' bar (a phone) opens the editor, as the panel's does.
 	$("#btn-new").addEventListener("click", () => $("#editor-open").click());
 
