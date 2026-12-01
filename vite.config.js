@@ -163,6 +163,9 @@ export default defineConfig({
 				start_url: "/",
 				scope: "/",
 				display: "standalone",
+				// Installed on a computer (Chrome, Edge), the app may draw in the window's title
+				// bar: the tabs move up into it (styles/home/side.css, window-controls-overlay).
+				display_override: ["window-controls-overlay", "standalone"],
 				orientation: "portrait",
 				background_color: "#f3f7f6",
 				theme_color: "#f3f7f6",

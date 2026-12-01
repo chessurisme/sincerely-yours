@@ -107,6 +107,13 @@ under them.
   outside `#app`, is moved there too. `views/focus.js: trapFocus` leaves
   `[data-beside]` (the panel and tabs) in reach while a card is open. Folding is
   instant: a sliding width would lay the cards out again on every frame.
+- **The installed app's title bar.** The manifest asks for `window-controls-overlay`
+  (`vite.config.js: display_override`), so in Chrome or Edge, once installed, the
+  window's title bar can be the app's: the tabs and the panel's head move up into it,
+  `env(titlebar-area-*)` keeps the window's buttons clear, and empty parts drag the
+  window (`app-region`). Only in `@media (display-mode: window-controls-overlay)`
+  (`styles/home/side.css`); a browser tab never changes. The person turns it on and
+  off with the small arrow in the title bar.
 - **Search box.** There is one `<input id="search">` in `.topbar`. On Cards the row
   heads the cards and sticks at the top (`styles/home/door.css`), with the menu
   button at its start and New note at its end on a phone (`#btn-new`). On the Shelf
