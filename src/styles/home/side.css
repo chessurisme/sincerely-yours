@@ -63,8 +63,8 @@
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	/* The app's name in plain words: no mark, no weight. */
-	font: 400 var(--fs-body) / 1.1 var(--f-sans);
+	/* The app's name in plain words: the serif, no mark, no weight. */
+	font: 400 16px / 1.2 var(--f-serif);
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
