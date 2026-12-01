@@ -25,7 +25,6 @@ import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
 import { notePdfPages, pdfTextEl } from "./pdf-text.js";
-import { resetPeek } from "./peek.js";
 import { paintPins } from "./pins.js";
 import { aiButton, articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
@@ -286,7 +285,6 @@ export function fillReader(n) {
 	fillTags(n);
 	fillBoxes(n);
 	fillExtras(n);
-	resetPeek(n);
 	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
 	rows.push(["ID", idChip(n)], ["AI", aiButton(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);

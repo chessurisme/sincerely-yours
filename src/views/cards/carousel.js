@@ -78,7 +78,7 @@ export function carouselViewerEl(n, label = "") {
 	// Arrows on either side, there while the carousel is pointed at (or focused).
 	const go = (dir) => {
 		const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + dir;
-		if (track.children[i]) track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+		if (track.children[i]) track.children[i].scrollIntoView({ block: "nearest", inline: "center" });
 	};
 	const arrows = [-1, 1].map((dir) => {
 		const b = document.createElement("button");
@@ -100,7 +100,7 @@ export function carouselViewerEl(n, label = "") {
 		d.type = "button";
 		d.className = "carousel__dot";
 		d.setAttribute("aria-label", `Picture ${i + 1}`);
-		d.addEventListener("click", () => track.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }));
+		d.addEventListener("click", () => track.children[i].scrollIntoView({ block: "nearest", inline: "center" }));
 		dots.append(d);
 		return d;
 	});

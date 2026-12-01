@@ -365,16 +365,8 @@
 }
 .pdf-skeleton__line,
 .pdf-page__surface--loading {
-	background: linear-gradient(100deg, var(--sand) 30%, color-mix(in srgb, var(--sand) 40%, var(--white)) 50%, var(--sand) 70%) 0 0 / 300% 100%;
-	animation: pdfShimmer 1.4s ease-in-out infinite;
-}
-@keyframes pdfShimmer {
-	from {
-		background-position: 100% 0;
-	}
-	to {
-		background-position: 0 0;
-	}
+	background: var(--sand);
+	animation: loading-tone 1.4s ease-in-out infinite alternate;
 }
 @media (prefers-reduced-motion: reduce) {
 	.pdf-skeleton__line,
@@ -653,47 +645,4 @@
 .textLayer mark,
 .textLayer .comment-mark {
 	color: transparent;
-}
-
-/* The details peek: a small tab at the foot of the screen, taking no room. */
-.reader__peek {
-	position: sticky;
-	bottom: calc(20px + var(--safe-b));
-	z-index: 6;
-	height: 0;
-	display: flex;
-	justify-content: center;
-	align-items: flex-end;
-	gap: 6px;
-	pointer-events: none;
-}
-.reader__peek[hidden] {
-	display: none;
-}
-.reader__peek > button {
-	pointer-events: auto;
-	animation: pop var(--t-menu) var(--ease-out) both;
-	transform-origin: bottom center;
-	box-shadow: 0 8px 20px -8px rgba(10, 19, 18, 0.5);
-}
-.reader__peek-go {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	height: 38px;
-	padding: 0 14px 0 18px;
-	border-radius: var(--r-pill);
-	background: var(--black);
-	color: var(--white);
-	font: 600 var(--fs-callout) / 1 var(--f-sans);
-}
-.reader__peek-x {
-	width: 30px;
-	height: 30px;
-	display: grid;
-	place-items: center;
-	margin-bottom: 4px;
-	border-radius: 50%;
-	background: var(--white);
-	color: var(--ink);
 }

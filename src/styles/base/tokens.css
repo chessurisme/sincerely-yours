@@ -118,7 +118,6 @@
 	--ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1); /* moves on screen */
 	--ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* panels, sheets, editor: a longer ease-out */
 	--ease-pop: var(--ease-out); /* menus and popovers: no bounce */
-	--ease-knob: var(--ease-in-out); /* toggle knobs slide; they stretch instead of overshooting */
 	--ease-soft: cubic-bezier(0.25, 0.1, 0, 1);
 	--exit: 0.8; /* an exit's share of its entrance's time */
 	--t-panel: 0.8s;
@@ -134,5 +133,4 @@
 	--t-stagger: 30ms; /* one list row after the next */
 	--press: 0.97; /* how far a pressed button sinks */
 	--pop-from: 0.95; /* popovers grow from here, never from nothing */
-	--knob-stretch: 1.12; /* a moving knob stretches 12% along its path */
 }

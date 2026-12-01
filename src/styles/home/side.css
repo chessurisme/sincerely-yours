@@ -5,7 +5,7 @@
    tabs sit across the top, like a notebook app. The app (#app), and the open
    card (#reader), fit in the room left beside and under them: #app is the
    box its views, pages and editor are placed in. On a phone the panel is a
-   drawer that slides in over everything, and there are no tabs.
+   drawer that opens over everything, and there are no tabs.
 
    Folding the panel is instant, not animated: every step of a sliding width
    would lay all the cards out again. */
@@ -34,17 +34,10 @@
 	background: var(--cream-light);
 	border-right: 1px solid var(--line);
 	color: var(--black);
-	/* A drawer, closed: off the screen to the left. */
-	translate: -100% 0;
 	visibility: hidden;
-	transition:
-		translate 0.32s var(--ease-expo),
-		visibility 0s linear 0.32s;
 }
 :root.side-open .side {
-	translate: 0 0;
 	visibility: visible;
-	transition: translate 0.32s var(--ease-expo);
 	box-shadow: 8px 0 40px rgb(0 0 0 / 0.18);
 }
 .side-backdrop {
@@ -131,8 +124,13 @@
 .side__item[aria-current="page"] .icon {
 	color: var(--teal);
 }
-/* New note wears the rainbow while a draft waits (views/composer/composer.js). */
-.side__item--new.tabs__tab--draft .icon {
+/* The Continue button lights up while a draft waits. */
+.side__item--new.side__item--draft {
+	background: var(--orange-soft);
+	color: var(--orange-ink);
+	box-shadow: 0 0 12px color-mix(in srgb, var(--orange) 30%, transparent);
+}
+.side__item--draft .icon {
 	color: var(--orange-ink);
 	animation: door-breathe 1.2s var(--ease-in-out) infinite alternate;
 }
@@ -343,7 +341,7 @@
 }
 .side__row--box .side__link {
 	padding-left: 4px;
-	padding-right: 12px;
+	padding-right: 34px;
 }
 .side__sub {
 	margin: 2px 0 6px 19px;
@@ -484,11 +482,12 @@
 	display: none;
 }
 
-/* ---- The pinned cards on Home ------------------------------------------- */
+/* ---- The pinned boxes and cards on Home --------------------------------- */
 .home-pins {
 	position: relative;
 	flex: none;
-	width: min(100%, 880px);
+	width: fit-content;
+	max-width: min(100%, 880px);
 	margin-top: var(--sp-lg);
 	animation: door-in 0.9s 0.18s var(--ease-expo) both;
 }
@@ -500,6 +499,11 @@
 	align-items: baseline;
 	justify-content: space-between;
 	padding: 0 2px 8px;
+}
+.home-pins__links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 }
 .home-pins__title {
 	margin: 0;
@@ -527,7 +531,7 @@
 /* One row that scrolls sideways; each card a small frame over its name. */
 .home-pins__row {
 	display: flex;
-	gap: 14px;
+	gap: var(--pin-gap, 14px);
 	overflow-x: auto;
 	/* Room for the frames' shadow, or the scrolling row cuts it off. */
 	padding: 4px 2px 10px;
@@ -561,12 +565,31 @@
 		box-shadow 0.2s ease,
 		translate 0.2s var(--ease-out);
 }
-.home-pin__frame > * {
+.home-pin__frame:not(.home-pin__frame--box) > * {
 	width: 260px;
 	zoom: calc(168 / 260);
 }
 .home-pin__frame > .tile__title {
 	display: none;
+}
+.home-pin--box {
+	text-align: left;
+}
+.home-pin__frame--box {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 10px;
+	background: var(--sand);
+	color: var(--teal);
+}
+.home-pin__frame--box > .icon {
+	width: 30px;
+	height: 30px;
+}
+.home-pin__box-count {
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
 }
 .home-pin .card {
 	box-shadow: none;
@@ -583,6 +606,7 @@
 	}
 }
 .home-pin__name {
+	display: block;
 	margin: 8px 2px 0;
 	overflow: hidden;
 	color: var(--black);
@@ -717,10 +741,16 @@
 		margin: 0;
 		font-size: var(--fs-callout);
 	}
-	/* A narrow pane in focus: the reader's notes step aside, as with Hide the note. */
-	:root.panes-narrow #reader .reader__notes,
+	/* A narrow pane gives the card its full width. Details can open over it. */
+	:root.panes-narrow #reader .reader__notes:not(.reader__notes--open),
 	:root.panes-narrow #reader .reader__divider {
 		display: none !important;
+	}
+	:root.panes-narrow #reader .reader__notes--open {
+		position: absolute;
+		inset: 0 0 0 auto;
+		width: min(100%, 420px);
+		box-shadow: -6px 0 24px rgb(6 22 21 / 0.12);
 	}
 	:root.panes-narrow #reader {
 		grid-template-columns: minmax(0, 1fr);
@@ -762,7 +792,7 @@
 	.home-pin__frame {
 		height: 150px;
 	}
-	.home-pin__frame > * {
+	.home-pin__frame:not(.home-pin__frame--box) > * {
 		zoom: calc(200 / 260);
 	}
 
@@ -869,16 +899,11 @@
 		height: 30px;
 		margin-bottom: 3px;
 	}
-	/* Dragging a tab (controllers/tab-drag.js): the tabs slide aside to make
+	/* Dragging a tab (controllers/tab-drag.js): the tabs move aside to make
 	   room, its own place is left empty, and a copy follows the pointer. */
 	:root.tab-dragging,
 	:root.tab-dragging * {
 		cursor: grabbing !important;
-	}
-	:root.tab-dragging .strip__tab {
-		transition:
-			translate 0.2s var(--ease-out),
-			background-color 0.15s ease;
 	}
 	.strip__tab--lifted {
 		visibility: hidden;
@@ -923,9 +948,7 @@
 		transition:
 			opacity 0.16s ease,
 			scale 0.2s var(--ease-out),
-			left 0.2s var(--ease-out),
 			top 0.2s var(--ease-out),
-			width 0.2s var(--ease-out),
 			height 0.2s var(--ease-out);
 	}
 	.tab-zone--on {
@@ -1093,6 +1116,7 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.side,
+	.side__item--draft .icon,
 	:root.side-open .side,
 	.side-backdrop,
 	.home-pins,

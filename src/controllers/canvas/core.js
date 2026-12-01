@@ -241,7 +241,7 @@ function flyView(to, animate = true) {
 	cancelAnimationFrame(flight);
 	const from = { ...cv.view };
 	const t0 = performance.now();
-	const still = !animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const still = !animate || Math.abs(to.x - from.x) > 0.5 || matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const step = (t) => {
 		const k = still ? 1 : Math.min(1, (t - t0) / 420);
 		const e = 1 - Math.pow(1 - k, 3);

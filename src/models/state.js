@@ -28,14 +28,13 @@ export const state = {
 	editing: null, // note being edited, or null for a new one
 	draft: { title: "", body: "", files: [] }, // files: attachment metadata; the blobs are already in IndexedDB
 	drafts: [], // drafts put aside, newest first (models/drafts.js)
-	lastQuestion: -1,
 	readerNotesHidden: false, // reader: the note pane / bar is tucked away
 	footnotesHidden: false, // footnotes folded under their "Notes" switch, wherever they show (views/footnotes-fold.js)
 	transcriptHidden: false, // reader: the transcript under a video is folded to its bar (views/reader/transcript.js)
 	transcriptParagraphs: true, // …its lines read as paragraphs, not one line each
 	transcriptTimes: true, // …with their times beside them
 	wrap: false, // Display > Wrap tables and code (Alt+Z); off: they keep their lines and scroll sideways
-	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
+	columns: 3, // Display > Columns on a computer: maximum 3, 4 or 5
 	boardHidden: false, // the cork board on home is folded to a thin strip (views/thread/board.js)
 	spaceLostStar: false, // Settings > AI > Lost star on home (controllers/space-indexer.js)
 	homeScroll: true, // an old Display setting, kept so older backups and devices still read: the cards are their own view now

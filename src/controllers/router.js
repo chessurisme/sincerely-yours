@@ -91,7 +91,7 @@ export function go(path, { from = "" } = {}) {
 	location.hash = path === "home" ? "" : `/${path}${from ? `?from=${from}` : ""}`;
 }
 
-/** Which view a route shows: Home, Cards, the Shelf or Canvas. Others (settings, the editor, a card) slide over the last one. */
+/** Which view a route shows. A settings page, the editor, or a card opens over the current view. */
 function viewOf(path) {
 	if (path === "home") return "home";
 	if (path === "cards") return "cards";
@@ -156,15 +156,10 @@ async function drawRoute(generation = routeGeneration) {
 		if (from === "home" && p === "profile") break;
 		p = parentOf(p);
 	}
-	// Settings (opened from the hamburger) always slides to/from the left; every
-	// other page always slides to/from the right — a fixed property of which
-	// page this is, not of whichever path is currently being navigated to, so
-	// the direction can't go stale from a previous navigation.
 	pages.forEach((el) => {
 		const on = open.has(el.dataset.page);
 		const opening = on && !el.classList.contains("page--open");
 		const closing = !on && el.classList.contains("page--open");
-		el.classList.toggle("page--left", el.dataset.page === "settings");
 		el.classList.toggle("page--open", on);
 		// A closed page is off the screen: its endless motion is held (utils/motion.js),
 		// as it closes and, for every page, on the first drawing.
@@ -175,8 +170,7 @@ async function drawRoute(generation = routeGeneration) {
 		el.setAttribute("aria-hidden", String(!on));
 	});
 	pagesHeld = true;
-	// Home, Cards, Shelf and Canvas are views of the app, not pages: no page
-	// slides in for any. A page opened from one (settings, a box) keeps it under it.
+	// A page opened from Home, Cards, Shelf or Canvas keeps that view under it.
 	const view = viewOf(path);
 	const onTab = path === "editor" || (view !== "" && !path.startsWith("shelf/"));
 	if (view) showView(view);

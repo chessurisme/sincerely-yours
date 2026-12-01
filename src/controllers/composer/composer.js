@@ -2,7 +2,7 @@
 // a new note or an edit, saving, and its buttons and keys.
 import { saveCurrentDraft } from "../../models/drafts.js";
 import * as attView from "../../views/attachments.js";
-import { composer } from "../../models/composer-session.js";
+import { composer, parkedEdits } from "../../models/composer-session.js";
 import { uid } from "../../models/db.js";
 import { bumpNote, findDuplicate } from "../../models/duplicates.js";
 import { gcFiles } from "../../services/file-cleanup.js";
@@ -17,7 +17,7 @@ import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { refreshCollapsedHint, refreshSave, scheduleRefreshSave } from "../../views/composer/composer.js";
-import { editor, editorAtts, editorBody, editorCheckbox, editorClose, editorDate, editorImage, editorOpenBtn, editorSave, editorShuffle, editorTitle } from "../../views/composer/elements.js";
+import { editor, editorAtts, editorBody, editorClose, editorDate, editorOpenBtn, editorSave, editorTitle } from "../../views/composer/elements.js";
 import { autosize } from "../../views/dom.js";
 import { app } from "../../views/elements.js";
 import { refreshShelf } from "../../views/shelf.js";
@@ -40,17 +40,21 @@ function showDate(when) {
  * Opens the Notepad on a new note, or on `note` to edit it. `box`: a box's
  * id; the new note goes into that box when it's saved (a box's New note).
  */
-export function openEditor(note = null, { box = "" } = {}) {
-	if (saving) return;
+let editorTurn = 0;
+
+export function openEditor(note = null, { box = "", resumed = null } = {}) {
+	if (saving || composer.attaching) return;
+	const turn = ++editorTurn;
+	composer.returnPath = resumed?.returnPath || "";
 	composer.intoBox = note ? "" : box;
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
 		go("editor");
 	}
 	state.editing = note;
-	composer.when = note ? new Date(note.createdAt) : new Date();
+	composer.when = resumed?.when || (note ? new Date(note.createdAt) : new Date());
 	showDate(composer.when);
-	editorTitle.value = note ? note.title || "" : state.draft.title;
+	editorTitle.value = resumed?.title ?? (note ? note.title || "" : state.draft.title);
 	autosize(editorTitle);
 	const ready = editorBody.mount(note ? note.body : state.draft.body, {
 		onChange: () => {
@@ -58,14 +62,16 @@ export function openEditor(note = null, { box = "" } = {}) {
 			scheduleDraftSave();
 		},
 		sortChecked: !!(note && note.sortChecked),
+		snapshot: resumed?.snapshot,
 	});
 	syncDraftsButton();
-	composer.files = [...((note ? note.attachments : state.draft.files) || [])];
+	composer.files = [...(resumed?.files || (note ? note.attachments : state.draft.files) || [])];
 	renderComposerFiles();
 	app.classList.remove("app--scrolled");
 	editor.classList.add("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "true");
 	Promise.all([ready, new Promise((r) => setTimeout(r, 380))]).then(() => {
+		if (turn !== editorTurn) return;
 		// Measured again at its full width: while the editor rose it was narrower, and a long title came out too tall.
 		autosize(editorTitle);
 		editorBody.focus();
@@ -73,7 +79,8 @@ export function openEditor(note = null, { box = "" } = {}) {
 }
 
 export function closeEditor({ skipDraftSave = false, fromHistory = false, committed = false } = {}) {
-	if (saving && !committed) return false;
+	if ((saving || composer.attaching) && !committed) return false;
+	editorTurn++;
 	if (!state.editing && !skipDraftSave) {
 		// Nothing but blank lines or spaces is kept as no draft at all.
 		const body = editorBody.getMarkdown();
@@ -83,14 +90,17 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 		refreshCollapsedHint();
 	}
 	if (!fromHistory && parseHash().path === "editor") {
-		if (composer.routePushed) {
-			composer.routePushed = false;
+		if (composer.returnPath) {
+			go(composer.returnPath);
+		} else if (composer.routePushed) {
 			history.back();
 		} else {
 			go("home");
 		}
 	}
 	state.editing = null;
+	composer.routePushed = false;
+	composer.returnPath = "";
 	composer.intoBox = "";
 	editorBody.destroy();
 	attView.stopAudio();
@@ -99,6 +109,34 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	gcFiles(); // files added to a note and then dropped (or the edit abandoned)
 	editor.classList.remove("editor--open");
 	editorOpenBtn.setAttribute("aria-expanded", "false");
+}
+
+/** Keep an existing-card edit with its app tab when the user switches away. */
+export function parkTabEdit(tabId) {
+	if (saving || composer.attaching) return false;
+	if (!state.editing || !editor.classList.contains("editor--open")) return true;
+	parkedEdits.set(tabId, {
+		note: state.editing,
+		snapshot: editorBody.snapshot(),
+		title: editorTitle.value,
+		when: composer.when,
+		files: composer.files.slice(),
+	});
+	closeEditor({ fromHistory: true });
+	return true;
+}
+
+export function resumeTabEdit(tabId, returnPath) {
+	const saved = parkedEdits.get(tabId);
+	if (!saved) return false;
+	if (!state.notes.some((n) => n.id === saved.note.id)) {
+		parkedEdits.delete(tabId);
+		return false;
+	}
+	if (editor.classList.contains("editor--open") && closeEditor({ fromHistory: true }) === false) return false;
+	parkedEdits.delete(tabId);
+	openEditor(saved.note, { resumed: { ...saved, returnPath } });
+	return true;
 }
 
 let saving = null;
@@ -228,21 +266,6 @@ export function initComposer() {
 			editorBody.focus();
 		}
 	});
-	// The questions are read when first asked for: they aren't needed to open the app.
-	editorShuffle.addEventListener("click", async () => {
-		const { QUESTIONS } = await import("../../config/questions.js");
-		let i;
-		do {
-			i = Math.floor(Math.random() * QUESTIONS.length);
-		} while (QUESTIONS.length > 1 && i === state.lastQuestion);
-		state.lastQuestion = i;
-		editorTitle.value = QUESTIONS[i];
-		autosize(editorTitle);
-		refreshSave();
-		editorBody.focus();
-	});
-	editorImage.addEventListener("click", () => editorBody.insertImage());
-	editorCheckbox.addEventListener("click", () => editorBody.insertTaskList());
 	// A turned phone or a resized window wraps the title differently.
 	window.addEventListener("resize", () => editor.classList.contains("editor--open") && autosize(editorTitle));
 	document.addEventListener("keydown", (e) => {

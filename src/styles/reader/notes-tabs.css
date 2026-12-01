@@ -9,7 +9,7 @@
 	align-items: flex-end;
 	justify-content: space-between;
 	gap: 8px;
-	min-height: 44px;
+	min-height: 42px;
 	padding: 6px 8px 0 14px;
 	background: var(--sand);
 }
@@ -21,6 +21,11 @@
 	display: flex;
 	align-items: flex-end;
 	gap: 0;
+	min-width: 0;
+	padding-inline: 10px;
+	margin-inline: -10px;
+	overflow-x: auto;
+	scrollbar-width: none;
 }
 /* Tabs as in a browser: the ones not open are just their words on the strip,
    a thin line between them; the open one is the page's own white, rounded on
@@ -33,7 +38,8 @@
 	gap: 4px;
 	height: 36px;
 	min-width: 38px;
-	padding: 0 18px;
+	padding: 0 10px;
+	white-space: nowrap;
 	border-radius: 10px 10px 0 0;
 	background: transparent;
 	color: var(--ink);
@@ -61,8 +67,7 @@
 		background: color-mix(in srgb, var(--white) 45%, transparent);
 	}
 }
-.notes-tabs__tab[aria-selected="true"],
-.notes-tabs.has-slide-pill > .notes-tabs__tab[aria-selected="true"] {
+.notes-tabs__tab[aria-selected="true"] {
 	z-index: 1;
 	background: var(--white);
 	color: var(--black);
@@ -87,10 +92,6 @@
 .notes-tabs__tab[aria-selected="true"]::after {
 	right: -10px;
 	background: radial-gradient(circle at 100% 0, transparent 10px, var(--white) 10.5px);
-}
-/* Folder tabs need no sliding pill behind them (utils/motion.js adds one). */
-.notes-tabs > .slide-pill {
-	display: none;
 }
 .notes-tabs__count {
 	min-width: 16px;
@@ -202,6 +203,7 @@
 	margin: 0 0 0 auto;
 }
 .notes-head__btn {
+	flex: none;
 	width: 32px;
 	height: 32px;
 	color: var(--gray);
@@ -250,6 +252,14 @@
 /* One tab's pane fills the pad. */
 .notes-pane {
 	flex: 1;
+}
+.notes-pane--details {
+	padding: 12px 16px 16px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.notes-pane--details > :first-child {
+	margin-top: 0;
 }
 .comments__empty {
 	margin: 4px 18px;
@@ -324,6 +334,27 @@
 .comment__text::placeholder {
 	color: var(--gray-light);
 }
+.comment__preview {
+	margin: 0;
+	padding: 2px 0;
+	color: var(--ink);
+	font-size: 16px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.comment__text[hidden],
+.comment__preview[hidden],
+.comment__edit[hidden] {
+	display: none;
+}
+.comment__preview a:not(.wikilink),
+.comment__app-text a:not(.wikilink) {
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	overflow-wrap: anywhere;
+}
 .comment__foot {
 	display: flex;
 	align-items: center;
@@ -331,11 +362,13 @@
 	gap: 8px;
 }
 .comment__when {
+	margin-right: auto;
 	color: var(--gray-light);
 	font-size: calc(10px * var(--text-scale));
 	font-variant-numeric: tabular-nums;
 }
-.comment__delete {
+.comment__delete,
+.comment__edit {
 	width: 28px;
 	height: 28px;
 	display: grid;
@@ -344,12 +377,16 @@
 	color: var(--gray);
 	transition: scale var(--t-press) var(--ease-out);
 }
-.comment__delete:active {
+.comment__delete:active,
+.comment__edit:active {
 	scale: var(--press);
 }
 @media (hover: hover) and (pointer: fine) {
 	.comment__delete:hover {
 		color: var(--red);
+	}
+	.comment__edit:hover {
+		color: var(--teal);
 	}
 }
 /* A note the app left on the card (a bump): its name in small caps, then
@@ -630,8 +667,8 @@
 .lyrics__finding span {
 	height: 10px;
 	border-radius: 5px;
-	background: linear-gradient(90deg, var(--sand) 30%, var(--line) 50%, var(--sand) 70%) 0 0 / 300% 100%;
-	animation: usageShimmer 1.4s linear infinite;
+	background: var(--sand);
+	animation: loading-tone 1.4s ease-in-out infinite alternate;
 }
 .lyrics__finding span:nth-child(2n) {
 	width: 72%;

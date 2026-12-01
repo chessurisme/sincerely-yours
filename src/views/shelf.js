@@ -132,7 +132,7 @@ function countLabel(n) {
 	return `${n} card${n === 1 ? "" : "s"}`;
 }
 
-/** The shelf has as many boxes a row as the thread has cards (Display > Columns). */
+/** Size the Shelf from the room its boxes actually have. */
 export function sizeShelf() {
 	setColumns();
 	const art = shelfGrid.querySelector(".box__art");
@@ -147,7 +147,7 @@ export function sizeShelf() {
  * was never set. A change of width is the ResizeObserver's.
  */
 function setColumns() {
-	const cols = String(columnCount());
+	const cols = String(columnCount(shelfWidth || undefined));
 	if (shelfGrid.style.getPropertyValue("--shelf-cols") === cols && shelfGrid.style.getPropertyValue("--box-scale")) return;
 	shelfGrid.style.setProperty("--shelf-cols", cols);
 	cancelAnimationFrame(shelfFrame);

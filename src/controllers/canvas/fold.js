@@ -390,19 +390,18 @@ function animate(root, ids, shutting, shift, grow = null) {
 	const step = (now) => {
 		const t = now - t0;
 		const folds = new Map();
-		// The branches that close up slide to their new place.
+		// Branches take their destination column and settle vertically.
 		const slid = 1 - Math.pow(1 - Math.min(1, t / total), 3);
 		for (const [id, from] of shift) {
 			const e = byId.get(id);
 			const at = mid.get(id);
 			if (!e || moving.has(id)) continue;
-			at.x = from.x + (e.x - from.x) * slid;
+			at.x = e.x;
 			at.y = from.y + (e.y - from.y) * slid;
 			const g = nodeOf(id);
 			if (g) g.setAttribute("transform", `translate(${at.x.toFixed(2)} ${at.y.toFixed(2)})`);
 		}
 		const home = mid.get(root.id) || root;
-		const ox = home.x + home.w / 2;
 		const oy = home.y + home.h / 2;
 		for (const e of things) {
 			const k = Math.min(1, Math.max(0, (t - wait(e)) / TIME));
@@ -412,7 +411,7 @@ function animate(root, ids, shutting, shift, grow = null) {
 			const s = 1 - f * 0.9;
 			const cx = e.x + e.w / 2;
 			const cy = e.y + e.h / 2;
-			const x = cx + (ox - cx) * f - (e.w * s) / 2;
+			const x = cx - (e.w * s) / 2;
 			const y = cy + (oy - cy) * f - (e.h * s) / 2;
 			Object.assign(mid.get(e.id), { x, y, w: e.w * s, h: e.h * s });
 			const g = nodeOf(e.id);

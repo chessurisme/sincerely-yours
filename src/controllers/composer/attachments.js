@@ -41,8 +41,13 @@ export function initComposerAttachments() {
 	editorFile.addEventListener("change", async () => {
 		const files = Array.from(editorFile.files || []);
 		editorFile.value = "";
-		if (!files.length) return;
+		if (!files.length || composer.attaching) return;
 		// Attaching saves the note straight away, with whatever title and text are already there.
-		if (await addFiles(files)) await saveNote();
+		composer.attaching = true;
+		try {
+			if (await addFiles(files)) await saveNote();
+		} finally {
+			composer.attaching = false;
+		}
 	});
 }

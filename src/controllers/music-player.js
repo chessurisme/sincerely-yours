@@ -402,7 +402,7 @@ function placeFab(spot = savedSpot()) {
 	const g = gutter();
 	const [top, bottom] = yRange();
 	const s = spot || { side: "right", y: 1 };
-	fab.style.left = `${s.side === "left" ? g : window.innerWidth - FAB_SIZE - g}px`;
+	fab.style.setProperty("--disc-x", `${s.side === "left" ? g : window.innerWidth - FAB_SIZE - g}px`);
 	fab.style.top = `${top + s.y * (bottom - top)}px`;
 }
 
@@ -428,7 +428,7 @@ function buildFab() {
 		const [top, bottom] = yRange();
 		const x = Math.min(Math.max(e.clientX - start.dx, 0), window.innerWidth - FAB_SIZE);
 		const y = Math.min(Math.max(e.clientY - start.dy, top), bottom);
-		fab.style.left = `${x}px`;
+		fab.style.setProperty("--disc-x", `${x}px`);
 		fab.style.top = `${y}px`;
 	});
 	const drop = () => {
@@ -439,8 +439,9 @@ function buildFab() {
 		// It rests against the nearer side, at the height it was let go.
 		const r = fab.getBoundingClientRect();
 		const [top, bottom] = yRange();
+		const sideWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--side-w")) || 0;
 		const spot = {
-			side: r.left + FAB_SIZE / 2 < window.innerWidth / 2 ? "left" : "right",
+			side: r.left + FAB_SIZE / 2 < (window.innerWidth + sideWidth) / 2 ? "left" : "right",
 			y: bottom > top ? (r.top - top) / (bottom - top) : 1,
 		};
 		saveSpot(spot);
@@ -461,7 +462,7 @@ function buildFab() {
 	window.addEventListener("resize", () => tucked && placeFab());
 }
 
-/** Slides the bar off the side (the music goes on) and shows the floating disc. */
+/** Hides the bar while playing and shows the floating disc. */
 function tuck() {
 	if (!player || !nowPlaying.id) return;
 	if (!fab) buildFab();
@@ -472,10 +473,9 @@ function tuck() {
 	fab.replaceChildren(disc);
 	fab.setAttribute("aria-label", `Show the player: ${(a && a.title) || (n && n.title) || "Music"}`);
 	tucked = true;
-	// It slides off the side it's nearer, and the disc (unless moved before) waits on that side, level with the bar's foot.
+	// The disc waits on the nearer side, level with the bar's foot.
 	const r = player.getBoundingClientRect();
 	const left = r.left + r.width / 2 < window.innerWidth / 2;
-	player.style.translate = `${left ? -(r.right + 24) : window.innerWidth - r.left + 24}px 0`;
 	player.classList.add("player--tucked");
 	player.inert = true;
 	const [top, bottom] = yRange();
@@ -492,7 +492,6 @@ function untuck(focus) {
 	if (fab) fab.hidden = true;
 	if (!player) return;
 	player.classList.remove("player--tucked");
-	player.style.translate = "";
 	player.inert = false;
 	if (focus) player.querySelector(".player__btn--hide").focus({ preventScroll: true });
 }

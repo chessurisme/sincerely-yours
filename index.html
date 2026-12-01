@@ -494,9 +494,9 @@
 				</button>
 			</div>
 			<nav class="side__nav" aria-label="Places">
-				<!-- Notepad: it opens the editor, and wears the rainbow while a draft waits (views/composer/composer.js). -->
+				<!-- New Card opens the editor and changes to Continue while a draft waits. -->
 				<button class="side__item side__item--new" id="tab-notepad" type="button">
-					<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span>New note</span>
+					<svg class="icon icon--16" aria-hidden="true"><use href="#i-plus" /></svg><span>New Card</span>
 				</button>
 				<button class="side__item" id="side-search" type="button">
 					<svg class="icon icon--16"><use href="#i-search" /></svg><span>Search</span>
@@ -644,8 +644,8 @@
 							<svg class="icon icon--16"><use href="#i-grip" /></svg>
 						</button>
 					</div>
-					<!-- The pinned cards, a row of small faces (views/pins.js). -->
-					<section class="home-pins" id="pins" aria-label="Pinned cards" hidden></section>
+					<!-- The pinned boxes and cards (views/pins.js). -->
+					<section class="home-pins" id="pins" aria-labelledby="home-pins-title" hidden></section>
 					<button class="door__more" id="door-more" type="button" data-nav="cards" hidden>
 						<span>All your cards</span><svg class="icon icon--16"><use href="#i-arrow-right" /></svg>
 					</button>
@@ -808,27 +808,11 @@
 					<div class="editor__body" id="editor-body"></div>
 					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>
 					<input class="sr-only" id="editor-file" type="file" multiple tabindex="-1" aria-hidden="true" />
+					<button class="iconbtn" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-paperclip" /></svg>
+					</button>
 					<!-- How many words so far (views/composer/composer.js). -->
 					<span class="editor__words" id="editor-words" aria-live="off"></span>
-					<div class="editor__actions">
-						<button class="editor__action" id="editor-checkbox" type="button" aria-label="Insert checklist item">
-							<svg class="icon icon--16"><use href="#i-square-check" /></svg>
-						</button>
-						<button class="editor__action" id="editor-image" type="button" aria-label="Insert image">
-							<svg class="icon icon--16"><use href="#i-image" /></svg>
-						</button>
-						<button class="editor__action" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
-							<svg class="icon icon--16"><use href="#i-paperclip" /></svg>
-						</button>
-						<button
-							class="editor__action editor__shuffle"
-							id="editor-shuffle"
-							type="button"
-							aria-label="Give me a question to answer"
-						>
-							<svg class="icon icon--16"><use href="#i-shuffle" /></svg>
-						</button>
-					</div>
 				</div>
 			</section>
 
@@ -2079,11 +2063,79 @@
 
 		<!-- ============ NOTE READER ============ -->
 		<div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="reader-title" aria-hidden="true">
-			<div class="reader__doc" id="reader-doc">
-				<div class="reader__bar">
-					<button class="iconbtn reader__close" id="reader-close" type="button" aria-label="Close">
-						<svg class="icon"><use href="#i-x" /></svg>
-					</button>
+			<div class="reader__main">
+				<div class="reader__doc" id="reader-doc">
+					<article class="reader__article">
+						<div class="reader__content">
+							<!-- The date, source, title and facts: above the card's text, or under a video, song, picture… so it shows whole first (views/reader/content.js placeReaderHead). -->
+							<div class="reader__head" id="reader-head">
+							<div class="reader__when">
+								<button class="reader__eyebrow" id="reader-eyebrow" type="button" title="The card's date and versions" aria-haspopup="listbox" aria-expanded="false" aria-controls="reader-versions">
+									<span id="reader-eyebrow-text"></span>
+									<svg class="icon reader__eyebrow-chevron"><use href="#i-chevron-down" /></svg>
+								</button>
+								<ul class="versions" id="reader-versions" role="listbox" aria-label="Versions" hidden></ul>
+							</div>
+							<a class="reader__source" id="reader-source" href="#" hidden></a>
+							<p class="reader__old" id="reader-old" hidden>
+								<span>Viewing the version from <span id="reader-old-when"></span>.</span>
+								<button type="button" class="reader__old-btn" id="reader-old-diff" aria-pressed="false">Show changes</button>
+								<button type="button" class="reader__old-btn" id="reader-old-restore">Restore it</button>
+								<button type="button" class="reader__old-btn" id="reader-old-current">Back to current</button>
+							</p>
+							<h1 class="reader__title" id="reader-title"></h1>
+							<p class="reader__desc" id="reader-desc" hidden></p>
+							<p class="reader__readtime" id="reader-readtime" hidden></p>
+							<ul class="reader__facts" id="reader-facts" hidden></ul>
+							</div>
+							<!-- The card's own content: its cover, video, text and files. A video, picture, song… fills the first screen with it. -->
+							<div class="reader__stage" id="reader-stage">
+							<div class="reader__lead-box" id="reader-lead-box"><img class="reader__lead" id="reader-lead" alt="" draggable="false" hidden /></div>
+							<section class="reader__options" id="reader-options" aria-labelledby="reader-options-label" hidden>
+								<h2 class="reader__meta-label" id="reader-options-label"></h2>
+							</section>
+							<div class="reader__video" id="reader-video" hidden></div>
+							<!-- Under a video, not in a tab beside the notes: what's said, the words playing now marked. Only the words show; the bar under them comes up on hover, or with ⋯ on a touch screen (views/reader/transcript.js). -->
+							<section class="transcript" id="reader-transcript" aria-label="Transcript" hidden>
+								<div class="transcript__panel" id="transcript-panel">
+									<div class="transcript__status" id="transcript-status" aria-live="polite"></div>
+									<ol class="transcript__list" id="transcript-list" tabindex="0" aria-label="Transcript lines" hidden></ol>
+								</div>
+								<div class="transcript__bar" id="transcript-bar">
+									<span class="transcript__title"><svg class="icon icon--16" aria-hidden="true"><use href="#i-scroll-text" /></svg><span>Transcript</span><span class="transcript__from" id="transcript-from"></span></span>
+									<button class="transcript__follow" id="transcript-follow" type="button" title="Back to now: follow the video again" hidden><svg class="icon icon--16" aria-hidden="true"><use href="#i-locate" /></svg><span>Back to now</span></button>
+									<div class="transcript__tools" id="transcript-tools"></div>
+									<button class="transcript__icon" id="transcript-toggle" type="button" aria-label="Transcript" title="Show or hide the transcript" aria-expanded="true" aria-controls="transcript-panel"><svg class="icon icon--16 transcript__chev" aria-hidden="true"><use href="#i-chevron-down" /></svg></button>
+								</div>
+								<button class="transcript__more" id="transcript-more" type="button" aria-label="Transcript options" title="Transcript options" aria-controls="transcript-bar" aria-expanded="false"><svg class="icon icon--16" aria-hidden="true"><use href="#i-ellipsis" /></svg></button>
+								<input type="file" id="transcript-file" hidden />
+							</section>
+							<div class="card__body reader__body" id="reader-body"></div>
+							<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
+							</div>
+							<!-- At the foot of the card: Buy on …, Listen on …, Already read / watched (views/reader/extras.js). -->
+							<div class="reader__cta" id="reader-cta" hidden></div>
+						</div>
+						<section class="reader__panel reader__saved" id="reader-saved-page" aria-labelledby="reader-saved-label" hidden>
+							<h2 class="reader__meta-label" id="reader-saved-label">Get the Full Details</h2>
+							<p class="reader__saved-text" id="reader-saved-text"></p>
+							<button class="btn btn--dark reader__saved-btn" type="button" data-reader-action="saved-page">Choose Saved Page</button>
+						</section>
+						<section class="reader__panel reader__summary" id="reader-summary" aria-labelledby="reader-summary-label" hidden>
+							<h2 class="reader__meta-label" id="reader-summary-label">
+								<svg class="icon icon--12" aria-hidden="true"><use href="#i-sparkles" /></svg>Summary
+							</h2>
+							<p class="reader__summary-text" id="reader-summary-text"></p>
+						</section>
+						<section class="reader__panel reader__summary" id="reader-plot" aria-labelledby="reader-plot-label" hidden>
+							<h2 class="reader__meta-label" id="reader-plot-label">
+								<svg class="icon icon--12" aria-hidden="true"><use href="#i-book-open" /></svg><span id="reader-plot-name">Plot</span>
+							</h2>
+							<p class="reader__summary-text" id="reader-plot-text"></p>
+						</section>
+					</article>
+				</div>
+				<footer class="reader__quick" aria-label="Card actions">
 					<div class="reader__tools">
 					<button class="iconbtn reader__tool" id="reader-toc-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="reader-toc" aria-label="Contents" title="Contents" hidden>
 						<svg class="icon icon--16"><use href="#i-list-tree" /></svg>
@@ -2107,15 +2159,18 @@
 						<svg class="icon icon--16"><use href="#i-message-square" /></svg>
 						<span class="reader__tool-count" id="reader-comment-count" aria-hidden="true"></span>
 					</button>
+					<button class="iconbtn reader__tool" id="reader-show-details" type="button" aria-label="Show details" title="Show details">
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg>
+					</button>
 					<!-- A card is edited in the Notepad, the card beside it (controllers/reader/edit-mode.js). -->
 					<button class="iconbtn reader__tool reader__edit" id="reader-edit" type="button" aria-label="Edit in Notepad" title="Edit in Notepad">
 						<svg class="icon icon--16"><use href="#i-pencil" /></svg>
 					</button>
-					<!-- Tucks the bar away (a tap at the top or a scroll up brings it back). -->
-					<button class="iconbtn reader__tool reader__hide-bar" id="reader-hide-bar" type="button" aria-label="Hide the bar" title="Hide the bar">
-						<svg class="icon icon--16"><use href="#i-chevron-up" /></svg>
-					</button>
 					</div>
+					<div class="reader__space" id="reader-space"></div>
+					<button class="iconbtn reader__close" id="reader-close" type="button" aria-label="Close">
+						<svg class="icon"><use href="#i-x" /></svg>
+					</button>
 					<div class="reader__progress" id="reader-progress" aria-hidden="true"></div>
 					<nav class="toc" id="reader-toc" aria-label="Contents" hidden>
 						<p class="toc__title">Contents</p>
@@ -2125,131 +2180,25 @@
 						<p class="toc__title">Bookmarks</p>
 						<ol class="toc__list" id="reader-bookmark-list"></ol>
 					</nav>
-				</div>
-				<article class="reader__article">
-					<div class="reader__content">
-						<!-- The date, source, title and facts: above the card's text, or under a video, song, picture… so it shows whole first (views/reader/content.js placeReaderHead). -->
-						<div class="reader__head" id="reader-head">
-						<div class="reader__when">
-							<button class="reader__eyebrow" id="reader-eyebrow" type="button" title="The card's date and versions" aria-haspopup="listbox" aria-expanded="false" aria-controls="reader-versions">
-								<span id="reader-eyebrow-text"></span>
-								<svg class="icon reader__eyebrow-chevron"><use href="#i-chevron-down" /></svg>
-							</button>
-							<ul class="versions" id="reader-versions" role="listbox" aria-label="Versions" hidden></ul>
-						</div>
-						<a class="reader__source" id="reader-source" href="#" hidden></a>
-						<p class="reader__old" id="reader-old" hidden>
-							<span>Viewing the version from <span id="reader-old-when"></span>.</span>
-							<button type="button" class="reader__old-btn" id="reader-old-diff" aria-pressed="false">Show changes</button>
-							<button type="button" class="reader__old-btn" id="reader-old-restore">Restore it</button>
-							<button type="button" class="reader__old-btn" id="reader-old-current">Back to current</button>
-						</p>
-						<h1 class="reader__title" id="reader-title"></h1>
-						<p class="reader__desc" id="reader-desc" hidden></p>
-						<p class="reader__readtime" id="reader-readtime" hidden></p>
-						<ul class="reader__facts" id="reader-facts" hidden></ul>
-						</div>
-						<!-- The card's own content: its cover, video, text and files. A video, picture, song… fills the first screen with it. -->
-						<div class="reader__stage" id="reader-stage">
-						<div class="reader__lead-box" id="reader-lead-box"><img class="reader__lead" id="reader-lead" alt="" draggable="false" hidden /></div>
-						<section class="reader__options" id="reader-options" aria-labelledby="reader-options-label" hidden>
-							<h2 class="reader__meta-label" id="reader-options-label"></h2>
-						</section>
-						<div class="reader__video" id="reader-video" hidden></div>
-						<!-- Under a video, not in a tab beside the notes: what's said, the words playing now marked. Only the words show; the bar under them comes up on hover, or with ⋯ on a touch screen (views/reader/transcript.js). -->
-						<section class="transcript" id="reader-transcript" aria-label="Transcript" hidden>
-							<div class="transcript__panel" id="transcript-panel">
-								<div class="transcript__status" id="transcript-status" aria-live="polite"></div>
-								<ol class="transcript__list" id="transcript-list" tabindex="0" aria-label="Transcript lines" hidden></ol>
-							</div>
-							<div class="transcript__bar" id="transcript-bar">
-								<span class="transcript__title"><svg class="icon icon--16" aria-hidden="true"><use href="#i-scroll-text" /></svg><span>Transcript</span><span class="transcript__from" id="transcript-from"></span></span>
-								<button class="transcript__follow" id="transcript-follow" type="button" title="Back to now: follow the video again" hidden><svg class="icon icon--16" aria-hidden="true"><use href="#i-locate" /></svg><span>Back to now</span></button>
-								<div class="transcript__tools" id="transcript-tools"></div>
-								<button class="transcript__icon" id="transcript-toggle" type="button" aria-label="Transcript" title="Show or hide the transcript" aria-expanded="true" aria-controls="transcript-panel"><svg class="icon icon--16 transcript__chev" aria-hidden="true"><use href="#i-chevron-down" /></svg></button>
-							</div>
-							<button class="transcript__more" id="transcript-more" type="button" aria-label="Transcript options" title="Transcript options" aria-controls="transcript-bar" aria-expanded="false"><svg class="icon icon--16" aria-hidden="true"><use href="#i-ellipsis" /></svg></button>
-							<input type="file" id="transcript-file" hidden />
-						</section>
-						<div class="card__body reader__body" id="reader-body"></div>
-						<div class="atts atts--row reader__atts" id="reader-atts" hidden></div>
-						</div>
-						<!-- At the foot of the card: Buy on …, Listen on …, Already read / watched (views/reader/extras.js). -->
-						<div class="reader__cta" id="reader-cta" hidden></div>
-						<!-- Under them, on every card: Same Space, the cards that feel closest (controllers/same-space.js). -->
-						<div class="reader__space" id="reader-space"></div>
-					</div>
-					<!-- A small tab at the foot of the screen while the details are still far below: it jumps to them, or × puts it away (controllers/reader/peek.js). -->
-					<div class="reader__peek" id="reader-peek" hidden>
-						<button class="reader__peek-go" id="reader-peek-go" type="button"><span>Details</span><svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-down" /></svg></button>
-						<button class="reader__peek-x" id="reader-peek-x" type="button" aria-label="Hide this"><svg class="icon icon--12" aria-hidden="true"><use href="#i-x" /></svg></button>
-					</div>
-					<section class="reader__panel reader__saved" id="reader-saved-page" aria-labelledby="reader-saved-label" hidden>
-						<h2 class="reader__meta-label" id="reader-saved-label">Get the Full Details</h2>
-						<p class="reader__saved-text" id="reader-saved-text"></p>
-						<button class="btn btn--dark reader__saved-btn" type="button" data-reader-action="saved-page">Choose Saved Page</button>
-					</section>
-					<section class="reader__panel reader__summary" id="reader-summary" aria-labelledby="reader-summary-label" hidden>
-						<h2 class="reader__meta-label" id="reader-summary-label">
-							<svg class="icon icon--12" aria-hidden="true"><use href="#i-sparkles" /></svg>Summary
-						</h2>
-						<p class="reader__summary-text" id="reader-summary-text"></p>
-					</section>
-					<section class="reader__panel reader__summary" id="reader-plot" aria-labelledby="reader-plot-label" hidden>
-						<h2 class="reader__meta-label" id="reader-plot-label">
-							<svg class="icon icon--12" aria-hidden="true"><use href="#i-book-open" /></svg><span id="reader-plot-name">Plot</span>
-						</h2>
-						<p class="reader__summary-text" id="reader-plot-text"></p>
-					</section>
-					<section class="reader__panel reader__tags" aria-labelledby="reader-tags-label">
-						<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
-						<ul class="tags" id="reader-tags"></ul>
-						<datalist id="tag-suggestions"></datalist>
-					</section>
-					<section class="reader__meta" aria-labelledby="reader-meta-label">
-						<h2 class="reader__meta-label" id="reader-meta-label">Metadata</h2>
-						<dl class="reader__meta-list" id="reader-meta"></dl>
-						<div class="reader__boxes">
-							<h3 class="reader__boxes-label" id="reader-boxes-label">Boxes</h3>
-							<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label"></ul>
-						</div>
-						<div class="reader__actions">
-							<button class="reader__action" type="button" data-reader-action="copy" aria-label="Copy text" title="Copy text">
-								<svg class="icon icon--16"><use href="#i-copy" /></svg>
-							</button>
-							<button class="reader__action" type="button" data-reader-action="cover" id="reader-cover-btn" aria-label="Change cover" title="Change cover" hidden>
-								<svg class="icon icon--16"><use href="#i-image" /></svg>
-							</button>
-							<button class="reader__action" type="button" data-reader-action="download" aria-label="Download" title="Download">
-								<svg class="icon icon--16"><use href="#i-download" /></svg>
-							</button>
-							<button class="reader__action" type="button" data-reader-action="share" aria-label="Share" title="Share">
-								<svg class="icon icon--16"><use href="#i-share-2" /></svg>
-							</button>
-							<button class="reader__action reader__action--danger" type="button" data-reader-action="delete" aria-label="Delete note" title="Delete note">
-								<svg class="icon icon--16"><use href="#i-trash" /></svg>
-							</button>
-						</div>
-					</section>
-				</article>
+				</footer>
 			</div>
-			<div class="reader__divider" id="reader-divider" role="separator" aria-orientation="vertical" aria-label="Resize note" aria-controls="reader-notes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38" tabindex="0"></div>
-			<aside class="reader__notes" id="reader-notes" aria-label="Notes and comments on this card">
+			<div class="reader__divider" id="reader-divider" role="separator" aria-orientation="vertical" aria-label="Resize reader panel" aria-controls="reader-notes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38" tabindex="0"></div>
+			<aside class="reader__notes" id="reader-notes" aria-label="Card panel">
 				<button class="reader__notes-bar" id="reader-notes-toggle" type="button" aria-expanded="false" aria-controls="reader-notes-panes">
 					<span class="reader__notes-hint" id="reader-notes-hint">Add note</span>
 					<svg class="icon icon--16 reader__notes-chevron"><use href="#i-chevron-down" /></svg>
 				</button>
-				<!-- Note and Comment, as words, and the X that hides them. -->
 				<header class="reader__notes-head">
-					<div class="notes-tabs" id="notes-tabs" role="tablist" aria-label="Notes and comments">
+					<div class="notes-tabs" id="notes-tabs" role="tablist" aria-label="Card panel tabs">
 						<!-- A song's or recording's lyrics: the first tab on those cards, open when they open (views/reader/lyrics.js). -->
 						<button class="notes-tabs__tab" id="tab-lyrics" type="button" role="tab" aria-selected="false" aria-controls="pane-lyrics" data-tab="lyrics" hidden>Lyrics</button>
 						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="true" aria-controls="pane-notes" data-tab="notes">Note</button>
 						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments">
 							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
+						<button class="notes-tabs__tab" id="tab-details" type="button" role="tab" aria-selected="false" aria-controls="pane-details" data-tab="details" tabindex="-1">Details</button>
 					</div>
-					<button class="iconbtn notes-head__btn notes-head__close" id="reader-notes-close" type="button" aria-label="Hide notes and comments" title="Hide">
+					<button class="iconbtn notes-head__btn notes-head__close" id="reader-notes-close" type="button" aria-label="Hide reader panel" title="Hide">
 						<svg class="icon icon--16"><use href="#i-x" /></svg>
 					</button>
 				</header>
@@ -2303,6 +2252,38 @@
 						<div class="comments-tools" id="comments-tools"></div>
 						<p class="comments__empty" id="reader-comments-empty">Select a passage in the card, then choose Comment.</p>
 						<ol class="comments" id="reader-comments"></ol>
+					</section>
+					<section class="notes-pane notes-pane--details" id="pane-details" role="tabpanel" aria-labelledby="tab-details" hidden>
+						<section class="reader__panel reader__tags" aria-labelledby="reader-tags-label">
+							<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
+							<ul class="tags" id="reader-tags"></ul>
+							<datalist id="tag-suggestions"></datalist>
+						</section>
+						<section class="reader__meta" aria-labelledby="reader-meta-label">
+							<h2 class="reader__meta-label" id="reader-meta-label">Metadata</h2>
+							<dl class="reader__meta-list" id="reader-meta"></dl>
+							<div class="reader__boxes">
+								<h3 class="reader__boxes-label" id="reader-boxes-label">Boxes</h3>
+								<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label"></ul>
+							</div>
+							<div class="reader__actions">
+								<button class="reader__action" type="button" data-reader-action="copy" aria-label="Copy text" title="Copy text">
+									<svg class="icon icon--16"><use href="#i-copy" /></svg>
+								</button>
+								<button class="reader__action" type="button" data-reader-action="cover" id="reader-cover-btn" aria-label="Change cover" title="Change cover" hidden>
+									<svg class="icon icon--16"><use href="#i-image" /></svg>
+								</button>
+								<button class="reader__action" type="button" data-reader-action="download" aria-label="Download" title="Download">
+									<svg class="icon icon--16"><use href="#i-download" /></svg>
+								</button>
+								<button class="reader__action" type="button" data-reader-action="share" aria-label="Share" title="Share">
+									<svg class="icon icon--16"><use href="#i-share-2" /></svg>
+								</button>
+								<button class="reader__action reader__action--danger" type="button" data-reader-action="delete" aria-label="Delete note" title="Delete note">
+									<svg class="icon icon--16"><use href="#i-trash" /></svg>
+								</button>
+							</div>
+						</section>
 					</section>
 				</div>
 				<!-- The note's pages on the left; "Saved" with a tick on the right. -->

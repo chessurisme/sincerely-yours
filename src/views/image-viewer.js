@@ -28,9 +28,11 @@ export const pointers = new Map();
 let viewerReturnFocus = null;
 export let viewerSet = [];
 export let viewerIndex = 0;
+let renderedX = 0;
 
 export function applyView(animate = false) {
-	viewer.classList.toggle("viewer--animate", animate);
+	viewer.classList.toggle("viewer--animate", animate && Math.abs(view.x - renderedX) < 0.5);
+	renderedX = view.x;
 	viewerImg.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
 	viewer.classList.toggle("viewer--zoomed", view.scale > 1.001);
 	viewerLevel.textContent = `${Math.round(view.scale * 100)}%`;

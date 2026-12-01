@@ -12,7 +12,7 @@ import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
 import { reduceMotion } from "../media-queries.js";
 import { log, metric } from "../../models/telemetry.js";
-import { arcFrom, EASE_OUT } from "../../utils/motion.js";
+import { settleVertically, EASE_OUT } from "../../utils/motion.js";
 import { emptySpaces, fillGaps, packTiles } from "./pack.js";
 import { drawShelves } from "./gap-shelf.js";
 import { isParked, scheduleWindow, setSpot, tilesOf, unparkWhere } from "./virtual.js";
@@ -58,10 +58,10 @@ export function setGapFill(on) {
 	fillOn = on;
 }
 
-export function columnCount() {
-	// The app's own column: the window less the side panel, shared among panes (views/strip.js).
-	const w = liveWidth();
-	return w >= 1024 ? state.columns : w >= 640 ? 2 : 1;
+export function columnCount(width = liveWidth() - 32) {
+	// Keep columns readable when the sidebar or a split pane takes part of the window.
+	const fitting = Math.floor((width + CARD_GAP) / (220 + CARD_GAP));
+	return Math.max(1, Math.min(state.columns, fitting));
 }
 
 // The height each tile had when it was last placed, so a resize report that
@@ -146,7 +146,7 @@ function dayStart(box, from = 0, reuse = false) {
 	}
 	// Every tile (card + title), with any parked off the page (views/thread/virtual.js).
 	const all = tilesOf(box);
-	const cols = columnCount();
+	const cols = columnCount(full);
 	const colW = (full - CARD_GAP * (cols - 1)) / cols;
 	const last = placed.get(box);
 	const extend = from > 0 && last && last.cols === cols && last.colW === colW && last.count === from;
@@ -230,7 +230,8 @@ function dayPlace(d) {
 	cards.forEach((c, i) => laidHeight.set(c, heights[i]));
 	const { pos, tops, holes } = packed;
 	cards.forEach((c, i) => {
-		c.style.translate = `${pos[i].col * (colW + CARD_GAP)}px ${pos[i].y}px`;
+		c.style.left = `${pos[i].col * (colW + CARD_GAP)}px`;
+		c.style.translate = `0 ${pos[i].y}px`;
 		setSpot(c, pos[i].y, heights[i]);
 	});
 	placed.set(box, { cols, colW, tops, holes, count: d.all.length });
@@ -395,7 +396,7 @@ export function cardRects() {
 	return out;
 }
 
-/** Glide cards from their old on-screen place to their new one; fade new ones in. */
+/** Settle existing cards vertically and fade new ones in. */
 export function flipCards(before) {
 	if (!before.size || reduceMotion.matches) return;
 	const view = thread.getBoundingClientRect();
@@ -408,8 +409,7 @@ export function flipCards(before) {
 			c.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 120, easing: EASE_OUT, fill: "backwards" });
 			return;
 		}
-		// Already here: it travels to its new place on a gentle arc, in and out.
-		arcFrom(c, was, { duration: 600 });
+		settleVertically(c, was, { duration: 600 });
 	});
 }
 

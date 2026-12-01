@@ -38,13 +38,12 @@ export function createLazyBodyEditor(root, options) {
 		mount,
 		getMarkdown: () => (real ? real.getMarkdown() : ""),
 		getText: () => (real ? real.getText() : ""),
+		snapshot: () => real?.snapshot(),
 		focus: () => real && real.focus(),
 		destroy: () => {
 			turn++;
 			if (real) real.destroy();
 		},
-		insertImage: () => real && real.insertImage(),
-		insertTaskList: () => real && real.insertTaskList(),
 		appendMarkdown: (md) => real && real.appendMarkdown(md),
 		setSortChecked: (on) => real && real.setSortChecked(on),
 	};

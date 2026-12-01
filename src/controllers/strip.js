@@ -9,6 +9,7 @@
 // Split right, Duplicate and closing. The line between two panes drags to
 // share the room differently. Kept on this device only.
 import { MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight } from "../models/tabs.js";
+import { parkedEdits } from "../models/composer-session.js";
 import { findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
@@ -16,6 +17,7 @@ import { toast } from "../views/components/sheet.js";
 import { panesEl } from "../views/panes.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
+import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
 import { go, parseHash } from "./router.js";
 import { initTabDrag } from "./tab-drag.js";
 
@@ -41,13 +43,20 @@ function save() {
 
 /** Takes the new tabs, draws them, and makes the route the tab in focus. */
 function set(next, { route = true } = {}) {
+	const before = tabs && activeTab(tabs);
+	const after = activeTab(next);
+	const editing = parseHash().path === "editor";
+	const switching = route && before && before.id !== after.id;
+	if (switching && editing && !parkTabEdit(before.id)) return;
 	if (next !== tabs) {
 		tabs = next;
 		save();
+		for (const id of parkedEdits.keys()) if (!paneOf(tabs, id)) parkedEdits.delete(id);
 	}
 	drawStrip(tabs);
-	const path = activeTab(tabs).path;
-	if (route && parseHash().path !== path) go(path);
+	if (!route || (editing && !switching)) return;
+	if (switching && resumeTabEdit(after.id, after.path)) return;
+	if (parseHash().path !== after.path) go(after.path);
 }
 
 /** A place that still exists: a deleted card or box leaves its tab on Home. */

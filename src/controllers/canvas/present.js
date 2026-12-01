@@ -94,14 +94,14 @@ const boxOf = (list) => {
 	return b && { ...b, key: keyOf(b) };
 };
 
-/** Flies the board to show `box` in the room beside the rail. */
+/** Brings `box` into view beside the rail. */
 function flyTo(box, max = MAX_FOCUS) {
 	cancelAnimationFrame(flight);
 	const b = svgRect();
 	const pad = 72;
 	const z = Math.min(max, Math.max(MIN_Z, Math.min(Math.max(120, b.width - LEFT - pad) / Math.max(box.w, 1), Math.max(120, b.height - pad) / Math.max(box.h, 1))));
 	const to = { x: LEFT + (b.width - LEFT) / 2 - (box.x + box.w / 2) * z, y: b.height / 2 - (box.y + box.h / 2) * z, z };
-	if (reduced()) {
+	if (reduced() || Math.abs(to.x - cv.view.x) > 0.5) {
 		cv.view = to;
 		schedule();
 		return;
@@ -168,7 +168,7 @@ function paintKept() {
 
 const KEEP = 140; // the space left between two things that are drawn close together
 
-/** Slides things to new places (id -> { x, y }) in a moment, then calls done. */
+/** Moves things into their new places, easing vertical movement. */
 function glide(to, done) {
 	cancelAnimationFrame(glideAt);
 	const byId = elsById();
@@ -182,7 +182,7 @@ function glide(to, done) {
 			const e = byId.get(id);
 			const a = from.get(id);
 			if (!e || !a) continue;
-			e.x = a.x + (p.x - a.x) * k;
+			e.x = p.x;
 			e.y = a.y + (p.y - a.y) * k;
 			touch(id, "move");
 		}

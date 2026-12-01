@@ -20,7 +20,6 @@ import { initReaderToc } from "./toc.js";
 import { initReaderTranscript } from "./transcript.js";
 import { initReaderVersions } from "./versions.js";
 import { initReaderHighlightBar } from "../../views/reader/highlight-bar.js";
-import { initReaderPeek } from "../../views/reader/peek.js";
 
 export { closeReader, openReader } from "./reader.js";
 
@@ -30,7 +29,6 @@ export function initAll() {
 	initReaderExtras();
 	initReaderLyrics();
 	initReaderTranscript();
-	initReaderPeek();
 	initReaderPins();
 	initReader();
 	initReaderChecklist();

@@ -108,47 +108,14 @@
 #editor:not(.editor--open) .editor__words {
 	display: none;
 }
-.editor__actions {
-	position: absolute;
-	left: 50%;
-	bottom: 10px;
-	translate: -50% 0;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.editor--open .editor__actions {
-	bottom: calc(10px + var(--safe-b));
-}
-.editor__action {
-	width: 36px;
-	height: 36px;
-	display: grid;
-	place-items: center;
+#editor-attach {
+	flex: none;
+	width: 32px;
+	height: 32px;
 	color: var(--teal);
-	background: var(--cream-light);
-	border: 1.5px solid var(--sand);
-	border-radius: 12px;
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-	transition:
-		background-color 0.15s ease,
-		scale 0.15s ease,
-		opacity 0.15s ease;
 }
-.editor__action:active {
-	background: var(--sand);
-	scale: var(--press);
-}
-.editor__action:disabled {
-	opacity: 0.4;
-	pointer-events: none;
-	cursor: default;
-}
-.editor__shuffle {
-	transition: rotate 0.5s var(--ease-in-out);
-}
-.editor__shuffle:active {
-	rotate: 180deg;
+#editor-attach:not(.pm-dock > *) {
+	display: none;
 }
 
 /* The "/" blocks docked above the notes pad and the note being written

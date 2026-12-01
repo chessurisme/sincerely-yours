@@ -3,7 +3,7 @@
 import DOMPurify from "dompurify";
 import { footnotesToggleEl } from "../views/footnotes-toggle.js";
 import { pictureWidth } from "./picture-width.js";
-import { marked } from "marked";
+import { Marked, marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
@@ -11,6 +11,29 @@ import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
 import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
 import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
+
+const wikilinkExtension = {
+	// `[[Note title]]` (or `[[note id]]`) links to another note. The editor
+	// saves the brackets escaped (`\[\[Note]]`), so either form matches.
+	// views/note-links.js (resolveWikilinks) finds the note and fills in the label.
+	name: "wikilink",
+	level: "inline",
+	start: (src) => {
+		const m = /\\?\[\\?\[/.exec(src);
+		return m ? m.index : -1;
+	},
+	tokenizer(src) {
+		const match = WIKILINK_MD_RE.exec(src);
+		if (!match) return;
+		const target = unescapeMd(match[1]).trim();
+		if (!target) return;
+		return { type: "wikilink", raw: match[0], target };
+	},
+	renderer(token) {
+		const t = escapeAttr(token.target);
+		return `<a class="wikilink" href="#" data-wikilink="${t}">${t}</a>`;
+	},
+};
 
 // `==text==` and `++text++` (models/markdown-schema.js) are the
 // body editor's own markdown syntax for marks GFM doesn't have — marked needs
@@ -99,28 +122,7 @@ marked.use({
 				return `<${tag}>${this.parser.parseInline(token.tokens)}</${tag}>`;
 			},
 		})),
-		{
-			// `[[Note title]]` (or `[[note id]]`) links to another note. The editor
-			// saves the brackets escaped (`\[\[Note]]`), so either form matches.
-			// views/note-links.js (resolveWikilinks) finds the note and fills in the label.
-			name: "wikilink",
-			level: "inline",
-			start: (src) => {
-				const m = /\\?\[\\?\[/.exec(src);
-				return m ? m.index : -1;
-			},
-			tokenizer(src) {
-				const match = WIKILINK_MD_RE.exec(src);
-				if (!match) return;
-				const target = unescapeMd(match[1]).trim();
-				if (!target) return;
-				return { type: "wikilink", raw: match[0], target };
-			},
-			renderer(token) {
-				const t = escapeAttr(token.target);
-				return `<a class="wikilink" href="#" data-wikilink="${t}">${t}</a>`;
-			},
-		},
+		wikilinkExtension,
 	],
 });
 
@@ -192,6 +194,25 @@ export function markdownToCardHTML(md) {
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
 	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
 	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean))));
+}
+
+const commentMarkdown = new Marked({
+	gfm: true,
+	breaks: true,
+	extensions: [wikilinkExtension],
+	renderer: {
+		html: ({ text }) => escapeAttr(text),
+		image: ({ raw }) => escapeAttr(raw),
+	},
+});
+
+/** Inline Markdown for comment links. HTML stays visible as text, and images never load. */
+export function commentLinkHTML(text) {
+	return DOMPurify.sanitize(commentMarkdown.parseInline(text), {
+		ALLOWED_TAGS: ["a", "br", "code", "del", "em", "strong"],
+		ALLOWED_ATTR: ["href", "title", "class", "data-wikilink"],
+		ALLOW_DATA_ATTR: false,
+	});
 }
 
 // Pictures in a note load when they come near the screen, not all at once
