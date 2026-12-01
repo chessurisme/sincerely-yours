@@ -21,7 +21,13 @@
 .app--canvas #editor:not(.editor--open) {
 	display: none;
 }
-.cv-full .tabbar {
+/* Full screen: the canvas has the whole window, without the side panel or the tabs. */
+.cv-full {
+	--side-w: 0px;
+	--strip-h: 0px;
+}
+.cv-full .side,
+.cv-full .strip {
 	display: none;
 }
 .cv-full .cv {

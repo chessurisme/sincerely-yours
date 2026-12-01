@@ -17,6 +17,7 @@ import { openDatePicker } from "../views/components/datepicker.js";
 import { toast } from "../views/components/sheet.js";
 import { thread } from "../views/elements.js";
 import { boxCards, boxPage } from "../views/shelf.js";
+import { pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
@@ -72,7 +73,7 @@ export function openLift(note, card = null) {
 	// A card made from a link can read it again (prices, a page that changed).
 	// A social post was read on its site by the extension: the app can't read it again.
 	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url)) || isSocialPost(note);
-	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Board" : "Pin to Board";
+	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Home" : "Pin to Home";
 	// Same Space looks faded until there are 50 cards (a tap says how many to go).
 	liftMenu.querySelector('[data-action="space"]').classList.toggle("menu__item--locked", !spaceOpen());
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
@@ -142,7 +143,8 @@ function closeLift() {
 /** Long press and right-click on the cards inside `root`, which scrolls in `scroller`. */
 function wirePress(root, scroller) {
 	root.addEventListener("pointerdown", (e) => {
-		const card = e.target.closest(".card");
+		// A pinned card on Home is one link, its face inert: the press finds the card in it.
+		const card = e.target.closest(".card") || e.target.closest(".home-pin")?.querySelector(".card");
 		if (!card || e.button !== 0) return;
 		if (e.target.closest('.card__body input[type="checkbox"], .card__body a[href]')) return;
 		cancelPress();
@@ -176,6 +178,7 @@ function wirePress(root, scroller) {
 export function initLiftMenu() {
 	wirePress(thread, thread);
 	wirePress(boxCards, boxPage);
+	wirePress(pinsRow, pinsRow);
 
 	lift.addEventListener("pointerdown", (e) => {
 		if (e.target.closest("[data-lift-close]")) closeLift();
@@ -207,11 +210,11 @@ export function initLiftMenu() {
 		if (action === "download") chooseDownload(note);
 		if (action === "pin") {
 			const result = await togglePin(note);
-			if (result === "full") toast(`The board holds ${BOARD_SIZE} cards. Unpin one first`);
+			if (result === "full") toast(`Home holds ${BOARD_SIZE} pinned cards. Unpin one first`);
 			else {
 				renderThread({ keepScroll: true });
 				markDirty({ now: true });
-				toast(result === "pinned" ? "Pinned to the board" : "Taken off the board");
+				toast(result === "pinned" ? "Pinned to Home" : "Taken off Home");
 			}
 		}
 		if (action === "date") {

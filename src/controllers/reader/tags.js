@@ -37,7 +37,7 @@ function searchTag(tag) {
 /** Back to the notes with `q` in the search box. */
 function searchFor(q) {
 	closeReader();
-	go("home");
+	go("cards");
 	searchHistory(q);
 	showSearch(q);
 }

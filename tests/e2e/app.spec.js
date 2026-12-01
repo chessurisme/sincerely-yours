@@ -24,6 +24,12 @@ async function seed(page, notes = [], attachment = false) {
 	await expect(page.getByRole("button", { name: "Notepad", exact: true })).toBeVisible();
 }
 
+// Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
+async function cards(page) {
+	await page.evaluate(() => { location.hash = "#/cards"; });
+	await expect(page.locator("#app")).toHaveClass(/app--cards/);
+}
+
 async function stored(page, store, id) {
 	return page.evaluate(({ store, id }) => new Promise((resolve, reject) => {
 		const request = indexedDB.open("sincerely-yours");
@@ -57,9 +63,11 @@ test("create, reload, search and open a note", async ({ page }) => {
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
 	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await cards(page);
 	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
 	const savedId = await page.locator("#thread-inner .card").getAttribute("data-id");
-	await page.getByRole("button", { name: "Notepad", exact: true }).click();
+	// On Cards, New note (the cards' bar on a phone, the side panel on a computer).
+	await page.getByRole("button", { name: "New note", exact: true }).click();
 	await page.locator("#editor-title").fill("Browser regression");
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
@@ -121,6 +129,7 @@ test("share fallback runs under production CSP and saves with consent", async ({
 	await expect(page.locator("#sheet-title")).toHaveText("Save what was shared?");
 	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
 	await expect.poll(async () => (await stored(page, "settings", "sharedDraft"))?.value ?? null).toBeNull();
+	await cards(page);
 	await page.locator("#search").fill("Shared safely");
 	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
 });
@@ -141,6 +150,7 @@ test("a recovery archive restores attachment bytes in a fresh profile", async ({
 test("large collections mount nearby cards and all notes remain searchable", async ({ page }) => {
 	const notes = Array.from({ length: 1000 }, (_, i) => example(`large-${i}`, `Unique searchable phrase needle${i}`));
 	await seed(page, notes);
+	await cards(page);
 	await expect(page.locator("#thread-inner .card").first()).toBeAttached();
 	expect(await page.locator("#thread-inner .card").count()).toBeLessThan(200);
 	for (const fraction of [1, 0.5, 0, 1]) {
@@ -210,7 +220,7 @@ test("local PDF pages reopen after reader resource cleanup", async ({ page }) =>
 
 test("core screens have no automated WCAG A/AA violations", async ({ page }) => {
 	await seed(page, [example("accessible")]);
-	for (const route of ["", "#/note/accessible", "#/data"]) {
+	for (const route of ["", "#/cards", "#/note/accessible", "#/data"]) {
 		await page.goto(`http://localhost:8081/${route}`);
 		await page.evaluate(() => document.fonts.ready);
 		// The reader loads when a card first opens: wait for it to open before its fade is measured.

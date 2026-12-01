@@ -11,10 +11,11 @@ import { thread, threadInner } from "../elements.js";
 import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
 import { refreshShelf } from "../shelf.js";
-import { boardEl } from "./board.js";
+import { renderPins } from "../pins.js";
+import { drawStrip } from "../strip.js";
 import { onThisDay, shortName } from "../../models/on-this-day.js";
 import { resetReveal, revealOnScroll, setSlowReveal, forgetReveal } from "./reveal.js";
-import { atDoor, doorHeight, doorMore, syncDoor } from "../door.js";
+import { syncDoor } from "../door.js";
 import { themeBarEl, themesEl } from "./themes.js";
 import { cardRects, cardResize, columnCount, flipCards, layoutCards, layoutDay, markOverflow, scheduleLayout, setGapFill, watchCover } from "./masonry.js";
 import { THEMES_EVERY } from "../../models/door.js";
@@ -197,8 +198,31 @@ function skeletonHTML() {
 // The words of the search on show, marked on the cards (search-marks.js).
 let searchWords = [];
 
+// Cards is drawn the first time it is opened, not when the app starts: Home
+// opens on the doorway and its pinned cards, and many visits never need the
+// whole thread (controllers/router.js calls wakeCards).
+let awake = false;
+
+/** Cards is opening: the thread is drawn now if it never was. */
+export function wakeCards() {
+	if (awake) return;
+	awake = true;
+	renderThread();
+}
+
 /** Draws the thread, and times it for the Debug page (models/telemetry.js). */
 export function renderThread(opts = {}) {
+	// The cards changed (or a search did): Home's pinned row, the side panel and
+	// the tabs' names follow. Each redraws only what has changed.
+	if (!opts.searching) {
+		renderPins();
+		drawStrip();
+	}
+	if (!awake) {
+		// An open box shows the same cards, and is drawn again with them.
+		if (!opts.searching) refreshShelf();
+		return;
+	}
 	const t0 = performance.now();
 	try {
 		drawThread(opts);
@@ -236,7 +260,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	searchWords = asked ? [...asked.words, ...asked.hues.map((h) => h.word)] : [];
 	if (searching) {
 		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
-		// The same cards, and the board shown or not as before: nothing to draw.
+		// The same cards as before: nothing to draw.
 		if (drawn && drawn.notes === state.notes && drawn.key === key) return;
 		drawn = { notes: state.notes, key };
 	} else {
@@ -248,13 +272,9 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	initVirtual();
 	const gen = ++drawGen;
 	const prevTop = thread.scrollTop;
-	// Where home was: at the doorway, or down among the cards.
-	const wasAtDoor = atDoor() || prevTop < doorHeight() / 2;
 	const starting = !!q && !wasSearch;
 	wasSearch = !!q;
 	setSlowReveal(!!q);
-	// The doorway's "Your cards" shows once there are cards to go to.
-	doorMore.hidden = !state.homeScroll || !state.notes.length;
 	const before = searching ? new Map() : cardRects();
 	cardResize.disconnect();
 	cardResize.observe(threadInner);
@@ -310,8 +330,6 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		img.loading = "eager";
 		if (i === 0) img.fetchPriority = "high";
 	});
-	// The cork board of pinned cards heads the thread (not while searching).
-	const board = q ? null : boardEl();
 	// Same Space's bar over its cards.
 	if (space) {
 		threadInner.classList.add("thread__inner--space");
@@ -347,10 +365,6 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		box.append(head, list);
 		frag.prepend(box);
 	}
-	if (board) {
-		frag.prepend(board);
-		board.querySelectorAll(".tile").forEach((t) => cardResize.observe(t));
-	}
 	// Groups found in what's saved come in the middle of the scroll: a row
 	// after every fifty cards (appendCards), never over the first ones.
 	sinceThemes = shown;
@@ -381,9 +395,8 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		appendCards(visible.slice(shown, to), opts);
 		shown = to;
 	}
-	// A search starts at its first card; home, at the doorway if that's where
-	// it was, else at the newest cards (a card just saved shows).
-	thread.scrollTop = keepScroll ? prevTop : q || wasAtDoor || searching ? 0 : doorHeight();
+	// A search, and a fresh drawing, start at the first card (a card just saved shows).
+	thread.scrollTop = keepScroll ? prevTop : 0;
 	syncDoor();
 	// A search that has just begun: its cards arrive afresh, slowly.
 	if (starting) resetReveal(threadInner);

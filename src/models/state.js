@@ -38,7 +38,7 @@ export const state = {
 	columns: 3, // Display > Columns on a computer (1024px and wider): 3, 4 or 5
 	boardHidden: false, // the cork board on home is folded to a thin strip (views/thread/board.js)
 	spaceLostStar: false, // Settings > AI > Lost star on home (controllers/space-indexer.js)
-	homeScroll: true, // Display > Cards under the search: the cards are a scroll below the doorway (views/door.js)
+	homeScroll: true, // an old Display setting, kept so older backups and devices still read: the cards are their own view now
 	homeBackground: "", // The old single home background, kept for migration
 	homeBackgrounds: [], // Display > Home background: saved image file metadata
 	homeBackgroundId: "", // The image shown this session

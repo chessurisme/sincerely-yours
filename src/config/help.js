@@ -22,12 +22,6 @@ export const HELP = {
 	}),
 
 	// ---- Display ----
-	homeScroll: {
-		title: "Cards under the search",
-		lead: "Home opens on a few words and the search box. This decides whether your cards wait below it.",
-		points: ["On: scroll down from the search box and your cards are there, newest first.", "Off: home is only the search box. Cards show when you search for them.", "Shelf and Canvas are one tap away under the search box either way."],
-		tip: "Opening on a pause instead of a feed helps you remember why you came.",
-	},
 	dates: {
 		title: "Show dates",
 		lead: "Sorts your cards by the day you made them.",

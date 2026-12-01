@@ -60,6 +60,8 @@ import { initSync } from "./controllers/sync.js";
 import { initSettingsSync } from "./controllers/settings-sync.js";
 import { initThread } from "./controllers/thread.js";
 import { initDoor } from "./controllers/door.js";
+import { initSide } from "./controllers/side.js";
+import { initStrip } from "./controllers/strip.js";
 import { initDeveloperGate } from "./controllers/developer-gate.js";
 import { initTrash } from "./controllers/trash.js";
 import { initDebug } from "./controllers/debug.js";
@@ -93,6 +95,8 @@ initFileViewer();
 initSelectCards(); // before initThread: a tap while picking only picks
 initThread();
 initDoor(); // home opens on the doorway
+initSide(); // the side panel: a drawer on a phone
+initStrip(); // the tabs over the app, on a computer
 initLiftMenu();
 initFootnotesFold();
 initSearchSuggestions();

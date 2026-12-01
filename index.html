@@ -293,6 +293,10 @@
 				<rect width="18" height="18" x="3" y="3" rx="2" />
 				<path d="M12 3v18" />
 			</symbol>
+			<symbol id="i-panel-left" viewBox="0 0 24 24">
+				<rect width="18" height="18" x="3" y="3" rx="2" />
+				<path d="M9 3v18" />
+			</symbol>
 			<symbol id="i-panel-right" viewBox="0 0 24 24">
 				<rect width="18" height="18" x="3" y="3" rx="2" />
 				<path d="M15 3v18" />
@@ -481,6 +485,56 @@
 			</symbol>
 		</svg>
 
+		<!-- The side panel (views/side.js, controllers/side.js): always there on a computer
+		     (it can fold away), a drawer on a phone. -->
+		<div class="side-backdrop" id="side-backdrop" hidden></div>
+		<aside class="side" id="side" aria-label="Menu" data-beside>
+			<div class="side__head">
+				<img class="side__logo" src="/assets/star.svg" alt="" width="22" height="21" />
+				<span class="side__name">Sincerely Yours</span>
+				<button class="side__icon" id="side-close" type="button" aria-label="Close the menu" title="Close the menu">
+					<svg class="icon icon--16"><use href="#i-panel-left" /></svg>
+				</button>
+			</div>
+			<nav class="side__nav" aria-label="Places">
+				<!-- Notepad: it opens the editor, and wears the rainbow while a draft waits (views/composer/composer.js). -->
+				<button class="side__item side__item--new" id="tab-notepad" type="button">
+					<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span>New note</span>
+				</button>
+				<button class="side__item" id="side-search" type="button">
+					<svg class="icon icon--16"><use href="#i-search" /></svg><span>Search</span>
+				</button>
+				<button class="side__item" type="button" data-nav="home" data-side-path="home">
+					<svg class="icon icon--16"><use href="#i-house" /></svg><span>Home</span>
+				</button>
+				<button class="side__item" type="button" data-nav="cards" data-side-path="cards">
+					<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
+				</button>
+				<button class="side__item" type="button" data-nav="shelf" data-side-path="shelf">
+					<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
+				</button>
+				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
+					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
+				</button>
+			</nav>
+			<section class="side__group" id="side-pins-group" aria-labelledby="side-pins-title" hidden>
+				<h2 class="side__label" id="side-pins-title">Pinned</h2>
+				<ul class="side__list" id="side-pins"></ul>
+			</section>
+			<div class="side__foot">
+				<button class="side__item side__profile" type="button" data-open-profile>
+					<span class="side__avatar"><span class="avatar__letter" aria-hidden="true">&amp;</span><img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden /></span
+					><span class="side__who" id="side-name">Profile</span>
+				</button>
+				<button class="side__icon" type="button" data-nav="settings" aria-label="Settings" title="Settings">
+					<svg class="icon icon--16"><use href="#i-settings" /></svg>
+				</button>
+			</div>
+		</aside>
+		<!-- The tabs over the app, on a computer (views/strip.js, controllers/strip.js):
+		     each open card, box, canvas or view keeps its own tab. -->
+		<nav class="strip" id="strip" aria-label="Open tabs" data-beside></nav>
+
 		<!-- app--door: home opens on the doorway (views/door.js). On from the first paint, so nothing slides away as the page loads. -->
 		<div id="app" class="app app--door">
 			<!-- ============ HOME ============ -->
@@ -488,7 +542,7 @@
 				<!-- Headings for screen readers, so the cards' titles (h3) sit under an h1 and h2. -->
 				<h1 class="sr-only">Sincerely Yours</h1>
 				<header class="topbar">
-					<button class="topbar__btn" id="btn-menu" type="button" aria-label="Open settings">
+					<button class="topbar__btn" id="btn-menu" type="button" data-side-open aria-label="Open the menu">
 						<svg class="icon icon--24"><use href="#i-menu" /></svg>
 					</button>
 					<div class="search" id="search-wrap">
@@ -529,6 +583,10 @@
 						<!-- The same chips as Home's search: the kinds of card and tags in the boxes (controllers/shelf-suggestions.js). -->
 						<div class="search-suggest" id="shelf-suggest" hidden></div>
 					</div>
+					<!-- New note, on Cards on a phone (the side panel has it on a computer). -->
+					<button class="topbar__btn topbar__new" id="btn-new" type="button" aria-label="New note" title="New note">
+						<svg class="icon icon--24"><use href="#i-notebook-pen" /></svg>
+					</button>
 					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-label="Open profile">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
 						<img class="avatar__img" id="avatar-img" alt="" referrerpolicy="no-referrer" hidden />
@@ -539,49 +597,55 @@
 				<div class="pull" id="pull" aria-hidden="true">
 					<img class="pull__star" src="/assets/star.svg" alt="" width="28" height="27" />
 				</div>
+				<!-- Home: a few words, the search box, a few ways in and the pinned cards.
+				     The cards themselves are their own view, Cards (#/cards). -->
+				<section class="door" id="door" aria-label="Start">
+					<div class="door__bg" id="door-bg" aria-hidden="true"></div>
+					<!-- The side panel, on a phone or when it's folded away (controllers/side.js). -->
+					<button class="door__menu" type="button" data-side-open aria-label="Open the menu" title="Menu">
+						<svg class="icon icon--16"><use href="#i-menu" /></svg>
+					</button>
+					<!-- Settings and the profile: quiet buttons in the top right corner. -->
+					<div class="door__corner" role="group" aria-label="Settings and profile">
+						<button class="door__corner-btn" type="button" data-nav="settings" aria-label="Settings" title="Settings">
+							<svg class="icon icon--16"><use href="#i-settings" /></svg>
+						</button>
+						<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-label="Open profile" title="Profile">
+							<span class="avatar__letter" aria-hidden="true">&amp;</span>
+							<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
+						</button>
+					</div>
+					<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
+					<div class="door__slot" id="door-slot">
+						<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
+						<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span>
+						</button>
+					</div>
+					<div class="door__tools" role="group" aria-label="Shortcuts">
+						<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
+						<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
+							<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
+						</button>
+						<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
+							<svg class="icon icon--16"><use href="#i-archive" /></svg>
+						</button>
+						<button class="door__btn door__btn--icon" type="button" data-nav="canvas" aria-label="Canvas" title="Canvas">
+							<svg class="icon icon--16"><use href="#i-grip" /></svg>
+						</button>
+					</div>
+					<!-- The pinned cards, a row of small faces (views/pins.js). -->
+					<section class="home-pins" id="pins" aria-label="Pinned cards" hidden></section>
+					<button class="door__more" id="door-more" type="button" data-nav="cards" hidden>
+						<span>All your cards</span><svg class="icon icon--16"><use href="#i-arrow-right" /></svg>
+					</button>
+					<!-- With a background picture: a look at it alone, the words and buttons put away (controllers/door.js). -->
+					<button class="door__peek" id="door-peek" type="button" aria-pressed="false" aria-label="Preview the background" title="Preview the background" hidden>
+						<svg class="icon icon--16"><use href="#i-eye" /></svg>
+					</button>
+				</section>
 				<h2 class="sr-only">Your cards</h2>
 				<div class="thread" id="thread">
-					<!-- The doorway: home opens on a few words, the search box (the bar above,
-					     moved here: controllers/door.js) and a few ways in. The cards are a scroll below. -->
-					<section class="door" id="door" aria-label="Start">
-						<div class="door__bg" id="door-bg" aria-hidden="true"></div>
-						<!-- Settings and the profile: quiet buttons in the top right corner. -->
-						<div class="door__corner" role="group" aria-label="Settings and profile">
-							<button class="door__corner-btn" type="button" data-nav="settings" aria-label="Settings" title="Settings">
-								<svg class="icon icon--16"><use href="#i-settings" /></svg>
-							</button>
-							<button class="door__corner-btn door__corner-btn--avatar" type="button" data-open-profile aria-label="Open profile" title="Profile">
-								<span class="avatar__letter" aria-hidden="true">&amp;</span>
-								<img class="avatar__img" alt="" referrerpolicy="no-referrer" hidden />
-							</button>
-						</div>
-						<p class="door__phrase" id="door-phrase">Sincerely Yours</p>
-						<div class="door__slot" id="door-slot">
-							<!-- The doorway's search box: a tap goes to the cards, the search row at the top, ready to type (controllers/door.js). -->
-							<button class="door__search" id="door-search" type="button" aria-label="Search your cards">
-								<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span>
-							</button>
-						</div>
-						<div class="door__tools" role="group" aria-label="Shortcuts">
-							<button class="door__btn" id="door-surprise" type="button">Surprise Me</button>
-							<button class="door__btn door__btn--icon" id="door-notepad" type="button" aria-label="Notepad" title="Notepad">
-								<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
-							</button>
-							<button class="door__btn door__btn--icon" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
-								<svg class="icon icon--16"><use href="#i-archive" /></svg>
-							</button>
-							<button class="door__btn door__btn--icon" type="button" data-nav="canvas" aria-label="Canvas" title="Canvas">
-								<svg class="icon icon--16"><use href="#i-grip" /></svg>
-							</button>
-						</div>
-						<button class="door__more" id="door-more" type="button" aria-label="Go to your cards" hidden>
-							<span>Your cards</span><svg class="icon icon--16"><use href="#i-chevron-down" /></svg>
-						</button>
-						<!-- With a background picture: a look at it alone, the words and buttons put away (controllers/door.js). -->
-						<button class="door__peek" id="door-peek" type="button" aria-pressed="false" aria-label="Preview the background" title="Preview the background" hidden>
-							<svg class="icon icon--16"><use href="#i-eye" /></svg>
-						</button>
-					</section>
 					<div class="thread__inner" id="thread-inner"></div>
 				</div>
 				<!-- The Shelf tab: named boxes of cards (views/shelf.js), shown in place
@@ -624,6 +688,10 @@
 					</svg>
 					<!-- The canvas's own bar: its name, how it's saved, its pages and its menu (controllers/canvas/canvas.js). -->
 					<header class="cv__head canvas-head" id="canvas-head">
+						<!-- The side panel, on a phone or when it's folded away (controllers/side.js). -->
+						<button class="canvas-head__btn cv__side" type="button" data-side-open aria-label="Open the menu" title="Menu">
+							<svg class="icon icon--24"><use href="#i-menu" /></svg>
+						</button>
 						<label class="sr-only" for="cv-title">Canvas name</label>
 						<input class="canvas-head__title" id="cv-title" type="text" placeholder="Untitled canvas" autocomplete="off" enterkeyhint="done" maxlength="200" />
 						<span class="canvas-head__saved" id="cv-saved" role="status" aria-live="polite"></span>
@@ -701,25 +769,6 @@
 					<svg class="icon icon--16"><use href="#i-trash" /></svg><span>Delete</span>
 				</button>
 			</div>
-
-			<!-- Notepad, Home, Shelf and Canvas: one bar at the foot of the screen, shown on the
-			     three tabs (controllers/router.js). Notepad is not a tab of its own: it opens the editor. -->
-			<nav class="tabbar" id="tabbar" aria-label="Notepad, home, shelf or canvas">
-				<div class="tabs">
-					<button class="tabs__tab" id="tab-notepad" type="button" data-tab-path="notepad">
-						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span class="tabs__label"><span>Notepad</span></span>
-					</button>
-					<button class="tabs__tab tabs__tab--on" type="button" data-nav="home" data-tab-path="home" aria-current="page">
-						<svg class="icon icon--16"><use href="#i-house" /></svg><span class="tabs__label"><span>Home</span></span>
-					</button>
-					<button class="tabs__tab" type="button" data-nav="shelf" data-tab-path="shelf">
-						<svg class="icon icon--16"><use href="#i-archive" /></svg><span class="tabs__label"><span>Shelf</span></span>
-					</button>
-					<button class="tabs__tab" type="button" data-nav="canvas" data-tab-path="canvas">
-						<svg class="icon icon--16"><use href="#i-grip" /></svg><span class="tabs__label"><span>Canvas</span></span>
-					</button>
-				</div>
-			</nav>
 
 			<!-- ============ EDITOR (slides up over home) ============ -->
 			<section class="editor" id="editor" aria-label="Note editor">
@@ -814,7 +863,7 @@
 			<div class="page-backdrop" id="page-backdrop"></div>
 			<section class="page" tabindex="-1" data-page="settings" aria-hidden="true">
 				<header class="page__bar">
-					<button class="iconbtn" type="button" data-nav="home" aria-label="Close settings">
+					<button class="iconbtn" type="button" data-back aria-label="Close settings">
 						<svg class="icon icon--24"><use href="#i-x" /></svg>
 					</button>
 				</header>
@@ -1085,22 +1134,6 @@
 				</header>
 				<h1 class="page__title">Display</h1>
 				<ul class="rows rows--top-line">
-					<li>
-						<div class="row row--static">
-							<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg
-							><span class="row__label">Cards under the search</span
-							><button class="info-btn" type="button" data-info="homeScroll" aria-label="About Cards under the search"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button><button
-								class="toggle"
-								id="toggle-home-scroll"
-								type="button"
-								role="switch"
-								aria-checked="true"
-								aria-label="Cards under the search"
-							>
-								<span class="toggle__knob"></span>
-							</button>
-						</div>
-					</li>
 					<li>
 						<button class="row" id="home-bg-row" type="button">
 							<svg class="icon icon--16"><use href="#i-image" /></svg><span class="row__label">Home backgrounds</span
@@ -2015,7 +2048,7 @@
 					</li>
 					<li>
 						<button class="menu__item" type="button" role="menuitem" data-action="pin">
-							<span data-pin-label>Pin to Board</span><svg class="icon icon--16"><use href="#i-pin" /></svg>
+							<span data-pin-label>Pin to Home</span><svg class="icon icon--16"><use href="#i-pin" /></svg>
 						</button>
 					</li>
 					<li>

@@ -1,0 +1,544 @@
+/* ==========================================================================
+   The side panel, the tabs over the app, and the pinned cards on Home
+   ==========================================================================
+   On a computer the side panel stays at the left (it can fold away) and the
+   tabs sit across the top, like a notebook app. The app (#app), and the open
+   card (#reader), fit in the room left beside and under them: #app is the
+   box its views, pages and editor are placed in. On a phone the panel is a
+   drawer that slides in over everything, and there are no tabs.
+
+   Folding the panel is instant, not animated: every step of a sliding width
+   would lay all the cards out again. */
+
+:root {
+	--side-w: 0px;
+	--strip-h: 0px;
+}
+
+/* ---- The panel ----------------------------------------------------------- */
+.side {
+	position: fixed;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	width: min(86vw, 300px);
+	padding: calc(var(--safe-t) + 12px) 10px calc(var(--safe-b) + 10px);
+	background: var(--cream-light);
+	border-right: 1px solid var(--line);
+	color: var(--black);
+	/* A drawer, closed: off the screen to the left. */
+	translate: -100% 0;
+	visibility: hidden;
+	transition:
+		translate 0.32s var(--ease-expo),
+		visibility 0s linear 0.32s;
+}
+:root.side-open .side {
+	translate: 0 0;
+	visibility: visible;
+	transition: translate 0.32s var(--ease-expo);
+	box-shadow: 8px 0 40px rgb(0 0 0 / 0.18);
+}
+.side-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 39;
+	background: rgb(0 0 0 / 0.32);
+	animation: fade 0.25s var(--ease-out) both;
+}
+.side-backdrop[hidden] {
+	display: none;
+}
+
+.side__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 4px 0 8px;
+	margin-bottom: 8px;
+}
+.side__logo {
+	flex: none;
+	width: 22px;
+	height: auto;
+}
+.side__name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font: italic 900 18px / 1.1 var(--f-serif);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.side__icon {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	color: var(--gray);
+	transition:
+		background-color 0.15s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.side__icon:active {
+	scale: var(--press);
+}
+
+.side__nav {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.side__item,
+.side__link {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 40px;
+	padding: 0 12px;
+	border-radius: 10px;
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1.2 var(--f-sans);
+	text-align: left;
+	transition:
+		background-color 0.15s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.side__item .icon {
+	flex: none;
+	color: var(--gray);
+}
+.side__item:active,
+.side__link:active {
+	scale: 0.98;
+}
+.side__item[aria-current="page"],
+.side__link[aria-current="page"] {
+	background: var(--sand);
+}
+.side__item[aria-current="page"] .icon {
+	color: var(--teal);
+}
+/* New note wears the rainbow while a draft waits (views/composer/composer.js). */
+.side__item--new.tabs__tab--draft .icon {
+	color: var(--orange-ink);
+	animation: door-breathe 1.2s var(--ease-in-out) infinite alternate;
+}
+@media (hover: hover) {
+	.side__item:hover,
+	.side__link:hover,
+	.side__icon:hover {
+		background: var(--sand);
+		color: var(--black);
+	}
+}
+
+/* The pinned cards' names: they scroll on their own, so the foot stays put. */
+.side__group {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	margin-top: 18px;
+}
+.side__group[hidden] {
+	display: none;
+}
+.side__label {
+	margin: 0 0 4px;
+	padding: 0 12px;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 24px var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.side__list {
+	flex: 1 1 auto;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+.side__link {
+	display: block;
+	min-height: 0;
+	padding: 9px 12px;
+	overflow: hidden;
+	font-weight: 400;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.side__foot {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: auto;
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+.side__group:not([hidden]) + .side__foot {
+	margin-top: 10px;
+}
+.side__profile {
+	flex: 1;
+	min-width: 0;
+	padding-left: 6px;
+}
+.side__avatar {
+	position: relative;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 50%;
+	background: var(--orange);
+	color: var(--cream);
+	font: italic 900 15px / 1 var(--f-serif);
+}
+.side__who {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* ---- The buttons that open the panel ------------------------------------- */
+/* On Home, in the top left corner, like Settings and the profile on the right. */
+.door__menu {
+	position: absolute;
+	top: calc(var(--safe-t) + var(--gutter));
+	left: var(--gutter);
+	z-index: 1;
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--sand);
+	color: var(--ink);
+	animation: door-in 0.9s 0.2s var(--ease-expo) both;
+	transition:
+		background-color 0.2s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.door__menu:active {
+	scale: var(--press);
+}
+/* On Cards, the bar's menu button is back at its start, and New note at its end. */
+.thread > .topbar > #btn-menu,
+.thread > .topbar > #btn-new {
+	display: grid;
+}
+.topbar__new {
+	display: none;
+}
+
+/* ---- The pinned cards on Home ------------------------------------------- */
+.home-pins {
+	position: relative;
+	flex: none;
+	width: min(100%, 880px);
+	margin-top: var(--sp-lg);
+	animation: door-in 0.9s 0.18s var(--ease-expo) both;
+}
+.home-pins[hidden] {
+	display: none;
+}
+.home-pins__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	padding: 0 2px 8px;
+}
+.home-pins__title {
+	margin: 0;
+	color: var(--gray);
+	font: 600 var(--fs-caption) / 24px var(--f-sans);
+	letter-spacing: var(--ls-caps);
+	text-transform: uppercase;
+}
+.home-pins__all {
+	padding: 4px 8px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font: 500 var(--fs-callout) / 1 var(--f-sans);
+}
+@media (hover: hover) {
+	.home-pins__all:hover {
+		background: var(--sand);
+		color: var(--black);
+	}
+	.door__menu:hover {
+		background: var(--cream-light);
+		box-shadow: 0 0 0 1px var(--line);
+	}
+}
+/* One row that scrolls sideways; each card a small frame over its name. */
+.home-pins__row {
+	display: flex;
+	gap: 14px;
+	overflow-x: auto;
+	/* Room for the frames' shadow, or the scrolling row cuts it off. */
+	padding: 4px 2px 10px;
+	scroll-snap-type: x proximity;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+}
+.home-pins__row::-webkit-scrollbar {
+	display: none;
+}
+.home-pin {
+	--home-pin-w: 168px;
+	flex: none;
+	width: var(--home-pin-w);
+	scroll-snap-align: start;
+	cursor: pointer;
+	/* Off screen in the row, a card skips its drawing. */
+	content-visibility: auto;
+	contain-intrinsic-size: var(--home-pin-w) 160px;
+}
+/* The card is drawn at a usual card's width and zoomed down into a frame
+   that shows its top, the way a page's preview shows its first lines. */
+.home-pin__frame {
+	--card-w: 260px;
+	height: 126px;
+	overflow: hidden;
+	border-radius: 12px;
+	background: var(--cream-light);
+	box-shadow: 0 0 0 1px var(--line);
+	transition:
+		box-shadow 0.2s ease,
+		translate 0.2s var(--ease-out);
+}
+.home-pin__frame > * {
+	width: 260px;
+	zoom: calc(168 / 260);
+}
+.home-pin__frame > .tile__title {
+	display: none;
+}
+.home-pin .card {
+	box-shadow: none;
+}
+.home-pin:active .home-pin__frame {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.home-pin:hover .home-pin__frame {
+		translate: 0 -2px;
+		box-shadow:
+			0 0 0 1px var(--line),
+			0 8px 24px rgb(0 0 0 / 0.1);
+	}
+}
+.home-pin__name {
+	margin: 8px 2px 0;
+	overflow: hidden;
+	color: var(--black);
+	font: 500 var(--fs-callout) / 1.25 var(--f-sans);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.door--photo .home-pins__title,
+.door--photo .home-pins__all,
+.door--photo .home-pin__name {
+	color: #fff;
+	text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+/* ---- The tabs (a computer only) ----------------------------------------- */
+.strip {
+	display: none;
+}
+
+/* ---- A computer: the panel stays, the tabs show ---------------------------- */
+@media (min-width: 1024px) {
+	:root {
+		--side-w: 260px;
+		--strip-h: 42px;
+	}
+	:root.side-folded {
+		--side-w: 0px;
+	}
+	/* Everything the app places on the screen is placed in the room left. */
+	#app {
+		position: fixed;
+		top: var(--strip-h);
+		left: var(--side-w);
+		right: 0;
+		bottom: 0;
+		contain: layout;
+	}
+	/* An id: reader.css, read later, places .reader over the whole window. */
+	#reader {
+		top: var(--strip-h);
+		left: var(--side-w);
+	}
+	.side {
+		width: var(--side-w);
+		translate: none;
+		visibility: visible;
+		transition: none;
+		box-shadow: none;
+		background: var(--cream);
+	}
+	:root.side-folded .side {
+		display: none;
+	}
+	.side-backdrop {
+		display: none;
+	}
+	/* The panel is there: its buttons aren't needed elsewhere. */
+	:root:not(.side-folded) [data-side-open] {
+		display: none !important;
+	}
+	/* Folded away, the tabs' own button brings it back: no second one on the page. */
+	.thread > .topbar > #btn-menu,
+	.thread > .topbar > #btn-new,
+	.door__menu,
+	.cv__side {
+		display: none;
+	}
+	.home-pins {
+		--pin-gap: 18px;
+	}
+	.home-pin {
+		--home-pin-w: 200px;
+	}
+	.home-pin__frame {
+		height: 150px;
+	}
+	.home-pin__frame > * {
+		zoom: calc(200 / 260);
+	}
+
+	.strip {
+		position: fixed;
+		top: 0;
+		left: var(--side-w);
+		right: 0;
+		z-index: 30;
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		height: var(--strip-h);
+		padding: 0 8px;
+		background: var(--sand);
+		border-bottom: 1px solid var(--line);
+	}
+	.strip__tabs {
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		min-width: 0;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.strip__tabs::-webkit-scrollbar {
+		display: none;
+	}
+	.strip__tab {
+		position: relative;
+		display: flex;
+		align-items: center;
+		flex: 0 1 200px;
+		min-width: 92px;
+		height: 34px;
+		padding-right: 6px;
+		border-radius: 10px 10px 0 0;
+		color: var(--gray);
+		font: 500 var(--fs-footnote, 13px) / 1 var(--f-sans);
+		user-select: none;
+		transition: background-color 0.15s ease;
+	}
+	.strip__tab--on {
+		background: var(--cream);
+		color: var(--black);
+		box-shadow: 0 1px 0 var(--cream);
+	}
+	.strip__pick {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		padding: 0 4px 0 12px;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: default;
+	}
+	.strip__pick .icon {
+		flex: none;
+	}
+	.strip__name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.strip__close,
+	.strip__btn {
+		flex: none;
+		width: 24px;
+		height: 24px;
+		display: grid;
+		place-items: center;
+		border-radius: 6px;
+		color: var(--gray);
+	}
+	.strip__close {
+		opacity: 0;
+	}
+	.strip__tab--on .strip__close,
+	.strip__tab:hover .strip__close,
+	.strip__close:focus-visible {
+		opacity: 1;
+	}
+	.strip__btn {
+		width: 30px;
+		height: 30px;
+		margin-bottom: 3px;
+	}
+	.strip__tab--dragging {
+		opacity: 0.5;
+	}
+	@media (hover: hover) {
+		.strip__tab:not(.strip__tab--on):hover {
+			background: color-mix(in srgb, var(--cream) 55%, transparent);
+			color: var(--black);
+		}
+		.strip__close:hover,
+		.strip__btn:hover {
+			background: var(--line);
+			color: var(--black);
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.side,
+	:root.side-open .side,
+	.side-backdrop,
+	.home-pins,
+	.door__menu,
+	.home-pin__frame {
+		animation: none;
+		transition: none;
+	}
+}

@@ -1,9 +1,13 @@
 // A dialog temporarily owns keyboard focus; nested sheets preserve the inert
-// state they inherited from an already open reader.
+// state they inherited from an already open reader. On a computer the side
+// panel and the tabs ([data-beside]) sit beside an open card, not under it,
+// so they stay in reach.
 export function trapFocus(root) {
 	const before = new Map();
+	const beside = matchMedia("(min-width: 1024px)").matches;
 	for (const child of document.body.children) {
 		if (child === root || child.contains(root) || child.hidden || ["sheet", "sheet-backdrop", "toast"].includes(child.id)) continue;
+		if (beside && child.hasAttribute("data-beside")) continue;
 		before.set(child, child.hasAttribute("inert")); child.setAttribute("inert", "");
 	}
 	const key = (e) => {
