@@ -1,3 +1,5 @@
+import { moodOf } from "../config/emotions.js";
+
 // A small force graph: links act as springs, every node repels its neighbors,
 // and a light center force keeps the group in reach. No DOM or animation clock.
 export function layoutStars(scores, pairs) {
@@ -76,4 +78,135 @@ export function stepStars(nodes, links, held = null) {
 		energy += node.vx * node.vx + node.vy * node.vy;
 	}
 	return energy / Math.max(1, nodes.length);
+}
+
+// ---- The whole space: every placed card at once ------------------------------
+
+const SPACE_LINKS = 2; // each card's threads to its closest cards
+const SPACE_REST = 16; // a thread's length at rest
+const SPACE_REACH = 36; // stars push only on stars this close, so the cost grows with the count, not its square
+
+/**
+ * The threads of the whole space. `rows`: [{ id, all: [{ to, s }] }], each
+ * card's list. `index`: short id to node number, for the cards shown. Each card
+ * keeps its `SPACE_LINKS` closest cards at `min` or more; a pair is one thread.
+ */
+export function spaceLinks(rows, index, min = 0) {
+	const links = [];
+	const seen = new Set();
+	for (const row of rows) {
+		const a = index.get(row.id);
+		if (a === undefined) continue;
+		let kept = 0;
+		for (const e of row.all || []) {
+			if (kept >= SPACE_LINKS) break;
+			const b = index.get(e.to);
+			if (b === undefined || b === a || e.s < min) continue;
+			kept++;
+			const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			links.push({ a, b, rest: SPACE_REST, strength: 0.4 + Math.min(1, e.s / 100) * 0.6, s: e.s });
+		}
+	}
+	return links;
+}
+
+/**
+ * Where a star arriving in the space first shows: beside a shown star it is
+ * joined to, or at the group's edge when it has none. `rand` is 0-1.
+ */
+export function arrivalSpot(i, nodes, links, rand = Math.random) {
+	const angle = rand() * Math.PI * 2;
+	for (const l of links) {
+		const j = l.a === i ? l.b : l.b === i ? l.a : -1;
+		if (j < 0 || !nodes[j].shown) continue;
+		return { x: nodes[j].x + Math.cos(angle) * SPACE_REST * 0.6, y: nodes[j].y + Math.sin(angle) * SPACE_REST * 0.6 };
+	}
+	let edge = 0;
+	for (const n of nodes) if (n.shown) edge = Math.max(edge, Math.hypot(n.x, n.y));
+	return { x: Math.cos(angle) * (edge + 6), y: Math.sin(angle) * (edge + 6) };
+}
+
+/** How wide the settled space is for `count` stars, in map units: it grows with the square root, as a disc does. */
+export const spaceRadius = (count) => 10 * Math.sqrt(Math.max(1, count)) + 2;
+
+/**
+ * Advances the whole space one 60 Hz step. Only shown stars move or push.
+ * Threads pull and near stars push apart (found through a grid), filling a disc
+ * whose edge (`spaceRadius`) grows with the count. Only past that edge is there
+ * a real pull to the middle: one inside it packed the middle tighter the more
+ * stars there were. Returns motion energy.
+ */
+export function stepSpace(nodes, links, held = null) {
+	let count = 0;
+	for (const n of nodes) if (n.shown) count++;
+	const edge = spaceRadius(count);
+	for (const link of links) {
+		const a = nodes[link.a], b = nodes[link.b];
+		if (!a.shown || !b.shown) continue;
+		const dx = b.x - a.x, dy = b.y - a.y;
+		const distance = Math.hypot(dx, dy) || 0.01;
+		// A long thread pulls no harder than a short stretch would: pulling with its whole
+		// length, threads across the space drew it in, and it stopped growing.
+		const force = Math.min(distance - link.rest, 6) * 0.006 * link.strength;
+		const x = dx / distance * force, y = dy / distance * force;
+		a.vx += x / a.mass; a.vy += y / a.mass;
+		b.vx -= x / b.mass; b.vy -= y / b.mass;
+	}
+	const grid = new Map();
+	const cell = (v) => Math.floor(v / SPACE_REACH);
+	for (const n of nodes) {
+		if (!n.shown) continue;
+		const key = cell(n.x) * 100003 + cell(n.y);
+		const list = grid.get(key);
+		if (list) list.push(n); else grid.set(key, [n]);
+	}
+	for (const a of nodes) {
+		if (!a.shown) continue;
+		const cx = cell(a.x), cy = cell(a.y);
+		for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) {
+			const list = grid.get(gx * 100003 + gy);
+			if (!list) continue;
+			for (const b of list) {
+				// Each pair once: by position in the nodes' own order.
+				if (b.order <= a.order) continue;
+				const dx = b.x - a.x || 0.01, dy = b.y - a.y || 0.01;
+				const distance = Math.hypot(dx, dy);
+				if (distance > SPACE_REACH) continue;
+				const gap = a.size + b.size + 6;
+				const force = 160 / (distance * distance + 16) * (1 - distance / SPACE_REACH) + Math.max(0, gap - distance) * 0.07;
+				const x = dx / distance * force, y = dy / distance * force;
+				a.vx -= x / a.mass; a.vy -= y / a.mass;
+				b.vx += x / b.mass; b.vy += y / b.mass;
+			}
+		}
+	}
+	let energy = 0;
+	for (const node of nodes) {
+		if (!node.shown) continue;
+		if (node === held) { node.vx = node.vy = 0; continue; }
+		const d = Math.hypot(node.x, node.y) || 0.01;
+		const pull = 0.00003 + (d > edge ? ((d - edge) / d) * 0.15 : 0);
+		node.vx = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vx - node.x * pull) * 0.86));
+		node.vy = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vy - node.y * pull) * 0.86));
+		node.x += node.vx; node.y += node.vy;
+		energy += node.vx * node.vx + node.vy * node.vy;
+	}
+	return energy / Math.max(1, count);
+}
+
+/**
+ * A star's glow: the mood-meter color ("yellow", "green", "blue", "red") most
+ * of a card's feelings are in, the first one breaking a tie; "" with none.
+ */
+export function feelingOf(emotions) {
+	const count = new Map();
+	for (const e of emotions || []) {
+		const color = moodOf(e);
+		if (color) count.set(color, (count.get(color) || 0) + 1);
+	}
+	let best = "";
+	for (const [color, n] of count) if (!best || n > count.get(best)) best = color;
+	return best;
 }

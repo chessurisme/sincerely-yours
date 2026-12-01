@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { stepStars } from "../src/models/constellation.js";
+import { arrivalSpot, feelingOf, spaceLinks, spaceRadius, stepSpace, stepStars } from "../src/models/constellation.js";
 import { neighborsOf, quantize } from "../src/models/space-score.js";
 
 const node = (x, y = 0) => ({ x, y, vx: 0, vy: 0, size: 3, mass: 1 });
@@ -67,4 +67,45 @@ test("Connect to filters the full candidate pool before taking the nearest cards
 	assert.equal(neighborsOf(from, cards, importance).some(e => e.to === "song"), false);
 	assert.deepEqual(neighborsOf(from, cards, importance, { types: ["music"] }).map(e => e.to), ["song"]);
 	assert.deepEqual(neighborsOf(from, cards, importance, { types: ["pdf"] }), []);
+});
+
+test("the whole space joins each card to its two closest, once per pair, above the floor", () => {
+	const index = new Map([["a", 0], ["b", 1], ["c", 2], ["d", 3]]);
+	const rows = [
+		{ id: "a", all: [{ to: "b", s: 90 }, { to: "gone", s: 80 }, { to: "c", s: 70 }, { to: "d", s: 60 }] },
+		{ id: "b", all: [{ to: "a", s: 90 }, { to: "d", s: 10 }] },
+		{ id: "c", all: [] },
+	];
+	const links = spaceLinks(rows, index, 18);
+	assert.deepEqual(links.map((l) => [l.a, l.b]), [[0, 1], [0, 2]], "a card not shown is skipped, a pair is one thread, a weak one stays out");
+});
+
+test("an arriving star shows beside a star it is joined to, or at the group's edge", () => {
+	const nodes = [{ x: 40, y: 0, shown: true }, { x: 0, y: 0, shown: false }, { x: 0, y: 0, shown: false }];
+	const links = [{ a: 0, b: 1 }];
+	const near = arrivalSpot(1, nodes, links, () => 0);
+	assert.ok(Math.hypot(near.x - 40, near.y) < 12, "beside its joined star");
+	const alone = arrivalSpot(2, nodes, links, () => 0.25);
+	assert.ok(Math.hypot(alone.x, alone.y) > 40, "a lone star comes in past the edge");
+});
+
+test("the whole space grows as a disc: wider with more stars, never escaping its edge", () => {
+	const grow = (count) => {
+		const nodes = Array.from({ length: count }, (_, i) => ({ x: 0, y: 0, vx: 0, vy: 0, size: 1.6, mass: 1, shown: false, order: i }));
+		let seed = 3;
+		const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+		for (let i = 0; i < count; i++) { Object.assign(nodes[i], arrivalSpot(i, nodes, [], rand), { shown: true }); for (let k = 0; k < 4; k++) stepSpace(nodes, []); }
+		for (let k = 0; k < 600; k++) stepSpace(nodes, []);
+		return Math.max(...nodes.map((n) => Math.hypot(n.x, n.y)));
+	};
+	const small = grow(30), big = grow(120);
+	assert.ok(big > small * 1.5, `more stars take more room (${small.toFixed(0)} → ${big.toFixed(0)})`);
+	assert.ok(big < spaceRadius(120) * 1.25, "and stay inside the edge the camera frames");
+});
+
+test("a star glows in the mood color most of its card's feelings share", () => {
+	assert.equal(feelingOf(["Calm", "Excited", "Peaceful"]), "green");
+	assert.equal(feelingOf(["excited", "calm"]), "yellow", "a tie goes to the first feeling");
+	assert.equal(feelingOf([]), "");
+	assert.equal(feelingOf(["not a feeling"]), "");
 });
