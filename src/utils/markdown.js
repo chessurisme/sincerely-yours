@@ -1,6 +1,6 @@
 // Renders a note's markdown body to sanitized HTML for the card view, so
 // bullets, checklists, and images show as themselves rather than raw syntax.
-import DOMPurify from "dompurify";
+import { purify } from "./purify.js";
 import { footnotesToggleEl } from "../views/footnotes-toggle.js";
 import { pictureWidth } from "./picture-width.js";
 import { Marked, marked } from "marked";
@@ -192,7 +192,7 @@ export function sizePicture(el, width) {
 export function markdownToCardHTML(md) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
-	const clean = DOMPurify.sanitize(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
+	const clean = purify(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
 	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean))));
 }
 
@@ -208,7 +208,7 @@ const commentMarkdown = new Marked({
 
 /** Inline Markdown for comment links. HTML stays visible as text, and images never load. */
 export function commentLinkHTML(text) {
-	return DOMPurify.sanitize(commentMarkdown.parseInline(text), {
+	return purify(commentMarkdown.parseInline(text), {
 		ALLOWED_TAGS: ["a", "br", "code", "del", "em", "strong"],
 		ALLOWED_ATTR: ["href", "title", "class", "data-wikilink"],
 		ALLOW_DATA_ATTR: false,
@@ -628,8 +628,8 @@ export function quoteNoteMarkdown(quote, author = "") {
 }
 
 export function quoteNoteToCardHTML({ quote, author }) {
-	const quoteHTML = DOMPurify.sanitize(marked.parseInline(quote));
-	const authorHTML = author ? DOMPurify.sanitize(marked.parseInline(author)) : "";
+	const quoteHTML = purify(marked.parseInline(quote));
+	const authorHTML = author ? purify(marked.parseInline(author)) : "";
 	// A long quote is set a size smaller in the reader, so it still fits the screen.
 	const long = quote.length > 220 ? " card__quote-text--long" : "";
 	return addColorSwatches(

@@ -166,6 +166,9 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 - **Wikipedia** is its own kind (`type:wikipedia`), worked out from
   `article.kind === "wikipedia"`; the stored `article.type` stays
   `"article"` so old backups still read. No line under its title.
+- **HTML from outside** (card and reader markdown, comments, quotes, the dictionary) is cleaned by
+  `utils/purify.js: purify`, never `DOMPurify.sanitize` directly: it also drops every form part
+  (a password box could send to another site), keeping only a checklist's tick box (`isFormPart`, tested).
 - **Pictures on cards** go through `views/cards/media.js: imageEl`. A big
   picture kept in the note's text (a data: link) is shown from a 1000 px
   copy, made once while idle and kept in Cache Storage
