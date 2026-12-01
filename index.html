@@ -1986,23 +1986,30 @@
 		</div>
 
 		<!-- ============ SURPRISE ME ============ -->
-		<!-- One card picked for you, and a line on why (controllers/surprise.js). -->
+		<!-- One card picked for you, and a line on why (controllers/surprise.js). On a wide
+		     screen the card is on the left and its words and buttons on the right. -->
 		<div class="surprise" id="surprise" role="dialog" aria-modal="true" aria-label="A card for you" hidden>
 			<div class="surprise__backdrop" data-surprise-close></div>
 			<div class="surprise__stage">
-				<img class="surprise__star" id="surprise-star" src="/assets/star.svg" alt="" width="64" height="62" />
-				<p class="surprise__wait" id="surprise-wait" role="status">Looking through your cards…</p>
+				<p class="sr-only" id="surprise-wait" role="status">Looking through your cards…</p>
+				<!-- While one is picked: a card's shape with soft colors moving in it. -->
+				<div class="surprise__skeleton" id="surprise-skeleton" aria-hidden="true">
+					<span class="surprise__blob"></span>
+					<span class="surprise__blob"></span>
+					<span class="surprise__blob"></span>
+				</div>
 				<div class="surprise__card" id="surprise-card"></div>
-				<p class="surprise__why" id="surprise-why"></p>
-				<p class="surprise__count" id="surprise-count" aria-live="polite"></p>
-				<!-- Today's eight are all out: they can be looked through again, and more come tomorrow. -->
-				<p class="surprise__done" id="surprise-done" hidden>That's today's eight. More tomorrow.</p>
-				<div class="surprise__actions" id="surprise-actions">
-					<button class="btn btn--outline surprise__back" id="surprise-back" type="button" aria-label="The one before">
-						<svg class="icon icon--16" aria-hidden="true"><use href="#i-arrow-left" /></svg>
-					</button>
-					<button class="btn btn--dark" id="surprise-open" type="button">Open</button>
-					<button class="btn btn--outline" id="surprise-again" type="button">Next</button>
+				<div class="surprise__side">
+					<div class="surprise__lines" aria-hidden="true"><span></span><span></span><span></span></div>
+					<p class="surprise__why" id="surprise-why"></p>
+					<p class="surprise__count" id="surprise-count" aria-live="polite"></p>
+					<div class="surprise__actions" id="surprise-actions">
+						<button class="btn btn--outline surprise__back" id="surprise-back" type="button" aria-label="The one before">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-arrow-left" /></svg>
+						</button>
+						<button class="btn btn--dark" id="surprise-open" type="button">Open</button>
+						<button class="btn btn--outline" id="surprise-again" type="button">Next</button>
+					</div>
 				</div>
 			</div>
 			<button class="iconbtn surprise__close" type="button" data-surprise-close aria-label="Close">
