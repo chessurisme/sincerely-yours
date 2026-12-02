@@ -221,6 +221,11 @@
 	padding: 0;
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
+	/* It scrolls (a swipe, a finger, Shift + the wheel) without a bar showing. */
+	scrollbar-width: none;
+}
+.pm-editor .ProseMirror .tableWrapper::-webkit-scrollbar {
+	display: none;
 }
 .pm-editor .ProseMirror table {
 	width: 100%;
