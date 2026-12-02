@@ -9,6 +9,7 @@ export const session = {
 	annotationPage: "first", // the notes page in the pad (models/annotation-pages.js)
 	notesTab: "details", // the reader panel's selected tab (Details opens first)
 	preview: -1, // index into the card's versions being looked at; -1 is the current text
+	checkboxBody: null, // source behind the checkboxes currently shown
 	edited: false, // the card changed here; the thread re-renders on close
 	plainText: null, // the id of the PDF card being read as plain text, if any
 	pageNums: true, // a PDF read as text shows its page numbers at the side (on until hidden)

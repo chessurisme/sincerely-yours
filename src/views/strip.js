@@ -5,12 +5,12 @@
 //
 // The panes share the room beside the side panel, each its own share
 // (models/tabs.js: paneSpans; the lines between them drag). The one in focus
-// is the app itself: #app and #reader are placed over its column (--live-x,
-// --live-f, styles/home/side.css); the others are views/panes.js.
+// is the app itself. When a card is in focus, its reader can sit beside
+// the workspace instead of covering it (styles/home/side.css).
 import { findBox } from "../models/shelf.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
-import { isSettingsPath, paneSpans } from "../models/tabs.js";
+import { focusPane, isSettingsPath, paneSpans, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPanes } from "./panes.js";
 
@@ -39,9 +39,12 @@ export function placeOf(path) {
 const icon = (name) => `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${name}" /></svg>`;
 
 let last = null;
+let route = "";
 let drawnSig = "";
 let paneCount = 1;
-let liveShare = 1;
+let workspaceId = "";
+let workspaceShare = 1;
+let readerShare = 1;
 
 /** Where the room for the panes starts: after the side panel, unless it's folded away. */
 export const roomLeft = () => (root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : 260);
@@ -49,16 +52,15 @@ export const roomLeft = () => (root.classList.contains("side-folded") || root.cl
 export const roomWidth = () => innerWidth - roomLeft();
 
 /**
- * How wide the app's own column is: its share of the room beside the side
- * panel (the cards' columns and the reader's notes go by it).
+ * How wide the workspace column is, for laying out its cards.
  */
 export function liveWidth() {
-	return wide.matches ? roomWidth() * liveShare : innerWidth;
+	return wide.matches ? roomWidth() * workspaceShare : innerWidth;
 }
 
-/** The app's column narrower than the reader needs for its notes beside the card. */
+/** Whether the reader's column has room for its notes beside the card. */
 function markNarrow() {
-	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && liveWidth() < 900);
+	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && roomWidth() * readerShare < 900);
 }
 addEventListener("resize", markNarrow);
 
@@ -89,29 +91,47 @@ function tabEl(t, on, group) {
 	return tab;
 }
 
-/** Draws the tabs (or leaves them, when nothing they show has changed). `tabs` may be left out to redraw the last ones. */
-export function drawStrip(tabs = last) {
+/**
+ * Draws the tabs and returns the workspace route beside the reader, if any.
+ * With no arguments, redraws from the last tabs and route.
+ */
+export function drawStrip(tabs = last, path = route) {
 	if (!tabs) return;
 	last = tabs;
-	drawPanes(tabs);
-	const sig = `${tabs.focus}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|")}`;
-	if (sig === drawnSig) return;
-	drawnSig = sig;
-	paneCount = tabs.panes.length;
+	route = path;
+	const focusedPane = focusPane(tabs);
+	const candidates = path.startsWith("note/") ? tabs.panes.filter((p) => {
+		const place = tabIn(p).path;
+		return p !== focusedPane && (place === "home" || place === "cards" || place === "shelf" || place.startsWith("shelf/"));
+	}) : [];
+	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
+	const workspace = beside || focusedPane;
+	if (path !== "editor") workspaceId = workspace.id;
 	const spans = paneSpans(tabs);
-	const live = spans.find((s) => s.id === tabs.focus) || spans[0];
-	liveShare = live.f;
+	drawPanes(tabs, spans, beside?.id);
+	const sig = `${tabs.focus}|${workspace.id}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|")}`;
+	const besidePath = beside && tabIn(beside).path;
+	if (sig === drawnSig) return besidePath;
+	drawnSig = sig;
+	const live = spans.find((s) => s.id === tabs.focus);
+	const app = spans.find((s) => s.id === workspace.id);
+	paneCount = spans.length;
+	readerShare = live.f;
+	workspaceShare = app.f;
 	root.style.setProperty("--live-x", String(live.x));
 	root.style.setProperty("--live-f", String(live.f));
+	root.style.setProperty("--workspace-x", String(app.x));
+	root.style.setProperty("--workspace-f", String(app.f));
 	root.classList.toggle("panes-split", paneCount > 1);
 	markNarrow();
+	// Window controls take up padding inside the tracks, so the split stays aligned.
+	strip.style.gridTemplateColumns = spans.map(({ f }) => `minmax(0, ${f}fr)`).join(" ");
 	const rows = tabs.panes.map((p, i) => {
 		const focused = p.id === tabs.focus;
 		const pane = document.createElement("div");
 		pane.className = "strip__pane";
 		pane.classList.toggle("strip__pane--focus", focused && paneCount > 1);
 		pane.dataset.paneId = p.id;
-		pane.style.flexGrow = String(spans[i].f);
 		if (i === 0) {
 			// The panel's button, there only while the panel is folded away (styles/home/side.css).
 			const open = document.createElement("button");
@@ -157,4 +177,5 @@ export function drawStrip(tabs = last) {
 		return pane;
 	});
 	strip.replaceChildren(...rows);
+	return besidePath;
 }

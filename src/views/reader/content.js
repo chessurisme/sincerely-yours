@@ -33,6 +33,7 @@ import { fillBoxes, fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
 
 export function renderReaderContent(title, body, day) {
+	session.checkboxBody = null;
 	readerEyebrowText.textContent = dayLabel(day);
 	readerTitle.textContent = title || "";
 	const palette = parsePaletteNote(body);
@@ -46,12 +47,13 @@ export function renderReaderContent(title, body, day) {
 		renderComments();
 		return;
 	}
-	readerBody.innerHTML = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(body);
 	// The card's own boxes are ticked right here (controllers/reader/checklist.js); an
 	// earlier version's, or a fetched page's, only show.
 	const cur = currentReaderNote();
 	const tickable = session.preview < 0 && !!cur && !isReadOnly(cur) && body === cur.body;
-	readerBody.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
+	if (tickable) session.checkboxBody = body;
+	readerBody.innerHTML = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(body, { smartCheckboxes: tickable });
+	readerBody.querySelectorAll('input[type="checkbox"]:not([data-smart-checkbox])').forEach((cb, i) => {
 		cb.disabled = !tickable;
 		if (tickable) cb.dataset.checkboxIndex = String(i);
 		labelCheckbox(cb);

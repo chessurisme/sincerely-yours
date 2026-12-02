@@ -1,9 +1,8 @@
 // The tabs over the app on a computer, in panes side by side, like a
 // notebook's: each pane has its own row of tabs, and each tab is a place in
 // the app (Home, Cards, a box, a canvas, an open card), kept as the route it
-// shows. One pane is in focus: its tab is the route, drawn live. The others
-// show their tab's card to read (or say where their place is), so many panes
-// and tabs cost next to nothing. Plain data and rules, no DOM
+// shows. One pane is in focus: its tab sets the route. Pane views decide
+// what can display beside it. Plain data and rules, no DOM
 // (views/strip.js draws the tabs, views/panes.js the panes out of focus,
 // controllers/strip.js wires them).
 

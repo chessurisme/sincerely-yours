@@ -146,8 +146,14 @@ td[data-type="number"] {
 	font-family: var(--f-num);
 	font-variant-numeric: tabular-nums;
 }
-td[data-type="checkbox"] .sm-show {
+:is(td, tbody th)[data-type="checkbox"] .sm-show {
 	justify-content: center;
+}
+.reader__body input.sm-checkbox {
+	accent-color: var(--teal-fill);
+	width: 17px;
+	height: 17px;
+	margin: 0;
 }
 
 /* The Calculate row. */

@@ -4,7 +4,7 @@
 // pictures. The editor draws these over its cells (views/editor/smart-table.js)
 // and cards and the reader draw a saved table with them (utils/markdown.js:
 // drawSmartTable), so both look the same.
-import { calculate, dateLabel, formatNumber, isChecked, moneyParts, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";
+import { calculate, checkboxText, dateLabel, formatNumber, isChecked, moneyParts, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";
 
 const svg = (paths) =>
 	`<svg class="sm-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -201,7 +201,7 @@ function gridCells(rows) {
  * Draws a saved smart table (cards and the reader): type icons on its header,
  * each cell as its type shows it, and the Calculate row under it.
  */
-export function drawSmartTable(table, smart) {
+export function drawSmartTable(table, smart, editableIndex = null) {
 	const doc = table.ownerDocument;
 	const rows = Array.from(table.rows);
 	if (!rows.length || !table.tHead) return;
@@ -209,24 +209,38 @@ export function drawSmartTable(table, smart) {
 	if (smart.icons) table.classList.add("table--smart-icons");
 	const cols = smart.cols;
 	const grid = gridCells(rows);
+	const headings = [];
 	grid[0].forEach(({ cell: th, c }) => {
 		const col = cols[c] || { type: "text" };
+		headings[c] = th.textContent.trim();
 		th.dataset.type = col.type;
 		if (smart.icons) th.prepend(typeIconEl(doc, col.type, col.icon));
 	});
 	const texts = cols.map(() => []);
-	for (const line of grid.slice(1)) {
+	grid.slice(1).forEach((line, row) => {
 		// A merged cell takes its leftmost column's type and counts once, there.
+		const rowName = line.find(({ c }) => cols[c]?.type !== "checkbox")?.cell.textContent.trim();
 		line.forEach(({ cell, c }) => {
 			const col = cols[c] || { type: "text" };
 			const text = cell.textContent;
 			texts[c]?.push(text);
 			cell.dataset.type = col.type;
+			if (col.type === "checkbox" && editableIndex !== null) {
+				const box = el(doc, "input", "sm-checkbox");
+				box.type = "checkbox";
+				box.defaultChecked = isChecked(text);
+				box.dataset.smartCheckbox = `${editableIndex}:${row}:${c}`;
+				const label = headings[c] || `Checkbox column ${c + 1}`;
+				box.setAttribute("aria-label", `${label} for ${rowName || `row ${row + 1}`}`);
+				const shown = el(doc, "span", "sm-show");
+				shown.append(box);
+				cell.replaceChildren(shown);
+				return;
+			}
 			const shown = cellDisplay(doc, col, text, { files: col.type === "file" ? filesIn(cell) : [], links: true });
 			if (shown) cell.replaceChildren(shown);
-			if (col.type === "checkbox") cell.setAttribute("aria-label", isChecked(text) ? "Checked" : "Not checked");
 		});
-	}
+	});
 	if (!cols.some((col) => col.calc)) return;
 	const foot = doc.createElement("tfoot");
 	const tr = doc.createElement("tr");
@@ -238,4 +252,12 @@ export function drawSmartTable(table, smart) {
 	});
 	foot.append(tr);
 	table.append(foot);
+}
+
+export function refreshCheckboxCalculation(box, index, column) {
+	const table = box.closest("table");
+	const cell = table?.tFoot?.rows[0]?.cells[index];
+	if (!cell || !column.calc) return;
+	const inputs = table.querySelectorAll(`input[data-smart-checkbox$=":${index}"]`);
+	cell.replaceChildren(calcEl(table.ownerDocument, column, Array.from(inputs, (input) => checkboxText(input.defaultChecked))));
 }

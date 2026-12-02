@@ -18,6 +18,8 @@
 	--room: calc(100vw - var(--side-w));
 	--live-x: 0;
 	--live-f: 1;
+	--workspace-x: 0;
+	--workspace-f: 1;
 }
 
 /* ---- The panel ----------------------------------------------------------- */
@@ -658,13 +660,12 @@
 	:root.side-folded {
 		--side-w: 0px;
 	}
-	/* Everything the app places on the screen is placed in the room left: the
-	   column of the pane in focus (all of it, with one pane). */
+	/* The workspace can keep its own column beside a focused reader. */
 	#app {
 		position: fixed;
 		top: var(--strip-h);
-		left: calc(var(--side-w) + var(--room) * var(--live-x));
-		width: calc(var(--room) * var(--live-f));
+		left: calc(var(--side-w) + var(--room) * var(--workspace-x));
+		width: calc(var(--room) * var(--workspace-f));
 		bottom: 0;
 		contain: layout;
 	}
@@ -697,6 +698,10 @@
 	.pane:focus-visible {
 		outline: 2px solid var(--teal);
 		outline-offset: -2px;
+	}
+	.pane--workspace {
+		background: transparent;
+		pointer-events: none;
 	}
 	.pane::selection,
 	.pane *::selection {
@@ -758,10 +763,6 @@
 		margin: 0;
 		color: var(--black);
 		font: italic 900 22px / 1.2 var(--f-serif);
-	}
-	.pane__place-hint {
-		margin: 0;
-		font-size: var(--fs-callout);
 	}
 	/* A narrow pane gives the card its full width. Details can open over it. */
 	:root.panes-narrow #reader .reader__notes:not(.reader__notes--open),
@@ -827,13 +828,12 @@
 		left: var(--side-w);
 		right: 0;
 		z-index: 30;
-		display: flex;
+		display: grid;
 		height: var(--strip-h);
 		background: var(--sand);
 		border-bottom: 1px solid var(--line);
 	}
 	.strip__pane {
-		flex: 1 1 0;
 		min-width: 0;
 		display: flex;
 		align-items: flex-end;
