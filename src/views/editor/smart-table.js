@@ -18,6 +18,7 @@ import { TableMap } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import {
+	calcGroups,
 	calcsFor,
 	checkboxText,
 	cleanColumn,
@@ -445,10 +446,16 @@ class Pickers {
 		this.pop = el("div", "pm-table-menu sm-pop");
 		this.pop.hidden = true;
 		this.pop.setAttribute("role", "dialog");
-		document.body.append(this.pop);
+		// Calculate's lists beside its menu, and the card that says what an option does.
+		this.side = el("div", "pm-table-menu sm-pop sm-pop--side");
+		this.side.setAttribute("role", "menu");
+		this.tip = el("div", "sm-tip");
+		this.tip.setAttribute("role", "tooltip");
+		this.side.hidden = this.tip.hidden = true;
+		document.body.append(this.pop, this.side, this.tip);
 		this.where = null;
 		this.onDown = (e) => {
-			if (this.pop.hidden || this.pop.contains(e.target)) return;
+			if (this.pop.hidden || [this.pop, this.side, this.tip].some((p) => p.contains(e.target))) return;
 			if (e.target instanceof Element && e.target.closest(".sm-widget, .sm-foot")) return;
 			this.close(false);
 		};
@@ -466,6 +473,7 @@ class Pickers {
 		if (this.pop.hidden) return;
 		this.pop.hidden = true;
 		this.pop.replaceChildren();
+		this.hideSide();
 		this.where = null;
 		if (refocus && !this.view.isDestroyed) this.view.focus();
 	}
@@ -857,61 +865,147 @@ class Pickers {
 
 	// ── Calculate ────────────────────────────────────────────────────────
 
+	/**
+	 * The Calculate menu: None, then Count ›, Percent › and More options ›,
+	 * each opening its list beside it (over it on a phone). Pointing at an
+	 * option, or its "?", shows a card beside the list: what the row under
+	 * the table would say ("COUNT 4") and what the option does.
+	 */
 	openCalc(tablePos, c, anchor) {
 		const t = tableAt(this.view.state.doc, tablePos);
 		if (!t) return;
 		this.where = { tablePos, r: 0, c, col: columnsOf(t)[c] };
 		const col = this.where.col;
-		this.pop.replaceChildren(el("div", "pm-table-menu__label", "Calculate"));
-		const row = (label, id, help) => {
+		const current = col.calc || null;
+		const set = (id) => {
+			setColumn(this.view, tablePos, c, { ...this.col(), calc: id || undefined });
+			this.close();
+		};
+		const row = (parent, label, { checked = false, more = false, onPick, onPoint } = {}) => {
 			const b = el("div", "pm-table-menu__item sm-calc-row");
-			b.setAttribute("role", "menuitemradio");
+			b.setAttribute("role", more ? "menuitem" : "menuitemradio");
 			b.tabIndex = 0;
-			b.setAttribute("aria-checked", String((col.calc || null) === id));
+			if (more) b.setAttribute("aria-haspopup", "menu");
+			else b.setAttribute("aria-checked", String(checked));
 			b.append(el("span", null, label));
-			if ((col.calc || null) === id) b.insertAdjacentHTML("beforeend", `<span class="sm-opt__on" aria-hidden="true">✓</span>`);
-			let tip = null;
-			if (help) {
+			if (checked) b.insertAdjacentHTML("beforeend", `<span class="sm-opt__on" aria-hidden="true">✓</span>`);
+			if (more) b.insertAdjacentHTML("beforeend", `<span class="sm-calc-row__more" aria-hidden="true">›</span>`);
+			b.addEventListener("mousedown", (e) => e.preventDefault());
+			b.addEventListener("click", onPick);
+			b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && onPoint?.());
+			b.addEventListener("focus", () => onPoint?.());
+			b.addEventListener("keydown", (e) => {
+				if (e.key === "Enter" || e.key === " " || (more && e.key === "ArrowRight")) {
+					e.preventDefault();
+					onPick();
+				} else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+					e.preventDefault();
+					const rows = [...parent.querySelectorAll(".sm-calc-row")];
+					rows[(rows.indexOf(b) + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length]?.focus();
+				} else if (e.key === "ArrowLeft" && parent === this.side) {
+					e.preventDefault();
+					this.hideSide();
+					this.pop.querySelector(".sm-calc-row.is-open")?.focus();
+				}
+			});
+			parent.append(b);
+			return b;
+		};
+		const groups = calcGroups(col.type);
+		const openGroup = (g, from, focus) => {
+			this.pop.querySelectorAll(".sm-calc-row").forEach((r) => r.classList.toggle("is-open", r === from));
+			this.side.replaceChildren(el("div", "pm-table-menu__label", g.label));
+			for (const k of g.items) {
+				const b = row(this.side, k.label, { checked: current === k.id, onPick: () => set(k.id), onPoint: () => this.showTip(k, b) });
 				const q = el("button", "sm-help", "?");
 				q.type = "button";
-				q.title = help;
-				q.setAttribute("aria-label", `What ${label} does`);
+				q.setAttribute("aria-label", `What ${k.label} does`);
+				q.addEventListener("mousedown", (e) => e.preventDefault());
 				q.addEventListener("click", (e) => {
 					e.stopPropagation();
-					if (tip) {
-						tip.remove();
-						tip = null;
-						return;
-					}
-					tip = el("div", "sm-help__text", help);
-					b.after(tip);
+					this.showTip(k, b, true);
 				});
 				b.append(q);
 			}
-			const set = () => {
-				setColumn(this.view, tablePos, c, { ...this.col(), calc: id || undefined });
-				this.close();
-			};
-			b.addEventListener("mousedown", (e) => e.preventDefault());
-			b.addEventListener("click", set);
-			b.addEventListener("keydown", (e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					set();
-				}
-			});
-			this.pop.append(b);
+			this.side.hidden = false;
+			this.beside(this.side, this.pop, from);
+			if (focus) this.side.querySelector(".sm-calc-row")?.focus();
 		};
-		row("None", null, "");
-		for (const k of calcsFor(col.type)) row(k.label, k.id, k.help);
+		this.pop.replaceChildren(el("div", "pm-table-menu__label", "Calculate"));
+		this.hideSide();
+		row(this.pop, "None", { checked: !current, onPick: () => set(null), onPoint: () => this.hideSide() });
+		for (const g of groups) {
+			const holds = g.items.some((k) => k.id === current);
+			const b = row(this.pop, g.label, { checked: holds, more: true, onPick: () => openGroup(g, b, true), onPoint: () => openGroup(g, b, false) });
+		}
 		this.place(anchor);
 		this.pop.querySelector(".sm-calc-row")?.focus();
+	}
+
+	/** Puts `panel` beside `menu`, its top at `row`; over the menu where there's no room. */
+	beside(panel, menu, row) {
+		const r = row.getBoundingClientRect();
+		const m = menu.getBoundingClientRect();
+		const { width, height } = panel.getBoundingClientRect();
+		const vw = document.documentElement.clientWidth;
+		const vh = document.documentElement.clientHeight;
+		let left = m.right + 4;
+		if (left + width > vw - 8) left = m.left - width - 4;
+		if (left < 8) left = Math.min(m.left + 16, vw - width - 8);
+		panel.style.left = `${Math.round(Math.max(8, left))}px`;
+		panel.style.top = `${Math.round(Math.max(8, Math.min(r.top - 6, vh - height - 8)))}px`;
+	}
+
+	/** The card beside a Calculate option: a little table with what its row would say, and what it does. */
+	showTip(kind, row, toggle = false) {
+		if (toggle && !this.tip.hidden && this.tip.dataset.kind === kind.id) {
+			this.tip.hidden = true;
+			return;
+		}
+		this.tip.dataset.kind = kind.id;
+		const art = el("div", "sm-tip__art");
+		art.setAttribute("aria-hidden", "true");
+		for (const w of [80, 55, 70]) {
+			const line = el("span", "sm-tip__line");
+			line.style.width = `${w}%`;
+			art.append(line);
+		}
+		const result = el("div", "sm-tip__result");
+		result.append(el("span", "sm-calc__name", kind.short), el("span", "sm-tip__value", kind.example));
+		art.append(result);
+		this.tip.replaceChildren(art, el("p", "sm-tip__text", kind.help));
+		this.tip.hidden = false;
+		// Right of the list; else left of the whole menu; else under the list. Never over a menu.
+		const r = row.getBoundingClientRect();
+		const side = this.side.getBoundingClientRect();
+		const menu = this.pop.getBoundingClientRect();
+		const { width, height } = this.tip.getBoundingClientRect();
+		const vw = document.documentElement.clientWidth;
+		const vh = document.documentElement.clientHeight;
+		const leftEdge = Math.min(side.left, menu.left);
+		let left = side.right + 6;
+		let top = r.top;
+		if (left + width > vw - 8) left = leftEdge - width - 6;
+		if (left < 8) {
+			left = side.left;
+			top = side.bottom + 6;
+		}
+		this.tip.style.left = `${Math.round(Math.max(8, Math.min(left, vw - width - 8)))}px`;
+		this.tip.style.top = `${Math.round(Math.max(8, Math.min(top, vh - height - 8)))}px`;
+	}
+
+	hideSide() {
+		this.side.hidden = true;
+		this.tip.hidden = true;
+		this.pop.querySelectorAll(".sm-calc-row.is-open").forEach((r) => r.classList.remove("is-open"));
 	}
 
 	destroy() {
 		document.removeEventListener("pointerdown", this.onDown, true);
 		document.removeEventListener("keydown", this.onKey, true);
 		this.pop.remove();
+		this.side.remove();
+		this.tip.remove();
 	}
 }
 
@@ -933,6 +1027,21 @@ export function colItems(view, tablePos, c, icons) {
 			}),
 		},
 	];
+	items.push({
+		label: "Calculate",
+		keys: "sum count average percent total",
+		icon: icons.calc,
+		submenu: () => ({
+			title: "Calculate",
+			items: [
+				{ label: "None", checked: !col.calc, run: () => setColumn(view, tablePos, c, { ...col, calc: undefined }) },
+				...calcGroups(col.type).flatMap((g) => [
+					{ rule: true, label: g.label },
+					...g.items.map((k) => ({ label: k.label, keys: k.help, checked: col.calc === k.id, run: () => setColumn(view, tablePos, c, { ...col, calc: k.id }) })),
+				]),
+			],
+		}),
+	});
 	if (col.type === "number") {
 		items.push({
 			label: "Number format",

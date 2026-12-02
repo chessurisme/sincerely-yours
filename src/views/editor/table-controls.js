@@ -57,6 +57,7 @@ import {
 	decimalsArrowRightIcon,
 	dollarSignIcon,
 	sheetIcon,
+	sigmaIcon,
 	arrowDownIcon,
 	arrowLeftIcon,
 	arrowRightIcon,
@@ -676,7 +677,7 @@ class TableControls {
 		const color = { label: "Color", icon: paintRollerIcon, submenu: () => this.colorSub() };
 		const { tablePos, row: rowAt, col: colAt } = this.menu.target;
 		const smart = !!t?.table.attrs.smart;
-		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon };
+		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon };
 		if (kind === "row") {
 			// A smart table names its columns in its header row: it stays, on top.
 			const head = smart && rowAt === 0;

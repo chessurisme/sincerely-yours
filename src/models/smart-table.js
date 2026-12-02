@@ -255,32 +255,32 @@ export function isEmptyValue(type, text) {
 // ── Calculate ──────────────────────────────────────────────────────────────
 
 const COUNTS = [
-	{ id: "count", label: "Count all", short: "COUNT", help: "How many rows the table has." },
-	{ id: "values", label: "Count values", short: "VALUES", help: "How many values there are. A cell with three picks counts three." },
-	{ id: "unique", label: "Count unique values", short: "UNIQUE", help: "How many different values there are. The same value twice counts once." },
-	{ id: "empty", label: "Count empty", short: "EMPTY", help: "How many cells have nothing in them." },
-	{ id: "filled", label: "Count not empty", short: "NOT EMPTY", help: "How many cells have something in them." },
-	{ id: "empty_pct", label: "Percent empty", short: "EMPTY", pct: true, help: "The share of cells with nothing in them." },
-	{ id: "filled_pct", label: "Percent not empty", short: "NOT EMPTY", pct: true, help: "The share of cells with something in them." },
+	{ id: "count", group: "count", label: "Count all", short: "COUNT", example: "4", help: "How many rows the table has." },
+	{ id: "values", group: "count", label: "Count values", short: "VALUES", example: "3", help: "How many values there are. A cell with three picks counts three." },
+	{ id: "unique", group: "count", label: "Count unique values", short: "UNIQUE", example: "2", help: "How many different values there are. The same value twice counts once." },
+	{ id: "empty", group: "count", label: "Count empty", short: "EMPTY", example: "1", help: "How many cells have nothing in them." },
+	{ id: "filled", group: "count", label: "Count not empty", short: "NOT EMPTY", example: "3", help: "How many cells have something in them." },
+	{ id: "empty_pct", group: "percent", label: "Percent empty", short: "EMPTY", pct: true, example: "25%", help: "The share of cells with nothing in them." },
+	{ id: "filled_pct", group: "percent", label: "Percent not empty", short: "NOT EMPTY", pct: true, example: "75%", help: "The share of cells with something in them." },
 ];
 const NUMBERS = [
-	{ id: "sum", label: "Sum", short: "SUM", help: "All the numbers added up." },
-	{ id: "average", label: "Average", short: "AVERAGE", help: "The numbers added up, then shared out evenly: the sum divided by how many there are." },
-	{ id: "median", label: "Median", short: "MEDIAN", help: "The middle number once they are put in order." },
-	{ id: "min", label: "Min", short: "MIN", help: "The smallest number." },
-	{ id: "max", label: "Max", short: "MAX", help: "The biggest number." },
-	{ id: "range", label: "Range", short: "RANGE", help: "How far apart the biggest and smallest numbers are." },
+	{ id: "sum", group: "more", label: "Sum", short: "SUM", example: "330.00", help: "All the numbers added up." },
+	{ id: "average", group: "more", label: "Average", short: "AVERAGE", example: "82.50", help: "The numbers added up, then shared out evenly: the sum divided by how many there are." },
+	{ id: "median", group: "more", label: "Median", short: "MEDIAN", example: "80.00", help: "The middle number once they are put in order." },
+	{ id: "min", group: "more", label: "Min", short: "MIN", example: "12.00", help: "The smallest number." },
+	{ id: "max", group: "more", label: "Max", short: "MAX", example: "189.00", help: "The biggest number." },
+	{ id: "range", group: "more", label: "Range", short: "RANGE", example: "177.00", help: "How far apart the biggest and smallest numbers are." },
 ];
 const CHECKS = [
-	{ id: "checked", label: "Checked", short: "CHECKED", help: "How many boxes are ticked." },
-	{ id: "unchecked", label: "Unchecked", short: "UNCHECKED", help: "How many boxes are not ticked." },
-	{ id: "checked_pct", label: "Percent checked", short: "CHECKED", pct: true, help: "The share of boxes that are ticked." },
-	{ id: "unchecked_pct", label: "Percent unchecked", short: "UNCHECKED", pct: true, help: "The share of boxes that are not ticked." },
+	{ id: "checked", group: "count", label: "Checked", short: "CHECKED", example: "3", help: "How many boxes are ticked." },
+	{ id: "unchecked", group: "count", label: "Unchecked", short: "UNCHECKED", example: "1", help: "How many boxes are not ticked." },
+	{ id: "checked_pct", group: "percent", label: "Percent checked", short: "CHECKED", pct: true, example: "75%", help: "The share of boxes that are ticked." },
+	{ id: "unchecked_pct", group: "percent", label: "Percent unchecked", short: "UNCHECKED", pct: true, example: "25%", help: "The share of boxes that are not ticked." },
 ];
 const DATES = [
-	{ id: "earliest", label: "Earliest date", short: "EARLIEST", help: "The first date, the one longest ago." },
-	{ id: "latest", label: "Latest date", short: "LATEST", help: "The last date, the one furthest ahead." },
-	{ id: "date_range", label: "Date range", short: "RANGE", help: "How many days lie between the earliest and the latest date." },
+	{ id: "earliest", group: "more", label: "Earliest date", short: "EARLIEST", example: "Dec 1, 2026", help: "The first date, the one longest ago." },
+	{ id: "latest", group: "more", label: "Latest date", short: "LATEST", example: "Dec 9, 2026", help: "The last date, the one furthest ahead." },
+	{ id: "date_range", group: "more", label: "Date range", short: "RANGE", example: "8 days", help: "How many days lie between the earliest and the latest date." },
 ];
 
 /** What a column of `type` can calculate: counts for every type, then its own. */
@@ -290,6 +290,18 @@ export function calcsFor(type) {
 	if (type === "checkbox") return [...counts, ...CHECKS];
 	if (type === "date") return [...counts, ...DATES];
 	return counts;
+}
+
+/** The Calculate menu's groups for a column of `type`: Count, Percent and More options (empty ones left out). */
+export function calcGroups(type) {
+	const all = calcsFor(type);
+	return [
+		{ id: "count", label: "Count" },
+		{ id: "percent", label: "Percent" },
+		{ id: "more", label: "More options" },
+	]
+		.map((g) => ({ ...g, items: all.filter((k) => k.group === g.id) }))
+		.filter((g) => g.items.length);
 }
 
 const pct = (part, whole) => `${whole ? Math.round((part / whole) * 1000) / 10 : 0}%`;
