@@ -11,8 +11,11 @@
 /** A table cell's colors (styles: [data-color] on th/td). */
 export const TABLE_COLORS = ["gray", "orange", "yellow", "green", "blue", "purple", "pink"];
 
-/** `{: .header-col .pin-row}` under a table: its options. */
-export const TABLE_OPTIONS_RE = /^\{:\s*((?:\.[a-z0-9-]+\s*)+)\}$/;
+/**
+ * `{: .header-col .pin-row}` under a table: its options (group 1), and a
+ * smart table's column setup, `smart=<code>` (group 2, models/smart-table.js).
+ */
+export const TABLE_OPTIONS_RE = /^\{:\s*(?=\.|smart=)((?:\.[a-z0-9-]+\s*)*)(?:smart=([A-Za-z0-9.-]+)\s*)?\}$/;
 
 /** A table's merges and colors from its option names (`.merge-0-0-1-2`, `.row-1-blue`, …). */
 export function readTableLayout(names) {

@@ -1,0 +1,176 @@
+/* Smart tables in the editor: what a cell shows over its words, the
+   Calculate row, and the pickers (views/editor/smart-table.js). Loaded with
+   the editor, not with the app; the chips themselves are content/smart-table.css. */
+
+/* In the editor. A picked cell (and a typed one away from the cursor) shows
+   what it holds instead of its words. */
+.pm-editor .ProseMirror .sm-cell--shown > p {
+	display: none;
+}
+.pm-editor .ProseMirror .sm-widget {
+	display: block;
+	min-width: 7em;
+	min-height: 1.5em;
+	cursor: pointer;
+	user-select: none;
+}
+.pm-editor .ProseMirror td[data-type="checkbox"] .sm-widget,
+.pm-editor .ProseMirror td[data-type="checkbox"] {
+	min-width: 3em;
+}
+/* A header's type icon sits beside its words. */
+.pm-editor .ProseMirror .sm-head > .sm-type {
+	float: left;
+	margin-top: 3px;
+}
+.pm-editor .ProseMirror table.table--smart .sm-tfoot {
+	display: table;
+	table-layout: fixed;
+	border-collapse: collapse;
+	cursor: pointer;
+}
+.pm-editor .ProseMirror .sm-foot {
+	overflow: hidden;
+	border: 0;
+	color: var(--gray);
+	text-overflow: ellipsis;
+}
+@media (hover: hover) {
+	.pm-editor .ProseMirror .sm-foot:hover {
+		background: var(--menu-active);
+	}
+	.pm-editor .ProseMirror .sm-tfoot:hover .sm-calc__hint {
+		opacity: 1;
+	}
+}
+
+/* The pickers. */
+.pm-table-menu__item svg.sm-icon {
+	flex: none;
+	width: 17px;
+	height: 17px;
+	color: var(--gray);
+}
+.sm-pop {
+	width: 270px;
+	z-index: 1003;
+}
+.sm-picks {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 2px 2px 4px;
+}
+.sm-picks .pm-table-menu__search {
+	flex: 1 1 120px;
+	min-width: 0;
+	margin: 0;
+}
+.sm-chip__x {
+	margin: 0 -4px 0 2px;
+	padding: 0 3px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	line-height: 1;
+	opacity: 0.6;
+	cursor: pointer;
+}
+.sm-chip__x:hover {
+	opacity: 1;
+}
+.sm-opt__make {
+	flex: none;
+	color: var(--gray);
+	font-size: 13px;
+}
+.sm-opt__on {
+	margin-left: auto;
+	color: var(--teal);
+	font-weight: 600;
+}
+.sm-opt__more,
+.sm-help {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	margin-left: auto;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--gray);
+	font: 600 14px / 1 var(--f-sans);
+	cursor: pointer;
+}
+.sm-opt__on + .sm-opt__more,
+.sm-opt__on + .sm-help {
+	margin-left: 4px;
+}
+.sm-opt__more:hover,
+.sm-help:hover {
+	background: var(--sand);
+	color: var(--ink);
+}
+.sm-help {
+	width: 18px;
+	height: 18px;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+	font-size: 11px;
+}
+.sm-help__text {
+	margin: 0 6px 6px 10px;
+	color: var(--gray);
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+.sm-dot {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--sm-bg);
+	box-shadow: inset 0 0 0 1.5px var(--sm-ink);
+}
+.sm-file-row .sm-pic {
+	width: 36px;
+	height: 28px;
+}
+.sm-file-row > span:not([class]) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sm-cal {
+	margin: 4px 0 0;
+}
+.sm-cal .cal__day {
+	height: 32px;
+}
+.sm-cal .cal__step {
+	font-size: 20px;
+}
+.sm-cal__foot {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
+}
+.sm-cal__btn {
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--teal);
+	font: 500 14px / 1 var(--f-sans);
+	cursor: pointer;
+}
+.sm-cal__btn:hover {
+	background: var(--menu-active);
+}

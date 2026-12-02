@@ -2,6 +2,8 @@
 // bullets, checklists, and images show as themselves rather than raw syntax.
 import { purify } from "./purify.js";
 import { footnotesToggleEl } from "../views/footnotes-toggle.js";
+import { drawSmartTable } from "../views/smart-cells.js";
+import { decodeSmart } from "../models/smart-table.js";
 import { pictureWidth } from "./picture-width.js";
 import { Marked, marked } from "marked";
 import { addColorSwatches } from "./colors.js";
@@ -508,7 +510,8 @@ function tidyBlocks(html) {
 	// A table's options (models/markdown-schema.js): an all-empty header row
 	// is no header; `{: .header-col .pin-row .pin-col}` under it marks a
 	// header column and which headers stay in view as it scrolls, and keeps
-	// its merged cells and colors (utils/table-layout.js).
+	// its merged cells and colors (utils/table-layout.js), and a smart table's
+	// column types.
 	root.querySelectorAll("table").forEach((table) => {
 		const head = table.querySelector("thead");
 		if (head && !head.textContent.trim() && !head.querySelector("img")) head.remove();
@@ -533,6 +536,9 @@ function tidyBlocks(html) {
 		if (names.includes(".pin-col") && names.includes(".header-col")) table.classList.add("table--pin-col");
 		// Last: the header column above counts on each row's first cell being column 0.
 		applyTableLayout(table, readTableLayout(names));
+		// A smart table's columns are typed (models/smart-table.js): chips, dates, the Calculate row.
+		const smart = m[2] && decodeSmart(m[2]);
+		if (smart) drawSmartTable(table, smart);
 	});
 	root.querySelectorAll("th, td").forEach(breakCellLines);
 	root.querySelectorAll("table").forEach((table) => {

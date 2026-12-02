@@ -1,0 +1,162 @@
+/* Smart tables: typed columns, chips and the Calculate row, in cards, the
+   reader and the editor (views/smart-cells.js, views/editor/smart-table.js). */
+
+/* The chips' colors, the same names as a select option's (models/smart-table.js). */
+.sm-chip,
+.sm-dot {
+	--sm-bg: color-mix(in srgb, var(--gray) 14%, var(--white));
+	--sm-ink: var(--ink);
+}
+:is(.sm-chip, .sm-dot)[data-color="gray"] { --sm-bg: #e6e4e0; --sm-ink: #55524c; }
+:is(.sm-chip, .sm-dot)[data-color="brown"] { --sm-bg: #eee0d4; --sm-ink: #7a4a2a; }
+:is(.sm-chip, .sm-dot)[data-color="orange"] { --sm-bg: #fbe2cc; --sm-ink: #a24e12; }
+:is(.sm-chip, .sm-dot)[data-color="yellow"] { --sm-bg: #f8edc4; --sm-ink: #85620a; }
+:is(.sm-chip, .sm-dot)[data-color="green"] { --sm-bg: #dcefdf; --sm-ink: #2f6b3d; }
+:is(.sm-chip, .sm-dot)[data-color="blue"] { --sm-bg: #dde9f8; --sm-ink: #2563b8; }
+:is(.sm-chip, .sm-dot)[data-color="purple"] { --sm-bg: #eae1f6; --sm-ink: #6a3fa3; }
+:is(.sm-chip, .sm-dot)[data-color="pink"] { --sm-bg: #f8dfeb; --sm-ink: #a1336a; }
+:is(.sm-chip, .sm-dot)[data-color="red"] { --sm-bg: #fadbd8; --sm-ink: #b3261e; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot) { --sm-bg: #34332f; --sm-ink: #e6e3dc; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="gray"] { --sm-bg: #3b3a37; --sm-ink: #cfccc5; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="brown"] { --sm-bg: #43342a; --sm-ink: #e2b896; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="orange"] { --sm-bg: #4a3020; --sm-ink: #f4b383; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="yellow"] { --sm-bg: #463b1c; --sm-ink: #ecd27a; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="green"] { --sm-bg: #23392a; --sm-ink: #96d3a4; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="blue"] { --sm-bg: #1d3049; --sm-ink: #9cc3f6; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="purple"] { --sm-bg: #342a47; --sm-ink: #c9adf0; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="pink"] { --sm-bg: #452636; --sm-ink: #f0a6c9; }
+:root[data-theme="dark"] :is(.sm-chip, .sm-dot)[data-color="red"] { --sm-bg: #4a2522; --sm-ink: #f3a59d; }
+
+.sm-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+	min-height: 22px;
+	padding: 1px 8px;
+	border-radius: 6px;
+	background: var(--sm-bg);
+	color: var(--sm-ink);
+	font: 500 0.875em / 1.3 var(--f-sans);
+	white-space: nowrap;
+	vertical-align: middle;
+}
+.sm-chip__text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.sm-chip .sm-icon {
+	flex: none;
+	width: 13px;
+	height: 13px;
+	opacity: 0.7;
+}
+.sm-chip[data-download] {
+	cursor: pointer;
+}
+.sm-link {
+	color: inherit;
+	text-decoration: none;
+}
+.sm-show {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-height: 1.5em;
+}
+/* Numbers read left to right even with a right-to-left sign in them (؋). */
+.sm-num,
+.sm-calc__value {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+.sm-num {
+	margin-left: auto;
+	font-family: var(--f-num);
+	font-variant-numeric: tabular-nums;
+}
+.sm-date--odd {
+	color: var(--red, #d22b24);
+}
+.sm-check {
+	display: inline-grid;
+	place-items: center;
+	width: 17px;
+	height: 17px;
+	border: 1.5px solid var(--gray-light);
+	border-radius: 5px;
+	color: transparent;
+}
+.sm-check .sm-icon {
+	width: 13px;
+	height: 13px;
+	stroke-width: 3;
+}
+.sm-check[data-checked="true"] {
+	border-color: var(--teal-fill);
+	background: var(--teal-fill);
+	color: #fff; /* fixed white-on-teal, readable in both themes */
+}
+.sm-pic {
+	display: block;
+	max-width: 120px;
+	max-height: 72px;
+	border-radius: 6px;
+	object-fit: cover;
+}
+.sm-type {
+	display: inline-flex;
+	color: var(--gray);
+	vertical-align: -2px;
+	margin-right: 6px;
+}
+.sm-type .sm-icon {
+	width: 14px;
+	height: 14px;
+}
+
+/* Numbers sit at the right, in the code font; a checkbox in the middle. */
+:is(td, th)[data-type="number"] {
+	text-align: right;
+}
+td[data-type="number"] {
+	font-family: var(--f-num);
+	font-variant-numeric: tabular-nums;
+}
+td[data-type="checkbox"] .sm-show {
+	justify-content: center;
+}
+
+/* The Calculate row. */
+.sm-foot {
+	padding: 4px 8px;
+	text-align: right;
+	white-space: nowrap;
+}
+.table-wrap .table--smart tfoot td.sm-foot {
+	text-align: right;
+	border: 0;
+	background: none;
+}
+.sm-calc__name {
+	color: var(--gray);
+	font: 600 10.5px / 1 var(--f-sans);
+	letter-spacing: 0.06em;
+}
+.sm-calc__value {
+	color: var(--ink);
+	font: 500 13px / 1.3 var(--f-num);
+	font-variant-numeric: tabular-nums;
+}
+.sm-calc__hint {
+	color: var(--gray-light);
+	font: 400 12px / 1.3 var(--f-sans);
+	opacity: 0;
+	transition: opacity 0.15s ease;
+}
+@media (hover: none) {
+	.sm-calc__hint {
+		opacity: 0.8;
+	}
+}

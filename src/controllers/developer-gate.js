@@ -29,6 +29,11 @@ export function paintDeveloperRow() {
 	rows.append(li);
 }
 
+/** Settings > Recovery: its code comes down the first time. */
+export function openRecoveryPage() {
+	import("./recovery.js").then((m) => m.renderRecoveryPage()).catch(() => toast("Recovery needs the internet the first time"));
+}
+
 /** The Developer page, or one of its volumes: its code comes down the first time. */
 export function openDeveloperPage(path) {
 	import("./developer.js").then((m) => m.renderDeveloperPage(path)).catch(() => toast("Developer settings need the internet the first time"));

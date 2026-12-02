@@ -12,7 +12,7 @@ export const MAX_TABS = 12;
 /** No more than this many panes side by side. */
 export const MAX_PANES = 8;
 
-const SETTINGS_RE = /^(settings|profile|notifications|display|ai|data|usage|extensions|legal|privacy|terms|about|trash|developer)(\/.+)?$/;
+const SETTINGS_RE = /^(settings|profile|notifications|display|ai|data|usage|extensions|legal|privacy|terms|about|trash|recovery|developer)(\/.+)?$/;
 /** Whether a route is one of the Settings pages (they share one tab). */
 export const isSettingsPath = (path) => SETTINGS_RE.test(path);
 

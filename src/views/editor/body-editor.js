@@ -41,6 +41,7 @@ import { CanvasBlockView } from "./canvas-block.js";
 import { blockMathRule, enterBlockMath, inlineMathRule, insertInlineMath, MathBlockView, mathEditingPlugin, MathInlineView, unwrapInlineMath } from "./math.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
+import { smartTablePlugin, TableView } from "./smart-table.js";
 import { timecodesPlugin } from "./timecodes.js";
 import { tableTouchSelectPlugin } from "./table-touch-select.js";
 import { wikilinkPlugin } from "./wikilinks.js";
@@ -798,6 +799,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				mathGhostPlugin(),
 				tableControlsPlugin(),
 				tableTouchSelectPlugin(),
+				// Before the keymaps: a picked smart cell opens its picker on Enter or a letter.
+				smartTablePlugin(),
 				buildInputRules(),
 				keymap(buildKeymap()),
 				keymap(baseKeymap),
@@ -829,6 +832,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				math_inline: (node, v, getPos) => new MathInlineView(node, v, getPos),
 				math_block: (node, v, getPos) => new MathBlockView(node, v, getPos),
 				canvas_block: (node, v, getPos) => new CanvasBlockView(node, v, getPos),
+				table: (node, v, getPos) => new TableView(node, v, getPos),
 			},
 			attributes: { role: "textbox", "aria-multiline": "true", spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
 			dispatchTransaction(tr) {
