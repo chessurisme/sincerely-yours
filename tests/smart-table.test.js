@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
-import { calculate, cleanColumn, compareCells, moneyParts, readTypedDate, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
+import { calculate, cleanColumn, compareCells, currencySymbol, moneyParts, readTypedDate, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
 import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
 import { withCurrency } from "../src/models/recent-currencies.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
@@ -153,4 +153,12 @@ test("the two currencies picked last come first, each once", () => {
 	assert.deepEqual(withCurrency(["PHP"], "USD"), ["USD", "PHP"]);
 	assert.deepEqual(withCurrency(["USD", "PHP"], "EUR"), ["EUR", "USD"]);
 	assert.deepEqual(withCurrency(["USD", "PHP"], "PHP"), ["PHP", "USD"]);
+});
+
+test("money shows a currency's sign where it has one, its letters where not", () => {
+	assert.equal(currencySymbol("PHP"), "₱");
+	assert.equal(currencySymbol("KRW"), "₩");
+	assert.equal(currencySymbol("CHF"), "");
+	assert.match(formatNumber(12, { format: "currency", currency: "PHP" }), /^₱/);
+	assert.match(formatNumber(12, { format: "currency", currency: "CHF" }), /CHF/);
 });

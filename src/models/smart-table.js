@@ -234,6 +234,29 @@ export function urlHref(text) {
 	return /^https?:\/\//i.test(t) ? t : `https://${t.replace(/^\/+/, "")}`;
 }
 
+/**
+ * Money written with its sign wherever the currency has one (₱, ₩, ฿, $),
+ * not its code: "narrowSymbol". A currency with no sign of its own (CHF)
+ * keeps its letters. An older browser without it falls back to "symbol".
+ */
+function moneyFormat(currency = "USD", digits = {}) {
+	try {
+		return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol", ...digits });
+	} catch (_) {
+		return new Intl.NumberFormat(undefined, { style: "currency", currency, ...digits });
+	}
+}
+
+/** A currency's sign ("₱" for PHP), or "" when it has none but its letters. */
+export function currencySymbol(code) {
+	try {
+		const sign = moneyFormat(code).formatToParts(0).find((p) => p.type === "currency")?.value || "";
+		return sign && sign !== code ? sign : "";
+	} catch (_) {
+		return "";
+	}
+}
+
 /** A number as its column shows it: "$1,007.00", "50%", "1,234.5". */
 export function formatNumber(n, col = {}) {
 	if (!Number.isFinite(n)) return "";
@@ -242,7 +265,7 @@ export function formatNumber(n, col = {}) {
 	try {
 		if (col.format === "currency") {
 			const fixed = decimals == null ? {} : digits;
-			return new Intl.NumberFormat(undefined, { style: "currency", currency: col.currency || "USD", ...fixed }).format(n);
+			return moneyFormat(col.currency, fixed).format(n);
 		}
 		const text = new Intl.NumberFormat(undefined, { useGrouping: col.format === "commas" || col.format === "percent", ...digits }).format(n);
 		return col.format === "percent" ? `${text}%` : text;
@@ -262,7 +285,7 @@ export function moneyParts(n, col = {}) {
 	const decimals = col.decimals ?? null;
 	const fixed = decimals == null ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
 	try {
-		const parts = new Intl.NumberFormat(undefined, { style: "currency", currency: col.currency || "USD", ...fixed }).formatToParts(n);
+		const parts = moneyFormat(col.currency, fixed).formatToParts(n);
 		const at = parts.findIndex((p) => p.type === "currency");
 		if (at < 0) return null;
 		const firstDigit = parts.findIndex((p) => p.type === "integer");

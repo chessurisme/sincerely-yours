@@ -26,6 +26,7 @@ import {
 	convertText,
 	currencies,
 	currencyName,
+	currencySymbol,
 	dateLabel,
 	DECIMALS,
 	guessType,
@@ -1081,10 +1082,11 @@ export function colItems(view, tablePos, c, icons) {
 		}),
 	});
 	const recent = recentCurrencies();
+	// Its sign beside its code ("₱ PHP"); a currency with no sign shows its code alone.
 	const currencyItem = (code) => ({
 		label: currencyName(code),
-		end: code,
-		keys: code,
+		end: [currencySymbol(code), code].filter(Boolean).join("  "),
+		keys: `${code} ${currencySymbol(code)}`,
 		checked: col.format === "currency" && col.currency === code,
 		run: () => {
 			rememberCurrency(code);
