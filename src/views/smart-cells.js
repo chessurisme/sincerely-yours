@@ -4,7 +4,7 @@
 // pictures. The editor draws these over its cells (views/editor/smart-table.js)
 // and cards and the reader draw a saved table with them (utils/markdown.js:
 // drawSmartTable), so both look the same.
-import { calculate, dateLabel, formatNumber, isChecked, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";
+import { calculate, dateLabel, formatNumber, isChecked, moneyParts, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";
 
 const svg = (paths) =>
 	`<svg class="sm-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -62,7 +62,18 @@ export function cellDisplay(doc, col, text, { files = [], links = false } = {}) 
 		case "number": {
 			if (!t) return null;
 			const n = readNumber(t);
-			return Number.isFinite(n) ? wrap(el(doc, "span", "sm-num", formatNumber(n, col))) : null;
+			if (!Number.isFinite(n)) return null;
+			// Money lines up like a ledger: the sign at the cell's edge, the amount at the right.
+			const money = moneyParts(n, col);
+			if (!money) return wrap(el(doc, "span", "sm-num", formatNumber(n, col)));
+			const box = el(doc, "span", `sm-num sm-money${money.first ? "" : " sm-money--after"}`);
+			box.setAttribute("aria-label", formatNumber(n, col));
+			const sign = el(doc, "span", "sm-money__sign", money.sign);
+			const amount = el(doc, "span", "sm-money__amount", money.amount);
+			sign.setAttribute("aria-hidden", "true");
+			amount.setAttribute("aria-hidden", "true");
+			box.append(...(money.first ? [sign, amount] : [amount, sign]));
+			return wrap(box);
 		}
 		case "select":
 			return wrap(...(t ? [chipEl(doc, t, colorOf(col, t))] : []));

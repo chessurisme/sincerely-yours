@@ -217,6 +217,33 @@ export function formatNumber(n, col = {}) {
 	}
 }
 
+/**
+ * A money value in two pieces, so a column can line its signs up like a
+ * ledger: { sign: "€", amount: "-31,413.00", first: true }. `first` is where
+ * the person's language writes the sign (before the number, or after it).
+ * Null for a number that isn't money.
+ */
+export function moneyParts(n, col = {}) {
+	if (col.format !== "currency" || !Number.isFinite(n)) return null;
+	const decimals = col.decimals ?? null;
+	const fixed = decimals == null ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+	try {
+		const parts = new Intl.NumberFormat(undefined, { style: "currency", currency: col.currency || "USD", ...fixed }).formatToParts(n);
+		const at = parts.findIndex((p) => p.type === "currency");
+		if (at < 0) return null;
+		const firstDigit = parts.findIndex((p) => p.type === "integer");
+		// The amount keeps its minus sign, never the space beside the currency sign.
+		const amount = parts
+			.filter((p) => p.type !== "currency")
+			.map((p) => p.value)
+			.join("")
+			.trim();
+		return { sign: parts[at].value, amount, first: at < firstDigit };
+	} catch (_) {
+		return null;
+	}
+}
+
 /** Whether a cell counts as empty for its type. */
 export function isEmptyValue(type, text) {
 	const t = String(text ?? "").trim();

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
-import { calculate, cleanColumn, compareCells, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
+import { calculate, cleanColumn, compareCells, moneyParts, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
 import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
 
@@ -110,4 +110,12 @@ test("numbers read with any currency sign before or after them", () => {
 	// Words with a number in them stay words.
 	assert.ok(Number.isNaN(readNumber("Q1")));
 	assert.equal(guessType(["Q1", "Q2"]), "text");
+});
+
+test("money splits into its sign and amount, so a column's signs line up", () => {
+	const money = moneyParts(-31413, { format: "currency", currency: "EUR", decimals: 2 });
+	assert.equal(money.sign, "€");
+	assert.equal(money.amount.replace(/[^\d.,-]/g, "").replace(/[−]/g, "-"), (-31413).toLocaleString(undefined, { minimumFractionDigits: 2 }).replace(/[^\d.,-]/g, ""));
+	assert.equal(typeof money.first, "boolean");
+	assert.equal(moneyParts(12, { format: "commas" }), null);
 });

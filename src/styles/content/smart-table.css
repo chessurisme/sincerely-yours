@@ -76,6 +76,23 @@
 	font-family: var(--f-num);
 	font-variant-numeric: tabular-nums;
 }
+/* Money, like a ledger: the sign at the cell's left edge, the amount at the
+   right, so every sign and every last digit in a column line up. Where the
+   language writes the sign after the number, it stays after it. */
+.sm-money {
+	display: flex;
+	flex: 1 1 auto;
+	justify-content: space-between;
+	gap: 0.75em;
+	margin-left: 0;
+}
+.sm-money--after {
+	justify-content: flex-end;
+	gap: 0.3em;
+}
+.sm-money__sign {
+	color: var(--gray);
+}
 .sm-date--odd {
 	color: var(--red, #d22b24);
 }
