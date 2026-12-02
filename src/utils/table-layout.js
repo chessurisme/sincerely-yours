@@ -7,11 +7,17 @@
 //   `.cell-R-C-blue`        that one cell (over both)
 //   `.w-C-180`              column C is 180px wide (dragged in the editor)
 //   `.full`                 the table takes the page's whole width
+//   `.alrow-R-center`       every cell in row R is centered (a column's own
+//                           alignment is the Markdown `:---:`, over a row's)
+//   `.al-R-C-right`         that one cell (over both)
 // R and C count from 0 over the table's own rows; an all-empty header row
 // (a table without one) isn't counted.
 
 /** A table cell's colors (styles: [data-color] on th/td). */
 export const TABLE_COLORS = ["gray", "orange", "yellow", "green", "blue", "purple", "pink"];
+
+/** How a cell's words can sit. */
+export const TABLE_ALIGNS = ["left", "center", "right"];
 
 /**
  * `{: .header-col .pin-row}` under a table: its options (group 1), and a
@@ -21,7 +27,7 @@ export const TABLE_OPTIONS_RE = /^\{:\s*(?=\.|smart=)((?:\.[a-z0-9-]+\s*)*)(?:sm
 
 /** A table's merges and colors from its option names (`.merge-0-0-1-2`, `.row-1-blue`, …). */
 export function readTableLayout(names) {
-	const layout = { merges: [], rows: {}, cols: {}, cells: {}, widths: {}, full: false };
+	const layout = { merges: [], rows: {}, cols: {}, cells: {}, widths: {}, full: false, rowAligns: {}, cellAligns: {} };
 	for (const name of names) {
 		let m = /^\.merge-(\d+)-(\d+)-(\d+)-(\d+)$/.exec(name);
 		if (m) {
@@ -39,6 +45,16 @@ export function readTableLayout(names) {
 			layout.widths[m[1]] = +m[2];
 			continue;
 		}
+		m = /^\.alrow-(\d+)-([a-z]+)$/.exec(name);
+		if (m && TABLE_ALIGNS.includes(m[2])) {
+			layout.rowAligns[m[1]] = m[2];
+			continue;
+		}
+		m = /^\.al-(\d+)-(\d+)-([a-z]+)$/.exec(name);
+		if (m && TABLE_ALIGNS.includes(m[3])) {
+			layout.cellAligns[`${m[1]}-${m[2]}`] = m[3];
+			continue;
+		}
 		if (name === ".full") {
 			layout.full = true;
 			continue;
@@ -50,8 +66,16 @@ export function readTableLayout(names) {
 }
 
 /** Whether a layout changes anything. */
-export function hasTableLayout({ merges, rows, cols, cells, widths = {} }) {
-	return merges.length > 0 || Object.keys(rows).length > 0 || Object.keys(cols).length > 0 || Object.keys(cells).length > 0 || Object.keys(widths).length > 0;
+export function hasTableLayout({ merges, rows, cols, cells, widths = {}, rowAligns = {}, cellAligns = {} }) {
+	return [rows, cols, cells, widths, rowAligns, cellAligns].some((o) => Object.keys(o).length > 0) || merges.length > 0;
+}
+
+/**
+ * Where the cell at (r, c) sits: its own alignment, else its column's (the
+ * Markdown's, `colAlign`), else its row's; null for the table's usual left.
+ */
+export function layoutAlign({ rowAligns = {}, cellAligns = {} }, r, c, colAlign) {
+	return cellAligns[`${r}-${c}`] || colAlign || rowAligns[r] || null;
 }
 
 /**

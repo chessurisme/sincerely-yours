@@ -12,6 +12,7 @@
 // otherwise trap a fixed element inside them.
 import { toggleMark } from "prosemirror-commands";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { CellSelection } from "prosemirror-tables";
 import { schema } from "../../models/markdown-schema.js";
 import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
@@ -65,10 +66,12 @@ function clearFormatting(state, dispatch) {
 		if (dispatch) dispatch(state.tr.setStoredMarks(current.filter((m) => !types.includes(m.type))));
 		return true;
 	}
-	if (!types.some((type) => state.doc.rangeHasMark(from, to, type))) return false;
+	// Picked table cells: each cell on its own, never the cells between them.
+	const ranges = state.selection instanceof CellSelection ? state.selection.ranges.map((r) => [r.$from.pos, r.$to.pos]) : [[from, to]];
+	if (!types.some((type) => ranges.some(([a, b]) => state.doc.rangeHasMark(a, b, type)))) return false;
 	if (dispatch) {
 		const tr = state.tr;
-		for (const type of types) tr.removeMark(from, to, type);
+		for (const type of types) for (const [a, b] of ranges) tr.removeMark(a, b, type);
 		dispatch(tr);
 	}
 	return true;
@@ -84,6 +87,7 @@ function dockButton(icon, label, onRun) {
 function markActive(state, type) {
 	const { from, to, empty, $from } = state.selection;
 	if (empty) return !!type.isInSet(state.storedMarks || $from.marks());
+	if (state.selection instanceof CellSelection) return state.selection.ranges.some((r) => state.doc.rangeHasMark(r.$from.pos, r.$to.pos, type));
 	return state.doc.rangeHasMark(from, to, type);
 }
 
@@ -557,14 +561,16 @@ class Menus {
 		const { state } = this.view;
 		const { selection } = state;
 		const inCode = selection.$from.parent.type.spec.code;
-		const text = selection instanceof TextSelection && !inCode;
+		// Picked table cells (a row, a column) take a style in every cell, like Ctrl+B does.
+		const cells = selection instanceof CellSelection;
+		const text = (selection instanceof TextSelection || cells) && !inCode;
 		for (const b of this.dockMarks) {
 			b.classList.toggle("is-active", text && markActive(state, b.markType));
 			b.disabled = !text;
 		}
 		this.dockClear.disabled = !text || !clearFormatting(state);
 		this.dockLink.classList.toggle("is-active", text && markActive(state, marks.link));
-		this.dockLink.disabled = !text || (selection.empty && !linkAround(state));
+		this.dockLink.disabled = !text || cells || (selection.empty && !linkAround(state));
 		this.dockDefine.disabled = !this.selectedWord();
 		this.dockMath.disabled = !text || !insertInlineMath(state);
 	}

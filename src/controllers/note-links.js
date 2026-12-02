@@ -10,7 +10,9 @@ import { dayKey } from "../utils/dates.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { setWikiProvider } from "../views/editor/wiki-provider.js";
 import { renderThread } from "../views/thread/thread.js";
+import { isDrawer } from "../views/side.js";
 import { go } from "./router.js";
+import { openInNewTab } from "./strip.js";
 import { markDirty } from "./sync.js";
 
 /** A new, empty note with this title — made from the `[[` picker or a dangling link. */
@@ -34,7 +36,12 @@ export function wikilinkClick(e) {
 		openLinkedNote(a.dataset.noteId);
 		return true;
 	}
-	const title = a.dataset.wikilink;
+	offerToMake(a.dataset.wikilink);
+	return true;
+}
+
+/** A link to a note that isn't there yet: offer to make it, then open it. */
+function offerToMake(title, open = openLinkedNote) {
 	showSheet({
 		title: "No note yet",
 		text: `There's no note called “${title}”. Make one now?`,
@@ -44,13 +51,20 @@ export function wikilinkClick(e) {
 				style: "dark",
 				onClick: async () => {
 					const n = await createLinkedNote(title);
-					openLinkedNote(n.id);
+					open(n.id);
 				},
 			},
 			{ label: "Cancel", style: "outline" },
 		],
 	});
-	return true;
+}
+
+// Ctrl + Click on a link in the editor (views/editor/wikilinks.js): the note
+// opens in a new tab, so what is being written stays as it is in its own.
+function openWhileWriting(id) {
+	const path = `note/${id}`;
+	if (isDrawer()) go(path);
+	else openInNewTab(path);
 }
 
 /** Follows a link to another note, saying which one it opens. */
@@ -61,14 +75,32 @@ export function openLinkedNote(id) {
 	go(`note/${id}`);
 }
 
+// The notes the `[[` picker offers, worked out once for each `state.notes`
+// (and the note being written or read, which is left out): the picker asks on
+// every key, and sorting and labelling every note each time made typing lag.
+let offered = { notes: null, editing: null, reading: null, list: [] };
+function linkableNotes() {
+	const editing = state.editing?.id || null;
+	const reading = session.note?.id || null;
+	if (offered.notes === state.notes && offered.editing === editing && offered.reading === reading) return offered.list;
+	const list = state.notes
+		.filter((n) => n.id !== editing && n.id !== reading)
+		.sort(byActivity)
+		.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n), type: cardType(n) }));
+	offered = { notes: state.notes, editing, reading, list };
+	return list;
+}
+
 export function initNoteLinks() {
+	document.addEventListener("sy-wikilink-open", (e) => {
+		const target = String(e.detail?.target || "").trim();
+		if (!target) return;
+		const n = linkedNote(target);
+		if (n) openWhileWriting(n.id);
+		else offerToMake(target, openWhileWriting);
+	});
 	setWikiProvider({
-		notes: () =>
-			state.notes
-				.filter((n) => !state.editing || n.id !== state.editing.id)
-				.filter((n) => !session.note || n.id !== session.note.id)
-				.sort(byActivity)
-				.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n), type: cardType(n) })),
+		notes: linkableNotes,
 		create: async (title) => {
 			const n = await createLinkedNote(title);
 			return { id: n.id, title: n.title, target: linkTarget(n) };

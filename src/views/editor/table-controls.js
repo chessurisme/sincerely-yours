@@ -56,6 +56,7 @@ import {
 	dollarSignIcon,
 	sheetIcon,
 	expandIcon,
+	smileIcon,
 	sigmaIcon,
 	arrowDownIcon,
 	arrowLeftIcon,
@@ -353,6 +354,7 @@ class TableControls {
 
 		this.onPointerMove = (e) => {
 			if (e.pointerType === "touch" || this.drag) return;
+			this.typing = false;
 			const tableEl = e.target instanceof Element ? e.target.closest("table") : null;
 			if (tableEl && view.dom.contains(tableEl)) this.hover = { tableEl, x: e.clientX, y: e.clientY };
 			else if (this.hover && !this.overControls && !this.nearTable(e.clientX, e.clientY)) this.hover = null;
@@ -362,7 +364,9 @@ class TableControls {
 			if (!this.menu) return;
 			if (this.menuEl.contains(e.target) || this.colorEl.contains(e.target)) return;
 			if ([this.colHandle, this.rowHandle, this.cellHandle].some((h) => h.contains(e.target))) return;
-			this.closeMenu(false);
+			// A press in the note: the editor has its focus back before the press
+			// lands, or it would put the old selection back over the spot pressed.
+			this.closeMenu(view.dom.contains(e.target));
 		};
 		// A right-click on a table: the cell menu, there (Turn into smart table is in it).
 		this.onContext = (e) => {
@@ -470,6 +474,22 @@ class TableControls {
 		return !!box && x >= box.left - 24 && x <= box.right + 40 && y >= box.top - 24 && y <= box.bottom + 40;
 	}
 
+	/**
+	 * After each change of the editor. Typing in a table hides the handles
+	 * until the pointer moves, or the cursor moves without typing: measuring
+	 * every row and column on each key laid the page out again each time.
+	 */
+	changed(view, prev) {
+		if (prev && view.state.doc !== prev.doc && !this.menu && !this.drag) {
+			this.typing = true;
+			this.hide();
+			return;
+		}
+		if (this.typing && prev && view.state.selection.eq(prev.selection)) return;
+		this.typing = false;
+		this.schedule();
+	}
+
 	schedule() {
 		if (this.frame) return;
 		this.frame = requestAnimationFrame(() => {
@@ -575,6 +595,10 @@ class TableControls {
 		const { view } = this;
 		if (view.isDestroyed) return;
 		if (!view.editable) {
+			this.hide();
+			return;
+		}
+		if (this.typing) {
 			this.hide();
 			return;
 		}
@@ -731,9 +755,11 @@ class TableControls {
 			return true;
 		};
 		const color = { label: "Color", icon: paintRollerIcon, submenu: () => this.colorSub() };
+		// Where the words sit in the picked cells, a whole row or column, or one cell.
+		const align = { label: "Align", keys: "left center right alignment", icon: alignLeftIcon, submenu: () => this.alignSub() };
 		const { tablePos, row: rowAt, col: colAt } = this.menu.target;
 		const smart = !!t?.table.attrs.smart;
-		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon, full: expandIcon };
+		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon, full: expandIcon, icon: smileIcon };
 		if (kind === "row") {
 			// A smart table names its columns in its header row: it stays, on top.
 			const head = smart && rowAt === 0;
@@ -741,6 +767,7 @@ class TableControls {
 				...(smart ? [] : [{ label: "Header row", icon: panelTopIcon, toggle: headerRow, run: toggleHeader("row") }]),
 				...(headerRow ? [{ label: "Pin header row", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinRow, run: setPin("pinRow") }] : []),
 				color,
+				align,
 				...(head ? [] : [{ label: "Insert above", keys: "add new row", icon: arrowUpIcon, run: addRowBefore }]),
 				{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: addRowAfter },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateRows },
@@ -751,13 +778,14 @@ class TableControls {
 		if (kind === "col") {
 			return [
 				...colItems(this.view, tablePos, colAt, smartIcons),
-				...(smart ? [] : [{ label: "Align", keys: "left center right alignment", icon: alignLeftIcon, submenu: () => this.alignSub() }]),
+
 				{ label: "Sort ascending", keys: "order a-z 1-9 up", icon: arrowUpNarrowWideIcon, run: () => sortRows(this.view, tablePos, colAt, 1) },
 				{ label: "Sort descending", keys: "order z-a 9-1 down", icon: arrowDownWideNarrowIcon, run: () => sortRows(this.view, tablePos, colAt, -1) },
 				...tableSwitches(this.view, tablePos, smartIcons),
 				{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column") },
 				...(headerCol ? [{ label: "Pin header column", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinCol, run: setPin("pinCol") }] : []),
 				color,
+				align,
 				{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, run: insertColumn(-1) },
 				{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, run: insertColumn(1) },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateColumns },
@@ -765,7 +793,7 @@ class TableControls {
 				{ label: "Delete", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns },
 			];
 		}
-		const items = [color];
+		const items = [color, align];
 		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: mergeIcon, run: mergeCells });
 		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: splitIcon, run: splitCell });
 		// The row the cell is in (a smart table's header row stays).
@@ -924,7 +952,7 @@ class TableControls {
 				["left", "Left", alignLeftIcon],
 				["center", "Center", alignCenterIcon],
 				["right", "Right", alignRightIcon],
-			].map(([value, label, icon]) => ({ label, icon, checked: only === value, command: setCellAttr("align", value === "left" ? null : value) })),
+			].map(([value, label, icon]) => ({ label, icon, checked: only === value, command: setCellAttr("align", value) })),
 		};
 	}
 
@@ -1089,7 +1117,7 @@ export function tableControlsPlugin() {
 		view(view) {
 			controls = new TableControls(view);
 			return {
-				update: () => controls.schedule(),
+				update: (v, prev) => controls.changed(v, prev),
 				destroy: () => {
 					controls.destroy();
 					controls = null;

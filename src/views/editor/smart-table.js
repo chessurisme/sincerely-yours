@@ -14,14 +14,16 @@
 // The pickers are `position: fixed` panels on <body>, like the table menus.
 import "../../styles/editor/smart-table.css";
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
-import { TableMap, updateColumnsOnResize } from "prosemirror-tables";
+import { CellSelection, TableMap, updateColumnsOnResize } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
+import { changedRanges } from "./changed-blocks.js";
 import {
 	calcGroups,
 	calcsFor,
 	checkboxText,
 	cleanColumn,
+	cleanIcon,
 	compareCells,
 	convertText,
 	currencies,
@@ -46,6 +48,7 @@ import {
 import { recentCurrencies, rememberCurrency } from "../../models/recent-currencies.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { showSheet, toast } from "../components/sheet.js";
+import { openIconPicker } from "./icon-picker.js";
 import { calcEl, cellDisplay, chipEl, TYPE_ICONS, typeIconEl } from "../smart-cells.js";
 
 const { nodes } = schema;
@@ -139,13 +142,21 @@ function cellContent(text, inline) {
 	return nodes.paragraph.create(null, kids);
 }
 
+/**
+ * The selection for a picked cell (select, date, checkbox, file): the cell
+ * itself, never a cursor in its words. Those are hidden behind the chips, and
+ * a cursor the browser can't show there left the editor's selection behind:
+ * a click elsewhere didn't move it, and the next keys went to the cell.
+ */
+const cellPicked = (doc, cellPos) => CellSelection.create(doc, cellPos);
+
 /** Puts new words (or inline nodes) in cell (r, c) of the table at tablePos. */
 function setCell(view, { tablePos, r, c }, text, inline) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t) return;
 	const { pos, node } = cellRef(t, r, c);
 	const tr = view.state.tr.replaceWith(pos + 1, pos + node.nodeSize - 1, cellContent(text, inline));
-	tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1)));
+	tr.setSelection(cellPicked(tr.doc, pos));
 	view.dispatch(tr);
 }
 
@@ -168,7 +179,7 @@ function setColumn(view, tablePos, c, col, texts) {
 		}
 	}
 	const head = cellRef(t, 0, c);
-	tr.setNodeMarkup(tr.mapping.map(head.pos), null, { ...head.node.attrs, col: cleanColumn(col), align: null });
+	tr.setNodeMarkup(tr.mapping.map(head.pos), null, { ...head.node.attrs, col: cleanColumn(col) });
 	view.dispatch(tr);
 }
 
@@ -287,58 +298,155 @@ function showsSomething(col, text) {
 	return !!t && (col.type === "url" || col.type === "email" || col.type === "phone");
 }
 
+/** One body cell's decorations: its type, and the chips over its words. */
+function cellDecos(t, r, c, cols, cursor, decos) {
+	const { pos, node: cell } = cellRef(t, r, c);
+	const rect = t.map.findCell(pos - t.tableStart);
+	if (rect.top !== r || rect.left !== c) return;
+	const col = cols[c];
+	const text = cell.textContent;
+	const picked = PICKED_TYPES.includes(col.type);
+	const files = col.type === "file" ? filesOf(cell) : [];
+	const editing = pos === cursor && !picked;
+	// Worked out from the words alone: the chips are only made when ProseMirror draws a widget it hasn't got.
+	const hide = picked || (!editing && showsSomething(col, text));
+	decos.push(Decoration.node(pos, pos + cell.nodeSize, { class: `sm-cell${hide ? " sm-cell--shown" : ""}`, "data-type": col.type }));
+	if (!hide) return;
+	const key = `v:${col.type}:${JSON.stringify(col)}:${text}:${files.map((f) => f.src?.length || f.name).join("|")}`;
+	decos.push(
+		Decoration.widget(
+			pos + 1,
+			(view, getPos) => {
+				const box = el("span", "sm-widget");
+				box.contentEditable = "false";
+				box.append(cellDisplay(document, col, text, { files }) || el("span", "sm-show"));
+				box.addEventListener("mousedown", (e) => e.preventDefault());
+				box.addEventListener("click", (e) => {
+					const at = getPos();
+					if (at == null) return;
+					const where = smartCellAt(view.state.doc, at);
+					if (where) hosts.get(view)?.act(where, box, e);
+				});
+				return box;
+			},
+			{ side: -1, key, ignoreSelection: true, stopEvent: () => true },
+		),
+	);
+}
+
+/** A smart table's decorations: its header's types and icons, and every body cell's. */
+function tableDecos(node, tablePos, cursor) {
+	const decos = [];
+	const t = { table: node, tableStart: tablePos + 1, map: TableMap.get(node) };
+	const cols = columnsOf(t);
+	for (let c = 0; c < t.map.width; c++) {
+		const head = cellRef(t, 0, c);
+		decos.push(Decoration.node(head.pos, head.pos + head.node.nodeSize, { class: "sm-head", "data-type": cols[c].type }));
+		if (node.attrs.icons) decos.push(Decoration.widget(head.pos + 1, () => typeIconEl(document, cols[c].type, cols[c].icon), { side: -1, key: `ic:${cols[c].type}:${cols[c].icon || ""}`, ignoreSelection: true }));
+	}
+	for (let r = 1; r < t.map.height; r++) for (let c = 0; c < t.map.width; c++) cellDecos(t, r, c, cols, cursor, decos);
+	return decos;
+}
+
+/** Every smart table's decorations, for a whole document. */
 function decorate(state) {
 	const decos = [];
 	const cursor = cursorCell(state);
 	state.doc.descendants((node, tablePos) => {
 		// Only into what can hold a table, never into paragraphs' words.
 		if (node.type !== nodes.table) return node.isBlock && !node.isTextblock;
-		if (!node.attrs.smart) return false;
-		const t = { table: node, tableStart: tablePos + 1, map: TableMap.get(node) };
-		const cols = columnsOf(t);
-		for (let c = 0; c < t.map.width; c++) {
-			const head = cellRef(t, 0, c);
-			decos.push(Decoration.node(head.pos, head.pos + head.node.nodeSize, { class: "sm-head", "data-type": cols[c].type }));
-			if (node.attrs.icons) decos.push(Decoration.widget(head.pos + 1, () => typeIconEl(document, cols[c].type), { side: -1, key: `ic:${cols[c].type}`, ignoreSelection: true }));
-		}
-		for (let r = 1; r < t.map.height; r++) {
-			for (let c = 0; c < t.map.width; c++) {
-				const { pos, node: cell } = cellRef(t, r, c);
-				if (t.map.findCell(pos - t.tableStart).top !== r || t.map.findCell(pos - t.tableStart).left !== c) continue;
-				const col = cols[c];
-				const text = cell.textContent;
-				const picked = PICKED_TYPES.includes(col.type);
-				const files = col.type === "file" ? filesOf(cell) : [];
-				const editing = pos === cursor && !picked;
-				// Worked out from the words alone: the chips are only made when ProseMirror draws a widget it hasn't got.
-				const hide = picked || (!editing && showsSomething(col, text));
-				decos.push(Decoration.node(pos, pos + cell.nodeSize, { class: `sm-cell${hide ? " sm-cell--shown" : ""}`, "data-type": col.type }));
-				if (!hide) continue;
-				const key = `v:${col.type}:${JSON.stringify(col)}:${text}:${files.map((f) => f.src?.length || f.name).join("|")}`;
-				decos.push(
-					Decoration.widget(
-						pos + 1,
-						(view, getPos) => {
-							const box = el("span", "sm-widget");
-							box.contentEditable = "false";
-							box.append(cellDisplay(document, col, text, { files }) || el("span", "sm-show"));
-							box.addEventListener("mousedown", (e) => e.preventDefault());
-							box.addEventListener("click", (e) => {
-								const at = getPos();
-								if (at == null) return;
-								const where = smartCellAt(view.state.doc, at);
-								if (where) hosts.get(view)?.act(where, box, e);
-							});
-							return box;
-						},
-						{ side: -1, key, ignoreSelection: true, stopEvent: () => true },
-					),
-				);
-			}
-		}
+		if (node.attrs.smart) decos.push(...tableDecos(node, tablePos, cursor));
 		return false;
 	});
 	return DecorationSet.create(state.doc, decos);
+}
+
+/** The table holding `pos` in `doc`: { node, pos }, or null. */
+function tableAround(doc, pos) {
+	if (pos < 0 || pos > doc.content.size) return null;
+	const $pos = doc.resolve(pos);
+	for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type === nodes.table) return { node: $pos.node(d), pos: $pos.before(d) };
+	return null;
+}
+
+/** The body cell (r ≥ 1) holding both `from` and `to`: { r, c }, or null. */
+function bodyCellAround(t, from, to) {
+	const $from = t.doc.resolve(from);
+	for (let d = $from.depth; d > 0; d--) {
+		const role = $from.node(d).type.spec.tableRole;
+		if (role !== "cell" && role !== "header_cell") continue;
+		const start = $from.before(d);
+		if (to > start + $from.node(d).nodeSize || $from.node(d - 2) !== t.table) return null;
+		const rect = t.map.findCell(start - t.tableStart);
+		return rect.top >= 1 ? { r: rect.top, c: rect.left } : null;
+	}
+	return null;
+}
+
+/** The decorations that start inside [from, to): one cell's, or one table's. */
+const decosIn = (set, from, to) => set.find(from, to).filter((d) => d.from >= from && d.from < to);
+
+/**
+ * The decorations after a change: typing in a cell redoes that cell, and the
+ * cells the cursor left and went to (their words show or hide); a change to a
+ * table's setup or rows redoes that table; tables the change never reached
+ * are only moved along. Redrawing every cell of every table on each key made
+ * typing in a big table slow.
+ */
+function nextDecorations(tr, prev, state) {
+	const cursor = cursorCell(state);
+	if (!tr.docChanged && cursor === prev.cursor) return prev;
+	const doc = state.doc;
+	let set = tr.docChanged ? prev.set.map(tr.mapping, doc) : prev.set;
+	const oldCursor = prev.cursor < 0 ? -1 : tr.mapping.map(prev.cursor, 1);
+	const tables = new Map(); // table pos -> { node, full, cells: Map }
+	const touch = (found) => {
+		if (!found) return null;
+		if (!tables.has(found.pos)) tables.set(found.pos, { node: found.node, full: false, cells: new Map() });
+		return tables.get(found.pos);
+	};
+	const ranges = tr.docChanged ? changedRanges(tr) : [];
+	for (const [a, b] of ranges) {
+		const from = Math.max(0, Math.min(a, doc.content.size));
+		const to = Math.max(from, Math.min(b, doc.content.size));
+		// Every table the change reaches into (or that was replaced whole).
+		doc.nodesBetween(Math.max(0, from - 1), Math.min(doc.content.size, to + 1), (node, pos) => {
+			if (node.type !== nodes.table) return node.isBlock && !node.isTextblock;
+			const entry = touch({ node, pos });
+			const t = { doc, table: node, tableStart: pos + 1, map: TableMap.get(node) };
+			const cell = from > pos && to < pos + node.nodeSize ? bodyCellAround(t, from, to) : null;
+			if (cell) entry.cells.set(`${cell.r}-${cell.c}`, cell);
+			else entry.full = true;
+			return false;
+		});
+	}
+	for (const at of [cursor, oldCursor]) {
+		if (at < 0) continue;
+		const found = tableAround(doc, at + 1);
+		const entry = touch(found);
+		if (!entry) continue;
+		const t = { doc, table: found.node, tableStart: found.pos + 1, map: TableMap.get(found.node) };
+		const cell = bodyCellAround(t, at + 1, at + 1);
+		if (cell) entry.cells.set(`${cell.r}-${cell.c}`, cell);
+	}
+	for (const [pos, entry] of tables) {
+		const { node } = entry;
+		if (entry.full || !node.attrs.smart) {
+			set = set.remove(decosIn(set, pos, pos + node.nodeSize));
+			if (node.attrs.smart) set = set.add(doc, tableDecos(node, pos, cursor));
+			continue;
+		}
+		const t = { table: node, tableStart: pos + 1, map: TableMap.get(node) };
+		const cols = columnsOf(t);
+		const decos = [];
+		for (const { r, c } of entry.cells.values()) {
+			const { pos: cellPos, node: cell } = cellRef(t, r, c);
+			set = set.remove(decosIn(set, cellPos, cellPos + cell.nodeSize));
+			cellDecos(t, r, c, cols, cursor, decos);
+		}
+		if (decos.length) set = set.add(doc, decos);
+	}
+	return { set, cursor };
 }
 
 // ── The table view ─────────────────────────────────────────────────────────
@@ -398,10 +506,10 @@ export class TableView {
 			const shown = calcEl(document, col, texts[c]);
 			if (!shown.childNodes.length) shown.append(el("span", "sm-calc__hint", "Calculate"));
 			td.append(shown);
-			td.title = shown.textContent;
+			td.title = shown.title || "Calculate";
 			td.tabIndex = 0;
 			td.setAttribute("role", "button");
-			td.setAttribute("aria-label", `Calculate: ${shown.textContent}`);
+			td.setAttribute("aria-label", `Calculate: ${shown.title || "none"}`);
 			const open = () => {
 				const tablePos = this.getPos();
 				if (tablePos != null) hosts.get(this.view)?.openCalc(tablePos, c, td);
@@ -456,7 +564,10 @@ class Pickers {
 		this.onDown = (e) => {
 			if (this.pop.hidden || [this.pop, this.side, this.tip].some((p) => p.contains(e.target))) return;
 			if (e.target instanceof Element && e.target.closest(".sm-widget, .sm-foot")) return;
-			this.close(false);
+			// A press in the note gives the editor its focus back first: taking it
+			// from the picker's search box afterwards, the editor would put its old
+			// selection back over the spot pressed (it does that ~20ms after a focus).
+			this.close(this.view.dom.contains(e.target));
 		};
 		this.onKey = (e) => {
 			// Escape closes the picker only: never the Notepad around it too.
@@ -522,7 +633,7 @@ class Pickers {
 		this.where = where;
 		// The cursor goes into the cell, so a column picked in a menu before isn't typed over.
 		const t = tableAt(this.view.state.doc, where.tablePos);
-		if (t) this.view.dispatch(this.view.state.tr.setSelection(TextSelection.near(this.view.state.doc.resolve(cellRef(t, where.r, where.c).pos + 1))));
+		if (t) this.view.dispatch(this.view.state.tr.setSelection(cellPicked(this.view.state.doc, cellRef(t, where.r, where.c).pos)));
 		const cell = anchor instanceof Element ? anchor.closest("td, th") || anchor : anchor;
 		if (type === "select" || type === "multi") this.openOptions(cell, query);
 		else if (type === "date") this.openDate(cell, query);
@@ -1055,7 +1166,34 @@ export function colItems(view, tablePos, c, icons) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t || !t.table.attrs.smart) return [];
 	const col = columnsOf(t)[c];
+	// The column's own icon, picked like a callout's: any Lucide icon or an emoji.
+	const pickIcon = () => {
+		const head = cellRef(t, 0, c);
+		const anchor = view.nodeDOM(head.pos);
+		if (!(anchor instanceof Element)) return;
+		openIconPicker(
+			anchor,
+			col.icon || "",
+			(icon) => {
+				const now = tableAt(view.state.doc, tablePos);
+				if (!now) return;
+				setColumn(view, tablePos, c, { ...columnsOf(now)[c], icon: cleanIcon(icon) || undefined });
+				// An icon picked shows: the table's Column icons go on.
+				const table = view.state.doc.nodeAt(tablePos);
+				if (table && !table.attrs.icons) view.dispatch(view.state.tr.setNodeMarkup(tablePos, null, { ...table.attrs, icons: true }));
+				view.focus();
+			},
+			() => {},
+		);
+	};
 	const items = [
+		{
+			label: "Icon",
+			keys: "emoji symbol picture header",
+			icon: icons.icon,
+			run: pickIcon,
+		},
+		...(col.icon ? [{ label: "Reset icon", keys: "type default remove", icon: TYPE_ICONS[col.type], run: () => setColumn(view, tablePos, c, { ...col, icon: undefined }) }] : []),
 		{
 			label: "Type",
 			keys: "kind number select date checkbox file url email phone",
@@ -1161,8 +1299,12 @@ export function tableSwitches(view, tablePos, icons) {
 
 export function smartTablePlugin() {
 	let pickers = null;
-	let cache = { doc: null, cursor: -2, set: DecorationSet.empty };
-	const where = (state) => (state.selection.empty ? smartCellAt(state.doc, state.selection.from) : null);
+	// The smart cell in use: a cursor in one, or one cell picked as a whole (cellPicked).
+	const where = (state) => {
+		const sel = state.selection;
+		if (sel instanceof CellSelection) return sel.$anchorCell.pos === sel.$headCell.pos ? smartCellAt(state.doc, sel.$anchorCell.pos + 1) : null;
+		return sel.empty ? smartCellAt(state.doc, sel.from) : null;
+	};
 	const isPicked = (w) => !!w && PICKED_TYPES.includes(w.col.type);
 	const cellEl = (view, w) => {
 		const t = tableAt(view.state.doc, w.tablePos);
@@ -1171,6 +1313,10 @@ export function smartTablePlugin() {
 	};
 	return new Plugin({
 		key: smartKey,
+		state: {
+			init: (_, state) => ({ set: decorate(state), cursor: cursorCell(state) }),
+			apply: (tr, prev, _old, state) => nextDecorations(tr, prev, state),
+		},
 		view(view) {
 			pickers = new Pickers(view);
 			hosts.set(view, pickers);
@@ -1183,11 +1329,7 @@ export function smartTablePlugin() {
 			};
 		},
 		props: {
-			decorations(state) {
-				const cursor = cursorCell(state);
-				if (cache.doc !== state.doc || cache.cursor !== cursor) cache = { doc: state.doc, cursor, set: decorate(state) };
-				return cache.set;
-			},
+			decorations: (state) => smartKey.getState(state).set,
 			handleKeyDown(view, e) {
 				const w = where(view.state);
 				if (!isPicked(w) || e.ctrlKey || e.metaKey || e.altKey) return false;

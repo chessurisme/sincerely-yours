@@ -101,19 +101,22 @@ export async function iconSVG(name) {
 	return svgs.get(name) || "";
 }
 
-/** Fills every empty `[data-lucide]` element under `root` with its icon. */
+function hydrateOne(el) {
+	if (el.dataset.lucideDone === el.dataset.lucide) return;
+	const name = el.dataset.lucide;
+	el.dataset.lucideDone = name;
+	const now = iconSVGNow(name);
+	if (now) el.innerHTML = now;
+	else
+		iconSVG(name).then((svg) => {
+			if (el.dataset.lucide === name) el.innerHTML = svg || iconSVGNow("pencil");
+		});
+}
+
+/** Fills every empty `[data-lucide]` element under `root` (and `root` itself) with its icon. */
 export function hydrateIcons(root = document) {
-	for (const el of root.querySelectorAll("[data-lucide]")) {
-		if (el.dataset.lucideDone === el.dataset.lucide) continue;
-		const name = el.dataset.lucide;
-		el.dataset.lucideDone = name;
-		const now = iconSVGNow(name);
-		if (now) el.innerHTML = now;
-		else
-			iconSVG(name).then((svg) => {
-				if (el.dataset.lucide === name) el.innerHTML = svg || iconSVGNow("pencil");
-			});
-	}
+	if (root.nodeType === 1 && root.matches("[data-lucide]")) hydrateOne(root);
+	for (const el of root.querySelectorAll("[data-lucide]")) hydrateOne(el);
 }
 
 export const iconNames = () => names;
@@ -126,15 +129,20 @@ export const isLabIcon = (name) => labNames.has(name);
 
 /** Keeps every `[data-lucide]` on the page filled, as cards and pages render. */
 export function initLucideIcons() {
+	// Only what was added is looked through: searching the whole page on each
+	// change ran on every key typed in the editor, over every card on the page.
+	const added = new Set();
 	let queued = false;
 	const run = () => {
 		queued = false;
-		hydrateIcons(document);
+		for (const el of added) if (el.isConnected) hydrateIcons(el);
+		added.clear();
 	};
-	new MutationObserver(() => {
-		if (queued) return;
+	new MutationObserver((records) => {
+		for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) added.add(node);
+		if (queued || !added.size) return;
 		queued = true;
 		requestAnimationFrame(run);
 	}).observe(document.body, { childList: true, subtree: true });
-	run();
+	hydrateIcons(document);
 }

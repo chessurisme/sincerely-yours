@@ -295,7 +295,7 @@ function render() {
 export function openIconPicker(anchor, current, onPick, onClose, { color = "", onColor = null } = {}) {
 	if (!picker) picker = { root: build(), tab: "icons", names: null };
 	close();
-	Object.assign(picker, { current, onPick, onClose, color, onColor, tab: /^[a-z0-9-]+$/.test(current) ? "icons" : "emoji" });
+	Object.assign(picker, { current, onPick, onClose, color, onColor, tab: !current || /^[a-z0-9-]+$/.test(current) ? "icons" : "emoji" });
 	const { root } = picker;
 	const search = root.querySelector(".icon-picker__search");
 	search.value = "";

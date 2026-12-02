@@ -162,3 +162,31 @@ test("money shows a currency's sign where it has one, its letters where not", ()
 	assert.match(formatNumber(12, { format: "currency", currency: "PHP" }), /^₱/);
 	assert.match(formatNumber(12, { format: "currency", currency: "CHF" }), /CHF/);
 });
+
+test("alignment of a column, a row and a cell survives a save", () => {
+	const md = "| a | b | c |\n| :---: | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n\n{: .alrow-1-right .al-2-2-center}";
+	const doc = parseMarkdown(md);
+	const at = (r, c) => doc.firstChild.child(r).child(c).attrs.align;
+	assert.equal(at(1, 0), "center"); // the column's
+	assert.equal(at(1, 1), "right"); // the row's
+	assert.equal(at(2, 2), "center"); // the cell's own
+	assert.equal(at(2, 1), null);
+	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+});
+
+test("a column keeps its own icon: a Lucide name or an emoji, nothing else", async () => {
+	const { cleanIcon } = await import("../src/models/smart-table.js");
+	assert.equal(cleanIcon("wallet"), "wallet");
+	assert.equal(cleanIcon("📝"), "📝");
+	assert.equal(cleanIcon("<svg>"), "");
+	assert.equal(cleanIcon("two words"), "");
+	assert.equal(cleanColumn({ type: "text", icon: "wallet" }).icon, "wallet");
+	assert.equal("icon" in cleanColumn({ type: "text", icon: "bad icon!" }), false);
+});
+
+test("a narrow column's Calculate shows the name's initials", async () => {
+	const { calcInitials } = await import("../src/views/smart-cells.js");
+	assert.equal(calcInitials("SUM"), "S");
+	assert.equal(calcInitials("NOT EMPTY"), "NE");
+	assert.equal(calcInitials("AVERAGE"), "A");
+});
