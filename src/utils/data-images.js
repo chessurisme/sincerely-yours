@@ -25,5 +25,7 @@ export function withoutDataImages(body) {
 		from = next;
 		header.lastIndex = next;
 	}
-	return from ? parts.join("") + body.slice(from) : body;
+	const out = from ? parts.join("") + body.slice(from) : body;
+	// A smart table's column setup (models/smart-table.js) is code, not words.
+	return out.includes("smart=") ? out.replace(/\bsmart=[A-Za-z0-9.-]+/g, " ") : out;
 }

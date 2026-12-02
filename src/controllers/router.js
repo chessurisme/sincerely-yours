@@ -26,7 +26,7 @@ import { renderUsage } from "./settings/usage.js";
 import { openAi, paintSpaceUsage } from "./settings/ai.js";
 import { closeTrash, renderTrash } from "./trash.js";
 import { closeDebug, renderDebug } from "./debug.js";
-import { openDeveloperPage } from "./developer-gate.js";
+import { openDeveloperPage, openRecoveryPage } from "./developer-gate.js";
 import { log, metric } from "../models/telemetry.js";
 import { settle } from "../utils/motion.js";
 import { openQuickSettings } from "./quick-settings.js";
@@ -66,6 +66,7 @@ const PARENT = {
 	privacy: "legal",
 	terms: "legal",
 	about: "settings",
+	recovery: "settings",
 	developer: "settings",
 	"developer/volume": "developer",
 	"profile/name": "profile",
@@ -202,6 +203,7 @@ async function drawRoute(generation = routeGeneration) {
 	else closeTrash();
 	if (path === "debug") renderDebug();
 	else closeDebug();
+	if (path === "recovery") openRecoveryPage();
 	if (path === "developer" || path === "developer/volume") openDeveloperPage(path);
 	if (path === "profile") renderProfile();
 	if (path === "profile/name") {

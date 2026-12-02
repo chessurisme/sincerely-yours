@@ -64,6 +64,7 @@
 @import "./components/image-viewer.css";
 @import "./base/pictures.css";
 @import "./content/blocks.css";
+@import "./content/smart-table.css";
 @import "./content/wikilinks.css";
 @import "./content/callout.css";
 @import "./content/footnotes.css";

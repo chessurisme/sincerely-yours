@@ -1,0 +1,121 @@
+// Smart tables (models/smart-table.js): their column setup survives a save,
+// and their numbers, counts and sorting come out right. Run with `npm test`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
+import { calculate, cleanColumn, compareCells, moneyParts, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
+import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
+import { withoutDataImages } from "../src/utils/data-images.js";
+
+const COLS = [{ type: "text" }, { type: "number", format: "currency", currency: "PHP", decimals: 2, calc: "sum" }, { type: "select", options: [{ name: "Done ✓", color: "green" }, { name: "To do", color: "red" }] }, { type: "checkbox", calc: "checked_pct" }];
+
+test("the column setup's code holds only Markdown-safe letters and comes back the same", () => {
+	const code = encodeSmart({ icons: false, cols: COLS });
+	assert.match(code, /^[A-Za-z0-9.-]+$/);
+	assert.deepEqual(decodeSmart(code), { icons: false, cols: COLS.map(cleanColumn) });
+	assert.equal(decodeSmart("not*code"), null);
+});
+
+test("the options line reads layouts, the smart code, or both", () => {
+	assert.deepEqual(TABLE_OPTIONS_RE.exec("{: .header-col .row-1-blue}").slice(1), [".header-col .row-1-blue", undefined]);
+	assert.deepEqual(TABLE_OPTIONS_RE.exec("{: .pin-row smart=abc-.D}").slice(1), [".pin-row ", "abc-.D"]);
+	assert.deepEqual(TABLE_OPTIONS_RE.exec("{: smart=abc}").slice(1), ["", "abc"]);
+	assert.equal(TABLE_OPTIONS_RE.exec("{: }"), null);
+});
+
+test("a smart table opens and saves without a change", () => {
+	const md = `| Name | Cost | State | Paid |\n| --- | --- | --- | --- |\n| Rent | 330 | Done ✓ | \\[x\\] |\n| Food | 677 | To do | \\[ \\] |\n\n{: .row-1-blue smart=${encodeSmart({ cols: COLS })}}`;
+	const doc = parseMarkdown(md);
+	const table = doc.firstChild;
+	assert.equal(table.attrs.smart, true);
+	assert.equal(table.child(0).child(1).attrs.col.currency, "PHP");
+	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+});
+
+test("a plain table stays plain, aligned columns included", () => {
+	const md = "| a | b |\n| :---: | ---: |\n| 1 | 2 |";
+	const doc = parseMarkdown(md);
+	assert.equal(doc.firstChild.attrs.smart, false);
+	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+});
+
+test("search skips the column setup's code", () => {
+	assert.equal(withoutDataImages("| a |\n|---|\n\n{: smart=eyJjb2xz}").includes("eyJ"), false);
+});
+
+test("cell values read the way people type them", () => {
+	assert.equal(readNumber("1,007.50"), 1007.5);
+	assert.equal(readNumber("$12"), 12);
+	assert.equal(readNumber("50%"), 50);
+	assert.ok(Number.isNaN(readNumber("twelve")));
+	assert.equal(isChecked("[x]"), true);
+	assert.equal(isChecked("[ ]"), false);
+	assert.deepEqual(readPicks("Red, Blue, red, "), ["Red", "Blue"]);
+	assert.equal(readDate("2026-2-3"), "2026-02-03");
+	assert.equal(readDate("2026-02-30"), "");
+});
+
+test("numbers show in their column's format", () => {
+	assert.equal(formatNumber(1234.5, { format: "commas" }), (1234.5).toLocaleString());
+	assert.equal(formatNumber(3, { decimals: 2 }), (3).toLocaleString(undefined, { minimumFractionDigits: 2 }));
+	assert.match(formatNumber(50, { format: "percent" }), /^50%$/);
+	assert.match(formatNumber(10, { format: "currency", currency: "USD" }), /10/);
+});
+
+test("Calculate counts, sums and shares", () => {
+	const texts = ["330", "677", "", "abc"];
+	assert.deepEqual(calculate({ type: "number", calc: "sum" }, texts), { short: "SUM", value: formatNumber(1007, { decimals: 2 }) });
+	assert.equal(calculate({ type: "number", calc: "empty" }, texts).value, "1");
+	assert.equal(calculate({ type: "number", calc: "filled_pct" }, texts).value, "75%");
+	assert.equal(calculate({ type: "multi", calc: "values" }, ["a, b", "a", ""]).value, "3");
+	assert.equal(calculate({ type: "multi", calc: "unique" }, ["a, b", "A", ""]).value, "2");
+	assert.equal(calculate({ type: "checkbox", calc: "checked" }, ["[x]", "[ ]", "[x]"]).value, "2");
+	assert.equal(calculate({ type: "date", calc: "date_range" }, ["2026-01-01", "2026-01-11"]).value, "10 days");
+	assert.equal(calculate({ type: "number", calc: "median" }, ["1", "9", "4"]).value, formatNumber(4, { decimals: 2 }));
+	assert.equal(calculate({ type: "text" }, ["a"]), null);
+});
+
+test("sorting puts empty cells last and selects in their list's order", () => {
+	const num = ["10", "", "9", "100"].sort((a, b) => compareCells({ type: "number" }, a, b, 1));
+	assert.deepEqual(num, ["9", "10", "100", ""]);
+	const down = ["10", "", "9"].sort((a, b) => compareCells({ type: "number" }, a, b, -1));
+	assert.deepEqual(down, ["10", "9", ""]);
+	const col = { type: "select", options: [{ name: "High" }, { name: "Low" }] };
+	assert.deepEqual(["Low", "High"].sort((a, b) => compareCells(col, a, b, 1)), ["High", "Low"]);
+});
+
+test("a column's type is guessed from its words, and kept when changed", () => {
+	assert.equal(guessType(["1", "2.5", ""]), "number");
+	assert.equal(guessType(["2026-01-02"]), "date");
+	assert.equal(guessType(["[x]", "[ ]"]), "checkbox");
+	assert.equal(guessType(["a@b.co"]), "email");
+	assert.equal(guessType(["hello"]), "text");
+	assert.equal(convertText("A, B", "multi", "select"), "A");
+	assert.equal(convertText("yes", "text", "checkbox"), "[x]");
+	assert.deepEqual(
+		optionsFrom(["A", "B, A"], true).map((o) => o.name),
+		["A", "B"],
+	);
+});
+
+test("numbers read with any currency sign before or after them", () => {
+	const signs = "$ ¢ £ ¤ ¥ ֏ ؋ ৲ ৳ ৻ ૱ ௹ ฿ ៛ ₠ ₡ ₢ ₣ ₤ ₥ ₦ ₧ ₨ ₩ ₪ ₫ € ₭ ₮ ₯ ₰ ₱ ₲ ₳ ₴ ₵ ₶ ₷ ₸ ₹ ₺ ₻ ₼ ₽ ₾ ₿".split(" ");
+	for (const s of signs) {
+		assert.equal(readNumber(`${s}1,234.5`), 1234.5, s);
+		assert.equal(readNumber(`1234.5 ${s}`), 1234.5, s);
+		assert.equal(readNumber(`-${s}5`), -5, s);
+	}
+	assert.equal(readNumber("PHP 12"), 12);
+	assert.equal(readNumber("12 USD"), 12);
+	// Words with a number in them stay words.
+	assert.ok(Number.isNaN(readNumber("Q1")));
+	assert.equal(guessType(["Q1", "Q2"]), "text");
+});
+
+test("money splits into its sign and amount, so a column's signs line up", () => {
+	const money = moneyParts(-31413, { format: "currency", currency: "EUR", decimals: 2 });
+	assert.equal(money.sign, "€");
+	assert.equal(money.amount.replace(/[^\d.,-]/g, "").replace(/[−]/g, "-"), (-31413).toLocaleString(undefined, { minimumFractionDigits: 2 }).replace(/[^\d.,-]/g, ""));
+	assert.equal(typeof money.first, "boolean");
+	assert.equal(moneyParts(12, { format: "commas" }), null);
+});

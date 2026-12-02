@@ -37,6 +37,20 @@ async function addFiles(files) {
 }
 
 export function initComposerAttachments() {
+	// A smart table's file cell (views/editor/smart-table.js) keeps its files
+	// with the note, like Attach files; the cell links to each by its id. The
+	// note isn't saved here: the person is still writing in the table.
+	document.getElementById("editor-body").addEventListener("sy-cell-files", (e) => {
+		e.preventDefault();
+		const { files, done } = e.detail;
+		if (composer.attaching) return done(null);
+		composer.attaching = true;
+		const before = composer.files.length;
+		addFiles(files)
+			.then(() => done(composer.files.slice(before)))
+			.catch(() => done(null))
+			.finally(() => (composer.attaching = false));
+	});
 	editorAttach.addEventListener("click", () => editorFile.click());
 	editorFile.addEventListener("change", async () => {
 		const files = Array.from(editorFile.files || []);

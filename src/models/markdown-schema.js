@@ -19,7 +19,9 @@
 //                makes its first column a header and pins the headers;
 //                the same line keeps merged cells and cell colors
 //                (utils/table-layout.js): a merged cell's text sits in its
-//                top-left spot, the spots it covers are left empty
+//                top-left spot, the spots it covers are left empty;
+//                `smart=<code>` at its end makes it a smart table, its
+//                columns typed (models/smart-table.js)
 //   `> [!pencil]` a callout: a quote whose first line names its icon, a
 //                Lucide icon name (kebab-case) or an emoji, and maybe its
 //                color after a bar (`> [!info|blue]`, models/callouts.js)
@@ -37,6 +39,7 @@ import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, Markd
 import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
+import { decodeSmart, encodeSmart } from "./smart-table.js";
 import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
@@ -134,7 +137,8 @@ const canvasBlock = {
 
 // GFM tables hold one line of inline text per cell, so a cell is a paragraph.
 // `align` carries the column's `:---:` alignment through a round trip;
-// `background` is the cell's color, one of TABLE_COLORS.
+// `background` is the cell's color, one of TABLE_COLORS; `col` is a smart
+// table's column setup, kept on its header row's cells (models/smart-table.js).
 const tables = tableNodes({
 	tableGroup: "block",
 	cellContent: "paragraph+",
@@ -153,14 +157,16 @@ const tables = tableNodes({
 				if (value) attrs["data-color"] = value;
 			},
 		},
+		col: { default: null, getFromDOM: () => null, setDOMAttr: () => {} },
 	},
 });
 
 // Whether a table's header row and header column stay in view while it
-// scrolls (styles: .table--pin-row / .table--pin-col).
+// scrolls (styles: .table--pin-row / .table--pin-col). A smart table's
+// columns are typed (`smart`); `icons` shows each type's icon in its header.
 tables.table = {
 	...tables.table,
-	attrs: { pinRow: { default: false }, pinCol: { default: false } },
+	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true } },
 	parseDOM: [
 		{
 			tag: "table",
@@ -308,10 +314,13 @@ function tableOptionsRule(state) {
 	const tokens = state.tokens;
 	// Every table's option names, in document order, for applyTableLayouts.
 	const layouts = (state.env.tableLayouts = []);
+	// Each table's smart setup (or null), in the same order.
+	const smarts = (state.env.tableSmarts = []);
 	for (let i = 0; i < tokens.length; i++) {
 		if (tokens[i].type !== "table_open") continue;
 		const layout = [];
 		layouts.push(layout);
+		smarts.push(null);
 		let close = i + 1;
 		while (close < tokens.length && tokens[close].type !== "table_close") close++;
 		if (close >= tokens.length) break;
@@ -328,6 +337,7 @@ function tableOptionsRule(state) {
 		if (!opts) continue;
 		const names = opts[1].split(/\s+/).filter(Boolean);
 		layout.push(...names);
+		if (opts[2]) smarts[smarts.length - 1] = decodeSmart(opts[2]);
 		const has = (n) => names.includes(`.${n}`);
 		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col") };
 		tokens.splice(close + 1, 3);
@@ -528,7 +538,7 @@ export function parseMarkdown(markdown) {
 		const { text, kinds } = readLetterLists(normalizeTasks(markdown || ""));
 		const env = { listKinds: kinds };
 		const doc = parser.parse(text, env);
-		return applyTableLayouts(doc, env.tableLayouts || []);
+		return applyTableLayouts(doc, env.tableLayouts || [], env.tableSmarts || []);
 	} catch (err) {
 		console.warn("Note body could not be parsed as markdown; opening as plain text.", err);
 		const lines = (markdown || "").split(/\r?\n/);
@@ -543,15 +553,29 @@ export function parseMarkdown(markdown) {
 // Markdown tables are plain grids: this merges the cells and colors them as
 // the line under each table says. A merged cell keeps any text written in
 // the cells it covers.
-function applyTableLayouts(doc, layouts) {
+function applyTableLayouts(doc, layouts, smarts = []) {
 	const found = [];
 	doc.descendants((node, pos) => {
 		if (node.type !== schema.nodes.table) return true;
-		found.push({ node, pos, layout: readTableLayout(layouts[found.length] || []) });
+		found.push({ node, pos, layout: readTableLayout(layouts[found.length] || []), smart: smarts[found.length] || null });
 		return false;
 	});
 	const tr = new Transform(doc);
-	for (const { node, pos, layout } of found.reverse()) {
+	for (const { pos, layout, smart, node: read } of found.reverse()) {
+		let node = read;
+		if (smart && tableHeaders(node).headerRow) {
+			// A smart table: each header cell keeps its column's setup.
+			const head = node.child(0);
+			const cells = [];
+			head.forEach((cell, _o, c) => cells.push(cell.type.create({ ...cell.attrs, col: smart.cols[c] || { type: "text" } }, cell.content)));
+			const rows = [head.type.create(head.attrs, cells)];
+			for (let r = 1; r < node.childCount; r++) rows.push(node.child(r));
+			node = node.type.create({ ...node.attrs, smart: true, icons: smart.icons }, rows);
+			if (!hasTableLayout(layout)) {
+				tr.replaceWith(pos, pos + read.nodeSize, node);
+				continue;
+			}
+		}
 		if (!hasTableLayout(layout)) continue;
 		const grid = [];
 		node.forEach((row) => {
@@ -581,7 +605,7 @@ function applyTableLayouts(doc, layouts) {
 			}
 			return node.child(r).type.create(node.child(r).attrs, out);
 		});
-		tr.replaceWith(pos, pos + node.nodeSize, node.type.create(node.attrs, newRows));
+		tr.replaceWith(pos, pos + read.nodeSize, node.type.create(node.attrs, newRows));
 	}
 	return tr.doc;
 }
@@ -713,6 +737,11 @@ const serializer = new MarkdownSerializer(
 				state.ensureNewLine();
 			}
 			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", ...merges, ...tints].filter(Boolean);
+			if (node.attrs.smart && headerRow) {
+				const cols = [];
+				node.child(0).forEach((cell) => cols.push(cell.attrs.col || { type: "text" }));
+				opts.push(`smart=${encodeSmart({ icons: node.attrs.icons, cols })}`);
+			}
 			if (opts.length) {
 				state.write("\n");
 				state.write(`{: ${opts.join(" ")}}`);

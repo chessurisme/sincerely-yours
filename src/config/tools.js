@@ -17,6 +17,7 @@ export const TOOLS = [
 	{ words: ["notifications", "reminder", "reminders"], label: "Open Notifications", icon: "i-bell", page: "notifications" },
 	{ words: ["ai", "gemini", "space", "feelings"], label: "Open AI", icon: "i-galaxy", page: "ai" },
 	{ words: ["data", "backup", "security", "export", "import", "drive", "lock"], label: "Open Security & Data", icon: "i-database", page: "data" },
+	{ words: ["recovery", "restart", "rescue"], label: "Open Recovery", icon: "i-rotate-ccw", page: "recovery" },
 	{ words: ["usage", "limits"], label: "Open Usage", icon: "i-gauge", page: "usage" },
 	{ words: ["about", "contact", "version"], label: "Open About", icon: "i-info", page: "about" },
 	{ words: ["legal", "privacy", "terms"], label: "Open Legal", icon: "i-shield", page: "legal" },

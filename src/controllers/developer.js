@@ -9,9 +9,9 @@ import { saveNoteChange } from "../models/note-commands.js";
 //       opens one to see what's in it.
 //   Cards and the AI        send every link card to the AI again, or only
 //       write the line under the titles of articles saved before there was one.
-//   Tools                   the Debug page, the trash, a sync, a download of
-//       what Google Drive holds with its pictures (a ZIP Settings > Data can
-//       import), and a few things to reset.
+//   Tools                   the Debug page and a few things to reset.
+// Recovery (restart, sync, Drive download, bring back, upload again) is its
+// own page in Settings now: controllers/recovery.js.
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { payload } from "../models/backup.js";
 import { db } from "../models/db.js";
@@ -24,21 +24,16 @@ import { clearRecentSearches } from "../models/recent-searches.js";
 import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
 import { assignVolumes, listMap, noteJson, volumeJson, volumeName, volumeRev, volumeSpan, VOLUME_SIZE } from "../models/volumes.js";
-import { knownVolumes, pushBackup, seenRemote } from "../services/drive-sync.js";
-import { downloadDriveArchive } from "../services/drive-download.js";
-import { isSignedIn } from "../services/google/auth.js";
-import { LockedBackupError } from "../services/backup-crypto.js";
-import { dayKey } from "../utils/dates.js";
+import { knownVolumes } from "../services/drive-sync.js";
 import { summaryInput } from "../services/fill-card.js";
 import { canSummarize, summarizeCardStatus } from "../services/link-cards/summarize.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { setPhrase } from "../views/door.js";
-import { scheduleLayout } from "../views/thread/masonry.js";
 import { reshuffleThemes } from "../views/thread/themes.js";
 import { renderThread } from "../views/thread/thread.js";
 import { go } from "./router.js";
-import { markDirty, sync } from "./sync.js";
+import { markDirty } from "./sync.js";
 
 const sizeLabel = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`);
 const dayLabel = (key) => (key ? new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
@@ -240,31 +235,6 @@ function askRefresh(notes, only) {
 	});
 }
 
-// ── Google Drive downloads ─────────────────────────────────────────────────
-
-/** Signed in to Google and online; says why not when it isn't. */
-function driveReady() {
-	if (!isSignedIn()) toast("Sign in with Google first (Profile > Log-in/Sign up)", 4000);
-	else if (!navigator.onLine) toast("You're offline");
-	else return true;
-	return false;
-}
-
-function driveTrouble(e, otherwise) {
-	if (e instanceof LockedBackupError) return "The backup is locked. Turn Drive backup on once and type its password, then try again";
-	if (e && e.message === "needs_sign_in") return "Google needs you to sign in again (Profile > Log-in/Sign up)";
-	return otherwise;
-}
-
-function saveZip(blob, name) {
-	const url = URL.createObjectURL(blob);
-	const a = Object.assign(document.createElement("a"), { href: url, download: name });
-	document.body.append(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
 // ── Start ──────────────────────────────────────────────────────────────────
 
 // Wired the first time the page is drawn: this file comes down then, not with the app.
@@ -291,88 +261,6 @@ function init() {
 	$("#dev-ai-refresh").addEventListener("click", () => askRefresh(linkCards(), "all"));
 	$("#dev-ai-hooks").addEventListener("click", () => askRefresh(noHook(), "hook"));
 
-	// Restart: app.js saves what's waiting first, then loads the page again.
-	$("#dev-restart").addEventListener("click", () => document.dispatchEvent(new Event("sy-restart")));
-
-	$("#dev-sync").addEventListener("click", async () => {
-		const value = $("#dev-sync-value");
-		if (!state.driveBackup) {
-			toast("Google Drive backup is off");
-			return;
-		}
-		value.textContent = "Syncing…";
-		const { ok, changed } = await sync();
-		value.textContent = ok ? (changed ? `${changed} came in` : "Up to date") : "Couldn't sync";
-		renderDeveloper().catch(() => {});
-	});
-	$("#dev-drive-download").addEventListener("click", async () => {
-		const value = $("#dev-drive-download-value");
-		// Signed in is enough: with backup off, Drive is read and never written.
-		if (!driveReady() || value.textContent) return;
-		value.textContent = "Downloading…";
-		try {
-			const copy = await downloadDriveArchive((done, total) => {
-				if (total) value.textContent = `${done} of ${total} files…`;
-			});
-			if (!copy) {
-				toast("There is no backup on Google Drive yet");
-				return;
-			}
-			value.textContent = "Saving…";
-			saveZip(copy.blob, `sincerely-yours-drive-${dayKey(new Date())}.zip`);
-			const cards = `${copy.cards} card${copy.cards === 1 ? "" : "s"} and ${copy.files} file${copy.files === 1 ? "" : "s"}`;
-			if (copy.missing)
-				showSheet({
-					title: "Some files weren't there",
-					text: `Downloaded ${cards} from Google Drive. ${copy.missing} file${copy.missing === 1 ? " is" : "s are"} not on Drive or on this device, so the download can be kept as a copy but can't be imported as a whole.`,
-					actions: [{ label: "OK", style: "dark" }],
-				});
-			else toast(`Downloaded ${cards} from Google Drive`, 4000);
-		} catch (e) {
-			toast(driveTrouble(e, "Couldn't download it. Try again"), 4000);
-		} finally {
-			value.textContent = "";
-		}
-	});
-	// The same screen as Settings > Data's (controllers/bring-back.js).
-	$("#dev-rescue").addEventListener("click", () => import("./bring-back.js").then((m) => m.openBringBack()));
-	$("#dev-resplit").addEventListener("click", () => {
-		if (!state.driveBackup || !navigator.onLine) {
-			toast(state.driveBackup ? "You're offline" : "Google Drive backup is off");
-			return;
-		}
-		showSheet({
-			title: "Upload every volume again?",
-			text: "Every volume and the prerequisites are written to Google Drive again from this device, changed or not. Sync first, so nothing another device saved is missed.",
-			actions: [
-				{
-					label: "Sync, then upload",
-					style: "dark",
-					onClick: async () => {
-						const first = await sync();
-						if (!first.ok) {
-							toast("Couldn't sync first, so nothing was uploaded");
-							return;
-						}
-						try {
-							const saved = await pushBackup(payload(), { all: true });
-							await seenRemote(saved && saved.modifiedTime);
-							toast("Every volume uploaded");
-						} catch (_) {
-							toast("The upload didn't finish. Sync will try again");
-						}
-						renderDeveloper().catch(() => {});
-					},
-				},
-				{ label: "Cancel", style: "white" },
-			],
-		});
-	});
-	$("#dev-relayout").addEventListener("click", () => {
-		renderThread({ keepScroll: true });
-		scheduleLayout();
-		toast("Cards laid out again");
-	});
 	$("#dev-door").addEventListener("click", () => {
 		setPhrase();
 		reshuffleThemes();

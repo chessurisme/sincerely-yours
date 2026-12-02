@@ -15,10 +15,14 @@
 //   - each menu has a grab bar on top: dragging it slides the menu aside, so
 //     the cells under it can be seen (handy on a phone, where the color list
 //     covers the table)
+//   - a right-click on a table opens the cell menu there; its Turn into smart
+//     table, and a smart table's column items (Type, Number format…), come
+//     from views/editor/smart-table.js; a plain table's columns can be aligned,
+//     and any table sorted by a column
 //
 // The handles, bars and menus are `position: fixed` elements on <body>, like
 // the other editor menus (menus.js); the outline is a decoration on the cells.
-import { Plugin, PluginKey } from "prosemirror-state";
+import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import {
 	addColumn,
 	addColumnAfter,
@@ -43,7 +47,17 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { TABLE_COLORS } from "../../utils/table-layout.js";
 import { toast } from "../components/sheet.js";
+import { colItems, sortRows, tableItems } from "./smart-table.js";
 import {
+	alignCenterIcon,
+	alignLeftIcon,
+	alignRightIcon,
+	arrowDownWideNarrowIcon,
+	arrowUpNarrowWideIcon,
+	decimalsArrowRightIcon,
+	dollarSignIcon,
+	sheetIcon,
+	sigmaIcon,
 	arrowDownIcon,
 	arrowLeftIcon,
 	arrowRightIcon,
@@ -180,6 +194,7 @@ function deleteColumns(state, dispatch) {
  */
 function moveProblem(t, axis, index, gap) {
 	const { map } = t;
+	if (axis === "row" && t.table.attrs.smart && (index === 0 || gap === 0)) return "A smart table's header row stays on top";
 	const along = axis === "row" ? map.width : map.height;
 	for (let i = 0; i < along; i++) {
 		const { rect } = axis === "row" ? cellAt(t, index, i) : cellAt(t, i, index);
@@ -314,6 +329,23 @@ class TableControls {
 			if ([this.colHandle, this.rowHandle, this.cellHandle].some((h) => h.contains(e.target))) return;
 			this.closeMenu(false);
 		};
+		// A right-click on a table: the cell menu, there (Turn into smart table is in it).
+		this.onContext = (e) => {
+			const tableEl = e.target instanceof Element ? e.target.closest("table") : null;
+			if (!tableEl || !view.editable || !view.dom.contains(tableEl) || e.target.closest(".sm-tfoot")) return;
+			const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+			if (!at) return;
+			e.preventDefault();
+			const $at = view.state.doc.resolve(at.inside >= 0 ? at.inside + 1 : at.pos);
+			if (!(view.state.selection instanceof CellSelection)) view.dispatch(view.state.tr.setSelection(TextSelection.near($at)));
+			if (!isInTable(view.state)) return;
+			this.openCellMenu();
+			if (this.menu) {
+				this.menu.moved = { left: e.clientX, top: e.clientY };
+				this.placeMenu();
+			}
+		};
+		view.dom.addEventListener("contextmenu", this.onContext);
 		this.reposition = () => this.schedule();
 		document.addEventListener("pointermove", this.onPointerMove, { passive: true });
 		document.addEventListener("pointerdown", this.onPointerDown, true);
@@ -642,22 +674,31 @@ class TableControls {
 			if (table && table.type === nodes.table) dispatch(s.tr.setNodeMarkup(at, null, { ...table.attrs, [key]: !table.attrs[key] }));
 			return true;
 		};
-		const color = { label: "Color", icon: paintRollerIcon, submenu: true };
+		const color = { label: "Color", icon: paintRollerIcon, submenu: () => this.colorSub() };
+		const { tablePos, row: rowAt, col: colAt } = this.menu.target;
+		const smart = !!t?.table.attrs.smart;
+		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon };
 		if (kind === "row") {
+			// A smart table names its columns in its header row: it stays, on top.
+			const head = smart && rowAt === 0;
 			return [
-				{ label: "Header row", icon: panelTopIcon, toggle: headerRow, run: toggleHeader("row") },
+				...(smart ? [] : [{ label: "Header row", icon: panelTopIcon, toggle: headerRow, run: toggleHeader("row") }]),
 				...(headerRow ? [{ label: "Pin header row", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinRow, run: setPin("pinRow") }] : []),
 				color,
-				{ label: "Insert above", keys: "add new row", icon: arrowUpIcon, run: addRowBefore },
+				...(head ? [] : [{ label: "Insert above", keys: "add new row", icon: arrowUpIcon, run: addRowBefore }]),
 				{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: addRowAfter },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateRows },
 				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-				{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows },
+				...(head ? [] : [{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows }]),
 			];
 		}
 		if (kind === "col") {
 			return [
-				{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column") },
+				...colItems(this.view, tablePos, colAt, smartIcons),
+				...(smart ? [] : [{ label: "Align", keys: "left center right alignment", icon: alignLeftIcon, submenu: () => this.alignSub() }]),
+				{ label: "Sort ascending", keys: "order a-z 1-9 up", icon: arrowUpNarrowWideIcon, run: () => sortRows(this.view, tablePos, colAt, 1) },
+				{ label: "Sort descending", keys: "order z-a 9-1 down", icon: arrowDownWideNarrowIcon, run: () => sortRows(this.view, tablePos, colAt, -1) },
+				{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column"), divided: true },
 				...(headerCol ? [{ label: "Pin header column", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinCol, run: setPin("pinCol") }] : []),
 				color,
 				{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, run: addColumnBefore },
@@ -668,10 +709,11 @@ class TableControls {
 			];
 		}
 		const items = [color];
-		if (mergeCells(state)) items.push({ label: "Merge cells", icon: mergeIcon, run: mergeCells });
+		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: mergeIcon, run: mergeCells });
 		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: splitIcon, run: splitCell });
 		items.push(
-			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
+			...tableItems(this.view, tablePos, smartIcons),
+			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection, divided: true },
 			{ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable, divided: true },
 		);
 		return items;
@@ -752,7 +794,7 @@ class TableControls {
 			if (item.submenu) row.setAttribute("aria-haspopup", "menu");
 			row.addEventListener("mousedown", (e) => e.preventDefault());
 			row.addEventListener("click", () => this.choose(item, row));
-			if (item.submenu) row.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && this.openColors(row));
+			if (item.submenu) row.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && this.openSub(row, item));
 			else row.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (this.colorEl.hidden = true));
 			this.menuEl.append(row);
 		});
@@ -784,7 +826,7 @@ class TableControls {
 	}
 
 	choose(item, row) {
-		if (item.submenu) return this.openColors(row);
+		if (item.submenu) return this.openSub(row, item);
 		if (item.toggle != null) {
 			// A switch flips in place; the menu stays open.
 			item.run(this.view.state, this.view.dispatch);
@@ -794,26 +836,84 @@ class TableControls {
 		this.run(item.run);
 	}
 
-	openColors(row) {
+	/** The Color list: the selected cells' background. */
+	colorSub() {
 		const { state } = this.view;
 		const current = new Set();
 		if (state.selection instanceof CellSelection) state.selection.forEachCell((cell) => current.add(cell.attrs.background || null));
 		const only = current.size === 1 ? [...current][0] : undefined;
-		this.colorEl.replaceChildren(
-			this.grip(this.colorEl, () => {}),
-			el("div", "pm-table-menu__label", "Background"),
-		);
-		for (const name of [null, ...TABLE_COLORS]) {
-			const label = name ? COLOR_NAMES[name] : "Default";
-			const b = el("button", "pm-table-menu__item", `<span class="pm-table-swatch"${name ? ` data-color="${name}"` : ""}></span><span>${label}</span>`);
-			b.type = "button";
-			b.setAttribute("role", "menuitemradio");
-			b.setAttribute("aria-checked", String(only === name));
-			if (only === name) b.insertAdjacentHTML("beforeend", `<span class="pm-table-menu__end">${checkIcon}</span>`);
-			b.addEventListener("mousedown", (e) => e.preventDefault());
-			b.addEventListener("click", () => this.run(setCellAttr("background", name)));
-			this.colorEl.append(b);
-		}
+		return {
+			title: "Background",
+			items: [null, ...TABLE_COLORS].map((name) => ({
+				label: name ? COLOR_NAMES[name] : "Default",
+				icon: `<span class="pm-table-swatch"${name ? ` data-color="${name}"` : ""}></span>`,
+				checked: only === name,
+				command: setCellAttr("background", name),
+			})),
+		};
+	}
+
+	/** A plain table column's alignment (kept as `:---:` in the Markdown). */
+	alignSub() {
+		const { state } = this.view;
+		const current = new Set();
+		if (state.selection instanceof CellSelection) state.selection.forEachCell((cell) => current.add(cell.attrs.align || "left"));
+		const only = current.size === 1 ? [...current][0] : undefined;
+		return {
+			title: "Align",
+			items: [
+				["left", "Left", alignLeftIcon],
+				["center", "Center", alignCenterIcon],
+				["right", "Right", alignRightIcon],
+			].map(([value, label, icon]) => ({ label, icon, checked: only === value, command: setCellAttr("align", value === "left" ? null : value) })),
+		};
+	}
+
+	/**
+	 * A menu beside the row that opened it (or over the menu on a phone):
+	 * `item.submenu()` gives { title, items: [{ label, icon, checked, command | run, rule }], search }.
+	 */
+	openSub(row, item) {
+		const sub = item.submenu();
+		const draw = (query) => {
+			this.colorEl.replaceChildren(this.grip(this.colorEl, () => {}), el("div", "pm-table-menu__label", sub.title));
+			if (sub.search) {
+				const input = el("input", "pm-table-menu__search");
+				input.type = "search";
+				input.placeholder = sub.search;
+				input.setAttribute("aria-label", sub.search);
+				input.value = query;
+				input.addEventListener("input", () => {
+					draw(input.value);
+					const again = this.colorEl.querySelector(".pm-table-menu__search");
+					again.focus();
+					again.setSelectionRange(again.value.length, again.value.length);
+				});
+				this.colorEl.append(input);
+			}
+			const q = query.trim().toLowerCase();
+			for (const it of sub.items) {
+				if (it.rule) {
+					if (!q) this.colorEl.append(el("div", "pm-table-menu__rule"), el("div", "pm-table-menu__label", it.label));
+					continue;
+				}
+				if (q && !`${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) continue;
+				const b = el("button", "pm-table-menu__item", it.icon || "");
+				b.append(el("span", null, it.label));
+				b.type = "button";
+				b.setAttribute("role", "menuitemradio");
+				b.setAttribute("aria-checked", String(!!it.checked));
+				if (it.checked) b.insertAdjacentHTML("beforeend", `<span class="pm-table-menu__end">${checkIcon}</span>`);
+				b.addEventListener("mousedown", (e) => e.preventDefault());
+				b.addEventListener("click", () => {
+					if (it.command) return this.run(it.command);
+					it.run();
+					this.closeMenu();
+				});
+				this.colorEl.append(b);
+			}
+		};
+		draw("");
 		this.colorEl.hidden = false;
 		const r = row.getBoundingClientRect();
 		const menu = this.menuEl.getBoundingClientRect();
@@ -872,6 +972,7 @@ class TableControls {
 		document.removeEventListener("pointerdown", this.onPointerDown, true);
 		window.removeEventListener("scroll", this.reposition, true);
 		window.removeEventListener("resize", this.reposition);
+		this.view.dom.removeEventListener("contextmenu", this.onContext);
 		document.documentElement.classList.remove("is-dragging-table");
 		for (const node of this.all) node.remove();
 	}
