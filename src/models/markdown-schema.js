@@ -40,7 +40,7 @@ import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import { decodeSmart, encodeSmart } from "./smart-table.js";
-import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
+import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
 import { INLINE_MATH_RE } from "../utils/tex.js";
@@ -604,7 +604,7 @@ function applyTableLayouts(doc, layouts, smarts = []) {
 				// A column's dragged width, on every cell in it (prosemirror-tables keeps one per spot it covers).
 				const widths = Array.from({ length: w }, (_, k) => layout.widths[c + k] || 0);
 				const colwidth = widths.some(Boolean) ? widths : null;
-				out.push(cell.type.create({ ...cell.attrs, colspan: w, rowspan: h, background: layoutColor(layout, r, c, h, w), colwidth }, content));
+				out.push(cell.type.create({ ...cell.attrs, colspan: w, rowspan: h, background: layoutColor(layout, r, c, h, w), colwidth, align: layoutAlign(layout, r, c, cell.attrs.align) }, content));
 			}
 			return node.child(r).type.create(node.child(r).attrs, out);
 		});
@@ -700,10 +700,13 @@ const serializer = new MarkdownSerializer(
 			const merges = [];
 			const colors = [];
 			const widths = Array(width).fill(0);
+			// Each spot's alignment, for the column's `:---:` and the rows and cells that differ.
+			const sits = [];
 			const anchors = [];
 			for (let r = 0; r < height; r++) {
 				const line = [];
 				const tint = [];
+				const sit = [];
 				for (let c = 0; c < width; c++) {
 					const pos = map.map[r * width + c];
 					const cell = node.nodeAt(pos);
@@ -711,14 +714,15 @@ const serializer = new MarkdownSerializer(
 					const anchor = rect.top === r && rect.left === c;
 					line.push(anchor ? cellMarkdown(cell) : "");
 					tint.push(cell.attrs.background || null);
+					sit.push(cell.attrs.align || null);
 					if (!widths[c] && cell.attrs.colwidth) widths[c] = Math.round(cell.attrs.colwidth[c - rect.left] || 0);
-					if (r === 0) aligns.push(ALIGN_RULE[cell.attrs.align] || "---");
 					if (!anchor) continue;
 					anchors.push({ r, c, rect, color: cell.attrs.background });
 					if (rect.bottom - rect.top > 1 || rect.right - rect.left > 1) merges.push(`.merge-${r}-${c}-${rect.bottom - rect.top}-${rect.right - rect.left}`);
 				}
 				rows.push(line);
 				colors.push(tint);
+				sits.push(sit);
 			}
 			// A row or column all of one color is written once; any other
 			// colored cell on its own.
@@ -733,6 +737,16 @@ const serializer = new MarkdownSerializer(
 				for (let x = rect.left; x < rect.right; x++) if (colColor[x]) covered = true;
 				if (!covered) tints.push(`.cell-${r}-${c}-${color}`);
 			}
+			// A column all one way is the Markdown's own `:---:`; a row all one way (over the
+			// columns that have none) is `.alrow-R-center`; any other cell, `.al-R-C-right`.
+			const colAlign = Array.from({ length: width }, (_, c) => same(sits.map((sit) => sit[c])));
+			for (let c = 0; c < width; c++) aligns.push(ALIGN_RULE[colAlign[c]] || "---");
+			const rowAlign = sits.map((sit) => same(sit.filter((_, c) => !colAlign[c])));
+			const sitMarks = rowAlign.map((x, r) => x && `.alrow-${r}-${x}`).filter(Boolean);
+			for (const { r, c } of anchors) {
+				const actual = sits[r][c];
+				if (actual !== (colAlign[c] || rowAlign[r] || null)) sitMarks.push(`.al-${r}-${c}-${actual || "left"}`);
+			}
 			const line = (cells) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
 			const { headerRow, headerCol } = tableHeaders(node);
 			// GFM always has a header row: a table without one gets an empty one.
@@ -741,7 +755,7 @@ const serializer = new MarkdownSerializer(
 				state.write(text);
 				state.ensureNewLine();
 			}
-			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", node.attrs.full && ".full", ...merges, ...tints, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
+			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", node.attrs.full && ".full", ...merges, ...tints, ...sitMarks, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
 			if (node.attrs.smart && headerRow) {
 				// One setup per grid column: a header cell merged across two gives both its setup.
 				const cols = Array.from({ length: width }, (_, c) => node.nodeAt(map.map[c]).attrs.col || { type: "text" });

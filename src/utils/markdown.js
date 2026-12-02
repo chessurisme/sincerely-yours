@@ -7,7 +7,7 @@ import { decodeSmart } from "../models/smart-table.js";
 import { pictureWidth } from "./picture-width.js";
 import { Marked, marked } from "marked";
 import { addColorSwatches } from "./colors.js";
-import { hasTableLayout, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
+import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
 import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
@@ -364,6 +364,9 @@ function applyTableLayout(table, layout) {
 			}
 			const color = layoutColor(layout, r, c, span ? span.h : 1, span ? span.w : 1);
 			if (color) cell.dataset.color = color;
+			// A row's or cell's own alignment, over or beside the column's (its `align`).
+			const align = layoutAlign(layout, r, c, cell.getAttribute("align"));
+			if (align && align !== cell.getAttribute("align")) cell.setAttribute("align", align);
 		}
 	});
 }

@@ -88,7 +88,19 @@ export function cleanColumn(col) {
 			.filter((o) => o.name && !seen.has(o.name.toLowerCase()) && seen.add(o.name.toLowerCase()));
 	}
 	if (c.calc && calcsFor(type).some((k) => k.id === c.calc)) out.calc = c.calc;
+	const icon = cleanIcon(c.icon);
+	if (icon) out.icon = icon;
 	return out;
+}
+
+/**
+ * A column's own icon in place of its type's: a Lucide name ("wallet") or
+ * an emoji, or "" when it has none (or what it has can't be one).
+ */
+export function cleanIcon(icon) {
+	const s = String(icon ?? "").trim();
+	if (/^[a-z0-9-]{1,40}$/.test(s)) return s;
+	return s && s.length <= 16 && /\p{Extended_Pictographic}/u.test(s) && !/[\s,|]/.test(s) ? s : "";
 }
 
 /** An option's name: one line, no commas (multi-select keeps its picks apart with them) or bars. */

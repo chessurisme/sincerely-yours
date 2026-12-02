@@ -128,9 +128,14 @@
 	vertical-align: -2px;
 	margin-right: 6px;
 }
-.sm-type .sm-icon {
+/* The type's icon, or the column's own (a Lucide icon or an emoji), one size. */
+.sm-type svg {
 	width: 14px;
 	height: 14px;
+}
+.sm-type--emoji {
+	font-size: 13px;
+	line-height: 1;
 }
 
 /* Numbers sit at the right, in the code font; a checkbox in the middle. */
@@ -156,6 +161,25 @@ td[data-type="checkbox"] .sm-show {
 	border: 0;
 	background: none;
 }
+/* The Calculate words measure their own column: under 130px the name
+   shrinks to its initials ("S 10" for "SUM 10"). */
+.sm-foot > .sm-calc {
+	display: block;
+	container-type: inline-size;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.sm-calc__initials {
+	display: none;
+}
+@container (max-width: 130px) {
+	.sm-calc__full {
+		display: none;
+	}
+	.sm-calc__initials {
+		display: inline;
+	}
+}
 .sm-calc__name {
 	color: var(--gray);
 	font: 600 10.5px / 1 var(--f-sans);
@@ -177,4 +201,20 @@ td[data-type="checkbox"] .sm-show {
 	.sm-calc__hint {
 		opacity: 0.8;
 	}
+}
+
+/* A row's, column's or cell's own alignment moves a smart cell's chips and
+   numbers too (they sit in a flex row that text-align alone wouldn't move):
+   `align` in cards and the reader, the cell's style in the editor. */
+:is(td, th):is([align="center"], [style*="text-align: center"]) .sm-show {
+	justify-content: center;
+}
+:is(td, th):is([align="right"], [style*="text-align: right"]) .sm-show {
+	justify-content: flex-end;
+}
+:is(td, th):is([align="left"], [style*="text-align: left"]) .sm-show {
+	justify-content: flex-start;
+}
+:is(td, th):is([align], [style*="text-align"]) .sm-num:not(.sm-money) {
+	margin-left: 0;
 }

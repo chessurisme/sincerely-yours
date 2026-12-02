@@ -15,10 +15,26 @@ export { resolveWikilink, setWikiProvider, WIKI_ICON, wikiIcon } from "./wiki-pr
 const LINK_RE = /\[\[([^[\]\n]+)\]\]/g;
 const OPEN_RE = /\[\[([^[\]\n]{0,60})$/;
 
-function capsule(label, missing, type) {
+// Ctrl (Cmd on a Mac) with a click follows a link while writing; a plain click
+// edits it. controllers/note-links.js opens the note, in a new tab on a computer.
+const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const OPEN_HINT = MAC ? "⌘ + Click to open" : "Ctrl + Click to open";
+const wantsOpen = (e) => e.button === 0 && (MAC ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey;
+function openLink(from, target) {
+	from.dispatchEvent(new CustomEvent("sy-wikilink-open", { bubbles: true, detail: { target } }));
+}
+
+function capsule(label, missing, type, target) {
 	const span = document.createElement("span");
 	span.className = "wikilink wikilink--editor" + (missing ? " wikilink--missing" : "");
 	span.contentEditable = "false";
+	span.title = OPEN_HINT;
+	span.addEventListener("mousedown", (e) => {
+		if (!wantsOpen(e)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		openLink(span, target);
+	});
 	span.innerHTML = wikiIcon(type);
 	const text = document.createElement("span");
 	text.className = "wikilink__label";
@@ -44,7 +60,7 @@ function blockDecorations(block, blockPos, selection) {
 			const target = m[1].trim();
 			const hit = wikiProvider().resolve(target);
 			decos.push(Decoration.inline(from, to, { class: "wikilink-hidden" }));
-			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}` }));
+			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type, target), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}` }));
 		}
 	});
 	return decos;
@@ -123,7 +139,9 @@ class Picker {
 		const opening = this.el.hidden;
 		this.render(m[1]);
 		this.el.hidden = false;
-		this.place();
+		// The `[[` stays where it is while its words are typed: measuring where it
+		// sits on each key laid the whole note out again. Scrolling places it too.
+		if (opening || this.placedAt !== from || this.placedRows !== this.items.length) this.place();
 		if (opening) stagger(this.el); // rows arrive 30ms apart, once, as it opens
 	}
 
@@ -136,6 +154,8 @@ class Picker {
 		} catch (_) {
 			return; // the text moved under us; the next update places it
 		}
+		this.placedAt = this.range.from;
+		this.placedRows = this.items.length;
 		const w = this.el.offsetWidth;
 		const h = this.el.offsetHeight;
 		const left = Math.max(8, Math.min(at.left, window.innerWidth - w - 8));
@@ -148,14 +168,22 @@ class Picker {
 	render(query) {
 		const q = query.trim().toLowerCase();
 		const notes = wikiProvider().notes();
-		const hits = notes
-			.filter((n) => !q || n.label.toLowerCase().includes(q) || (n.title || "").toLowerCase().includes(q) || n.short.startsWith(q.replace(/^#/, "")))
-			.sort((a, b) => {
-				const as = a.label.toLowerCase().startsWith(q) ? 0 : 1;
-				const bs = b.label.toLowerCase().startsWith(q) ? 0 : 1;
-				return as - bs;
-			})
-			.slice(0, 8);
+		// Any change of the editor asks again: the same words over the same notes draw nothing new.
+		if (!this.el.hidden && q === this.drawn?.q && notes === this.drawn.notes && this.active === this.drawn.active) return;
+		this.drawn = { q, notes, active: this.active };
+		// The first 8 that start with the words, then those that hold them, in the list's order
+		// (latest first): no sorting of every match.
+		const first = [];
+		const rest = [];
+		const id = q.replace(/^#/, "");
+		for (const n of notes) {
+			if (first.length >= 8) break;
+			const label = n.label.toLowerCase();
+			if (q && !label.includes(q) && !(n.title || "").toLowerCase().includes(q) && !n.short.startsWith(id)) continue;
+			if (label.startsWith(q)) first.push(n);
+			else if (rest.length < 8) rest.push(n);
+		}
+		const hits = [...first, ...rest].slice(0, 8);
 		this.items = hits.map((n) => ({ kind: "note", note: n }));
 		const exact = notes.some((n) => (n.title || "").trim().toLowerCase() === q);
 		if (q && !exact) this.items.push({ kind: "create", title: query.trim() });
@@ -224,6 +252,8 @@ class Picker {
 	}
 
 	hide() {
+		this.drawn = null;
+		this.placedAt = -1;
 		this.el.hidden = true;
 		this.range = null;
 		this.active = 0;
@@ -250,6 +280,19 @@ export function wikilinkPlugin() {
 		},
 		props: {
 			decorations: (state) => key.getState(state),
+			// Ctrl + Click on a link's words while they show as typed (the cursor in them).
+			handleClick(view, pos, e) {
+				if (!wantsOpen(e)) return false;
+				const $pos = view.state.doc.resolve(pos);
+				if (!$pos.parent.isTextblock) return false;
+				const text = $pos.parent.textContent;
+				for (const m of text.matchAll(LINK_RE)) {
+					if ($pos.parentOffset < m.index || $pos.parentOffset > m.index + m[0].length) continue;
+					openLink(view.dom, m[1].trim());
+					return true;
+				}
+				return false;
+			},
 			handleKeyDown(view, e) {
 				if (!picker || picker.el.hidden) return false;
 				if (e.key === "ArrowDown" || e.key === "ArrowUp") {

@@ -57,12 +57,32 @@ export function noteKind(n) {
 	return "";
 }
 
-/** The note a link points at: by id, then by title (any case). */
+// Notes by id and by title, made once for each `state.notes` (a new array on
+// every change): every link drawn would otherwise look through all the notes, twice.
+const indexes = new WeakMap();
+function linkIndex() {
+	let index = indexes.get(state.notes);
+	if (!index) {
+		const byId = new Map();
+		const byTitle = new Map();
+		for (const n of state.notes) {
+			byId.set(n.id, n);
+			const title = (n.title || "").trim().toLowerCase();
+			// The first note with a title wins, as the search through the list did.
+			if (title && !byTitle.has(title)) byTitle.set(title, n);
+		}
+		index = { byId, byTitle };
+		indexes.set(state.notes, index);
+	}
+	return index;
+}
+
 /** The note a link points at: by id, by title (any case), then by ID ("3f2a9c1d", "#3f2a9c1d"). */
 export function linkedNote(target) {
 	const raw = target.trim();
 	const t = raw.toLowerCase();
-	const byTitle = state.notes.find((n) => n.id === raw) || state.notes.find((n) => (n.title || "").trim().toLowerCase() === t);
+	const { byId, byTitle: titled } = linkIndex();
+	const byTitle = byId.get(raw) || titled.get(t);
 	if (byTitle) return byTitle;
 	const id = t.replace(/^#/, "");
 	if (!/^[a-z0-9]{6,}$/.test(id)) return null;

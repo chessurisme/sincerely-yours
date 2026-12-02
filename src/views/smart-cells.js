@@ -131,19 +131,40 @@ export function cellDisplay(doc, col, text, { files = [], links = false } = {}) 
 	}
 }
 
+/** A Calculate name's initials: "SUM" is "S", "NOT EMPTY" is "NE". */
+export const calcInitials = (name) =>
+	String(name)
+		.split(/\s+/)
+		.filter(Boolean)
+		.map((w) => w[0])
+		.join("");
+
 /** A Calculate cell's words: "SUM" small and gray, then the value. */
 export function calcEl(doc, col, texts) {
 	const result = calculate(col, texts);
 	const box = el(doc, "span", "sm-calc");
 	if (!result) return box;
-	box.append(el(doc, "span", "sm-calc__name", result.short), " ", el(doc, "span", "sm-calc__value", result.value));
+	// Both names: a narrow column shows the initials ("S 10" for "SUM 10", "NE" for
+	// "NOT EMPTY"), chosen by a container query in the CSS, so nothing is measured.
+	const name = el(doc, "span", "sm-calc__name");
+	name.append(el(doc, "span", "sm-calc__full", result.short), el(doc, "span", "sm-calc__initials", calcInitials(result.short)));
+	box.title = `${result.short} ${result.value}`;
+	box.append(name, " ", el(doc, "span", "sm-calc__value", result.value));
 	return box;
 }
 
 /** A header's type icon. */
-export function typeIconEl(doc, type) {
+export function typeIconEl(doc, type, icon = "") {
 	const span = el(doc, "span", "sm-type");
-	span.innerHTML = TYPE_ICONS[type] || TYPE_ICONS.text;
+	span.setAttribute("aria-hidden", "true");
+	// A column's own icon: a Lucide name is drawn by views/icons/lucide-set.js, an emoji as it is.
+	if (icon && /^[a-z0-9-]+$/.test(icon)) {
+		span.classList.add("sm-type--own");
+		span.dataset.lucide = icon;
+	} else if (icon) {
+		span.classList.add("sm-type--own", "sm-type--emoji");
+		span.textContent = icon;
+	} else span.innerHTML = TYPE_ICONS[type] || TYPE_ICONS.text;
 	return span;
 }
 
@@ -191,7 +212,7 @@ export function drawSmartTable(table, smart) {
 	grid[0].forEach(({ cell: th, c }) => {
 		const col = cols[c] || { type: "text" };
 		th.dataset.type = col.type;
-		if (smart.icons) th.prepend(typeIconEl(doc, col.type));
+		if (smart.icons) th.prepend(typeIconEl(doc, col.type, col.icon));
 	});
 	const texts = cols.map(() => []);
 	for (const line of grid.slice(1)) {
