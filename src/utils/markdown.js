@@ -150,6 +150,11 @@ export function wikilinkTargets(md) {
 // draw of that card slow (a search that found it, too), so a card gets the
 // start of a long note: far more than any card can show.
 export const CARD_TEXT_MAX = 8000;
+const smartOption = (line) => TABLE_OPTIONS_RE.exec(line.replace(/^(?:[ \t]*>[ \t]?)*/, "").trim())?.[2];
+
+export function hasSmartTableOptions(md) {
+	return !!md?.includes("smart=") && md.split("\n").some(smartOption);
+}
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,}|\$\$)/;
 const LINK_DEF_RE = /^\s{0,3}\[[^\]]+\]:\s*\S/;
 
@@ -180,6 +185,15 @@ export function cardMarkdown(md, max = CARD_TEXT_MAX) {
 		else if (!open.length) open.push(mark);
 	}
 	if (open.length) head += `\n${open[0]}`;
+	// If the card shows the start of a long smart table, keep the column types
+	// that follow its remaining rows so the visible cells still look right.
+	if (!open.length && md.includes("smart=", cut) && head.slice(head.lastIndexOf("\n") + 1).includes("|")) {
+		const next = /^(?:\n[^\n]*\|[^\n]*)*(?:\n[ \t>\r]*)*\n([^\n]+)/.exec(md.slice(cut))?.[1];
+		if (next && smartOption(next)) {
+			const quote = /^[ \t]*(?:>[ \t]?)*/.exec(next)[0];
+			head += `\n${quote.trimEnd()}\n${next}`;
+		}
+	}
 	// Links written as [words][1] find their address further down: keep those lines.
 	const defs = md.slice(cut).split("\n").filter((l) => LINK_DEF_RE.test(l));
 	return defs.length ? `${head}\n\n${defs.join("\n")}` : head;
@@ -191,11 +205,11 @@ export function sizePicture(el, width) {
 	el.style.setProperty("--pic-w", `${width}%`);
 }
 
-export function markdownToCardHTML(md) {
+export function markdownToCardHTML(md, { smartCheckboxes = false } = {}) {
 	if (!md) return "";
 	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
-	const clean = purify(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"] });
-	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean))));
+	const clean = purify(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"], FORBID_ATTR: ["data-smart-checkbox", "data-checkbox-index"] });
+	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean, smartCheckboxes))));
 }
 
 const commentMarkdown = new Marked({
@@ -392,7 +406,7 @@ function applyWidths(table, widths) {
 	table.style.minWidth = `${total}px`;
 }
 
-function tidyBlocks(html) {
+function tidyBlocks(html, smartCheckboxes) {
 	if (!/<li|<p|<table|<blockquote/i.test(html)) return html;
 	const tpl = document.createElement("template");
 	tpl.innerHTML = html;
@@ -457,6 +471,12 @@ function tidyBlocks(html) {
 	// A checklist item lays its box and text out in two columns; its words
 	// (and any bold or code in them) go in one span, so the grid sees one
 	// text item instead of putting each piece in its own cell.
+	root.querySelectorAll('li > p:first-child > input[type="checkbox"]:first-child').forEach((box) => {
+		const p = box.parentElement;
+		const first = box.nextSibling;
+		if (first?.nodeType === 3) first.textContent = first.textContent.trimStart();
+		p.before(box);
+	});
 	root.querySelectorAll('li > input[type="checkbox"]').forEach((box) => {
 		const li = box.parentElement;
 		let span = null;
@@ -538,6 +558,7 @@ function tidyBlocks(html) {
 	// header column and which headers stay in view as it scrolls, and keeps
 	// its merged cells and colors (utils/table-layout.js), and a smart table's
 	// column types.
+	let smartIndex = 0;
 	root.querySelectorAll("table").forEach((table) => {
 		const head = table.querySelector("thead");
 		if (head && !head.textContent.trim() && !head.querySelector("img")) head.remove();
@@ -564,7 +585,7 @@ function tidyBlocks(html) {
 		applyTableLayout(table, readTableLayout(names));
 		// A smart table's columns are typed (models/smart-table.js): chips, dates, the Calculate row.
 		const smart = m[2] && decodeSmart(m[2]);
-		if (smart) drawSmartTable(table, smart);
+		if (smart && table.tHead) drawSmartTable(table, smart, smartCheckboxes ? smartIndex++ : null);
 	});
 	root.querySelectorAll("th, td").forEach(breakCellLines);
 	root.querySelectorAll("table").forEach((table) => {
@@ -805,7 +826,7 @@ export function dropEmptyItems(md) {
 // Empty items aren't shown (tidyBlocks), so they don't count. Boxes inside a
 // callout or quote (`> - [ ] …`) count, as they show; lines inside a code
 // block don't, as they show as code.
-const TICK_RE = /^((?:[ \t]*>)*[ \t]*[-*+][ \t]+)\[([ xX])\]([ \t]+)(?=\S)/;
+const TICK_RE = /^((?:[ \t]*>)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+)\[([ xX])\]([ \t]+)(?=\S)/;
 const TICK_FENCE_RE = /^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})(.*)$/;
 export function setCheckboxInMarkdown(md, index, checked) {
 	let count = -1;

@@ -1,12 +1,11 @@
-// The panes out of focus, each in its column (index.html #panes): the card
-// its tab in front holds, drawn to read (views/pane-card.js), or, for a place
-// only one pane can show at a time (Home, Cards, the Shelf, Canvas, a box),
-// its name and a word that a click shows it there. A click on a pane puts it
+// The panes out of focus, each in its column (index.html #panes): the live
+// workspace, a card drawn to read (views/pane-card.js), or the name of a place
+// that needs the live workspace. A click on a pane puts it
 // in focus (controllers/strip.js). A pane is drawn again only when its card
 // changes; its scroll stays. Between each two panes, a line to drag
 // (.pane-gap, controllers/strip.js) moves the room between them.
 import { state } from "../models/state.js";
-import { isSettingsPath, paneSpans } from "../models/tabs.js";
+import { isSettingsPath, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPaneCard } from "./pane-card.js";
 
@@ -20,22 +19,19 @@ function placeEl(path) {
 	const name = document.createElement("p");
 	name.className = "pane__place-name";
 	name.textContent = PLACE[path] || (isSettingsPath(path) ? "Settings" : "") || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : "This card isn't here anymore");
-	const hint = document.createElement("p");
-	hint.className = "pane__place-hint";
-	hint.textContent = "Click to show it here";
-	box.append(name, hint);
+	box.append(name);
 	return box;
 }
 
 /** Draws the panes that aren't in focus (nothing changes for one that shows the same as before). */
-export function drawPanes(tabs) {
+export function drawPanes(tabs, spans, workspaceId) {
 	const keep = new Set();
-	const spans = paneSpans(tabs);
 	drawGaps(spans);
 	tabs.panes.forEach((p, i) => {
 		if (p.id === tabs.focus) return;
 		keep.add(p.id);
-		const tab = p.list.find((t) => t.id === p.active) || p.list[0];
+		const tab = tabIn(p);
+		const workspace = p.id === workspaceId;
 		const note = tab.path.startsWith("note/") ? state.notes.find((n) => n.id === tab.path.slice(5)) : null;
 		let el = panesEl.querySelector(`[data-pane-id="${CSS.escape(p.id)}"]`);
 		if (!el) {
@@ -47,11 +43,13 @@ export function drawPanes(tabs) {
 		}
 		el.style.setProperty("--pane-x", String(spans[i].x));
 		el.style.setProperty("--pane-f", String(spans[i].f));
+		el.classList.toggle("pane--workspace", workspace);
 		el.setAttribute("aria-label", note ? `Pane: ${note.title || "a card"}. Click to work in it` : "Pane. Click to work in it");
-		const sig = note ? `${note.id}@${note.updatedAt}` : `place:${tab.path}`;
+		const sig = workspace ? "workspace" : note ? `${note.id}@${note.updatedAt}` : `place:${tab.path}`;
 		if (drawn.get(p.id) === sig) return;
 		drawn.set(p.id, sig);
-		if (note) {
+		if (workspace) el.replaceChildren();
+		else if (note) {
 			const card = document.createElement("article");
 			card.className = "pane-card";
 			drawPaneCard(card, note);

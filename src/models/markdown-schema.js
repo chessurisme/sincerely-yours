@@ -39,7 +39,7 @@ import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, Markd
 import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
-import { decodeSmart, encodeSmart } from "./smart-table.js";
+import { checkboxText, decodeSmart, encodeSmart } from "./smart-table.js";
 import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
@@ -548,6 +548,39 @@ export function parseMarkdown(markdown) {
 			lines.map((line) => schema.node("paragraph", null, line ? [schema.text(line)] : [])),
 		);
 	}
+}
+
+/** Changes only the addressed cell in the source, using the table parser's row positions. */
+export function setSmartCheckboxInMarkdown(markdown, tableIndex, row, column, checked) {
+	const { text, kinds } = readLetterLists(normalizeTasks(markdown));
+	const env = { listKinds: kinds };
+	const tokens = tokenizer.parse(text, env);
+	const tables = [];
+	let tableNumber = 0;
+	tokens.forEach((token, index) => {
+		if (token.type !== "table_open") return;
+		const smart = env.tableSmarts[tableNumber++];
+		if (smart && tokens[index + 1]?.type === "thead_open") tables.push({ index, smart });
+	});
+	const table = tables[tableIndex];
+	const col = table?.smart.cols[column];
+	if (col?.type !== "checkbox") return null;
+	const end = tokens.findIndex((token, i) => i > table.index && token.type === "table_close");
+	const rows = tokens.slice(table.index, end).filter((token) => token.type === "tr_open");
+	const line = rows[row + 1]?.map?.[0];
+	if (line === undefined) return null;
+	// Separate line endings so only the selected cell changes, even in imported notes.
+	const lines = markdown.split(/(\r\n|\r|\n)/);
+	const prefix = /^(?:[ \t]*>[ \t]?)*[ \t]*\|?/.exec(lines[line * 2])[0];
+	const cells = lines[line * 2].slice(prefix.length).split(/(?<!\\)\|/);
+	const last = cells.length > 1 && !cells.at(-1).trim() ? `|${cells.pop()}` : "";
+	while (cells.length <= column) cells.push("  ");
+	const mark = checkboxText(checked);
+	const cell = cells[column];
+	const bracket = /^(\s*\\?\[)[ xX✓](\\?\]\s*)$/.exec(cell);
+	cells[column] = bracket ? `${bracket[1]}${mark[1]}${bracket[2]}` : cell.trim() ? cell.replace(/\S.*\S|\S/, `\\[${mark[1]}\\]`) : ` \\[${mark[1]}\\] `;
+	lines[line * 2] = prefix + cells.join("|") + last;
+	return { body: lines.join(""), column: col };
 }
 
 // Markdown tables are plain grids: this merges the cells and colors them as

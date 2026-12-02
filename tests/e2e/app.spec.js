@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { encodeSmart } from "../../src/models/smart-table.js";
 
 const example = (id, body = "Original body") => ({ id, title: "Original", body, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", dayKey: "2026-01-01" });
 
@@ -484,6 +485,52 @@ test("cards in the side panel open in panes and rename in place", async ({ page 
 	await expect(page.locator(".strip__pane")).toHaveCount(1);
 });
 
+test("splitting a tab keeps Home in view and lines up the tab strips with the panes", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await seed(page, [{ ...example("pinned", "Words on the right"), title: "Pinned card", pinnedAt: "2026-01-02T00:00:00.000Z" }]);
+	// A new card tab comes to the front. Return to Home before dragging it out.
+	await page.locator("#side-pins").getByRole("button", { name: "Pinned card", exact: true }).click({ modifiers: ["Control"] });
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await page.locator("#strip").getByRole("button", { name: "Home", exact: true }).click();
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
+	// Give Home overflow at both widths and reserve space for overlaid window controls.
+	await page.addStyleTag({ content: ".door__hero { min-height: 100%; } .strip__pane:last-child { padding-right: 232px; }" });
+	const door = page.locator("#door");
+	await expect.poll(() => door.evaluate((el) => {
+		el.scrollTop = 120;
+		return el.scrollTop;
+	})).toBe(120);
+	const tab = await page.locator("#strip").getByRole("button", { name: "Pinned card", exact: true }).boundingBox();
+	await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(1320, 250, { steps: 8 });
+	await page.mouse.up();
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await expect(page.locator("#reader")).toContainText("Words on the right");
+	await expect(door).toBeVisible();
+	expect(await door.evaluate((el) => el.scrollTop)).toBe(120);
+	expect((await door.boundingBox()).x).toBeLessThan((await page.locator("#reader").boundingBox()).x);
+
+	const rightEdge = async () => {
+		const row = await page.locator(".strip__pane").last().boundingBox();
+		const reader = await page.locator("#reader").boundingBox();
+		return Math.abs(row.x - reader.x);
+	};
+	await expect.poll(rightEdge).toBeLessThan(1);
+	const gap = page.getByRole("separator", { name: "Resize panes" });
+	const before = await gap.boundingBox();
+	await page.mouse.move(before.x + before.width / 2, 260);
+	await page.mouse.down();
+	await page.mouse.move(before.x - 100, 260, { steps: 4 });
+	await page.mouse.up();
+	expect((await gap.boundingBox()).x).toBeLessThan(before.x);
+	await expect.poll(rightEdge).toBeLessThan(1);
+	await door.click({ position: { x: 24, y: 20 } });
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
+	await expect(page.locator("#panes .pane")).toContainText("Words on the right");
+	expect(await door.evaluate((el) => el.scrollTop)).toBe(120);
+});
+
 test("switching app tabs preserves unfinished card edits independently", async ({ page }, info) => {
 	test.skip(info.project.name === "phone", "app tabs are available on a computer");
 	await seed(page, [{ ...example("first-edit"), title: "First card" }, { ...example("second-edit"), title: "Second card" }]);
@@ -510,6 +557,41 @@ test("switching app tabs preserves unfinished card edits independently", async (
 	await expect(page.locator("#reader-title")).toHaveText("First edited title");
 	await second.click();
 	await expect(body).toHaveText("Unsaved second edit");
+});
+
+test("reader checkboxes save smart cells and plain tasks, and Cards shows their states", async ({ page }) => {
+	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "checkbox", calc: "checked" }] });
+	const table = `| Item | Done |\n| --- | --- |\n| Rent | \\[x\\] |\n| Food | \\[ \\] |\n| Supplies | \\[ \\] |\n\n{: smart=${smart}}`;
+	const plain = "- [ ] Shopping\n\n  Another line\n\n1. [x] Ordered task";
+	await seed(page, [example("smart", table), example("plain", plain)]);
+	await cards(page);
+	const smartCard = page.locator('#thread .card[data-id="smart"]');
+	await expect(smartCard.locator(".sm-check")).toHaveCount(3);
+	await expect(smartCard.locator(".sm-check").first()).toHaveAttribute("data-checked", "true");
+	await expect(page.locator('#thread .card[data-id="plain"] li > input[type="checkbox"]')).toHaveCount(2);
+	await smartCard.click();
+	const reader = page.locator("#reader-body");
+	const rent = reader.getByRole("checkbox", { name: "Done for Rent" });
+	const food = reader.getByRole("checkbox", { name: "Done for Food" });
+	const supplies = reader.getByRole("checkbox", { name: "Done for Supplies" });
+	await expect(rent).toBeChecked();
+	await rent.focus();
+	await page.keyboard.press("Space");
+	await expect(rent).toBeFocused();
+	await food.check();
+	await supplies.check();
+	await expect(reader.locator(".sm-calc__value")).toHaveText("2");
+	const expected = table.replace("Rent | \\[x\\]", "Rent | \\[ \\]").replace("Food | \\[ \\]", "Food | \\[x\\]").replace("Supplies | \\[ \\]", "Supplies | \\[x\\]");
+	await expect.poll(async () => (await stored(page, "notes", "smart")).body).toBe(expected);
+	await page.reload();
+	await expect(rent).not.toBeChecked();
+	await expect(food).toBeChecked();
+	await cards(page);
+	await expect(smartCard.locator(".sm-check").first()).toHaveAttribute("data-checked", "false");
+	await page.locator('#thread .card[data-id="plain"]').click();
+	await reader.getByRole("checkbox", { name: "Shopping" }).check();
+	await reader.getByRole("checkbox", { name: "Ordered task" }).uncheck();
+	await expect.poll(async () => (await stored(page, "notes", "plain")).body).toBe("- [x] Shopping\n\n  Another line\n\n1. [ ] Ordered task");
 });
 
 // A callout holds lists, checkboxes and pictures like the rest of a note: the

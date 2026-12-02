@@ -2,11 +2,12 @@
 // and their numbers, counts and sorting come out right. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
+import { parseMarkdown, serializeMarkdown, setSmartCheckboxInMarkdown } from "../src/models/markdown-schema.js";
 import { calculate, cleanColumn, compareCells, currencySymbol, moneyParts, readTypedDate, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
 import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
 import { withCurrency } from "../src/models/recent-currencies.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
+import { cardMarkdown, setCheckboxInMarkdown } from "../src/utils/markdown.js";
 
 const COLS = [{ type: "text" }, { type: "number", format: "currency", currency: "PHP", decimals: 2, calc: "sum" }, { type: "select", options: [{ name: "Done ✓", color: "green" }, { name: "To do", color: "red" }] }, { type: "checkbox", calc: "checked_pct" }];
 
@@ -31,6 +32,28 @@ test("a smart table opens and saves without a change", () => {
 	assert.equal(table.attrs.smart, true);
 	assert.equal(table.child(0).child(1).attrs.col.currency, "PHP");
 	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+});
+
+test("a reader checkbox edits one smart cell without rewriting the note", () => {
+	const options = `{: .merge-1-1-2-1 .cell-1-0-blue smart=${encodeSmart({ cols: COLS })}}`;
+	const first = ["| Name | Cost | State | Paid |", "| --- | --- | --- | --- |", "| Rent \\| fees | 330 | Done ✓ | \\[x\\] |", "| Food | | | |", "", options].join("\r\n");
+	const markdown = `${first}\r\n\r\n${first.split("\r\n").map((line) => `> ${line}`).join("\r\n")}\r\n\r\n- [ ] Outside`;
+	const saved = setSmartCheckboxInMarkdown(markdown, 1, 0, 3, false);
+	assert.equal(saved.body, markdown.replace("> | Rent \\| fees | 330 | Done ✓ | \\[x\\] |", "> | Rent \\| fees | 330 | Done ✓ | \\[ \\] |"));
+	assert.equal(saved.column.calc, "checked_pct");
+	const tickedEmpty = setSmartCheckboxInMarkdown(saved.body, 1, 1, 3, true);
+	assert.match(tickedEmpty.body, /> \| Food \| \| \| \\\[x\\\] \|/);
+	assert.equal(setSmartCheckboxInMarkdown(markdown, 1, 0, 1, true), null);
+	assert.equal(setSmartCheckboxInMarkdown(markdown, 1, 2, 3, true), null);
+	assert.equal(setCheckboxInMarkdown(`${markdown}\n\n1. [ ] Ordered`, 1, true).split("\n").at(-1), "1. [x] Ordered");
+});
+
+test("a shortened smart table keeps its column types on Cards", () => {
+	const options = `{: smart=${encodeSmart({ cols: COLS })}}`;
+	const table = ["| Name | Cost | State | Paid |", "| --- | --- | --- | --- |", ...Array(30).fill("| Rent | 330 | Done ✓ | \\[x\\] |"), "", options].join("\n");
+	const preview = cardMarkdown(table, 240);
+	assert.ok(preview.length < table.length);
+	assert.ok(preview.endsWith(`\n\n${options}`));
 });
 
 test("a plain table stays plain, aligned columns included", () => {

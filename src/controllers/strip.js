@@ -18,6 +18,7 @@ import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { panesEl } from "../views/panes.js";
+import { app } from "../views/elements.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
@@ -29,6 +30,7 @@ const KEY = "sy-tabs";
 let tabs = null;
 let started = false;
 let muted = false;
+let workspacePath;
 
 function load() {
 	try {
@@ -50,7 +52,8 @@ function save() {
 function set(next, { route = true } = {}) {
 	const before = tabs && activeTab(tabs);
 	const after = activeTab(next);
-	const editing = parseHash().path === "editor";
+	const path = parseHash().path;
+	const editing = path === "editor";
 	const switching = route && before && before.id !== after.id;
 	if (switching && editing && !parkTabEdit(before.id)) return;
 	if (next !== tabs) {
@@ -58,16 +61,19 @@ function set(next, { route = true } = {}) {
 		save();
 		for (const id of parkedEdits.keys()) if (!paneOf(tabs, id)) parkedEdits.delete(id);
 	}
-	drawStrip(tabs);
+	const resumed = switching && resumeTabEdit(after.id, after.path);
+	const previousWorkspace = workspacePath;
+	const front = resumed ? "editor" : route && (!editing || switching) ? after.path : path;
+	workspacePath = drawStrip(tabs, front);
 	// A muted tab silences the music while it is the one in front.
 	const silent = !!after.muted;
 	if (silent !== muted) {
 		muted = silent;
 		document.dispatchEvent(new CustomEvent("music:mute", { detail: { muted } }));
 	}
-	if (!route || (editing && !switching)) return;
-	if (switching && resumeTabEdit(after.id, after.path)) return;
-	if (parseHash().path !== after.path) go(after.path);
+	if (!route || resumed || (editing && !switching)) return workspacePath;
+	if (path !== after.path) go(after.path);
+	else if (previousWorkspace !== workspacePath) renderRoute();
 }
 
 /** A place that still exists: a deleted card or box leaves its tab on Home. */
@@ -89,8 +95,9 @@ export function followTabs(path) {
 			const there = next.panes.find((p) => p.id === next.focus).list.find((t) => t.path === path);
 			next = there ? pickTab(next, there.id) : openTab(next, path);
 		}
-		set(next, { route: false });
-	} else set(followRoute(tabs, path), { route: false });
+		return set(next, { route: false });
+	}
+	return set(followRoute(tabs, path), { route: false });
 }
 
 /** Opens `path` in a new tab of the pane in focus. */
@@ -285,6 +292,15 @@ export function initStrip() {
 		const pane = e.target.closest(".pane");
 		if (pane && e.key === "Enter") set(focusOn(tabs, pane.dataset.paneId));
 	});
+	// The workspace can scroll while the reader is in focus. A click gives
+	// that pane the route before any of its own controls can act.
+	app.addEventListener("click", (e) => {
+		const workspace = !isDrawer() && panesEl.querySelector(".pane--workspace");
+		if (!workspace) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (!String(getSelection()).trim()) set(focusOn(tabs, workspace.dataset.paneId));
+	}, true);
 
 	// Dragging the line between two panes. It follows the pointer, and the panes
 	// take their new widths when it's let go: every step would lay the cards out again.
@@ -350,6 +366,7 @@ export function initStrip() {
 		"click",
 		(e) => {
 			if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.button !== 0 || isDrawer() || !tabs) return;
+			if (workspacePath && app.contains(e.target)) return;
 			if (e.target.closest(".lift, .select-bar, #canvas, .reader, .pop, input, textarea, [contenteditable]")) return;
 			const path = placeAt(e.target);
 			if (!path) return;

@@ -12,7 +12,7 @@ import { showsUnsynced } from "../../models/sync-status.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { priceLabel } from "../../utils/format.js";
 import { escapeHTML } from "../../utils/html.js";
-import { cardMarkdown, markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
+import { cardMarkdown, hasSmartTableOptions, markdownToCardHTML, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { parsePaletteNote } from "../../utils/palette.js";
 import { resolveWikilinks } from "../note-links.js";
 import { articleCardEl } from "./article-card.js";
@@ -265,6 +265,7 @@ function fillFace(el, n) {
 			["countdown", parseCountdownNote, countdownCardEl, (k) => `Countdown to ${k.name}`],
 		];
 		for (const [name, parse, draw, label] of kinds) {
+			if (name === "table" && hasSmartTableOptions(n.body)) continue;
 			const found = parse(n.body);
 			if (!found) continue;
 			el.classList.add(`card--${name}`);
@@ -334,6 +335,6 @@ export function nameLink(a) {
 /** A checklist box says what it's for (the item's text) to screen readers. */
 export function labelCheckbox(cb) {
 	const li = cb.closest("li");
-	const text = li ? li.textContent.replace(/\s+/g, " ").trim() : "";
-	if (text) cb.setAttribute("aria-label", text);
+	const text = li?.querySelector(":scope > .task-text, :scope > p")?.textContent || li?.textContent || "";
+	cb.setAttribute("aria-label", text.replace(/\s+/g, " ").trim() || "Checklist item");
 }

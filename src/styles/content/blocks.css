@@ -46,7 +46,7 @@
 .reader__body li:has(> input[type="checkbox"]) > :not(input) {
 	grid-column: 2;
 }
-.reader__body li:has(> input[type="checkbox"]:checked) {
+:is(.card__body, .reader__body) li:has(> input[type="checkbox"]:checked) > :is(.task-text, p) {
 	text-decoration: line-through;
 	opacity: 0.7;
 }

@@ -7,7 +7,10 @@ import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../../utils/markdo
 import { toast } from "../../views/components/sheet.js";
 import { renderReaderBody, syncSortButton } from "../../views/reader/content.js";
 import { readerBody, readerSortBtn } from "../../views/reader/elements.js";
+import { refreshCheckboxCalculation } from "../../views/smart-cells.js";
 import { markDirty } from "../sync.js";
+
+let pending = Promise.resolve();
 
 async function toggleSortChecked() {
 	if (!session.note) return;
@@ -18,39 +21,68 @@ async function toggleSortChecked() {
 		updated.sortChecked = true;
 		updated.body = sortChecklistMarkdown(base.body);
 	} else delete updated.sortChecked;
-	updated = await saveNoteChange(updated, { base: base });
+	updated = await saveNoteChange(updated, { base, requireBody: true });
+	markDirty();
+	if (session.note?.id !== updated.id || session.preview >= 0) return;
 	session.note = updated;
 	session.edited = true;
-	markDirty();
 	syncSortButton(updated);
 	if (updated.body !== base.body) renderReaderBody(updated);
 	toast(on ? "Checked items go to the bottom" : "Checked items stay where they are");
 }
 
-async function tick(box) {
+async function tick(box, checked) {
 	const base = currentReaderNote();
-	if (!base || session.preview >= 0) return;
-	const ticked = setCheckboxInMarkdown(base.body, Number(box.dataset.checkboxIndex), box.checked);
-	let updated = { ...base, body: base.sortChecked ? sortChecklistMarkdown(ticked) : ticked, updatedAt: new Date().toISOString() };
+	if (!base || session.preview >= 0 || !readerBody.contains(box)) return;
+	if (session.checkboxBody !== base.body) {
+		renderReaderBody(base);
+		toast("This card changed. Try the checkbox again.");
+		return;
+	}
+	const address = box.dataset.smartCheckbox;
+	let smart, column, ticked, updated;
 	try {
-		updated = await saveNoteChange(updated, { base });
+		if (address) {
+			const [table, row, index] = address.split(":").map(Number);
+			column = index;
+			const { setSmartCheckboxInMarkdown } = await import("../../models/markdown-schema.js");
+			smart = setSmartCheckboxInMarkdown(base.body, table, row, column, checked);
+			if (!smart) throw new Error("The checkbox cell could not be found");
+			ticked = smart.body;
+		} else ticked = setCheckboxInMarkdown(base.body, Number(box.dataset.checkboxIndex), checked);
+		const body = !smart && base.sortChecked ? sortChecklistMarkdown(ticked) : ticked;
+		updated = body === base.body ? base : await saveNoteChange({ ...base, body, updatedAt: new Date().toISOString() }, { base, requireBody: true });
 	} catch (_) {
-		box.checked = !box.checked;
+		if (box.checked === checked) box.checked = box.defaultChecked;
 		toast("The checkbox change was not saved. Please try again.");
 		return;
 	}
-	if (!session.note || session.note.id !== updated.id) return;
+	if (updated !== base) markDirty({ now: true });
+	if (session.note?.id !== updated.id) return;
 	session.note = updated;
-	session.edited = true;
-	markDirty({ now: true });
+	session.edited ||= updated !== base;
+	if (session.preview >= 0) return;
 	// Kept in order: a ticked item moves to the bottom, so the list is drawn again.
-	if (updated.body !== ticked) renderReaderBody(updated);
+	if (updated.body !== ticked || !readerBody.contains(box)) {
+		if (session.checkboxBody !== updated.body) renderReaderBody(updated);
+		return;
+	}
+	session.checkboxBody = updated.body;
+	box.defaultChecked = checked;
+	if (smart) refreshCheckboxCalculation(box, column, smart.column);
 }
 
 export function initReaderChecklist() {
-	readerSortBtn.addEventListener("click", toggleSortChecked);
+	readerSortBtn.addEventListener("click", () => {
+		const id = session.note?.id;
+		pending = pending.then(() => {
+			if (session.note?.id === id) return toggleSortChecked();
+		}).catch(() => toast("The checklist order was not saved. Please try again."));
+	});
 	readerBody.addEventListener("change", (e) => {
-		const box = e.target.closest?.('input[type="checkbox"][data-checkbox-index]');
-		if (box) tick(box);
+		const box = e.target.closest?.("input:is([data-checkbox-index], [data-smart-checkbox])");
+		if (!box) return;
+		const checked = box.checked;
+		pending = pending.then(() => tick(box, checked));
 	});
 }

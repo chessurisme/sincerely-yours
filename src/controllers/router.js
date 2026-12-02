@@ -2,7 +2,7 @@ import { session } from "../models/reader-session.js";
 import { holdEndless } from "../utils/motion.js";
 import { scheduleWindow } from "../views/thread/virtual.js";
 import { wakeCards } from "../views/thread/thread.js";
-import { markSide, setDrawer } from "../views/side.js";
+import { isDrawer, markSide, setDrawer } from "../views/side.js";
 import { followTabs } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
@@ -15,7 +15,7 @@ import { app, searchInput } from "../views/elements.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
-import { closeShelf, renderBox, renderShelf } from "../views/shelf.js";
+import { closeShelf, openBoxId, renderBox, renderShelf } from "../views/shelf.js";
 import { closeCanvas, openCanvas } from "./canvas/index.js";
 import { closeEditor } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/index.js";
@@ -128,6 +128,7 @@ export function openCardsSearch() {
 let routeGeneration = 0;
 // Whether every page's endless motion has been looked at once (drawRoute).
 let pagesHeld = false;
+const desktop = matchMedia("(min-width: 1024px)");
 export async function renderRoute() {
  if (!state.ready) return;
  const generation = ++routeGeneration;
@@ -150,8 +151,10 @@ async function drawRoute(generation = routeGeneration) {
 	const canLeave = readingId ? await openReader(readingId) : await closeReader();
  if (generation !== routeGeneration) return;
  if (canLeave === false) { if (session.note) history.replaceState(history.state, "", `#/note/${session.note.id}`); return; }
+	const beside = followTabs(path);
+	const workspace = (!isDrawer() && beside) || path;
 	const open = new Set();
-	let p = path;
+	let p = workspace;
 	while (p && p !== "home") {
 		open.add(pageOf(p));
 		if (from === "home" && p === "profile") break;
@@ -172,26 +175,26 @@ async function drawRoute(generation = routeGeneration) {
 	});
 	pagesHeld = true;
 	// A page opened from Home, Cards, Shelf or Canvas keeps that view under it.
-	const view = viewOf(path);
-	const onTab = path === "editor" || (view !== "" && !path.startsWith("shelf/"));
+	const view = viewOf(workspace);
+	const onTab = path === "editor" || (view !== "" && !workspace.startsWith("shelf/"));
 	if (view) showView(view);
 	else syncDoor();
 	// Back on the cards: which ones belong in the page is judged again (it waits behind other views).
 	if (view === "cards") scheduleWindow();
-	// The side panel lights where you are; a phone's drawer closes on the way; the tabs follow.
+	// The side panel lights where you are; a phone's drawer closes on the way.
 	markSide(path);
 	setDrawer(false);
-	followTabs(path);
-	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
+	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && (!readingId || workspace !== path));
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	if (path === "shelf") renderShelf();
-	else if (path.startsWith("shelf/")) {
+	if (workspace === "shelf") renderShelf();
+	else if (workspace.startsWith("shelf/")) {
 		// The box was deleted (here or on another device): back to the shelf.
-		if (!renderBox(path.slice(6))) {
+		const id = workspace.slice(6);
+		if ((workspace === path || openBoxId() !== id) && !renderBox(id) && !readingId) {
 			history.replaceState(history.state, "", "#/shelf");
 			drawRoute();
 			return;
@@ -238,6 +241,9 @@ async function drawRoute(generation = routeGeneration) {
 
 export function initRouter() {
 	window.addEventListener("hashchange", renderRoute);
+	desktop.addEventListener("change", () => {
+		if (document.documentElement.classList.contains("panes-split") && parseHash().path.startsWith("note/")) renderRoute();
+	});
 	document.addEventListener("click", (e) => {
 		const nav = e.target.closest("[data-nav]");
 		if (nav) {

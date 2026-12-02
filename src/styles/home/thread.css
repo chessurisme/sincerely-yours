@@ -155,17 +155,6 @@
 .card__body li {
 	margin: 2px 0;
 }
-.card__body li:has(input[type="checkbox"]) {
-	list-style: none;
-	margin-left: -20px;
-	display: flex;
-	align-items: flex-start;
-	gap: 6px;
-}
-.card__body li:has(input[type="checkbox"]:checked) {
-	text-decoration: line-through;
-	opacity: 0.7;
-}
 .card__body input[type="checkbox"] {
 	accent-color: var(--ink);
 	/* 1em box centered within the first line's height. */
