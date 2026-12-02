@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
 import { calculate, cleanColumn, compareCells, moneyParts, readTypedDate, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
 import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
+import { withCurrency } from "../src/models/recent-currencies.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
 
 const COLS = [{ type: "text" }, { type: "number", format: "currency", currency: "PHP", decimals: 2, calc: "sum" }, { type: "select", options: [{ name: "Done ✓", color: "green" }, { name: "To do", color: "red" }] }, { type: "checkbox", calc: "checked_pct" }];
@@ -145,4 +146,11 @@ test("a smart table with merged cells (turned smart anyway) keeps both", () => {
 	assert.equal(table.attrs.smart, true);
 	assert.equal(table.child(2).child(0).attrs.colspan, 3);
 	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+});
+
+test("the two currencies picked last come first, each once", () => {
+	assert.deepEqual(withCurrency([], "PHP"), ["PHP"]);
+	assert.deepEqual(withCurrency(["PHP"], "USD"), ["USD", "PHP"]);
+	assert.deepEqual(withCurrency(["USD", "PHP"], "EUR"), ["EUR", "USD"]);
+	assert.deepEqual(withCurrency(["USD", "PHP"], "PHP"), ["PHP", "USD"]);
 });

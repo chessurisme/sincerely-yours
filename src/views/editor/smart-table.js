@@ -42,6 +42,7 @@ import {
 	readPicks,
 	SMART_TYPES,
 } from "../../models/smart-table.js";
+import { recentCurrencies, rememberCurrency } from "../../models/recent-currencies.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { showSheet, toast } from "../components/sheet.js";
 import { calcEl, cellDisplay, chipEl, TYPE_ICONS, typeIconEl } from "../smart-cells.js";
@@ -1079,6 +1080,17 @@ export function colItems(view, tablePos, c, icons) {
 			],
 		}),
 	});
+	const recent = recentCurrencies();
+	const currencyItem = (code) => ({
+		label: currencyName(code),
+		end: code,
+		keys: code,
+		checked: col.format === "currency" && col.currency === code,
+		run: () => {
+			rememberCurrency(code);
+			setColumn(view, tablePos, c, { ...col, format: "currency", currency: code });
+		},
+	});
 	if (col.type === "number") {
 		items.push({
 			label: "Number format",
@@ -1092,15 +1104,15 @@ export function colItems(view, tablePos, c, icons) {
 						checked: (col.format || "plain") === f.id,
 						run: () => setColumn(view, tablePos, c, { ...col, format: f.id, currency: undefined }),
 					})),
+					// The two picked last first, then every currency (those two not again).
+					...(recent.length ? [{ rule: true, label: "Recent" }, ...recent.map(currencyItem)] : []),
 					{ rule: true, label: "Currency" },
-					...currencies().map((code) => ({
-						label: `${currencyName(code)} (${code})`,
-						keys: code,
-						checked: col.format === "currency" && col.currency === code,
-						run: () => setColumn(view, tablePos, c, { ...col, format: "currency", currency: code }),
-					})),
+					...currencies()
+						.filter((code) => !recent.includes(code))
+						.map(currencyItem),
 				],
 				search: "Search currencies…",
+				wide: true,
 			}),
 		});
 		items.push({

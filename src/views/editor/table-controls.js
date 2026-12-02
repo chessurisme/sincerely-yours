@@ -659,7 +659,12 @@ class TableControls {
 			handle.removeEventListener("pointerup", up);
 			handle.removeEventListener("pointercancel", up);
 			if (dragging) this.drop(ev.type === "pointerup");
-			else if (ev.type === "pointerup") this.openMenu(kind, target);
+			else if (ev.type === "pointerup") {
+				// A finger's tap is followed by a click where it lifted. A long menu
+				// that opens over that spot (on a phone) would take it as a pick.
+				if (ev.pointerType !== "mouse") swallowNextClick();
+				this.openMenu(kind, target);
+			}
 		};
 		handle.addEventListener("pointermove", move);
 		handle.addEventListener("pointerup", up);
@@ -925,10 +930,11 @@ class TableControls {
 
 	/**
 	 * A menu beside the row that opened it (or over the menu on a phone):
-	 * `item.submenu()` gives { title, items: [{ label, icon, checked, command | run, rule }], search }.
+	 * `item.submenu()` gives { title, items: [{ label, end, icon, checked, command | run, rule }], search, wide }.
 	 */
 	openSub(row, item) {
 		const sub = item.submenu();
+		this.colorEl.classList.toggle("pm-table-menu--wide", !!sub.wide);
 		const draw = (query) => {
 			this.colorEl.replaceChildren(this.grip(this.colorEl, () => {}), el("div", "pm-table-menu__label", sub.title));
 			if (sub.search) {
@@ -953,7 +959,8 @@ class TableControls {
 				}
 				if (q && !`${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) continue;
 				const b = el("button", "pm-table-menu__item", it.icon || "");
-				b.append(el("span", null, it.label));
+				b.append(el("span", "pm-table-menu__text", it.label));
+				if (it.end) b.append(el("span", "pm-table-menu__end pm-table-menu__key", it.end));
 				b.type = "button";
 				b.setAttribute("role", "menuitemradio");
 				b.setAttribute("aria-checked", String(!!it.checked));
@@ -1031,6 +1038,21 @@ class TableControls {
 		document.documentElement.classList.remove("is-dragging-table");
 		for (const node of this.all) node.remove();
 	}
+}
+
+/** Ignores the next click, wherever it lands: only the one a tap makes right away (350 ms). */
+function swallowNextClick() {
+	const stop = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		done();
+	};
+	const done = () => {
+		clearTimeout(timer);
+		window.removeEventListener("click", stop, true);
+	};
+	const timer = setTimeout(done, 350);
+	window.addEventListener("click", stop, true);
 }
 
 // The part of the screen `node` can show through its scrolling ancestors and
