@@ -25,8 +25,6 @@
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import {
 	addColumn,
-	addColumnAfter,
-	addColumnBefore,
 	addRow,
 	addRowAfter,
 	addRowBefore,
@@ -47,7 +45,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { TABLE_COLORS } from "../../utils/table-layout.js";
 import { toast } from "../components/sheet.js";
-import { colItems, sortRows, tableItems } from "./smart-table.js";
+import { colItems, sortRows, tableItems, tableSwitches } from "./smart-table.js";
 import {
 	alignCenterIcon,
 	alignLeftIcon,
@@ -57,6 +55,7 @@ import {
 	decimalsArrowRightIcon,
 	dollarSignIcon,
 	sheetIcon,
+	expandIcon,
 	sigmaIcon,
 	arrowDownIcon,
 	arrowLeftIcon,
@@ -249,12 +248,48 @@ function moveLine(state, tablePos, axis, index, gap) {
 	return tr.setSelection(lineSelection(tr.doc, tablePos, axis, to));
 }
 
+/**
+ * Adds a column at grid column `col`. Each of its cells takes the color of
+ * the cell on its left in the same row (the one on its right when it's the
+ * first column), so a colored row stays colored.
+ */
+function addColumnAt(state, tablePos, col) {
+	const t = tableAt(state.doc, tablePos);
+	if (!t) return null;
+	const tr = state.tr;
+	addColumn(tr, t, col);
+	const n = tableAt(tr.doc, tablePos);
+	const from = col > 0 ? col - 1 : col + 1;
+	if (!n || from >= n.map.width) return tr;
+	for (let r = 0; r < n.map.height; r++) {
+		const at = n.map.map[r * n.map.width + col];
+		const src = n.map.map[r * n.map.width + from];
+		const cell = n.table.nodeAt(at);
+		// A merged cell that grew to cover the new spot keeps its own color.
+		if (at === src || cell.attrs.colspan > 1) continue;
+		const color = n.table.nodeAt(src).attrs.background || null;
+		if ((cell.attrs.background || null) !== color) tr.setNodeMarkup(n.tableStart + at, null, { ...cell.attrs, background: color });
+	}
+	return tr;
+}
+
+/** Insert left (side -1) or right (1) of the selected columns, colors copied as addColumnAt says. */
+function insertColumn(side) {
+	return (state, dispatch) => {
+		if (!isInTable(state)) return false;
+		const rect = selectedRect(state);
+		const tr = addColumnAt(state, rect.tableStart - 1, side < 0 ? rect.left : rect.right);
+		if (tr && dispatch) dispatch(tr.scrollIntoView());
+		return !!tr;
+	};
+}
+
 function addLineAtEnd(state, tablePos, axis) {
 	const t = tableAt(state.doc, tablePos);
 	if (!t) return null;
 	const tr = state.tr;
 	if (axis === "row") addRow(tr, t, t.map.height);
-	else addColumn(tr, t, t.map.width);
+	else return addColumnAt(state, tablePos, t.map.width);
 	return tr;
 }
 
@@ -337,7 +372,11 @@ class TableControls {
 			if (!at) return;
 			e.preventDefault();
 			const $at = view.state.doc.resolve(at.inside >= 0 ? at.inside + 1 : at.pos);
-			if (!(view.state.selection instanceof CellSelection)) view.dispatch(view.state.tr.setSelection(TextSelection.near($at)));
+			// Keep picked cells when the click is on one of them; otherwise the menu is for the cell clicked.
+			const sel = view.state.selection;
+			let inside = false;
+			if (sel instanceof CellSelection) sel.forEachCell((_cell, pos) => (inside ||= at.pos > pos && at.pos < pos + _cell.nodeSize));
+			if (!inside) view.dispatch(view.state.tr.setSelection(TextSelection.near($at)));
 			if (!isInTable(view.state)) return;
 			this.openCellMenu();
 			if (this.menu) {
@@ -346,6 +385,14 @@ class TableControls {
 			}
 		};
 		view.dom.addEventListener("contextmenu", this.onContext);
+		// Escape closes an open menu, wherever focus is, and only the menu: not the Notepad too.
+		this.onEscape = (e) => {
+			if (e.key !== "Escape" || !this.menu) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			this.closeMenu();
+		};
+		window.addEventListener("keydown", this.onEscape, true);
 		this.reposition = () => this.schedule();
 		document.addEventListener("pointermove", this.onPointerMove, { passive: true });
 		document.addEventListener("pointerdown", this.onPointerDown, true);
@@ -442,7 +489,8 @@ class TableControls {
 		this.view.state.doc.descendants((node, pos) => {
 			if (found != null) return false;
 			if (node.type === nodes.table) {
-				if (this.view.nodeDOM(pos) === tableEl) found = pos;
+				const dom = this.view.nodeDOM(pos);
+				if (dom === tableEl || (dom instanceof Element && dom.contains(tableEl))) found = pos;
 				return false;
 			}
 			return node.isBlock && !node.isTextblock;
@@ -454,7 +502,9 @@ class TableControls {
 	measure(tablePos) {
 		const { view } = this;
 		const t = tableAt(view.state.doc, tablePos);
-		const tableEl = t && view.nodeDOM(tablePos);
+		// The table itself, inside the box that scrolls it (smart-table.js: TableView).
+		const holder = t && view.nodeDOM(tablePos);
+		const tableEl = holder instanceof Element ? (holder.tagName === "TABLE" ? holder : holder.querySelector("table")) : null;
 		if (!t || !(tableEl instanceof HTMLElement)) return null;
 		const { map, table, tableStart } = t;
 		const box = tableEl.getBoundingClientRect();
@@ -558,7 +608,8 @@ class TableControls {
 		if (sel && !this.drag && menuKind !== "row" && menuKind !== "col") {
 			const top = m.rows[sel.top].start;
 			const bottom = m.rows[sel.bottom - 1].end;
-			at(this.cellHandle, m.cols[sel.right - 1].end, (top + bottom) / 2);
+			// Just inside the cell: the 5px on each side of its edge is where a column is dragged wider.
+			at(this.cellHandle, m.cols[sel.right - 1].end - 16, (top + bottom) / 2);
 		} else this.cellHandle.hidden = true;
 
 		// The "+" bars, while the pointer is at the last column or row.
@@ -608,7 +659,12 @@ class TableControls {
 			handle.removeEventListener("pointerup", up);
 			handle.removeEventListener("pointercancel", up);
 			if (dragging) this.drop(ev.type === "pointerup");
-			else if (ev.type === "pointerup") this.openMenu(kind, target);
+			else if (ev.type === "pointerup") {
+				// A finger's tap is followed by a click where it lifted. A long menu
+				// that opens over that spot (on a phone) would take it as a pick.
+				if (ev.pointerType !== "mouse") swallowNextClick();
+				this.openMenu(kind, target);
+			}
 		};
 		handle.addEventListener("pointermove", move);
 		handle.addEventListener("pointerup", up);
@@ -677,7 +733,7 @@ class TableControls {
 		const color = { label: "Color", icon: paintRollerIcon, submenu: () => this.colorSub() };
 		const { tablePos, row: rowAt, col: colAt } = this.menu.target;
 		const smart = !!t?.table.attrs.smart;
-		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon };
+		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon, full: expandIcon };
 		if (kind === "row") {
 			// A smart table names its columns in its header row: it stays, on top.
 			const head = smart && rowAt === 0;
@@ -698,11 +754,12 @@ class TableControls {
 				...(smart ? [] : [{ label: "Align", keys: "left center right alignment", icon: alignLeftIcon, submenu: () => this.alignSub() }]),
 				{ label: "Sort ascending", keys: "order a-z 1-9 up", icon: arrowUpNarrowWideIcon, run: () => sortRows(this.view, tablePos, colAt, 1) },
 				{ label: "Sort descending", keys: "order z-a 9-1 down", icon: arrowDownWideNarrowIcon, run: () => sortRows(this.view, tablePos, colAt, -1) },
-				{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column"), divided: true },
+				...tableSwitches(this.view, tablePos, smartIcons),
+				{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column") },
 				...(headerCol ? [{ label: "Pin header column", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinCol, run: setPin("pinCol") }] : []),
 				color,
-				{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, run: addColumnBefore },
-				{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, run: addColumnAfter },
+				{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, run: insertColumn(-1) },
+				{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, run: insertColumn(1) },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateColumns },
 				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
 				{ label: "Delete", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns },
@@ -711,6 +768,8 @@ class TableControls {
 		const items = [color];
 		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: mergeIcon, run: mergeCells });
 		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: splitIcon, run: splitCell });
+		// The row the cell is in (a smart table's header row stays).
+		if (!(smart && rowAt === 0)) items.push({ label: "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
 		items.push(
 			...tableItems(this.view, tablePos, smartIcons),
 			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection, divided: true },
@@ -871,10 +930,11 @@ class TableControls {
 
 	/**
 	 * A menu beside the row that opened it (or over the menu on a phone):
-	 * `item.submenu()` gives { title, items: [{ label, icon, checked, command | run, rule }], search }.
+	 * `item.submenu()` gives { title, items: [{ label, end, icon, checked, command | run, rule }], search, wide }.
 	 */
 	openSub(row, item) {
 		const sub = item.submenu();
+		this.colorEl.classList.toggle("pm-table-menu--wide", !!sub.wide);
 		const draw = (query) => {
 			this.colorEl.replaceChildren(this.grip(this.colorEl, () => {}), el("div", "pm-table-menu__label", sub.title));
 			if (sub.search) {
@@ -899,7 +959,8 @@ class TableControls {
 				}
 				if (q && !`${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) continue;
 				const b = el("button", "pm-table-menu__item", it.icon || "");
-				b.append(el("span", null, it.label));
+				b.append(el("span", "pm-table-menu__text", it.label));
+				if (it.end) b.append(el("span", "pm-table-menu__end pm-table-menu__key", it.end));
 				b.type = "button";
 				b.setAttribute("role", "menuitemradio");
 				b.setAttribute("aria-checked", String(!!it.checked));
@@ -973,9 +1034,25 @@ class TableControls {
 		window.removeEventListener("scroll", this.reposition, true);
 		window.removeEventListener("resize", this.reposition);
 		this.view.dom.removeEventListener("contextmenu", this.onContext);
+		window.removeEventListener("keydown", this.onEscape, true);
 		document.documentElement.classList.remove("is-dragging-table");
 		for (const node of this.all) node.remove();
 	}
+}
+
+/** Ignores the next click, wherever it lands: only the one a tap makes right away (350 ms). */
+function swallowNextClick() {
+	const stop = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		done();
+	};
+	const done = () => {
+		clearTimeout(timer);
+		window.removeEventListener("click", stop, true);
+	};
+	const timer = setTimeout(done, 350);
+	window.addEventListener("click", stop, true);
 }
 
 // The part of the screen `node` can show through its scrolling ancestors and

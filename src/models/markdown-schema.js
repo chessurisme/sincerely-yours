@@ -166,7 +166,7 @@ const tables = tableNodes({
 // columns are typed (`smart`); `icons` shows each type's icon in its header.
 tables.table = {
 	...tables.table,
-	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true } },
+	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true }, full: { default: false } },
 	parseDOM: [
 		{
 			tag: "table",
@@ -339,7 +339,7 @@ function tableOptionsRule(state) {
 		layout.push(...names);
 		if (opts[2]) smarts[smarts.length - 1] = decodeSmart(opts[2]);
 		const has = (n) => names.includes(`.${n}`);
-		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col") };
+		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col"), full: has("full") };
 		tokens.splice(close + 1, 3);
 		if (!has("header-col")) continue;
 		// The first cell of every row in the body becomes a header cell.
@@ -523,7 +523,7 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	// A single newline inside a paragraph is a line break, the same as cards
 	// show it (marked runs with `breaks: true`).
 	softbreak: { node: "hard_break" },
-	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol }) },
+	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol, full: !!tok.meta?.full }) },
 	thead: { ignore: true },
 	tbody: { ignore: true },
 	tr: { block: "table_row" },
@@ -601,7 +601,10 @@ function applyTableLayouts(doc, layouts, smarts = []) {
 						const other = (y !== r || x !== c) && grid[y][x];
 						if (other && other.textContent.trim()) content = content.append(other.content);
 					}
-				out.push(cell.type.create({ ...cell.attrs, colspan: w, rowspan: h, background: layoutColor(layout, r, c, h, w) }, content));
+				// A column's dragged width, on every cell in it (prosemirror-tables keeps one per spot it covers).
+				const widths = Array.from({ length: w }, (_, k) => layout.widths[c + k] || 0);
+				const colwidth = widths.some(Boolean) ? widths : null;
+				out.push(cell.type.create({ ...cell.attrs, colspan: w, rowspan: h, background: layoutColor(layout, r, c, h, w), colwidth }, content));
 			}
 			return node.child(r).type.create(node.child(r).attrs, out);
 		});
@@ -696,6 +699,7 @@ const serializer = new MarkdownSerializer(
 			const aligns = [];
 			const merges = [];
 			const colors = [];
+			const widths = Array(width).fill(0);
 			const anchors = [];
 			for (let r = 0; r < height; r++) {
 				const line = [];
@@ -707,6 +711,7 @@ const serializer = new MarkdownSerializer(
 					const anchor = rect.top === r && rect.left === c;
 					line.push(anchor ? cellMarkdown(cell) : "");
 					tint.push(cell.attrs.background || null);
+					if (!widths[c] && cell.attrs.colwidth) widths[c] = Math.round(cell.attrs.colwidth[c - rect.left] || 0);
 					if (r === 0) aligns.push(ALIGN_RULE[cell.attrs.align] || "---");
 					if (!anchor) continue;
 					anchors.push({ r, c, rect, color: cell.attrs.background });
@@ -736,10 +741,10 @@ const serializer = new MarkdownSerializer(
 				state.write(text);
 				state.ensureNewLine();
 			}
-			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", ...merges, ...tints].filter(Boolean);
+			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", node.attrs.full && ".full", ...merges, ...tints, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
 			if (node.attrs.smart && headerRow) {
-				const cols = [];
-				node.child(0).forEach((cell) => cols.push(cell.attrs.col || { type: "text" }));
+				// One setup per grid column: a header cell merged across two gives both its setup.
+				const cols = Array.from({ length: width }, (_, c) => node.nodeAt(map.map[c]).attrs.col || { type: "text" });
 				opts.push(`smart=${encodeSmart({ icons: node.attrs.icons, cols })}`);
 			}
 			if (opts.length) {

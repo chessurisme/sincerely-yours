@@ -182,6 +182,40 @@ export function readDate(text) {
 	return `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const isoOf = (y, m, d) => readDate(`${y}-${m}-${d}`);
+
+/**
+ * A date typed by hand, as "YYYY-MM-DD", or "" when it can't be read:
+ * "2026-12-25", "12/25/2026", "12/25" (this year), "25/12", "Dec 25", "25 Dec 2026",
+ * "December 25, 2026", "today", "tomorrow", "yesterday". `now` is today.
+ */
+export function readTypedDate(text, now = new Date()) {
+	const t = String(text ?? "").trim().toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ");
+	if (!t) return "";
+	const day = (shift) => {
+		const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + shift);
+		return isoOf(d.getFullYear(), d.getMonth() + 1, d.getDate());
+	};
+	if (t === "today") return day(0);
+	if (t === "tomorrow") return day(1);
+	if (t === "yesterday") return day(-1);
+	let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
+	if (m) return isoOf(m[1], m[2], m[3]);
+	m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(t);
+	if (m) {
+		const year = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : now.getFullYear();
+		// Month first, unless the first number can't be a month (25/12).
+		return +m[1] > 12 ? isoOf(year, m[2], m[1]) : isoOf(year, m[1], m[2]);
+	}
+	const month = (word) => MONTHS.indexOf(word.slice(0, 3)) + 1;
+	m = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?$/.exec(t);
+	if (m && month(m[1])) return isoOf(m[3] || now.getFullYear(), month(m[1]), m[2]);
+	m = /^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3,9})\.?(?: (\d{4}))?$/.exec(t);
+	if (m && month(m[2])) return isoOf(m[3] || now.getFullYear(), month(m[2]), m[1]);
+	return "";
+}
+
 /** "Dec 2, 2026" for "2026-12-02". */
 export function dateLabel(iso) {
 	const day = readDate(iso);
@@ -200,6 +234,29 @@ export function urlHref(text) {
 	return /^https?:\/\//i.test(t) ? t : `https://${t.replace(/^\/+/, "")}`;
 }
 
+/**
+ * Money written with its sign wherever the currency has one (₱, ₩, ฿, $),
+ * not its code: "narrowSymbol". A currency with no sign of its own (CHF)
+ * keeps its letters. An older browser without it falls back to "symbol".
+ */
+function moneyFormat(currency = "USD", digits = {}) {
+	try {
+		return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol", ...digits });
+	} catch (_) {
+		return new Intl.NumberFormat(undefined, { style: "currency", currency, ...digits });
+	}
+}
+
+/** A currency's sign ("₱" for PHP), or "" when it has none but its letters. */
+export function currencySymbol(code) {
+	try {
+		const sign = moneyFormat(code).formatToParts(0).find((p) => p.type === "currency")?.value || "";
+		return sign && sign !== code ? sign : "";
+	} catch (_) {
+		return "";
+	}
+}
+
 /** A number as its column shows it: "$1,007.00", "50%", "1,234.5". */
 export function formatNumber(n, col = {}) {
 	if (!Number.isFinite(n)) return "";
@@ -208,7 +265,7 @@ export function formatNumber(n, col = {}) {
 	try {
 		if (col.format === "currency") {
 			const fixed = decimals == null ? {} : digits;
-			return new Intl.NumberFormat(undefined, { style: "currency", currency: col.currency || "USD", ...fixed }).format(n);
+			return moneyFormat(col.currency, fixed).format(n);
 		}
 		const text = new Intl.NumberFormat(undefined, { useGrouping: col.format === "commas" || col.format === "percent", ...digits }).format(n);
 		return col.format === "percent" ? `${text}%` : text;
@@ -228,7 +285,7 @@ export function moneyParts(n, col = {}) {
 	const decimals = col.decimals ?? null;
 	const fixed = decimals == null ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
 	try {
-		const parts = new Intl.NumberFormat(undefined, { style: "currency", currency: col.currency || "USD", ...fixed }).formatToParts(n);
+		const parts = moneyFormat(col.currency, fixed).formatToParts(n);
 		const at = parts.findIndex((p) => p.type === "currency");
 		if (at < 0) return null;
 		const firstDigit = parts.findIndex((p) => p.type === "integer");

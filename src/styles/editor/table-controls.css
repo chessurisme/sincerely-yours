@@ -145,6 +145,25 @@
 	width: 190px;
 	z-index: 1002;
 }
+/* A long list (every currency) scrolls: its rows keep their height instead of
+   squeezing into the menu and running into each other. */
+.pm-table-menu > * {
+	flex-shrink: 0;
+}
+.pm-table-menu--wide {
+	width: 270px;
+}
+/* A row's words on one line, cut with "…" when too long; a code (PHP) at its end. */
+.pm-table-menu__text {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pm-table-menu__key + .pm-table-menu__end {
+	margin-left: 8px;
+}
 /* The grab bar on top of a menu: drag it to move the menu aside. */
 .pm-table-menu__grip {
 	position: sticky;

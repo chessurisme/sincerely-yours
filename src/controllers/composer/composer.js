@@ -275,7 +275,8 @@ export function initComposer() {
 	// A turned phone or a resized window wraps the title differently.
 	window.addEventListener("resize", () => editor.classList.contains("editor--open") && autosize(editorTitle));
 	document.addEventListener("keydown", (e) => {
-		if (e.key === "Escape" && editor.classList.contains("editor--open")) closeEditor();
+		// A menu or picker inside the Notepad that used the Escape (preventDefault) closes alone.
+		if (e.key === "Escape" && !e.defaultPrevented && editor.classList.contains("editor--open")) closeEditor();
 		if ((e.metaKey || e.ctrlKey) && editor.classList.contains("editor--open")) {
 			if (e.key.toLowerCase() === "s") {
 				e.preventDefault();

@@ -342,7 +342,9 @@ function typedLines(p) {
 // (models/markdown-schema.js). A merged cell keeps any text from the cells
 // it covers.
 function applyTableLayout(table, layout) {
+	if (layout.full) table.classList.add("table--full");
 	if (!hasTableLayout(layout)) return;
+	applyWidths(table, layout.widths);
 	const grid = Array.from(table.rows, (tr) => Array.from(tr.cells));
 	const width = Math.max(0, ...grid.map((line) => line.length));
 	const owner = mergeOwners(layout, grid.length, width);
@@ -364,6 +366,27 @@ function applyTableLayout(table, layout) {
 			if (color) cell.dataset.color = color;
 		}
 	});
+}
+
+// Columns dragged wider or narrower in the editor: a <colgroup>, sized the
+// way prosemirror-tables sizes the editor's, so both look the same.
+function applyWidths(table, widths) {
+	const width = Math.max(0, ...Array.from(table.rows, (tr) => Array.from(tr.cells).reduce((n, td) => n + (td.colSpan || 1), 0)));
+	if (!width || !Object.keys(widths).length) return;
+	const group = document.createElement("colgroup");
+	let total = 0;
+	let fixed = true;
+	for (let c = 0; c < width; c++) {
+		const col = document.createElement("col");
+		if (widths[c]) col.style.width = `${widths[c]}px`;
+		else fixed = false;
+		total += widths[c] || 100;
+		group.append(col);
+	}
+	table.prepend(group);
+	table.classList.add("table--sized");
+	if (fixed && !table.classList.contains("table--full")) table.style.width = `${total}px`;
+	table.style.minWidth = `${total}px`;
 }
 
 function tidyBlocks(html) {
