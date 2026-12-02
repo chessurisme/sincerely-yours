@@ -255,3 +255,37 @@ a.reader__video-play {
 	cursor: pointer;
 	border-radius: 50%;
 }
+
+/* A table in read mode, as in the Notepad (styles/editor/body-editor.css): its
+   scroll box reaches across the reader's margins, so a table wider than the
+   words scrolls sideways through them instead of being squeezed. It starts in
+   line with the words (the padding is the margin); a small one stays in the
+   column. Columns keep 120px at least, as in the editor; Full width fills it.
+   Measured from the scroller, its side padding added back (as the canvas
+   viewer does, styles/pages/canvas.css), so the table reaches the reader's
+   edges even when the Details panel leaves no wide margins. */
+.reader__doc {
+	container-type: inline-size;
+}
+.reader__body .table-wrap {
+	box-sizing: border-box;
+	--table-edge: calc((100cqw - 100%) / 2 + var(--doc-pad-x, 20px));
+	width: calc(100cqw + 2 * var(--doc-pad-x, 20px));
+	max-width: none;
+	margin-inline: calc(-1 * var(--table-edge));
+	padding-inline: var(--table-edge);
+	scroll-padding-inline: var(--table-edge);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	/* It scrolls (a swipe, a finger, Shift + the wheel) without a bar showing. */
+	scrollbar-width: none;
+}
+.reader__body .table-wrap::-webkit-scrollbar {
+	display: none;
+}
+.reader__body .table-wrap:has(> .table--full) {
+	padding-inline: 0;
+}
+.reader__body .table-wrap :is(th, td) {
+	min-width: 120px;
+}
