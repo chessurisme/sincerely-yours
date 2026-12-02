@@ -5,6 +5,8 @@
 //   `.row-R-blue`           every cell in row R is blue
 //   `.col-C-blue`           every cell in column C is blue (over a row's color)
 //   `.cell-R-C-blue`        that one cell (over both)
+//   `.w-C-180`              column C is 180px wide (dragged in the editor)
+//   `.full`                 the table takes the page's whole width
 // R and C count from 0 over the table's own rows; an all-empty header row
 // (a table without one) isn't counted.
 
@@ -19,7 +21,7 @@ export const TABLE_OPTIONS_RE = /^\{:\s*(?=\.|smart=)((?:\.[a-z0-9-]+\s*)*)(?:sm
 
 /** A table's merges and colors from its option names (`.merge-0-0-1-2`, `.row-1-blue`, …). */
 export function readTableLayout(names) {
-	const layout = { merges: [], rows: {}, cols: {}, cells: {} };
+	const layout = { merges: [], rows: {}, cols: {}, cells: {}, widths: {}, full: false };
 	for (const name of names) {
 		let m = /^\.merge-(\d+)-(\d+)-(\d+)-(\d+)$/.exec(name);
 		if (m) {
@@ -32,6 +34,15 @@ export function readTableLayout(names) {
 			layout[m[1] === "row" ? "rows" : "cols"][m[2]] = m[3];
 			continue;
 		}
+		m = /^\.w-(\d+)-(\d+)$/.exec(name);
+		if (m && +m[2] >= 20 && +m[2] <= 4000) {
+			layout.widths[m[1]] = +m[2];
+			continue;
+		}
+		if (name === ".full") {
+			layout.full = true;
+			continue;
+		}
 		m = /^\.cell-(\d+)-(\d+)-([a-z]+)$/.exec(name);
 		if (m && TABLE_COLORS.includes(m[3])) layout.cells[`${m[1]}-${m[2]}`] = m[3];
 	}
@@ -39,8 +50,8 @@ export function readTableLayout(names) {
 }
 
 /** Whether a layout changes anything. */
-export function hasTableLayout({ merges, rows, cols, cells }) {
-	return merges.length > 0 || Object.keys(rows).length > 0 || Object.keys(cols).length > 0 || Object.keys(cells).length > 0;
+export function hasTableLayout({ merges, rows, cols, cells, widths = {} }) {
+	return merges.length > 0 || Object.keys(rows).length > 0 || Object.keys(cols).length > 0 || Object.keys(cells).length > 0 || Object.keys(widths).length > 0;
 }
 
 /**

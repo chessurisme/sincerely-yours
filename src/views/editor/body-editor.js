@@ -20,7 +20,7 @@ import { Fragment, Slice } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { MAX_WIDTH, MIN_WIDTH, cleanWidth } from "../../models/picture-layout.js";
-import { goToNextCell, tableEditing } from "prosemirror-tables";
+import { columnResizing, goToNextCell, tableEditing } from "prosemirror-tables";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
@@ -41,7 +41,7 @@ import { CanvasBlockView } from "./canvas-block.js";
 import { blockMathRule, enterBlockMath, inlineMathRule, insertInlineMath, MathBlockView, mathEditingPlugin, MathInlineView, unwrapInlineMath } from "./math.js";
 import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
-import { smartTablePlugin, TableView } from "./smart-table.js";
+import { CELL_MIN, smartTablePlugin, TableView } from "./smart-table.js";
 import { timecodesPlugin } from "./timecodes.js";
 import { tableTouchSelectPlugin } from "./table-touch-select.js";
 import { wikilinkPlugin } from "./wikilinks.js";
@@ -807,6 +807,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				history(),
 				dropCursor({ color: "var(--teal)", width: 2 }),
 				gapCursor(),
+				// Drag a column's edge to size it; before tableEditing, as prosemirror-tables asks. Our TableView draws the table.
+				columnResizing({ View: null, cellMinWidth: 60, defaultCellMinWidth: CELL_MIN }),
 				tableEditing(),
 				placeholderPlugin(placeholder),
 				imageDropPlugin,

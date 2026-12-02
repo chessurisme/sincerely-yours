@@ -14,7 +14,7 @@
 // The pickers are `position: fixed` panels on <body>, like the table menus.
 import "../../styles/editor/smart-table.css";
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
-import { TableMap } from "prosemirror-tables";
+import { TableMap, updateColumnsOnResize } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import {
@@ -26,6 +26,7 @@ import {
 	convertText,
 	currencies,
 	currencyName,
+	dateLabel,
 	DECIMALS,
 	guessType,
 	isChecked,
@@ -37,11 +38,12 @@ import {
 	PICKED_TYPES,
 	readDate,
 	readNumber,
+	readTypedDate,
 	readPicks,
 	SMART_TYPES,
 } from "../../models/smart-table.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
-import { toast } from "../components/sheet.js";
+import { showSheet, toast } from "../components/sheet.js";
 import { calcEl, cellDisplay, chipEl, TYPE_ICONS, typeIconEl } from "../smart-cells.js";
 
 const { nodes } = schema;
@@ -73,6 +75,16 @@ function columnsOf({ table, map }) {
 function cellRef(t, r, c) {
 	const pos = t.map.map[r * t.map.width + c];
 	return { pos: t.tableStart + pos, node: t.table.nodeAt(pos) };
+}
+
+/**
+ * Whether grid spot (r, c) is where its cell starts. A merged cell (in a smart
+ * table turned smart anyway) counts once, under its top-left spot: its
+ * leftmost column says its type, and Calculate counts it there.
+ */
+function startsAt(t, r, c) {
+	const rect = t.map.findCell(t.map.map[r * t.map.width + c]);
+	return rect.top === r && rect.left === c;
 }
 
 /** A file cell's pieces: its pictures and its linked names. */
@@ -146,6 +158,7 @@ function setColumn(view, tablePos, c, col, texts) {
 	if (texts) {
 		// Bottom row first, so positions above stay put.
 		for (let r = t.map.height - 1; r >= 1; r--) {
+			if (!startsAt(t, r, c)) continue;
 			const { pos, node } = cellRef(t, r, c);
 			const text = texts(node.textContent, node);
 			if (text == null || text === node.textContent) continue;
@@ -160,7 +173,7 @@ function setColumn(view, tablePos, c, col, texts) {
 /** Column c's body cells' words. */
 function columnTexts(t, c) {
 	const out = [];
-	for (let r = 1; r < t.map.height; r++) out.push(cellRef(t, r, c).node.textContent);
+	for (let r = 1; r < t.map.height; r++) if (startsAt(t, r, c)) out.push(cellRef(t, r, c).node.textContent);
 	return out;
 }
 
@@ -177,7 +190,7 @@ function setType(view, tablePos, c, type) {
 }
 
 /** Turns the table at tablePos into a smart table, or back into a plain one. */
-export function toggleSmart(view, tablePos) {
+export function toggleSmart(view, tablePos, { force = false } = {}) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t) return false;
 	const { table, tableStart, map } = t;
@@ -191,13 +204,22 @@ export function toggleSmart(view, tablePos) {
 		view.dispatch(tr);
 		return true;
 	}
-	if (hasMerges(table)) {
-		toast("Unmerge the cells first: a smart table's cells stay one each");
+	if (hasMerges(table) && !force) {
+		showSheet({
+			title: "This table has merged cells",
+			text: "A smart table works best with one cell in each spot. If you go on: a merged cell takes the type of its leftmost column and counts once in Calculate; columns under one merged header share one type; and the rows can't be sorted while a cell spans two rows. Nothing is unmerged or lost.",
+			actions: [
+				{ label: "Turn smart anyway", style: "dark", onClick: () => toggleSmart(view, tablePos, { force: true }) },
+				{ label: "Cancel", style: "white" },
+			],
+		});
 		return false;
 	}
 	// A smart table names its columns in a header row: the first row becomes one.
 	const headed = tableHeaders(table).headerRow;
 	for (let c = 0; c < map.width; c++) {
+		// A header cell merged across columns is set once, by its leftmost column.
+		if (map.findCell(map.map[c]).left !== c) continue;
 		const { pos, node } = cellRef(t, 0, c);
 		const type = c === 0 ? "text" : guessType(columnTexts(t, c));
 		const attrs = { ...node.attrs, align: null, col: cleanColumn({ type }) };
@@ -317,35 +339,42 @@ function decorate(state) {
 	return DecorationSet.create(state.doc, decos);
 }
 
-// ── The table view: its Calculate row ─────────────────────────────────────
+// ── The table view ─────────────────────────────────────────────────────────
+
+/** Columns no one has sized take this much room at least (prosemirror-tables' resizing reads it too). */
+export const CELL_MIN = 120;
 
 /**
- * Draws every table as before, plus a smart table's Calculate row: a
- * <tfoot> outside the editable rows. The editor's table scrolls sideways as
- * a block, so the row's cells take the header cells' widths.
+ * Every table in the editor, laid out as prosemirror-tables expects for
+ * dragging column widths: a box that scrolls sideways (`.tableWrapper`), and
+ * in it the table, its <colgroup> first (each column's width), its rows, and
+ * for a smart table the Calculate row, a <tfoot> outside the editable rows,
+ * so its cells sit under their columns with nothing to measure.
  */
 export class TableView {
 	constructor(node, view, getPos) {
 		this.node = node;
 		this.view = view;
 		this.getPos = getPos;
-		this.dom = document.createElement("table");
-		this.contentDOM = this.dom.appendChild(document.createElement("tbody"));
+		this.dom = el("div", "tableWrapper");
+		this.table = this.dom.appendChild(document.createElement("table"));
+		this.table.style.setProperty("--default-cell-min-width", `${CELL_MIN}px`);
+		this.colgroup = this.table.appendChild(document.createElement("colgroup"));
+		this.contentDOM = this.table.appendChild(document.createElement("tbody"));
 		this.foot = null;
 		this.sig = "";
-		this.widths = [];
 		this.paint();
 	}
 
 	paint() {
 		const { attrs } = this.node;
 		const cls = [attrs.pinRow && "table--pin-row", attrs.pinCol && "table--pin-col", attrs.smart && "table--smart"].filter(Boolean).join(" ");
-		if (this.dom.className !== cls) this.dom.className = cls;
+		if (this.table.className !== cls) this.table.className = cls;
+		this.dom.classList.toggle("tableWrapper--full", !!attrs.full);
+		updateColumnsOnResize(this.node, this.colgroup, this.table, CELL_MIN);
 		if (!attrs.smart) {
 			this.foot?.remove();
 			this.foot = null;
-			this.sizer?.disconnect();
-			this.sizer = null;
 			this.sig = "";
 			return;
 		}
@@ -357,18 +386,8 @@ export class TableView {
 		if (!this.foot) {
 			this.foot = el("tfoot", "sm-tfoot");
 			this.foot.contentEditable = "false";
-			this.dom.append(this.foot);
-			// Column widths come from the header cells as they're laid out, never read right after a change.
-			this.sizer = new ResizeObserver((entries) => {
-				for (const entry of entries) {
-					const i = Array.prototype.indexOf.call(entry.target.parentElement?.children || [], entry.target);
-					const box = entry.borderBoxSize?.[0];
-					if (i >= 0) this.widths[i] = box ? box.inlineSize : entry.target.offsetWidth;
-				}
-				this.fit();
-			});
+			this.table.append(this.foot);
 		}
-		this.watchHeads();
 		if (sig === this.sig) return;
 		this.sig = sig;
 		const tr = el("tr");
@@ -396,26 +415,6 @@ export class TableView {
 			tr.append(td);
 		});
 		this.foot.replaceChildren(tr);
-		this.fit();
-	}
-
-	// Watches the header row's cells (once each) for their widths.
-	watchHeads() {
-		const first = this.contentDOM.firstElementChild;
-		const cells = first ? Array.from(first.children) : [];
-		if (cells.length === this.watched?.length && cells.every((c, i) => c === this.watched[i])) return;
-		this.sizer.disconnect();
-		this.watched = cells;
-		this.widths = [];
-		for (const cell of cells) this.sizer.observe(cell);
-	}
-
-	// Each Calculate cell as wide as its column (sizes from the observer only).
-	fit() {
-		if (!this.foot) return;
-		const total = this.widths.reduce((a, b) => a + (b || 0), 0);
-		if (total) this.foot.style.width = `${total}px`;
-		this.foot.querySelectorAll("td").forEach((td, i) => (td.style.width = this.widths[i] ? `${this.widths[i]}px` : ""));
 	}
 
 	update(node) {
@@ -426,15 +425,13 @@ export class TableView {
 	}
 
 	ignoreMutation(m) {
-		return m.type !== "selection" && (m.target === this.dom || (!!this.foot && this.foot.contains(m.target)));
+		if (m.type === "selection") return false;
+		if (this.foot && this.foot.contains(m.target)) return true;
+		return m.target === this.dom || m.target === this.table || this.colgroup.contains(m.target);
 	}
 
 	stopEvent(e) {
 		return !!this.foot && this.foot.contains(e.target);
-	}
-
-	destroy() {
-		this.sizer?.disconnect();
 	}
 }
 
@@ -460,13 +457,15 @@ class Pickers {
 			this.close(false);
 		};
 		this.onKey = (e) => {
+			// Escape closes the picker only: never the Notepad around it too.
 			if (e.key === "Escape" && !this.pop.hidden) {
 				e.preventDefault();
+				e.stopImmediatePropagation();
 				this.close();
 			}
 		};
 		document.addEventListener("pointerdown", this.onDown, true);
-		document.addEventListener("keydown", this.onKey, true);
+		window.addEventListener("keydown", this.onKey, true);
 	}
 
 	close(refocus = true) {
@@ -524,7 +523,7 @@ class Pickers {
 		if (t) this.view.dispatch(this.view.state.tr.setSelection(TextSelection.near(this.view.state.doc.resolve(cellRef(t, where.r, where.c).pos + 1))));
 		const cell = anchor instanceof Element ? anchor.closest("td, th") || anchor : anchor;
 		if (type === "select" || type === "multi") this.openOptions(cell, query);
-		else if (type === "date") this.openDate(cell);
+		else if (type === "date") this.openDate(cell, query);
 		else if (type === "file") this.openFiles(cell);
 	}
 
@@ -711,14 +710,47 @@ class Pickers {
 
 	// ── Date ─────────────────────────────────────────────────────────────
 
-	openDate(anchor) {
-		const picked = readDate(this.text());
+	/** The calendar, with a box on top to type the date instead ("Dec 25", "12/25/2026", "tomorrow"). */
+	openDate(anchor, typed = "") {
+		let picked = readDate(this.text());
 		const today = new Date();
 		let shown = picked ? new Date(`${picked}T12:00:00`) : today;
 		shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
 		const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+		// Kept across redraws, so the words typed stay while the month changes under them.
+		const input = el("input", "pm-table-menu__search sm-cal__input");
+		input.type = "text";
+		input.placeholder = "Type a date, like Dec 25";
+		input.setAttribute("aria-label", "Type a date");
+		input.value = typed;
+		const hint = el("p", "sm-cal__hint");
+		hint.setAttribute("aria-live", "polite");
+		const read = () => {
+			const day = readTypedDate(input.value);
+			hint.textContent = !input.value.trim() ? "" : day ? dateLabel(day) : "Can't read that date yet";
+			hint.classList.toggle("is-odd", !!input.value.trim() && !day);
+			if (day) {
+				picked = day;
+				const at = new Date(`${day}T12:00:00`);
+				shown = new Date(at.getFullYear(), at.getMonth(), 1);
+			}
+			return day;
+		};
+		input.addEventListener("input", () => {
+			read();
+			draw();
+			input.focus();
+		});
+		input.addEventListener("keydown", (e) => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			const day = read();
+			if (!day) return;
+			setCell(this.view, this.where, day);
+			this.close();
+		});
 		const draw = () => {
-			this.pop.replaceChildren();
+			this.pop.replaceChildren(input, hint);
 			const cal = el("div", "cal sm-cal");
 			const nav = el("div", "cal__nav");
 			const step = (label, by, glyph) => {
@@ -773,7 +805,12 @@ class Pickers {
 			this.pop.append(cal, foot);
 			this.place(anchor);
 		};
+		if (typed) read();
 		draw();
+		if (canHover() || typed) {
+			input.focus();
+			input.setSelectionRange(input.value.length, input.value.length);
+		}
 	}
 
 	// ── Files ────────────────────────────────────────────────────────────
@@ -1002,7 +1039,7 @@ class Pickers {
 
 	destroy() {
 		document.removeEventListener("pointerdown", this.onDown, true);
-		document.removeEventListener("keydown", this.onKey, true);
+		window.removeEventListener("keydown", this.onKey, true);
 		this.pop.remove();
 		this.side.remove();
 		this.tip.remove();
@@ -1080,23 +1117,29 @@ export function colItems(view, tablePos, c, icons) {
 }
 
 /** Turn into smart table / plain table, and the smart table's Column icons switch. */
+/** A switch on the table at tablePos: flips its `key` attribute. */
+function tableSwitch(tablePos, key) {
+	return (state, dispatch) => {
+		const table = state.doc.nodeAt(tablePos);
+		if (table && table.type === nodes.table) dispatch(state.tr.setNodeMarkup(tablePos, null, { ...table.attrs, [key]: !table.attrs[key] }));
+		return true;
+	};
+}
+
+/** Turn into smart table / plain table (the cell menu). */
 export function tableItems(view, tablePos, icons) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t) return [];
 	const smart = !!t.table.attrs.smart;
-	const items = [{ label: smart ? "Turn into plain table" : "Turn into smart table", keys: "smart database typed columns", icon: icons.smart, run: () => toggleSmart(view, tablePos), divided: true }];
-	if (smart)
-		items.push({
-			label: "Column icons",
-			keys: "icons header type",
-			icon: TYPE_ICONS.text,
-			toggle: t.table.attrs.icons,
-			run: (state, dispatch) => {
-				const table = state.doc.nodeAt(tablePos);
-				if (table) dispatch(state.tr.setNodeMarkup(tablePos, null, { ...table.attrs, icons: !table.attrs.icons }));
-				return true;
-			},
-		});
+	return [{ label: smart ? "Turn into plain table" : "Turn into smart table", keys: "smart database typed columns", icon: icons.smart, run: () => toggleSmart(view, tablePos), divided: true }];
+}
+
+/** The column menu's switches for the whole table: Full width, and a smart table's Column icons. */
+export function tableSwitches(view, tablePos, icons) {
+	const t = tableAt(view.state.doc, tablePos);
+	if (!t) return [];
+	const items = [{ label: "Full width", keys: "wide stretch page expand size", icon: icons.full, toggle: !!t.table.attrs.full, run: tableSwitch(tablePos, "full"), divided: true }];
+	if (t.table.attrs.smart) items.push({ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, run: tableSwitch(tablePos, "icons") });
 	return items;
 }
 
@@ -1148,7 +1191,7 @@ export function smartTablePlugin() {
 				}
 				if (e.key.length === 1) {
 					e.preventDefault();
-					if (w.col.type !== "checkbox") pickers.act(w, anchor, null, w.col.type === "select" || w.col.type === "multi" ? e.key : "");
+					if (w.col.type !== "checkbox") pickers.act(w, anchor, null, ["select", "multi", "date"].includes(w.col.type) ? e.key : "");
 					return true;
 				}
 				return false;

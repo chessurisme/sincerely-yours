@@ -158,6 +158,25 @@ function filesIn(cell) {
 }
 
 /**
+ * Each row's cells with the grid column each starts in: merged cells (rowspan,
+ * colspan) push the cells after them along, so a cell's place in its row isn't its column.
+ */
+function gridCells(rows) {
+	const taken = [];
+	return rows.map((tr, r) => {
+		const out = [];
+		let c = 0;
+		for (const cell of tr.cells) {
+			while (taken[r]?.[c]) c++;
+			out.push({ cell, c });
+			for (let y = r; y < r + (cell.rowSpan || 1); y++) for (let x = c; x < c + (cell.colSpan || 1); x++) (taken[y] ||= [])[x] = true;
+			c += cell.colSpan || 1;
+		}
+		return out;
+	});
+}
+
+/**
  * Draws a saved smart table (cards and the reader): type icons on its header,
  * each cell as its type shows it, and the Calculate row under it.
  */
@@ -168,15 +187,16 @@ export function drawSmartTable(table, smart) {
 	table.classList.add("table--smart");
 	if (smart.icons) table.classList.add("table--smart-icons");
 	const cols = smart.cols;
-	Array.from(table.tHead.rows[0].cells).forEach((th, c) => {
+	const grid = gridCells(rows);
+	grid[0].forEach(({ cell: th, c }) => {
 		const col = cols[c] || { type: "text" };
 		th.dataset.type = col.type;
 		if (smart.icons) th.prepend(typeIconEl(doc, col.type));
 	});
-	const body = rows.slice(1);
 	const texts = cols.map(() => []);
-	for (const tr of body) {
-		Array.from(tr.cells).forEach((cell, c) => {
+	for (const line of grid.slice(1)) {
+		// A merged cell takes its leftmost column's type and counts once, there.
+		line.forEach(({ cell, c }) => {
 			const col = cols[c] || { type: "text" };
 			const text = cell.textContent;
 			texts[c]?.push(text);

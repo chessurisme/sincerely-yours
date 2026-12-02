@@ -120,3 +120,4 @@ export const arrowDownWideNarrowIcon = svg('<path d="m3 16 4 4 4-4" /><path d="M
 export const dollarSignIcon = svg('<line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />');
 export const decimalsArrowRightIcon = svg('<path d="M10 18h10" /><path d="m17 21 3-3-3-3" /><path d="M3 11h.01" /><rect x="15" y="3" width="5" height="8" rx="2.5" /><rect x="6" y="3" width="5" height="8" rx="2.5" />');
 export const sheetIcon = svg('<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><line x1="3" x2="21" y1="9" y2="9" /><line x1="3" x2="21" y1="15" y2="15" /><line x1="9" x2="9" y1="9" y2="21" /><line x1="15" x2="15" y1="9" y2="21" />');
+export const expandIcon = svg('<path d="m15 15 6 6" /><path d="m15 9 6-6" /><path d="M21 16v5h-5" /><path d="M21 8V3h-5" /><path d="M3 16v5h5" /><path d="m3 21 6-6" /><path d="M3 8V3h5" /><path d="M9 9 3 3" />');

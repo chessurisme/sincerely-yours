@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMarkdown, serializeMarkdown } from "../src/models/markdown-schema.js";
-import { calculate, cleanColumn, compareCells, moneyParts, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
+import { calculate, cleanColumn, compareCells, moneyParts, readTypedDate, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
 import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
 
@@ -118,4 +118,31 @@ test("money splits into its sign and amount, so a column's signs line up", () =>
 	assert.equal(money.amount.replace(/[^\d.,-]/g, "").replace(/[−]/g, "-"), (-31413).toLocaleString(undefined, { minimumFractionDigits: 2 }).replace(/[^\d.,-]/g, ""));
 	assert.equal(typeof money.first, "boolean");
 	assert.equal(moneyParts(12, { format: "commas" }), null);
+});
+
+test("a date can be typed in many ways", () => {
+	const now = new Date(2026, 11, 2);
+	for (const t of ["2026-12-25", "12/25/2026", "12/25", "25/12", "Dec 25", "25 Dec 2026", "December 25, 2026", "dec. 25th"]) assert.equal(readTypedDate(t, now), "2026-12-25", t);
+	assert.equal(readTypedDate("tomorrow", now), "2026-12-03");
+	assert.equal(readTypedDate("2/30", now), "");
+	assert.equal(readTypedDate("hello", now), "");
+});
+
+test("dragged column widths and Full width are saved with the table", () => {
+	const md = "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n{: .full .w-0-180 .w-1-96}";
+	const doc = parseMarkdown(md);
+	assert.equal(doc.firstChild.attrs.full, true);
+	assert.deepEqual(doc.firstChild.child(1).child(0).attrs.colwidth, [180]);
+	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+	assert.deepEqual(TABLE_OPTIONS_RE.exec("{: .w-1-96}").slice(1), [".w-1-96", undefined]);
+});
+
+test("a smart table with merged cells (turned smart anyway) keeps both", () => {
+	const code = encodeSmart({ cols: [{ type: "text" }, { type: "number", calc: "sum" }, { type: "checkbox" }] });
+	const md = `| Item | Cost | Paid |\n| --- | --- | --- |\n| Rent | 330 | \\[x\\] |\n| Note: shared bill |  |  |\n\n{: .merge-2-0-1-3 smart=${code}}`;
+	const doc = parseMarkdown(md);
+	const table = doc.firstChild;
+	assert.equal(table.attrs.smart, true);
+	assert.equal(table.child(2).child(0).attrs.colspan, 3);
+	assert.equal(serializeMarkdown(doc).trimEnd(), md);
 });
