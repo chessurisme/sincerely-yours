@@ -40,7 +40,7 @@ import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import { checkboxText, decodeSmart, encodeSmart } from "./smart-table.js";
-import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE } from "../utils/table-layout.js";
+import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, packTableCell, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE, unpackTableCell } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
 import { INLINE_MATH_RE } from "../utils/tex.js";
@@ -135,13 +135,14 @@ const canvasBlock = {
 	toDOM: (node) => ["div", { class: "canvas-block", "data-code": node.attrs.code }],
 };
 
-// GFM tables hold one line of inline text per cell, so a cell is a paragraph.
+// The editor supports Markdown blocks in a cell. Each still fits on one
+// source line in a GFM table (utils/table-layout.js).
 // `align` carries the column's `:---:` alignment through a round trip;
 // `background` is the cell's color, one of TABLE_COLORS; `col` is a smart
 // table's column setup, kept on its header row's cells (models/smart-table.js).
 const tables = tableNodes({
 	tableGroup: "block",
-	cellContent: "paragraph+",
+	cellContent: "(paragraph | heading | bullet_list | ordered_list | blockquote | callout | code_block | math_block | horizontal_rule)+",
 	cellAttributes: {
 		align: {
 			default: null,
@@ -361,12 +362,24 @@ function tableOptionsRule(state) {
 	}
 }
 
-// markdown-it puts a table cell's inline content straight inside th/td;
-// wrap it in a paragraph so it fits the schema's `paragraph+` cells.
+const CELL_BLOCK_TOKENS = new Set(["paragraph_open", "heading_open", "bullet_list_open", "ordered_list_open", "blockquote_open", "callout_open", "fence", "code_block", "math_block", "hr"]);
+
+// Ordinary GFM cells are inline. A cell saved with multiple blocks is parsed
+// as Markdown in its own context, then placed between the cell tokens.
 function tableCellParagraphRule(state) {
 	const tokens = state.tokens;
 	for (let i = tokens.length - 1; i > 0; i--) {
 		if (tokens[i].type !== "inline" || !/^t[hd]_open$/.test(tokens[i - 1].type)) continue;
+		const markdown = !state.env.inCell ? unpackTableCell(tokens[i].content) : null;
+		if (markdown !== null) {
+			const { text, kinds } = readLetterLists(normalizeTasks(markdown));
+			const inner = state.md.parse(text, { inCell: true, listKinds: kinds });
+			const fits = inner.length && inner.every((token) => token.type !== "table_open" && (token.level !== 0 || token.nesting === -1 || CELL_BLOCK_TOKENS.has(token.type)));
+			if (fits) {
+				tokens.splice(i, 1, ...inner);
+				continue;
+			}
+		}
 		tokens.splice(i + 1, 0, new state.Token("paragraph_close", "p", -1));
 		tokens.splice(i, 0, new state.Token("paragraph_open", "p", 1));
 	}
@@ -648,16 +661,12 @@ function applyTableLayouts(doc, layouts, smarts = []) {
 
 // ── Document → markdown ───────────────────────────────────────────────────
 
-// One table cell as a single line of markdown: its paragraphs joined by a
-// space (a GFM cell can't hold a line break), with `|` escaped.
+// Keep standard inline Markdown for single-line cells. Pack longer content
+// with its block boundaries and indentation intact.
 function cellMarkdown(cell) {
-	return serializer
-		.serialize(cell)
-		.split(/\\?\n+/)
-		.map((line) => line.trim())
-		.filter(Boolean)
-		.join(" ")
-		.replace(/(?<!\\)\|/g, "\\|");
+	const markdown = serializer.serialize(cell).trim();
+	if (cell.childCount > 1 || cell.firstChild.type !== schema.nodes.paragraph || markdown.includes("\n")) return packTableCell(markdown);
+	return markdown.replace(/(?<!\\)\|/g, "\\|");
 }
 
 const ALIGN_RULE = { left: ":---", center: ":---:", right: "---:" };

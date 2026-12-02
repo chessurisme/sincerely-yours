@@ -8,6 +8,7 @@ import { state } from "../models/state.js";
 import { isSettingsPath, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPaneCard } from "./pane-card.js";
+import { workspacePreview } from "./pane-workspace.js";
 
 export const panesEl = $("#panes");
 const PLACE = { home: "Home", cards: "Cards", shelf: "Shelf", canvas: "Canvas" };
@@ -44,17 +45,21 @@ export function drawPanes(tabs, spans, workspaceId) {
 		el.style.setProperty("--pane-x", String(spans[i].x));
 		el.style.setProperty("--pane-f", String(spans[i].f));
 		el.classList.toggle("pane--workspace", workspace);
+		const homePreview = !workspace && tab.path === "home";
+		el.classList.toggle("pane--home-preview", homePreview);
 		el.setAttribute("aria-label", note ? `Pane: ${note.title || "a card"}. Click to work in it` : "Pane. Click to work in it");
 		const sig = workspace ? "workspace" : note ? `${note.id}@${note.updatedAt}` : `place:${tab.path}`;
-		if (drawn.get(p.id) === sig) return;
-		drawn.set(p.id, sig);
+		const previous = drawn.get(p.id);
+		const preview = !workspace && !note;
+		if (previous?.sig === sig && (!preview || (previous.notes === state.notes && previous.boxes === state.boxes))) return;
+		drawn.set(p.id, { sig, notes: state.notes, boxes: state.boxes });
 		if (workspace) el.replaceChildren();
 		else if (note) {
 			const card = document.createElement("article");
 			card.className = "pane-card";
 			drawPaneCard(card, note);
 			el.replaceChildren(card);
-		} else el.replaceChildren(placeEl(tab.path));
+		} else el.replaceChildren(workspacePreview(tab.path) || placeEl(tab.path));
 	});
 	for (const el of [...panesEl.querySelectorAll(".pane")]) {
 		if (keep.has(el.dataset.paneId)) continue;

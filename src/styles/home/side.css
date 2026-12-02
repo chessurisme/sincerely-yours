@@ -676,6 +676,12 @@
 		right: auto;
 		width: calc(var(--room) * var(--live-f));
 	}
+	/* The Notepad sits in the focused column even when #app shows the workspace beside it. */
+	:root.panes-split #editor.editor--open {
+		left: calc(var(--room) * (var(--live-x) - var(--workspace-x)));
+		right: auto;
+		width: calc(var(--room) * var(--live-f));
+	}
 	/* The panes out of focus, each in its column, a card to read in each. */
 	.panes {
 		display: block;
@@ -703,6 +709,19 @@
 		background: transparent;
 		pointer-events: none;
 	}
+	.pane--home-preview {
+		overflow: hidden;
+	}
+	.pane-home {
+		position: absolute;
+		inset: 0;
+	}
+	.pane-workspace-preview__grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+		gap: var(--gutter);
+		align-items: start;
+	}
 	.pane::selection,
 	.pane *::selection {
 		background: var(--sand);
@@ -712,8 +731,7 @@
 	:root.panes-split #reader {
 		box-shadow: inset 1px 0 0 var(--line);
 	}
-	/* The line between two panes: a wide grip, a thin line that shows on
-	   pointing or while dragged (controllers/strip.js). */
+	/* The line between two panes: a visible seam with a wider resize target. */
 	.pane-gap {
 		position: fixed;
 		top: 0;
@@ -731,7 +749,7 @@
 		bottom: 0;
 		left: 3px;
 		width: 2px;
-		background: transparent;
+		background: var(--gray);
 		transition: background-color 0.15s ease;
 	}
 	.pane-gap:hover::after,

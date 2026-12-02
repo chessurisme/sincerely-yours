@@ -559,6 +559,83 @@ test("switching app tabs preserves unfinished card edits independently", async (
 	await expect(body).toHaveText("Unsaved second edit");
 });
 
+test("the split divider stays visible and the workspace stays beside the Notepad", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	const box = { id: "reading", name: "Reading box", cards: ["in-box"], createdAt: "2026-01-01T00:00:00.000Z" };
+	await seed(page, [example("note", "Edit on the right"), example("in-box", "Box contents on the left")], false, [box]);
+	for (const path of ["home", "shelf/reading"]) {
+		await page.goto("/__test/blank");
+		await page.evaluate((left) => localStorage.setItem("sy-tabs", JSON.stringify({
+			focus: "right",
+			panes: [
+				{ id: "left", active: "workspace", w: 1, list: [{ id: "workspace", path: left }] },
+				{ id: "right", active: "note", w: 1, list: [{ id: "note", path: "note/note" }] },
+			],
+		})), path);
+		await page.goto("/#/note/note");
+		await page.getByRole("button", { name: "Edit in Notepad" }).click();
+		const notepad = page.locator("#editor-body .ProseMirror");
+		await expect(notepad).toHaveText("Edit on the right");
+		const workspace = page.locator(path === "home" ? "#door" : '[data-page="shelf/box"]');
+		await expect(workspace).toBeVisible();
+		if (path !== "home") await expect(workspace).toContainText("Box contents on the left");
+		const gap = page.getByRole("separator", { name: "Resize panes" });
+		const divider = await gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
+		expect(divider).not.toBe("rgba(0, 0, 0, 0)");
+		const boundary = await gap.boundingBox();
+		const editorBox = await page.locator("#editor").boundingBox();
+		expect(Math.abs(editorBox.x - boundary.x - boundary.width / 2)).toBeLessThan(1);
+		expect((await workspace.boundingBox()).x).toBeLessThan(editorBox.x);
+		await notepad.click();
+		await expect(page.locator("#editor")).toHaveClass(/editor--open/);
+	}
+	await page.locator("#strip").getByRole("button", { name: "Reading box", exact: true }).click();
+	await expect(page.locator('[data-page="shelf/box"]')).toBeVisible();
+});
+
+test("plain and smart table cells keep typed lists and pasted Markdown in the reader and Cards", async ({ page }) => {
+	const rows = "| Detail | Source |\n| --- | --- |\n| **Start** | [Original link](https://example.com/original) |\n| Another row | https://example.com/bare |";
+	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "url" }] });
+	await seed(page, [example("plain-table", rows), example("smart-table", `${rows}\n\n{: smart=${smart}}`)]);
+	for (const id of ["plain-table", "smart-table"]) {
+		await page.goto(`/#/note/${id}`);
+		const reader = page.locator("#reader-body");
+		await expect(reader.locator('td a[href="https://example.com/original"]')).toHaveText("Original link");
+		if (id === "smart-table") await expect(reader.locator('td a.sm-link[href="https://example.com/bare"]')).toBeVisible();
+		await page.getByRole("button", { name: "Edit in Notepad" }).click();
+		const text = page.locator("#editor-body .ProseMirror td").first();
+		await expect(text.locator("strong")).toHaveText("Start");
+		await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
+		await text.locator("strong").evaluate((word) => {
+			word.closest(".ProseMirror").focus();
+			getSelection().collapse(word.firstChild, word.textContent.length);
+		});
+		await page.keyboard.press("Enter");
+		if (id === "smart-table") {
+			await page.keyboard.type("/bullet");
+			await expect(page.locator(".pm-slash__item").first()).toBeVisible();
+			await page.keyboard.press("Enter");
+		} else await page.keyboard.type("- ");
+		await page.keyboard.type("First item");
+		await expect(text.locator("ul li")).toHaveText("First item");
+		await page.keyboard.press("Enter");
+		await text.evaluate((cell) => {
+			const data = new DataTransfer();
+			data.setData("text/plain", "**Pasted** [link](https://example.com/pasted)");
+			cell.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+		});
+		await expect(text.locator("li strong")).toHaveText("Pasted");
+		await page.locator("#editor-save").click();
+		await expect(reader.locator("td li")).toHaveText(["First item", "Pasted link"]);
+		await page.reload();
+		await expect(reader.locator("td li a")).toHaveAttribute("href", "https://example.com/pasted");
+		await cards(page);
+		const preview = page.locator(`#thread .card[data-id="${id}"]`);
+		await expect(preview.locator("td li strong")).toHaveText("Pasted");
+		await expect(preview.locator("td li a")).toHaveAttribute("href", "https://example.com/pasted");
+	}
+});
+
 test("reader checkboxes save smart cells and plain tasks, and Cards shows their states", async ({ page }) => {
 	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "checkbox", calc: "checked" }] });
 	const table = `| Item | Done |\n| --- | --- |\n| Rent | \\[x\\] |\n| Food | \\[ \\] |\n| Supplies | \\[ \\] |\n\n{: smart=${smart}}`;

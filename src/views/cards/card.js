@@ -269,7 +269,12 @@ function fillFace(el, n) {
 			const found = parse(n.body);
 			if (!found) continue;
 			el.classList.add(`card--${name}`);
-			el.querySelector(".card__body").replaceChildren(draw(found));
+			const body = el.querySelector(".card__body");
+			body.replaceChildren(draw(found, n.body));
+			body.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+				cb.disabled = true;
+				labelCheckbox(cb);
+			});
 			el.setAttribute("aria-label", label(found));
 			return;
 		}
@@ -300,9 +305,10 @@ function fillFace(el, n) {
 	const quoteNote = parseQuoteNote(n.body);
 	body.classList.toggle("card__body--quote", !!quoteNote);
 	body.innerHTML = quoteNote ? quoteNoteToCardHTML(quoteNote) : markdownToCardHTML(cardMarkdown(n.body));
-	body.querySelectorAll('input[type="checkbox"]').forEach((cb, i) => {
-		cb.disabled = false;
-		cb.dataset.checkboxIndex = String(i);
+	let taskIndex = 0;
+	body.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+		cb.disabled = !!cb.closest("table");
+		if (!cb.disabled) cb.dataset.checkboxIndex = String(taskIndex++);
 		labelCheckbox(cb);
 	});
 	resolveWikilinks(body);

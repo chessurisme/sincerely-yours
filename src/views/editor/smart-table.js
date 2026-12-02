@@ -33,6 +33,7 @@ import {
 	DECIMALS,
 	guessType,
 	isChecked,
+	LINK_TYPES,
 	NUMBER_FORMATS,
 	nextOptionColor,
 	OPTION_COLORS,
@@ -295,7 +296,7 @@ const hosts = new WeakMap();
 function showsSomething(col, text) {
 	const t = text.trim();
 	if (col.type === "number") return Number.isFinite(readNumber(t));
-	return !!t && (col.type === "url" || col.type === "email" || col.type === "phone");
+	return !!t && LINK_TYPES.includes(col.type);
 }
 
 /** One body cell's decorations: its type, and the chips over its words. */
@@ -308,8 +309,9 @@ function cellDecos(t, r, c, cols, cursor, decos) {
 	const picked = PICKED_TYPES.includes(col.type);
 	const files = col.type === "file" ? filesOf(cell) : [];
 	const editing = pos === cursor && !picked;
+	const hasLink = LINK_TYPES.includes(col.type) && cell.rangeHasMark(0, cell.content.size, schema.marks.link);
 	// Worked out from the words alone: the chips are only made when ProseMirror draws a widget it hasn't got.
-	const hide = picked || (!editing && showsSomething(col, text));
+	const hide = picked || (!editing && !hasLink && showsSomething(col, text));
 	decos.push(Decoration.node(pos, pos + cell.nodeSize, { class: `sm-cell${hide ? " sm-cell--shown" : ""}`, "data-type": col.type }));
 	if (!hide) return;
 	const key = `v:${col.type}:${JSON.stringify(col)}:${text}:${files.map((f) => f.src?.length || f.name).join("|")}`;

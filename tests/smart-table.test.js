@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMarkdown, serializeMarkdown, setSmartCheckboxInMarkdown } from "../src/models/markdown-schema.js";
 import { calculate, cleanColumn, compareCells, currencySymbol, moneyParts, readTypedDate, convertText, decodeSmart, encodeSmart, formatNumber, guessType, isChecked, optionsFrom, readDate, readNumber, readPicks } from "../src/models/smart-table.js";
-import { TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
+import { packTableCell, TABLE_OPTIONS_RE } from "../src/utils/table-layout.js";
 import { withCurrency } from "../src/models/recent-currencies.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
 import { cardMarkdown, setCheckboxInMarkdown } from "../src/utils/markdown.js";
@@ -61,6 +61,20 @@ test("a plain table stays plain, aligned columns included", () => {
 	const doc = parseMarkdown(md);
 	assert.equal(doc.firstChild.attrs.smart, false);
 	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+});
+
+test("Markdown blocks in plain and smart cells keep their structure on save", () => {
+	const blocks = "A **bold** word.\n\n- A [link](https://example.com/)\n- A pipe `x|y` and a literal `<br />`";
+	for (const options of ["", `\n\n{: smart=${encodeSmart({ cols: [{ type: "text" }, { type: "checkbox" }] })}}`]) {
+		const md = `| Notes | Done |\n| --- | --- |\n| ${packTableCell(blocks)} | \\[ \\] |${options}`;
+		const doc = parseMarkdown(md);
+		const cell = doc.firstChild.child(1).firstChild;
+		assert.equal(cell.child(0).child(1).marks[0].type.name, "strong");
+		assert.equal(cell.child(1).type.name, "bullet_list");
+		assert.equal(cell.child(1).childCount, 2);
+		assert.equal(cell.child(1).child(1).textContent, "A pipe x|y and a literal <br />");
+		assert.equal(serializeMarkdown(doc).trimEnd(), md);
+	}
 });
 
 test("search skips the column setup's code", () => {

@@ -71,7 +71,11 @@ function set(next, { route = true } = {}) {
 		muted = silent;
 		document.dispatchEvent(new CustomEvent("music:mute", { detail: { muted } }));
 	}
-	if (!route || resumed || (editing && !switching)) return workspacePath;
+	if (!route || resumed) return workspacePath;
+	if (editing && !switching) {
+		if (previousWorkspace !== workspacePath) renderRoute();
+		return workspacePath;
+	}
 	if (path !== after.path) go(after.path);
 	else if (previousWorkspace !== workspacePath) renderRoute();
 }
@@ -292,11 +296,11 @@ export function initStrip() {
 		const pane = e.target.closest(".pane");
 		if (pane && e.key === "Enter") set(focusOn(tabs, pane.dataset.paneId));
 	});
-	// The workspace can scroll while the reader is in focus. A click gives
+	// The workspace can scroll while the reader or Notepad is in focus. A click gives
 	// that pane the route before any of its own controls can act.
 	app.addEventListener("click", (e) => {
 		const workspace = !isDrawer() && panesEl.querySelector(".pane--workspace");
-		if (!workspace) return;
+		if (!workspace || e.target.closest("#editor")) return;
 		e.preventDefault();
 		e.stopPropagation();
 		if (!String(getSelection()).trim()) set(focusOn(tabs, workspace.dataset.paneId));

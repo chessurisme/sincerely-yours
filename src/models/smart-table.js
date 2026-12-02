@@ -31,6 +31,7 @@ const TYPE_IDS = SMART_TYPES.map((t) => t.id);
 
 /** Types whose cell is picked from a menu, not typed: the words stay hidden behind what they show. */
 export const PICKED_TYPES = ["file", "select", "multi", "date", "checkbox"];
+export const LINK_TYPES = ["url", "email", "phone"];
 
 /** The colors a select option can be (the same names as table cell colors). */
 export const OPTION_COLORS = ["default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];

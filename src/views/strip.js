@@ -92,7 +92,7 @@ function tabEl(t, on, group) {
 }
 
 /**
- * Draws the tabs and returns the workspace route beside the reader, if any.
+ * Draws the tabs and returns the workspace route beside the reader or Notepad, if any.
  * With no arguments, redraws from the last tabs and route.
  */
 export function drawStrip(tabs = last, path = route) {
@@ -100,15 +100,16 @@ export function drawStrip(tabs = last, path = route) {
 	last = tabs;
 	route = path;
 	const focusedPane = focusPane(tabs);
-	const candidates = path.startsWith("note/") ? tabs.panes.filter((p) => {
+	const overlay = path === "editor" || path.startsWith("note/");
+	const candidates = overlay ? tabs.panes.filter((p) => {
 		const place = tabIn(p).path;
 		return p !== focusedPane && (place === "home" || place === "cards" || place === "shelf" || place.startsWith("shelf/"));
 	}) : [];
 	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
 	const workspace = beside || focusedPane;
-	if (path !== "editor") workspaceId = workspace.id;
+	if (path !== "editor" || beside) workspaceId = workspace.id;
 	const spans = paneSpans(tabs);
-	drawPanes(tabs, spans, beside?.id);
+	if (wide.matches) drawPanes(tabs, spans, beside?.id);
 	const sig = `${tabs.focus}|${workspace.id}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|")}`;
 	const besidePath = beside && tabIn(beside).path;
 	if (sig === drawnSig) return besidePath;

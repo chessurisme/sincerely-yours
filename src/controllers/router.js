@@ -184,7 +184,7 @@ async function drawRoute(generation = routeGeneration) {
 	// The side panel lights where you are; a phone's drawer closes on the way.
 	markSide(path);
 	setDrawer(false);
-	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && (!readingId || workspace !== path));
+	pageBackdrop.classList.toggle("page-backdrop--visible", workspace.startsWith("shelf/") || (!onTab && !readingId));
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
@@ -194,7 +194,7 @@ async function drawRoute(generation = routeGeneration) {
 	else if (workspace.startsWith("shelf/")) {
 		// The box was deleted (here or on another device): back to the shelf.
 		const id = workspace.slice(6);
-		if ((workspace === path || openBoxId() !== id) && !renderBox(id) && !readingId) {
+		if ((workspace === path || openBoxId() !== id) && !renderBox(id) && workspace === path) {
 			history.replaceState(history.state, "", "#/shelf");
 			drawRoute();
 			return;
@@ -242,7 +242,7 @@ async function drawRoute(generation = routeGeneration) {
 export function initRouter() {
 	window.addEventListener("hashchange", renderRoute);
 	desktop.addEventListener("change", () => {
-		if (document.documentElement.classList.contains("panes-split") && parseHash().path.startsWith("note/")) renderRoute();
+		if (document.documentElement.classList.contains("panes-split")) renderRoute();
 	});
 	document.addEventListener("click", (e) => {
 		const nav = e.target.closest("[data-nav]");

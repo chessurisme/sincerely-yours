@@ -1,6 +1,8 @@
 // Cards for notes that are something particular (utils/note-kinds.js): a
 // piece of code, a table, a contact, a countdown.
 import { countdownTo } from "../../utils/note-kinds.js";
+import { markdownToCardHTML } from "../../utils/markdown.js";
+import { resolveWikilinks } from "../note-links.js";
 
 const el = (tag, cls, text) => {
 	const e = document.createElement(tag);
@@ -26,21 +28,18 @@ export function codeCardEl({ lang, code }) {
 }
 
 /** The first few rows and columns as a real table; what's left out is counted under it. */
-export function tableCardEl({ head, rows }) {
+export function tableCardEl({ head, rows, source }, markdown) {
 	const wrap = el("div", "kind-table");
-	const table = document.createElement("table");
+	const template = document.createElement("template");
+	const references = markdown.split("\n").filter((line) => /^ {0,3}\[[^\]]+\]:\s*\S/.test(line));
+	template.innerHTML = markdownToCardHTML(`${source.slice(0, TABLE_ROWS + 2).join("\n")}\n\n${references.join("\n")}`);
 	const cols = Math.min(TABLE_COLS, head.length);
-	const row = (cells, tag) => {
-		const tr = document.createElement("tr");
-		for (let i = 0; i < cols; i++) tr.append(Object.assign(document.createElement(tag), { textContent: cells[i] ?? "" }));
-		return tr;
-	};
-	const thead = document.createElement("thead");
-	thead.append(row(head, "th"));
-	const tbody = document.createElement("tbody");
-	rows.slice(0, TABLE_ROWS).forEach((r) => tbody.append(row(r, "td")));
-	table.append(thead, tbody);
-	wrap.append(table);
+	const table = template.content.querySelector("table");
+	if (table) {
+		for (const row of table.rows) for (const cell of Array.from(row.cells).slice(cols)) cell.remove();
+		wrap.append(table);
+		resolveWikilinks(wrap);
+	} else wrap.append(template.content);
 	const more = [rows.length > TABLE_ROWS ? `${rows.length - TABLE_ROWS} more row${rows.length - TABLE_ROWS === 1 ? "" : "s"}` : "", head.length > cols ? `${head.length - cols} more column${head.length - cols === 1 ? "" : "s"}` : ""].filter(Boolean);
 	if (more.length) wrap.append(el("p", "kind-table__more", more.join(" · ")));
 	return wrap;
