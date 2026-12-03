@@ -488,6 +488,10 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 
 ## Styles
 
+- Use Lucide for UI icons whenever a suitable icon exists. Reuse the SVG sprite
+  in `index.html` or the existing helpers in `src/views/icons/`. Draw a custom
+  icon only when Lucide has no suitable match.
+
 - Tokens (colors, spacing, radii, easing) are in `styles/base/tokens.css`
   and `theme.css`. Dark mode is `:root[data-theme="dark"]`.
 - Because `<html>` carries `data-theme`, never match a click with a bare
