@@ -163,26 +163,22 @@
 	color: var(--black);
 	transition: background-color 0.18s ease, scale var(--t-press) var(--ease-out);
 }
-.door__icon svg {
-	width: 23px;
-	height: 23px;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2.2;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-.door__focus {
-	color: var(--orange-ink);
-}
-.door__focus svg {
+.door__icon .icon {
 	width: 18px;
 	height: 18px;
 	stroke-width: 1.65;
 }
+.door__focus {
+	color: var(--orange-ink);
+}
 .door__save {
 	background: var(--teal);
 	color: var(--white);
+}
+.door__save .icon {
+	width: 23px;
+	height: 23px;
+	stroke-width: 2.2;
 }
 .door__save:focus-visible {
 	outline: 2px solid currentColor;
