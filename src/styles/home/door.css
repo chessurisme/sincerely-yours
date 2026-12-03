@@ -173,7 +173,7 @@
 	stroke-linejoin: round;
 }
 .door__focus {
-	color: color-mix(in srgb, var(--red) 82%, var(--black));
+	color: var(--orange-ink);
 }
 .door__focus svg {
 	width: 18px;
@@ -357,7 +357,7 @@
 	color: #141a19;
 }
 .door--photo .door__note::placeholder { color: #555d5b; }
-.door--photo .door__focus { color: #ac332e; }
+.door--photo .door__focus { color: #a94616; }
 .door--photo .door__save { background: #0e5e63; color: #fff; }
 @media (prefers-reduced-motion: reduce) {
 	.door__save-slot { transition: none; }
