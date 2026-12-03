@@ -1,8 +1,10 @@
-// The doorway: what home says over its search box, and the themes found in
+// The doorway: what Home says above Quick Note, and the themes found in
 // what's saved. No DOM, so it can be tested on its own. (Surprise Me's picks
 // are in models/surprise.js.)
 
-// ── The phrase over the search box ─────────────────────────────────────────
+export const SURPRISE_MIN_CARDS = 50;
+
+// ── The phrase over Quick Note ─────────────────────────────────────────────
 //
 // A new one each time the app opens, picked for the time of day. "{name}" is
 // the person's first name; phrases that need it are left out when there's

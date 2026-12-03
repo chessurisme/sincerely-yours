@@ -37,6 +37,10 @@ let workspacePath;
 
 export const focusedTab = () => tabs && activeTab(tabs);
 
+export function focusTab(id) {
+	if (tabs) set(pickTab(tabs, id));
+}
+
 export function tabBeside(tabId, path) {
 	if (!tabs || isDrawer()) return false;
 	const pane = frontPaneOf(tabs, tabId);

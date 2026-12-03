@@ -862,8 +862,10 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		return view ? view.state.doc.textBetween(0, view.state.doc.content.size, "\n", "\n") : "";
 	}
 
-	function focus() {
-		if (view) view.focus();
+	function focus({ atEnd = false } = {}) {
+		if (!view || !view.dom.getClientRects().length) return;
+		if (atEnd) view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)).scrollIntoView());
+		view.focus();
 	}
 
 	function destroy() {

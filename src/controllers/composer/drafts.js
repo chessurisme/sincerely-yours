@@ -8,6 +8,7 @@ import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
 import { refreshCollapsedHint } from "../../views/composer/composer.js";
 import { editorBody, editorTitle } from "../../views/composer/elements.js";
 import { $ } from "../../views/dom.js";
+import { renderQuickNote } from "../../views/door.js";
 
 const button = $("#editor-drafts");
 const count = $("#editor-drafts-count");
@@ -35,6 +36,7 @@ export function scheduleDraftSave() {
 		// Closed (or turned to editing a card) since: closing kept the draft already.
 		if (state.editing || !document.getElementById("editor").classList.contains("editor--open")) return;
 		takeEditor();
+		renderQuickNote();
 		saveCurrentDraft();
 	}, 800);
 }

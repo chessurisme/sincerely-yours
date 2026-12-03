@@ -19,6 +19,7 @@
 import { moodOf, MOODS } from "../config/emotions.js";
 import { QUESTIONS } from "../config/questions.js";
 import { logAiCall } from "../models/ai-history.js";
+import { SURPRISE_MIN_CARDS } from "../models/door.js";
 import { factSurprise, feelingSurprise, nextSurpriseKind, pickSurprise, reflectionSurprise } from "../models/surprise.js";
 import { cardEmotions } from "../models/feelings.js";
 import { state } from "../models/state.js";
@@ -314,6 +315,10 @@ function act() {
  * pressed, which breathes while it waits.
  */
 export function surprise(btn) {
+	if (state.notes.length < SURPRISE_MIN_CARDS) {
+		btn?.removeAttribute("aria-busy");
+		return;
+	}
 	init();
 	if (btn && !box.hidden && !box.classList.contains("is-closing")) {
 		btn.removeAttribute("aria-busy");

@@ -2,6 +2,7 @@
 import { composer } from "../../models/composer-session.js";
 import { state } from "../../models/state.js";
 import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
+import { renderQuickNote } from "../door.js";
 import { editorBody, editorHint, editorSave } from "./elements.js";
 
 const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
@@ -57,4 +58,5 @@ export function refreshCollapsedHint() {
 	tab.lastElementChild.textContent = waiting ? "Continue" : "New Card";
 	tab.title = waiting ? "Continue your draft" : "New Card";
 	editorHint.textContent = waiting ? DRAFT_LINES[Math.floor(Math.random() * DRAFT_LINES.length)] : "Start typing here...";
+	renderQuickNote();
 }

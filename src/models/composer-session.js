@@ -7,6 +7,7 @@ export const composer = {
 	routePushed: false, // opening the editor added #/editor to the history
 	returnPath: "", // where to return after resuming a tab's edit
 	attaching: false,
+	quickSaving: false,
 	intoBox: "", // a box's id: the new note goes into it when saved (the box's New note)
 };
 

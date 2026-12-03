@@ -1,15 +1,17 @@
-// The doorway: Home. A few words, the search box, a few ways in and the
-// pinned cards (views/pins.js), on a screen of their own; the cards are their
-// own view, Cards (styles/home/door.css says why). This file keeps it in step:
-// whether it shows, where the search bar rests, its words and its background
-// picture. controllers/door.js wires its buttons.
+// Home's Quick Note, shortcuts, pinned cards and background.
+import { composer, parkedEdits } from "../models/composer-session.js";
 import { doorPhrase } from "../models/door.js";
 import { state } from "../models/state.js";
+import { isEmptyMarkdown } from "../utils/markdown.js";
+import { editor } from "./composer/elements.js";
 import { $ } from "./dom.js";
 import { app, home, thread, threadInner } from "./elements.js";
 
 export const door = $("#door");
 export const doorPeek = $("#door-peek");
+export const quickNote = $("#door-quick-note");
+const quickFocus = $("#door-focus");
+const quickSave = $("#door-save");
 const phrase = $("#door-phrase");
 const bg = $("#door-bg");
 const topbar = $(".topbar");
@@ -48,6 +50,21 @@ export function setPeek(on) {
 /** Whether home is showing the doorway now. */
 export const atDoor = () => app.classList.contains("app--door");
 
+export function draftEditorTab() {
+	if (composer.tabId && !state.editing && editor.classList.contains("editor--open")) return composer.tabId;
+	for (const [id, edit] of parkedEdits) if (!edit.note) return id;
+	return "";
+}
+
+export function renderQuickNote() {
+	if (quickNote.value !== state.draft.body) quickNote.value = state.draft.body;
+	const hasNote = !isEmptyMarkdown(state.draft.body) || state.draft.files.length > 0;
+	quickNote.readOnly = !state.ready || composer.quickSaving || !!draftEditorTab();
+	quickFocus.disabled = !state.ready || composer.quickSaving;
+	quickSave.disabled = quickNote.readOnly || !hasNote;
+	quickSave.parentElement.setAttribute("aria-hidden", String(!hasNote));
+}
+
 /**
  * Keeps the doorway and the search row in step with the view in front
  * (controllers/router.js sets .app--door, .app--cards, .app--shelf,
@@ -62,7 +79,8 @@ export function syncDoor() {
 	else if (!onCards && topbar.parentElement !== home) home.prepend(topbar);
 	const on = atDoor();
 	door.inert = !on;
-	if (!on) setPeek(false);
+	if (on) renderQuickNote();
+	else setPeek(false);
 }
 
 
@@ -73,7 +91,7 @@ const PHRASE_KEY = "sy-door-phrase-last";
 const AWAY_MS = 10 * 60 * 1000;
 let hiddenAt = 0;
 
-/** The words over the search box: a new pick for the time of day each time it's called. */
+/** The words over Quick Note: a new pick for the time of day each time it's called. */
 export function setPhrase() {
 	let last = "";
 	try {

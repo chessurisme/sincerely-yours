@@ -9,8 +9,7 @@
 	position: fixed;
 	left: var(--gutter);
 	right: var(--gutter);
-	/* Folded, it waits out of sight behind the bar at the foot (home.css);
-	   the Notepad tab or the doorway's notepad button brings it up. */
+	/* Folded, it waits behind the bar until opened from New Card or Quick Note. */
 	bottom: calc(var(--tabbar-h) + var(--safe-b));
 	top: calc(100% - var(--editor-peek) - var(--tabbar-h) - var(--safe-b));
 	z-index: 5;
