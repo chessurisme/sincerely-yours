@@ -19,6 +19,7 @@ import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { refreshCollapsedHint, refreshSave, scheduleRefreshSave } from "../../views/composer/composer.js";
 import { editor, editorAtts, editorBody, editorClose, editorDate, editorOpenBtn, editorSave, editorTitle } from "../../views/composer/elements.js";
 import { autosize } from "../../views/dom.js";
+import { draftEditorTab, renderQuickNote } from "../../views/door.js";
 import { app } from "../../views/elements.js";
 import { refreshShelf } from "../../views/shelf.js";
 import { renderThread } from "../../views/thread/thread.js";
@@ -44,8 +45,8 @@ function showDate(when) {
 let editorTurn = 0;
 const scroller = editor.querySelector(".editor__body");
 
-export function openEditor(note = null, { box = "", resumed = null } = {}) {
-	if (saving || composer.attaching) return;
+export function openEditor(note = null, { box = "", resumed = null, focusEnd = false } = {}) {
+	if (saving || composer.attaching || (!note && composer.quickSaving)) return;
 	const tab = focusedTab();
 	if (composer.tabId && composer.tabId !== tab?.id && !parkTabEdit(composer.tabId)) return;
 	const turn = ++editorTurn;
@@ -80,12 +81,20 @@ export function openEditor(note = null, { box = "", resumed = null } = {}) {
 	renderComposerFiles();
 	app.classList.remove("app--scrolled");
 	editor.classList.add("editor--open");
+	renderQuickNote();
 	editorOpenBtn.setAttribute("aria-expanded", "true");
 	ready.then(() => {
 		if (turn !== editorTurn) return;
 		// Measured again at its full width, now that the editor is open.
 		autosize(editorTitle);
-		if (focusedTab()?.id === composer.tabId && parseHash().path === "editor" && !editor.contains(document.activeElement)) editorBody.focus();
+		const focusBody = () => {
+			if (turn === editorTurn && focusedTab()?.id === composer.tabId && parseHash().path === "editor" && !editor.contains(document.activeElement)) {
+				editorBody.focus({ atEnd: focusEnd });
+			}
+		};
+		focusBody();
+		// An expansion during textarea input can leave focus there until the new layout is ready.
+		if (focusEnd && !editor.contains(document.activeElement)) requestAnimationFrame(focusBody);
 		if (resumed) scroller.scrollTop = resumed.scrollTop;
 	});
 }
@@ -95,7 +104,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	editorTurn++;
 	if (!state.editing && !skipDraftSave) {
 		// Nothing but blank lines or spaces is kept as no draft at all.
-		const body = editorBody.getMarkdown();
+		const body = editorBody.snapshot() ? editorBody.getMarkdown() : state.draft.body;
 		state.draft = { title: editorTitle.value.trim() ? editorTitle.value : "", body: isEmptyMarkdown(body) ? "" : body, files: state.draft.files };
 		saveDraftFiles();
 		saveCurrentDraft();
@@ -121,6 +130,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	editorAtts.replaceChildren();
 	gcFiles(); // files added to a note and then dropped (or the edit abandoned)
 	editor.classList.remove("editor--open");
+	renderQuickNote();
 	editorOpenBtn.setAttribute("aria-expanded", "false");
 }
 
@@ -173,6 +183,47 @@ export function saveNote() {
  return saving;
 }
 
+async function persistNewNote({ title, body, files, when }) {
+	const now = new Date();
+	const duplicate = findDuplicate(state.notes, { title, body, attachments: files });
+	const note = duplicate ? bumpNote(duplicate, now) : {
+		id: uid(),
+		title,
+		body,
+		createdAt: when.toISOString(),
+		updatedAt: now.toISOString(),
+		dayKey: dayKey(when),
+		...(files.length ? { attachments: files } : {}),
+	};
+	const saved = await saveNoteChange(note, { base: duplicate || null, clearDraft: true });
+	return { note: saved, duplicate };
+}
+
+export async function saveQuickNote() {
+	if (composer.quickSaving || draftEditorTab()) return false;
+	const { title, files } = state.draft;
+	const trimmed = trimMarkdown(state.draft.body);
+	const body = isEmptyMarkdown(trimmed) ? "" : trimmed;
+	if (!body && !files.length) return false;
+	composer.quickSaving = true;
+	renderQuickNote();
+	try {
+		const { note, duplicate } = await persistNewNote({ title: title.trim(), body, files, when: new Date() });
+		refreshCollapsedHint();
+		renderThread({ keepScroll: true });
+		markDirty({ now: true });
+		if (!duplicate) resolveArticle(note.id);
+		toast(duplicate ? "Already saved, so it moved to the top" : "Saved to Cards");
+		return true;
+	} catch {
+		toast("Could not save. Your writing is still here; please try again.");
+		return false;
+	} finally {
+		composer.quickSaving = false;
+		renderQuickNote();
+	}
+}
+
 async function saveOnce() {
 	let body = trimMarkdown(editorBody.getMarkdown());
 	const files = composer.files.slice();
@@ -181,13 +232,13 @@ async function saveOnce() {
 		body = ""; // a note of only files
 	}
 	const title = editorTitle.value.trim();
-	const now = new Date();
 	const when = composer.when;
-	const fileIds = (list) => (list || []).map((a) => a.id).join();
-	const duplicate = !state.editing && findDuplicate(state.notes, { title, body, attachments: files });
+	const prev = state.editing;
 	let note;
-	if (state.editing) {
-		const prev = state.editing;
+	let duplicate;
+	if (prev) {
+		const now = new Date();
+		const fileIds = (list) => (list || []).map((a) => a.id).join();
 		const changed = body !== prev.body || title !== (prev.title || "") || fileIds(files) !== fileIds(prev.attachments);
 		const redated = when.toISOString() !== prev.createdAt;
 		note = {
@@ -202,45 +253,30 @@ async function saveOnce() {
 		// Edited text goes to the top; a new date picked here goes where it was put.
 		if (redated) delete note.editedAt;
 		else if (changed) note.editedAt = now.toISOString();
-	} else if (duplicate) {
-		// Already a card: bump that one to the top rather than make a twin.
-		note = bumpNote(duplicate, now);
-		note = await saveNoteChange(note, { base: duplicate, clearDraft: true });
-		const boxed = await putInBox(note.id);
-		refreshCollapsedHint();
-		editorTitle.value = "";
-		closeEditor({ skipDraftSave: true, committed: true });
-		renderThread();
-		markDirty({ now: true });
-		toast(boxed ? `Already saved, so it moved to the top of ${boxed}` : "Already saved, so it moved to the top");
-		return;
+		if (files.length) note.attachments = files;
+		else delete note.attachments;
+		// If the card changed to a new link, fetch it afresh.
+		if (body !== prev.body && cardLink(body)) {
+			delete note.article;
+			delete note.linkChecked;
+		}
+		note = await saveNoteChange(note, { base: prev });
 	} else {
-		note = {
-			id: uid(),
-			title,
-			body,
-			createdAt: when.toISOString(),
-			updatedAt: now.toISOString(),
-			dayKey: dayKey(when),
-		};
+		({ note, duplicate } = await persistNewNote({ title, body, files, when }));
 	}
-	if (files.length) note.attachments = files;
-	else delete note.attachments;
-	// Now just a card link (new, or edited to a new link): fetch it afresh.
-	if (cardLink(note.body) && (!state.editing || note.body !== state.editing.body)) {
-		delete note.article;
-		delete note.linkChecked;
-	}
-	note = await saveNoteChange(note, { base: state.editing, clearDraft: !state.editing });
-	const boxed = state.editing ? "" : await putInBox(note.id);
+	const boxed = prev ? "" : await putInBox(note.id);
 	refreshCollapsedHint();
 	state.editing = null;
 	editorTitle.value = "";
 	closeEditor({ skipDraftSave: true, committed: true });
 	renderThread();
 	markDirty({ now: true });
-	if (boxed) toast(`Saved in ${boxed}`);
-	resolveArticle(note.id);
+	if (duplicate) {
+		toast(boxed ? `Already saved, so it moved to the top of ${boxed}` : "Already saved, so it moved to the top");
+	} else {
+		if (boxed) toast(`Saved in ${boxed}`);
+		resolveArticle(note.id);
+	}
 }
 
 /** A new note opened from a box goes into it. Returns the box's name, or "" when there's none. */

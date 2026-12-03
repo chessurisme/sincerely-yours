@@ -1,6 +1,7 @@
 // Pinned boxes and cards on Home and in the side panel. In the side panel a
 // box can unfold to show its cards. Home shows the pins as small framed faces.
 import { boardNotes } from "../models/board.js";
+import { SURPRISE_MIN_CARDS } from "../models/door.js";
 import { shortName } from "../models/on-this-day.js";
 import { boxNotes, orderBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
@@ -96,6 +97,7 @@ export const PINS_SHOWN = 12;
 
 export const pinsRow = $("#pins");
 const doorMore = $("#door-more");
+const doorSurprise = $("#door-surprise");
 const sideGroup = $("#side-pins-group");
 const sideList = $("#side-pins");
 const sideName = $("#side-name");
@@ -156,6 +158,7 @@ export function renderPins() {
 	const sig = JSON.stringify([noteSig, boxSig]);
 	// The "All your cards" link under Home's row, once there are cards.
 	doorMore.hidden = !state.notes.length;
+	doorSurprise.hidden = state.notes.length < SURPRISE_MIN_CARDS;
 	if (sig === drawnSig) return;
 	drawnSig = sig;
 

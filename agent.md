@@ -97,7 +97,7 @@ as they were. Settings and box pages appear over the current view.
 
 | Part | Files |
 | --- | --- |
-| Home (`#/`, the doorway): phrase, search box, shortcuts (Surprise Me, Notepad, Shelf, Canvas), pinned boxes and cards, the menu in the top left (Settings and profile live in the side panel, not on Home; Surprise Me wears a slowly turning ribbon and a gift that wiggles now and then, `.door__surprise` in `door.css`), background picture and its preview eye. Laid out like a writing box: the phrase and one raised search card (`.door__composer`: plain words in Work Sans on top; Surprise Me, Shelf, Canvas and New card (a plus, `#door-notepad`) along its foot) rest so the card sits at the screen's middle (`.door__hero`, `min-height: 57%`), and the pins wait below it, quieter, in the same 720px column (`--door-col`, words at `--door-inset`) | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
+| Home (`#/`, the doorway) shows a phrase, Quick Note, pinned boxes and cards, the menu at top left, and the background preview eye. Quick Note and the pins share a column up to 760px wide. Shelf, Cards, and Search sit at the foot of the composer with Surprise Me when the library has at least 50 cards. | `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css` |
 | Pinned cards: up to 100 (`models/board.js: BOARD_SIZE`, also in `api-ops.js`). Home draws up to 12 pinned boxes and 12 pinned cards as small framed faces with names (`.home-pin`, never `.pin`: the reader uses that); "See all" searches `is:pinned` on Cards. Their names are in the side panel too, under the boxes pinned on the Shelf: a box's icon turns into a chevron on pointing that folds its first 8 cards (on a thin line) away or open, and the Pinned label folds the group (`pins.js: boxRow`, `setSideFold`, kept in `localStorage`; `refreshShelf` redraws them). Grabbing a pinned box or card (a held finger on a phone) moves it among its kind: it takes a `pinnedAt` between its new neighbors (`board.js: pinPlaces`, tested; the pins in the way step down a millisecond when the gap runs out; `controllers/pin-order.js`), so Home and the Shelf follow. Redrawn only when a pinned card or box changes | `views/pins.js`, `controllers/side.js`, `styles/home/side.css` |
 | Cards (`#/cards`): the thread, cards grouped by day. Drawn the first time Cards opens (`thread.js: wakeCards`; before that `renderThread` only updates the pins, tabs and an open box) | `views/thread/thread.js`, `controllers/thread.js` |
 | The side panel: New Card (`#tab-notepad`, changes to Continue with a glow while a draft waits), Search, Home, Cards, Shelf, Canvas, then one scroll (`.side__scroll`) of the pinned cards and every card, latest first, each row led by a small gray icon of its kind (`side-cards.js: cardRow`, `.side__kind`, `typeIcon`), under Today, Yesterday, Previous 7 days, Previous 30 days and months (`views/side-cards.js: groupOf`, by `activityAt`), then profile and Settings. Search opens a centered pop-up (`controllers/palette.js`, `views/palette.js`, loaded on the first tap with its CSS: the cursor is in it at once; All, Cards, Shelves and Actions; Recents, arrows, Enter, Tab to search in Cards). The list draws 60 rows and 60 more as it nears its end, only while the panel shows (`sideShown`) and the notes changed. On a computer (1024px and up) it stays at the left and folds away (kept in `localStorage`); on a phone it is a drawer opened by any `[data-side-open]` button | `views/side.js`, `views/side-cards.js`, `controllers/side.js`, `styles/home/side.css` |
@@ -121,13 +121,16 @@ as they were. Settings and box pages appear over the current view.
 - **Search box.** There is one `<input id="search">` in `.topbar`. On Cards the row
   heads the cards and sticks at the top (`styles/home/door.css`), with the menu
   button at its start and New note at its end on a phone (`#btn-new`). On the Shelf
-  the same bar searches boxes; on Home it is hidden. The doorway's search box
+  the same bar searches boxes; on Home it is hidden. The doorway's Search shortcut
   (`#door-search`) and the panel's Search both open the Search pop-up
   (`controllers/palette.js: openPalette`); its Tab or "Search in Cards" calls
   `router.js: openCardsSearch`, which shows Cards within the tap so the cursor
   (and a phone's keyboard) can go in.
   `syncDoor()` moves the row between Cards and the shared header; it reads no sizes.
   A search is Cards' own: `showSearch` goes to `#/cards`, and its history steps live there.
+- **Quick Note.** Home's textarea writes to the current local draft. The focus
+  button opens it in Notepad, as does typing beyond the textarea's maximum
+  height. The square-plus saves the draft via the same note command as Notepad.
 - **Doorway words.** The initial phrase is “Sincerely Yours” until the background
   decodes (1.5 s at most), then a random phrase for the time of day: a new one each
   open and after 10 minutes away, never the last one shown or the placeholder.

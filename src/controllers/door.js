@@ -1,11 +1,16 @@
-// The doorway's buttons (views/door.js draws it): its search box opens the
-// Search pop-up like the side panel's, Notepad opens the editor, Surprise Me picks a card
-// (controllers/surprise.js). And Display > Home backgrounds.
+// Quick Note, the doorway's shortcuts, and Display > Home backgrounds.
+import { composer } from "../models/composer-session.js";
+import { saveCurrentDraft } from "../models/drafts.js";
+import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
+import { refreshCollapsedHint } from "../views/composer/composer.js";
+import { editorBody } from "../views/composer/elements.js";
 import { $ } from "../views/dom.js";
-import { door, doorPeek, openDoor, setPeek } from "../views/door.js";
+import { door, doorPeek, draftEditorTab, openDoor, quickNote, renderQuickNote, setPeek } from "../views/door.js";
 import { app } from "../views/elements.js";
 import { dayKey } from "../utils/dates.js";
+import { openEditor, saveQuickNote } from "./composer/composer.js";
+import { focusedTab, focusTab } from "./strip.js";
 
 // Surprise Me glows until it is opened on a day, then rests in gray till the
 // next day. It can still be opened as often as wanted. The day is kept here,
@@ -33,10 +38,53 @@ function markSurpriseOpened() {
 	$("#door-surprise").classList.add("door__surprise--opened");
 }
 
+function initQuickNote() {
+	let draftTimer = 0;
+	const flushDraft = () => {
+		if (!draftTimer) return;
+		clearTimeout(draftTimer);
+		draftTimer = 0;
+		refreshCollapsedHint();
+		void saveCurrentDraft().catch(() => toast("Could not keep this draft on this device"));
+	};
+	const expand = () => {
+		flushDraft();
+		const tabId = draftEditorTab();
+		if (tabId) {
+			focusTab(tabId);
+			if (composer.tabId === tabId && focusedTab()?.id === tabId) editorBody.focus();
+		} else if (!quickNote.readOnly) openEditor(null, { focusEnd: true });
+	};
+	const expandIfFull = () => {
+		if (!quickNote.readOnly && quickNote.scrollHeight > quickNote.clientHeight + 1) expand();
+	};
+	quickNote.addEventListener("input", (event) => {
+		if (quickNote.readOnly) return;
+		state.draft.body = quickNote.value;
+		renderQuickNote();
+		clearTimeout(draftTimer);
+		draftTimer = setTimeout(flushDraft, 250);
+		if (!event.isComposing) expandIfFull();
+	});
+	quickNote.addEventListener("compositionend", expandIfFull);
+	quickNote.addEventListener("blur", flushDraft);
+	window.addEventListener("pagehide", flushDraft);
+	$("#door-focus").addEventListener("click", expand);
+	const save = $("#door-save");
+	save.addEventListener("click", async () => {
+		flushDraft();
+		const saved = await saveQuickNote();
+		if (!door.inert && document.activeElement === document.body) {
+			(saved ? quickNote : save).focus({ preventScroll: true });
+		}
+	});
+}
+
 export function initDoor() {
 	openDoor();
+	initQuickNote();
 
-	// The doorway's search box opens the same Search pop-up as the side panel's
+	// The doorway's Search opens the same pop-up as the side panel's
 	// Search (controllers/palette.js, loaded on the first point or tap).
 	const doorSearch = $("#door-search");
 	doorSearch.addEventListener("pointerenter", () => import("./palette.js"), { once: true });
@@ -44,8 +92,7 @@ export function initDoor() {
 		e.stopPropagation();
 		import("./palette.js").then((m) => m.openPalette());
 	});
-	// Notepad is both a doorway shortcut and the side panel's New note.
-	for (const id of ["#door-notepad", "#tab-notepad"]) $(id).addEventListener("click", () => $("#editor-open").click());
+	$("#tab-notepad").addEventListener("click", () => $("#editor-open").click());
 	// Surprise Me's code comes down on its first press (the button breathes meanwhile).
 	paintSurprise();
 	// A new day while the app sat open: it glows again when the app comes back.

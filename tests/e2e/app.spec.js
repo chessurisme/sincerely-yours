@@ -23,7 +23,7 @@ async function seed(page, notes = [], attachment = false, boxes = []) {
 		}); database.close();
 	}, { notes, attachment, boxes });
 	await page.goto("http://localhost:8081/");
-	await expect(page.getByRole("button", { name: "New card", exact: true })).toBeVisible();
+	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
 }
 
 // Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
@@ -54,10 +54,119 @@ test.beforeEach(async ({ context }) => {
 	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
 });
 
+test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ page }) => {
+	await seed(page, Array.from({ length: 49 }, (_, i) => example(`saved-${i}`, `Saved card ${i}`)));
+	const home = page.locator("#door");
+	const field = home.getByRole("textbox", { name: "Quick Note" });
+	const shortcuts = home.getByRole("group", { name: "Shortcuts" });
+	const search = shortcuts.getByRole("button", { name: "Search", exact: true });
+	const save = shortcuts.getByRole("button", { name: "Save Quick Note" });
+	const surprise = shortcuts.getByRole("button", { name: "Surprise Me" });
+	await expect(field).toHaveAttribute("placeholder", "Start typing here...");
+	await expect(save).toHaveCount(0);
+	await expect(surprise).toHaveCount(0);
+	await expect(shortcuts.getByRole("button", { name: "Shelf" })).toBeVisible();
+	await expect(shortcuts.getByRole("button", { name: "Canvas" })).toHaveCount(0);
+	await search.click();
+	const palette = page.getByRole("dialog", { name: "Search" });
+	await expect(palette.getByRole("searchbox")).toBeFocused();
+	await palette.getByRole("button", { name: "Close search" }).click();
+	const searchX = (await search.boundingBox()).x;
+	await field.fill("A note written right on Home");
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await expect(save).toBeEnabled();
+	await expect.poll(async () => (await search.boundingBox()).x).toBeLessThan(searchX - 30);
+	await save.click();
+	await expect(field).toHaveValue("");
+	await expect(save).toHaveCount(0);
+	await expect(surprise).toBeVisible();
+	await surprise.click();
+	await expect(page.getByRole("dialog", { name: "A card for you" })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#editor")).not.toHaveClass(/editor--open/);
+	await shortcuts.getByRole("button", { name: "Cards" }).click();
+	await expect(page.locator("#thread-inner .card").first()).toContainText("A note written right on Home");
+	await page.reload();
+	await expect(page.locator("#thread-inner .card").first()).toContainText("A note written right on Home");
+});
+
+test("Quick Note keeps the same draft in focus mode and expands when it overflows", async ({ page }) => {
+	await seed(page);
+	const field = page.getByRole("textbox", { name: "Quick Note" });
+	const body = page.locator("#editor-body .ProseMirror");
+	const draft = "An unfinished thought";
+	await field.fill(draft);
+	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toBe(draft);
+	await page.reload();
+	await expect(field).toHaveValue(draft);
+	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
+	await expect(body).toBeFocused();
+	await expect(body).toHaveText(draft);
+	await page.keyboard.insertText(" in focus mode");
+	await page.locator("#editor-close").click();
+	await expect(field).toHaveValue(`${draft} in focus mode`);
+
+	const longDraft = Array.from({ length: 16 }, (_, i) => `Line ${i + 1}`).join("\n");
+	await field.fill(longDraft);
+	await expect(body).toBeFocused();
+	await expect(body).toContainText("Line 16");
+	await page.keyboard.insertText(" continues here");
+	await expect(body).toContainText("Line 16 continues here");
+});
+
+test("a failed Quick Note save keeps the inline draft", async ({ page }) => {
+	await seed(page);
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
+	});
+	const draft = "Quick writing to keep";
+	const field = page.getByRole("textbox", { name: "Quick Note" });
+	await field.fill(draft);
+	const save = page.getByRole("button", { name: "Save Quick Note" });
+	await save.click();
+	await expect(page.locator("#toast")).toContainText("Could not save");
+	await expect(field).toHaveValue(draft);
+	await expect(save).toBeEnabled();
+	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toBe(draft);
+});
+
+test("Quick Note returns focus to the draft already open in a split", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await page.addInitScript(() => localStorage.setItem("sy-tabs", JSON.stringify({
+		focus: "left",
+		panes: [
+			{ id: "left", list: [{ id: "home", path: "home" }], active: "home" },
+			{ id: "right", list: [{ id: "cards", path: "cards" }], active: "cards" },
+		],
+	})));
+	await seed(page);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	await strip.getByRole("button", { name: "Cards", exact: true }).click();
+	await page.locator("#tab-notepad").click();
+	const body = page.locator("#editor-body .ProseMirror");
+	await expect(body).toBeFocused();
+	await page.keyboard.insertText("One draft across two panes");
+	const divider = page.getByRole("separator", { name: "Resize panes" });
+	const gap = await divider.boundingBox();
+	const editor = page.locator("#editor");
+	const editorX = (await editor.boundingBox()).x;
+
+	await strip.getByRole("button", { name: "Home", exact: true }).click();
+	const field = page.getByRole("textbox", { name: "Quick Note" });
+	await expect(field).toHaveValue("One draft across two panes");
+	await expect(field).not.toBeEditable();
+	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
+	await expect(body).toBeFocused();
+	await expect(body).toHaveText("One draft across two panes");
+	expect((await editor.boundingBox()).x).toBe(editorX);
+	expect(await divider.boundingBox()).toEqual(gap);
+});
+
 test("create, reload, search and open a note", async ({ page }, info) => {
 	const errors = []; page.on("pageerror", (error) => errors.push(error.message));
 	await seed(page);
-	await page.getByRole("button", { name: "New card", exact: true }).click();
+	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await page.locator("#editor-title").fill("Browser regression");
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();
@@ -87,8 +196,9 @@ test("a failed save retains the editor and its durable draft", async ({ page }) 
 		const put = IDBObjectStore.prototype.put;
 		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
 	});
-	await page.getByRole("button", { name: "New card", exact: true }).click();
-	await page.locator("#editor-body .ProseMirror").fill("Keep this draft after a quota failure");
+	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
+	await expect(page.locator("#editor-body .ProseMirror")).toBeFocused();
+	await page.keyboard.insertText("Keep this draft after a quota failure");
 	await page.locator("#editor-save").click();
 	await expect(page.locator("#toast")).toContainText("Could not save");
 	await expect(page.locator("#editor-body .ProseMirror")).toContainText("Keep this draft");
@@ -410,7 +520,7 @@ test("every view, page and panel has no automated WCAG A/AA violations", async (
 	expect(await axe(page), "a search").toEqual([]);
 	// The editor, open.
 	await page.goto("http://localhost:8081/");
-	await page.getByRole("button", { name: "New card", exact: true }).click();
+	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
 	expect(await axe(page), "the editor").toEqual([]);
 	// The side panel as a phone's drawer.
@@ -530,6 +640,40 @@ test("splitting a tab keeps Home in view and lines up the tab strips with the pa
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
 	await expect(page.locator("#reader")).toContainText("Words on the right");
 	expect(await door.evaluate((el) => el.scrollTop)).toBe(120);
+});
+
+test("card tabs use the sidebar’s type icons and update after a type change", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "app tabs are available on a computer");
+	await seed(page, [
+		{ ...example("table-icon", "| Name | Value |\n| --- | --- |\n| A | 1 |"), title: "Table card" },
+		{ ...example("list-icon", "- [ ] Milk\n- [x] Eggs"), title: "Checklist card" },
+		{ ...example("note-icon", "Things to buy"), title: "Shopping card" },
+	]);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	const sidebar = page.locator("#side-cards");
+	const sidebarIcon = (id) => sidebar.locator(`[data-card-row="${id}"] svg.side__kind`);
+	const tabIcon = (name) => strip.getByRole("button", { name, exact: true }).locator("svg").first();
+	await expect(strip.getByRole("button", { name: "Home", exact: true }).locator("use")).toHaveAttribute("href", "#i-house");
+	for (const [id, name] of [["table-icon", "Table card"], ["list-icon", "Checklist card"], ["note-icon", "Shopping card"]]) {
+		await sidebar.getByRole("button", { name, exact: true }).click({ modifiers: ["Control"] });
+		await expect(tabIcon(name)).toBeVisible();
+		expect(await tabIcon(name).innerHTML()).toBe(await sidebarIcon(id).innerHTML());
+	}
+	const oldIcon = await tabIcon("Shopping card").innerHTML();
+	await strip.getByRole("button", { name: "Shopping card", exact: true }).click({ button: "right" });
+	await page.locator(".pop [data-id=pin]").click();
+	const pinned = tabIcon("Pinned tab: Shopping card");
+	await expect(pinned).toBeVisible();
+	expect(await pinned.innerHTML()).toBe(oldIcon);
+
+	await page.getByRole("button", { name: "Edit in Notepad" }).click();
+	const editor = page.locator("#editor-body .ProseMirror");
+	await editor.fill("");
+	await page.keyboard.type("[ ] Milk");
+	await expect(editor.locator(".task-item")).toHaveText("Milk");
+	await page.locator("#editor-save").click();
+	await expect.poll(() => pinned.innerHTML()).not.toBe(oldIcon);
+	expect(await pinned.innerHTML()).toBe(await sidebarIcon("list-icon").innerHTML());
 });
 
 test("switching app tabs preserves unfinished card edits independently", async ({ page }, info) => {
@@ -772,7 +916,7 @@ test("reader checkboxes save smart cells and plain tasks, and Cards shows their 
 // "/" menu puts them inside it, and a tick on a box in it reaches that box.
 test("lists, checkboxes and pictures stay inside a callout", async ({ page }) => {
 	await seed(page);
-	await page.getByRole("button", { name: "New card", exact: true }).click();
+	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await page.locator("#editor-title").fill("Callout lists");
 	await page.locator("#editor-body .ProseMirror").click();
 	const type = (s) => page.keyboard.type(s, { delay: 10 });
