@@ -8,6 +8,8 @@
 // is the app itself. When a card is in focus, its reader can sit beside
 // the workspace instead of covering it (styles/home/side.css).
 import { findBox } from "../models/shelf.js";
+import { typeIcon } from "../models/card-types.js";
+import { cardType } from "../models/note.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
 import { composer, parkedEdits } from "../models/composer-session.js";
@@ -25,8 +27,8 @@ const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"],
 
 const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
 
-/** A tab's icon and name, from its route. */
-export function placeOf(path) {
+/** A tab's icon key, name, and whether it uses the shared card-type icon. */
+function placeOf(path) {
 	if (PLACES[path]) return PLACES[path];
 	if (isSettingsPath(path)) {
 		const head = path.split("/")[0];
@@ -35,8 +37,8 @@ export function placeOf(path) {
 	const [kind, id] = [path.slice(0, path.indexOf("/")), path.slice(path.indexOf("/") + 1)];
 	if (kind === "shelf") return ["archive", findBox(id)?.name || "A box"];
 	const note = state.notes.find((n) => n.id === id);
-	if (kind === "canvas") return ["grip", note ? shortName(note) : "Canvas"];
-	return ["book-open", note ? shortName(note) : "A card"];
+	if (kind === "canvas") return ["canvas", note ? shortName(note) : "Canvas", true];
+	return [cardType(note) || "note", note ? shortName(note) : "A card", true];
 }
 
 const icon = (name) => `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${name}" /></svg>`;
@@ -79,7 +81,8 @@ function tabEl(t, on, group) {
 	tab.className = "strip__tab";
 	tab.dataset.tabId = t.id;
 	tab.classList.toggle("strip__tab--on", on);
-	const [ic, name] = placeOf(t.path);
+	const [ic, name, isCard] = placeOf(t.path);
+	const glyph = isCard ? typeIcon(ic, "icon icon--16") : icon(ic);
 	tab.title = t.muted ? `${name} (muted)` : name;
 	tab.classList.toggle("strip__tab--pinned", !!t.pinned);
 	tab.classList.toggle("strip__tab--muted", !!t.muted);
@@ -89,7 +92,7 @@ function tabEl(t, on, group) {
 		tab.dataset.color = group.color;
 	}
 	// A pinned tab is only its icon and has no ×; a muted one wears a small crossed speaker.
-	tab.innerHTML = `<button class="strip__pick" type="button">${icon(ic)}<span class="strip__name"></span>${t.muted ? `<span class="strip__muted">${icon("volume-x")}</span>` : ""}</button>${t.pinned ? "" : `<button class="strip__close" type="button" data-tab-close>${icon("x")}</button>`}`;
+	tab.innerHTML = `<button class="strip__pick" type="button">${glyph}<span class="strip__name"></span>${t.muted ? `<span class="strip__muted">${icon("volume-x")}</span>` : ""}</button>${t.pinned ? "" : `<button class="strip__close" type="button" data-tab-close>${icon("x")}</button>`}`;
 	tab.querySelector(".strip__name").textContent = name;
 	tab.querySelector(".strip__pick").setAttribute("aria-label", `${t.pinned ? "Pinned tab: " : ""}${name}${t.muted ? ", muted" : ""}`);
 	tab.querySelector(".strip__close")?.setAttribute("aria-label", `Close ${name}`);

@@ -532,6 +532,40 @@ test("splitting a tab keeps Home in view and lines up the tab strips with the pa
 	expect(await door.evaluate((el) => el.scrollTop)).toBe(120);
 });
 
+test("card tabs use the sidebar’s type icons and update after a type change", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "app tabs are available on a computer");
+	await seed(page, [
+		{ ...example("table-icon", "| Name | Value |\n| --- | --- |\n| A | 1 |"), title: "Table card" },
+		{ ...example("list-icon", "- [ ] Milk\n- [x] Eggs"), title: "Checklist card" },
+		{ ...example("note-icon", "Things to buy"), title: "Shopping card" },
+	]);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	const sidebar = page.locator("#side-cards");
+	const sidebarIcon = (id) => sidebar.locator(`[data-card-row="${id}"] svg.side__kind`);
+	const tabIcon = (name) => strip.getByRole("button", { name, exact: true }).locator("svg").first();
+	await expect(strip.getByRole("button", { name: "Home", exact: true }).locator("use")).toHaveAttribute("href", "#i-house");
+	for (const [id, name] of [["table-icon", "Table card"], ["list-icon", "Checklist card"], ["note-icon", "Shopping card"]]) {
+		await sidebar.getByRole("button", { name, exact: true }).click({ modifiers: ["Control"] });
+		await expect(tabIcon(name)).toBeVisible();
+		expect(await tabIcon(name).innerHTML()).toBe(await sidebarIcon(id).innerHTML());
+	}
+	const oldIcon = await tabIcon("Shopping card").innerHTML();
+	await strip.getByRole("button", { name: "Shopping card", exact: true }).click({ button: "right" });
+	await page.locator(".pop [data-id=pin]").click();
+	const pinned = tabIcon("Pinned tab: Shopping card");
+	await expect(pinned).toBeVisible();
+	expect(await pinned.innerHTML()).toBe(oldIcon);
+
+	await page.getByRole("button", { name: "Edit in Notepad" }).click();
+	const editor = page.locator("#editor-body .ProseMirror");
+	await editor.fill("");
+	await page.keyboard.type("[ ] Milk");
+	await expect(editor.locator(".task-item")).toHaveText("Milk");
+	await page.locator("#editor-save").click();
+	await expect.poll(() => pinned.innerHTML()).not.toBe(oldIcon);
+	expect(await pinned.innerHTML()).toBe(await sidebarIcon("list-icon").innerHTML());
+});
+
 test("switching app tabs preserves unfinished card edits independently", async ({ page }, info) => {
 	test.skip(info.project.name === "phone", "app tabs are available on a computer");
 	await seed(page, [{ ...example("first-edit"), title: "First card" }, { ...example("second-edit"), title: "Second card" }]);
