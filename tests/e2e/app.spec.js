@@ -526,8 +526,9 @@ test("splitting a tab keeps Home in view and lines up the tab strips with the pa
 	expect((await gap.boundingBox()).x).toBeLessThan(before.x);
 	await expect.poll(rightEdge).toBeLessThan(1);
 	await door.click({ position: { x: 24, y: 20 } });
-	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
-	await expect(page.locator("#panes .pane")).toContainText("Words on the right");
+	await expect(page.locator("#strip").getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await expect(page.locator("#reader")).toContainText("Words on the right");
 	expect(await door.evaluate((el) => el.scrollTop)).toBe(120);
 });
 
@@ -557,6 +558,179 @@ test("switching app tabs preserves unfinished card edits independently", async (
 	await expect(page.locator("#reader-title")).toHaveText("First edited title");
 	await second.click();
 	await expect(body).toHaveText("Unsaved second edit");
+});
+
+async function splitNotes(page) {
+	await seed(page, [
+		{ ...example("left-note", "Left reader paragraph.\n\n".repeat(75)), title: "Left note" },
+		{ ...example("right-note", "Right Notepad paragraph.\n\n".repeat(75)), title: "Right note" },
+	]);
+	await page.goto("/__test/blank");
+	await page.evaluate(() => localStorage.setItem("sy-tabs", JSON.stringify({
+		focus: "right",
+		panes: [
+			{ id: "left", active: "left-tab", w: 2, list: [{ id: "left-tab", path: "note/left-note" }] },
+			{ id: "right", active: "right-tab", w: 3, list: [{ id: "right-tab", path: "note/right-note" }] },
+		],
+	})));
+	await page.goto("/#/note/right-note");
+	await expect(page.locator("#reader-title")).toHaveText("Right note");
+}
+
+test("reader and Notepad stay mounted in their split panes when focus changes", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await splitNotes(page);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	const left = strip.getByRole("button", { name: "Left note", exact: true });
+	const right = strip.getByRole("button", { name: "Right note", exact: true });
+	const divider = page.getByRole("separator", { name: "Resize panes" });
+	const gap = await divider.boundingBox();
+	await page.getByRole("button", { name: "Edit in Notepad" }).click();
+	const editor = page.locator("#editor");
+	const editorBody = page.locator("#editor-body");
+	const title = page.locator("#editor-title");
+	await title.fill("Unsaved right title");
+	await expect(editorBody.locator(".ProseMirror")).toBeVisible();
+	const editX = (await editor.boundingBox()).x;
+	await editorBody.evaluate((el) => { el.scrollTop = 220; });
+	await left.click();
+	await expect(left).toHaveAttribute("aria-current", "page");
+	await expect(page.locator("#reader-title")).toHaveText("Left note");
+	await expect(editor).toHaveClass(/editor--open/);
+	await expect(title).toHaveValue("Unsaved right title");
+	expect((await editor.boundingBox()).x).toBe(editX);
+	expect(await editorBody.evaluate((el) => el.scrollTop)).toBe(220);
+	const doc = page.locator("#reader-doc");
+	await doc.evaluate((el) => { el.scrollTop = 340; });
+	const readerX = (await page.locator("#reader").boundingBox()).x;
+
+	await title.click();
+	await expect(title).toBeFocused();
+	await expect(right).toHaveAttribute("aria-current", "page");
+	await expect(page.locator("#reader-title")).toHaveText("Left note");
+	expect((await page.locator("#reader").boundingBox()).x).toBe(readerX);
+	expect(await doc.evaluate((el) => el.scrollTop)).toBe(340);
+	expect(await divider.boundingBox()).toEqual(gap);
+
+	await page.goBack();
+	await expect(left).toHaveAttribute("aria-current", "page");
+	await page.goForward();
+	await expect(right).toHaveAttribute("aria-current", "page");
+	await left.click();
+	await expect(left).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(editor).toHaveClass(/editor--open/);
+	await right.click();
+	await expect(title).toHaveValue("Unsaved right title");
+	expect(await divider.boundingBox()).toEqual(gap);
+});
+
+test("a reading tab restores its scroll position when refocused", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await splitNotes(page);
+	const doc = page.locator("#reader-doc");
+	await doc.evaluate((el) => { el.scrollTop = 350; });
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	await strip.getByRole("button", { name: "Left note", exact: true }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Left note");
+	await strip.getByRole("button", { name: "Right note", exact: true }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Right note");
+	expect(await doc.evaluate((el) => el.scrollTop)).toBe(350);
+});
+
+test("two split edits stay with their own tabs", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await splitNotes(page);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	const edit = page.getByRole("button", { name: "Edit in Notepad" });
+	const title = page.locator("#editor-title");
+	await edit.click();
+	await title.fill("Right unsaved");
+	await strip.getByRole("button", { name: "Left note", exact: true }).click();
+	await edit.click();
+	await title.fill("Left unsaved");
+	const otherEditor = page.locator("#panes .pane-editor-preview");
+	await expect(otherEditor.locator(".editor__title")).toHaveValue("Right unsaved");
+	await strip.getByRole("button", { name: "Right note", exact: true }).click();
+	await expect(title).toHaveValue("Right unsaved");
+	await expect(otherEditor.locator(".editor__title")).toHaveValue("Left unsaved");
+});
+
+test("the split divider stays visible and the workspace stays beside the Notepad", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	const box = { id: "reading", name: "Reading box", cards: ["in-box"], createdAt: "2026-01-01T00:00:00.000Z" };
+	await seed(page, [example("note", "Edit on the right"), example("in-box", "Box contents on the left")], false, [box]);
+	for (const path of ["home", "shelf/reading"]) {
+		await page.goto("/__test/blank");
+		await page.evaluate((left) => localStorage.setItem("sy-tabs", JSON.stringify({
+			focus: "right",
+			panes: [
+				{ id: "left", active: "workspace", w: 1, list: [{ id: "workspace", path: left }] },
+				{ id: "right", active: "note", w: 1, list: [{ id: "note", path: "note/note" }] },
+			],
+		})), path);
+		await page.goto("/#/note/note");
+		await page.getByRole("button", { name: "Edit in Notepad" }).click();
+		const notepad = page.locator("#editor-body .ProseMirror");
+		await expect(notepad).toHaveText("Edit on the right");
+		const workspace = page.locator(path === "home" ? "#door" : '[data-page="shelf/box"]');
+		await expect(workspace).toBeVisible();
+		if (path !== "home") await expect(workspace).toContainText("Box contents on the left");
+		const gap = page.getByRole("separator", { name: "Resize panes" });
+		const divider = await gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
+		expect(divider).not.toBe("rgba(0, 0, 0, 0)");
+		const boundary = await gap.boundingBox();
+		const editorBox = await page.locator("#editor").boundingBox();
+		expect(Math.abs(editorBox.x - boundary.x - boundary.width / 2)).toBeLessThan(1);
+		expect((await workspace.boundingBox()).x).toBeLessThan(editorBox.x);
+		await notepad.click();
+		await expect(page.locator("#editor")).toHaveClass(/editor--open/);
+	}
+	await page.locator("#strip").getByRole("button", { name: "Reading box", exact: true }).click();
+	await expect(page.locator('[data-page="shelf/box"]')).toBeVisible();
+});
+
+test("plain and smart table cells keep typed lists and pasted Markdown in the reader and Cards", async ({ page }) => {
+	const rows = "| Detail | Source |\n| --- | --- |\n| **Start** | [Original link](https://example.com/original) |\n| Another row | https://example.com/bare |";
+	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "url" }] });
+	await seed(page, [example("plain-table", rows), example("smart-table", `${rows}\n\n{: smart=${smart}}`)]);
+	for (const id of ["plain-table", "smart-table"]) {
+		await page.goto(`/#/note/${id}`);
+		const reader = page.locator("#reader-body");
+		await expect(reader.locator('td a[href="https://example.com/original"]')).toHaveText("Original link");
+		if (id === "smart-table") await expect(reader.locator('td a.sm-link[href="https://example.com/bare"]')).toBeVisible();
+		await page.getByRole("button", { name: "Edit in Notepad" }).click();
+		const text = page.locator("#editor-body .ProseMirror td").first();
+		await expect(text.locator("strong")).toHaveText("Start");
+		await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
+		await text.locator("strong").evaluate((word) => {
+			word.closest(".ProseMirror").focus();
+			getSelection().collapse(word.firstChild, word.textContent.length);
+		});
+		await page.keyboard.press("Enter");
+		if (id === "smart-table") {
+			await page.keyboard.type("/bullet");
+			await expect(page.locator(".pm-slash__item").first()).toBeVisible();
+			await page.keyboard.press("Enter");
+		} else await page.keyboard.type("- ");
+		await page.keyboard.type("First item");
+		await expect(text.locator("ul li")).toHaveText("First item");
+		await page.keyboard.press("Enter");
+		await text.evaluate((cell) => {
+			const data = new DataTransfer();
+			data.setData("text/plain", "**Pasted** [link](https://example.com/pasted)");
+			cell.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+		});
+		await expect(text.locator("li strong")).toHaveText("Pasted");
+		await page.locator("#editor-save").click();
+		await expect(reader.locator("td li")).toHaveText(["First item", "Pasted link"]);
+		await page.reload();
+		await expect(reader.locator("td li a")).toHaveAttribute("href", "https://example.com/pasted");
+		await cards(page);
+		const preview = page.locator(`#thread .card[data-id="${id}"]`);
+		await expect(preview.locator("td li strong")).toHaveText("Pasted");
+		await expect(preview.locator("td li a")).toHaveAttribute("href", "https://example.com/pasted");
+	}
 });
 
 test("reader checkboxes save smart cells and plain tasks, and Cards shows their states", async ({ page }) => {

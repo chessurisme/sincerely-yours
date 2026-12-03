@@ -317,6 +317,10 @@
 	color: var(--black);
 	font-weight: 700;
 }
+.card__body .kind-table :is(td, th):has(p, ul, ol, blockquote, pre) {
+	white-space: normal;
+	vertical-align: top;
+}
 .card__body .kind-table tr:last-child td {
 	border-bottom: 0;
 }

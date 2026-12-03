@@ -4,7 +4,7 @@
 //   - a bullet list asked to be numbered (or a checklist) becomes that list;
 //   - the block it already is switches back to plain text (a toggle);
 //   - a picture or divider that's tapped is replaced by the new block;
-//   - in a table, the new block goes on a line under it (an empty table is replaced);
+//   - a new table or Canvas board goes under the current table;
 //   - in a callout or quote, a list, heading, picture or other block stays inside it.
 // Everything happens in one step, so a single undo puts it all back.
 import { setBlockType, wrapIn } from "prosemirror-commands";
@@ -49,7 +49,7 @@ function chain(view) {
 	};
 }
 
-/** Puts the cursor on an empty line: the tapped picture/divider's place, or under a table. */
+/** Makes room where a tapped picture or divider was, or below a table. */
 function clearSpot(c, kind) {
 	const { selection } = c.state;
 	// A tapped divider (a block) or picture (inline in its line) gives up its place.
@@ -64,7 +64,7 @@ function clearSpot(c, kind) {
 		return;
 	}
 	const table = around(selection.$from, [nodes.table]);
-	if (!table || kind === "table") return;
+	if (!table || (kind !== "table" && kind !== "canvas")) return;
 	c.run((state, dispatch) => {
 		const empty = !table.node.textContent.trim() && !hasImage(table.node);
 		const end = table.pos + table.node.nodeSize;

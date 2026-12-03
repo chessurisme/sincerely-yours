@@ -439,23 +439,31 @@ const imageDropPlugin = new Plugin({
 	},
 });
 
-// Text copied from another app with checkbox lines (`- [ ]`, `-[]`, `[x]`,
-// `☐`, ...) pastes as real checklist items instead of the literal brackets.
-const taskPastePlugin = new Plugin({
+// Parse checklist text and plain-text Markdown pasted into an editable cell.
+const markdownPastePlugin = new Plugin({
 	props: {
 		handlePaste(view, event) {
 			const text = event.clipboardData?.getData("text/plain");
-			if (!text || !hasTaskLines(text) || view.state.selection.$from.parent.type.spec.code) return false;
-			event.preventDefault();
+			const selection = view.state.selection;
+			const { $from, $to } = selection;
+			if (!text || $from.parent.type.spec.code) return false;
+			const inCell = selection instanceof TextSelection && $from.sameParent($to) && Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1)).some((node) => ["cell", "header_cell"].includes(node.type.spec.tableRole));
+			if (inCell ? event.clipboardData.getData("text/html") : !hasTaskLines(text)) return false;
 			const doc = parseMarkdown(text.replace(/\r\n?/g, "\n"));
-			const { $from } = view.state.selection;
 			let tr = view.state.tr;
-			// On an empty line the list takes that line's place.
-			if ($from.parent.type === nodes.paragraph && $from.parent.content.size === 0 && $from.depth === 1) {
+			if (inCell) {
+				if (!nodes.table_cell.validContent(doc.content)) return false;
+				const paragraph = doc.childCount === 1 && doc.firstChild.type === nodes.paragraph ? doc.firstChild : null;
+				const plain = paragraph?.childCount === 1 && paragraph.firstChild.isText && !paragraph.firstChild.marks.length;
+				if (plain) return false;
+				tr = tr.replaceSelection(new Slice(paragraph ? paragraph.content : doc.content, 0, 0));
+			} else if ($from.parent.type === nodes.paragraph && $from.parent.content.size === 0 && $from.depth === 1) {
+				// On an empty line the list takes that line's place.
 				tr = tr.replaceWith($from.before(), $from.after(), doc.content);
 			} else {
 				tr = tr.replaceSelection(new Slice(doc.content, 0, 0));
 			}
+			event.preventDefault();
 			view.dispatch(tr.scrollIntoView());
 			return true;
 		},
@@ -812,7 +820,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				tableEditing(),
 				placeholderPlugin(placeholder),
 				imageDropPlugin,
-				taskPastePlugin,
+				markdownPastePlugin,
 				spaceIndentPlugin,
 				androidEnterPlugin,
 				footnotePlugin(),

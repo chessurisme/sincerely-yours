@@ -10,11 +10,14 @@
 import { findBox } from "../models/shelf.js";
 import { shortName } from "../models/on-this-day.js";
 import { state } from "../models/state.js";
-import { focusPane, isSettingsPath, paneSpans, tabIn } from "../models/tabs.js";
+import { composer, parkedEdits } from "../models/composer-session.js";
+import { session } from "../models/reader-session.js";
+import { focusPane, frontPaneOf, isSettingsPath, paneSpans, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPanes } from "./panes.js";
 
 export const strip = $("#strip");
+const readerEl = $("#reader");
 const root = document.documentElement;
 const wide = matchMedia("(min-width: 1024px)");
 
@@ -61,6 +64,8 @@ export function liveWidth() {
 /** Whether the reader's column has room for its notes beside the card. */
 function markNarrow() {
 	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && roomWidth() * readerShare < 900);
+	const modal = String(!wide.matches || paneCount === 1);
+	if (readerEl.getAttribute("aria-modal") !== modal) readerEl.setAttribute("aria-modal", modal);
 }
 addEventListener("resize", markNarrow);
 
@@ -92,7 +97,7 @@ function tabEl(t, on, group) {
 }
 
 /**
- * Draws the tabs and returns the workspace route beside the reader, if any.
+ * Draws the tabs and returns the workspace route beside the reader or Notepad, if any.
  * With no arguments, redraws from the last tabs and route.
  */
 export function drawStrip(tabs = last, path = route) {
@@ -100,37 +105,51 @@ export function drawStrip(tabs = last, path = route) {
 	last = tabs;
 	route = path;
 	const focusedPane = focusPane(tabs);
-	const candidates = path.startsWith("note/") ? tabs.panes.filter((p) => {
+	const reader = frontPaneOf(tabs, session.tabId);
+	const editor = frontPaneOf(tabs, composer.tabId);
+	const overlay = path === "editor" || path.startsWith("note/");
+	const candidates = overlay ? tabs.panes.filter((p) => {
 		const place = tabIn(p).path;
-		return p !== focusedPane && (place === "home" || place === "cards" || place === "shelf" || place.startsWith("shelf/"));
+		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "shelf" || place.startsWith("shelf/"));
 	}) : [];
 	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
 	const workspace = beside || focusedPane;
-	if (path !== "editor") workspaceId = workspace.id;
+	if (path !== "editor" || beside) workspaceId = workspace.id;
 	const spans = paneSpans(tabs);
-	drawPanes(tabs, spans, beside?.id);
-	const sig = `${tabs.focus}|${workspace.id}|${tabs.panes.map((p) => `${p.id}:${p.w}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|")}`;
 	const besidePath = beside && tabIn(beside).path;
-	if (sig === drawnSig) return besidePath;
-	drawnSig = sig;
 	const live = spans.find((s) => s.id === tabs.focus);
 	const app = spans.find((s) => s.id === workspace.id);
+	const readerSpan = spans.find((s) => s.id === reader?.id) || live;
+	const editorSpan = spans.find((s) => s.id === editor?.id) || live;
 	paneCount = spans.length;
-	readerShare = live.f;
+	readerShare = readerSpan.f;
 	workspaceShare = app.f;
 	root.style.setProperty("--live-x", String(live.x));
 	root.style.setProperty("--live-f", String(live.f));
+	root.style.setProperty("--reader-x", String(readerSpan.x));
+	root.style.setProperty("--reader-f", String(readerSpan.f));
+	root.style.setProperty("--editor-x", String(editorSpan.x));
+	root.style.setProperty("--editor-f", String(editorSpan.f));
 	root.style.setProperty("--workspace-x", String(app.x));
 	root.style.setProperty("--workspace-f", String(app.f));
 	root.classList.toggle("panes-split", paneCount > 1);
 	markNarrow();
 	// Window controls take up padding inside the tracks, so the split stays aligned.
 	strip.style.gridTemplateColumns = spans.map(({ f }) => `minmax(0, ${f}fr)`).join(" ");
+	if (wide.matches) drawPanes(tabs, spans, beside?.id, new Set([reader?.id, editor?.id]));
+	const sig = tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|");
+	if (sig === drawnSig) {
+		markTabFocus(tabs.focus);
+		return besidePath;
+	}
+	drawnSig = sig;
+	const focus = document.activeElement;
+	const focusedTabId = focus?.closest(".strip__tab")?.dataset.tabId;
+	const wasClose = focus?.hasAttribute("data-tab-close");
+	const scroll = new Map(Array.from(strip.querySelectorAll(".strip__pane"), (pane) => [pane.dataset.paneId, pane.querySelector(".strip__tabs").scrollLeft]));
 	const rows = tabs.panes.map((p, i) => {
-		const focused = p.id === tabs.focus;
 		const pane = document.createElement("div");
 		pane.className = "strip__pane";
-		pane.classList.toggle("strip__pane--focus", focused && paneCount > 1);
 		pane.dataset.paneId = p.id;
 		if (i === 0) {
 			// The panel's button, there only while the panel is folded away (styles/home/side.css).
@@ -164,8 +183,6 @@ export function drawStrip(tabs = last, path = route) {
 			}
 			row.append(tabEl(t, t.id === p.active, group));
 		}
-		const pick = row.querySelector(".strip__tab--on .strip__pick");
-		if (pick && focused) pick.setAttribute("aria-current", "page");
 		const add = document.createElement("button");
 		add.type = "button";
 		add.className = "strip__btn";
@@ -177,5 +194,21 @@ export function drawStrip(tabs = last, path = route) {
 		return pane;
 	});
 	strip.replaceChildren(...rows);
+	for (const pane of rows) pane.querySelector(".strip__tabs").scrollLeft = scroll.get(pane.dataset.paneId) || 0;
+	markTabFocus(tabs.focus);
+	if (focusedTabId && !focus.isConnected) {
+		const tab = strip.querySelector(`[data-tab-id="${CSS.escape(focusedTabId)}"]`);
+		(tab?.querySelector(wasClose ? ".strip__close" : ".strip__pick") || strip.querySelector('.strip__pick[aria-current="page"]'))?.focus({ preventScroll: true });
+	}
 	return besidePath;
+}
+
+function markTabFocus(id) {
+	for (const pane of strip.children) {
+		const focused = pane.dataset.paneId === id;
+		pane.classList.toggle("strip__pane--focus", focused && paneCount > 1);
+		const pick = pane.querySelector(".strip__tab--on .strip__pick");
+		if (focused && !pick?.hasAttribute("aria-current")) pick?.setAttribute("aria-current", "page");
+		else if (!focused) pick?.removeAttribute("aria-current");
+	}
 }

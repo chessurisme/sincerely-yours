@@ -5,7 +5,7 @@
 /* Scoped to the #editor id, not the .editor class, so the sheet's rules
    can't leak onto anything inside it that happens to carry an "editor"
    class. */
-#editor {
+:is(#editor, .pane-editor-preview) {
 	position: fixed;
 	left: var(--gutter);
 	right: var(--gutter);
@@ -44,7 +44,7 @@
 	translate: 0 120%;
 }
 
-#editor.editor--open {
+:is(#editor, .pane-editor-preview).editor--open {
 	top: 0;
 	bottom: 0;
 	left: 0;
@@ -59,8 +59,11 @@
 /* The bar (close, title, date, Save) and the "/" toolbar under it span the
    window; the text is set in the note measure, the same column a card is
    edited in (.reader__article). --note-measure is on :root. */
-#editor {
+:is(#editor, .pane-editor-preview) {
 	--editor-width: var(--note-measure);
+}
+.pane-editor-preview {
+	contain: paint;
 }
 
 .editor--open .editor__body {

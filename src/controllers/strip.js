@@ -11,14 +11,17 @@
 // its own menu (rename, color, ungroup, close). A muted tab silences the music
 // player while it is in front. The line between two panes drags to
 // share the room differently. Kept on this device only.
-import { GROUP_COLORS, MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight, toggleMute, togglePin, ungroup } from "../models/tabs.js";
-import { parkedEdits } from "../models/composer-session.js";
+import { GROUP_COLORS, MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight, tabIn, toggleMute, togglePin, ungroup } from "../models/tabs.js";
+import { composer, parkedEdits } from "../models/composer-session.js";
+import { readerPositions, session } from "../models/reader-session.js";
 import { findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { panesEl } from "../views/panes.js";
 import { app } from "../views/elements.js";
+import { editor } from "../views/composer/elements.js";
+import { reader } from "../views/reader/elements.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
@@ -31,6 +34,14 @@ let tabs = null;
 let started = false;
 let muted = false;
 let workspacePath;
+
+export const focusedTab = () => tabs && activeTab(tabs);
+
+export function tabBeside(tabId, path) {
+	if (!tabs || isDrawer()) return false;
+	const pane = frontPaneOf(tabs, tabId);
+	return !!pane && pane.id !== tabs.focus && (!path || tabIn(pane).path === path);
+}
 
 function load() {
 	try {
@@ -53,17 +64,20 @@ function set(next, { route = true } = {}) {
 	const before = tabs && activeTab(tabs);
 	const after = activeTab(next);
 	const path = parseHash().path;
-	const editing = path === "editor";
 	const switching = route && before && before.id !== after.id;
-	if (switching && editing && !parkTabEdit(before.id)) return;
+	const resume = switching && parkedEdits.has(after.id);
+	if (route && composer.tabId && (resume || !frontPaneOf(next, composer.tabId) || (switching && isDrawer()))) {
+		if (!parkTabEdit(composer.tabId)) return;
+	}
 	if (next !== tabs) {
 		tabs = next;
 		save();
 		for (const id of parkedEdits.keys()) if (!paneOf(tabs, id)) parkedEdits.delete(id);
+		for (const id of readerPositions.keys()) if (!paneOf(tabs, id)) readerPositions.delete(id);
 	}
-	const resumed = switching && resumeTabEdit(after.id, after.path);
+	if (resume) resumeTabEdit(after.id, after.path);
 	const previousWorkspace = workspacePath;
-	const front = resumed ? "editor" : route && (!editing || switching) ? after.path : path;
+	const front = route ? (composer.tabId === after.id ? "editor" : after.path) : path;
 	workspacePath = drawStrip(tabs, front);
 	// A muted tab silences the music while it is the one in front.
 	const silent = !!after.muted;
@@ -71,9 +85,27 @@ function set(next, { route = true } = {}) {
 		muted = silent;
 		document.dispatchEvent(new CustomEvent("music:mute", { detail: { muted } }));
 	}
-	if (!route || resumed || (editing && !switching)) return workspacePath;
-	if (path !== after.path) go(after.path);
-	else if (previousWorkspace !== workspacePath) renderRoute();
+	if (!route) return workspacePath;
+	if (parseHash().path !== front) go(front);
+	else if (switching || previousWorkspace !== workspacePath) {
+		if (switching) go(front);
+		renderRoute();
+	}
+}
+
+/** Browser history carries the tab that owned the route when it was opened. */
+export function restoreHistoryTab(id, path) {
+	if (!id) return true;
+	if (!tabs) tabs = load();
+	if (!paneOf(tabs, id)) return true;
+	const next = pickTab(tabs, id);
+	const resume = path === "editor" && composer.tabId !== id && parkedEdits.has(id);
+	if (composer.tabId && (resume || !frontPaneOf(next, composer.tabId) || (next !== tabs && isDrawer()))) {
+		if (!parkTabEdit(composer.tabId)) return false;
+	}
+	if (next !== tabs) set(next, { route: false });
+	if (resume) resumeTabEdit(id, activeTab(next).path);
+	return true;
 }
 
 /** A place that still exists: a deleted card or box leaves its tab on Home. */
@@ -117,7 +149,7 @@ function refreshTab(id) {
 	set(pickTab(tabs, id));
 	const path = activeTab(tabs).path;
 	if (path === "home" || path === "cards") renderThread();
-	renderRoute();
+	renderRoute({ refresh: true });
 	toast("Refreshed");
 }
 
@@ -229,6 +261,17 @@ function placeAt(target) {
 }
 
 export function initStrip() {
+	// A mounted reader or editor can stay in the pane beside the focused one.
+	// Interacting with it gives its own tab focus before the control handles the event.
+	for (const [surface, owner] of [[editor, composer], [reader, session]]) {
+		const activate = () => {
+			if (!tabs || isDrawer()) return;
+			const pane = frontPaneOf(tabs, owner.tabId);
+			if (pane && pane.id !== tabs.focus) set(focusOn(tabs, pane.id));
+		};
+		surface.addEventListener("pointerdown", activate, true);
+		surface.addEventListener("focusin", activate);
+	}
 	strip.addEventListener("click", (e) => {
 		const add = e.target.closest("[data-tab-new]");
 		if (add) return set(openTab(tabs, "home", Date.now(), { pane: add.closest(".strip__pane").dataset.paneId }));
@@ -292,11 +335,11 @@ export function initStrip() {
 		const pane = e.target.closest(".pane");
 		if (pane && e.key === "Enter") set(focusOn(tabs, pane.dataset.paneId));
 	});
-	// The workspace can scroll while the reader is in focus. A click gives
+	// The workspace can scroll while the reader or Notepad is in focus. A click gives
 	// that pane the route before any of its own controls can act.
 	app.addEventListener("click", (e) => {
 		const workspace = !isDrawer() && panesEl.querySelector(".pane--workspace");
-		if (!workspace) return;
+		if (!workspace || e.target.closest("#editor")) return;
 		e.preventDefault();
 		e.stopPropagation();
 		if (!String(getSelection()).trim()) set(focusOn(tabs, workspace.dataset.paneId));

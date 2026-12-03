@@ -4,7 +4,7 @@
 // pictures. The editor draws these over its cells (views/editor/smart-table.js)
 // and cards and the reader draw a saved table with them (utils/markdown.js:
 // drawSmartTable), so both look the same.
-import { calculate, checkboxText, dateLabel, formatNumber, isChecked, moneyParts, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";
+import { calculate, checkboxText, dateLabel, formatNumber, isChecked, LINK_TYPES, moneyParts, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";
 
 const svg = (paths) =>
 	`<svg class="sm-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -225,6 +225,7 @@ export function drawSmartTable(table, smart, editableIndex = null) {
 			const text = cell.textContent;
 			texts[c]?.push(text);
 			cell.dataset.type = col.type;
+			if (LINK_TYPES.includes(col.type) && cell.hasAttribute("data-markdown-cell")) return;
 			if (col.type === "checkbox" && editableIndex !== null) {
 				const box = el(doc, "input", "sm-checkbox");
 				box.type = "checkbox";

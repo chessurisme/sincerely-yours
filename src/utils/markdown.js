@@ -7,7 +7,7 @@ import { decodeSmart } from "../models/smart-table.js";
 import { pictureWidth } from "./picture-width.js";
 import { Marked, marked } from "marked";
 import { addColorSwatches } from "./colors.js";
-import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE } from "./table-layout.js";
+import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE, unpackTableCell } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
 import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
@@ -44,6 +44,21 @@ const wikilinkExtension = {
 marked.use({
 	gfm: true,
 	breaks: true,
+	renderer: {
+		tablecell(cell) {
+			const blocks = unpackTableCell(cell.text);
+			if (blocks === null && !cell.text.includes("[")) return false;
+			let hasLink = false;
+			marked.walkTokens(cell.tokens, (token) => {
+				if (token.type === "link" && token.raw.startsWith("[")) hasLink = true;
+			});
+			if (blocks === null && !hasLink) return false;
+			const tag = cell.header ? "th" : "td";
+			const align = /^[a-z]+$/.test(cell.align || "") ? ` align="${cell.align}"` : "";
+			const content = blocks === null ? this.parser.parseInline(cell.tokens) : marked.parse(blocks);
+			return `<${tag}${align} data-markdown-cell>${content}</${tag}>\n`;
+		},
+	},
 	extensions: [
 		// LaTeX math (models/markdown-schema.js): `$$` … `$$` on lines of its
 		// own, and `$x^2$` in a line. Drawn by KaTeX (utils/tex.js).

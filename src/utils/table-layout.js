@@ -25,6 +25,22 @@ export const TABLE_ALIGNS = ["left", "center", "right"];
  */
 export const TABLE_OPTIONS_RE = /^\{:\s*(?=\.|smart=)((?:\.[a-z0-9-]+\s*)*)(?:smart=([A-Za-z0-9.-]+)\s*)?\}$/;
 
+// GFM needs a single source line per row. The comment marks cells that hold
+// blocks, and the visible breaks also work in other Markdown readers.
+const CELL_BLOCKS = "<!--sy-cell-->";
+const CELL_ESCAPES = { "&": "&amp;", "<": "&lt;", "|": "&#124;", "\n": "<br />" };
+const CELL_UNESCAPES = Object.fromEntries(Object.entries(CELL_ESCAPES).map(([key, value]) => [value, key]));
+
+export function packTableCell(markdown) {
+	return CELL_BLOCKS + markdown.replace(/[&<|\n]/g, (ch) => CELL_ESCAPES[ch]);
+}
+
+export function unpackTableCell(markdown) {
+	return markdown.startsWith(CELL_BLOCKS)
+		? markdown.slice(CELL_BLOCKS.length).replace(/&amp;|&lt;|&#124;|<br \/>/g, (mark) => CELL_UNESCAPES[mark])
+		: null;
+}
+
 /** A table's merges and colors from its option names (`.merge-0-0-1-2`, `.row-1-blue`, …). */
 export function readTableLayout(names) {
 	const layout = { merges: [], rows: {}, cols: {}, cells: {}, widths: {}, full: false, rowAligns: {}, cellAligns: {} };

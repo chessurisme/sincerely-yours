@@ -4,6 +4,7 @@ import { state } from "./state.js";
 
 export const session = {
 	note: null,
+	tabId: "",
 	returnFocus: null, // what had focus before the reader opened; it gets it back on close
 	annotationTimer: 0, // a save of the notes pad, waiting for typing to pause
 	annotationPage: "first", // the notes page in the pad (models/annotation-pages.js)
@@ -14,6 +15,8 @@ export const session = {
 	plainText: null, // the id of the PDF card being read as plain text, if any
 	pageNums: true, // a PDF read as text shows its page numbers at the side (on until hidden)
 };
+
+export const readerPositions = new Map(); // tab ID -> the card and scroll position
 
 export const currentReaderNote = () => (session.note && state.notes.find((x) => x.id === session.note.id)) || session.note;
 

@@ -53,9 +53,11 @@ export function renderReaderContent(title, body, day) {
 	const tickable = session.preview < 0 && !!cur && !isReadOnly(cur) && body === cur.body;
 	if (tickable) session.checkboxBody = body;
 	readerBody.innerHTML = quote ? quoteNoteToCardHTML(quote) : markdownToCardHTML(body, { smartCheckboxes: tickable });
-	readerBody.querySelectorAll('input[type="checkbox"]:not([data-smart-checkbox])').forEach((cb, i) => {
-		cb.disabled = !tickable;
-		if (tickable) cb.dataset.checkboxIndex = String(i);
+	let taskIndex = 0;
+	readerBody.querySelectorAll('input[type="checkbox"]:not([data-smart-checkbox])').forEach((cb) => {
+		const editable = tickable && !cb.closest("table");
+		cb.disabled = !editable;
+		if (editable) cb.dataset.checkboxIndex = String(taskIndex++);
 		labelCheckbox(cb);
 	});
 	readerBody.querySelectorAll("img").forEach((img) => (img.draggable = false));

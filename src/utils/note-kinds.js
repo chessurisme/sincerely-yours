@@ -33,7 +33,7 @@ const cells = (line) =>
 		.map((c) => unescape(c.trim()).replace(/[*_`]/g, ""));
 const isDivider = (line) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line) && line.includes("-");
 
-/** { head, rows } when most of the note's lines are one table's rows, else null. */
+/** The cells and source lines when most of the note is one table, else null. */
 export function parseTableNote(md) {
 	const all = lines(md).filter((l) => l.trim());
 	const at = all.findIndex(isDivider);
@@ -45,7 +45,7 @@ export function parseTableNote(md) {
 	if (!rows.length) return null;
 	// The table (its head, its rule and its rows) must be most of the note.
 	if ((rows.length + 2) / all.length < 0.6) return null;
-	return { head, rows };
+	return { head, rows, source: all.slice(at - 1, at + 1 + rows.length) };
 }
 
 // ── Contact: a name, and a phone or an email ───────────────────────────────

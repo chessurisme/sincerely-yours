@@ -25,6 +25,7 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { resolveArticle } from "../link-cards.js";
 import { go, parseHash } from "../router.js";
+import { focusedTab } from "../strip.js";
 import { markDirty } from "../sync.js";
 import { saveDraftFiles } from "./attachments.js";
 import { initDrafts, scheduleDraftSave, syncDraftsButton } from "./drafts.js";
@@ -41,12 +42,16 @@ function showDate(when) {
  * id; the new note goes into that box when it's saved (a box's New note).
  */
 let editorTurn = 0;
+const scroller = editor.querySelector(".editor__body");
 
 export function openEditor(note = null, { box = "", resumed = null } = {}) {
 	if (saving || composer.attaching) return;
+	const tab = focusedTab();
+	if (composer.tabId && composer.tabId !== tab?.id && !parkTabEdit(composer.tabId)) return;
 	const turn = ++editorTurn;
-	composer.returnPath = resumed?.returnPath || "";
-	composer.intoBox = note ? "" : box;
+	composer.tabId = tab?.id || "";
+	composer.returnPath = resumed?.returnPath || tab?.path || "";
+	composer.intoBox = note ? "" : (resumed?.intoBox || box);
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
 		go("editor");
@@ -56,7 +61,7 @@ export function openEditor(note = null, { box = "", resumed = null } = {}) {
 	showDate(composer.when);
 	editorTitle.value = resumed?.title ?? (note ? note.title || "" : state.draft.title);
 	autosize(editorTitle);
-	const ready = editorBody.mount(note ? note.body : state.draft.body, {
+	const ready = editorBody.mount(resumed?.body ?? (note ? note.body : state.draft.body), {
 		onChange: () => {
 			scheduleRefreshSave();
 			scheduleDraftSave();
@@ -80,7 +85,8 @@ export function openEditor(note = null, { box = "", resumed = null } = {}) {
 		if (turn !== editorTurn) return;
 		// Measured again at its full width, now that the editor is open.
 		autosize(editorTitle);
-		editorBody.focus();
+		if (focusedTab()?.id === composer.tabId && parseHash().path === "editor" && !editor.contains(document.activeElement)) editorBody.focus();
+		if (resumed) scroller.scrollTop = resumed.scrollTop;
 	});
 }
 
@@ -105,6 +111,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 		}
 	}
 	state.editing = null;
+	composer.tabId = "";
 	composer.routePushed = false;
 	composer.returnPath = "";
 	composer.intoBox = "";
@@ -117,16 +124,26 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	editorOpenBtn.setAttribute("aria-expanded", "false");
 }
 
-/** Keep an existing-card edit with its app tab when the user switches away. */
+/** Keep an unfinished edit with its tab when another editor needs the mount. */
 export function parkTabEdit(tabId) {
 	if (saving || composer.attaching) return false;
-	if (!state.editing || !editor.classList.contains("editor--open")) return true;
+	if (!editor.classList.contains("editor--open")) return true;
+	const snapshot = editorBody.snapshot();
+	const preview = editor.cloneNode(true);
+	preview.removeAttribute("id");
+	preview.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+	preview.classList.add("pane-editor-preview");
+	preview.inert = true;
 	parkedEdits.set(tabId, {
 		note: state.editing,
-		snapshot: editorBody.snapshot(),
+		snapshot,
+		body: snapshot ? editorBody.getMarkdown() : state.editing?.body ?? state.draft.body,
 		title: editorTitle.value,
 		when: composer.when,
 		files: composer.files.slice(),
+		intoBox: composer.intoBox,
+		scrollTop: scroller.scrollTop,
+		preview,
 	});
 	closeEditor({ fromHistory: true });
 	return true;
@@ -135,7 +152,7 @@ export function parkTabEdit(tabId) {
 export function resumeTabEdit(tabId, returnPath) {
 	const saved = parkedEdits.get(tabId);
 	if (!saved) return false;
-	if (!state.notes.some((n) => n.id === saved.note.id)) {
+	if (saved.note && !state.notes.some((n) => n.id === saved.note.id)) {
 		parkedEdits.delete(tabId);
 		return false;
 	}
@@ -275,9 +292,13 @@ export function initComposer() {
 	// A turned phone or a resized window wraps the title differently.
 	window.addEventListener("resize", () => editor.classList.contains("editor--open") && autosize(editorTitle));
 	document.addEventListener("keydown", (e) => {
+		if (parseHash().path !== "editor" || !editor.classList.contains("editor--open")) return;
 		// A menu or picker inside the Notepad that used the Escape (preventDefault) closes alone.
-		if (e.key === "Escape" && !e.defaultPrevented && editor.classList.contains("editor--open")) closeEditor();
-		if ((e.metaKey || e.ctrlKey) && editor.classList.contains("editor--open")) {
+		if (e.key === "Escape" && !e.defaultPrevented) {
+			e.preventDefault();
+			closeEditor();
+		}
+		if (e.metaKey || e.ctrlKey) {
 			if (e.key.toLowerCase() === "s") {
 				e.preventDefault();
 				saveNote();
