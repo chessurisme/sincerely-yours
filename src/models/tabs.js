@@ -88,6 +88,7 @@ export function readTabs(saved) {
 
 export const focusPane = (tabs) => tabs.panes.find((p) => p.id === tabs.focus) || tabs.panes[0];
 export const paneOf = (tabs, tabId) => tabs.panes.find((p) => p.list.some((t) => t.id === tabId)) || null;
+export const frontPaneOf = (tabs, tabId) => tabs.panes.find((p) => p.active === tabId);
 export const tabIn = (pane) => pane.list.find((t) => t.id === pane.active) || pane.list[0];
 /** The tab in front in the pane in focus: the route. */
 export const activeTab = (tabs) => tabIn(focusPane(tabs));

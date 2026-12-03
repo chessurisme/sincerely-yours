@@ -16,19 +16,19 @@ export const loadReader = () =>
 /** Whether the reader has been loaded (a card was opened, or is opening). */
 export const readerLoaded = () => !!loading;
 
-export async function openReader(id) {
+export async function openReader(id, options) {
 	try {
-		return (await loadReader()).openReader(id);
+		return (await loadReader()).openReader(id, options);
 	} catch (_) {
 		toast("That card could not open. Check your connection and try again.");
 		return false;
 	}
 }
 
-export async function closeReader() {
+export async function closeReader(options) {
 	// A reader never loaded was never opened: nothing to close.
 	if (!loading) return;
-	return (await loading).closeReader();
+	return (await loading).closeReader(options);
 }
 
 // A finger on a card is the first sign it will open: start loading then, so the

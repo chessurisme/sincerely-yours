@@ -1,9 +1,10 @@
 import { session } from "../models/reader-session.js";
+import { composer } from "../models/composer-session.js";
 import { holdEndless } from "../utils/motion.js";
 import { scheduleWindow } from "../views/thread/virtual.js";
 import { wakeCards } from "../views/thread/thread.js";
 import { isDrawer, markSide, setDrawer } from "../views/side.js";
-import { followTabs } from "./strip.js";
+import { focusedTab, followTabs, restoreHistoryTab, tabBeside } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
 // change it.
@@ -17,7 +18,7 @@ import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, openBoxId, renderBox, renderShelf } from "../views/shelf.js";
 import { closeCanvas, openCanvas } from "./canvas/index.js";
-import { closeEditor } from "./composer/composer.js";
+import { closeEditor, parkTabEdit } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/index.js";
 import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
@@ -88,8 +89,16 @@ export function parseHash() {
 	return { path: path || "home", from: params.get("from") || "" };
 }
 
-export function go(path, { from = "" } = {}) {
-	location.hash = path === "home" ? "" : `/${path}${from ? `?from=${from}` : ""}`;
+export function go(path, { from = "", replace = false } = {}) {
+	const tab = focusedTab();
+	const previous = parseHash().path;
+	const previousTab = history.state?.syTab;
+	const samePage = previous === path;
+	const returnPath = previousTab === tab?.id ? (samePage ? history.state?.syFrom : previous) : "";
+	const hash = path === "home" ? "" : `#/${path}${from ? `?from=${from}` : ""}`;
+	if (replace) location.replace(location.pathname + location.search + hash);
+	else location.hash = hash;
+	if (tab) history.replaceState({ ...history.state, syTab: tab.id, syFrom: returnPath }, "");
 }
 
 /** Which view a route shows. A settings page, the editor, or a card opens over the current view. */
@@ -129,12 +138,12 @@ let routeGeneration = 0;
 // Whether every page's endless motion has been looked at once (drawRoute).
 let pagesHeld = false;
 const desktop = matchMedia("(min-width: 1024px)");
-export async function renderRoute() {
+export async function renderRoute({ refresh = false } = {}) {
  if (!state.ready) return;
  const generation = ++routeGeneration;
 	const t0 = performance.now();
 	try {
-		await drawRoute(generation);
+		await drawRoute(generation, refresh);
 	} finally {
 		const ms = performance.now() - t0;
 		const { path } = parseHash();
@@ -143,15 +152,34 @@ export async function renderRoute() {
 	}
 }
 
-async function drawRoute(generation = routeGeneration) {
+async function drawRoute(generation = routeGeneration, refresh = false) {
 	const { path, from } = parseHash();
-	if (path !== "editor" && editor.classList.contains("editor--open") && closeEditor({ fromHistory: true }) === false) { history.replaceState(history.state, "", "#/editor"); return; }
+	if (!restoreHistoryTab(history.state?.syTab, path)) return;
+	if (path === "editor" && (!editor.classList.contains("editor--open") || composer.tabId !== focusedTab()?.id)) {
+		go(focusedTab()?.path || "home", { replace: true });
+		return;
+	}
+	if (path !== "editor" && editor.classList.contains("editor--open") && !tabBeside(composer.tabId)) {
+		const closed = focusedTab()?.id === composer.tabId ? closeEditor({ fromHistory: true }) : parkTabEdit(composer.tabId);
+		if (closed === false) { history.replaceState(history.state, "", "#/editor"); return; }
+	}
+	const beside = followTabs(path);
 	const readingId = path.startsWith("note/") ? path.slice(5) : "";
 	const onCanvas = path === "canvas" || path.startsWith("canvas/");
-	const canLeave = readingId ? await openReader(readingId) : await closeReader();
- if (generation !== routeGeneration) return;
- if (canLeave === false) { if (session.note) history.replaceState(history.state, "", `#/note/${session.note.id}`); return; }
-	const beside = followTabs(path);
+	const current = () => generation === routeGeneration;
+	const keepReader = session.note && tabBeside(session.tabId, `note/${session.note.id}`);
+	const canLeave = readingId
+		? await openReader(readingId, { tabId: focusedTab().id, current, refresh })
+		: keepReader || await closeReader({ current, restoreFocus: path !== "editor" && !document.documentElement.classList.contains("panes-split") });
+	if (!current()) return;
+	if (canLeave === false) {
+		if (session.note) {
+			const readerPath = `note/${session.note.id}`;
+			history.replaceState({ ...history.state, syTab: session.tabId }, "", `#/${readerPath}`);
+			restoreHistoryTab(session.tabId, readerPath);
+		}
+		return;
+	}
 	const workspace = (!isDrawer() && beside) || path;
 	const open = new Set();
 	let p = workspace;
@@ -182,7 +210,7 @@ async function drawRoute(generation = routeGeneration) {
 	// Back on the cards: which ones belong in the page is judged again (it waits behind other views).
 	if (view === "cards") scheduleWindow();
 	// The side panel lights where you are; a phone's drawer closes on the way.
-	markSide(path);
+	markSide(path === "editor" ? focusedTab().path : path);
 	setDrawer(false);
 	pageBackdrop.classList.toggle("page-backdrop--visible", workspace.startsWith("shelf/") || (!onTab && !readingId));
 	const profile = pages.find((el) => el.dataset.page === "profile");

@@ -526,8 +526,9 @@ test("splitting a tab keeps Home in view and lines up the tab strips with the pa
 	expect((await gap.boundingBox()).x).toBeLessThan(before.x);
 	await expect.poll(rightEdge).toBeLessThan(1);
 	await door.click({ position: { x: 24, y: 20 } });
-	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
-	await expect(page.locator("#panes .pane")).toContainText("Words on the right");
+	await expect(page.locator("#strip").getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await expect(page.locator("#reader")).toContainText("Words on the right");
 	expect(await door.evaluate((el) => el.scrollTop)).toBe(120);
 });
 
@@ -557,6 +558,102 @@ test("switching app tabs preserves unfinished card edits independently", async (
 	await expect(page.locator("#reader-title")).toHaveText("First edited title");
 	await second.click();
 	await expect(body).toHaveText("Unsaved second edit");
+});
+
+async function splitNotes(page) {
+	await seed(page, [
+		{ ...example("left-note", "Left reader paragraph.\n\n".repeat(75)), title: "Left note" },
+		{ ...example("right-note", "Right Notepad paragraph.\n\n".repeat(75)), title: "Right note" },
+	]);
+	await page.goto("/__test/blank");
+	await page.evaluate(() => localStorage.setItem("sy-tabs", JSON.stringify({
+		focus: "right",
+		panes: [
+			{ id: "left", active: "left-tab", w: 2, list: [{ id: "left-tab", path: "note/left-note" }] },
+			{ id: "right", active: "right-tab", w: 3, list: [{ id: "right-tab", path: "note/right-note" }] },
+		],
+	})));
+	await page.goto("/#/note/right-note");
+	await expect(page.locator("#reader-title")).toHaveText("Right note");
+}
+
+test("reader and Notepad stay mounted in their split panes when focus changes", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await splitNotes(page);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	const left = strip.getByRole("button", { name: "Left note", exact: true });
+	const right = strip.getByRole("button", { name: "Right note", exact: true });
+	const divider = page.getByRole("separator", { name: "Resize panes" });
+	const gap = await divider.boundingBox();
+	await page.getByRole("button", { name: "Edit in Notepad" }).click();
+	const editor = page.locator("#editor");
+	const editorBody = page.locator("#editor-body");
+	const title = page.locator("#editor-title");
+	await title.fill("Unsaved right title");
+	await expect(editorBody.locator(".ProseMirror")).toBeVisible();
+	const editX = (await editor.boundingBox()).x;
+	await editorBody.evaluate((el) => { el.scrollTop = 220; });
+	await left.click();
+	await expect(left).toHaveAttribute("aria-current", "page");
+	await expect(page.locator("#reader-title")).toHaveText("Left note");
+	await expect(editor).toHaveClass(/editor--open/);
+	await expect(title).toHaveValue("Unsaved right title");
+	expect((await editor.boundingBox()).x).toBe(editX);
+	expect(await editorBody.evaluate((el) => el.scrollTop)).toBe(220);
+	const doc = page.locator("#reader-doc");
+	await doc.evaluate((el) => { el.scrollTop = 340; });
+	const readerX = (await page.locator("#reader").boundingBox()).x;
+
+	await title.click();
+	await expect(title).toBeFocused();
+	await expect(right).toHaveAttribute("aria-current", "page");
+	await expect(page.locator("#reader-title")).toHaveText("Left note");
+	expect((await page.locator("#reader").boundingBox()).x).toBe(readerX);
+	expect(await doc.evaluate((el) => el.scrollTop)).toBe(340);
+	expect(await divider.boundingBox()).toEqual(gap);
+
+	await page.goBack();
+	await expect(left).toHaveAttribute("aria-current", "page");
+	await page.goForward();
+	await expect(right).toHaveAttribute("aria-current", "page");
+	await left.click();
+	await expect(left).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(editor).toHaveClass(/editor--open/);
+	await right.click();
+	await expect(title).toHaveValue("Unsaved right title");
+	expect(await divider.boundingBox()).toEqual(gap);
+});
+
+test("a reading tab restores its scroll position when refocused", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await splitNotes(page);
+	const doc = page.locator("#reader-doc");
+	await doc.evaluate((el) => { el.scrollTop = 350; });
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	await strip.getByRole("button", { name: "Left note", exact: true }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Left note");
+	await strip.getByRole("button", { name: "Right note", exact: true }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Right note");
+	expect(await doc.evaluate((el) => el.scrollTop)).toBe(350);
+});
+
+test("two split edits stay with their own tabs", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "panes are a computer's");
+	await splitNotes(page);
+	const strip = page.getByRole("navigation", { name: "Open tabs" });
+	const edit = page.getByRole("button", { name: "Edit in Notepad" });
+	const title = page.locator("#editor-title");
+	await edit.click();
+	await title.fill("Right unsaved");
+	await strip.getByRole("button", { name: "Left note", exact: true }).click();
+	await edit.click();
+	await title.fill("Left unsaved");
+	const otherEditor = page.locator("#panes .pane-editor-preview");
+	await expect(otherEditor.locator(".editor__title")).toHaveValue("Right unsaved");
+	await strip.getByRole("button", { name: "Right note", exact: true }).click();
+	await expect(title).toHaveValue("Right unsaved");
+	await expect(otherEditor.locator(".editor__title")).toHaveValue("Left unsaved");
 });
 
 test("the split divider stays visible and the workspace stays beside the Notepad", async ({ page }, info) => {

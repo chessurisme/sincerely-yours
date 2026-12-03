@@ -5,6 +5,8 @@
 // changes; its scroll stays. Between each two panes, a line to drag
 // (.pane-gap, controllers/strip.js) moves the room between them.
 import { state } from "../models/state.js";
+import { parkedEdits } from "../models/composer-session.js";
+import { readerPositions } from "../models/reader-session.js";
 import { isSettingsPath, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPaneCard } from "./pane-card.js";
@@ -25,15 +27,16 @@ function placeEl(path) {
 }
 
 /** Draws the panes that aren't in focus (nothing changes for one that shows the same as before). */
-export function drawPanes(tabs, spans, workspaceId) {
+export function drawPanes(tabs, spans, workspaceId, mounted) {
 	const keep = new Set();
 	drawGaps(spans);
 	tabs.panes.forEach((p, i) => {
-		if (p.id === tabs.focus) return;
+		if (p.id === tabs.focus || mounted.has(p.id)) return;
 		keep.add(p.id);
 		const tab = tabIn(p);
 		const workspace = p.id === workspaceId;
 		const note = tab.path.startsWith("note/") ? state.notes.find((n) => n.id === tab.path.slice(5)) : null;
+		const edit = parkedEdits.get(tab.id);
 		let el = panesEl.querySelector(`[data-pane-id="${CSS.escape(p.id)}"]`);
 		if (!el) {
 			el = document.createElement("section");
@@ -47,18 +50,24 @@ export function drawPanes(tabs, spans, workspaceId) {
 		el.classList.toggle("pane--workspace", workspace);
 		const homePreview = !workspace && tab.path === "home";
 		el.classList.toggle("pane--home-preview", homePreview);
-		el.setAttribute("aria-label", note ? `Pane: ${note.title || "a card"}. Click to work in it` : "Pane. Click to work in it");
-		const sig = workspace ? "workspace" : note ? `${note.id}@${note.updatedAt}` : `place:${tab.path}`;
+		el.setAttribute("aria-label", edit ? `Editing ${edit.title || "a note"}` : note ? `Pane: ${note.title || "a card"}. Click to work in it` : "Pane. Click to work in it");
+		const sig = workspace ? "workspace" : edit || (note ? `${tab.id}:${note.id}@${note.updatedAt}` : `place:${tab.path}`);
 		const previous = drawn.get(p.id);
 		const preview = !workspace && !note;
 		if (previous?.sig === sig && (!preview || (previous.notes === state.notes && previous.boxes === state.boxes))) return;
 		drawn.set(p.id, { sig, notes: state.notes, boxes: state.boxes });
 		if (workspace) el.replaceChildren();
-		else if (note) {
+		else if (edit?.snapshot) {
+			el.replaceChildren(edit.preview);
+			edit.preview.querySelector(".editor__body").scrollTop = edit.scrollTop;
+		}
+		else if (edit || note) {
 			const card = document.createElement("article");
 			card.className = "pane-card";
-			drawPaneCard(card, note);
+			drawPaneCard(card, edit ? { ...edit.note, id: tab.id, title: edit.title, body: edit.body, createdAt: edit.when.toISOString(), attachments: edit.files } : note);
 			el.replaceChildren(card);
+			const position = readerPositions.get(tab.id);
+			el.scrollTop = edit ? edit.scrollTop : position?.id === note.id ? position.top : 0;
 		} else el.replaceChildren(workspacePreview(tab.path) || placeEl(tab.path));
 	});
 	for (const el of [...panesEl.querySelectorAll(".pane")]) {
@@ -89,7 +98,7 @@ function drawGaps(spans) {
 			panesEl.append(gap);
 		}
 		gap.dataset.gap = String(i - 1);
-		gap.style.setProperty("--gap-x", String(spans[i].x));
+		if (!gap.classList.contains("pane-gap--dragging")) gap.style.setProperty("--gap-x", String(spans[i].x));
 		gap.setAttribute("aria-valuenow", String(Math.round(spans[i].x * 100)));
 	}
 	for (const extra of gaps.slice(Math.max(0, spans.length - 1))) extra.remove();

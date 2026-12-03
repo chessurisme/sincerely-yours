@@ -672,15 +672,15 @@
 	/* An id: reader.css, read later, places .reader over the whole window. */
 	#reader {
 		top: var(--strip-h);
-		left: calc(var(--side-w) + var(--room) * var(--live-x));
+		left: calc(var(--side-w) + var(--room) * var(--reader-x, 0));
 		right: auto;
-		width: calc(var(--room) * var(--live-f));
+		width: calc(var(--room) * var(--reader-f, 1));
 	}
 	/* The Notepad sits in the focused column even when #app shows the workspace beside it. */
 	:root.panes-split #editor.editor--open {
-		left: calc(var(--room) * (var(--live-x) - var(--workspace-x)));
+		left: calc(var(--room) * (var(--editor-x, 0) - var(--workspace-x)));
 		right: auto;
-		width: calc(var(--room) * var(--live-f));
+		width: calc(var(--room) * var(--editor-f, 1));
 	}
 	/* The panes out of focus, each in its column, a card to read in each. */
 	.panes {

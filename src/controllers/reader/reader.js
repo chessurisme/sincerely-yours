@@ -4,7 +4,8 @@ let releaseReaderFocus = null;
 // The reader (#/note/<id>): opening and closing a card, and its links,
 // pictures, keys and scrolling.
 import * as attView from "../../views/attachments.js";
-import { session } from "../../models/reader-session.js";
+import { readerPositions, session } from "../../models/reader-session.js";
+import { isTabPath } from "../../models/tabs.js";
 import { hasLyricsTab } from "../../views/reader/lyrics.js";
 import { findLyricsFor } from "./lyrics.js";
 import { transcriptFor } from "./transcript.js";
@@ -25,7 +26,8 @@ import { closeVersions } from "../../views/reader/versions.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
-import { go } from "../router.js";
+import { go, parseHash } from "../router.js";
+import { drawStrip } from "../../views/strip.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 import { confirmRemoveBookmark } from "./bookmarks.js";
 import { openComment, flushComments } from "./comments.js";
@@ -39,24 +41,48 @@ function releasePdf() { closePagePeek(); resetPdfView(); resetPdfTextView(); rel
 // What an open card covers whole.
 const BEHIND = ["#thread", "#door", "#shelf"];
 
-export async function openReader(id) {
+function readingPosition() {
+	return {
+		id: session.note?.id,
+		top: readerDoc.scrollTop,
+		left: readerDoc.scrollLeft,
+		plainText: session.plainText,
+		notesTab: session.notesTab,
+		notesOpen: readerNotes.classList.contains("reader__notes--open"),
+		notesWidth: reader.style.getPropertyValue("--notes-w"),
+	};
+}
+
+function rememberScroll() {
+	if (session.tabId && session.note) readerPositions.set(session.tabId, readingPosition());
+}
+
+export async function openReader(id, { tabId = "", current = () => true, refresh = false } = {}) {
+	if (!current()) return;
 	const n = state.notes.find((x) => x.id === id);
 	if (!n) {
 		go("home");
 		return;
 	}
+	const wasOpen = reader.classList.contains("reader--open");
+	const sameTab = session.tabId === tabId && session.note?.id === id;
+	if (wasOpen && sameTab && session.note === n && !refresh) return;
 	if (session.note) {
 		if ((await flushComments()) === false || (await flushAnnotation()) === false) return false;
+		if (!current()) return;
+		if (!sameTab) rememberScroll();
 		if (session.note.id !== id) releasePdf();
 	}
-	const wasOpen = reader.classList.contains("reader--open");
-	// Followed a link from one card to another: start the new one at its top.
-	if (wasOpen && session.note && session.note.id !== id) readerDoc.scrollTop = 0;
+	const saved = wasOpen && sameTab ? readingPosition() : readerPositions.get(tabId);
+	const position = saved?.id === id ? saved : null;
 	// A PDF opens as its pages, or as text once Marker has read it (its Markdown kept in the note).
-	if (!wasOpen || session.plainText !== id) session.plainText = opensAsText(n) ? id : null;
+	session.plainText = position ? position.plainText : opensAsText(n) ? id : null;
 	// A song, album or recording opens on its Lyrics tab; other cards never do.
-	if (session.lastNoteId !== id) session.notesTab = session.notesTab === "lyrics" && !hasLyricsTab(n) ? "details" : session.notesTab;
+	if (position) session.notesTab = position.notesTab;
+	if (session.notesTab === "lyrics" && !hasLyricsTab(n)) session.notesTab = "details";
 	session.note = n;
+	session.tabId = tabId;
+	drawStrip();
 	hideHlBar();
 	closeToc();
 	closeBookmarks();
@@ -70,27 +96,32 @@ export async function openReader(id) {
 	transcriptFor(n);
 	setNoteSaved(false);
 	setNotesHint();
-	setNotesOpen(false);
+	if (position?.notesWidth) reader.style.setProperty("--notes-w", position.notesWidth);
+	else reader.style.removeProperty("--notes-w");
+	setNotesOpen(position?.notesOpen || false);
 	if (!wasOpen) {
 		session.returnFocus = document.activeElement;
-		readerDoc.scrollTop = 0;
-		reader.style.removeProperty("--notes-w");
 		session.edited = false;
 		reader.setAttribute("aria-hidden", "false");
-		 releaseReaderFocus = trapFocus(reader);
+		releaseReaderFocus = trapFocus(reader, { active: () => reader.getAttribute("aria-modal") !== "false" && parseHash().path.startsWith("note/") });
 		reader.classList.add("reader--open");
 		scheduleReaderProgress();
 		// Home's endless motion (the nudge under the doorway, Same Space's colors,
 		// a draft's rainbow) is held behind the card: drawing it there kept the
 		// page busy all the time, for nothing anyone could see (utils/motion.js).
 		BEHIND.forEach((sel) => holdEndless(document.querySelector(sel), true));
-		setTimeout(() => $("#reader-close").focus({ preventScroll: true }), 50);
+		requestAnimationFrame(() => {
+			if (current() && reader.getAttribute("aria-modal") !== "false" && parseHash().path === `note/${id}`) $("#reader-close").focus({ preventScroll: true });
+		});
 	}
+	readerDoc.scrollTo({ top: position?.top || 0, left: position?.left || 0, behavior: "instant" });
 }
 
-export async function closeReader() {
-	if (!reader.classList.contains("reader--open")) return;
+export async function closeReader({ current = () => true, restoreFocus = true } = {}) {
+	if (!current() || !reader.classList.contains("reader--open")) return;
 	if ((await flushComments()) === false || (await flushAnnotation()) === false) return false;
+	if (!current()) return;
+	rememberScroll();
 	hideHlBar();
 	closeViewer();
 	closeVersions();
@@ -104,6 +135,7 @@ export async function closeReader() {
 	closeToc();
 	closeBookmarks();
 	session.note = null;
+	session.tabId = "";
 	if (session.edited) {
 		session.edited = false;
 		renderThread({ keepScroll: true });
@@ -111,10 +143,11 @@ export async function closeReader() {
 	releaseReaderFocus?.(); releaseReaderFocus = null;
 	reader.classList.remove("reader--open");
 	reader.setAttribute("aria-hidden", "true");
+	drawStrip();
 	BEHIND.forEach((sel) => holdEndless(document.querySelector(sel), false));
 	setNotesOpen(false);
 	annotationEditor.destroy();
-	if (session.returnFocus && session.returnFocus.isConnected) session.returnFocus.focus({ preventScroll: true });
+	if (restoreFocus && session.returnFocus?.isConnected) session.returnFocus.focus({ preventScroll: true });
 	session.returnFocus = null;
 }
 
@@ -125,11 +158,14 @@ export function initReader() {
 	new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));
 
 	$("#reader-close").addEventListener("click", () => {
-		if (history.length > 1) history.back();
+		if (reader.getAttribute("aria-modal") === "false") {
+			const previous = history.state?.syFrom;
+			go(previous && isTabPath(previous) && previous !== parseHash().path ? previous : "home");
+		} else if (history.length > 1) history.back();
 		else go("home");
 	});
 	document.addEventListener("keydown", (e) => {
-		if (e.key !== "Escape" || !reader.classList.contains("reader--open") || isSheetOpen()) return;
+		if (e.key !== "Escape" || e.defaultPrevented || !parseHash().path.startsWith("note/") || !reader.classList.contains("reader--open") || isSheetOpen()) return;
 		if (!viewer.hidden) closeViewer();
 		else if (!hlBar.hidden) {
 			hideHlBar();

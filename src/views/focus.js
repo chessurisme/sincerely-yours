@@ -8,7 +8,7 @@
 // The dialog covers what is behind (a tap can't reach it), aria-modal keeps
 // screen readers in it, and focus that lands behind it (Shift+Tab from the
 // address bar, say) is brought back in.
-export function trapFocus(root) {
+export function trapFocus(root, { active = () => true } = {}) {
 	const behind = new Set();
 	const beside = matchMedia("(min-width: 1024px)").matches;
 	for (const child of document.body.children) {
@@ -18,12 +18,13 @@ export function trapFocus(root) {
 	}
 	const reachable = () => [...root.querySelectorAll('button,a[href],input,textarea,select,[tabindex],[contenteditable="true"]')].filter((node) => node.tabIndex >= 0 && !node.disabled && !node.closest("[inert]") && node.getClientRects().length && getComputedStyle(node).visibility !== "hidden");
 	const key = (e) => {
-		if (e.key !== "Tab") return;
+		if (e.key !== "Tab" || !active()) return;
 		const items = reachable();
 		const first = items[0] || root, last = items.at(-1) || root;
 		if (!items.length || (e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 	};
 	const guard = (e) => {
+		if (!active()) return;
 		const t = e.target;
 		if (!(t instanceof Node) || root.contains(t)) return;
 		for (const child of behind) if (child.contains(t)) {
