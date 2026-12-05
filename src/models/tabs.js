@@ -26,8 +26,24 @@ export const GROUP_COLORS = ["blue", "teal", "green", "yellow", "orange", "red",
 let made = 0;
 const newId = (p = "t") => `${p}${Date.now().toString(36)}${(made++).toString(36)}`;
 const newTab = (path, usedAt = 0) => ({ id: newId("t"), path: isTabPath(path) ? path : "home", usedAt });
-/** Pinned tabs stay together at the start of their row (otherwise the order is kept). */
-const settle = (list) => [...list.filter((t) => t.pinned), ...list.filter((t) => !t.pinned)];
+/**
+ * A group's tabs sit side by side, where its first tab is (a browser never
+ * splits a group in two). Pinned tabs are in no group.
+ */
+function gather(list) {
+	const out = [];
+	const done = new Set();
+	for (const t of list) {
+		if (!t.group) out.push(t);
+		else if (!done.has(t.group)) {
+			done.add(t.group);
+			out.push(...list.filter((m) => m.group === t.group));
+		}
+	}
+	return out;
+}
+/** Pinned tabs stay together at the start of their row, and each group's tabs together (otherwise the order is kept). */
+const settle = (list) => [...list.filter((t) => t.pinned), ...gather(list.filter((t) => !t.pinned))];
 // `w`: the pane's share of the room, against the others' (dragging the line between two moves it).
 const newPane = (tab, w = 1) => ({ id: newId("p"), list: [tab], active: tab.id, w });
 const share = (w) => (Number.isFinite(Number(w)) && Number(w) > 0 ? Number(w) : 1);
@@ -68,9 +84,21 @@ function readGroups(raw, panes) {
 	for (const [id, g] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
 		if (!used.has(id) || !g) continue;
 		groups[id] = { name: typeof g.name === "string" ? g.name.slice(0, 40) : "", color: GROUP_COLORS.includes(g.color) ? g.color : "gray" };
+		if (g.collapsed === true) groups[id].collapsed = true;
 	}
-	// A tab pointing at a group that is gone belongs to none.
-	for (const p of panes) p.list = p.list.map((t) => (t.group && !groups[t.group] ? (({ group, ...rest }) => rest)(t) : t));
+	// A tab pointing at a group that is gone belongs to none; a group seen in an
+	// earlier pane belongs to that one only.
+	const home = {};
+	for (const p of panes) {
+		p.list = settle(p.list.map((t) => {
+			if (!t.group) return t;
+			if (groups[t.group] && (home[t.group] ??= p.id) === p.id) return t;
+			return (({ group, ...rest }) => rest)(t);
+		}));
+		// The tab in front is never folded away.
+		const front = p.list.find((t) => t.id === p.active);
+		if (front?.group && groups[front.group]?.collapsed) groups[front.group] = (({ collapsed, ...rest }) => rest)(groups[front.group]);
+	}
 	return groups;
 }
 
@@ -100,7 +128,9 @@ const touch = (list, id, now) => list.map((t) => (t.id === id ? { ...t, usedAt: 
 export function pickTab(tabs, id, now = Date.now()) {
 	const pane = paneOf(tabs, id);
 	if (!pane || (pane.active === id && tabs.focus === pane.id)) return tabs;
-	return { ...swapPane(tabs, { ...pane, list: touch(pane.list, id, now), active: id }), focus: pane.id };
+	const gid = pane.list.find((t) => t.id === id).group;
+	const next = gid && tabs.groups?.[gid]?.collapsed ? setCollapsed(tabs, gid, false) : tabs;
+	return { ...swapPane(next, { ...pane, list: touch(pane.list, id, now), active: id }), focus: pane.id };
 }
 
 /** Puts a pane in focus (its tab in front becomes the route). */
@@ -132,12 +162,20 @@ export function followRoute(tabs, path, now = Date.now()) {
 	return swapPane(tabs, { ...pane, list: pane.list.map((t) => (t.id === front.id ? { ...t, path, usedAt: now } : t)) });
 }
 
-/** A new tab on `path` in a pane (the one in focus), just after `after` (its tab in front), in front and in focus. */
-export function openTab(tabs, path = "home", now = Date.now(), { pane: paneId = tabs.focus, after = null } = {}) {
+/**
+ * A new tab on `path` in a pane (the one in focus), just after `after` (its
+ * tab in front; `"end"` for the end of the row), in front and in focus. It
+ * joins `group` when given (null for none), or else the group it lands
+ * inside of, so a group is never split.
+ */
+export function openTab(tabs, path = "home", now = Date.now(), { pane: paneId = tabs.focus, after = null, group } = {}) {
 	const pane = tabs.panes.find((p) => p.id === paneId) || focusPane(tabs);
-	const tab = newTab(path, now);
+	let tab = newTab(path, now);
 	let list = [...pane.list];
-	list.splice(list.findIndex((t) => t.id === (after || pane.active)) + 1, 0, tab);
+	const at = after === "end" ? list.length : list.findIndex((t) => t.id === (after || pane.active)) + 1;
+	const gid = group === undefined ? groupBetween(tabs, list[at - 1], list[at]) : group;
+	if (gid && tabs.groups?.[gid]) tab = { ...tab, group: gid };
+	list.splice(at, 0, tab);
 	list = settle(list);
 	// Too many: the one used longest ago goes (never the new one, and a pinned tab only if all are pinned).
 	if (list.length > MAX_TABS) {
@@ -146,14 +184,15 @@ export function openTab(tabs, path = "home", now = Date.now(), { pane: paneId = 
 		const oldest = (pool.length ? pool : others).reduce((a, b) => (b.usedAt < a.usedAt ? b : a));
 		list = list.filter((t) => t.id !== oldest.id);
 	}
-	return pruneGroups({ ...swapPane(tabs, { ...pane, list, active: tab.id }), focus: pane.id });
+	const opened = tab.group && tabs.groups[tab.group].collapsed ? setCollapsed(tabs, tab.group, false) : tabs;
+	return pruneGroups({ ...swapPane(opened, { ...pane, list, active: tab.id }), focus: pane.id });
 }
 
-/** A copy of a tab, just after it in its pane, in front. */
+/** A copy of a tab, just after it in its pane, in its group, in front. */
 export function duplicateTab(tabs, id, now = Date.now()) {
 	const pane = paneOf(tabs, id);
 	const tab = pane && pane.list.find((t) => t.id === id);
-	return tab ? openTab(tabs, tab.path, now, { pane: pane.id, after: id }) : tabs;
+	return tab ? openTab(tabs, tab.path, now, { pane: pane.id, after: id, group: tab.group || null }) : tabs;
 }
 
 /**
@@ -212,7 +251,7 @@ export function closePane(tabs, paneId) {
 	const at = tabs.panes.findIndex((p) => p.id === paneId);
 	if (at < 0 || tabs.panes.length === 1) return tabs;
 	const panes = dropPane(tabs.panes, paneId);
-	return { panes, focus: tabs.focus === paneId ? panes[Math.min(at, panes.length - 1)].id : tabs.focus };
+	return pruneGroups({ ...tabs, panes, focus: tabs.focus === paneId ? panes[Math.min(at, panes.length - 1)].id : tabs.focus });
 }
 
 /**
@@ -229,7 +268,10 @@ export function closeTab(tabs, id) {
 	}
 	const at = pane.list.findIndex((t) => t.id === id);
 	const list = pane.list.filter((t) => t.id !== id);
-	return pruneGroups(swapPane(tabs, { ...pane, list, active: pane.active === id ? list[Math.min(at, list.length - 1)].id : pane.active }));
+	if (pane.active !== id) return pruneGroups(swapPane(tabs, { ...pane, list }));
+	const shown = (t) => !(t.group && tabs.groups?.[t.group]?.collapsed);
+	const next = list.slice(at).find(shown) || list.slice(0, at).reverse().find(shown) || list[Math.min(at, list.length - 1)];
+	return pruneGroups(swapPane(tabs, { ...pane, list, active: next.id }));
 }
 
 /** Closes every other tab in this tab's pane. */
@@ -248,24 +290,54 @@ export function closeRight(tabs, id) {
 }
 
 /**
- * Moves a tab to `index` in pane `paneId` (its own or another): it comes to
- * the front there, and that pane takes the focus. A pane it leaves empty closes.
+ * The group a tab placed between `left` and `right` lands inside of: one
+ * both belong to, and that isn't folded away. Otherwise none.
  */
-export function moveTab(tabs, id, paneId, index) {
+function groupBetween(tabs, left, right) {
+	const gid = left?.group;
+	return gid && right?.group === gid && !tabs.groups?.[gid]?.collapsed ? gid : null;
+}
+
+/** Where a group goes in `list` at `index`, moved past any group it would land inside of. */
+function outsideGroups(list, index) {
+	let at = Math.max(0, Math.min(index, list.length));
+	const gid = list[at - 1]?.group;
+	if (gid && list[at]?.group === gid) while (list[at]?.group === gid) at++;
+	return at;
+}
+
+/**
+ * Moves a tab to `index` (counted in the row without it) in pane `paneId`
+ * (its own or another): it comes to the front there, and that pane takes the
+ * focus. A pane it leaves empty closes. Like a browser, a tab dropped inside
+ * a group joins it, and one dragged out from between its group's tabs leaves
+ * it (a group's only tab keeps it). `group` says which group to land in instead
+ * (null for none).
+ */
+export function moveTab(tabs, id, paneId, index, { group } = {}) {
 	const from = paneOf(tabs, id);
 	const to = tabs.panes.find((p) => p.id === paneId);
 	if (!from || !to) return tabs;
-	const tab = from.list.find((t) => t.id === id);
+	const old = from.list.find((t) => t.id === id);
+	const rest = to.list.filter((t) => t.id !== id);
+	const at = Math.max(0, Math.min(index, rest.length));
+	const left = rest[at - 1];
+	const right = rest[at];
+	let gid = group === undefined ? groupBetween(tabs, left, right) : group;
+	// A group's only tab takes its group along when it moves within its row.
+	if (group === undefined && !gid && old.group && from.id === to.id && !rest.some((t) => t.group === old.group)) gid = old.group;
+	if (gid && (old.pinned || !tabs.groups?.[gid] || tabs.groups[gid].collapsed)) gid = null;
+	const tab = gid ? { ...old, group: gid } : without(old, "group");
 	let panes = tabs.panes.map((p) => (p.id === from.id ? { ...p, list: p.list.filter((t) => t.id !== id) } : p));
 	panes = panes.map((p) => {
 		if (p.id !== to.id) return p;
 		const list = [...p.list];
-		list.splice(Math.max(0, Math.min(index, list.length)), 0, tab);
+		list.splice(at, 0, tab);
 		return { ...p, list: settle(list).slice(0, MAX_TABS), active: id };
 	});
 	for (const empty of panes.filter((p) => !p.list.length)) panes = dropPane(panes, empty.id);
 	panes = panes.map((p) => (p.list.some((t) => t.id === p.active) ? p : { ...p, active: p.list[0].id }));
-	return { panes, focus: to.id };
+	return pruneGroups({ ...tabs, panes, focus: to.id });
 }
 
 /**
@@ -280,7 +352,7 @@ export function splitTo(tabs, id, paneId, side = "right") {
 	const to = tabs.panes.find((p) => p.id === paneId);
 	if (!from || !to || (from.id === to.id && from.list.length === 1)) return tabs;
 	if (from.list.length > 1 && tabs.panes.length >= MAX_PANES) return tabs;
-	const tab = from.list.find((t) => t.id === id);
+	const tab = without(from.list.find((t) => t.id === id), "group");
 	const at = from.list.findIndex((t) => t.id === id);
 	let panes = tabs.panes.map((p) => {
 		if (p.id !== from.id) return p;
@@ -293,7 +365,7 @@ export function splitTo(tabs, id, paneId, side = "right") {
 	panes = panes.map((p) => (p.id === to.id ? { ...p, w: half } : p));
 	panes.splice(side === "left" ? where : where + 1, 0, fresh);
 	if (from.list.length === 1) panes = dropPane(panes, from.id);
-	return { panes, focus: fresh.id };
+	return pruneGroups({ ...tabs, panes, focus: fresh.id });
 }
 
 /** Tabs whose card, box or canvas is gone (deleted here or on another device) go back to Home. */
@@ -345,32 +417,60 @@ export function togglePin(tabs, id) {
 /** Mutes a tab: the music stops being heard while this tab is in front (controllers/strip.js). */
 export const toggleMute = (tabs, id) => editTab(tabs, id, (t) => (t.muted ? without(t, "muted") : { ...t, muted: true }));
 
-let groupsMade = 0;
-/** A new group holding this tab, with the next color in turn. Returns the new tabs. */
+/** The first color no group wears yet (gray last), or the one used least. */
+export function nextColor(groups = {}) {
+	const used = Object.values(groups).map((g) => g.color);
+	const count = (c) => used.filter((u) => u === c).length;
+	return GROUP_COLORS.reduce((best, c) => (count(c) < count(best) ? c : best), GROUP_COLORS[0]);
+}
+
+/** A new group holding this tab, with the next free color. Returns the new tabs (the group's id is the tab's `group`). */
 export function groupNew(tabs, id, name = "") {
 	const tab = paneOf(tabs, id)?.list.find((t) => t.id === id);
 	if (!tab || tab.pinned) return tabs;
 	const groups = tabs.groups || {};
 	const gid = newId("g");
-	const color = GROUP_COLORS[(Object.keys(groups).length + groupsMade++) % (GROUP_COLORS.length - 1)];
-	const next = { ...tabs, groups: { ...groups, [gid]: { name, color } } };
+	const next = { ...tabs, groups: { ...groups, [gid]: { name: String(name).slice(0, 40), color: nextColor(groups) } } };
 	return pruneGroups(editTab(next, id, (t) => ({ ...t, group: gid })));
 }
 
-/** Puts a tab in an existing group, right after the group's last tab in its row (or where it is, when the group has none there). */
+/**
+ * One tab dropped on another (controllers/tab-drag.js): it goes just after it
+ * and they share a group: the other's, or a new one. A pinned tab, on either
+ * side, stays as it is.
+ */
+export function groupWith(tabs, id, targetId) {
+	const pane = paneOf(tabs, targetId);
+	const target = pane?.list.find((t) => t.id === targetId);
+	const tab = paneOf(tabs, id)?.list.find((t) => t.id === id);
+	if (!target || !tab || id === targetId || target.pinned || tab.pinned) return tabs;
+	let next = tabs;
+	let gid = target.group;
+	if (!gid) {
+		next = groupNew(tabs, targetId);
+		gid = paneOf(next, targetId).list.find((t) => t.id === targetId).group;
+	}
+	const list = paneOf(next, targetId).list.filter((t) => t.id !== id);
+	return moveTab(next, id, pane.id, list.findIndex((t) => t.id === targetId) + 1, { group: gid });
+}
+
+/** Puts a tab in an existing group, right after the group's last tab (moving it to the group's pane if need be). */
 export function groupAdd(tabs, id, gid) {
 	if (!tabs.groups?.[gid]) return tabs;
-	const pane = paneOf(tabs, id);
-	const tab = pane && pane.list.find((t) => t.id === id);
-	if (!tab || tab.pinned) return tabs;
-	const moved = { ...tab, group: gid };
-	const rest = pane.list.filter((t) => t.id !== id);
+	const tab = paneOf(tabs, id)?.list.find((t) => t.id === id);
+	const home = groupPane(tabs, gid);
+	if (!tab || tab.pinned || !home) return tabs;
+	const opened = tabs.groups[gid].collapsed ? setCollapsed(tabs, gid, false) : tabs;
+	const rest = home.list.filter((t) => t.id !== id);
 	let at = -1;
 	rest.forEach((t, i) => t.group === gid && (at = i));
-	const list = [...rest];
-	if (at < 0) list.splice(pane.list.findIndex((t) => t.id === id), 0, moved);
-	else list.splice(at + 1, 0, moved);
-	return pruneGroups(swapPane(tabs, { ...pane, list: settle(list) }));
+	const moved = moveTab(opened, id, home.id, at + 1, { group: gid });
+	// Grouping is not a move: the focus and the tab in front stay as they were.
+	const panes = moved.panes.map((p) => {
+		const was = tabs.panes.find((q) => q.id === p.id)?.active;
+		return was && p.list.some((t) => t.id === was) ? { ...p, active: was } : p;
+	});
+	return { ...moved, panes, focus: panes.some((p) => p.id === tabs.focus) ? tabs.focus : moved.focus };
 }
 
 /** Takes a tab out of its group. */
@@ -380,7 +480,109 @@ export const groupLeave = (tabs, id) => pruneGroups(editTab(tabs, id, (t) => wit
 export function groupEdit(tabs, gid, { name, color } = {}) {
 	const g = tabs.groups?.[gid];
 	if (!g) return tabs;
-	return { ...tabs, groups: { ...tabs.groups, [gid]: { name: typeof name === "string" ? name.slice(0, 40) : g.name, color: GROUP_COLORS.includes(color) ? color : g.color } } };
+	return { ...tabs, groups: { ...tabs.groups, [gid]: { ...g, name: typeof name === "string" ? name.slice(0, 40) : g.name, color: GROUP_COLORS.includes(color) ? color : g.color } } };
+}
+
+/** The pane a group's tabs are in. */
+export const groupPane = (tabs, gid) => tabs.panes.find((p) => p.list.some((t) => t.group === gid)) || null;
+
+function setCollapsed(tabs, gid, on) {
+	const g = tabs.groups?.[gid];
+	if (!g || !!g.collapsed === on) return tabs;
+	const next = on ? { ...g, collapsed: true } : without(g, "collapsed");
+	return { ...tabs, groups: { ...tabs.groups, [gid]: next } };
+}
+
+/**
+ * Folds a group to its chip, or opens it, like a browser. Folding the group
+ * the tab in front is in brings the nearest tab outside it forward (on its
+ * right first), or a new Home tab after it when the row has no other.
+ */
+export function toggleCollapse(tabs, gid, now = Date.now()) {
+	const g = tabs.groups?.[gid];
+	const pane = groupPane(tabs, gid);
+	if (!g || !pane) return tabs;
+	if (g.collapsed) return setCollapsed(tabs, gid, false);
+	const folded = setCollapsed(tabs, gid, true);
+	if (tabIn(pane).group !== gid) return folded;
+	const at = pane.list.findIndex((t) => t.id === pane.active);
+	const shown = (t) => t.group !== gid && !(t.group && tabs.groups[t.group]?.collapsed);
+	const next = pane.list.slice(at).find(shown) || pane.list.slice(0, at).reverse().find(shown);
+	if (next) return { ...swapPane(folded, { ...pane, active: next.id }), focus: tabs.focus };
+	const members = pane.list.filter((t) => t.group === gid);
+	return { ...openTab(folded, "home", now, { pane: pane.id, after: members[members.length - 1].id, group: null }), focus: tabs.focus };
+}
+
+/** Every group folded, or every group open again when all already are. */
+export function collapseAll(tabs, now = Date.now()) {
+	const ids = Object.keys(tabs.groups || {});
+	const fold = ids.some((gid) => !tabs.groups[gid].collapsed);
+	let next = tabs;
+	for (const gid of ids) if (!!next.groups[gid]?.collapsed !== fold) next = toggleCollapse(next, gid, now);
+	return next;
+}
+
+/** Whether a tab is hidden in a folded group (it isn't drawn in its row). */
+export const isFolded = (tabs, tab) => !!(tab.group && tabs.groups?.[tab.group]?.collapsed);
+
+/**
+ * Moves a whole group, its tabs in order, to `index` (counted in the row
+ * without them) in pane `paneId`: its own row or another. It never lands
+ * inside another group. A pane it leaves empty closes. Unchanged when the
+ * other row would hold more than MAX_TABS.
+ */
+export function moveGroup(tabs, gid, paneId, index) {
+	const from = groupPane(tabs, gid);
+	const to = tabs.panes.find((p) => p.id === paneId);
+	if (!from || !to) return tabs;
+	const members = from.list.filter((t) => t.group === gid);
+	const rest = to.list.filter((t) => t.group !== gid);
+	if (from.id !== to.id && rest.length + members.length > MAX_TABS) return tabs;
+	const at = outsideGroups(rest, Math.max(rest.filter((t) => t.pinned).length, index));
+	const list = [...rest.slice(0, at), ...members, ...rest.slice(at)];
+	const carried = members.find((t) => t.id === from.active);
+	let panes = tabs.panes.map((p) => {
+		if (p.id === to.id) return { ...p, list, active: carried && from.id !== to.id ? carried.id : p.active };
+		if (p.id !== from.id) return p;
+		const left = p.list.filter((t) => t.group !== gid);
+		if (!left.length) return { ...p, list: left };
+		const was = p.list.findIndex((t) => t.id === p.active);
+		const keep = left.some((t) => t.id === p.active) ? p.active : (p.list.slice(was).find((t) => t.group !== gid) || left[left.length - 1]).id;
+		return { ...p, list: left, active: keep };
+	});
+	for (const empty of panes.filter((p) => !p.list.length)) panes = dropPane(panes, empty.id);
+	return { ...tabs, panes, focus: panes.some((p) => p.id === tabs.focus) ? (carried && from.id !== to.id ? to.id : tabs.focus) : to.id };
+}
+
+/**
+ * A whole group dropped on a pane's left or right side: its tabs leave their
+ * row and become a new pane on that side, in focus. Unchanged when the group
+ * is all of the pane it is dropped on, or there's no room for another pane.
+ */
+export function splitGroupTo(tabs, gid, paneId, side = "right") {
+	const from = groupPane(tabs, gid);
+	const to = tabs.panes.find((p) => p.id === paneId);
+	if (!from || !to) return tabs;
+	const members = from.list.filter((t) => t.group === gid);
+	const whole = members.length === from.list.length;
+	if (whole && from.id === to.id) return tabs;
+	if (!whole && tabs.panes.length >= MAX_PANES) return tabs;
+	const g = tabs.groups[gid];
+	const opened = g.collapsed ? setCollapsed(tabs, gid, false) : tabs;
+	let panes = opened.panes.map((p) => {
+		if (p.id !== from.id) return p;
+		const list = p.list.filter((t) => t.group !== gid);
+		const was = p.list.findIndex((t) => t.id === p.active);
+		const keep = !list.length || list.some((t) => t.id === p.active) ? p.active : (p.list.slice(was).find((t) => t.group !== gid) || list[list.length - 1]).id;
+		return { ...p, list, active: keep };
+	});
+	const half = share(to.w) / 2;
+	const fresh = { ...newPane(members[0], half), list: members, active: (members.find((t) => t.id === from.active) || members[0]).id };
+	const where = panes.findIndex((p) => p.id === to.id);
+	panes = panes.map((p) => (p.id === to.id ? { ...p, w: half } : p));
+	panes.splice(side === "left" ? where : where + 1, 0, fresh);
+	if (whole) panes = dropPane(panes, from.id);
+	return { ...opened, panes, focus: fresh.id };
 }
 
 /** Every tab leaves the group; the group goes. */

@@ -72,7 +72,7 @@ function markNarrow() {
 addEventListener("resize", markNarrow);
 
 /** What the strip shows of a group, for the signature that decides a redraw. */
-const groupSig = (g) => (g ? `${g.name}~${g.color}` : "");
+const groupSig = (g) => (g ? `${g.name}~${g.color}${g.collapsed ? "~c" : ""}` : "");
 
 function tabEl(t, on, group) {
 	// A tab is two buttons side by side: its name (which brings it to the
@@ -97,6 +97,32 @@ function tabEl(t, on, group) {
 	tab.querySelector(".strip__pick").setAttribute("aria-label", `${t.pinned ? "Pinned tab: " : ""}${name}${t.muted ? ", muted" : ""}`);
 	tab.querySelector(".strip__close")?.setAttribute("aria-label", `Close ${name}`);
 	return tab;
+}
+
+function chipEl(gid, group, count) {
+	const chip = document.createElement("button");
+	chip.type = "button";
+	chip.className = "strip__group";
+	chip.dataset.groupId = gid;
+	chip.dataset.color = group.color;
+	chip.classList.toggle("strip__group--bare", !group.name);
+	chip.classList.toggle("strip__group--folded", !!group.collapsed);
+	chip.setAttribute("aria-expanded", String(!group.collapsed));
+	const name = document.createElement("span");
+	name.className = "strip__group-name";
+	name.textContent = group.name;
+	chip.append(name);
+	if (group.collapsed) {
+		const n = document.createElement("span");
+		n.className = "strip__group-count";
+		n.textContent = String(count);
+		chip.append(n);
+	}
+	const what = group.name ? `Tab group ${group.name}` : "Tab group";
+	const tabsWord = `${count} ${count === 1 ? "tab" : "tabs"}`;
+	chip.setAttribute("aria-label", `${what}, ${tabsWord}`);
+	chip.title = `${what} (${tabsWord}). Click to ${group.collapsed ? "open" : "fold"}, right-click for more`;
+	return chip;
 }
 
 /**
@@ -167,24 +193,17 @@ export function drawStrip(tabs = last, path = route) {
 		}
 		const row = document.createElement("div");
 		row.className = "strip__tabs";
-		// A group's name and color come once, as a chip, before its first tab in this row.
+		// A group's name and color come once, as a chip, before its first tab in
+		// this row. A click folds its tabs away or opens them (like Edge); a
+		// folded group is only its chip, with how many tabs it holds.
 		const seen = new Set();
 		for (const t of p.list) {
 			const group = t.group ? tabs.groups?.[t.group] : null;
 			if (group && !seen.has(t.group)) {
 				seen.add(t.group);
-				const chip = document.createElement("button");
-				chip.type = "button";
-				chip.className = "strip__group";
-				chip.dataset.groupId = t.group;
-				chip.dataset.color = group.color;
-				chip.textContent = group.name;
-				chip.title = group.name ? `Group: ${group.name}` : "Tab group";
-				chip.setAttribute("aria-label", `Tab group ${group.name || "(no name)"}`);
-				chip.classList.toggle("strip__group--bare", !group.name);
-				row.append(chip);
+				row.append(chipEl(t.group, group, p.list.filter((m) => m.group === t.group).length));
 			}
-			row.append(tabEl(t, t.id === p.active, group));
+			if (!group?.collapsed) row.append(tabEl(t, t.id === p.active, group));
 		}
 		const add = document.createElement("button");
 		add.type = "button";
