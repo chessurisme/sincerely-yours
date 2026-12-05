@@ -43,6 +43,7 @@ import { menusPlugin } from "./menus.js";
 import { tableControlsPlugin } from "./table-controls.js";
 import { CELL_MIN, smartTablePlugin, TableView } from "./smart-table.js";
 import { timecodesPlugin } from "./timecodes.js";
+import { tableTouchResizePlugin } from "./table-touch-resize.js";
 import { tableTouchSelectPlugin } from "./table-touch-select.js";
 import { wikilinkPlugin } from "./wikilinks.js";
 
@@ -806,6 +807,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				// Before the keymaps, so Tab and → fill in an answer on offer.
 				mathGhostPlugin(),
 				tableControlsPlugin(),
+				// Before the cell picker: a finger on a column's line sizes it.
+				tableTouchResizePlugin({ minWidth: 60 }),
 				tableTouchSelectPlugin(),
 				// Before the keymaps: a picked smart cell opens its picker on Enter or a letter.
 				smartTablePlugin(),
