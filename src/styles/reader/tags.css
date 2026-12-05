@@ -144,6 +144,13 @@
 	box-shadow: inset 0 0 0 1px var(--gray-light);
 	color: var(--gray);
 }
+/* Adding is a round "+" alone, the same size as a chip is tall. */
+.tag__plus {
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+}
 .tag__input {
 	width: 9em;
 	padding: 6px 10px;

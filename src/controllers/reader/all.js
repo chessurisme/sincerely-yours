@@ -20,6 +20,7 @@ import { initReaderPlainText } from "./plain-text.js";
 import { initReader } from "./reader.js";
 import { initReaderSummaryEdit } from "./summary-edit.js";
 import { initReaderTags } from "./tags.js";
+import { initReaderTitleEdit } from "./title-edit.js";
 import { initReaderToc } from "./toc.js";
 import { initReaderTranscript } from "./transcript.js";
 import { initReaderVersions } from "./versions.js";
@@ -42,6 +43,7 @@ export function initAll() {
 	initReaderTags();
 	initReaderFeelings();
 	initReaderSummaryEdit();
+	initReaderTitleEdit();
 	initReaderEditMode();
 	initReaderMore();
 	initReaderVersions();

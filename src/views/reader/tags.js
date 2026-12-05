@@ -56,7 +56,11 @@ export function fillTags(n) {
 	const addBtn = document.createElement("button");
 	addBtn.type = "button";
 	addBtn.className = "tag__name";
-	addBtn.innerHTML = '<svg class="icon icon--12"><use href="#i-plus" /></svg><span>Add tag</span>';
+	// Only a "+": its name is for screen readers and the pointer's tip.
+	addBtn.className = "tag__name tag__plus";
+	addBtn.innerHTML = '<svg class="icon icon--12" aria-hidden="true"><use href="#i-plus" /></svg>';
+	addBtn.setAttribute("aria-label", "Add tag");
+	addBtn.title = "Add tag";
 	addBtn.dataset.tagAdd = "";
 	add.append(addBtn);
 	items.push(add);
@@ -82,7 +86,11 @@ export function fillBoxes(n) {
 	const addBtn = document.createElement("button");
 	addBtn.type = "button";
 	addBtn.className = "tag__name";
-	addBtn.innerHTML = `<svg class="icon icon--12"><use href="#i-plus" /></svg><span>${items.length ? "Add to another box" : "Add to a box"}</span>`;
+	addBtn.className = "tag__name tag__plus";
+	addBtn.innerHTML = '<svg class="icon icon--12" aria-hidden="true"><use href="#i-plus" /></svg>';
+	const boxName = items.length ? "Add to another box" : "Add to a box";
+	addBtn.setAttribute("aria-label", boxName);
+	addBtn.title = boxName;
 	addBtn.dataset.boxAdd = "";
 	add.append(addBtn);
 	readerBoxes.replaceChildren(...items, add);

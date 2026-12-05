@@ -1186,6 +1186,8 @@ export function colItems(view, tablePos, c, icons) {
 				view.focus();
 			},
 			() => {},
+			// Only icons and emoji: the callout presets are no use on a column.
+			{ presets: false },
 		);
 	};
 	const items = [

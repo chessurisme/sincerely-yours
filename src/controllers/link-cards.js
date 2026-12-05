@@ -140,6 +140,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 			session.note = updated;
 			import("../views/reader/content.js").then((m) => m.fillReader(updated));
 		}
+		// A new card gets the rest of Send to AI too (the words in its pictures, its feelings…).
+		if (summarize) import("./ai-fill.js").then((m) => m.autoFill(id)).catch(() => {});
 		return true;
 	} catch (e) {
 		// A page that isn't there stays a plain link card for good; being offline

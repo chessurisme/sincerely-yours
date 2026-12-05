@@ -37,7 +37,9 @@ import { buildToc } from "./toc.js";
 export function renderReaderContent(title, body, day) {
 	session.checkboxBody = null;
 	readerEyebrowText.textContent = dayLabel(day);
-	readerTitle.textContent = title || "";
+	// A title being typed in Details is never written over by a redraw.
+	if (document.activeElement !== readerTitle) readerTitle.textContent = title || "";
+	syncTitleEdit();
 	const palette = parsePaletteNote(body);
 	const quote = palette ? null : parseQuoteNote(body);
 	readerBody.classList.toggle("card__body--quote", !!quote);
@@ -274,12 +276,35 @@ export function placeReaderHead(n) {
 	const toPanel = inPanel();
 	reader.classList.toggle("reader--details-panel", toPanel);
 	moveParts(toPanel);
+	syncTitleEdit();
 	if (toPanel) return;
 	// Under the stage (the card's own content), which then fills the first screen.
 	const stage = $("#reader-stage");
 	if (below) {
 		if (readerHead.previousElementSibling !== stage) stage.after(readerHead);
 	} else if (readerHead.nextElementSibling !== stage) stage.before(readerHead);
+}
+
+/**
+ * In Details (a computer's panel) the title is a place to type: a click puts
+ * the cursor in it, and Enter or leaving saves it (controllers/reader/title-edit.js).
+ * Not on an earlier version, and not on a phone, where the title is over the card.
+ */
+export function syncTitleEdit() {
+	const on = inPanel() && session.preview < 0 && !!currentReaderNote();
+	if (on) {
+		readerTitle.contentEditable = "plaintext-only";
+		readerTitle.spellcheck = false;
+		readerTitle.setAttribute("role", "textbox");
+		readerTitle.setAttribute("aria-label", "Title");
+		readerTitle.dataset.placeholder = "Add a title";
+		readerTitle.title = "Click to rename";
+	} else if (readerTitle.isContentEditable) {
+		readerTitle.blur();
+		readerTitle.removeAttribute("contenteditable");
+		for (const a of ["role", "aria-label", "data-placeholder", "title", "spellcheck"]) readerTitle.removeAttribute(a);
+	}
+	reader.classList.toggle("reader--title-edit", on);
 }
 
 /** The room changed (a window resize, a pane split): the parts go where they belong now. */

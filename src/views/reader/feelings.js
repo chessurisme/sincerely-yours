@@ -1,6 +1,6 @@
 // The card's feelings, a row in its metadata: one chip each, with a dot in
 // its mood meter color (config/emotions.js). Like tags, a tap on one searches
-// for it ("mood:nostalgic"), its × takes it off, and "Add feeling" puts one
+// for it ("mood:nostalgic"), its × takes it off, and the "+" puts one
 // on. Feelings set here are the person's own: they win over the AI's
 // (models/feelings.js: cardEmotions) and are never asked for again.
 import { MAX_EMOTIONS, moodOf } from "../../config/emotions.js";
@@ -41,8 +41,10 @@ export function feelingsEl(n) {
 		add.className = "tag tag--add";
 		const btn = document.createElement("button");
 		btn.type = "button";
-		btn.className = "tag__name";
-		btn.innerHTML = '<svg class="icon icon--12" aria-hidden="true"><use href="#i-plus" /></svg><span>Add feeling</span>';
+		btn.className = "tag__name tag__plus";
+		btn.innerHTML = '<svg class="icon icon--12" aria-hidden="true"><use href="#i-plus" /></svg>';
+		btn.setAttribute("aria-label", "Add feeling");
+		btn.title = "Add feeling";
 		btn.dataset.feelingAdd = "";
 		add.append(btn);
 		list.append(add);
