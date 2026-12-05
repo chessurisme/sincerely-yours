@@ -87,7 +87,7 @@ export function missingParts(n) {
 	// The picture count is left out here (it needs the files); a picture card is summarized when it's sent.
 	if (a && !a.summary && (canSummarize({ ...a, body: n.body }) || a.type === "image" || a.type === "carousel")) out.push("summary");
 	// A song summarized before its lyrics came: written again, from them.
-	else if (summaryMissesLyrics(n)) out.push("summary");
+	else if (!a.summaryByHand && summaryMissesLyrics(n)) out.push("summary");
 	// A card with a summary the AI never tidied (no facts list yet): its title, tags and facts are looked at once.
 	else if (a && a.summary && a.facts === undefined && canSummarize({ ...a, body: n.body })) out.push("tidy");
 	if (!a && !(n.title || "").trim() && pictureOf(n)) out.push("title");
@@ -143,7 +143,9 @@ export async function fillMissing(n) {
 					patch.article.title = card.title;
 					filled.push("title");
 				}
-				if (parts.includes("summary")) filled.push("summary");
+				// A summary the person wrote stays theirs; the rest the AI found still comes in.
+				if (n.article.summaryByHand) delete patch.article.summary;
+				else if (parts.includes("summary")) filled.push("summary");
 				if (Array.isArray(card.tags) && card.tags.length) {
 					patch.tags = card.tags;
 					filled.push("tags");

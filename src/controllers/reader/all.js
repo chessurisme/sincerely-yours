@@ -16,6 +16,7 @@ import { initReaderPictureColors } from "./picture-colors.js";
 import { initReaderPins } from "./pins.js";
 import { initReaderPlainText } from "./plain-text.js";
 import { initReader } from "./reader.js";
+import { initReaderSummaryEdit } from "./summary-edit.js";
 import { initReaderTags } from "./tags.js";
 import { initReaderToc } from "./toc.js";
 import { initReaderTranscript } from "./transcript.js";
@@ -35,6 +36,7 @@ export function initAll() {
 	initReaderChecklist();
 	initReaderPlainText();
 	initReaderTags();
+	initReaderSummaryEdit();
 	initReaderEditMode();
 	initReaderVersions();
 	initReaderNotesPane();

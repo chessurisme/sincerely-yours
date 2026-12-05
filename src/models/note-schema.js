@@ -169,6 +169,8 @@ export function normalizeArticle(a, createdAt) {
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
 	// A music card's summary was written from its lyrics (models/lyrics-for-ai.js), so it isn't asked again.
 	if (a.lyricsRead === true && out.summary) out.lyricsRead = true;
+	// A summary the person wrote over is theirs: the AI never writes it again unasked.
+	if (a.summaryByHand === true && out.summary) out.summaryByHand = true;
 	// The facts the AI found on the card's own text ("Author: …"); an empty list means none were found.
 	if (Array.isArray(a.facts)) out.facts = a.facts.filter((f) => typeof f === "string" && f.trim()).map((f) => f.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);

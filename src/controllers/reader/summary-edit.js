@@ -1,0 +1,80 @@
+// The AI's summary of a card is the person's to change. The pencil beside
+// "Summary" turns it into a box to write in; saved, it is marked
+// `summaryByHand`, so the AI never writes over it unasked (services/fill-card.js).
+// Clearing it gives the card back to the AI.
+import { saveNoteChange } from "../../models/note-commands.js";
+import { normalizeArticle } from "../../models/note-schema.js";
+import { session } from "../../models/reader-session.js";
+import { state } from "../../models/state.js";
+import { toast } from "../../views/components/sheet.js";
+import { $ } from "../../views/dom.js";
+import { fillSummary } from "../../views/reader/tags.js";
+import { renderThread } from "../../views/thread/thread.js";
+import { markDirty } from "../sync.js";
+
+const text = () => $("#reader-summary-text");
+const form = () => $("#reader-summary-form");
+const input = () => $("#reader-summary-input");
+
+function openEdit() {
+	const n = session.note;
+	if (!n || !n.article) return;
+	input().value = n.article.summary || "";
+	text().hidden = true;
+	form().hidden = false;
+	$("#reader-summary-edit").hidden = true;
+	input().focus();
+}
+
+function closeEdit() {
+	form().hidden = true;
+	text().hidden = false;
+	$("#reader-summary-edit").hidden = false;
+	$("#reader-summary-edit").focus({ preventScroll: true });
+}
+
+async function saveEdit() {
+	const open = session.note;
+	const cur = open && state.notes.find((x) => x.id === open.id);
+	if (!cur || !cur.article) return closeEdit();
+	const words = input().value.replace(/\s+\n/g, "\n").trim();
+	if (words === (cur.article.summary || "")) return closeEdit();
+	const article = { ...cur.article };
+	if (words) {
+		article.summary = words;
+		article.summaryByHand = true;
+	} else {
+		delete article.summary;
+		delete article.summaryByHand;
+	}
+	const next = { ...cur, article: normalizeArticle(article, cur.createdAt) || cur.article, updatedAt: new Date().toISOString() };
+	try {
+		const saved = await saveNoteChange(next, { base: cur });
+		if (session.note && session.note.id === saved.id) session.note = saved;
+		fillSummary(saved);
+		renderThread({ keepScroll: true });
+		markDirty({ now: true });
+		toast(words ? "Summary saved" : "Summary cleared");
+	} catch (_) {
+		toast("Could not save the summary. Please try again.");
+	}
+}
+
+export function initReaderSummaryEdit() {
+	$("#reader-summary-edit").addEventListener("click", openEdit);
+	$("#reader-summary-cancel").addEventListener("click", closeEdit);
+	form().addEventListener("submit", (e) => {
+		e.preventDefault();
+		void saveEdit();
+	});
+	input().addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			// Only the edit closes, not the card.
+			e.stopPropagation();
+			closeEdit();
+		} else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+			e.preventDefault();
+			void saveEdit();
+		}
+	});
+}

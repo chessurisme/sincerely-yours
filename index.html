@@ -2212,8 +2212,18 @@
 						<section class="reader__panel reader__summary" id="reader-summary" aria-labelledby="reader-summary-label" hidden>
 							<h2 class="reader__meta-label" id="reader-summary-label">
 								<svg class="icon icon--12" aria-hidden="true"><use href="#i-sparkles" /></svg>Summary
+								<button class="reader__summary-edit" id="reader-summary-edit" type="button" aria-label="Edit the summary" title="Edit the summary">
+									<svg class="icon icon--12" aria-hidden="true"><use href="#i-pencil" /></svg>
+								</button>
 							</h2>
 							<p class="reader__summary-text" id="reader-summary-text"></p>
+							<form class="reader__summary-form" id="reader-summary-form" hidden>
+								<textarea class="reader__summary-input" id="reader-summary-input" rows="4" maxlength="2000" aria-label="Summary"></textarea>
+								<div class="reader__summary-actions">
+									<button class="btn btn--outline" type="button" id="reader-summary-cancel">Cancel</button>
+									<button class="btn btn--dark" type="submit">Save</button>
+								</div>
+							</form>
 						</section>
 						<section class="reader__panel reader__summary" id="reader-plot" aria-labelledby="reader-plot-label" hidden>
 							<h2 class="reader__meta-label" id="reader-plot-label">

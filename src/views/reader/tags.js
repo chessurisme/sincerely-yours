@@ -15,6 +15,9 @@ export function fillSummary(n) {
 	const text = (n.article && n.article.summary) || "";
 	readerSummary.hidden = !text;
 	$("#reader-summary-text").textContent = text;
+	// A card opened afresh shows its summary, never a half-written edit.
+	$("#reader-summary-text").hidden = false;
+	$("#reader-summary-form").hidden = true;
 	const plot = (n.article && n.article.plot) || "";
 	$("#reader-plot").hidden = !plot;
 	$("#reader-plot-text").textContent = plot;

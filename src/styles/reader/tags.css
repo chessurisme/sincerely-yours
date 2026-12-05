@@ -16,6 +16,54 @@
 	font-size: var(--fs-callout);
 	line-height: 1.55;
 }
+/* The pencil beside "Summary": the person can write over what the AI wrote. */
+.reader__summary-edit {
+	display: inline-grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	margin-left: auto;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--gray);
+	cursor: pointer;
+}
+.reader__summary-edit:hover,
+.reader__summary-edit:focus-visible {
+	background: var(--fill, rgb(0 0 0 / 0.06));
+	color: var(--ink);
+}
+.reader__summary-form {
+	display: grid;
+	gap: var(--sp-sm);
+}
+.reader__summary-form[hidden] {
+	display: none;
+}
+.reader__summary-input {
+	field-sizing: content;
+	width: 100%;
+	min-height: 96px;
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--white);
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--fs-callout);
+	line-height: 1.55;
+	resize: vertical;
+}
+.reader__summary-input:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 1px;
+}
+.reader__summary-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--sp-sm);
+}
 /* A Shopee or Lazada card's ask for the page saved from the browser. */
 .reader__saved-text {
 	margin: 0 0 var(--sp-md);
