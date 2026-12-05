@@ -26,6 +26,17 @@ async function seed(page, notes = [], attachment = false, boxes = []) {
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
 }
 
+// Quick Note starts as a textarea and becomes rich text (the body editor)
+// once its code comes in, on the first point, focus or idle moment. Asks for
+// it now and waits, so each step meets the rich editor and never the swap.
+async function quickNote(page) {
+	const rich = page.locator(".door__rich .ProseMirror");
+	await page.evaluate(() => document.querySelector("#door-quick-note")?.dispatchEvent(new FocusEvent("focus")));
+	await expect(rich).toBeVisible();
+	await expect(rich).toHaveAccessibleName("Quick Note");
+	return rich;
+}
+
 // Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
 async function cards(page) {
 	await page.evaluate(() => { location.hash = "#/cards"; });
@@ -50,6 +61,16 @@ async function editor(page, id) {
 	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
 }
 
+// Lets the fades and slides on screen end before axe reads colors. An animation
+// in a part the browser skips drawing (content-visibility: hidden) can wait for
+// a frame that never comes, so the wait ends after two seconds at most.
+async function settled(page) {
+	await page.evaluate(() => Promise.race([
+		Promise.all(document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))),
+		new Promise((resolve) => setTimeout(resolve, 2000)),
+	]));
+}
+
 test.beforeEach(async ({ context }) => {
 	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
 });
@@ -57,12 +78,12 @@ test.beforeEach(async ({ context }) => {
 test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ page }) => {
 	await seed(page, Array.from({ length: 49 }, (_, i) => example(`saved-${i}`, `Saved card ${i}`)));
 	const home = page.locator("#door");
-	const field = home.getByRole("textbox", { name: "Quick Note" });
+	const field = await quickNote(page);
 	const shortcuts = home.getByRole("group", { name: "Shortcuts" });
 	const search = shortcuts.getByRole("button", { name: "Search", exact: true });
 	const save = shortcuts.getByRole("button", { name: "Save Quick Note" });
 	const surprise = shortcuts.getByRole("button", { name: "Surprise Me" });
-	await expect(field).toHaveAttribute("placeholder", "Start typing here...");
+	await expect(field.locator("[data-placeholder]")).toHaveAttribute("data-placeholder", "Start typing here...");
 	await expect(save).toHaveCount(0);
 	await expect(surprise).toHaveCount(0);
 	await expect(shortcuts.getByRole("button", { name: "Shelf" })).toBeVisible();
@@ -77,7 +98,7 @@ test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ pag
 	await expect(save).toBeEnabled();
 	await expect.poll(async () => (await search.boundingBox()).x).toBeLessThan(searchX - 30);
 	await save.click();
-	await expect(field).toHaveValue("");
+	await expect(field).toHaveText("");
 	await expect(save).toHaveCount(0);
 	await expect(surprise).toBeVisible();
 	await surprise.click();
@@ -92,19 +113,20 @@ test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ pag
 
 test("Quick Note keeps the same draft in focus mode and expands when it overflows", async ({ page }) => {
 	await seed(page);
-	const field = page.getByRole("textbox", { name: "Quick Note" });
+	let field = await quickNote(page);
 	const body = page.locator("#editor-body .ProseMirror");
 	const draft = "An unfinished thought";
 	await field.fill(draft);
 	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toBe(draft);
 	await page.reload();
-	await expect(field).toHaveValue(draft);
+	field = await quickNote(page);
+	await expect(field).toHaveText(draft);
 	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await expect(body).toBeFocused();
 	await expect(body).toHaveText(draft);
 	await page.keyboard.insertText(" in focus mode");
 	await page.locator("#editor-close").click();
-	await expect(field).toHaveValue(`${draft} in focus mode`);
+	await expect(field).toHaveText(`${draft} in focus mode`);
 
 	const longDraft = Array.from({ length: 16 }, (_, i) => `Line ${i + 1}`).join("\n");
 	await field.fill(longDraft);
@@ -121,12 +143,12 @@ test("a failed Quick Note save keeps the inline draft", async ({ page }) => {
 		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
 	});
 	const draft = "Quick writing to keep";
-	const field = page.getByRole("textbox", { name: "Quick Note" });
+	const field = await quickNote(page);
 	await field.fill(draft);
 	const save = page.getByRole("button", { name: "Save Quick Note" });
 	await save.click();
 	await expect(page.locator("#toast")).toContainText("Could not save");
-	await expect(field).toHaveValue(draft);
+	await expect(field).toHaveText(draft);
 	await expect(save).toBeEnabled();
 	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toBe(draft);
 });
@@ -153,9 +175,9 @@ test("Quick Note returns focus to the draft already open in a split", async ({ p
 	const editorX = (await editor.boundingBox()).x;
 
 	await strip.getByRole("button", { name: "Home", exact: true }).click();
-	const field = page.getByRole("textbox", { name: "Quick Note" });
-	await expect(field).toHaveValue("One draft across two panes");
-	await expect(field).not.toBeEditable();
+	const field = await quickNote(page);
+	await expect(field).toHaveText("One draft across two panes");
+	await expect(field).toHaveAttribute("contenteditable", "false");
 	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await expect(body).toBeFocused();
 	await expect(body).toHaveText("One draft across two panes");
@@ -419,8 +441,17 @@ test("the reader's details and bottom controls work together", async ({ page }) 
 	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
 	await expect(page.locator(".reader__bar")).toHaveCount(0);
 	const quick = await page.locator(".reader__quick").boundingBox();
-	const doc = await page.locator("#reader-doc").boundingBox();
-	expect(quick.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1);
+	if (wide) {
+		const doc = await page.locator("#reader-doc").boundingBox();
+		expect(quick.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1);
+	} else {
+		// On a phone the open drawer would cover them, so the quick buttons ride on its top edge.
+		await expect(page.locator("#reader")).toHaveClass(/reader--notes-up/);
+		await expect.poll(async () => {
+			const [bar, drawer] = await Promise.all([page.locator(".reader__quick").boundingBox(), page.locator(".reader__notes").boundingBox()]);
+			return Math.abs(bar.y + bar.height - drawer.y);
+		}).toBeLessThanOrEqual(1);
+	}
 	const header = await page.locator(".reader__notes-head").boundingBox();
 	const tab = await page.getByRole("tab", { name: "Details" }).boundingBox();
 	expect(tab.y - header.y).toBeLessThanOrEqual(12);
@@ -469,7 +500,7 @@ test("core screens have no automated WCAG A/AA violations", async ({ page }) => 
 		// The reader loads when a card first opens: wait for it to open before its fade is measured.
 		if (route.startsWith("#/note/")) await page.locator("#reader.reader--open").waitFor();
 		await page.waitForTimeout(50);
-		await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+		await settled(page);
 		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
 		expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }))).toEqual([]);
 	}
@@ -502,7 +533,7 @@ test("installed shell opens saved notes and lazy Canvas while offline", async ({
 async function axe(page) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(50);
-	await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+	await settled(page);
 	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
 	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
 }
@@ -800,7 +831,7 @@ test("two split edits stay with their own tabs", async ({ page }, info) => {
 	await expect(otherEditor.locator(".editor__title")).toHaveValue("Left unsaved");
 });
 
-test("the split divider stays visible and the workspace stays beside the Notepad", async ({ page }, info) => {
+test("the split line stays visible and the workspace stays beside the Notepad", async ({ page }, info) => {
 	test.skip(info.project.name === "phone", "panes are a computer's");
 	const box = { id: "reading", name: "Reading box", cards: ["in-box"], createdAt: "2026-01-01T00:00:00.000Z" };
 	await seed(page, [example("note", "Edit on the right"), example("in-box", "Box contents on the left")], false, [box]);
@@ -821,8 +852,10 @@ test("the split divider stays visible and the workspace stays beside the Notepad
 		await expect(workspace).toBeVisible();
 		if (path !== "home") await expect(workspace).toContainText("Box contents on the left");
 		const gap = page.getByRole("separator", { name: "Resize panes" });
-		const divider = await gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
-		expect(divider).not.toBe("rgba(0, 0, 0, 0)");
+		// At rest the seam is the panes' own 1px line; pointed at, the handle to drag shows too.
+		expect(await page.locator("#app").evaluate((el) => getComputedStyle(el).boxShadow)).toContain("inset");
+		await gap.hover();
+		await expect.poll(() => gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
 		const boundary = await gap.boundingBox();
 		const editorBox = await page.locator("#editor").boundingBox();
 		expect(Math.abs(editorBox.x - boundary.x - boundary.width / 2)).toBeLessThan(1);
