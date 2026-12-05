@@ -36,6 +36,20 @@
 .reader__notes--open {
 	translate: 0 0;
 }
+/* On a phone nothing of the folded drawer peeks out (no Details, Note and Comment
+   tabs at the foot): the info button in the quick buttons slides it up. */
+@media (max-width: 899px) {
+	.reader {
+		--reader-drawer-space: 0px;
+	}
+	.reader__notes:not(.reader__notes--open) {
+		translate: 0 calc(100% + 32px);
+		visibility: hidden;
+		transition:
+			translate 0.36s var(--ease-expo),
+			visibility 0s 0.36s;
+	}
+}
 /* On a phone the open drawer would cover the card's quick buttons (Send to AI, Edit,
    Same Space, Close): they sit on its top edge instead, so they stay in reach. */
 @media (max-width: 899px) {
