@@ -7,6 +7,7 @@ import { noteText } from "../models/note.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
+import { haptic } from "../utils/haptics.js";
 
 export async function shareNote(note) {
 	const data = { title: note.title || "From Sincerely Yours", text: noteText(note) };
@@ -49,6 +50,7 @@ export function confirmDeleteNote(note, { onDeleted } = {}) {
 					renderThread({ keepScroll: true });
 					markDirty({ now: true });
 					if (onDeleted) onDeleted();
+					haptic("warning");
 					toast("Moved to Trash");
 				},
 			},

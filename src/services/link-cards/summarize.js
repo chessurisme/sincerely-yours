@@ -121,7 +121,7 @@ async function cardPictures(a, side) {
 async function remember(what, input, res, data, small) {
 	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
 	const { pictures, ...rest } = input;
-	await logAiCall({ what, card: input.title || "A picture", provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result });
+	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result });
 }
 
 let chain = Promise.resolve();
@@ -138,6 +138,80 @@ export function summarizeCard(a) {
  * The same, with how it went: { card, status: "ok" | "busy" | "offline" |
  * "failed" | "empty" (nothing to summarize) }.
  */
+/**
+ * A note's own words ({ title, text }), sent by its Send to AI button only:
+ * a summary, tags, mood words and feelings. Resolves { card: { summary,
+ * tags, vibe, emotions }, status } with status as summarizeCardStatus's.
+ */
+export function summarizeNoteStatus(n) {
+	const run = chain.then(() => summarizeNote(n));
+	chain = run.catch(() => {});
+	return run.catch(() => ({ card: null, status: "failed" }));
+}
+
+async function summarizeNote({ title, text }) {
+	const keep = (status) => ({ card: null, status });
+	// The person's own writing goes only as their pictures do (COPPA: services/ai-gate.js).
+	if (!(await picturesMayGo())) return keep("needs_sign_in");
+	const u = await summaryUsage();
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
+	const input = { type: "note", title: (title || "").slice(0, 500), text: (text || "").slice(0, 12000) };
+	if (!input.text.trim() && !input.title.trim()) return keep("empty");
+	let res;
+	try {
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+	} catch (_) {
+		await remember("summary", input, null, null, []);
+		return keep("offline");
+	}
+	const data = await res.json().catch(() => ({}));
+	await remember("summary", input, res, data, []);
+	if (res.status === 429 || (res.status === 503 && data.error !== "not_configured")) {
+		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
+		return keep("busy");
+	}
+	if (res.status === 503) return keep("nokey");
+	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
+	if (!res.ok || typeof data.summary !== "string" || !data.summary) return keep("failed");
+	return {
+		card: {
+			summary: data.summary,
+			tags: Array.isArray(data.tags) ? data.tags.filter((t) => typeof t === "string") : [],
+			vibe: Array.isArray(data.vibe) ? data.vibe.filter((w) => typeof w === "string").slice(0, 5) : [],
+			emotions: cleanEmotions(data.emotions),
+		},
+		status: "ok",
+	};
+}
+
+/**
+ * Who said or wrote a quotation (controllers/quote-author.js). Resolves the
+ * name, or "" when the AI isn't sure or can't be asked now.
+ */
+export function quoteAuthor(quote) {
+	const run = chain.then(() => askQuoteAuthor(quote));
+	chain = run.catch(() => {});
+	return run.catch(() => "");
+}
+
+async function askQuoteAuthor(quote) {
+	const u = await summaryUsage();
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return "";
+	const input = { type: "quote", text: quote.slice(0, 1500) };
+	let res;
+	try {
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+	} catch (_) {
+		return "";
+	}
+	const data = await res.json().catch(() => ({}));
+	await remember("author", input, res, data, []);
+	if (res.status === 429) await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
+	if (!res.ok) return "";
+	await saveUsage({ ...u, calls: u.calls + 1, pausedUntil: 0 });
+	return typeof data.author === "string" ? data.author.trim() : "";
+}
+
 export function summarizeCardStatus(a) {
 	const run = chain.then(() => summarize(a));
 	chain = run.catch(() => {});

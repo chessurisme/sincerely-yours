@@ -697,7 +697,7 @@
 		overscroll-behavior: contain;
 		padding: var(--sp-md) var(--gutter) var(--sp-lg);
 		background: var(--cream);
-		border-left: 1px solid var(--line);
+		box-shadow: inset 1px 0 0 var(--line);
 		cursor: pointer;
 		contain: strict;
 	}
@@ -731,13 +731,17 @@
 	:root.panes-split #reader {
 		box-shadow: inset 1px 0 0 var(--line);
 	}
-	/* The line between two panes: a visible seam with a wider resize target. */
+	/* The line between two panes: the panes' own 1px borders are the seam, so at rest
+	   this draws nothing over them; pointed at (after a moment, so passing over it
+	   doesn't flash), held or focused, a 2px line shows where to drag. Its target is
+	   8px wide. Just over the reader (25), under the music player (28), the long-press
+	   menu (30) and everything that opens over the page. */
 	.pane-gap {
 		position: fixed;
-		top: 0;
+		top: var(--strip-h);
 		bottom: 0;
 		left: calc(var(--side-w) + var(--room) * var(--gap-x, 0) - 4px);
-		z-index: 31;
+		z-index: 26;
 		width: 8px;
 		cursor: col-resize;
 		touch-action: none;
@@ -749,13 +753,17 @@
 		bottom: 0;
 		left: 3px;
 		width: 2px;
-		background: var(--gray);
+		background: transparent;
 		transition: background-color 0.15s ease;
 	}
-	.pane-gap:hover::after,
+	.pane-gap:hover::after {
+		background: var(--line);
+		transition-delay: 0.25s;
+	}
 	.pane-gap:focus-visible::after,
 	.pane-gap--dragging::after {
 		background: var(--teal);
+		transition-delay: 0s;
 	}
 	.pane-gap:focus-visible {
 		outline: none;
@@ -767,6 +775,25 @@
 		user-select: none !important;
 	}
 	:root.panes-resizing iframe {
+		pointer-events: none;
+	}
+	/* A Settings page in a pane out of focus: a copy of the page as it shows (views/pane-workspace.js). */
+	.pane--page {
+		padding: 0;
+	}
+	.pane-page {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+	}
+	.pane-page > .page {
+		position: absolute;
+		inset: 0;
+		visibility: visible;
+		opacity: 1;
+		translate: none;
+		transform: none;
+		content-visibility: visible;
 		pointer-events: none;
 	}
 	.pane__place {
@@ -1104,19 +1131,46 @@
 	max-width: var(--note-measure);
 	margin-inline: auto;
 }
+/* Placed as the reader places it (styles/reader/reader.css: .reader__doc, .reader__content,
+   .reader__when, .reader__eyebrow, .reader__title), so putting the pane in focus, where the
+   reader takes over, moves nothing. The pane's own top padding is taken back first. */
+.pane-card__head {
+	padding-top: calc(24px + var(--sp-lg) - var(--sp-md));
+}
 .pane-card__when {
-	margin: 0 0 4px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: var(--sp-2xs);
+	margin: var(--sp-md) 0 var(--sp-sm);
+	padding: var(--sp-2xs) var(--sp-sm);
 	color: var(--teal);
 	font: 600 var(--fs-caption) / var(--lh-ui) var(--f-sans);
 	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 }
+.pane-card__when .icon {
+	width: 12px;
+	height: 12px;
+}
 .pane-card__title {
-	margin: 0 0 var(--sp-sm);
+	margin: 0 0 var(--sp-lg);
 	color: var(--black);
-	font: 600 var(--fs-title2) / var(--lh-title) var(--f-serif);
-	letter-spacing: var(--ls-title);
+	text-align: center;
+	font: 600 var(--fs-title1) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-display);
 	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.pane-card--article .pane-card__title {
+	font-family: var(--f-book);
+	font-weight: 700;
+	letter-spacing: 0;
+}
+.pane-card--small-title .pane-card__title {
+	margin-bottom: var(--sp-md);
+	font: 600 var(--fs-heading) / var(--lh-title) var(--f-serif);
+	letter-spacing: 0;
 }
 /* The card's face as on the cards, at the pane's width; nothing in it answers a tap. */
 .pane-card__face {

@@ -26,7 +26,9 @@ import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
 import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
-import { aiButton, articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
+import { paintAiQuick } from "./ai-quick.js";
+import { feelingsEl } from "./feelings.js";
+import { articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
@@ -237,7 +239,7 @@ const MEDIA_FIRST = ["canvas", "quote", "video", "carousel", "image", "gallery",
 const roomForPanel = window.matchMedia("(min-width: 900px)");
 const homes = new Map();
 const HEAD_PARTS = ["#reader-head"];
-const QUICK_PARTS = ["#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-edit", "#reader-space"];
+const QUICK_PARTS = ["#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-ai-btn", "#reader-edit", "#reader-space"];
 const OTHER_PARTS = ["#reader-saved-page", "#reader-summary", "#reader-plot", "#reader-cta"];
 
 function inPanel() {
@@ -352,7 +354,9 @@ export function fillReader(n) {
 	fillBoxes(n);
 	fillExtras(n);
 	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
-	rows.push(["ID", idChip(n)], ["AI", aiButton(n)]);
+	rows.push(["Feelings", feelingsEl(n)], ["ID", idChip(n)]);
+	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).
+	paintAiQuick(n);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	const linked = backlinkCount(n);
 	if (linked) rows.push(["Linked From", `${linked} note${linked === 1 ? "" : "s"}`]);

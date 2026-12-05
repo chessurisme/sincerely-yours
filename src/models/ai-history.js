@@ -4,7 +4,7 @@
 // Included in the optional settings backup, the
 // newest AI_HISTORY_MAX calls.
 //
-// An entry: { at, what ("summary" | "title" | "feelings"), card (its title,
+// An entry: { at, what ("summary" | "title" | "feelings" | "author"), card (its title,
 //   or how many cards), provider (the AI's name, from the server),
 //   sent: { type, title, details, text, lang, pictures (small copies) }
 //         or, for feelings, { cards: [{ title, text }] },
@@ -44,5 +44,5 @@ export function answerOf(data) {
 	if (!data || typeof data !== "object") return null;
 	const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 	const s = (v) => (typeof v === "string" ? v : "");
-	return { title: s(data.title), summary: s(data.summary), plot: s(data.plot), hook: s(data.hook), tags: list(data.tags), vibe: list(data.vibe), emotions: list(data.emotions) };
+	return { title: s(data.title), summary: s(data.summary), plot: s(data.plot), hook: s(data.hook), tags: list(data.tags), vibe: list(data.vibe), emotions: list(data.emotions), author: s(data.author) };
 }

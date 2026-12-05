@@ -115,7 +115,22 @@ const CHROME = [
 
 // A class or id that names one of those parts, as a whole word ("post-share",
 // "related_articles"), so "header" or "loaded" or "shadow" don't count.
-const CHROME_NAME = /(?:^|[\s_-])(?:ads?|adv|advert\w*|ad-?slot|ad-?unit|ad-?container|sponsor\w*|promo\w*|newsletter|subscribe|subscription|signup|paywall|related|recommend\w*|read-?next|up-?next|more-?(?:stories|articles|posts|from)|next-?(?:article|post|story)|prev-?(?:article|post|story)|you-?may-?(?:also-?)?like|trending|popular|most-?read|share|sharing|social|follow-?us|cookie\w*|consent|gdpr|comments?|disqus|breadcrumbs?|popup|modal|byline-?share|outbrain|taboola|zergnet|author-?bio|tags?-?list)(?:[\s_-]|$)/i;
+const CHROME_NAME = /(?:^|[\s_-])(?:ads?|adv|advert\w*|ad-?slot|ad-?unit|ad-?container|sponsor\w*|promo\w*|newsletter|subscribe|subscription|signup|paywall|related|recommend\w*|read-?next|up-?next|more-?(?:stories|articles|posts|from)|next-?(?:article|post|story)|prev-?(?:article|post|story)|you-?may-?(?:also-?)?like|trending|popular|most-?read|share|sharing|social|follow-?us|cookie\w*|consent|gdpr|ccpa|onetrust|cookiebot|cybotcookiebot|didomi|usercentrics|truste|osano|cmp|qc-?cmp\d*|sp_message\w*|privacy-?(?:banner|notice|bar|policy|settings|links?)|legal|terms(?:-?(?:of-?(?:use|service)|and-?conditions|links?))?|copyright|comments?|disqus|breadcrumbs?|popup|modal|byline-?share|outbrain|taboola|zergnet|author-?bio|tags?-?list)(?:[\s_-]|$)/i;
+
+// The site's small print: cookie notices, privacy and terms links, copyright
+// lines. A short line (LEGAL_LINE), or a paragraph about cookies and consent
+// (COOKIE_NOTICE), never an article's own sentence about them.
+const LEGAL_WORD = String.raw`privacy(?: policy| notice)?|terms(?: of (?:use|service))?|cookies?(?: policy| settings)?|legal|contact(?: us)?|about(?: us)?|sitemap|accessibility|careers|advertise(?: with us)?|help|do not sell my (?:personal )?info(?:rmation)?`;
+const LEGAL_LINE = new RegExp(
+	String.raw`^(?:privacy(?: policy| notice| statement| settings| preferences| center| choices)?|your privacy (?:choices|rights)|cookies?(?: policy| notice| settings| preferences| statement| consent)?|manage (?:cookies|consent|preferences|my cookies)|cookies? and privacy(?: settings)?|accept(?: all)?(?: cookies)?|reject(?: all)?(?: cookies)?|decline(?: all)?|allow(?: all)?(?: cookies)?|necessary cookies only|terms(?: of (?:use|service|sale))?|terms (?:and|&) conditions|terms,? privacy(?: (?:and|&) cookies)?|legal(?: notices?| information)?|imprint|impressum|accessibility statement|do not sell(?: or share)? my personal information|(?:©|\(c\)|copyright ©?)\s*\d{4}.*|all rights reserved.*|(?:${LEGAL_WORD})(?:\s*[|·•,/–-]\s*(?:${LEGAL_WORD}))+)[:.!]?$`,
+	"i",
+);
+const COOKIE_NOTICE = /\b(?:we|this (?:site|website)|our (?:site|website|partners))\b[^.]{0,80}\b(?:use|uses|store|collect)\b[^.]{0,40}\bcookies?\b|\bby (?:continuing|clicking|using)\b[^.]{0,120}\b(?:cookies?|privacy policy|terms of (?:use|service))\b|\b(?:accept|consent to) (?:the use of |our )?cookies\b/i;
+
+/** A line of the site's small print: privacy, terms, cookies, copyright. */
+export function isLegal(t) {
+	return (t.length < 160 && LEGAL_LINE.test(t)) || (t.length < 600 && COOKIE_NOTICE.test(t));
+}
 
 // Headings that start the page's own lists after the article.
 const AFTER_HEADING = /^(?:related(?: articles| stories| posts| content| reading)?|read (?:next|more|also)|more (?:from|on|in|like this|stories|articles|to read|news)\b.*|up next|next (?:article|story|post)|you (?:may|might) (?:also )?(?:like|enjoy)|recommended(?: for you| reading| articles)?|popular(?: now| posts| stories)?|trending(?: now)?|most (?:read|popular)|keep reading|also on .+|further reading|latest (?:news|stories|posts|articles)|comments?|leave a (?:reply|comment)|share this(?: article| story| post)?|about the author|sign up for .+|subscribe to .+|newsletter|follow topics and authors\b.*|loading comments.*)[:.!]?$/i;
@@ -188,7 +203,7 @@ export function cleanContent(html, title = "") {
 	box.querySelectorAll("p, li, div, figcaption, h2, h3, h4, h5, h6, blockquote").forEach((el) => {
 		if (!el.isConnected || el.querySelector("img, video, picture")) return;
 		const text = said(el);
-		if (text && text.length < 80 && JUNK_LINE.test(text)) el.remove();
+		if (text && ((text.length < 80 && JUNK_LINE.test(text)) || (isLegal(text) && small(el)))) el.remove();
 	});
 
 	// The title again, at the top: the card already shows it.
@@ -235,7 +250,7 @@ export function trimEdges(md, { title = "", author = "" } = {}) {
 	const junkTop = (b) => {
 		const t = plainMd(b);
 		if (!t) return !/!\[/.test(b);
-		return t.length <= 2 || same(t, title) || same(t, author) || linkOnly(b) || JUNK_LINE.test(t) || (/^(?:posted|published|updated|last updated)\b/i.test(t) && t.length < 80);
+		return t.length <= 2 || same(t, title) || same(t, author) || linkOnly(b) || JUNK_LINE.test(t) || isLegal(t) || (/^(?:posted|published|updated|last updated)\b/i.test(t) && t.length < 80);
 	};
 	for (let i = 0, seen = 0; i < blocks.length && seen < 8; seen++) {
 		if (junkTop(blocks[i])) blocks.splice(i, 1);
@@ -245,7 +260,7 @@ export function trimEdges(md, { title = "", author = "" } = {}) {
 	while (blocks.length > 1) {
 		const b = blocks[blocks.length - 1].trim();
 		const t = plainMd(b);
-		if (/^(?:-{3,}|\*{3,}|_{3,}|<br\s*\/?>)$/.test(b) || (!t && !/!\[/.test(b)) || linkOnly(b) || (t.length < 80 && (JUNK_LINE.test(t) || AFTER_HEADING.test(t) || /^getting the conversation ready/i.test(t)))) blocks.pop();
+		if (/^(?:-{3,}|\*{3,}|_{3,}|<br\s*\/?>)$/.test(b) || (!t && !/!\[/.test(b)) || linkOnly(b) || (t.length < 80 && (JUNK_LINE.test(t) || AFTER_HEADING.test(t) || /^getting the conversation ready/i.test(t))) || isLegal(t)) blocks.pop();
 		else break;
 	}
 	return blocks.join("\n\n").trim();

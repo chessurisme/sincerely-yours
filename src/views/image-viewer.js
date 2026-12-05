@@ -101,15 +101,30 @@ function readerImages() {
 	].filter((img) => img.getAttribute("src"));
 }
 
+/**
+ * The bigger copy of a cover from sites that size it in the address: Amazon
+ * and Goodreads ("._SY160_.jpg"), Open Library ("-M.jpg"). Anything else is
+ * left as it is.
+ */
+export function largerCover(src) {
+	if (!/^https?:/.test(src || "")) return src;
+	if (/(?:media-amazon|images-amazon|ssl-images-amazon|gr-assets)\.com\//.test(src)) return src.replace(/\._[A-Z][A-Z0-9_,]*_(\.\w+)(?=$|\?)/, "$1");
+	if (/covers\.openlibrary\.org\//.test(src)) return src.replace(/-[SM](\.jpg)(?=$|\?)/, "-L$1");
+	return src;
+}
+
 /** Show image `i` of the set at 100%; `dir` (-1 / 1) slides it in from that side. */
 function showViewerImage(i, dir = 0) {
 	viewerIndex = i;
 	syncPinTools(viewerSet[i]);
 	const img = viewerSet[i];
-	viewerImg.src = img.src;
-	viewerImg.alt = img.alt || "";
 	// A book cover keeps its book shape (square spine, rounded fore-edge) here too.
 	viewer.dataset.shape = img.parentElement?.dataset.shape || "";
+	// A cover asks the site for its bigger copy, and falls back to the one shown.
+	const big = viewer.dataset.shape ? largerCover(img.src) : img.src;
+	viewerImg.onerror = big === img.src ? null : () => ((viewerImg.onerror = null), (viewerImg.src = img.src));
+	viewerImg.src = big;
+	viewerImg.alt = img.alt || "";
 	// The picture's caption (or, failing that, its description) under it.
 	const caption = $("#viewer-caption");
 	const figcaption = img.closest("figure") && img.closest("figure").querySelector("figcaption");

@@ -70,7 +70,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 	}
 	if (msg.type === "failed" && pending.has(msg.key)) pending.get(msg.key).done({ error: msg.error });
 	if (msg.type === "open") {
-		appAddress().then((app) => chrome.tabs.create({ url: `${app}/${msg.noteId ? `#/note/${encodeURIComponent(msg.noteId)}` : ""}`, index: sender.tab ? sender.tab.index + 1 : undefined }));
+		// Cards, where the saved card waits at the top, never Home.
+		appAddress().then((app) => chrome.tabs.create({ url: `${app}/#/cards`, index: sender.tab ? sender.tab.index + 1 : undefined }));
 	}
 });
 

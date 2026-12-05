@@ -36,6 +36,17 @@
 .reader__notes--open {
 	translate: 0 0;
 }
+/* On a phone the open drawer would cover the card's quick buttons (Send to AI, Edit,
+   Same Space, Close): they sit on its top edge instead, so they stay in reach. */
+@media (max-width: 899px) {
+	.reader--notes-up:not(.reader--details-panel) .reader__quick {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: var(--notes-h, min(60dvh, 460px));
+		z-index: 11;
+	}
+}
 .reader__notes--dragging {
 	transition: none;
 	-webkit-user-select: none;

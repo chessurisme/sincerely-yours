@@ -21,7 +21,7 @@ function placeEl(path) {
 	box.className = "pane__place";
 	const name = document.createElement("p");
 	name.className = "pane__place-name";
-	name.textContent = PLACE[path] || (isSettingsPath(path) ? "Settings" : "") || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : "This card isn't here anymore");
+	name.textContent = PLACE[path] || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : "This card isn't here anymore");
 	box.append(name);
 	return box;
 }
@@ -50,6 +50,7 @@ export function drawPanes(tabs, spans, workspaceId, mounted) {
 		el.classList.toggle("pane--workspace", workspace);
 		const homePreview = !workspace && tab.path === "home";
 		el.classList.toggle("pane--home-preview", homePreview);
+		el.classList.toggle("pane--page", !workspace && !note && !edit && isSettingsPath(tab.path));
 		el.setAttribute("aria-label", edit ? `Editing ${edit.title || "a note"}` : note ? `Pane: ${note.title || "a card"}. Click to work in it` : "Pane. Click to work in it");
 		const sig = workspace ? "workspace" : edit || (note ? `${tab.id}:${note.id}@${note.updatedAt}` : `place:${tab.path}`);
 		const previous = drawn.get(p.id);
@@ -68,7 +69,13 @@ export function drawPanes(tabs, spans, workspaceId, mounted) {
 			el.replaceChildren(card);
 			const position = readerPositions.get(tab.id);
 			el.scrollTop = edit ? edit.scrollTop : position?.id === note.id ? position.top : 0;
-		} else el.replaceChildren(workspacePreview(tab.path) || placeEl(tab.path));
+		} else {
+			el.replaceChildren(workspacePreview(tab.path) || placeEl(tab.path));
+			// A Settings page copied as it was left: scrolled to the same rows.
+			const copy = el.querySelector(".pane-page > .page");
+			const live = copy && document.querySelector(`#app .page[data-page="${CSS.escape(copy.dataset.page)}"]`);
+			if (live) copy.scrollTop = live.scrollTop;
+		}
 	});
 	for (const el of [...panesEl.querySelectorAll(".pane")]) {
 		if (keep.has(el.dataset.paneId)) continue;

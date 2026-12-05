@@ -9,6 +9,7 @@ import { renderReaderBody, syncSortButton } from "../../views/reader/content.js"
 import { readerBody, readerSortBtn } from "../../views/reader/elements.js";
 import { refreshCheckboxCalculation } from "../../views/smart-cells.js";
 import { markDirty } from "../sync.js";
+import { haptic } from "../../utils/haptics.js";
 
 let pending = Promise.resolve();
 
@@ -50,6 +51,7 @@ async function tick(box, checked) {
 			if (!smart) throw new Error("The checkbox cell could not be found");
 			ticked = smart.body;
 		} else ticked = setCheckboxInMarkdown(base.body, Number(box.dataset.checkboxIndex), checked);
+		haptic("tap");
 		const body = !smart && base.sortChecked ? sortChecklistMarkdown(ticked) : ticked;
 		updated = body === base.body ? base : await saveNoteChange({ ...base, body, updatedAt: new Date().toISOString() }, { base, requireBody: true });
 	} catch (_) {

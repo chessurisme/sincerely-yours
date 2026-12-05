@@ -33,6 +33,13 @@
 		visibility 0s;
 }
 
+/* A pane put in focus already shows its card where the reader draws it (controllers/strip.js:
+   focusPane): the reader appears in place, without its slide. */
+:root.panes-focusing .reader {
+	translate: none;
+	transition: none;
+}
+
 .reader__main {
 	display: flex;
 	flex-direction: column;

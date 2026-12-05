@@ -64,6 +64,20 @@ function save() {
 }
 
 /** Takes the new tabs, draws them, and makes the route the tab in focus. */
+let stillTimer = 0;
+/**
+ * Puts a pane in focus. The card it shows is already on screen, drawn where the
+ * reader draws it, so the reader takes over without its opening slide
+ * (`panes-focusing`, styles/reader/reader.css). The router opens it a moment later.
+ */
+function focusPane(id) {
+	const root = document.documentElement;
+	root.classList.add("panes-focusing");
+	clearTimeout(stillTimer);
+	stillTimer = setTimeout(() => root.classList.remove("panes-focusing"), 500);
+	set(focusOn(tabs, id));
+}
+
 function set(next, { route = true } = {}) {
 	const before = tabs && activeTab(tabs);
 	const after = activeTab(next);
@@ -333,11 +347,11 @@ export function initStrip() {
 	panesEl.addEventListener("click", (e) => {
 		const pane = e.target.closest(".pane");
 		if (!pane || String(getSelection()).trim()) return;
-		set(focusOn(tabs, pane.dataset.paneId));
+		focusPane(pane.dataset.paneId);
 	});
 	panesEl.addEventListener("keydown", (e) => {
 		const pane = e.target.closest(".pane");
-		if (pane && e.key === "Enter") set(focusOn(tabs, pane.dataset.paneId));
+		if (pane && e.key === "Enter") focusPane(pane.dataset.paneId);
 	});
 	// The workspace can scroll while the reader or Notepad is in focus. A click gives
 	// that pane the route before any of its own controls can act.
@@ -346,7 +360,7 @@ export function initStrip() {
 		if (!workspace || e.target.closest("#editor")) return;
 		e.preventDefault();
 		e.stopPropagation();
-		if (!String(getSelection()).trim()) set(focusOn(tabs, workspace.dataset.paneId));
+		if (!String(getSelection()).trim()) focusPane(workspace.dataset.paneId);
 	}, true);
 
 	// Dragging the line between two panes. It follows the pointer, and the panes

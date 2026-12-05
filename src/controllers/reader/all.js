@@ -9,6 +9,7 @@ import { initReaderComments } from "./comments.js";
 import { initReaderDivider } from "./divider.js";
 import { initReaderEditMode } from "./edit-mode.js";
 import { initReaderExtras } from "./extras.js";
+import { initReaderFeelings } from "./feelings-edit.js";
 import { initReaderHighlights } from "./highlights.js";
 import { initReaderLyrics } from "./lyrics.js";
 import { initReaderNotesPane } from "./notes-pane.js";
@@ -16,11 +17,13 @@ import { initReaderPictureColors } from "./picture-colors.js";
 import { initReaderPins } from "./pins.js";
 import { initReaderPlainText } from "./plain-text.js";
 import { initReader } from "./reader.js";
+import { initReaderSummaryEdit } from "./summary-edit.js";
 import { initReaderTags } from "./tags.js";
 import { initReaderToc } from "./toc.js";
 import { initReaderTranscript } from "./transcript.js";
 import { initReaderVersions } from "./versions.js";
 import { initReaderHighlightBar } from "../../views/reader/highlight-bar.js";
+import { initAiQuick } from "../../views/reader/ai-quick.js";
 
 export { closeReader, openReader } from "./reader.js";
 
@@ -28,6 +31,7 @@ export function initAll() {
 	// Before initReader: a tap on a color circle copies it and goes no further.
 	initReaderPictureColors();
 	initReaderExtras();
+	initAiQuick();
 	initReaderLyrics();
 	initReaderTranscript();
 	initReaderPins();
@@ -35,6 +39,8 @@ export function initAll() {
 	initReaderChecklist();
 	initReaderPlainText();
 	initReaderTags();
+	initReaderFeelings();
+	initReaderSummaryEdit();
 	initReaderEditMode();
 	initReaderVersions();
 	initReaderNotesPane();

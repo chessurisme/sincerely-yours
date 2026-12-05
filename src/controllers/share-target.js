@@ -20,6 +20,7 @@ import { showKept } from "./kept.js";
 import { picturesKey } from "../services/fill-card.js";
 import { readPictures } from "../services/link-cards/summarize.js";
 import { resolveArticle } from "./link-cards.js";
+import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
 
 let sharedSaving = null;
@@ -64,6 +65,9 @@ async function saveSharedOnce() {
 	if (answer === "save") {
 		try {
 			await saveShared(shared);
+			// What came in shows first on Cards (it arrives there as a faux card), not on Home.
+			const { path } = parseHash();
+			if (!path || path === "home") go("cards", { replace: true });
 		} catch (_) {
 			toast("Could not save what was shared. It is kept here; reopen the app to try again.");
 			sendToExtension(shared.card, { ok: false });

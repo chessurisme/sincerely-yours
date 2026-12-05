@@ -169,6 +169,8 @@ export function normalizeArticle(a, createdAt) {
 	if (str(a.summary, 2000)) out.summary = str(a.summary, 2000);
 	// A music card's summary was written from its lyrics (models/lyrics-for-ai.js), so it isn't asked again.
 	if (a.lyricsRead === true && out.summary) out.lyricsRead = true;
+	// A summary the person wrote over is theirs: the AI never writes it again unasked.
+	if (a.summaryByHand === true && out.summary) out.summaryByHand = true;
 	// The facts the AI found on the card's own text ("Author: …"); an empty list means none were found.
 	if (Array.isArray(a.facts)) out.facts = a.facts.filter((f) => typeof f === "string" && f.trim()).map((f) => f.replace(/\s+/g, " ").trim().slice(0, 120)).slice(0, 6);
 	if (str(a.plot, 4000)) out.plot = str(a.plot, 4000);
@@ -267,6 +269,12 @@ export function normalizeNotes(arr) {
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
+		// Feelings the person set by hand (the reader's Feelings row): they win over
+		// the AI's, and an empty list means "none". Words from config/emotions.js.
+		...(Array.isArray(n.feelings) ? { feelings: cleanEmotions(n.feelings) } : {}),
+		// A note's summary (its Send to AI, services/fill-card.js; a link card's is
+		// article.summary), and whether the person wrote it over (then the AI leaves it).
+		...(!n.article && typeof n.summary === "string" && n.summary.trim() ? { summary: n.summary.trim().slice(0, 2000), ...(n.summaryByHand === true ? { summaryByHand: true } : {}) } : {}),
 		// Never sent to the AI (the lock in its metadata's AI button).
 		...(n.aiLocked === true ? { aiLocked: true } : {}),
 		// A song's or recording's lyrics, written by the user.

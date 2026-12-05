@@ -35,11 +35,17 @@ export function setFeelings(id, emotions, hash) {
 	version++;
 }
 
+/** Lets go of a card's kept feelings, so they are asked for again (Regenerate). */
+export function forgetFeelings(id) {
+	if (found.delete(id)) version++;
+}
+
 /** The fingerprint the card's kept feelings were found for ("" when none). */
 export const feelingsHash = (id) => (found.get(id) || {}).h || "";
 
-/** A card's top feelings: from its summary, else as found for it, else none. */
+/** A card's top feelings: set by hand, else from its summary, else as found for it, else none. */
 export function cardEmotions(n) {
+	if (n && Array.isArray(n.feelings)) return n.feelings;
 	const own = n && n.article && Array.isArray(n.article.emotions) ? n.article.emotions : [];
 	if (own.length) return own;
 	const kept = n && found.get(n.id);

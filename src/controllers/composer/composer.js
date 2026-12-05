@@ -8,11 +8,13 @@ import { bumpNote, findDuplicate } from "../../models/duplicates.js";
 import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { saveNoteChange } from "../../models/note-commands.js";
+import { titleFromHeading } from "../../models/note-title.js";
+import { haptic } from "../../utils/haptics.js";
 import { addCards, findBox } from "../../models/shelf.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
-import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
+import { isEmptyMarkdown, parseQuoteNote, trimMarkdown } from "../../utils/markdown.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
@@ -111,12 +113,19 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 		refreshCollapsedHint();
 	}
 	if (!fromHistory && parseHash().path === "editor") {
-		if (composer.returnPath) {
-			go(composer.returnPath);
-		} else if (composer.routePushed) {
-			history.back();
-		} else {
-			go("home");
+		// The Notepad going back where it came from (a card, often): in this
+		// tab, never a new one (router.js: go).
+		composer.leaving = true;
+		try {
+			if (composer.returnPath) {
+				go(composer.returnPath);
+			} else if (composer.routePushed) {
+				history.back();
+			} else {
+				go("home");
+			}
+		} finally {
+			composer.leaving = false;
 		}
 	}
 	state.editing = null;
@@ -172,6 +181,30 @@ export function resumeTabEdit(tabId, returnPath) {
 	return true;
 }
 
+/** Whether the card open in the Notepad has changes not yet saved (its words, title or files). */
+function editHasChanges() {
+	const prev = state.editing;
+	if (!prev || !editorBody.snapshot()) return false;
+	const fileIds = (list) => (list || []).map((a) => a.id).join();
+	const body = trimMarkdown(editorBody.getMarkdown());
+	return body !== trimMarkdown(prev.body || "") || editorTitle.value.trim() !== (prev.title || "") || fileIds(composer.files) !== fileIds(prev.attachments);
+}
+
+/**
+ * Leaving the Notepad by a route (a card opened in its tab, Home, Back): a
+ * card being edited is saved first, so a change is never lost on the way.
+ * (A new note's words are kept as the draft, as before.) Resolves false when
+ * it can't leave yet (a save or an attachment still on its way, or a save
+ * that failed: the writing stays open).
+ */
+export async function leaveEditor() {
+	if ((saving || composer.attaching) || !editHasChanges()) return closeEditor({ fromHistory: true });
+	const result = await saveNote();
+	if (result === false) return false;
+	if (editor.classList.contains("editor--open")) return closeEditor({ fromHistory: true });
+	return true;
+}
+
 let saving = null;
 export function saveNote() {
  if (!saving) {
@@ -184,6 +217,7 @@ export function saveNote() {
 }
 
 async function persistNewNote({ title, body, files, when }) {
+	({ title, body } = titleFromHeading({ title, body }));
 	const now = new Date();
 	const duplicate = findDuplicate(state.notes, { title, body, attachments: files });
 	const note = duplicate ? bumpNote(duplicate, now) : {
@@ -196,6 +230,9 @@ async function persistNewNote({ title, body, files, when }) {
 		...(files.length ? { attachments: files } : {}),
 	};
 	const saved = await saveNoteChange(note, { base: duplicate || null, clearDraft: true });
+	// A quote saved with no name under it: the AI is asked who said it (loaded only then).
+	const quote = !duplicate && parseQuoteNote(saved.body);
+	if (quote && !quote.author) void import("../quote-author.js").then((m) => m.findQuoteAuthor(saved.id)).catch(() => {});
 	return { note: saved, duplicate };
 }
 
@@ -213,6 +250,7 @@ export async function saveQuickNote() {
 		renderThread({ keepScroll: true });
 		markDirty({ now: true });
 		if (!duplicate) resolveArticle(note.id);
+		haptic("success");
 		toast(duplicate ? "Already saved, so it moved to the top" : "Saved to Cards");
 		return true;
 	} catch {
@@ -269,6 +307,7 @@ async function saveOnce() {
 	state.editing = null;
 	editorTitle.value = "";
 	closeEditor({ skipDraftSave: true, committed: true });
+	haptic("success");
 	renderThread();
 	markDirty({ now: true });
 	if (duplicate) {

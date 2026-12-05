@@ -2,7 +2,7 @@
 // cover, a video, a canvas…) as on the cards, with nothing in it to tap, then
 // its words: a web page's text, or what is written in the card. A click on
 // the pane puts it in focus, where the card opens as usual.
-import { activityDay, cardType, isWebArticle, webArticleText } from "../models/note.js";
+import { activityDay, cardType, isArticle, isWebArticle, webArticleText } from "../models/note.js";
 import { TYPE_LABEL } from "../models/card-types.js";
 import { cardLink } from "../services/link-cards/links.js";
 import { dayLabel } from "../utils/dates.js";
@@ -23,9 +23,15 @@ function textOf(n, type) {
 	return n.body;
 }
 
+// Kinds the reader gives a big title (views/reader/content.js: BIG_TITLE); the rest get a small one.
+const BIG_TITLE = ["note", "checklist", "article", "wikipedia", "webpage", "recipe"];
+
 /** Draws card `n` into `root` to read. */
 export function drawPaneCard(root, n) {
 	const type = cardType(n) || "note";
+	// The title as the reader sets it for this kind, so it doesn't change size in focus.
+	root.classList.toggle("pane-card--small-title", !BIG_TITLE.includes(type));
+	root.classList.toggle("pane-card--article", isArticle(n));
 	const parts = [];
 	const head = document.createElement("header");
 	head.className = "pane-card__head";
@@ -35,6 +41,8 @@ export function drawPaneCard(root, n) {
 	const title = document.createElement("h2");
 	title.className = "pane-card__title";
 	title.textContent = n.title || (n.article && n.article.title) || "";
+	// The reader's date has a chevron (its versions); drawn here too, so nothing shifts in focus.
+	when.insertAdjacentHTML("beforeend", '<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg>');
 	head.append(when);
 	if (title.textContent) head.append(title);
 	parts.push(head);

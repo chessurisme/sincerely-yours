@@ -28,6 +28,7 @@ export function cardsToFeel(notes) {
 	const out = [];
 	for (const n of notes) {
 		if (n.aiLocked) continue; // locked: never sent
+		if (Array.isArray(n.feelings)) continue; // set by hand: the person's, not asked for
 		if (n.article && Array.isArray(n.article.emotions) && n.article.emotions.length) continue;
 		const text = feelingText(n);
 		if (!text) continue;
@@ -111,6 +112,15 @@ export async function sendCard(n) {
 	const todo = cardsToFeel([n]);
 	if (!todo.length) return "sent";
 	return sendBatch(todo);
+}
+
+/** Keeps feelings the AI found for a card some other way (a note's summary, services/fill-card.js), for its words as they are now. */
+export async function keepFeelings(n, emotions) {
+	const text = feelingText(n);
+	if (!text || !emotions || !emotions.length) return;
+	setFeelings(n.id, emotions, spaceHash(text));
+	await db.setSetting(KEY, feelingsData());
+	tell();
 }
 
 export { cardEmotions };

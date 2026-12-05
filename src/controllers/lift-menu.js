@@ -14,6 +14,7 @@ import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { spaceOpen } from "./same-space.js";
 import { runCardAction } from "./card-actions.js";
 import { exitMs, reduceMotion, settleVertically, stagger } from "../utils/motion.js";
+import { haptic } from "../utils/haptics.js";
 
 let pressTimer = 0;
 let pressStart = null;
@@ -135,7 +136,7 @@ function wirePress(root, scroller) {
 		pressTimer = setTimeout(() => {
 			const note = state.notes.find((n) => n.id === card.dataset.id);
 			if (note) {
-				if (navigator.vibrate) navigator.vibrate(12);
+				haptic("press");
 				openLift(note, card);
 			}
 			cancelPress();

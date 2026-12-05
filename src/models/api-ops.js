@@ -24,6 +24,7 @@
 // many people at once, and the tests run it on its own.
 
 import { docText, normalizeCanvas } from "./canvas.js";
+import { titleFromHeading } from "./note-title.js";
 
 export const OP_PREFIX = "sy-api-op-";
 export const KEYS_FILE = "sy-api-keys.json";
@@ -172,7 +173,9 @@ export function applyOps(mind, ops) {
 					put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), canvas: { ...canvas, updatedAt: op.at } });
 					break;
 				}
-				put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}) });
+				// An untitled note takes its H1 as its title, as in the app (models/note-title.js).
+				const named = titleFromHeading({ title, body });
+				put({ id, title: named.title, body: named.body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}) });
 				break;
 			}
 			case "file.add": {
