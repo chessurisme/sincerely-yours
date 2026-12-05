@@ -33,6 +33,40 @@
 .reader__tool-count:empty {
 	display: none;
 }
+/* Send to AI (views/reader/ai-quick.js): the countdown's number on the bot,
+   a soft pulse while it is on its way, teal once sent. */
+.reader__ai-count {
+	position: absolute;
+	top: 2px;
+	right: 0;
+	min-width: 15px;
+	height: 15px;
+	padding: 0 4px;
+	border-radius: var(--r-pill);
+	background: var(--teal);
+	color: #fff;
+	font: 700 9px/15px var(--f-sans);
+	text-align: center;
+}
+.reader__ai-count:empty {
+	display: none;
+}
+.reader__ai-btn[data-ai="sent"] {
+	color: var(--teal);
+}
+.reader__ai-btn:disabled {
+	opacity: 0.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.reader__ai-btn--busy svg {
+		animation: ai-pulse 1.2s ease-in-out infinite;
+	}
+}
+@keyframes ai-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
 
 /* Contents */
 .toc {

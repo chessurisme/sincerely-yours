@@ -6,6 +6,8 @@ import { state } from "../../models/state.js";
 import { normalizeArticle } from "../../models/note-schema.js";
 import { normalizeTags } from "../../models/tags.js";
 import { fillMissing } from "../../services/fill-card.js";
+import { forgetFeelings } from "../../models/feelings.js";
+import { aiAnswered } from "../../views/reader/ai-quick.js";
 import { isSignedIn } from "../../services/google/auth.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
@@ -71,9 +73,9 @@ const AI_SAID = {
 	failed: "That didn't work. Try again later",
 	needs_sign_in: "Sign in with Google to send your pictures to the AI",
 };
-const FILLED = { summary: "a summary", tags: "tags", title: "a title", words: "the words in its pictures", feelings: "feelings" };
+const FILLED = { summary: "a summary", tags: "tags", title: "a title", words: "the words in its pictures", feelings: "the feelings it brings up" };
 
-/** "a summary, tags and feelings" */
+/** "a summary, tags and the feelings it brings up" */
 function listed(parts) {
 	const words = parts.map((p) => FILLED[p]);
 	return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0] || "";
@@ -85,14 +87,22 @@ function listed(parts) {
  * the summary on its link card, the AI's tags with its own, a picture's
  * title. (Feelings are kept beside the cards, by services/feelings.js.)
  */
-async function sendToAi(id) {
+async function sendToAi(id, { again = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || n.aiLocked) return;
-	const { filled, patch, status } = await fillMissing(n);
+	// Regenerate: the AI is asked as if the card had none of what it gave before.
+	if (again) forgetFeelings(id);
+	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n);
+	aiAnswered(status);
 	const cur = state.notes.find((x) => x.id === id);
 	if (cur && (patch.article || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
 		let updated = { ...cur, updatedAt: new Date().toISOString() };
-		if (patch.article && cur.article) updated.article = normalizeArticle({ ...cur.article, ...patch.article }, cur.createdAt) || cur.article;
+		if (patch.article && cur.article) {
+			const merged = { ...cur.article, ...patch.article };
+			// Asked to regenerate, the new summary takes the place of one written by hand.
+			if (again && patch.article.summary) delete merged.summaryByHand;
+			updated.article = normalizeArticle(merged, cur.createdAt) || cur.article;
+		}
 		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
 		// A title typed meanwhile wins.
 		if (patch.title && !(cur.title || "").trim()) updated.title = patch.title;
@@ -115,9 +125,21 @@ async function sendToAi(id) {
 	window.dispatchEvent(new Event("sy-feelings"));
 	if (status === "needs_sign_in") return askToSignIn(id);
 	if (status === "sent") return toast("Nothing is missing on this card");
-	if (filled.length && status === "ok") return toast(`Filled in ${listed(filled)}`);
-	if (filled.length) return toast(`Filled in ${listed(filled)}. ${AI_SAID[status] || AI_SAID.failed}`, 5000);
+	if (filled.length && status === "ok") return toast(`The AI added ${listed(filled)}`);
+	if (filled.length) return toast(`The AI added ${listed(filled)}. ${AI_SAID[status] || AI_SAID.failed}`, 5000);
+	if (again && status === "ok") return toast("The AI had nothing new to add");
 	toast(AI_SAID[status] || AI_SAID.failed);
+}
+
+/** A copy of a card without what the AI gave it, so all of it is asked for again. */
+function asIfNeverSent(n) {
+	const copy = { ...n };
+	delete copy.pictureTextFor;
+	if (n.article) {
+		const { summary: _s, summaryByHand: _h, facts: _f, emotions: _e, lyricsRead: _l, ...rest } = n.article;
+		copy.article = rest;
+	}
+	return copy;
 }
 
 /**
@@ -150,7 +172,7 @@ function askToSignIn(id) {
 }
 
 export function initReaderExtras() {
-	window.addEventListener("sy-ai-send", (e) => sendToAi(e.detail && e.detail.id));
+	window.addEventListener("sy-ai-send", (e) => sendToAi(e.detail && e.detail.id, { again: !!(e.detail && e.detail.again) }));
 	// The lock in a card's AI button (views/reader/metadata.js): kept on the card, so it syncs.
 	window.addEventListener("sy-ai-lock", async (e) => {
 		const { id, locked } = e.detail || {};

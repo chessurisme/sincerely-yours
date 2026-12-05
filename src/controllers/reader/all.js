@@ -22,6 +22,7 @@ import { initReaderToc } from "./toc.js";
 import { initReaderTranscript } from "./transcript.js";
 import { initReaderVersions } from "./versions.js";
 import { initReaderHighlightBar } from "../../views/reader/highlight-bar.js";
+import { initAiQuick } from "../../views/reader/ai-quick.js";
 
 export { closeReader, openReader } from "./reader.js";
 
@@ -29,6 +30,7 @@ export function initAll() {
 	// Before initReader: a tap on a color circle copies it and goes no further.
 	initReaderPictureColors();
 	initReaderExtras();
+	initAiQuick();
 	initReaderLyrics();
 	initReaderTranscript();
 	initReaderPins();
