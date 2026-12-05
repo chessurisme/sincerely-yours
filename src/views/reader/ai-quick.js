@@ -123,12 +123,20 @@ function showSent(n) {
 }
 
 function showLocked(n) {
+	// A card the Notepad can edit switches back there (Block AI, beside Attach files);
+	// one it can't (a PDF, a fetched article) is unlocked right here.
+	const editable = !$("#reader-edit").hidden;
 	showSheet({
-		title: "Never sent to AI",
-		content: Object.assign(document.createElement("p"), { className: "sheet__text", textContent: "This card is locked: it never goes to the AI, from here or anywhere." }),
-		actions: [
-			{ label: "Allow sending to AI", style: "dark", onClick: () => ask("sy-ai-lock", { id: n.id, locked: false }) },
-		],
+		title: "Blocked from AI",
+		content: Object.assign(document.createElement("p"), {
+			className: "sheet__text",
+			textContent: editable
+				? "This card never goes to the AI. To switch it back to Manual, edit it and use the AI button next to Attach files."
+				: "This card is locked: it never goes to the AI, from here or anywhere.",
+		}),
+		actions: editable
+			? [{ label: "Edit card", style: "dark", onClick: () => $("#reader-edit").click() }]
+			: [{ label: "Allow sending to AI", style: "dark", onClick: () => ask("sy-ai-lock", { id: n.id, locked: false }) }],
 	});
 }
 

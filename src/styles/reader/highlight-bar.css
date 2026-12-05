@@ -108,14 +108,37 @@
 #editor:not(.editor--open) .editor__words {
 	display: none;
 }
+.editor__tools {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+}
+.editor__tools:not(.pm-dock > *) {
+	display: none;
+}
 #editor-attach {
 	flex: none;
 	width: 32px;
 	height: 32px;
 	color: var(--teal);
 }
-#editor-attach:not(.pm-dock > *) {
-	display: none;
+/* The AI choice: a robot and a small chevron, gray when the note is blocked from the AI. */
+.editor__ai {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 1px;
+	width: auto;
+	height: 32px;
+	padding: 0 6px;
+	color: var(--teal);
+}
+.editor__ai--blocked {
+	color: var(--gray);
+}
+.editor__ai-chevron {
+	opacity: 0.7;
 }
 
 /* The "/" blocks docked above the notes pad and the note being written

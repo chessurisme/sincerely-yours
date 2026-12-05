@@ -30,6 +30,7 @@ import { resolveArticle } from "../link-cards.js";
 import { go, parseHash } from "../router.js";
 import { focusedTab } from "../strip.js";
 import { markDirty } from "../sync.js";
+import { paintAiMode } from "./ai-mode.js";
 import { saveDraftFiles } from "./attachments.js";
 import { initDrafts, scheduleDraftSave, syncDraftsButton } from "./drafts.js";
 
@@ -61,6 +62,8 @@ export function openEditor(note = null, { box = "", resumed = null, focusEnd = f
 	}
 	state.editing = note;
 	composer.when = resumed?.when || (note ? new Date(note.createdAt) : new Date());
+	composer.aiLocked = resumed ? !!resumed.aiLocked : !!(note && note.aiLocked);
+	paintAiMode();
 	showDate(composer.when);
 	editorTitle.value = resumed?.title ?? (note ? note.title || "" : state.draft.title);
 	autosize(editorTitle);
@@ -133,6 +136,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	composer.routePushed = false;
 	composer.returnPath = "";
 	composer.intoBox = "";
+	composer.aiLocked = false;
 	editorBody.destroy();
 	attView.stopAudio();
 	composer.files = [];
@@ -161,6 +165,7 @@ export function parkTabEdit(tabId) {
 		when: composer.when,
 		files: composer.files.slice(),
 		intoBox: composer.intoBox,
+		aiLocked: composer.aiLocked,
 		scrollTop: scroller.scrollTop,
 		preview,
 	});
@@ -187,7 +192,7 @@ function editHasChanges() {
 	if (!prev || !editorBody.snapshot()) return false;
 	const fileIds = (list) => (list || []).map((a) => a.id).join();
 	const body = trimMarkdown(editorBody.getMarkdown());
-	return body !== trimMarkdown(prev.body || "") || editorTitle.value.trim() !== (prev.title || "") || fileIds(composer.files) !== fileIds(prev.attachments);
+	return body !== trimMarkdown(prev.body || "") || editorTitle.value.trim() !== (prev.title || "") || fileIds(composer.files) !== fileIds(prev.attachments) || !!composer.aiLocked !== !!prev.aiLocked;
 }
 
 /**
@@ -216,7 +221,7 @@ export function saveNote() {
  return saving;
 }
 
-async function persistNewNote({ title, body, files, when }) {
+async function persistNewNote({ title, body, files, when, aiLocked = false }) {
 	({ title, body } = titleFromHeading({ title, body }));
 	const now = new Date();
 	const duplicate = findDuplicate(state.notes, { title, body, attachments: files });
@@ -228,11 +233,12 @@ async function persistNewNote({ title, body, files, when }) {
 		updatedAt: now.toISOString(),
 		dayKey: dayKey(when),
 		...(files.length ? { attachments: files } : {}),
+		...(aiLocked ? { aiLocked: true } : {}),
 	};
 	const saved = await saveNoteChange(note, { base: duplicate || null, clearDraft: true });
 	// A quote saved with no name under it: the AI is asked who said it (loaded only then).
 	const quote = !duplicate && parseQuoteNote(saved.body);
-	if (quote && !quote.author) void import("../quote-author.js").then((m) => m.findQuoteAuthor(saved.id)).catch(() => {});
+	if (quote && !quote.author && !saved.aiLocked) void import("../quote-author.js").then((m) => m.findQuoteAuthor(saved.id)).catch(() => {});
 	return { note: saved, duplicate };
 }
 
@@ -293,6 +299,9 @@ async function saveOnce() {
 		else if (changed) note.editedAt = now.toISOString();
 		if (files.length) note.attachments = files;
 		else delete note.attachments;
+		// Manual or Block AI, as picked beside Attach files.
+		if (composer.aiLocked) note.aiLocked = true;
+		else delete note.aiLocked;
 		// If the card changed to a new link, fetch it afresh.
 		if (body !== prev.body && cardLink(body)) {
 			delete note.article;
@@ -300,7 +309,7 @@ async function saveOnce() {
 		}
 		note = await saveNoteChange(note, { base: prev });
 	} else {
-		({ note, duplicate } = await persistNewNote({ title, body, files, when }));
+		({ note, duplicate } = await persistNewNote({ title, body, files, when, aiLocked: composer.aiLocked }));
 	}
 	const boxed = prev ? "" : await putInBox(note.id);
 	refreshCollapsedHint();

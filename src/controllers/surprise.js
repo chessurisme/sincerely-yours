@@ -16,6 +16,7 @@
 // The wait is part of it: the star turns for a moment before a new surprise
 // lands, long enough to wonder what's coming, never so long it drags. Going
 // back to one already seen has no wait.
+import { withoutPrivate } from "../models/private-cards.js";
 import { moodOf, MOODS } from "../config/emotions.js";
 import { QUESTIONS } from "../config/questions.js";
 import { logAiCall } from "../models/ai-history.js";
@@ -160,9 +161,9 @@ async function make() {
 	const kind = nextSurpriseKind(series.map((s) => s.kind));
 	const other =
 		kind === "feeling"
-			? feelingSurprise(state.notes, { emotionsOf: cardEmotions, colorOf: moodOf, colors: MOODS })
+			? feelingSurprise(withoutPrivate(state.notes), { emotionsOf: cardEmotions, colorOf: moodOf, colors: MOODS })
 			: kind === "fact"
-				? factSurprise(state.notes)
+				? factSurprise(withoutPrivate(state.notes))
 				: kind === "reflection"
 					? reflectionSurprise(QUESTIONS, { asked })
 					: null;
@@ -171,7 +172,8 @@ async function make() {
 		return other;
 	}
 	// A card (also when there was nothing else to say).
-	const picked = pickSurprise(state.notes, { seen: seenCards, emotionsOf: cardEmotions });
+	// Private cards are never a surprise (models/private-cards.js).
+	const picked = pickSurprise(withoutPrivate(state.notes), { seen: seenCards, emotionsOf: cardEmotions });
 	if (!picked) return reflectionSurprise(QUESTIONS, { asked });
 	seenCards.add(picked.note.id);
 	if (seenCards.size >= state.notes.length) seenCards.clear(); // every card shown once: start over

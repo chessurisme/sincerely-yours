@@ -10,6 +10,7 @@
 import { shortName } from "../models/on-this-day.js";
 import { typeIcon } from "../models/card-types.js";
 import { activityAt, byActivity, cardType } from "../models/note.js";
+import { withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { $ } from "./dom.js";
 import { drawerOpen } from "./side.js";
@@ -119,7 +120,8 @@ export const sideShown = () => (wide.matches ? !root.classList.contains("side-fo
 export function drawSideCards() {
 	if (!sideShown() || drawnFor === state.notes) return;
 	drawnFor = state.notes;
-	sorted = state.notes.slice().sort(byActivity);
+	// Private cards stay out of the list (models/private-cards.js).
+	sorted = withoutPrivate(state.notes).slice().sort(byActivity);
 	group.hidden = !sorted.length;
 	shown = Math.max(shown, STEP);
 	const { rows, last } = rowsFrom(0, shown, "");

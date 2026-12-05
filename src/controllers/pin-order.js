@@ -7,6 +7,7 @@
 // pinned row and the Shelf keep the same order, and it syncs like any pin.
 // Every size is read once, when the drag begins.
 import { boardNotes, pinPlaces, setPinTime } from "../models/board.js";
+import { withoutPrivate } from "../models/private-cards.js";
 import { findBox, orderBoxes, setBoxPinTime } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { $ } from "../views/dom.js";
@@ -143,7 +144,7 @@ async function finish(d) {
 	}
 	// The order as it is (newest pin first), without the moved one, then its new neighbors.
 	const id = idOf(d.item);
-	const order = (d.kind === "box" ? orderBoxes(state.boxes.filter((b) => b.pinnedAt)) : boardNotes()).filter((x) => x.id !== id);
+	const order = (d.kind === "box" ? orderBoxes(state.boxes.filter((b) => b.pinnedAt)) : withoutPrivate(boardNotes())).filter((x) => x.id !== id);
 	const { when, moved } = pinPlaces(
 		order.map((x) => x.pinnedAt),
 		d.to,

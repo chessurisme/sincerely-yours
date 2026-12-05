@@ -9,8 +9,9 @@ import { saveNoteChange } from "../models/note-commands.js";
 //       opens one to see what's in it.
 //   Cards and the AI        send every link card to the AI again, or only
 //       write the line under the titles of articles saved before there was one.
-//   Tools                   the Debug page and a few things to reset.
-// Recovery (restart, sync, Drive download, bring back, upload again) is its
+//   Tools                   Bring back deleted cards, the Debug page and a
+//       few things to reset.
+// Recovery (restart, sync, Drive download, upload again) is its
 // own page in Settings now: controllers/recovery.js.
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { payload } from "../models/backup.js";
@@ -257,6 +258,9 @@ function init() {
 			toast("Couldn't copy it");
 		}
 	});
+
+	// The same screen as Settings > Data's (controllers/bring-back.js).
+	$("#dev-rescue").addEventListener("click", () => import("./bring-back.js").then((m) => m.openBringBack()));
 
 	$("#dev-ai-refresh").addEventListener("click", () => askRefresh(linkCards(), "all"));
 	$("#dev-ai-hooks").addEventListener("click", () => askRefresh(noHook(), "hook"));

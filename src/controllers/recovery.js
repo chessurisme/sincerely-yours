@@ -1,6 +1,7 @@
 // Settings > Recovery: what to reach for when something looks wrong. Restart
-// the app, sync now, download what Google Drive holds, bring deleted cards
-// back, the Trash, upload every volume again, lay the cards out again. Only
+// the app, sync now, download what Google Drive holds, the Trash, upload
+// every volume again, lay the cards out again. (Bringing deleted cards back
+// is a Developer tool: controllers/developer.js.) Only
 // the route is in the app's first load (controllers/router.js); this file
 // comes down the first time the page opens.
 import { payload } from "../models/backup.js";
@@ -93,9 +94,6 @@ export function renderRecoveryPage() {
 			value.textContent = "";
 		}
 	});
-
-	// The same screen as Settings > Data's (controllers/bring-back.js).
-	$("#dev-rescue").addEventListener("click", () => import("./bring-back.js").then((m) => m.openBringBack()));
 
 	$("#dev-resplit").addEventListener("click", () => {
 		if (!state.driveBackup || !navigator.onLine) {
