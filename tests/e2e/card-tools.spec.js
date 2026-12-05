@@ -51,7 +51,9 @@ test("Details adds with a plain + and renames in place", async ({ page }) => {
 	await seed(page, [card("plus", "Morning pages", "Three pages before coffee.", { tags: ["writing"] })]);
 	await page.goto("http://localhost:8081/#/note/plus");
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
-	await page.getByRole("tab", { name: "Details" }).click();
+	// A phone opens its folded drawer from the info button; a computer shows the tab.
+	if (page.viewportSize().width < 900) await page.getByRole("button", { name: "Show details" }).click();
+	else await page.getByRole("tab", { name: "Details" }).click();
 	const details = page.getByRole("tabpanel", { name: "Details" });
 	// Each "+" has its name for screen readers, and no words on it.
 	for (const name of ["Add tag", "Add feeling", "Add to a box"]) {
