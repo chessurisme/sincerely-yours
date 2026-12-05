@@ -98,3 +98,12 @@
 		animation: none;
 	}
 }
+/* A touch screen has no keys to press: the letters go, and the rows are easier to hit. */
+@media (hover: none) and (pointer: coarse) {
+	.pop__item[data-key] .pop__key {
+		visibility: hidden;
+	}
+	.pop__item {
+		min-height: 40px;
+	}
+}

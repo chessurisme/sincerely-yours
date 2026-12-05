@@ -32,6 +32,7 @@ import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
 import { go, parseHash, renderRoute } from "./router.js";
 import { renderThread } from "../views/thread/thread.js";
 import { initTabDrag } from "./tab-drag.js";
+import { initHistoryNav } from "./history-nav.js";
 
 const KEY = "sy-tabs";
 let tabs = null;
@@ -425,6 +426,9 @@ export function initStrip() {
 			set(evenPanes(tabs), { route: false });
 		}
 	});
+
+	// Back and Forward before the first tab, and Alt+Left and Alt+Right.
+	initHistoryNav(strip);
 
 	// Dragging a tab along its row, into another pane, or to a pane's side to split it.
 	initTabDrag({ get: () => tabs, set });

@@ -1,6 +1,6 @@
 // A link card's parts in the reader: the source, description, cover, facts and video.
 import * as attFiles from "../../services/attachments.js";
-import { articleDetails, canChangeCover, isPostCard, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
+import { articleDetails, isPostCard, isShopProduct, isShort, isVideo, isWebArticle } from "../../models/note.js";
 import { nowPlaying } from "../../models/now-playing.js";
 import { isSocialPost, SOCIAL } from "../../models/social.js";
 import { state } from "../../models/state.js";
@@ -23,7 +23,6 @@ export function fillArticleParts(n) {
 	videoCard = video ? a : null;
 	readerSource.hidden = !a;
 	readerFacts.hidden = true;
-	$("#reader-cover-btn").hidden = !canChangeCover(n);
 	// Only an article has a subheading (its standfirst). Other cards' descriptions
 	// repeat what's on them (a chat's first message, a song's artist), or are in
 	// the summary and metadata below.

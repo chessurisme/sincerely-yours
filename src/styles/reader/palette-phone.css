@@ -75,11 +75,6 @@
 	text-align: center;
 }
 
-/* Metadata: delete sits apart, in red. */
-.reader__action--danger {
-	color: var(--red);
-}
-
 /* YouTube Shorts are tall: the card and the player keep 9:16. */
 .card--short .card__image {
 	aspect-ratio: 9 / 16;
