@@ -173,6 +173,12 @@
 }
 /* A book's cover keeps its shape when opened: square at the spine, rounded
    at the fore-edge, lifted off the page. */
+/* A book's or film's cover is often a small picture: it fills the screen's
+   height (a cover is about 2:3), never staying postage-stamp sized. */
+.viewer:is([data-shape="book"], [data-shape="movies"]) .viewer__img {
+	width: auto;
+	height: min(calc(100dvh - 140px - var(--safe-t) - var(--safe-b)), calc((100vw - 32px) * 1.5));
+}
 .viewer[data-shape="book"] .viewer__img {
 	border-radius: 4px 16px 16px 4px;
 	box-shadow: 16px 20px 40px -14px rgba(0, 0, 0, 0.6);
