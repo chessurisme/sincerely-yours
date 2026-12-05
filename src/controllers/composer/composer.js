@@ -113,12 +113,19 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 		refreshCollapsedHint();
 	}
 	if (!fromHistory && parseHash().path === "editor") {
-		if (composer.returnPath) {
-			go(composer.returnPath);
-		} else if (composer.routePushed) {
-			history.back();
-		} else {
-			go("home");
+		// The Notepad going back where it came from (a card, often): in this
+		// tab, never a new one (router.js: go).
+		composer.leaving = true;
+		try {
+			if (composer.returnPath) {
+				go(composer.returnPath);
+			} else if (composer.routePushed) {
+				history.back();
+			} else {
+				go("home");
+			}
+		} finally {
+			composer.leaving = false;
 		}
 	}
 	state.editing = null;
@@ -171,6 +178,30 @@ export function resumeTabEdit(tabId, returnPath) {
 	if (editor.classList.contains("editor--open") && closeEditor({ fromHistory: true }) === false) return false;
 	parkedEdits.delete(tabId);
 	openEditor(saved.note, { resumed: { ...saved, returnPath } });
+	return true;
+}
+
+/** Whether the card open in the Notepad has changes not yet saved (its words, title or files). */
+function editHasChanges() {
+	const prev = state.editing;
+	if (!prev || !editorBody.snapshot()) return false;
+	const fileIds = (list) => (list || []).map((a) => a.id).join();
+	const body = trimMarkdown(editorBody.getMarkdown());
+	return body !== trimMarkdown(prev.body || "") || editorTitle.value.trim() !== (prev.title || "") || fileIds(composer.files) !== fileIds(prev.attachments);
+}
+
+/**
+ * Leaving the Notepad by a route (a card opened in its tab, Home, Back): a
+ * card being edited is saved first, so a change is never lost on the way.
+ * (A new note's words are kept as the draft, as before.) Resolves false when
+ * it can't leave yet (a save or an attachment still on its way, or a save
+ * that failed: the writing stays open).
+ */
+export async function leaveEditor() {
+	if ((saving || composer.attaching) || !editHasChanges()) return closeEditor({ fromHistory: true });
+	const result = await saveNote();
+	if (result === false) return false;
+	if (editor.classList.contains("editor--open")) return closeEditor({ fromHistory: true });
 	return true;
 }
 

@@ -4,7 +4,7 @@ import { holdEndless } from "../utils/motion.js";
 import { scheduleWindow } from "../views/thread/virtual.js";
 import { wakeCards } from "../views/thread/thread.js";
 import { isDrawer, markSide, setDrawer } from "../views/side.js";
-import { focusedTab, followTabs, restoreHistoryTab, tabBeside } from "./strip.js";
+import { focusedTab, followTabs, openInNewTab, restoreHistoryTab, tabBeside } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
 // change it.
@@ -18,7 +18,7 @@ import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
 import { closeShelf, openBoxId, renderBox, renderShelf } from "../views/shelf.js";
 import { closeCanvas, openCanvas } from "./canvas/index.js";
-import { closeEditor, parkTabEdit } from "./composer/composer.js";
+import { leaveEditor, parkTabEdit } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/index.js";
 import { renderData } from "./settings/data.js";
 import { setTextSize, setTheme } from "./settings/display.js";
@@ -90,6 +90,9 @@ export function parseHash() {
 }
 
 export function go(path, { from = "", replace = false } = {}) {
+	// While the Notepad is open in this tab, a card opens in a new tab beside
+	// it (a computer has tabs), so the writing stays as it is in its own.
+	if (path.startsWith("note/") && parseHash().path === "editor" && composer.tabId && composer.tabId === focusedTab()?.id && !composer.leaving && !isDrawer()) return openInNewTab(path);
 	const tab = focusedTab();
 	const previous = parseHash().path;
 	const previousTab = history.state?.syTab;
@@ -160,7 +163,7 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 		return;
 	}
 	if (path !== "editor" && editor.classList.contains("editor--open") && !tabBeside(composer.tabId)) {
-		const closed = focusedTab()?.id === composer.tabId ? closeEditor({ fromHistory: true }) : parkTabEdit(composer.tabId);
+		const closed = focusedTab()?.id === composer.tabId ? await leaveEditor() : parkTabEdit(composer.tabId);
 		if (closed === false) { history.replaceState(history.state, "", "#/editor"); return; }
 	}
 	const beside = followTabs(path);
