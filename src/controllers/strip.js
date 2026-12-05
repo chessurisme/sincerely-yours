@@ -7,17 +7,21 @@
 // can be dragged along its row, into another pane, or to a pane's side to
 // split it (controllers/tab-drag.js). A right-click offers
 // Pin, Mute, Refresh, Add to group, Split right, Duplicate and closing; a pinned
-// tab is only its icon and keeps to the start of its row; a group's chip opens
-// its own menu (rename, color, ungroup, close). A muted tab silences the music
+// tab is only its icon and keeps to the start of its row. Tab groups work like
+// Edge's: a tab dropped on another makes one, a click on its chip folds its
+// tabs away or opens them, a right-click opens its panel (name, color, new tab
+// in group, ungroup, move to a new pane, close), and the chip drags the whole
+// group (controllers/tab-drag.js). A muted tab silences the music
 // player while it is in front. The line between two panes drags to
 // share the room differently. Kept on this device only.
-import { GROUP_COLORS, MAX_PANES, activeTab, evenPanes, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitRight, tabIn, toggleMute, togglePin, ungroup } from "../models/tabs.js";
+import { GROUP_COLORS, MAX_PANES, activeTab, collapseAll, evenPanes, groupPane, isFolded, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitGroupTo, splitRight, tabIn, toggleCollapse, toggleMute, togglePin, ungroup } from "../models/tabs.js";
 import { composer, parkedEdits } from "../models/composer-session.js";
 import { readerPositions, session } from "../models/reader-session.js";
 import { findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
-import { showSheet, toast } from "../views/components/sheet.js";
+import { toast } from "../views/components/sheet.js";
+import { openGroupEditor } from "../views/group-editor.js";
 import { panesEl } from "../views/panes.js";
 import { app } from "../views/elements.js";
 import { editor } from "../views/composer/elements.js";
@@ -172,58 +176,50 @@ function refreshTab(id) {
 	toast("Refreshed");
 }
 
-function nameGroup(title, current, done) {
-	const wrap = document.createElement("div");
-	wrap.className = "rename-form";
-	const label = document.createElement("label");
-	label.htmlFor = "group-name-input";
-	label.className = "sr-only";
-	label.textContent = "Group name";
-	const input = document.createElement("input");
-	input.id = "group-name-input";
-	input.className = "rename-form__input";
-	input.type = "text";
-	input.maxLength = 40;
-	input.value = current;
-	input.placeholder = "Name this group";
-	wrap.append(label, input);
-	input.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") {
-			e.preventDefault();
-			wrap.closest(".sheet")?.querySelector(".sheet__actions .btn")?.click();
-		}
-	});
-	showSheet({ title, content: wrap, actions: [{ label: "Save", style: "dark", onClick: () => done(input.value.trim()) }] });
-	requestAnimationFrame(() => {
-		input.focus();
-		input.select();
-	});
-}
-
-const COLOR_NAME = (c) => c[0].toUpperCase() + c.slice(1);
-
-/** The menu on a group's chip: name, color, ungroup, close its tabs. */
-function groupMenu(chip, at) {
-	const gid = chip.dataset.groupId;
+/** The panel on a group's chip, under it (or at a right-click). */
+function groupMenu(gid, at) {
 	const group = tabs.groups?.[gid];
-	if (!group) return;
-	openPopMenu({
-		items: [
-			{ id: "rename", label: "Rename group", key: "R" },
-			{ id: "color", label: "Color", sub: GROUP_COLORS.map((c) => ({ id: `color:${c}`, label: COLOR_NAME(c), value: c === group.color ? "✓" : "" })) },
-			"-",
-			{ id: "ungroup", label: "Ungroup", key: "U" },
-			{ id: "close", label: "Close group", key: "W", danger: true },
-		],
+	const pane = groupPane(tabs, gid);
+	if (!group || !pane) return;
+	const members = pane.list.filter((t) => t.group === gid);
+	const ids = Object.keys(tabs.groups);
+	const allFolded = ids.every((id) => tabs.groups[id].collapsed);
+	const whole = members.length === pane.list.length;
+	const full = !whole && tabs.panes.length >= MAX_PANES;
+	const chipAt = () => strip.querySelector(`.strip__group[data-group-id="${CSS.escape(gid)}"]`);
+	openGroupEditor({
 		at,
-		label: "Tab group",
+		group,
+		colors: GROUP_COLORS,
+		rows: [
+			{ id: "new", label: "New tab in group", icon: "plus" },
+			{ id: "fold", label: group.collapsed ? "Open group" : "Fold group", icon: "fold-horizontal" },
+			...(ids.length > 1 ? [{ id: "fold-all", label: allFolded ? "Open all groups" : "Fold all groups", icon: "fold-horizontal" }] : []),
+			{ id: "ungroup", label: "Ungroup", icon: "ungroup" },
+			{ id: "pane", label: "Move group to new pane", icon: "columns-2", disabled: whole || full, title: whole ? "It is the whole pane already" : full ? `Up to ${MAX_PANES} panes` : "" },
+			"-",
+			{ id: "close", label: "Close group", icon: "circle-x", danger: true },
+		],
+		onName: (name) => set(groupEdit(tabs, gid, { name }), { route: false }),
+		onColor: (color) => set(groupEdit(tabs, gid, { color }), { route: false }),
+		onClose: () => chipAt()?.focus({ preventScroll: true }),
 		onPick: (what) => {
-			if (what === "rename") nameGroup("Rename group", group.name, (name) => set(groupEdit(tabs, gid, { name }), { route: false }));
-			else if (what.startsWith("color:")) set(groupEdit(tabs, gid, { color: what.slice(6) }), { route: false });
+			const last = groupPane(tabs, gid)?.list.filter((t) => t.group === gid).at(-1);
+			if (what === "new" && last) set(openTab(tabs, "home", Date.now(), { pane: groupPane(tabs, gid).id, after: last.id, group: gid }));
+			else if (what === "fold") set(toggleCollapse(tabs, gid));
+			else if (what === "fold-all") set(collapseAll(tabs));
 			else if (what === "ungroup") set(ungroup(tabs, gid), { route: false });
+			else if (what === "pane") set(splitGroupTo(tabs, gid, groupPane(tabs, gid).id, "right"));
 			else if (what === "close") set(closeGroup(tabs, gid));
 		},
 	});
+}
+
+/** Under a group's chip, as Edge opens it. */
+function underChip(gid) {
+	const chip = strip.querySelector(`.strip__group[data-group-id="${CSS.escape(gid)}"]`);
+	const r = chip?.getBoundingClientRect();
+	return r ? { x: r.left, y: r.bottom + 4 } : { x: 300, y: 48 };
 }
 
 function tabMenu(tabEl, at) {
@@ -235,6 +231,7 @@ function tabMenu(tabEl, at) {
 	const groups = Object.entries(tabs.groups || {});
 	const groupItems = [{ id: "group:new", label: "New group" }];
 	for (const [gid, g] of groups) if (tab.group !== gid) groupItems.push({ id: `group:${gid}`, label: g.name || "Unnamed group" });
+	if (groups.length) groupItems.push("-", { id: "group:fold-all", label: groups.every(([, g]) => g.collapsed) ? "Open all groups" : "Fold all groups" });
 	if (tab.group) groupItems.push("-", { id: "group:leave", label: "Remove from group" });
 	const items = [
 		{ id: "pin", label: tab.pinned ? "Unpin tab" : "Pin tab", key: "P" },
@@ -258,9 +255,15 @@ function tabMenu(tabEl, at) {
 			if (what === "pin") set(togglePin(tabs, id), { route: false });
 			if (what === "mute") set(toggleMute(tabs, id), { route: false });
 			if (what === "refresh") refreshTab(id);
-			if (what === "group:new") nameGroup("New group", "", (name) => set(groupNew(tabs, id, name), { route: false }));
+			if (what === "group:new") {
+				// Like Edge: the group is made at once, and its panel opens to name it.
+				set(groupNew(tabs, id), { route: false });
+				const gid = paneOf(tabs, id)?.list.find((t) => t.id === id)?.group;
+				if (gid) requestAnimationFrame(() => groupMenu(gid, underChip(gid)));
+			}
 			if (what === "group:leave") set(groupLeave(tabs, id), { route: false });
-			if (what.startsWith("group:") && what !== "group:new" && what !== "group:leave") set(groupAdd(tabs, id, what.slice(6)), { route: false });
+			if (what === "group:fold-all") set(collapseAll(tabs));
+			if (what.startsWith("group:") && !["group:new", "group:leave", "group:fold-all"].includes(what)) set(groupAdd(tabs, id, what.slice(6)), { route: false });
 			if (what === "split") set(splitRight(tabs, id));
 			if (what === "duplicate") set(duplicateTab(tabs, id));
 			if (what === "close") set(closeTab(tabs, id));
@@ -293,12 +296,10 @@ export function initStrip() {
 	}
 	strip.addEventListener("click", (e) => {
 		const add = e.target.closest("[data-tab-new]");
-		if (add) return set(openTab(tabs, "home", Date.now(), { pane: add.closest(".strip__pane").dataset.paneId }));
+		if (add) return set(openTab(tabs, "home", Date.now(), { pane: add.closest(".strip__pane").dataset.paneId, after: "end" }));
+		// A click on a group's chip folds its tabs away, or opens them again.
 		const chip = e.target.closest(".strip__group");
-		if (chip) {
-			const r = chip.getBoundingClientRect();
-			return groupMenu(chip, { x: r.left, y: r.bottom + 4 });
-		}
+		if (chip) return set(toggleCollapse(tabs, chip.dataset.groupId));
 		const tab = e.target.closest(".strip__tab");
 		if (!tab) return;
 		if (e.target.closest("[data-tab-close]")) set(closeTab(tabs, tab.dataset.tabId));
@@ -308,7 +309,7 @@ export function initStrip() {
 		const chip = e.target.closest(".strip__group");
 		if (chip) {
 			e.preventDefault();
-			return groupMenu(chip, { x: e.clientX, y: e.clientY });
+			return groupMenu(chip.dataset.groupId, { x: e.clientX, y: e.clientY });
 		}
 		const tab = e.target.closest(".strip__tab");
 		if (!tab) return;
@@ -328,12 +329,19 @@ export function initStrip() {
 	});
 	// The arrow keys move along a pane's tabs; Delete closes one; the menu key opens its menu.
 	strip.addEventListener("keydown", (e) => {
+		const chip = e.target.closest(".strip__group");
+		if (chip && (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey))) {
+			e.preventDefault();
+			return groupMenu(chip.dataset.groupId, underChip(chip.dataset.groupId));
+		}
 		const tab = e.target.closest(".strip__tab");
 		if (!tab) return;
 		const pane = paneOf(tabs, tab.dataset.tabId);
-		const at = pane.list.findIndex((t) => t.id === tab.dataset.tabId);
+		// Tabs folded away in a group are skipped.
+		const shown = pane.list.filter((t) => !isFolded(tabs, t));
+		const at = shown.findIndex((t) => t.id === tab.dataset.tabId);
 		if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-			const next = pane.list[(at + (e.key === "ArrowRight" ? 1 : -1) + pane.list.length) % pane.list.length];
+			const next = shown[(at + (e.key === "ArrowRight" ? 1 : -1) + shown.length) % shown.length];
 			set(pickTab(tabs, next.id));
 			strip.querySelector(`[data-tab-id="${CSS.escape(next.id)}"] .strip__pick`)?.focus();
 		} else if (e.key === "Delete" && !tab.classList.contains("strip__tab--pinned")) set(closeTab(tabs, tab.dataset.tabId));

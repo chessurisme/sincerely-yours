@@ -1006,23 +1006,76 @@
 	}
 	/* Tab groups: a colored chip with the name, and a line of the same color under its tabs. */
 	.strip__group {
+		position: relative;
 		flex: none;
 		align-self: center;
-		max-width: 120px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 140px;
 		margin: 0 2px 3px 4px;
 		padding: 3px 9px;
-		border-radius: var(--r-pill, 999px);
+		border-radius: 7px;
 		background: var(--group, var(--gray));
 		color: #fff;
 		font: 600 var(--fs-caption, 12px) / 1.2 var(--f-sans);
-		overflow: hidden;
 		white-space: nowrap;
+		cursor: default;
+		transition:
+			background-color 0.15s ease,
+			scale 0.12s var(--ease-out);
+	}
+	.strip__group:active {
+		scale: 0.96;
+	}
+	.strip__group-name {
+		min-width: 0;
+		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.strip__group--bare .strip__group-name {
+		display: none;
+	}
 	.strip__group--bare {
-		min-width: 14px;
-		height: 14px;
+		min-width: 16px;
+		height: 16px;
+		padding: 0 4px;
+		justify-content: center;
+	}
+	/* Folded: only the chip shows, with how many tabs it holds. */
+	.strip__group-count {
+		min-width: 16px;
+		padding: 1px 4px;
+		border-radius: 5px;
+		background: rgb(255 255 255 / 0.28);
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+	}
+	.strip__group--bare .strip__group-count {
+		background: none;
 		padding: 0;
+	}
+	.strip__group--folded {
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--group, var(--gray)) 30%, transparent);
+	}
+	.strip__group:focus-visible {
+		outline: 2px solid var(--black);
+		outline-offset: 2px;
+	}
+	/* A tab held over another: the two will make a group. */
+	.strip__tab--join {
+		background: color-mix(in srgb, var(--teal) 14%, var(--cream));
+		box-shadow: inset 0 0 0 2px var(--teal);
+	}
+	.strip__ghost--join.strip__ghost--up {
+		scale: 0.94;
+		opacity: 0.85;
+	}
+	.strip__ghost--group {
+		padding: 3px 9px;
+		border-radius: 7px;
+		background: var(--group, var(--gray));
+		color: #fff;
 	}
 	.strip__tab--grouped::after {
 		content: "";
@@ -1043,6 +1096,53 @@
 	[data-color="pink"] { --group: #d0508f; }
 	[data-color="purple"] { --group: #8a5bd0; }
 	[data-color="gray"] { --group: #6f737a; }
+	/* A group's panel (views/group-editor.js), like Edge's. */
+	.group-pop {
+		width: 300px;
+		padding: 12px 6px 6px;
+	}
+	.group-pop__name {
+		display: block;
+		width: calc(100% - 12px);
+		margin: 0 6px;
+		padding: 8px 10px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--cream);
+		color: var(--black);
+		font: 500 var(--fs-callout) / 1.2 var(--f-sans);
+	}
+	.group-pop__name:focus {
+		outline: none;
+		border-color: var(--teal);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 25%, transparent);
+	}
+	.group-pop__colors {
+		display: flex;
+		justify-content: space-between;
+		padding: 12px 8px 6px;
+	}
+	.group-pop__dot {
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: var(--group);
+		transition: scale 0.12s var(--ease-out);
+	}
+	.group-pop__dot[aria-checked="true"] {
+		box-shadow:
+			0 0 0 2px var(--white),
+			0 0 0 4px var(--group);
+	}
+	.group-pop__dot:focus-visible {
+		outline: 2px solid var(--black);
+		outline-offset: 4px;
+	}
+	@media (hover: hover) {
+		.group-pop__dot:hover {
+			scale: 1.12;
+		}
+	}
 	/* Dragging a tab (controllers/tab-drag.js): the tabs move aside to make
 	   room, its own place is left empty, and a copy follows the pointer. */
 	:root.tab-dragging,
