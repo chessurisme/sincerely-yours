@@ -905,6 +905,11 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		}
 	}
 
-	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, snapshot: () => view?.state, appendMarkdown };
+	// Locks or unlocks the writing (Quick Note while the Notepad holds its draft).
+	function setEditable(on) {
+		view?.setProps({ editable: () => on });
+	}
+
+	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };
 }
 

@@ -56,10 +56,38 @@ export function draftEditorTab() {
 	return "";
 }
 
+// Quick Note writes rich text once the editor's code is in
+// (controllers/door.js: upgradeQuickNote); until then the plain textarea
+// takes the words, so Home never waits for ProseMirror.
+let rich = null;
+let richBody = "";
+
+/** The rich editor that now stands in for the textarea, and its host. */
+export function useRichQuickNote(editor, host, options) {
+	rich = { editor, host, options };
+	richBody = state.draft.body;
+	quickNote.hidden = true;
+	host.hidden = false;
+}
+
+/** Called by the rich editor as it changes: the body it now holds. */
+export function richQuickNoteChanged(body) {
+	richBody = body;
+}
+
 export function renderQuickNote() {
 	if (quickNote.value !== state.draft.body) quickNote.value = state.draft.body;
 	const hasNote = !isEmptyMarkdown(state.draft.body) || state.draft.files.length > 0;
 	quickNote.readOnly = !state.ready || composer.quickSaving || !!draftEditorTab();
+	if (rich) {
+		// A change made elsewhere (the Notepad, a save that empties the draft).
+		if (state.draft.body !== richBody) {
+			richBody = state.draft.body;
+			void rich.editor.mount(richBody, rich.options);
+		}
+		rich.editor.setEditable(!quickNote.readOnly);
+		rich.host.classList.toggle("door__rich--locked", quickNote.readOnly);
+	}
 	quickFocus.disabled = !state.ready || composer.quickSaving;
 	quickSave.disabled = quickNote.readOnly || !hasNote;
 	quickSave.parentElement.setAttribute("aria-hidden", String(!hasNote));

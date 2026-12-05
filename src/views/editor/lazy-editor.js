@@ -46,5 +46,6 @@ export function createLazyBodyEditor(root, options) {
 		},
 		appendMarkdown: (md) => real && real.appendMarkdown(md),
 		setSortChecked: (on) => real && real.setSortChecked(on),
+		setEditable: (on) => real && real.setEditable(on),
 	};
 }

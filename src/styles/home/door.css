@@ -120,6 +120,29 @@
 	color: var(--gray);
 	opacity: 1;
 }
+/* Quick Note as rich text (controllers/door.js), the textarea's size and type. */
+.door__rich {
+	min-height: 108px;
+	max-height: 180px;
+	overflow: auto;
+	padding: 6px 4px 8px 0;
+	color: var(--ink);
+	font: 400 var(--fs-title3) / 1.45 var(--f-sans);
+}
+.door__rich[hidden] {
+	display: none;
+}
+.door__rich .ProseMirror {
+	min-height: 94px;
+	outline: none;
+	overflow-wrap: anywhere;
+}
+.door__rich--locked {
+	opacity: 0.7;
+}
+.door__composer:has(.door__rich .ProseMirror:focus-visible) {
+	box-shadow: 0 0 0 1px var(--teal), 0 10px 32px -14px rgb(30 70 66 / 0.28);
+}
 .door__composer:has(.door__note:focus-visible) {
 	box-shadow: 0 0 0 1px var(--teal), 0 10px 32px -14px rgb(30 70 66 / 0.28);
 }
@@ -349,6 +372,7 @@
 	backdrop-filter: blur(12px);
 }
 .door--photo .door__note,
+.door--photo .door__rich,
 .door--photo .door__shortcut {
 	color: #141a19;
 }

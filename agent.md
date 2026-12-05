@@ -128,7 +128,9 @@ as they were. Settings and box pages appear over the current view.
   (and a phone's keyboard) can go in.
   `syncDoor()` moves the row between Cards and the shared header; it reads no sizes.
   A search is Cards' own: `showSearch` goes to `#/cards`, and its history steps live there.
-- **Quick Note.** Home's textarea writes to the current local draft. The focus
+- **Quick Note.** Home's box writes to the current local draft: a textarea at first, then
+  rich text (the body editor, `controllers/door.js: upgrade`, `views/door.js: useRichQuickNote`)
+  once its code comes in on the first point, focus or idle moment. The focus
   button opens it in Notepad, as does typing beyond the textarea's maximum
   height. The square-plus saves the draft via the same note command as Notepad.
 - **Doorway words.** The initial phrase is “Sincerely Yours” until the background
