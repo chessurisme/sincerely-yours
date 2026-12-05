@@ -969,6 +969,17 @@
 		height: 30px;
 		margin-bottom: 3px;
 	}
+	/* Back and Forward, before the first tab; dim when there is nowhere to go. */
+	.strip__history {
+		flex: none;
+		display: flex;
+		gap: 2px;
+		margin-right: 4px;
+	}
+	.strip__go:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
 	/* A pinned tab is only its icon, at the start of the row. */
 	.strip__tab--pinned {
 		flex: none;
@@ -1119,7 +1130,7 @@
 			color: var(--black);
 		}
 		.strip__close:hover,
-		.strip__btn:hover {
+		.strip__btn:not(:disabled):hover {
 			background: var(--line);
 			color: var(--black);
 		}
