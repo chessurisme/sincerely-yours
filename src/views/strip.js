@@ -71,6 +71,40 @@ function markNarrow() {
 }
 addEventListener("resize", markNarrow);
 
+// Back and Forward, at the start of the first row. Whether each has
+// somewhere to go is kept here, so a redraw of the tabs keeps it.
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const HISTORY = [
+	["back", "chevron-left", "Back", MAC ? "⌥←" : "Alt+Left"],
+	["forward", "chevron-right", "Forward", MAC ? "⌥→" : "Alt+Right"],
+];
+const canGo = { back: false, forward: false };
+
+function historyEls() {
+	const nav = document.createElement("div");
+	nav.className = "strip__history";
+	for (const [way, ic, name, keys] of HISTORY) {
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "strip__btn strip__go";
+		btn.dataset.history = way;
+		btn.setAttribute("aria-label", name);
+		btn.setAttribute("aria-keyshortcuts", way === "back" ? "Alt+ArrowLeft" : "Alt+ArrowRight");
+		btn.title = `${name} (${keys})`;
+		btn.disabled = !canGo[way];
+		btn.innerHTML = icon(ic);
+		nav.append(btn);
+	}
+	return nav;
+}
+
+/** Turns Back and Forward on or off (controllers/history-nav.js asks after each step). */
+export function markHistory(back, forward) {
+	canGo.back = back;
+	canGo.forward = forward;
+	for (const btn of strip.querySelectorAll("[data-history]")) btn.disabled = !canGo[btn.dataset.history];
+}
+
 /** What the strip shows of a group, for the signature that decides a redraw. */
 const groupSig = (g) => (g ? `${g.name}~${g.color}` : "");
 
@@ -163,7 +197,7 @@ export function drawStrip(tabs = last, path = route) {
 			open.setAttribute("aria-label", "Show the menu");
 			open.title = "Show the menu";
 			open.innerHTML = icon("panel-left");
-			pane.append(open);
+			pane.append(open, historyEls());
 		}
 		const row = document.createElement("div");
 		row.className = "strip__tabs";
