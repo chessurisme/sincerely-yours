@@ -10,6 +10,7 @@ import { cv } from "../../models/canvas-session.js";
 import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
 import { begin, change, deselect, dom, elsById, els, end, folded, getEl, hooks, panBy, schedule, select, selectedEls, stopFlight, svgRect, theme, toBoard, toScreen, touch, zoomTo } from "./core.js";
+import { haptic } from "../../utils/haptics.js";
 
 const HOLD_MS = 380;
 const SLOP = 8; // px a finger may wander before a press becomes a drag
@@ -647,7 +648,7 @@ function onDown(e) {
 			g = { kind: "press", hit, p0: p, c0: [e.clientX, e.clientY], at: performance.now() };
 			g.holdTimer = setTimeout(() => {
 				if (!g || g.kind !== "press") return;
-				navigator.vibrate?.(8);
+				haptic("press");
 				const base = new Set(cv.selected);
 				if (g.hit) base.add(g.hit.id);
 				const [cx, cy] = g.c0;

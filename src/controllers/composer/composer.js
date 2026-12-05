@@ -9,6 +9,7 @@ import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { titleFromHeading } from "../../models/note-title.js";
+import { haptic } from "../../utils/haptics.js";
 import { addCards, findBox } from "../../models/shelf.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
@@ -215,6 +216,7 @@ export async function saveQuickNote() {
 		renderThread({ keepScroll: true });
 		markDirty({ now: true });
 		if (!duplicate) resolveArticle(note.id);
+		haptic("success");
 		toast(duplicate ? "Already saved, so it moved to the top" : "Saved to Cards");
 		return true;
 	} catch {
@@ -271,6 +273,7 @@ async function saveOnce() {
 	state.editing = null;
 	editorTitle.value = "";
 	closeEditor({ skipDraftSave: true, committed: true });
+	haptic("success");
 	renderThread();
 	markDirty({ now: true });
 	if (duplicate) {

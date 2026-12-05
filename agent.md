@@ -505,6 +505,12 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   and `theme.css`. Dark mode is `:root[data-theme="dark"]`.
 - Because `<html>` carries `data-theme`, never match a click with a bare
   `closest("[data-theme]")`: it matches the page. Scope it with a class.
+- **Haptics.** A buzz under the finger goes through `utils/haptics.js: haptic(kind)`, never
+  `navigator.vibrate` directly: `press` (a held finger lifts a card, a pin or a canvas thing; a pull
+  that syncs), `tap` (a tick, Send to AI going), `success` (a note saved), `warning` (to the Trash).
+  Touch screens only, and off when `localStorage["sy-haptics"]` is `"off"`. The Vibration API
+  works on Android; iPhones and computers stay still. A new moment that deserves one picks the
+  nearest kind rather than a new pattern.
 - Motion helpers are in `utils/motion.js`. Respect
   `prefers-reduced-motion` (`views/media-queries.js: reduceMotion`).
 - Endless motion is held where it can't be seen (`utils/motion.js: holdEndless`): on home,

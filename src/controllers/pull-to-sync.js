@@ -7,6 +7,7 @@ import { home, thread } from "../views/elements.js";
 import { pull, PULL_MAX, PULL_TRIGGER, releasePull, setPull } from "../views/thread/pull-to-sync.js";
 import { cancelPress } from "./lift-menu.js";
 import { sync } from "./sync.js";
+import { haptic } from "../utils/haptics.js";
 
 async function endPull() {
 	if (!pull.active) return;
@@ -41,6 +42,7 @@ export async function refreshFromDrive({ onOpen = false } = {}) {
 	releasePull(0);
 	home.classList.add("home--syncing");
 	const started = Date.now();
+	haptic("press");
 	const { ok, changed } = await sync();
 	// Let the spin read as a spin even when the sync is instant.
 	await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));

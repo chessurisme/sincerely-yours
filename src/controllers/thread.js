@@ -20,6 +20,7 @@ import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";
 import { allTiles } from "../views/thread/virtual.js";
 import { searchHistory, showSearch } from "./search.js";
 import { makeBoxFrom } from "./shelf.js";
+import { haptic } from "../utils/haptics.js";
 
 const toTop = document.getElementById("to-top");
 
@@ -93,6 +94,7 @@ function wireCards(root) {
 			if (!note) return;
 			const index = Number(checkbox.dataset.checkboxIndex);
 			const ticked = setCheckboxInMarkdown(note.body, index, checkbox.checked);
+			haptic("tap");
 			let updated = {
 				...note,
 				body: note.sortChecked ? sortChecklistMarkdown(ticked) : ticked,

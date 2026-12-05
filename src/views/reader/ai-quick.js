@@ -13,6 +13,7 @@ import { state } from "../../models/state.js";
 import { cardAiState, missingParts } from "../../services/fill-card.js";
 import { showSheet, toast } from "../components/sheet.js";
 import { $ } from "../dom.js";
+import { haptic } from "../../utils/haptics.js";
 
 const COUNTDOWN = 5;
 const PART_NAME = { summary: ["a summary", "tags"], tidy: ["tags", "facts"], title: ["a title"], words: ["the words in its pictures"], feelings: ["its feelings"] };
@@ -90,7 +91,10 @@ function startCountdown(n) {
 		if (counting.left > 0) return repaint();
 		const id = counting.id;
 		stopCountdown();
-		if (!noteOf(id)?.aiLocked) ask("sy-ai-send", { id });
+		if (!noteOf(id)?.aiLocked) {
+			haptic("tap");
+			ask("sy-ai-send", { id });
+		}
 		repaint();
 	}, 1000);
 	repaint();

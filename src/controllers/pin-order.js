@@ -15,6 +15,7 @@ import { refreshShelf } from "../views/shelf.js";
 import { renderThread } from "../views/thread/thread.js";
 import { boxAt, dropInBox, lightBox } from "./drop-to-box.js";
 import { markDirty } from "./sync.js";
+import { haptic } from "../utils/haptics.js";
 
 const START_PX = 6;
 const HOLD_MS = 350; // a finger's press before it lifts
@@ -89,7 +90,7 @@ function begin(list, item, y0) {
 	const from = items.indexOf(item);
 	item.classList.add("side-pin--lifted");
 	root.classList.add("pin-dragging");
-	navigator.vibrate?.(8);
+	haptic("press");
 	return { kind, item, items, boxes, from, to: from, y0, h: boxes[from].height };
 }
 
