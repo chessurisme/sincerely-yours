@@ -893,9 +893,16 @@
 					<div class="editor__body" id="editor-body"></div>
 					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>
 					<input class="sr-only" id="editor-file" type="file" multiple tabindex="-1" aria-hidden="true" />
-					<button class="iconbtn" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
-						<svg class="icon icon--16" aria-hidden="true"><use href="#i-paperclip" /></svg>
-					</button>
+					<!-- At the end of the toolbar row: Attach files, and the AI choice (controllers/composer/ai-mode.js). -->
+					<span class="editor__tools" id="editor-tools">
+						<button class="iconbtn" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-paperclip" /></svg>
+						</button>
+						<button class="iconbtn editor__ai" id="editor-ai" type="button" aria-label="AI: Manual" title="AI: Manual" aria-haspopup="menu" aria-expanded="false">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-bot" /></svg>
+							<svg class="icon icon--12 editor__ai-chevron" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+						</button>
+					</span>
 					<!-- How many words so far (views/composer/composer.js). -->
 					<span class="editor__words" id="editor-words" aria-live="off"></span>
 				</div>
@@ -1927,7 +1934,7 @@
 					</button>
 				</header>
 				<h1 class="page__title">Recovery</h1>
-				<p class="page__text dev__lead">When something looks wrong: start again, sync, or bring cards back.</p>
+				<p class="page__text dev__lead">When something looks wrong: start again, sync, or get your cards from Google Drive.</p>
 				<ul class="rows rows--top-line">
 					<li>
 						<button class="row" id="dev-restart" type="button">
@@ -1942,11 +1949,6 @@
 					<li>
 						<button class="row" id="dev-drive-download" type="button">
 							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg><span class="row__label">Download what's on Google Drive</span><span class="row__value" id="dev-drive-download-value"></span>
-						</button>
-					</li>
-					<li>
-						<button class="row" id="dev-rescue" type="button">
-							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
 						</button>
 					</li>
 					<li>
@@ -1995,6 +1997,11 @@
 				</ul>
 				<h2 class="dev__head">Tools</h2>
 				<ul class="rows rows--top-line">
+					<li>
+						<button class="row" id="dev-rescue" type="button">
+							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg><span class="row__label">Bring back deleted cards</span>
+						</button>
+					</li>
 					<li>
 						<button class="row" type="button" data-nav="debug">
 							<svg class="icon icon--16"><use href="#i-gauge" /></svg><span class="row__label">Debug log and vitals</span

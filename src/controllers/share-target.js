@@ -315,6 +315,7 @@ async function saveSocial(shared, metas) {
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
 	renderThread();
 	markDirty({ now: true });
+	sendNewCard(note.id);
 	if (!lockWall.hidden) toast(`Saved from ${a.source}`);
 	else showKept(note.id);
 	tellExtension(shared.card, { ok: true, already: false, noteId: note.id });
@@ -379,12 +380,18 @@ async function saveInstagram(shared, metas) {
 	await saveNoteChange(note, { base: twin || null });
 	if (!twin) {
 		markArriving([note.id]); // it shows first as a faux card (views/thread/arrivals.js)
+		sendNewCard(note.id);
 	}
 	renderThread();
 	markDirty({ now: true });
 	if (!lockWall.hidden) toast(twin ? "Updated Instagram media" : "Saved from Instagram");
 	else showKept(note.id);
 	tellExtension(post, { ok: true, already: !!twin, noteId: note.id });
+}
+
+/** A new shared card is sent to the AI on its own, like a new link card (controllers/ai-fill.js). */
+function sendNewCard(id) {
+	import("./ai-fill.js").then((m) => m.autoFill(id)).catch(() => {});
 }
 
 /**

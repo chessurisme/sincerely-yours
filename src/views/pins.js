@@ -3,12 +3,13 @@
 import { boardNotes } from "../models/board.js";
 import { SURPRISE_MIN_CARDS } from "../models/door.js";
 import { shortName } from "../models/on-this-day.js";
-import { boxNotes, orderBoxes } from "../models/shelf.js";
+import { orderBoxes } from "../models/shelf.js";
+import { withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { tileEl } from "./cards/card.js";
 import { $ } from "./dom.js";
 import { cardRow } from "./side-cards.js";
-import { boxArt } from "./shelf.js";
+import { boxArt, shownIn } from "./shelf.js";
 
 /** How many of a pinned box's cards the side panel lists; "See all" opens the box. */
 const BOX_ROWS = 8;
@@ -134,7 +135,7 @@ function boxPinEl(box, count) {
 	pin.dataset.nav = `shelf/${box.id}`;
 	const frame = document.createElement("span");
 	frame.className = "home-pin__frame home-pin__frame--box";
-	frame.append(boxArt(boxNotes(box)));
+	frame.append(boxArt(shownIn(box)));
 	const name = document.createElement("span");
 	name.className = "home-pin__name";
 	name.textContent = box.name;
@@ -151,8 +152,9 @@ export function renderPins() {
 		drawnName = state.name;
 		sideName.textContent = state.name || "Profile";
 	}
-	const notes = boardNotes();
-	const boxes = orderBoxes(state.boxes.filter((b) => b.pinnedAt)).map((box) => ({ box, cards: boxNotes(box) }));
+	// Private cards are not shown pinned either (models/private-cards.js).
+	const notes = withoutPrivate(boardNotes());
+	const boxes = orderBoxes(state.boxes.filter((b) => b.pinnedAt)).map((box) => ({ box, cards: shownIn(box) }));
 	const noteSig = notes.map((n) => `${n.id}@${n.updatedAt}`).join(" ");
 	const boxSig = boxes.map(({ box, cards }) => [box.id, box.updatedAt, cards.length, cards.slice(0, BOX_ROWS).map((n) => `${n.id}@${n.updatedAt}`)]);
 	const sig = JSON.stringify([noteSig, boxSig]);

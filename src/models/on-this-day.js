@@ -1,5 +1,6 @@
 // "On this day": cards written on today's date in earlier years, newest year
 // first, for the top of home.
+import { withoutPrivate } from "./private-cards.js";
 import { dayKey } from "../utils/dates.js";
 import { state } from "./state.js";
 
@@ -10,7 +11,7 @@ export function onThisDay(today = new Date()) {
 	const key = dayKey(today);
 	const md = key.slice(5);
 	const year = Number(key.slice(0, 4));
-	return state.notes
+	return withoutPrivate(state.notes)
 		.filter((n) => typeof n.dayKey === "string" && n.dayKey.slice(5) === md && Number(n.dayKey.slice(0, 4)) < year)
 		.sort((a, b) => (a.dayKey < b.dayKey ? 1 : -1))
 		.slice(0, MAX)

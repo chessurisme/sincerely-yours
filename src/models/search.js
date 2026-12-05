@@ -12,6 +12,7 @@ import { cardType } from "./note.js";
 import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
 import { withoutSpace } from "./space.js";
+import { asksForPrivate, isPrivate, withoutPrivate } from "./private-cards.js";
 
 /**
  * The search, read once. "type:audio" asks for a kind of card
@@ -33,6 +34,8 @@ import { withoutSpace } from "./space.js";
  *   by:author                  who wrote it
  *   in:box-name                cards in that box on the shelf
  *   is:done  is:unread  is:pinned  is:link  is:mine  is:untagged  is:unboxed
+ *   is:private                 cards tagged private, nsfw or hidden (models/private-cards.js);
+ *                              they show in no other search unless it names one of those words
  *   title:word                 only in the title
  *   "two words"                the words together, in that order
  *   -word                      cards without it
@@ -110,7 +113,7 @@ export function parseQuery(q, now = new Date()) {
 const WHEN_OPS = { on: "on", date: "on", saved: "on", when: "on", before: "before", until: "before", after: "after", since: "since" };
 
 // What "is:" can ask for.
-const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", boxed: "boxed", unboxed: "unboxed" };
+const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", boxed: "boxed", unboxed: "unboxed", private: "private", hidden: "private", nsfw: "private" };
 
 /** Whether a box holds a card: put there by hand, or by the box's own tag (models/shelf.js). */
 export function boxHolds(b, n) {
@@ -128,6 +131,7 @@ const IS = {
 	untagged: (n) => !(n.tags || []).length,
 	tagged: (n) => !!(n.tags || []).length,
 	boxed: inAnyBox,
+	private: isPrivate,
 	unboxed: (n) => !inAnyBox(n),
 };
 
@@ -401,8 +405,10 @@ export function lastSearchWasClose() {
  * narrowing alone. `q` is the typed search, or one parseQuery has read.
  */
 export function notesMatching(notes, q, all = notes) {
-	if (typeof q === "string" && !q.trim()) return notes.slice();
+	if (typeof q === "string" && !q.trim()) return withoutPrivate(notes).slice();
 	const query = typeof q === "string" ? parseQuery(q) : q;
+	// Private cards only when the search asks for them (models/private-cards.js).
+	if (!asksForPrivate(query)) notes = withoutPrivate(notes);
 	const found = notes.filter((n) => matches(n, query));
 	if (found.length || !query.words.some((w) => slack(w))) return found;
 	const v = vocabulary(all);
@@ -418,9 +424,11 @@ export function searchNotes(notes, q) {
 	if (!q.trim()) {
 		last = null;
 		fuzzy = false;
-		return notes.slice();
+		return withoutPrivate(notes).slice();
 	}
 	const query = parseQuery(q);
+	// Private cards only when the search asks for them (models/private-cards.js).
+	if (!asksForPrivate(query)) notes = withoutPrivate(notes);
 	// The same list of notes (a note added, changed or removed makes a new
 	// list, or a longer one) and a search that only grew.
 	const same = last && last.notes === notes && last.count === notes.length;

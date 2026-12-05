@@ -4,6 +4,7 @@ import { fileIconEl, fileInfo, releaseAttachments } from "./attachments.js";
 import { baseName } from "../models/attachments.js";
 import { byActivity } from "../models/note.js";
 import { boxesMatching, boxNotes, findBox } from "../models/shelf.js";
+import { PRIVATE_TAGS, withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { escapeHTML } from "../utils/html.js";
 import { cardHTML, fillCard } from "./cards/card.js";
@@ -133,7 +134,7 @@ export function boxArt(notes) {
  * its drawing is, in px, so the stack scales to it.
  */
 export function boxFaceEl(b, artWidth) {
-	const notes = boxNotes(b);
+	const notes = shownIn(b);
 	const el = document.createElement("div");
 	el.className = "box box--face";
 	el.style.setProperty("--box-scale", String(artWidth / 290));
@@ -210,7 +211,7 @@ export function renderShelf() {
 	// are never ones controllers/resources.js has let go of.
 	const was = new Map([...shelfGrid.querySelectorAll(":scope > .box")].map((el) => [el.dataset.box, el]));
 	const next = boxes.map(({ box: b, found }) => {
-		const notes = boxNotes(b);
+		const notes = shownIn(b);
 		const art = notes.slice(0, STACK.length).map((n) => `${n.id}@${n.updatedAt}`).join("|");
 		// Found by the cards in it: how many of them match.
 		const count = found ? `${found} of ${countLabel(notes.length)} match` : countLabel(notes.length);
@@ -235,12 +236,22 @@ export function renderShelf() {
 	if (now.length !== next.length || next.some((el, i) => el !== now[i])) shelfGrid.replaceChildren(...next);
 }
 
+/**
+ * A box's cards as the Shelf shows them: private ones left out
+ * (models/private-cards.js), unless the box is the one that gathers them
+ * (its tag is private, nsfw or hidden).
+ */
+export function shownIn(box) {
+	const notes = boxNotes(box);
+	return PRIVATE_TAGS.includes(box.tag) ? notes : withoutPrivate(notes);
+}
+
 /** Draws a box's page; false if there is no such box (any more). */
 export function renderBox(id) {
 	const box = findBox(id);
 	if (!box) return false;
 	open = { shelf: false, boxId: id };
-	const notes = boxNotes(box).sort(byActivity);
+	const notes = shownIn(box).sort(byActivity);
 	boxTitle.innerHTML = nameHTML(box.name);
 	// A smart box says which tag fills it.
 	boxCount.textContent = box.tag ? `${countLabel(notes.length)} · fills itself with #${box.tag}` : countLabel(notes.length);

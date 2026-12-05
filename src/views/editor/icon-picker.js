@@ -199,7 +199,8 @@ function saveRow() {
  */
 function renderPresets(query) {
 	const box = picker.root.querySelector(".icon-picker__presets");
-	if (picker.tab !== "icons") {
+	// Presets are a callout's looks: a table column's icon has none.
+	if (picker.tab !== "icons" || !picker.presets) {
 		box.hidden = true;
 		return;
 	}
@@ -291,11 +292,12 @@ function render() {
  * `onPick(icon, color)` gets a Lucide name or an emoji, and a color too when
  * a preset was picked (else `color` is undefined); `onClose` runs either way.
  * With `onColor`, the picker also shows the colors, `color` the one in use.
+ * `presets: false` leaves out the callout presets (a table column's icon).
  */
-export function openIconPicker(anchor, current, onPick, onClose, { color = "", onColor = null } = {}) {
+export function openIconPicker(anchor, current, onPick, onClose, { color = "", onColor = null, presets = true } = {}) {
 	if (!picker) picker = { root: build(), tab: "icons", names: null };
 	close();
-	Object.assign(picker, { current, onPick, onClose, color, onColor, tab: !current || /^[a-z0-9-]+$/.test(current) ? "icons" : "emoji" });
+	Object.assign(picker, { current, onPick, onClose, color, onColor, presets, tab: !current || /^[a-z0-9-]+$/.test(current) ? "icons" : "emoji" });
 	const { root } = picker;
 	const search = root.querySelector(".icon-picker__search");
 	search.value = "";

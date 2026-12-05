@@ -3,11 +3,7 @@ import { saveNoteChange } from "../../models/note-commands.js";
 // buying a product; and writing a song's lyrics (the Lyrics tab, ./lyrics.js).
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
-import { normalizeArticle } from "../../models/note-schema.js";
-import { normalizeTags } from "../../models/tags.js";
-import { fillMissing } from "../../services/fill-card.js";
-import { forgetFeelings } from "../../models/feelings.js";
-import { keepFeelings } from "../../services/feelings.js";
+import { fillCard } from "../ai-fill.js";
 import { aiAnswered } from "../../views/reader/ai-quick.js";
 import { isSignedIn } from "../../services/google/auth.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
@@ -91,65 +87,19 @@ function listed(parts) {
 async function sendToAi(id, { again = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || n.aiLocked) return;
-	// Regenerate: the AI is asked as if the card had none of what it gave before.
-	if (again) forgetFeelings(id);
-	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n);
+	const { filled, status, updated } = await fillCard(id, { again });
 	aiAnswered(status);
-	const cur = state.notes.find((x) => x.id === id);
-	if (cur && (patch.article || patch.summary || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
-		let updated = { ...cur, updatedAt: new Date().toISOString() };
-		if (patch.article && cur.article) {
-			const merged = { ...cur.article, ...patch.article };
-			// Asked to regenerate, the new summary takes the place of one written by hand.
-			if (again && patch.article.summary) delete merged.summaryByHand;
-			updated.article = normalizeArticle(merged, cur.createdAt) || cur.article;
-		}
-		// A note's own summary; one the person wrote stays unless they asked again.
-		if (patch.summary && !cur.article && (again || !cur.summaryByHand)) {
-			updated.summary = patch.summary;
-			delete updated.summaryByHand;
-		}
-		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
-		// A title typed meanwhile wins.
-		if (patch.title && !(cur.title || "").trim()) updated.title = patch.title;
-		// The words read in its pictures (kept beside its text, for the search).
-		if (patch.pictureTextFor !== undefined) {
-			updated.pictureTextFor = patch.pictureTextFor;
-			if (patch.pictureText) updated.pictureText = patch.pictureText;
-			else delete updated.pictureText;
-		}
-		// Saved even when the card was closed while the AI worked.
-		updated = await saveNoteChange(updated, { base: cur });
-		// A note's feelings from its summary, for its words as now saved (services/feelings.js).
-		if (patch.emotions) await keepFeelings(updated, patch.emotions);
-		markDirty({ now: true });
-		renderThread({ keepScroll: true });
-		// Open and only being read: the summary and title show at once (not mid-edit).
-		if (session.note && session.note.id === id) {
-			session.note = updated;
-			fillReader(updated);
-		}
+	// Open and only being read: the summary and title show at once (not mid-edit).
+	if (updated && session.note && session.note.id === id) {
+		session.note = updated;
+		fillReader(updated);
 	}
-	window.dispatchEvent(new Event("sy-feelings"));
 	if (status === "needs_sign_in") return askToSignIn(id);
 	if (status === "sent") return toast("Nothing is missing on this card");
 	if (filled.length && status === "ok") return toast(`The AI added ${listed(filled)}`);
 	if (filled.length) return toast(`The AI added ${listed(filled)}. ${AI_SAID[status] || AI_SAID.failed}`, 5000);
 	if (again && status === "ok") return toast("The AI had nothing new to add");
 	toast(AI_SAID[status] || AI_SAID.failed);
-}
-
-/** A copy of a card without what the AI gave it, so all of it is asked for again. */
-function asIfNeverSent(n) {
-	const copy = { ...n };
-	delete copy.pictureTextFor;
-	delete copy.summary;
-	delete copy.summaryByHand;
-	if (n.article) {
-		const { summary: _s, summaryByHand: _h, facts: _f, emotions: _e, lyricsRead: _l, ...rest } = n.article;
-		copy.article = rest;
-	}
-	return copy;
 }
 
 /**
