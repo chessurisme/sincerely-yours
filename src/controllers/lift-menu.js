@@ -1,10 +1,9 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
-// and a menu offers play (for music), edit, rename, cover, add to box, date,
-// copy, copy ID, share and delete. What each does is controllers/card-actions.js.
-import { isSocialPost } from "../models/social.js";
-import { nowPlaying } from "../models/now-playing.js";
-import { isPlayable } from "../views/reader/music.js";
-import { hasCover, imageNote, isCanvas, isReadOnly, isVideo, isWebArticle } from "../models/note.js";
+// and under it the same menu as the side panel's "…" (card-actions.js:
+// cardMenuItems), in groups with lines between them. Copy and Share open in
+// place, with a way back. A right-click with a mouse skips the lift and opens
+// the small menu at the pointer (controllers/card-menu.js: openCardMenu).
+import { hasCover, imageNote, isVideo } from "../models/note.js";
 import { state } from "../models/state.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
 import { thread } from "../views/elements.js";
@@ -12,12 +11,15 @@ import { boxCards, boxPage } from "../views/shelf.js";
 import { pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { spaceOpen } from "./same-space.js";
-import { runCardAction } from "./card-actions.js";
+import { cardMenuItems, runCardAction } from "./card-actions.js";
+import { openCardMenu } from "./card-menu.js";
 import { exitMs, reduceMotion, settleVertically, stagger } from "../utils/motion.js";
 import { haptic } from "../utils/haptics.js";
 
 let pressTimer = 0;
 let pressStart = null;
+// How the last press began: a finger lifts the card, a mouse's right-click opens the small menu.
+let lastPointer = "mouse";
 let liftedNote = null;
 let selectedLiftCard = null;
 let liftFocusTimer = 0;
@@ -49,19 +51,8 @@ export function openLift(note, card = null) {
 	}
 	lift.classList.remove("is-closing");
 	liftedNote = note;
-	// Music that plays here: Play (or Stop, while it's playing) in the player in the corner.
-	const playing = nowPlaying.id === note.id;
-	liftMenu.querySelector('[data-action="play"]').parentElement.hidden = !isPlayable(note);
-	liftMenu.querySelector("[data-play-label]").textContent = playing ? "Stop" : "Play";
-	liftMenu.querySelector("[data-play-icon]").setAttribute("href", playing ? "#i-stop" : "#i-play");
-	liftMenu.querySelector('[data-action="edit"]').parentElement.hidden = isReadOnly(note) && !isCanvas(note);
-	liftMenu.querySelector('[data-action="cover"]').parentElement.hidden = !isWebArticle(note);
-	// A card made from a link can read it again (prices, a page that changed).
-	// A social post was read on its site by the extension: the app can't read it again.
-	liftMenu.querySelector('[data-action="refresh"]').parentElement.hidden = !(note.article && (note.article.link || note.article.url)) || isSocialPost(note);
-	liftMenu.querySelector("[data-pin-label]").textContent = note.pinnedAt ? "Unpin from Home" : "Pin to Home";
-	// Same Space looks faded until there are 50 cards (a tap says how many to go).
-	liftMenu.querySelector('[data-action="space"]').classList.toggle("menu__item--locked", !spaceOpen());
+	liftItems = cardMenuItems(note);
+	drawMenu(liftItems);
 	liftCard.innerHTML = cardHTML(note).replace(/^<article[^>]*>|<\/article>$/g, "");
 	fillCard(liftCard, note);
 	liftCard.classList.remove("card--clipped");
@@ -70,7 +61,6 @@ export function openLift(note, card = null) {
 	// The card rises vertically and the menu's actions settle in underneath it.
 	liftFrom = targetCard && targetCard.isConnected ? targetCard.getBoundingClientRect() : null;
 	liftCard.classList.toggle("card--flying", !!settleVertically(liftCard, liftFrom, { duration: 450 }));
-	stagger(liftMenu);
 	requestAnimationFrame(() => {
 		// A cover card is a picture with its title on it: no fade over its foot.
 		if (!imageNote(note) && !isVideo(note) && !hasCover(note) && liftCard.scrollHeight > liftCard.clientHeight + 2) liftCard.classList.add("card--clipped");
@@ -80,6 +70,68 @@ export function openLift(note, card = null) {
 			if (!lift.hidden) liftMenu.querySelector("li:not([hidden]) button").focus({ preventScroll: true });
 		}, 400);
 	});
+}
+
+let liftItems = [];
+
+/** One row of the lift's menu: its words, and its icon at the end. */
+function rowEl(item) {
+	const li = document.createElement("li");
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = `menu__item${item.danger ? " menu__item--danger" : ""}`;
+	b.setAttribute("role", "menuitem");
+	const name = document.createElement("span");
+	name.className = "menu__label";
+	name.textContent = item.label;
+	let icon = item.icon;
+	if (item.id === "space") {
+		// Same Space looks faded until there are 50 cards (a tap says how many to go).
+		b.classList.add("menu__item--space");
+		b.classList.toggle("menu__item--locked", !spaceOpen());
+		name.classList.add("menu__space-label");
+	}
+	if (item.sub) {
+		b.dataset.sub = item.id;
+		b.setAttribute("aria-haspopup", "menu");
+		icon = "chevron-right";
+	} else if (item.back) {
+		b.dataset.back = "";
+		b.classList.add("menu__item--back");
+	} else b.dataset.action = item.id;
+	if (item.back) b.insertAdjacentHTML("beforeend", '<svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-left" /></svg>');
+	b.append(name);
+	if (item.value) {
+		const v = document.createElement("span");
+		v.className = "menu__value";
+		v.textContent = item.value;
+		b.append(v);
+	}
+	if (icon) b.insertAdjacentHTML("beforeend", `<svg class="icon icon--16 menu__icon${item.id === "space" ? " menu__space-icon" : ""}" aria-hidden="true"><use href="#i-${icon}" /></svg>`);
+	li.append(b);
+	return li;
+}
+
+/** Draws the menu's rows; a line goes between groups. */
+function drawMenu(items) {
+	liftMenu.replaceChildren(
+		...items.map((item) => {
+			if (item !== "-") return rowEl(item);
+			const sep = document.createElement("li");
+			sep.className = "menu__sep";
+			sep.setAttribute("role", "separator");
+			return sep;
+		}),
+	);
+	stagger(liftMenu);
+}
+
+/** Copy or Share opens in place: its rows, with a way back at the top. */
+function openSub(id) {
+	const item = liftItems.find((i) => i !== "-" && i.id === id);
+	if (!item) return;
+	drawMenu([{ back: true, label: item.label }, "-", ...item.sub.map((s) => ({ ...s, icon: s.icon || item.icon }))]);
+	liftMenu.querySelector("button")?.focus({ preventScroll: true });
 }
 
 let liftClosing = 0;
@@ -128,6 +180,7 @@ function wirePress(root, scroller) {
 	root.addEventListener("pointerdown", (e) => {
 		// A pinned card on Home is one link, its face inert: the press finds the card in it.
 		const card = e.target.closest(".card") || e.target.closest(".home-pin")?.querySelector(".card");
+		lastPointer = e.pointerType || "mouse";
 		if (!card || e.button !== 0) return;
 		if (e.target.closest('.card__body input[type="checkbox"], .card__body a[href]')) return;
 		cancelPress();
@@ -154,7 +207,16 @@ function wirePress(root, scroller) {
 		if (!card) return;
 		e.preventDefault();
 		const note = state.notes.find((n) => n.id === card.dataset.id);
-		if (note) openLift(note, card);
+		if (!note) return;
+		// A finger's long press lifts the card (the timer above, or here when the
+		// browser says so first); a mouse gets the small menu at the pointer.
+		if (lastPointer === "touch" || lastPointer === "pen") {
+			if (lift.hidden) openLift(note, card);
+			return;
+		}
+		cancelPress();
+		card.classList.add("card--selected");
+		openCardMenu(note, { at: { x: e.clientX, y: e.clientY } }, { onClose: () => card.classList.remove("card--selected") });
 	});
 }
 
@@ -176,6 +238,12 @@ export function initLiftMenu() {
 	});
 
 	liftMenu.addEventListener("click", (e) => {
+		if (e.target.closest("[data-sub]")) return openSub(e.target.closest("[data-sub]").dataset.sub);
+		if (e.target.closest("[data-back]")) {
+			drawMenu(liftItems);
+			liftMenu.querySelector("button")?.focus({ preventScroll: true });
+			return;
+		}
 		const btn = e.target.closest("[data-action]");
 		if (!btn || !liftedNote) return;
 		const note = liftedNote;

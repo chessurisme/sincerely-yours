@@ -8,7 +8,7 @@ import { cardEmotions } from "../../models/feelings.js";
 
 const cap = (w) => w.replace(/^./, (c) => c.toUpperCase());
 
-/** The Feelings row's chips for card `n`. */
+/** The Feelings chips for card `n`, in the Tags panel of Details. */
 export function feelingsEl(n) {
 	const list = document.createElement("ul");
 	list.className = "tags reader__feelings";

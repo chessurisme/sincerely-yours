@@ -114,6 +114,54 @@
 	color: var(--red);
 }
 
+/* The lift's menu looks like the side panel's "…" (styles/components/pop-menu.css):
+   no line under every row, only between groups, and quiet icons at the end. */
+.lift .menu {
+	padding: 5px;
+}
+.lift .menu__item {
+	justify-content: flex-start;
+	gap: 12px;
+	height: 40px;
+	padding: 0 10px 0 12px;
+	border-bottom: 0;
+	border-radius: 8px;
+}
+@media (pointer: coarse) {
+	.lift .menu__item {
+		height: 44px;
+	}
+}
+@media (hover: hover) {
+	.lift .menu__item:hover {
+		background: var(--sand);
+	}
+}
+.menu__label {
+	flex: 1;
+	min-width: 0;
+}
+.menu__value {
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	font-variant-numeric: tabular-nums;
+}
+.lift .menu__icon:not(.menu__space-icon) {
+	flex: none;
+	color: var(--gray);
+}
+.lift .menu__item--danger .menu__icon {
+	color: inherit;
+}
+.menu__item--back {
+	font-weight: 600;
+}
+.menu__sep {
+	height: 1px;
+	margin: 4px 8px;
+	background: var(--line);
+}
+
 /* Wide screens: the card on the left, its menu beside it on the right, so the
    whole card shows (no fade over its foot) instead of making room below it. */
 @media (min-width: 760px) {

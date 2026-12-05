@@ -2101,85 +2101,8 @@
 			<div class="lift__backdrop" data-lift-close></div>
 			<div class="lift__stage">
 				<article class="card card--lifted" id="lift-card"></article>
-				<ul class="menu" id="lift-menu" role="menu">
-					<!-- A song, album or playlist plays in the music player without opening its card. -->
-					<li hidden>
-						<button class="menu__item" type="button" role="menuitem" data-action="play">
-							<span data-play-label>Play</span><svg class="icon icon--16"><use data-play-icon href="#i-play" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="edit">
-							Edit<svg class="icon icon--16"><use href="#i-square-pen" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="rename">
-							Rename<svg class="icon icon--16"><use href="#i-pencil" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="refresh">
-							Refresh Card<svg class="icon icon--16"><use href="#i-refresh" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="cover">
-							Change Cover<svg class="icon icon--16"><use href="#i-image" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="select">
-							Select Cards<svg class="icon icon--16"><use href="#i-check" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="pin">
-							<span data-pin-label>Pin to Home</span><svg class="icon icon--16"><use href="#i-pin" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="box">
-							Add to Box<svg class="icon icon--16"><use href="#i-archive" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item menu__item--space" type="button" role="menuitem" data-action="space">
-							<span class="menu__space-label">Same Space</span><svg class="icon icon--16 menu__space-icon"><use href="#i-galaxy" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="date">
-							Change Date<svg class="icon icon--16"><use href="#i-calendar" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="copy">
-							Copy<svg class="icon icon--16"><use href="#i-copy" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="copy-id">
-							Copy ID<svg class="icon icon--16"><use href="#i-clipboard" /></svg>
-						</button>
-					</li>
-					<li><button class="menu__item" type="button" role="menuitem" data-action="download">Download<svg class="icon icon--16"><use href="#i-download" /></svg></button></li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="share">
-							Share<svg class="icon icon--16"><use href="#i-share-2" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item" type="button" role="menuitem" data-action="share-link">
-							Share for 24 hours<svg class="icon icon--16"><use href="#i-external-link" /></svg>
-						</button>
-					</li>
-					<li>
-						<button class="menu__item menu__item--danger" type="button" role="menuitem" data-action="delete">
-							Delete<svg class="icon icon--16"><use href="#i-trash" /></svg>
-						</button>
-					</li>
-				</ul>
+				<!-- Its rows come from controllers/card-actions.js: cardMenuItems, the same list as the side panel's "…". -->
+				<ul class="menu" id="lift-menu" role="menu" aria-label="Card"></ul>
 			</div>
 		</div>
 
@@ -2303,6 +2226,10 @@
 					<button class="iconbtn reader__tool reader__edit" id="reader-edit" type="button" aria-label="Edit in Notepad" title="Edit in Notepad">
 						<svg class="icon icon--16"><use href="#i-pencil" /></svg>
 					</button>
+					<!-- Every other action on the card: Copy, Share, Download, Pin, Add to Box, Delete (controllers/reader/more-menu.js). -->
+					<button class="iconbtn reader__tool" id="reader-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More">
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-ellipsis" /></svg>
+					</button>
 					</div>
 					<div class="reader__space" id="reader-space"></div>
 					<button class="iconbtn reader__close" id="reader-close" type="button" aria-label="Close">
@@ -2422,34 +2349,15 @@
 							<h2 class="reader__meta-label" id="reader-tags-label">Tags</h2>
 							<ul class="tags" id="reader-tags"></ul>
 							<datalist id="tag-suggestions"></datalist>
+							<!-- Feelings are chips like tags, so they sit with them, not among the facts (views/reader/feelings.js). -->
+							<h2 class="reader__meta-label reader__boxes-label" id="reader-feelings-label">Feelings</h2>
+							<div class="reader__feelings-box" id="reader-feelings" role="group" aria-labelledby="reader-feelings-label"></div>
+							<h2 class="reader__meta-label reader__boxes-label" id="reader-boxes-label">Boxes</h2>
+							<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label"></ul>
 						</section>
 						<section class="reader__meta" aria-labelledby="reader-meta-label">
-							<h2 class="reader__meta-label" id="reader-meta-label">Metadata</h2>
+							<h2 class="reader__meta-label" id="reader-meta-label">About this card</h2>
 							<dl class="reader__meta-list" id="reader-meta"></dl>
-							<div class="reader__boxes">
-								<h3 class="reader__boxes-label" id="reader-boxes-label">Boxes</h3>
-								<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label"></ul>
-							</div>
-							<div class="reader__actions">
-								<button class="reader__action" type="button" data-reader-action="copy" aria-label="Copy text" title="Copy text">
-									<svg class="icon icon--16"><use href="#i-copy" /></svg>
-								</button>
-								<button class="reader__action" type="button" data-reader-action="cover" id="reader-cover-btn" aria-label="Change cover" title="Change cover" hidden>
-									<svg class="icon icon--16"><use href="#i-image" /></svg>
-								</button>
-								<button class="reader__action" type="button" data-reader-action="download" aria-label="Download" title="Download">
-									<svg class="icon icon--16"><use href="#i-download" /></svg>
-								</button>
-								<button class="reader__action" type="button" data-reader-action="share" aria-label="Share" title="Share">
-									<svg class="icon icon--16"><use href="#i-share-2" /></svg>
-								</button>
-								<button class="reader__action" type="button" data-reader-action="share-link" aria-label="Share for 24 hours" title="Share for 24 hours">
-									<svg class="icon icon--16"><use href="#i-external-link" /></svg>
-								</button>
-								<button class="reader__action reader__action--danger" type="button" data-reader-action="delete" aria-label="Delete note" title="Delete note">
-									<svg class="icon icon--16"><use href="#i-trash" /></svg>
-								</button>
-							</div>
 						</section>
 					</section>
 				</div>

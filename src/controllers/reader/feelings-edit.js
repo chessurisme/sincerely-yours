@@ -1,4 +1,4 @@
-// Changing and searching a card's feelings from its metadata row
+// Changing and searching a card's feelings from their chips in Details
 // (views/reader/feelings.js). What is set here is kept on the card as
 // `feelings`, so it syncs; it wins over what the AI found.
 import { MOODS, cleanEmotions, emotionNamed } from "../../config/emotions.js";
@@ -8,7 +8,6 @@ import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { readerMeta } from "../../views/reader/elements.js";
 import { feelingsEl } from "../../views/reader/feelings.js";
 import { go } from "../router.js";
 import { searchHistory, showSearch } from "../search.js";
@@ -19,7 +18,7 @@ const ALL = Object.values(MOODS).flatMap((m) => m.words);
 
 /** Puts the row back as the card now is. */
 function redraw(n) {
-	const row = readerMeta.querySelector(`[data-feelings-of="${CSS.escape(n.id)}"]`);
+	const row = $("#reader-feelings").querySelector(`[data-feelings-of="${CSS.escape(n.id)}"]`);
 	if (row) row.replaceWith(feelingsEl(n));
 }
 
@@ -99,7 +98,7 @@ function openFeelingInput(n, li) {
 }
 
 export function initReaderFeelings() {
-	readerMeta.addEventListener("click", (e) => {
+	$("#reader-feelings").addEventListener("click", (e) => {
 		const btn = e.target.closest(".reader__feelings button");
 		const n = currentReaderNote();
 		if (!btn || !n) return;

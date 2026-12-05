@@ -239,7 +239,7 @@ const MEDIA_FIRST = ["canvas", "quote", "video", "carousel", "image", "gallery",
 const roomForPanel = window.matchMedia("(min-width: 900px)");
 const homes = new Map();
 const HEAD_PARTS = ["#reader-head"];
-const QUICK_PARTS = ["#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-ai-btn", "#reader-edit", "#reader-space"];
+const QUICK_PARTS = ["#reader-toc-btn", "#reader-bookmarks-btn", "#reader-text-btn", "#reader-page-nums-btn", "#reader-sort-btn", "#reader-ai-btn", "#reader-edit", "#reader-more", "#reader-space"];
 const OTHER_PARTS = ["#reader-saved-page", "#reader-summary", "#reader-plot", "#reader-cta"];
 
 function inPanel() {
@@ -335,16 +335,15 @@ export function fillReader(n) {
 	const words = wordCount(n);
 	readerReadtime.textContent = readingTime(words);
 	readerReadtime.hidden = !(article || words >= 3 * 230);
+	// Edited shows only when it says something new: a card never changed was
+	// edited the day it was added. Words and reading time share a row.
+	const added = fullDate(n.createdAt);
+	const edited = fullDate(n.updatedAt || n.createdAt);
 	const rows = [
-		["Date Added", fullDate(n.createdAt)],
-		["Last Edited", fullDate(n.updatedAt || n.createdAt)],
+		["Added", added],
+		...(edited !== added ? [["Edited", edited]] : []),
 		// A card of files and no words says how much it holds, not "0 words".
-		...(!words && n.attachments?.length
-			? [["Files", filesLabel(n.attachments)]]
-			: [
-					["Words", words.toLocaleString()],
-					["Reading Time", readingTime(words)],
-				]),
+		!words && n.attachments?.length ? ["Files", filesLabel(n.attachments)] : ["Length", words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"} · ${readingTime(words)}` : "No words"],
 	];
 	if (n.article) {
 		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);
@@ -354,7 +353,8 @@ export function fillReader(n) {
 	fillBoxes(n);
 	fillExtras(n);
 	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
-	rows.push(["Feelings", feelingsEl(n)], ["ID", idChip(n)]);
+	$("#reader-feelings").replaceChildren(feelingsEl(n));
+	rows.push(["ID", idChip(n)]);
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).
 	paintAiQuick(n);
 	if (n.from) rows.push(["From", fromLink(n.from)]);

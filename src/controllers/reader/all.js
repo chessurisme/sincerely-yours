@@ -12,6 +12,7 @@ import { initReaderExtras } from "./extras.js";
 import { initReaderFeelings } from "./feelings-edit.js";
 import { initReaderHighlights } from "./highlights.js";
 import { initReaderLyrics } from "./lyrics.js";
+import { initReaderMore } from "./more-menu.js";
 import { initReaderNotesPane } from "./notes-pane.js";
 import { initReaderPictureColors } from "./picture-colors.js";
 import { initReaderPins } from "./pins.js";
@@ -42,6 +43,7 @@ export function initAll() {
 	initReaderFeelings();
 	initReaderSummaryEdit();
 	initReaderEditMode();
+	initReaderMore();
 	initReaderVersions();
 	initReaderNotesPane();
 	watchReaderRoom();

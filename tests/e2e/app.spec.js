@@ -225,12 +225,13 @@ test("nested modal contains focus and Escape returns to its opener", async ({ pa
 	await seed(page, [example("focus")]);
 	await page.goto("http://localhost:8081/#/note/focus");
 	await page.getByRole("tab", { name: "Details" }).click();
-	await page.locator('[data-reader-action="delete"]').click();
+	await page.locator("#reader-more").click();
+	await page.getByRole("menuitem", { name: "Delete" }).click();
 	await expect(page.locator("#sheet")).toBeVisible();
 	for (let i = 0; i < 8; i++) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => !!document.activeElement.closest("#sheet"))).toBe(true); }
 	await page.keyboard.press("Escape");
 	await expect(page.locator("#sheet")).toBeHidden();
-	expect(await page.evaluate(() => document.activeElement.dataset.readerAction)).toBe("delete");
+	expect(await page.evaluate(() => document.activeElement.id)).toBe("reader-more");
 });
 
 test("share fallback runs under production CSP and saves with consent", async ({ page }) => {
@@ -406,7 +407,7 @@ test("the reader's details and bottom controls work together", async ({ page }) 
 	await page.goto("http://localhost:8081/#/note/details");
 	await page.getByRole("tab", { name: "Details" }).click();
 	const details = page.getByRole("tabpanel", { name: "Details" });
-	await expect(details.getByRole("heading", { name: "Metadata" })).toBeVisible();
+	await expect(details.getByRole("heading", { name: "About this card" })).toBeVisible();
 	await details.getByRole("button", { name: "Add tag" }).click();
 	const tag = details.getByRole("combobox", { name: "New tag" });
 	await tag.fill("project");
