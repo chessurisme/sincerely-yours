@@ -6,10 +6,13 @@ import { copyItem } from "../models/copied.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { shortId } from "../models/note-links.js";
 import { isCanvas, isReadOnly, isWebArticle, noteText } from "../models/note.js";
+import { nowPlaying } from "../models/now-playing.js";
+import { isSocialPost } from "../models/social.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { openDatePicker } from "../views/components/datepicker.js";
 import { showSheet, toast } from "../views/components/sheet.js";
+import { isPlayable } from "../views/reader/music.js";
 import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
 import { chooseCover } from "./cover.js";
@@ -173,3 +176,48 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 			break;
 	}
 }
+
+/**
+ * A card menu's rows, in groups, for views/components/pop-menu.js. The side
+ * panel's "…", a right-click on a card and a long press all use this list, so
+ * they look and read the same. Copy and Share fold their two kinds into a ▸
+ * row each, which keeps the list short. `openIn` adds New tab and Split right
+ * (a computer only). `reader` leaves out what the reader's own bar already
+ * has (Edit, Same Space) and what only makes sense among the cards (Select).
+ */
+export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
+	const items = [];
+	if (openIn) {
+		items.push({ id: "open-in", label: "Open in", icon: "external-link", sub: [{ id: "tab", label: "New tab", key: "N" }, { id: "split", label: "Split right", key: "V" }] }, "-");
+	}
+	const first = [];
+	if (!reader && isPlayable(note)) first.push({ id: "play", label: nowPlaying.id === note.id ? "Stop" : "Play", key: "Y", icon: nowPlaying.id === note.id ? "stop" : "play" });
+	if (!reader && (!isReadOnly(note) || isCanvas(note))) first.push({ id: "edit", label: "Edit", key: "E", icon: "square-pen" });
+	if (!reader) first.push({ id: "rename", label: "Rename", key: "R", icon: "pencil" });
+	if (note.article && (note.article.link || note.article.url) && !isSocialPost(note)) first.push({ id: "refresh", label: "Refresh", key: "F", icon: "refresh" });
+	if (isWebArticle(note)) first.push({ id: "cover", label: "Choose cover", key: "O", icon: "image" });
+	if (first.length) items.push(...first, "-");
+	items.push(
+		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", key: "P", icon: "pin" },
+		{ id: "box", label: "Add to Box", key: "B", icon: "archive" },
+	);
+	if (!reader) {
+		items.push(
+			{ id: "space", label: "Same Space", key: "S", icon: "galaxy", className: "pop__item--space" },
+			{ id: "date", label: "Change Date", key: "T", icon: "calendar" },
+			{ id: "select", label: "Select Cards", key: "L", icon: "check" },
+		);
+	}
+	items.push(
+		"-",
+		{ id: "copy-as", label: "Copy", icon: "copy", sub: [{ id: "copy", label: "Copy text", key: "C", icon: "copy" }, { id: "copy-id", label: "Copy ID", key: "I", icon: "clipboard", value: shortId(note) }] },
+		{ id: "share-as", label: "Share", icon: "share-2", sub: [{ id: "share", label: "Share…", key: "H", icon: "share-2" }, { id: "share-link", label: "Link for 24 hours", key: "G", icon: "external-link" }] },
+		{ id: "download", label: "Download", key: "W", icon: "download" },
+		"-",
+		{ id: "delete", label: "Delete", key: "D", icon: "trash", danger: true },
+	);
+	return items;
+}
+
+/** The rows without their icons, for the small menu: with a key letter at the end of each, an icon too was one thing more to read. */
+export const plainItems = (items) => items.map((i) => (i === "-" || i.head ? i : { ...i, icon: undefined, sub: i.sub && plainItems(i.sub) }));

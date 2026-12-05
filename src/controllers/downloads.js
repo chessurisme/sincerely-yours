@@ -162,39 +162,48 @@ export function chooseDownload(n) {
 	});
 }
 
+/**
+ * What the open card's More menu (controllers/reader/more-menu.js) and the
+ * reader's own buttons do with it: copy, cover, download, share, delete.
+ */
+export async function readerAction(action) {
+	if (!session.note) return;
+	const { flushAnnotation } = await import("./reader/annotation.js");
+	flushAnnotation();
+	const n = session.note;
+	if (action === "copy") {
+		try {
+			// A PDF Marker has read copies as its Markdown.
+			const md = isDocument(n) && notePdfMarkdown(n);
+			await navigator.clipboard.writeText(md || noteText(n));
+			toast(md ? "Copied as Markdown" : "Copied");
+		} catch (_) {
+			toast("Could not copy on this browser");
+		}
+	}
+	// Web pages and products (a shop's options among their pictures).
+	if (action === "cover" && (isWebArticle(n) || (n.article && n.article.type === "product"))) chooseCover(n);
+	if (action === "download") chooseDownload(n);
+	if (action === "share") shareNote(n);
+	if (action === "share-link") openShare(n);
+	if (action === "delete") {
+		confirmDeleteNote(n, {
+			onDeleted: () => {
+				// Nothing of the deleted card may be saved again on the way out.
+				clearTimeout(session.annotationTimer);
+				session.annotationTimer = 0;
+				session.note = null;
+				session.edited = false;
+				$("#reader-close").click();
+			},
+		});
+	}
+}
+
 export function initDownloads() {
-	reader.addEventListener("click", async (e) => {
+	reader.addEventListener("click", (e) => {
 		const btn = e.target.closest("[data-reader-action]");
 		if (!btn || btn.disabled || !session.note) return;
-		const { flushAnnotation } = await import("./reader/annotation.js");
-		flushAnnotation();
-		const n = session.note;
-		if (btn.dataset.readerAction === "copy") {
-			try {
-				// A PDF Marker has read copies as its Markdown.
-				const md = isDocument(n) && notePdfMarkdown(n);
-				await navigator.clipboard.writeText(md || noteText(n));
-				toast(md ? "Copied as Markdown" : "Copied");
-			} catch (_) {
-				toast("Could not copy on this browser");
-			}
-		}
-		// Web pages and products (a shop's options among their pictures).
-		if (btn.dataset.readerAction === "cover" && (isWebArticle(n) || (n.article && n.article.type === "product"))) chooseCover(n);
-		if (btn.dataset.readerAction === "download") chooseDownload(n);
-		if (btn.dataset.readerAction === "share") shareNote(n);
-		if (btn.dataset.readerAction === "share-link") openShare(n);
-		if (btn.dataset.readerAction === "delete") {
-			confirmDeleteNote(n, {
-				onDeleted: () => {
-					// Nothing of the deleted card may be saved again on the way out.
-					clearTimeout(session.annotationTimer);
-					session.annotationTimer = 0;
-					session.note = null;
-					session.edited = false;
-					$("#reader-close").click();
-				},
-			});
-		}
+		readerAction(btn.dataset.readerAction);
 	});
 }

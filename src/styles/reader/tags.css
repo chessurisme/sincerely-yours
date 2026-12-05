@@ -160,16 +160,19 @@
 	letter-spacing: var(--ls-caps);
 	text-transform: uppercase;
 }
+/* The facts: quiet names in a column of their own, the values beside them.
+   No colons and no row of buttons under them: the actions are in the bar's "…". */
 .reader__meta-list {
 	display: grid;
-	grid-template-columns: auto 1fr;
-	gap: var(--sp-2xs) var(--sp-xs);
+	grid-template-columns: minmax(84px, max-content) 1fr;
+	align-items: baseline;
+	gap: 10px var(--sp-md);
 	margin: 0;
 	font-size: var(--fs-callout);
 	line-height: var(--lh-ui);
 }
-.reader__meta-list dt::after {
-	content: ":";
+.reader__meta-list dt {
+	color: var(--gray);
 }
 .reader__meta-list dd {
 	min-width: 0;
@@ -178,44 +181,10 @@
 	color: var(--ink);
 	font-variant-numeric: tabular-nums;
 }
-.reader__actions {
-	display: flex;
-	justify-content: center;
-	gap: var(--sp-sm);
-	margin-top: var(--sp-md);
-}
-.reader__action {
-	width: 32px;
-	height: 32px;
-	display: grid;
-	place-items: center;
-	border-radius: 8px;
-	background: var(--white);
-	color: var(--ink);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-	transition:
-		scale var(--t-press) var(--ease-out),
-		color 0.2s ease;
-}
-.reader__action:active:not(:disabled) {
-	scale: var(--press);
-}
-.reader__action:disabled {
-	opacity: 0.4;
-	cursor: not-allowed;
-}
 
-/* The boxes on the shelf a card is in, at the end of its metadata. */
-.reader__boxes {
-	margin-top: var(--sp-md);
-	padding-top: var(--sp-md);
-	border-top: 1px solid var(--line);
-}
+/* The boxes a card is in share the Tags panel, under their own small heading. */
 .reader__boxes-label {
-	margin: 0 0 var(--sp-xs);
-	font-size: var(--fs-callout);
-	font-weight: 400;
-	line-height: var(--lh-ui);
+	margin-top: var(--sp-md);
 }
 
 /* A feeling's chip (views/reader/feelings.js): a dot in its mood meter color. */
