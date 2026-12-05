@@ -8,6 +8,7 @@ import { bumpNote, findDuplicate } from "../../models/duplicates.js";
 import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
 import { saveNoteChange } from "../../models/note-commands.js";
+import { titleFromHeading } from "../../models/note-title.js";
 import { addCards, findBox } from "../../models/shelf.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
@@ -184,6 +185,7 @@ export function saveNote() {
 }
 
 async function persistNewNote({ title, body, files, when }) {
+	({ title, body } = titleFromHeading({ title, body }));
 	const now = new Date();
 	const duplicate = findDuplicate(state.notes, { title, body, attachments: files });
 	const note = duplicate ? bumpNote(duplicate, now) : {

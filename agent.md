@@ -128,6 +128,10 @@ as they were. Settings and box pages appear over the current view.
   (and a phone's keyboard) can go in.
   `syncDoor()` moves the row between Cards and the shared header; it reads no sizes.
   A search is Cards' own: `showSearch` goes to `#/cards`, and its history steps live there.
+- **A new note's title.** Saved with no title, a note takes its first H1 as the title
+  (`models/note-title.js: titleFromHeading`, tested; used by `composer.js: persistNewNote` and the
+  API's `create` op); an opening H1 leaves the words. With no H1 the first line stands in
+  wherever a name shows (`on-this-day.js: shortName`), and Rename writes a shorter one over it.
 - **Quick Note.** Home's box writes to the current local draft: a textarea at first, then
   rich text (the body editor, `controllers/door.js: upgrade`, `views/door.js: useRichQuickNote`)
   once its code comes in on the first point, focus or idle moment. The focus
