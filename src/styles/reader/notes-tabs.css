@@ -718,8 +718,9 @@
 .reader__quickrow .reader__edit {
 	color: var(--teal);
 }
+/* Same Space first, the other buttons pushed to the end. */
 .reader__quickrow #reader-space {
-	margin-left: auto;
+	margin-right: auto;
 }
 @media (hover: hover) {
 	.reader__quickrow .iconbtn:hover {

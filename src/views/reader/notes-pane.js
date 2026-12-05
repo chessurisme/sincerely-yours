@@ -44,8 +44,14 @@ export function setNotesOpen(open, { focus = true } = {}) {
 	if (open && focus && session.notesTab === "notes") annotationEditor.focus();
 }
 
+const wideNotes = window.matchMedia("(min-width: 900px)");
+
+/** Tucked away with the X. Only a computer's panel can be: on a phone the drawer is
+    out of sight until the info button opens it, whatever the setting says. */
+export const notesTucked = () => state.readerNotesHidden && wideNotes.matches;
+
 export function applyNotesHidden() {
-	const hidden = state.readerNotesHidden;
+	const hidden = notesTucked();
 	reader.classList.toggle("reader--no-notes", hidden);
 	readerShowNotes.hidden = !hidden;
 	readerShowComments.hidden = !hidden;
@@ -53,24 +59,16 @@ export function applyNotesHidden() {
 	syncNotesAccess();
 }
 
-const wideNotes = window.matchMedia("(min-width: 900px)");
-// Hidden with the X, the whole drawer is out of reach. Folded on a phone, its bar
-// and its Note and Comment tabs still show and still answer a tap or a pull
-// (controllers/reader/divider.js); only what is folded away below them is out of reach.
+// Hidden with the X, or folded on a phone (where nothing of it peeks out any more:
+// the info button in the quick buttons opens it), the whole drawer is out of reach.
 function syncNotesAccess() {
-	const gone = state.readerNotesHidden;
-	const folded = !gone && !wideNotes.matches && !readerNotes.classList.contains("reader__notes--open");
-	const shown = (el) => el === readerNotesToggle || el.classList.contains("reader__notes-head");
-	const away = [...readerNotes.children].filter((el) => !shown(el));
-	if (folded && away.some((el) => el.contains(document.activeElement))) $(`#tab-${session.notesTab}`).focus({ preventScroll: true });
+	const folded = !wideNotes.matches && !readerNotes.classList.contains("reader__notes--open");
+	const gone = notesTucked() || folded;
+	if (gone && readerNotes.contains(document.activeElement)) $("#reader-show-details").focus({ preventScroll: true });
 	readerNotes.inert = gone;
 	readerNotes.setAttribute("aria-hidden", String(gone));
-	for (const el of away) {
-		el.inert = folded;
-		el.toggleAttribute("aria-hidden", folded);
-	}
 }
-wideNotes.addEventListener("change", syncNotesAccess);
+wideNotes.addEventListener("change", applyNotesHidden);
 
 export function applyNotesTab() {
 	reader.dataset.notesTab = session.notesTab;

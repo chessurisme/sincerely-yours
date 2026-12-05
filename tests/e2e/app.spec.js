@@ -315,23 +315,30 @@ test("pages, switches and the sidebar do not slide horizontally", async ({ page 
 	await expect(knob).toHaveCSS("transition-duration", "0s");
 });
 
-test("on a phone the folded notes drawer's tabs and X answer a tap", async ({ page }, info) => {
+test("on a phone the folded notes drawer is out of sight until the info button opens it", async ({ page }, info) => {
 	test.skip(info.project.name !== "phone", "the drawer folds only on a narrow screen");
 	await seed(page, [example("drawer", "Words to read. ".repeat(200))]);
 	await page.goto("http://localhost:8081/#/note/drawer");
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
 	const notes = page.locator("#reader-notes");
 	await expect(notes).not.toHaveClass(/reader__notes--open/);
-	// Folded, what is tucked below stays out of reach, but the tabs on show do not.
-	expect(await page.locator("#reader-notes-panes").evaluate((el) => el.inert)).toBe(true);
-	await page.locator("#tab-comments").click();
+	// Folded, none of it shows or can be reached: no Details, Note and Comment tabs at the foot.
+	expect(await notes.evaluate((el) => el.inert)).toBe(true);
+	await expect(page.locator("#tab-comments")).toBeHidden();
+	const info_ = page.getByRole("button", { name: "Show details" });
+	await info_.click();
 	await expect(notes).toHaveClass(/reader__notes--open/);
-	await page.locator("#tab-comments").click();
-	await expect(notes).not.toHaveClass(/reader__notes--open/);
-	await page.locator("#reader-notes-close").click();
-	await expect(page.locator("#reader")).toHaveClass(/reader--no-notes/);
-	await page.getByRole("button", { name: "Show details" }).click();
 	await expect(page.getByRole("tabpanel", { name: "Details" })).toBeVisible();
+	await page.locator("#tab-comments").click();
+	await expect(page.getByRole("tabpanel", { name: "Comment" })).toBeVisible();
+	// The X folds it away again, never tucking the computer's panel away with it.
+	await page.locator("#reader-notes-close").click();
+	await expect(notes).not.toHaveClass(/reader__notes--open/);
+	await expect(page.locator("#reader")).not.toHaveClass(/reader--no-notes/);
+	await info_.click();
+	await expect(page.getByRole("tabpanel", { name: "Details" })).toBeVisible();
+	await info_.click();
+	await expect(notes).not.toHaveClass(/reader__notes--open/);
 });
 
 test("comments save and open web links and wikilinks", async ({ page }) => {
@@ -405,7 +412,9 @@ test("the sidebar resumes a saved draft with its plus button", async ({ page }, 
 test("the reader's details and bottom controls work together", async ({ page }) => {
 	await seed(page, [example("details")]);
 	await page.goto("http://localhost:8081/#/note/details");
-	await page.getByRole("tab", { name: "Details" }).click();
+	// On a phone the drawer is out of sight: the info button opens it.
+	if (page.viewportSize().width < 900) await page.getByRole("button", { name: "Show details" }).click();
+	else await page.getByRole("tab", { name: "Details" }).click();
 	const details = page.getByRole("tabpanel", { name: "Details" });
 	await expect(details.getByRole("heading", { name: "About this card" })).toBeVisible();
 	await details.getByRole("button", { name: "Add tag" }).click();
@@ -416,12 +425,19 @@ test("the reader's details and bottom controls work together", async ({ page }) 
 	await tag.press("Escape");
 	// With room for the panel the quick buttons live in Details; on a phone they stay in the bottom bar.
 	const wide = page.viewportSize().width >= 900;
-	await expect((wide ? details : page.locator(".reader__quick")).getByRole("button", { name: /Same Space/ })).toHaveCount(1);
+	const quickRow = wide ? details : page.locator(".reader__quick");
+	await expect(quickRow.getByRole("button", { name: /Same Space/ })).toHaveCount(1);
+	// Same Space leads the quick buttons; the others sit after it, at the end.
+	const space = await quickRow.getByRole("button", { name: /Same Space/ }).boundingBox();
+	const edit = await quickRow.getByRole("button", { name: "Edit in Notepad" }).boundingBox();
+	expect(space.x).toBeLessThan(edit.x);
 	await expect(page.locator("#reader").getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
 	await expect(page.locator(".reader__bar")).toHaveCount(0);
 	const quick = await page.locator(".reader__quick").boundingBox();
 	const doc = await page.locator("#reader-doc").boundingBox();
-	expect(quick.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1);
+	// On a phone the drawer is open here, and the quick buttons ride on its top edge.
+	if (wide) expect(quick.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1);
+	else expect(quick.y + quick.height).toBeLessThanOrEqual((await page.locator("#reader-notes").boundingBox()).y + 1);
 	const header = await page.locator(".reader__notes-head").boundingBox();
 	const tab = await page.getByRole("tab", { name: "Details" }).boundingBox();
 	expect(tab.y - header.y).toBeLessThanOrEqual(12);

@@ -74,6 +74,7 @@
 .reader__quick .reader__tools {
 	flex: 1;
 	flex-wrap: wrap;
+	justify-content: flex-end;
 }
 .reader__quick .iconbtn {
 	flex: none;
@@ -118,11 +119,14 @@
 .reader--details-panel.reader--no-notes .reader__reveal {
 	display: grid;
 }
-:root:not(.panes-narrow) .reader:not(.reader--no-notes) #reader-show-details {
-	display: none;
+/* On a computer the panel shows Details already; on a phone the info button is the way in. */
+@media (min-width: 900px) {
+	:root:not(.panes-narrow) .reader:not(.reader--no-notes) #reader-show-details {
+		display: none;
+	}
 }
 @media (max-width: 899px) {
-	.reader--no-notes .reader__quick {
+	.reader:not(.reader--notes-up) .reader__quick {
 		padding-bottom: max(6px, var(--safe-b));
 	}
 }

@@ -29,7 +29,8 @@ function setNotesTab(tab, { focus = false } = {}) {
 
 /** Bring the pane back (if tucked away) on one of its parts. */
 export function showNotesPane(tab) {
-	if (state.readerNotesHidden) {
+	// Only a computer's X tucks the panel away (views/reader/notes-pane.js: notesTucked).
+	if (state.readerNotesHidden && wide()) {
 		state.readerNotesHidden = false;
 		db.setSetting("readerNotesHidden", false);
 	}
@@ -38,9 +39,17 @@ export function showNotesPane(tab) {
 	setNotesOpen(true, { focus: tab === "notes" });
 }
 
+const wide = () => window.matchMedia("(min-width: 900px)").matches;
+
 function hideNotesPane() {
 	flushAnnotation();
 	flushComments();
+	// On a phone the X only folds the drawer out of sight; the info button opens it again.
+	if (!wide()) {
+		setNotesOpen(false);
+		$("#reader-show-details").focus({ preventScroll: true });
+		return;
+	}
 	state.readerNotesHidden = true;
 	setNotesOpen(false);
 	$$(".comment-mark--hover", readerBody).forEach((m) => m.classList.remove("comment-mark--hover"));
@@ -118,6 +127,11 @@ export function initReaderNotesPane() {
 	readerShowNotes.addEventListener("click", () => showNotesPane("notes"));
 	readerShowComments.addEventListener("click", () => showNotesPane("comments"));
 	$("#reader-show-details").addEventListener("click", () => {
+		// On a phone it opens and folds the drawer, Details first.
+		if (!wide() && session.notesTab === "details" && readerNotes.classList.contains("reader__notes--open")) {
+			hideNotesPane();
+			return;
+		}
 		showNotesPane("details");
 		$("#tab-details").focus({ preventScroll: true });
 	});
