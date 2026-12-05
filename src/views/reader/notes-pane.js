@@ -37,6 +37,8 @@ export function setNotesHint() {
 
 export function setNotesOpen(open, { focus = true } = {}) {
 	readerNotes.classList.toggle("reader__notes--open", open);
+	// On a phone the quick buttons ride on top of the open drawer (styles/reader/notes-pane.css).
+	reader.classList.toggle("reader--notes-up", open);
 	readerNotesToggle.setAttribute("aria-expanded", String(open));
 	syncNotesAccess();
 	if (open && focus && session.notesTab === "notes") annotationEditor.focus();

@@ -16,7 +16,7 @@ import { $ } from "../dom.js";
 import { haptic } from "../../utils/haptics.js";
 
 const COUNTDOWN = 5;
-const PART_NAME = { summary: ["a summary", "tags"], tidy: ["tags", "facts"], title: ["a title"], words: ["the words in its pictures"], feelings: ["its feelings"] };
+const PART_NAME = { summary: ["a summary", "tags"], note: ["a summary", "tags"], tidy: ["tags", "facts"], title: ["a title"], words: ["the words in its pictures"], feelings: ["its feelings"] };
 const ICON = { send: "i-bot-plus", counting: "i-bot-plus", sending: "i-bot-plus", sent: "i-bot-check", locked: "i-bot-off" };
 
 // The card counting down to being sent: { id, left, timer }.

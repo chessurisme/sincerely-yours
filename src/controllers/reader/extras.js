@@ -7,6 +7,7 @@ import { normalizeArticle } from "../../models/note-schema.js";
 import { normalizeTags } from "../../models/tags.js";
 import { fillMissing } from "../../services/fill-card.js";
 import { forgetFeelings } from "../../models/feelings.js";
+import { keepFeelings } from "../../services/feelings.js";
 import { aiAnswered } from "../../views/reader/ai-quick.js";
 import { isSignedIn } from "../../services/google/auth.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
@@ -71,7 +72,7 @@ const AI_SAID = {
 	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
 	offline: "No connection. Try again when you're online",
 	failed: "That didn't work. Try again later",
-	needs_sign_in: "Sign in with Google to send your pictures to the AI",
+	needs_sign_in: "Sign in with Google to send your own cards to the AI",
 };
 const FILLED = { summary: "a summary", tags: "tags", title: "a title", words: "the words in its pictures", feelings: "the feelings it brings up" };
 
@@ -95,13 +96,18 @@ async function sendToAi(id, { again = false } = {}) {
 	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n);
 	aiAnswered(status);
 	const cur = state.notes.find((x) => x.id === id);
-	if (cur && (patch.article || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
+	if (cur && (patch.article || patch.summary || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
 		let updated = { ...cur, updatedAt: new Date().toISOString() };
 		if (patch.article && cur.article) {
 			const merged = { ...cur.article, ...patch.article };
 			// Asked to regenerate, the new summary takes the place of one written by hand.
 			if (again && patch.article.summary) delete merged.summaryByHand;
 			updated.article = normalizeArticle(merged, cur.createdAt) || cur.article;
+		}
+		// A note's own summary; one the person wrote stays unless they asked again.
+		if (patch.summary && !cur.article && (again || !cur.summaryByHand)) {
+			updated.summary = patch.summary;
+			delete updated.summaryByHand;
 		}
 		if (patch.tags) updated.tags = normalizeTags([...(cur.tags || []), ...patch.tags]);
 		// A title typed meanwhile wins.
@@ -114,6 +120,8 @@ async function sendToAi(id, { again = false } = {}) {
 		}
 		// Saved even when the card was closed while the AI worked.
 		updated = await saveNoteChange(updated, { base: cur });
+		// A note's feelings from its summary, for its words as now saved (services/feelings.js).
+		if (patch.emotions) await keepFeelings(updated, patch.emotions);
 		markDirty({ now: true });
 		renderThread({ keepScroll: true });
 		// Open and only being read: the summary and title show at once (not mid-edit).
@@ -135,6 +143,8 @@ async function sendToAi(id, { again = false } = {}) {
 function asIfNeverSent(n) {
 	const copy = { ...n };
 	delete copy.pictureTextFor;
+	delete copy.summary;
+	delete copy.summaryByHand;
 	if (n.article) {
 		const { summary: _s, summaryByHand: _h, facts: _f, emotions: _e, lyricsRead: _l, ...rest } = n.article;
 		copy.article = rest;
@@ -150,8 +160,8 @@ function asIfNeverSent(n) {
  */
 function askToSignIn(id) {
 	showSheet({
-		title: "Sign in to send pictures",
-		text: "Your pictures go to the AI only after you sign in with Google and confirm your age. Words from public web pages don't need this.",
+		title: "Sign in to send your cards",
+		text: "Your own notes and pictures go to the AI only after you sign in with Google and confirm your age. Words from public web pages don't need this.",
 		actions: [
 			{ label: "Not now", style: "ghost" },
 			{

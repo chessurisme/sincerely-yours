@@ -16,10 +16,13 @@ const text = () => $("#reader-summary-text");
 const form = () => $("#reader-summary-form");
 const input = () => $("#reader-summary-input");
 
+/** Where a card keeps its summary: a link card's article, or the note itself. */
+const holder = (n) => n.article || n;
+
 function openEdit() {
 	const n = session.note;
-	if (!n || !n.article) return;
-	input().value = n.article.summary || "";
+	if (!n) return;
+	input().value = holder(n).summary || "";
 	text().hidden = true;
 	form().hidden = false;
 	$("#reader-summary-edit").hidden = true;
@@ -36,18 +39,19 @@ function closeEdit() {
 async function saveEdit() {
 	const open = session.note;
 	const cur = open && state.notes.find((x) => x.id === open.id);
-	if (!cur || !cur.article) return closeEdit();
+	if (!cur) return closeEdit();
 	const words = input().value.replace(/\s+\n/g, "\n").trim();
-	if (words === (cur.article.summary || "")) return closeEdit();
-	const article = { ...cur.article };
+	if (words === (holder(cur).summary || "")) return closeEdit();
+	const kept = { ...holder(cur) };
 	if (words) {
-		article.summary = words;
-		article.summaryByHand = true;
+		kept.summary = words;
+		kept.summaryByHand = true;
 	} else {
-		delete article.summary;
-		delete article.summaryByHand;
+		delete kept.summary;
+		delete kept.summaryByHand;
 	}
-	const next = { ...cur, article: normalizeArticle(article, cur.createdAt) || cur.article, updatedAt: new Date().toISOString() };
+	const next = cur.article ? { ...cur, article: normalizeArticle(kept, cur.createdAt) || cur.article } : kept;
+	next.updatedAt = new Date().toISOString();
 	try {
 		const saved = await saveNoteChange(next, { base: cur });
 		if (session.note && session.note.id === saved.id) session.note = saved;

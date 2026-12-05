@@ -272,6 +272,9 @@ export function normalizeNotes(arr) {
 		// Feelings the person set by hand (the reader's Feelings row): they win over
 		// the AI's, and an empty list means "none". Words from config/emotions.js.
 		...(Array.isArray(n.feelings) ? { feelings: cleanEmotions(n.feelings) } : {}),
+		// A note's summary (its Send to AI, services/fill-card.js; a link card's is
+		// article.summary), and whether the person wrote it over (then the AI leaves it).
+		...(!n.article && typeof n.summary === "string" && n.summary.trim() ? { summary: n.summary.trim().slice(0, 2000), ...(n.summaryByHand === true ? { summaryByHand: true } : {}) } : {}),
 		// Never sent to the AI (the lock in its metadata's AI button).
 		...(n.aiLocked === true ? { aiLocked: true } : {}),
 		// A song's or recording's lyrics, written by the user.

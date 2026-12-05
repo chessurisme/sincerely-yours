@@ -14,7 +14,7 @@ import { addCards, findBox } from "../../models/shelf.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
-import { isEmptyMarkdown, trimMarkdown } from "../../utils/markdown.js";
+import { isEmptyMarkdown, parseQuoteNote, trimMarkdown } from "../../utils/markdown.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
@@ -230,6 +230,9 @@ async function persistNewNote({ title, body, files, when }) {
 		...(files.length ? { attachments: files } : {}),
 	};
 	const saved = await saveNoteChange(note, { base: duplicate || null, clearDraft: true });
+	// A quote saved with no name under it: the AI is asked who said it (loaded only then).
+	const quote = !duplicate && parseQuoteNote(saved.body);
+	if (quote && !quote.author) void import("../quote-author.js").then((m) => m.findQuoteAuthor(saved.id)).catch(() => {});
 	return { note: saved, duplicate };
 }
 

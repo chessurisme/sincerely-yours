@@ -2,6 +2,8 @@
 // whatever the card is still missing, with the tools the app already has.
 //   - A link card with no summary: Gemini's summary, plot, tags and feelings
 //     (services/link-cards/summarize.js), as a new link gets.
+//   - A note the person wrote, with no summary yet: a summary, tags and
+//     feelings from its words (summarizeNoteStatus). Only from this button.
 //   - A picture with no title: a title for what it shows.
 //   - Any card with pictures (kept, pasted in its text, or a picture card):
 //     every word written in them, handwriting too (pictureText), so the
@@ -15,7 +17,10 @@ import { soloFile } from "../models/note.js";
 import { feelingText, pictureSources } from "../models/space.js";
 import { lyricsForAi, summaryMissesLyrics } from "../models/lyrics-for-ai.js";
 import { cardsToFeel, sendCard as sendFeelings } from "./feelings.js";
-import { canSummarize, readPictures, summarizeCardStatus } from "./link-cards/summarize.js";
+import { canSummarize, readPictures, summarizeCardStatus, summarizeNoteStatus } from "./link-cards/summarize.js";
+
+// A note shorter than this has nothing to sum up (its feelings are still asked for).
+const NOTE_MIN = 40;
 
 const tell = () => window.dispatchEvent(new Event("sy-feelings"));
 
@@ -90,6 +95,8 @@ export function missingParts(n) {
 	else if (!(a && a.summaryByHand) && summaryMissesLyrics(n)) out.push("summary");
 	// A card with a summary the AI never tidied (no facts list yet): its title, tags and facts are looked at once.
 	else if (a && a.summary && a.facts === undefined && canSummarize({ ...a, body: n.body })) out.push("tidy");
+	// A note the person wrote: its summary and tags, once (a summary written by hand stays).
+	if (!a && !n.summary && !n.canvas && feelingText(n).length >= NOTE_MIN) out.push("note");
 	if (!a && !(n.title || "").trim() && pictureOf(n)) out.push("title");
 	const key = picturesKey(n);
 	if (key && n.pictureTextFor !== key) out.push("words");
@@ -117,7 +124,7 @@ const worse = (a, b) => (RANK.indexOf(a) !== -1 && (RANK.indexOf(b) === -1 || RA
  * Asks the AI for everything a card is missing. Resolves
  * { filled: ["summary", "tags", "title", "words", "feelings"…], patch, status }:
  * `patch` is what to put on the card ({ article: {…}, tags, title,
- * pictureText, pictureTextFor }), to be
+ * pictureText, pictureTextFor, summary and emotions for a note }), to be
  * saved by the caller; `status` is "ok", or why some part didn't come
  * ("busy", "off", "nokey", "offline", "failed"); "sent" when nothing was missing.
  */
@@ -160,6 +167,22 @@ export async function fillMissing(n) {
 			} else if (got !== "empty") miss(got);
 			// Nothing to read in a tidy-only card: its facts list is kept empty, so it isn't asked again.
 			else if (!parts.includes("summary")) patch.article = { facts: [] };
+		}
+		if (parts.includes("note")) {
+			const { card, status: got } = await summarizeNoteStatus({ title: n.title, text: feelingText(n) });
+			if (got === "ok") {
+				patch.summary = card.summary;
+				filled.push("summary");
+				if (card.tags.length) {
+					patch.tags = card.tags;
+					filled.push("tags");
+				}
+				// Kept by the caller once the card is saved: they are for its words with the new tags.
+				if (card.emotions.length && cardsToFeel([n]).length) {
+					patch.emotions = card.emotions;
+					filled.push("feelings");
+				}
+			} else if (got !== "empty") miss(got);
 		}
 		// One look at the pictures gives both a title and the words in them.
 		const needTitle = parts.includes("title");

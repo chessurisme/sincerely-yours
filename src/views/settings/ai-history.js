@@ -4,7 +4,7 @@
 // Everything is set as text, never as HTML: it came from web pages.
 
 const RESULT = { ok: "Answered", busy: "The AI was busy", failed: "Didn't work", offline: "Not sent: no connection", off: "Not answered: turned off on the server" };
-const WHAT = { summary: "Summary, tags and feelings", title: "A name for a shared picture", feelings: "Feelings for each card", surprise: "Why Surprise Me picked a card", hook: "The line under an article's title" };
+const WHAT = { summary: "Summary, tags and feelings", title: "A name for a shared picture", feelings: "Feelings for each card", surprise: "Why Surprise Me picked a card", hook: "The line under an article's title", author: "Who said a quote" };
 
 function el(tag, cls, text) {
 	const e = document.createElement(tag);
@@ -51,14 +51,14 @@ function item(e) {
 		}
 		sent.append(pics);
 	}
-	sent.append(el("p", "ai-history__never", e.what === "feelings" ? "Your own words went for these cards. Never sent: comments, highlights or other cards." : "Never sent: your own writing, comments, highlights or other cards."));
+	sent.append(el("p", "ai-history__never", e.what === "feelings" || e.what === "author" || s.type === "note" ? "Your own words went for these cards. Never sent: comments, highlights or other cards." : "Never sent: your own writing, comments, highlights or other cards."));
 	box.append(sent);
 
 	if (e.got) {
 		const got = el("section", "ai-history__side");
 		const g = e.got;
 		got.append(el("h3", "ai-history__title", "What came back"));
-		got.append(...[part("Title", g.title), part("Summary", g.summary), part("Plot", g.plot), part("Line under the title", g.hook), part("Tags", g.tags), part("Mood words", g.vibe), part("Feelings", g.emotions)].filter(Boolean));
+		got.append(...[part("Title", g.title), part("Summary", g.summary), part("Plot", g.plot), part("Line under the title", g.hook), part("Tags", g.tags), part("Mood words", g.vibe), part("Feelings", g.emotions), part("Who said it", g.author)].filter(Boolean));
 		if (Array.isArray(g.cards)) got.append(...g.cards.map((c, i) => part(`${i + 1}. ${c.title || "A card"}`, c.emotions.length ? c.emotions : "No answer")).filter(Boolean));
 		box.append(got);
 	}

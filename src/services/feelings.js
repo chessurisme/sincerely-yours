@@ -114,4 +114,13 @@ export async function sendCard(n) {
 	return sendBatch(todo);
 }
 
+/** Keeps feelings the AI found for a card some other way (a note's summary, services/fill-card.js), for its words as they are now. */
+export async function keepFeelings(n, emotions) {
+	const text = feelingText(n);
+	if (!text || !emotions || !emotions.length) return;
+	setFeelings(n.id, emotions, spaceHash(text));
+	await db.setSetting(KEY, feelingsData());
+	tell();
+}
+
 export { cardEmotions };
