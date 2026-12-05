@@ -9,6 +9,7 @@ import { initReaderComments } from "./comments.js";
 import { initReaderDivider } from "./divider.js";
 import { initReaderEditMode } from "./edit-mode.js";
 import { initReaderExtras } from "./extras.js";
+import { initReaderFeelings } from "./feelings-edit.js";
 import { initReaderHighlights } from "./highlights.js";
 import { initReaderLyrics } from "./lyrics.js";
 import { initReaderNotesPane } from "./notes-pane.js";
@@ -38,6 +39,7 @@ export function initAll() {
 	initReaderChecklist();
 	initReaderPlainText();
 	initReaderTags();
+	initReaderFeelings();
 	initReaderSummaryEdit();
 	initReaderEditMode();
 	initReaderVersions();

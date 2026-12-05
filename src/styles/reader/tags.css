@@ -217,3 +217,29 @@
 	font-weight: 400;
 	line-height: var(--lh-ui);
 }
+
+/* A feeling's chip (views/reader/feelings.js): a dot in its mood meter color. */
+.tag__dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--gray);
+}
+.tag--feeling[data-mood="yellow"] .tag__dot {
+	background: #e9b416;
+}
+.tag--feeling[data-mood="green"] .tag__dot {
+	background: #3fa66b;
+}
+.tag--feeling[data-mood="blue"] .tag__dot {
+	background: #3d7bd6;
+}
+.tag--feeling[data-mood="red"] .tag__dot {
+	background: #d6453d;
+}
+.tag--feeling .tag__name {
+	display: inline-flex;
+	align-items: center;
+}

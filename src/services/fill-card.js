@@ -87,7 +87,7 @@ export function missingParts(n) {
 	// The picture count is left out here (it needs the files); a picture card is summarized when it's sent.
 	if (a && !a.summary && (canSummarize({ ...a, body: n.body }) || a.type === "image" || a.type === "carousel")) out.push("summary");
 	// A song summarized before its lyrics came: written again, from them.
-	else if (!a.summaryByHand && summaryMissesLyrics(n)) out.push("summary");
+	else if (!(a && a.summaryByHand) && summaryMissesLyrics(n)) out.push("summary");
 	// A card with a summary the AI never tidied (no facts list yet): its title, tags and facts are looked at once.
 	else if (a && a.summary && a.facts === undefined && canSummarize({ ...a, body: n.body })) out.push("tidy");
 	if (!a && !(n.title || "").trim() && pictureOf(n)) out.push("title");

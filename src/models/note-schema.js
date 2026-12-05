@@ -269,6 +269,9 @@ export function normalizeNotes(arr) {
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
+		// Feelings the person set by hand (the reader's Feelings row): they win over
+		// the AI's, and an empty list means "none". Words from config/emotions.js.
+		...(Array.isArray(n.feelings) ? { feelings: cleanEmotions(n.feelings) } : {}),
 		// Never sent to the AI (the lock in its metadata's AI button).
 		...(n.aiLocked === true ? { aiLocked: true } : {}),
 		// A song's or recording's lyrics, written by the user.

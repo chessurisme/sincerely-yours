@@ -27,6 +27,7 @@ import { pdfPagesEl } from "./pdf.js";
 import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
 import { paintAiQuick } from "./ai-quick.js";
+import { feelingsEl } from "./feelings.js";
 import { articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
@@ -353,7 +354,7 @@ export function fillReader(n) {
 	fillBoxes(n);
 	fillExtras(n);
 	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
-	rows.push(["ID", idChip(n)]);
+	rows.push(["Feelings", feelingsEl(n)], ["ID", idChip(n)]);
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).
 	paintAiQuick(n);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
