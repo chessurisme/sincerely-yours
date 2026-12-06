@@ -5,6 +5,8 @@ export const state = {
 	notes: [], // newest first
 	trash: [], // deleted cards waiting TRASH_DAYS before they go for good: { trashedAt, note }, newest first (models/trash.js)
 	deleted: {}, // id -> deletedAt (ISO); lets a delete win over an older copy on another device (notes and boxes)
+	indexes: [], // Indexes: lists that point to cards, made only with the person's yes (models/indexes.js)
+	indexDismissed: {}, // suggested Indexes the person said no to: key -> when (models/index-rules.js: suggestIndexes)
 	boxes: [], // the shelf: named boxes of cards, newest first (models/shelf.js)
 	usageByDevice: {}, // each device's use this month, from the backup (models/usage-share.js)
 	shelfSort: "newest", // how the shelf is sorted: newest | name | recent (models/shelf.js)

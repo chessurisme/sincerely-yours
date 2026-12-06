@@ -13,7 +13,7 @@ import { drawPaneCard } from "./pane-card.js";
 import { workspacePreview } from "./pane-workspace.js";
 
 export const panesEl = $("#panes");
-const PLACE = { home: "Home", cards: "Cards", shelf: "Shelf", canvas: "Canvas" };
+const PLACE = { home: "Home", cards: "Cards", shelf: "Shelf", canvas: "Canvas", index: "Index" };
 const drawn = new Map(); // pane id -> what it shows, as last drawn
 
 function placeEl(path) {
@@ -21,7 +21,7 @@ function placeEl(path) {
 	box.className = "pane__place";
 	const name = document.createElement("p");
 	name.className = "pane__place-name";
-	name.textContent = PLACE[path] || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : "This card isn't here anymore");
+	name.textContent = PLACE[path] || (path.startsWith("shelf/") ? "A box" : path.startsWith("canvas/") ? "A canvas" : path.startsWith("index/") ? "An Index" : "This card isn't here anymore");
 	box.append(name);
 	return box;
 }

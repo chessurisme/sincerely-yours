@@ -597,6 +597,10 @@
 				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
+				<!-- Indexes: lists that point to cards (controllers/indexes.js). The dot: an Index is suggested (controllers/index-watch.js). -->
+				<button class="side__item" type="button" data-nav="index" data-side-path="index">
+					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span><span class="index-dot" data-index-dot hidden><span class="sr-only">, a suggestion waits</span></span>
+				</button>
 			</nav>
 			<!-- The pinned boxes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
 			<div class="side__scroll">
@@ -717,6 +721,9 @@
 									</button>
 									<button class="door__icon door__shortcut" type="button" data-nav="cards" aria-label="Cards" title="Cards">
 										<svg class="icon" aria-hidden="true"><use href="#i-playing-cards-fan" /></svg>
+									</button>
+									<button class="door__icon door__shortcut door__index" type="button" data-nav="index" aria-label="Index" title="Index">
+										<svg class="icon" aria-hidden="true"><use href="#i-list-tree" /></svg><span class="index-dot" data-index-dot hidden></span>
 									</button>
 									<button class="door__icon door__shortcut" id="door-search" type="button" aria-label="Search" title="Search">
 										<svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
@@ -1031,6 +1038,33 @@
 				<h1 class="page__title box-page__title" id="box-title"></h1>
 				<p class="box-page__count" id="box-count"></p>
 				<div class="box-page__cards" id="box-cards"></div>
+			</section>
+
+			<!-- Indexes: every Index, and the ones suggested (controllers/indexes.js, loaded on first open). -->
+			<section class="page index-page" tabindex="-1" data-page="index" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+					<span class="shelf__tools">
+						<button class="shelf__new" id="index-new" type="button">
+							<svg class="icon icon--16"><use href="#i-plus" /></svg>New Index
+						</button>
+					</span>
+				</header>
+				<h1 class="page__title box-page__title">Index</h1>
+				<p class="box-page__count">Lists that point to your cards. A card stays where it is, in its boxes and tags.</p>
+				<div class="index-page__body" id="index-list"></div>
+			</section>
+
+			<!-- One Index: what it is on one side, what it points to on the other (controllers/indexes.js). -->
+			<section class="page index-page index-detail" tabindex="-1" data-page="index/detail" aria-hidden="true">
+				<header class="page__bar shelf__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<div class="index-detail__cols" id="index-detail"></div>
 			</section>
 
 			<section class="page" tabindex="-1" data-page="profile" aria-hidden="true">

@@ -1397,3 +1397,25 @@
 		transition: none;
 	}
 }
+
+/* An Index is suggested: a small dot on Index in the panel and on Home's Index
+   button (controllers/index-watch.js). A dot only, never a pop-up. */
+.index-dot {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	margin-inline-start: auto;
+	border-radius: 50%;
+	background: var(--orange);
+}
+.index-dot[hidden] {
+	display: none;
+}
+.door__index {
+	position: relative;
+}
+.door__index .index-dot {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+}

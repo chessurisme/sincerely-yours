@@ -82,6 +82,7 @@ async function onSynced(keys) {
 	if (keys.includes("reminders")) await rem.loadReminders();
 	if (keys.includes("feelings")) await loadFeelings();
 	if (keys.includes("calloutPresets")) forgetPresets();
+	if (keys.includes("indexDismissed")) state.indexDismissed = (await db.getSetting("indexDismissed", {})) || {};
 }
 
 export function initSettingsSync() {
