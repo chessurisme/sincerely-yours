@@ -6,7 +6,7 @@ import { $ } from "../views/dom.js";
 import { noteByShort } from "../models/space-cache.js";
 import { parseSpace, SPACE_RE, VIBE_RE } from "../models/space.js";
 import { shortName } from "../models/on-this-day.js";
-import { addSearchTag, popSearchChip, removeSearchChip, searchSpace, searchTags, searchType, setSearchChips, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
+import { addSearchTag, popSearchChip, removeSearchChip, searchPrivate, searchSpace, searchTags, searchType, setSearchChips, setSearchPrivate, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
 import { prepareSearch } from "../models/search.js";
 import { rememberSearch } from "../models/recent-searches.js";
@@ -40,11 +40,13 @@ export function searchHistory(q) {
 // typing, a word waits for the space after it; Enter takes it as it is.
 const TYPE_RE = /(?:^|\s)type:([^\s]+)(\s|$)/i;
 const TAG_RE = /(?:^|\s)#([^\s#]+)(\s|$)/;
+// "private", "nsfw", "hidden", "is:private" or "#private" become the private chip.
+const PRIVATE_RE = /(?:^|\s)(?:is:private|#?private|nsfw|hidden)(\s|$)/i;
 
 /** The whole search: the chips (Same Space, type, then tags), then the text in the box. Same Space's words ("space: …") go last: they run to the end. */
 function fullQuery() {
 	const s = searchSpace();
-	const parts = [s && !s.words && spaceQuery(s), searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), searchInput.value];
+	const parts = [s && !s.words && spaceQuery(s), searchPrivate() && "is:private", searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), searchInput.value];
 	if (s && s.words) parts.push(spaceQuery(s));
 	return parts.filter(Boolean).join(" ");
 }
@@ -72,6 +74,11 @@ function pullChips(final = false) {
 		setSearchSpace({ words: v[1].trim() });
 		moved = true;
 	}
+	for (let m = PRIVATE_RE.exec(searchInput.value); m && (final || m[1]); m = PRIVATE_RE.exec(searchInput.value)) {
+		searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
+		setSearchPrivate(true);
+		moved = true;
+	}
 	for (let m = TYPE_RE.exec(searchInput.value); m && (final || m[2]); m = TYPE_RE.exec(searchInput.value)) {
 		const type = typeNamed(m[1]);
 		if (!type) break;
@@ -93,7 +100,7 @@ const COMMANDS = { "/debug": "debug", "/trash": "trash" };
 
 function runCommand(enter) {
 	const v = searchInput.value.trim().toLowerCase();
-	const bare = !searchType() && !searchTags().length && !searchSpace();
+	const bare = !searchType() && !searchTags().length && !searchSpace() && !searchPrivate();
 	const page = bare && (COMMANDS[v] || (enter && v === "trash" ? "trash" : ""));
 	if (!page) return false;
 	openCommandPage(page);
@@ -153,13 +160,18 @@ export function showSearch(q, { trail } = {}) {
 	if (q.trim() && parseHash().path !== "cards") go("cards");
 	const sp = parseSpace(q);
 	q = q.replace(SPACE_RE, " ").replace(VIBE_RE, " ");
+	let secret = false;
+	for (let p = PRIVATE_RE.exec(q); p; p = PRIVATE_RE.exec(q)) {
+		q = q.replace(p[0], " ");
+		secret = true;
+	}
 	const m = TYPE_RE.exec(q);
 	const type = m ? typeNamed(m[1]) : "";
 	let rest = type ? q.replace(m[0], " ") : q;
 	const tags = [...rest.matchAll(/(?:^|\s)#([^\s#]+)/g)].map((t) => t[1]);
 	rest = rest.replace(/(?:^|\s)#[^\s#]+/g, " ");
 	searchInput.value = rest.replace(/\s+/g, " ").trim();
-	setSearchChips(type, tags, spaceChipFor(sp, trail));
+	setSearchChips(type, tags, spaceChipFor(sp, trail), secret);
 	state.query = fullQuery();
 	syncSearchState();
 	renderThread({ searching: true });
@@ -240,7 +252,7 @@ export function initSearch() {
 	$("#search-chips").addEventListener("click", (e) => {
 		const chip = e.target.closest(".search__chip");
 		if (!chip) return;
-		removeSearchChip("chipSpace" in chip.dataset ? { space: true } : chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
+		removeSearchChip("chipSpace" in chip.dataset ? { space: true } : "chipPrivate" in chip.dataset ? { secret: true } : chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
 		runSearch();
 		searchInput.focus();
 	});

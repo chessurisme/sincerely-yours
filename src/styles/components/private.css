@@ -1,8 +1,10 @@
 /* Private cards (tagged private, nsfw or hidden): black like a browser's
    incognito window, with a "private" chip (views/private-chip.js). The
    colors are set as tokens on the card, the reader or the Notepad, so
-   everything inside follows, in a light or a dark theme alike. */
-.incognito {
+   everything inside follows, in a light or a dark theme alike. A search for
+   private cards turns all of Cards black too (views/thread/search.js). */
+.incognito,
+.app--cards.search-incognito {
 	color-scheme: dark;
 	--cream: #000;
 	--cream-light: #0c0c0d;
@@ -37,6 +39,11 @@
 .card.incognito {
 	background: #000;
 	border-color: #000;
+}
+/* On the black page of a private search, the cards stand a step lighter. */
+.search-incognito .card.incognito {
+	background: #151517;
+	border-color: #151517;
 }
 
 .private-chip {
