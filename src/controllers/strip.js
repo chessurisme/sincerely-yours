@@ -18,6 +18,7 @@ import { GROUP_COLORS, MAX_PANES, activeTab, collapseAll, evenPanes, groupPane, 
 import { composer, parkedEdits } from "../models/composer-session.js";
 import { readerPositions, session } from "../models/reader-session.js";
 import { findBox } from "../models/shelf.js";
+import { findIndex } from "../models/indexes.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { toast } from "../views/components/sheet.js";
@@ -135,6 +136,7 @@ export function restoreHistoryTab(id, path) {
 function exists(path) {
 	if (path.startsWith("note/") || path.startsWith("canvas/")) return state.notes.some((n) => n.id === path.slice(path.indexOf("/") + 1));
 	if (path.startsWith("shelf/")) return !!findBox(path.slice(6));
+	if (path.startsWith("index/")) return !!findIndex(path.slice(6));
 	return true;
 }
 

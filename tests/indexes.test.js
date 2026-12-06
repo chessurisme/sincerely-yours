@@ -1,0 +1,151 @@
+// Indexes: lists that point to cards. Suggested only, made only on a yes,
+// kept up by the Smart Indexer only once approved, and corrected by hand.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+	addEntry,
+	depthUnder,
+	indexesWith,
+	makeIndex,
+	mergeIndexLists,
+	moveEntry,
+	normalizeIndexes,
+	orderedEntries,
+	removeEntry,
+	smartIndex,
+	suggestIndexes,
+	togglePinned,
+	tooDeep,
+	wouldLoop,
+} from "../src/models/index-rules.js";
+
+const day = (d) => `2026-01-${String(d).padStart(2, "0")}T00:00:00.000Z`;
+const note = (id, tags = [], d = 1) => ({ id, title: id, body: "", tags, createdAt: day(d), updatedAt: day(d), dayKey: "2026-01-01" });
+const many = (n, tags, from = 1) => Array.from({ length: n }, (_, i) => note(`n${from + i}`, tags, from + i));
+
+test("a tag on 8 cards is suggested, 7 is not, and nothing is made", () => {
+	const seven = many(7, ["travel"]);
+	assert.deepEqual(suggestIndexes({ notes: seven }), []);
+	const eight = many(8, ["travel"]);
+	const [s] = suggestIndexes({ notes: eight });
+	assert.equal(s.key, "tag:travel");
+	assert.equal(s.name, "Travel");
+	assert.equal(s.noteIds.length, 8);
+	// Newest card first.
+	assert.equal(s.noteIds[0], "n8");
+});
+
+test("private cards and private tags never count toward a suggestion", () => {
+	const notes = [...many(7, ["travel"]), note("p", ["travel", "private"])];
+	assert.deepEqual(suggestIndexes({ notes }), []);
+	assert.deepEqual(suggestIndexes({ notes: many(9, ["nsfw"]) }), []);
+});
+
+test("a dismissed or already made topic is not suggested again", () => {
+	const notes = many(8, ["travel"]);
+	assert.deepEqual(suggestIndexes({ notes, dismissed: { "tag:travel": day(1) } }), []);
+	const made = makeIndex({ id: "x", name: "Trips", about: { tag: "travel" }, now: day(9) });
+	assert.deepEqual(suggestIndexes({ notes, indexes: [made] }), []);
+});
+
+test("a plain box with 8 cards is suggested; a smart box is left to its tag", () => {
+	const notes = many(8, []);
+	const boxes = [{ id: "b", name: "Recipes", cards: notes.map((n) => n.id) }];
+	const [s] = suggestIndexes({ notes, boxes });
+	assert.equal(s.key, "box:b");
+	assert.equal(s.name, "Recipes");
+	assert.deepEqual(suggestIndexes({ notes, boxes: [{ ...boxes[0], tag: "food" }] }), []);
+});
+
+test("an Index holds ids only, and a card can be in many at once", () => {
+	const a = makeIndex({ id: "a", name: "A", noteIds: ["n1", "n2"], now: day(5) });
+	const b = makeIndex({ id: "b", name: "B", noteIds: ["n1"], now: day(5) });
+	assert.deepEqual(a.entries.map((e) => [e.kind, e.id]), [["note", "n1"], ["note", "n2"]]);
+	assert.ok(a.entries.every((e) => Object.keys(e).sort().join() === "addedAt,by,id,kind"));
+	assert.deepEqual(indexesWith([a, b], "note", "n1").map((x) => x.id), ["a", "b"]);
+	assert.deepEqual(indexesWith([a, b], "note", "n9"), []);
+	// The order given is kept as "most recently added first".
+	assert.deepEqual(orderedEntries(a).map((e) => e.id), ["n1", "n2"]);
+});
+
+test("the Smart Indexer adds only new cards, only to an approved Index that follows", () => {
+	const old = many(8, ["travel"]);
+	const index = makeIndex({ id: "x", name: "Travel", about: { tag: "travel" }, follow: true, noteIds: old.map((n) => n.id), now: day(10) });
+	const later = note("new", ["travel"], 12);
+	const before = note("before", ["travel"], 9);
+	const other = note("other", ["food"], 12);
+	const next = smartIndex(index, [later, before, other, ...old], [], day(13));
+	assert.deepEqual(next.entries.filter((e) => e.by === "indexer").map((e) => e.id), ["new"]);
+	// Not following, or never approved: untouched.
+	const { follow: _f, ...still } = index;
+	assert.equal(smartIndex(still, [later], [], day(13)), still);
+	const { approvedAt: _a, ...unapproved } = index;
+	assert.equal(smartIndex(unapproved, [later], [], day(13)), unapproved);
+	// Nothing new: the same object, so nothing is saved.
+	assert.equal(smartIndex(next, [later], [], day(14)), next);
+});
+
+test("taking a card out is one pointer gone, and the indexer leaves it out", () => {
+	const index = makeIndex({ id: "x", name: "Travel", about: { tag: "travel" }, follow: true, noteIds: ["n1"], now: day(1) });
+	const added = smartIndex(index, [note("n2", ["travel"], 3)], [], day(4));
+	const out = removeEntry(added, "note", "n2", day(5));
+	assert.deepEqual(out.entries.map((e) => e.id), ["n1"]);
+	assert.deepEqual(out.skip, ["n2"]);
+	assert.equal(smartIndex(out, [note("n2", ["travel"], 3)], [], day(6)), out);
+	// Put back by hand, it is no longer skipped.
+	const back = addEntry(out, "note", "n2", day(7));
+	assert.equal("skip" in back, false);
+	assert.equal(back.entries[0].id, "n2");
+});
+
+test("Indexes nest, never inside themselves, with a soft depth warning only", () => {
+	const a = makeIndex({ id: "a", name: "A", indexIds: ["b"], now: day(1) });
+	const b = makeIndex({ id: "b", name: "B", indexIds: ["c"], now: day(1) });
+	const c = makeIndex({ id: "c", name: "C", now: day(1) });
+	const all = [a, b, c];
+	assert.equal(wouldLoop(all, "c", "a"), true);
+	assert.equal(wouldLoop(all, "a", "a"), true);
+	assert.equal(wouldLoop(all, "a", "c"), false);
+	assert.equal(depthUnder(all, "a"), 2);
+	const d = makeIndex({ id: "d", name: "D", now: day(1) });
+	// a > b > c is three levels; d under c would be four: allowed, but past the soft cap.
+	assert.equal(tooDeep([...all, d], "c", "d"), true);
+	assert.equal(tooDeep([...all, d], "a", "d"), false);
+	assert.equal(addEntry(c, "index", "c"), c);
+	assert.equal(normalizeIndexes([{ ...a, entries: [{ kind: "index", id: "a" }] }])[0].entries.length, 0);
+});
+
+test("only a pinned Index can be reordered by hand", () => {
+	const index = makeIndex({ id: "x", name: "X", noteIds: ["n1", "n2", "n3"], now: day(1) });
+	assert.equal(moveEntry(index, 0, 2), index);
+	const pinned = togglePinned(index, day(2));
+	const moved = moveEntry(pinned, 0, 2, day(3));
+	assert.deepEqual(orderedEntries(moved).map((e) => e.id), ["n2", "n3", "n1"]);
+	// Unpinned again, it goes back to most recently added first.
+	assert.deepEqual(orderedEntries(togglePinned(moved, day(4))).map((e) => e.id), ["n1", "n2", "n3"]);
+});
+
+test("Indexes merge per Index, and a newer delete removes one", () => {
+	const a = makeIndex({ id: "a", name: "A", now: day(1) });
+	const a2 = { ...a, name: "A two", updatedAt: day(3) };
+	const b = makeIndex({ id: "b", name: "B", now: day(2) });
+	const r = mergeIndexLists([a, b], [a2], { b: day(5) });
+	assert.deepEqual(r.list.map((x) => x.name), ["A two"]);
+	assert.equal(r.changed, 2);
+	assert.equal(r.stale, false);
+	assert.equal(mergeIndexLists([a], [], {}).stale, true);
+});
+
+test("a backup's Indexes are cleaned: bad rows dropped, entries kept as pointers", () => {
+	const list = normalizeIndexes([
+		{ id: "a", name: "  Trips  ", createdAt: day(1), entries: [{ kind: "note", id: "n1", addedAt: day(2) }, { kind: "note", id: "n1" }, { kind: "box", id: "z" }], about: { tag: "#Travel" }, follow: true },
+		{ id: "b", name: "", createdAt: day(1) },
+		{ name: "No id", createdAt: day(1) },
+	]);
+	assert.equal(list.length, 1);
+	assert.equal(list[0].name, "Trips");
+	assert.deepEqual(list[0].about, { tag: "travel" });
+	assert.equal(list[0].follow, true);
+	assert.equal(list[0].approvedAt, day(1));
+	assert.deepEqual(list[0].entries, [{ kind: "note", id: "n1", addedAt: day(2), by: "you" }]);
+});

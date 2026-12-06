@@ -78,9 +78,9 @@ const PARENT = {
 	"display/text-size": "display",
 };
 
-// A box's page is one page for every box: shelf/<box id> opens "shelf/box".
-const pageOf = (p) => (p.startsWith("shelf/") ? "shelf/box" : p);
-const parentOf = (p) => (p.startsWith("shelf/") ? "shelf" : PARENT[p]);
+// A box's page is one page for every box: shelf/<box id> opens "shelf/box"; an Index's, index/<id> opens "index/detail".
+const pageOf = (p) => (p.startsWith("shelf/") ? "shelf/box" : p.startsWith("index/") ? "index/detail" : p);
+const parentOf = (p) => (p.startsWith("shelf/") ? "shelf" : p.startsWith("index/") ? "index" : PARENT[p]);
 
 export function parseHash() {
 	const raw = location.hash.replace(/^#\/?/, "");
@@ -237,6 +237,8 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	else closeTrash();
 	if (path === "debug") renderDebug();
 	else closeDebug();
+	// Indexes: loaded when first opened, with their styles (controllers/indexes.js).
+	if (workspace === "index" || workspace.startsWith("index/")) import("./indexes.js").then((m) => m.openIndexPage(workspace));
 	if (path === "recovery") openRecoveryPage();
 	if (path === "developer" || path === "developer/volume") openDeveloperPage(path);
 	if (path === "profile") renderProfile();

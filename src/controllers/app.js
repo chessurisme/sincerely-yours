@@ -11,6 +11,7 @@ import { db } from "../models/db.js";
 import { session } from "../models/reader-session.js";
 import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
+import { normalizeIndexes } from "../models/index-rules.js";
 import { state } from "../models/state.js";
 import { normalizeTrash } from "../models/trash.js";
 import * as bio from "../services/biometric.js";
@@ -44,6 +45,8 @@ async function loadState() {
 	state.deleted = setting("deleted", {});
 	state.trash = normalizeTrash(setting("trash", []), { check: false });
 	state.boxes = normalizeBoxes(setting("boxes", []));
+	state.indexes = normalizeIndexes(setting("indexes", []));
+	state.indexDismissed = setting("indexDismissed", {}) || {};
 	state.name = setting("name", "");
 	state.driveBackup = setting("driveBackup", false);
 	state.pendingBackup = setting("pendingBackup", false);

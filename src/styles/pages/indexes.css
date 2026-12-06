@@ -1,0 +1,434 @@
+/* The Index pages (controllers/indexes.js, loaded with it): the list of
+   Indexes and suggestions, and one Index in two columns: what it is on the
+   left, what it points to on the right. One column on a phone. */
+
+.page[data-page="index/detail"] {
+	z-index: 11;
+}
+
+.index-page__body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+	width: 100%;
+	max-width: 760px;
+}
+.index-page__label {
+	margin: var(--sp-md) 0 var(--sp-2xs);
+	padding: 0 var(--sp-2xs);
+	font: 600 var(--fs-label) / 1.2 var(--f-sans);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--gray);
+}
+.index-page__empty {
+	padding: var(--sp-md) var(--sp-2xs);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+	text-wrap: pretty;
+}
+
+/* Suggestions: quiet cards, each one dismissible. */
+.index-suggest {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+}
+.index-suggest__card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+	padding: var(--sp-md);
+	border: 1px dashed var(--teal-50);
+	border-radius: 14px;
+	background: var(--cream-light);
+}
+.index-suggest__text {
+	margin: 0;
+	font: 400 var(--fs-heading) / 1.4 var(--f-serif);
+	color: var(--black);
+	text-wrap: pretty;
+}
+.index-suggest__field,
+.index-create__field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.index-suggest__field-name,
+.index-create__label {
+	font-size: var(--fs-label);
+	font-weight: 600;
+	color: var(--gray);
+}
+.index-suggest__why {
+	margin: 0;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.index-suggest__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-xs);
+}
+.index-suggest__actions .btn {
+	width: auto;
+	flex: none;
+	padding-inline: var(--sp-md);
+}
+.index-suggest__more {
+	margin: 0;
+	padding: 0 var(--sp-2xs);
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+
+/* Your Indexes */
+.index-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.index-list__row,
+.index-row__open {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 52px;
+	padding: 8px 12px;
+	border-radius: 12px;
+	text-align: left;
+	color: var(--black);
+	transition: background-color 0.15s ease;
+}
+.index-list__icon,
+.index-row__kind {
+	flex: none;
+	color: var(--teal);
+}
+.index-list__text,
+.index-row__text {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	flex-direction: column;
+	gap: 2px;
+}
+.index-list__name,
+.index-row__name {
+	overflow: hidden;
+	font: 500 var(--fs-body) / 1.3 var(--f-sans);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.index-list__meta,
+.index-row__meta {
+	overflow: hidden;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.index-list__pin,
+.index-list__go {
+	flex: none;
+	color: var(--gray);
+}
+@media (hover: hover) {
+	.index-list__row:hover,
+	.index-row__open:hover,
+	.index-info__tool:hover {
+		background: var(--sand);
+	}
+}
+
+/* One Index: two columns. */
+.index-detail__cols {
+	display: grid;
+	grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+	align-items: start;
+	gap: var(--sp-xl);
+	width: 100%;
+	max-width: 1080px;
+	padding-top: var(--sp-sm);
+}
+.index-info {
+	position: sticky;
+	top: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+}
+.index-info__eyebrow {
+	margin: 0;
+	padding: 0 var(--sp-2xs);
+	font: 600 var(--fs-label) / 1.2 var(--f-sans);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--teal);
+}
+.index-info__title {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.index-info__note {
+	margin: 0;
+	padding: 0 var(--sp-2xs);
+	color: var(--black);
+	text-wrap: pretty;
+}
+.index-info__facts {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: var(--sp-xs) var(--sp-2xs);
+	border-block: 1px solid var(--line);
+}
+.index-info__facts div {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	padding: 6px 0;
+	font-size: var(--fs-callout);
+}
+.index-info__facts dt {
+	color: var(--gray);
+}
+.index-info__facts dd {
+	margin: 0;
+	text-align: right;
+	color: var(--black);
+}
+.index-info__follow,
+.index-create__follow {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-sm);
+	padding: var(--sp-sm);
+	border-radius: 12px;
+	background: var(--sand);
+}
+.index-create__follow-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.index-create__follow-text strong {
+	font-size: var(--fs-callout);
+	color: var(--black);
+}
+.index-info__parents {
+	padding: 0 var(--sp-2xs);
+	font-size: var(--fs-callout);
+	color: var(--gray);
+}
+.index-info__link {
+	color: var(--teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.index-info__warn {
+	margin: 0;
+	padding: var(--sp-xs) var(--sp-sm);
+	border-radius: 10px;
+	background: var(--orange-soft);
+	color: var(--orange-ink);
+	font-size: var(--fs-caption);
+}
+.index-info__tools {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.index-info__tool {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	padding: 0 12px;
+	border-radius: 10px;
+	font: 500 var(--fs-callout) / 1.2 var(--f-sans);
+	color: var(--black);
+	text-align: left;
+}
+.index-info__tool .icon {
+	color: var(--gray);
+}
+.index-info__tool[aria-pressed="true"] .icon {
+	color: var(--teal);
+}
+.index-info__tool--danger,
+.index-info__tool--danger .icon {
+	color: var(--red);
+}
+
+.index-entries {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-xs);
+	min-width: 0;
+}
+.index-entries__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	padding: 0 var(--sp-2xs);
+}
+.index-entries__title {
+	margin: 0;
+	font: 400 var(--fs-title3) / 1.2 var(--f-serif);
+	color: var(--black);
+}
+.index-entries__list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.index-row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	border-radius: 12px;
+	background: var(--cream);
+	transition: translate 0.18s var(--ease-out);
+}
+.index-row--lifted {
+	z-index: 2;
+	transition: none;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+	background: var(--cream-light);
+}
+.index-row__open {
+	flex: 1;
+	min-width: 0;
+}
+.index-row__kind {
+	width: 18px;
+	height: 18px;
+}
+.index-row__kind--index {
+	color: var(--orange-ink);
+}
+.index-row__grip,
+.index-row__remove {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	color: var(--gray);
+}
+.index-row__grip {
+	cursor: grab;
+	touch-action: none;
+}
+.index-row--lifted .index-row__grip {
+	cursor: grabbing;
+}
+@media (hover: hover) {
+	.index-row__remove:hover {
+		background: var(--sand);
+		color: var(--red);
+	}
+}
+
+/* The creation dialog and the picker (in the sheet). */
+.index-create {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-sm);
+	margin-bottom: var(--sp-md);
+}
+.index-create__name,
+.index-pick__search {
+	width: 100%;
+}
+.index-create__note {
+	width: 100%;
+	resize: vertical;
+	font: inherit;
+}
+.index-create__count {
+	margin: 0;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.index-create__cards {
+	display: flex;
+	flex-direction: column;
+	max-height: 220px;
+	overflow-y: auto;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+.index-create__card {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	font-size: var(--fs-callout);
+}
+.index-create__card span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.index-create__card input {
+	flex: none;
+	accent-color: var(--teal);
+}
+.index-pick {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-xs);
+	margin-bottom: var(--sp-md);
+}
+.index-pick__list {
+	max-height: 50vh;
+	overflow-y: auto;
+}
+.index-pick__warn {
+	margin: 0;
+	font-size: var(--fs-caption);
+	color: var(--orange-ink);
+}
+
+/* A phone, or a narrow pane: one column, what it is on top. */
+@media (max-width: 760px) {
+	.index-detail__cols {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--sp-lg);
+	}
+	.index-info {
+		position: static;
+	}
+	.index-info__tools {
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+}
+
+/* The suggestion's name is a field in a card, not a page's title. */
+.index-suggest__name,
+.index-create__note,
+.index-pick__search {
+	font: 400 var(--fs-title3) / 1.3 var(--f-serif);
+	color: var(--black);
+}
+.index-suggest__dismiss {
+	background: transparent;
+	color: var(--gray);
+}
+@media (hover: hover) {
+	.index-suggest__dismiss:hover {
+		background: var(--sand);
+		color: var(--black);
+	}
+}

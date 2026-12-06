@@ -8,6 +8,7 @@
 // is the app itself. When a card is in focus, its reader can sit beside
 // the workspace instead of covering it (styles/home/side.css).
 import { findBox } from "../models/shelf.js";
+import { findIndex } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
 import { shortName } from "../models/on-this-day.js";
@@ -23,7 +24,7 @@ const readerEl = $("#reader");
 const root = document.documentElement;
 const wide = matchMedia("(min-width: 1024px)");
 
-const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], shelf: ["archive", "Shelf"], canvas: ["grip", "Canvas"] };
+const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], shelf: ["archive", "Shelf"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"] };
 
 const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
 
@@ -36,6 +37,7 @@ function placeOf(path) {
 	}
 	const [kind, id] = [path.slice(0, path.indexOf("/")), path.slice(path.indexOf("/") + 1)];
 	if (kind === "shelf") return ["archive", findBox(id)?.name || "A box"];
+	if (kind === "index") return ["list-tree", findIndex(id)?.name || "An Index"];
 	const note = state.notes.find((n) => n.id === id);
 	if (kind === "canvas") return ["canvas", note ? shortName(note) : "Canvas", true];
 	return [cardType(note) || "note", note ? shortName(note) : "A card", true];

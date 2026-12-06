@@ -3,6 +3,7 @@ import { db } from "./db.js";
 import { combineNotes } from "./note-combine.js";
 import { wins } from "./note-schema.js";
 import { mergeBoxes } from "./shelf.js";
+import { mergeIndexes } from "./indexes.js";
 import { state } from "./state.js";
 import { mergeUsage } from "./usage-share.js";
 import { changedOnBoth } from "./sync-status.js";
@@ -154,10 +155,12 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
  }
 	const shelf = await mergeBoxes(remote.boxes, deleted);
 	if (shelf.stale) remoteStale = true;
+	const indexes = await mergeIndexes(remote.indexes || [], deleted);
+	if (indexes.stale) remoteStale = true;
 	// Settings that sync: the newer change of each wins (models/synced-settings.js).
 	const settings = await mergeSettings(remote.settings || {});
 	if (settings.stale) remoteStale = true;
-	return { changed: toPut.length + toDelete.length + shelf.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, settingsKeys: settings.keys, remoteStale };
+	return { changed: toPut.length + toDelete.length + shelf.changed + indexes.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, settingsKeys: settings.keys, remoteStale };
 }
 
 /** The same tombstones, the same times. */

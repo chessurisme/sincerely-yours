@@ -2,6 +2,7 @@
 import { EXPORT_SIGNATURE, EXPORT_VERSION } from "../config/constants.js";
 import { normalizeNotes } from "./note-schema.js";
 import { normalizeBoxes } from "./shelf.js";
+import { normalizeIndexes } from "./index-rules.js";
 import { state } from "./state.js";
 import { normalizeTrash } from "./trash.js";
 import { normalizeUsage } from "./usage-share.js";
@@ -16,6 +17,8 @@ export function payload() {
 		name: state.name,
 		notes: state.notes,
 		boxes: state.boxes,
+		// Indexes: lists that point to cards (models/indexes.js). Older apps leave them alone.
+		indexes: state.indexes,
 		deleted: state.deleted,
 		// Cards in the trash, so they can be brought back on any device (models/trash.js).
 		trash: state.trash,
@@ -47,7 +50,7 @@ export function parseBackup(text) {
 	 const fileRefs = {};
 	 for (const [id, row] of Object.entries(data.fileRefs || {})) if (/^[\w-]{1,100}$/.test(id) && row && /^[\w-]{1,200}$/.test(row.id) && /^(plain|[0-9a-f]{24})$/.test(row.variant)) fileRefs[id] = { id: row.id, variant: row.variant };
 	const keep = normalizeKeep(data.keep);
-	return { fileRefs, ...(Object.keys(keep).length ? { keep } : {}), name: typeof data.name === "string" ? data.name : "", notes, ...(rejected ? { rejected } : {}), boxes, deleted, trash, usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings), ...(volumes ? { volumes } : {}) };
+	return { fileRefs, ...(Object.keys(keep).length ? { keep } : {}), name: typeof data.name === "string" ? data.name : "", notes, ...(rejected ? { rejected } : {}), boxes, indexes: normalizeIndexes(data.indexes), deleted, trash, usage: normalizeUsage(data.usage), settings: normalizeSyncedSettings(data.settings), ...(volumes ? { volumes } : {}) };
 }
 
 /**

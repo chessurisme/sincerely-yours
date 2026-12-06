@@ -112,6 +112,10 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 		case "box":
 			chooseBoxes(note);
 			break;
+		case "index":
+			// Loaded on first use, with the Index pages (controllers/indexes.js).
+			import("./indexes.js").then((m) => m.chooseIndexes(note));
+			break;
 		case "space":
 			openSameSpace(note);
 			break;
@@ -200,6 +204,7 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 	items.push(
 		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", key: "P", icon: "pin" },
 		{ id: "box", label: "Add to Box", key: "B", icon: "archive" },
+		{ id: "index", label: "Add to Index", key: "X", icon: "list-tree" },
 	);
 	if (!reader) {
 		items.push(

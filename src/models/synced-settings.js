@@ -21,6 +21,7 @@ export const SYNCED_KEYS = new Set([
 	"feelings",
 	"aiHistory",
 	"pdfPositions",
+	"indexDismissed",
 	"avatar",
 	// How the app looks and what it shows
 	"theme",

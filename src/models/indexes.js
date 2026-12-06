@@ -1,0 +1,89 @@
+// The person's Indexes, kept in settings ("indexes") and sent up with the
+// backup beside the boxes (models/backup.js, models/merge.js). The rules are
+// in models/index-rules.js; this keeps them in state and on the device.
+// Dismissed suggestions are a synced setting ("indexDismissed": { key: when }),
+// so a "no thanks" on one device holds on every device.
+import { trustedISO } from "./clock.js";
+import { db, uid } from "./db.js";
+import { addEntry, makeIndex, mergeIndexLists, moveEntry, normalizeIndexes, removeEntry, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
+import { state } from "./state.js";
+
+export function findIndex(id) {
+	return state.indexes.find((x) => x.id === id) || null;
+}
+
+function save() {
+	return db.setSetting("indexes", state.indexes);
+}
+
+async function put(index) {
+	state.indexes = sortIndexes([...state.indexes.filter((x) => x.id !== index.id), index]);
+	await save();
+	return index;
+}
+
+/** Makes an Index. Only ever called from a person's yes (controllers/indexes.js). */
+export function createIndex({ name, about = null, follow = false, noteIds = [], indexIds = [] }) {
+	return put(makeIndex({ id: uid(), name, about, follow, noteIds, indexIds, now: new Date().toISOString() }));
+}
+
+/** Runs `change` on the Index and keeps the result, if it changed anything. */
+export async function changeIndex(id, change) {
+	const index = findIndex(id);
+	if (!index) return null;
+	const next = change(index);
+	if (next === index) return index;
+	return put({ ...next, updatedAt: next.updatedAt === index.updatedAt ? new Date().toISOString() : next.updatedAt });
+}
+
+export const addToIndex = (id, kind, itemId) => changeIndex(id, (x) => addEntry(x, kind, itemId));
+export const removeFromIndex = (id, kind, itemId) => changeIndex(id, (x) => removeEntry(x, kind, itemId));
+export const moveInIndex = (id, from, to) => changeIndex(id, (x) => moveEntry(x, from, to));
+export const pinIndex = (id) => changeIndex(id, (x) => togglePinned(x));
+
+/** Deletes the Index alone: never a card. Other Indexes that pointed to it drop that entry. */
+export async function deleteIndex(id) {
+	const now = new Date().toISOString();
+	state.indexes = state.indexes.filter((x) => x.id !== id).map((x) => removeEntry(x, "index", id, now));
+	state.deleted = { ...state.deleted, [id]: trustedISO() };
+	await save();
+	await db.setSetting("deleted", state.deleted);
+}
+
+/** The suggestions waiting now (models/index-rules.js: suggestIndexes). */
+export function waitingSuggestions() {
+	return suggestIndexes({ notes: state.notes, boxes: state.boxes, indexes: state.indexes, dismissed: state.indexDismissed });
+}
+
+/** "Not now" on a suggestion, kept on every device. */
+export async function dismissSuggestion(key) {
+	state.indexDismissed = { ...state.indexDismissed, [key]: new Date().toISOString() };
+	await db.setSetting("indexDismissed", state.indexDismissed);
+}
+
+/**
+ * The Smart Indexer's pass over every Index a person approved and set to
+ * follow its topic. Returns how many cards it added.
+ */
+export async function runSmartIndexer(now = new Date().toISOString()) {
+	let added = 0;
+	const next = state.indexes.map((x) => {
+		const y = smartIndex(x, state.notes, state.boxes, now);
+		added += y.entries.length - x.entries.length;
+		return y;
+	});
+	if (!added) return 0;
+	state.indexes = next;
+	await save();
+	return added;
+}
+
+/** Indexes from Drive: merged per Index, as boxes are. */
+export async function mergeIndexes(incoming, deleted) {
+	const { list, changed, stale } = mergeIndexLists(state.indexes, normalizeIndexes(incoming), deleted);
+	state.indexes = list;
+	if (changed) await save();
+	return { changed, stale };
+}
+
+export { normalizeIndexes };

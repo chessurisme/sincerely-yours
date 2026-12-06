@@ -17,7 +17,7 @@ export const isSettingsPath = (path) => SETTINGS_RE.test(path);
 
 /** Whether a route is a place a tab can hold. Only the editor slides over a tab instead. */
 export function isTabPath(path) {
-	return path === "home" || path === "cards" || path === "shelf" || path === "canvas" || /^(shelf|canvas|note)\/./.test(path) || isSettingsPath(path);
+	return path === "home" || path === "cards" || path === "shelf" || path === "canvas" || path === "index" || /^(shelf|canvas|note|index)\/./.test(path) || isSettingsPath(path);
 }
 
 /** The colors a tab group can wear (names; views/strip.js and the CSS draw them). */

@@ -1,0 +1,317 @@
+// Indexes: lists that point to cards, like a book's table of contents. An
+// Index never holds a card: each entry is only an id, so a card can be in no
+// Index, one, or many, and its boxes, tags and other Indexes stay as they are.
+// An entry can point to another Index too, so they nest.
+//
+//   { id, name, entries: [{ kind: "note" | "index", id, addedAt, by: "you" | "indexer" }],
+//     createdAt, updatedAt, approvedAt,
+//     about?: { tag } | { box },   // the pattern it was made from, followed going forward
+//     follow?: true,               // the Smart Indexer adds new cards that fit `about`
+//     skip?: [noteId],             // taken out by hand: never added back by the indexer
+//     pinnedAt?, note? }
+//
+// AI and the app only ever suggest one (`suggestIndexes`). Nothing is made
+// until the person says yes, and the Smart Indexer (`smartIndex`) only works
+// on an Index the person made (`approvedAt`). Pure rules here, no storage or
+// DOM: models/indexes.js keeps them, controllers/indexes.js draws them.
+
+import { cleanTag } from "./tags.js";
+import { PRIVATE_TAGS, isPrivate } from "./private-cards.js";
+
+export const MAX_INDEX_NAME = 60;
+export const MAX_INDEX_NOTE = 280;
+/** How many cards a tag or a box needs before an Index is suggested. */
+export const SUGGEST_AT = 8;
+/** Nesting deeper than this still works; the page only says it may be hard to read. */
+export const SOFT_DEPTH = 3;
+
+export function cleanIndexName(name) {
+	return typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_INDEX_NAME) : "";
+}
+
+const isTime = (t) => typeof t === "string" && Number.isFinite(Date.parse(t));
+const ids = (list) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && id))] : []);
+
+function cleanAbout(about) {
+	if (!about || typeof about !== "object") return null;
+	const tag = cleanTag(about.tag);
+	if (tag) return { tag };
+	if (typeof about.box === "string" && about.box) return { box: about.box };
+	return null;
+}
+
+/** Indexes from a backup or an older save: only well-formed ones, cleaned up. */
+export function normalizeIndexes(list) {
+	if (!Array.isArray(list)) return [];
+	const out = [];
+	for (const x of list) {
+		if (!x || typeof x.id !== "string" || !isTime(x.createdAt)) continue;
+		const name = cleanIndexName(x.name);
+		if (!name) continue;
+		const seen = new Set();
+		const entries = [];
+		for (const e of Array.isArray(x.entries) ? x.entries : []) {
+			if (!e || typeof e.id !== "string" || !e.id || (e.kind !== "note" && e.kind !== "index")) continue;
+			// An Index never lists itself, and each thing once.
+			if ((e.kind === "index" && e.id === x.id) || seen.has(`${e.kind}:${e.id}`)) continue;
+			seen.add(`${e.kind}:${e.id}`);
+			entries.push({ kind: e.kind, id: e.id, addedAt: isTime(e.addedAt) ? e.addedAt : x.createdAt, by: e.by === "indexer" ? "indexer" : "you" });
+		}
+		const about = cleanAbout(x.about);
+		const skip = ids(x.skip);
+		const note = typeof x.note === "string" ? x.note.trim().slice(0, MAX_INDEX_NOTE) : "";
+		out.push({
+			id: x.id,
+			name,
+			entries,
+			createdAt: x.createdAt,
+			updatedAt: isTime(x.updatedAt) ? x.updatedAt : x.createdAt,
+			// Made by a person. An Index without it is never touched by the Smart Indexer.
+			approvedAt: isTime(x.approvedAt) ? x.approvedAt : x.createdAt,
+			...(about ? { about } : {}),
+			...(about && x.follow ? { follow: true } : {}),
+			...(skip.length ? { skip } : {}),
+			...(isTime(x.pinnedAt) ? { pinnedAt: x.pinnedAt } : {}),
+			...(note ? { note } : {}),
+		});
+	}
+	return out;
+}
+
+/** Whether a card fits what an Index was made from: its tag, or being in its box. */
+export function fitsAbout(about, note, boxes = []) {
+	if (!about || !note) return false;
+	if (about.tag) return (note.tags || []).includes(about.tag);
+	const box = boxes.find((b) => b.id === about.box);
+	if (!box) return false;
+	return (box.cards || []).includes(note.id) || (!!box.tag && !(box.skip || []).includes(note.id) && (note.tags || []).includes(box.tag));
+}
+
+/** What an Index's `about` is called: "#travel" or the box's name. */
+export function aboutName(about, boxes = []) {
+	if (!about) return "";
+	if (about.tag) return `#${about.tag}`;
+	return boxes.find((b) => b.id === about.box)?.name || "a box";
+}
+
+/** A topic's key, the same for a suggestion and an Index made from it. */
+export const aboutKey = (about) => (about?.tag ? `tag:${about.tag}` : about?.box ? `box:${about.box}` : "");
+
+/**
+ * Indexes worth suggesting: a tag on `at` cards or more, or a box holding that
+ * many, that has no Index yet and wasn't dismissed. Biggest first. Private cards
+ * and private tags never count. Each is { key, about, name, noteIds (newest first) }.
+ * Suggestions only: nothing here makes an Index.
+ */
+export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed = {}, at = SUGGEST_AT } = {}) {
+	const open = notes.filter((n) => !isPrivate(n));
+	const taken = new Set(indexes.map((x) => aboutKey(x.about)).filter(Boolean));
+	const takenNames = new Set(indexes.map((x) => x.name.toLowerCase()));
+	const out = [];
+	const byTag = new Map();
+	for (const n of open) for (const t of n.tags || []) if (!PRIVATE_TAGS.includes(t)) (byTag.get(t) || byTag.set(t, []).get(t)).push(n);
+	const newest = (list) => [...list].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)).map((n) => n.id);
+	for (const [tag, list] of byTag) {
+		const about = { tag };
+		const key = aboutKey(about);
+		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(tag)) continue;
+		out.push({ key, about, name: titleCase(tag), noteIds: newest(list) });
+	}
+	for (const box of boxes) {
+		// A smart box follows a tag: its tag's suggestion already covers it.
+		if (box.tag) continue;
+		const about = { box: box.id };
+		const key = aboutKey(about);
+		if (taken.has(key) || dismissed[key] || takenNames.has(box.name.toLowerCase())) continue;
+		const list = open.filter((n) => fitsAbout(about, n, boxes));
+		if (list.length < at) continue;
+		out.push({ key, about, name: box.name, noteIds: newest(list) });
+	}
+	return out.sort((a, b) => b.noteIds.length - a.noteIds.length || a.name.localeCompare(b.name));
+}
+
+/** "road-trips" reads "Road trips". */
+export function titleCase(tag) {
+	const words = String(tag).replace(/[-_]+/g, " ").trim();
+	return cleanIndexName(words.charAt(0).toUpperCase() + words.slice(1));
+}
+
+/**
+ * A new Index, made once a person says yes. `noteIds` keep their order and
+ * come first in the list; `follow` lets the Smart Indexer add new cards that fit
+ * `about` from now on.
+ */
+export function makeIndex({ id, name, about = null, follow = false, noteIds = [], indexIds = [], now }) {
+	const clean = cleanAbout(about);
+	// Each one a millisecond older than the last, so "most recently added first" keeps the order given.
+	const t = Date.parse(now);
+	const at = (i) => new Date(t - i).toISOString();
+	const entries = [...ids(noteIds).map((nid) => ({ kind: "note", id: nid })), ...ids(indexIds).filter((x) => x !== id).map((xid) => ({ kind: "index", id: xid }))].map((e, i) => ({ ...e, addedAt: at(i), by: "you" }));
+	return {
+		id,
+		name: cleanIndexName(name),
+		entries,
+		createdAt: now,
+		updatedAt: now,
+		approvedAt: now,
+		...(clean ? { about: clean } : {}),
+		...(clean && follow ? { follow: true } : {}),
+	};
+}
+
+/**
+ * The Smart Indexer for one Index: cards that fit its `about` and were made
+ * after the person approved it, not listed yet and not taken out by hand.
+ * Returns the Index with them added (by "indexer"), or the same object when
+ * nothing changed. Never runs on an Index nobody approved, or one not following.
+ */
+export function smartIndex(index, notes, boxes = [], now = new Date().toISOString()) {
+	if (!index?.approvedAt || !index.follow || !index.about) return index;
+	const have = new Set(index.entries.filter((e) => e.kind === "note").map((e) => e.id));
+	const skip = new Set(index.skip || []);
+	const fresh = notes.filter((n) => n.createdAt > index.approvedAt && !have.has(n.id) && !skip.has(n.id) && !isPrivate(n) && fitsAbout(index.about, n, boxes));
+	if (!fresh.length) return index;
+	const added = fresh.map((n) => ({ kind: "note", id: n.id, addedAt: now, by: "indexer" }));
+	return { ...index, entries: [...added, ...index.entries], updatedAt: now };
+}
+
+/** Adds a card or an Index to an Index (once). A card taken out before may come back by hand. */
+export function addEntry(index, kind, id, now = new Date().toISOString()) {
+	if ((kind === "index" && id === index.id) || index.entries.some((e) => e.kind === kind && e.id === id)) return index;
+	const skip = (index.skip || []).filter((s) => !(kind === "note" && s === id));
+	const { skip: _old, ...rest } = index;
+	return { ...rest, ...(skip.length ? { skip } : {}), entries: [{ kind, id, addedAt: now, by: "you" }, ...index.entries], updatedAt: now };
+}
+
+/**
+ * Takes one entry off an Index. Only the pointer goes: the card, its boxes and
+ * its other Indexes stay. A card taken out is remembered so the Smart Indexer
+ * doesn't put it back.
+ */
+export function removeEntry(index, kind, id, now = new Date().toISOString()) {
+	if (!index.entries.some((e) => e.kind === kind && e.id === id)) return index;
+	const skip = kind === "note" ?[...new Set([...(index.skip || []), id])] : index.skip || [];
+	const { skip: _old, ...rest } = index;
+	return { ...rest, ...(skip.length ? { skip } : {}), entries: index.entries.filter((e) => !(e.kind === kind && e.id === id)), updatedAt: now };
+}
+
+/** The entries as shown: as placed by hand on a pinned Index, otherwise the most recently added first. */
+export function orderedEntries(index) {
+	if (index.pinnedAt) return index.entries;
+	return [...index.entries].sort((a, b) => (a.addedAt < b.addedAt ? 1 : a.addedAt > b.addedAt ? -1 : 0));
+}
+
+/**
+ * Moves an entry to another place. Only a pinned Index has an order of its
+ * own: any other is sorted by when things were added, so it stays the same.
+ */
+export function moveEntry(index, from, to, now = new Date().toISOString()) {
+	if (!index.pinnedAt) return index;
+	const list = [...index.entries];
+	if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return index;
+	const [e] = list.splice(from, 1);
+	list.splice(to, 0, e);
+	return { ...index, entries: list, updatedAt: now };
+}
+
+/** Pins an Index (its order becomes its own, starting from the order shown), or unpins it. */
+export function togglePinned(index, now = new Date().toISOString()) {
+	if (index.pinnedAt) {
+		const { pinnedAt: _p, ...rest } = index;
+		return { ...rest, updatedAt: now };
+	}
+	return { ...index, entries: orderedEntries(index), pinnedAt: now, updatedAt: now };
+}
+
+/** The Indexes that point to `id` (a card's, or an Index's). */
+export function indexesWith(indexes, kind, id) {
+	return indexes.filter((x) => x.entries.some((e) => e.kind === kind && e.id === id));
+}
+
+/** Whether putting Index `childId` inside `parentId` would make a loop (an Index inside itself). */
+export function wouldLoop(indexes, parentId, childId) {
+	if (parentId === childId) return true;
+	const byId = new Map(indexes.map((x) => [x.id, x]));
+	const seen = new Set();
+	const walk = (id) => {
+		if (id === parentId) return true;
+		if (seen.has(id)) return false;
+		seen.add(id);
+		return (byId.get(id)?.entries || []).some((e) => e.kind === "index" && walk(e.id));
+	};
+	return walk(childId);
+}
+
+/** How many levels of Indexes sit under this one (0: none). Loops are cut, never followed twice. */
+export function depthUnder(indexes, id) {
+	const byId = new Map(indexes.map((x) => [x.id, x]));
+	const walk = (xid, path) => {
+		const kids = (byId.get(xid)?.entries || []).filter((e) => e.kind === "index" && byId.has(e.id) && !path.has(e.id));
+		if (!kids.length) return 0;
+		return 1 + Math.max(...kids.map((e) => walk(e.id, new Set([...path, e.id]))));
+	};
+	return walk(id, new Set([id]));
+}
+
+/** How many levels of Indexes sit over this one: the longest way up (0: none). */
+export function depthOver(indexes, id) {
+	const walk = (xid, path) => {
+		const parents = indexesWith(indexes, "index", xid).filter((p) => !path.has(p.id));
+		if (!parents.length) return 0;
+		return 1 + Math.max(...parents.map((p) => walk(p.id, new Set([...path, p.id]))));
+	};
+	return walk(id, new Set([id]));
+}
+
+/**
+ * Whether nesting `childId` inside `parentId` goes past the soft cap: allowed,
+ * but the page says it may be hard to read.
+ */
+export function tooDeep(indexes, parentId, childId, cap = SOFT_DEPTH) {
+	return depthOver(indexes, parentId) + 1 + depthUnder(indexes, childId) + 1 > cap;
+}
+
+/** Entries whose card or Index is gone (deleted): left out of the page, kept in case it comes back. */
+export function liveEntries(index, noteById, indexById) {
+	return orderedEntries(index).filter((e) => (e.kind === "note" ? noteById.has(e.id) : indexById.has(e.id)));
+}
+
+/**
+ * Merges Indexes from Drive into this device's, per Index: the newer
+ * updatedAt wins, and a delete newer than an Index's last change removes it.
+ * Returns { list, changed, stale } (stale: Drive lacks something this device has).
+ */
+export function mergeIndexLists(mine, incoming, deleted = {}) {
+	const isDead = (x) => !!deleted[x.id] && deleted[x.id] >= x.updatedAt;
+	const byId = new Map(mine.map((x) => [x.id, x]));
+	const incomingById = new Map(incoming.map((x) => [x.id, x]));
+	let changed = 0;
+	for (const x of incoming) {
+		if (isDead(x)) continue;
+		const cur = byId.get(x.id);
+		if (!cur || x.updatedAt > cur.updatedAt) {
+			byId.set(x.id, x);
+			changed++;
+		}
+	}
+	for (const x of byId.values()) {
+		if (isDead(x)) {
+			byId.delete(x.id);
+			changed++;
+		}
+	}
+	const stale = [...byId.values()].some((x) => {
+		const r = incomingById.get(x.id);
+		return !r || x.updatedAt > r.updatedAt;
+	});
+	return { list: sortIndexes([...byId.values()]), changed, stale };
+}
+
+/** Pinned first (newest pin first), then newest made first. */
+export function sortIndexes(list) {
+	return [...list].sort((a, b) => {
+		if (!!a.pinnedAt !== !!b.pinnedAt) return a.pinnedAt ? -1 : 1;
+		if (a.pinnedAt && b.pinnedAt && a.pinnedAt !== b.pinnedAt) return a.pinnedAt < b.pinnedAt ? 1 : -1;
+		return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
+	});
+}

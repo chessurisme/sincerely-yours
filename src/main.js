@@ -49,6 +49,7 @@ import { initSearch } from "./controllers/search.js";
 import { initShelf } from "./controllers/shelf.js";
 import { initCanvas } from "./controllers/canvas/index.js";
 import { initSpaceIndexer } from "./controllers/space-indexer.js";
+import { initIndexWatch } from "./controllers/index-watch.js";
 import { initSameSpace } from "./controllers/same-space.js";
 import { initSettingsData } from "./controllers/settings/data.js";
 import { initSettingsDisplay } from "./controllers/settings/display.js";
@@ -135,6 +136,7 @@ initSearch();
 initShelf();
 initCanvas();
 initSpaceIndexer();
+initIndexWatch(); // the Smart Indexer and Index suggestions, at quiet moments
 initSameSpace();
 initLock();
 initKept();

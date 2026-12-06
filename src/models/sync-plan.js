@@ -59,6 +59,7 @@ function parts(data) {
 		deleted: lines(Object.entries(data.deleted || {}).filter(([id, at]) => keptTombstone(id, at)).map(([id, at]) => `${id}@${timeOf(at)}`)),
 		trash: lines((data.trash || []).map((e) => `${e?.note?.id}@${timeOf(e?.trashedAt)}`)),
 		boxes: lines((data.boxes || []).map((b) => `${b.id}@${b.updatedAt || ""}`)),
+		indexes: lines((data.indexes || []).map((x) => `${x.id}@${x.updatedAt || ""}`)),
 		settings: lines(Object.entries(data.settings || {}).map(([key, row]) => `${key}@${(row && row.at) || ""}`)),
 	};
 }
