@@ -109,3 +109,26 @@ test("a star glows in the mood color most of its card's feelings share", () => {
 	assert.equal(feelingOf([]), "");
 	assert.equal(feelingOf(["not a feeling"]), "");
 });
+
+test("the constellation's stars fill its whole circle, out to the edge, not a clump in the middle", async () => {
+	const { layoutStars, STAR_EDGE } = await import("../src/models/constellation.js");
+	const n = 24;
+	// Close scores, as most lists have: they used to bunch every star near the middle.
+	const scores = Array.from({ length: n }, (_, i) => 0.7 + (i % 5) * 0.03);
+	const pairs = scores.map((_, i) => scores.map((_, j) => (i === j ? 1 : ((i * 7 + j * 3) % 10) / 10)));
+	const [middle, ...stars] = layoutStars(scores, pairs);
+	assert.deepEqual(middle, { x: 0, y: 0 });
+	const radii = stars.map((p) => Math.hypot(p.x, p.y));
+	assert.ok(Math.max(...radii) > STAR_EDGE * 0.85, "the furthest stars reach near the circle's edge");
+	assert.ok(Math.max(...radii) <= STAR_EDGE, "and stay inside it");
+	// An even fill: about as many stars in the outer half of the circle's area as in the inner half.
+	const outer = radii.filter((r) => r > STAR_EDGE * 0.92 * Math.SQRT1_2).length;
+	assert.ok(outer >= n * 0.35 && outer <= n * 0.65, `outer half holds ${outer} of ${n}`);
+	// No two stars on top of each other.
+	let least = Infinity;
+	for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) least = Math.min(least, Math.hypot(stars[i].x - stars[j].x, stars[i].y - stars[j].y));
+	assert.ok(least > 14, `closest pair ${least.toFixed(1)} apart`);
+	// The closest card still sits nearer the middle than the furthest.
+	const best = scores.indexOf(Math.max(...scores)), worst = scores.indexOf(Math.min(...scores));
+	assert.ok(radii[best] < radii[worst]);
+});

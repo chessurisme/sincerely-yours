@@ -260,6 +260,9 @@ async function openMap(options) {
 	// A star whose card has feelings in two or more colors is drawn in all of them,
 	// blended, the blend slowly turning (one gradient for each set of colors).
 	const mixes = new Set();
+	// Each turning blend repaints every star that wears it on every frame, for as
+	// long as the map is open: in a big whole space the blends hold still.
+	const turning = !still && (!whole || nodes.length <= 300);
 	const mixOf = (n) => {
 		if (n.feelings.length < 2) return "";
 		const id = `constellation-mix-${n.feelings.join("-")}`;
@@ -268,7 +271,7 @@ async function openMap(options) {
 		const gradient = svgEl("linearGradient", { id, x1: 0, y1: 0, x2: 1, y2: 1 });
 		const colors = [...n.feelings, n.feelings[0]];
 		colors.forEach((c, i) => gradient.append(svgEl("stop", { offset: `${Math.round((i / (colors.length - 1)) * 100)}%`, "stop-color": GLOW[c] })));
-		if (!still) gradient.append(svgEl("animateTransform", { attributeName: "gradientTransform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "6s", repeatCount: "indefinite" }));
+		if (turning) gradient.append(svgEl("animateTransform", { attributeName: "gradientTransform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "6s", repeatCount: "indefinite" }));
 		defs.append(gradient);
 		return id;
 	};
@@ -289,12 +292,29 @@ async function openMap(options) {
 		circles.append(svgEl("circle", { cx: 0, cy: 0, r: STAR_EDGE + 8, class: "constellation__circle" }));
 	}
 	world.append(circles);
+	// The threads are drawn as a few paths, not one each: threads of the same
+	// kind and strength share a path. A thousand paths of their own, each faded
+	// on its own, made every frame of the whole space paint a thousand layers
+	// (60 ms a frame with 600 cards, worse with more). The lit threads of a
+	// pointed-at star are drawn once more, brighter, on a path over them.
 	const threads = svgEl("g", { class: "constellation__lines" });
+	const bundles = new Map();
 	for (const l of links) {
-		l.base = svgEl("path", { class: `constellation__line${l.near ? " constellation__line--near" : ""}${whole ? " is-waiting" : ""}`, opacity: l.opacity.toFixed(2) });
-		threads.append(l.base);
+		const strength = Math.round(l.opacity * 20) / 20;
+		const key = `${l.near ? "near" : "far"}:${strength}`;
+		if (!bundles.has(key)) {
+			const path = svgEl("path", { class: `constellation__line${l.near ? " constellation__line--near" : ""}`, "stroke-opacity": strength.toFixed(2) });
+			bundles.set(key, { path, links: [] });
+			threads.append(path);
+		}
+		bundles.get(key).links.push(l);
 	}
+	const litPath = svgEl("path", { class: "constellation__line constellation__line--lit" });
+	threads.append(litPath);
 	world.append(threads);
+	let litLinks = [];
+	let litD = "";
+	let linesDirty = true;
 	const stars = svgEl("g", { class: "constellation__stars" });
 	nodes.forEach((n, i) => {
 		const isMiddle = n.note === middle;
@@ -337,14 +357,15 @@ async function openMap(options) {
 	let halfWidth = 125;
 	let aim = null; // where the camera glides to: { x, y, k }, or { node, k } to follow a star
 	let glide = null; // a wheel zoom on its way: { k, px, py, wx, wy }, the point (px, py) holding world point (wx, wy)
-	const room = () => Math.min(halfWidth - 16, R * 1.1);
+	// The map fits its height too: the stars now reach the circle's edge, and a wide window cut the top and bottom off.
+	const room = () => Math.min(halfWidth - 16, 125 - 12, R * 1.1);
 	const fit = () => {
 		const shown = nodes.filter((n) => n.shown);
 		if (whole && shown.length < nodes.length) {
 			// While the timelapse runs the camera holds still, framing the space it will become.
 			return { x: 0, y: 0, k: room() / ((spaceExtent || spaceRadius(nodes.length)) + 12) };
 		}
-		let ext = 20;
+		let ext = whole ? 20 : STAR_EDGE + 10; // the whole circle shows, not only its stars
 		let cx = 0;
 		let cy = 0;
 		for (const n of shown) {
@@ -365,19 +386,45 @@ async function openMap(options) {
 		if (transform !== paintedTransform) {
 			paintedTransform = transform;
 			world.setAttribute("transform", transform);
+			if (whole && painted.named) nameOnScreen();
 		}
 		if (paintedZoom === zoom && paintedFit === fitK) return;
 		paintedZoom = zoom;
 		paintedFit = fitK;
-		world.style.setProperty("--k", view.k.toFixed(3));
 		// Names fade in as the map is zoomed in past where it opens: the closest
 		// ones first, the rest a little later. In the whole space, from 2.5 times
 		// its opening zoom, since that depends on how many cards there are.
-		const fade = (from, to) => Math.min(1, Math.max(0, (view.k - from) / (to - from))).toFixed(3);
+		// Each of these is read by every star's name, so writing one makes the
+		// browser style them all again: with a thousand stars, a write on every
+		// frame of a zoom took 100 ms a frame. So they are written in steps, and
+		// only when they change: the fade in tenths, and the names' size (--k) only
+		// while some names show, in steps of about 12%, too small to see. In the whole
+		// space only the names of stars on screen are laid out (nameOnScreen).
+		const fade = (from, to) => (Math.round(Math.min(1, Math.max(0, (view.k - from) / (to - from))) * 10) / 10).toFixed(1);
 		const base = whole ? fitK * 2.5 : 2;
-		world.style.setProperty("--names-near", fade(base, base + 0.8 * (whole ? fitK : 1)));
-		world.style.setProperty("--names", fade(base + 0.8 * (whole ? fitK : 1), base + 1.6 * (whole ? fitK : 1)));
+		const near = fade(base, base + 0.8 * (whole ? fitK : 1));
+		const far = fade(base + 0.8 * (whole ? fitK : 1), base + 1.6 * (whole ? fitK : 1));
+		const named = near !== "0.0" || far !== "0.0";
+		const k = (named ? Math.pow(1.12, Math.round(Math.log(view.k) / Math.log(1.12))) : Number(painted.k) || view.k).toFixed(3);
+		if (near !== painted.near) world.style.setProperty("--names-near", (painted.near = near));
+		if (far !== painted.far) world.style.setProperty("--names", (painted.far = far));
+		if (k !== painted.k) world.style.setProperty("--k", (painted.k = k));
+		// With every name faded out, the names leave the layout (but a pointed-at or chosen star's).
+		if (named !== painted.named) {
+			world.classList.toggle("constellation__world--nameless", !(painted.named = named));
+			if (whole && named) nameOnScreen();
+		}
 	};
+	/** The whole space, zoomed in: marks the stars on screen (and a little past it), whose names may show. */
+	const nameOnScreen = () => {
+		const margin = 20;
+		for (const n of nodes) {
+			if (!n.shown) continue;
+			const on = Math.abs(view.x + n.x * view.k) < halfWidth + margin && Math.abs(view.y + n.y * view.k) < 125 + margin;
+			if (on !== !!n.named) n.g.classList.toggle("is-named", (n.named = on));
+		}
+	};
+	const painted = { near: "", far: "", k: "", named: null };
 	const clampK = (k) => Math.min(Math.max(4, fitK * 8), Math.max(Math.min(0.4, fitK * 0.5), k));
 	/** A point on screen, in the svg's own units. */
 	const svgPoint = (cx, cy) => {
@@ -407,6 +454,12 @@ async function openMap(options) {
 	let elapsed = 0;
 	let simulationTime = 0;
 	let energy = 0;
+	// Once the stars have settled they rest: moving or zooming the sky then
+	// doesn't step them, so no star is placed again on those frames (with a
+	// thousand stars, placing each one again made every frame style them all).
+	// Holding a star, letting go of one or new stars arriving stirs them again.
+	let resting = false;
+	let stillFor = 0;
 	let burst = null; // the constellation's opening timeline, while it runs
 	let arriving = 0; // the whole space: how many stars have arrived
 	let due = 0; // the whole space: arrivals owed to the clock
@@ -419,16 +472,12 @@ async function openMap(options) {
 		Object.assign(n, arrivalSpot(i, nodes, connected[i]), { vx: 0, vy: 0, shown: true });
 		n.g.classList.remove("is-waiting");
 		if (!quietly) n.g.classList.add("is-arriving");
-		for (const l of connected[i]) {
-			if (!nodes[l.a].shown || !nodes[l.b].shown) continue;
-			l.base.classList.remove("is-waiting");
-			if (!quietly) l.base.classList.add("is-arriving");
-		}
+		linesDirty = true;
 		arriving = i + 1;
 	};
 	const timelapse = () => {
 		for (const n of nodes) { n.shown = false; n.x = n.y = n.vx = n.vy = 0; n.g.classList.add("is-waiting"); n.g.classList.remove("is-arriving"); }
-		for (const l of links) { l.base.classList.add("is-waiting"); l.base.classList.remove("is-arriving"); }
+		linesDirty = true;
 		arriving = 0;
 		due = 1; // the first star shows at once
 		if (!still || !nodes.length) return;
@@ -478,23 +527,40 @@ async function openMap(options) {
 		requestAnimationFrame(() => requestAnimationFrame(() => burst?.play()));
 	}
 	const paintStars = () => {
+		// A star is placed again only once it has moved about a fifth of a pixel on
+		// screen: placing each one styles it again, and in a big space the far
+		// stars tremble by less than that on every frame while one is held.
+		const least = 0.06 / view.k;
 		for (const n of nodes) {
 			if (!n.shown) continue;
-			const x = n.x.toFixed(2), y = n.y.toFixed(2);
-			n.movedOnScreen = x !== n.paintedX || y !== n.paintedY;
+			n.movedOnScreen = n.paintedX === undefined || Math.abs(n.x - n.paintedX) > least || Math.abs(n.y - n.paintedY) > least;
 			if (!n.movedOnScreen) continue;
-			n.paintedX = x;
-			n.paintedY = y;
+			const x = n.x.toFixed(2), y = n.y.toFixed(2);
+			n.paintedX = Number(x);
+			n.paintedY = Number(y);
 			n.g.setAttribute("transform", `translate(${x} ${y})`);
 		}
-		for (const l of links) {
-			const a = nodes[l.a];
-			const b = nodes[l.b];
-			if (!a.shown || !b.shown) continue;
-			if (l.painted && !a.movedOnScreen && !b.movedOnScreen) continue;
-			l.painted = true;
-			l.base.setAttribute("d", `M${a.paintedX} ${a.paintedY}L${b.paintedX} ${b.paintedY}`);
+		paintLines();
+	};
+	/** A path's d for these threads: each one whose two stars show, from star to star. */
+	const segments = (list) => {
+		let d = "";
+		for (const l of list) {
+			const a = nodes[l.a], b = nodes[l.b];
+			if (a.shown && b.shown && a.paintedX !== undefined && b.paintedX !== undefined) d += `M${a.paintedX} ${a.paintedY}L${b.paintedX} ${b.paintedY}`;
 		}
+		return d;
+	};
+	const paintLines = () => {
+		// Only a bundle with a thread whose star moved is drawn again.
+		for (const bundle of bundles.values()) {
+			if (!linesDirty && !bundle.links.some((l) => nodes[l.a].movedOnScreen || nodes[l.b].movedOnScreen)) continue;
+			const d = segments(bundle.links);
+			if (d !== bundle.d) bundle.path.setAttribute("d", (bundle.d = d));
+		}
+		const lit = segments(litLinks);
+		if (lit !== litD) litPath.setAttribute("d", (litD = lit));
+		linesDirty = false;
 	};
 	const frame = (_, delta) => {
 		if (document.hidden || settling) return;
@@ -524,7 +590,10 @@ async function openMap(options) {
 			dragged.y = w.y;
 		}
 		simulationTime = Math.min(50, simulationTime + dt);
-		while (simulationTime >= 16.667) { if (!burst) energy = step(); simulationTime -= 16.667; }
+		while (simulationTime >= 16.667) { if (!burst && !resting) energy = step(); simulationTime -= 16.667; }
+		const growingNow = whole && arriving < nodes.length;
+		stillFor = energy < 0.0005 && !dragged && !burst && !growingNow ? stillFor + dt : 0;
+		if (stillFor > 450) resting = true;
 		if (burst) moving = true;
 		if (aim) {
 			const k = aim.k;
@@ -540,9 +609,12 @@ async function openMap(options) {
 		quiet = energy < 0.0005 && !dragged && !moving ? quiet + dt : 0;
 		// The timelapse keeps the clock going until the last star has arrived.
 		const growing = whole && arriving < nodes.length;
-		if (!dragged && !growing && (quiet > 450 || elapsed > 10000)) { gsap.ticker.remove(frame); ticking = false; }
+		// A big space never quite stops trembling: when the clock sleeps, the stars rest too.
+		if (!dragged && !growing && (quiet > 450 || elapsed > 10000)) { gsap.ticker.remove(frame); ticking = false; resting = !burst; }
 	};
 	const wake = () => { elapsed = quiet = 0; if (!ticking) { ticking = true; gsap.ticker.add(frame); } };
+	/** Wakes the clock and the stars too: a star was moved, or stars came. */
+	const stir = () => { resting = false; stillFor = 0; energy = 1; wake(); };
 	paintStars(); paintView();
 	if (!still) wake();
 
@@ -555,11 +627,9 @@ async function openMap(options) {
 		highlighted = index;
 		el.classList.toggle("constellation--focus", index !== null);
 		const neighbors = new Set([index]);
-		for (const l of links) {
-			const on = l.a === index || l.b === index;
-			l.base.classList.toggle("constellation__line--lit", on);
-			if (on) { neighbors.add(l.a); neighbors.add(l.b); }
-		}
+		litLinks = index === null ? [] : connected[index];
+		for (const l of litLinks) { neighbors.add(l.a); neighbors.add(l.b); }
+		paintLines();
 		nodes.forEach((n, i) => { n.g.classList.toggle("constellation__star--chosen", i === index); n.g.classList.toggle("constellation__star--lit", neighbors.has(i)); });
 	};
 	const unchoose = () => {
@@ -645,7 +715,7 @@ async function openMap(options) {
 			}
 		}
 		if (!press.moved) return;
-		wake();
+		if (dragged) stir(); else wake();
 		if (dragged) {
 			grip = now;
 			const w = toWorld(now.x, now.y);
@@ -671,7 +741,7 @@ async function openMap(options) {
 			// draw it back into the group; the faded stars come back up.
 			dragged.vx = dragged.vy = 0;
 			highlight(chosen ? nodes.indexOf(chosen) : null);
-			wake();
+			stir();
 		}
 		dragged = null;
 		grip = null;
@@ -717,7 +787,7 @@ async function openMap(options) {
 	const zoomBy = (factor) => { glide = null; aim = { x: view.x, y: view.y, k: clampK(view.k * factor) }; wake(); };
 	el.querySelector("[data-recenter]").addEventListener("click", recenter);
 	el.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => zoomBy(b.dataset.zoom === "in" ? 1.25 : 0.8)));
-	el.querySelector("[data-replay]")?.addEventListener("click", () => { unchoose(); timelapse(); glide = null; aim = null; Object.assign(view, fit()); paintView(); if (!still) wake(); });
+	el.querySelector("[data-replay]")?.addEventListener("click", () => { unchoose(); timelapse(); glide = null; aim = null; Object.assign(view, fit()); paintView(); if (!still) stir(); });
 	el.querySelector('[data-view="space"]').addEventListener("click", () => { if (!whole) openSpace({ ...options, home: options.home || options.id }); });
 	toConstellation.addEventListener("click", () => { if (whole && homeOk) openConstellation(options.home, options); });
 	el.querySelector(".constellation__close").addEventListener("click", () => close());

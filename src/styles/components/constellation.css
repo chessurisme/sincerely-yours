@@ -47,7 +47,10 @@
 .constellation__rail-sep { width: 22px; height: 1px; margin: 4px 0; background: #a5b4c92e; }
 .constellation__map { display: block; flex: 1; width: 100%; min-height: 0; touch-action: none; user-select: none; cursor: grab; }
 .constellation__map:active, .constellation--dragging .constellation__map { cursor: grabbing; }
-.constellation__line { fill: none; stroke: #91a9bd; stroke-width: 0.8px; vector-effect: non-scaling-stroke; transition: opacity 0.3s, stroke 0.3s; }
+/* No ring around the whole sky when it has focus: the page's teal (or white) outline drew two lines across the map, above and below. Keyboard focus brightens the stars' circle instead. */
+.constellation__map:focus, .constellation__map:focus-visible { outline: none; }
+/* Threads are bundled, many to a path, each bundle faded with stroke-opacity (views/same-space/constellation.js). */
+.constellation__line { fill: none; stroke: #91a9bd; stroke-width: 0.8px; vector-effect: non-scaling-stroke; transition: stroke-opacity 0.3s; }
 .constellation__line--near { stroke: #89bdb5; }
 /* Pointing at or holding a star fades the rest over 0.3 s, and back again on letting go. */
 .constellation__star { cursor: grab; outline: none; transition: opacity 0.3s; }
@@ -61,7 +64,7 @@
 .constellation__star--chosen .constellation__glow, .constellation__star:focus-visible .constellation__glow { opacity: 1; scale: 1.35; }
 /* The whole space's timelapse: a star waits unseen, then fades in over 0.2 s with its threads. */
 .constellation .is-waiting { display: none; }
-.constellation__star.is-arriving, .constellation__line.is-arriving { animation: constellation-arrive 0.2s ease-out backwards; }
+.constellation__star.is-arriving { animation: constellation-arrive 0.2s ease-out backwards; }
 @keyframes constellation-arrive { from { opacity: 0; } }
 .constellation__label { fill: #bdcad8; font: 450 calc(5.5px / var(--k, 1)) var(--f-sans); dominant-baseline: hanging; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #111820; stroke-width: calc(2px / var(--k, 1)); transition: opacity 0.3s; }
 /* Names fade in with the zoom: --names and --names-near are set each frame by paintView in views/same-space/constellation.js. */
@@ -70,8 +73,8 @@
 .constellation__star--middle .constellation__label { fill: #f0d8b2; opacity: 0.9; }
 .constellation__star:hover .constellation__label, .constellation__star:focus-visible .constellation__label, .constellation__star--chosen .constellation__label { opacity: 1; }
 .constellation--focus .constellation__star:not(.constellation__star--chosen, .constellation__star--lit) { opacity: 0.28; }
-.constellation--focus .constellation__line:not(.constellation__line--lit) { opacity: 0.04; }
-.constellation__line--lit { opacity: 0.85; stroke: #9ed5d5; stroke-width: 1.3px; }
+.constellation--focus .constellation__line:not(.constellation__line--lit) { stroke-opacity: 0.04; }
+.constellation__line--lit { stroke-opacity: 0.85; stroke: #9ed5d5; stroke-width: 1.3px; transition: none; }
 .constellation__hint { margin: 0; padding: 12px 20px max(22px, env(safe-area-inset-bottom)); color: #7d92a6; font: 400 12px/1.5 var(--f-sans); text-align: center; }
 .constellation__card { position: absolute; left: 50%; bottom: max(48px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 32px)); translate: -50% 0; padding: 18px; border: 1px solid #b8d3e026; border-radius: 18px; background: #1c2935; box-shadow: 0 18px 50px #0005; }
 .constellation__card[hidden] { display: none; }
@@ -98,3 +101,8 @@
 /* The circles stars sit in: around the constellation, or one per mood color in the whole space. */
 .constellation__circle { fill: color-mix(in srgb, var(--node-color, #d6dee8) 4%, transparent); stroke: color-mix(in srgb, var(--node-color, #d6dee8) 30%, transparent); stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .constellation--focus .constellation__circle { opacity: 0.4; }
+.constellation__map:focus-visible .constellation__circle { stroke: color-mix(in srgb, var(--node-color, #d6dee8) 60%, transparent); }
+/* Zoomed out, no name shows: they leave the layout, so a zoom or a drag doesn't lay out a thousand hidden words. */
+.constellation__world--nameless .constellation__star:not(:hover, :focus-visible, .constellation__star--chosen, .constellation__star--middle) .constellation__label { display: none; }
+/* In the whole space, zoomed in, only the stars on screen (.is-named, set in the view) lay out their names. */
+.constellation--space .constellation__star:not(.is-named, :hover, :focus-visible, .constellation__star--chosen) .constellation__label { display: none; }
