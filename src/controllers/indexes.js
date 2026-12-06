@@ -70,7 +70,7 @@ function drawList() {
 	const suggestions = waitingSuggestions();
 	if (suggestions.length) listEl.append(suggestionsEl(suggestions));
 	if (!state.indexes.length) {
-		const empty = el("p", "index-page__empty", "No Indexes yet. Make one with New Index, or say yes to a suggestion. An Index only points to cards, so a card can be in many.");
+		const empty = el("p", "index-page__empty", "No Indexes yet. Make one with New Index. Once you have one, the app suggests others like it. An Index only points to cards, so a card can be in many.");
 		listEl.append(empty);
 		return;
 	}
@@ -478,27 +478,65 @@ function askText({ title, value, max, label, save, multiline = false, onSave }) 
 	setTimeout(() => input.focus(), 350);
 }
 
+/**
+ * An empty Index goes with one tap on Delete; one that points to anything asks
+ * for its name to be typed first, like a box with cards in it.
+ */
 function confirmDelete(index) {
+	const remove = async () => {
+		await deleteIndex(index.id);
+		markDirty({ now: true });
+		checkIndexes();
+		toast(index.entries.length ? "Index deleted. Your cards are all still here." : "Index deleted");
+		if (parseHash().path === "index") drawList();
+		else go("index", { replace: true });
+	};
+	if (!index.entries.length) {
+		showSheet({
+			title: "Delete empty Index?",
+			text: `Delete “${index.name}”? Nothing is in it.`,
+			actions: [
+				{ label: "Delete Index", style: "outline-danger", onClick: remove },
+				{ label: "Cancel", style: "white" },
+			],
+		});
+		return;
+	}
+	// Typing the name first keeps an Index from going by a slip of the finger.
+	const wrap = el("div", "box-name");
+	const input = el("input", "name-input box-name__input box-name__input--danger");
+	Object.assign(input, { type: "text", placeholder: index.name, autocomplete: "off", spellcheck: false });
+	input.setAttribute("aria-label", `Type ${index.name} to delete it`);
+	wrap.append(input);
+	const matches = () => cleanIndexName(input.value).toLowerCase() === index.name.toLowerCase();
+	const submit = async () => {
+		if (!matches()) {
+			input.focus();
+			return;
+		}
+		hideSheet();
+		await remove();
+	};
 	showSheet({
 		tone: "danger",
-		title: `Delete ${index.name}?`,
-		text: "Only the Index goes. Every card it points to stays, with its boxes, tags and other Indexes.",
+		title: "Delete Index",
+		text: `“${index.name}” points to ${plural(index.entries.length, "thing")}. Only the Index goes: every card stays, with its boxes, tags and other Indexes. Type its name to delete it.`,
+		content: wrap,
 		actions: [
-			{
-				label: "Delete Index",
-				style: "white",
-				onClick: async () => {
-					await deleteIndex(index.id);
-					markDirty({ now: true });
-					checkIndexes();
-					toast("Index deleted. Your cards are all still here.");
-					if (parseHash().path === "index") drawList();
-					else go("index", { replace: true });
-				},
-			},
-			{ label: "Cancel", style: "outline" },
+			{ label: "Delete Index", style: "ghost", close: false, onClick: submit },
+			{ label: "Cancel", style: "white" },
 		],
 	});
+	const btn = wrap.parentElement.querySelector(".sheet__actions .btn");
+	btn.disabled = true;
+	input.addEventListener("input", () => (btn.disabled = !matches()));
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			submit();
+		}
+	});
+	setTimeout(() => input.focus(), 350);
 }
 
 // ---- Adding things: from the Index, and from a card -------------------------

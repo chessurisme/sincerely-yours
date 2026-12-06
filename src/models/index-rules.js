@@ -99,11 +99,17 @@ export const aboutKey = (about) => (about?.tag ? `tag:${about.tag}` : about?.box
 
 /**
  * Indexes worth suggesting: a tag on `at` cards or more, or a box holding that
- * many, that has no Index yet and wasn't dismissed. Biggest first. Private cards
+ * many, that has no Index yet, wasn't dismissed, and shares a card with an Index
+ * the person made (none before their first). Biggest first. Private cards
  * and private tags never count. Each is { key, about, name, noteIds (newest first) }.
  * Suggestions only: nothing here makes an Index.
  */
 export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed = {}, at = SUGGEST_AT } = {}) {
+	// Nothing is suggested until the person has made an Index of their own, and
+	// then only a topic that shares a card with one: the app follows their lead.
+	const pointed = new Set(indexes.flatMap((x) => x.entries.filter((e) => e.kind === "note").map((e) => e.id)));
+	if (!pointed.size) return [];
+	const related = (list) => list.some((n) => pointed.has(n.id));
 	const open = notes.filter((n) => !isPrivate(n));
 	const taken = new Set(indexes.map((x) => aboutKey(x.about)).filter(Boolean));
 	const takenNames = new Set(indexes.map((x) => x.name.toLowerCase()));
@@ -114,7 +120,7 @@ export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed
 	for (const [tag, list] of byTag) {
 		const about = { tag };
 		const key = aboutKey(about);
-		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(tag)) continue;
+		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(tag) || !related(list)) continue;
 		out.push({ key, about, name: titleCase(tag), noteIds: newest(list) });
 	}
 	for (const box of boxes) {
@@ -124,7 +130,7 @@ export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed
 		const key = aboutKey(about);
 		if (taken.has(key) || dismissed[key] || takenNames.has(box.name.toLowerCase())) continue;
 		const list = open.filter((n) => fitsAbout(about, n, boxes));
-		if (list.length < at) continue;
+		if (list.length < at || !related(list)) continue;
 		out.push({ key, about, name: box.name, noteIds: newest(list) });
 	}
 	return out.sort((a, b) => b.noteIds.length - a.noteIds.length || a.name.localeCompare(b.name));
