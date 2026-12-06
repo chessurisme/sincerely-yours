@@ -132,7 +132,10 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page.locator("#index-title")).toHaveText("Trips");
 	const rows = page.locator(".index-row");
 	await page.getByRole("button", { name: "Pin to order by hand" }).click();
-	await page.getByRole("button", { name: /^Move Notes from Valparaíso/ }).press("ArrowDown");
+	// The Europe section was added last, so it leads; Valparaíso comes next and steps down one.
+	await expect(rows.nth(0)).toContainText("Europe");
 	await expect(rows.nth(1)).toContainText("Notes from Valparaíso");
+	await page.getByRole("button", { name: /^Move Notes from Valparaíso/ }).press("ArrowDown");
+	await expect(rows.nth(2)).toContainText("Notes from Valparaíso");
 	expect(await axe(page), "one Index").toEqual([]);
 });
