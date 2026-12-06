@@ -164,7 +164,7 @@ as they were. Settings and box pages appear over the current view.
   `appendCards`. A tap searches for the group; the bar over the results
   offers "Make it a box".
 - **Few results.** While searching, `.thread__inner` loses its `margin-top: auto`, so a few results sit at the top (`styles/home/door.css`).
-- **Home's picture.** `.door__bg` is a sticky line with no height and the picture hangs from it (`100cqh`), so it stays put while Home scrolls. A light picture (`views/door.js: isLightPicture`) sets `.door--light`: black words, no shadow.
+- **Home's picture.** `.door__bg` sits just after `.door`, under it and outside its scroll, so it stays put while Home scrolls. `.door` has `overflow-anchor: none`: words wrapping again when a pane changes width made the browser move Home's scroll. A light picture (`views/door.js: isLightPicture`) sets `.door--light`: black words, no shadow.
 - **Arriving cards.** `views/thread/arrivals.js`: a note shared into the
   app or brought in by a sync shows first as a faux card, then gives way
   to the real one. Call `markArriving(ids)` before `renderThread()`.
