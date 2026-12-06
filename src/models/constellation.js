@@ -1,41 +1,52 @@
 import { moodOf } from "../config/emotions.js";
 
-// A small force graph: links act as springs, every node repels its neighbors,
-// and a light center force keeps the group in reach. No DOM or animation clock.
+// The stars fill the whole round circle, edge to edge, like a sky: the closest
+// card sits nearest the middle and each next one a little further out, at the
+// radius that gives every star the same share of the circle's room (the square
+// root of its rank). The golden angle spreads them around; then cards that are
+// alike slide around their own ring toward each other, while stars that come
+// too close push apart, so the disc stays evenly filled. No DOM or clock.
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 export function layoutStars(scores, pairs) {
-	const R = 100;
+	const R = STAR_EDGE * 0.92;
 	const n = scores.length;
-	const ring = (s) => R * (0.22 + 0.72 * (1 - s));
-	const pos = scores.map((s, i) => {
-		const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.4;
-		return { x: Math.cos(a) * ring(s), y: Math.sin(a) * ring(s) };
+	if (!n) return [{ x: 0, y: 0 }];
+	const rank = new Array(n);
+	scores.map((s, i) => ({ s, i })).sort((a, b) => b.s - a.s || a.i - b.i).forEach(({ i }, r) => { rank[i] = r; });
+	// A small fixed wobble (from each star's rank, not chance) so the rings don't read as a pattern.
+	const wobble = (r) => Math.sin(r * 12.9898) * 0.5;
+	const inner = Math.min(R * 0.3, 18); // room left around the middle star
+	const ring = (i) => inner + (R - inner) * Math.sqrt((rank[i] + 0.5 + wobble(rank[i]) * 0.4) / n);
+	const pos = scores.map((_, i) => {
+		const a = rank[i] * GOLDEN + 0.4;
+		return { x: Math.cos(a) * ring(i), y: Math.sin(a) * ring(i) };
 	});
-	if (pairs) {
-		for (let step = 0; step < 160; step++) {
-			const t = 0.08 * (1 - step / 160);
-			for (let i = 0; i < n; i++) {
-				for (let j = i + 1; j < n; j++) {
-					const dx = pos[j].x - pos[i].x;
-					const dy = pos[j].y - pos[i].y;
-					const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
-					const want = R * (1.15 - pairs[i][j]);
-					// Too close always pushes apart; far only pulls when they're alike.
-					const f = d < 14 ? (d - 14) * 0.5 : pairs[i][j] > 0.35 ? (d - want) * 0.05 : 0;
-					const mx = (dx / d) * f * t;
-					const my = (dy / d) * f * t;
-					pos[i].x += mx;
-					pos[i].y += my;
-					pos[j].x -= mx;
-					pos[j].y -= my;
-				}
+	// Stars closer than this push apart: a little under the spacing an even fill gives them.
+	const apart = Math.max(14, R * Math.sqrt(Math.PI / n) * 0.8);
+	for (let step = 0; step < 200; step++) {
+		const t = 0.08 * (1 - step / 200);
+		for (let i = 0; i < n; i++) {
+			for (let j = i + 1; j < n; j++) {
+				const dx = pos[j].x - pos[i].x;
+				const dy = pos[j].y - pos[i].y;
+				const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+				const alike = pairs ? pairs[i][j] : 0;
+				// Too close always pushes apart; far only pulls, gently, when they're alike.
+				const f = d < apart ? (d - apart) * 0.5 : alike > 0.35 ? (d - R * (1.15 - alike)) * 0.02 : 0;
+				const mx = (dx / d) * f * t;
+				const my = (dy / d) * f * t;
+				pos[i].x += mx;
+				pos[i].y += my;
+				pos[j].x -= mx;
+				pos[j].y -= my;
 			}
-			// Each stays at its own distance from the middle.
-			for (let i = 0; i < n; i++) {
-				const d = Math.hypot(pos[i].x, pos[i].y) || 0.01;
-				const k = ring(scores[i]) / d;
-				pos[i].x *= k;
-				pos[i].y *= k;
-			}
+		}
+		// Each stays on its own ring, so the fill from the middle to the edge holds.
+		for (let i = 0; i < n; i++) {
+			const d = Math.hypot(pos[i].x, pos[i].y) || 0.01;
+			const k = ring(i) / d;
+			pos[i].x *= k;
+			pos[i].y *= k;
 		}
 	}
 	return [{ x: 0, y: 0 }, ...pos];
