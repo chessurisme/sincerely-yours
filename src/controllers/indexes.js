@@ -17,6 +17,7 @@ import { haptic } from "../utils/haptics.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { checkIndexes } from "./index-watch.js";
+import { openBranch, toggleBranch, treeEl } from "./index-tree.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
 
@@ -68,28 +69,28 @@ function drawList() {
 	listEl.replaceChildren();
 	const suggestions = waitingSuggestions();
 	if (suggestions.length) listEl.append(suggestionsEl(suggestions));
-	const head = el("h2", "index-page__label", "Your Indexes");
-	listEl.append(head);
 	if (!state.indexes.length) {
 		const empty = el("p", "index-page__empty", "No Indexes yet. Make one with New Index, or say yes to a suggestion. An Index only points to cards, so a card can be in many.");
 		listEl.append(empty);
 		return;
 	}
-	const ul = el("ul", "index-list");
-	for (const index of state.indexes) {
-		const li = el("li");
-		const btn = el("button", "index-list__row");
-		btn.type = "button";
-		btn.dataset.openIndex = index.id;
-		btn.innerHTML = `${sprite("list-tree", "icon icon--16 index-list__icon")}<span class="index-list__text"><span class="index-list__name"></span><span class="index-list__meta"></span></span>${index.pinnedAt ? sprite("pin", "icon icon--16 index-list__pin") : ""}${sprite("chevron-right", "icon icon--16 index-list__go")}`;
-		btn.querySelector(".index-list__name").textContent = index.name;
-		const follows = index.follow && index.about ? ` · follows ${aboutName(index.about, state.boxes)}` : "";
-		btn.querySelector(".index-list__meta").textContent = countWords(index) + follows;
-		li.append(btn);
-		ul.append(li);
-	}
-	listEl.append(ul);
+	listEl.append(treeEl(treeHooks));
 }
+
+/** What the tree's "···" menus do (controllers/index-tree.js). */
+const treeHooks = {
+	addCards: (index) => openPicker(index),
+	newSection: (index, path) => openCreate({ parent: index, parentPath: path }),
+	rename: (index) => renameIndex(index),
+	pin: async (index) => {
+		await pinIndex(index.id);
+		changed();
+		toast(findIndex(index.id)?.pinnedAt ? "Pinned. Open Details to drag its order." : "Sorted by newest again");
+	},
+	details: (index) => go(`index/${index.id}`),
+	remove: (index) => confirmDelete(index),
+	changed: () => changed(),
+};
 
 function suggestionsEl(list) {
 	const box = el("section", "index-suggest");
@@ -134,7 +135,8 @@ function suggestionEl(s) {
 		toast(`Made the ${index.name} Index`);
 		markDirty({ now: true });
 		checkIndexes();
-		go(`index/${index.id}`);
+		openBranch(index.id);
+		drawList();
 	};
 	accept.addEventListener("click", make);
 	input.addEventListener("keydown", (e) => {
@@ -161,7 +163,7 @@ function suggestionEl(s) {
  * (from a suggestion, each one ticked and free to untick), and whether new
  * cards about the same topic join it on their own. `with` starts it with a card.
  */
-export function openCreate({ suggestion = null, withNote = null } = {}) {
+export function openCreate({ suggestion = null, withNote = null, parent = null, parentPath = "" } = {}) {
 	const wrap = el("div", "index-create");
 	const nameLabel = el("label", "index-create__field");
 	nameLabel.append(el("span", "index-create__label", "Name"));
@@ -228,10 +230,20 @@ export function openCreate({ suggestion = null, withNote = null } = {}) {
 		const text = note.value.trim();
 		if (text) await changeIndex(index.id, (x) => ({ ...x, note: text.slice(0, MAX_INDEX_NOTE) }));
 		haptic("success");
-		toast(`Made the ${index.name} Index`);
 		markDirty({ now: true });
 		checkIndexes();
-		go(`index/${index.id}`);
+		// A section goes inside its parent, and both show open on the tree.
+		if (parent) {
+			await addToIndex(parent.id, "index", index.id);
+			openBranch(parentPath);
+			openBranch(`${parentPath}/${index.id}`);
+			toast(`Added the ${index.name} section to ${parent.name}`);
+		} else {
+			openBranch(index.id);
+			toast(`Made the ${index.name} Index`);
+		}
+		if (parseHash().path === "index") drawList();
+		else go("index");
 	};
 	name.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
@@ -240,8 +252,8 @@ export function openCreate({ suggestion = null, withNote = null } = {}) {
 		}
 	});
 	showSheet({
-		title: suggestion ? "Make this Index" : "New Index",
-		text: suggestion ? "Pick the cards it points to. They stay where they are: in their boxes, tags and other Indexes." : withNote ? "It starts with this card. The card stays where it is." : "An Index points to cards and other Indexes, like a table of contents.",
+		title: suggestion ? "Make this Index" : parent ? `New section in ${parent.name}` : "New Index",
+		text: suggestion ? "Pick the cards it points to. They stay where they are: in their boxes, tags and other Indexes." : parent ? "A section is an Index inside another. It can hold cards and more sections." : withNote ? "It starts with this card. The card stays where it is." : "An Index points to cards and other Indexes, like a table of contents.",
 		content: wrap,
 		actions: [
 			{ label: "Create Index", style: "dark", close: false, onClick: submit },
@@ -480,7 +492,8 @@ function confirmDelete(index) {
 					markDirty({ now: true });
 					checkIndexes();
 					toast("Index deleted. Your cards are all still here.");
-					go("index", { replace: true });
+					if (parseHash().path === "index") drawList();
+					else go("index", { replace: true });
 				},
 			},
 			{ label: "Cancel", style: "outline" },
@@ -654,6 +667,13 @@ function wire() {
 	wired = true;
 	for (const root of [listEl, detailEl]) {
 		root.addEventListener("click", (e) => {
+			const fold = toggleBranch(e.target);
+			if (fold) {
+				drawList();
+				// Drawn again: the same row keeps the focus.
+				listEl.querySelector(`[data-tree-toggle="${CSS.escape(fold)}"]`)?.focus({ preventScroll: true });
+				return;
+			}
 			const openIdx = e.target.closest("[data-open-index]");
 			if (openIdx) return go(`index/${openIdx.dataset.openIndex}`);
 			const openNote = e.target.closest("[data-open-note]");

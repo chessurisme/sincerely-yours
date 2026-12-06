@@ -315,3 +315,39 @@ export function sortIndexes(list) {
 		return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
 	});
 }
+
+/**
+ * The Indexes at the top of the tree: the ones no other Index points to.
+ * Pinned first, then newest first. Indexes that only point to each other in a
+ * loop would have no top: then the oldest of them stands in.
+ */
+export function rootIndexes(indexes) {
+	const inside = new Set(indexes.flatMap((x) => x.entries.filter((e) => e.kind === "index" && e.id !== x.id).map((e) => e.id)));
+	const roots = indexes.filter((x) => !inside.has(x.id));
+	const reached = new Set();
+	const byId = new Map(indexes.map((x) => [x.id, x]));
+	const walk = (id) => {
+		if (reached.has(id)) return;
+		reached.add(id);
+		for (const e of byId.get(id)?.entries || []) if (e.kind === "index") walk(e.id);
+	};
+	roots.forEach((x) => walk(x.id));
+	const lost = indexes.filter((x) => !reached.has(x.id)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+	for (const x of lost) {
+		if (reached.has(x.id)) continue;
+		roots.push(x);
+		walk(x.id);
+	}
+	return sortIndexes(roots);
+}
+
+/**
+ * What one branch of the tree shows, live entries only: its sections (other
+ * Indexes) first, then its cards, each in the Index's order. A pinned Index
+ * shows exactly the order it was given by hand.
+ */
+export function treeEntries(index, noteById, indexById) {
+	const live = liveEntries(index, noteById, indexById);
+	if (index.pinnedAt) return live;
+	return [...live.filter((e) => e.kind === "index"), ...live.filter((e) => e.kind === "note")];
+}

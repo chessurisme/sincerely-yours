@@ -69,23 +69,31 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page).toHaveURL(/#\/index$/);
 	const suggestion = page.locator(".index-suggest__card");
 	await expect(suggestion).toContainText("You've saved 9 notes about travel. Turn this into an Index?");
-	await expect(page.locator(".index-list__row")).toHaveCount(0);
+	await expect(page.locator(".index-tree__branch")).toHaveCount(0);
 	await shot(page, "index-suggestion");
-	expect(await axe(page), "the Index list").toEqual([]);
-
-	// Accept with a name of one's own.
+	expect(await axe(page), "the Index list").toEqual([])	// Accept with a name of one's own: it opens on the tree, its cards under it.
 	await suggestion.getByRole("textbox", { name: "Name" }).fill("Trips");
 	await suggestion.getByRole("button", { name: "Accept" }).click();
-	await expect(page).toHaveURL(/#\/index\/.+/);
-	await expect(page.locator("#index-title")).toHaveText("Trips");
-	const rows = page.locator(".index-row");
-	await expect(rows).toHaveCount(9);
-	await expect(rows.first()).toContainText("Notes from Tbilisi");
-	await shot(page, "index-detail");
+	await expect(page).toHaveURL(/#\/index$/);
+	const tripsRow = page.getByRole("button", { name: /^Trips/ });
+	await expect(tripsRow).toHaveAttribute("aria-expanded", "true");
+	const leaves = page.locator(".index-tree__leaf");
+	await expect(leaves).toHaveCount(9);
+	await expect(leaves.first()).toContainText("Notes from Tbilisi");
+	// Each card shows its short ID, as the app's Copy ID gives it.
+	await expect(leaves.first().locator(".index-tree__id")).toHaveText("trip8");
+	await shot(page, "index-tree");
 
-	// One tap takes a card off the Index, and only the Index.
-	await page.getByRole("button", { name: "Take Notes from Tbilisi off this Index" }).click();
-	await expect(rows).toHaveCount(8);
+	// Folded shut and open again.
+	await tripsRow.click();
+	await expect(leaves).toHaveCount(0);
+	await tripsRow.click();
+	await expect(leaves).toHaveCount(9);
+
+	// The card's "···" takes it off this Index, and only the Index.
+	await page.locator(".index-tree").getByRole("button", { name: "More for Notes from Tbilisi" }).click();
+	await page.getByRole("menuitem", { name: /Take off Trips/ }).click();
+	await expect(leaves).toHaveCount(8);
 	expect((await stored(page, "trip-8"))?.title).toBe("Notes from Tbilisi");
 
 	// A new travel card arrives (from another tab): the Smart Indexer adds it, and not the one taken off.
@@ -94,32 +102,37 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await writeNotes(other, [{ ...card("trip-new", "Notes from Valparaíso", ["travel"], 1), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }], false);
 	await other.evaluate(() => new BroadcastChannel("sincerely-yours-data").postMessage({ changed: true }));
 	await other.close();
-	await expect(rows).toHaveCount(9, { timeout: 20000 });
-	await expect(rows.first()).toContainText("Notes from Valparaíso");
-	await expect(rows.first()).toContainText("by the Smart Indexer");
-	await expect(page.locator(".index-entries").getByText("Notes from Tbilisi")).toHaveCount(0);
+	await expect(leaves).toHaveCount(9, { timeout: 20000 });
+	await expect(leaves.first()).toContainText("Notes from Valparaíso");
+	await expect(page.locator(".index-tree").getByText("Notes from Tbilisi")).toHaveCount(0);
 
-	// Pinned, its order is the person's: the keyboard moves a row down.
+	// A section inside: an Index in the Index, open where it was made.
+	await page.locator(".index-tree").getByRole("button", { name: "More for Trips" }).click();
+	await page.getByRole("menuitem", { name: "New section inside" }).click();
+	await page.locator(".index-create__name").fill("Europe");
+	await page.getByRole("button", { name: "Create Index" }).click();
+	const europe = page.getByRole("button", { name: /^Europe/ });
+	await expect(europe).toHaveAttribute("aria-expanded", "true");
+	await expect(page.locator(".index-tree__empty")).toBeVisible();
+	await page.locator(".index-tree").getByRole("button", { name: "More for Europe" }).click();
+	await page.getByRole("menuitem", { name: "Add cards" }).click();
+	await page.locator("#sheet-body").getByRole("button", { name: "Notes from Lisbon", exact: true }).click();
+	await page.locator("#sheet-body").getByRole("button", { name: "Notes from Tallinn", exact: true }).click();
+	await page.getByRole("button", { name: "Done" }).click();
+	// Sections come before cards; Lisbon is now in both Trips and Europe.
+	const branch = page.locator(".index-tree > .index-tree__branch").first();
+	await expect(branch.locator(".index-tree__group").first().locator(":scope > li").first()).toContainText("Europe");
+	await expect(page.locator(".index-tree__leaf", { hasText: "Notes from Lisbon" })).toHaveCount(2);
+	await shot(page, "index-sections");
+	expect(await axe(page), "the Index tree").toEqual([]);
+
+	// Details: the two-column page still holds one Index, and its order by hand once pinned.
+	await page.locator(".index-tree").getByRole("button", { name: "More for Trips" }).click();
+	await page.getByRole("menuitem", { name: "Details" }).click();
+	await expect(page.locator("#index-title")).toHaveText("Trips");
+	const rows = page.locator(".index-row");
 	await page.getByRole("button", { name: "Pin to order by hand" }).click();
 	await page.getByRole("button", { name: /^Move Notes from Valparaíso/ }).press("ArrowDown");
 	await expect(rows.nth(1)).toContainText("Notes from Valparaíso");
-	await shot(page, "index-pinned");
 	expect(await axe(page), "one Index").toEqual([]);
-
-	// Nesting: a new Index that points to this one.
-	await page.locator('[data-page="index/detail"] [data-back]').click();
-	await expect(page).toHaveURL(/#\/index$/);
-	await page.getByRole("button", { name: "New Index" }).click();
-	await page.locator(".index-create__name").fill("Everything");
-	await page.getByRole("button", { name: "Create Index" }).click();
-	await expect(page.locator("#index-title")).toHaveText("Everything");
-	await page.locator(".index-entries__head").getByRole("button", { name: "Add" }).click();
-	await page.getByRole("button", { name: "Trips (Index)" }).click();
-	await page.getByRole("button", { name: "Done" }).click();
-	await expect(page.locator(".index-row")).toHaveCount(1);
-	await expect(page.locator(".index-row")).toContainText("Index · 9 cards");
-	await page.locator(".index-row__open").click();
-	await expect(page.locator("#index-title")).toHaveText("Trips");
-	await expect(page.locator(".index-info__parents")).toContainText("Everything");
-	await shot(page, "index-nested");
 });

@@ -432,3 +432,136 @@
 		color: var(--black);
 	}
 }
+
+/* The tree: an accordion of Indexes, sections inside them, and cards.
+   Each level steps in by --indent; a thin line runs down an open branch. */
+.index-tree,
+.index-tree__group {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+.index-tree {
+	--indent: 22px;
+	margin-top: var(--sp-xs);
+}
+.index-tree > .index-tree__branch + .index-tree__branch {
+	margin-top: var(--sp-xs);
+}
+.index-tree__group {
+	position: relative;
+}
+.index-tree__group::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 6px;
+	left: calc(var(--depth, 0) * var(--indent) + 16px);
+	width: 1px;
+	background: var(--line);
+}
+.index-tree__row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-height: 40px;
+	padding-inline-start: calc(var(--depth, 0) * var(--indent));
+	border-radius: 10px;
+}
+.index-tree__toggle,
+.index-tree__card {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 40px;
+	padding: 0 8px;
+	border-radius: 10px;
+	color: var(--black);
+	text-align: left;
+}
+.index-tree__chevron {
+	flex: none;
+	color: var(--gray);
+	transition: rotate 0.18s var(--ease-out);
+}
+.index-tree__toggle[aria-expanded="true"] .index-tree__chevron {
+	rotate: 90deg;
+}
+.index-tree__name {
+	overflow: hidden;
+	font: 500 var(--fs-body) / 1.3 var(--f-sans);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* The people and projects at the top read as headings. */
+.index-tree > .index-tree__branch > .index-tree__row .index-tree__name {
+	font: 400 var(--fs-title3) / 1.3 var(--f-serif);
+}
+.index-tree__count {
+	flex: none;
+	min-width: 20px;
+	padding: 0 6px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+	font-size: var(--fs-caption);
+	line-height: 18px;
+	text-align: center;
+	color: var(--gray);
+}
+.index-tree__count:empty {
+	display: none;
+}
+.index-tree__kind {
+	flex: none;
+	color: var(--teal);
+}
+.index-tree__title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--fs-callout);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.index-tree__id {
+	flex: none;
+	font: 400 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
+	color: var(--gray);
+	letter-spacing: 0.02em;
+}
+.index-tree__more {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	color: var(--gray);
+}
+.index-tree__empty {
+	padding: 8px 0 8px calc(var(--depth, 0) * var(--indent) + 40px);
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+@media (hover: hover) {
+	.index-tree__toggle:hover,
+	.index-tree__card:hover,
+	.index-tree__more:hover,
+	.index-tree__more[aria-expanded="true"] {
+		background: var(--sand);
+		color: var(--black);
+	}
+}
+/* A phone: a smaller step in, and the ID only where there is room. */
+@media (max-width: 480px) {
+	.index-tree {
+		--indent: 14px;
+	}
+}
+@media (max-width: 360px) {
+	.index-tree__id {
+		display: none;
+	}
+}

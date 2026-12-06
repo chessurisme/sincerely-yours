@@ -149,3 +149,24 @@ test("a backup's Indexes are cleaned: bad rows dropped, entries kept as pointers
 	assert.equal(list[0].approvedAt, day(1));
 	assert.deepEqual(list[0].entries, [{ kind: "note", id: "n1", addedAt: day(2), by: "you" }]);
 });
+
+test("the tree starts at the Indexes nobody points to, and shows sections before cards", async () => {
+	const { rootIndexes, treeEntries } = await import("../src/models/index-rules.js");
+	const kyle = makeIndex({ id: "kyle", name: "Kyle", indexIds: ["spiritual", "wish"], now: day(3) });
+	const spiritual = makeIndex({ id: "spiritual", name: "Spiritual", now: day(2) });
+	const wish = { ...makeIndex({ id: "wish", name: "Wishlist", noteIds: ["n1"], now: day(2) }) };
+	const shibani = makeIndex({ id: "shibani", name: "Shibani", now: day(4) });
+	assert.deepEqual(rootIndexes([kyle, spiritual, wish, shibani]).map((x) => x.id), ["shibani", "kyle"]);
+	// Two Indexes inside each other, with nothing above: one of them still shows.
+	const a = makeIndex({ id: "a", name: "A", indexIds: ["b"], now: day(1) });
+	const b = makeIndex({ id: "b", name: "B", now: day(2) });
+	b.entries.push({ kind: "index", id: "a", addedAt: day(2), by: "you" });
+	assert.deepEqual(rootIndexes([a, b]).map((x) => x.id), ["a"]);
+	// Cards first by time, but sections lead.
+	const mixed = addEntry(makeIndex({ id: "m", name: "M", indexIds: ["wish"], now: day(1) }), "note", "n1", day(5));
+	const notes = new Map([["n1", note("n1")]]);
+	const all = new Map([["wish", wish]]);
+	assert.deepEqual(treeEntries(mixed, notes, all).map((e) => e.id), ["wish", "n1"]);
+	// Pinned: exactly as placed by hand.
+	assert.deepEqual(treeEntries(togglePinned(mixed, day(6)), notes, all).map((e) => e.id), ["n1", "wish"]);
+});
