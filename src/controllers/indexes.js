@@ -294,24 +294,14 @@ function infoEl(index) {
 	const title = el("h1", "page__title index-info__title", index.name);
 	title.id = "index-title";
 	side.append(title);
+	// One quiet line of facts under the name, instead of a table of them.
+	side.append(el("p", "index-info__meta", [countWords(index), `Made ${shortDay(index.createdAt)}`, index.pinnedAt ? "Your order" : "Newest first"].join(" · ")));
 	if (index.note) side.append(el("p", "index-info__note", index.note));
-
-	const facts = el("dl", "index-info__facts");
-	const fact = (k, v) => {
-		const d = el("div");
-		d.append(el("dt", "", k), el("dd", "", v));
-		facts.append(d);
-	};
-	fact("Points to", countWords(index));
-	fact("Made", shortDay(index.createdAt));
-	if (index.about) fact("Made from", aboutName(index.about, state.boxes));
-	fact("Order", index.pinnedAt ? "Your order. Drag to move." : "Most recently added first");
-	side.append(facts);
 
 	if (index.about) {
 		const row = el("div", "index-info__follow");
 		const words = el("span", "index-create__follow-text");
-		words.append(el("strong", "", "Smart Indexer"), el("span", "", `New cards about ${aboutName(index.about, state.boxes)} join on their own.`));
+		words.append(el("strong", "", "Smart Indexer"), el("span", "", `New cards tagged ${aboutName(index.about, state.boxes)} join on their own.`));
 		const sw = el("button", "toggle");
 		sw.type = "button";
 		sw.setAttribute("role", "switch");
@@ -348,22 +338,24 @@ function infoEl(index) {
 	if (levels > SOFT_DEPTH) side.append(el("p", "index-info__warn", `This Index sits in ${levels} levels of Indexes. Lists that deep can be hard to follow, so ${SOFT_DEPTH} levels or fewer reads best.`));
 
 	const tools = el("div", "index-info__tools");
+	// Short words on the buttons; the full name for screen readers and on pointing.
 	const tool = (label, icon, onClick, extra = {}) => {
 		const b = el("button", "index-info__tool");
 		b.type = "button";
 		b.innerHTML = `${sprite(icon)}<span></span>`;
 		b.querySelector("span").textContent = label;
+		if (extra["aria-label"]) b.title = extra["aria-label"];
 		for (const [k, v] of Object.entries(extra)) b.setAttribute(k, v);
 		b.addEventListener("click", onClick);
 		tools.append(b);
 	};
-	tool(index.pinnedAt ? "Unpin" : "Pin to order by hand", "pin", async () => {
+	tool(index.pinnedAt ? "Unpin" : "Pin", "pin", async () => {
 		await pinIndex(index.id);
 		changed();
-	}, { "aria-pressed": String(!!index.pinnedAt) });
+	}, { "aria-pressed": String(!!index.pinnedAt), "aria-label": index.pinnedAt ? "Unpin: sort by newest again" : "Pin to order by hand" });
 	tool("Rename", "pencil", () => renameIndex(index));
-	tool(index.note ? "Edit note" : "Add a note", "notebook-pen", () => editNote(index));
-	tool("Delete Index", "trash", () => confirmDelete(index), { class: "index-info__tool index-info__tool--danger" });
+	tool(index.note ? "Edit note" : "Add note", "notebook-pen", () => editNote(index));
+	tool("Delete", "trash", () => confirmDelete(index), { class: "index-info__tool index-info__tool--danger", "aria-label": "Delete Index" });
 	side.append(tools);
 	return side;
 }
@@ -375,6 +367,8 @@ function entriesTreeEl(index) {
 	const head = el("div", "index-entries__head");
 	const h = el("h2", "index-entries__title", "Entries");
 	h.id = "index-entries-title";
+	const count = liveEntries(index, noteById(), indexById()).length;
+	if (count) h.append(el("span", "index-entries__count", String(count)));
 	const section = el("button", "shelf__new index-entries__section");
 	section.type = "button";
 	section.innerHTML = `${sprite("list-tree")}Section`;
