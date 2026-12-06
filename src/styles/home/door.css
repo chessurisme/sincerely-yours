@@ -19,6 +19,9 @@
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	/* Home keeps its scroll as it is when a pane changes width. The words
+	   wrap again then, and the browser's own scroll anchoring moved the page. */
+	overflow-anchor: none;
 	flex-direction: column;
 	align-items: center;
 	padding: var(--safe-t) var(--gutter) var(--safe-b);
@@ -306,34 +309,25 @@
 
 /* ---- A background picture (Display > Home background) --------------------- */
 
-/* The picture stays put while Home scrolls: placed absolutely in the scrolling
-   doorway it went up with the pins, leaving a bare page under them. A sticky
-   line with no height holds it at the top of what shows, and the picture
-   hangs from it as tall as the doorway (its container size, 100cqh). */
-.door {
-	container-type: size;
-}
+/* The picture stays put while Home scrolls: placed inside the scrolling
+   doorway it went up with the pins, leaving a bare page under them, and held
+   there by a sticky line it made Home's scroll jump when a pane changed width.
+   It sits just after the doorway, under it, over the same room. */
 .door__bg {
-	position: sticky;
-	top: 0;
-	flex: none;
-	align-self: stretch;
-	height: 0;
-	margin-top: calc(-1 * var(--safe-t));
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	visibility: hidden;
+	background: var(--door-photo, none) center / cover no-repeat;
 	opacity: 0;
 	transition: opacity 0.8s ease;
 	pointer-events: none;
 }
-.door__bg::before {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: calc(-1 * var(--gutter));
-	right: calc(-1 * var(--gutter));
-	height: 100cqh;
-	background: var(--door-photo, none) center / cover no-repeat;
+/* Shown and hidden at once with Home; only a picture arriving fades in. */
+.app--door .door + .door__bg {
+	visibility: visible;
 }
-.door--photo .door__bg {
+.door--photo + .door__bg {
 	opacity: 1;
 }
 /* The picture is shown as it is, with nothing laid over it: the words carry

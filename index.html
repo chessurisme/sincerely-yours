@@ -698,7 +698,6 @@
 				<!-- Home: a few words, Quick Note, shortcuts and the pinned cards.
 				     The cards themselves are their own view, Cards (#/cards). -->
 				<section class="door" id="door" aria-label="Start">
-					<div class="door__bg" id="door-bg" aria-hidden="true"></div>
 					<!-- The side panel, on a phone or when it's folded away (controllers/side.js). -->
 					<button class="door__menu" type="button" data-side-open aria-label="Open the menu" title="Menu">
 						<svg class="icon icon--16"><use href="#i-menu" /></svg>
@@ -747,6 +746,8 @@
 						<svg class="icon icon--16"><use href="#i-eye" /></svg>
 					</button>
 				</section>
+				<!-- Home's picture, behind the doorway and outside it, so it stays put while Home scrolls. -->
+				<div class="door__bg" id="door-bg" aria-hidden="true"></div>
 				<h2 class="sr-only">Your cards</h2>
 				<div class="thread" id="thread">
 					<div class="thread__inner" id="thread-inner"></div>
