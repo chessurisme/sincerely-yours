@@ -72,26 +72,30 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page).toHaveURL(/#\/index$/);
 	const suggestion = page.locator(".index-suggest__card");
 	await expect(suggestion).toContainText("You've saved 9 notes about travel. Turn this into an Index?");
-	await expect(page.locator(".index-tree__branch")).toHaveCount(1);
+	// The first view is the plain list of Indexes, one row each.
+	const listRows = page.locator(".index-list__row");
+	await expect(listRows).toHaveCount(1);
+	await expect(listRows.first()).toContainText("Favorites");
 	await shot(page, "index-suggestion");
-	expect(await axe(page), "the Index list").toEqual([])	// Accept with a name of one's own: it opens on the tree, its cards under it.
+	expect(await axe(page), "the Index list").toEqual([]);
+
+	// Accept with a name of one's own: a new row, its cards counted.
 	await suggestion.getByRole("textbox", { name: "Name" }).fill("Trips");
 	await suggestion.getByRole("button", { name: "Accept" }).click();
 	await expect(page).toHaveURL(/#\/index$/);
-	const tripsRow = page.getByRole("button", { name: /^Trips/ });
-	await expect(tripsRow).toHaveAttribute("aria-expanded", "true");
+	await expect(listRows).toHaveCount(2);
+	const tripsRow = listRows.filter({ hasText: "Trips" });
+	await expect(tripsRow).toContainText("9 cards · follows #travel");
+
+	// Its page: the cards, each with its short ID, as the app's Copy ID gives it.
+	await tripsRow.click();
+	await expect(page).toHaveURL(/#\/index\/.+/);
+	await expect(page.locator("#index-title")).toHaveText("Trips");
 	const leaves = page.locator(".index-tree__leaf");
 	await expect(leaves).toHaveCount(9);
 	await expect(leaves.first()).toContainText("Notes from Tbilisi");
-	// Each card shows its short ID, as the app's Copy ID gives it.
 	await expect(leaves.first().locator(".index-tree__id")).toHaveText("trip8");
 	await shot(page, "index-tree");
-
-	// Folded shut and open again.
-	await tripsRow.click();
-	await expect(leaves).toHaveCount(0);
-	await tripsRow.click();
-	await expect(leaves).toHaveCount(9);
 
 	// The card's "···" takes it off this Index, and only the Index.
 	await page.locator(".index-tree").getByRole("button", { name: "More for Notes from Tbilisi" }).click();
@@ -110,8 +114,7 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page.locator(".index-tree").getByText("Notes from Tbilisi")).toHaveCount(0);
 
 	// A section inside: an Index in the Index, open where it was made.
-	await page.locator(".index-tree").getByRole("button", { name: "More for Trips" }).click();
-	await page.getByRole("menuitem", { name: "New section inside" }).click();
+	await page.getByRole("button", { name: "New section inside Trips" }).click();
 	await page.locator(".index-create__name").fill("Europe");
 	await page.getByRole("button", { name: "Create Index" }).click();
 	const europe = page.getByRole("button", { name: /^Europe/ });
@@ -123,16 +126,18 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await page.locator("#sheet-body").getByRole("button", { name: "Notes from Tallinn", exact: true }).click();
 	await page.getByRole("button", { name: "Done" }).click();
 	// Sections come before cards; Lisbon is now in both Trips and Europe.
-	const branch = page.locator(".index-tree > .index-tree__branch").first();
-	await expect(branch.locator(".index-tree__group").first().locator(":scope > li").first()).toContainText("Europe");
+	await expect(page.locator(".index-tree > li").first()).toContainText("Europe");
 	await expect(page.locator(".index-tree__leaf", { hasText: "Notes from Lisbon" })).toHaveCount(2);
 	await shot(page, "index-sections");
 	expect(await axe(page), "the Index tree").toEqual([]);
 
-	// Details: the two-column page still holds one Index, and its order by hand once pinned.
-	await page.locator(".index-tree").getByRole("button", { name: "More for Trips" }).click();
-	await page.getByRole("menuitem", { name: "Details" }).click();
-	await expect(page.locator("#index-title")).toHaveText("Trips");
+	// Folded shut and open again.
+	await europe.click();
+	await expect(leaves).toHaveCount(9);
+	await europe.click();
+	await expect(leaves).toHaveCount(11);
+
+	// Pinned, its entries are one list to put in order by hand.
 	const rows = page.locator(".index-row");
 	await page.getByRole("button", { name: "Pin to order by hand" }).click();
 	// The Europe section was added last, so it leads; Valparaíso comes next and steps down one.
@@ -149,6 +154,8 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await page.getByRole("textbox", { name: "Type Trips to delete it" }).fill("Trips");
 	await confirm.click();
 	await expect(page).toHaveURL(/#\/index$/);
-	await expect(page.locator(".index-tree").getByRole("button", { name: /^Trips/ })).toHaveCount(0);
+	await expect(page.locator(".index-list__row", { hasText: "Trips" })).toHaveCount(0);
+	// Its section stays, now an Index of its own at the top.
+	await expect(page.locator(".index-list__row", { hasText: "Europe" })).toHaveCount(1);
 	expect((await stored(page, "trip-1"))?.title).toBe("Notes from Kyoto");
 });

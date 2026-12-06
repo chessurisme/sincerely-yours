@@ -1,9 +1,8 @@
-// The Index page as an accordion: each Index at the top (a person, a
-// project) folds open to its sections (Indexes inside it, as deep as they go)
-// and its cards. A card row is its kind's icon, its name, its short ID and a
+// One Index's page as an accordion: its sections (Indexes inside it, as
+// deep as they go) fold open to their own sections and cards. A card row is its kind's icon, its name, its short ID and a
 // "···" menu; a section row folds open or shut and has its own "···".
 // Drawn by controllers/indexes.js, which owns the sheets this calls back to.
-import { rootIndexes, treeEntries } from "../models/index-rules.js";
+import { treeEntries } from "../models/index-rules.js";
 import { removeFromIndex } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
@@ -41,15 +40,31 @@ const el = (tag, cls, text) => {
 };
 
 /**
- * The tree, ready to put on the page. `hooks` are the Index sheets:
+ * The tree of one Index's insides, ready to put on its page: its sections and
+ * cards at the top, each section folding open. `hooks` are the Index sheets:
  * { addCards(index), newSection(index), rename(index), details(index), remove(index), pin(index), changed() }.
  */
-export function treeEl(hooks) {
+export function treeEl(hooks, index) {
 	const notes = new Map(state.notes.map((n) => [n.id, n]));
 	const indexes = new Map(state.indexes.map((x) => [x.id, x]));
+	const ctx = { notes, indexes, hooks };
 	const ul = el("ul", "index-tree");
-	for (const root of rootIndexes(state.indexes)) ul.append(branchEl(root, root.id, 0, new Set([root.id]), { notes, indexes, hooks }));
+	ul.setAttribute("aria-label", index.name);
+	for (const node of childrenEls(index, index.id, 0, new Set([index.id]), ctx)) ul.append(node);
 	return ul;
+}
+
+/** An Index's sections and cards, each a row at `depth`. */
+function childrenEls(index, path, depth, seen, ctx) {
+	const out = [];
+	for (const e of treeEntries(index, ctx.notes, ctx.indexes)) {
+		if (e.kind === "index") {
+			// A loop (an Index inside itself, further down) is shown once, never followed.
+			if (seen.has(e.id)) continue;
+			out.push(branchEl(ctx.indexes.get(e.id), `${path}/${e.id}`, depth, new Set([...seen, e.id]), ctx));
+		} else out.push(leafEl(ctx.notes.get(e.id), index, depth, ctx));
+	}
+	return out;
 }
 
 function branchEl(index, path, depth, seen, ctx) {
@@ -77,13 +92,7 @@ function branchEl(index, path, depth, seen, ctx) {
 	if (isOpen) {
 		const group = el("ul", "index-tree__group");
 		group.setAttribute("aria-label", index.name);
-		for (const e of kids) {
-			if (e.kind === "index") {
-				// A loop (an Index inside itself, further down) is shown once, never followed.
-				if (seen.has(e.id)) continue;
-				group.append(branchEl(ctx.indexes.get(e.id), `${path}/${e.id}`, depth + 1, new Set([...seen, e.id]), ctx));
-			} else group.append(leafEl(ctx.notes.get(e.id), index, depth + 1, ctx));
-		}
+		for (const node of childrenEls(index, path, depth + 1, seen, ctx)) group.append(node);
 		if (!kids.length) {
 			const empty = el("li", "index-tree__empty");
 			empty.style.setProperty("--depth", depth + 1);
