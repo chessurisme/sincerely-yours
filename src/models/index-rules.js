@@ -99,11 +99,17 @@ export const aboutKey = (about) => (about?.tag ? `tag:${about.tag}` : about?.box
 
 /**
  * Indexes worth suggesting: a tag on `at` cards or more, or a box holding that
- * many, that has no Index yet and wasn't dismissed. Biggest first. Private cards
+ * many, that has no Index yet, wasn't dismissed, and shares a card with an Index
+ * the person made (none before their first). Biggest first. Private cards
  * and private tags never count. Each is { key, about, name, noteIds (newest first) }.
  * Suggestions only: nothing here makes an Index.
  */
 export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed = {}, at = SUGGEST_AT } = {}) {
+	// Nothing is suggested until the person has made an Index of their own, and
+	// then only a topic that shares a card with one: the app follows their lead.
+	const pointed = new Set(indexes.flatMap((x) => x.entries.filter((e) => e.kind === "note").map((e) => e.id)));
+	if (!pointed.size) return [];
+	const related = (list) => list.some((n) => pointed.has(n.id));
 	const open = notes.filter((n) => !isPrivate(n));
 	const taken = new Set(indexes.map((x) => aboutKey(x.about)).filter(Boolean));
 	const takenNames = new Set(indexes.map((x) => x.name.toLowerCase()));
@@ -114,7 +120,7 @@ export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed
 	for (const [tag, list] of byTag) {
 		const about = { tag };
 		const key = aboutKey(about);
-		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(tag)) continue;
+		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(tag) || !related(list)) continue;
 		out.push({ key, about, name: titleCase(tag), noteIds: newest(list) });
 	}
 	for (const box of boxes) {
@@ -124,7 +130,7 @@ export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed
 		const key = aboutKey(about);
 		if (taken.has(key) || dismissed[key] || takenNames.has(box.name.toLowerCase())) continue;
 		const list = open.filter((n) => fitsAbout(about, n, boxes));
-		if (list.length < at) continue;
+		if (list.length < at || !related(list)) continue;
 		out.push({ key, about, name: box.name, noteIds: newest(list) });
 	}
 	return out.sort((a, b) => b.noteIds.length - a.noteIds.length || a.name.localeCompare(b.name));
@@ -314,4 +320,40 @@ export function sortIndexes(list) {
 		if (a.pinnedAt && b.pinnedAt && a.pinnedAt !== b.pinnedAt) return a.pinnedAt < b.pinnedAt ? 1 : -1;
 		return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
 	});
+}
+
+/**
+ * The Indexes at the top of the tree: the ones no other Index points to.
+ * Pinned first, then newest first. Indexes that only point to each other in a
+ * loop would have no top: then the oldest of them stands in.
+ */
+export function rootIndexes(indexes) {
+	const inside = new Set(indexes.flatMap((x) => x.entries.filter((e) => e.kind === "index" && e.id !== x.id).map((e) => e.id)));
+	const roots = indexes.filter((x) => !inside.has(x.id));
+	const reached = new Set();
+	const byId = new Map(indexes.map((x) => [x.id, x]));
+	const walk = (id) => {
+		if (reached.has(id)) return;
+		reached.add(id);
+		for (const e of byId.get(id)?.entries || []) if (e.kind === "index") walk(e.id);
+	};
+	roots.forEach((x) => walk(x.id));
+	const lost = indexes.filter((x) => !reached.has(x.id)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+	for (const x of lost) {
+		if (reached.has(x.id)) continue;
+		roots.push(x);
+		walk(x.id);
+	}
+	return sortIndexes(roots);
+}
+
+/**
+ * What one branch of the tree shows, live entries only: its sections (other
+ * Indexes) first, then its cards, each in the Index's order. A pinned Index
+ * shows exactly the order it was given by hand.
+ */
+export function treeEntries(index, noteById, indexById) {
+	const live = liveEntries(index, noteById, indexById);
+	if (index.pinnedAt) return live;
+	return [...live.filter((e) => e.kind === "index"), ...live.filter((e) => e.kind === "note")];
 }

@@ -22,12 +22,22 @@ import {
 const day = (d) => `2026-01-${String(d).padStart(2, "0")}T00:00:00.000Z`;
 const note = (id, tags = [], d = 1) => ({ id, title: id, body: "", tags, createdAt: day(d), updatedAt: day(d), dayKey: "2026-01-01" });
 const many = (n, tags, from = 1) => Array.from({ length: n }, (_, i) => note(`n${from + i}`, tags, from + i));
+// An Index the person made by hand, holding card n1: suggestions follow its lead.
+const mine = [makeIndex({ id: "mine", name: "Mine", noteIds: ["n1"], now: day(20) })];
+
+test("nothing is suggested before the first Index, nor a topic that shares no card with one", () => {
+	const notes = many(8, ["travel"]);
+	assert.deepEqual(suggestIndexes({ notes }), []);
+	assert.deepEqual(suggestIndexes({ notes, indexes: [makeIndex({ id: "e", name: "Empty", now: day(20) })] }), []);
+	assert.deepEqual(suggestIndexes({ notes, indexes: [makeIndex({ id: "o", name: "Other", noteIds: ["elsewhere"], now: day(20) })] }), []);
+	assert.equal(suggestIndexes({ notes, indexes: mine }).length, 1);
+});
 
 test("a tag on 8 cards is suggested, 7 is not, and nothing is made", () => {
 	const seven = many(7, ["travel"]);
-	assert.deepEqual(suggestIndexes({ notes: seven }), []);
+	assert.deepEqual(suggestIndexes({ notes: seven, indexes: mine }), []);
 	const eight = many(8, ["travel"]);
-	const [s] = suggestIndexes({ notes: eight });
+	const [s] = suggestIndexes({ notes: eight, indexes: mine });
 	assert.equal(s.key, "tag:travel");
 	assert.equal(s.name, "Travel");
 	assert.equal(s.noteIds.length, 8);
@@ -37,24 +47,24 @@ test("a tag on 8 cards is suggested, 7 is not, and nothing is made", () => {
 
 test("private cards and private tags never count toward a suggestion", () => {
 	const notes = [...many(7, ["travel"]), note("p", ["travel", "private"])];
-	assert.deepEqual(suggestIndexes({ notes }), []);
-	assert.deepEqual(suggestIndexes({ notes: many(9, ["nsfw"]) }), []);
+	assert.deepEqual(suggestIndexes({ notes, indexes: mine }), []);
+	assert.deepEqual(suggestIndexes({ notes: many(9, ["nsfw"]), indexes: mine }), []);
 });
 
 test("a dismissed or already made topic is not suggested again", () => {
 	const notes = many(8, ["travel"]);
-	assert.deepEqual(suggestIndexes({ notes, dismissed: { "tag:travel": day(1) } }), []);
-	const made = makeIndex({ id: "x", name: "Trips", about: { tag: "travel" }, now: day(9) });
+	assert.deepEqual(suggestIndexes({ notes, indexes: mine, dismissed: { "tag:travel": day(1) } }), []);
+	const made = makeIndex({ id: "x", name: "Trips", about: { tag: "travel" }, noteIds: ["n1"], now: day(9) });
 	assert.deepEqual(suggestIndexes({ notes, indexes: [made] }), []);
 });
 
 test("a plain box with 8 cards is suggested; a smart box is left to its tag", () => {
 	const notes = many(8, []);
 	const boxes = [{ id: "b", name: "Recipes", cards: notes.map((n) => n.id) }];
-	const [s] = suggestIndexes({ notes, boxes });
+	const [s] = suggestIndexes({ notes, boxes, indexes: mine });
 	assert.equal(s.key, "box:b");
 	assert.equal(s.name, "Recipes");
-	assert.deepEqual(suggestIndexes({ notes, boxes: [{ ...boxes[0], tag: "food" }] }), []);
+	assert.deepEqual(suggestIndexes({ notes, boxes: [{ ...boxes[0], tag: "food" }], indexes: mine }), []);
 });
 
 test("an Index holds ids only, and a card can be in many at once", () => {
@@ -148,4 +158,25 @@ test("a backup's Indexes are cleaned: bad rows dropped, entries kept as pointers
 	assert.equal(list[0].follow, true);
 	assert.equal(list[0].approvedAt, day(1));
 	assert.deepEqual(list[0].entries, [{ kind: "note", id: "n1", addedAt: day(2), by: "you" }]);
+});
+
+test("the tree starts at the Indexes nobody points to, and shows sections before cards", async () => {
+	const { rootIndexes, treeEntries } = await import("../src/models/index-rules.js");
+	const kyle = makeIndex({ id: "kyle", name: "Kyle", indexIds: ["spiritual", "wish"], now: day(3) });
+	const spiritual = makeIndex({ id: "spiritual", name: "Spiritual", now: day(2) });
+	const wish = { ...makeIndex({ id: "wish", name: "Wishlist", noteIds: ["n1"], now: day(2) }) };
+	const shibani = makeIndex({ id: "shibani", name: "Shibani", now: day(4) });
+	assert.deepEqual(rootIndexes([kyle, spiritual, wish, shibani]).map((x) => x.id), ["shibani", "kyle"]);
+	// Two Indexes inside each other, with nothing above: one of them still shows.
+	const a = makeIndex({ id: "a", name: "A", indexIds: ["b"], now: day(1) });
+	const b = makeIndex({ id: "b", name: "B", now: day(2) });
+	b.entries.push({ kind: "index", id: "a", addedAt: day(2), by: "you" });
+	assert.deepEqual(rootIndexes([a, b]).map((x) => x.id), ["a"]);
+	// Cards first by time, but sections lead.
+	const mixed = addEntry(makeIndex({ id: "m", name: "M", indexIds: ["wish"], now: day(1) }), "note", "n1", day(5));
+	const notes = new Map([["n1", note("n1")]]);
+	const all = new Map([["wish", wish]]);
+	assert.deepEqual(treeEntries(mixed, notes, all).map((e) => e.id), ["wish", "n1"]);
+	// Pinned: exactly as placed by hand.
+	assert.deepEqual(treeEntries(togglePinned(mixed, day(6)), notes, all).map((e) => e.id), ["n1", "wish"]);
 });
