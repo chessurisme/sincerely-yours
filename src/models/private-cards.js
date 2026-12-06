@@ -32,3 +32,15 @@ export function withoutPrivate(notes) {
 	cache = { from: notes, out };
 	return out;
 }
+
+/**
+ * The tags without the private ones. The AI's tags go through this: those
+ * three words are the person's own say, and an AI that wrote one would hide
+ * a card nobody asked to hide.
+ */
+export function withoutPrivateTags(tags) {
+	return (tags || []).filter((t) => !PRIVATE_TAGS.includes(String(t).toLowerCase()));
+}
+
+/** The words the AI is told about, so it never writes those tags itself. */
+export const PRIVATE_TAGS_NOTE = `The tags ${PRIVATE_TAGS.join(", ")} are reserved: a card with one of them is kept out of sight until the person searches for it. Never use them as a tag.`;

@@ -30,6 +30,7 @@
 // owner pressed that button on it. Stores nothing, logs nothing.
 
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
+import { PRIVATE_TAGS_NOTE, withoutPrivateTags } from "../src/models/private-cards.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
 import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
@@ -90,6 +91,7 @@ function question(type) {
 			? "The hook is one line set under the title, to make the person who saved this want to open it: say what is at stake or what they will come away with, in at most 140 characters, one or two short sentences. Write it the way a good magazine writes the line under a headline, for example: 'In the attention economy, your camera roll is currency. Here's how to elevate the medium.' Never begin with or use 'This article', 'This page', 'This post', 'The author', 'In this piece', 'Learn how', 'Discover' or anything like them, and don't repeat the title. No emoji, no exclamation marks, no clickbait. Write it in the same language as the title and summary you wrote."
 			: "Leave the hook empty.",
 		"Tags: 3 to 6 short lowercase English topic tags, one or two words each, most specific first, without '#'. Don't use the card's type or the shop's or site's name as a tag.",
+		PRIVATE_TAGS_NOTE,
 		"Vibe: 3 to 5 short lowercase English words for the card's mood or aesthetic (like cozy, minimal, melancholy, playful, bold, calm), not its topic.",
 		`Emotions: the 1 to ${MAX_EMOTIONS} feelings the card most brings up in the person who saved it, strongest first, each written exactly as one word or phrase from this list and nothing else. ${EMOTION_LIST} Pick the most precise ones (like nostalgic or wistful rather than sad), and mix colors only when the card truly holds both.`,
 		"Metadata: the facts the card's own text gives, as short 'Label: value' lines (for example Author, Published, Place, Price, Year, Rating, Runtime), only what is written there and never a repeat of the summary. At most 6 lines; leave it empty when there are none.",
@@ -180,11 +182,13 @@ export default async function handler(req, res) {
 	const j = got.json || {};
 	const summary = str(j.summary, 2000).trim();
 	if (!summary) return res.status(502).json({ error: "bad_answer" });
-	const tags = (Array.isArray(j.tags) ? j.tags : [])
-		.filter((t) => typeof t === "string")
-		.map((t) => t.toLowerCase().replace(/^#+/, "").replace(/\s+/g, " ").trim())
-		.filter((t) => t && t.length <= 40)
-		.slice(0, 6);
+	// Never a private tag, even if the AI wrote one anyway: it would hide the card.
+	const tags = withoutPrivateTags(
+		(Array.isArray(j.tags) ? j.tags : [])
+			.filter((t) => typeof t === "string")
+			.map((t) => t.toLowerCase().replace(/^#+/, "").replace(/\s+/g, " ").trim())
+			.filter((t) => t && t.length <= 40),
+	).slice(0, 6);
 	const cleanTitle = str(j.title, 200).replace(/\s+/g, " ").trim();
 	// Mood words for Same Space: one word each, at most five.
 	const vibe = (Array.isArray(j.vibe) ? j.vibe : [])

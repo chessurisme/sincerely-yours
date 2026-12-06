@@ -22,6 +22,7 @@ import { COST } from "./_api-core.js";
 import { ApiError, accessFor, loadMind, touchSeen } from "./_api-drive.js";
 import { shortId } from "./_api-objects.js";
 import { bodyFields, bodyJson, charge, openCors, originOf, queryOf, send, sendBytes } from "./_api-http.js";
+import { PRIVATE_TAGS } from "../src/models/private-cards.js";
 
 export const config = { maxDuration: 60 };
 
@@ -130,7 +131,9 @@ const obj = (properties, required = []) => ({ type: "object", properties, requir
 const S = { type: "string" };
 const ID_HELP = "The card's id: the full one, or its short id (the first 8 characters, as in [[b659ef49]]; at least 6).";
 const ID = { ...S, description: ID_HELP };
-const tagsIn = { type: "array", items: S, description: "Tag names, without the #." };
+// The private tags hide a card, so an agent is told what they do and adds them only when asked.
+const RESERVED_TAGS = `The tags ${PRIVATE_TAGS.join(", ")} are reserved: a card with one is private, kept out of the person's cards and searches until they search for it. Add or remove one only when the person asks.`;
+const tagsIn = { type: "array", items: S, description: `Tag names, without the #. ${RESERVED_TAGS}` };
 const boxesIn = { type: "array", items: S, description: "IDs of boxes to put the card in." };
 // A file sent as text: the API's request body is 4.5 MB at most, and base64 adds a third.
 const MCP_FILE_BYTES = 3 * 1024 * 1024;
@@ -410,7 +413,7 @@ async function answer(msg, grant, res, origin) {
 				capabilities: { tools: { listChanged: false } },
 				serverInfo: { name: "sy", title: "SY", version: "1.0.0" },
 				instructions:
-					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${CARD_MARKDOWN}`,
+					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${RESERVED_TAGS} ${CARD_MARKDOWN}`,
 			});
 		case "ping":
 			return ok({});

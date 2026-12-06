@@ -1,8 +1,11 @@
 // The search box: its clear button, and its chips. Same Space ("space:…")
 // shows first, as a rainbow chip; then a kind of card ("type:audio") with its
 // icon, then each tag ("#travel"); the text typed starts after them. A tap on
-// a chip (or Backspace at the start of the box) takes it off.
+// a chip (or Backspace at the start of the box) takes it off. A search for
+// private cards ("private", "nsfw", "hidden" or "is:private") shows a
+// "private" chip, and Cards turns black like an incognito window.
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
+import { PRIVATE_TAGS } from "../../models/private-cards.js";
 import { $ } from "../dom.js";
 import { searchInput, searchWrap } from "../elements.js";
 import { typePlural } from "./search-suggest.js";
@@ -14,6 +17,7 @@ let tags = []; // the tags searched for, in the order they were added
 // some words), with `label` (the card's name) and `trail` (the cards hopped
 // through on the way, oldest first, for the stars in the chip). Or null.
 let space = null;
+let secret = false; // private cards asked for (the "private" chip)
 
 // The text starts after the chips, by their width as drawn. Read when the
 // browser lays them out, never right after drawing them: drawn while the bar
@@ -27,6 +31,7 @@ new ResizeObserver(([entry]) => {
 export const searchType = () => type;
 export const searchTags = () => tags.slice();
 export const searchSpace = () => space;
+export const searchPrivate = () => secret;
 
 /** The Same Space part of the search, as typed: "space:3f2a9c1d+images" or "space: rainy window". */
 export function spaceQuery(s = space) {
@@ -64,6 +69,11 @@ function chip(data, iconHTML, label, aria) {
 function drawChips() {
 	const chips = [];
 	if (space) chips.push(spaceChip());
+	if (secret) {
+		const c = chip({ chipPrivate: "" }, '<svg class="icon icon--12 search__chip-icon" aria-hidden="true"><use href="#i-hat-glasses" /></svg>', "private", "Private cards. Remove");
+		c.classList.add("search__chip--private");
+		chips.push(c);
+	}
 	if (type) chips.push(chip({ chipType: type }, typeIcon(type, "search__chip-icon"), typePlural(type), `Only ${TYPE_LABEL[type]} cards. Remove`));
 	for (const t of tags) chips.push(chip({ chipTag: t }, `<span class="search__chip-hash" aria-hidden="true">#</span>`, t, `Tag ${t}. Remove`));
 	chipsBox.replaceChildren(...chips);
@@ -83,9 +93,16 @@ export function addSearchTag(t) {
 	drawChips();
 }
 
-/** Takes off a chip: Same Space (`{ space: true }`), the type (`{ type: true }`) or a tag. */
-export function removeSearchChip({ type: isType, tag, space: isSpace }) {
+/** Shows or takes off the "private" chip. */
+export function setSearchPrivate(on) {
+	secret = !!on;
+	drawChips();
+}
+
+/** Takes off a chip: Same Space (`{ space: true }`), private (`{ secret: true }`), the type (`{ type: true }`) or a tag. */
+export function removeSearchChip({ type: isType, tag, space: isSpace, secret: isSecret }) {
 	if (isSpace) space = null;
+	else if (isSecret) secret = false;
 	else if (isType) type = "";
 	else tags = tags.filter((t) => t !== tag);
 	drawChips();
@@ -101,20 +118,24 @@ export function setSearchSpace(s) {
 export function popSearchChip() {
 	if (tags.length) tags.pop();
 	else if (type) type = "";
+	else if (secret) secret = false;
 	else if (space) space = null;
 	else return false;
 	drawChips();
 	return true;
 }
 
-export function setSearchChips(t, list, s) {
+export function setSearchChips(t, list, s, priv = false) {
 	type = t || "";
+	secret = !!priv;
 	tags = [...new Set(list || [])];
 	if (s !== undefined) space = s ? { ...s } : null;
 	drawChips();
 }
 
 export function syncSearchState() {
-	searchWrap.classList.toggle("search--filled", !!searchInput.value || !!type || tags.length > 0 || !!space);
+	searchWrap.classList.toggle("search--filled", !!searchInput.value || !!type || tags.length > 0 || !!space || secret);
 	searchWrap.classList.toggle("search--space", !!space);
+	// Looking through private cards: Cards turns black, like an incognito window (styles/components/private.css).
+	$("#app").classList.toggle("search-incognito", secret || tags.some((t) => PRIVATE_TAGS.includes(t)));
 }

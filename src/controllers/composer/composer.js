@@ -20,7 +20,8 @@ import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { refreshCollapsedHint, refreshSave, scheduleRefreshSave } from "../../views/composer/composer.js";
 import { editor, editorAtts, editorBody, editorClose, editorDate, editorOpenBtn, editorSave, editorTitle } from "../../views/composer/elements.js";
-import { autosize } from "../../views/dom.js";
+import { $, autosize } from "../../views/dom.js";
+import { paintPrivate } from "../../views/private-chip.js";
 import { draftEditorTab, renderQuickNote } from "../../views/door.js";
 import { app } from "../../views/elements.js";
 import { refreshShelf } from "../../views/shelf.js";
@@ -64,6 +65,8 @@ export function openEditor(note = null, { box = "", resumed = null, focusEnd = f
 	composer.when = resumed?.when || (note ? new Date(note.createdAt) : new Date());
 	composer.aiLocked = resumed ? !!resumed.aiLocked : !!(note && note.aiLocked);
 	paintAiMode();
+	// Editing a private card: the Notepad turns black, like an incognito window.
+	paintPrivate(editor, $("#editor-private"), note);
 	showDate(composer.when);
 	editorTitle.value = resumed?.title ?? (note ? note.title || "" : state.draft.title);
 	autosize(editorTitle);

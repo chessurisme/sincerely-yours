@@ -1,0 +1,92 @@
+/* Private cards (tagged private, nsfw or hidden): black like a browser's
+   incognito window, with a "private" chip (views/private-chip.js). The
+   colors are set as tokens on the card, the reader or the Notepad, so
+   everything inside follows, in a light or a dark theme alike. A search for
+   private cards turns all of Cards black too (views/thread/search.js). */
+.incognito,
+.app--cards.search-incognito {
+	color-scheme: dark;
+	--cream: #000;
+	--cream-light: #0c0c0d;
+	--sand: #1f1f22;
+	--teal: #b9c0cc;
+	--teal-fill: #3b3f47;
+	--teal-50: rgba(185, 192, 204, 0.5);
+	--orange-ink: #ff9d66;
+	--orange-soft: #4a2814;
+	--hl-yellow: #5a4f12;
+	--hl-orange: #5c3417;
+	--hl-green: #1f4a2a;
+	--hl-blue: #1c3b5e;
+	--hl-purple: #3d2c5e;
+	--hl-pink: #5a2340;
+	--ink: #e6e6e8;
+	--black: #f5f5f7;
+	--gray: #9a9aa1;
+	--gray-light: #55555b;
+	--line: #2a2a2e;
+	--white: #121214;
+	--frame-bg: #050505;
+	--menu-active: rgba(255, 255, 255, 0.06);
+	--att-bg: #161618;
+	--att-line: #2e2e32;
+	--att-wave: #6c6c70;
+	--att-wave-on: #c9c9cc;
+	--att-ink: #ececee;
+	color: var(--ink);
+}
+/* The card itself is pure black; what sits on it keeps the raised gray. */
+.card.incognito {
+	background: #000;
+	border-color: #000;
+}
+/* On the black page of a private search, the cards stand a step lighter. */
+.search-incognito .card.incognito {
+	background: #151517;
+	border-color: #151517;
+}
+
+.private-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 9px 3px 7px;
+	border-radius: var(--r-pill);
+	background: rgba(255, 255, 255, 0.14);
+	color: #f2f2f4;
+	font-family: var(--f-sans);
+	font-size: var(--fs-label);
+	font-weight: 500;
+	line-height: 1.2;
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+}
+.private-chip[hidden] {
+	display: none;
+}
+
+/* On a card: in the top left corner, over a picture too, with room left for it above the words. */
+.card__private {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	z-index: 4;
+	background: rgba(0, 0, 0, 0.62);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.card.card--private {
+	padding-top: calc(var(--sp-md) + 26px);
+}
+.card.card--private:is(.card--image, .card--gallery, .card--article, .card--cover, .card--video, .card--carousel, .card--showcase, .card--canvas) {
+	padding-top: 0;
+}
+
+/* In the reader, beside the date; in the Notepad, in its top bar. */
+.reader__when .private-chip {
+	margin-left: var(--sp-sm);
+	align-self: center;
+}
+.editor__private {
+	flex: none;
+	align-self: center;
+}

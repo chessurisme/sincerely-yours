@@ -13,6 +13,7 @@ import { answerOf, logAiCall } from "../../models/ai-history.js";
 import { db } from "../../models/db.js";
 import { picturesMayGo } from "../ai-gate.js";
 import { MAX_LYRICS } from "../../models/lyrics-for-ai.js";
+import { withoutPrivateTags } from "../../models/private-cards.js";
 
 export const DAILY = 100;
 
@@ -176,7 +177,8 @@ async function summarizeNote({ title, text }) {
 	return {
 		card: {
 			summary: data.summary,
-			tags: Array.isArray(data.tags) ? data.tags.filter((t) => typeof t === "string") : [],
+			// Never a private tag from the AI (an older server may still send one): it would hide the card.
+			tags: Array.isArray(data.tags) ? withoutPrivateTags(data.tags.filter((t) => typeof t === "string")) : [],
 			vibe: Array.isArray(data.vibe) ? data.vibe.filter((w) => typeof w === "string").slice(0, 5) : [],
 			emotions: cleanEmotions(data.emotions),
 		},
@@ -247,7 +249,7 @@ async function summarize(a) {
 	}
 	await saveUsage({ ...u, calls: u.calls + 1, cards: u.cards + (res.ok ? 1 : 0), pausedUntil: 0 });
 	if (!res.ok || typeof data.summary !== "string" || !data.summary) return keep("failed");
-	const out = { ...a, summary: data.summary, tags: Array.isArray(data.tags) && data.tags.length ? data.tags : a.tags };
+	const out = { ...a, summary: data.summary, tags: Array.isArray(data.tags) && data.tags.length ? withoutPrivateTags(data.tags) : a.tags };
 	// Gemini's plain title in place of the page's (sellers' are stuffed with keywords).
 	if (typeof data.title === "string" && data.title.trim()) out.title = data.title.trim();
 	if (data.plot) out.plot = data.plot;
