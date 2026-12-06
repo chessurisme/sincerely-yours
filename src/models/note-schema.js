@@ -115,6 +115,13 @@ function hostOf(url) {
 	}
 }
 
+// A page's own title often ends with the site's name: "Moon - Wikipedia". The card says where it's from already.
+const WIKIPEDIA_SUFFIX = /\s+[-–—|:]\s*Wikipedia(?:,? the free encyclopedia)?\s*$/i;
+/** A title without a trailing " - Wikipedia". */
+export function withoutWikipediaSuffix(title) {
+	return typeof title === "string" ? title.replace(WIKIPEDIA_SUFFIX, "") : title;
+}
+
 export function normalizeArticle(a, createdAt) {
 	const kind = articleKind(a);
 	if (!kind) return null;
@@ -131,7 +138,7 @@ export function normalizeArticle(a, createdAt) {
 		url: a.url,
 		link: typeof a.link === "string" ? a.link : a.url,
 		lang: str(a.lang, 12) || (kind === "wikipedia" ? "en" : ""),
-		title: str(a.title, 500),
+		title: withoutWikipediaSuffix(str(a.title, 500)),
 		description: str(a.description),
 		image: imageSrc(a.image),
 		fetchedAt: date(a.fetchedAt) || createdAt,
@@ -242,7 +249,7 @@ export function normalizeTranscript(t) {
 export function normalizeNotes(arr) {
 	return arr.filter(validNote).map((n) => ({
 		id: n.id,
-		title: typeof n.title === "string" ? n.title : "",
+		title: typeof n.title === "string" ? (n.article ? withoutWikipediaSuffix(n.title) : n.title) : "",
 		body: n.body,
 		createdAt: new Date(n.createdAt).toISOString(),
 		updatedAt: new Date(n.updatedAt || n.createdAt).toISOString(),

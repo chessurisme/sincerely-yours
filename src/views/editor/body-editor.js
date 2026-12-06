@@ -20,13 +20,14 @@ import { Fragment, Slice } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { MAX_WIDTH, MIN_WIDTH, cleanWidth } from "../../models/picture-layout.js";
-import { columnResizing, goToNextCell, tableEditing } from "prosemirror-tables";
+import { CellSelection, columnResizing, goToNextCell, tableEditing } from "prosemirror-tables";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
 import { readMarker } from "../../utils/letter-lists.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { hasTaskLines } from "../../utils/tasks.js";
+import { looksLikeMarkdown, richHtml } from "../../utils/markdown-paste.js";
 import { codeCopyButton } from "../code-copy.js";
 import { squareCheckIcon, squareIcon } from "../icons/lucide.js";
 import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
@@ -440,17 +441,44 @@ const imageDropPlugin = new Plugin({
 	},
 });
 
-// Parse checklist text and plain-text Markdown pasted into an editable cell.
+// Pasted text's lines are lines of their own, as a plain paste makes them:
+// Markdown reads lines one under the other as one paragraph with breaks, and a
+// paragraph thousands of lines long made every key after the paste slow.
+function linesApart(doc) {
+	const blocks = [];
+	doc.forEach((block) => {
+		if (block.type !== nodes.paragraph || !block.content.content.some((n) => n.type === nodes.hard_break)) {
+			blocks.push(block);
+			return;
+		}
+		let line = [];
+		block.forEach((n) => {
+			if (n.type !== nodes.hard_break) line.push(n);
+			else {
+				blocks.push(nodes.paragraph.create(block.attrs, line));
+				line = [];
+			}
+		});
+		blocks.push(nodes.paragraph.create(block.attrs, line));
+	});
+	return doc.type.create(doc.attrs, blocks);
+}
+
+// Parse checklists and Markdown pasted as plain text (a table, headings,
+// lists, bold…), anywhere in the note and in a table's cell. HTML with its own
+// formatting (a web page, a doc) is left to the editor's own paste.
 const markdownPastePlugin = new Plugin({
 	props: {
 		handlePaste(view, event) {
 			const text = event.clipboardData?.getData("text/plain");
 			const selection = view.state.selection;
 			const { $from, $to } = selection;
-			if (!text || $from.parent.type.spec.code) return false;
+			// Picked cells are filled by prosemirror-tables' own paste.
+			if (!text || $from.parent.type.spec.code || selection instanceof CellSelection) return false;
 			const inCell = selection instanceof TextSelection && $from.sameParent($to) && Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1)).some((node) => ["cell", "header_cell"].includes(node.type.spec.tableRole));
-			if (inCell ? event.clipboardData.getData("text/html") : !hasTaskLines(text)) return false;
-			const doc = parseMarkdown(text.replace(/\r\n?/g, "\n"));
+			const html = event.clipboardData.getData("text/html");
+			if (inCell ? html : !hasTaskLines(text) && (richHtml(html) || !looksLikeMarkdown(text))) return false;
+			const doc = inCell ? parseMarkdown(text.replace(/\r\n?/g, "\n")) : linesApart(parseMarkdown(text.replace(/\r\n?/g, "\n")));
 			let tr = view.state.tr;
 			if (inCell) {
 				if (!nodes.table_cell.validContent(doc.content)) return false;
@@ -461,6 +489,9 @@ const markdownPastePlugin = new Plugin({
 			} else if ($from.parent.type === nodes.paragraph && $from.parent.content.size === 0 && $from.depth === 1) {
 				// On an empty line the list takes that line's place.
 				tr = tr.replaceWith($from.before(), $from.after(), doc.content);
+			} else if (doc.childCount === 1 && doc.firstChild.type === nodes.paragraph) {
+				// Words alone (**bold**, a link) join the line they are pasted into.
+				tr = tr.replaceSelection(new Slice(doc.content, 1, 1));
 			} else {
 				tr = tr.replaceSelection(new Slice(doc.content, 0, 0));
 			}
@@ -860,6 +891,21 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		return view ? serializeMarkdown(view.state.doc) : "";
 	}
 
+	// The checklist's boxes: how many are ticked, of how many.
+	function getTasks() {
+		let done = 0;
+		let total = 0;
+		view?.state.doc.descendants((node) => {
+			if (node.type === nodes.list_item && node.attrs.checked != null) {
+				total++;
+				if (node.attrs.checked) done++;
+			}
+			// Only blocks hold list items: words need no look inside.
+			return !node.isTextblock;
+		});
+		return { done, total };
+	}
+
 	// The text alone, one line per block (no markdown syntax).
 	function getText() {
 		return view ? view.state.doc.textBetween(0, view.state.doc.content.size, "\n", "\n") : "";
@@ -913,6 +959,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		view?.setProps({ editable: () => on });
 	}
 
-	return { mount, getMarkdown, setSortChecked, getText, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };
+	return { mount, getMarkdown, setSortChecked, getText, getTasks, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };
 }
 

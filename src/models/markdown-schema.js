@@ -661,6 +661,63 @@ function applyTableLayouts(doc, layouts, smarts = []) {
 
 // ── Document → markdown ───────────────────────────────────────────────────
 
+// prosemirror-markdown (1.13) asks "is the text so far at a blank line?" by
+// reading the end of everything written so far, once for every block. The text
+// is built by adding to it, and reading its end makes the browser copy it all
+// into one piece first: on a long note that is the square of its length, and
+// pasting a few thousand lines froze the editor for seconds on a phone. These
+// are the library's own writers, the same apart from keeping the last two
+// characters written (`tail`), so nothing has to read the whole text back.
+// Should anything else change `out`, its length no longer matches and the
+// library's own check is used.
+const SerializerState = MarkdownSerializerState.prototype;
+function put(state, s) {
+	if (!s) return;
+	state.out += s;
+	state.tail = s.length >= 2 ? s.slice(-2) : (state.tail || "").slice(-1) + s;
+	state.tailAt = state.out.length;
+}
+const tailKnown = (state) => state.tailAt === state.out.length && state.out.length > 0;
+SerializerState.atBlank = function atBlank() {
+	if (!this.out.length) return true;
+	return tailKnown(this) ? this.tail.endsWith("\n") : /(^|\n)$/.test(this.out);
+};
+SerializerState.ensureNewLine = function ensureNewLine() {
+	if (!this.atBlank()) put(this, "\n");
+};
+SerializerState.flushClose = function flushClose(size = 2) {
+	if (!this.closed) return;
+	if (!this.atBlank()) put(this, "\n");
+	if (size > 1) {
+		let delimMin = this.delim;
+		const trim = /\s+$/.exec(delimMin);
+		if (trim) delimMin = delimMin.slice(0, delimMin.length - trim[0].length);
+		for (let i = 1; i < size; i++) put(this, delimMin + "\n");
+	}
+	this.closed = null;
+};
+SerializerState.write = function write(content) {
+	this.flushClose();
+	if (this.delim && this.atBlank()) put(this, this.delim);
+	if (content) put(this, content);
+};
+SerializerState.text = function text(words, escape = true) {
+	const lines = words.split("\n");
+	for (let i = 0; i < lines.length; i++) {
+		this.write();
+		// Escape exclamation marks in front of links
+		if (!escape && lines[i][0] == "[") {
+			const bang = tailKnown(this) ? /(^|[^\\])!$/.test(this.tail) : /(^|[^\\])!$/.test(this.out);
+			if (bang) {
+				this.out = this.out.slice(0, this.out.length - 1);
+				put(this, "\\!");
+			}
+		}
+		put(this, escape ? this.esc(lines[i], this.atBlockStart) : lines[i]);
+		if (i != lines.length - 1) put(this, "\n");
+	}
+};
+
 // Keep standard inline Markdown for single-line cells. Pack longer content
 // with its block boundaries and indentation intact.
 function cellMarkdown(cell) {

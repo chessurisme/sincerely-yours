@@ -1969,6 +1969,9 @@
 				</header>
 				<h1 class="page__title">Recovery</h1>
 				<p class="page__text dev__lead">When something looks wrong: start again, sync, or get your cards from Google Drive.</p>
+				<button class="dev__help" type="button" data-info="recovery">
+					<svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg>What does each one do?
+				</button>
 				<ul class="rows rows--top-line">
 					<li>
 						<button class="row" id="dev-restart" type="button">
@@ -2293,9 +2296,6 @@
 						<svg class="icon icon--16" aria-hidden="true"><use href="#i-ellipsis" /></svg>
 					</button>
 					</div>
-					<button class="iconbtn reader__close" id="reader-close" type="button" aria-label="Close">
-						<svg class="icon"><use href="#i-x" /></svg>
-					</button>
 					<div class="reader__progress" id="reader-progress" aria-hidden="true"></div>
 					<nav class="toc" id="reader-toc" aria-label="Contents" hidden>
 						<p class="toc__title">Contents</p>
@@ -2311,6 +2311,10 @@
 			<!-- With room for the panel there is no bar at the foot: its buttons are in Details. Hidden, the panel comes back with this chevron (css: .reader--details-panel.reader--no-notes). -->
 			<button class="reader__reveal" id="reader-notes-reveal" type="button" aria-label="Show reader panel" title="Show reader panel">
 				<svg class="icon icon--16" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+			</button>
+			<!-- Closing the card: a round button floating at the top right, like the chevron above, never among the quick buttons. -->
+			<button class="iconbtn reader__close" id="reader-close" type="button" aria-label="Close" title="Close">
+				<svg class="icon icon--20" aria-hidden="true"><use href="#i-x" /></svg>
 			</button>
 			<aside class="reader__notes" id="reader-notes" aria-label="Card panel">
 				<button class="reader__notes-bar" id="reader-notes-toggle" type="button" aria-expanded="false" aria-controls="reader-notes-panes">
@@ -2542,6 +2546,11 @@
 					<svg class="icon icon--24"><use href="#i-x" /></svg>
 				</button>
 			</header>
+			<div class="cal__type">
+				<label class="cal__type-label" for="date-picker-type">Type a date</label>
+				<input class="cal__type-input" id="date-picker-type" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Dec 25 2026 3:30 pm, or yesterday" aria-describedby="date-picker-hint" />
+				<p class="cal__type-hint" id="date-picker-hint" aria-live="polite"></p>
+			</div>
 			<div class="cal" id="date-cal">
 				<div class="cal__nav">
 					<button class="iconbtn cal__step" id="cal-prev" type="button" aria-label="Previous month">

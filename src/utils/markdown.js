@@ -732,17 +732,23 @@ export function parseImageNote(md) {
 function readImageNote(md) {
 	const body = trimMarkdown(md);
 	const images = [];
+	// What is left around the pictures, gathered in the same pass: a second
+	// pass over a pasted picture's hundreds of KB doubled the time.
+	let rest = "";
+	let at = 0;
 	for (const m of body.matchAll(IMAGE_RE)) {
+		rest += body.slice(at, m.index);
+		at = m.index + m[0].length;
 		// Older notes (saved by the earlier Milkdown editor) backslash-escape
 		// punctuation in the URL (base64's `+` as `\+`); undo it as a
 		// markdown renderer would.
-		const src = m[2].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+		const src = m[2].includes("\\") ? m[2].replace(/\\([!-/:-@[-`{-~])/g, "$1") : m[2];
 		if (!/^(?:data:image\/|https?:|blob:)/i.test(src)) return null;
 		// Older notes store the image's size ratio in the alt (`![1.00](…)`).
 		const caption = (m[3] || "").replace(/\\(.)/g, "$1").trim();
 		images.push({ src, alt: /^[\d.]*$/.test(m[1]) ? "" : m[1], caption });
 	}
-	if (!images.length || !FILLER_RE.test(body.replace(IMAGE_RE, ""))) return null;
+	if (!images.length || !FILLER_RE.test(rest + body.slice(at))) return null;
 	return images;
 }
 

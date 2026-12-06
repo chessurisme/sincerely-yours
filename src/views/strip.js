@@ -55,14 +55,19 @@ let readerShare = 1;
 
 /** Where the room for the panes starts: after the side panel, unless it's folded away. */
 export const roomLeft = () => (root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : 260);
+// The window's width, kept from the last resize. Reading innerWidth on a phone
+// makes the browser lay the page out first: read while the cards were being
+// added, that took a third of a second at start (the Logs card's freezes).
+let windowWidth = innerWidth;
+addEventListener("resize", () => (windowWidth = innerWidth));
 /** How wide the room for the panes is. */
-export const roomWidth = () => innerWidth - roomLeft();
+export const roomWidth = () => windowWidth - roomLeft();
 
 /**
  * How wide the workspace column is, for laying out its cards.
  */
 export function liveWidth() {
-	return wide.matches ? roomWidth() * workspaceShare : innerWidth;
+	return wide.matches ? roomWidth() * workspaceShare : windowWidth;
 }
 
 /** Whether the reader's column has room for its notes beside the card. */

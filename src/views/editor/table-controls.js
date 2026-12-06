@@ -46,6 +46,46 @@ import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { TABLE_COLORS } from "../../utils/table-layout.js";
 import { toast } from "../components/sheet.js";
 import { colItems, sortRows, tableItems, tableSwitches } from "./smart-table.js";
+
+const PASTE_KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
+
+/**
+ * The cell menu's Paste: what was copied goes into the picked cells, as Ctrl+V
+ * would put it (a copied table fills the cells, Markdown is read as Markdown).
+ * The browser asks once before it lets the page read what was copied.
+ */
+async function pasteClipboard(view) {
+	let text = "";
+	let html = "";
+	try {
+		if (navigator.clipboard?.read) {
+			for (const item of await navigator.clipboard.read()) {
+				if (!html && item.types.includes("text/html")) html = await (await item.getType("text/html")).text();
+				if (!text && item.types.includes("text/plain")) text = await (await item.getType("text/plain")).text();
+			}
+		} else text = await navigator.clipboard.readText();
+	} catch {
+		try {
+			text = await navigator.clipboard.readText();
+		} catch {
+			toast(`The browser kept what you copied to itself. Press ${PASTE_KEYS} to paste.`);
+			return;
+		}
+	}
+	if (!text && !html) {
+		toast("There's nothing copied to paste.");
+		return;
+	}
+	view.focus();
+	// Sent as a real paste, so every paste rule (tables, Markdown, pictures' cells) has its say.
+	const data = new DataTransfer();
+	if (text) data.setData("text/plain", text);
+	if (html) data.setData("text/html", html);
+	const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+	if (event.clipboardData) view.dom.dispatchEvent(event);
+	else if (html) view.pasteHTML(html);
+	else view.pasteText(text);
+}
 import {
 	alignCenterIcon,
 	alignLeftIcon,
@@ -65,6 +105,7 @@ import {
 	checkIcon,
 	chevronRightIcon,
 	circleXIcon,
+	clipboardPasteIcon,
 	copyIcon,
 	gripHorizontalIcon,
 	gripVerticalIcon,
@@ -798,9 +839,11 @@ class TableControls {
 		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: splitIcon, run: splitCell });
 		// The row the cell is in (a smart table's header row stays).
 		if (!(smart && rowAt === 0)) items.push({ label: "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
+		const view = this.view;
 		items.push(
 			...tableItems(this.view, tablePos, smartIcons),
-			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection, divided: true },
+			{ label: "Paste", keys: "clipboard insert", icon: clipboardPasteIcon, shortcut: PASTE_KEYS, run: () => void pasteClipboard(view), divided: true },
+			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
 			{ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable, divided: true },
 		);
 		return items;

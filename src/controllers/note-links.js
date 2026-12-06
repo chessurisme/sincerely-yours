@@ -107,7 +107,7 @@ export function initNoteLinks() {
 		},
 		resolve: (target) => {
 			const n = linkedNote(target);
-			return n ? { id: n.id, label: linkName(n), type: cardType(n) } : null;
+			return n ? { id: n.id, label: linkName(n), type: cardType(n), done: !!n.doneAt } : null;
 		},
 	});
 }

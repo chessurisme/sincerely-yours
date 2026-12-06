@@ -129,3 +129,15 @@
 	color: var(--gray);
 	cursor: default;
 }
+
+/* Crossed out: a link to a card marked done, a ~~struck~~ link, or one on a ticked line.
+   The capsule is inline-flex, so a line-through on the words around it never reaches it. */
+.wikilink--done .wikilink__label,
+:is(del, s, strike) .wikilink__label,
+:is(.card__body, .reader__body) li:has(> input[type="checkbox"]:checked) .wikilink__label,
+.pm-editor li.task-item[data-checked="true"] > .task-item__text .wikilink__label {
+	text-decoration: line-through;
+}
+.wikilink--done {
+	opacity: 0.7;
+}

@@ -314,27 +314,25 @@
 .side__fold[aria-expanded="false"] .side__fold-chev {
 	rotate: -90deg;
 }
-.side__row--box:hover .side__fold-box,
-.side__fold:focus-visible .side__fold-box {
-	opacity: 0;
-}
-.side__row--box:hover .side__fold-chev,
-.side__fold:focus-visible .side__fold-chev {
-	opacity: 1;
-}
-/* A finger can't point first: the chevron shows on a phone, beside nothing to hover. */
-@media (hover: none) {
-	.side__fold-box {
+/* The box's archive icon stays, on a phone too; the chevron shows only while
+   a mouse points at the box (or a keyboard is on its icon). A tap on the icon
+   folds the cards all the same. */
+@media (hover: hover) {
+	.side__row--box:hover .side__fold-box {
 		opacity: 0;
 	}
-	.side__fold-chev {
+	.side__row--box:hover .side__fold-chev {
 		opacity: 1;
 	}
-}
-@media (hover: hover) {
 	.side__fold:hover {
 		background: var(--line);
 	}
+}
+.side__fold:focus-visible .side__fold-box {
+	opacity: 0;
+}
+.side__fold:focus-visible .side__fold-chev {
+	opacity: 1;
 }
 .side__row--box .side__link {
 	padding-left: 4px;
@@ -1418,4 +1416,12 @@
 	position: absolute;
 	top: 8px;
 	right: 8px;
+}
+
+/* A light picture (views/door.js: isLightPicture): the words over it are black, with no shadow. */
+.door--photo.door--light .home-pins__title,
+.door--photo.door--light .home-pins__all,
+.door--photo.door--light .home-pin__name {
+	color: #111;
+	text-shadow: none;
 }
