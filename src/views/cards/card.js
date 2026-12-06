@@ -4,6 +4,8 @@ import { TYPE_LABEL } from "../../models/card-types.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isAppCard, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, noteText, soloFile } from "../../models/note.js";
 import { cardLabel } from "../../models/card-label.js";
+import { isPrivate } from "../../models/private-cards.js";
+import { privateChip } from "../private-chip.js";
 import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../../utils/note-kinds.js";
 import { appCardEl, factCardEl } from "./fact-card.js";
 import { codeCardEl, contactCardEl, countdownCardEl, tableCardEl } from "./note-kind-cards.js";
@@ -101,6 +103,12 @@ export function fillCard(el, n) {
 		done.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>`;
 		el.append(done);
 	}
+	// Private (tagged private, nsfw or hidden): black, with a chip that says so.
+	const secret = isPrivate(n);
+	el.classList.toggle("card--private", secret);
+	el.classList.toggle("incognito", secret);
+	el.querySelector(".card__private")?.remove();
+	if (secret) el.prepend(privateChip("card__private"));
 	asOneItem(el, n);
 }
 
@@ -127,7 +135,10 @@ const FOCUSABLE = "a[href], button, input, select, textarea, video, audio, ifram
  */
 function asOneItem(el, n) {
 	let label = el.getAttribute("aria-label") || noteLabel(n);
-	if (n.doneAt && !label.endsWith(", done")) label += ", done";
+	// A card filled again keeps its name, so its endings are taken off and put back.
+	label = label.replace(/(, (done|private))+$/, "");
+	if (n.doneAt) label += ", done";
+	if (isPrivate(n)) label += ", private";
 	el.setAttribute("aria-label", label);
 	for (const part of el.children) part.setAttribute("aria-hidden", "true");
 	for (const inner of el.querySelectorAll(FOCUSABLE)) inner.tabIndex = -1;

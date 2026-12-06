@@ -515,6 +515,13 @@
 				<path d="m15 9-6 6" />
 				<path d="m9 9 6 6" />
 			</symbol>
+			<symbol id="i-hat-glasses" viewBox="0 0 24 24">
+				<path d="M14 18a2 2 0 0 0-4 0" />
+				<path d="m19 11-2.11-6.657a2 2 0 0 0-2.752-1.148l-1.276.61A2 2 0 0 1 12 4H8.5a2 2 0 0 0-1.925 1.456L5 11" />
+				<path d="M2 11h20" />
+				<circle cx="17" cy="18" r="3" />
+				<circle cx="7" cy="18" r="3" />
+			</symbol>
 			<symbol id="i-x" viewBox="0 0 24 24">
 				<path d="M18 6 6 18" />
 				<path d="m6 6 12 12" />
@@ -893,6 +900,7 @@
 					<button class="iconbtn editor__drafts" id="editor-drafts" type="button" aria-label="Drafts" title="Drafts">
 						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg><span class="editor__drafts-count" id="editor-drafts-count"></span>
 					</button>
+					<span class="private-chip editor__private" id="editor-private" hidden><svg class="icon icon--12" aria-hidden="true"><use href="#i-hat-glasses" /></svg>private</span>
 					<button class="editor__date" id="editor-date" type="button" aria-label="Change date"></button>
 					<button class="editor__save" id="editor-save" type="button" disabled>Save</button>
 				</header>
@@ -2183,6 +2191,8 @@
 									<svg class="icon reader__eyebrow-chevron"><use href="#i-chevron-down" /></svg>
 								</button>
 								<ul class="versions" id="reader-versions" role="listbox" aria-label="Versions" hidden></ul>
+								<!-- A card tagged private, nsfw or hidden says so, and the reader turns black (views/private-chip.js). -->
+								<span class="private-chip" id="reader-private" hidden><svg class="icon icon--12" aria-hidden="true"><use href="#i-hat-glasses" /></svg>private</span>
 							</div>
 							<a class="reader__source" id="reader-source" href="#" hidden></a>
 							<p class="reader__old" id="reader-old" hidden>

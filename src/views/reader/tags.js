@@ -9,6 +9,7 @@ import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { cardType, plotLabel } from "../../models/note.js";
 import { boxesWith } from "../../models/shelf.js";
 import { $ } from "../dom.js";
+import { paintPrivate } from "../private-chip.js";
 import { readerBoxes, readerSummary, readerTags } from "./elements.js";
 
 export function fillSummary(n) {
@@ -65,6 +66,8 @@ export function fillTags(n) {
 	add.append(addBtn);
 	items.push(add);
 	readerTags.replaceChildren(...items);
+	// Adding or taking off a private tag turns the reader black or back at once.
+	paintPrivate($("#reader"), $("#reader-private"), n);
 }
 
 export function fillBoxes(n) {

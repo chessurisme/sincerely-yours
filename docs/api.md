@@ -421,6 +421,8 @@ The app keeps earlier copies of a note's writing, so a replaced text can be foun
 
 Tags are kept in small letters. Adding a tag that is already there does nothing. Removing a tag that isn't there does nothing either.
 
+`private`, `nsfw` and `hidden` are reserved tags. A card with one of them is private: the app keeps it out of the person's cards and searches, shows it black with a **private** chip when it is found, and the app's AI never adds them. Add or remove them only when the person asks.
+
 ## Boxes on a card
 
 `POST /cards/:id/boxes` puts the card in the boxes listed in the body: `[{ "id": "…" }]`.
@@ -1039,6 +1041,7 @@ Card types, by what the user wants: note (plain text), checklist (most lines `- 
 ## Tags
 
 - `GET /tags`: `[{ name, count, modified }]`, most recently used first.
+- `private`, `nsfw` and `hidden` are reserved: a card with one is hidden in the app until searched for. Add or remove them only when the user asks.
 
 ## Search
 
