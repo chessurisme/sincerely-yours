@@ -79,51 +79,31 @@
 	height: 34px;
 	padding: 0 10px;
 	border-radius: var(--r-pill);
-	/* No fill: the rainbow is only its edge and its words. */
-	background: transparent;
-	color: var(--space-ink);
+	/* Filled with the rainbow, flowing; the words and icon white on it. The deeper
+	   rainbow keeps white words readable on its yellow and green. */
+	background: var(--space-rainbow-ink-loop) 0 50% / 200% 100%;
+	color: #fff;
 	font: 600 var(--fs-callout) / 1 var(--f-sans);
 	letter-spacing: 0.01em;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+	animation: space-flow 6s linear infinite;
 	transition:
 		scale var(--t-press) var(--ease-out),
-		background-color 0.2s ease,
+		filter 0.2s ease,
 		opacity 0.2s ease;
 }
-.reader__space-btn > span {
-	background: var(--space-rainbow-words) 0 50% / 200% 100%;
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	animation: space-flow 6s linear infinite;
-}
 .reader__space-btn .icon {
-	color: #9b6bff;
-	animation: space-hue 8s ease-in-out infinite;
+	color: #fff;
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
 }
 @media (hover: hover) {
 	.reader__space-btn:hover {
-		background: color-mix(in srgb, #9b6bff 7%, transparent);
+		filter: brightness(1.08) saturate(1.1);
 	}
-}
-/* The rainbow edge: a ring, the only rainbow around the words. */
-.reader__space-btn::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	padding: 2px;
-	border-radius: inherit;
-	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
-	-webkit-mask:
-		linear-gradient(#000 0 0) content-box,
-		linear-gradient(#000 0 0);
-	-webkit-mask-composite: xor;
-	mask-composite: exclude;
-	pointer-events: none;
-	animation: space-flow 3s linear infinite;
 }
 .reader__space-btn:active {
 	scale: var(--press);
-	background: color-mix(in srgb, #9b6bff 10%, transparent);
+	filter: brightness(0.95);
 }
 .reader__space-btn--locked,
 .menu__item--locked {
@@ -132,15 +112,13 @@
 	filter: saturate(0.4);
 }
 /* Locked (under 50 cards): everything holds still. */
-.reader__space-btn--locked::before,
-.reader__space-btn--locked > span,
-.reader__space-btn--locked .icon,
+.reader__space-btn--locked,
 .menu__item--locked .menu__space-label,
 .menu__item--locked .menu__space-icon {
 	animation: none;
 }
-/* Card 50: the words get their rainbow back, with a quick shimmer before they settle into their flow. */
-.space-just-opened .reader__space-btn > span {
+/* Card 50: the rainbow comes on with a quick shimmer before it settles into its flow. */
+.space-just-opened .reader__space-btn {
 	animation:
 		space-shimmer 1.6s var(--ease-soft) 1 both,
 		space-flow 6s linear 1.6s infinite;

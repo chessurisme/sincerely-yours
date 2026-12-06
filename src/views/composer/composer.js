@@ -16,7 +16,12 @@ export function refreshSave() {
 	// The word count in the corner, like the reader's; nothing while it's empty.
 	const words = (editorBody.getText().match(WORD_RE) || []).length;
 	const count = document.getElementById("editor-words");
-	if (count) count.textContent = words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"}` : "";
+	// A checklist also counts its boxes beside the words: "2 of 5 done · 14 words".
+	const tasks = editorBody.getTasks?.() || { done: 0, total: 0 };
+	const parts = [];
+	if (tasks.total) parts.push(`${tasks.done.toLocaleString()} of ${tasks.total.toLocaleString()} done`);
+	if (words) parts.push(`${words.toLocaleString()} word${words === 1 ? "" : "s"}`);
+	if (count) count.textContent = parts.join(" · ");
 	editorSave.disabled = isEmptyMarkdown(bodyText) && !composer.files.length;
 }
 

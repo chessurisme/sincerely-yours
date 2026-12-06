@@ -30,8 +30,7 @@ export function articleCardEl(n) {
 	// GitHub's mark for a repository there (and a gist), Bitbucket's for its own; GitLab goes by name.
 	const host = n.article.repo && n.article.repo.host;
 	if (host && host !== "GitLab") source.insertAdjacentHTML("afterbegin", logo(host === "Bitbucket" ? "bitbucket" : "github", "card__article-logo"));
-	// A Wikipedia entry's picture, small in the corner of its card.
-	if (n.article.kind === "wikipedia" && /^https:\/\//.test(n.article.image || "")) panel.append(imageEl({ src: n.article.image, alt: "" }, "card__wiki-thumb"));
+	// A Wikipedia entry has no picture on its card: it is its name alone.
 	panel.append(title);
 	// Why it's worth opening, in a line (the AI's, for links saved since it began writing them).
 	// Not on a Wikipedia card: an encyclopedia entry is its name alone.

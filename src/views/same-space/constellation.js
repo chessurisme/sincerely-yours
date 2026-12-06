@@ -10,7 +10,7 @@
 import { SPACE_MATCH_MIN, SPACE_SHOWN } from "../../config/constants.js";
 import { gsap } from "gsap";
 import "../../styles/components/constellation.css";
-import { arrivalSpot, feelingOf, layoutStars, spaceLinks, spaceRadius, stepSpace, stepStars } from "../../models/constellation.js";
+import { arrivalSpot, feelingsOf, layoutStars, spaceGroups, spaceLinks, spaceRadius, STAR_EDGE, stepSpace, stepStars } from "../../models/constellation.js";
 import { cardType } from "../../models/note.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { shortName } from "../../models/on-this-day.js";
@@ -254,8 +254,41 @@ async function openMap(options) {
 			if (n !== nodes[0]) n.size += Math.min(degree, 6) * 0.1;
 		}
 		n.size *= SMALL;
-		n.feeling = feelingOf(cardEmotions(n.note));
+		n.feelings = feelingsOf(cardEmotions(n.note));
+		n.feeling = n.feelings[0] || "";
 	}
+	// A star whose card has feelings in two or more colors is drawn in all of them,
+	// blended, the blend slowly turning (one gradient for each set of colors).
+	const mixes = new Set();
+	const mixOf = (n) => {
+		if (n.feelings.length < 2) return "";
+		const id = `constellation-mix-${n.feelings.join("-")}`;
+		if (mixes.has(id)) return id;
+		mixes.add(id);
+		const gradient = svgEl("linearGradient", { id, x1: 0, y1: 0, x2: 1, y2: 1 });
+		const colors = [...n.feelings, n.feelings[0]];
+		colors.forEach((c, i) => gradient.append(svgEl("stop", { offset: `${Math.round((i / (colors.length - 1)) * 100)}%`, "stop-color": GLOW[c] })));
+		if (!still) gradient.append(svgEl("animateTransform", { attributeName: "gradientTransform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "6s", repeatCount: "indefinite" }));
+		defs.append(gradient);
+		return id;
+	};
+	// The circles the stars sit in: one around the constellation, or in the whole
+	// space one for each mood color, its stars inside it.
+	const circles = svgEl("g", { class: "constellation__circles", "aria-hidden": "true" });
+	let spaceExtent = 0;
+	if (whole) {
+		const { groups, of, extent } = spaceGroups(nodes.map((n) => n.feeling));
+		nodes.forEach((n, i) => { n.home = of[i]; });
+		spaceExtent = extent;
+		for (const g of groups) {
+			const ring = svgEl("circle", { cx: g.x.toFixed(2), cy: g.y.toFixed(2), r: (g.r + 4).toFixed(2), class: "constellation__circle" });
+			ring.style.setProperty("--node-color", GLOW[g.key]);
+			circles.append(ring);
+		}
+	} else {
+		circles.append(svgEl("circle", { cx: 0, cy: 0, r: STAR_EDGE + 8, class: "constellation__circle" }));
+	}
+	world.append(circles);
 	const threads = svgEl("g", { class: "constellation__lines" });
 	for (const l of links) {
 		l.base = svgEl("path", { class: `constellation__line${l.near ? " constellation__line--near" : ""}${whole ? " is-waiting" : ""}`, opacity: l.opacity.toFixed(2) });
@@ -277,7 +310,13 @@ async function openMap(options) {
 		label.dataset.prominent = String(!whole && i < 5);
 		label.textContent = name.slice(0, 28);
 		// The hit stays as large as before, so a small star is still easy to grab.
-		g.append(svgEl("circle", { r: Math.max(n.size / SMALL * 3.2, 5), class: "constellation__hit" }), svgEl("circle", { r: n.size * 4.2, class: "constellation__glow", fill: `url(#constellation-glow-${n.feeling || "none"})` }), svgEl("circle", { r: n.size, class: "constellation__dot" }), label);
+		const dot = svgEl("circle", { r: n.size, class: "constellation__dot" });
+		const mix = mixOf(n);
+		if (mix) {
+			dot.style.fill = `url(#${mix})`;
+			g.dataset.feelings = n.feelings.join(" ");
+		}
+		g.append(svgEl("circle", { r: Math.max(n.size / SMALL * 3.2, 5), class: "constellation__hit" }), svgEl("circle", { r: n.size * 4.2, class: "constellation__glow", fill: `url(#constellation-glow-${n.feeling || "none"})` }), dot, label);
 		n.g = g;
 		stars.append(g);
 	});
@@ -303,7 +342,7 @@ async function openMap(options) {
 		const shown = nodes.filter((n) => n.shown);
 		if (whole && shown.length < nodes.length) {
 			// While the timelapse runs the camera holds still, framing the space it will become.
-			return { x: 0, y: 0, k: room() / (spaceRadius(nodes.length) + 12) };
+			return { x: 0, y: 0, k: room() / ((spaceExtent || spaceRadius(nodes.length)) + 12) };
 		}
 		let ext = 20;
 		let cx = 0;

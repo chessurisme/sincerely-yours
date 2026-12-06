@@ -89,3 +89,35 @@
 .sheet--datepicker .sheet__actions {
 	margin-top: 24px;
 }
+
+/* Typing a date instead of tapping one (views/components/datepicker.js: readTypedDateTime). */
+.cal__type {
+	width: 100%;
+	max-width: 320px;
+	margin: 16px auto 0;
+}
+.cal__type-label {
+	display: block;
+	margin-bottom: 6px;
+	font: 500 var(--fs-callout) / var(--lh-ui) var(--f-sans);
+}
+.cal__type-input {
+	width: 100%;
+	height: 40px;
+	padding: 0 12px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--cream-light);
+	color: var(--ink);
+	font: 400 var(--fs-body) / var(--lh-ui) var(--f-sans);
+}
+.cal__type-input:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 1px;
+}
+.cal__type-hint {
+	min-height: 1.4em;
+	margin: 6px 0 0;
+	color: var(--gray);
+	font: 400 var(--fs-caption) / 1.4 var(--f-sans);
+}

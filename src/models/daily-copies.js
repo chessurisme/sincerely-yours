@@ -16,6 +16,8 @@ export const COPIES_KEPT = 7;
 /** An older copy with more cards than any newer one is kept too, this long. */
 export const BIGGEST_KEPT_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
+/** Today's copy is taken again, with the day's changes, at most this often. */
+export const REFRESH_HOURS = 6;
 
 async function pack(text) {
 	if (typeof CompressionStream === "undefined") return new Blob([text], { type: "application/json" });
@@ -69,6 +71,10 @@ export async function takeDailyCopy(now = new Date()) {
 	// day: after a big delete, the copy from before it is the one that matters.
 	const today = rows.find((r) => r.id === dayKey(now));
 	if (today && notes.length + trash.length < today.cards + today.trash) return null;
+	// Copying writes out every card (pictures kept in their text too): on a big
+	// collection that held a phone up at every open. Once a day is the promise;
+	// today's copy is brought up to date only after a few hours.
+	if (today && now.getTime() - Date.parse(today.at) < REFRESH_HOURS * 60 * 60 * 1000) return null;
 	const files = [...attachmentIndex([...notes, ...trash.map((e) => e.note)]).keys()];
 	const row = { id: dayKey(now), at: now.toISOString(), stamp, cards: notes.length, trash: trash.length, files, blob: await pack(JSON.stringify({ notes, trash, boxes })) };
 	const keep = copiesToKeep([...rows.filter((r) => r.id !== row.id), row], now.getTime());

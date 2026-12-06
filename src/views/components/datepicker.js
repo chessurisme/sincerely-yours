@@ -1,6 +1,8 @@
-// "Change Date" sheet: a month calendar to tap a day on, and hour + minute
-// wheels for the time. Days run from about three years back up to today
-// (a note can't be dated in the future).
+// "Change Date" sheet: a box to type a date in ("Dec 25", "yesterday 9 pm"),
+// a month calendar to tap a day on, and hour + minute wheels for the time.
+// Days run from about three years back up to today (a note can't be dated in
+// the future).
+import { readTypedDateTime } from "../../models/typed-date.js";
 
 const picker = document.getElementById("date-picker");
 const backdrop = document.getElementById("sheet-backdrop");
@@ -13,6 +15,8 @@ const minsCol = document.getElementById("wheel-date-minutes");
 const saveBtn = document.getElementById("date-picker-save");
 const cancelBtn = document.getElementById("date-picker-cancel");
 const closeBtn = document.getElementById("date-picker-close");
+const typed = document.getElementById("date-picker-type");
+const typedHint = document.getElementById("date-picker-hint");
 
 const ROW = 20;
 const DAYS_BACK = 1095; // ~3 years
@@ -93,6 +97,37 @@ function onDayKey(e) {
 	choose(d, { focus: true });
 }
 
+// ── Typing a date ─────────────────────────────────────────────────────────
+
+function onTyped() {
+	const text = typed.value.trim();
+	if (!text) {
+		typedHint.textContent = "";
+		return;
+	}
+	const read = readTypedDateTime(text);
+	if (!read) {
+		typedHint.textContent = "Try a date like Dec 25, 12/25/2026 or yesterday.";
+		return;
+	}
+	const { first, last } = limits();
+	if (read.date > last) {
+		typedHint.textContent = "A card can't be dated in the future.";
+		return;
+	}
+	if (read.date < first) {
+		typedHint.textContent = "That's more than three years back.";
+		return;
+	}
+	choose(read.date);
+	if (read.time) {
+		scrollTo(hoursCol, read.time[0], false);
+		scrollTo(minsCol, read.time[1], false);
+		paint();
+	}
+	typedHint.textContent = read.date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (read.time ? `, ${String(read.time[0]).padStart(2, "0")}:${String(read.time[1]).padStart(2, "0")}` : "");
+}
+
 // ── The time wheels ───────────────────────────────────────────────────────
 
 function buildNumCol(col, count) {
@@ -155,6 +190,13 @@ function ensureBuilt() {
 		closeDatePicker({ immediate: true });
 		handlers.onSave && handlers.onSave(v);
 	});
+	typed.addEventListener("input", onTyped);
+	typed.addEventListener("keydown", (e) => {
+		if (e.key !== "Enter") return;
+		e.preventDefault();
+		onTyped();
+		if (readTypedDateTime(typed.value) || !typed.value.trim()) saveBtn.click();
+	});
 	cancelBtn.addEventListener("click", () => closeDatePicker());
 	closeBtn.addEventListener("click", () => closeDatePicker());
 	built = true;
@@ -173,6 +215,8 @@ export function openDatePicker({ date = new Date(), onSave } = {}) {
 	chosen = day < first ? first : day > last ? last : day;
 	shown = monthOf(chosen);
 	renderMonth();
+	typed.value = "";
+	typedHint.textContent = "";
 
 	picker.hidden = false;
 	backdrop.hidden = false;

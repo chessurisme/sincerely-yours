@@ -46,6 +46,8 @@ export function layoutStars(scores, pairs) {
 // neighbours can keep up with a quick drag and trail it like a comet's tail,
 // instead of falling further and further behind.
 const MAX_STEP = 8;
+/** The constellation's circle: its stars are kept inside it (layoutStars places them within it too). */
+export const STAR_EDGE = 100;
 
 /** Advances one 60 Hz step. A held node still pulls on its neighbors. Returns motion energy. */
 export function stepStars(nodes, links, held = null) {
@@ -72,7 +74,10 @@ export function stepStars(nodes, links, held = null) {
 	let energy = 0;
 	for (const [i, node] of nodes.entries()) {
 		if (node === held) { node.vx = node.vy = 0; continue; }
-		const gravity = i ? 0.00035 : 0.003;
+		// Past the circle's edge a firm pull brings a star back, so the constellation stays one round group.
+		// Not while a star is held: its neighbours trail it where the hand takes it, and come home after.
+		const d = Math.hypot(node.x, node.y) || 0.01;
+		const gravity = (i ? 0.00035 : 0.003) + (!held && d > STAR_EDGE ? ((d - STAR_EDGE) / d) * 0.12 : 0);
 		node.vx = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vx - node.x * gravity) * 0.88));
 		node.vy = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vy - node.y * gravity) * 0.88));
 		node.x += node.vx; node.y += node.vy;
@@ -124,9 +129,12 @@ export function arrivalSpot(i, nodes, links, rand = Math.random) {
 		if (j < 0 || !nodes[j].shown) continue;
 		return { x: nodes[j].x + Math.cos(angle) * SPACE_REST * 0.6, y: nodes[j].y + Math.sin(angle) * SPACE_REST * 0.6 };
 	}
+	const home = nodes[i].home;
+	const cx = home ? home.x : 0, cy = home ? home.y : 0;
 	let edge = 0;
-	for (const n of nodes) if (n.shown) edge = Math.max(edge, Math.hypot(n.x, n.y));
-	return { x: Math.cos(angle) * (edge + 6), y: Math.sin(angle) * (edge + 6) };
+	for (const n of nodes) if (n.shown && n.home === home) edge = Math.max(edge, Math.hypot(n.x - cx, n.y - cy));
+	if (home) edge = Math.min(edge, home.r);
+	return { x: cx + Math.cos(angle) * (edge + 6), y: cy + Math.sin(angle) * (edge + 6) };
 }
 
 /** How wide the settled space is for `count` stars, in map units: it grows with the square root, as a disc does. */
@@ -142,7 +150,7 @@ export const spaceRadius = (count) => 10 * Math.sqrt(Math.max(1, count)) + 2;
 export function stepSpace(nodes, links, held = null) {
 	let count = 0;
 	for (const n of nodes) if (n.shown) count++;
-	const edge = spaceRadius(count);
+	const edge = spaceRadius(count); // for stars with no circle of their own
 	for (const link of links) {
 		const a = nodes[link.a], b = nodes[link.b];
 		if (!a.shown || !b.shown) continue;
@@ -188,14 +196,71 @@ export function stepSpace(nodes, links, held = null) {
 	for (const node of nodes) {
 		if (!node.shown) continue;
 		if (node === held) { node.vx = node.vy = 0; continue; }
-		const d = Math.hypot(node.x, node.y) || 0.01;
-		const pull = 0.00003 + (d > edge ? ((d - edge) / d) * 0.15 : 0);
-		node.vx = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vx - node.x * pull) * 0.86));
-		node.vy = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vy - node.y * pull) * 0.86));
+		// A star with a circle (`home`, from spaceGroups) is drawn to its middle and kept inside it.
+		const home = node.home;
+		const ox = node.x - (home ? home.x : 0), oy = node.y - (home ? home.y : 0);
+		const limit = home ? home.r : edge;
+		const d = Math.hypot(ox, oy) || 0.01;
+		const pull = (home ? 0.0004 : 0.00003) + (d > limit ? ((d - limit) / d) * 0.15 : 0);
+		node.vx = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vx - ox * pull) * 0.86));
+		node.vy = Math.max(-MAX_STEP, Math.min(MAX_STEP, (node.vy - oy * pull) * 0.86));
 		node.x += node.vx; node.y += node.vy;
 		energy += node.vx * node.vx + node.vy * node.vy;
 	}
 	return energy / Math.max(1, count);
+}
+
+// The order the circles of the whole space go around in: the mood meter, then cards with no feeling.
+const MOOD_ORDER = ["yellow", "green", "blue", "red", ""];
+const GROUP_GAP = 14;
+
+/**
+ * The whole space's circles: one for each mood color the cards' stars glow in
+ * (`feelings`: each card's color, "" for none). Each is as wide as its stars
+ * need (`spaceRadius`): the biggest sits in the middle and the rest around it,
+ * none overlapping. Returns { groups: [{ key, count, x, y, r }], of: index -> group, extent }.
+ */
+export function spaceGroups(feelings) {
+	const counts = new Map();
+	for (const f of feelings) counts.set(f || "", (counts.get(f || "") || 0) + 1);
+	const groups = MOOD_ORDER.filter((key) => counts.has(key)).map((key) => ({ key, count: counts.get(key), x: 0, y: 0, r: spaceRadius(counts.get(key)) }));
+	groups.sort((a, b) => b.count - a.count);
+	const ring = groups.slice(1);
+	if (ring.length) {
+		// The others on a ring around the biggest: far enough out to clear it,
+		// and wide enough that neighbours on the ring clear each other too.
+		const middle = groups[0].r;
+		let radius = middle + GROUP_GAP + Math.max(...ring.map((g) => g.r));
+		const turn = (a, b) => 2 * Math.asin(Math.min(1, (a.r + b.r + GROUP_GAP) / (2 * radius)));
+		const needed = () => (ring.length === 1 ? 0 : ring.reduce((sum, g, i) => sum + turn(g, ring[(i + 1) % ring.length]), 0));
+		while (needed() > Math.PI * 2 || (ring.length > 1 && ring.some((g, i) => (g.r + ring[(i + 1) % ring.length].r + GROUP_GAP) / (2 * radius) >= 1))) radius *= 1.08;
+		// What room is left over is shared out between them.
+		const spare = ring.length > 1 ? (Math.PI * 2 - needed()) / ring.length : 0;
+		let angle = -Math.PI / 2;
+		ring.forEach((g, i) => {
+			g.x = Math.cos(angle) * radius;
+			g.y = Math.sin(angle) * radius;
+			if (ring.length > 1) angle += turn(g, ring[(i + 1) % ring.length]) + spare;
+		});
+	}
+	const byKey = new Map(groups.map((g) => [g.key, g]));
+	let extent = 0;
+	for (const g of groups) extent = Math.max(extent, Math.hypot(g.x, g.y) + g.r);
+	return { groups, of: feelings.map((f) => byKey.get(f || "")), extent };
+}
+
+/**
+ * Every mood-meter color a card's feelings are in, the color most of them are
+ * in first (a tie goes to the first named). A star with two or more is drawn
+ * in all of them, blended.
+ */
+export function feelingsOf(emotions) {
+	const count = new Map();
+	for (const e of emotions || []) {
+		const color = moodOf(e);
+		if (color) count.set(color, (count.get(color) || 0) + 1);
+	}
+	return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
 }
 
 /**

@@ -170,7 +170,9 @@ document.fonts?.load('400 1em "JetBrains Mono"').catch(() => {});
 boot().then(() => {
 	// Today's copy of the cards (models/daily-copies.js), taken as soon as they are
 	// up, and again when the app comes back on a new day. Loaded late: not needed to open.
-	const dailyCopy = () => import("./models/daily-copies.js").then((m) => m.takeDailyCopy()).catch(() => {});
+	// Not at once: it writes out every card, and the first sync and the cards are busy then.
+	const idleLater = (fn) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 10000 }) : fn()), 20000);
+	const dailyCopy = () => idleLater(() => import("./models/daily-copies.js").then((m) => m.takeDailyCopy()).catch(() => {}));
 	let copiedOn = new Date().toDateString();
 	dailyCopy();
 	document.addEventListener("visibilitychange", () => {

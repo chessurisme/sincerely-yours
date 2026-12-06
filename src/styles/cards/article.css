@@ -89,17 +89,6 @@
 .card--wikipedia .card__article-source {
 	color: var(--gray);
 }
-.card__body .card__wiki-thumb {
-	position: absolute;
-	top: var(--sp-md);
-	right: var(--sp-md);
-	width: 56px;
-	height: 56px;
-	margin: 0;
-	border-radius: 8px;
-	object-fit: cover;
-	box-shadow: 0 0 0 1px var(--line);
-}
 /* Specific enough to beat the cards' own rule for headings in a note. */
 /* One size on every link card, two lines at most; a longer title ends in "…". */
 .card--article .card__body .card__article-title {

@@ -81,7 +81,10 @@ export function renderQuickNote() {
 	quickNote.readOnly = !state.ready || composer.quickSaving || !!draftEditorTab();
 	if (rich) {
 		// A change made elsewhere (the Notepad, a save that empties the draft).
-		if (state.draft.body !== richBody) {
+		// Only while Home shows (syncDoor calls this again on the way back): the
+		// Notepad saves its draft as it is written, and building a second editor
+		// of a long note on every pause made typing in it stall.
+		if (state.draft.body !== richBody && atDoor() && !editor.classList.contains("editor--open")) {
 			richBody = state.draft.body;
 			void rich.editor.mount(richBody, rich.options);
 		}
@@ -141,6 +144,30 @@ document.addEventListener("visibilitychange", () => {
 	else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS && realPhrase) setPhrase();
 });
 
+/**
+ * Whether a picture is light where the words go (its middle band): white words
+ * with a shadow are hard to read on a white photo, so there they turn black.
+ * Read from a tiny copy; a picture that can't be read (another site's) counts as dark.
+ */
+function isLightPicture(image) {
+	try {
+		if (!image.naturalWidth) return false;
+		const canvas = document.createElement("canvas");
+		canvas.width = 24;
+		canvas.height = 24;
+		const ctx = canvas.getContext("2d", { willReadFrequently: true });
+		// The picture is drawn to cover, so its middle third is roughly where the phrase sits.
+		const w = image.naturalWidth, h = image.naturalHeight;
+		ctx.drawImage(image, w * 0.15, h * 0.25, w * 0.7, h * 0.5, 0, 0, 24, 24);
+		const { data } = ctx.getImageData(0, 0, 24, 24);
+		let sum = 0;
+		for (let i = 0; i < data.length; i += 4) sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+		return sum / (data.length / 4) > 170;
+	} catch {
+		return false;
+	}
+}
+
 /** Display > Home background, put on screen. */
 export function applyDoor() {
 	const photo = state.homeBackgroundUrl || state.homeBackground || "";
@@ -149,13 +176,16 @@ export function applyDoor() {
 		backgroundReady = !photo;
 		const run = ++backgroundRun;
 		showReadyPhrase();
+		door.classList.remove("door--light");
 		if (photo) {
 			const image = new Image();
 			const ready = () => {
 				if (run !== backgroundRun) return;
+				door.classList.toggle("door--light", isLightPicture(image));
 				backgroundReady = true;
 				showReadyPhrase();
 			};
+			image.crossOrigin = "anonymous";
 			image.onload = () => image.decode().then(ready, ready);
 			image.onerror = ready;
 			image.src = photo;

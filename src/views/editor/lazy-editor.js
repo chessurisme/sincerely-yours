@@ -38,6 +38,7 @@ export function createLazyBodyEditor(root, options) {
 		mount,
 		getMarkdown: () => (real ? real.getMarkdown() : ""),
 		getText: () => (real ? real.getText() : ""),
+		getTasks: () => (real ? real.getTasks() : { done: 0, total: 0 }),
 		snapshot: () => real?.snapshot(),
 		focus: (options) => real && real.focus(options),
 		destroy: () => {

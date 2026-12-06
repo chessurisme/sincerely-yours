@@ -9,6 +9,21 @@ import { SPACE_IMAGE_MB, SPACE_MIN_CARDS, SPACE_TEXT_MB } from "./constants.js";
 const isApple = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
 export const HELP = {
+	// ---- Recovery ----
+	recovery: {
+		title: "Recovery",
+		lead: "Tools for when the app acts strange. None of them deletes a card. Try them from the top down.",
+		points: [
+			"Restart the app: closes the app and opens it again, like turning it off and on. Use it first when something looks stuck.",
+			"Sync now: checks Google Drive for changes and sends yours up right away, instead of waiting.",
+			"Download what's on Google Drive: saves a ZIP file of every card and picture kept on your Drive. It only reads Drive, so it's safe even if this device looks wrong.",
+			"Trash: cards you deleted stay here for 30 days. Open it to bring one back.",
+			"Upload every volume again: sends all your cards to Drive again, in fresh files. Use it if another device is missing cards that this one has.",
+			"Lay the cards out again: redraws Cards from the start. Use it if cards overlap or leave odd gaps.",
+		],
+		tip: "Still stuck? Download what's on Google Drive first, so you have a copy, then try the rest.",
+	},
+
 	// ---- Notifications ----
 	reminder: () => ({
 		title: "Daily reminder",

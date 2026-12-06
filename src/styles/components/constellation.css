@@ -95,3 +95,6 @@
 @media (prefers-reduced-motion: reduce) {
 	.constellation *, .constellation { animation: none !important; transition: none !important; }
 }
+/* The circles stars sit in: around the constellation, or one per mood color in the whole space. */
+.constellation__circle { fill: color-mix(in srgb, var(--node-color, #d6dee8) 4%, transparent); stroke: color-mix(in srgb, var(--node-color, #d6dee8) 30%, transparent); stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.constellation--focus .constellation__circle { opacity: 0.4; }

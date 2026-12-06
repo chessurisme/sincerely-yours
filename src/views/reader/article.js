@@ -34,7 +34,8 @@ export function fillArticleParts(n) {
 	// A web article or product leaves its cover on the card when the page's
 	// pictures (or a product's options) are in it already; with none, the cover
 	// shows here too, at its own shape.
-	const pictured = isWebArticle(n) ? /!\[[^\]]*\]\(/.test(n.body || "") : a && a.type === "product" ? Array.isArray(a.slides) && a.slides.length > 0 : false;
+	// A Wikipedia article's main picture is in its text already, with its caption.
+	const pictured = isWebArticle(n) || a?.kind === "wikipedia" ? /!\[[^\]]*\]\(/.test(n.body || "") : a && a.type === "product" ? Array.isArray(a.slides) && a.slides.length > 0 : false;
 	// A Substack Note's pictures are its carousel, so its cover isn't shown again.
 	readerLead.hidden = !(a && a.image) || video || pictured || snote;
 	// A book or a film shows its whole cover, drawn as on its card (styles/reader/article.css).

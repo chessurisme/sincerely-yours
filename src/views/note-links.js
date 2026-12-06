@@ -9,6 +9,8 @@ export function resolveWikilinks(root) {
 		const target = a.dataset.wikilink;
 		const n = linkedNote(target);
 		a.classList.toggle("wikilink--missing", !n);
+		// A card marked done crosses out every link to it, so a list of [[links]] reads as a checklist.
+		a.classList.toggle("wikilink--done", !!n?.doneAt);
 		a.innerHTML = wikiIcon(n && cardType(n));
 		const label = document.createElement("span");
 		label.className = "wikilink__label";

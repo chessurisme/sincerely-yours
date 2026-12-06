@@ -95,6 +95,33 @@
 .reader--details-panel .reader__close {
 	display: none;
 }
+/* Closing the card: a round button floating at the top right of the card,
+   as the chevron floats at the foot (it was the last of the quick buttons,
+   where it jumped about as they wrapped). With room for the panel it is gone:
+   Escape or the tab's × closes the card. */
+.reader > .reader__close {
+	position: absolute;
+	top: calc(var(--safe-t) + 10px);
+	right: 12px;
+	z-index: 9;
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 6px 18px rgba(0, 0, 0, 0.14);
+	transition: scale var(--t-press, 0.15s) var(--ease-out);
+}
+.reader > .reader__close:active {
+	scale: var(--press, 0.96);
+}
+.reader.reader--details-panel > .reader__close {
+	display: none;
+}
 /* The chevron that brings a hidden panel back: at the foot, on the panel's side. */
 .reader__reveal {
 	display: none;

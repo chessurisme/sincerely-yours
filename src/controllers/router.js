@@ -304,5 +304,27 @@ export function initRouter() {
 		else go("home");
 	});
 	// The avatar (the side panel's, Home's, the cards' bar) opens the quick settings menu.
-	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => openQuickSettings(btn)));
+	// On a phone the side panel's name goes straight to Settings, as its gear does:
+	// a menu over the drawer was one step too many there.
+	const phone = window.matchMedia("(max-width: 1023px)");
+	const sideProfile = document.querySelector(".side__profile");
+	const syncProfile = () => {
+		if (!sideProfile) return;
+		if (phone.matches) {
+			sideProfile.removeAttribute("aria-haspopup");
+			sideProfile.removeAttribute("aria-expanded");
+		} else {
+			sideProfile.setAttribute("aria-haspopup", "menu");
+			sideProfile.setAttribute("aria-expanded", "false");
+		}
+	};
+	syncProfile();
+	phone.addEventListener("change", syncProfile);
+	$$("[data-open-profile]").forEach((btn) =>
+		btn.addEventListener("click", () => {
+			const gear = btn.classList.contains("side__profile") && phone.matches && btn.parentElement.querySelector('[data-nav="settings"]');
+			if (gear) gear.click();
+			else openQuickSettings(btn);
+		}),
+	);
 }

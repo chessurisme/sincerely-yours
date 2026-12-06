@@ -5,6 +5,7 @@ import { isChecklistMarkdown, isEmptyMarkdown, parseImageNote, parseQuoteNote } 
 import { parsePaletteNote } from "../utils/palette.js";
 import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../utils/note-kinds.js";
 import { bareSrc } from "../utils/picture-width.js";
+import { withoutDataImages } from "../utils/data-images.js";
 import { noteType, textType } from "./card-types.js";
 import { isSocialPost, SOCIAL_TYPES } from "./social.js";
 
@@ -260,18 +261,23 @@ function workOutCardType(n) {
 		if (!pictures.every((p) => !p.kind || p.kind === "image")) return "";
 		return pictures.length > 1 ? "gallery" : "image";
 	}
+	// A picture pasted into the words (hundreds of KB of its data in the text)
+	// can't be part of a contact, a countdown, a palette or a quote, so those
+	// aren't looked for: reading all that data for each of them was most of the
+	// time spent sorting cards into kinds at start. (A table's cells can hold one.)
+	const pasted = (n.body || "").length > 20000 && withoutDataImages(n.body) !== n.body;
 	// A note that is one block of code, a table, a contact or a name and a date
 	// is that kind of card (utils/note-kinds.js); anything more and it's a note.
 	if (!hasAttachments(n)) {
 		if (parseCodeNote(n.body)) return "code";
 		if (parseTableNote(n.body)) return "table";
-		if (parseContactNote(n.body)) return "contact";
-		if (parseCountdownNote(n.body)) return "countdown";
+		if (!pasted && parseContactNote(n.body)) return "contact";
+		if (!pasted && parseCountdownNote(n.body)) return "countdown";
 	}
 	// A note that is only colors is a palette card.
-	if (!hasAttachments(n) && parsePaletteNote(n.body)) return "palette";
+	if (!pasted && !hasAttachments(n) && parsePaletteNote(n.body)) return "palette";
 	// A note that is only a quotation ("…" — someone) is a quote card.
-	if (!hasAttachments(n) && parseQuoteNote(n.body)) return "quote";
+	if (!pasted && !hasAttachments(n) && parseQuoteNote(n.body)) return "quote";
 	return textType(n.body);
 }
 

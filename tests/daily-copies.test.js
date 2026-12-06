@@ -63,3 +63,14 @@ test("a copy brings back only what is missing, and keeps its pictures from being
 	assert.deepEqual(missing.notes.map((n) => n.id).sort(), ["p", "t"]);
 	assert.deepEqual(missing.boxes.map((b) => b.id), ["box1"]);
 });
+
+test("today's copy is brought up to date only after a few hours", async () => {
+	await fresh([note("a")]);
+	const morning = new Date("2026-11-06T08:00:00.000Z");
+	assert.ok(await takeDailyCopy(morning));
+	state.notes = [note("a"), note("b")];
+	assert.equal(await takeDailyCopy(new Date("2026-11-06T09:00:00.000Z")), null, "an hour later it waits");
+	const later = await takeDailyCopy(new Date("2026-11-06T15:00:00.000Z"));
+	assert.ok(later, "past the gap the day's changes are copied");
+	assert.equal(later.cards, 2);
+});

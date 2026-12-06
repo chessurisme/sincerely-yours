@@ -119,17 +119,45 @@ export function pictureSources(n) {
 	return findPictureSources(n);
 }
 
+const PICTURE_START = /!\[[^\]]*\]\(\s*<?/g;
+const SOURCE_ENDS = [")", " ", "\n", "\t", "\r", ">"];
+/**
+ * Every `![…](source)` source in a note's text, as `/!\[[^\]]*\]\(\s*<?([^)\s>]+)/`
+ * finds them. A pasted picture's source is hundreds of KB: a regex reading it
+ * letter by letter took most of a second on a phone at start, for every card;
+ * looking for where it ends is many times quicker.
+ */
+export function pictureLinks(body) {
+	const out = [];
+	PICTURE_START.lastIndex = 0;
+	while (PICTURE_START.exec(body)) {
+		const start = PICTURE_START.lastIndex;
+		let end = body.length;
+		for (const ch of SOURCE_ENDS) {
+			const at = body.indexOf(ch, start);
+			if (at !== -1 && at < end) end = at;
+		}
+		if (end > start) out.push(body.slice(start, end));
+		PICTURE_START.lastIndex = Math.max(end, start + 1);
+	}
+	return out;
+}
+
 function findPictureSources(n) {
 	const a = n.article || {};
 	const out = [];
 	for (const f of n.attachments || []) if (f.kind === "image") out.push(`file:${f.id}`);
-	for (const m of (n.body || "").matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/g)) {
-		const src = m[1].replace(/\\([!-/:-@[-`{-~])/g, "$1");
+	for (const raw of pictureLinks(n.body || "")) {
+		const src = raw.includes("\\") ? raw.replace(/\\([!-/:-@[-`{-~])/g, "$1") : raw;
 		if (/^(?:https:|data:image\/)/i.test(src)) out.push(src);
 	}
 	if (a.image) out.push(a.image);
 	if (Array.isArray(a.slides)) for (const s of a.slides) if (s && s.src) out.push(s.src);
-	return [...new Set(out.filter((s) => typeof s === "string" && /^(?:file:|https:|data:image\/)/.test(s)))];
+	// Without a Set: a Set reads every letter of each source to file it, and a
+	// pasted picture's is hundreds of KB (over half a second at start, for every card).
+	const unique = [];
+	for (const s of out) if (typeof s === "string" && /^(?:file:|https:|data:image\/)/.test(s) && !unique.includes(s)) unique.push(s);
+	return unique;
 }
 
 /** A short fingerprint of a string (FNV-1a), to tell when a card's input changed. */
