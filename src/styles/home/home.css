@@ -193,6 +193,25 @@
 	width: 15px;
 	height: 15px;
 }
+/* A mood filter's chip: a dot in its mood meter color (gray for a group). */
+.search__chip-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--gray);
+}
+.search__chip-dot[data-mood="yellow"] {
+	background: #e9b416;
+}
+.search__chip-dot[data-mood="green"] {
+	background: #3fa66b;
+}
+.search__chip-dot[data-mood="blue"] {
+	background: #3d7bd6;
+}
+.search__chip-dot[data-mood="red"] {
+	background: #d6453d;
+}
 .search__chip-hash {
 	color: var(--orange-soft);
 }

@@ -264,10 +264,12 @@ function buildKeymap() {
 // `**bold**`, `==highlight==`, ... — wraps the text between the delimiters in
 // the mark once the closing delimiter is typed.
 // `afterWord`: the mark may follow a word straight on (`mc^2^`, `H~2~O`).
-function markRule(delim, type, { afterWord = false } = {}) {
+// `loose`: spaces before the closing marks are allowed and dropped
+// (`*“How do I monetise this?” *` is italic, its space gone).
+function markRule(delim, type, { afterWord = false, loose = false } = {}) {
 	const d = delim.replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
 	const c = delim[0].replace(/[*+^$.?()[\]{}|\\]/g, "\\$&");
-	const re = new RegExp(`(?<![${afterWord ? "" : "\\w"}${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${d}$`);
+	const re = new RegExp(`(?<![${afterWord ? "" : "\\w"}${c}])${d}([^${c}\\s](?:[^${c}]*[^${c}\\s])?)${loose ? "[ \\t]*" : ""}${d}$`);
 	return new InputRule(re, (state, match, start, end) => {
 		// Inside `$…` math still being typed, `^` and `_` are TeX, not marks.
 		if (inOpenMath(state, start)) return null;
@@ -383,8 +385,8 @@ function buildInputRules() {
 			dividerRule,
 			blockMathRule,
 			inlineMathRule,
-			markRule("**", marks.strong),
-			markRule("*", marks.em),
+			markRule("**", marks.strong, { loose: true }),
+			markRule("*", marks.em, { loose: true }),
 			markRule("~~", marks.strike),
 			markRule("==", marks.highlight),
 			markRule("++", marks.underline),

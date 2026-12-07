@@ -28,7 +28,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
 import { paintAiQuick } from "./ai-quick.js";
 import { feelingsEl } from "./feelings.js";
-import { articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
+import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
@@ -377,7 +377,7 @@ export function fillReader(n) {
 	fillTags(n);
 	fillBoxes(n);
 	fillExtras(n);
-	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
+	// The words read off a card's pictures stay for search, not for About this card.
 	$("#reader-feelings").replaceChildren(feelingsEl(n));
 	rows.push(["ID", idChip(n)]);
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).

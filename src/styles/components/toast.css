@@ -34,9 +34,10 @@
 	z-index: 60;
 	display: flex;
 	align-items: center;
-	gap: var(--sp-xs);
+	gap: 2px;
 	max-width: calc(100% - 32px);
-	padding: var(--sp-2xs) var(--sp-2xs) var(--sp-2xs) var(--sp-md);
+	/* Snug like a toast: the buttons sit close to its edge, not in a thick frame. */
+	padding: 4px 4px 4px 16px;
 	app-region: no-drag;
 	border-radius: var(--r-pill);
 	background: var(--ink);
@@ -49,12 +50,13 @@
 	animation: updateIn 0.35s var(--ease-out) both;
 }
 .update-bar__text {
+	margin-right: 8px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 .update-bar__go {
-	min-height: 44px;
-	padding: var(--sp-2xs) var(--sp-md);
+	min-height: 32px;
+	padding: 0 14px;
 	border-radius: var(--r-pill);
 	background: var(--cream);
 	color: var(--ink);
@@ -71,8 +73,8 @@
 .update-bar__x {
 	display: grid;
 	place-items: center;
-	width: 44px;
-	height: 44px;
+	width: 32px;
+	height: 32px;
 	border-radius: 50%;
 	color: inherit;
 }
@@ -84,5 +86,5 @@
 }
 /* A toast while the bar waits sits just above it, never under it. */
 body:has(> #update-bar:not([hidden])) > .toast {
-	bottom: calc(88px + var(--safe-b));
+	bottom: calc(72px + var(--safe-b));
 }

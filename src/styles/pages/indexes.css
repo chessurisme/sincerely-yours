@@ -187,8 +187,6 @@
 }
 .index-info__note {
 	margin: 0;
-	padding: var(--sp-xs) var(--sp-sm);
-	border-left: 2px solid var(--line);
 	color: var(--black);
 	font-size: var(--fs-callout);
 	text-wrap: pretty;

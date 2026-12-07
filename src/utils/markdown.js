@@ -9,6 +9,7 @@ import { Marked, marked } from "marked";
 import { addColorSwatches } from "./colors.js";
 import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, readTableLayout, TABLE_OPTIONS_RE, unpackTableCell } from "./table-layout.js";
 import { normalizeTasks } from "./tasks.js";
+import { tightenEmphasis } from "./tight-emphasis.js";
 import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
 import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
@@ -222,7 +223,7 @@ export function sizePicture(el, width) {
 
 export function markdownToCardHTML(md, { smartCheckboxes = false } = {}) {
 	if (!md) return "";
-	const html = marked.parse(readLetterLists(normalizeTasks(md), { tag: true }).text);
+	const html = marked.parse(readLetterLists(tightenEmphasis(normalizeTasks(md)), { tag: true }).text);
 	const clean = purify(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"], FORBID_ATTR: ["data-smart-checkbox", "data-checkbox-index"] });
 	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean, smartCheckboxes))));
 }
