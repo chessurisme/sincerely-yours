@@ -69,3 +69,9 @@
 .reader__desc:not([hidden]) + .reader__readtime {
 	margin-top: calc(-1 * var(--sp-xs));
 }
+/* The head holds only the date, source and title: the rest is in Details already. */
+.reader__head .reader__desc,
+.reader__head .reader__readtime,
+.reader__head .reader__facts {
+	display: none;
+}

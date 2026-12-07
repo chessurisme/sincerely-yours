@@ -248,7 +248,7 @@ function inPanel() {
 	return roomForPanel.matches && !document.documentElement.classList.contains("panes-narrow");
 }
 
-function moveParts(toPanel) {
+function moveParts(toPanel, headToPanel = toPanel) {
 	const where = [[HEAD_PARTS, "#details-head"], [QUICK_PARTS, "#details-quick"], [OTHER_PARTS, "#details-parts"]];
 	for (const [ids, target] of where) {
 		for (const id of ids) {
@@ -259,7 +259,7 @@ function moveParts(toPanel) {
 				el.before(marker);
 				homes.set(id, marker);
 			}
-			if (toPanel) $(target).append(el);
+			if (id === "#reader-head" ? headToPanel : toPanel) $(target).append(el);
 			else if (id !== "#reader-head" && el.previousSibling !== homes.get(id)) homes.get(id).after(el);
 		}
 	}
@@ -274,10 +274,14 @@ export function placeReaderHead(n) {
 	const below = !!n && MEDIA_FIRST.includes(cardType(n));
 	reader.classList.toggle("reader--media-first", below);
 	const toPanel = inPanel();
+	// A note or an article to read keeps its date, source and title over its words
+	// on a computer too: without its heading the page felt like it had lost its name.
+	const headToPanel = toPanel && !BIG_TITLE.includes(n ? cardType(n) || "" : "");
 	reader.classList.toggle("reader--details-panel", toPanel);
-	moveParts(toPanel);
+	reader.classList.toggle("reader--head-in-doc", toPanel && !headToPanel);
+	moveParts(toPanel, headToPanel);
 	syncTitleEdit();
-	if (toPanel) return;
+	if (headToPanel) return;
 	// Under the stage (the card's own content), which then fills the first screen.
 	const stage = $("#reader-stage");
 	if (below) {
