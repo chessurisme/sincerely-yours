@@ -64,7 +64,9 @@
 	color: var(--red);
 }
 .pop__item--space .pop__label {
-	background: linear-gradient(90deg, #2f8fd6, #8a5cd6, #3fae7a);
+	background: var(--space-rainbow-words);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;

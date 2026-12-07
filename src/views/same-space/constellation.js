@@ -231,12 +231,17 @@ async function openMap(options) {
 	if (whole && !homeOk) toConstellation.disabled = true;
 
 	const svg = svgEl("svg", { class: "constellation__map", viewBox: `${-R * 1.25} ${-R * 1.25} ${R * 2.5} ${R * 2.5}`, role: "group", tabindex: "0", "aria-label": data.mapLabel });
-	// One soft glow per mood color, shared by every star of that color.
+	// One soft glow and one mesh gradient pool per mood color, shared by every star.
 	const defs = svgEl("defs");
 	for (const [mood, color] of Object.entries(GLOW)) {
 		const gradient = svgEl("radialGradient", { id: `constellation-glow-${mood || "none"}` });
 		gradient.append(svgEl("stop", { offset: "0%", "stop-color": color, "stop-opacity": 0.55 }), svgEl("stop", { offset: "45%", "stop-color": color, "stop-opacity": 0.16 }), svgEl("stop", { offset: "100%", "stop-color": color, "stop-opacity": 0 }));
 		defs.append(gradient);
+		if (mood) {
+			const mesh = svgEl("radialGradient", { id: `constellation-mesh-${mood}` });
+			mesh.append(svgEl("stop", { offset: "0%", "stop-color": color, "stop-opacity": 1 }), svgEl("stop", { offset: "48%", "stop-color": color, "stop-opacity": 0.65 }), svgEl("stop", { offset: "100%", "stop-color": color, "stop-opacity": 0 }));
+			defs.append(mesh);
+		}
 	}
 	svg.append(defs);
 
@@ -257,8 +262,8 @@ async function openMap(options) {
 		n.feelings = feelingsOf(cardEmotions(n.note));
 		n.feeling = n.feelings[0] || "";
 	}
-	// A star whose card has feelings in two or more colors is drawn in all of them,
-	// blended, the blend slowly turning (one gradient for each set of colors).
+	// A star whose card has feelings in two or more colors is drawn in all of them
+	// as a mesh gradient, slowly turning (one pattern for each set of colors).
 	const mixes = new Set();
 	// Each turning blend repaints every star that wears it on every frame, for as
 	// long as the map is open: in a big whole space the blends hold still.
@@ -268,11 +273,20 @@ async function openMap(options) {
 		const id = `constellation-mix-${n.feelings.join("-")}`;
 		if (mixes.has(id)) return id;
 		mixes.add(id);
-		const gradient = svgEl("linearGradient", { id, x1: 0, y1: 0, x2: 1, y2: 1 });
-		const colors = [...n.feelings, n.feelings[0]];
-		colors.forEach((c, i) => gradient.append(svgEl("stop", { offset: `${Math.round((i / (colors.length - 1)) * 100)}%`, "stop-color": GLOW[c] })));
-		if (turning) gradient.append(svgEl("animateTransform", { attributeName: "gradientTransform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "6s", repeatCount: "indefinite" }));
-		defs.append(gradient);
+		const pattern = svgEl("pattern", { id, patternUnits: "objectBoundingBox", patternContentUnits: "objectBoundingBox", width: 1, height: 1 });
+		pattern.append(svgEl("rect", { width: 1, height: 1, fill: GLOW[n.feelings[0]] }));
+		const layer = svgEl("g");
+		// Two colors weave across four quadrants; three or four sit evenly around the star.
+		const spots = n.feelings.length === 2 ? [n.feelings[1], n.feelings[0], n.feelings[1], n.feelings[0]] : [...n.feelings.slice(1), n.feelings[0]];
+		spots.forEach((c, i) => {
+			const angle = (i / spots.length) * Math.PI * 2 - Math.PI / 4;
+			const cx = (0.5 + Math.cos(angle) * 0.34).toFixed(3);
+			const cy = (0.5 + Math.sin(angle) * 0.34).toFixed(3);
+			layer.append(svgEl("circle", { cx, cy, r: 0.72, fill: `url(#constellation-mesh-${c})` }));
+		});
+		if (turning) layer.append(svgEl("animateTransform", { attributeName: "transform", type: "rotate", from: "0 0.5 0.5", to: "360 0.5 0.5", dur: "6s", repeatCount: "indefinite" }));
+		pattern.append(layer);
+		defs.append(pattern);
 		return id;
 	};
 	// The circles the stars sit in: one around the constellation, or in the whole
