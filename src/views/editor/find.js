@@ -8,11 +8,24 @@ import { chevronDownIcon, chevronUpIcon, xIcon } from "../icons/lucide.js";
 
 const key = new PluginKey("find");
 
+/** Lower case, one character for one: "İ" lowers to two characters, which
+ * would put every match after it in the wrong place. */
+export function lowerSameLength(text) {
+	const lower = text.toLowerCase();
+	if (lower.length === text.length) return lower;
+	let out = "";
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i].toLowerCase();
+		out += c.length === 1 ? c : text[i];
+	}
+	return out;
+}
+
 /** Every place `query` occurs (any case), as { from, to }, top to bottom. */
-function findAll(doc, query) {
+export function findAll(doc, query) {
 	const out = [];
 	if (!query) return out;
-	const q = query.toLowerCase();
+	const q = lowerSameLength(query);
 	doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
 		// The block's text with where each character sits in the document.
@@ -27,7 +40,7 @@ function findAll(doc, query) {
 				text += "￼";
 			}
 		});
-		const lower = text.toLowerCase();
+		const lower = lowerSameLength(text);
 		for (let i = lower.indexOf(q); i >= 0; i = lower.indexOf(q, i + q.length)) out.push({ from: at[i], to: at[i + q.length - 1] + 1 });
 		return false;
 	});
@@ -148,6 +161,12 @@ class FindBar {
 		const text = this.replace.value;
 		const tr = text ? state.tr.replaceWith(m.from, m.to, state.schema.text(text, marks)) : state.tr.delete(m.from, m.to);
 		this.view.dispatch(tr);
+		// Go on from just after the new words, so a replacement that holds what
+		// was searched for ("a" to "aa") is not found and replaced again.
+		const after = tr.mapping.map(m.to);
+		this.matches = findAll(this.view.state.doc, this.input.value);
+		const next = this.matches.findIndex((x) => x.from >= after);
+		this.index = next < 0 ? 0 : next;
 		this.refresh(true);
 	}
 
