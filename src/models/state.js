@@ -1,4 +1,5 @@
 // The app's state: the notes and settings, loaded at start (controllers/app.js).
+import { readCardsFrom } from "./private-cards.js";
 
 export const state = {
 	ready: false, // routing waits for local storage to load
@@ -46,3 +47,6 @@ export const state = {
 	homeBackgroundUrl: "", // Its object URL, if it is available on this device
 	pinsHidden: true, // pins on pictures and PDF pages are hidden in the reader until shown (views/reader/pins.js)
 };
+
+// A note on a card is private when its card is (models/private-cards.js).
+readCardsFrom(() => state.notes);

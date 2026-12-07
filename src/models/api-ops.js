@@ -9,10 +9,12 @@
 //
 // An op: { id, at, by, type, … }. `at` is when it was asked, `by` the key
 // that asked. By type:
-//   create        note: { id, title, body, tags, canvas? } (with a canvas, a canvas card)
+//   create        note: { id, title, body, tags, canvas?, parentId? } (with a canvas, a canvas card;
+//                 with parentId, a note on that card, models/child-cards.js)
 //   canvas.set    noteId, canvas (a canvas card's whole board, drawn again)
 //   update        noteId, title?, body?, completed?
 //   tag           noteId, add: [], remove: []
+//   move          noteId, parentId (into that card as one of its notes; "" takes it out)
 //   pin           noteId, on
 //   delete        noteId
 //   restore       noteId
@@ -25,6 +27,7 @@
 
 import { docText, normalizeCanvas } from "./canvas.js";
 import { titleFromHeading } from "./note-title.js";
+import { canCopyInto, canMoveInto, intoCard, nextOrder, outOfCard } from "./child-cards.js";
 
 export const OP_PREFIX = "sy-api-op-";
 export const KEYS_FILE = "sy-api-keys.json";
@@ -83,7 +86,9 @@ export function normalizeOp(op) {
 			// A board that can't be read makes no card, not an empty note.
 			const canvas = n.canvas === undefined ? null : normalizeCanvas(n.canvas);
 			if (n.canvas !== undefined && !canvas) return null;
-			return { ...base, note: { id: n.id, title: str(n.title, 300), body: n.body.slice(0, MAX_BODY), tags: cleanTags(n.tags), attachments: cleanAttachments(n.attachments), ...(canvas ? { canvas } : {}) } };
+			// A note on another card (models/child-cards.js): the card it goes on.
+			const parentId = SAFE_ID.test(n.parentId || "") ? n.parentId : "";
+			return { ...base, note: { id: n.id, title: str(n.title, 300), body: n.body.slice(0, MAX_BODY), tags: cleanTags(n.tags), attachments: cleanAttachments(n.attachments), ...(canvas ? { canvas } : {}), ...(parentId ? { parentId } : {}) } };
 		}
 		case "canvas.set": {
 			const canvas = normalizeCanvas(op.canvas);
@@ -105,6 +110,9 @@ export function normalizeOp(op) {
 		}
 		case "tag":
 			return noteId ? { ...base, noteId, add: cleanTags(op.add), remove: cleanTags(op.remove) } : null;
+		case "move":
+			// Into another card as one of its notes, or out again ("" for its own card).
+			return noteId && (op.parentId === "" || SAFE_ID.test(op.parentId || "")) ? { ...base, noteId, parentId: op.parentId } : null;
 		case "pin":
 			return noteId ? { ...base, noteId, on: op.on !== false } : null;
 		case "delete":
@@ -175,7 +183,10 @@ export function applyOps(mind, ops) {
 				}
 				// An untitled note takes its H1 as its title, as in the app (models/note-title.js).
 				const named = titleFromHeading({ title, body });
-				put({ id, title: named.title, body: named.body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}) });
+				// On another card, by the same rules as the app: one level only.
+				const list = [...notes.values()];
+				const parentId = op.note.parentId && canCopyInto(list, op.note.parentId).ok ? op.note.parentId : "";
+				put({ id, title: named.title, body: named.body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}), ...(parentId ? { parentId, childOrder: nextOrder(list, parentId) } : {}) });
 				break;
 			}
 			case "file.add": {
@@ -210,6 +221,17 @@ export function applyOps(mind, ops) {
 				put({ ...rest, ...(tags.length ? { tags } : {}), updatedAt: op.at });
 				break;
 			}
+			case "move": {
+				if (!cur) break;
+				const list = [...notes.values()];
+				if (!op.parentId) {
+					if (cur.parentId) put(outOfCard(cur, op.at));
+					break;
+				}
+				if (cur.parentId === op.parentId || !canMoveInto(list, cur.id, op.parentId).ok) break;
+				put(intoCard(list, cur, op.parentId, op.at));
+				break;
+			}
 			case "pin": {
 				if (!cur || !!cur.pinnedAt === op.on) break;
 				// The board holds ten (models/board.js): one more isn't pinned.
@@ -220,6 +242,8 @@ export function applyOps(mind, ops) {
 			}
 			case "delete": {
 				if (!cur) break;
+				// Its notes stay, as cards of their own (models/child-cards.js).
+				for (const c of [...notes.values()]) if (c.parentId === cur.id) put(outOfCard(c, op.at));
 				// As models/trash.js does it: out of the thread, a tombstone, and a place in the trash.
 				notes.delete(cur.id);
 				changed.delete(cur.id);

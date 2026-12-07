@@ -8,6 +8,9 @@ import { noteImageSources } from "../views/note-images.js";
 import { noteFileName, notePlainText, withAnnotation } from "../models/note-text.js";
 import { articleCredit, attachmentNote, imageNote, isDocument, isFileCard, isWebArticle, noteText, pdfFile } from "../models/note.js";
 import { session } from "../models/reader-session.js";
+import { childrenOf } from "../models/child-cards.js";
+import { shortName } from "../models/on-this-day.js";
+import { state } from "../models/state.js";
 import { saveBlob, saveFile } from "../utils/download.js";
 import { zipFiles } from "../utils/zip.js";
 import { showSheet, toast } from "../views/components/sheet.js";
@@ -97,6 +100,21 @@ async function downloadPdf(n) {
 	}
 }
 
+/**
+ * A card's notes (models/child-cards.js) go along inside it, in their order,
+ * each under its number and name: an export keeps them with their card.
+ */
+function withChildren(n, text, markdown) {
+	const kids = childrenOf(state.notes, n.id);
+	if (!kids.length) return text;
+	const parts = kids.map((c, i) => {
+		const words = markdown ? c.body.trim() : notePlainText(c);
+		const head = `Card #${i + 1}: ${shortName(c)}`;
+		return markdown ? `### ${head}\n\n${words}` : `${head}\n\n${words}`;
+	});
+	return `${text.trimEnd()}\n\n${markdown ? "## Cards on this card" : "Cards on this card"}\n\n${parts.join("\n\n")}\n`;
+}
+
 export function chooseDownload(n) {
 	const name = noteFileName(n);
 	// A PDF card downloads as its PDF, not as a page of its text; once Marker
@@ -146,7 +164,7 @@ export function chooseDownload(n) {
 					let md = n.title ? `# ${n.title}\n\n${n.body.trim()}` : n.body.trim();
 					if (n.article) md += `\n\n---\n\nSource: [${n.article.source}](${n.article.url})${n.article.license ? `, ${n.article.license}` : ""}`;
 					// Pictures at a side as <img>, so other apps draw them beside the words.
-					saveFile(`${name}.md`, portablePictures(withAnnotation(n, md, "## Notes")), "text/markdown;charset=utf-8");
+					saveFile(`${name}.md`, portablePictures(withChildren(n, withAnnotation(n, md, "## Notes"), true)), "text/markdown;charset=utf-8");
 				},
 			},
 			{
@@ -154,7 +172,7 @@ export function chooseDownload(n) {
 				style: "outline",
 				onClick: () => {
 					const txt = n.article ? `${notePlainText(n)}\n\n${articleCredit(n)}` : notePlainText(n);
-					saveFile(`${name}.txt`, withAnnotation(n, txt, "Notes"), "text/plain;charset=utf-8");
+					saveFile(`${name}.txt`, withChildren(n, withAnnotation(n, txt, "Notes"), false), "text/plain;charset=utf-8");
 				},
 			},
 			{ label: "PDF", style: "dark", onClick: () => printNote(n) },

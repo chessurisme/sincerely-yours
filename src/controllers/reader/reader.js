@@ -252,5 +252,7 @@ export function initReader() {
 	readerMeta.addEventListener("click", (e) => {
 		const from = e.target.closest("[data-open-note]");
 		if (from) openLinkedNote(from.dataset.openNote);
+		const index = e.target.closest("[data-open-index]");
+		if (index) go(`index/${index.dataset.openIndex}`);
 	});
 }

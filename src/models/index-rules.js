@@ -8,7 +8,9 @@
 //     about?: { tag } | { box },   // the pattern it was made from, followed going forward
 //     follow?: true,               // the Smart Indexer adds new cards that fit `about`
 //     skip?: [noteId],             // taken out by hand: never added back by the indexer
-//     pinnedAt?, note? }
+//     pinnedAt?, note?,
+//     view?: "masonry",           // its cards as a masonry of cards (a list when missing)
+//     from?: [boxId] }            // the shelves (boxes) merged into it (shelvesToIndexes)
 //
 // AI and the app only ever suggest one (`suggestIndexes`). Nothing is made
 // until the person says yes, and the Smart Indexer (`smartIndex`) only works
@@ -73,6 +75,8 @@ export function normalizeIndexes(list) {
 			...(skip.length ? { skip } : {}),
 			...(isTime(x.pinnedAt) ? { pinnedAt: x.pinnedAt } : {}),
 			...(note ? { note } : {}),
+			...(x.view === "masonry" ? { view: "masonry" } : {}),
+			...(ids(x.from).length ? { from: ids(x.from) } : {}),
 		});
 	}
 	return out;
@@ -218,6 +222,48 @@ export function moveEntry(index, from, to, now = new Date().toISOString()) {
 	const [e] = list.splice(from, 1);
 	list.splice(to, 0, e);
 	return { ...index, entries: list, updatedAt: now };
+}
+
+/**
+ * The Shelf, merged into the Index: every box (shelf) not merged yet becomes
+ * an Index with its cards, in the box's order, following the box from now on.
+ * A box with the same name as an Index joins that Index instead (its cards
+ * added, nothing taken away). Merged boxes are kept in each Index's `from`,
+ * so it happens once, on any device, and two devices make the same Index
+ * (its id is the box's). Returns { changed: [Index], made, joined }.
+ */
+export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now }) {
+	const done = new Set(indexes.flatMap((x) => x.from || []));
+	const byId = new Map(indexes.map((x) => [x.id, x]));
+	const changed = new Map();
+	let made = 0;
+	let joined = 0;
+	const t = Date.parse(now);
+	for (const box of boxes) {
+		if (!box || done.has(box.id) || byId.has(`box-${box.id}`)) continue;
+		const name = cleanIndexName(box.name) || "Box";
+		const about = cleanTag(box.tag) ? { tag: cleanTag(box.tag) } : { box: box.id };
+		// The box's own order: the cards put there by hand first, then the ones its tag brings.
+		const held = (box.cards || []).filter((id) => notes.some((n) => n.id === id));
+		const tagged = notes.filter((n) => !held.includes(n.id) && fitsAbout({ box: box.id }, n, boxes)).map((n) => n.id);
+		const noteIds = [...held, ...tagged];
+		const all = [...byId.values()];
+		const same = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
+		if (same) {
+			const have = new Set(same.entries.filter((e) => e.kind === "note").map((e) => e.id));
+			const added = noteIds.filter((id) => !have.has(id)).map((id, i) => ({ kind: "note", id, addedAt: new Date(t - i).toISOString(), by: "you" }));
+			const next = { ...same, entries: [...added, ...same.entries], from: [...(same.from || []), box.id], updatedAt: now };
+			byId.set(next.id, next);
+			changed.set(next.id, next);
+			joined++;
+			continue;
+		}
+		const next = { ...makeIndex({ id: `box-${box.id}`, name, about, follow: true, noteIds, now }), from: [box.id] };
+		byId.set(next.id, next);
+		changed.set(next.id, next);
+		made++;
+	}
+	return { changed: [...changed.values()], made, joined };
 }
 
 /** Pins an Index (its order becomes its own, starting from the order shown), or unpins it. */

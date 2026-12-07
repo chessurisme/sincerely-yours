@@ -56,7 +56,8 @@ test("Details adds with a plain + and renames in place", async ({ page }) => {
 	else await page.getByRole("tab", { name: "Details" }).click();
 	const details = page.getByRole("tabpanel", { name: "Details" });
 	// Each "+" has its name for screen readers, and no words on it.
-	for (const name of ["Add tag", "Add feeling", "Add to a box"]) {
+	// Boxes live in the Index now: About this card lists a card's Indexes instead.
+	for (const name of ["Add tag", "Add feeling"]) {
 		const btn = details.getByRole("button", { name, exact: true });
 		await expect(btn).toBeVisible();
 		await expect(btn).toHaveText("");

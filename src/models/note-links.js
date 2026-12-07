@@ -8,6 +8,7 @@ import { parsePaletteNote } from "../utils/palette.js";
 import { noteType, TYPE_LABEL } from "./card-types.js";
 import { notePlainText } from "./note-text.js";
 import { attachmentNote, hasAttachments, imageNote } from "./note.js";
+import { isPrivate } from "./private-cards.js";
 import { state } from "./state.js";
 
 const labelCache = new Map(); // id -> { at, label }
@@ -27,9 +28,9 @@ export function linkName(n) {
 	return title || `#${shortId(n)}`;
 }
 
-/** What goes between the brackets to link the note: its title, or its ID. */
+/** What goes between the brackets to link the note: its ID, so a new title never breaks the link (the link shows the title). */
 export function linkTarget(n) {
-	return (n.title || "").trim() || shortId(n);
+	return shortId(n);
 }
 
 /** What a note is called in a link: its title, else the start of what's in it. */
@@ -91,7 +92,43 @@ export function linkedNote(target) {
 	return hits.length === 1 ? hits[0] : null;
 }
 
+// Whether private cards may show by name in a link: the card open (in the
+// reader or the Notepad) is private itself, or the search asks for them.
+let privateOn = () => false;
+export function privateModeFrom(fn) {
+	privateOn = fn;
+}
+
+/** Whether a link's target was a card that is now deleted (in the Trash, or gone). */
+function deletedTarget(target) {
+	const t = target.trim().toLowerCase().replace(/^#/, "");
+	if (!/^[a-z0-9-]{6,}$/.test(t)) return false;
+	const short = t.replace(/[^a-z0-9]/g, "");
+	const ids = [...Object.keys(state.deleted || {}), ...(state.trash || []).map((e) => e.note && e.note.id).filter(Boolean)];
+	return ids.some((id) => id === target.trim() || id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(short));
+}
+
+/**
+ * What a [[link]] shows: { state: "card" | "private" | "deleted" | "missing", note, label }.
+ * A link keeps the card's ID and shows its title. A deleted card is "Deleted card"
+ * (never its old title), and a private one "Private card" unless private cards may show.
+ */
+export function linkView(target) {
+	const n = linkedNote(target);
+	if (n) {
+		if (isPrivate(n) && !privateOn()) return { state: "private", note: n, label: "Private card" };
+		return { state: "card", note: n, label: linkName(n) };
+	}
+	if (deletedTarget(target)) return { state: "deleted", note: null, label: "Deleted card" };
+	return { state: "missing", note: null, label: target };
+}
+
+/** The cards that link here with [[…]], for the reader's About this card. */
+export function backlinks(n) {
+	return state.notes.filter((x) => x.id !== n.id && wikilinkTargets(x.body).some((t) => linkedNote(t) === n));
+}
+
 /** How many notes link here, for the reader's metadata. */
 export function backlinkCount(n) {
-	return state.notes.filter((x) => x.id !== n.id && wikilinkTargets(x.body).some((t) => linkedNote(t) === n)).length;
+	return backlinks(n).length;
 }

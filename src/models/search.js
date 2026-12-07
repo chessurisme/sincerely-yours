@@ -12,7 +12,7 @@ import { cardType } from "./note.js";
 import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
 import { withoutSpace } from "./space.js";
-import { asksForPrivate, isPrivate, withoutPrivate } from "./private-cards.js";
+import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private-cards.js";
 
 /**
  * The search, read once. "type:audio" asks for a kind of card
@@ -405,7 +405,8 @@ export function lastSearchWasClose() {
  * narrowing alone. `q` is the typed search, or one parseQuery has read.
  */
 export function notesMatching(notes, q, all = notes) {
-	if (typeof q === "string" && !q.trim()) return withoutPrivate(notes).slice();
+	// With nothing typed, notes on a card stay on their card (models/child-cards.js); a search finds them.
+	if (typeof q === "string" && !q.trim()) return shownCards(notes).slice();
 	const query = typeof q === "string" ? parseQuery(q) : q;
 	// Private cards only when the search asks for them (models/private-cards.js).
 	if (!asksForPrivate(query)) notes = withoutPrivate(notes);
@@ -424,7 +425,7 @@ export function searchNotes(notes, q) {
 	if (!q.trim()) {
 		last = null;
 		fuzzy = false;
-		return withoutPrivate(notes).slice();
+		return shownCards(notes).slice();
 	}
 	const query = parseQuery(q);
 	// Private cards only when the search asks for them (models/private-cards.js).

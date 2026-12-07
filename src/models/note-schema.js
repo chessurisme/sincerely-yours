@@ -272,6 +272,8 @@ export function normalizeNotes(arr) {
 		// Why the link couldn't be read, in a few plain words (shown on the card).
 		...(n.linkChecked === true && typeof n.linkReason === "string" && n.linkReason ? { linkReason: n.linkReason.slice(0, 120) } : {}),
 		...(n.sortChecked === true ? { sortChecked: true } : {}),
+		// A note on another card (models/child-cards.js): the card it sits on, and its place there.
+		...(typeof n.parentId === "string" && n.parentId && n.parentId !== n.id ? { parentId: n.parentId.slice(0, 64), ...(Number.isFinite(n.childOrder) ? { childOrder: n.childOrder } : {}) } : {}),
 		// Pinned to the cork board on home (models/board.js), and when.
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.

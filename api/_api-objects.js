@@ -2,6 +2,8 @@
 // Shared by api/v1.js and api/mcp.js. Pure: handed the cards, it returns plain data.
 import { boxHas, cleanTag } from "../src/models/api-ops.js";
 import { cardType } from "../src/models/note.js";
+import { childrenOf, parentOf } from "../src/models/child-cards.js";
+import { hasPrivateTag } from "../src/models/private-cards.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
 
 const EXCERPT = 280;
@@ -67,13 +69,26 @@ const domainOf = (url) => {
 /** A card's first 8 letters and digits: what Same Space and [[links]] call it (models/note-links.js). */
 export const shortId = (id) => String(id).replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase();
 
+/** A card's place among cards: { parent } for a note on a card, { notes } for a card with notes, and private when it or its card is. */
+function cardFamily(n, notes) {
+	if (!notes.length) return hasPrivateTag(n) ? { private: true } : {};
+	const parent = parentOf(notes, n);
+	const kids = parent ? [] : childrenOf(notes, n.id);
+	const secret = hasPrivateTag(n) || (!!parent && hasPrivateTag(parent));
+	return {
+		...(parent ? { parent: { id: parent.id, title: titleOf(parent), number: childrenOf(notes, parent.id).findIndex((c) => c.id === n.id) + 1 } } : {}),
+		...(kids.length ? { notes: kids.map((c, i) => ({ id: c.id, title: titleOf(c), number: i + 1 })) } : {}),
+		...(secret ? { private: true } : {}),
+	};
+}
+
 /**
  * A card as the API gives it.
  * @param {object} n The note.
  * @param {object[]} boxes Every box, to say which ones hold it.
  * @param {{ content?: boolean, deleted?: string, origin?: string }} [opts]
  */
-export function toCard(n, boxes, { content = false, deleted = "", origin = "" } = {}) {
+export function toCard(n, boxes, { content = false, deleted = "", origin = "", notes = [] } = {}) {
 	const t = textOf(n);
 	const a = n.article;
 	const summary = a ? a.summary || a.description || "" : "";
@@ -88,6 +103,8 @@ export function toCard(n, boxes, { content = false, deleted = "", origin = "" } 
 		...(a && a.url ? { source: { url: a.url } } : {}),
 		tags: (n.tags || []).map((name) => ({ name })),
 		boxes: boxes.filter((b) => boxHas(b, n)).map((b) => ({ id: b.id })),
+		// Notes on cards, one level deep (models/child-cards.js): the card it sits on, or its notes in order.
+		...cardFamily(n, notes),
 		...(files.length ? { files } : {}),
 		completed: !!n.doneAt,
 		...(n.pinnedAt ? { pinned: n.pinnedAt } : {}),

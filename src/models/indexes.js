@@ -5,7 +5,7 @@
 // so a "no thanks" on one device holds on every device.
 import { trustedISO } from "./clock.js";
 import { db, uid } from "./db.js";
-import { addEntry, makeIndex, mergeIndexLists, moveEntry, normalizeIndexes, removeEntry, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
+import { addEntry, makeIndex, mergeIndexLists, moveEntry, normalizeIndexes, removeEntry, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
 import { state } from "./state.js";
 
 export function findIndex(id) {
@@ -77,6 +77,30 @@ export async function runSmartIndexer(now = new Date().toISOString()) {
 	await save();
 	return added;
 }
+
+/**
+ * Shelves not yet merged into the Index become Indexes (models/index-rules.js:
+ * shelvesToIndexes). Resolves { made, joined }; a join is remembered on this
+ * device so the Index page can say so once.
+ */
+export async function mergeShelves(now = new Date().toISOString()) {
+	const { changed, made, joined } = shelvesToIndexes({ boxes: state.boxes, indexes: state.indexes, notes: state.notes, now });
+	if (!changed.length) return { made: 0, joined: 0 };
+	const ids = new Set(changed.map((x) => x.id));
+	state.indexes = sortIndexes([...state.indexes.filter((x) => !ids.has(x.id)), ...changed]);
+	await save();
+	if (joined) {
+		try {
+			localStorage.setItem(JOINED_KEY, String(Number(localStorage.getItem(JOINED_KEY) || 0) + joined));
+		} catch (_) {
+			/* the note is only a courtesy */
+		}
+	}
+	return { made, joined };
+}
+
+/** The one-time note "N shelves were joined with Index entries", while it waits. */
+export const JOINED_KEY = "sy-shelves-joined";
 
 /** Indexes from Drive: merged per Index, as boxes are. */
 export async function mergeIndexes(incoming, deleted) {

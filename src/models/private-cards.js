@@ -4,12 +4,29 @@
 // those words, its tag ("#private"), or "is:private". Taking the tag off
 // brings the card back.
 
+import { cardsById, withoutChildren } from "./child-cards.js";
+
 export const PRIVATE_TAGS = ["private", "nsfw", "hidden"];
 
-/** Whether a card is kept out of sight (it has one of the private tags). */
-export function isPrivate(n) {
+// Where a note's card is looked up: the app's cards (set in models/state.js),
+// or the API's (api/_api-core.js). A note is private when its card is.
+let cardsNow = () => null;
+export function readCardsFrom(fn) {
+	cardsNow = fn;
+}
+
+/** Whether a card carries one of the private tags itself. */
+export function hasPrivateTag(n) {
 	const tags = n && n.tags;
 	return !!tags && tags.some((t) => PRIVATE_TAGS.includes(String(t).toLowerCase()));
+}
+
+/** Whether a card is kept out of sight: it has one of the private tags, or it is a note on a card that has. */
+export function isPrivate(n) {
+	if (hasPrivateTag(n)) return true;
+	if (!n || typeof n.parentId !== "string" || !n.parentId) return false;
+	const notes = cardsNow();
+	return !!notes && hasPrivateTag(cardsById(notes).get(n.parentId));
 }
 
 /**
@@ -31,6 +48,11 @@ export function withoutPrivate(notes) {
 	const out = notes.some(isPrivate) ? notes.filter((n) => !isPrivate(n)) : notes;
 	cache = { from: notes, out };
 	return out;
+}
+
+/** The cards that show among the cards: not private, and not a note sitting on a card (models/child-cards.js). */
+export function shownCards(notes) {
+	return withoutPrivate(withoutChildren(notes));
 }
 
 /**

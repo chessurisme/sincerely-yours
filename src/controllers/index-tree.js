@@ -8,6 +8,9 @@ import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
 import { shortId } from "../models/note-links.js";
 import { shortName } from "../models/on-this-day.js";
+import { childNumber, childPlace, parentOf } from "../models/child-cards.js";
+import { asksForPrivate, isPrivate } from "../models/private-cards.js";
+import { parseQuery } from "../models/search.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { toast } from "../views/components/sheet.js";
@@ -104,15 +107,32 @@ function branchEl(index, path, depth, seen, ctx) {
 	return li;
 }
 
+/**
+ * A card's name in an Index row. A note on a card says where it sits:
+ * "Trip to Hawaii - Card #1: Beach day", after a ⤷. A private card, while
+ * private cards are hidden, is only "Private card".
+ */
+export function entryName(note) {
+	if (isPrivate(note) && !asksForPrivate(parseQuery(state.query || ""))) return { name: "Private card", hidden: true, child: false };
+	const parent = parentOf(state.notes, note);
+	if (!parent) return { name: shortName(note), hidden: false, child: false };
+	return { name: `${childPlace(shortName(parent), childNumber(state.notes, note))}: ${shortName(note)}`, hidden: false, child: true };
+}
+
 function leafEl(note, parent, depth, ctx) {
 	const li = el("li", "index-tree__leaf");
 	li.style.setProperty("--depth", depth);
 	const row = el("div", "index-tree__row index-tree__row--card");
-	const name = shortName(note);
+	const shown = entryName(note);
+	const name = shown.name;
 	const openBtn = el("button", "index-tree__card");
 	openBtn.type = "button";
 	openBtn.dataset.openNote = note.id;
-	openBtn.innerHTML = `${typeIcon(cardType(note) || "note", "icon icon--16 index-tree__kind")}<span class="index-tree__title"></span><span class="index-tree__id"></span>`;
+	openBtn.innerHTML = `${shown.child ? '<span class="index-tree__child" aria-hidden="true">⤷</span>' : ""}${typeIcon(shown.hidden ? "note" : cardType(note) || "note", "icon icon--16 index-tree__kind")}<span class="index-tree__title"></span><span class="index-tree__id"></span>`;
+	if (shown.hidden) {
+		openBtn.classList.add("index-tree__card--private");
+		delete openBtn.dataset.openNote;
+	}
 	openBtn.querySelector(".index-tree__title").textContent = name;
 	openBtn.querySelector(".index-tree__id").textContent = shortId(note);
 	const more = el("button", "index-tree__more");

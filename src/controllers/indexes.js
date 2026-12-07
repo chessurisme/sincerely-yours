@@ -6,8 +6,8 @@
 // deleting an Index, never touches a card, its boxes or its other Indexes.
 // A suggestion is only a suggestion: nothing is made until the person says yes.
 import "../styles/pages/indexes.css";
-import { SOFT_DEPTH, aboutName, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, tooDeep, wouldLoop } from "../models/index-rules.js";
-import { addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, findIndex, moveInIndex, pinIndex, removeFromIndex, waitingSuggestions } from "../models/indexes.js";
+import { SOFT_DEPTH, aboutName, orderedEntries, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, tooDeep, wouldLoop } from "../models/index-rules.js";
+import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, findIndex, mergeShelves, moveInIndex, pinIndex, removeFromIndex, waitingSuggestions } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
 import { shortName } from "../models/on-this-day.js";
@@ -17,7 +17,8 @@ import { haptic } from "../utils/haptics.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { checkIndexes } from "./index-watch.js";
-import { openBranch, toggleBranch, treeEl } from "./index-tree.js";
+import { entryName, openBranch, toggleBranch, treeEl } from "./index-tree.js";
+import { tileEl } from "../views/cards/card.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
 
@@ -58,15 +59,55 @@ function redraw() {
 }
 
 /** The router opens a page: the list, or one Index. */
-export function openIndexPage(path) {
-	if (path === "index") drawList();
-	else if (!drawDetail(path.slice(6))) go("index", { replace: true });
+export async function openIndexPage(path) {
+	// Shelves live in the Index now: any box not merged yet comes in first (models/indexes.js).
+	const merging = mergeShelves().then((r) => {
+		if (r.made || r.joined) markDirty({ now: true });
+		return r;
+	});
+	if (path === "index") {
+		drawList();
+		if ((await merging).made || (await merging).joined) redraw();
+		return;
+	}
+	if (drawDetail(path.slice(6))) return;
+	// An old link to a box: its Index may be the one being made now.
+	await merging;
+	if (parseHash().path === path && !drawDetail(path.slice(6))) go("index", { replace: true });
+}
+
+/** "3 shelves were joined with Index entries.", once, until it's read. */
+function joinedNoteEl() {
+	let count = 0;
+	try {
+		count = Number(localStorage.getItem(JOINED_KEY) || 0);
+	} catch (_) {
+		return null;
+	}
+	if (!count) return null;
+	const note = el("div", "index-joined");
+	note.setAttribute("role", "status");
+	note.append(el("p", "index-joined__text", `${plural(count, "shelf", "shelves")} ${count === 1 ? "was" : "were"} joined with Index entries of the same name.`));
+	const ok = el("button", "shelf__new", "Got it");
+	ok.type = "button";
+	ok.addEventListener("click", () => {
+		try {
+			localStorage.removeItem(JOINED_KEY);
+		} catch (_) {
+			/* shown again next time */
+		}
+		note.remove();
+	});
+	note.append(ok);
+	return note;
 }
 
 // ---- The list --------------------------------------------------------------
 
 function drawList() {
 	listEl.replaceChildren();
+	const joined = joinedNoteEl();
+	if (joined) listEl.append(joined);
 	const suggestions = waitingSuggestions();
 	if (suggestions.length) listEl.append(suggestionsEl(suggestions));
 	listEl.append(el("h2", "index-page__label", "Your Indexes"));
@@ -379,15 +420,75 @@ function entriesTreeEl(index) {
 	add.innerHTML = `${sprite("plus")}Add`;
 	add.addEventListener("click", () => openPicker(index));
 	const tools = el("div", "index-entries__tools");
-	tools.append(section, add);
+	tools.append(viewSwitch(index), section, add);
 	head.append(h, tools);
 	main.append(head);
 	if (!liveEntries(index, noteById(), indexById()).length) {
 		main.append(el("p", "index-page__empty", "Nothing here yet. Add cards, or a section to sort them into. They stay where they are."));
 		return main;
 	}
-	main.append(treeEl(treeHooks, index));
+	if (index.view === "masonry") {
+		// Its sections stay a list to fold open; its cards show as cards.
+		const sections = treeEl(treeHooks, { ...index, entries: index.entries.filter((e) => e.kind === "index") });
+		if (sections.children.length) main.append(sections);
+		main.append(masonryEl(index));
+	} else main.append(treeEl(treeHooks, index));
 	return main;
+}
+
+/** List (the default) or Masonry, kept on the Index. */
+function viewSwitch(index) {
+	const group = el("div", "index-view");
+	group.setAttribute("role", "group");
+	group.setAttribute("aria-label", "Show entries as");
+	for (const [view, icon, label] of [["list", "list", "List"], ["masonry", "layout-dashboard", "Masonry"]]) {
+		const b = el("button", "index-view__btn");
+		b.type = "button";
+		b.innerHTML = sprite(icon);
+		b.title = label;
+		b.setAttribute("aria-label", label);
+		const on = (index.view || "list") === view;
+		b.setAttribute("aria-pressed", String(on));
+		b.addEventListener("click", async () => {
+			if (on) return;
+			await changeIndex(index.id, (x) => {
+				const { view: _v, ...rest } = x;
+				return view === "masonry" ? { ...rest, view: "masonry" } : rest;
+			});
+			changed();
+		});
+		group.append(b);
+	}
+	return group;
+}
+
+/**
+ * The Index's cards as cards, in columns like the Cards view. Its order is
+ * the list's; the columns may shift a card up or down to fill the room.
+ */
+function masonryEl(index) {
+	const notes = noteById();
+	const wall = el("div", "index-masonry");
+	for (const e of orderedEntries(index)) {
+		if (e.kind !== "note" || !notes.has(e.id)) continue;
+		const n = notes.get(e.id);
+		const shown = entryName(n);
+		if (shown.hidden) {
+			const tile = el("div", "tile index-masonry__private");
+			tile.append(el("div", "card card--private incognito", "Private card"));
+			wall.append(tile);
+			continue;
+		}
+		const tile = tileEl(n);
+		tile.dataset.openNote = n.id;
+		if (shown.child) {
+			tile.querySelector(".tile__on")?.remove();
+			const on = el("p", "tile__on", shown.name.slice(0, shown.name.lastIndexOf(":")));
+			tile.append(on);
+		}
+		wall.append(tile);
+	}
+	return wall;
 }
 
 function entriesEl(index) {
@@ -400,8 +501,14 @@ function entriesEl(index) {
 	add.type = "button";
 	add.innerHTML = `${sprite("plus")}Add`;
 	add.addEventListener("click", () => openPicker(index));
-	head.append(h, add);
+	const tools = el("div", "index-entries__tools");
+	tools.append(viewSwitch(index), add);
+	head.append(h, tools);
 	main.append(head);
+	if (index.view === "masonry" && liveEntries(index, noteById(), indexById()).length) {
+		main.append(masonryEl(index));
+		return main;
+	}
 
 	const notes = noteById();
 	const subs = indexById();
@@ -417,7 +524,8 @@ function entriesEl(index) {
 		li.dataset.kind = e.kind;
 		li.dataset.id = e.id;
 		const target = e.kind === "note" ? notes.get(e.id) : subs.get(e.id);
-		const name = e.kind === "note" ? shortName(target) : target.name;
+		const shown = e.kind === "note" ? entryName(target) : null;
+		const name = e.kind === "note" ? shown.name : target.name;
 		if (index.pinnedAt) {
 			const grip = el("button", "index-row__grip");
 			grip.type = "button";
@@ -428,10 +536,10 @@ function entriesEl(index) {
 		}
 		const open = el("button", "index-row__open");
 		open.type = "button";
-		if (e.kind === "note") open.dataset.openNote = e.id;
-		else open.dataset.openIndex = e.id;
-		const kind = e.kind === "note" ? typeIcon(cardType(target) || "note", "icon icon--16 index-row__kind") : sprite("list-tree", "icon icon--16 index-row__kind index-row__kind--index");
-		open.innerHTML = `${kind}<span class="index-row__text"><span class="index-row__name"></span><span class="index-row__meta"></span></span>`;
+		if (e.kind === "note" && !shown.hidden) open.dataset.openNote = e.id;
+		else if (e.kind === "index") open.dataset.openIndex = e.id;
+		const kind = e.kind === "note" ? typeIcon(shown.hidden ? "note" : cardType(target) || "note", "icon icon--16 index-row__kind") : sprite("list-tree", "icon icon--16 index-row__kind index-row__kind--index");
+		open.innerHTML = `${shown?.child ? '<span class="index-tree__child" aria-hidden="true">⤷</span>' : ""}${kind}<span class="index-row__text"><span class="index-row__name"></span><span class="index-row__meta"></span></span>`;
 		open.querySelector(".index-row__name").textContent = name;
 		const meta = [e.kind === "index" ? `Index · ${countWords(target)}` : "", `Added ${shortDay(e.addedAt)}`, e.by === "indexer" ? "by the Smart Indexer" : ""].filter(Boolean);
 		open.querySelector(".index-row__meta").textContent = meta.join(" · ");

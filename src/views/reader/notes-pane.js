@@ -93,6 +93,7 @@ export function applyNotesTab() {
 	// The footer (pages, "Saved") belongs to the note.
 	$("#reader-notes-foot").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";
+	$("#pane-cards").hidden = session.notesTab !== "cards";
 }
 
 export function closeNotesMenu() {

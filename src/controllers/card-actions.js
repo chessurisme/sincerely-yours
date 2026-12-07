@@ -203,7 +203,6 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 	if (first.length) items.push(...first, "-");
 	items.push(
 		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", key: "P", icon: "pin" },
-		{ id: "box", label: "Add to Box", key: "B", icon: "archive" },
 		{ id: "index", label: "Add to Index", key: "X", icon: "list-tree" },
 	);
 	if (!reader) {
