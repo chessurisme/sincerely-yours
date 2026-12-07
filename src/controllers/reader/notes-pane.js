@@ -124,7 +124,8 @@ export async function syncSeparatedNotes(n) {
 }
 
 export function initReaderNotesPane() {
-	readerShowNotes.addEventListener("click", () => showNotesPane("notes"));
+	// The old Note tab is gone: this opens the Cards tab, where an old note waits to become a card.
+	readerShowNotes.addEventListener("click", () => showNotesPane("cards"));
 	readerShowComments.addEventListener("click", () => showNotesPane("comments"));
 	$("#reader-show-details").addEventListener("click", () => {
 		// On a phone it opens and folds the drawer, Details first.

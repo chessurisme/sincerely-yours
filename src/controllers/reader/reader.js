@@ -80,6 +80,8 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 	// A song, album or recording opens on its Lyrics tab; other cards never do.
 	if (position) session.notesTab = position.notesTab;
 	if (session.notesTab === "lyrics" && !hasLyricsTab(n)) session.notesTab = "details";
+	// The Note tab is gone: a card last left on it opens on Cards, where its old note shows.
+	if (session.notesTab === "notes") session.notesTab = "cards";
 	session.note = n;
 	session.tabId = tabId;
 	drawStrip();

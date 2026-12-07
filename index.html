@@ -450,6 +450,34 @@
 				<path d="m7 18-3-3h8" />
 			</symbol>
 			<!-- The Canvas tab (Lucide "grip", ISC license). -->
+			<symbol id="i-list-sort-descending" viewBox="0 0 24 24">
+				<path d="M15 12H3" />
+				<path d="M3 5h18" />
+				<path d="M9 19H3" />
+			</symbol>
+			<symbol id="i-list-sort-ascending" viewBox="0 0 24 24">
+				<path d="M3 19h18" />
+				<path d="M15 12H3" />
+				<path d="M9 5H3" />
+			</symbol>
+			<symbol id="i-pin-off" viewBox="0 0 24 24">
+				<path d="M12 17v5" />
+				<path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" />
+				<path d="m2 2 20 20" />
+				<path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" />
+			</symbol>
+			<symbol id="i-file-plus" viewBox="0 0 24 24">
+				<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+				<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+				<path d="M9 15h6" />
+				<path d="M12 18v-6" />
+			</symbol>
+			<symbol id="i-copy-plus" viewBox="0 0 24 24">
+				<line x1="15" x2="15" y1="12" y2="18" />
+				<line x1="12" x2="18" y1="15" y2="15" />
+				<rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+				<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+			</symbol>
 			<symbol id="i-grip-vertical" viewBox="0 0 24 24">
 				<circle cx="9" cy="12" r="1" />
 				<circle cx="9" cy="5" r="1" />
@@ -2313,8 +2341,8 @@
 					<button class="iconbtn reader__tool" id="reader-sort-btn" type="button" aria-pressed="false" aria-label="Checked items last" title="Checked items last" hidden>
 						<svg class="icon icon--16"><use href="#i-list-checks" /></svg>
 					</button>
-					<button class="iconbtn reader__tool" id="reader-show-notes" type="button" aria-label="Show notes" title="Show notes" hidden>
-						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
+					<button class="iconbtn reader__tool" id="reader-show-notes" type="button" aria-label="Show cards on this card" title="Show cards on this card" hidden>
+						<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg>
 					</button>
 					<button class="iconbtn reader__tool" id="reader-show-comments" type="button" aria-label="Show comments" title="Show comments" hidden>
 						<svg class="icon icon--16"><use href="#i-message-square" /></svg>
@@ -2368,13 +2396,13 @@
 						<button class="notes-tabs__tab" id="tab-details" type="button" role="tab" aria-selected="true" aria-controls="pane-details" data-tab="details">Details</button>
 						<!-- A song's or recording's lyrics (views/reader/lyrics.js). -->
 						<button class="notes-tabs__tab" id="tab-lyrics" type="button" role="tab" aria-selected="false" aria-controls="pane-lyrics" data-tab="lyrics" tabindex="-1" hidden>Lyrics</button>
-						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="false" aria-controls="pane-notes" data-tab="notes" tabindex="-1">Note</button>
-						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments" tabindex="-1">
-							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
-						</button>
-						<!-- The cards that sit on this card as its notes, one level deep (views/reader/child-cards.js). -->
+						<!-- The cards that sit on this card as its notes, one level deep (views/reader/child-cards.js). It took the old Note tab's place: an old note shows at its top, to turn into a card. -->
 						<button class="notes-tabs__tab" id="tab-cards" type="button" role="tab" aria-selected="false" aria-controls="pane-cards" data-tab="cards" tabindex="-1">
 							Cards<span class="notes-tabs__count" id="tab-cards-count"></span>
+						</button>
+						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="false" aria-controls="pane-notes" data-tab="notes" tabindex="-1" hidden>Note</button>
+						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments" tabindex="-1">
+							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
 					</div>
 					<button class="iconbtn notes-head__btn notes-head__close" id="reader-notes-close" type="button" aria-label="Hide reader panel" title="Hide">

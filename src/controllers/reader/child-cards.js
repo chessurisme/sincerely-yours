@@ -1,43 +1,81 @@
-// The reader's Cards tab (views/reader/child-cards.js): opening a note,
-// New card and Add a card, this card's Move to…, Copy into… and Take out, a
-// note's "···", and putting the notes in a new order by dragging a grip (or
-// with the arrow keys on it).
+// The reader's Cards tab (views/reader/child-cards.js): its Quick Note box
+// (Save writes a card on this one, Focus opens the Notepad), turning an old
+// note into a card, opening a note, copying its ID, Add a card, a note's
+// "···", and putting the notes in a new order by dragging a grip (or with the
+// arrow keys on it).
 import { childrenOf } from "../../models/child-cards.js";
+import { putDraftAside, saveCurrentDraft } from "../../models/drafts.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { haptic } from "../../utils/haptics.js";
 import { openPopMenu } from "../../views/components/pop-menu.js";
 import { $ } from "../../views/dom.js";
-import { fillChildCards } from "../../views/reader/child-cards.js";
+import { toast } from "../../views/components/sheet.js";
+import { clearChildCompose, fillChildCards } from "../../views/reader/child-cards.js";
 import { isDrawer } from "../../views/side.js";
 import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
-import { chooseCardFor, chooseCopyInto, chooseMoveTo, moveNoteTo, takeCardOut } from "../child-cards.js";
+import { chooseCardFor, moveNoteTo, oldNoteToCard, writeCardOn } from "../child-cards.js";
 import { openEditor } from "../composer/composer.js";
 import { go } from "../router.js";
+import { flushAnnotation, mountAnnotation } from "./annotation.js";
 
 const find = (id) => state.notes.find((n) => n.id === id) || null;
 
-/** A note's "···": the note's own moves first, then the card's own menu. */
+/** A note's "···": the card's own menu (Move to another card, Copy into a card and Take out are in it). */
 function noteMenu(child, anchor) {
 	anchor.setAttribute("aria-expanded", "true");
 	openPopMenu({
-		items: [
-			{ id: "child-move", label: "Move to…", key: "M" },
-			{ id: "child-copy", label: "Copy into…", key: "O" },
-			{ id: "child-out", label: "Take out", key: "K" },
-			"-",
-			...plainItems(cardMenuItems(child, { openIn: !isDrawer() })),
-		],
+		items: plainItems(cardMenuItems(child, { openIn: !isDrawer() })),
 		anchor,
 		label: "Card",
 		onClose: () => anchor.setAttribute("aria-expanded", "false"),
-		onPick: (action) => {
-			if (action === "child-move") chooseMoveTo(child);
-			else if (action === "child-copy") chooseCopyInto(child);
-			else if (action === "child-out") takeCardOut(child);
-			else runCardAction(action, child);
-		},
+		onPick: (action) => runCardAction(action, child),
 	});
+}
+
+/** The Quick Note box's words: saved as a card on this one, or carried to the Notepad. */
+async function saveCompose(n) {
+	const text = $("#child-compose-text");
+	const body = text?.value.trim();
+	if (!body) return;
+	const saved = await writeCardOn(n.id, body).catch(() => null);
+	if (saved) clearChildCompose();
+	else toast("Could not save. Your writing is still here; please try again.");
+}
+
+async function focusCompose(n) {
+	const body = $("#child-compose-text")?.value.trim() || "";
+	if (body) {
+		// A new note in the Notepad is the current draft: one with words is put aside in Drafts first, never written over.
+		const d = state.draft;
+		const busy = !!((d.title || "").trim() || (d.body || "").trim() || d.files.length);
+		if (busy && !(await putDraftAside())) {
+			toast("Save or clear the draft in Quick Note on Home first. Your words here are kept.", 5000);
+			return;
+		}
+		state.draft = { title: "", body, files: [] };
+		await saveCurrentDraft();
+	}
+	clearChildCompose();
+	// Saved there, the card lands on this one.
+	openEditor(null, { intoCard: n.id, focusEnd: true });
+}
+
+async function turnOldNote(n) {
+	await flushAnnotation();
+	const saved = await oldNoteToCard(n);
+	// The hidden note pad would otherwise still hold the old words.
+	if (saved && session.note?.id === saved.id) mountAnnotation(saved);
+}
+
+async function copyId(id) {
+	try {
+		await navigator.clipboard.writeText(id);
+		haptic("tap");
+		toast(`Copied ${id}`);
+	} catch (_) {
+		toast("Could not copy on this browser");
+	}
 }
 
 // ---- Dragging a note to a new place -----------------------------------------
@@ -110,6 +148,11 @@ export function initReaderChildCards() {
 		const n = currentReaderNote();
 		if (!n) return;
 		const t = e.target;
+		const copy = t.closest("[data-copy-id]");
+		if (copy) return copyId(copy.dataset.copyId);
+		if (t.closest("[data-child-save]")) return saveCompose(n);
+		if (t.closest("[data-child-focus]")) return focusCompose(n);
+		if (t.closest("[data-child-old-turn]")) return turnOldNote(n);
 		const open = t.closest("[data-open-note]");
 		if (open) return go(`note/${open.dataset.openNote}`);
 		const more = t.closest("[data-child-more]");
@@ -118,11 +161,13 @@ export function initReaderChildCards() {
 			if (child) noteMenu(child, more);
 			return;
 		}
-		if (t.closest("[data-child-new]")) return openEditor(null, { intoCard: n.id });
 		if (t.closest("[data-child-add]")) return chooseCardFor(n);
-		if (t.closest("[data-child-move-to]")) return chooseMoveTo(n);
-		if (t.closest("[data-child-copy-into]")) return chooseCopyInto(n);
-		if (t.closest("[data-child-take-out]")) return takeCardOut(n);
+	});
+	// Save lights up once there are words; Ctrl or Cmd + Enter saves.
+	pane.addEventListener("input", (e) => {
+		if (e.target.id !== "child-compose-text") return;
+		const save = pane.querySelector("[data-child-save]");
+		if (save) save.disabled = !e.target.value.trim();
 	});
 	pane.addEventListener("pointerdown", (e) => {
 		const grip = e.target.closest("[data-child-grip]");
@@ -131,7 +176,15 @@ export function initReaderChildCards() {
 	pane.addEventListener("pointermove", moveDrag);
 	pane.addEventListener("pointerup", (e) => endDrag(e));
 	pane.addEventListener("pointercancel", (e) => endDrag(e, true));
-	pane.addEventListener("keydown", keyMove);
+	pane.addEventListener("keydown", (e) => {
+		if (e.target.id === "child-compose-text" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+			e.preventDefault();
+			const n = currentReaderNote();
+			if (n) saveCompose(n);
+			return;
+		}
+		keyMove(e);
+	});
 	// A card moved in or out, or the notes put in a new order: draw the tab again.
 	document.addEventListener("sy-child-cards", () => {
 		const n = currentReaderNote();

@@ -9,7 +9,8 @@
 let open = null;
 
 /**
- * items: [{ id, label, key?, icon?, value?, danger?, disabled?, title?, sub?: items } | { head } | "-"]
+ * items: [{ id, label, key?, icon?, value?, checked?, danger?, disabled?, title?, sub?: items } | { head } | "-"]
+ * checked: true or false makes it a choice among others (a tick at the end of the one chosen).
  * icon: a sprite name (#i-…) shown before the label; head: a quiet line of words, not a row.
  * at: { x, y } (a right-click) or anchor: the button it opens from.
  * onPick(id): what was chosen. onClose(): it closed, chosen or not.
@@ -171,6 +172,10 @@ function build(items, label) {
 			b.setAttribute("aria-haspopup", "menu");
 			b.setAttribute("aria-expanded", "false");
 			end.innerHTML = '<svg class="icon icon--16"><use href="#i-chevron-right" /></svg>';
+		} else if (item.checked !== undefined) {
+			b.setAttribute("role", "menuitemradio");
+			b.setAttribute("aria-checked", String(!!item.checked));
+			if (item.checked) end.innerHTML = '<svg class="icon icon--16"><use href="#i-check" /></svg>';
 		} else if (item.key) {
 			b.dataset.key = item.key.toLowerCase();
 			b.setAttribute("aria-keyshortcuts", item.key.toUpperCase());

@@ -3,11 +3,14 @@
 // order, and the sheets that pick where. The reader's Cards tab
 // (views/reader/child-cards.js) and the card menus call these.
 import { HAS_NOTES, canCopyInto, canMoveInto, childrenOf, copyIntoCard, hasChildren, intoCard, isChild, outOfCard, parentOf, reorderChildren } from "../models/child-cards.js";
+import { FIRST_PAGE, allNotesText, notePages, withPageBody, withoutPage } from "../models/annotation-pages.js";
 import { typeIcon } from "../models/card-types.js";
 import { db, uid } from "../models/db.js";
 import { cardType } from "../models/note.js";
 import { shortId } from "../models/note-links.js";
+import { titleFromHeading } from "../models/note-title.js";
 import { shortName } from "../models/on-this-day.js";
+import { dayKey } from "../utils/dates.js";
 import { shownCards } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { haptic } from "../utils/haptics.js";
@@ -80,6 +83,44 @@ export async function moveNoteTo(parentId, id, to) {
 export async function releaseNotes(parentId) {
 	const now = new Date().toISOString();
 	await saveCards(childrenOf(state.notes, parentId).map((c) => outOfCard(c, now)));
+}
+
+/** A new card with `body`, written straight onto card `parentId` (the Cards tab's Quick Note box). */
+export async function writeCardOn(parentId, body) {
+	const parent = current(parentId);
+	if (!parent || !body.trim() || !canCopyInto(state.notes, parentId).ok) return null;
+	const at = new Date();
+	const now = at.toISOString();
+	const { title, body: words } = titleFromHeading({ title: "", body: body.trim() });
+	const card = intoCard(state.notes, { id: uid(), title, body: words, createdAt: now, updatedAt: now, dayKey: dayKey(at) }, parentId, now);
+	const [saved] = await saveCards([card]);
+	haptic("success");
+	toast(`Saved on “${shortName(parent)}”`);
+	return saved;
+}
+
+/**
+ * An old note from the Note tab becomes a card on this one: its words move
+ * into the new card, and the old note is emptied (marked, so a sync doesn't
+ * bring it back), in one commit.
+ */
+export async function oldNoteToCard(n) {
+	const base = current(n.id) || n;
+	const body = allNotesText(base).trim();
+	if (!body) return null;
+	const at = new Date();
+	const now = at.toISOString();
+	// A note's own old note goes onto its card: one level only.
+	const parentId = isChild(base) ? base.parentId : base.id;
+	const { title, body: words } = titleFromHeading({ title: "", body });
+	const card = intoCard(state.notes, { id: uid(), title, body: words, createdAt: now, updatedAt: now, dayKey: dayKey(at) }, parentId, now);
+	let cleared = base;
+	for (const page of notePages(base).slice(1)) cleared = withoutPage(cleared, page.id, now);
+	cleared = { ...withPageBody(cleared, FIRST_PAGE, "", now), updatedAt: now };
+	const saved = await saveCards([cleared, card]);
+	haptic("success");
+	toast("Your old note is now a card on this one");
+	return saved.find((x) => x.id === base.id) || null;
 }
 
 /** The note `n`'s card, as the reader's Cards tab and the search name it. */

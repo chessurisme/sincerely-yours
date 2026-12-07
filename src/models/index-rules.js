@@ -8,7 +8,9 @@
 //     about?: { tag } | { box },   // the pattern it was made from, followed going forward
 //     follow?: true,               // the Smart Indexer adds new cards that fit `about`
 //     skip?: [noteId],             // taken out by hand: never added back by the indexer
-//     pinnedAt?, note?,
+//     pinnedAt?,                   // pinned to the top of the Index list
+//     note?,                       // its description
+//     sort?: { by, dir },          // how its entries are shown (SORTS); "manual" is My order, dragged by hand
 //     view?: "masonry",           // its cards as a masonry of cards (a list when missing)
 //     from?: [boxId] }            // the shelves (boxes) merged into it (shelvesToIndexes)
 //
@@ -42,6 +44,26 @@ function cleanAbout(about) {
 	return null;
 }
 
+/**
+ * How an Index's entries can be shown. "manual" (My order) is the stored
+ * order, placed by hand; the rest sort by a fact of each entry. Each has the
+ * way it goes when first picked.
+ */
+export const SORTS = { manual: "asc", added: "desc", modified: "desc", name: "asc", type: "asc" };
+export const DEFAULT_SORT = { by: "added", dir: "desc" };
+
+/** A well-formed sort, or null. */
+export function cleanSort(sort) {
+	if (!sort || typeof sort !== "object" || !Object.hasOwn(SORTS, sort.by)) return null;
+	return { by: sort.by, dir: sort.dir === "asc" || sort.dir === "desc" ? sort.dir : SORTS[sort.by] };
+}
+
+/** How the Index's entries are shown now. */
+export const sortOf = (index) => cleanSort(index.sort) || DEFAULT_SORT;
+
+/** Whether the Index is in My order, so its rows can be dragged. */
+export const isManual = (index) => sortOf(index).by === "manual";
+
 /** Indexes from a backup or an older save: only well-formed ones, cleaned up. */
 export function normalizeIndexes(list) {
 	if (!Array.isArray(list)) return [];
@@ -62,6 +84,8 @@ export function normalizeIndexes(list) {
 		const about = cleanAbout(x.about);
 		const skip = ids(x.skip);
 		const note = typeof x.note === "string" ? x.note.trim().slice(0, MAX_INDEX_NOTE) : "";
+		// Pinning used to mean "my order": an older pinned Index with no sort keeps its hand-made order.
+		const sort = cleanSort(x.sort) || (isTime(x.pinnedAt) ? { by: "manual", dir: "asc" } : null);
 		out.push({
 			id: x.id,
 			name,
@@ -74,6 +98,7 @@ export function normalizeIndexes(list) {
 			...(about && x.follow ? { follow: true } : {}),
 			...(skip.length ? { skip } : {}),
 			...(isTime(x.pinnedAt) ? { pinnedAt: x.pinnedAt } : {}),
+			...(sort ? { sort } : {}),
 			...(note ? { note } : {}),
 			...(x.view === "masonry" ? { view: "masonry" } : {}),
 			...(ids(x.from).length ? { from: ids(x.from) } : {}),
@@ -205,18 +230,49 @@ export function removeEntry(index, kind, id, now = new Date().toISOString()) {
 	return { ...rest, ...(skip.length ? { skip } : {}), entries: index.entries.filter((e) => !(e.kind === kind && e.id === id)), updatedAt: now };
 }
 
-/** The entries as shown: as placed by hand on a pinned Index, otherwise the most recently added first. */
-export function orderedEntries(index) {
-	if (index.pinnedAt) return index.entries;
-	return [...index.entries].sort((a, b) => (a.addedAt < b.addedAt ? 1 : a.addedAt > b.addedAt ? -1 : 0));
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The entries as shown, by the Index's sort. `facts` tells about each entry's
+ * card or Index: { name(e), modified(e), type(e) } (models/indexes.js:
+ * entryFacts). Without it, a sort that needs it falls back to when added.
+ */
+export function orderedEntries(index, facts = null) {
+	const { by, dir } = sortOf(index);
+	if (by === "manual") return index.entries;
+	const sign = dir === "asc" ? 1 : -1;
+	const added = (a, b) => cmp(a.addedAt, b.addedAt);
+	const name = (a, b) => cmp(facts.name(a).toLowerCase(), facts.name(b).toLowerCase());
+	const key =
+		!facts || by === "added"
+			? added
+			: by === "modified"
+				? (a, b) => cmp(facts.modified(a), facts.modified(b))
+				: by === "name"
+					? name
+					: (a, b) => cmp(facts.type(a), facts.type(b)) || name(a, b) * sign;
+	return [...index.entries].sort((a, b) => sign * key(a, b) || -added(a, b));
 }
 
 /**
- * Moves an entry to another place. Only a pinned Index has an order of its
- * own: any other is sorted by when things were added, so it stays the same.
+ * Shows the entries another way. Turning to My order keeps the order shown
+ * just before, so nothing jumps; the person drags from there.
+ */
+export function setSort(index, sort, facts = null, now = new Date().toISOString()) {
+	const next = cleanSort(sort);
+	if (!next) return index;
+	const cur = sortOf(index);
+	if (cur.by === next.by && cur.dir === next.dir && index.sort) return index;
+	const entries = next.by === "manual" && cur.by !== "manual" ? orderedEntries(index, facts) : index.entries;
+	return { ...index, entries, sort: next, updatedAt: now };
+}
+
+/**
+ * Moves an entry to another place. Only an Index in My order has an order of
+ * its own: any other is sorted, so it stays the same.
  */
 export function moveEntry(index, from, to, now = new Date().toISOString()) {
-	if (!index.pinnedAt) return index;
+	if (!isManual(index)) return index;
 	const list = [...index.entries];
 	if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return index;
 	const [e] = list.splice(from, 1);
@@ -266,13 +322,17 @@ export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now }) 
 	return { changed: [...changed.values()], made, joined };
 }
 
-/** Pins an Index (its order becomes its own, starting from the order shown), or unpins it. */
+/**
+ * Pins an Index to the top of the Index list, or unpins it. Its sort is kept
+ * as it is, written out so an older reading of a pin as "my order" can't take it.
+ */
 export function togglePinned(index, now = new Date().toISOString()) {
+	const sort = sortOf(index);
 	if (index.pinnedAt) {
 		const { pinnedAt: _p, ...rest } = index;
-		return { ...rest, updatedAt: now };
+		return { ...rest, sort, updatedAt: now };
 	}
-	return { ...index, entries: orderedEntries(index), pinnedAt: now, updatedAt: now };
+	return { ...index, sort, pinnedAt: now, updatedAt: now };
 }
 
 /** The Indexes that point to `id` (a card's, or an Index's). */
@@ -324,8 +384,8 @@ export function tooDeep(indexes, parentId, childId, cap = SOFT_DEPTH) {
 }
 
 /** Entries whose card or Index is gone (deleted): left out of the page, kept in case it comes back. */
-export function liveEntries(index, noteById, indexById) {
-	return orderedEntries(index).filter((e) => (e.kind === "note" ? noteById.has(e.id) : indexById.has(e.id)));
+export function liveEntries(index, noteById, indexById, facts = null) {
+	return orderedEntries(index, facts).filter((e) => (e.kind === "note" ? noteById.has(e.id) : indexById.has(e.id)));
 }
 
 /**
@@ -395,11 +455,11 @@ export function rootIndexes(indexes) {
 
 /**
  * What one branch of the tree shows, live entries only: its sections (other
- * Indexes) first, then its cards, each in the Index's order. A pinned Index
+ * Indexes) first, then its cards, each in the Index's sort. In My order it
  * shows exactly the order it was given by hand.
  */
-export function treeEntries(index, noteById, indexById) {
-	const live = liveEntries(index, noteById, indexById);
-	if (index.pinnedAt) return live;
+export function treeEntries(index, noteById, indexById, facts = null) {
+	const live = liveEntries(index, noteById, indexById, facts);
+	if (isManual(index)) return live;
 	return [...live.filter((e) => e.kind === "index"), ...live.filter((e) => e.kind === "note")];
 }

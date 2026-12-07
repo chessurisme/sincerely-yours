@@ -169,3 +169,109 @@
 	text-decoration: none;
 	cursor: default;
 }
+
+/* The ID in a row: a tap copies it. */
+.child-cards__id {
+	min-height: 32px;
+	padding: 0 6px;
+	border-radius: 8px;
+	cursor: copy;
+}
+.child-cards__id:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.child-cards__id:hover {
+		background: var(--sand);
+	}
+}
+
+/* The Quick Note box at the top, like Home's: words, then Focus and Save. */
+.child-compose {
+	border-radius: 16px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 8px 24px -14px rgb(30 70 66 / 0.28);
+	transition: box-shadow 0.3s var(--ease-soft, ease);
+}
+.child-compose:has(.child-compose__text:focus-visible) {
+	box-shadow:
+		0 0 0 1px var(--teal),
+		0 8px 24px -14px rgb(30 70 66 / 0.28);
+}
+.child-compose__text {
+	display: block;
+	field-sizing: content;
+	width: 100%;
+	min-height: 72px;
+	max-height: 240px;
+	padding: 12px 14px 4px;
+	border: 0;
+	background: none;
+	color: var(--black);
+	font: 400 var(--fs-body) / 1.5 var(--f-sans);
+	resize: none;
+	outline: none;
+}
+.child-compose__text::placeholder {
+	color: var(--gray);
+}
+.child-compose__tools {
+	display: flex;
+	justify-content: flex-end;
+	gap: 4px;
+	padding: 0 8px 8px;
+}
+.child-compose__icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	color: var(--black);
+	transition: background-color 0.18s ease, scale 0.15s ease;
+}
+.child-compose__icon .icon {
+	width: 18px;
+	height: 18px;
+	stroke-width: 1.65;
+}
+.child-compose__icon:active:not(:disabled) {
+	scale: var(--press);
+}
+.child-compose__icon:disabled {
+	color: var(--gray-light);
+}
+@media (hover: hover) {
+	.child-compose__icon:hover:not(:disabled) {
+		background: var(--sand);
+	}
+}
+
+/* An old note from the Note tab, waiting to become a card. */
+.child-old {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	background: var(--sand);
+}
+.child-old .reader__meta-label {
+	margin: 0;
+}
+.child-old__text {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	white-space: pre-line;
+	color: var(--black);
+	font-size: var(--fs-callout);
+}
+.child-old .child-cards__btn {
+	background: var(--white);
+}

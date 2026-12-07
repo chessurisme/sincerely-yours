@@ -1,5 +1,5 @@
 // Indexes: suggested from a tag, made only on a yes, kept up by the Smart
-// Indexer, corrected with one tap, nested, and ordered by hand once pinned.
+// Indexer, corrected with one tap, nested, and ordered by hand in My order.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -114,7 +114,8 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page.locator(".index-tree").getByText("Notes from Tbilisi")).toHaveCount(0);
 
 	// A section inside: an Index in the Index, open where it was made.
-	await page.getByRole("button", { name: "New section inside Trips" }).click();
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Add a section" }).click();
 	await page.locator(".index-create__name").fill("Europe");
 	await page.getByRole("button", { name: "Create Index" }).click();
 	const europe = page.getByRole("button", { name: /^Europe/ });
@@ -137,9 +138,11 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await europe.click();
 	await expect(leaves).toHaveCount(11);
 
-	// Pinned, its entries are one list to put in order by hand.
-	const rows = page.locator(".index-row");
-	await page.getByRole("button", { name: "Pin to order by hand" }).click();
+	// My order (the sort button): its top rows get grips to put them in order by hand.
+	const rows = page.locator(".index-tree > li");
+	await expect(page.locator(".index-tree__grip")).toHaveCount(0);
+	await page.getByRole("button", { name: /^Sort entries/ }).click();
+	await page.getByRole("menuitemradio", { name: "My order" }).click();
 	// The Europe section was added last, so it leads; Valparaíso comes next and steps down one.
 	await expect(rows.nth(0)).toContainText("Europe");
 	await expect(rows.nth(1)).toContainText("Notes from Valparaíso");
@@ -148,7 +151,8 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	expect(await axe(page), "one Index").toEqual([]);
 
 	// An Index with things in it asks for its name before it goes.
-	await page.getByRole("button", { name: "Delete Index" }).click();
+	await page.getByRole("button", { name: "More for Trips" }).click();
+	await page.getByRole("menuitem", { name: "Delete Index" }).click();
 	const confirm = page.locator(".sheet__actions").getByRole("button", { name: "Delete Index" });
 	await expect(confirm).toBeDisabled();
 	await page.getByRole("textbox", { name: "Type Trips to delete it" }).fill("Trips");

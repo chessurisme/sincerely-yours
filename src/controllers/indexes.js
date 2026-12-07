@@ -6,8 +6,9 @@
 // deleting an Index, never touches a card, its boxes or its other Indexes.
 // A suggestion is only a suggestion: nothing is made until the person says yes.
 import "../styles/pages/indexes.css";
-import { SOFT_DEPTH, aboutName, orderedEntries, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, tooDeep, wouldLoop } from "../models/index-rules.js";
-import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, findIndex, mergeShelves, moveInIndex, pinIndex, removeFromIndex, waitingSuggestions } from "../models/indexes.js";
+import { SOFT_DEPTH, SORTS, aboutName, isManual, orderedEntries, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
+import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, mergeShelves, moveInIndex, pinIndex, removeFromIndex, sortIndex, waitingSuggestions } from "../models/indexes.js";
+import { openPopMenu } from "../views/components/pop-menu.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
 import { shortName } from "../models/on-this-day.js";
@@ -141,7 +142,7 @@ const treeHooks = {
 	pin: async (index) => {
 		await pinIndex(index.id);
 		changed();
-		toast(findIndex(index.id)?.pinnedAt ? "Pinned. Open Details to drag its order." : "Sorted by newest again");
+		toast(findIndex(index.id)?.pinnedAt ? "Pinned to the top of your Indexes" : "Unpinned");
 	},
 	details: (index) => go(`index/${index.id}`),
 	remove: (index) => confirmDelete(index),
@@ -323,8 +324,8 @@ export function openCreate({ suggestion = null, withNote = null, parent = null, 
 function drawDetail(id) {
 	const index = findIndex(id);
 	if (!index) return false;
-	// Pinned, its entries are one list to drag into order; otherwise an accordion of its sections and cards.
-	detailEl.replaceChildren(infoEl(index), index.pinnedAt ? entriesEl(index) : entriesTreeEl(index));
+	// An accordion of its sections and cards; in My order its rows have grips to drag.
+	detailEl.replaceChildren(infoEl(index), entriesTreeEl(index));
 	return true;
 }
 
@@ -336,7 +337,7 @@ function infoEl(index) {
 	title.id = "index-title";
 	side.append(title);
 	// One quiet line of facts under the name, instead of a table of them.
-	side.append(el("p", "index-info__meta", [countWords(index), `Made ${shortDay(index.createdAt)}`, index.pinnedAt ? "Your order" : "Newest first"].join(" · ")));
+	side.append(el("p", "index-info__meta", [countWords(index), `Made ${shortDay(index.createdAt)}`, sortWords(index)].join(" · ")));
 	if (index.note) side.append(el("p", "index-info__note", index.note));
 
 	if (index.about) {
@@ -378,27 +379,108 @@ function infoEl(index) {
 	const levels = depthOver(state.indexes, index.id) + 1 + depthUnder(state.indexes, index.id);
 	if (levels > SOFT_DEPTH) side.append(el("p", "index-info__warn", `This Index sits in ${levels} levels of Indexes. Lists that deep can be hard to follow, so ${SOFT_DEPTH} levels or fewer reads best.`));
 
+	// Two buttons at the foot: Pin (to the top of the Index list) and "…" for the rest.
 	const tools = el("div", "index-info__tools");
-	// Short words on the buttons; the full name for screen readers and on pointing.
-	const tool = (label, icon, onClick, extra = {}) => {
-		const b = el("button", "index-info__tool");
-		b.type = "button";
-		b.innerHTML = `${sprite(icon)}<span></span>`;
-		b.querySelector("span").textContent = label;
-		if (extra["aria-label"]) b.title = extra["aria-label"];
-		for (const [k, v] of Object.entries(extra)) b.setAttribute(k, v);
-		b.addEventListener("click", onClick);
-		tools.append(b);
-	};
-	tool(index.pinnedAt ? "Unpin" : "Pin", "pin", async () => {
-		await pinIndex(index.id);
-		changed();
-	}, { "aria-pressed": String(!!index.pinnedAt), "aria-label": index.pinnedAt ? "Unpin: sort by newest again" : "Pin to order by hand" });
-	tool("Rename", "pencil", () => renameIndex(index));
-	tool(index.note ? "Edit note" : "Add note", "notebook-pen", () => editNote(index));
-	tool("Delete", "trash", () => confirmDelete(index), { class: "index-info__tool index-info__tool--danger", "aria-label": "Delete Index" });
+	const pin = el("button", "index-info__tool");
+	pin.type = "button";
+	pin.innerHTML = `${sprite(index.pinnedAt ? "pin-off" : "pin")}<span></span>`;
+	pin.querySelector("span").textContent = index.pinnedAt ? "Unpin" : "Pin";
+	pin.setAttribute("aria-pressed", String(!!index.pinnedAt));
+	pin.title = index.pinnedAt ? "Unpin from the top of your Indexes" : "Pin to the top of your Indexes";
+	pin.addEventListener("click", () => treeHooks.pin(index));
+	const more = el("button", "index-info__tool index-info__more");
+	more.type = "button";
+	more.innerHTML = sprite("ellipsis");
+	more.setAttribute("aria-label", `More for ${index.name}`);
+	more.setAttribute("aria-haspopup", "menu");
+	more.title = "More";
+	more.addEventListener("click", () => {
+		more.setAttribute("aria-expanded", "true");
+		openPopMenu({
+			items: [
+				{ id: "rename", label: "Rename", icon: "pencil", key: "R" },
+				{ id: "note", label: index.note ? "Edit description" : "Add description", icon: "notebook-pen", key: "E" },
+				"-",
+				{ id: "delete", label: "Delete Index", icon: "trash", key: "D", danger: true },
+			],
+			anchor: more,
+			label: index.name,
+			onClose: () => more.setAttribute("aria-expanded", "false"),
+			onPick: (id) => (id === "rename" ? renameIndex(index) : id === "note" ? editNote(index) : id === "delete" ? confirmDelete(index) : null),
+		});
+	});
+	tools.append(pin, more);
 	side.append(tools);
 	return side;
+}
+
+// ---- Sorting ----------------------------------------------------------------
+
+const SORT_NAMES = { manual: "My order", added: "Date added", modified: "Date modified", name: "Name", type: "Type" };
+const DIR_NAMES = { added: ["Oldest first", "Newest first"], modified: ["Oldest first", "Newest first"], name: ["A to Z", "Z to A"], type: ["A to Z", "Z to A"] };
+
+/** The sort in a few words, for the line under the name: "Newest first", "Name, A to Z", "My order". */
+function sortWords(index) {
+	const { by, dir } = sortOf(index);
+	if (by === "manual") return "My order";
+	const way = DIR_NAMES[by][dir === "asc" ? 0 : 1];
+	return by === "added" ? way : `${SORT_NAMES[by]}, ${way}`;
+}
+
+/** The sort button: a menu of orders, then which way they go. My order shows the grips. */
+function sortButton(index) {
+	const b = el("button", "index-view__btn index-sort");
+	b.type = "button";
+	const { by, dir } = sortOf(index);
+	b.innerHTML = sprite(dir === "asc" && by !== "manual" ? "list-sort-ascending" : "list-sort-descending");
+	b.title = `Sort: ${sortWords(index)}`;
+	b.setAttribute("aria-label", `Sort entries. Now: ${sortWords(index)}`);
+	b.setAttribute("aria-haspopup", "menu");
+	b.addEventListener("click", () => {
+		const cur = sortOf(index);
+		const items = [{ head: "Sort by" }, ...Object.keys(SORTS).map((k) => ({ id: `by:${k}`, label: SORT_NAMES[k], checked: cur.by === k }))];
+		if (cur.by !== "manual") {
+			const [up, down] = DIR_NAMES[cur.by];
+			items.push("-", { id: "dir:asc", label: up, checked: cur.dir === "asc" }, { id: "dir:desc", label: down, checked: cur.dir === "desc" });
+		}
+		b.setAttribute("aria-expanded", "true");
+		openPopMenu({
+			items,
+			anchor: b,
+			label: "Sort entries",
+			onClose: () => b.setAttribute("aria-expanded", "false"),
+			onPick: async (id) => {
+				const [what, value] = id.split(":");
+				const next = what === "by" ? { by: value, dir: value === cur.by ? cur.dir : SORTS[value] } : { by: cur.by, dir: value };
+				await sortIndex(index.id, next);
+				changed();
+				if (next.by === "manual" && cur.by !== "manual") toast("My order: drag the grips to move things");
+			},
+		});
+	});
+	return b;
+}
+
+/** One Add button: a card, or a section to sort cards into. */
+function addButton(index) {
+	const add = el("button", "shelf__new index-add");
+	add.type = "button";
+	add.innerHTML = `${sprite("plus")}Add${sprite("chevron-down", "icon icon--16 index-add__chevron")}`;
+	add.setAttribute("aria-haspopup", "menu");
+	add.addEventListener("click", () => {
+		add.setAttribute("aria-expanded", "true");
+		openPopMenu({
+			items: [
+				{ id: "card", label: "Add a card", icon: "file-plus", key: "C" },
+				{ id: "section", label: "Add a section", icon: "list-tree", key: "S" },
+			],
+			anchor: add,
+			label: `Add to ${index.name}`,
+			onClose: () => add.setAttribute("aria-expanded", "false"),
+			onPick: (id) => (id === "card" ? openPicker(index) : id === "section" ? openCreate({ parent: index, parentPath: index.id }) : null),
+		});
+	});
+	return add;
 }
 
 /** The Index's sections (fold open) before its cards, newest first, as the accordion (controllers/index-tree.js). */
@@ -410,17 +492,10 @@ function entriesTreeEl(index) {
 	h.id = "index-entries-title";
 	const count = liveEntries(index, noteById(), indexById()).length;
 	if (count) h.append(el("span", "index-entries__count", String(count)));
-	const section = el("button", "shelf__new index-entries__section");
-	section.type = "button";
-	section.innerHTML = `${sprite("list-tree")}Section`;
-	section.setAttribute("aria-label", `New section inside ${index.name}`);
-	section.addEventListener("click", () => openCreate({ parent: index, parentPath: index.id }));
-	const add = el("button", "shelf__new");
-	add.type = "button";
-	add.innerHTML = `${sprite("plus")}Add`;
-	add.addEventListener("click", () => openPicker(index));
 	const tools = el("div", "index-entries__tools");
-	tools.append(viewSwitch(index), section, add);
+	const views = viewSwitch(index);
+	views.append(sortButton(index));
+	tools.append(views, addButton(index));
 	head.append(h, tools);
 	main.append(head);
 	if (!liveEntries(index, noteById(), indexById()).length) {
@@ -432,7 +507,7 @@ function entriesTreeEl(index) {
 		const sections = treeEl(treeHooks, { ...index, entries: index.entries.filter((e) => e.kind === "index") });
 		if (sections.children.length) main.append(sections);
 		main.append(masonryEl(index));
-	} else main.append(treeEl(treeHooks, index));
+	} else main.append(treeEl(treeHooks, index, { grips: isManual(index) }));
 	return main;
 }
 
@@ -469,7 +544,7 @@ function viewSwitch(index) {
 function masonryEl(index) {
 	const notes = noteById();
 	const wall = el("div", "index-masonry");
-	for (const e of orderedEntries(index)) {
+	for (const e of orderedEntries(index, entryFacts())) {
 		if (e.kind !== "note" || !notes.has(e.id)) continue;
 		const n = notes.get(e.id);
 		const shown = entryName(n);
@@ -491,96 +566,6 @@ function masonryEl(index) {
 	return wall;
 }
 
-function entriesEl(index) {
-	const main = el("section", "index-entries");
-	main.setAttribute("aria-labelledby", "index-entries-title");
-	const head = el("div", "index-entries__head");
-	const h = el("h2", "index-entries__title", "Entries");
-	h.id = "index-entries-title";
-	const add = el("button", "shelf__new");
-	add.type = "button";
-	add.innerHTML = `${sprite("plus")}Add`;
-	add.addEventListener("click", () => openPicker(index));
-	const tools = el("div", "index-entries__tools");
-	tools.append(viewSwitch(index), add);
-	head.append(h, tools);
-	main.append(head);
-	if (index.view === "masonry" && liveEntries(index, noteById(), indexById()).length) {
-		main.append(masonryEl(index));
-		return main;
-	}
-
-	const notes = noteById();
-	const subs = indexById();
-	const live = liveEntries(index, notes, subs);
-	if (!live.length) {
-		main.append(el("p", "index-page__empty", "Nothing here yet. Add cards or other Indexes. They stay where they are."));
-		return main;
-	}
-	const ul = el("ul", "index-entries__list");
-	if (index.pinnedAt) ul.classList.add("index-entries__list--ordered");
-	for (const e of live) {
-		const li = el("li", "index-row");
-		li.dataset.kind = e.kind;
-		li.dataset.id = e.id;
-		const target = e.kind === "note" ? notes.get(e.id) : subs.get(e.id);
-		const shown = e.kind === "note" ? entryName(target) : null;
-		const name = e.kind === "note" ? shown.name : target.name;
-		if (index.pinnedAt) {
-			const grip = el("button", "index-row__grip");
-			grip.type = "button";
-			grip.innerHTML = sprite("grip");
-			grip.setAttribute("aria-label", `Move ${name}. Arrow keys move it up or down.`);
-			grip.dataset.grip = "";
-			li.append(grip);
-		}
-		const open = el("button", "index-row__open");
-		open.type = "button";
-		if (e.kind === "note" && !shown.hidden) open.dataset.openNote = e.id;
-		else if (e.kind === "index") open.dataset.openIndex = e.id;
-		const kind = e.kind === "note" ? typeIcon(shown.hidden ? "note" : cardType(target) || "note", "icon icon--16 index-row__kind") : sprite("list-tree", "icon icon--16 index-row__kind index-row__kind--index");
-		open.innerHTML = `${shown?.child ? '<span class="index-tree__child" aria-hidden="true">⤷</span>' : ""}${kind}<span class="index-row__text"><span class="index-row__name"></span><span class="index-row__meta"></span></span>`;
-		open.querySelector(".index-row__name").textContent = name;
-		const meta = [e.kind === "index" ? `Index · ${countWords(target)}` : "", `Added ${shortDay(e.addedAt)}`, e.by === "indexer" ? "by the Smart Indexer" : ""].filter(Boolean);
-		open.querySelector(".index-row__meta").textContent = meta.join(" · ");
-		const remove = el("button", "index-row__remove");
-		remove.type = "button";
-		remove.innerHTML = sprite("x");
-		remove.setAttribute("aria-label", `Take ${name} off this Index`);
-		remove.title = "Take off this Index";
-		remove.dataset.remove = "";
-		li.append(open, remove);
-		ul.append(li);
-	}
-	main.append(ul);
-	return main;
-}
-
-/**
- * The × asks first: one stray tap took an entry off before the person saw it go.
- * Only the pointer goes; the card or Index stays everywhere else.
- */
-function askRemoveOne(index, kind, id) {
-	const target = kind === "note" ? state.notes.find((n) => n.id === id) : findIndex(id);
-	const name = kind === "note" ? shortName(target || {}) : target?.name || "this Index";
-	showSheet({
-		title: "Take off this Index?",
-		text: `Take “${name}” off “${index.name}”? ${kind === "note" ? "The card stays in your cards and boxes." : "The Index itself stays."}`,
-		actions: [
-			{ label: "Take off", style: "outline-danger", onClick: () => removeOne(index, kind, id) },
-			{ label: "Cancel", style: "white" },
-		],
-	});
-}
-
-async function removeOne(index, kind, id) {
-	const target = kind === "note" ? state.notes.find((n) => n.id === id) : findIndex(id);
-	await removeFromIndex(index.id, kind, id);
-	haptic("tap");
-	changed();
-	toast(kind === "note" ? `${shortName(target || {})} is off this Index. The card is still in your cards and boxes.` : `${target?.name || "That Index"} is off this Index. It is still there.`);
-}
-
 function renameIndex(index) {
 	askText({
 		title: "Rename Index",
@@ -599,10 +584,10 @@ function renameIndex(index) {
 
 function editNote(index) {
 	askText({
-		title: index.note ? "Edit note" : "Add a note",
+		title: index.note ? "Edit description" : "Add a description",
 		value: index.note || "",
 		max: MAX_INDEX_NOTE,
-		label: "What this Index is for",
+		label: "Description: what this Index is for",
 		save: "Save",
 		multiline: true,
 		onSave: async (v) => {
@@ -809,7 +794,7 @@ export function chooseIndexes(note) {
 let drag = null;
 
 function startDrag(e, grip) {
-	const li = grip.closest(".index-row");
+	const li = grip.closest(".index-tree__top");
 	const rows = [...li.parentElement.children];
 	// Every size is read once, when the drag begins.
 	const boxes = rows.map((r) => r.getBoundingClientRect());
@@ -817,7 +802,7 @@ function startDrag(e, grip) {
 	// How far a row steps aside: the distance from one row to the next.
 	const step = rows.length > 1 ? boxes[1].top - boxes[0].top : boxes[from].height;
 	drag = { li, rows, mids: boxes.map((b) => b.top + b.height / 2), from, to: from, y: e.clientY, step, id: parseHash().path.slice(6) };
-	li.classList.add("index-row--lifted");
+	li.classList.add("index-tree__top--lifted");
 	grip.setPointerCapture(e.pointerId);
 }
 
@@ -843,7 +828,7 @@ async function endDrag() {
 	if (!drag) return;
 	const { li, rows, from, to, id } = drag;
 	drag = null;
-	li.classList.remove("index-row--lifted");
+	li.classList.remove("index-tree__top--lifted");
 	rows.forEach((r) => (r.style.translate = ""));
 	if (from !== to) await moveLive(id, from, to);
 }
@@ -852,11 +837,22 @@ async function endDrag() {
 async function moveLive(id, from, to) {
 	const index = findIndex(id);
 	if (!index) return;
-	const live = liveEntries(index, noteById(), indexById());
+	const live = liveEntries(index, noteById(), indexById(), entryFacts());
 	const at = (i) => index.entries.indexOf(live[i]);
 	await moveInIndex(id, at(from), at(to));
 	changed();
 	detailEl.querySelectorAll("[data-grip]")[to]?.focus({ preventScroll: true });
+}
+
+/** A tap on a card's ID copies it, ready to paste into a [[link]]. */
+async function copyId(id) {
+	try {
+		await navigator.clipboard.writeText(id);
+		haptic("tap");
+		toast(`Copied ${id}`);
+	} catch (_) {
+		toast("Could not copy on this browser");
+	}
 }
 
 let wired = false;
@@ -872,16 +868,12 @@ function wire() {
 				root.querySelector(`[data-tree-toggle="${CSS.escape(fold)}"]`)?.focus({ preventScroll: true });
 				return;
 			}
+			const copy = e.target.closest("[data-copy-id]");
+			if (copy) return copyId(copy.dataset.copyId);
 			const openIdx = e.target.closest("[data-open-index]");
 			if (openIdx) return go(`index/${openIdx.dataset.openIndex}`);
 			const openNote = e.target.closest("[data-open-note]");
 			if (openNote) return go(`note/${openNote.dataset.openNote}`);
-			const remove = e.target.closest("[data-remove]");
-			if (remove) {
-				const li = remove.closest(".index-row");
-				const index = findIndex(parseHash().path.slice(6));
-				if (index) askRemoveOne(index, li.dataset.kind, li.dataset.id);
-			}
 		});
 	}
 	detailEl.addEventListener("pointerdown", (e) => {

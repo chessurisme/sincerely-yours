@@ -89,8 +89,7 @@
 	flex-direction: column;
 	gap: 2px;
 }
-.index-list__row,
-.index-row__open {
+.index-list__row {
 	display: flex;
 	align-items: center;
 	gap: 12px;
@@ -102,28 +101,24 @@
 	color: var(--black);
 	transition: background-color 0.15s ease;
 }
-.index-list__icon,
-.index-row__kind {
+.index-list__icon {
 	flex: none;
 	color: var(--teal);
 }
-.index-list__text,
-.index-row__text {
+.index-list__text {
 	display: flex;
 	flex: 1;
 	min-width: 0;
 	flex-direction: column;
 	gap: 2px;
 }
-.index-list__name,
-.index-row__name {
+.index-list__name {
 	overflow: hidden;
 	font: 500 var(--fs-body) / 1.3 var(--f-sans);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.index-list__meta,
-.index-row__meta {
+.index-list__meta {
 	overflow: hidden;
 	font-size: var(--fs-caption);
 	color: var(--gray);
@@ -137,7 +132,6 @@
 }
 @media (hover: hover) {
 	.index-list__row:hover,
-	.index-row__open:hover,
 	.index-info__tool:hover {
 		background: var(--sand);
 	}
@@ -229,10 +223,11 @@
 	color: var(--orange-ink);
 	font-size: var(--fs-caption);
 }
-/* The four actions in an even grid, under a line. */
+/* Pin, and "…" for the rest, under a line. */
 .index-info__tools {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	gap: 4px;
 	padding-top: var(--sp-sm);
 	border-top: 1px solid var(--line);
@@ -305,60 +300,6 @@
 .index-entries .index-page__empty {
 	padding: var(--sp-md) var(--sp-sm);
 }
-.index-entries__list {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-.index-row {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	border-radius: 12px;
-	background: var(--cream);
-	transition: translate 0.18s var(--ease-out);
-}
-.index-row--lifted {
-	z-index: 2;
-	transition: none;
-	box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-	background: var(--cream-light);
-}
-.index-row__open {
-	flex: 1;
-	min-width: 0;
-}
-.index-row__kind {
-	width: 18px;
-	height: 18px;
-}
-.index-row__kind--index {
-	color: var(--orange-ink);
-}
-.index-row__grip,
-.index-row__remove {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: 36px;
-	height: 36px;
-	border-radius: 10px;
-	color: var(--gray);
-}
-.index-row__grip {
-	cursor: grab;
-	touch-action: none;
-}
-.index-row--lifted .index-row__grip {
-	cursor: grabbing;
-}
-@media (hover: hover) {
-	.index-row__remove:hover {
-		background: var(--sand);
-		color: var(--red);
-	}
-}
 
 /* The creation dialog and the picker (in the sheet). */
 .index-create {
@@ -430,19 +371,7 @@
 	.index-info {
 		position: static;
 	}
-	.index-info__tools {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-	}
-	/* Four across: the icon over its word. */
-	.index-info__tool {
-		flex-direction: column;
-		justify-content: center;
-		gap: 4px;
-		min-height: 56px;
-		padding: 6px 4px;
-		font-size: var(--fs-caption);
-		text-align: center;
-	}
+
 }
 
 /* The suggestion's name is a field in a card, not a page's title. */
@@ -557,11 +486,19 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* The ID: a tap copies it. */
 .index-tree__id {
 	flex: none;
+	min-height: 32px;
+	padding: 0 6px;
+	border-radius: 8px;
 	font: 400 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
 	color: var(--gray);
 	letter-spacing: 0.02em;
+	cursor: copy;
+}
+.index-tree__id:active {
+	scale: var(--press);
 }
 .index-tree__more {
 	display: grid;
@@ -581,6 +518,8 @@
 	.index-tree__toggle:hover,
 	.index-tree__card:hover,
 	.index-tree__more:hover,
+	.index-tree__id:hover,
+	.index-tree__grip:hover,
 	.index-tree__more[aria-expanded="true"] {
 		background: var(--sand);
 		color: var(--black);
@@ -685,5 +624,55 @@
 @media (max-width: 759px) {
 	.index-entries__head {
 		flex-wrap: wrap;
+	}
+}
+
+/* Card rows look like the reader's Cards tab: soft rounded rows, a little apart. */
+.index-tree__row--card {
+	margin-block: 2px;
+	background: var(--cream);
+}
+/* My order: a grip leads each top row; the row held follows the pointer. */
+.index-tree__grip {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 36px;
+	border-radius: 8px;
+	color: var(--gray-light);
+	cursor: grab;
+	touch-action: none;
+}
+.index-tree__top {
+	transition: translate 0.18s var(--ease-out, ease);
+}
+.index-tree__top--lifted {
+	position: relative;
+	z-index: 1;
+	transition: none;
+}
+.index-tree__top--lifted > .index-tree__row {
+	background: var(--white);
+	box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+.index-tree__top--lifted .index-tree__grip {
+	cursor: grabbing;
+}
+/* One Add button that opens a menu: a card or a section. */
+.index-add__chevron {
+	margin-inline-start: -2px;
+	color: var(--gray);
+}
+.index-info__more {
+	flex: none;
+	justify-content: center;
+	width: 40px;
+	padding: 0;
+}
+/* The tab's Back and Forward do this on a computer. */
+@media (min-width: 1024px) {
+	.index-detail > .page__bar {
+		display: none;
 	}
 }

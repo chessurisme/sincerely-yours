@@ -5,7 +5,10 @@
 // so a "no thanks" on one device holds on every device.
 import { trustedISO } from "./clock.js";
 import { db, uid } from "./db.js";
-import { addEntry, makeIndex, mergeIndexLists, moveEntry, normalizeIndexes, removeEntry, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
+import { addEntry, makeIndex, mergeIndexLists, moveEntry, normalizeIndexes, removeEntry, setSort, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
+import { TYPE_LABEL } from "./card-types.js";
+import { cardType } from "./note.js";
+import { shortName } from "./on-this-day.js";
 import { state } from "./state.js";
 
 export function findIndex(id) {
@@ -40,6 +43,37 @@ export const addToIndex = (id, kind, itemId) => changeIndex(id, (x) => addEntry(
 export const removeFromIndex = (id, kind, itemId) => changeIndex(id, (x) => removeEntry(x, kind, itemId));
 export const moveInIndex = (id, from, to) => changeIndex(id, (x) => moveEntry(x, from, to));
 export const pinIndex = (id) => changeIndex(id, (x) => togglePinned(x));
+export const sortIndex = (id, sort) => changeIndex(id, (x) => setSort(x, sort, entryFacts()));
+
+/**
+ * What an Index's sort reads about each entry (models/index-rules.js:
+ * orderedEntries): its name, when it last changed, and its kind's word.
+ * Worked out once per state.notes and state.indexes.
+ */
+let factsMemo = { notes: null, indexes: null, facts: null };
+export function entryFacts() {
+	if (factsMemo.notes === state.notes && factsMemo.indexes === state.indexes) return factsMemo.facts;
+	const notes = new Map(state.notes.map((n) => [n.id, n]));
+	const indexes = new Map(state.indexes.map((x) => [x.id, x]));
+	const of = (e) => (e.kind === "note" ? notes.get(e.id) : indexes.get(e.id));
+	const facts = {
+		name: (e) => {
+			const x = of(e);
+			return !x ? "" : e.kind === "note" ? shortName(x) : x.name;
+		},
+		modified: (e) => {
+			const x = of(e);
+			return (x && (x.editedAt || x.updatedAt)) || e.addedAt;
+		},
+		type: (e) => {
+			const x = of(e);
+			if (!x) return "";
+			return e.kind === "index" ? "Index" : TYPE_LABEL[cardType(x)] || "Note";
+		},
+	};
+	factsMemo = { notes: state.notes, indexes: state.indexes, facts };
+	return facts;
+}
 
 /** Deletes the Index alone: never a card. Other Indexes that pointed to it drop that entry. */
 export async function deleteIndex(id) {

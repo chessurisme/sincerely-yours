@@ -116,6 +116,16 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 			// Loaded on first use, with the Index pages (controllers/indexes.js).
 			import("./indexes.js").then((m) => m.chooseIndexes(note));
 			break;
+		// A card into another card as one of its notes, a copy there, or out again (controllers/child-cards.js).
+		case "into-card":
+			import("./child-cards.js").then((m) => m.chooseMoveTo(note));
+			break;
+		case "copy-into":
+			import("./child-cards.js").then((m) => m.chooseCopyInto(note));
+			break;
+		case "take-out":
+			import("./child-cards.js").then((m) => m.takeCardOut(note));
+			break;
 		case "space":
 			openSameSpace(note);
 			break;
@@ -204,6 +214,9 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 	items.push(
 		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", key: "P", icon: "pin" },
 		{ id: "index", label: "Add to Index", key: "X", icon: "list-tree" },
+		{ id: "into-card", label: note.parentId ? "Move to another card…" : "Move into a card…", key: "M", icon: "corner-down-right" },
+		{ id: "copy-into", label: "Copy into a card…", key: "J", icon: "copy-plus" },
+		...(note.parentId ? [{ id: "take-out", label: "Take out of its card", key: "U", icon: "arrow-up-from-line" }] : []),
 	);
 	if (!reader) {
 		items.push(
