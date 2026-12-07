@@ -716,6 +716,7 @@
 	.search__chip--space::before,
 	.search__chip--space .search__chip-label,
 	.space-just-opened .reader__space-btn,
+	.space-peek__go,
 	.lost-star__spark,
 	.constellation__star > * {
 		animation: none;
@@ -906,9 +907,31 @@
 	height: 38px;
 	padding: 0 14px 0 18px;
 	border-radius: var(--r-pill);
-	background: var(--black);
-	color: var(--white);
+	background: var(--space-rainbow-ink-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
+	color: #fff;
 	font: 600 var(--fs-callout) / 1 var(--f-sans);
+	letter-spacing: 0.01em;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+	animation: space-flow 9s ease-in-out infinite;
+	transition:
+		scale var(--t-press) var(--ease-out),
+		filter 0.2s ease,
+		opacity 0.2s ease;
+}
+.space-peek__go .icon {
+	color: #fff;
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+@media (hover: hover) {
+	.space-peek__go:hover {
+		filter: brightness(1.08) saturate(1.1);
+	}
+}
+.space-peek__go:active {
+	scale: var(--press);
+	filter: brightness(0.95);
 }
 .space-peek__x {
 	width: 30px;

@@ -56,7 +56,7 @@
 .side__head {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 2px;
 	min-height: 40px;
 	padding: 0 4px 0 12px;
 	margin-bottom: 8px;
@@ -65,10 +65,21 @@
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
+	margin-right: 6px;
+	/* Symmetric padding keeps overflow: hidden from clipping the "y" descender
+	   while text-box-trim centers the cap-to-baseline glyphs with the button. */
+	padding-block: 5px;
 	/* The app's name in plain words: the serif, no mark, no weight. */
 	font: 400 16px / 1.2 var(--f-serif);
+	text-box-trim: trim-both;
+	text-box-edge: cap alphabetic;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+@supports not (text-box-trim: trim-both) {
+	.side__name {
+		translate: 0 1px;
+	}
 }
 .side__icon {
 	flex: none;
