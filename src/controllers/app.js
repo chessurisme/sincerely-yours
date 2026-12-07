@@ -35,6 +35,7 @@ import { loadSyncedSettings } from "../models/synced-settings.js";
 import { applyDisplay, readDisplaySettings } from "./settings-sync.js";
 import { sync, syncRun } from "./sync.js";
 import { setPhrase } from "../views/door.js";
+import { showStorageError } from "./storage-error.js";
 
 async function loadState() {
 	// One read for the notes and one for every setting, side by side.
@@ -191,8 +192,10 @@ function stopLoadingNotes() {
 	if (!state.notes.length) renderThread();
 }
 
-export function showBootError() {
- showSheet({ title: "Your notes could not be opened", text: "Your saved data has not been erased. Check available storage, close other copies of the app, then try again.", dismissible: false, actions: [{ label: "Try again", onClick: () => location.reload() }] });
+/** The app couldn't open: say why and offer a way out (controllers/storage-error.js). */
+export function showBootError(err) {
+	console.error("Sincerely Yours could not open", err);
+	showStorageError(err);
 }
 
 export function initApp() {

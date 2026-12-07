@@ -15,8 +15,8 @@ export function wantedFiles(data, extra = []) {
 	return wanted;
 }
 
-/** The archive itself: `blobs` is [[meta, blob]], one for every file `data` uses. */
-export async function buildArchive(data, blobs, local = {}) {
+/** The archive's entries ([{ name, blob }]): `blobs` is [[meta, blob]], one for every file `data` uses. */
+export async function archiveEntries(data, blobs, local = {}) {
 	const files = [], entries = [];
 	for (const [meta, blob] of blobs) {
 		files.push({ ...meta, sha256: await digest(blob) });
@@ -24,7 +24,12 @@ export async function buildArchive(data, blobs, local = {}) {
 	}
 	const manifest = { format: "sincerely-yours-archive", version: 1, data, files, local };
 	entries.unshift({ name: "backup.json", blob: new Blob([JSON.stringify(manifest)], { type: "application/json" }) });
-	return zipFiles(entries);
+	return entries;
+}
+
+/** The archive itself, as a ZIP. */
+export async function buildArchive(data, blobs, local = {}) {
+	return zipFiles(await archiveEntries(data, blobs, local));
 }
 
 export async function exportArchive() {

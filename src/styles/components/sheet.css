@@ -153,3 +153,27 @@
 	outline: none;
 	border-color: var(--teal);
 }
+
+/* The sheet shown when the app can't open (controllers/storage-error.js): the
+   error's own words fold under "What went wrong", for a report. */
+.boot-error__why {
+	margin-top: var(--sp-sm);
+	font-size: var(--fs-subheading);
+	opacity: 0.75;
+}
+.boot-error__why summary {
+	cursor: pointer;
+	font-weight: 500;
+}
+.boot-error__why code {
+	display: block;
+	margin-top: var(--sp-2xs);
+	font-family: var(--f-mono);
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+/* The reset sheet: Download first sits above the typed phrase. */
+.boot-reset__download {
+	width: 100%;
+	margin-top: var(--sp-md);
+}
