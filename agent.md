@@ -209,6 +209,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   data URL fits the model's 3 MiB character limit. PNG stays lossless when it
   fits; oversized photos use high-quality WebP, preserving transparency.
   Animation that exceeds the limit reports it instead of becoming a still.
+- **Posts** (`type:post`, a Substack Note or a social post; `substack-note-card.js`, `styles/cards/substack-note.css`): words cut at ten lines (six beside pictures), at most four pictures (4:3 when two or more), the card cut at 5:3 (`styles/home/thread.css`), and never grown to fill a gap (`masonry.js: RIGID`).
 - **Carousels** span two columns where there is room. The next slides peek
   beside the cover; slide controls are in the reader (`views/cards/carousel.js`).
   Slides with `kind: "video"` keep their native motion; GIFs remain image files.

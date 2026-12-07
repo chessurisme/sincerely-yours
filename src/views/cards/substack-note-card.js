@@ -13,7 +13,7 @@ import { nameLink } from "./card.js";
 import { cardPicture } from "../../services/card-thumbs.js";
 
 // At most this many pictures on the card; the rest are in the reader.
-const MAX_PICTURES = 6;
+const MAX_PICTURES = 4;
 
 /** A picture kept in the note, shown from its file (it may still be on its way from another device). */
 function filePicture(fileId, cls, files = []) {
