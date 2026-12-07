@@ -5,11 +5,27 @@
    ========================================================================== */
 
 :root {
-	/* The rainbows again, ending where they start: drawn 200% wide and slid one
-	   full width (space-flow), they flow forever with no seam. */
-	--space-rainbow-loop: linear-gradient(90deg, #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
-	/* A deeper rainbow for words on a light page: the bright one's yellow and green can't be read on white. */
-	--space-rainbow-ink-loop: linear-gradient(90deg, #e0444f, #e07b1f, #b98600, #1f9d55, #1f86d1, #7a4fe0, #cc3c9f, #e0444f);
+	/* A flowing 2D mesh gradient for Same Space: layered color pools drifted in
+	   a closed loop by space-flow so there is never a seam. */
+	--space-rainbow-loop:
+		radial-gradient(ellipse 68% 85% at 14% 22%, #ff6b6b 0%, transparent 62%),
+		radial-gradient(ellipse 64% 80% at 48% 12%, #ffb86b 0%, transparent 60%),
+		radial-gradient(ellipse 66% 85% at 84% 20%, #ffe66b 0%, transparent 60%),
+		radial-gradient(ellipse 70% 85% at 86% 78%, #6bff95 0%, transparent 62%),
+		radial-gradient(ellipse 72% 85% at 52% 88%, #6bd5ff 0%, transparent 64%),
+		radial-gradient(ellipse 68% 85% at 18% 82%, #ff6bd5 0%, transparent 62%),
+		radial-gradient(ellipse 58% 72% at 44% 50%, #9b6bff 0%, transparent 62%),
+		linear-gradient(135deg, #9b6bff, #6bd5ff 50%, #ff6b6b);
+	/* A deeper mesh for words on a light page and white text on the reader button. */
+	--space-rainbow-ink-loop:
+		radial-gradient(ellipse 68% 85% at 14% 22%, #e0444f 0%, transparent 62%),
+		radial-gradient(ellipse 64% 80% at 48% 12%, #e07b1f 0%, transparent 60%),
+		radial-gradient(ellipse 66% 85% at 84% 20%, #b98600 0%, transparent 60%),
+		radial-gradient(ellipse 70% 85% at 86% 78%, #1f9d55 0%, transparent 62%),
+		radial-gradient(ellipse 72% 85% at 52% 88%, #1f86d1 0%, transparent 64%),
+		radial-gradient(ellipse 68% 85% at 18% 82%, #cc3c9f 0%, transparent 62%),
+		radial-gradient(ellipse 58% 72% at 44% 50%, #7a4fe0 0%, transparent 62%),
+		linear-gradient(135deg, #7a4fe0, #1f86d1 50%, #e0444f);
 	--space-rainbow-words: var(--space-rainbow-ink-loop);
 	--space-ink: #1d1530;
 }
@@ -26,18 +42,27 @@
 .space-fill {
 	display: block;
 	height: 100%;
-	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	background: var(--space-rainbow-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	transition: width 0.6s var(--ease-in-out);
-	animation: space-flow 3s linear infinite;
+	animation: space-flow 6s ease-in-out infinite;
 }
 
-/* Every Same Space rainbow shimmers: it flows sideways, forever. */
+/* Every Same Space mesh drifts in a closed 2D loop. */
 @keyframes space-flow {
-	from {
-		background-position: 0% 50%;
+	0%,
+	100% {
+		background-position: 0% 25%;
 	}
-	to {
-		background-position: 200% 50%;
+	25% {
+		background-position: 100% 15%;
+	}
+	50% {
+		background-position: 85% 100%;
+	}
+	75% {
+		background-position: 15% 85%;
 	}
 }
 /* Same Space's purple icons drift through the rainbow's colors. */
@@ -81,12 +106,14 @@
 	border-radius: var(--r-pill);
 	/* Filled with the rainbow, flowing; the words and icon white on it. The deeper
 	   rainbow keeps white words readable on its yellow and green. */
-	background: var(--space-rainbow-ink-loop) 0 50% / 200% 100%;
+	background: var(--space-rainbow-ink-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	color: #fff;
 	font: 600 var(--fs-callout) / 1 var(--f-sans);
 	letter-spacing: 0.01em;
 	text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-	animation: space-flow 6s linear infinite;
+	animation: space-flow 9s ease-in-out infinite;
 	transition:
 		scale var(--t-press) var(--ease-out),
 		filter 0.2s ease,
@@ -121,13 +148,15 @@
 .space-just-opened .reader__space-btn {
 	animation:
 		space-shimmer 1.6s var(--ease-soft) 1 both,
-		space-flow 6s linear 1.6s infinite;
+		space-flow 9s ease-in-out 1.6s infinite;
 }
 
 /* ---- More options: the menu's Same Space item ------------------------------- */
 .menu__item--space .menu__space-label {
-	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
-	animation: space-flow 4s linear infinite;
+	background: var(--space-rainbow-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
+	animation: space-flow 7s ease-in-out infinite;
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
@@ -151,12 +180,14 @@
 	isolation: isolate;
 }
 .search__chip--space .search__chip-label {
-	background: var(--space-rainbow-words) 0 50% / 200% 100%;
+	background: var(--space-rainbow-words);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
 	font-weight: 600;
-	animation: space-flow 6s linear infinite;
+	animation: space-flow 9s ease-in-out infinite;
 }
 .search__chip--space::before {
 	content: "";
@@ -165,13 +196,15 @@
 	z-index: -1;
 	padding: 1.5px;
 	border-radius: inherit;
-	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	background: var(--space-rainbow-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	-webkit-mask:
 		linear-gradient(#000 0 0) content-box,
 		linear-gradient(#000 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
-	animation: space-flow 3s linear infinite;
+	animation: space-flow 6s ease-in-out infinite;
 }
 :root[data-theme="dark"] .search__chip--space {
 	color: #f3efff;
@@ -282,14 +315,16 @@
 	inset: 0;
 	padding: 1.5px;
 	border-radius: inherit;
-	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	background: var(--space-rainbow-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	-webkit-mask:
 		linear-gradient(#000 0 0) content-box,
 		linear-gradient(#000 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
 	pointer-events: none;
-	animation: space-flow 3s linear infinite;
+	animation: space-flow 6s ease-in-out infinite;
 }
 .space-bar__btn {
 	display: inline-grid;
@@ -429,14 +464,16 @@
 	inset: 0;
 	padding: 1.5px;
 	border-radius: inherit;
-	background: var(--space-rainbow-loop) 0 50% / 200% 100%;
+	background: var(--space-rainbow-loop);
+	background-position: 0% 25%;
+	background-size: 165% 165%;
 	-webkit-mask:
 		linear-gradient(#000 0 0) content-box,
 		linear-gradient(#000 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
 	pointer-events: none;
-	animation: space-flow 4s linear infinite;
+	animation: space-flow 7s ease-in-out infinite;
 }
 .nebula__head {
 	margin: 0 0 8px;
