@@ -74,8 +74,8 @@ export const gripHorizontalIcon = svg(
 export const paintRollerIcon = svg(
 	'<rect width="16" height="6" x="2" y="2" rx="2" /><path d="M10 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect width="4" height="6" x="8" y="16" rx="1" />',
 );
-export const mergeIcon = svg('<path d="m8 6 4-4 4 4" /><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" /><path d="m20 22-5-5" />');
-export const splitIcon = svg('<path d="M16 3h5v5" /><path d="M8 3H3v5" /><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" /><path d="m15 9 6-6" />');
+export const tableCellsMergeIcon = svg('<path d="M12 21v-6" /><path d="M12 9V3" /><path d="M3 15h18" /><path d="M3 9h18" /><rect width="18" height="18" x="3" y="3" rx="2" />');
+export const tableCellsSplitIcon = svg('<path d="M12 15V9" /><path d="M3 15h18" /><path d="M3 9h18" /><rect width="18" height="18" x="3" y="3" rx="2" />');
 export const arrowUpIcon = svg('<path d="m5 12 7-7 7 7" /><path d="M12 19V5" />');
 export const arrowDownIcon = svg('<path d="M12 5v14" /><path d="m19 12-7 7-7-7" />');
 export const arrowLeftIcon = svg('<path d="m12 19-7-7 7-7" /><path d="M19 12H5" />');

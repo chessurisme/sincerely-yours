@@ -109,12 +109,12 @@ import {
 	copyIcon,
 	gripHorizontalIcon,
 	gripVerticalIcon,
-	mergeIcon,
 	paintRollerIcon,
 	panelLeftIcon,
 	panelTopIcon,
 	pinIcon,
-	splitIcon,
+	tableCellsMergeIcon,
+	tableCellsSplitIcon,
 	trashIcon,
 } from "../icons/lucide.js";
 
@@ -835,8 +835,8 @@ class TableControls {
 			];
 		}
 		const items = [color, align];
-		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: mergeIcon, run: mergeCells });
-		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: splitIcon, run: splitCell });
+		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: tableCellsMergeIcon, run: mergeCells });
+		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: tableCellsSplitIcon, run: splitCell });
 		// The row the cell is in (a smart table's header row stays).
 		if (!(smart && rowAt === 0)) items.push({ label: "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
 		const view = this.view;
