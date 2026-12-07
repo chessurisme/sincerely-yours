@@ -69,6 +69,15 @@
 	font: 400 16px / 1.2 var(--f-serif);
 	white-space: nowrap;
 	text-overflow: ellipsis;
+	/* Centered by its line box, the name rode high beside the buttons: the y's tail
+	   took a share of the room. Trimmed to the capitals, the capitals sit level with
+	   the icons, and the padding keeps the tail from being cut off. */
+	text-box: trim-both cap alphabetic;
+	padding-block: 0.35em;
+}
+/* Search and Close sit together at the head's end. */
+.side__name + .side__icon {
+	margin-right: -6px;
 }
 .side__icon {
 	flex: none;
