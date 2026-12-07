@@ -183,11 +183,21 @@
 	height: 34px;
 	padding: 0 10px;
 	border-radius: var(--r-pill);
-	background: var(--black);
-	color: var(--white);
+	/* White with a thin line (dark in dark mode): only the private chip is the other way round. */
+	background: var(--white);
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: var(--black);
 	font: 600 var(--fs-callout) / 1 var(--f-sans);
 	white-space: nowrap;
 	animation: pop var(--t-menu) var(--ease-out) both;
+}
+.search__chip--space {
+	box-shadow: none;
+}
+.search__chip--private {
+	background: var(--black);
+	box-shadow: none;
+	color: var(--white);
 }
 .search__chip-icon {
 	width: 15px;
@@ -213,7 +223,7 @@
 	background: #d6453d;
 }
 .search__chip-hash {
-	color: var(--orange-soft);
+	color: var(--orange-ink);
 }
 .search__chip .icon {
 	opacity: 0.7;
