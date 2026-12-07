@@ -100,7 +100,8 @@ export async function readZipFiles(blob) {
 		const length = directory.getUint16(cursor + 28, true), extra = directory.getUint16(cursor + 30, true), comment = directory.getUint16(cursor + 32, true);
 		const localAt = directory.getUint32(cursor + 42, true), crc = directory.getUint32(cursor + 16, true);
 		const name = decoder.decode(new Uint8Array(directory.buffer, cursor + 46, length));
-		if (flags & 1 || method !== 0 || packed !== size || out.has(name) || !/^(?:backup\.json|files\/[\w-]{1,100})$/.test(name)) throw new Error("Unsupported or unsafe backup entry");
+		// README.txt and rescue/ come with a rescue download (services/storage-rescue.js).
+		if (flags & 1 || method !== 0 || packed !== size || out.has(name) || !/^(?:backup\.json|files\/[\w-]{1,100}|README\.txt|rescue\/[\w-]{1,40}\.json)$/.test(name)) throw new Error("Unsupported or unsafe backup entry");
 		const local = new DataView(await blob.slice(localAt, localAt + 30).arrayBuffer());
 		if (local.byteLength !== 30 || local.getUint32(0, true) !== 0x04034b50) throw new Error("The backup entry is damaged");
 		const start = localAt + 30 + local.getUint16(26, true) + local.getUint16(28, true);
