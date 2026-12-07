@@ -448,7 +448,23 @@ function entriesEl(index) {
 	return main;
 }
 
-/** One tap: the pointer goes, the card or Index stays everywhere else. */
+/**
+ * The × asks first: one stray tap took an entry off before the person saw it go.
+ * Only the pointer goes; the card or Index stays everywhere else.
+ */
+function askRemoveOne(index, kind, id) {
+	const target = kind === "note" ? state.notes.find((n) => n.id === id) : findIndex(id);
+	const name = kind === "note" ? shortName(target || {}) : target?.name || "this Index";
+	showSheet({
+		title: "Take off this Index?",
+		text: `Take “${name}” off “${index.name}”? ${kind === "note" ? "The card stays in your cards and boxes." : "The Index itself stays."}`,
+		actions: [
+			{ label: "Take off", style: "outline-danger", onClick: () => removeOne(index, kind, id) },
+			{ label: "Cancel", style: "white" },
+		],
+	});
+}
+
 async function removeOne(index, kind, id) {
 	const target = kind === "note" ? state.notes.find((n) => n.id === id) : findIndex(id);
 	await removeFromIndex(index.id, kind, id);
@@ -756,7 +772,7 @@ function wire() {
 			if (remove) {
 				const li = remove.closest(".index-row");
 				const index = findIndex(parseHash().path.slice(6));
-				if (index) removeOne(index, li.dataset.kind, li.dataset.id);
+				if (index) askRemoveOne(index, li.dataset.kind, li.dataset.id);
 			}
 		});
 	}

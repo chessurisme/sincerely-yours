@@ -10,6 +10,7 @@ export const composer = {
 	quickSaving: false,
 	intoBox: "", // a box's id: the new note goes into it when saved (the box's New note)
 	aiLocked: false, // Block AI picked in the Notepad (controllers/composer/ai-mode.js): saved as the note's aiLocked
+	autosaved: false, // the card being edited was autosaved once (its earlier copy is kept)
 	leaving: false, // the Notepad is going back where it came from: a card opens in this tab (router.js: go)
 };
 

@@ -44,9 +44,10 @@ function isBig(tile) {
 }
 
 // Cards that look right with more room in them: a note, a checklist, a quote,
-// a post, a palette, a canvas, and a link's title panel or cover. The gaps
+// a palette, a canvas, and a link's title panel or cover. The gaps
 // the masonry leaves are shared between them (views/thread/pack.js: fillGaps).
-const RIGID = ".card--image, .card--gallery, .card--video, .card--showcase, .card--carousel, .card--font, .card--doc, .card--cd, .card--convo, .card--attachments, .card--app";
+// A post stays its own height: given a gap it only showed empty room under its author.
+const RIGID = ".card--snote, .card--image, .card--gallery, .card--video, .card--showcase, .card--carousel, .card--font, .card--doc, .card--cd, .card--convo, .card--attachments, .card--app";
 const isFlexible = (card) => !!card && !card.matches(RIGID);
 
 // While the thread is still adding its cards a few at a time, nothing grows:

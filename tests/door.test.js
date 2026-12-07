@@ -122,3 +122,13 @@ test("a series is mostly cards, with other things between", () => {
 	// Not the kind that came just before the last card.
 	for (let r = 0.4; r < 1; r += 0.1) assert.notEqual(nextSurpriseKind(["fact", "card"], () => r), "fact");
 });
+
+test("Quick Note's words become a search without their marks", async () => {
+	const { quickNoteQuery } = await import("../src/models/door.js");
+	assert.equal(quickNoteQuery(""), "");
+	assert.equal(quickNoteQuery("  \n "), "");
+	assert.equal(quickNoteQuery("# Tomato *soup*\n\n- with basil"), "Tomato soup with basil");
+	assert.equal(quickNoteQuery("see [the page](https://a.b) ![x](data:image/png;base64,AAA)"), "see the page");
+	const long = quickNoteQuery("word ".repeat(60));
+	assert.ok(long.length <= 120 && !long.endsWith(" "));
+});

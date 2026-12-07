@@ -33,7 +33,7 @@ import { focusedTab } from "../strip.js";
 import { markDirty } from "../sync.js";
 import { paintAiMode } from "./ai-mode.js";
 import { saveDraftFiles } from "./attachments.js";
-import { initDrafts, scheduleDraftSave, syncDraftsButton } from "./drafts.js";
+import { flushDraftSave, initDrafts, scheduleDraftSave, syncDraftsButton } from "./drafts.js";
 
 /** The title bar's date: a calendar chip with the short date ("Oct 31"); the full one is its label. */
 function showDate(when) {
@@ -55,6 +55,8 @@ export function openEditor(note = null, { box = "", resumed = null, focusEnd = f
 	if (composer.tabId && composer.tabId !== tab?.id && !parkTabEdit(composer.tabId)) return;
 	const turn = ++editorTurn;
 	composer.tabId = tab?.id || "";
+	// A card opened afresh keeps its words as they were in Earlier copies once, on its first autosave.
+	composer.autosaved = !!resumed?.autosaved;
 	composer.returnPath = resumed?.returnPath || tab?.path || "";
 	composer.intoBox = note ? "" : (resumed?.intoBox || box);
 	if (parseHash().path !== "editor") {
@@ -74,6 +76,7 @@ export function openEditor(note = null, { box = "", resumed = null, focusEnd = f
 		onChange: () => {
 			scheduleRefreshSave();
 			scheduleDraftSave();
+			scheduleAutosave();
 		},
 		sortChecked: !!(note && note.sortChecked),
 		snapshot: resumed?.snapshot,
@@ -154,6 +157,8 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 export function parkTabEdit(tabId) {
 	if (saving || composer.attaching) return false;
 	if (!editor.classList.contains("editor--open")) return true;
+	// Going to another tab: the card's changes are saved now, not only kept in memory.
+	autosaveNow();
 	const snapshot = editorBody.snapshot();
 	const preview = editor.cloneNode(true);
 	preview.removeAttribute("id");
@@ -169,6 +174,7 @@ export function parkTabEdit(tabId) {
 		files: composer.files.slice(),
 		intoBox: composer.intoBox,
 		aiLocked: composer.aiLocked,
+		autosaved: composer.autosaved,
 		scrollTop: scroller.scrollTop,
 		preview,
 	});
@@ -211,6 +217,57 @@ export async function leaveEditor() {
 	if (result === false) return false;
 	if (editor.classList.contains("editor--open")) return closeEditor({ fromHistory: true });
 	return true;
+}
+
+/*
+ * Autosave. A card being edited is saved a moment after typing stops, when its
+ * tab is put aside and when the page goes out of sight, so a switch or a closed
+ * window never loses it. The Notepad stays open and nothing moves under the
+ * cursor. Only the first autosave of an edit keeps an earlier copy, or every
+ * pause would make one. A new note's words are kept as its draft (drafts.js).
+ */
+let autosaveTimer = 0;
+let autosaving = null;
+
+function scheduleAutosave() {
+	if (!state.editing) return;
+	clearTimeout(autosaveTimer);
+	autosaveTimer = setTimeout(autosaveNow, 1500);
+}
+
+function autosaveNow() {
+	clearTimeout(autosaveTimer);
+	autosaveTimer = 0;
+	if (saving || autosaving || composer.attaching || !editHasChanges()) return autosaving;
+	const prev = state.editing;
+	const body = trimMarkdown(editorBody.getMarkdown());
+	// Emptied, or turned into a link card: those wait for Save, which does the rest.
+	if ((isEmptyMarkdown(body) && !composer.files.length) || (body !== prev.body && !!cardLink(body) !== !!cardLink(prev.body || ""))) return null;
+	const now = new Date();
+	const note = { ...prev, title: editorTitle.value.trim(), body, updatedAt: now.toISOString(), editedAt: now.toISOString() };
+	if (!composer.autosaved) note.versions = withVersion(prev);
+	if (composer.files.length) note.attachments = composer.files.slice();
+	else delete note.attachments;
+	if (composer.aiLocked) note.aiLocked = true;
+	else delete note.aiLocked;
+	autosaving = saveNoteChange(note, { base: prev, source: "autosave" })
+		.then((saved) => {
+			composer.autosaved = true;
+			// Still the same card in the Notepad: later changes are measured from what was saved.
+			if (state.editing && state.editing.id === saved.id) state.editing = saved;
+			else {
+				// Put aside with its tab: its card on Cards shows the new words.
+				for (const p of parkedEdits.values()) if (p.note && p.note.id === saved.id) p.note = saved;
+				renderThread();
+			}
+			markDirty();
+			return saved;
+		})
+		.catch(() => null)
+		.finally(() => {
+			autosaving = null;
+		});
+	return autosaving;
 }
 
 let saving = null;
@@ -272,6 +329,8 @@ export async function saveQuickNote() {
 }
 
 async function saveOnce() {
+	clearTimeout(autosaveTimer);
+	await autosaving;
 	let body = trimMarkdown(editorBody.getMarkdown());
 	const files = composer.files.slice();
 	if (isEmptyMarkdown(body)) {
@@ -349,6 +408,13 @@ export function initComposer() {
 			return;
 		}
 		attachmentClick(e);
+	});
+
+	// Out of sight (another browser tab, the app put away): keep the writing now.
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState !== "hidden" || !editor.classList.contains("editor--open")) return;
+		if (state.editing) autosaveNow();
+		else flushDraftSave();
 	});
 
 	editorOpenBtn.addEventListener("click", () => openEditor(null));

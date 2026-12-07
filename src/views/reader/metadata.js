@@ -231,23 +231,6 @@ export function idChip(n) {
 	return b;
 }
 
-/**
- * The words the AI read in a card's pictures (handwriting too), in the
- * metadata: folded to a count, opened to read them. They're what the
- * search finds the card by.
- */
-export function pictureWordsEl(text) {
-	const box = document.createElement("details");
-	box.className = "reader__picture-words";
-	const head = document.createElement("summary");
-	const count = text.split(/\s+/).filter(Boolean).length;
-	head.textContent = `${count.toLocaleString()} word${count === 1 ? "" : "s"}`;
-	const body = document.createElement("p");
-	body.textContent = text;
-	box.append(head, body);
-	return box;
-}
-
 /** The note a card was made from, as a link that opens it. */
 export function fromLink(id) {
 	const origin = state.notes.find((x) => x.id === id);

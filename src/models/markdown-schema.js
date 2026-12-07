@@ -42,6 +42,7 @@ import { Transform } from "prosemirror-transform";
 import { checkboxText, decodeSmart, encodeSmart } from "./smart-table.js";
 import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, packTableCell, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE, unpackTableCell } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
+import { tightenEmphasis } from "../utils/tight-emphasis.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
 import { INLINE_MATH_RE } from "../utils/tex.js";
 
@@ -548,7 +549,8 @@ const parser = new MarkdownParser(schema, tokenizer, {
 // Fall back to the raw markdown as plain lines so nothing is lost.
 export function parseMarkdown(markdown) {
 	try {
-		const { text, kinds } = readLetterLists(normalizeTasks(markdown || ""));
+		// "*words *" reads as emphasis, and is saved back tight (utils/tight-emphasis.js).
+		const { text, kinds } = readLetterLists(tightenEmphasis(normalizeTasks(markdown || "")));
 		const env = { listKinds: kinds };
 		const doc = parser.parse(text, env);
 		return applyTableLayouts(doc, env.tableLayouts || [], env.tableSmarts || []);

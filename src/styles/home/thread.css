@@ -54,11 +54,15 @@
 }
 /* Text cards (with or without photos) stop at 3:4 — 4/3 of their width tall —
    and fade out where they're cut; the full note opens on tap. Image and
-   gallery cards, the books, films and products on show, and Substack Notes
-   (their words are cut at ten lines already) keep their own height. */
+   gallery cards, and the books, films and products on show keep their own
+   height; posts have their own, longer cut below. */
 .day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase, .card--snote) {
 	max-height: calc(var(--card-w) * 4 / 3);
 	overflow: hidden;
+}
+/* A post is cut at 5:3 (its words at ten lines, six beside pictures), fading out the same way. */
+.day__cards .card--snote {
+	max-height: calc(var(--card-w) * 5 / 3);
 }
 .day__cards .card--clipped::after {
 	content: "";

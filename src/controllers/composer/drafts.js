@@ -28,17 +28,27 @@ function takeEditor() {
 }
 
 let saveTimer = 0;
+function keepDraft() {
+	// Closed (or turned to editing a card) since: closing kept the draft already.
+	if (state.editing || !document.getElementById("editor").classList.contains("editor--open")) return;
+	takeEditor();
+	renderQuickNote();
+	saveCurrentDraft();
+}
+
 /** While writing a new note, its words are kept a moment after each change. */
 export function scheduleDraftSave() {
 	if (state.editing) return;
 	clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => {
-		// Closed (or turned to editing a card) since: closing kept the draft already.
-		if (state.editing || !document.getElementById("editor").classList.contains("editor--open")) return;
-		takeEditor();
-		renderQuickNote();
-		saveCurrentDraft();
-	}, 800);
+	saveTimer = setTimeout(keepDraft, 800);
+}
+
+/** Keeps the draft now, not in a moment: the page is going out of sight and may not come back. */
+export function flushDraftSave() {
+	if (!saveTimer) return;
+	clearTimeout(saveTimer);
+	saveTimer = 0;
+	keepDraft();
 }
 
 const when = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });

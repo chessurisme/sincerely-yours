@@ -80,6 +80,10 @@
 	font: 400 var(--fs-subheading) / 1.5 var(--f-sans);
 	color: var(--ink);
 }
+.card--snote .card__body .card__snote-text:has(~ :is(.card__snote-pics, .card__snote-video)) {
+	-webkit-line-clamp: 6;
+	line-clamp: 6;
+}
 .card--snote .card__body .card__snote-text * {
 	font-size: inherit;
 	line-height: inherit;
@@ -97,8 +101,8 @@
 .card__snote-text img {
 	display: none;
 }
-/* Pictures: one fills the width at its own shape (up to a square); more sit
-   two to a row as squares. */
+/* Pictures: one fills the width at its own shape (at most 360px tall); up to
+   four more sit two to a row. */
 .card__snote-pics {
 	position: relative;
 	display: grid;
@@ -120,6 +124,10 @@
 .card__snote-pics--one .card__snote-pic {
 	aspect-ratio: auto;
 	max-height: 360px;
+}
+/* Two or more sit a little wider than square, so a post with pictures stays short. */
+.card__snote-pics:not(.card__snote-pics--one) .card__snote-pic {
+	aspect-ratio: 4 / 3;
 }
 /* An odd picture out spans the row. */
 .card__snote-pics:not(.card__snote-pics--one) .card__snote-pic:last-of-type:nth-of-type(odd) {

@@ -4,6 +4,23 @@
 
 export const SURPRISE_MIN_CARDS = 50;
 
+/**
+ * The words in Quick Note as a search: its Markdown marks and lines taken out,
+ * at most 120 characters, cut at a word. "" when it holds no words.
+ */
+export function quickNoteQuery(md) {
+	const words = String(md || "")
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+		.replace(/[#>*_`~=[\]|]+/g, " ")
+		.replace(/^\s*(?:[-+]|\d+\.)\s+/gm, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	if (words.length <= 120) return words;
+	const cut = words.slice(0, 120);
+	return cut.slice(0, cut.lastIndexOf(" ") > 60 ? cut.lastIndexOf(" ") : 120);
+}
+
 // ── The phrase over Quick Note ─────────────────────────────────────────────
 //
 // A new one each time the app opens, picked for the time of day. "{name}" is

@@ -672,6 +672,12 @@
 .details-top .reader__when {
 	justify-content: flex-start;
 }
+/* The versions open from the date at the panel's left edge, not centered over it, which cut them off. */
+.details-top .versions {
+	left: 0;
+	translate: none;
+	transform-origin: top left;
+}
 .details-top .reader__eyebrow {
 	margin-left: -8px;
 	color: var(--teal);

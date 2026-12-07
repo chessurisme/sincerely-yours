@@ -28,7 +28,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
 import { paintAiQuick } from "./ai-quick.js";
 import { feelingsEl } from "./feelings.js";
-import { articleMetaRows, fromLink, idChip, pictureWordsEl, sourceLinkEl } from "./metadata.js";
+import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
@@ -40,6 +40,7 @@ export function renderReaderContent(title, body, day) {
 	// A title being typed in Details is never written over by a redraw.
 	if (document.activeElement !== readerTitle) readerTitle.textContent = title || "";
 	syncTitleEdit();
+	syncDocHead();
 	const palette = parsePaletteNote(body);
 	const quote = palette ? null : parseQuoteNote(body);
 	readerBody.classList.toggle("card__body--quote", !!quote);
@@ -277,6 +278,7 @@ export function placeReaderHead(n) {
 	reader.classList.toggle("reader--details-panel", toPanel);
 	moveParts(toPanel);
 	syncTitleEdit();
+	syncDocHead(n);
 	if (toPanel) return;
 	// Under the stage (the card's own content), which then fills the first screen.
 	const stage = $("#reader-stage");
@@ -284,6 +286,33 @@ export function placeReaderHead(n) {
 		if (readerHead.previousElementSibling !== stage) stage.after(readerHead);
 	} else if (readerHead.nextElementSibling !== stage) stage.before(readerHead);
 }
+
+const docHead = $("#reader-doc-head");
+const docSource = $("#reader-doc-source");
+const docTitle = $("#reader-doc-title");
+
+/**
+ * With the head in Details, a note or an article to read still shows its source
+ * and title over its words (the date stays in Details, where it opens the
+ * versions): without them the page felt like it had lost its name.
+ */
+export function syncDocHead(n = session.note) {
+	const show = inPanel() && !!n && BIG_TITLE.includes(cardType(n) || "");
+	docHead.hidden = !show;
+	if (!show) return;
+	docTitle.textContent = readerTitle.textContent;
+	const source = $("#reader-source");
+	docSource.hidden = source.hidden;
+	docSource.replaceChildren(...[...source.childNodes].map((c) => c.cloneNode(true)));
+	for (const a of ["href", "target", "rel", "aria-label"]) {
+		if (source.hasAttribute(a)) docSource.setAttribute(a, source.getAttribute(a));
+		else docSource.removeAttribute(a);
+	}
+}
+// A title typed in Details shows over the words as it is typed.
+readerTitle.addEventListener("input", () => {
+	if (!docHead.hidden) docTitle.textContent = readerTitle.textContent;
+});
 
 /**
  * In Details (a computer's panel) the title is a place to type: a click puts
@@ -328,6 +357,7 @@ function filesLabel(list) {
 export function fillReader(n) {
 	placeReaderHead(n);
 	fillArticleParts(n);
+	syncDocHead(n);
 	session.preview = -1;
 	delete reader.dataset.preview;
 	readerOld.hidden = true;
@@ -377,7 +407,7 @@ export function fillReader(n) {
 	fillTags(n);
 	fillBoxes(n);
 	fillExtras(n);
-	if (n.pictureText) rows.push(["Words in Pictures", pictureWordsEl(n.pictureText)]);
+	// The words read off a card's pictures stay for search, not for About this card.
 	$("#reader-feelings").replaceChildren(feelingsEl(n));
 	rows.push(["ID", idChip(n)]);
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).

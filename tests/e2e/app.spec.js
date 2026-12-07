@@ -698,10 +698,11 @@ test("switching app tabs preserves unfinished card edits independently", async (
 	await seed(page, [{ ...example("first-edit"), title: "First card" }, { ...example("second-edit"), title: "Second card" }]);
 	await page.goto("http://localhost:8081/#/note/first-edit");
 	const tabs = page.locator("#strip");
-	const first = tabs.getByRole("button", { name: "First card", exact: true });
+	// Switching tabs autosaves an edit, so a tab takes its card's new title: found by how it starts.
+	const first = tabs.getByRole("button", { name: /^First / });
 	await expect(first).toBeVisible();
 	await page.locator('#side-cards [data-card-row="second-edit"] .side__link').click({ modifiers: ["Control"] });
-	const second = tabs.getByRole("button", { name: "Second card", exact: true });
+	const second = tabs.getByRole("button", { name: /^Second / });
 	await first.click();
 	const edit = page.getByRole("button", { name: "Edit in Notepad" });
 	const body = page.locator("#editor-body .ProseMirror");
@@ -812,7 +813,8 @@ test("two split edits stay with their own tabs", async ({ page }, info) => {
 	await title.fill("Left unsaved");
 	const otherEditor = page.locator("#panes .pane-editor-preview");
 	await expect(otherEditor.locator(".editor__title")).toHaveValue("Right unsaved");
-	await strip.getByRole("button", { name: "Right note", exact: true }).click();
+	// Leaving it autosaved the edit, so its tab now has the new title.
+	await strip.getByRole("button", { name: /^Right / }).click();
 	await expect(title).toHaveValue("Right unsaved");
 	await expect(otherEditor.locator(".editor__title")).toHaveValue("Left unsaved");
 });
