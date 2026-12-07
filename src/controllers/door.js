@@ -9,8 +9,10 @@ import { $ } from "../views/dom.js";
 import { door, doorPeek, draftEditorTab, openDoor, quickNote, renderQuickNote, richQuickNoteChanged, setPeek, useRichQuickNote } from "../views/door.js";
 import { app } from "../views/elements.js";
 import { dayKey } from "../utils/dates.js";
+import { quickNoteQuery } from "../models/door.js";
 import { openEditor, saveQuickNote } from "./composer/composer.js";
-import { focusedTab, focusTab } from "./strip.js";
+import { focusedTab, focusTab, openInNewTab } from "./strip.js";
+import { isDrawer } from "../views/side.js";
 
 // Surprise Me glows until it is opened on a day, then rests in gray till the
 // next day. It can still be opened as often as wanted. The day is kept here,
@@ -37,6 +39,8 @@ function markSurpriseOpened() {
 	}
 	$("#door-surprise").classList.add("door__surprise--opened");
 }
+
+let keepQuickDraft = () => {};
 
 function initQuickNote() {
 	let draftTimer = 0;
@@ -66,6 +70,7 @@ function initQuickNote() {
 		draftTimer = setTimeout(flushDraft, 250);
 		if (!event.isComposing) expandIfFull();
 	});
+	keepQuickDraft = flushDraft;
 	quickNote.addEventListener("compositionend", expandIfFull);
 	quickNote.addEventListener("blur", flushDraft);
 	window.addEventListener("pagehide", flushDraft);
@@ -132,7 +137,17 @@ export function initDoor() {
 	doorSearch.addEventListener("pointerenter", () => import("./palette.js"), { once: true });
 	doorSearch.addEventListener("click", (e) => {
 		e.stopPropagation();
-		import("./palette.js").then((m) => m.openPalette());
+		// Words already in Quick Note: they are searched in Cards, in a new tab on a
+		// computer. The words stay in Quick Note as its draft, so a slip of the
+		// finger on Search never loses a note being written.
+		const q = quickNoteQuery(state.draft.body);
+		if (!q) return void import("./palette.js").then((m) => m.openPalette());
+		keepQuickDraft();
+		if (!isDrawer()) openInNewTab("cards");
+		void import("./search.js").then((m) => {
+			m.showSearch(q);
+			m.searchHistory(q);
+		});
 	});
 	$("#tab-notepad").addEventListener("click", () => $("#editor-open").click());
 	// Surprise Me's code comes down on its first press (the button breathes meanwhile).
