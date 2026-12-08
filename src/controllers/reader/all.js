@@ -5,6 +5,7 @@ import { watchReaderRoom } from "../../views/reader/content.js";
 import { initReaderAnnotation } from "./annotation.js";
 import { initReaderBookmarks } from "./bookmarks.js";
 import { initReaderChecklist } from "./checklist.js";
+import { initReaderChildCards } from "./child-cards.js";
 import { initReaderComments } from "./comments.js";
 import { initReaderDivider } from "./divider.js";
 import { initReaderEditMode } from "./edit-mode.js";
@@ -48,6 +49,7 @@ export function initAll() {
 	initReaderMore();
 	initReaderVersions();
 	initReaderNotesPane();
+	initReaderChildCards();
 	watchReaderRoom();
 	initReaderComments();
 	initReaderBookmarks();

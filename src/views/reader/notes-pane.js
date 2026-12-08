@@ -30,6 +30,8 @@ export function setNotesHint() {
 	readerNotesHint.classList.toggle("reader__notes-hint--filled", !!(first || count));
 	// A dot on the Note tab when there's a note, since the folded drawer no longer shows its first line.
 	$("#tab-notes").classList.toggle("notes-tabs__tab--filled", !!(first || (n && allNotesText(n).trim())));
+	// The Note tab is gone: the dot shows on Cards, where an old note waits to become a card.
+	$("#tab-cards").classList.toggle("notes-tabs__tab--filled", !!(n && allNotesText(n).trim()));
 	readerCommentCount.textContent = count ? String(count) : "";
 	$("#tab-comments-count").textContent = count ? String(count) : "";
 	readerShowComments.setAttribute("aria-label", count ? `Show comments (${count})` : "Show comments");
@@ -93,6 +95,7 @@ export function applyNotesTab() {
 	// The footer (pages, "Saved") belongs to the note.
 	$("#reader-notes-foot").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";
+	$("#pane-cards").hidden = session.notesTab !== "cards";
 }
 
 export function closeNotesMenu() {

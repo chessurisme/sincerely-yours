@@ -89,8 +89,7 @@
 	flex-direction: column;
 	gap: 2px;
 }
-.index-list__row,
-.index-row__open {
+.index-list__row {
 	display: flex;
 	align-items: center;
 	gap: 12px;
@@ -102,28 +101,24 @@
 	color: var(--black);
 	transition: background-color 0.15s ease;
 }
-.index-list__icon,
-.index-row__kind {
+.index-list__icon {
 	flex: none;
 	color: var(--teal);
 }
-.index-list__text,
-.index-row__text {
+.index-list__text {
 	display: flex;
 	flex: 1;
 	min-width: 0;
 	flex-direction: column;
 	gap: 2px;
 }
-.index-list__name,
-.index-row__name {
+.index-list__name {
 	overflow: hidden;
 	font: 500 var(--fs-body) / 1.3 var(--f-sans);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.index-list__meta,
-.index-row__meta {
+.index-list__meta {
 	overflow: hidden;
 	font-size: var(--fs-caption);
 	color: var(--gray);
@@ -137,7 +132,6 @@
 }
 @media (hover: hover) {
 	.index-list__row:hover,
-	.index-row__open:hover,
 	.index-info__tool:hover {
 		background: var(--sand);
 	}
@@ -229,10 +223,11 @@
 	color: var(--orange-ink);
 	font-size: var(--fs-caption);
 }
-/* The four actions in an even grid, under a line. */
+/* Pin, and "…" for the rest, under a line. */
 .index-info__tools {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	gap: 4px;
 	padding-top: var(--sp-sm);
 	border-top: 1px solid var(--line);
@@ -305,60 +300,6 @@
 .index-entries .index-page__empty {
 	padding: var(--sp-md) var(--sp-sm);
 }
-.index-entries__list {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-.index-row {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	border-radius: 12px;
-	background: var(--cream);
-	transition: translate 0.18s var(--ease-out);
-}
-.index-row--lifted {
-	z-index: 2;
-	transition: none;
-	box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-	background: var(--cream-light);
-}
-.index-row__open {
-	flex: 1;
-	min-width: 0;
-}
-.index-row__kind {
-	width: 18px;
-	height: 18px;
-}
-.index-row__kind--index {
-	color: var(--orange-ink);
-}
-.index-row__grip,
-.index-row__remove {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: 36px;
-	height: 36px;
-	border-radius: 10px;
-	color: var(--gray);
-}
-.index-row__grip {
-	cursor: grab;
-	touch-action: none;
-}
-.index-row--lifted .index-row__grip {
-	cursor: grabbing;
-}
-@media (hover: hover) {
-	.index-row__remove:hover {
-		background: var(--sand);
-		color: var(--red);
-	}
-}
 
 /* The creation dialog and the picker (in the sheet). */
 .index-create {
@@ -430,19 +371,7 @@
 	.index-info {
 		position: static;
 	}
-	.index-info__tools {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-	}
-	/* Four across: the icon over its word. */
-	.index-info__tool {
-		flex-direction: column;
-		justify-content: center;
-		gap: 4px;
-		min-height: 56px;
-		padding: 6px 4px;
-		font-size: var(--fs-caption);
-		text-align: center;
-	}
+
 }
 
 /* The suggestion's name is a field in a card, not a page's title. */
@@ -557,11 +486,19 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* The ID: a tap copies it. */
 .index-tree__id {
 	flex: none;
+	min-height: 32px;
+	padding: 0 6px;
+	border-radius: 8px;
 	font: 400 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
 	color: var(--gray);
 	letter-spacing: 0.02em;
+	cursor: copy;
+}
+.index-tree__id:active {
+	scale: var(--press);
 }
 .index-tree__more {
 	display: grid;
@@ -581,6 +518,8 @@
 	.index-tree__toggle:hover,
 	.index-tree__card:hover,
 	.index-tree__more:hover,
+	.index-tree__id:hover,
+	.index-tree__grip:hover,
 	.index-tree__more[aria-expanded="true"] {
 		background: var(--sand);
 		color: var(--black);
@@ -596,4 +535,204 @@
 	.index-tree__id {
 		display: none;
 	}
+}
+
+/* ---- Shelves joined, List or Masonry, notes on cards ----------------------- */
+
+/* "3 shelves were joined with Index entries.", once. */
+.index-joined {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-xs);
+	margin: 0 0 var(--sp-md);
+	padding: var(--sp-sm) var(--sp-md);
+	border-radius: 14px;
+	background: var(--sand);
+}
+.index-joined__text {
+	margin: 0;
+}
+.index-entries__tools {
+	align-items: center;
+}
+.index-view {
+	display: flex;
+	padding: 2px;
+	border-radius: var(--r-pill);
+	background: var(--sand);
+}
+.index-view__btn {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 28px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+}
+.index-view__btn[aria-pressed="true"] {
+	background: var(--cream);
+	color: var(--black);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+/* A note on a card, in a row: "⤷ Trip to Hawaii - Card #1: Beach day". */
+.index-tree__child {
+	flex: none;
+	color: var(--gray);
+}
+.index-tree__card--private .index-tree__title {
+	color: var(--gray);
+	font-style: italic;
+}
+/* Masonry: the Index's cards as cards, in columns. The order is the list's;
+   the columns may move a card up or down to fill the room. */
+.index-masonry {
+	--card-w: 240px;
+	columns: var(--card-w) auto;
+	column-gap: 16px;
+	padding: var(--sp-xs) var(--sp-xs) var(--sp-lg);
+}
+.index-masonry > .tile {
+	position: static;
+	display: block;
+	break-inside: avoid;
+	margin-bottom: 16px;
+	cursor: pointer;
+	translate: none;
+}
+.index-masonry .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+	max-height: calc(var(--card-w) * 4 / 3);
+	overflow: hidden;
+}
+.index-masonry__private .card {
+	display: grid;
+	place-items: center;
+	min-height: 120px;
+	color: var(--cream);
+	background: var(--ink);
+}
+@media (max-width: 759px) {
+	.index-masonry {
+		--card-w: 150px;
+		column-gap: 10px;
+	}
+}
+.index-masonry .card {
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+@media (max-width: 759px) {
+	.index-entries__head {
+		flex-wrap: wrap;
+	}
+}
+
+/* Card rows look like the reader's Cards tab: soft rounded rows, a little apart. */
+.index-tree__row--card {
+	margin-block: 2px;
+	background: var(--cream);
+}
+/* My order: a grip leads each top row; the row held follows the pointer. */
+.index-tree__grip {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 36px;
+	border-radius: 8px;
+	color: var(--gray-light);
+	cursor: grab;
+	touch-action: none;
+}
+.index-tree__top {
+	transition: translate 0.18s var(--ease-out, ease);
+}
+.index-tree__top--lifted {
+	position: relative;
+	z-index: 1;
+	transition: none;
+}
+.index-tree__top--lifted > .index-tree__row {
+	background: var(--white);
+	box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+.index-tree__top--lifted .index-tree__grip {
+	cursor: grabbing;
+}
+/* One Add button that opens a menu: a card or a section. */
+.index-add__chevron {
+	margin-inline-start: -2px;
+	color: var(--gray);
+}
+/* The tab's Back and Forward do this on a computer. */
+@media (min-width: 1024px) {
+	.index-detail > .page__bar {
+		display: none;
+	}
+}
+
+/* Pin and "…" as two icons on the right. */
+.index-info__tools {
+	justify-content: flex-end;
+}
+.index-info__icon {
+	flex: none;
+	justify-content: center;
+	width: 40px;
+	padding: 0;
+}
+
+/* Masonry inside the tree: a section's cards as cards, under its row. */
+.index-tree__wall {
+	padding-inline-start: calc(var(--depth, 0) * 20px);
+	list-style: none;
+}
+
+/* Held and dragged: a copy follows the pointer, the place it left fades,
+   and a line (or a lit section) shows where it lands. */
+[data-entry-id] {
+	-webkit-touch-callout: none;
+	user-select: none;
+}
+.index-ghost {
+	position: fixed;
+	z-index: 60;
+	margin: 0;
+	list-style: none;
+	pointer-events: none;
+	opacity: 0.92;
+	rotate: -1.5deg;
+	filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.18));
+}
+.index-ghost > .index-tree__row {
+	background: var(--white);
+}
+.index-dragging {
+	opacity: 0.35;
+}
+.index-drop--before,
+.index-drop--after,
+.index-masonry > .tile.index-drop--before,
+.index-masonry > .tile.index-drop--after {
+	position: relative;
+}
+.index-drop--before::before,
+.index-drop--after::after {
+	content: "";
+	position: absolute;
+	inset-inline: 4px;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--teal);
+	pointer-events: none;
+}
+.index-drop--before::before {
+	top: -3px;
+}
+.index-drop--after::after {
+	bottom: -3px;
+}
+.index-drop--into > .index-tree__row {
+	background: color-mix(in srgb, var(--teal) 14%, transparent);
+	box-shadow: inset 0 0 0 2px var(--teal);
 }

@@ -15,6 +15,14 @@ import { cardType } from "../../models/note.js";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { shortName } from "../../models/on-this-day.js";
 import { cachedIds, noteByShort, rowFor } from "../../models/space-cache.js";
+import { sitsOnCard } from "../../models/child-cards.js";
+import { state } from "../../models/state.js";
+
+// A note sitting on a card stays on its card: the map leaves it out (models/child-cards.js).
+const onMap = (sid) => {
+	const n = noteByShort(sid);
+	return n && !sitsOnCard(state.notes, n) ? n : null;
+};
 import { entryWhy, resort } from "../../models/space-score.js";
 import { cardMoodCues, isPictureCard } from "../../models/space.js";
 import { MOOD_PHRASES, sharedMood } from "../../models/space-mood.js";
@@ -92,7 +100,7 @@ async function constellationOf({ id, images }) {
 	const type = searchType();
 	let list = resort((images ? row.images : row.all) || [], mix);
 	try { const full = await relatedEntries(id, { mix, picturesOnly: images, types: type ? [type] : null }); if (Array.isArray(full)) list = full; } catch (_) { /* the saved list still works */ }
-	list = list.filter((e) => e.s >= SPACE_MATCH_MIN && e.to !== id && noteByShort(e.to) && (!images || isPictureCard(noteByShort(e.to))) && (!type || cardType(noteByShort(e.to)) === type)).slice(0, SPACE_SHOWN);
+	list = list.filter((e) => e.s >= SPACE_MATCH_MIN && e.to !== id && onMap(e.to) && (!images || isPictureCard(noteByShort(e.to))) && (!type || cardType(noteByShort(e.to)) === type)).slice(0, SPACE_SHOWN);
 	const ids = list.map((e) => e.to);
 	let pairs = null;
 	try {
@@ -155,7 +163,7 @@ async function constellationOf({ id, images }) {
 
 /** Every placed card, oldest first, each joined to its two closest. */
 function wholeSpace() {
-	const rows = cachedIds().map(rowFor).filter((r) => r && noteByShort(r.id));
+	const rows = cachedIds().map(rowFor).filter((r) => r && onMap(r.id));
 	const times = new Map(rows.map((r) => [r.id, Date.parse(noteByShort(r.id).createdAt) || 0]));
 	rows.sort((a, b) => times.get(a.id) - times.get(b.id));
 	const index = new Map(rows.map((r, i) => [r.id, i]));

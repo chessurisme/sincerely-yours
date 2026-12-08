@@ -24,9 +24,9 @@ function openLink(from, target) {
 	from.dispatchEvent(new CustomEvent("sy-wikilink-open", { bubbles: true, detail: { target } }));
 }
 
-function capsule(label, missing, type, target, struck) {
+function capsule(label, missing, type, target, struck, linkState = "") {
 	const span = document.createElement("span");
-	span.className = "wikilink wikilink--editor" + (missing ? " wikilink--missing" : "") + (struck ? " wikilink--done" : "");
+	span.className = "wikilink wikilink--editor" + (missing ? " wikilink--missing" : "") + (struck ? " wikilink--done" : "") + (linkState === "deleted" || linkState === "private" ? ` wikilink--${linkState}` : "");
 	span.contentEditable = "false";
 	span.title = OPEN_HINT;
 	span.addEventListener("mousedown", (e) => {
@@ -63,7 +63,7 @@ function blockDecorations(block, blockPos, selection) {
 			const hit = wikiProvider().resolve(target);
 			decos.push(Decoration.inline(from, to, { class: "wikilink-hidden" }));
 			const struck = marked || !!hit?.done;
-			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type, target, struck), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}-${struck}` }));
+			decos.push(Decoration.widget(from, () => capsule(hit ? hit.label : target, !hit, hit && hit.type, target, struck, hit && hit.state), { side: -1, key: `wl-${target}-${!!hit}-${(hit && hit.type) || ""}-${struck}-${(hit && hit.state) || ""}-${hit ? hit.label : ""}` }));
 		}
 	});
 	return decos;

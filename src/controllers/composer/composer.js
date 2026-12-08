@@ -7,6 +7,8 @@ import { uid } from "../../models/db.js";
 import { bumpNote, findDuplicate } from "../../models/duplicates.js";
 import { gcFiles } from "../../services/file-cleanup.js";
 import { state } from "../../models/state.js";
+import { canMoveInto, intoCard } from "../../models/child-cards.js";
+import { shortName } from "../../models/on-this-day.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { titleFromHeading } from "../../models/note-title.js";
 import { haptic } from "../../utils/haptics.js";
@@ -49,7 +51,7 @@ function showDate(when) {
 let editorTurn = 0;
 const scroller = editor.querySelector(".editor__body");
 
-export function openEditor(note = null, { box = "", resumed = null, focusEnd = false } = {}) {
+export function openEditor(note = null, { box = "", intoCard = "", resumed = null, focusEnd = false } = {}) {
 	if (saving || composer.attaching || (!note && composer.quickSaving)) return;
 	const tab = focusedTab();
 	if (composer.tabId && composer.tabId !== tab?.id && !parkTabEdit(composer.tabId)) return;
@@ -59,6 +61,7 @@ export function openEditor(note = null, { box = "", resumed = null, focusEnd = f
 	composer.autosaved = !!resumed?.autosaved;
 	composer.returnPath = resumed?.returnPath || tab?.path || "";
 	composer.intoBox = note ? "" : (resumed?.intoBox || box);
+	composer.intoCard = note ? "" : (resumed?.intoCard || intoCard);
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
 		go("editor");
@@ -142,6 +145,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	composer.routePushed = false;
 	composer.returnPath = "";
 	composer.intoBox = "";
+	composer.intoCard = "";
 	composer.aiLocked = false;
 	editorBody.destroy();
 	attView.stopAudio();
@@ -173,6 +177,7 @@ export function parkTabEdit(tabId) {
 		when: composer.when,
 		files: composer.files.slice(),
 		intoBox: composer.intoBox,
+		intoCard: composer.intoCard,
 		aiLocked: composer.aiLocked,
 		autosaved: composer.autosaved,
 		scrollTop: scroller.scrollTop,
@@ -374,6 +379,7 @@ async function saveOnce() {
 		({ note, duplicate } = await persistNewNote({ title, body, files, when, aiLocked: composer.aiLocked }));
 	}
 	const boxed = prev ? "" : await putInBox(note.id);
+	const carded = prev || duplicate ? "" : await putOnCard(note);
 	refreshCollapsedHint();
 	state.editing = null;
 	editorTitle.value = "";
@@ -385,8 +391,18 @@ async function saveOnce() {
 		toast(boxed ? `Already saved, so it moved to the top of ${boxed}` : "Already saved, so it moved to the top");
 	} else {
 		if (boxed) toast(`Saved in ${boxed}`);
+		else if (carded) toast(`Saved on “${carded}”`);
 		resolveArticle(note.id);
 	}
+}
+
+/** A new note opened from a card's Cards tab sits on that card. Returns the card's name, or "". */
+async function putOnCard(note) {
+	const parentId = composer.intoCard;
+	if (!parentId || !canMoveInto(state.notes, note.id, parentId).ok) return "";
+	const saved = await saveNoteChange(intoCard(state.notes, note, parentId, new Date().toISOString()), { base: note });
+	document.dispatchEvent(new CustomEvent("sy-child-cards"));
+	return saved ? shortName(state.notes.find((n) => n.id === parentId)) : "";
 }
 
 /** A new note opened from a box goes into it. Returns the box's name, or "" when there's none. */

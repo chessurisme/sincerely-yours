@@ -1,5 +1,7 @@
 // Sharing and deleting a note.
+import { hasChildren } from "../models/child-cards.js";
 import { shortId } from "../models/note-links.js";
+import { state } from "../models/state.js";
 import { log } from "../models/telemetry.js";
 import { moveToTrash, TRASH_DAYS } from "../models/trash.js";
 import { noteImageFiles } from "../models/note-images.js";
@@ -35,6 +37,22 @@ export async function shareNote(note) {
 
 /** Asks first; `onDeleted` runs once the note is gone (the reader closes itself). */
 export function confirmDeleteNote(note, { onDeleted } = {}) {
+	// A card with notes on it asks what happens to them (controllers/child-cards.js).
+	if (hasChildren(state.notes, note.id)) {
+		import("./child-cards.js").then((m) =>
+			m.askAboutNotes(note, async (cards) => {
+				await moveToTrash(cards);
+				import("./share.js").then((s) => s.stopSharesOf(cards));
+				log("Trash", `${cards.length} card${cards.length === 1 ? "" : "s"} moved to Trash (${shortId(note)} and its notes)`);
+				renderThread({ keepScroll: true });
+				markDirty({ now: true });
+				if (onDeleted) onDeleted();
+				haptic("warning");
+				toast("Moved to Trash");
+			}),
+		);
+		return;
+	}
 	showSheet({
 		tone: "danger",
 		title: "Move to Trash",

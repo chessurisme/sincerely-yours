@@ -15,6 +15,10 @@ import {
 	smartIndex,
 	suggestIndexes,
 	togglePinned,
+	setSort,
+	sortOf,
+	cleanSort,
+	sortIndexes,
 	tooDeep,
 	wouldLoop,
 } from "../src/models/index-rules.js";
@@ -125,14 +129,50 @@ test("Indexes nest, never inside themselves, with a soft depth warning only", ()
 	assert.equal(normalizeIndexes([{ ...a, entries: [{ kind: "index", id: "a" }] }])[0].entries.length, 0);
 });
 
-test("only a pinned Index can be reordered by hand", () => {
+test("only an Index in My order can be reordered by hand", () => {
 	const index = makeIndex({ id: "x", name: "X", noteIds: ["n1", "n2", "n3"], now: day(1) });
 	assert.equal(moveEntry(index, 0, 2), index);
-	const pinned = togglePinned(index, day(2));
-	const moved = moveEntry(pinned, 0, 2, day(3));
+	const mine = setSort(index, { by: "manual" }, null, day(2));
+	const moved = moveEntry(mine, 0, 2, day(3));
 	assert.deepEqual(orderedEntries(moved).map((e) => e.id), ["n2", "n3", "n1"]);
-	// Unpinned again, it goes back to most recently added first.
-	assert.deepEqual(orderedEntries(togglePinned(moved, day(4))).map((e) => e.id), ["n1", "n2", "n3"]);
+	// Back to newest first, it goes by when things were added.
+	assert.deepEqual(orderedEntries(setSort(moved, { by: "added" }, null, day(4))).map((e) => e.id), ["n1", "n2", "n3"]);
+});
+
+test("pinning puts an Index at the top and leaves its sort alone", () => {
+	const a = makeIndex({ id: "a", name: "A", noteIds: ["n1", "n2"], now: day(1) });
+	const b = makeIndex({ id: "b", name: "B", now: day(2) });
+	const pinned = togglePinned(a, day(3));
+	assert.deepEqual(sortIndexes([b, pinned]).map((x) => x.id), ["a", "b"]);
+	assert.deepEqual(sortOf(pinned), { by: "added", dir: "desc" });
+	assert.equal(moveEntry(pinned, 0, 1), pinned);
+	// Saved and read back, a new pin is still not "my order".
+	assert.deepEqual(normalizeIndexes([pinned])[0].sort, { by: "added", dir: "desc" });
+	// An older pinned Index (pinning once meant "my order") keeps its hand-made order.
+	const { sort: _s, ...old } = pinned;
+	assert.deepEqual(normalizeIndexes([old])[0].sort, { by: "manual", dir: "asc" });
+	assert.equal(togglePinned(pinned, day(4)).pinnedAt, undefined);
+});
+
+test("an Index sorts by name, change, kind or when added, either way", () => {
+	const index = makeIndex({ id: "x", name: "X", now: day(1) });
+	const withAll = ["b", "a", "c"].reduce((x, id, i) => addEntry(x, "note", id, day(2 + i)), index);
+	const facts = {
+		name: (e) => ({ a: "apple", b: "Banana", c: "cherry" })[e.id],
+		modified: (e) => ({ a: day(9), b: day(7), c: day(8) })[e.id],
+		type: (e) => ({ a: "Note", b: "Article", c: "Note" })[e.id],
+	};
+	const ids = (sort) => orderedEntries(setSort(withAll, sort, facts, day(10)), facts).map((e) => e.id);
+	assert.deepEqual(ids({ by: "added" }), ["c", "a", "b"]);
+	assert.deepEqual(ids({ by: "added", dir: "asc" }), ["b", "a", "c"]);
+	assert.deepEqual(ids({ by: "name" }), ["a", "b", "c"]);
+	assert.deepEqual(ids({ by: "name", dir: "desc" }), ["c", "b", "a"]);
+	assert.deepEqual(ids({ by: "modified" }), ["a", "c", "b"]);
+	assert.deepEqual(ids({ by: "type" }), ["b", "a", "c"]);
+	// Turned to My order, it keeps the order it showed, then stays put.
+	const byName = setSort(withAll, { by: "name" }, facts, day(10));
+	assert.deepEqual(orderedEntries(setSort(byName, { by: "manual" }, facts, day(11))).map((e) => e.id), ["a", "b", "c"]);
+	assert.equal(cleanSort({ by: "nope" }), null);
 });
 
 test("Indexes merge per Index, and a newer delete removes one", () => {
@@ -177,6 +217,8 @@ test("the tree starts at the Indexes nobody points to, and shows sections before
 	const notes = new Map([["n1", note("n1")]]);
 	const all = new Map([["wish", wish]]);
 	assert.deepEqual(treeEntries(mixed, notes, all).map((e) => e.id), ["wish", "n1"]);
-	// Pinned: exactly as placed by hand.
-	assert.deepEqual(treeEntries(togglePinned(mixed, day(6)), notes, all).map((e) => e.id), ["n1", "wish"]);
+	// Turned to My order, nothing jumps: the sections still lead. Then it is exactly as placed by hand.
+	const mine = setSort(mixed, { by: "manual" }, null, day(6));
+	assert.deepEqual(treeEntries(mine, notes, all).map((e) => e.id), ["wish", "n1"]);
+	assert.deepEqual(treeEntries(moveEntry(mine, 1, 0, day(7)), notes, all).map((e) => e.id), ["n1", "wish"]);
 });

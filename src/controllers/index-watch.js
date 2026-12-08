@@ -4,7 +4,7 @@
 // looks for topics worth an Index (8 cards or more under one tag or in one box)
 // and lights a dot on Index in the side panel and on Home. A dot only: an
 // Index is never made here. The person decides on the Index page.
-import { runSmartIndexer, waitingSuggestions } from "../models/indexes.js";
+import { mergeShelves, runSmartIndexer, waitingSuggestions } from "../models/indexes.js";
 import { state } from "../models/state.js";
 import { $$ } from "../views/dom.js";
 import { markDirty } from "./sync.js";
@@ -29,7 +29,13 @@ export async function checkIndexes() {
 	if (busy || !state.ready) return 0;
 	busy = true;
 	try {
+		// The Shelf lives in the Index now: any box not merged yet becomes an Index.
+		const merged = await mergeShelves();
 		const added = await runSmartIndexer();
+		if (merged.made || merged.joined) {
+			markDirty({ now: true });
+			window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
+		}
 		if (added) {
 			markDirty({ now: true });
 			window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added } }));

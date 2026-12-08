@@ -65,7 +65,9 @@ test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ pag
 	await expect(field).toHaveAttribute("placeholder", "Start typing here...");
 	await expect(save).toHaveCount(0);
 	await expect(surprise).toHaveCount(0);
-	await expect(shortcuts.getByRole("button", { name: "Shelf" })).toBeVisible();
+	// The Shelf lives in the Index now.
+	await expect(shortcuts.getByRole("button", { name: "Index" })).toBeVisible();
+	await expect(shortcuts.getByRole("button", { name: "Shelf" })).toHaveCount(0);
 	await expect(shortcuts.getByRole("button", { name: "Canvas" })).toHaveCount(0);
 	await search.click();
 	const palette = page.getByRole("dialog", { name: "Search" });
@@ -377,7 +379,8 @@ test("pinned boxes open from Home and have sidebar options", async ({ page }, in
 	const pins = page.getByRole("main").getByRole("region", { name: "Pinned" });
 	const pin = pins.getByRole("button", { name: /Project box/ });
 	await pin.click();
-	await expect(page.locator("#box-title")).toHaveText("Project box");
+	// The Shelf lives in the Index now: a pinned box opens the Index it became.
+	await expect(page.locator("#index-title")).toHaveText("Project box");
 	await page.goto("http://localhost:8081/");
 	if (info.project.name === "phone") await page.locator(".door__menu").click();
 	await page.getByRole("button", { name: "Options for Project box" }).click();
@@ -526,7 +529,7 @@ async function axe(page) {
 
 test("every view, page and panel has no automated WCAG A/AA violations", async ({ page }, info) => {
 	await seed(page, [{ ...example("pinned"), pinnedAt: "2026-01-02T00:00:00.000Z" }, example("plain")]);
-	for (const route of ["#/shelf", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
+	for (const route of ["#/index", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
 		await page.goto(`http://localhost:8081/${route}`);
 		expect(await axe(page), route).toEqual([]);
 	}
@@ -823,7 +826,7 @@ test("the split divider stays visible and the workspace stays beside the Notepad
 	test.skip(info.project.name === "phone", "panes are a computer's");
 	const box = { id: "reading", name: "Reading box", cards: ["in-box"], createdAt: "2026-01-01T00:00:00.000Z" };
 	await seed(page, [example("note", "Edit on the right"), example("in-box", "Box contents on the left")], false, [box]);
-	for (const path of ["home", "shelf/reading"]) {
+	for (const path of ["home", "index"]) {
 		await page.goto("/__test/blank");
 		await page.evaluate((left) => localStorage.setItem("sy-tabs", JSON.stringify({
 			focus: "right",
@@ -836,9 +839,8 @@ test("the split divider stays visible and the workspace stays beside the Notepad
 		await page.getByRole("button", { name: "Edit in Notepad" }).click();
 		const notepad = page.locator("#editor-body .ProseMirror");
 		await expect(notepad).toHaveText("Edit on the right");
-		const workspace = page.locator(path === "home" ? "#door" : '[data-page="shelf/box"]');
+		const workspace = page.locator(path === "home" ? "#door" : '[data-page="index"]');
 		await expect(workspace).toBeVisible();
-		if (path !== "home") await expect(workspace).toContainText("Box contents on the left");
 		const gap = page.getByRole("separator", { name: "Resize panes" });
 		const divider = await gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
 		expect(divider).not.toBe("rgba(0, 0, 0, 0)");
@@ -849,8 +851,8 @@ test("the split divider stays visible and the workspace stays beside the Notepad
 		await notepad.click();
 		await expect(page.locator("#editor")).toHaveClass(/editor--open/);
 	}
-	await page.locator("#strip").getByRole("button", { name: "Reading box", exact: true }).click();
-	await expect(page.locator('[data-page="shelf/box"]')).toBeVisible();
+	await page.locator("#strip").getByRole("button", { name: "Index", exact: true }).click();
+	await expect(page.locator('[data-page="index"]')).toBeVisible();
 });
 
 test("plain and smart table cells keep typed lists and pasted Markdown in the reader and Cards", async ({ page }) => {

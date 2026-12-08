@@ -2,7 +2,9 @@ import { saveNoteChange } from "../models/note-commands.js";
 // Links between notes ([[Title]]): making a note from a link, following one,
 // and what the editor's [[ picker offers (views/editor/wikilinks.js).
 import { uid } from "../models/db.js";
-import { linkedNote, linkName, linkTarget, noteKind, noteLabel, shortId } from "../models/note-links.js";
+import { linkTarget, linkView, noteKind, noteLabel, privateModeFrom, shortId } from "../models/note-links.js";
+import { asksForPrivate, isPrivate } from "../models/private-cards.js";
+import { parseQuery } from "../models/search.js";
 import { byActivity, cardType } from "../models/note.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
@@ -34,6 +36,11 @@ export function wikilinkClick(e) {
 	e.stopPropagation();
 	if (a.dataset.noteId) {
 		openLinkedNote(a.dataset.noteId);
+		return true;
+	}
+	// A deleted or private card: nothing to open, and no peek at what it was.
+	if (a.dataset.linkState === "deleted" || a.dataset.linkState === "private") {
+		toast(a.dataset.linkState === "deleted" ? "That card was deleted" : "That card is private. Search “private” to see it.");
 		return true;
 	}
 	offerToMake(a.dataset.wikilink);
@@ -83,7 +90,9 @@ function linkableNotes() {
 	const editing = state.editing?.id || null;
 	const reading = session.note?.id || null;
 	if (offered.notes === state.notes && offered.editing === editing && offered.reading === reading) return offered.list;
-	const list = state.notes
+	// Private cards are left out unless the search asks for them; notes on cards can be linked too.
+	const pool = asksForPrivate(parseQuery(state.query || "")) ? state.notes : state.notes.filter((n) => !isPrivate(n));
+	const list = pool
 		.filter((n) => n.id !== editing && n.id !== reading)
 		.sort(byActivity)
 		.map((n) => ({ id: n.id, short: shortId(n), target: linkTarget(n), title: n.title || "", label: noteLabel(n), kind: noteKind(n), type: cardType(n) }));
@@ -92,12 +101,15 @@ function linkableNotes() {
 }
 
 export function initNoteLinks() {
+	// Private cards show by name in a link only while one is open, or the search asks for them.
+	privateModeFrom(() => isPrivate(session.note ? state.notes.find((n) => n.id === session.note.id) || session.note : null) || isPrivate(state.editing) || asksForPrivate(parseQuery(state.query || "")));
 	document.addEventListener("sy-wikilink-open", (e) => {
 		const target = String(e.detail?.target || "").trim();
 		if (!target) return;
-		const n = linkedNote(target);
-		if (n) openWhileWriting(n.id);
-		else offerToMake(target, openWhileWriting);
+		const view = linkView(target);
+		if (view.state === "card") openWhileWriting(view.note.id);
+		else if (view.state === "missing") offerToMake(target, openWhileWriting);
+		else toast(view.state === "deleted" ? "That card was deleted" : "That card is private. Search “private” to see it.");
 	});
 	setWikiProvider({
 		notes: linkableNotes,
@@ -106,8 +118,10 @@ export function initNoteLinks() {
 			return { id: n.id, title: n.title, target: linkTarget(n) };
 		},
 		resolve: (target) => {
-			const n = linkedNote(target);
-			return n ? { id: n.id, label: linkName(n), type: cardType(n), done: !!n.doneAt } : null;
+			const view = linkView(target);
+			if (view.state === "missing") return null;
+			const n = view.state === "card" ? view.note : null;
+			return { id: n ? n.id : "", label: view.label, type: n ? cardType(n) : "", done: !!n?.doneAt, state: view.state };
 		},
 	});
 }

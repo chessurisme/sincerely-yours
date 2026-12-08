@@ -14,7 +14,7 @@ const TYPE = "application/x-sy-card";
 // What can be dragged: a card on Cards or a box's page, and a card's row in the
 // side panel (not the pinned ones at the top level: those move in their list).
 const SOURCES = ".tile[data-id], #side-cards .side__row[data-card-row], .side__sub .side__row[data-card-row]";
-const NOT_HERE = ".reader, .editor, #canvas, .lift, .pop, .select-bar, input, textarea, [contenteditable]";
+const NOT_HERE = ".reader, .index-tree, .editor, #canvas, .lift, .pop, .select-bar, input, textarea, [contenteditable]";
 const root = document.documentElement;
 
 const cardId = (el) => el.dataset.id || el.dataset.cardRow;

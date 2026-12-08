@@ -10,6 +10,7 @@ import { ApiError, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp 
 import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
 import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
 import { creditsOf } from "./_api-http.js";
+import { canCopyInto, canMoveInto } from "../src/models/child-cards.js";
 import { connectionsOf, sameLink, search, shortId, tagList, titleOf as cardTitle, toBox, toCard } from "./_api-objects.js";
 
 const SAFE_ID = /^[\w-]{1,100}$/;
@@ -84,7 +85,7 @@ async function change(mind, grant, op) {
 	return full;
 }
 
-const view = (mind, id, opts = {}) => toCard(cardOf(mind, id), mind.boxes, { content: true, ...opts });
+const view = (mind, id, opts = {}) => toCard(cardOf(mind, id), mind.boxes, { content: true, notes: mind.notes, ...opts });
 
 // Once a change is on Drive the answer must say so: a failure to show the card
 // after it would read as "nothing saved", and a caller that tries again makes a copy.
@@ -127,7 +128,7 @@ export function listCards(mind, { q = "", ids = [], boxId = "", limit = 1000, co
 		notes = notes.filter((n) => toBox(box, [n]).cards.length);
 	}
 	if (q) notes = search(notes, mind.boxes, q).map((r) => r.note);
-	return notes.slice(0, limit).map((n) => toCard(n, mind.boxes, { content, origin }));
+	return notes.slice(0, limit).map((n) => toCard(n, mind.boxes, { content, origin, notes: mind.notes }));
 }
 
 export function searchCards(mind, q, limit = 100) {
@@ -137,7 +138,7 @@ export function searchCards(mind, q, limit = 100) {
 export function getCard(mind, id, origin = "") {
 	const trashed = SAFE_ID.test(id || "") ? mind.trash.find((e) => e.note.id === id) : null;
 	// A card in the trash can still be read by its ID, marked deleted.
-	if (trashed && !mind.notes.some((n) => n.id === id)) return toCard(trashed.note, mind.boxes, { content: true, deleted: trashed.trashedAt, origin });
+	if (trashed && !mind.notes.some((n) => n.id === id)) return toCard(trashed.note, mind.boxes, { content: true, deleted: trashed.trashedAt, origin, notes: mind.notes });
 	return view(mind, id, { origin });
 }
 
@@ -183,7 +184,13 @@ export async function createCard(mind, grant, input, origin = "") {
 	const id = randomUUID();
 	const attachments = file ? [await keepFile(mind, file)] : [];
 	const title = typeof input.title === "string" ? input.title : "";
-	await change(mind, grant, { type: "create", note: { id, title: drawn ? title.trim() || "Canvas" : title, body, tags, attachments, ...(drawn ? { canvas: drawn.canvas } : {}) } });
+	// A note on another card: one level only, as in the app (models/child-cards.js).
+	const parentId = input.parent === undefined || input.parent === null || input.parent === "" ? "" : parentInput(mind, input.parent);
+	if (parentId) {
+		const check = canCopyInto(mind.notes, parentId);
+		if (!check.ok) throw invalid(check.why);
+	}
+	await change(mind, grant, { type: "create", note: { id, title: drawn ? title.trim() || "Canvas" : title, body, tags, attachments, ...(drawn ? { canvas: drawn.canvas } : {}), ...(parentId ? { parentId } : {}) } });
 	for (const box of boxes) await change(mind, grant, { type: "space.add", boxId: box.id, noteId: id });
 	return { card: shownAfterSave(mind, id, { origin }), created: true, warnings: drawn ? drawn.warnings : [] };
 }
@@ -219,6 +226,31 @@ export async function cardFile(mind, cardId, fileId, { optimized = false } = {})
 	return { meta, bytes };
 }
 
+/** A card id given as `parent`: the full id, or the card's short ID. */
+function parentInput(mind, value) {
+	const raw = typeof value === "object" && value ? value.id : value;
+	if (typeof raw !== "string") throw invalid("parent must be a card id.");
+	return resolveCardId(mind, raw);
+}
+
+/**
+ * Moves a card into another as one of its notes (`parent` a card id), or
+ * out to be a card of its own again (`parent` null or ""). One level only:
+ * a card that has notes can't go inside another, and a note can't hold notes.
+ */
+export async function moveCard(mind, grant, id, parent, origin = "") {
+	mustWrite(grant);
+	const n = cardOf(mind, id);
+	const parentId = parent === null || parent === "" || parent === undefined ? "" : parentInput(mind, parent);
+	if (parentId) {
+		const check = canMoveInto(mind.notes, id, parentId);
+		if (!check.ok) throw invalid(check.why);
+		if (n.parentId === parentId) return shownAfterSave(mind, id, { origin });
+	} else if (!n.parentId) return shownAfterSave(mind, id, { origin });
+	await change(mind, grant, { type: "move", noteId: id, parentId });
+	return shownAfterSave(mind, id, { origin });
+}
+
 export async function updateCard(mind, grant, id, input, origin = "") {
 	mustWrite(grant);
 	cardOf(mind, id);
@@ -232,8 +264,10 @@ export async function updateCard(mind, grant, id, input, origin = "") {
 		if (typeof input.completed !== "boolean") throw invalid("completed must be true or false.");
 		op.completed = input.completed;
 	}
-	if (!("title" in op) && !("completed" in op)) throw bad("Nothing to change: send title or completed.");
-	await change(mind, grant, op);
+	const moving = input.parent !== undefined;
+	if (!("title" in op) && !("completed" in op) && !moving) throw bad("Nothing to change: send title, completed or parent.");
+	if ("title" in op || "completed" in op) await change(mind, grant, op);
+	if (moving) return moveCard(mind, grant, id, input.parent, origin);
 	return shownAfterSave(mind, id, { origin });
 }
 

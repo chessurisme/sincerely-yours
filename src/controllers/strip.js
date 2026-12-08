@@ -19,6 +19,7 @@ import { composer, parkedEdits } from "../models/composer-session.js";
 import { readerPositions, session } from "../models/reader-session.js";
 import { findBox } from "../models/shelf.js";
 import { findIndex } from "../models/indexes.js";
+import { nestedOpen } from "../models/nested-open.js";
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { toast } from "../views/components/sheet.js";
@@ -160,6 +161,18 @@ export function followTabs(path) {
 /** Opens `path` in a new tab of the pane in focus. */
 export function openInNewTab(path) {
 	set(openTab(tabs, path));
+}
+
+/**
+ * A card reached from another card (its card, its notes) opens beside it, so
+ * the one read stays: in a split (the default) or a new tab, as Display says.
+ * A phone has no tabs; with every pane taken it goes to a new tab.
+ */
+export function openCardBeside(id) {
+	const path = `note/${id}`;
+	if (isDrawer()) go(path);
+	else if (nestedOpen() === "split" && tabs.panes.length < MAX_PANES) openInSplit(path);
+	else openInNewTab(path);
 }
 
 /** Opens `path` in a new pane on the right, to read beside the one in focus (a phone just opens it). */

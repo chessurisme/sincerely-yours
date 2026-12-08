@@ -5,6 +5,9 @@ import { articleInFlight } from "../../models/link-fetches.js";
 import { attachmentNote, doneLabel, hasAttachments, hasCover, imageNote, isAppCard, isCanvas, isConversation, isDocument, isFactCard, isFileCard, isLocalAudio, isLocalVideo, isPostCard, isShort, isShowcase, isTextPage, isVideo, noteText, soloFile } from "../../models/note.js";
 import { cardLabel } from "../../models/card-label.js";
 import { isPrivate } from "../../models/private-cards.js";
+import { childNumber, parentOf } from "../../models/child-cards.js";
+import { state } from "../../models/state.js";
+import { shortName } from "../../models/on-this-day.js";
 import { privateChip } from "../private-chip.js";
 import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../../utils/note-kinds.js";
 import { appCardEl, factCardEl } from "./fact-card.js";
@@ -67,6 +70,17 @@ export function tileEl(n) {
 		// The card's own name says it already (asOneItem).
 		t.setAttribute("aria-hidden", "true");
 		tile.append(t);
+	}
+	// A note on a card, found by a search: which card it sits on (models/child-cards.js).
+	const parent = parentOf(state.notes, n);
+	if (parent) {
+		const on = document.createElement("p");
+		on.className = "tile__on";
+		// The arrow (CSS) says "on"; a tap opens that card (controllers/thread.js).
+		on.textContent = shortName(parent);
+		on.dataset.openParent = parent.id;
+		on.title = `Card #${childNumber(state.notes, n)} on ${shortName(parent)}`;
+		tile.append(on);
 	}
 	return tile;
 }

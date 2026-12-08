@@ -32,7 +32,7 @@ const ACTIONS = [
 	{ title: "Search in Cards", icon: "search", run: () => openCardsSearch() },
 	{ title: "Home", icon: "house", run: () => go("home") },
 	{ title: "Cards", icon: "playing-cards-fan", run: () => go("cards") },
-	{ title: "Shelf", icon: "archive", run: () => go("shelf") },
+	{ title: "Index", icon: "list-tree", run: () => go("index") },
 	{ title: "Canvas", icon: "grip", run: () => go("canvas") },
 	{ title: "Settings", icon: "settings", run: () => go("settings") },
 ];

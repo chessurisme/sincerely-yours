@@ -132,6 +132,8 @@ const S = { type: "string" };
 const ID_HELP = "The card's id: the full one, or its short id (the first 8 characters, as in [[b659ef49]]; at least 6).";
 const ID = { ...S, description: ID_HELP };
 // The private tags hide a card, so an agent is told what they do and adds them only when asked.
+// Notes on cards (models/child-cards.js), the same rules as in the app.
+const NOTES_RULES = "A card can hold other cards as its notes, one level deep: a note can't hold notes, and a card that has notes can't go inside another card (move its notes out first). A note shows under its card (get_card lists them under notes, and a note names its card under parent), not among the cards, and it is private when its card is. To link to any card in Markdown write [[its short ID]]; the app shows the title.";
 const RESERVED_TAGS = `The tags ${PRIVATE_TAGS.join(", ")} are reserved: a card with one is private, kept out of the person's cards and searches until they search for it. Add or remove one only when the person asks.`;
 const tagsIn = { type: "array", items: S, description: `Tag names, without the #. ${RESERVED_TAGS}` };
 const boxesIn = { type: "array", items: S, description: "IDs of boxes to put the card in." };
@@ -279,8 +281,8 @@ const TOOLS = [
 		write: true,
 		cost: COST.write,
 		description: "Save a new written note (Markdown). It appears in the app the next time the app syncs.",
-		inputSchema: obj({ content: { ...S, description: `The note, as Markdown. ${CARD_MARKDOWN}` }, title: S, tags: tagsIn, boxes: boxesIn }, ["content"]),
-		run: (mind, grant, a, origin) => saved(mind, grant, { content: a.content, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}) }, origin),
+		inputSchema: obj({ content: { ...S, description: `The note, as Markdown. ${CARD_MARKDOWN}` }, title: S, tags: tagsIn, boxes: boxesIn, parent: { ...S, description: `A card id: the note is saved inside that card, as one of its notes. ${NOTES_RULES}` } }, ["content"]),
+		run: (mind, grant, a, origin) => saved(mind, grant, { content: a.content, title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.boxes ? { boxes: a.boxes.map((id) => ({ id })) } : {}), ...(a.parent ? { parent: cardId(mind, a.parent) } : {}) }, origin),
 	},
 	{
 		name: "draw_canvas",
@@ -331,8 +333,8 @@ const TOOLS = [
 		title: "Change a card",
 		write: true,
 		cost: COST.write,
-		description: "Change a card: its title, whether it's done (completed), whether it's pinned to the board, its tags, or (written notes only) its whole text. Send only what should change.",
-		inputSchema: obj({ id: ID, title: S, completed: { type: "boolean" }, pinned: { type: "boolean" }, add_tags: tagsIn, remove_tags: tagsIn, content: { ...S, description: `New Markdown for a written note. Replaces all of it. ${CARD_MARKDOWN}` } }, ["id"]),
+		description: "Change a card: its title, whether it's done (completed), whether it's pinned to the board, its tags, (written notes only) its whole text, or which card it sits on as a note (parent). Send only what should change.",
+		inputSchema: obj({ id: ID, title: S, completed: { type: "boolean" }, pinned: { type: "boolean" }, add_tags: tagsIn, remove_tags: tagsIn, content: { ...S, description: `New Markdown for a written note. Replaces all of it. ${CARD_MARKDOWN}` }, parent: { ...S, description: `Move the card inside this card as one of its notes, or send "" to make it a card of its own again. ${NOTES_RULES}` } }, ["id"]),
 		run: async (mind, grant, a, origin) => {
 			const id = cardId(mind, a.id);
 			let out = core.getCard(mind, id, origin);
@@ -340,6 +342,7 @@ const TOOLS = [
 			if (a.content !== undefined) out = await core.replaceContent(mind, grant, id, a.content, origin);
 			if (a.add_tags || a.remove_tags) out = await core.changeTags(mind, grant, id, { add: core.tagNames(a.add_tags || []), remove: core.tagNames(a.remove_tags || []) }, origin);
 			if (typeof a.pinned === "boolean") out = await core.pinCard(mind, grant, id, a.pinned, origin);
+			if (typeof a.parent === "string") out = await core.moveCard(mind, grant, id, a.parent, origin);
 			return out;
 		},
 	},
@@ -413,7 +416,7 @@ async function answer(msg, grant, res, origin) {
 				capabilities: { tools: { listChanged: false } },
 				serverInfo: { name: "sy", title: "SY", version: "1.0.0" },
 				instructions:
-					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${RESERVED_TAGS} ${CARD_MARKDOWN}`,
+					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${RESERVED_TAGS} ${NOTES_RULES} ${CARD_MARKDOWN}`,
 			});
 		case "ping":
 			return ok({});

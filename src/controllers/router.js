@@ -157,6 +157,16 @@ export async function renderRoute({ refresh = false } = {}) {
 
 async function drawRoute(generation = routeGeneration, refresh = false) {
 	const { path, from } = parseHash();
+	// The Shelf lives in the Index now (models/indexes.js: mergeShelves): an old
+	// link to it, or to a box, opens the Index the box became.
+	if (path === "shelf" || path.startsWith("shelf/")) {
+		const boxId = path.slice(6);
+		const box = boxId && state.boxes.find((b) => b.id === boxId);
+		// Merged already, or about to be: its own Index, or the one of the same name it joins.
+		const merged = boxId && (state.indexes.find((x) => x.id === `box-${boxId}` || (x.from || []).includes(boxId)) || (box && state.indexes.find((x) => x.name.toLowerCase() === box.name.trim().toLowerCase())));
+		go(merged ? `index/${merged.id}` : box ? `index/box-${boxId}` : "index", { replace: true });
+		return;
+	}
 	if (!restoreHistoryTab(history.state?.syTab, path)) return;
 	if (path === "editor" && (!editor.classList.contains("editor--open") || composer.tabId !== focusedTab()?.id)) {
 		go(focusedTab()?.path || "home", { replace: true });

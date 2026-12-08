@@ -291,6 +291,9 @@ A card is anything you saved in SY.
 | `created` | Timestamp | When it was saved. |
 | `modified` | Timestamp | When it last changed. |
 | `deleted?` | Timestamp | Only on a card in the trash: when it was put there. |
+| `parent?` | object | On a note that sits on another card: `{ "id", "title", "number" }`, its card and its place there (1 is first). See [Notes on cards](#notes-on-cards). |
+| `notes?` | array | On a card that holds notes: `[{ "id", "title", "number" }]`, in their order. |
+| `private?` | boolean | `true` when the card, or the card it sits on, has a private tag (`private`, `nsfw`, `hidden`). |
 
 ```json
 {
@@ -345,6 +348,7 @@ Saves a link, a written note, or a picture, PDF or sound. It answers `201 Create
 | `title` | string | A title. Optional. |
 | `tags` | array | `[{ "name": "work" }]`. Plain strings work too. |
 | `boxes` | array | `[{ "id": "…" }]`, boxes to put it in. |
+| `parent` | string | A card's ID: the new card is saved inside it, as one of its notes. Optional. |
 
 ```json
 {
@@ -402,6 +406,18 @@ Send only what should change.
 | --- | --- | --- |
 | `title` | string | A new title. |
 | `completed` | boolean | Mark it done, or `false` to clear that. |
+| `parent` | string or null | Move the card inside this card as one of its notes. `null` or `""` makes it a card of its own again. |
+
+## Notes on cards
+
+A card can hold other cards as its notes, one level deep. A note is a whole card (its own text, tags and files), shown under its card and not among the cards. The rules are the app's own:
+
+- A note can't hold notes.
+- A card that has notes can't go inside another card. Move its notes out first (`422`, "This card has notes. Move them out first.").
+- A note is private when its card is.
+- Deleting a card through the API leaves its notes as cards of their own.
+
+To link to any card in Markdown, write `[[its short ID]]`, such as `[[3f2a9c1d]]`. The app shows the card's title, "Deleted card" once it is deleted, and "Private card" while private cards are hidden.
 
 ## Replace a note's text
 

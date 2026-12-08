@@ -1,5 +1,6 @@
 // Settings > Display: theme, text size, dates, wrapping and columns.
 import { db } from "../../models/db.js";
+import { nestedOpen, setNestedOpen } from "../../models/nested-open.js";
 import { state } from "../../models/state.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
@@ -62,6 +63,21 @@ export function initSettingsDisplay() {
 		const step = e.key === "ArrowRight" ? 1 : -1;
 		const value = options[(options.indexOf(state.columns) + step + options.length) % options.length];
 		const next = $(`#columns-options [data-columns-option="${value}"]`);
+		next.click();
+		next.focus();
+	});
+
+	// Where a card's own card or note opens: a split beside it, or a new tab.
+	$("#nested-options").addEventListener("click", (e) => {
+		const b = e.target.closest("[data-nested-option]");
+		if (!b) return;
+		setNestedOpen(b.dataset.nestedOption);
+		renderBlockOptions();
+	});
+	$("#nested-options").addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+		e.preventDefault();
+		const next = $(`#nested-options [data-nested-option="${nestedOpen() === "tab" ? "split" : "tab"}"]`);
 		next.click();
 		next.focus();
 	});

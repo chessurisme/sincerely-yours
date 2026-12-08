@@ -1,7 +1,10 @@
 // The card in the reader: its text, its files and its metadata.
 import * as attView from "../attachments.js";
 import { applyHighlights } from "./highlights.js";
-import { backlinkCount } from "../../models/note-links.js";
+import { backlinks } from "../../models/note-links.js";
+import { childNumber, parentOf } from "../../models/child-cards.js";
+import { state } from "../../models/state.js";
+import { fillChildCards } from "./child-cards.js";
 import { wordCount } from "../../models/note-text.js";
 import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isCanvas, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -28,7 +31,8 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
 import { paintAiQuick } from "./ai-quick.js";
 import { feelingsEl } from "./feelings.js";
-import { articleMetaRows, fromLink, idChip, sourceLinkEl } from "./metadata.js";
+import { articleMetaRows, cardLinks, fromLink, idChip, indexLinks, sourceLinkEl } from "./metadata.js";
+import { indexesWith } from "../../models/index-rules.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
 import { fillBoxes, fillSummary, fillTags } from "./tags.js";
@@ -405,6 +409,7 @@ export function fillReader(n) {
 	}
 	fillSummary(n);
 	fillTags(n);
+	fillChildCards(n);
 	fillBoxes(n);
 	fillExtras(n);
 	// The words read off a card's pictures stay for search, not for About this card.
@@ -413,8 +418,15 @@ export function fillReader(n) {
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).
 	paintAiQuick(n);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
-	const linked = backlinkCount(n);
-	if (linked) rows.push(["Linked From", `${linked} note${linked === 1 ? "" : "s"}`]);
+	// A note on a card says which card, and its place there (models/child-cards.js).
+	const parent = parentOf(state.notes, n);
+	if (parent) rows.push([`Card #${childNumber(state.notes, n)} on`, cardLinks([parent])]);
+	// Backlinks: every card whose [[links]] point here, each one a tap away.
+	const linked = backlinks(n);
+	if (linked.length) rows.push(["Linked From", cardLinks(linked)]);
+	// The Index entries that point to this card, each a tap away (the Shelf's boxes live there now).
+	const indexed = indexesWith(state.indexes, "note", n.id);
+	if (indexed.length) rows.push(["In Index", indexLinks(indexed)]);
 	readerMeta.replaceChildren(
 		...rows.flatMap(([k, v]) => {
 			const dt = document.createElement("dt");

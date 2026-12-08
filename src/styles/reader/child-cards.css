@@ -1,0 +1,308 @@
+/* The reader's Cards tab: the cards that sit on this card as its notes
+   (views/reader/child-cards.js), loaded with it. */
+.notes-pane--cards {
+	padding: 12px 16px 16px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.child-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.child-cards .reader__meta-label {
+	margin: 6px 0 0;
+}
+.child-cards__list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.child-cards__row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-height: 40px;
+	border-radius: 10px;
+	background: var(--cream);
+	transition: transform 0.18s var(--ease-out, ease);
+}
+.child-cards__row--dragging {
+	position: relative;
+	z-index: 1;
+	transition: none;
+	box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+.child-cards__grip {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 36px;
+	border-radius: 8px;
+	color: var(--gray-light);
+	cursor: grab;
+	touch-action: none;
+}
+.child-cards__row--dragging .child-cards__grip {
+	cursor: grabbing;
+}
+.child-cards__open,
+.child-cards__parent {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 40px;
+	padding: 0 6px;
+	border-radius: 10px;
+	color: var(--black);
+	text-align: left;
+}
+.child-cards__parent {
+	display: inline-flex;
+	flex: none;
+	min-height: 32px;
+	max-width: 100%;
+	padding: 0 8px;
+	background: var(--sand);
+	font-weight: 500;
+}
+.child-cards__parent span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.child-cards__num {
+	flex: none;
+	min-width: 26px;
+	font: 500 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
+	color: var(--gray);
+}
+.child-cards__kind {
+	flex: none;
+	color: var(--gray);
+}
+.child-cards__name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.child-cards__id,
+.child-pick__id {
+	flex: none;
+	font: 400 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
+	color: var(--gray);
+	letter-spacing: 0.02em;
+}
+.child-cards__more {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	color: var(--gray);
+}
+@media (hover: hover) {
+	.child-cards__open:hover,
+	.child-cards__more:hover,
+	.child-cards__grip:hover {
+		background: var(--sand);
+	}
+}
+.child-cards__on {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+}
+.child-cards__place,
+.child-cards__hint,
+.child-cards__empty {
+	margin: 0;
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}
+.child-cards__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.child-cards__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	color: var(--black);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	transition: scale 0.15s ease;
+}
+.child-cards__btn:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.child-cards__btn:hover {
+		background: var(--sand);
+	}
+}
+
+/* About this card: Linked From and a note's card, a link each. */
+.reader__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+}
+.reader__from:disabled {
+	color: var(--gray);
+	text-decoration: none;
+	cursor: default;
+}
+
+/* The ID in a row: a tap copies it. */
+.child-cards__id {
+	min-height: 32px;
+	padding: 0 6px;
+	border-radius: 8px;
+	cursor: copy;
+}
+.child-cards__id:active {
+	scale: var(--press);
+}
+@media (hover: hover) {
+	.child-cards__id:hover {
+		background: var(--sand);
+	}
+}
+
+/* The Quick Note box at the top, like Home's: words, then Focus and Save. */
+.child-compose {
+	border-radius: 16px;
+	background: var(--white);
+	box-shadow:
+		0 0 0 1px var(--line),
+		0 8px 24px -14px rgb(30 70 66 / 0.28);
+	transition: box-shadow 0.3s var(--ease-soft, ease);
+}
+.child-compose:has(.child-compose__text:focus-visible) {
+	box-shadow:
+		0 0 0 1px var(--teal),
+		0 8px 24px -14px rgb(30 70 66 / 0.28);
+}
+.child-compose__text {
+	display: block;
+	field-sizing: content;
+	width: 100%;
+	min-height: 72px;
+	max-height: 240px;
+	padding: 12px 14px 4px;
+	border: 0;
+	background: none;
+	color: var(--black);
+	font: 400 var(--fs-body) / 1.5 var(--f-sans);
+	resize: none;
+	outline: none;
+}
+.child-compose__text::placeholder {
+	color: var(--gray);
+}
+.child-compose__tools {
+	display: flex;
+	justify-content: flex-end;
+	gap: 4px;
+	padding: 0 8px 8px;
+}
+.child-compose__icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	color: var(--black);
+	transition: background-color 0.18s ease, scale 0.15s ease;
+}
+.child-compose__icon .icon {
+	width: 18px;
+	height: 18px;
+	stroke-width: 1.65;
+}
+.child-compose__icon:active:not(:disabled) {
+	scale: var(--press);
+}
+.child-compose__icon:disabled {
+	color: var(--gray-light);
+}
+@media (hover: hover) {
+	.child-compose__icon:hover:not(:disabled) {
+		background: var(--sand);
+	}
+}
+
+/* An old note from the Note tab, waiting to become a card. */
+.child-old {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	background: var(--sand);
+}
+.child-old .reader__meta-label {
+	margin: 0;
+}
+.child-old__text {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	white-space: pre-line;
+	color: var(--black);
+	font-size: var(--fs-callout);
+}
+.child-old .child-cards__btn {
+	background: var(--white);
+}
+
+/* A nested card's tab: Card of and Mentioned in, like Details, and a quiet
+   line at the very foot with the way to make it a main card. */
+.child-cards--nested {
+	flex: 1 0 auto;
+}
+.child-cards--nested .child-cards__on {
+	margin-bottom: 8px;
+}
+.child-cards__parent:disabled {
+	color: var(--gray);
+	cursor: default;
+}
+.child-cards__foot {
+	margin: auto 0 0;
+	padding-top: 24px;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	line-height: 1.5;
+}
+.child-cards__link {
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+@media (hover: hover) {
+	.child-cards__link:hover {
+		color: var(--black);
+	}
+}

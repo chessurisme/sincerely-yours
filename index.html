@@ -450,6 +450,65 @@
 				<path d="m7 18-3-3h8" />
 			</symbol>
 			<!-- The Canvas tab (Lucide "grip", ISC license). -->
+			<symbol id="i-list-sort-descending" viewBox="0 0 24 24">
+				<path d="M15 12H3" />
+				<path d="M3 5h18" />
+				<path d="M9 19H3" />
+			</symbol>
+			<symbol id="i-list-sort-ascending" viewBox="0 0 24 24">
+				<path d="M3 19h18" />
+				<path d="M15 12H3" />
+				<path d="M9 5H3" />
+			</symbol>
+			<symbol id="i-pin-off" viewBox="0 0 24 24">
+				<path d="M12 17v5" />
+				<path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" />
+				<path d="m2 2 20 20" />
+				<path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" />
+			</symbol>
+			<symbol id="i-file-plus" viewBox="0 0 24 24">
+				<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+				<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+				<path d="M9 15h6" />
+				<path d="M12 18v-6" />
+			</symbol>
+			<symbol id="i-copy-plus" viewBox="0 0 24 24">
+				<line x1="15" x2="15" y1="12" y2="18" />
+				<line x1="12" x2="18" y1="15" y2="15" />
+				<rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+				<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+			</symbol>
+			<symbol id="i-grip-vertical" viewBox="0 0 24 24">
+				<circle cx="9" cy="12" r="1" />
+				<circle cx="9" cy="5" r="1" />
+				<circle cx="9" cy="19" r="1" />
+				<circle cx="15" cy="12" r="1" />
+				<circle cx="15" cy="5" r="1" />
+				<circle cx="15" cy="19" r="1" />
+			</symbol>
+			<symbol id="i-arrow-down-to-line" viewBox="0 0 24 24">
+				<path d="M12 17V3" />
+				<path d="m6 11 6 6 6-6" />
+				<path d="M19 21H5" />
+			</symbol>
+			<symbol id="i-corner-down-right" viewBox="0 0 24 24">
+				<path d="m15 10 5 5-5 5" />
+				<path d="M4 4v7a4 4 0 0 0 4 4h12" />
+			</symbol>
+			<symbol id="i-list" viewBox="0 0 24 24">
+				<path d="M3 5h.01" />
+				<path d="M3 12h.01" />
+				<path d="M3 19h.01" />
+				<path d="M8 5h13" />
+				<path d="M8 12h13" />
+				<path d="M8 19h13" />
+			</symbol>
+			<symbol id="i-layout-dashboard" viewBox="0 0 24 24">
+				<rect width="7" height="9" x="3" y="3" rx="1" />
+				<rect width="7" height="5" x="14" y="3" rx="1" />
+				<rect width="7" height="9" x="14" y="12" rx="1" />
+				<rect width="7" height="5" x="3" y="16" rx="1" />
+			</symbol>
 			<symbol id="i-grip" viewBox="0 0 24 24">
 				<circle cx="12" cy="5" r="1" />
 				<circle cx="19" cy="5" r="1" />
@@ -598,13 +657,10 @@
 				<button class="side__item" type="button" data-nav="cards" data-side-path="cards">
 					<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
 				</button>
-				<button class="side__item" type="button" data-nav="shelf" data-side-path="shelf">
-					<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Shelf</span>
-				</button>
 				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
-				<!-- Indexes: lists that point to cards (controllers/indexes.js). The dot: an Index is suggested (controllers/index-watch.js). -->
+				<!-- Indexes: lists that point to cards (controllers/indexes.js); the Shelf's boxes live here now. The dot: an Index is suggested (controllers/index-watch.js). -->
 				<button class="side__item" type="button" data-nav="index" data-side-path="index">
 					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span><span class="index-dot" data-index-dot hidden><span class="sr-only">, a suggestion waits</span></span>
 				</button>
@@ -722,9 +778,6 @@
 							<div class="door__tools" role="group" aria-label="Shortcuts">
 								<button class="door__btn door__surprise" id="door-surprise" type="button" hidden><svg class="icon icon--16 door__gift" aria-hidden="true"><use href="#i-gift" /></svg><span>Surprise Me</span></button>
 								<div class="door__actions">
-									<button class="door__icon door__shortcut" type="button" data-nav="shelf" aria-label="Shelf" title="Shelf">
-										<svg class="icon" aria-hidden="true"><use href="#i-archive" /></svg>
-									</button>
 									<button class="door__icon door__shortcut" type="button" data-nav="cards" aria-label="Cards" title="Cards">
 										<svg class="icon" aria-hidden="true"><use href="#i-playing-cards-fan" /></svg>
 									</button>
@@ -1284,6 +1337,17 @@
 					</li>
 				</ul>
 				<ul class="rows rows--top-line">
+					<li class="only-computer">
+						<div class="row row--static">
+							<svg class="icon icon--16"><use href="#i-columns-2" /></svg
+							><span class="row__label">Open nested cards in</span>
+							<button class="info-btn" type="button" data-info="nested" aria-label="About Open nested cards in"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
+							<div class="segmented" id="nested-options" role="radiogroup" aria-label="Open nested cards in">
+								<button class="segmented__btn" type="button" role="radio" aria-checked="true" data-nested-option="split">Split</button>
+								<button class="segmented__btn" type="button" role="radio" aria-checked="false" data-nested-option="tab">New tab</button>
+							</div>
+						</div>
+					</li>
 					<li class="only-computer">
 						<div class="row row--static">
 							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg
@@ -2288,8 +2352,8 @@
 					<button class="iconbtn reader__tool" id="reader-sort-btn" type="button" aria-pressed="false" aria-label="Checked items last" title="Checked items last" hidden>
 						<svg class="icon icon--16"><use href="#i-list-checks" /></svg>
 					</button>
-					<button class="iconbtn reader__tool" id="reader-show-notes" type="button" aria-label="Show notes" title="Show notes" hidden>
-						<svg class="icon icon--16"><use href="#i-notebook-pen" /></svg>
+					<button class="iconbtn reader__tool" id="reader-show-notes" type="button" aria-label="Show cards on this card" title="Show cards on this card" hidden>
+						<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg>
 					</button>
 					<button class="iconbtn reader__tool" id="reader-show-comments" type="button" aria-label="Show comments" title="Show comments" hidden>
 						<svg class="icon icon--16"><use href="#i-message-square" /></svg>
@@ -2343,7 +2407,11 @@
 						<button class="notes-tabs__tab" id="tab-details" type="button" role="tab" aria-selected="true" aria-controls="pane-details" data-tab="details">Details</button>
 						<!-- A song's or recording's lyrics (views/reader/lyrics.js). -->
 						<button class="notes-tabs__tab" id="tab-lyrics" type="button" role="tab" aria-selected="false" aria-controls="pane-lyrics" data-tab="lyrics" tabindex="-1" hidden>Lyrics</button>
-						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="false" aria-controls="pane-notes" data-tab="notes" tabindex="-1">Note</button>
+						<!-- The cards that sit on this card as its notes, one level deep (views/reader/child-cards.js). It took the old Note tab's place: an old note shows at its top, to turn into a card. -->
+						<button class="notes-tabs__tab" id="tab-cards" type="button" role="tab" aria-selected="false" aria-controls="pane-cards" data-tab="cards" tabindex="-1">
+							Cards<span class="notes-tabs__count" id="tab-cards-count"></span>
+						</button>
+						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="false" aria-controls="pane-notes" data-tab="notes" tabindex="-1" hidden>Note</button>
 						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments" tabindex="-1">
 							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
 						</button>
@@ -2421,6 +2489,9 @@
 						<p class="comments__empty" id="reader-comments-empty">Select a passage in the card, then choose Comment.</p>
 						<ol class="comments" id="reader-comments"></ol>
 					</section>
+					<section class="notes-pane notes-pane--cards" id="pane-cards" role="tabpanel" aria-labelledby="tab-cards" hidden>
+						<div class="child-cards" id="reader-child-cards"></div>
+					</section>
 					<section class="notes-pane notes-pane--details" id="pane-details" role="tabpanel" aria-labelledby="tab-details">
 						<!-- On a wide screen the card's title, date, summary and buttons live here (views/reader/content.js: placeReaderHead). -->
 						<div class="details-top" id="details-head"></div>
@@ -2433,8 +2504,9 @@
 							<!-- Feelings are chips like tags, so they sit with them, not among the facts (views/reader/feelings.js). -->
 							<h2 class="reader__meta-label reader__boxes-label" id="reader-feelings-label">Feelings</h2>
 							<div class="reader__feelings-box" id="reader-feelings" role="group" aria-labelledby="reader-feelings-label"></div>
-							<h2 class="reader__meta-label reader__boxes-label" id="reader-boxes-label">Boxes</h2>
-							<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label"></ul>
+							<!-- The Shelf's boxes live in the Index now: About this card lists a card's Index entries (In Index). -->
+							<h2 class="reader__meta-label reader__boxes-label" id="reader-boxes-label" hidden>Boxes</h2>
+							<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label" hidden></ul>
 						</section>
 						<section class="reader__meta" aria-labelledby="reader-meta-label">
 							<h2 class="reader__meta-label" id="reader-meta-label">About this card</h2>

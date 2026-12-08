@@ -5,6 +5,8 @@ import * as attView from "../attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
 import { SOCIAL_TYPES } from "../../models/social.js";
 import { state } from "../../models/state.js";
+import { isPrivate } from "../../models/private-cards.js";
+import { currentReaderNote } from "../../models/reader-session.js";
 import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
 
@@ -232,6 +234,38 @@ export function idChip(n) {
 }
 
 /** The note a card was made from, as a link that opens it. */
+/** Cards as a row of links in About this card: Linked From, Note on. Private ones say only "Private card". */
+export function cardLinks(notes) {
+	const wrap = document.createElement("span");
+	wrap.className = "reader__links";
+	for (const n of notes) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "reader__from";
+		const hidden = isPrivate(n) && !isPrivate(currentReaderNote());
+		b.textContent = hidden ? "Private card" : noteLabel(n);
+		if (!hidden) b.dataset.openNote = n.id;
+		else b.disabled = true;
+		wrap.append(b);
+	}
+	return wrap;
+}
+
+/** Index entries as links in About this card. */
+export function indexLinks(indexes) {
+	const wrap = document.createElement("span");
+	wrap.className = "reader__links";
+	for (const x of indexes) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "reader__from";
+		b.textContent = x.name;
+		b.dataset.openIndex = x.id;
+		wrap.append(b);
+	}
+	return wrap;
+}
+
 export function fromLink(id) {
 	const origin = state.notes.find((x) => x.id === id);
 	if (!origin) {

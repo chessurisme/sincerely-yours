@@ -423,3 +423,29 @@
 	flex-direction: column;
 	justify-content: flex-end;
 }
+
+/* Under a note found by a search: the card it sits on. */
+.tile__on {
+	margin: 0;
+	padding: 2px var(--sp-2xs) 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: var(--fs-caption);
+	line-height: var(--lh-ui);
+	color: var(--gray);
+	text-align: center;
+}
+.tile__on::before {
+	content: "⤷ ";
+}
+.tile__on[data-open-parent] {
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.tile__on[data-open-parent]:hover {
+		color: var(--black);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}

@@ -1,4 +1,5 @@
 // Settings > Display: theme, text size, dates, wrapping and columns.
+import { nestedOpen } from "../../models/nested-open.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
 import { prefersDark } from "../media-queries.js";
@@ -42,6 +43,8 @@ export function applyBlocks() {
 
 export function renderBlockOptions() {
 	toggleWrap.setAttribute("aria-checked", String(state.wrap));
+	const nested = nestedOpen();
+	$$("#nested-options [data-nested-option]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.nestedOption === nested)));
 	$$("#columns-options [data-columns-option]").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.columnsOption) === state.columns)));
 }
 
