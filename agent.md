@@ -135,7 +135,9 @@ as they were. Settings and box pages appear over the current view.
 - **A quote with no name.** A new note that is only a quote (`utils/markdown.js: parseQuoteNote`) with no `— who` line: `composer.js: persistNewNote` loads `controllers/quote-author.js`, which asks the AI who said it (`summarize.js: quoteAuthor`, `api/summarize.js` type `quote`, a name only when the AI is sure) and adds `— Name` under it unless the words changed meanwhile. Signed in and past the age check only (`picturesMayGo`), never a locked card.
 - **Quick Note.** Home's box writes to the current local draft: a textarea at first, then
   rich text (the body editor, `views/editor/rich-box.js: richBox`, shared with the reader's Cards tab; `views/door.js: useRichQuickNote`)
-  once its code comes in on the first point, focus or idle moment. The focus
+  once its code comes in on the first point, focus or idle moment (it then takes the
+  saved draft if that came in later, `door.js: useRichQuickNote`, and is `aria-readonly`
+  while a Notepad in another tab holds the draft, `body-editor.js: setEditable`). The focus
   button opens it in Notepad, as does typing beyond the textarea's maximum
   height. The square-plus saves the draft via the same note command as Notepad.
 - **Doorway words.** The initial phrase is “Sincerely Yours” until the background

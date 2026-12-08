@@ -180,7 +180,7 @@ export function drawStrip(tabs = last, path = route) {
 	const overlay = path === "editor" || path.startsWith("note/");
 	const candidates = overlay ? tabs.panes.filter((p) => {
 		const place = tabIn(p).path;
-		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "shelf" || place.startsWith("shelf/"));
+		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "index" || place.startsWith("index/") || place === "shelf" || place.startsWith("shelf/"));
 	}) : [];
 	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
 	const workspace = beside || focusedPane;
