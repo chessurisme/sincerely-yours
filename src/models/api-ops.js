@@ -305,12 +305,12 @@ export function applyOps(mind, ops) {
 				const list = [...notes.values()];
 				const parentId = op.note.parentId && canCopyInto(list, op.note.parentId).ok ? op.note.parentId : "";
 				if (canvas) {
-					put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), canvas: { ...canvas, updatedAt: op.at }, ...(parentId ? { parentId, childOrder: nextOrder(list, parentId) } : {}) });
+					put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), canvas: { ...canvas, updatedAt: op.at }, ...(parentId ? { parentId, childOrder: nextOrder(list, parentId), placedAt: op.at } : {}) });
 					break;
 				}
 				// An untitled note takes its H1 as its title, as in the app (models/note-title.js).
 				const named = titleFromHeading({ title, body });
-				put({ id, title: named.title, body: named.body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}), ...(parentId ? { parentId, childOrder: nextOrder(list, parentId) } : {}) });
+				put({ id, title: named.title, body: named.body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}), ...(parentId ? { parentId, childOrder: nextOrder(list, parentId), placedAt: op.at } : {}) });
 				break;
 			}
 			case "file.add": {

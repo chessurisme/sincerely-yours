@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HAS_NOTES, IS_NOTE, SAME_CARD, canCopyInto, canMoveInto, childNumber, childPlace, childrenOf, copyIntoCard, hasChildren, intoCard, outOfCard, parentOf, reorderChildren, withoutChildren } from "../src/models/child-cards.js";
+import { HAS_NOTES, IS_NOTE, SAME_CARD, canCopyInto, canMoveInto, childNumber, childPlace, childrenOf, copyIntoCard, hasChildren, intoCard, keepPlace, outOfCard, parentOf, reorderChildren, withoutChildren } from "../src/models/child-cards.js";
 import { isPrivate, readCardsFrom, shownCards } from "../src/models/private-cards.js";
 import { normalizeNotes } from "../src/models/note-schema.js";
 import { applyOps, normalizeOp } from "../src/models/api-ops.js";
@@ -117,4 +117,45 @@ test("the API's ops follow the same rules", () => {
 	// Deleting a card leaves its notes as cards of their own.
 	const gone = applyOps(mind, [op(7, "delete", { noteId: "trip" })]);
 	assert.equal(gone.notes.find((n) => n.id === "food").parentId, undefined);
+});
+
+test("a note stays on its card when a copy that never saw the move is newer", () => {
+	// Moved onto the trip card on the computer; then the phone, which never saw that, added a tag.
+	const moved = intoCard(notes, alone, "trip", at(10));
+	const phone = { ...alone, tags: ["food"], updatedAt: at(12) };
+	const kept = keepPlace(phone, moved);
+	assert.equal(kept.parentId, "trip");
+	assert.equal(kept.childOrder, moved.childOrder);
+	assert.equal(kept.placedAt, at(10));
+	assert.deepEqual(kept.tags, ["food"], "the newer copy's own change stays");
+	assert.ok(kept.updatedAt > phone.updatedAt, "newer than both, so it goes back up");
+	assert.deepEqual(keepPlace(kept, moved), kept, "doing it again changes nothing");
+	assert.equal(keepPlace(moved, phone), moved, "the copy that holds the move keeps it");
+});
+
+test("a note saved before placedAt existed stays on its card too", () => {
+	const old = card("old", "a note from before", { parentId: "trip", childOrder: 3, updatedAt: at(5) });
+	const stale = card("old", "a note from before", { updatedAt: at(9), tags: ["x"] });
+	assert.equal(keepPlace(stale, old).parentId, "trip");
+});
+
+test("taking a card out, or moving it on, still wins when it came last", () => {
+	const inTrip = intoCard(notes, alone, "trip", at(10));
+	const out = outOfCard(inTrip, at(11));
+	const edited = { ...inTrip, body: "edited", updatedAt: at(12) };
+	const kept = keepPlace(edited, out);
+	assert.equal(kept.parentId, undefined, "taken out stays out");
+	assert.equal(kept.body, "edited");
+	const other = card("other", "another card");
+	const moved = intoCard([...notes, other], inTrip, "other", at(13));
+	assert.equal(keepPlace({ ...inTrip, updatedAt: at(14) }, moved).parentId, "other");
+});
+
+test("placedAt is kept in the backup and set by every move", () => {
+	assert.equal(normalizeNotes([intoCard(notes, alone, "trip", now)])[0].placedAt, now);
+	assert.equal(outOfCard(beach, now).placedAt, now);
+	assert.equal(copyIntoCard(notes, alone, "trip", "c2", now).placedAt, now);
+	assert.ok(reorderChildren(notes, "trip", "beach", 0, now).every((c) => c.placedAt === now));
+	const { notes: made } = applyOps({ notes: [trip], boxes: [], trash: [], deleted: {} }, [normalizeOp({ id: "op-a", at: now, type: "create", note: { id: "made1", title: "", body: "on the trip", parentId: "trip" } })]);
+	assert.equal(made.find((n) => n.id === "made1").placedAt, now);
 });

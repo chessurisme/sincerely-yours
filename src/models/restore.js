@@ -2,6 +2,7 @@
 import { db } from "./db.js";
 import { state } from "./state.js";
 import { keepWriting } from "./note-guard.js";
+import { keepPlace } from "./child-cards.js";
 import { wins } from "./note-schema.js";
 import { mergeTrash } from "./trash.js";
 import { normalizeIndexes } from "./index-rules.js";
@@ -19,7 +20,7 @@ export async function restoreBackup({ data, files = [], local = null }) {
 	const put = [];
 	for (const incoming of data.notes) {
 		const old = byId.get(incoming.id);
-		if (!old || wins(incoming, old)) { const note = old ? keepWriting(incoming, old) : incoming; byId.set(note.id, note); put.push({ note, base: old, allowMissing: !old }); }
+		if (!old || wins(incoming, old)) { const note = old ? keepPlace(keepWriting(incoming, old), old) : incoming; byId.set(note.id, note); put.push({ note, base: old, allowMissing: !old }); }
 	}
 	const boxes = new Map(state.boxes.map((b) => [b.id, b]));
 	for (const b of data.boxes) if (!boxes.has(b.id) || b.updatedAt > boxes.get(b.id).updatedAt) boxes.set(b.id, b);
