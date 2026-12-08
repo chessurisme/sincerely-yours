@@ -275,3 +275,34 @@
 .child-old .child-cards__btn {
 	background: var(--white);
 }
+
+/* A nested card's tab: Card of and Mentioned in, like Details, and a quiet
+   line at the very foot with the way to make it a main card. */
+.child-cards--nested {
+	flex: 1 0 auto;
+}
+.child-cards--nested .child-cards__on {
+	margin-bottom: 8px;
+}
+.child-cards__parent:disabled {
+	color: var(--gray);
+	cursor: default;
+}
+.child-cards__foot {
+	margin: auto 0 0;
+	padding-top: 24px;
+	color: var(--gray);
+	font-size: var(--fs-caption);
+	line-height: 1.5;
+}
+.child-cards__link {
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+@media (hover: hover) {
+	.child-cards__link:hover {
+		color: var(--black);
+	}
+}

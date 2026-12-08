@@ -664,15 +664,75 @@
 	margin-inline-start: -2px;
 	color: var(--gray);
 }
-.index-info__more {
-	flex: none;
-	justify-content: center;
-	width: 40px;
-	padding: 0;
-}
 /* The tab's Back and Forward do this on a computer. */
 @media (min-width: 1024px) {
 	.index-detail > .page__bar {
 		display: none;
 	}
+}
+
+/* Pin and "…" as two icons on the right. */
+.index-info__tools {
+	justify-content: flex-end;
+}
+.index-info__icon {
+	flex: none;
+	justify-content: center;
+	width: 40px;
+	padding: 0;
+}
+
+/* Masonry inside the tree: a section's cards as cards, under its row. */
+.index-tree__wall {
+	padding-inline-start: calc(var(--depth, 0) * 20px);
+	list-style: none;
+}
+
+/* Held and dragged: a copy follows the pointer, the place it left fades,
+   and a line (or a lit section) shows where it lands. */
+[data-entry-id] {
+	-webkit-touch-callout: none;
+	user-select: none;
+}
+.index-ghost {
+	position: fixed;
+	z-index: 60;
+	margin: 0;
+	list-style: none;
+	pointer-events: none;
+	opacity: 0.92;
+	rotate: -1.5deg;
+	filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.18));
+}
+.index-ghost > .index-tree__row {
+	background: var(--white);
+}
+.index-dragging {
+	opacity: 0.35;
+}
+.index-drop--before,
+.index-drop--after,
+.index-masonry > .tile.index-drop--before,
+.index-masonry > .tile.index-drop--after {
+	position: relative;
+}
+.index-drop--before::before,
+.index-drop--after::after {
+	content: "";
+	position: absolute;
+	inset-inline: 4px;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--teal);
+	pointer-events: none;
+}
+.index-drop--before::before {
+	top: -3px;
+}
+.index-drop--after::after {
+	bottom: -3px;
+}
+.index-drop--into > .index-tree__row {
+	background: color-mix(in srgb, var(--teal) 14%, transparent);
+	box-shadow: inset 0 0 0 2px var(--teal);
 }

@@ -3,15 +3,18 @@
 // (Save, or Focus for the Notepad); an old note from the Note tab, if the card
 // has one, waits under it to become a card; then the notes in their order,
 // each with a grip to drag it to a new place, its number, name and ID (a tap
-// copies it) and a "···"; then Add a card. A card that is itself a note says
-// which card it is on instead (one level only). Moving this card into
+// copies it) and a "···"; then Add a card. A card that is itself a note shows
+// instead which card it is on and the cards that mention it, with a quiet way
+// at the foot to make it a main card (one level only). Moving this card into
 // another, copying or taking it out are in the card's "…" menu.
 // controllers/reader/child-cards.js listens for the taps.
 import { allNotesText } from "../../models/annotation-pages.js";
 import { childrenOf, isChild, parentOf } from "../../models/child-cards.js";
 import { typeIcon } from "../../models/card-types.js";
 import { cardType } from "../../models/note.js";
-import { shortId } from "../../models/note-links.js";
+import { backlinks, shortId } from "../../models/note-links.js";
+import { isPrivate } from "../../models/private-cards.js";
+import { currentReaderNote } from "../../models/reader-session.js";
 import { shortName } from "../../models/on-this-day.js";
 import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
@@ -31,6 +34,15 @@ const button = (cls, html, data) => {
 	Object.assign(b.dataset, data);
 	return b;
 };
+
+/** A card as a chip: its kind's icon and name; a tap opens it in a new tab. */
+function chipEl(n) {
+	const hidden = isPrivate(n) && !isPrivate(currentReaderNote());
+	const b = button("child-cards__parent", `${typeIcon(cardType(n) || "note", "icon icon--16")}<span></span>`, hidden ? {} : { openNote: n.id });
+	b.querySelector("span").textContent = hidden ? "Private card" : shortName(n);
+	b.disabled = hidden;
+	return b;
+}
 
 /** One note's row: grip, "#1", its kind and name, its ID, then "···". */
 function rowEl(child, i, count) {
@@ -114,17 +126,29 @@ export function fillChildCards(n) {
 	const parent = parentOf(state.notes, n);
 	const kids = isChild(n) && parent ? [] : childrenOf(state.notes, n.id);
 	if (parent) {
+		// Like Details: a small label over each group, the cards as chips a tap opens.
+		const ofHead = el("h2", "reader__meta-label", "Card of");
 		const on = el("p", "child-cards__on");
-		on.append("A note on ");
-		const link = button("child-cards__parent", `${typeIcon(cardType(parent) || "note", "icon icon--16")}<span></span>`, { openNote: parent.id });
-		link.querySelector("span").textContent = shortName(parent);
-		on.append(link);
+		on.append(chipEl(parent));
 		const siblings = childrenOf(state.notes, parent.id);
 		const at = siblings.findIndex((c) => c.id === n.id);
-		if (at >= 0) on.append(el("span", "child-cards__place", ` · Card #${at + 1} of ${siblings.length}`));
-		parts.push(on, el("p", "child-cards__hint", "A note can't hold notes of its own. Open its card to see the others."));
+		if (at >= 0) on.append(el("span", "child-cards__place", `Card #${at + 1} of ${siblings.length}`));
+		parts.push(ofHead, on);
+		const linked = backlinks(n);
+		parts.push(el("h2", "reader__meta-label", "Mentioned in"));
+		if (linked.length) {
+			const list = el("p", "child-cards__on");
+			linked.forEach((x) => list.append(chipEl(x)));
+			parts.push(list);
+		} else parts.push(el("p", "child-cards__empty", "No card links here yet."));
 		const old = oldNoteEl(n);
 		if (old) parts.push(old);
+		// Quiet, at the very foot: why there is no list here, and the way out.
+		const foot = el("p", "child-cards__foot", "A nested card cannot contain another card. If you want this card to stand on its own, ");
+		const main = button("child-cards__link", "", { childMakeMain: "" });
+		main.textContent = "make it a main card";
+		foot.append(main, ".");
+		parts.push(foot);
 	} else {
 		parts.push(composeEl(n.id));
 		const old = oldNoteEl(n);
@@ -142,6 +166,7 @@ export function fillChildCards(n) {
 		add.append(button("child-cards__btn", `${sprite("arrow-down-to-line")}<span>Add a card</span>`, { childAdd: "" }));
 		parts.push(add);
 	}
+	pane.classList.toggle("child-cards--nested", !!parent);
 	pane.replaceChildren(...parts);
 	const count = $("#tab-cards-count");
 	if (count) count.textContent = kids.length ? String(kids.length) : "";

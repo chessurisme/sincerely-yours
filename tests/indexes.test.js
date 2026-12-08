@@ -217,6 +217,8 @@ test("the tree starts at the Indexes nobody points to, and shows sections before
 	const notes = new Map([["n1", note("n1")]]);
 	const all = new Map([["wish", wish]]);
 	assert.deepEqual(treeEntries(mixed, notes, all).map((e) => e.id), ["wish", "n1"]);
-	// My order: exactly as placed by hand.
-	assert.deepEqual(treeEntries(setSort(mixed, { by: "manual" }, null, day(6)), notes, all).map((e) => e.id), ["n1", "wish"]);
+	// Turned to My order, nothing jumps: the sections still lead. Then it is exactly as placed by hand.
+	const mine = setSort(mixed, { by: "manual" }, null, day(6));
+	assert.deepEqual(treeEntries(mine, notes, all).map((e) => e.id), ["wish", "n1"]);
+	assert.deepEqual(treeEntries(moveEntry(mine, 1, 0, day(7)), notes, all).map((e) => e.id), ["n1", "wish"]);
 });

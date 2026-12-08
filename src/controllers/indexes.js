@@ -6,7 +6,7 @@
 // deleting an Index, never touches a card, its boxes or its other Indexes.
 // A suggestion is only a suggestion: nothing is made until the person says yes.
 import "../styles/pages/indexes.css";
-import { SOFT_DEPTH, SORTS, aboutName, isManual, orderedEntries, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
+import { SOFT_DEPTH, SORTS, aboutName, isManual, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
 import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, mergeShelves, moveInIndex, pinIndex, removeFromIndex, sortIndex, waitingSuggestions } from "../models/indexes.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { typeIcon } from "../models/card-types.js";
@@ -18,8 +18,7 @@ import { haptic } from "../utils/haptics.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { checkIndexes } from "./index-watch.js";
-import { entryName, openBranch, toggleBranch, treeEl } from "./index-tree.js";
-import { tileEl } from "../views/cards/card.js";
+import { openBranch, toggleBranch, treeEl } from "./index-tree.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
 
@@ -146,6 +145,8 @@ const treeHooks = {
 	},
 	details: (index) => go(`index/${index.id}`),
 	remove: (index) => confirmDelete(index),
+	sortItems: (index) => sortItems(index),
+	sort: (index, id) => applySort(index, id),
 	changed: () => changed(),
 };
 
@@ -379,16 +380,16 @@ function infoEl(index) {
 	const levels = depthOver(state.indexes, index.id) + 1 + depthUnder(state.indexes, index.id);
 	if (levels > SOFT_DEPTH) side.append(el("p", "index-info__warn", `This Index sits in ${levels} levels of Indexes. Lists that deep can be hard to follow, so ${SOFT_DEPTH} levels or fewer reads best.`));
 
-	// Two buttons at the foot: Pin (to the top of the Index list) and "…" for the rest.
+	// Two icons at the foot, on the right: Pin (to the top of the Index list) and "…" for the rest.
 	const tools = el("div", "index-info__tools");
-	const pin = el("button", "index-info__tool");
+	const pin = el("button", "index-info__tool index-info__icon");
 	pin.type = "button";
-	pin.innerHTML = `${sprite(index.pinnedAt ? "pin-off" : "pin")}<span></span>`;
-	pin.querySelector("span").textContent = index.pinnedAt ? "Unpin" : "Pin";
+	pin.innerHTML = sprite(index.pinnedAt ? "pin-off" : "pin");
 	pin.setAttribute("aria-pressed", String(!!index.pinnedAt));
 	pin.title = index.pinnedAt ? "Unpin from the top of your Indexes" : "Pin to the top of your Indexes";
+	pin.setAttribute("aria-label", pin.title);
 	pin.addEventListener("click", () => treeHooks.pin(index));
-	const more = el("button", "index-info__tool index-info__more");
+	const more = el("button", "index-info__tool index-info__icon");
 	more.type = "button";
 	more.innerHTML = sprite("ellipsis");
 	more.setAttribute("aria-label", `More for ${index.name}`);
@@ -400,13 +401,14 @@ function infoEl(index) {
 			items: [
 				{ id: "rename", label: "Rename", icon: "pencil", key: "R" },
 				{ id: "note", label: index.note ? "Edit description" : "Add description", icon: "notebook-pen", key: "E" },
+				{ id: "sort", label: "Sort", icon: "list-sort-descending", key: "O", sub: sortItems(index) },
 				"-",
 				{ id: "delete", label: "Delete Index", icon: "trash", key: "D", danger: true },
 			],
 			anchor: more,
 			label: index.name,
 			onClose: () => more.setAttribute("aria-expanded", "false"),
-			onPick: (id) => (id === "rename" ? renameIndex(index) : id === "note" ? editNote(index) : id === "delete" ? confirmDelete(index) : null),
+			onPick: (id) => (id.startsWith("sort:") ? applySort(index, id) : id === "rename" ? renameIndex(index) : id === "note" ? editNote(index) : id === "delete" ? confirmDelete(index) : null),
 		});
 	});
 	tools.append(pin, more);
@@ -427,38 +429,24 @@ function sortWords(index) {
 	return by === "added" ? way : `${SORT_NAMES[by]}, ${way}`;
 }
 
-/** The sort button: a menu of orders, then which way they go. My order shows the grips. */
-function sortButton(index) {
-	const b = el("button", "index-view__btn index-sort");
-	b.type = "button";
-	const { by, dir } = sortOf(index);
-	b.innerHTML = sprite(dir === "asc" && by !== "manual" ? "list-sort-ascending" : "list-sort-descending");
-	b.title = `Sort: ${sortWords(index)}`;
-	b.setAttribute("aria-label", `Sort entries. Now: ${sortWords(index)}`);
-	b.setAttribute("aria-haspopup", "menu");
-	b.addEventListener("click", () => {
-		const cur = sortOf(index);
-		const items = [{ head: "Sort by" }, ...Object.keys(SORTS).map((k) => ({ id: `by:${k}`, label: SORT_NAMES[k], checked: cur.by === k }))];
-		if (cur.by !== "manual") {
-			const [up, down] = DIR_NAMES[cur.by];
-			items.push("-", { id: "dir:asc", label: up, checked: cur.dir === "asc" }, { id: "dir:desc", label: down, checked: cur.dir === "desc" });
-		}
-		b.setAttribute("aria-expanded", "true");
-		openPopMenu({
-			items,
-			anchor: b,
-			label: "Sort entries",
-			onClose: () => b.setAttribute("aria-expanded", "false"),
-			onPick: async (id) => {
-				const [what, value] = id.split(":");
-				const next = what === "by" ? { by: value, dir: value === cur.by ? cur.dir : SORTS[value] } : { by: cur.by, dir: value };
-				await sortIndex(index.id, next);
-				changed();
-				if (next.by === "manual" && cur.by !== "manual") toast("My order: drag the grips to move things");
-			},
-		});
-	});
-	return b;
+/** The Sort ▸ menu: the orders, then which way they go (in the "…" of the Index and of each section). */
+function sortItems(index) {
+	const cur = sortOf(index);
+	const items = [{ head: "Sort by" }, ...Object.keys(SORTS).map((k) => ({ id: `sort:by:${k}`, label: SORT_NAMES[k], checked: cur.by === k }))];
+	if (cur.by !== "manual") {
+		const [up, down] = DIR_NAMES[cur.by];
+		items.push("-", { id: "sort:dir:asc", label: up, checked: cur.dir === "asc" }, { id: "sort:dir:desc", label: down, checked: cur.dir === "desc" });
+	}
+	return items;
+}
+
+async function applySort(index, id) {
+	const cur = sortOf(index);
+	const [, what, value] = id.split(":");
+	const next = what === "by" ? { by: value, dir: value === cur.by ? cur.dir : SORTS[value] } : { by: cur.by, dir: value };
+	await sortIndex(index.id, next);
+	changed();
+	if (next.by === "manual" && cur.by !== "manual") toast("My order: hold a card or section, then drag it");
 }
 
 /** One Add button: a card, or a section to sort cards into. */
@@ -493,21 +481,16 @@ function entriesTreeEl(index) {
 	const count = liveEntries(index, noteById(), indexById()).length;
 	if (count) h.append(el("span", "index-entries__count", String(count)));
 	const tools = el("div", "index-entries__tools");
-	const views = viewSwitch(index);
-	views.append(sortButton(index));
-	tools.append(views, addButton(index));
+	tools.append(viewSwitch(index), addButton(index));
 	head.append(h, tools);
 	main.append(head);
 	if (!liveEntries(index, noteById(), indexById()).length) {
 		main.append(el("p", "index-page__empty", "Nothing here yet. Add cards, or a section to sort them into. They stay where they are."));
 		return main;
 	}
-	if (index.view === "masonry") {
-		// Its sections stay a list to fold open; its cards show as cards.
-		const sections = treeEl(treeHooks, { ...index, entries: index.entries.filter((e) => e.kind === "index") });
-		if (sections.children.length) main.append(sections);
-		main.append(masonryEl(index));
-	} else main.append(treeEl(treeHooks, index, { grips: isManual(index) }));
+	// Masonry: its sections stay rows to fold open, and every card, in them too, shows as a card.
+	const masonry = index.view === "masonry";
+	main.append(treeEl(treeHooks, index, { grips: isManual(index) && !masonry, masonry }));
 	return main;
 }
 
@@ -535,35 +518,6 @@ function viewSwitch(index) {
 		group.append(b);
 	}
 	return group;
-}
-
-/**
- * The Index's cards as cards, in columns like the Cards view. Its order is
- * the list's; the columns may shift a card up or down to fill the room.
- */
-function masonryEl(index) {
-	const notes = noteById();
-	const wall = el("div", "index-masonry");
-	for (const e of orderedEntries(index, entryFacts())) {
-		if (e.kind !== "note" || !notes.has(e.id)) continue;
-		const n = notes.get(e.id);
-		const shown = entryName(n);
-		if (shown.hidden) {
-			const tile = el("div", "tile index-masonry__private");
-			tile.append(el("div", "card card--private incognito", "Private card"));
-			wall.append(tile);
-			continue;
-		}
-		const tile = tileEl(n);
-		tile.dataset.openNote = n.id;
-		if (shown.child) {
-			tile.querySelector(".tile__on")?.remove();
-			const on = el("p", "tile__on", shown.name.slice(0, shown.name.lastIndexOf(":")));
-			tile.append(on);
-		}
-		wall.append(tile);
-	}
-	return wall;
 }
 
 function renameIndex(index) {
@@ -789,48 +743,99 @@ export function chooseIndexes(note) {
 	});
 }
 
-// ---- Wiring: opening, removing, and moving by hand on a pinned Index --------
+// ---- Wiring: opening, and moving by hand ------------------------------------
+//
+// Hold a card or a section (or grab a grip in My order) and drag it: a copy
+// follows the pointer. Dropped on another entry of the same list, it takes
+// that place, and the list turns to My order if it was sorted. Dropped on the
+// middle of a section's row, it moves into that section.
 
+const HOLD_MS = 450;
+let press = null;
 let drag = null;
+let swallowClick = false;
 
-function startDrag(e, grip) {
-	const li = grip.closest(".index-tree__top");
-	const rows = [...li.parentElement.children];
-	// Every size is read once, when the drag begins.
-	const boxes = rows.map((r) => r.getBoundingClientRect());
-	const from = rows.indexOf(li);
-	// How far a row steps aside: the distance from one row to the next.
-	const step = rows.length > 1 ? boxes[1].top - boxes[0].top : boxes[from].height;
-	drag = { li, rows, mids: boxes.map((b) => b.top + b.height / 2), from, to: from, y: e.clientY, step, id: parseHash().path.slice(6) };
-	li.classList.add("index-tree__top--lifted");
-	grip.setPointerCapture(e.pointerId);
+/** Where the pointer is over: { el, how: "before" | "after" | "into" }, or null. */
+function dropAt(x, y) {
+	const hit = document.elementFromPoint(x, y);
+	const target = hit?.closest("[data-entry-id]");
+	if (!target || !detailEl.contains(target) || target === drag.item || drag.item.contains(target)) return null;
+	const same = target.closest("[data-owner]") === drag.list;
+	const row = target.matches(".index-tree__branch") ? target.querySelector(".index-tree__row") : target;
+	const box = row.getBoundingClientRect();
+	const at = (y - box.top) / box.height;
+	if (target.dataset.entry === "index" && row.contains(hit)) {
+		if (!same || (at > 0.25 && at < 0.75)) return { el: target, how: "into" };
+	}
+	if (!same) return null;
+	return { el: target, how: at < 0.5 ? "before" : "after" };
 }
 
-function moveDrag(e) {
-	if (!drag) return;
-	const { li, rows, mids, from, step } = drag;
-	const dy = e.clientY - drag.y;
-	li.style.translate = `0 ${dy}px`;
-	const y = mids[from] + dy;
-	let to = from;
-	while (to < mids.length - 1 && y > mids[to + 1]) to++;
-	while (to > 0 && y < mids[to - 1]) to--;
-	drag.to = to;
-	// The rows in the way step aside to make room.
-	rows.forEach((r, i) => {
-		if (r === li) return;
-		const shift = from < to && i > from && i <= to ? -step : to < from && i >= to && i < from ? step : 0;
-		r.style.translate = shift ? `0 ${shift}px` : "";
-	});
+function paintDrop(next) {
+	const was = drag.drop;
+	if (was?.el === next?.el && was?.how === next?.how) return;
+	was?.el.classList.remove("index-drop--before", "index-drop--after", "index-drop--into");
+	if (next) next.el.classList.add(`index-drop--${next.how}`);
+	drag.drop = next;
 }
 
-async function endDrag() {
-	if (!drag) return;
-	const { li, rows, from, to, id } = drag;
+function beginDrag(e, item) {
+	const list = item.closest("[data-owner]");
+	if (!list) return;
+	const box = item.getBoundingClientRect();
+	const ghost = item.cloneNode(true);
+	ghost.classList.add("index-ghost");
+	ghost.removeAttribute("data-entry-id");
+	Object.assign(ghost.style, { width: `${box.width}px`, left: `${box.left}px`, top: `${box.top}px` });
+	ghost.setAttribute("aria-hidden", "true");
+	document.body.append(ghost);
+	item.classList.add("index-dragging");
+	drag = { item, list, ghost, dx: e.clientX - box.left, dy: e.clientY - box.top, drop: null, pointer: e.pointerId };
+	haptic("press");
+}
+
+function moveGhost(e) {
+	drag.ghost.style.translate = `${e.clientX - drag.dx - parseFloat(drag.ghost.style.left)}px ${e.clientY - drag.dy - parseFloat(drag.ghost.style.top)}px`;
+	paintDrop(dropAt(e.clientX, e.clientY));
+}
+
+async function finishDrag(cancel) {
+	const { item, list, ghost, drop } = drag;
+	paintDrop(null);
 	drag = null;
-	li.classList.remove("index-tree__top--lifted");
-	rows.forEach((r) => (r.style.translate = ""));
-	if (from !== to) await moveLive(id, from, to);
+	ghost.remove();
+	item.classList.remove("index-dragging");
+	swallowClick = true;
+	setTimeout(() => (swallowClick = false), 0);
+	if (cancel || !drop) return;
+	const owner = list.dataset.owner;
+	const kind = item.dataset.entry;
+	const id = item.dataset.entryId;
+	if (drop.how === "into") return moveInto(owner, kind, id, drop.el.dataset.entryId);
+	const items = [...list.querySelectorAll("[data-entry-id]")].filter((x) => x.closest("[data-owner]") === list);
+	const from = items.indexOf(item);
+	let to = items.indexOf(drop.el) + (drop.how === "after" ? 1 : 0);
+	if (to > from) to--;
+	if (from < 0 || to === from) return;
+	const index = findIndex(owner);
+	if (!index) return;
+	if (!isManual(index)) {
+		// Moved by hand: the list keeps the order it showed, then this move.
+		await sortIndex(owner, { by: "manual", dir: "asc" });
+		toast("Now in My order");
+	}
+	await moveLive(owner, from, to);
+}
+
+/** Moves an entry from one Index into a section (another Index). */
+async function moveInto(owner, kind, id, sectionId) {
+	const section = findIndex(sectionId);
+	if (!section || sectionId === owner) return;
+	if (kind === "index" && (id === sectionId || wouldLoop(state.indexes, sectionId, id))) return toast("A section can't go inside itself");
+	await addToIndex(sectionId, kind, id);
+	await removeFromIndex(owner, kind, id);
+	changed();
+	toast(`Moved into ${section.name}`);
 }
 
 /** Moves among the entries shown (a gone card is left where it is in the stored list). */
@@ -841,7 +846,43 @@ async function moveLive(id, from, to) {
 	const at = (i) => index.entries.indexOf(live[i]);
 	await moveInIndex(id, at(from), at(to));
 	changed();
-	detailEl.querySelectorAll("[data-grip]")[to]?.focus({ preventScroll: true });
+}
+
+function pointerDown(e) {
+	if (e.button > 0 || drag) return;
+	const grip = e.target.closest("[data-grip]");
+	const item = e.target.closest("[data-entry-id]");
+	if (!item || !detailEl.contains(item)) return;
+	if (grip) {
+		// A grip moves at once (My order, a mouse or a finger).
+		e.preventDefault();
+		beginDrag(e, item);
+		return;
+	}
+	// Anything else waits for a held press; its "···" and ID buttons stay buttons.
+	if (e.target.closest(".index-tree__more, .index-tree__id")) return;
+	const start = { x: e.clientX, y: e.clientY };
+	press = { item, start, pointer: e.pointerId, timer: setTimeout(() => {
+		if (!press) return;
+		press = null;
+		beginDrag({ clientX: start.x, clientY: start.y, pointerId: e.pointerId }, item);
+	}, HOLD_MS) };
+}
+
+function pointerMove(e) {
+	if (press && Math.hypot(e.clientX - press.start.x, e.clientY - press.start.y) > 8) {
+		clearTimeout(press.timer);
+		press = null;
+	}
+	if (drag) moveGhost(e);
+}
+
+function pointerUp(e, cancel = false) {
+	if (press) {
+		clearTimeout(press.timer);
+		press = null;
+	}
+	if (drag) finishDrag(cancel || e.type === "pointercancel");
 }
 
 /** A tap on a card's ID copies it, ready to paste into a [[link]]. */
@@ -876,24 +917,29 @@ function wire() {
 			if (openNote) return go(`note/${openNote.dataset.openNote}`);
 		});
 	}
-	detailEl.addEventListener("pointerdown", (e) => {
-		const grip = e.target.closest("[data-grip]");
-		if (grip && e.button === 0) {
-			e.preventDefault();
-			startDrag(e, grip);
-		}
-	});
-	detailEl.addEventListener("pointermove", moveDrag);
-	detailEl.addEventListener("pointerup", endDrag);
-	detailEl.addEventListener("pointercancel", endDrag);
-	detailEl.addEventListener("keydown", (e) => {
+	detailEl.addEventListener("pointerdown", pointerDown);
+	document.addEventListener("pointermove", pointerMove);
+	document.addEventListener("pointerup", (e) => pointerUp(e));
+	document.addEventListener("pointercancel", (e) => pointerUp(e, true));
+	// Held, a finger drags instead of scrolling the page; Escape puts it back.
+	document.addEventListener("touchmove", (e) => drag && e.cancelable && e.preventDefault(), { passive: false });
+	document.addEventListener("keydown", (e) => e.key === "Escape" && drag && finishDrag(true));
+	detailEl.addEventListener("contextmenu", (e) => (press || drag) && e.preventDefault());
+	detailEl.addEventListener("click", (e) => {
+		if (!swallowClick) return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
+	}, true);
+	detailEl.addEventListener("keydown", async (e) => {
 		const grip = e.target.closest("[data-grip]");
 		if (!grip || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
 		e.preventDefault();
 		const grips = [...detailEl.querySelectorAll("[data-grip]")];
 		const from = grips.indexOf(grip);
 		const to = from + (e.key === "ArrowUp" ? -1 : 1);
-		if (to >= 0 && to < grips.length) moveLive(parseHash().path.slice(6), from, to);
+		if (to < 0 || to >= grips.length) return;
+		await moveLive(parseHash().path.slice(6), from, to);
+		detailEl.querySelectorAll("[data-grip]")[to]?.focus({ preventScroll: true });
 	});
 	$("#index-new").addEventListener("click", () => openCreate());
 	// The Smart Indexer added cards, or another device's Indexes came in: the open page follows.

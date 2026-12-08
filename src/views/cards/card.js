@@ -76,7 +76,9 @@ export function tileEl(n) {
 	if (parent) {
 		const on = document.createElement("p");
 		on.className = "tile__on";
-		on.textContent = `Note on ${shortName(parent)}`;
+		// The arrow (CSS) says "on"; a tap opens that card (controllers/thread.js).
+		on.textContent = shortName(parent);
+		on.dataset.openParent = parent.id;
 		on.title = `Card #${childNumber(state.notes, n)} on ${shortName(parent)}`;
 		tile.append(on);
 	}

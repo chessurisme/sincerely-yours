@@ -16,6 +16,7 @@ import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { toast } from "../views/components/sheet.js";
 import { isDrawer } from "../views/side.js";
+import { tileEl } from "../views/cards/card.js";
 import { cardMenuItems, plainItems, runCardAction } from "./card-actions.js";
 
 // Which branches are open, by their path from the top ("kyle/spiritual"), since
@@ -46,19 +47,22 @@ const el = (tag, cls, text) => {
 /**
  * The tree of one Index's insides, ready to put on its page: its sections and
  * cards at the top, each section folding open. `hooks` are the Index sheets:
- * { addCards(index), newSection(index), rename(index), details(index), remove(index), pin(index), changed() }.
+ * { addCards(index), newSection(index), rename(index), details(index), remove(index), pin(index),
+ * sortItems(index), sort(index, "sort:by:name"), changed() }. With `masonry` its cards show as cards.
  */
-export function treeEl(hooks, index, { grips = false } = {}) {
+export function treeEl(hooks, index, { grips = false, masonry = false } = {}) {
 	const notes = new Map(state.notes.map((n) => [n.id, n]));
 	const indexes = new Map(state.indexes.map((x) => [x.id, x]));
-	const ctx = { notes, indexes, hooks, facts: entryFacts() };
+	const ctx = { notes, indexes, hooks, facts: entryFacts(), masonry };
 	const ul = el("ul", "index-tree");
 	ul.setAttribute("aria-label", index.name);
+	// Whose entries these are: a long press drags among them (controllers/indexes.js).
+	ul.dataset.owner = index.id;
 	const top = childrenEls(index, index.id, 0, new Set([index.id]), ctx);
 	const count = top.length;
 	top.forEach((node, i) => {
 		node.classList.add("index-tree__top");
-		if (grips) {
+		if (grips && !node.classList.contains("index-tree__wall")) {
 			const name = node.querySelector(".index-tree__title, .index-tree__name")?.textContent || "this entry";
 			const grip = el("button", "index-tree__grip");
 			grip.type = "button";
@@ -74,22 +78,57 @@ export function treeEl(hooks, index, { grips = false } = {}) {
 	return ul;
 }
 
-/** An Index's sections and cards, each a row at `depth`. */
+/**
+ * An Index's sections and cards, each a row at `depth`. In Masonry the cards
+ * next to each other share one wall of cards, in every section too.
+ */
 function childrenEls(index, path, depth, seen, ctx) {
 	const out = [];
+	let wall = null;
 	for (const e of treeEntries(index, ctx.notes, ctx.indexes, ctx.facts)) {
 		if (e.kind === "index") {
+			wall = null;
 			// A loop (an Index inside itself, further down) is shown once, never followed.
 			if (seen.has(e.id)) continue;
 			out.push(branchEl(ctx.indexes.get(e.id), `${path}/${e.id}`, depth, new Set([...seen, e.id]), ctx));
+		} else if (ctx.masonry) {
+			if (!wall) {
+				const li = el("li", "index-tree__wall");
+				li.style.setProperty("--depth", depth);
+				wall = el("div", "index-masonry");
+				li.append(wall);
+				out.push(li);
+			}
+			wall.append(tileOf(ctx.notes.get(e.id)));
 		} else out.push(leafEl(ctx.notes.get(e.id), index, depth, ctx));
 	}
 	return out;
 }
 
+/** A card in Masonry: its face, like on Cards. A note on a card says where it sits. */
+function tileOf(n) {
+	const shown = entryName(n);
+	if (shown.hidden) {
+		const tile = el("div", "tile index-masonry__private");
+		tile.append(el("div", "card card--private incognito", "Private card"));
+		return tile;
+	}
+	const tile = tileEl(n);
+	tile.dataset.openNote = n.id;
+	tile.dataset.entry = "note";
+	tile.dataset.entryId = n.id;
+	if (shown.child) {
+		tile.querySelector(".tile__on")?.remove();
+		tile.append(el("p", "tile__on", shown.name.slice(0, shown.name.lastIndexOf(":"))));
+	}
+	return tile;
+}
+
 function branchEl(index, path, depth, seen, ctx) {
 	const li = el("li", "index-tree__branch");
 	li.style.setProperty("--depth", depth);
+	li.dataset.entry = "index";
+	li.dataset.entryId = index.id;
 	const isOpen = open.has(path);
 	const row = el("div", "index-tree__row index-tree__row--section");
 	const toggle = el("button", "index-tree__toggle");
@@ -112,6 +151,7 @@ function branchEl(index, path, depth, seen, ctx) {
 	if (isOpen) {
 		const group = el("ul", "index-tree__group");
 		group.setAttribute("aria-label", index.name);
+		group.dataset.owner = index.id;
 		for (const node of childrenEls(index, path, depth + 1, seen, ctx)) group.append(node);
 		if (!kids.length) {
 			const empty = el("li", "index-tree__empty");
@@ -139,6 +179,8 @@ export function entryName(note) {
 function leafEl(note, parent, depth, ctx) {
 	const li = el("li", "index-tree__leaf");
 	li.style.setProperty("--depth", depth);
+	li.dataset.entry = "note";
+	li.dataset.entryId = note.id;
 	const row = el("div", "index-tree__row index-tree__row--card");
 	const shown = entryName(note);
 	const name = shown.name;
@@ -169,11 +211,19 @@ function leafEl(note, parent, depth, ctx) {
 	return li;
 }
 
-/** A card's "···": take it off this Index first, then the card's own menu. */
+/** The card's own menu, with Remove in Index just over Delete: both take it away from here. */
+export function withRemove(items) {
+	const remove = { id: "index-off", label: "Remove in Index", key: "K" };
+	const at = items.findIndex((x) => x && x.id === "delete");
+	if (at < 0) return [...items, "-", remove];
+	return [...items.slice(0, at), remove, ...items.slice(at)];
+}
+
+/** A card's "···": the card's own menu, with Remove in Index beside Delete. */
 function cardMenu(note, parent, anchor, hooks) {
 	anchor.setAttribute("aria-expanded", "true");
 	openPopMenu({
-		items: [{ id: "index-off", label: `Take off ${parent.name}`, key: "K" }, "-", ...plainItems(cardMenuItems(note, { openIn: !isDrawer() }))],
+		items: withRemove(plainItems(cardMenuItems(note, { openIn: !isDrawer() }))),
 		anchor,
 		label: "Card",
 		onClose: () => anchor.setAttribute("aria-expanded", "false"),
@@ -196,6 +246,7 @@ function sectionMenu(index, path, anchor, hooks) {
 			{ id: "section", label: "New section inside", key: "N" },
 			"-",
 			{ id: "rename", label: "Rename", key: "R" },
+			{ id: "sort", label: "Sort", key: "O", sub: hooks.sortItems(index) },
 			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", key: "P" },
 			{ id: "details", label: "Details", key: "I" },
 			"-",
@@ -204,7 +255,7 @@ function sectionMenu(index, path, anchor, hooks) {
 		anchor,
 		label: index.name,
 		onClose: () => anchor.setAttribute("aria-expanded", "false"),
-		onPick: (action) => run[action]?.(index, path),
+		onPick: (action) => (action.startsWith("sort:") ? hooks.sort(index, action) : run[action]?.(index, path)),
 	});
 }
 

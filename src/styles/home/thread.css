@@ -439,3 +439,13 @@
 .tile__on::before {
 	content: "⤷ ";
 }
+.tile__on[data-open-parent] {
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.tile__on[data-open-parent]:hover {
+		color: var(--black);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}

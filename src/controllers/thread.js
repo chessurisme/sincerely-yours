@@ -15,6 +15,7 @@ import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonr
 import { attachmentClick } from "./attachments.js";
 import { openLift } from "./lift-menu.js";
 import { go } from "./router.js";
+import { openCardBeside } from "./strip.js";
 import { markDirty } from "./sync.js";
 import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";
 import { allTiles } from "../views/thread/virtual.js";
@@ -114,6 +115,13 @@ function wireCards(root) {
 			e.preventDefault();
 			e.stopPropagation();
 			showLinkConfirm(link.href);
+			return;
+		}
+		// Under a note found by a search, the card it sits on opens in a new tab.
+		const onCard = e.target.closest("[data-open-parent]");
+		if (onCard && (lift.hidden || lift.classList.contains("is-closing"))) {
+			e.stopPropagation();
+			openCardBeside(onCard.dataset.openParent);
 			return;
 		}
 		// A plain tap reads the card (or its title); a long press (handled above) opens the menu.

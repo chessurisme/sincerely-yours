@@ -4,7 +4,7 @@ let releaseReaderFocus = null;
 // The reader (#/note/<id>): opening and closing a card, and its links,
 // pictures, keys and scrolling.
 import * as attView from "../../views/attachments.js";
-import { readerPositions, session } from "../../models/reader-session.js";
+import { currentReaderNote, readerPositions, session } from "../../models/reader-session.js";
 import { isTabPath } from "../../models/tabs.js";
 import { hasLyricsTab } from "../../views/reader/lyrics.js";
 import { findLyricsFor } from "./lyrics.js";
@@ -27,6 +27,7 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
 import { go, parseHash } from "../router.js";
+import { openCardBeside } from "../strip.js";
 import { drawStrip } from "../../views/strip.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 import { confirmRemoveBookmark } from "./bookmarks.js";
@@ -253,7 +254,14 @@ export function initReader() {
 	});
 	readerMeta.addEventListener("click", (e) => {
 		const from = e.target.closest("[data-open-note]");
-		if (from) openLinkedNote(from.dataset.openNote);
+		if (from) {
+			// A card's own card or note opens in a new tab; a [[link]]'s card moves here.
+			const id = from.dataset.openNote;
+			const n = currentReaderNote();
+			const kin = n && (n.parentId === id || state.notes.some((x) => x.id === id && x.parentId === n.id));
+			if (kin) openCardBeside(id);
+			else openLinkedNote(id);
+		}
 		const index = e.target.closest("[data-open-index]");
 		if (index) go(`index/${index.dataset.openIndex}`);
 	});

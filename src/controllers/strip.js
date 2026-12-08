@@ -162,6 +162,12 @@ export function openInNewTab(path) {
 	set(openTab(tabs, path));
 }
 
+/** A card reached from another card (its card, its notes) opens in a new tab, so the one read stays; a phone has no tabs. */
+export function openCardBeside(id) {
+	if (isDrawer()) go(`note/${id}`);
+	else openInNewTab(`note/${id}`);
+}
+
 /** Opens `path` in a new pane on the right, to read beside the one in focus (a phone just opens it). */
 export function openInSplit(path) {
 	if (isDrawer()) return go(path);

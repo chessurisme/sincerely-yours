@@ -10,13 +10,14 @@ import { state } from "../../models/state.js";
 import { haptic } from "../../utils/haptics.js";
 import { openPopMenu } from "../../views/components/pop-menu.js";
 import { $ } from "../../views/dom.js";
-import { toast } from "../../views/components/sheet.js";
+import { showSheet, toast } from "../../views/components/sheet.js";
+import { shortName } from "../../models/on-this-day.js";
 import { clearChildCompose, fillChildCards } from "../../views/reader/child-cards.js";
 import { isDrawer } from "../../views/side.js";
 import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
-import { chooseCardFor, moveNoteTo, oldNoteToCard, writeCardOn } from "../child-cards.js";
+import { cardOf, chooseCardFor, moveNoteTo, oldNoteToCard, takeCardOut, writeCardOn } from "../child-cards.js";
+import { openCardBeside } from "../strip.js";
 import { openEditor } from "../composer/composer.js";
-import { go } from "../router.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 
 const find = (id) => state.notes.find((n) => n.id === id) || null;
@@ -66,6 +67,19 @@ async function turnOldNote(n) {
 	const saved = await oldNoteToCard(n);
 	// The hidden note pad would otherwise still hold the old words.
 	if (saved && session.note?.id === saved.id) mountAnnotation(saved);
+}
+
+/** "make it a main card": takes it off its card, after a yes. */
+function askMakeMain(n) {
+	const parent = cardOf(n);
+	showSheet({
+		title: "Make it a main card?",
+		text: `It leaves ${parent ? shortName(parent) : "its card"} and shows in your cards on its own. Its words, tags and links stay the same.`,
+		actions: [
+			{ label: "Make it a main card", style: "dark", onClick: () => takeCardOut(n) },
+			{ label: "Cancel", style: "white" },
+		],
+	});
 }
 
 async function copyId(id) {
@@ -154,7 +168,8 @@ export function initReaderChildCards() {
 		if (t.closest("[data-child-focus]")) return focusCompose(n);
 		if (t.closest("[data-child-old-turn]")) return turnOldNote(n);
 		const open = t.closest("[data-open-note]");
-		if (open) return go(`note/${open.dataset.openNote}`);
+		if (open) return openCardBeside(open.dataset.openNote);
+		if (t.closest("[data-child-make-main]")) return askMakeMain(n);
 		const more = t.closest("[data-child-more]");
 		if (more) {
 			const child = find(more.dataset.childMore);

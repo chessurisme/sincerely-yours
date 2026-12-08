@@ -263,7 +263,12 @@ export function setSort(index, sort, facts = null, now = new Date().toISOString(
 	if (!next) return index;
 	const cur = sortOf(index);
 	if (cur.by === next.by && cur.dir === next.dir && index.sort) return index;
-	const entries = next.by === "manual" && cur.by !== "manual" ? orderedEntries(index, facts) : index.entries;
+	let entries = index.entries;
+	if (next.by === "manual" && cur.by !== "manual") {
+		// As the tree showed them: sections first, then cards (treeEntries).
+		const shown = orderedEntries(index, facts);
+		entries = [...shown.filter((e) => e.kind === "index"), ...shown.filter((e) => e.kind !== "index")];
+	}
 	return { ...index, entries, sort: next, updatedAt: now };
 }
 
