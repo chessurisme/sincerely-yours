@@ -874,7 +874,25 @@ Twelve tools at most, so an agent picks the right one fast. Today there are elev
 
 An agent connected as Read only sees only the first seven.
 
-The tools from before (`list_cards`, `get_canvas`, `draw_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`) are no longer listed, but still answer by name, so older scripts keep working.
+### Old tool names
+
+The tools from before are no longer listed, but still answer by name **until March 8, 2027**. Each answer adds `deprecated: { use, ends }` and a line that says what to use instead. From that day an old name answers only with that line, as an error. Agents like Claude and ChatGPT read the new list on their own; a script that calls a tool by name should switch:
+
+| Old name | Use instead |
+| --- | --- |
+| `list_cards` | `search_cards` with no `query` |
+| `get_canvas` | `get_card` with `canvas_format` |
+| `draw_canvas` | `save_card` with `canvas` (new), or `update_card` with `canvas` |
+| `list_boxes` | `list` with `what: "indexes"` (boxes are Indexes now) |
+| `list_tags` | `list` with `what: "tags"` |
+| `get_usage` | `list` with `what: "usage"` |
+| `save_note` | `save_card` with `content` |
+| `save_link` | `save_card` with `url` |
+| `save_file` | `save_card` with `file_base64` and `file_name` |
+| `restore_card` | `delete_card` with `restore: true` |
+| `create_box` | `edit_index` with `action: "create"` |
+| `add_to_box` | `edit_index` with `action: "add"` |
+| `remove_from_box` | `edit_index` with `action: "remove"` |
 
 ### Notes on cards and Indexes
 

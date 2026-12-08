@@ -617,6 +617,37 @@ const TOOLS = [
 		run: (mind, grant, a, origin) => core.editIndex(mind, grant, a, origin),
 	},
 ];
+// The old names answer until OLD_TOOLS_END, each answer saying what to use instead;
+// after it they say only that. Then OLD_TOOLS can go.
+export const OLD_TOOLS_END = "2027-03-08";
+const REPLACED_BY = {
+	list_cards: "search_cards (leave out query to list the newest)",
+	get_canvas: "get_card with canvas_format",
+	draw_canvas: "save_card with canvas for a new one, or update_card with canvas",
+	list_boxes: 'list with what: "indexes" (boxes are Indexes now)',
+	list_tags: 'list with what: "tags"',
+	get_usage: 'list with what: "usage"',
+	save_note: "save_card with content",
+	save_link: "save_card with url",
+	save_file: "save_card with file_base64 and file_name",
+	restore_card: "delete_card with restore: true",
+	create_box: 'edit_index with action: "create"',
+	add_to_box: 'edit_index with action: "add"',
+	remove_from_box: 'edit_index with action: "remove"',
+};
+
+/** For an old tool's name: what to use instead, and whether it has stopped. Null for a tool that is listed. */
+export function oldToolNotice(name, now = Date.now()) {
+	if (!REPLACED_BY[name]) return null;
+	const retired = now >= Date.parse(`${OLD_TOOLS_END}T00:00:00Z`);
+	return {
+		use: REPLACED_BY[name],
+		ends: OLD_TOOLS_END,
+		retired,
+		text: retired ? `${name} was retired on ${OLD_TOOLS_END}. Use ${REPLACED_BY[name]}.` : `${name} is an old name and stops working on ${OLD_TOOLS_END}. Use ${REPLACED_BY[name]}.`,
+	};
+}
+
 if (TOOLS.length > MAX_TOOLS) throw new Error(`The MCP server lists ${TOOLS.length} tools: ${MAX_TOOLS} at most.`);
 
 function toolList(grant) {
@@ -661,6 +692,10 @@ async function answer(msg, grant, res, origin) {
 		case "tools/call": {
 			const tool = TOOLS.find((t) => t.name === params.name) || OLD_TOOLS.find((t) => t.name === params.name);
 			if (!tool) return rpcError(id, -32602, `There is no tool called ${String(params.name).slice(0, 60)}.`);
+			const old = TOOLS.includes(tool) ? null : oldToolNotice(tool.name);
+			if (old && old.retired) return ok({ ...text(old.text), isError: true });
+			// Counted in the logs, so we can see who still calls the old names before they go.
+			if (old) console.warn(`sy-mcp: old tool ${tool.name} called`);
 			try {
 				const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
 				if (!charge(res, grant.id, typeof tool.cost === "function" ? tool.cost(args) : tool.cost)) throw new ApiError(429, "RateLimited", "Too many requests for now. Try again in a few minutes.");
@@ -669,6 +704,10 @@ async function answer(msg, grant, res, origin) {
 				const result = await tool.run(mind, grant, args, origin);
 				// A tool that renders returns its own content blocks (text, and an image the chat draws).
 				if (tool.renders) return ok({ content: result.blocks, structuredContent: result.data });
+				if (old && result && typeof result === "object" && !Array.isArray(result)) {
+					const shown = { ...result, deprecated: { use: old.use, ends: old.ends } };
+					return ok({ content: [{ type: "text", text: JSON.stringify(shown) }, { type: "text", text: old.text }], structuredContent: shown });
+				}
 				return ok({ ...text(result), structuredContent: result });
 			} catch (e) {
 				// A key that no longer works is told to the transport (401), not the model.

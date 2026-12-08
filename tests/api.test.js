@@ -1052,6 +1052,20 @@ test("MCP: twelve tools at most; nested cards and Indexes read and change by the
 
 	// Every change waits on Drive as an op for the app.
 	assert.ok([...drive.files.values()].filter((f) => f.name.startsWith(OP_PREFIX)).length >= 10);
-	// The old names still answer.
-	assert.equal((await tool("list_tags", {})).isError, undefined);
+	// The old names still answer, and say what to use instead and until when.
+	const old = await tool("list_tags", {});
+	assert.equal(old.isError, undefined);
+	assert.deepEqual(old.structuredContent.deprecated, { use: 'list with what: "tags"', ends: "2027-03-08" });
+	assert.match(old.content[1].text, /old name and stops working on 2027-03-08/);
+});
+
+test("MCP: an old tool name says what replaced it, and stops on its end date", async () => {
+	const { oldToolNotice, OLD_TOOLS_END } = await import("../api/mcp.js");
+	const before = oldToolNotice("save_note", Date.parse("2027-01-01T00:00:00Z"));
+	assert.deepEqual([before.use, before.retired], ["save_card with content", false]);
+	const after = oldToolNotice("save_note", Date.parse(`${OLD_TOOLS_END}T00:00:01Z`));
+	assert.equal(after.retired, true);
+	assert.match(after.text, /^save_note was retired on 2027-03-08\. Use save_card with content\.$/);
+	assert.equal(oldToolNotice("save_card"), null, "a listed tool is never old");
+	assert.equal(oldToolNotice("get_file"), null, "kept tools aren't old");
 });
