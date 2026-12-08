@@ -14,7 +14,7 @@ import { setWikiProvider } from "../views/editor/wiki-provider.js";
 import { renderThread } from "../views/thread/thread.js";
 import { isDrawer } from "../views/side.js";
 import { go } from "./router.js";
-import { openInNewTab } from "./strip.js";
+import { openCardBeside, openInNewTab } from "./strip.js";
 import { markDirty } from "./sync.js";
 
 /** A new, empty note with this title — made from the `[[` picker or a dangling link. */
@@ -35,7 +35,7 @@ export function wikilinkClick(e) {
 	e.preventDefault();
 	e.stopPropagation();
 	if (a.dataset.noteId) {
-		openLinkedNote(a.dataset.noteId);
+		followFromReader(a.dataset.noteId);
 		return true;
 	}
 	// A deleted or private card: nothing to open, and no peek at what it was.
@@ -45,6 +45,21 @@ export function wikilinkClick(e) {
 	}
 	offerToMake(a.dataset.wikilink);
 	return true;
+}
+
+/**
+ * A link followed while reading a card. A card on that card (or the card it sits on)
+ * opens beside it, as Settings > Display says (a split by default); any other card
+ * opens in a new tab, so the card being read stays where it is. A phone just goes.
+ */
+function followFromReader(id) {
+	const n = state.notes.find((x) => x.id === id);
+	const open = session.note;
+	if (!n) return;
+	if (isDrawer() || !open) return openLinkedNote(id);
+	const nested = n.parentId === open.id || (open.parentId && open.parentId === n.id);
+	if (nested) openCardBeside(id);
+	else openInNewTab(`note/${id}`);
 }
 
 /** A link to a note that isn't there yet: offer to make it, then open it. */
