@@ -856,34 +856,51 @@ When an agent asks to connect, it sends you to the SY app. Open the link **in th
 
 ## Tools
 
+Twelve tools at most, so an agent picks the right one fast. Today there are eleven.
+
 | Tool | What it does | Cost |
 | --- | --- | --- |
-| `search_cards` | Find cards by a query (the same syntax as [Search](#search)). | 3 |
-| `get_card` | Read one card in full. | 1 |
-| `list_cards` | List cards, newest first. | 1 |
+| `search_cards` | Find cards by a query (the same syntax as [Search](#search)), or the newest with no query. `index` looks only in one Index and its sections. A note on a card shows its card under `on_card`. | 3 |
+| `get_card` | Read one card in full: its text, tags, files, the Indexes it is in (`in_index`), its notes in order (`notes`) or the card it sits on (`parent`), and `private`. For a canvas card, `canvas_format` (`mermaid`, `d2`, `jsoncanvas` or `canvas`) gives its board as code. | 1 |
 | `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
 | `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. Optional `optimized: true` returns a smaller image copy and adds `optimized` and `original_size` to its details. The original stays unchanged. | 1 |
 | `show_card` | Displays a card in the chat, as mymind's show_object does: the text "Rendered <title>", and the card with its picture, title, short summary and a link that opens it in SY. Large static pictures automatically use an optimized copy (up to 2 MiB, from originals up to 32 MiB), loaded through a link valid for 10 minutes. Animations keep their frames, up to 3 MiB. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
-| `get_canvas` | Read a canvas board as JSON, or with `format` as diagram code. | 1 |
-| `draw_canvas` | Draw a diagram from code (`mermaid`, `d2`, `jsoncanvas` or `canvas`) as a new canvas card, or with `id` on a canvas card that is already there. | 5 |
-| `list_boxes` | List boxes. | 1 |
-| `list_tags` | List tags. | 1 |
-| `get_usage` | Check the limits and their warnings. | 0 |
-| `save_note` | Write a new note. | 5 |
-| `save_link` | Save a web address. | 5 |
-| `save_file` | Save a picture, PDF or sound, sent as base64 (up to 3 MB). | 10 |
-| `update_card` | Change a title, tags, done, pinned, or a note's text. | 5 |
-| `delete_card` | Move a card to the trash. | 5 |
-| `restore_card` | Bring a card back from the trash. | 5 |
-| `create_box` | Make a box. | 5 |
-| `add_to_box` | Put a card in a box. | 5 |
-| `remove_from_box` | Take a card out of a box. | 5 |
+| `list` | `what`: `indexes` (every Index, with its count, sections, pin and Smart Indexer), `tags`, or `usage` (the limits and their warnings; free). | 1 (usage 0) |
+| `get_index` | Read one Index (by id or name) as the app shows it: its sections, then its cards, in its sort. | 1 |
+| `save_card` | Save one of: `content` (a note), `url` (a link), `file_base64` + `file_name` (a picture, PDF or sound, up to 3 MB), `canvas` (`{ format, code }`, a diagram), or `copy_of` (a copy of a card, inside `parent`). `parent` saves it as a note on that card; `index` lists it in an Index. | 5 (a file 10) |
+| `update_card` | Change a title, tags, done, pinned, a note's text, the card it sits on (`parent`), its place among its card's notes (`position`), or a canvas board (`canvas`). | 5 |
+| `delete_card` | Move a card to the trash, or `restore: true` to bring it back. A card with notes keeps them as cards, unless `notes: "delete"` sends them too. | 5 |
+| `edit_index` | `action`: `create`, `update` (name, description, sort, pinned, view, Smart Indexer), `delete` (the Index alone, never its cards), `add`, `remove` or `move` a card or a section. Only when the person asks. | 5 |
 
-An agent connected as Read only sees only the read tools and `get_usage`.
+An agent connected as Read only sees only the first seven.
+
+### Old tool names
+
+The tools from before are no longer listed, but still answer by name **until March 8, 2027**. Each answer adds `deprecated: { use, ends }` and a line that says what to use instead. From that day an old name answers only with that line, as an error. Agents like Claude and ChatGPT read the new list on their own; a script that calls a tool by name should switch:
+
+| Old name | Use instead |
+| --- | --- |
+| `list_cards` | `search_cards` with no `query` |
+| `get_canvas` | `get_card` with `canvas_format` |
+| `draw_canvas` | `save_card` with `canvas` (new), or `update_card` with `canvas` |
+| `list_boxes` | `list` with `what: "indexes"` (boxes are Indexes now) |
+| `list_tags` | `list` with `what: "tags"` |
+| `get_usage` | `list` with `what: "usage"` |
+| `save_note` | `save_card` with `content` |
+| `save_link` | `save_card` with `url` |
+| `save_file` | `save_card` with `file_base64` and `file_name` |
+| `restore_card` | `delete_card` with `restore: true` |
+| `create_box` | `edit_index` with `action: "create"` |
+| `add_to_box` | `edit_index` with `action: "add"` |
+| `remove_from_box` | `edit_index` with `action: "remove"` |
+
+### Notes on cards and Indexes
+
+The same rules as the app. A card can hold other cards as its notes, one level deep: a note can't hold notes, and a card with notes can't go inside another card. A note is private when its card is. An Index points to cards and never holds them: a card can be in many, an Index can hold others as sections (never itself), and deleting one leaves its cards. Boxes from the old Shelf show as the Indexes they become (id `box-<box id>`), and changing one makes it for real. The Smart Indexer follows a tag or a pattern over tags and never adds a private card. Changes wait on Drive until the app syncs, like every other change.
 
 ### Card IDs
 
-Every tool that takes a card (`id`, or `card_id` for `get_file`) takes its full ID or its short ID: the first 8 characters, the way the app and `[[b659ef49]]` links name a card. Any start of the ID works from 6 characters on. When no card matches, the tool says "No card matches that ID. Short IDs must be at least 6 characters." When more than one card starts that way, it says "Ambiguous ID" and lists each one's full ID and title, so send more characters. Cards in the trash count. `get_card`, `list_cards`, `search_cards` and the save tools give both `id` and `short_id`, and a note's text keeps `[[short_id]]` links as written, so they stay links in the app. A card that only holds a file has the type `file` and its file's name as its title.
+Every tool that takes a card (`id`, or `card_id` for `get_file`) takes its full ID or its short ID: the first 8 characters, the way the app and `[[b659ef49]]` links name a card. Any start of the ID works from 6 characters on. When no card matches, the tool says "No card matches that ID. Short IDs must be at least 6 characters." When more than one card starts that way, it says "Ambiguous ID" and lists each one's full ID and title, so send more characters. Cards in the trash count. `get_card`, `search_cards` and `save_card` give both `id` and `short_id`, and a note's text keeps `[[short_id]]` links as written, so they stay links in the app. A card that only holds a file has the type `file` and its file's name as its title.
 
 ## Think before you connect
 
@@ -1075,5 +1092,5 @@ Query syntax (case-insensitive): words (all must match; parts of words match), `
 
 ## MCP
 
-Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools: `search_cards`, `get_card`, `list_cards`, `get_connections`, `get_file`, `show_card`, `get_canvas`, `draw_canvas`, `list_boxes`, `list_tags`, `get_usage`, `save_note`, `save_link`, `save_file`, `update_card`, `delete_card`, `restore_card`, `create_box`, `add_to_box`, `remove_from_box`. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
+Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools (twelve at most): `search_cards`, `get_card`, `get_connections`, `get_file`, `show_card`, `list`, `get_index`, `save_card`, `update_card`, `delete_card`, `edit_index`. Older tool names still answer, unlisted. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
 ````

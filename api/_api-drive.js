@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { applyOps, KEYS_FILE, normalizeOp, OP_PREFIX, SEEN_FILE } from "../src/models/api-ops.js";
 import { BACKUP_FILE_NAME, EXPORT_SIGNATURE, SPACE_FILE_NAME } from "../src/config/constants.js";
 import { unpackSpace } from "../src/models/space-pack.js";
+import { normalizeIndexes } from "../src/models/index-rules.js";
 import { owner } from "./_api-auth.js";
 
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
@@ -203,7 +204,7 @@ export async function loadMind(grant, { needCards = true } = {}) {
 	if (grant.from && (entry.kind === "agent" ? "agent" : "key") !== grant.from) throw new ApiError(401, "Unauthorized", "This key has been deleted.");
 
 	const seenFile = named(SEEN_FILE);
-	const out = { rt, entry, seenFile, seen: (seenFile && (await read(seenFile))) || {}, name: "", notes: [], boxes: [], trash: [], deleted: {}, waiting: 0, hasBackup: false };
+	const out = { rt, entry, seenFile, seen: (seenFile && (await read(seenFile))) || {}, name: "", notes: [], boxes: [], indexes: [], trash: [], deleted: {}, waiting: 0, hasBackup: false };
 	if (!needCards) return out;
 
 	const backupFile = named(BACKUP_FILE_NAME);
@@ -243,6 +244,8 @@ export async function loadMind(grant, { needCards = true } = {}) {
 		} else if (Array.isArray(backup.notes)) backup.notes.forEach(take);
 		out.notes = [...byId.values()].filter((n) => !(deleted[n.id] && deleted[n.id] >= (n.updatedAt || "")));
 		out.boxes = cleanBoxes(backup.boxes).filter((b) => !(deleted[b.id] && deleted[b.id] >= b.updatedAt));
+		// Indexes (models/index-rules.js): a deleted one stays gone.
+		out.indexes = normalizeIndexes(backup.indexes).filter((x) => !(deleted[x.id] && deleted[x.id] >= x.updatedAt));
 		out.trash = (Array.isArray(backup.trash) ? backup.trash : []).filter((e) => e && typeof e.trashedAt === "string" && okNote(e.note));
 		out.deleted = deleted;
 	}
@@ -258,7 +261,7 @@ export async function loadMind(grant, { needCards = true } = {}) {
 	const ops = (await inParallel(opFiles, read)).map(normalizeOp).filter(Boolean);
 	out.waiting = opFiles.length;
 	const laid = applyOps(out, ops);
-	return { ...out, notes: laid.notes, boxes: laid.boxes, trash: laid.trash, deleted: laid.deleted, opFiles: opFiles.length };
+	return { ...out, notes: laid.notes, boxes: laid.boxes, indexes: laid.indexes, trash: laid.trash, deleted: laid.deleted, opFiles: opFiles.length };
 }
 
 /**

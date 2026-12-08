@@ -89,7 +89,7 @@ export async function takeInApiChanges() {
 		}
 	}
 	const had = new Set(state.notes.map((n) => n.id));
-	const next = applyOps({ notes: state.notes, boxes: state.boxes, trash: state.trash, deleted: state.deleted }, ops);
+	const next = applyOps({ notes: state.notes, boxes: state.boxes, indexes: state.indexes, trash: state.trash, deleted: state.deleted }, ops);
 	// A picture or sound that came in: its bytes are read here, for its size and shape,
 	// and kept on this device as the app keeps every file. Done before anything is saved,
 	// so a failure leaves the changes waiting for the next sync.
@@ -97,8 +97,8 @@ export async function takeInApiChanges() {
 	// A new card is filed under the day it was made, by this device's clock.
 	const notes = sized.map((n) => (had.has(n.id) || !next.changed.has(n.id) ? n : { ...n, dayKey: dayKey(new Date(n.createdAt)) }));
 	const toPut = notes.filter((n) => next.changed.has(n.id));
-	const trashChanged = next.removed.size || toPut.some((n) => state.deleted[n.id]);
-	// One commit for the cards, Trash, boxes and the list of files taken in, so a
+	const trashChanged = next.removed.size || next.marksChanged || toPut.some((n) => state.deleted[n.id]);
+	// One commit for the cards, Trash, boxes, Indexes and the list of files taken in, so a
 	// failure leaves none of it half done; the screen changes only after it lands.
 	// Each card's base is the copy this change was made from, so an edit made
 	// meanwhile in another tab is reconciled rather than overwritten.
@@ -106,6 +106,7 @@ export async function takeInApiChanges() {
 	const settings = [];
 	if (trashChanged) settings.push(["deleted", next.deleted, null, state.deleted], ["trash", next.trash, null, state.trash]);
 	if (next.boxesChanged) settings.push(["boxes", next.boxes, null, state.boxes]);
+	if (next.indexesChanged) settings.push(["indexes", next.indexes, null, state.indexes]);
 	settings.push([DONE_KEY, [...done, ...fresh.map((f) => f.id)].slice(-REMEMBER)]);
 	const saved = await db.commit({ put: toPut.map((note) => ({ note, base: before.get(note.id) || null, allowMissing: true })), remove: [...next.removed], settings }, { source: "api" });
 	const savedById = new Map(saved.map((n) => [n.id, n]));
@@ -115,7 +116,8 @@ export async function takeInApiChanges() {
 		state.trash = next.trash;
 	}
 	if (next.boxesChanged) state.boxes = next.boxes;
-	const changed = toPut.length + next.removed.size + (next.boxesChanged ? 1 : 0);
+	if (next.indexesChanged) state.indexes = next.indexes;
+	const changed = toPut.length + next.removed.size + (next.boxesChanged ? 1 : 0) + (next.indexesChanged ? 1 : 0);
 	log("Extensions API", `${ops.length} change${ops.length === 1 ? "" : "s"} taken in`, { level: changed ? "info" : "routine" });
 	return { changed, arrived: toPut.filter((n) => !had.has(n.id)).map((n) => n.id), clear };
 }

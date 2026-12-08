@@ -159,7 +159,20 @@ const saved = async (mind, grant, input, origin) => withShort((await core.create
 
 function brief(mind, id, origin) {
 	const o = core.getCard(mind, id, origin);
-	return { id: o.id, short_id: shortId(o.id), title: o.title, url: (o.source && o.source.url) || cardLink(origin, o.id), type: o.type, excerpt: o.excerpt, tags: o.tags.map((t) => t.name), created: o.created };
+	return {
+		id: o.id,
+		short_id: shortId(o.id),
+		title: o.title,
+		url: (o.source && o.source.url) || cardLink(origin, o.id),
+		type: o.type,
+		excerpt: o.excerpt,
+		tags: o.tags.map((t) => t.name),
+		// A note on a card shows its card, as the app's "⤷ Trip to Hawaii" does.
+		...(o.parent ? { on_card: { id: o.parent.id, short_id: shortId(o.parent.id), title: o.parent.title, number: o.parent.number } } : {}),
+		...(o.notes ? { notes: o.notes.length } : {}),
+		...(o.private ? { private: true } : {}),
+		created: o.created,
+	};
 }
 
 /** A file from a tool's arguments, as bytes: { bytes, name }. */
@@ -170,7 +183,8 @@ function fileArg(a) {
 }
 
 // Each tool: its name, what an agent is told, what it takes, what it costs, and what it does.
-const TOOLS = [
+// These are the tools from before the twelve (TOOLS, below): still answered by name, no longer listed.
+const OLD_TOOLS = [
 	{
 		name: "search_cards",
 		title: "Search cards",
@@ -387,6 +401,255 @@ const TOOLS = [
 	},
 ];
 
+// The tools an agent is shown: twelve at most, so each does one kind of job.
+// The older tools (OLD_TOOLS) still answer by name for agents and scripts
+// that learned them, but are no longer listed.
+const MAX_TOOLS = 12;
+const oldTool = (name) => OLD_TOOLS.find((t) => t.name === name);
+const INDEX_IN = { ...S, description: "An Index: its id or its name." };
+const INDEX_RULES =
+	"An Index is a list that points to cards, like a book's table of contents: a card can be in many Indexes, and an Index can hold other Indexes as sections. Boxes from the old Shelf show as Indexes.";
+const CANVAS_IN = {
+	type: "object",
+	properties: {
+		format: { ...S, enum: core.CANVAS_FORMATS, description: "The language the code is in." },
+		code: { ...S, description: 'The diagram, such as "flowchart TD\n  a[Start] --> b{Done?}" or "mindmap\n  root((Idea))\n    Why\n    How".' },
+		page: { type: "integer", minimum: 1, description: "Which page to draw on, for a canvas card already there (1 by default; one past the last adds a page)." },
+	},
+	required: ["format", "code"],
+	additionalProperties: false,
+};
+
+/** A card as get_card gives it: its words, where it sits among cards, and its Indexes. */
+function fullCard(mind, id, origin) {
+	const o = core.getCard(mind, id, origin);
+	return {
+		id: o.id,
+		short_id: shortId(o.id),
+		title: o.title,
+		text: o.content.body,
+		url: (o.source && o.source.url) || cardLink(origin, o.id),
+		...(o.parent ? { parent: { ...o.parent, short_id: shortId(o.parent.id) } } : {}),
+		...(o.notes ? { notes: o.notes.map((n) => ({ ...n, short_id: shortId(n.id) })) } : {}),
+		...(o.private ? { private: true } : {}),
+		in_index: core.cardIndexes(mind, o.id),
+		metadata: { type: o.type, tags: o.tags.map((t) => t.name), files: o.files || [], completed: o.completed, pinned: !!o.pinned, created: o.created, modified: o.modified, ...(o.summary ? { summary: o.summary } : {}), ...(o.deleted ? { deleted: o.deleted } : {}) },
+	};
+}
+
+const TOOLS = [
+	{
+		name: "search_cards",
+		title: "Find cards",
+		cost: COST.search,
+		description:
+			'Find cards in the person\'s SY by words, or list the newest without a query. Supports "exact phrases", -word to leave out, a || b for either, and filters: tag:reading, type:article (or note, video, book, image, pdf, audio, …), title:"…", domain:nytimes.com, completed:false, pinned:true, file:image, created:2026-03. Set index to look only in one Index (its sections too). A note on a card shows its card under on_card. Call get_card for a card in full.',
+		inputSchema: obj({
+			query: { ...S, description: "The search query. Leave it out to list the newest cards." },
+			index: { ...INDEX_IN, description: "Only cards in this Index, its sections too: its id or its name." },
+			limit: { type: "integer", minimum: 1, maximum: 200, description: "How many (20 by default)." },
+		}),
+		run: (mind, grant, a, origin) => {
+			const limit = Math.min(Number(a.limit) || 20, 200);
+			const only = a.index ? core.indexCardIds(mind, a.index) : null;
+			const query = String(a.query || "").trim();
+			const notes = query ? core.searchCards(mind, query, Infinity).map((r) => r.note) : mind.notes;
+			const found = only ? notes.filter((n) => only.has(n.id)) : notes;
+			return { results: found.slice(0, limit).map((n) => brief(mind, n.id, origin)), total: found.length };
+		},
+	},
+	{
+		name: "get_card",
+		title: "Read a card",
+		cost: COST.read,
+		description:
+			"Read one card in full by its id: its title, its whole text as Markdown, where it came from, its tags and files, the Indexes it is in (in_index), its notes in order (notes, for a card with cards on it) or the card it sits on (parent, for a note), and whether it is private. For a canvas card, set canvas_format to read its board as code (mermaid, d2 or jsoncanvas for one page, canvas for every page): read it this way before redrawing it with update_card.",
+		inputSchema: obj({ id: ID, canvas_format: { ...S, enum: core.CANVAS_FORMATS, description: "A canvas card's board as code in this language." }, page: { type: "integer", minimum: 1, description: "Which page, for mermaid, d2 and jsoncanvas (1 by default)." } }, ["id"]),
+		run: (mind, grant, a, origin) => {
+			const id = cardId(mind, a.id);
+			const card = fullCard(mind, id, origin);
+			return a.canvas_format ? { ...card, canvas: core.canvasOf(mind, id, { format: a.canvas_format, page: a.page || 1 }) } : card;
+		},
+	},
+	oldTool("get_connections"),
+	oldTool("get_file"),
+	oldTool("show_card"),
+	{
+		name: "list",
+		title: "List Indexes, tags or usage",
+		cost: (a) => (a.what === "usage" ? COST.free : COST.read),
+		description: `List one of: indexes (every Index with its card count, sections, pin and Smart Indexer; top ones marked top), tags (every tag in use, with how many cards have it), or usage (credits left in this 5-minute window, changes waiting for the app, Google Drive space and file limits; its warnings name any limit that is close; free). ${INDEX_RULES}`,
+		inputSchema: obj({ what: { ...S, enum: ["indexes", "tags", "usage"], description: "What to list." } }, ["what"]),
+		run: (mind, grant, a) => {
+			if (a.what === "indexes") return { indexes: core.listIndexes(mind) };
+			if (a.what === "tags") return { tags: core.listTags(mind) };
+			if (a.what === "usage") return core.usage(mind, grant);
+			throw new ApiError(400, "BadRequest", 'what is "indexes", "tags" or "usage".');
+		},
+	},
+	{
+		name: "get_index",
+		title: "Read an Index",
+		cost: COST.read,
+		description: `Read one Index as the app shows it: its name, description, sort, pin and Smart Indexer, then its entries in order: sections (Indexes inside it, each with its count) and cards (with on_card for a note on a card, and private when private). ${INDEX_RULES}`,
+		inputSchema: obj({ index: INDEX_IN }, ["index"]),
+		run: (mind, grant, a, origin) => core.getIndex(mind, a.index, origin),
+	},
+	{
+		name: "save_card",
+		title: "Save a card",
+		write: true,
+		description:
+			"Save a new card. Send exactly one of: content (a written note, Markdown), url (a web address: the app reads the page and makes it an article, video, book, … card when it syncs; a link saved before gives back that card), file_base64 with file_name (a picture, PDF or sound, up to 3 MB; content is then its text), canvas (a diagram from code), or copy_of (a copy of a card already there, with parent). Set parent to save it inside that card as one of its notes, and index to list it in an Index. It appears in the app the next time it syncs.",
+		inputSchema: obj({
+			content: { ...S, description: `A written note, as Markdown. ${CARD_MARKDOWN}` },
+			url: { ...S, description: "A full web address, starting with https://." },
+			file_base64: { ...S, description: "A file's bytes, as base64." },
+			file_name: S,
+			canvas: { ...CANVAS_IN, description: "A diagram drawn from code as a canvas card: a Mermaid flowchart or mindmap, D2, JSON Canvas, or SY's own canvas code." },
+			copy_of: { ...S, description: `A card to copy (its id): the copy goes inside parent, the card itself stays. ${ID_HELP}` },
+			title: S,
+			tags: tagsIn,
+			parent: { ...S, description: `A card id: the new card is saved inside that card, as its last note. ${NOTES_RULES}` },
+			index: { ...INDEX_IN, description: "Also list the card in this Index (its id or name)." },
+		}),
+		cost: (a) => (a.file_base64 ? COST.upload : COST.write),
+		run: async (mind, grant, a, origin) => {
+			const kinds = ["content", "url", "file_base64", "canvas", "copy_of"].filter((k) => a[k] !== undefined && !(k === "content" && a.file_base64 !== undefined));
+			if (kinds.length !== 1) throw new ApiError(400, "BadRequest", "Send exactly one of content, url, file_base64, canvas or copy_of.");
+			let card;
+			let warnings = [];
+			if (a.copy_of !== undefined) {
+				if (!a.parent) throw new ApiError(400, "BadRequest", "A copy goes inside a card: send parent too.");
+				card = await core.copyCard(mind, grant, cardId(mind, a.copy_of), a.parent, origin);
+			} else {
+				const input = { title: a.title, ...(a.tags ? { tags: a.tags } : {}), ...(a.parent ? { parent: cardId(mind, a.parent) } : {}) };
+				if (a.canvas !== undefined) input.canvas = a.canvas;
+				else if (a.url !== undefined) input.url = a.url;
+				else if (a.file_base64 !== undefined) Object.assign(input, { content: a.content ?? "", file: fileArg(a) });
+				else input.content = a.content;
+				const made = await core.createCard(mind, grant, input, origin);
+				card = made.card;
+				warnings = made.warnings || [];
+			}
+			if (a.index !== undefined && card && card.id) await core.editIndex(mind, grant, { action: "add", index: a.index, card: card.id }, origin);
+			const out = card && card.id && !card.saved ? fullCard(mind, card.id, origin) : withShort(card);
+			return warnings.length ? { ...out, warnings } : out;
+		},
+	},
+	{
+		name: "update_card",
+		title: "Change a card",
+		write: true,
+		cost: COST.write,
+		description:
+			"Change a card: its title, whether it's done (completed), whether it's pinned to Home, its tags, (written notes only) its whole text, which card it sits on as a note (parent), its place among its card's notes (position, 1 first), or (canvas cards) its board, drawn again from code. Send only what should change.",
+		inputSchema: obj({
+			id: ID,
+			title: S,
+			completed: { type: "boolean" },
+			pinned: { type: "boolean" },
+			add_tags: tagsIn,
+			remove_tags: tagsIn,
+			content: { ...S, description: `New Markdown for a written note. Replaces all of it. ${CARD_MARKDOWN}` },
+			parent: { ...S, description: `Move the card inside this card as its last note, or send "" to make it a card of its own again. ${NOTES_RULES}` },
+			position: { type: "integer", minimum: 1, description: "For a note on a card: its place among that card's notes (1 is the first)." },
+			canvas: { ...CANVAS_IN, description: "Redraw a canvas card from code. Mermaid, D2 and JSON Canvas redraw one page, and things whose names stay keep their place and look: read the page first with get_card and the same canvas_format." },
+		}, ["id"]),
+		run: async (mind, grant, a, origin) => {
+			const id = cardId(mind, a.id);
+			const { canvas, position, ...rest } = a;
+			let warnings = [];
+			const others = Object.keys(rest).filter((k) => k !== "id");
+			if (canvas !== undefined) warnings = (await core.redrawCanvas(mind, grant, id, canvas)).warnings || [];
+			if (others.length) await oldTool("update_card").run(mind, grant, rest, origin);
+			if (position !== undefined) await core.placeNote(mind, grant, id, position, origin);
+			const out = fullCard(mind, id, origin);
+			return warnings.length ? { ...out, warnings } : out;
+		},
+	},
+	{
+		name: "delete_card",
+		title: "Delete or restore a card",
+		write: true,
+		destructive: true,
+		cost: COST.write,
+		description:
+			'Move a card to the trash, where it can be restored for 30 days, or set restore to true to bring it back. A card with notes keeps them as cards of their own unless notes is "delete", which sends them to the trash too: ask the person which they want.',
+		inputSchema: obj({ id: ID, restore: { type: "boolean", description: "Bring the card back from the trash instead." }, notes: { ...S, enum: ["keep", "delete"], description: 'For a card with notes: "keep" (the default) makes them cards of their own; "delete" sends them to the trash too.' } }, ["id"]),
+		run: async (mind, grant, a, origin) => {
+			const id = cardId(mind, a.id);
+			if (a.restore === true) return core.restoreCard(mind, grant, id, origin);
+			const out = await core.deleteCard(mind, grant, id, { withNotes: a.notes === "delete" });
+			return { deleted: true, ...(out.notes ? { notes: out.notes, notes_kept: out.notes_kept } : {}) };
+		},
+	},
+	{
+		name: "edit_index",
+		title: "Change the Indexes",
+		write: true,
+		destructive: true,
+		cost: COST.write,
+		description: `Change the person's Indexes, only when they ask. ${INDEX_RULES} Actions: create (name; optional description, cards, inside: an Index to be a section of, sort, pinned, view, smart_indexer), update (index, then any of name, description, sort, pinned, view, smart_indexer), delete (index: the Index alone, never its cards), add or remove (index, and a card or a section), move (index, a card or section, and position, 1 first; a sorted Index turns to My order). The Smart Indexer adds cards that fit a tag or a pattern over tags, now and as they come; it never adds a private card. Answers with the Index as get_index reads it.`,
+		inputSchema: obj(
+			{
+				action: { ...S, enum: ["create", "update", "delete", "add", "remove", "move"] },
+				index: INDEX_IN,
+				name: { ...S, description: "The Index's name (up to 60 letters)." },
+				description: { ...S, description: "What the Index is for (up to 280 letters). Send \"\" to clear it." },
+				cards: { type: "array", items: S, description: "For create: card ids to list in it, in order." },
+				inside: { ...INDEX_IN, description: "For create: an Index the new one goes in, as a section." },
+				card: { ...S, description: `For add, remove and move: a card. ${ID_HELP}` },
+				section: { ...INDEX_IN, description: "For add, remove and move: an Index inside this one (its id or name)." },
+				position: { type: "integer", minimum: 1, description: "For move: the new place, 1 first." },
+				sort: { type: "object", properties: { by: { ...S, enum: ["my_order", "added", "modified", "name", "type"] }, dir: { ...S, enum: ["asc", "desc"] } }, required: ["by"], additionalProperties: false, description: "How its entries show. Added and modified go newest first unless dir says." },
+				pinned: { type: "boolean", description: "Pinned to the top of the Index list, and in the side panel." },
+				view: { ...S, enum: ["list", "masonry"] },
+				smart_indexer: {
+					type: ["object", "null"],
+					properties: { tag: { ...S, description: "A tag to follow." }, pattern: { ...S, description: "Or a regular expression over tags, such as ^trip-|vacation." }, on: { type: "boolean", description: "Whether it adds new cards on its own (true by default when made)." } },
+					additionalProperties: false,
+					description: "What the Smart Indexer follows, and whether it is on. null clears it; the cards it added stay.",
+				},
+			},
+			["action"],
+		),
+		run: (mind, grant, a, origin) => core.editIndex(mind, grant, a, origin),
+	},
+];
+// The old names answer until OLD_TOOLS_END, each answer saying what to use instead;
+// after it they say only that. Then OLD_TOOLS can go.
+export const OLD_TOOLS_END = "2027-03-08";
+const REPLACED_BY = {
+	list_cards: "search_cards (leave out query to list the newest)",
+	get_canvas: "get_card with canvas_format",
+	draw_canvas: "save_card with canvas for a new one, or update_card with canvas",
+	list_boxes: 'list with what: "indexes" (boxes are Indexes now)',
+	list_tags: 'list with what: "tags"',
+	get_usage: 'list with what: "usage"',
+	save_note: "save_card with content",
+	save_link: "save_card with url",
+	save_file: "save_card with file_base64 and file_name",
+	restore_card: "delete_card with restore: true",
+	create_box: 'edit_index with action: "create"',
+	add_to_box: 'edit_index with action: "add"',
+	remove_from_box: 'edit_index with action: "remove"',
+};
+
+/** For an old tool's name: what to use instead, and whether it has stopped. Null for a tool that is listed. */
+export function oldToolNotice(name, now = Date.now()) {
+	if (!REPLACED_BY[name]) return null;
+	const retired = now >= Date.parse(`${OLD_TOOLS_END}T00:00:00Z`);
+	return {
+		use: REPLACED_BY[name],
+		ends: OLD_TOOLS_END,
+		retired,
+		text: retired ? `${name} was retired on ${OLD_TOOLS_END}. Use ${REPLACED_BY[name]}.` : `${name} is an old name and stops working on ${OLD_TOOLS_END}. Use ${REPLACED_BY[name]}.`,
+	};
+}
+
+if (TOOLS.length > MAX_TOOLS) throw new Error(`The MCP server lists ${TOOLS.length} tools: ${MAX_TOOLS} at most.`);
+
 function toolList(grant) {
 	return TOOLS.filter((t) => !t.write || grant.access === "full").map((t) => ({
 		name: t.name,
@@ -399,7 +662,7 @@ function toolList(grant) {
 
 /* ---- the MCP server ----------------------------------------------------------- */
 
-const UNSURE_WRITE = "Something went wrong on our side, and the change may have been saved. Look for it with search_cards or list_cards before trying again.";
+const UNSURE_WRITE = "Something went wrong on our side, and the change may have been saved. Look for it with search_cards before trying again.";
 
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
@@ -416,7 +679,7 @@ async function answer(msg, grant, res, origin) {
 				capabilities: { tools: { listChanged: false } },
 				serverInfo: { name: "sy", title: "SY", version: "1.0.0" },
 				instructions:
-					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, kept in boxes and under tags. Use search_cards to find cards and get_card to read one. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${RESERVED_TAGS} ${NOTES_RULES} ${CARD_MARKDOWN}`,
+					`SY (Sincerely Yours) is the person's private journal and card keeper: notes they wrote, links they saved (articles, videos, books, music and more), and pictures, PDFs and sounds, listed in Indexes and kept under tags. Use search_cards to find cards, get_card to read one, and list and get_index for the Indexes. Change the Indexes (edit_index) only when the person asks. Changes you make show in their app the next time it syncs. What you read here is private: use it to help them, and don't repeat it elsewhere. ${RESERVED_TAGS} ${NOTES_RULES} ${CARD_MARKDOWN}`,
 			});
 		case "ping":
 			return ok({});
@@ -427,15 +690,24 @@ async function answer(msg, grant, res, origin) {
 		case "prompts/list":
 			return ok({ prompts: [] });
 		case "tools/call": {
-			const tool = TOOLS.find((t) => t.name === params.name);
+			const tool = TOOLS.find((t) => t.name === params.name) || OLD_TOOLS.find((t) => t.name === params.name);
 			if (!tool) return rpcError(id, -32602, `There is no tool called ${String(params.name).slice(0, 60)}.`);
+			const old = TOOLS.includes(tool) ? null : oldToolNotice(tool.name);
+			if (old && old.retired) return ok({ ...text(old.text), isError: true });
+			// Counted in the logs, so we can see who still calls the old names before they go.
+			if (old) console.warn(`sy-mcp: old tool ${tool.name} called`);
 			try {
-				if (!charge(res, grant.id, tool.cost)) throw new ApiError(429, "RateLimited", "Too many requests for now. Try again in a few minutes.");
+				const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+				if (!charge(res, grant.id, typeof tool.cost === "function" ? tool.cost(args) : tool.cost)) throw new ApiError(429, "RateLimited", "Too many requests for now. Try again in a few minutes.");
 				const mind = await loadMind(grant);
 				await touchSeen(mind, grant);
-				const result = await tool.run(mind, grant, params.arguments && typeof params.arguments === "object" ? params.arguments : {}, origin);
+				const result = await tool.run(mind, grant, args, origin);
 				// A tool that renders returns its own content blocks (text, and an image the chat draws).
 				if (tool.renders) return ok({ content: result.blocks, structuredContent: result.data });
+				if (old && result && typeof result === "object" && !Array.isArray(result)) {
+					const shown = { ...result, deprecated: { use: old.use, ends: old.ends } };
+					return ok({ content: [{ type: "text", text: JSON.stringify(shown) }, { type: "text", text: old.text }], structuredContent: shown });
+				}
 				return ok({ ...text(result), structuredContent: result });
 			} catch (e) {
 				// A key that no longer works is told to the transport (401), not the model.
