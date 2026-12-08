@@ -8,6 +8,7 @@
 // at the foot to make it a main card (one level only). Moving this card into
 // another, copying or taking it out are in the card's "…" menu.
 // controllers/reader/child-cards.js listens for the taps.
+import { richBox } from "../editor/rich-box.js";
 import { allNotesText } from "../../models/annotation-pages.js";
 import { childrenOf, isChild, parentOf } from "../../models/child-cards.js";
 import { typeIcon } from "../../models/card-types.js";
@@ -88,14 +89,23 @@ function composeEl(cardId) {
 	const tools = el("div", "child-compose__tools");
 	tools.append(focus, save);
 	compose.append(text, tools);
+	// The same rich text as Quick Note on Home: it turns into the body editor on first use.
+	compose.box = richBox(text, {
+		className: "child-compose__rich",
+		label: "New card on this card",
+		placeholder: "Write a card on this card…",
+		onChange: (md) => (save.disabled = !md.trim()),
+	});
 	return compose;
 }
 
+/** The Quick Note box's words, as Markdown. */
+export const childComposeText = () => compose?.box.markdown() || "";
+
 /** Empties the Quick Note box (after a save). */
 export function clearChildCompose() {
-	const text = compose?.querySelector("textarea");
-	if (!text) return;
-	text.value = "";
+	if (!compose) return;
+	compose.box.clear();
 	compose.querySelector("[data-child-save]").disabled = true;
 }
 

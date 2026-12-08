@@ -6,8 +6,8 @@
 // deleting an Index, never touches a card, its boxes or its other Indexes.
 // A suggestion is only a suggestion: nothing is made until the person says yes.
 import "../styles/pages/indexes.css";
-import { SOFT_DEPTH, SORTS, aboutName, isManual, rootIndexes, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
-import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, mergeShelves, moveInIndex, pinIndex, removeFromIndex, sortIndex, waitingSuggestions } from "../models/indexes.js";
+import { SOFT_DEPTH, SORTS, aboutName, cardsUnder, fitsAbout, readAbout, isManual, rootIndexes, treeEntries, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
+import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, followIndex, mergeShelves, moveInIndex, pinIndex, rememberIndexes, removeFromIndex, sortIndex, undoIndexes, waitingSuggestions } from "../models/indexes.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
@@ -15,7 +15,8 @@ import { shortName } from "../models/on-this-day.js";
 import { withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { haptic } from "../utils/haptics.js";
-import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
+import { hideSheet, isSheetOpen, showSheet, toast } from "../views/components/sheet.js";
+import { renderPins } from "../views/pins.js";
 import { $ } from "../views/dom.js";
 import { checkIndexes } from "./index-watch.js";
 import { openBranch, toggleBranch, treeEl } from "./index-tree.js";
@@ -41,8 +42,9 @@ const indexById = () => new Map(state.indexes.map((x) => [x.id, x]));
 /** What an Index holds, in words: "12 cards, 2 Indexes". */
 function countWords(index) {
 	const live = liveEntries(index, noteById(), indexById());
-	const cards = live.filter((e) => e.kind === "note").length;
-	const subs = live.length - cards;
+	// Every card it reaches, in its sections too, each once.
+	const cards = cardsUnder(state.indexes, index.id, new Set(state.notes.map((n) => n.id))).size;
+	const subs = live.filter((e) => e.kind === "index").length;
 	return [plural(cards, "card"), ...(subs ? [plural(subs, "Index", "Indexes")] : [])].join(", ");
 }
 
@@ -50,6 +52,8 @@ function countWords(index) {
 function changed() {
 	markDirty({ now: true });
 	redraw();
+	// Pinned Indexes show in the side panel.
+	renderPins();
 }
 
 function redraw() {
@@ -141,11 +145,13 @@ const treeHooks = {
 	pin: async (index) => {
 		await pinIndex(index.id);
 		changed();
-		toast(findIndex(index.id)?.pinnedAt ? "Pinned to the top of your Indexes" : "Unpinned");
+		// A section sits at the top of the Index it is in; a top Index at the top of the list.
+		toast(findIndex(index.id)?.pinnedAt ? "Pinned to the top" : "Unpinned");
 	},
 	details: (index) => go(`index/${index.id}`),
 	remove: (index) => confirmDelete(index),
 	sortItems: (index) => sortItems(index),
+	moveOut: (kind, id, from, to) => relocate(from, kind, id, to),
 	sort: (index, id) => applySort(index, id),
 	changed: () => changed(),
 };
@@ -340,30 +346,8 @@ function infoEl(index) {
 	// One quiet line of facts under the name, instead of a table of them.
 	side.append(el("p", "index-info__meta", [countWords(index), `Made ${shortDay(index.createdAt)}`, sortWords(index)].join(" · ")));
 	if (index.note) side.append(el("p", "index-info__note", index.note));
-
-	if (index.about) {
-		const row = el("div", "index-info__follow");
-		const words = el("span", "index-create__follow-text");
-		words.append(el("strong", "", "Smart Indexer"), el("span", "", `New cards tagged ${aboutName(index.about, state.boxes)} join on their own.`));
-		const sw = el("button", "toggle");
-		sw.type = "button";
-		sw.setAttribute("role", "switch");
-		sw.setAttribute("aria-checked", String(!!index.follow));
-		sw.setAttribute("aria-label", "Smart Indexer: add new cards on their own");
-		sw.append(el("span", "toggle__knob"));
-		sw.addEventListener("click", async () => {
-			const on = !index.follow;
-			await changeIndex(index.id, (x) => {
-				const { follow: _f, ...rest } = x;
-				// Turned on again, it follows from now: cards made while it was off stay out.
-				return on ? { ...rest, follow: true, approvedAt: new Date().toISOString() } : rest;
-			});
-			changed();
-			if (on) checkIndexes();
-		});
-		row.append(words, sw);
-		side.append(row);
-	}
+	// The Smart Indexer is set in "…"; here only what it follows, while on.
+	if (index.follow && index.about) side.append(el("p", "index-info__meta", `Smart Indexer: new cards tagged ${aboutName(index.about, state.boxes)} join on their own`));
 
 	const parents = indexesWith(state.indexes, "index", index.id);
 	if (parents.length) {
@@ -395,25 +379,113 @@ function infoEl(index) {
 	more.setAttribute("aria-label", `More for ${index.name}`);
 	more.setAttribute("aria-haspopup", "menu");
 	more.title = "More";
-	more.addEventListener("click", () => {
-		more.setAttribute("aria-expanded", "true");
-		openPopMenu({
-			items: [
-				{ id: "rename", label: "Rename", icon: "pencil", key: "R" },
-				{ id: "note", label: index.note ? "Edit description" : "Add description", icon: "notebook-pen", key: "E" },
-				{ id: "sort", label: "Sort", icon: "list-sort-descending", key: "O", sub: sortItems(index) },
-				"-",
-				{ id: "delete", label: "Delete Index", icon: "trash", key: "D", danger: true },
-			],
-			anchor: more,
-			label: index.name,
-			onClose: () => more.setAttribute("aria-expanded", "false"),
-			onPick: (id) => (id.startsWith("sort:") ? applySort(index, id) : id === "rename" ? renameIndex(index) : id === "note" ? editNote(index) : id === "delete" ? confirmDelete(index) : null),
-		});
-	});
+	more.addEventListener("click", () => indexMenu(index, { anchor: more }));
 	tools.append(pin, more);
 	side.append(tools);
 	return side;
+}
+
+/** An Index's own menu: its "…", and a right-click on it in the list or on its page. */
+function indexMenu(index, { anchor = null, at = null } = {}) {
+	anchor?.setAttribute("aria-expanded", "true");
+	openPopMenu({
+		items: [
+			{ id: "rename", label: "Rename", icon: "pencil", key: "R" },
+			{ id: "note", label: index.note ? "Edit description" : "Add description", icon: "notebook-pen", key: "E" },
+			{ id: "sort", label: "Sort", icon: "list-sort-descending", key: "O", sub: sortItems(index) },
+			{ id: "smart", label: index.follow ? "Smart Indexer (on)…" : "Smart Indexer…", icon: "sparkles", key: "S" },
+			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", icon: index.pinnedAt ? "pin-off" : "pin", key: "P" },
+			"-",
+			{ id: "delete", label: "Delete Index", icon: "trash", key: "D", danger: true },
+		],
+		anchor,
+		at,
+		label: index.name,
+		onClose: () => anchor?.setAttribute("aria-expanded", "false"),
+		onPick: (id) => {
+			if (id.startsWith("sort:")) return applySort(index, id);
+			const run = { rename: renameIndex, note: editNote, smart: openSmart, pin: treeHooks.pin, delete: confirmDelete }[id];
+			return run?.(index);
+		},
+	});
+}
+
+// ---- The Smart Indexer: a tag, or a pattern over tags ------------------------
+
+/** The tags in use that `about` reaches, most used first. */
+function tagsReached(about) {
+	const counts = new Map();
+	for (const n of withoutPrivate(state.notes)) for (const t of n.tags || []) counts.set(t, (counts.get(t) || 0) + 1);
+	const one = { tags: [] };
+	return [...counts.entries()].filter(([t]) => fitsAbout(about, { ...one, tags: [t] }, state.boxes)).sort((a, b) => b[1] - a[1]).map(([t]) => t);
+}
+
+/** The cards `about` reaches now, not in the Index yet. */
+function cardsReached(index, about) {
+	const have = new Set(index.entries.filter((e) => e.kind === "note").map((e) => e.id));
+	return withoutPrivate(state.notes).filter((n) => !have.has(n.id) && fitsAbout(about, n, state.boxes));
+}
+
+function openSmart(index) {
+	const wrap = el("div", "index-smart");
+	const input = el("input", "name-input index-smart__input");
+	Object.assign(input, { type: "text", autocomplete: "off", spellcheck: false, placeholder: "travel, or ^trip-|vacation" });
+	input.value = index.about?.pattern || (index.about?.tag ? index.about.tag : "");
+	input.setAttribute("aria-label", "Tag or pattern to follow");
+	input.setAttribute("aria-describedby", "index-smart-help");
+	const help = el("p", "index-smart__help", "A tag, or a regular expression that finds tags. Case doesn't matter.");
+	help.id = "index-smart-help";
+	const live = el("p", "index-smart__live");
+	live.setAttribute("aria-live", "polite");
+	wrap.append(input, help, live);
+	let read = { error: "" };
+	const paint = () => {
+		read = readAbout(input.value);
+		if (read.error) {
+			live.textContent = input.value.trim() ? read.error : "";
+			live.classList.toggle("index-smart__live--bad", !!input.value.trim());
+			return;
+		}
+		live.classList.remove("index-smart__live--bad");
+		const tags = tagsReached(read.about);
+		const cards = cardsReached(index, read.about).length;
+		live.textContent = tags.length ? `Finds ${plural(tags.length, "tag")}: ${tags.slice(0, 6).map((t) => `#${t}`).join(", ")}${tags.length > 6 ? ", …" : ""}. ${plural(cards, "card")} to add now.` : "No tags match yet. New ones that match will join.";
+	};
+	input.addEventListener("input", paint);
+	const save = async () => {
+		if (read.error) return input.focus();
+		hideSheet();
+		const about = read.about;
+		const adding = cardsReached(index, about);
+		rememberIndexes([index.id], "Smart Indexer");
+		await followIndex(index.id, about, true);
+		for (const n of adding) await addToIndex(index.id, "note", n.id);
+		changed();
+		checkIndexes();
+		toast(adding.length ? `Smart Indexer on. Added ${plural(adding.length, "card")}.` : "Smart Indexer on");
+	};
+	const actions = [{ label: "Turn on", style: "dark", close: false, onClick: save }];
+	if (index.follow) {
+		actions.push({
+			label: "Turn off",
+			style: "outline",
+			onClick: async () => {
+				await followIndex(index.id, index.about, false);
+				changed();
+				toast("Smart Indexer off. The cards it added stay.");
+			},
+		});
+	}
+	actions.push({ label: "Cancel", style: "white" });
+	showSheet({ title: "Smart Indexer", text: "New cards with a matching tag join this Index on their own. Cards that match now are added when you turn it on.", content: wrap, actions });
+	input.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			save();
+		}
+	});
+	paint();
+	setTimeout(() => input.focus(), 350);
 }
 
 // ---- Sorting ----------------------------------------------------------------
@@ -444,6 +516,7 @@ async function applySort(index, id) {
 	const cur = sortOf(index);
 	const [, what, value] = id.split(":");
 	const next = what === "by" ? { by: value, dir: value === cur.by ? cur.dir : SORTS[value] } : { by: cur.by, dir: value };
+	rememberIndexes([index.id], "sort");
 	await sortIndex(index.id, next);
 	changed();
 	if (next.by === "manual" && cur.by !== "manual") toast("My order: hold a card or section, then drag it");
@@ -587,8 +660,9 @@ function confirmDelete(index) {
 		markDirty({ now: true });
 		checkIndexes();
 		toast(index.entries.length ? "Index deleted. Your cards are all still here." : "Index deleted");
-		if (parseHash().path === "index") drawList();
-		else go("index", { replace: true });
+		const { path } = parseHash();
+		if (path === `index/${index.id}`) go("index", { replace: true });
+		else redraw();
 	};
 	if (!index.entries.length) {
 		showSheet({
@@ -765,10 +839,9 @@ function dropAt(x, y) {
 	const box = row.getBoundingClientRect();
 	const at = (y - box.top) / box.height;
 	if (target.dataset.entry === "index" && row.contains(hit)) {
-		if (!same || (at > 0.25 && at < 0.75)) return { el: target, how: "into" };
+		if (at > 0.25 && at < 0.75) return { el: target, how: "into" };
 	}
-	if (!same) return null;
-	return { el: target, how: at < 0.5 ? "before" : "after" };
+	return { el: target, how: at < 0.5 ? "before" : "after", other: !same };
 }
 
 function paintDrop(next) {
@@ -812,19 +885,46 @@ async function finishDrag(cancel) {
 	const kind = item.dataset.entry;
 	const id = item.dataset.entryId;
 	if (drop.how === "into") return moveInto(owner, kind, id, drop.el.dataset.entryId);
-	const items = [...list.querySelectorAll("[data-entry-id]")].filter((x) => x.closest("[data-owner]") === list);
+	const entriesOf = (ul) => [...ul.querySelectorAll("[data-entry-id]")].filter((x) => x.closest("[data-owner]") === ul);
+	if (drop.other) {
+		// Into another list, at that place: out of a section, or into one.
+		const there = drop.el.closest("[data-owner]");
+		const to = entriesOf(there).indexOf(drop.el) + (drop.how === "after" ? 1 : 0);
+		return relocate(owner, kind, id, there.dataset.owner, to);
+	}
+	const items = entriesOf(list);
 	const from = items.indexOf(item);
 	let to = items.indexOf(drop.el) + (drop.how === "after" ? 1 : 0);
 	if (to > from) to--;
 	if (from < 0 || to === from) return;
 	const index = findIndex(owner);
 	if (!index) return;
+	rememberIndexes([owner], "move");
 	if (!isManual(index)) {
 		// Moved by hand: the list keeps the order it showed, then this move.
 		await sortIndex(owner, { by: "manual", dir: "asc" });
-		toast("Now in My order");
+		toast("Now in My order. Ctrl+Z puts it back.");
 	}
 	await moveLive(owner, from, to);
+}
+
+/**
+ * Moves an entry from Index `from` to Index `to`, at place `at` among what
+ * `to` shows (left where it lands when `at` is null). A place turns `to` to My order.
+ */
+async function relocate(from, kind, id, to, at = null) {
+	if (from === to) return;
+	const target = findIndex(to);
+	if (!target) return;
+	if (kind === "index" && (id === to || wouldLoop(state.indexes, to, id))) return toast("A section can't go inside itself");
+	rememberIndexes([from, to], "move");
+	if (at !== null && !isManual(target)) await sortIndex(to, { by: "manual", dir: "asc" });
+	await addToIndex(to, kind, id);
+	await removeFromIndex(from, kind, id);
+	// Added first in the list; then to its place.
+	if (at !== null && at > 0) await moveLive(to, 0, at);
+	else changed();
+	toast(`Moved to ${target.name}. Ctrl+Z puts it back.`);
 }
 
 /** Moves an entry from one Index into a section (another Index). */
@@ -832,6 +932,7 @@ async function moveInto(owner, kind, id, sectionId) {
 	const section = findIndex(sectionId);
 	if (!section || sectionId === owner) return;
 	if (kind === "index" && (id === sectionId || wouldLoop(state.indexes, sectionId, id))) return toast("A section can't go inside itself");
+	rememberIndexes([owner, sectionId], "move");
 	await addToIndex(sectionId, kind, id);
 	await removeFromIndex(owner, kind, id);
 	changed();
@@ -842,7 +943,8 @@ async function moveInto(owner, kind, id, sectionId) {
 async function moveLive(id, from, to) {
 	const index = findIndex(id);
 	if (!index) return;
-	const live = liveEntries(index, noteById(), indexById(), entryFacts());
+	// The order shown: pinned sections lead it.
+	const live = treeEntries(index, noteById(), indexById(), entryFacts());
 	const at = (i) => index.entries.indexOf(live[i]);
 	await moveInIndex(id, at(from), at(to));
 	changed();
@@ -940,6 +1042,29 @@ function wire() {
 		if (to < 0 || to >= grips.length) return;
 		await moveLive(parseHash().path.slice(6), from, to);
 		detailEl.querySelectorAll("[data-grip]")[to]?.focus({ preventScroll: true });
+	});
+	// A right-click on an Index in the list, or on the page's own column, opens its menu.
+	for (const root of [listEl, detailEl]) {
+		root.addEventListener("contextmenu", (e) => {
+			if (press || drag) return;
+			const row = e.target.closest("[data-open-index].index-list__row, .index-info");
+			if (!row) return;
+			const index = findIndex(row.dataset.openIndex || parseHash().path.slice(6));
+			if (!index) return;
+			e.preventDefault();
+			indexMenu(index, { at: { x: e.clientX, y: e.clientY } });
+		});
+	}
+	// Ctrl+Z (Cmd+Z) on an Index page puts back the last sort or move.
+	document.addEventListener("keydown", async (e) => {
+		if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
+		if (!parseHash().path.startsWith("index")) return;
+		if (e.target.closest?.("input, textarea, [contenteditable]") || isSheetOpen()) return;
+		e.preventDefault();
+		const what = await undoIndexes();
+		if (!what) return toast("Nothing to undo");
+		changed();
+		toast(what === "sort" ? "Sort undone" : what === "move" ? "Move undone" : `${what} undone`);
 	});
 	$("#index-new").addEventListener("click", () => openCreate());
 	// The Smart Indexer added cards, or another device's Indexes came in: the open page follows.

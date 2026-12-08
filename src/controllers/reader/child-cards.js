@@ -12,7 +12,7 @@ import { openPopMenu } from "../../views/components/pop-menu.js";
 import { $ } from "../../views/dom.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { shortName } from "../../models/on-this-day.js";
-import { clearChildCompose, fillChildCards } from "../../views/reader/child-cards.js";
+import { childComposeText, clearChildCompose, fillChildCards } from "../../views/reader/child-cards.js";
 import { isDrawer } from "../../views/side.js";
 import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
 import { cardOf, chooseCardFor, moveNoteTo, oldNoteToCard, takeCardOut, writeCardOn } from "../child-cards.js";
@@ -36,8 +36,7 @@ function noteMenu(child, anchor) {
 
 /** The Quick Note box's words: saved as a card on this one, or carried to the Notepad. */
 async function saveCompose(n) {
-	const text = $("#child-compose-text");
-	const body = text?.value.trim();
+	const body = childComposeText().trim();
 	if (!body) return;
 	const saved = await writeCardOn(n.id, body).catch(() => null);
 	if (saved) clearChildCompose();
@@ -45,7 +44,7 @@ async function saveCompose(n) {
 }
 
 async function focusCompose(n) {
-	const body = $("#child-compose-text")?.value.trim() || "";
+	const body = childComposeText().trim();
 	if (body) {
 		// A new note in the Notepad is the current draft: one with words is put aside in Drafts first, never written over.
 		const d = state.draft;
@@ -192,7 +191,7 @@ export function initReaderChildCards() {
 	pane.addEventListener("pointerup", (e) => endDrag(e));
 	pane.addEventListener("pointercancel", (e) => endDrag(e, true));
 	pane.addEventListener("keydown", (e) => {
-		if (e.target.id === "child-compose-text" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+		if (e.target.closest?.(".child-compose") && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
 			e.preventDefault();
 			const n = currentReaderNote();
 			if (n) saveCompose(n);

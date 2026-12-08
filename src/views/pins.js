@@ -1,4 +1,4 @@
-// Pinned boxes and cards on Home and in the side panel. In the side panel a
+// Pinned Indexes, boxes and cards on Home and in the side panel. In the side panel a
 // box can unfold to show its cards. Home shows the pins as small framed faces.
 import { boardNotes } from "../models/board.js";
 import { SURPRISE_MIN_CARDS } from "../models/door.js";
@@ -93,6 +93,25 @@ function boxRow(box, notes, folded) {
 	return li;
 }
 
+/** A pinned Index in the side panel: its icon and name, a link to its page. */
+function indexRow(index) {
+	const li = document.createElement("li");
+	li.className = "side__row";
+	li.dataset.indexRow = index.id;
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "side__link";
+	b.dataset.nav = `index/${index.id}`;
+	b.dataset.sidePath = `index/${index.id}`;
+	b.innerHTML = svg("list-tree", "side__kind");
+	const label = document.createElement("span");
+	label.className = "side__title";
+	label.textContent = index.name;
+	b.append(label);
+	li.append(b);
+	return li;
+}
+
 /** How many pins of each kind Home shows. */
 export const PINS_SHOWN = 12;
 
@@ -157,7 +176,9 @@ export function renderPins() {
 	const boxes = orderBoxes(state.boxes.filter((b) => b.pinnedAt)).map((box) => ({ box, cards: shownIn(box) }));
 	const noteSig = notes.map((n) => `${n.id}@${n.updatedAt}`).join(" ");
 	const boxSig = boxes.map(({ box, cards }) => [box.id, box.updatedAt, cards.length, cards.slice(0, BOX_ROWS).map((n) => `${n.id}@${n.updatedAt}`)]);
-	const sig = JSON.stringify([noteSig, boxSig]);
+	// Pinned Indexes lead the side panel's Pinned group, the last pinned first.
+	const indexes = (state.indexes || []).filter((x) => x.pinnedAt).sort((a, b) => (a.pinnedAt < b.pinnedAt ? 1 : -1));
+	const sig = JSON.stringify([noteSig, boxSig, indexes.map((x) => [x.id, x.name])]);
 	// The "All your cards" link under Home's row, once there are cards.
 	doorMore.hidden = !state.notes.length;
 	doorSurprise.hidden = state.notes.length < SURPRISE_MIN_CARDS;
@@ -165,10 +186,10 @@ export function renderPins() {
 	drawnSig = sig;
 
 	const folded = foldedSide();
-	sideGroup.hidden = !notes.length && !boxes.length;
+	sideGroup.hidden = !notes.length && !boxes.length && !indexes.length;
 	sideList.hidden = folded.has("pinned");
 	sideGroup.querySelector("[data-side-fold]").setAttribute("aria-expanded", String(!sideList.hidden));
-	sideList.replaceChildren(...boxes.map(({ box, cards }) => boxRow(box, cards, folded.has(box.id))), ...notes.map(cardRow));
+	sideList.replaceChildren(...indexes.map(indexRow), ...boxes.map(({ box, cards }) => boxRow(box, cards, folded.has(box.id))), ...notes.map(cardRow));
 	const homeBoxes = boxes.slice(0, PINS_SHOWN);
 	const homeSig = JSON.stringify([noteSig, boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length, cards.slice(0, 4).map((n) => `${n.id}@${n.updatedAt}`)])]);
 	if (homeSig === drawnHome) return;

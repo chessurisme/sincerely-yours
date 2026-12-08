@@ -8,6 +8,7 @@ import { editorBody } from "../views/composer/elements.js";
 import { $ } from "../views/dom.js";
 import { door, doorPeek, draftEditorTab, openDoor, quickNote, renderQuickNote, richQuickNoteChanged, setPeek, useRichQuickNote } from "../views/door.js";
 import { app } from "../views/elements.js";
+import { richBox } from "../views/editor/rich-box.js";
 import { dayKey } from "../utils/dates.js";
 import { quickNoteQuery } from "../models/door.js";
 import { openEditor, saveQuickNote } from "./composer/composer.js";
@@ -76,45 +77,28 @@ function initQuickNote() {
 	window.addEventListener("pagehide", flushDraft);
 
 	// Rich text: the editor's code comes in on the first point or touch on
-	// Quick Note, or when the app is idle, and then takes the textarea's place.
-	const host = document.createElement("div");
-	host.className = "door__rich";
-	host.hidden = true;
-	quickNote.after(host);
-	const upgrade = async () => {
-		const { createLazyBodyEditor, preloadEditor } = await import("../views/editor/lazy-editor.js");
-		await preloadEditor();
-		const rich = createLazyBodyEditor(host);
-		const options = {
-			label: "Quick Note",
-			placeholder: "Start typing here...",
-			onChange: () => {
-				const body = rich.getMarkdown();
-				richQuickNoteChanged(body);
-				state.draft.body = body;
-				renderQuickNote();
-				clearTimeout(draftTimer);
-				draftTimer = setTimeout(flushDraft, 250);
-				if (host.scrollHeight > host.clientHeight + 1) expand();
-			},
-		};
-		const typing = document.activeElement === quickNote;
-		await rich.mount(state.draft.body, options);
-		useRichQuickNote(rich, host, options);
-		renderQuickNote();
-		if (typing) rich.focus({ atEnd: true });
-		host.addEventListener("focusout", flushDraft);
-	};
-	let started = false;
-	const start = () => {
-		if (started) return;
-		started = true;
-		upgrade().catch(() => (started = false));
-	};
-	quickNote.addEventListener("pointerenter", start, { once: true });
-	quickNote.addEventListener("focus", start, { once: true });
-	if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 8000 });
-	else setTimeout(start, 4000);
+	// Quick Note, or when the app is idle, and then takes the textarea's place
+	// (views/editor/rich-box.js, shared with the reader's Cards tab).
+	quickNote.value = state.draft.body;
+	const box = richBox(quickNote, {
+		className: "door__rich",
+		label: "Quick Note",
+		placeholder: "Start typing here...",
+		idle: true,
+		onChange: (body) => {
+			richQuickNoteChanged(body);
+			state.draft.body = body;
+			renderQuickNote();
+			clearTimeout(draftTimer);
+			draftTimer = setTimeout(flushDraft, 250);
+			if (box.host.scrollHeight > box.host.clientHeight + 1) expand();
+		},
+		onReady: (rich, host, options) => {
+			useRichQuickNote(rich, host, options);
+			renderQuickNote();
+			host.addEventListener("focusout", flushDraft);
+		},
+	});
 	$("#door-focus").addEventListener("click", expand);
 	const save = $("#door-save");
 	save.addEventListener("click", async () => {
