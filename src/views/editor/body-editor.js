@@ -824,6 +824,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 	}
 
 	let sortChecked = false;
+	// Locked by setEditable, kept across mounts.
+	let locked = false;
 
 	async function mount(markdown, { onChange, placeholder = "Start typing here...", label = "Note text", sortChecked: sort = false, timecodes = false, snapshot } = {}) {
 		sortChecked = sort;
@@ -880,7 +882,9 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				canvas_block: (node, v, getPos) => new CanvasBlockView(node, v, getPos),
 				table: (node, v, getPos) => new TableView(node, v, getPos),
 			},
-			attributes: { role: "textbox", "aria-multiline": "true", spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}) },
+			editable: () => !locked,
+			// Screen readers learn a locked box is read-only from aria-readonly, not from contenteditable.
+			attributes: () => ({ role: "textbox", "aria-multiline": "true", spellcheck: "true", autocapitalize: "sentences", ...(label ? { "aria-label": label } : {}), ...(placeholder ? { "aria-placeholder": placeholder } : {}), ...(locked ? { "aria-readonly": "true" } : {}) }),
 			dispatchTransaction(tr) {
 				if (!view) return;
 				view.updateState(view.state.apply(tr));
@@ -958,7 +962,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 
 	// Locks or unlocks the writing (Quick Note while the Notepad holds its draft).
 	function setEditable(on) {
-		view?.setProps({ editable: () => on });
+		locked = !on;
+		view?.setProps({ editable: () => !locked });
 	}
 
 	return { mount, getMarkdown, setSortChecked, getText, getTasks, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };

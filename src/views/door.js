@@ -65,7 +65,9 @@ let richBody = "";
 /** The rich editor that now stands in for the textarea, and its host. */
 export function useRichQuickNote(editor, host, options) {
 	rich = { editor, host, options };
-	richBody = state.draft.body;
+	// What the editor holds, not the draft: it may have come in before the
+	// saved draft did, and must then take it (onReady runs renderQuickNote).
+	richBody = editor.getMarkdown();
 	quickNote.hidden = true;
 	host.hidden = false;
 }
@@ -81,10 +83,11 @@ export function renderQuickNote() {
 	quickNote.readOnly = !state.ready || composer.quickSaving || !!draftEditorTab();
 	if (rich) {
 		// A change made elsewhere (the Notepad, a save that empties the draft).
-		// Only while Home shows (syncDoor calls this again on the way back): the
-		// Notepad saves its draft as it is written, and building a second editor
-		// of a long note on every pause made typing in it stall.
-		if (state.draft.body !== richBody && atDoor() && !editor.classList.contains("editor--open")) {
+		// Only while Home shows (syncDoor calls this again on the way back) and
+		// nobody is writing in the Notepad: it saves its draft as it is written,
+		// and building a second editor of a long note on every pause made typing
+		// in it stall. A Notepad open in another pane still shows its draft here.
+		if (state.draft.body !== richBody && atDoor() && !(editor.classList.contains("editor--open") && editor.contains(document.activeElement))) {
 			richBody = state.draft.body;
 			void rich.editor.mount(richBody, rich.options);
 		}

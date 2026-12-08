@@ -26,6 +26,15 @@ async function seed(page, notes = [], attachment = false, boxes = []) {
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
 }
 
+// Quick Note starts as a textarea and turns into the rich editor on the first
+// point, focus or idle moment (views/editor/rich-box.js). Tests write in the rich one.
+async function quickNote(page) {
+	const rich = page.locator("#door .door__rich .ProseMirror");
+	if (!(await rich.isVisible())) await page.locator("#door-quick-note").hover({ timeout: 2000 }).catch(() => {});
+	await expect(rich).toBeVisible({ timeout: 15000 });
+	return rich;
+}
+
 // Home opens on the doorway and its pinned cards; the thread is Cards, drawn when first opened.
 async function cards(page) {
 	await page.evaluate(() => { location.hash = "#/cards"; });
@@ -50,6 +59,13 @@ async function editor(page, id) {
 	await expect(page.locator("#editor-body .ProseMirror")).toBeVisible();
 }
 
+// On a phone the reader's notes drawer is folded out of sight, tabs and all,
+// until the info button opens it (views/reader/notes-pane.js: syncNotesAccess).
+async function showNotes(page, info) {
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
+	if (info.project.name === "phone") await page.getByRole("button", { name: "Show details" }).click();
+}
+
 test.beforeEach(async ({ context }) => {
 	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
 });
@@ -57,12 +73,13 @@ test.beforeEach(async ({ context }) => {
 test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ page }) => {
 	await seed(page, Array.from({ length: 49 }, (_, i) => example(`saved-${i}`, `Saved card ${i}`)));
 	const home = page.locator("#door");
-	const field = home.getByRole("textbox", { name: "Quick Note" });
+	const field = await quickNote(page);
+	await expect(field).toHaveAccessibleName("Quick Note");
 	const shortcuts = home.getByRole("group", { name: "Shortcuts" });
 	const search = shortcuts.getByRole("button", { name: "Search", exact: true });
 	const save = shortcuts.getByRole("button", { name: "Save Quick Note" });
 	const surprise = shortcuts.getByRole("button", { name: "Surprise Me" });
-	await expect(field).toHaveAttribute("placeholder", "Start typing here...");
+	await expect(field).toHaveAttribute("aria-placeholder", "Start typing here...");
 	await expect(save).toHaveCount(0);
 	await expect(surprise).toHaveCount(0);
 	// The Shelf lives in the Index now.
@@ -79,7 +96,7 @@ test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ pag
 	await expect(save).toBeEnabled();
 	await expect.poll(async () => (await search.boundingBox()).x).toBeLessThan(searchX - 30);
 	await save.click();
-	await expect(field).toHaveValue("");
+	await expect(field).toHaveText("");
 	await expect(save).toHaveCount(0);
 	await expect(surprise).toBeVisible();
 	await surprise.click();
@@ -94,19 +111,20 @@ test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ pag
 
 test("Quick Note keeps the same draft in focus mode and expands when it overflows", async ({ page }) => {
 	await seed(page);
-	const field = page.getByRole("textbox", { name: "Quick Note" });
+	const field = page.locator("#door .door__rich .ProseMirror");
 	const body = page.locator("#editor-body .ProseMirror");
 	const draft = "An unfinished thought";
-	await field.fill(draft);
+	await (await quickNote(page)).fill(draft);
 	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toBe(draft);
 	await page.reload();
-	await expect(field).toHaveValue(draft);
+	await quickNote(page);
+	await expect(field).toHaveText(draft);
 	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await expect(body).toBeFocused();
 	await expect(body).toHaveText(draft);
 	await page.keyboard.insertText(" in focus mode");
 	await page.locator("#editor-close").click();
-	await expect(field).toHaveValue(`${draft} in focus mode`);
+	await expect(field).toHaveText(`${draft} in focus mode`);
 
 	const longDraft = Array.from({ length: 16 }, (_, i) => `Line ${i + 1}`).join("\n");
 	await field.fill(longDraft);
@@ -123,12 +141,12 @@ test("a failed Quick Note save keeps the inline draft", async ({ page }) => {
 		IDBObjectStore.prototype.put = function (...args) { if (this.name === "notes") throw new DOMException("Synthetic quota failure", "QuotaExceededError"); return put.apply(this, args); };
 	});
 	const draft = "Quick writing to keep";
-	const field = page.getByRole("textbox", { name: "Quick Note" });
+	const field = await quickNote(page);
 	await field.fill(draft);
 	const save = page.getByRole("button", { name: "Save Quick Note" });
 	await save.click();
 	await expect(page.locator("#toast")).toContainText("Could not save");
-	await expect(field).toHaveValue(draft);
+	await expect(field).toHaveText(draft);
 	await expect(save).toBeEnabled();
 	await expect.poll(async () => (await stored(page, "settings", "draft"))?.value?.body).toBe(draft);
 });
@@ -155,8 +173,8 @@ test("Quick Note returns focus to the draft already open in a split", async ({ p
 	const editorX = (await editor.boundingBox()).x;
 
 	await strip.getByRole("button", { name: "Home", exact: true }).click();
-	const field = page.getByRole("textbox", { name: "Quick Note" });
-	await expect(field).toHaveValue("One draft across two panes");
+	const field = await quickNote(page);
+	await expect(field).toHaveText("One draft across two panes");
 	await expect(field).not.toBeEditable();
 	await page.getByRole("button", { name: "Open Quick Note in Notepad" }).click();
 	await expect(body).toBeFocused();
@@ -223,9 +241,10 @@ test("two stale editors preserve independent changes", async ({ page, context })
 	await other.close();
 });
 
-test("nested modal contains focus and Escape returns to its opener", async ({ page }) => {
+test("nested modal contains focus and Escape returns to its opener", async ({ page }, info) => {
 	await seed(page, [example("focus")]);
 	await page.goto("http://localhost:8081/#/note/focus");
+	await showNotes(page, info);
 	await page.getByRole("tab", { name: "Details" }).click();
 	await page.locator("#reader-more").click();
 	await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -343,11 +362,12 @@ test("on a phone the folded notes drawer is out of sight until the info button o
 	await expect(notes).not.toHaveClass(/reader__notes--open/);
 });
 
-test("comments save and open web links and wikilinks", async ({ page }) => {
+test("comments save and open web links and wikilinks", async ({ page }, info) => {
 	const note = example("comment-links");
 	const comment = { id: "existing-comment", quote: note.body, text: "An existing plain comment.", createdAt: note.createdAt };
 	await seed(page, [{ ...note, comments: [comment] }, { ...example("other-card"), title: "Other Card" }]);
 	await page.goto("http://localhost:8081/#/note/comment-links");
+	await showNotes(page, info);
 	await expect(page.getByRole("tab", { name: /Comment/ })).toBeVisible();
 	await page.getByRole("tab", { name: /Comment/ }).click();
 	const row = page.locator('[data-comment="existing-comment"].comment');
@@ -481,7 +501,21 @@ test("local PDF pages reopen after reader resource cleanup", async ({ page }) =>
 	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
 });
 
+// Lets fades and slides end before axe measures colors. An animation's
+// finished promise can stay pending (one that is stopped or started again
+// before its frame comes), which once held a whole scan until the timeout, so
+// the wait has a cap and then ends what is still running.
+async function settle(page) {
+	await page.evaluate(async () => {
+		const ending = () => document.getAnimations().filter((animation) => animation.playState !== "finished" && animation.effect?.getComputedTiming().iterations !== Infinity);
+		await Promise.race([Promise.all(ending().map((animation) => animation.finished.catch(() => {}))), new Promise((done) => setTimeout(done, 2000))]);
+		for (const animation of ending()) try { animation.finish(); } catch { /* an animation with no end can't be finished */ }
+	});
+}
+
 test("core screens have no automated WCAG A/AA violations", async ({ page }) => {
+	// Four screens, each scanned whole: slower than one flow on a two-core runner.
+	test.setTimeout(90000);
 	await seed(page, [example("accessible")]);
 	for (const route of ["", "#/cards", "#/note/accessible", "#/data"]) {
 		await page.goto(`http://localhost:8081/${route}`);
@@ -489,7 +523,7 @@ test("core screens have no automated WCAG A/AA violations", async ({ page }) => 
 		// The reader loads when a card first opens: wait for it to open before its fade is measured.
 		if (route.startsWith("#/note/")) await page.locator("#reader.reader--open").waitFor();
 		await page.waitForTimeout(50);
-		await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+		await settle(page);
 		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
 		expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }))).toEqual([]);
 	}
@@ -522,12 +556,14 @@ test("installed shell opens saved notes and lazy Canvas while offline", async ({
 async function axe(page) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(50);
-	await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
+	await settle(page);
 	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
 	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
 }
 
 test("every view, page and panel has no automated WCAG A/AA violations", async ({ page }, info) => {
+	// A dozen screens, each scanned whole by axe.
+	test.setTimeout(120000);
 	await seed(page, [{ ...example("pinned"), pinnedAt: "2026-01-02T00:00:00.000Z" }, example("plain")]);
 	for (const route of ["#/index", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
 		await page.goto(`http://localhost:8081/${route}`);
@@ -842,8 +878,12 @@ test("the split divider stays visible and the workspace stays beside the Notepad
 		const workspace = page.locator(path === "home" ? "#door" : '[data-page="index"]');
 		await expect(workspace).toBeVisible();
 		const gap = page.getByRole("separator", { name: "Resize panes" });
-		const divider = await gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
-		expect(divider).not.toBe("rgba(0, 0, 0, 0)");
+		// At rest the seam is the panes' own 1px line (the Notepad's edge here);
+		// pointed at, the handle's 2px line shows where to drag.
+		expect(await page.locator("#editor").evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+		await gap.hover();
+		await expect.poll(() => gap.evaluate((el) => getComputedStyle(el, "::after").backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+		await page.mouse.move(0, 0);
 		const boundary = await gap.boundingBox();
 		const editorBox = await page.locator("#editor").boundingBox();
 		expect(Math.abs(editorBox.x - boundary.x - boundary.width / 2)).toBeLessThan(1);
