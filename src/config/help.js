@@ -47,6 +47,11 @@ export const HELP = {
 		lead: "Sets the maximum columns for Cards and the Shelf.",
 		points: ["The layout uses fewer columns when the sidebar, a split pane, or a smaller screen leaves less room."],
 	},
+	nested: {
+		title: "Open nested cards in",
+		lead: "Where a card opens when you tap it from the card it sits on, or from one of its notes.",
+		points: ["Split: it opens beside the card you are reading, so you see both.", "New tab: it opens in a new tab next to this one."],
+	},
 	wrap: {
 		title: "Wrap tables and code",
 		lead: "What happens to very long lines in tables and code.",
