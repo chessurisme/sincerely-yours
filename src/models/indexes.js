@@ -45,6 +45,39 @@ export const moveInIndex = (id, from, to) => changeIndex(id, (x) => moveEntry(x,
 export const pinIndex = (id) => changeIndex(id, (x) => togglePinned(x));
 export const sortIndex = (id, sort) => changeIndex(id, (x) => setSort(x, sort, entryFacts()));
 
+/** What the Smart Indexer follows (a tag or a pattern over tags), and whether it is on. */
+export const followIndex = (id, about, follow) =>
+	changeIndex(id, (x) => {
+		const { about: _a, follow: _f, ...rest } = x;
+		// Turned on, it follows from now: the cards that fit already are added by the caller.
+		return { ...rest, ...(about ? { about } : {}), ...(about && follow ? { follow: true, approvedAt: new Date().toISOString() } : {}) };
+	});
+
+// ---- Undo (Ctrl+Z on an Index page) -------------------------------------------
+// A sort, a move by hand or a move into or out of a section keeps how the
+// Indexes it changed were just before, newest last; Undo puts the last back.
+const undos = [];
+
+/** Keeps the Indexes `ids` as they are now, to put back with undoIndexes(). */
+export function rememberIndexes(ids, label) {
+	const before = ids.map(findIndex).filter(Boolean);
+	if (!before.length) return;
+	undos.push({ before, label });
+	if (undos.length > 20) undos.shift();
+}
+
+/** Puts back the last change kept. Returns its label, or "" when there is none. */
+export async function undoIndexes() {
+	const last = undos.pop();
+	if (!last) return "";
+	const now = new Date().toISOString();
+	const back = last.before.map((x) => ({ ...x, updatedAt: now }));
+	const ids = new Set(back.map((x) => x.id));
+	state.indexes = sortIndexes([...state.indexes.filter((x) => !ids.has(x.id)), ...back]);
+	await save();
+	return last.label;
+}
+
 /**
  * What an Index's sort reads about each entry (models/index-rules.js:
  * orderedEntries): its name, when it last changed, and its kind's word.
@@ -78,8 +111,11 @@ export function entryFacts() {
 /** Deletes the Index alone: never a card. Other Indexes that pointed to it drop that entry. */
 export async function deleteIndex(id) {
 	const now = new Date().toISOString();
+	const gone = findIndex(id);
 	state.indexes = state.indexes.filter((x) => x.id !== id).map((x) => removeEntry(x, "index", id, now));
-	state.deleted = { ...state.deleted, [id]: trustedISO() };
+	// The boxes it was made from stay merged, so the Shelf never brings it back.
+	const at = trustedISO();
+	state.deleted = { ...state.deleted, [id]: at, ...Object.fromEntries((gone?.from || []).map((b) => [`box-${b}`, at])) };
 	await save();
 	await db.setSetting("deleted", state.deleted);
 }
@@ -118,7 +154,7 @@ export async function runSmartIndexer(now = new Date().toISOString()) {
  * device so the Index page can say so once.
  */
 export async function mergeShelves(now = new Date().toISOString()) {
-	const { changed, made, joined } = shelvesToIndexes({ boxes: state.boxes, indexes: state.indexes, notes: state.notes, now });
+	const { changed, made, joined } = shelvesToIndexes({ boxes: state.boxes, indexes: state.indexes, notes: state.notes, now, deleted: state.deleted || {} });
 	if (!changed.length) return { made: 0, joined: 0 };
 	const ids = new Set(changed.map((x) => x.id));
 	state.indexes = sortIndexes([...state.indexes.filter((x) => !ids.has(x.id)), ...changed]);

@@ -5,7 +5,7 @@
 //
 //   { id, name, entries: [{ kind: "note" | "index", id, addedAt, by: "you" | "indexer" }],
 //     createdAt, updatedAt, approvedAt,
-//     about?: { tag } | { box },   // the pattern it was made from, followed going forward
+//     about?: { tag } | { box } | { pattern },   // what it follows: a tag, a box, or a pattern (regex) over tags
 //     follow?: true,               // the Smart Indexer adds new cards that fit `about`
 //     skip?: [noteId],             // taken out by hand: never added back by the indexer
 //     pinnedAt?,                   // pinned to the top of the Index list
@@ -38,6 +38,7 @@ const ids = (list) => (Array.isArray(list) ? [...new Set(list.filter((id) => typ
 
 function cleanAbout(about) {
 	if (!about || typeof about !== "object") return null;
+	if (typeof about.pattern === "string" && tagPattern(about.pattern)) return { pattern: about.pattern.trim() };
 	const tag = cleanTag(about.tag);
 	if (tag) return { tag };
 	if (typeof about.box === "string" && about.box) return { box: about.box };
@@ -108,8 +109,57 @@ export function normalizeIndexes(list) {
 }
 
 /** Whether a card fits what an Index was made from: its tag, or being in its box. */
+export const MAX_PATTERN = 120;
+const patterns = new Map();
+
+/**
+ * A pattern over tags as a RegExp, or null when it is empty, too long or not
+ * a regular expression. Case never matters. "/x/" and "x" read the same.
+ */
+export function tagPattern(text) {
+	if (typeof text !== "string") return null;
+	let src = text.trim();
+	if (src.length > 2 && src.startsWith("/") && src.endsWith("/")) src = src.slice(1, -1);
+	if (!src || src.length > MAX_PATTERN) return null;
+	if (patterns.has(src)) return patterns.get(src);
+	let re = null;
+	try {
+		re = new RegExp(src, "i");
+	} catch (_) {
+		re = null;
+	}
+	if (patterns.size > 50) patterns.clear();
+	patterns.set(src, re);
+	return re;
+}
+
+/**
+ * What the Smart Indexer box holds, as an `about`: a plain tag ("travel",
+ * "#travel") is that tag; one with pattern signs, or put in slashes, is a pattern.
+ * Returns { about } or { error } in plain words.
+ */
+export function readAbout(text) {
+	const t = typeof text === "string" ? text.trim() : "";
+	if (!t) return { error: "Type a tag or a pattern." };
+	const slashed = t.length > 2 && t.startsWith("/") && t.endsWith("/");
+	if (!slashed && /^#?[\p{L}\p{N}_-]+$/u.test(t)) {
+		const tag = cleanTag(t.replace(/^#/, ""));
+		return tag ? { about: { tag } } : { error: "That tag can't be used." };
+	}
+	if (t.length > MAX_PATTERN + 2) return { error: `A pattern can be up to ${MAX_PATTERN} characters.` };
+	if (!tagPattern(t)) return { error: "That pattern has a mistake in it." };
+	return { about: { pattern: t } };
+}
+
+/** The tags a card has that an `about` reaches (never a private one). */
+function tagsFit(about, note) {
+	const re = tagPattern(about.pattern);
+	return !!re && (note.tags || []).some((t) => !PRIVATE_TAGS.includes(t) && re.test(t));
+}
+
 export function fitsAbout(about, note, boxes = []) {
 	if (!about || !note) return false;
+	if (about.pattern) return tagsFit(about, note);
 	if (about.tag) return (note.tags || []).includes(about.tag);
 	const box = boxes.find((b) => b.id === about.box);
 	if (!box) return false;
@@ -119,12 +169,13 @@ export function fitsAbout(about, note, boxes = []) {
 /** What an Index's `about` is called: "#travel" or the box's name. */
 export function aboutName(about, boxes = []) {
 	if (!about) return "";
+	if (about.pattern) return about.pattern.startsWith("/") ? about.pattern : `/${about.pattern}/`;
 	if (about.tag) return `#${about.tag}`;
 	return boxes.find((b) => b.id === about.box)?.name || "a box";
 }
 
 /** A topic's key, the same for a suggestion and an Index made from it. */
-export const aboutKey = (about) => (about?.tag ? `tag:${about.tag}` : about?.box ? `box:${about.box}` : "");
+export const aboutKey = (about) => (about?.pattern ? `re:${about.pattern}` : about?.tag ? `tag:${about.tag}` : about?.box ? `box:${about.box}` : "");
 
 /**
  * Indexes worth suggesting: a tag on `at` cards or more, or a box holding that
@@ -293,8 +344,9 @@ export function moveEntry(index, from, to, now = new Date().toISOString()) {
  * so it happens once, on any device, and two devices make the same Index
  * (its id is the box's). Returns { changed: [Index], made, joined }.
  */
-export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now }) {
-	const done = new Set(indexes.flatMap((x) => x.from || []));
+export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now, deleted = {} }) {
+	// A box whose Index was deleted is done too: it never comes back on its own.
+	const done = new Set([...indexes.flatMap((x) => x.from || []), ...boxes.filter((b) => b && deleted[`box-${b.id}`]).map((b) => b.id)]);
 	const byId = new Map(indexes.map((x) => [x.id, x]));
 	const changed = new Map();
 	let made = 0;
@@ -388,6 +440,28 @@ export function tooDeep(indexes, parentId, childId, cap = SOFT_DEPTH) {
 	return depthOver(indexes, parentId) + 1 + depthUnder(indexes, childId) + 1 > cap;
 }
 
+/**
+ * Every card an Index reaches, in its sections too, once each (a loop is
+ * followed once). Gone cards are left out. Returns a Set of note ids.
+ */
+export function cardsUnder(indexes, id, noteIds = null) {
+	const byId = new Map(indexes.map((x) => [x.id, x]));
+	const seen = new Set();
+	const cards = new Set();
+	const walk = (xid) => {
+		if (seen.has(xid)) return;
+		seen.add(xid);
+		const x = byId.get(xid);
+		if (!x) return;
+		for (const e of x.entries) {
+			if (e.kind === "index") walk(e.id);
+			else if (!noteIds || noteIds.has(e.id)) cards.add(e.id);
+		}
+	};
+	walk(id);
+	return cards;
+}
+
 /** Entries whose card or Index is gone (deleted): left out of the page, kept in case it comes back. */
 export function liveEntries(index, noteById, indexById, facts = null) {
 	return orderedEntries(index, facts).filter((e) => (e.kind === "note" ? noteById.has(e.id) : indexById.has(e.id)));
@@ -465,6 +539,10 @@ export function rootIndexes(indexes) {
  */
 export function treeEntries(index, noteById, indexById, facts = null) {
 	const live = liveEntries(index, noteById, indexById, facts);
-	if (isManual(index)) return live;
-	return [...live.filter((e) => e.kind === "index"), ...live.filter((e) => e.kind === "note")];
+	// A pinned section sits at the top of its Index in every sort, the last pinned first.
+	const pinOf = (e) => (e.kind === "index" && indexById.get(e.id)?.pinnedAt) || "";
+	const pinned = live.filter(pinOf).sort((a, b) => (pinOf(a) < pinOf(b) ? 1 : -1));
+	const rest = live.filter((e) => !pinOf(e));
+	if (isManual(index)) return [...pinned, ...rest];
+	return [...pinned, ...rest.filter((e) => e.kind === "index"), ...rest.filter((e) => e.kind === "note")];
 }

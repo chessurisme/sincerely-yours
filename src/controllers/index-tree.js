@@ -99,14 +99,14 @@ function childrenEls(index, path, depth, seen, ctx) {
 				li.append(wall);
 				out.push(li);
 			}
-			wall.append(tileOf(ctx.notes.get(e.id)));
-		} else out.push(leafEl(ctx.notes.get(e.id), index, depth, ctx));
+			wall.append(tileOf(ctx.notes.get(e.id), index, path, ctx));
+		} else out.push(leafEl(ctx.notes.get(e.id), index, depth, ctx, path));
 	}
 	return out;
 }
 
 /** A card in Masonry: its face, like on Cards. A note on a card says where it sits. */
-function tileOf(n) {
+function tileOf(n, parent, path, ctx) {
 	const shown = entryName(n);
 	if (shown.hidden) {
 		const tile = el("div", "tile index-masonry__private");
@@ -114,6 +114,11 @@ function tileOf(n) {
 		return tile;
 	}
 	const tile = tileEl(n);
+	// A right-click anywhere on it, its pictures too, opens the same menu as a row's ···.
+	tile.addEventListener("contextmenu", (e) => {
+		e.preventDefault();
+		cardMenu(n, parent, path, { at: { x: e.clientX, y: e.clientY } }, ctx.hooks);
+	});
 	tile.dataset.openNote = n.id;
 	tile.dataset.entry = "note";
 	tile.dataset.entryId = n.id;
@@ -145,7 +150,11 @@ function branchEl(index, path, depth, seen, ctx) {
 	more.innerHTML = sprite("ellipsis");
 	more.setAttribute("aria-label", `More for ${index.name}`);
 	more.setAttribute("aria-haspopup", "menu");
-	more.addEventListener("click", () => sectionMenu(index, path, more, ctx.hooks));
+	more.addEventListener("click", () => sectionMenu(index, path, { anchor: more }, ctx.hooks));
+	row.addEventListener("contextmenu", (e) => {
+		e.preventDefault();
+		sectionMenu(index, path, { at: { x: e.clientX, y: e.clientY } }, ctx.hooks);
+	});
 	row.append(toggle, more);
 	li.append(row);
 	if (isOpen) {
@@ -176,7 +185,7 @@ export function entryName(note) {
 	return { name: `${childPlace(shortName(parent), childNumber(state.notes, note))}: ${shortName(note)}`, hidden: false, child: true };
 }
 
-function leafEl(note, parent, depth, ctx) {
+function leafEl(note, parent, depth, ctx, path) {
 	const li = el("li", "index-tree__leaf");
 	li.style.setProperty("--depth", depth);
 	li.dataset.entry = "note";
@@ -205,7 +214,11 @@ function leafEl(note, parent, depth, ctx) {
 	more.innerHTML = sprite("ellipsis");
 	more.setAttribute("aria-label", `More for ${name}`);
 	more.setAttribute("aria-haspopup", "menu");
-	more.addEventListener("click", () => cardMenu(note, parent, more, ctx.hooks));
+	more.addEventListener("click", () => cardMenu(note, parent, path, { anchor: more }, ctx.hooks));
+	row.addEventListener("contextmenu", (e) => {
+		e.preventDefault();
+		cardMenu(note, parent, path, { at: { x: e.clientX, y: e.clientY } }, ctx.hooks);
+	});
 	row.append(openBtn, id, more);
 	li.append(row);
 	return li;
@@ -220,14 +233,30 @@ export function withRemove(items) {
 }
 
 /** A card's "···": the card's own menu, with Remove in Index beside Delete. */
-function cardMenu(note, parent, anchor, hooks) {
-	anchor.setAttribute("aria-expanded", "true");
+/**
+ * Where an entry in the list at `path` ("trips/europe") can move out to: the
+ * Index the list's own Index sits in, on this page. Null at the page's top.
+ */
+function outTo(path) {
+	const parts = path.split("/");
+	if (parts.length < 2) return null;
+	const to = state.indexes.find((x) => x.id === parts[parts.length - 2]);
+	return to ? { from: parts[parts.length - 1], to } : null;
+}
+
+function cardMenu(note, parent, path, { anchor = null, at = null }, hooks) {
+	anchor?.setAttribute("aria-expanded", "true");
+	const out = outTo(path);
+	const items = withRemove(plainItems(cardMenuItems(note, { openIn: !isDrawer() })));
+	if (out) items.unshift({ id: "index-out", label: `Move out to ${out.to.name}`, key: "B" }, "-");
 	openPopMenu({
-		items: withRemove(plainItems(cardMenuItems(note, { openIn: !isDrawer() }))),
+		items,
 		anchor,
+		at,
 		label: "Card",
-		onClose: () => anchor.setAttribute("aria-expanded", "false"),
+		onClose: () => anchor?.setAttribute("aria-expanded", "false"),
 		onPick: async (action) => {
+			if (action === "index-out") return hooks.moveOut("note", note.id, out.from, out.to.id);
 			if (action !== "index-off") return runCardAction(action, note);
 			await removeFromIndex(parent.id, "note", note.id);
 			hooks.changed();
@@ -237,13 +266,16 @@ function cardMenu(note, parent, anchor, hooks) {
 }
 
 /** A section's "···". */
-function sectionMenu(index, path, anchor, hooks) {
-	anchor.setAttribute("aria-expanded", "true");
+function sectionMenu(index, path, { anchor = null, at = null }, hooks) {
+	anchor?.setAttribute("aria-expanded", "true");
 	const run = { add: hooks.addCards, section: hooks.newSection, rename: hooks.rename, pin: hooks.pin, details: hooks.details, delete: hooks.remove };
+	// A section inside a section can move out a level, to sit beside its old parent.
+	const out = outTo(path.split("/").slice(0, -1).join("/"));
 	openPopMenu({
 		items: [
 			{ id: "add", label: "Add cards", key: "A" },
 			{ id: "section", label: "New section inside", key: "N" },
+			...(out ? [{ id: "out", label: `Move out to ${out.to.name}`, key: "M" }] : []),
 			"-",
 			{ id: "rename", label: "Rename", key: "R" },
 			{ id: "sort", label: "Sort", key: "O", sub: hooks.sortItems(index) },
@@ -253,9 +285,14 @@ function sectionMenu(index, path, anchor, hooks) {
 			{ id: "delete", label: "Delete", key: "D", danger: true },
 		],
 		anchor,
+		at,
 		label: index.name,
-		onClose: () => anchor.setAttribute("aria-expanded", "false"),
-		onPick: (action) => (action.startsWith("sort:") ? hooks.sort(index, action) : run[action]?.(index, path)),
+		onClose: () => anchor?.setAttribute("aria-expanded", "false"),
+		onPick: (action) => {
+			if (action.startsWith("sort:")) return hooks.sort(index, action);
+			if (action === "out") return hooks.moveOut("index", index.id, out.from, out.to.id);
+			return run[action]?.(index, path);
+		},
 	});
 }
 
