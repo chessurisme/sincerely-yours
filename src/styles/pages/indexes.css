@@ -631,9 +631,13 @@
 	}
 }
 
-/* Card rows look like the reader's Cards tab: soft rounded rows, a little apart. */
+/* Card rows look like the reader's Cards tab: soft rounded rows, a little apart.
+   The row steps in by a margin, not padding, so its background starts after the
+   branch lines on its left instead of covering them. */
 .index-tree__row--card {
 	margin-block: 2px;
+	margin-inline-start: calc(var(--depth, 0) * var(--indent));
+	padding-inline-start: 0;
 	background: var(--cream);
 }
 /* My order: a held row follows the pointer. Its grip stays out of sight, since a row
