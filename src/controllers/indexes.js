@@ -386,7 +386,7 @@ function infoEl(index) {
 }
 
 /** An Index's own menu: its "…", and a right-click on it in the list or on its page. */
-function indexMenu(index, { anchor = null, at = null } = {}) {
+export function indexMenu(index, { anchor = null, at = null } = {}) {
 	anchor?.setAttribute("aria-expanded", "true");
 	openPopMenu({
 		items: [
