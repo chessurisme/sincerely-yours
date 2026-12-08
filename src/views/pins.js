@@ -108,7 +108,15 @@ function indexRow(index) {
 	label.className = "side__title";
 	label.textContent = index.name;
 	b.append(label);
-	li.append(b);
+	const more = document.createElement("button");
+	more.type = "button";
+	more.className = "side__more";
+	more.dataset.indexMore = index.id;
+	more.setAttribute("aria-label", `Options for ${index.name}`);
+	more.setAttribute("aria-haspopup", "menu");
+	more.setAttribute("aria-expanded", "false");
+	more.innerHTML = svg("ellipsis", "");
+	li.append(b, more);
 	return li;
 }
 

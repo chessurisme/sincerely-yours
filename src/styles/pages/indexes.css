@@ -636,17 +636,24 @@
 	margin-block: 2px;
 	background: var(--cream);
 }
-/* My order: a grip leads each top row; the row held follows the pointer. */
+/* My order: a held row follows the pointer. Its grip stays out of sight, since a row
+   is held to move anyway, and shows only to the keyboard, where arrows move the row. */
 .index-tree__grip {
 	display: grid;
 	flex: none;
 	place-items: center;
-	width: 28px;
+	width: 0;
+	overflow: hidden;
+	opacity: 0;
 	height: 36px;
 	border-radius: 8px;
 	color: var(--gray-light);
 	cursor: grab;
 	touch-action: none;
+}
+.index-tree__grip:focus-visible {
+	width: 28px;
+	opacity: 1;
 }
 .index-tree__top {
 	transition: translate 0.18s var(--ease-out, ease);

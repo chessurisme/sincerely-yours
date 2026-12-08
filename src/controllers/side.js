@@ -3,6 +3,7 @@
 // there, and folded away (remembered on this device) by its own button.
 // Search opens a pop-up with the cursor in it (controllers/palette.js, loaded on the first tap). And the pinned cards on Home
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
+import { state } from "../models/state.js";
 import { $ } from "../views/dom.js";
 import { pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
@@ -58,7 +59,22 @@ export function initSide() {
 	});
 	// On a phone a choice closes the drawer, even one that changes nothing (the place you're on).
 	side.addEventListener("click", (e) => {
-		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-box-more], [data-side-fold]")) setDrawer(false);
+		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-box-more], [data-index-more], [data-side-fold]")) setDrawer(false);
+	});
+	// A pinned Index's "…", or a right-click on its row: the Index's own menu, loaded with the Index pages.
+	const indexMenu = (button, at = null) => {
+		const index = (state.indexes || []).find((x) => x.id === button.dataset.indexMore);
+		if (index) import("./indexes.js").then((m) => m.indexMenu(index, at ? { at } : { anchor: button }));
+	};
+	side.addEventListener("click", (e) => {
+		const button = e.target.closest("[data-index-more]");
+		if (button) indexMenu(button);
+	});
+	side.addEventListener("contextmenu", (e) => {
+		const button = e.target.closest("[data-index-row]")?.querySelector("[data-index-more]");
+		if (!button) return;
+		e.preventDefault();
+		indexMenu(button, { x: e.clientX, y: e.clientY });
 	});
 	// A pinned box's icon (a chevron on pointing), or the Pinned label: folds its list away or opens it.
 	side.addEventListener("click", (e) => {

@@ -16,20 +16,22 @@ import { refreshShelf } from "../views/shelf.js";
 import { renderThread } from "../views/thread/thread.js";
 import { boxAt, dropInBox, lightBox } from "./drop-to-box.js";
 import { markDirty } from "./sync.js";
+import { changeIndex } from "../models/indexes.js";
+import { renderPins } from "../views/pins.js";
 import { haptic } from "../utils/haptics.js";
 
 const START_PX = 6;
 const HOLD_MS = 350; // a finger's press before it lifts
 const root = document.documentElement;
 
-const kindOf = (li) => (li.dataset.boxRow ? "box" : "card");
-const idOf = (li) => li.dataset.boxRow || li.dataset.cardRow;
+const kindOf = (li) => (li.dataset.indexRow ? "index" : li.dataset.boxRow ? "box" : "card");
+const idOf = (li) => li.dataset.indexRow || li.dataset.boxRow || li.dataset.cardRow;
 
 export function initPinOrder() {
 	const list = $("#side-pins");
 	list.addEventListener("pointerdown", (e) => {
 		const item = e.target.closest("#side-pins > li");
-		if (!item || e.button !== 0 || e.target.closest("[data-card-more], [data-side-fold], input")) return;
+		if (!item || e.button !== 0 || e.target.closest("[data-card-more], [data-box-more], [data-index-more], [data-side-fold], input")) return;
 		const x0 = e.clientX;
 		const y0 = e.clientY;
 		const touch = e.pointerType === "touch";
@@ -144,6 +146,10 @@ async function finish(d) {
 	}
 	// The order as it is (newest pin first), without the moved one, then its new neighbors.
 	const id = idOf(d.item);
+	if (d.kind === "index") {
+		settle();
+		return placeIndex(id, d.to);
+	}
 	const order = (d.kind === "box" ? orderBoxes(state.boxes.filter((b) => b.pinnedAt)) : withoutPrivate(boardNotes())).filter((x) => x.id !== id);
 	const { when, moved } = pinPlaces(
 		order.map((x) => x.pinnedAt),
@@ -156,5 +162,20 @@ async function finish(d) {
 	for (const m of moved) await setTime(order[m.index].id, m.pinnedAt);
 	if (d.kind === "box") refreshShelf();
 	else renderThread({ keepScroll: true });
+	markDirty({ now: true });
+}
+
+/** A pinned Index takes a pin time between its new neighbors, so the Index list follows too. */
+async function placeIndex(id, to) {
+	const order = (state.indexes || []).filter((x) => x.pinnedAt && x.id !== id).sort((a, b) => (a.pinnedAt < b.pinnedAt ? 1 : -1));
+	const { when, moved } = pinPlaces(
+		order.map((x) => x.pinnedAt),
+		to,
+	);
+	const pinAt = (xid, pinnedAt) => changeIndex(xid, (x) => (x.pinnedAt ? { ...x, pinnedAt } : x));
+	await pinAt(id, when);
+	for (const m of moved) await pinAt(order[m.index].id, m.pinnedAt);
+	renderPins();
+	window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
 	markDirty({ now: true });
 }
