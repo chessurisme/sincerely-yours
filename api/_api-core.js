@@ -10,7 +10,9 @@ import { ApiError, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp 
 import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
 import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
 import { creditsOf } from "./_api-http.js";
-import { canCopyInto, canMoveInto } from "../src/models/child-cards.js";
+import { canCopyInto, canMoveInto, childrenOf, isChild } from "../src/models/child-cards.js";
+import { aboutName, cardsUnder, cleanIndexName, indexesWith, rootIndexes, shelvesToIndexes, sortIndexes, sortOf, treeEntries, wouldLoop } from "../src/models/index-rules.js";
+import { isPrivate } from "../src/models/private-cards.js";
 import { connectionsOf, sameLink, search, shortId, tagList, titleOf as cardTitle, toBox, toCard } from "./_api-objects.js";
 
 const SAFE_ID = /^[\w-]{1,100}$/;
@@ -81,7 +83,7 @@ function boxOf(mind, id) {
 async function change(mind, grant, op) {
 	const full = await writeOp(mind, grant, op);
 	const next = applyOps(mind, [full]);
-	Object.assign(mind, { notes: next.notes, boxes: next.boxes, trash: next.trash, deleted: next.deleted });
+	Object.assign(mind, { notes: next.notes, boxes: next.boxes, indexes: next.indexes, trash: next.trash, deleted: next.deleted });
 	return full;
 }
 
@@ -295,14 +297,44 @@ export async function pinCard(mind, grant, id, on, origin = "") {
 	return shownAfterSave(mind, id, { origin });
 }
 
-export async function deleteCard(mind, grant, id) {
+/**
+ * Moves a card to the trash. Its notes stay as cards of their own, unless
+ * `withNotes` sends them to the trash too (the app asks the same).
+ * Resolves how many of its notes went with it.
+ */
+export async function deleteCard(mind, grant, id, { withNotes = false } = {}) {
 	mustWrite(grant);
 	// Deleting twice is the same as deleting once.
 	if (!mind.notes.some((n) => n.id === id)) {
-		if (mind.trash.some((e) => e.note.id === id)) return;
+		if (mind.trash.some((e) => e.note.id === id)) return { notes: 0 };
 		throw notFound();
 	}
-	await change(mind, grant, { type: "delete", noteId: id });
+	const kids = childrenOf(mind.notes, id).length;
+	await change(mind, grant, { type: "delete", noteId: id, ...(withNotes ? { withNotes: true } : {}) });
+	return { notes: kids, notes_kept: withNotes ? 0 : kids };
+}
+
+/** A copy of a card, put inside another card as one of its notes. The card itself stays where it is. */
+export async function copyCard(mind, grant, id, parent, origin = "") {
+	mustWrite(grant);
+	cardOf(mind, id);
+	const parentId = parentInput(mind, parent);
+	const check = canCopyInto(mind.notes, parentId);
+	if (!check.ok) throw invalid(check.why);
+	const newId = randomUUID();
+	await change(mind, grant, { type: "copy", noteId: id, newId, parentId });
+	return shownAfterSave(mind, newId, { origin });
+}
+
+/** Puts a note at another place among its card's notes (1 is the first). */
+export async function placeNote(mind, grant, id, position, origin = "") {
+	mustWrite(grant);
+	const n = cardOf(mind, id);
+	if (!isChild(n) || !mind.notes.some((x) => x.id === n.parentId)) throw invalid("Only a note on a card has a place: this card isn't on a card.");
+	if (!Number.isInteger(position) || position < 1) throw invalid("position is a whole number, starting at 1.");
+	const count = childrenOf(mind.notes, n.parentId).length;
+	await change(mind, grant, { type: "order", noteId: id, to: Math.min(position, count) - 1 });
+	return shownAfterSave(mind, id, { origin });
 }
 
 export async function restoreCard(mind, grant, id, origin = "") {
@@ -483,4 +515,208 @@ export async function usage(mind, grant) {
 		limits: { request_bytes: REQUEST_LIMIT_BYTES, file_bytes: MAX_FILE_BYTES, files_per_card: MAX_FILES_PER_CARD, file_types: ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/heic", "application/pdf", "audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/flac", "audio/ogg", "audio/aiff"] },
 		warnings,
 	};
+}
+
+// ---- Indexes ------------------------------------------------------------------------
+//
+// Lists that point to cards (models/index-rules.js). The Shelf's boxes are
+// merged in, the way the app shows them: a box not merged yet reads as the
+// Index it becomes (id "box-<box id>"), and changing one makes it for real.
+
+/** The Indexes as the app shows them, shelves merged in. Worked out once per change. */
+export function indexesOf(mind) {
+	if (mind._indexView && mind._indexView.from === mind.indexes && mind._indexView.boxes === mind.boxes) return mind._indexView.list;
+	const stored = mind.indexes || [];
+	const merged = shelvesToIndexes({ boxes: mind.boxes, indexes: stored, notes: mind.notes, now: new Date().toISOString(), deleted: mind.deleted || {} }).changed;
+	const ids = new Set(merged.map((x) => x.id));
+	const list = sortIndexes([...stored.filter((x) => !ids.has(x.id)), ...merged]);
+	Object.defineProperty(mind, "_indexView", { value: { from: mind.indexes, boxes: mind.boxes, list }, writable: true, configurable: true, enumerable: false });
+	return list;
+}
+
+/** The Index `input` names: its id, or its name (any case). */
+export function resolveIndex(mind, input) {
+	const raw = String(input ?? "").trim();
+	if (!raw) throw bad("Name the Index: its id or its name.");
+	const list = indexesOf(mind);
+	const byId = list.find((x) => x.id === raw);
+	if (byId) return byId;
+	const named = list.filter((x) => x.name.toLowerCase() === raw.toLowerCase());
+	if (named.length === 1) return named[0];
+	if (named.length > 1) throw new ApiError(409, "Ambiguous", `More than one Index is called "${raw}": ${named.map((x) => x.id).join(", ")}. Send its id.`);
+	throw notFound("Index");
+}
+
+const indexCount = (mind, x) => cardsUnder(indexesOf(mind), x.id, new Set(mind.notes.map((n) => n.id))).size;
+
+function smartOf(mind, x) {
+	if (!x.about) return null;
+	return { follows: aboutName(x.about, mind.boxes), ...(x.about.tag ? { tag: x.about.tag } : {}), ...(x.about.pattern ? { pattern: x.about.pattern } : {}), on: !!x.follow };
+}
+
+function indexBrief(mind, x) {
+	const list = indexesOf(mind);
+	const inside = indexesWith(list, "index", x.id);
+	return {
+		id: x.id,
+		name: x.name,
+		...(x.note ? { description: x.note } : {}),
+		cards: indexCount(mind, x),
+		sections: x.entries.filter((e) => e.kind === "index" && list.some((y) => y.id === e.id)).length,
+		...(x.pinnedAt ? { pinned: true } : {}),
+		...(inside.length ? { inside: inside.map((p) => ({ id: p.id, name: p.name })) } : {}),
+		...(smartOf(mind, x) ? { smart_indexer: smartOf(mind, x) } : {}),
+		modified: x.updatedAt,
+	};
+}
+
+/** Every Index, the top ones (no other Index holds them) marked `top`. */
+export function listIndexes(mind) {
+	const top = new Set(rootIndexes(indexesOf(mind)).map((x) => x.id));
+	return indexesOf(mind).map((x) => ({ ...indexBrief(mind, x), ...(top.has(x.id) ? { top: true } : {}) }));
+}
+
+/** What an Index's sort reads about each entry (models/indexes.js: entryFacts). */
+function factsOf(mind) {
+	const notes = new Map(mind.notes.map((n) => [n.id, n]));
+	const indexes = new Map(indexesOf(mind).map((x) => [x.id, x]));
+	const of = (e) => (e.kind === "note" ? notes.get(e.id) : indexes.get(e.id));
+	return {
+		name: (e) => (of(e) ? (e.kind === "note" ? cardTitle(of(e)) : of(e).name) : ""),
+		modified: (e) => (of(e) && (of(e).editedAt || of(e).updatedAt)) || e.addedAt,
+		type: (e) => (of(e) ? (e.kind === "index" ? "Index" : toCard(of(e), []).type) : ""),
+	};
+}
+
+/** One Index: what it is, its sections (Indexes in it) and its cards, as the app shows them. */
+export function getIndex(mind, input, origin = "") {
+	const x = resolveIndex(mind, input);
+	const notes = new Map(mind.notes.map((n) => [n.id, n]));
+	const indexes = new Map(indexesOf(mind).map((y) => [y.id, y]));
+	const shown = treeEntries(x, notes, indexes, factsOf(mind));
+	const sort = sortOf(x);
+	return {
+		...indexBrief(mind, x),
+		sort: { by: sort.by === "manual" ? "my_order" : sort.by, dir: sort.dir },
+		view: x.view === "masonry" ? "masonry" : "list",
+		entries: shown.map((e, i) => {
+			const position = i + 1;
+			if (e.kind === "index") return { kind: "section", position, ...indexBrief(mind, indexes.get(e.id)) };
+			const n = notes.get(e.id);
+			const card = toCard(n, mind.boxes, { notes: mind.notes });
+			return { kind: "card", position, id: n.id, short_id: shortId(n.id), title: card.title, type: card.type, ...(card.parent ? { on_card: { id: card.parent.id, title: card.parent.title, number: card.parent.number } } : {}), ...(isPrivate(n) || card.private ? { private: true } : {}), added: e.addedAt, added_by: e.by === "indexer" ? "smart_indexer" : "you", url: `${origin}/#/note/${n.id}` };
+		}),
+	};
+}
+
+/** The Indexes a card is listed in: [{ id, name }]. */
+export function cardIndexes(mind, id) {
+	return indexesWith(indexesOf(mind), "note", id).map((x) => ({ id: x.id, name: x.name }));
+}
+
+const SORT_BY = { my_order: "manual", manual: "manual", added: "added", date_added: "added", modified: "modified", date_modified: "modified", name: "name", type: "type" };
+
+function sortInput(v) {
+	if (v === undefined) return undefined;
+	const by = SORT_BY[String((v && v.by) || v || "").toLowerCase().replace(/[\s-]/g, "_")];
+	if (!by) throw invalid('sort.by is one of "my_order", "added", "modified", "name", "type".');
+	const dir = v && typeof v === "object" && (v.dir === "asc" || v.dir === "desc") ? v.dir : undefined;
+	return { by, ...(dir ? { dir } : {}) };
+}
+
+function smartInput(v) {
+	if (v === undefined) return undefined;
+	if (v === null || v === false) return { about: null };
+	if (typeof v !== "object") throw invalid('smart_indexer is { "tag": "travel" } or { "pattern": "^trip-" }, with "on": true or false; null clears it.');
+	const tag = typeof v.tag === "string" ? cleanTag(v.tag) : "";
+	const pattern = typeof v.pattern === "string" ? v.pattern.trim() : "";
+	if (tag && pattern) throw invalid("Send a tag or a pattern, not both.");
+	if (pattern) {
+		try {
+			new RegExp(pattern.replace(/^\/|\/$/g, ""), "i");
+		} catch (_) {
+			throw invalid("That pattern has a mistake in it.");
+		}
+	}
+	return { ...(tag ? { about: { tag } } : pattern ? { about: { pattern } } : {}), ...(typeof v.on === "boolean" ? { follow: v.on } : {}) };
+}
+
+/** A card or a section named in an edit: { kind, id }. */
+function itemInput(mind, a) {
+	if (a.card !== undefined && a.section !== undefined) throw bad("Send a card or a section, not both.");
+	if (a.card !== undefined) return { kind: "note", id: resolveCardId(mind, a.card) };
+	if (a.section !== undefined) return { kind: "index", id: resolveIndex(mind, a.section).id };
+	throw bad("Send the card (its id) or the section (an Index's id or name).");
+}
+
+/**
+ * Changes the Indexes. `action`: create, update, delete, add, remove or move.
+ * Never touches a card: an Index only points to cards.
+ */
+export async function editIndex(mind, grant, a = {}, origin = "") {
+	mustWrite(grant);
+	const action = String(a.action || "");
+	if (action === "create") {
+		const name = cleanIndexName(a.name);
+		if (!name) throw bad("name is required.");
+		if (indexesOf(mind).some((x) => x.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, "Conflict", `An Index called "${name}" already exists. Add to it instead.`);
+		const noteIds = (Array.isArray(a.cards) ? a.cards : []).map((c) => resolveCardId(mind, c));
+		const into = a.inside !== undefined && a.inside !== null && a.inside !== "" ? resolveIndex(mind, a.inside) : null;
+		const smart = smartInput(a.smart_indexer) || {};
+		const sort = sortInput(a.sort);
+		const id = randomUUID();
+		await change(mind, grant, { type: "index.create", index: { id, name, note: typeof a.description === "string" ? a.description : "", ...(smart.about ? { about: smart.about, follow: smart.follow !== false } : {}), noteIds, ...(sort ? { sort } : {}), ...(a.view === "masonry" ? { view: "masonry" } : {}) }, ...(into ? { intoId: into.id } : {}) });
+		if (a.pinned === true) await change(mind, grant, { type: "index.update", indexId: id, pinned: true });
+		return getIndex(mind, id, origin);
+	}
+	const x = resolveIndex(mind, a.index);
+	if (action === "update") {
+		const op = { type: "index.update", indexId: x.id };
+		if (a.name !== undefined) {
+			if (!cleanIndexName(a.name)) throw invalid("name is empty.");
+			op.name = a.name;
+		}
+		if (a.description !== undefined) op.note = typeof a.description === "string" ? a.description : "";
+		if (a.sort !== undefined) op.sort = sortInput(a.sort);
+		if (a.pinned !== undefined) op.pinned = a.pinned === true;
+		if (a.view !== undefined) {
+			if (a.view !== "list" && a.view !== "masonry") throw invalid('view is "list" or "masonry".');
+			op.view = a.view;
+		}
+		const smart = smartInput(a.smart_indexer);
+		if (smart) {
+			if ("about" in smart) op.about = smart.about;
+			if ("follow" in smart) op.follow = smart.follow;
+			if (smart.follow && !smart.about && !x.about) throw invalid("Say what the Smart Indexer follows: a tag or a pattern.");
+		}
+		if (Object.keys(op).length === 2) throw bad("Nothing to change: send name, description, sort, pinned, view or smart_indexer.");
+		await change(mind, grant, op);
+		return getIndex(mind, x.id, origin);
+	}
+	if (action === "delete") {
+		await change(mind, grant, { type: "index.delete", indexId: x.id });
+		return { deleted: true, id: x.id, name: x.name, note: "Only the Index went: its cards are all still there." };
+	}
+	if (action === "add" || action === "remove" || action === "move") {
+		const item = itemInput(mind, a);
+		const has = x.entries.some((e) => e.kind === item.kind && e.id === item.id);
+		if (action === "add") {
+			if (item.kind === "index" && wouldLoop(indexesOf(mind), x.id, item.id)) throw invalid("That would put an Index inside itself.");
+			if (!has) await change(mind, grant, { type: "index.add", indexId: x.id, kind: item.kind, itemId: item.id });
+		} else if (action === "remove") {
+			if (has) await change(mind, grant, { type: "index.remove", indexId: x.id, kind: item.kind, itemId: item.id });
+		} else {
+			if (!has) throw invalid(`That ${item.kind === "note" ? "card" : "section"} isn't in this Index.`);
+			if (!Number.isInteger(a.position) || a.position < 1) throw invalid("position is a whole number, starting at 1.");
+			await change(mind, grant, { type: "index.move", indexId: x.id, kind: item.kind, itemId: item.id, to: a.position - 1 });
+		}
+		return getIndex(mind, x.id, origin);
+	}
+	throw bad('action is one of "create", "update", "delete", "add", "remove", "move".');
+}
+
+/** The ids of every card an Index reaches, its sections too. */
+export function indexCardIds(mind, input) {
+	const x = resolveIndex(mind, input);
+	return cardsUnder(indexesOf(mind), x.id, new Set(mind.notes.map((n) => n.id)));
 }

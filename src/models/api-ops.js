@@ -15,19 +15,33 @@
 //   update        noteId, title?, body?, completed?
 //   tag           noteId, add: [], remove: []
 //   move          noteId, parentId (into that card as one of its notes; "" takes it out)
+//   order         noteId, to (a note's place among its card's notes, 0 first)
+//   copy          noteId, newId, parentId (a copy of the card, as a note on that card)
 //   pin           noteId, on
-//   delete        noteId
+//   delete        noteId, withNotes? (its notes go to the trash too; else they stay as cards)
 //   restore       noteId
 //   space.create  box: { id, name }
 //   space.add     boxId, noteId
 //   space.remove  boxId, noteId
+//   index.create  index: { id, name, note?, about?, follow?, noteIds?, indexIds?, sort?, view? }, intoId? (a section of that Index)
+//   index.update  indexId, name?, note?, sort?, pinned?, view?, about? (null: none), follow?
+//   index.delete  indexId (the Index alone: never a card)
+//   index.add     indexId, kind ("note" | "index"), itemId
+//   index.remove  indexId, kind, itemId
+//   index.move    indexId, kind, itemId, to (0 first; the Index turns to My order)
+//
+// The Index ops work on the Indexes as the app shows them: shelves (boxes)
+// not merged yet are merged first (models/index-rules.js: shelvesToIndexes).
 //
 // No DOM, no storage and no shared state here: the server runs this for
 // many people at once, and the tests run it on its own.
 
 import { docText, normalizeCanvas } from "./canvas.js";
 import { titleFromHeading } from "./note-title.js";
-import { canCopyInto, canMoveInto, intoCard, nextOrder, outOfCard } from "./child-cards.js";
+import { canCopyInto, canMoveInto, copyIntoCard, intoCard, nextOrder, outOfCard, reorderChildren } from "./child-cards.js";
+import { addEntry, cleanIndexName, cleanSort, fitsAbout, isManual, makeIndex, MAX_INDEX_NOTE, moveEntry, normalizeIndexes, readAbout, removeEntry, setSort, shelvesToIndexes, sortIndexes, togglePinned, wouldLoop } from "./index-rules.js";
+import { cardType } from "./note.js";
+import { isPrivate } from "./private-cards.js";
 
 export const OP_PREFIX = "sy-api-op-";
 export const KEYS_FILE = "sy-api-keys.json";
@@ -73,12 +87,55 @@ const cleanName = (name) => str(name, 200).replace(/\s+/g, " ").trim().slice(0, 
 // clock, so it's the day in UTC; the app keeps it as it comes.
 const dayOf = (iso) => iso.slice(0, 10);
 
+const safeIds = (list) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && SAFE_ID.test(id)))].slice(0, 500) : []);
+
+/** What the Smart Indexer follows, as an op may say it: { tag } or { pattern } (never a box: those come from the Shelf). */
+function cleanAboutOp(about) {
+	if (!about || typeof about !== "object") return null;
+	if (typeof about.pattern === "string") {
+		// Slashes make even a plain word read as a pattern; it is kept as the app keeps a typed one.
+		const inner = about.pattern.trim().replace(/^\/|\/$/g, "");
+		return readAbout(`/${inner}/`).about ? { pattern: inner } : null;
+	}
+	return readAbout(typeof about.tag === "string" ? about.tag : "").about || null;
+}
+
+/**
+ * What an Index's sort reads about each entry (as models/indexes.js: entryFacts
+ * does in the app), worked out from the cards and Indexes passed in.
+ */
+function factsFor(notes, indexes) {
+	const of = (e) => (e.kind === "note" ? notes.get(e.id) : indexes.get(e.id));
+	const nameOf = (n) => (n.title || "").trim() || (n.article && n.article.title) || (n.body || "").split("\n").map((l) => l.replace(/^[#>*\-\s\d.]+/, "").trim()).find(Boolean) || "";
+	return {
+		name: (e) => {
+			const x = of(e);
+			return !x ? "" : e.kind === "note" ? nameOf(x) : x.name;
+		},
+		modified: (e) => {
+			const x = of(e);
+			return (x && (x.editedAt || x.updatedAt)) || e.addedAt;
+		},
+		type: (e) => {
+			const x = of(e);
+			if (!x) return "";
+			if (e.kind === "index") return "Index";
+			try {
+				return cardType(x);
+			} catch (_) {
+				return "note";
+			}
+		},
+	};
+}
+
 /** An op as it should be, or null when it can't be used. */
 export function normalizeOp(op) {
 	if (!op || typeof op !== "object" || !SAFE_ID.test(op.id || "") || !validAt(op.at)) return null;
 	const base = { id: op.id, at: op.at, by: str(op.by, 100), type: op.type };
 	const noteId = SAFE_ID.test(op.noteId || "") ? op.noteId : "";
 	const boxId = SAFE_ID.test(op.boxId || "") ? op.boxId : "";
+	const indexId = SAFE_ID.test(op.indexId || "") ? op.indexId : "";
 	switch (op.type) {
 		case "create": {
 			const n = op.note;
@@ -113,11 +170,53 @@ export function normalizeOp(op) {
 		case "move":
 			// Into another card as one of its notes, or out again ("" for its own card).
 			return noteId && (op.parentId === "" || SAFE_ID.test(op.parentId || "")) ? { ...base, noteId, parentId: op.parentId } : null;
+		case "order":
+			return noteId && Number.isInteger(op.to) && op.to >= 0 ? { ...base, noteId, to: op.to } : null;
+		case "copy":
+			return noteId && SAFE_ID.test(op.newId || "") && SAFE_ID.test(op.parentId || "") ? { ...base, noteId, newId: op.newId, parentId: op.parentId } : null;
 		case "pin":
 			return noteId ? { ...base, noteId, on: op.on !== false } : null;
 		case "delete":
+			return noteId ? { ...base, noteId, ...(op.withNotes === true ? { withNotes: true } : {}) } : null;
 		case "restore":
 			return noteId ? { ...base, noteId } : null;
+		case "index.create": {
+			const x = op.index;
+			const name = x && cleanIndexName(x.name);
+			if (!x || !SAFE_ID.test(x.id || "") || !name) return null;
+			const about = cleanAboutOp(x.about);
+			const sort = cleanSort(x.sort);
+			const note = str(x.note, MAX_INDEX_NOTE).trim();
+			const intoId = SAFE_ID.test(op.intoId || "") ? op.intoId : "";
+			return {
+				...base,
+				index: { id: x.id, name, ...(note ? { note } : {}), ...(about ? { about } : {}), ...(about && x.follow === true ? { follow: true } : {}), noteIds: safeIds(x.noteIds), indexIds: safeIds(x.indexIds), ...(sort ? { sort } : {}), ...(x.view === "masonry" ? { view: "masonry" } : {}) },
+				...(intoId ? { intoId } : {}),
+			};
+		}
+		case "index.update": {
+			if (!indexId) return null;
+			const out = { ...base, indexId };
+			if (typeof op.name === "string" && cleanIndexName(op.name)) out.name = cleanIndexName(op.name);
+			if (typeof op.note === "string") out.note = op.note.trim().slice(0, MAX_INDEX_NOTE);
+			if (cleanSort(op.sort)) out.sort = cleanSort(op.sort);
+			if (typeof op.pinned === "boolean") out.pinned = op.pinned;
+			if (op.view === "masonry" || op.view === "list") out.view = op.view;
+			if (op.about === null) out.about = null;
+			else if (cleanAboutOp(op.about)) out.about = cleanAboutOp(op.about);
+			if (typeof op.follow === "boolean") out.follow = op.follow;
+			return out;
+		}
+		case "index.delete":
+			return indexId ? { ...base, indexId } : null;
+		case "index.add":
+		case "index.remove":
+		case "index.move": {
+			const kind = op.kind === "index" ? "index" : op.kind === "note" ? "note" : "";
+			if (!indexId || !kind || !SAFE_ID.test(op.itemId || "")) return null;
+			if (op.type === "index.move" && !(Number.isInteger(op.to) && op.to >= 0)) return null;
+			return { ...base, indexId, kind, itemId: op.itemId, ...(op.type === "index.move" ? { to: op.to } : {}) };
+		}
 		case "space.create": {
 			const b = op.box;
 			if (!b || !SAFE_ID.test(b.id || "") || !cleanName(b.name)) return null;
@@ -140,21 +239,46 @@ export function boxHas(box, note) {
 /**
  * Lays ops over a copy of the cards, oldest first. Nothing passed in is
  * changed: a changed card or box is a new object, as everywhere in the app.
- * @param {{ notes: object[], boxes: object[], trash: object[], deleted: Record<string, string> }} mind
+ * @param {{ notes: object[], boxes: object[], indexes?: object[], trash: object[], deleted: Record<string, string> }} mind
  * @param {object[]} ops
- * @returns {{ notes, boxes, trash, deleted, changed: Set<string>, removed: Set<string>, applied: string[] }}
+ * @returns {{ notes, boxes, indexes, trash, deleted, changed: Set<string>, removed: Set<string>, boxesChanged, indexesChanged, marksChanged, applied: string[] }}
  *   `changed`: ids of cards to save; `removed`: ids of cards that left for
- *   the trash; `applied`: the ops that were read (even one that changed nothing).
+ *   the trash; `marksChanged`: a delete mark was set that isn't a card's
+ *   (an Index's); `applied`: the ops that were read (even one that changed nothing).
  */
 export function applyOps(mind, ops) {
 	const notes = new Map((mind.notes || []).map((n) => [n.id, n]));
 	const boxes = new Map((mind.boxes || []).map((b) => [b.id, b]));
+	const indexes = new Map((mind.indexes || []).map((x) => [x.id, x]));
 	let trash = [...(mind.trash || [])];
 	const deleted = { ...(mind.deleted || {}) };
 	const changed = new Set();
 	const removed = new Set();
 	const applied = [];
 	let boxesChanged = false;
+	let indexesChanged = false;
+	let marksChanged = false;
+	let shelvesMerged = false;
+
+	const putIndex = (x) => {
+		indexes.set(x.id, x);
+		indexesChanged = true;
+	};
+	// The Indexes as the app shows them: a shelf not merged yet becomes its Index first.
+	const mergeShelves = (at) => {
+		if (shelvesMerged) return;
+		shelvesMerged = true;
+		const merged = shelvesToIndexes({ boxes: [...boxes.values()], indexes: [...indexes.values()], notes: [...notes.values()], now: at, deleted });
+		merged.changed.forEach(putIndex);
+	};
+	const trashCard = (n, at) => {
+		// As models/trash.js does it: out of the thread, a tombstone, and a place in the trash.
+		notes.delete(n.id);
+		changed.delete(n.id);
+		removed.add(n.id);
+		deleted[n.id] = at;
+		trash = [{ trashedAt: at, note: n }, ...trash.filter((e) => e.note.id !== n.id)];
+	};
 
 	const put = (n) => {
 		notes.set(n.id, n);
@@ -177,15 +301,15 @@ export function applyOps(mind, ops) {
 				const { id, title, tags, attachments, canvas } = op.note;
 				// A canvas card's text is the words on its board, as the Canvas keeps it.
 				const body = canvas ? docText(canvas) : op.note.body;
+				// On another card, by the same rules as the app: one level only.
+				const list = [...notes.values()];
+				const parentId = op.note.parentId && canCopyInto(list, op.note.parentId).ok ? op.note.parentId : "";
 				if (canvas) {
-					put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), canvas: { ...canvas, updatedAt: op.at } });
+					put({ id, title, body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), canvas: { ...canvas, updatedAt: op.at }, ...(parentId ? { parentId, childOrder: nextOrder(list, parentId) } : {}) });
 					break;
 				}
 				// An untitled note takes its H1 as its title, as in the app (models/note-title.js).
 				const named = titleFromHeading({ title, body });
-				// On another card, by the same rules as the app: one level only.
-				const list = [...notes.values()];
-				const parentId = op.note.parentId && canCopyInto(list, op.note.parentId).ok ? op.note.parentId : "";
 				put({ id, title: named.title, body: named.body, createdAt: op.at, updatedAt: op.at, dayKey: dayOf(op.at), ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}), ...(parentId ? { parentId, childOrder: nextOrder(list, parentId) } : {}) });
 				break;
 			}
@@ -242,14 +366,114 @@ export function applyOps(mind, ops) {
 			}
 			case "delete": {
 				if (!cur) break;
-				// Its notes stay, as cards of their own (models/child-cards.js).
-				for (const c of [...notes.values()]) if (c.parentId === cur.id) put(outOfCard(c, op.at));
-				// As models/trash.js does it: out of the thread, a tombstone, and a place in the trash.
-				notes.delete(cur.id);
-				changed.delete(cur.id);
-				removed.add(cur.id);
-				deleted[cur.id] = op.at;
-				trash = [{ trashedAt: op.at, note: cur }, ...trash.filter((e) => e.note.id !== cur.id)];
+				// Its notes stay, as cards of their own (models/child-cards.js), unless
+				// asked to go too, as the app's "delete them too" does.
+				for (const c of [...notes.values()]) {
+					if (c.parentId !== cur.id) continue;
+					if (op.withNotes) trashCard(c, op.at);
+					else put(outOfCard(c, op.at));
+				}
+				trashCard(cur, op.at);
+				break;
+			}
+			case "order": {
+				if (!cur || !cur.parentId || !notes.has(cur.parentId)) break;
+				reorderChildren([...notes.values()], cur.parentId, cur.id, op.to, op.at).forEach(put);
+				break;
+			}
+			case "copy": {
+				// Sent twice: the copy that's there stays.
+				if (!cur || notes.has(op.newId) || trash.some((e) => e.note.id === op.newId)) break;
+				const list = [...notes.values()];
+				if (!canCopyInto(list, op.parentId).ok) break;
+				put(copyIntoCard(list, cur, op.parentId, op.newId, op.at));
+				break;
+			}
+			case "index.create": {
+				mergeShelves(op.at);
+				if (indexes.has(op.index.id) || deleted[op.index.id]) break;
+				const { id, name, note, about, follow, noteIds, indexIds, sort, view } = op.index;
+				// Only cards and Indexes that are there, and never a loop.
+				const all = [...indexes.values()];
+				const made = makeIndex({ id, name, about, follow, noteIds: noteIds.filter((x) => notes.has(x)), indexIds: indexIds.filter((x) => indexes.has(x) && !wouldLoop(all, id, x)), now: op.at });
+				let next = { ...made, ...(note ? { note } : {}), ...(sort ? { sort } : {}), ...(view ? { view } : {}) };
+				// Turned on, the Smart Indexer takes the cards that fit now too (controllers/indexes.js: cardsReached).
+				if (next.follow) for (const n of notes.values()) if (!isPrivate(n) && fitsAbout(next.about, n, [...boxes.values()])) next = addEntry(next, "note", n.id, op.at);
+				putIndex(next);
+				const into = op.intoId && indexes.get(op.intoId);
+				if (into && !wouldLoop([...indexes.values()], into.id, id)) putIndex(addEntry(into, "index", id, op.at));
+				break;
+			}
+			case "index.update": {
+				mergeShelves(op.at);
+				const x = indexes.get(op.indexId);
+				if (!x) break;
+				let next = { ...x };
+				if (op.name) next.name = op.name;
+				if ("note" in op) {
+					const { note: _n, ...rest } = next;
+					next = { ...rest, ...(op.note ? { note: op.note } : {}) };
+				}
+				if (op.view) {
+					const { view: _v, ...rest } = next;
+					next = { ...rest, ...(op.view === "masonry" ? { view: "masonry" } : {}) };
+				}
+				if (op.sort) next = setSort(next, op.sort, factsFor(notes, indexes), op.at);
+				if (typeof op.pinned === "boolean" && !!next.pinnedAt !== op.pinned) next = togglePinned(next, op.at);
+				if ("about" in op || "follow" in op) {
+					const about = "about" in op ? op.about : next.about || null;
+					const follow = "follow" in op ? op.follow : !!next.follow;
+					const was = !!next.follow;
+					const { about: _a, follow: _f, ...rest } = next;
+					next = { ...rest, ...(about ? { about } : {}), ...(about && follow ? { follow: true } : {}) };
+					// Turned on, it follows from now and takes the cards that fit now (models/indexes.js: followIndex).
+					if (about && follow && !was) {
+						next.approvedAt = op.at;
+						for (const n of notes.values()) if (!isPrivate(n) && fitsAbout(about, n, [...boxes.values()])) next = addEntry(next, "note", n.id, op.at);
+					}
+				}
+				putIndex({ ...next, updatedAt: op.at });
+				break;
+			}
+			case "index.delete": {
+				mergeShelves(op.at);
+				const gone = indexes.get(op.indexId);
+				if (!gone) break;
+				// The Index alone: its cards stay, and Indexes that pointed to it lose that entry (models/indexes.js: deleteIndex).
+				indexes.delete(gone.id);
+				indexesChanged = true;
+				for (const x of [...indexes.values()]) if (x.entries.some((e) => e.kind === "index" && e.id === gone.id)) putIndex(removeEntry(x, "index", gone.id, op.at));
+				deleted[gone.id] = op.at;
+				// The shelves it was made from stay merged, so it never comes back on its own.
+				for (const b of gone.from || []) deleted[`box-${b}`] = op.at;
+				marksChanged = true;
+				break;
+			}
+			case "index.add": {
+				mergeShelves(op.at);
+				const x = indexes.get(op.indexId);
+				if (!x) break;
+				if (op.kind === "note" ? !notes.has(op.itemId) : !indexes.has(op.itemId) || wouldLoop([...indexes.values()], x.id, op.itemId)) break;
+				const next = addEntry(x, op.kind, op.itemId, op.at);
+				if (next !== x) putIndex(next);
+				break;
+			}
+			case "index.remove": {
+				mergeShelves(op.at);
+				const x = indexes.get(op.indexId);
+				const next = x && removeEntry(x, op.kind, op.itemId, op.at);
+				if (next && next !== x) putIndex(next);
+				break;
+			}
+			case "index.move": {
+				mergeShelves(op.at);
+				const x = indexes.get(op.indexId);
+				if (!x || !x.entries.some((e) => e.kind === op.kind && e.id === op.itemId)) break;
+				// A sorted Index turns to My order first, keeping what it showed (as dragging does in the app).
+				const manual = isManual(x) ? x : setSort(x, { by: "manual", dir: "asc" }, factsFor(notes, indexes), op.at);
+				const from = manual.entries.findIndex((e) => e.kind === op.kind && e.id === op.itemId);
+				const next = moveEntry(manual, from, Math.min(op.to, manual.entries.length - 1), op.at);
+				if (next !== x) putIndex(next);
 				break;
 			}
 			case "restore": {
@@ -290,11 +514,14 @@ export function applyOps(mind, ops) {
 	return {
 		notes: [...notes.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
 		boxes: [...boxes.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
+		indexes: indexesChanged ? sortIndexes(normalizeIndexes([...indexes.values()])) : mind.indexes || [],
 		trash,
 		deleted,
 		changed,
 		removed,
 		boxesChanged,
+		indexesChanged,
+		marksChanged,
 		applied,
 	};
 }

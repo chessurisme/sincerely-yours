@@ -470,6 +470,7 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 - **Agent sign-in.** `/oauth/authorize` is the app itself: `router.js` puts
   the request aside and opens `#/extensions/connect`, where the person
   allows it. Client ids, codes and tokens are sealed notes, not stored rows.
+- **Twelve tools at most.** `api/mcp.js: TOOLS` is what an agent is shown (it throws past `MAX_TOOLS`); one tool does each kind of job, by its arguments (`save_card` takes a note, link, file, canvas or copy; `list` takes `what`). The tools from before are `OLD_TOOLS`: answered by name, never listed. Notes on cards (`order`, `copy`, `delete` `withNotes` ops) and Indexes (`index.*` ops, `_api-core.js: indexesOf`, which shows unmerged shelves as their Indexes, and `editIndex`) follow the app's rules in `models/child-cards.js` and `models/index-rules.js`; `api-inbox.js` saves `indexes` when they change.
 - **Card IDs in MCP.** Every MCP tool that takes a card runs its id through
   `_api-core.js: resolveCardId` (full id, or a start of 6+ characters such as
   the app's 8-character short id; trash counts; more than one match is a 409

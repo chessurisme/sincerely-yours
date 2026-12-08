@@ -595,10 +595,10 @@ test("MCP: an agent signs in, lists its tools, reads, and saves a picture", asyn
 	assert.equal((await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${readOnly.access_token}` }, body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status, 202);
 
 	const readTools = (await rpc("tools/list", {})).json.result.tools.map((x) => x.name);
-	assert.ok(readTools.includes("search_cards") && readTools.includes("get_usage") && readTools.includes("get_connections"));
-	assert.equal(readTools.includes("save_file"), false, "a read only agent doesn't see writing tools");
+	assert.deepEqual(readTools, ["search_cards", "get_card", "get_connections", "get_file", "show_card", "list", "get_index"], "a read only agent doesn't see writing tools");
 	const writeTools = (await rpc("tools/list", {}, writer.access_token)).json.result.tools.map((x) => x.name);
-	assert.ok(writeTools.includes("save_file") && writeTools.includes("create_box"));
+	assert.deepEqual(writeTools, [...readTools, "save_card", "update_card", "delete_card", "edit_index"]);
+	assert.ok(writeTools.length <= 12, "twelve tools at most");
 
 	const found = (await rpc("tools/call", { name: "search_cards", arguments: { query: "garden" } })).json.result;
 	assert.equal(found.structuredContent.results[0].id, "a");
@@ -618,8 +618,7 @@ test("MCP: an agent signs in, lists its tools, reads, and saves a picture", asyn
 	assert.equal((await rpc("nope", {})).json.error.code, -32601);
 
 	// An agent draws a mind map as a canvas card, reads it back as code, and draws on it again.
-	assert.equal(readTools.includes("draw_canvas"), false);
-	assert.ok(writeTools.includes("draw_canvas"));
+	// draw_canvas and get_canvas are no longer listed, but still answer by name.
 	const drawn = (await rpc("tools/call", { name: "draw_canvas", arguments: { format: "mermaid", code: "mindmap\n  root((Idea))\n    Why\n    How\n", title: "Map" } }, writer.access_token)).json.result;
 	assert.equal(drawn.structuredContent.type, "canvas");
 	assert.equal(drawn.structuredContent.title, "Map");
@@ -898,4 +897,161 @@ test("MCP: short ids work in every card tool, and cards come back with them", as
 	const made = (await tool("save_note", { content: "Back to [[2ce3b80e]]" })).structuredContent;
 	assert.equal(made.short_id, made.id.slice(0, 8));
 	assert.equal((await tool("get_card", { id: made.short_id })).structuredContent.text, "Back to [[2ce3b80e]]");
+});
+
+test("ops: notes on a card are put in order, copied in, and deleted with their card when asked", () => {
+	const mind = { notes: [note("p", "Trip"), note("c1", "Beach", { parentId: "p", childOrder: 1 }), note("c2", "Food", { parentId: "p", childOrder: 2 }), note("c3", "Ride", { parentId: "p", childOrder: 3 }), note("q", "Other")], boxes: [], trash: [], deleted: {} };
+	const kids = (out, id) => out.notes.filter((n) => n.parentId === id).sort((a, b) => a.childOrder - b.childOrder).map((n) => n.id);
+	const ordered = applyOps(mind, [op(1, "order", { noteId: "c3", to: 0 })]);
+	assert.deepEqual(kids(ordered, "p"), ["c3", "c1", "c2"]);
+	// A copy goes in as the last note, with its own id; the card itself stays.
+	const copied = applyOps(mind, [op(1, "copy", { noteId: "q", newId: "q2", parentId: "p" }), op(2, "copy", { noteId: "q", newId: "q2", parentId: "p" })]);
+	assert.deepEqual(kids(copied, "p"), ["c1", "c2", "c3", "q2"]);
+	assert.equal(copied.notes.find((n) => n.id === "q").parentId, undefined);
+	assert.equal(copied.notes.find((n) => n.id === "q2").body, "Other");
+	// A note can't hold a copy: one level only.
+	assert.equal(applyOps(mind, [op(1, "copy", { noteId: "q", newId: "q3", parentId: "c1" })]).notes.some((n) => n.id === "q3"), false);
+	// Deleted: its notes stay as cards, unless they go too.
+	const kept = applyOps(mind, [op(1, "delete", { noteId: "p" })]);
+	assert.deepEqual(kept.notes.map((n) => n.id).sort(), ["c1", "c2", "c3", "q"]);
+	assert.ok(kept.notes.every((n) => !n.parentId));
+	const gone = applyOps(mind, [op(1, "delete", { noteId: "p", withNotes: true })]);
+	assert.deepEqual(gone.notes.map((n) => n.id), ["q"]);
+	assert.deepEqual(gone.trash.map((e) => e.note.id).sort(), ["c1", "c2", "c3", "p"]);
+	assert.ok(["p", "c1", "c2", "c3"].every((id) => gone.deleted[id]));
+});
+
+test("ops: Indexes are made, changed, filled, ordered and deleted, and a shelf becomes its Index first", () => {
+	const at = "2026-01-01T00:00:00.000Z";
+	const mind = {
+		notes: [note("a", "one", { tags: ["travel"] }), note("b", "two", { tags: ["trip-rome"] }), note("c", "three", { tags: ["travel", "private"] })],
+		boxes: [{ id: "bx", name: "Reading", cards: ["b"], createdAt: at, updatedAt: at }],
+		indexes: [],
+		trash: [],
+		deleted: {},
+	};
+	const made = applyOps(mind, [op(1, "index.create", { index: { id: "ix", name: "Travel", note: "Places", about: { tag: "travel" }, follow: true } })]);
+	assert.equal(made.indexesChanged, true);
+	const travel = made.indexes.find((x) => x.id === "ix");
+	// The Smart Indexer takes what fits now, never a private card.
+	assert.deepEqual(travel.entries.map((e) => e.id), ["a"]);
+	assert.equal(travel.note, "Places");
+	assert.equal(travel.follow, true);
+	// The shelf was merged as the app merges it, so an op can name it.
+	assert.ok(made.indexes.some((x) => x.id === "box-bx" && x.name === "Reading"));
+
+	const next = applyOps(made, [
+		op(2, "index.create", { index: { id: "sub", name: "Rome" }, intoId: "ix" }),
+		op(3, "index.add", { indexId: "ix", kind: "note", itemId: "b" }),
+		op(4, "index.add", { indexId: "sub", kind: "index", itemId: "ix" }),
+		op(5, "index.update", { indexId: "ix", name: "Trips", pinned: true, sort: { by: "name", dir: "asc" }, about: { pattern: "^trip-" } }),
+		op(6, "index.move", { indexId: "ix", kind: "note", itemId: "a", to: 0 }),
+	]);
+	const trips = next.indexes.find((x) => x.id === "ix");
+	assert.equal(trips.name, "Trips");
+	assert.ok(trips.pinnedAt);
+	assert.deepEqual(trips.about, { pattern: "^trip-" });
+	assert.equal(next.indexes.find((x) => x.id === "sub").entries.length, 0, "an Index never goes inside itself");
+	// Moved by hand: it turns to My order, sections first, then the card put first among the rest.
+	assert.equal(trips.sort.by, "manual");
+	assert.deepEqual(trips.entries.map((e) => e.id), ["a", "sub", "b"]);
+
+	const removed = applyOps(next, [op(7, "index.remove", { indexId: "ix", kind: "note", itemId: "b" }), op(8, "index.delete", { indexId: "sub" })]);
+	const left = removed.indexes.find((x) => x.id === "ix");
+	assert.deepEqual(left.entries.map((e) => e.id), ["a"]);
+	assert.deepEqual(left.skip, ["b"], "the Smart Indexer won't add it back");
+	assert.equal(removed.indexes.some((x) => x.id === "sub"), false);
+	assert.equal(removed.deleted.sub, "2026-02-08T00:00:00.000Z");
+	assert.equal(removed.marksChanged, true);
+	assert.equal(removed.notes.length, 3, "an Index never takes a card with it");
+	// Deleted, it isn't made again by the same op sent twice.
+	assert.equal(applyOps(removed, [op(9, "index.create", { index: { id: "sub", name: "Rome" } })]).indexes.some((x) => x.id === "sub"), false);
+});
+
+test("MCP: twelve tools at most; nested cards and Indexes read and change by the app's rules", async (t) => {
+	const drive = pretendDrive();
+	t.mock.method(globalThis, "fetch", drive.fetcher);
+	const app = { origin: "https://sincerely-yours-murex.vercel.app" };
+	const redirect = "https://claude.ai/api/mcp/auth_callback";
+	const client = (await call(mcp, "POST", "/api/mcp?op=register", { body: { client_name: "Claude", redirect_uris: [redirect] } })).json;
+	const verifier = "v".repeat(50);
+	const challenge = createHash("sha256").update(verifier).digest("base64url");
+	const granted = (await call(mcp, "POST", "/api/mcp?op=grant", { headers: app, body: { client_id: client.client_id, redirect_uri: redirect, refresh_token: "rt-nest", code_challenge: challenge, code_challenge_method: "S256", access: "full" } })).json;
+	const token = (await call(mcp, "POST", "/api/mcp?op=token", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: granted.code, client_id: client.client_id, redirect_uri: redirect, code_verifier: verifier }).toString() })).json.access_token;
+	drive.put(KEYS_FILE, { keys: [{ id: granted.id, name: "Claude", access: "full", kind: "agent" }] });
+	const at = "2026-01-01T00:00:00.000Z";
+	drive.put("sincerely-yours-backup.json", {
+		app: "sincerely-yours",
+		name: "Ada",
+		notes: [note("trip", "Hawaii", { title: "Trip to Hawaii" }), note("beach", "Sand", { title: "Beach day", parentId: "trip", childOrder: 1 }), note("solo", "Alone", { title: "Solo", tags: ["private"] })],
+		boxes: [{ id: "bx", name: "Reading", cards: ["solo"], createdAt: at, updatedAt: at }],
+		indexes: [{ id: "ix1", name: "Summer", entries: [{ kind: "note", id: "trip", addedAt: at, by: "you" }], createdAt: at, updatedAt: at }],
+		deleted: {},
+		trash: [],
+	});
+	const rpc = async (method, params) => (await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${token}` }, body: { jsonrpc: "2.0", id: 4, method, params } })).json;
+	const tool = async (name, args) => (await rpc("tools/call", { name, arguments: args })).result;
+
+	const tools = (await rpc("tools/list", {})).result.tools;
+	assert.ok(tools.length <= 12);
+	assert.equal(tools.find((x) => x.name === "edit_index").annotations.readOnlyHint, false);
+
+	// Reading: a card's notes, a note's card, its Indexes, and the note under its card in search.
+	const trip = (await tool("get_card", { id: "trip" })).structuredContent;
+	assert.deepEqual(trip.notes.map((n) => [n.id, n.number]), [["beach", 1]]);
+	assert.deepEqual(trip.in_index, [{ id: "ix1", name: "Summer" }]);
+	const beach = (await tool("get_card", { id: "beach" })).structuredContent;
+	assert.equal(beach.parent.id, "trip");
+	const hit = (await tool("search_cards", { query: "sand" })).structuredContent.results[0];
+	assert.deepEqual([hit.id, hit.on_card.title], ["beach", "Trip to Hawaii"]);
+	assert.equal((await tool("search_cards", {})).structuredContent.total, 3, "no query lists the newest");
+	assert.deepEqual((await tool("search_cards", { index: "summer" })).structuredContent.results.map((r) => r.id), ["trip"]);
+
+	// The box reads as the Index it becomes; list names every Index.
+	const listed = (await tool("list", { what: "indexes" })).structuredContent.indexes;
+	assert.deepEqual(listed.map((x) => x.name).sort(), ["Reading", "Summer"]);
+	const reading = (await tool("get_index", { index: "Reading" })).structuredContent;
+	assert.equal(reading.id, "box-bx");
+	assert.deepEqual(reading.entries.map((e) => [e.id, !!e.private]), [["solo", true]]);
+	assert.equal((await tool("list", { what: "tags" })).structuredContent.tags.length, 1);
+	assert.ok((await tool("list", { what: "usage" })).structuredContent.credits);
+
+	// Create, update: a new note on the card, a copy in, and its place changed.
+	const added = (await tool("save_card", { content: "Waves", title: "Surf", parent: "trip", index: "Summer" })).structuredContent;
+	assert.equal(added.parent.id, "trip");
+	assert.deepEqual(added.in_index, [{ id: "ix1", name: "Summer" }]);
+	const copy = (await tool("save_card", { copy_of: "solo", parent: "trip" })).structuredContent;
+	assert.equal(copy.parent.number, 3);
+	await tool("update_card", { id: copy.id, position: 1 });
+	assert.deepEqual((await tool("get_card", { id: "trip" })).structuredContent.notes.map((n) => n.title), ["Solo", "Beach day", "Surf"]);
+	const twoKinds = await tool("save_card", { content: "x", url: "https://example.com" });
+	assert.equal(twoKinds.isError, true);
+	const deep = await tool("save_card", { content: "x", parent: "beach" });
+	assert.equal(deep.isError, true);
+	assert.match(deep.content[0].text, /note on another card/);
+
+	// Indexes: made as a section, filled, moved, renamed, then deleted alone.
+	const rome = (await tool("edit_index", { action: "create", name: "Rome", inside: "Summer", cards: ["solo"] })).structuredContent;
+	assert.equal(rome.inside[0].name, "Summer");
+	await tool("edit_index", { action: "add", index: "Rome", card: "trip" });
+	const moved = (await tool("edit_index", { action: "move", index: "Rome", card: "trip", position: 1 })).structuredContent;
+	assert.deepEqual(moved.entries.map((e) => e.id), ["trip", "solo"]);
+	assert.equal(moved.sort.by, "my_order");
+	const smart = (await tool("edit_index", { action: "update", index: "Rome", name: "Roma", pinned: true, smart_indexer: { tag: "travel", on: true } })).structuredContent;
+	assert.deepEqual([smart.name, smart.pinned, smart.smart_indexer.follows], ["Roma", true, "#travel"]);
+	assert.equal((await tool("edit_index", { action: "add", index: "Summer", section: "Summer" })).isError, true, "an Index never goes inside itself");
+	const gone = (await tool("edit_index", { action: "delete", index: "Roma" })).structuredContent;
+	assert.equal(gone.deleted, true);
+	assert.equal((await tool("get_index", { index: "Summer" })).structuredContent.sections, 0);
+
+	// Delete: the card's notes go too only when asked; restore brings the card back.
+	const out = (await tool("delete_card", { id: "trip", notes: "delete" })).structuredContent;
+	assert.deepEqual([out.deleted, out.notes, out.notes_kept], [true, 3, 0]);
+	assert.equal((await tool("get_card", { id: "beach" })).structuredContent.metadata.deleted !== undefined, true);
+	assert.equal((await tool("delete_card", { id: "trip", restore: true })).structuredContent.id, "trip");
+
+	// Every change waits on Drive as an op for the app.
+	assert.ok([...drive.files.values()].filter((f) => f.name.startsWith(OP_PREFIX)).length >= 10);
+	// The old names still answer.
+	assert.equal((await tool("list_tags", {})).isError, undefined);
 });
