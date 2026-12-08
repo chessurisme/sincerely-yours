@@ -2,6 +2,7 @@
 // starts it with that card picked; then a tap picks or unpicks a card
 // instead of opening it. A bar at the foot says how many, and puts them in a
 // box, tags them or deletes them together. Done (×) or Escape stops.
+import { childrenOf } from "../models/child-cards.js";
 import { db } from "../models/db.js";
 import { selection } from "../models/selection.js";
 import { addCards, findBox } from "../models/shelf.js";
@@ -138,6 +139,34 @@ function addTag() {
 function deleteMany() {
 	const notes = picked();
 	const n = notes.length;
+	// Picked cards with notes on them that weren't picked: ask about those notes,
+	// as deleting one card does (controllers/child-cards.js: askAboutNotes).
+	const ids = new Set(notes.map((x) => x.id));
+	const kids = notes.flatMap((x) => childrenOf(state.notes, x.id)).filter((c) => !ids.has(c.id));
+	const trash = async (cards, { release = false } = {}) => {
+		if (release) await (await import("./child-cards.js")).releaseCards(kids);
+		await moveToTrash(cards);
+		import("./share.js").then((m) => m.stopSharesOf(cards));
+		log("Trash", `${cards.length} card${cards.length === 1 ? "" : "s"} moved to Trash`);
+		stopSelecting();
+		renderThread({ keepScroll: true });
+		markDirty({ now: true });
+		toast(`${cards.length} card${cards.length === 1 ? "" : "s"} moved to Trash`);
+	};
+	if (kids.length) {
+		const k = `${kids.length} note${kids.length === 1 ? "" : "s"}`;
+		showSheet({
+			tone: "danger",
+			title: `Move ${n} Card${n === 1 ? "" : "s"} to Trash`,
+			text: `${n === 1 ? "This card has" : "These cards have"} ${k} on them. Keep them as cards of their own, or send them to the Trash too? You can bring back anything in the Trash for ${TRASH_DAYS} days.`,
+			actions: [
+				{ label: `Keep ${k} as cards`, style: "dark", onClick: () => trash(notes, { release: true }) },
+				{ label: `Delete ${k} too`, style: "ghost", onClick: () => trash([...notes, ...kids]) },
+				{ label: "Cancel", style: "white" },
+			],
+		});
+		return;
+	}
 	showSheet({
 		tone: "danger",
 		title: `Move ${n} Card${n === 1 ? "" : "s"} to Trash`,
@@ -146,15 +175,7 @@ function deleteMany() {
 			{
 				label: `Yes, move ${n === 1 ? "it" : "them"} to Trash`,
 				style: "ghost",
-				onClick: async () => {
-					await moveToTrash(notes);
-					import("./share.js").then((m) => m.stopSharesOf(notes));
-					log("Trash", `${n} card${n === 1 ? "" : "s"} moved to Trash`);
-					stopSelecting();
-					renderThread({ keepScroll: true });
-					markDirty({ now: true });
-					toast(`${n} card${n === 1 ? "" : "s"} moved to Trash`);
-				},
+				onClick: () => trash(notes),
 			},
 			{ label: "Cancel", style: "white" },
 		],

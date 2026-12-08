@@ -8,6 +8,7 @@ import { state } from "./state.js";
 import { mergeUsage } from "./usage-share.js";
 import { changedOnBoth } from "./sync-status.js";
 import { keepWriting } from "./note-guard.js";
+import { keepPlace } from "./child-cards.js";
 import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
 import { compareSyncedSettings } from "./synced-settings.js";
@@ -25,7 +26,8 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 		const cur = byId.get(n.id);
 		if (!cur || wins(n, cur)) {
 			// What was written here and not in the imported copy stays (unless removed on purpose).
-			const next = cur ? keepWriting(n, cur) : n;
+			// So does the card it sits on, when it was put there after this copy was made.
+			const next = cur ? keepPlace(keepWriting(n, cur), cur) : n;
 			byId.set(n.id, next);
 			toPut.push(next);
 		}
@@ -107,8 +109,10 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 		// Changed on both sides since the last sync: keep what each one wrote.
 		const next = cur && changedOnBoth(cur, n) ? combineNotes(cur, n) : !cur || wins(n, cur) ? n : cur;
 		// Whichever copy won, writing only the other one has stays, unless it was removed on purpose.
-		const safe = cur ? keepWriting(next, next === cur ? n : cur) : next;
-		if (safe !== next) kept++;
+		const written = cur ? keepWriting(next, next === cur ? n : cur) : next;
+		if (written !== next) kept++;
+		// A note stays on its card: the place set last wins, whichever copy won the rest.
+		const safe = cur ? keepPlace(keepPlace(written, cur), n) : written;
 		if (safe !== cur) {
 			byId.set(n.id, safe);
 			toPut.push(safe);

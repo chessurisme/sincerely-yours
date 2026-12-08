@@ -274,6 +274,8 @@ export function normalizeNotes(arr) {
 		...(n.sortChecked === true ? { sortChecked: true } : {}),
 		// A note on another card (models/child-cards.js): the card it sits on, and its place there.
 		...(typeof n.parentId === "string" && n.parentId && n.parentId !== n.id ? { parentId: n.parentId.slice(0, 64), ...(Number.isFinite(n.childOrder) ? { childOrder: n.childOrder } : {}) } : {}),
+		// When it last went onto a card, off one, or to a new place there (child-cards.js: keepPlace).
+		...(typeof n.placedAt === "string" && !isNaN(Date.parse(n.placedAt)) ? { placedAt: n.placedAt } : {}),
 		// Pinned to the cork board on home (models/board.js), and when.
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.

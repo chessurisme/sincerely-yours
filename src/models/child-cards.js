@@ -1,7 +1,7 @@
 // Child cards: a card can hold other cards as its notes, one level deep. A
 // child is a whole card of its own (its words, tags, links, Index entries)
-// with `parentId`, the card it sits on, and `childOrder`, its place among
-// that card's notes. Children stay out of Cards, the side panel, the pins,
+// with `parentId`, the card it sits on, `childOrder`, its place among
+// that card's notes, and `placedAt`, when either last changed (keepPlace). Children stay out of Cards, the side panel, the pins,
 // Same Space and Surprise Me; the search finds them ("Note on Trip to Hawaii")
 // and the reader lists them in its Cards tab.
 //
@@ -121,13 +121,13 @@ export function nextOrder(notes, parentId) {
 
 /** The card as a note on `parentId`, at the end of its notes. Check canMoveInto first. */
 export function intoCard(notes, card, parentId, now) {
-	return { ...card, parentId, childOrder: nextOrder(notes.filter((n) => n.id !== card.id), parentId), updatedAt: now };
+	return { ...card, parentId, childOrder: nextOrder(notes.filter((n) => n.id !== card.id), parentId), placedAt: now, updatedAt: now };
 }
 
 /** The card as a card of its own again. */
 export function outOfCard(card, now) {
 	const { parentId, childOrder, ...rest } = card;
-	return { ...rest, updatedAt: now };
+	return { ...rest, placedAt: now, updatedAt: now };
 }
 
 /**
@@ -136,7 +136,7 @@ export function outOfCard(card, now) {
  */
 export function copyIntoCard(notes, card, parentId, id, now) {
 	const { pinnedAt, versions, parentId: _p, childOrder: _o, ...rest } = card;
-	return { ...rest, id, parentId, childOrder: nextOrder(notes, parentId), createdAt: now, updatedAt: now };
+	return { ...rest, id, parentId, childOrder: nextOrder(notes, parentId), placedAt: now, createdAt: now, updatedAt: now };
 }
 
 /**
@@ -149,7 +149,33 @@ export function reorderChildren(notes, parentId, id, to, now) {
 	if (from < 0) return [];
 	const [moved] = list.splice(from, 1);
 	list.splice(Math.max(0, Math.min(to, list.length)), 0, moved);
-	return list.map((c, i) => (c.childOrder === i + 1 ? null : { ...c, childOrder: i + 1, updatedAt: now })).filter(Boolean);
+	return list.map((c, i) => (c.childOrder === i + 1 ? null : { ...c, childOrder: i + 1, placedAt: now, updatedAt: now })).filter(Boolean);
+}
+
+// When a copy's place (its card and its order there) last changed. A note saved
+// before `placedAt` existed was placed no later than its last change; a card
+// of its own with no mark was never placed at all.
+const placeTime = (n) => n.placedAt || (isChild(n) ? n.updatedAt || "" : "");
+const samePlace = (a, b) => (a.parentId || "") === (b.parentId || "") && (a.childOrder ?? null) === (b.childOrder ?? null);
+
+/**
+ * `next`, the copy that won a sync or an import, with the place of `other`
+ * when `other` was placed later. A card goes into or out of another card only
+ * when someone moves it, so a newer copy from a device that never saw the move
+ * (an edit, a tag, the AI filling it in) must not take the note off its card.
+ * The result is newer than both by a millisecond, so it goes back up and every
+ * device ends with the same copy. Returns `next` itself when nothing changes.
+ */
+export function keepPlace(next, other) {
+	if (!next || !other || next === other || samePlace(next, other) || placeTime(other) <= placeTime(next)) return next;
+	const { parentId: _p, childOrder: _o, placedAt: _t, ...rest } = next;
+	const later = (next.updatedAt || "") > (other.updatedAt || "") ? next.updatedAt : other.updatedAt;
+	return {
+		...rest,
+		...(isChild(other) ? { parentId: other.parentId, ...(Number.isFinite(other.childOrder) ? { childOrder: other.childOrder } : {}) } : {}),
+		placedAt: placeTime(other),
+		updatedAt: new Date(Date.parse(later) + 1).toISOString(),
+	};
 }
 
 /** What a note says it is: "Trip to Hawaii - Card #1". */

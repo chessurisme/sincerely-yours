@@ -228,3 +228,25 @@ test("a delete from a clock far ahead is pulled back to now, so later edits can 
 	assert.equal(state.trash.find((e) => e.note.id === "theirs")?.trashedAt, mark, "its Trash entry stays with it");
 	assert.ok(state.notes.some((n) => n.id === "kept"));
 });
+
+test("a sync never takes a note off its card because another device edited an older copy", async () => {
+	await db.wipe();
+	loadSyncedSettings(new Map());
+	const parent = note({ id: "trip", body: "Trip" });
+	// Here: moved onto the trip card. Last synced before that.
+	const here = note({ id: "kid", body: "Beach", parentId: "trip", childOrder: 1, placedAt: "2026-01-05T00:00:00.000Z", updatedAt: "2026-01-05T00:00:00.000Z" });
+	await db.putNotes([parent, here]);
+	state.notes = await db.allNotes();
+	state.synced = { trip: parent.updatedAt, kid: "2026-01-01T00:00:00.000Z" };
+	state.deleted = {};
+	state.trash = [];
+	state.boxes = [];
+	// There: the old copy, edited later (a tag), with no card.
+	const there = note({ id: "kid", body: "Beach", tags: ["sun"], updatedAt: "2026-01-07T00:00:00.000Z" });
+	const out = await mergeRemote({ notes: [parent, there], boxes: [], trash: [], settings: {}, deleted: {} });
+	const kid = state.notes.find((n) => n.id === "kid");
+	assert.equal(kid.parentId, "trip", "still on its card");
+	assert.deepEqual(kid.tags, ["sun"], "the other device's change came in");
+	assert.equal(out.remoteStale, true, "and the fixed copy goes back up");
+	state.synced = null;
+});

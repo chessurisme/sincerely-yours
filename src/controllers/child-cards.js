@@ -81,8 +81,13 @@ export async function moveNoteTo(parentId, id, to) {
 
 /** Every note on a card becomes a card of its own (deleting a card, keeping its notes). */
 export async function releaseNotes(parentId) {
+	await releaseCards(childrenOf(state.notes, parentId));
+}
+
+/** These notes become cards of their own (deleting many cards, keeping the notes left behind). */
+export async function releaseCards(list) {
 	const now = new Date().toISOString();
-	await saveCards(childrenOf(state.notes, parentId).map((c) => outOfCard(c, now)));
+	await saveCards(list.map((c) => outOfCard(current(c.id) || c, now)));
 }
 
 /** A new card with `body`, written straight onto card `parentId` (the Cards tab's Quick Note box). */
