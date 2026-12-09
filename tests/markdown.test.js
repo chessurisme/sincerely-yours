@@ -156,3 +156,22 @@ test("a [[link]] to another card is saved as typed, not escaped", () => {
 	assert.equal(round("a \\[x\\] b"), "a \\[x\\] b");
 	assert.equal(round("\\[\\[a\\]\\](u)"), "\\[\\[a\\]\\](u)");
 });
+
+test("a blank line between a table cell's paragraphs survives saving and opening again", () => {
+	const p = (t) => schema.nodes.paragraph.create(null, t ? schema.text(t) : null);
+	const row = (...cells) => schema.nodes.table_row.create(null, cells);
+	const doc = schema.nodes.doc.create(null, [
+		schema.nodes.table.create(null, [
+			row(schema.nodes.table_header.create(null, [p("A")])),
+			row(schema.nodes.table_cell.create(null, [p("one"), p(), p("two")])),
+		]),
+	]);
+	const md = serializeMarkdown(doc);
+	const cell = parseMarkdown(md).firstChild.child(1).child(0);
+	assert.equal(cell.childCount, 3);
+	assert.equal(cell.child(1).content.size, 0);
+	assert.equal(serializeMarkdown(parseMarkdown(md)), md);
+	// A cell that is only an empty line stays empty.
+	const empty = schema.nodes.doc.create(null, [schema.nodes.table.create(null, [row(schema.nodes.table_header.create(null, [p("A")])), row(schema.nodes.table_cell.create(null, [p()]))])]);
+	assert.ok(!serializeMarkdown(empty).includes("<br"));
+});

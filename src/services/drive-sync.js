@@ -15,6 +15,7 @@ import { jsonBlob } from "../utils/json-blob.js";
 import { wins } from "../models/note-schema.js";
 import { assignVolumes, listMap, normalizeVolumeList, volumeFile, volumeJson, volumeNumber, volumeRev } from "../models/volumes.js";
 import { log } from "../models/telemetry.js";
+import { incomingIds, sameTime } from "../models/sync-plan.js";
 
 // The backup is a small file of prerequisites (name, boxes, settings, the
 // trash, what was deleted, and the list of volumes) plus the cards, fifty to
@@ -96,7 +97,7 @@ async function pullVolumes(list) {
 /** Download and parse the Drive copy: null if there is none yet, "same" if it
  *  hasn't changed since this device last saw it (nothing to download).
  *  `always` downloads it anyway (signing in). */
-export async function pullRemote() {
+export async function pullRemote({ onIncoming = null } = {}) {
  const candidates = await drive.listBackups();
  expectedBackup = candidates.length ? await drive.backupMetadata(candidates[0]) : null;
  extraBackups = await Promise.all(candidates.slice(1).map((file) => drive.backupMetadata(file)));
@@ -107,7 +108,12 @@ export async function pullRemote() {
  for (const file of candidates) {
   const remote = parseBackup(await openBackup(await drive.downloadBackup(file.id)));
   if (!remote || remote.rejected) throw new Error("The backup could not be read; the existing copy was kept");
-  if (remote.volumes) remote.notes = await pullVolumes(remote.volumes);
+  if (remote.volumes) {
+   // Cards made on another device: say how many are coming before their volumes download.
+   const coming = onIncoming ? incomingIds({ volumes: remote.volumes, notes: state.notes, trash: state.trash, deleted: state.deleted }) : [];
+   if (coming.length) onIncoming(coming);
+   remote.notes = await pullVolumes(remote.volumes);
+  }
   else remote.legacy = true;
   copies.push(remote);
  }
@@ -255,6 +261,19 @@ async function pushVolumes(notes, { all = false } = {}) {
 export async function remoteVersion() {
 	const existing = await drive.findBackup();
 	return existing ? existing.modifiedTime || "" : null;
+}
+
+/**
+ * Whether Drive holds something this device hasn't taken in: a backup newer
+ * than the one it last merged, or changes waiting from the Extensions API.
+ * Only small listings, nothing downloaded: the app asks this every minute
+ * while it is open (controllers/sync.js: watchDrive).
+ */
+export async function driveMoved(doneOps = []) {
+	const [modifiedTime, ops] = await Promise.all([remoteVersion(), drive.listApiOpFiles()]);
+	if (ops.some((f) => !doneOps.includes(f.id))) return true;
+	if (modifiedTime === null) return false;
+	return !sameTime(modifiedTime, state.remoteSeen);
 }
 
 /** Drive's copy as of `modifiedTime` is one this device has merged. */

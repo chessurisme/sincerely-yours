@@ -10,7 +10,7 @@ import { state } from "../models/state.js";
 import { alert, log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
 import { LAZY_KEYS, LAZY_MS, dirtyTracker, driveDiffers } from "../models/sync-plan.js";
-import { collectBackupFiles, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
+import { collectBackupFiles, driveMoved, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
 import { LockedBackupError, finishBackupMigration } from "../services/backup-crypto.js";
 import { askBackupPassword } from "./settings/backup-lock.js";
 import { isSignedIn } from "../services/google/auth.js";
@@ -19,6 +19,7 @@ import { paintSyncMarks } from "../views/offline.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markArriving } from "../views/thread/arrivals.js";
+import { hideIncoming, showIncoming } from "../views/incoming.js";
 import { fetchFiles } from "./file-restore.js";
 import { setOffline } from "./network.js";
 import { readServerTime } from "../services/clock.js";
@@ -31,6 +32,9 @@ const RETRY_MS = 60 * 1000;
 const MAX_RUNS = 3;
 // Coming back to the app syncs at most this often (switching tabs fires it again and again).
 const FOREGROUND_GAP_MS = 30 * 1000;
+// While the app is open and in front, Drive is asked this often whether another device saved something
+// (two small listings, no download), so new cards come in without a reload.
+const WATCH_MS = 60 * 1000;
 let lastStartedAt = 0;
 
 export let syncTimer = 0;
@@ -108,7 +112,8 @@ async function syncOnce() {
 		// quietly through /api/google-token. If that is no longer possible it
 		// throws "needs_sign_in" and local changes stay queued until sign-in.
 		let endSpan = trace.span("Pull from Drive");
-		const remote = await pullRemote();
+		// Cards made on another device show as a fetching card while they download (views/incoming.js).
+		const remote = await pullRemote({ onIncoming: (ids) => showIncoming(ids.length) });
 		endSpan();
 		let remoteStale = true;
 		if (remote === "same") remoteStale = false;
@@ -146,6 +151,7 @@ async function syncOnce() {
 		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");
 		// Notes first: show what came in before any file moves.
 		if (changed) renderThread({ keepScroll: true });
+		hideIncoming();
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
 		const backupData = payload();
@@ -235,6 +241,7 @@ async function syncOnce() {
 		trace.end(true, `${changed} in`, { quiet: !changed });
 		return { ok: filesUp, changed };
 	} catch (e) {
+		hideIncoming();
 		// Waiting for the person to say whether many deleted cards should go here too: nothing was written.
 		if (e?.code === "LOSS_PAUSED") {
 			tlog("Waiting for an answer before cards are removed from this device", "warn");
@@ -280,6 +287,17 @@ export function showSignInNeeded() {
 	renderProfile();
 }
 
+/** Syncs when Drive has moved on: a card saved on another device comes in while the app stays open. */
+async function watchDrive() {
+	if (!state.driveBackup || !navigator.onLine || document.hidden || !isSignedIn() || syncRun) return;
+	if (Date.now() - lastStartedAt < WATCH_MS / 2) return;
+	try {
+		if (await driveMoved(await db.getSetting("apiOpsDone", []))) sync();
+	} catch (_) {
+		// No network or no sign-in: the next save, the retry timer or coming back tries again.
+	}
+}
+
 export function initSync() {
 	// A setting that syncs (callout presets, Canvas components, the theme…) changed here: send it up.
 	onSyncedSettingChange((key) => markDirty({ lazy: LAZY_KEYS.has(key) }));
@@ -293,6 +311,7 @@ export function initSync() {
 	setInterval(() => {
 		if (state.driveBackup && navigator.onLine && !document.hidden && isSignedIn() && (state.offline || state.syncStuck || (state.pendingBackup && dirty.urgentWaiting()))) sync();
 	}, RETRY_MS);
+	setInterval(watchDrive, WATCH_MS);
 	// Coming back to the app (switching tabs, reopening the PWA) picks up changes
 	// made on other devices.
 	document.addEventListener("visibilitychange", () => {

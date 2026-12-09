@@ -760,7 +760,9 @@ const serializer = new MarkdownSerializer(
 				state.write(parent.attrs.checked ? "[x] " : "[ ] ");
 			}
 			const inContainer = parent.type === schema.nodes.list_item || parent.type === schema.nodes.callout || parent.type.spec.tableRole;
-			if (node.content.size === 0 && !inContainer) state.write("<br />");
+			// A blank line between a table cell's paragraphs is kept too; a cell that is only one empty paragraph stays empty.
+			const blankInCell = !!parent.type.spec.tableRole && parent.childCount > 1;
+			if (node.content.size === 0 && (!inContainer || blankInCell)) state.write("<br />");
 			else state.renderInline(node);
 			state.closeBlock(node);
 		},

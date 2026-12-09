@@ -75,3 +75,17 @@ export function driveDiffers(local, remote) {
 	const b = parts(remote);
 	return Object.keys(a).find((key) => a[key] !== b[key]) || null;
 }
+
+/**
+ * The cards Drive's backup lists that this device has never had: not among its
+ * cards, not in its Trash, not deleted here. Read from the volume list alone
+ * (each volume names its card ids), so a device knows cards are on their way
+ * before it downloads them, and shows a fetching card meanwhile.
+ */
+export function incomingIds({ volumes = [], notes = [], trash = [], deleted = {} }) {
+	const known = new Set(notes.map((n) => n.id));
+	for (const e of trash) if (e?.note?.id) known.add(e.note.id);
+	const out = new Set();
+	for (const v of volumes) for (const id of v?.ids || []) if (!known.has(id) && !deleted[id]) out.add(id);
+	return [...out];
+}

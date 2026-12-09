@@ -101,8 +101,34 @@
 	background: var(--sand);
 }
 
-.tile[data-fetching] .card {
-	opacity: 0.6;
+/* A link being read wears the turning rainbow ring of a picture on its way
+   (styles/cards/image.css), not a faded card, and can't be tapped till it's ready. */
+.tile[data-fetching] {
+	pointer-events: none;
+}
+.tile[data-fetching] > .card {
+	position: relative;
+}
+.tile[data-fetching] > .card::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	padding: 2px;
+	border-radius: inherit;
+	background: conic-gradient(from var(--pic-spin), #ff6b6b, #ffb86b, #ffe66b, #6bff95, #6bd5ff, #9b6bff, #ff6bd5, #ff6b6b);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+	animation: pic-spin 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	.tile[data-fetching] > .card::after {
+		animation: none;
+	}
 }
 .tile[data-fetching] .card::before {
 	content: attr(data-fetching); /* "Reading Wikipedia…", then "Writing a summary…" (controllers/link-cards.js) */

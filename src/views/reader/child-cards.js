@@ -14,6 +14,7 @@ import { childrenOf, isChild, parentOf } from "../../models/child-cards.js";
 import { typeIcon } from "../../models/card-types.js";
 import { cardType } from "../../models/note.js";
 import { backlinks, shortId } from "../../models/note-links.js";
+import { articleInFlight } from "../../models/link-fetches.js";
 import { isPrivate } from "../../models/private-cards.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { shortName } from "../../models/on-this-day.js";
@@ -49,6 +50,8 @@ function chipEl(n) {
 function rowEl(child, i, count) {
 	const li = el("li", "child-cards__row");
 	li.dataset.childId = child.id;
+	// A link still being read (controllers/link-cards.js) wears a turning ring and can't be opened yet.
+	if (articleInFlight.has(child.id)) li.dataset.fetching = articleInFlight.get(child.id);
 	const name = shortName(child);
 	const grip = button("child-cards__grip", sprite("grip-vertical"), { childGrip: child.id });
 	grip.setAttribute("aria-label", `Move ${name}, card ${i + 1} of ${count}. Use the up and down arrows.`);
@@ -79,15 +82,21 @@ function composeEl(cardId) {
 	Object.assign(text, { rows: 3, placeholder: "Write a card on this card…" });
 	text.id = "child-compose-text";
 	text.setAttribute("aria-label", "New card on this card");
+	// Focus mode fills this pane with the box and the Notepad's toolbar, the card still beside it;
+	// from there the box goes full screen (the Notepad), still saved on this card.
 	const focus = button("child-compose__icon", sprite("focus", "icon"), { childFocus: "" });
-	focus.setAttribute("aria-label", "Open in Notepad");
+	focus.setAttribute("aria-label", "Focus mode");
+	focus.setAttribute("aria-pressed", "false");
 	focus.title = "Focus mode";
+	const notepad = button("child-compose__icon child-compose__notepad", sprite("move-diagonal", "icon"), { childNotepad: "" });
+	notepad.setAttribute("aria-label", "Full screen, saved on this card");
+	notepad.title = "Full screen";
 	const save = button("child-compose__icon child-compose__save", sprite("square-plus", "icon"), { childSave: "" });
 	save.setAttribute("aria-label", "Save as a card on this card");
 	save.title = "Save";
 	save.disabled = true;
 	const tools = el("div", "child-compose__tools");
-	tools.append(focus, save);
+	tools.append(notepad, focus, save);
 	compose.append(text, tools);
 	// The same rich text as Quick Note on Home: it turns into the body editor on first use.
 	compose.box = richBox(text, {
@@ -95,9 +104,26 @@ function composeEl(cardId) {
 		label: "New card on this card",
 		placeholder: "Write a card on this card…",
 		onChange: (md) => (save.disabled = !md.trim()),
+		// The Notepad's toolbar row, shown in focus mode (and while "/" picks a block).
+		editor: { dock: true, dockClass: "child-compose__dock" },
 	});
 	return compose;
 }
+
+/** Focus mode on or off: the Quick Note box fills the Cards tab, in this pane only. */
+export function setChildFocus(on) {
+	if (!compose) return;
+	compose.classList.toggle("child-compose--focus", on);
+	compose.closest(".notes-pane")?.classList.toggle("notes-pane--focus", on);
+	const b = compose.querySelector("[data-child-focus]");
+	b.setAttribute("aria-pressed", String(on));
+	b.title = on ? "Leave focus mode" : "Focus mode";
+	b.setAttribute("aria-label", b.title);
+	if (on) compose.box.start().then(() => compose?.box.focus());
+}
+
+/** Whether the Quick Note box is in focus mode. */
+export const childFocused = () => !!compose?.classList.contains("child-compose--focus");
 
 /** The Quick Note box's words, as Markdown. */
 export const childComposeText = () => compose?.box.markdown() || "";
@@ -178,6 +204,8 @@ export function fillChildCards(n) {
 	}
 	pane.classList.toggle("child-cards--nested", !!parent);
 	pane.replaceChildren(...parts);
+	// Focus mode belongs to the box: another card's tab (a new box) starts without it.
+	$("#pane-cards")?.classList.toggle("notes-pane--focus", !parent && childFocused());
 	const count = $("#tab-cards-count");
 	if (count) count.textContent = kids.length ? String(kids.length) : "";
 }

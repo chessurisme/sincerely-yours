@@ -422,6 +422,22 @@ function applyWidths(table, widths) {
 	table.style.minWidth = `${total}px`;
 }
 
+/** A paragraph that is only two or more pictures (each alone or in its link), with line breaks between. */
+function isBadgeRow(p) {
+	let pics = 0;
+	for (const node of p.childNodes) {
+		if (node.nodeType === Node.TEXT_NODE) {
+			if (node.data.trim()) return false;
+			continue;
+		}
+		if (node.nodeName === "BR") continue;
+		const pic = node.nodeName === "IMG" ? node : node.nodeName === "A" && node.children.length === 1 && !node.textContent.trim() ? node.querySelector(":scope > img") : null;
+		if (!pic) return false;
+		pics++;
+	}
+	return pics >= 2;
+}
+
 function tidyBlocks(html, smartCheckboxes) {
 	if (!/<li|<p|<table|<blockquote/i.test(html)) return html;
 	const tpl = document.createElement("template");
@@ -451,6 +467,14 @@ function tidyBlocks(html, smartCheckboxes) {
 	});
 	root.querySelectorAll("ul, ol").forEach((list) => {
 		if (!list.querySelector("li")) list.remove();
+	});
+	// A README's badges (stars, forks, Discord…) written one per line: each sat on a
+	// line of its own. A paragraph of only linked pictures piles them in one row.
+	root.querySelectorAll("p").forEach((p) => {
+		if (isBadgeRow(p)) {
+			p.querySelectorAll("br").forEach((br) => br.remove());
+			p.classList.add("badge-row");
+		}
 	});
 	// A footnote mark (`[1](#fn-1)`) is a button in the reader (views/reader/
 	// footnotes.js), its note the first item of the last numbered list; a mark

@@ -223,7 +223,8 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	// Back on the cards: which ones belong in the page is judged again (it waits behind other views).
 	if (view === "cards") scheduleWindow();
 	// The side panel lights where you are; a phone's drawer closes on the way.
-	markSide(path === "editor" ? focusedTab().path : path);
+	// The Notepad is its own place: New Card lights while it is open.
+	markSide(path);
 	setDrawer(false);
 	pageBackdrop.classList.toggle("page-backdrop--visible", workspace.startsWith("shelf/") || (!onTab && !readingId));
 	const profile = pages.find((el) => el.dataset.page === "profile");

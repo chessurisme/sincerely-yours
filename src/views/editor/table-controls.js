@@ -26,7 +26,6 @@ import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import {
 	addColumn,
 	addRow,
-	addRowAfter,
 	addRowBefore,
 	CellSelection,
 	deleteCellSelection,
@@ -44,6 +43,7 @@ import {
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { TABLE_COLORS } from "../../utils/table-layout.js";
+import { nextCellText } from "../../models/row-pattern.js";
 import { toast } from "../components/sheet.js";
 import { colItems, sortRows, tableItems, tableSwitches } from "./smart-table.js";
 
@@ -120,6 +120,8 @@ import {
 
 const { nodes } = schema;
 const GAP = 6;
+// The "+" under a table is this tall (styles/editor/table-controls.css: .pm-table-add--row).
+const ROW_BAR_H = 20;
 const DRAG_START = 4; // px the pointer travels before a press becomes a drag
 
 /** Keeps a `width` × `height` box at (left, top) inside the window. */
@@ -326,12 +328,68 @@ function insertColumn(side) {
 	};
 }
 
+/** A cell's words, and the marks on them, when it is one plain line; null for anything richer. */
+function plainCell(cell) {
+	if (cell.childCount !== 1 || cell.firstChild.type !== nodes.paragraph) return null;
+	const p = cell.firstChild;
+	let plain = true;
+	p.forEach((child) => {
+		if (!child.isText) plain = false;
+	});
+	return plain ? { text: p.textContent, marks: p.firstChild?.marks || [] } : null;
+}
+
+/**
+ * A row just added at grid row `r` takes what the rows above it show: each cell
+ * the color and alignment of the cell over it, and words that follow the
+ * column's pattern (models/row-pattern.js: "Week 1", "Week 2" → "Week 3",
+ * the same word kept, a date a week on), with that cell's bold or italic.
+ * The header row is never part of a pattern.
+ */
+function fillNewRow(tr, tablePos, r) {
+	const t = tableAt(tr.doc, tablePos);
+	if (!t || r < 1 || r >= t.map.height) return tr;
+	const { map, table, tableStart } = t;
+	const w = map.width;
+	const rows = [];
+	for (let k = r - 1; k >= 1 && rows.length < 3; k--) rows.unshift(k);
+	// Right to left, so a cell's new words never move the cells still to do.
+	for (let col = w - 1; col >= 0; col--) {
+		const at = map.map[r * w + col];
+		// A cell from above reaching down, or one merged across from the left: not this row's own.
+		if (at === map.map[(r - 1) * w + col] || (col > 0 && at === map.map[r * w + col - 1])) continue;
+		const cell = table.nodeAt(at);
+		const over = table.nodeAt(map.map[(r - 1) * w + col]);
+		const attrs = { ...cell.attrs, background: over.attrs.background || null, align: over.attrs.align ?? cell.attrs.align ?? null };
+		const above = rows.map((k) => plainCell(table.nodeAt(map.map[k * w + col])));
+		const text = above.length && above.every(Boolean) ? nextCellText(above.map((x) => x.text)) : "";
+		const content = text ? nodes.paragraph.create(null, schema.text(text, above.at(-1).marks)) : cell.content;
+		tr.replaceWith(tableStart + at, tableStart + at + cell.nodeSize, cell.type.create(attrs, content));
+	}
+	return tr;
+}
+
+/** Insert below the selected rows: the new row follows the pattern of the rows above it (fillNewRow). */
+function insertRowBelow(state, dispatch) {
+	if (!isInTable(state)) return false;
+	if (dispatch) {
+		const rect = selectedRect(state);
+		const tr = state.tr;
+		addRow(tr, rect, rect.bottom);
+		fillNewRow(tr, rect.tableStart - 1, rect.bottom);
+		dispatch(tr.scrollIntoView());
+	}
+	return true;
+}
+
 function addLineAtEnd(state, tablePos, axis) {
 	const t = tableAt(state.doc, tablePos);
 	if (!t) return null;
 	const tr = state.tr;
-	if (axis === "row") addRow(tr, t, t.map.height);
-	else return addColumnAt(state, tablePos, t.map.width);
+	if (axis === "row") {
+		addRow(tr, t, t.map.height);
+		fillNewRow(tr, tablePos, t.map.height);
+	} else return addColumnAt(state, tablePos, t.map.width);
 	return tr;
 }
 
@@ -683,11 +741,22 @@ class TableControls {
 		const showRow = hovering && target.row === m.rows.length - 1;
 		this.addCol.hidden = !showCol;
 		this.addRow.hidden = !showRow;
+		// Cut to what the note's scrolling box shows, like the handles: scrolled under the
+		// toolbar, a bar would be drawn over it (they are fixed, above the page). Measured past the
+		// table's own sideways scroll box, which the bars sit just outside of.
+		const room = showCol || showRow ? visibleArea(m.tableEl.closest(".tableWrapper")?.parentElement || m.tableEl) : clip;
 		if (showCol) {
-			Object.assign(this.addCol.style, { left: `${Math.round(m.box.right + GAP)}px`, top: `${Math.round(m.box.top)}px`, height: `${Math.round(m.box.height)}px` });
+			const top = Math.max(m.box.top, room.top);
+			const bottom = Math.min(m.box.bottom, room.bottom);
+			this.addCol.hidden = bottom - top < 16;
+			Object.assign(this.addCol.style, { left: `${Math.round(m.box.right + GAP)}px`, top: `${Math.round(top)}px`, height: `${Math.round(bottom - top)}px` });
 		}
 		if (showRow) {
-			Object.assign(this.addRow.style, { left: `${Math.round(m.box.left)}px`, top: `${Math.round(m.box.bottom + GAP)}px`, width: `${Math.round(m.box.width)}px` });
+			const y = m.box.bottom + GAP;
+			const left = Math.max(m.box.left, room.left);
+			const right = Math.min(m.box.right, room.right);
+			this.addRow.hidden = y < room.top || y + ROW_BAR_H > room.bottom || right - left < 16;
+			Object.assign(this.addRow.style, { left: `${Math.round(left)}px`, top: `${Math.round(y)}px`, width: `${Math.round(right - left)}px` });
 		}
 		if (this.menu) this.placeMenu();
 	}
@@ -810,7 +879,7 @@ class TableControls {
 				color,
 				align,
 				...(head ? [] : [{ label: "Insert above", keys: "add new row", icon: arrowUpIcon, run: addRowBefore }]),
-				{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: addRowAfter },
+				{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: insertRowBelow },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateRows },
 				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
 				...(head ? [] : [{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows }]),

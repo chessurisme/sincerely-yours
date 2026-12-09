@@ -126,6 +126,8 @@ function wireCards(root) {
 		}
 		// A plain tap reads the card (or its title); a long press (handled above) opens the menu.
 		const tile = e.target.closest(".tile");
+		// A link still being read can't be opened yet: it would open as a bare link.
+		if (tile?.dataset.fetching) return;
 		if (tile && (lift.hidden || lift.classList.contains("is-closing"))) go(`note/${tile.dataset.id}`);
 	});
 	root.addEventListener("keydown", (e) => {
@@ -133,6 +135,7 @@ function wireCards(root) {
 		if (!card) return;
 		if (e.key === "Enter") {
 			e.preventDefault();
+			if (card.closest(".tile")?.dataset.fetching) return;
 			go(`note/${card.dataset.id}`);
 		} else if (e.key === " ") {
 			e.preventDefault();

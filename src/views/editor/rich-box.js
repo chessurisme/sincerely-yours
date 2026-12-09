@@ -6,9 +6,10 @@
 /**
  * Upgrades `textarea` in place. `onChange(markdown)` runs as the rich editor
  * changes; `onReady(rich, host, options)` once it has taken the textarea's place.
+ * `editor` goes to the body editor as it is made (its `dock`, the Notepad's toolbar row).
  * Returns { host, start, markdown(), clear(), focus() }.
  */
-export function richBox(textarea, { className, label, placeholder, onChange, onReady, idle = false } = {}) {
+export function richBox(textarea, { className, label, placeholder, onChange, onReady, idle = false, editor: made = {} } = {}) {
 	const host = document.createElement("div");
 	host.className = className;
 	host.hidden = true;
@@ -18,7 +19,7 @@ export function richBox(textarea, { className, label, placeholder, onChange, onR
 	const upgrade = async () => {
 		const { createLazyBodyEditor, preloadEditor } = await import("./lazy-editor.js");
 		await preloadEditor();
-		const editor = createLazyBodyEditor(host);
+		const editor = createLazyBodyEditor(host, made);
 		const options = { label, placeholder, onChange: () => onChange?.(editor.getMarkdown()) };
 		const typing = document.activeElement === textarea;
 		await editor.mount(textarea.value, options);

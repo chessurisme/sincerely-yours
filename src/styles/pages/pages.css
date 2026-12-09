@@ -216,3 +216,14 @@
 	gap: var(--sp-xs);
 	margin-top: var(--sp-lg);
 }
+
+/* On a computer the tab's Back and Forward chevrons do this, so Settings and the Index pages show no back
+   button of their own; a bar that held only that button goes too. A phone keeps it. */
+@media (min-width: 1024px) {
+	.page > .page__bar > [data-back] {
+		display: none;
+	}
+	.page > .page__bar:has(> [data-back]:only-child) {
+		display: none;
+	}
+}

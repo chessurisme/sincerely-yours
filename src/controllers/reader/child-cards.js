@@ -12,11 +12,12 @@ import { openPopMenu } from "../../views/components/pop-menu.js";
 import { $ } from "../../views/dom.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { shortName } from "../../models/on-this-day.js";
-import { childComposeText, clearChildCompose, fillChildCards } from "../../views/reader/child-cards.js";
+import { childComposeText, childFocused, clearChildCompose, fillChildCards, setChildFocus } from "../../views/reader/child-cards.js";
 import { isDrawer } from "../../views/side.js";
 import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
 import { cardOf, chooseCardFor, moveNoteTo, oldNoteToCard, takeCardOut, writeCardOn } from "../child-cards.js";
 import { openCardBeside } from "../strip.js";
+import { resolveArticle } from "../link-cards.js";
 import { openEditor } from "../composer/composer.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 
@@ -39,7 +40,12 @@ async function saveCompose(n) {
 	const body = childComposeText().trim();
 	if (!body) return;
 	const saved = await writeCardOn(n.id, body).catch(() => null);
-	if (saved) clearChildCompose();
+	if (saved) {
+		clearChildCompose();
+		setChildFocus(false);
+		// A lone link becomes its kind of card (an article, a recipe, a song…), as from Home's Quick Note.
+		resolveArticle(saved.id);
+	}
 	else toast("Could not save. Your writing is still here; please try again.");
 }
 
@@ -57,6 +63,7 @@ async function focusCompose(n) {
 		await saveCurrentDraft();
 	}
 	clearChildCompose();
+	setChildFocus(false);
 	// Saved there, the card lands on this one.
 	openEditor(null, { intoCard: n.id, focusEnd: true });
 }
@@ -164,7 +171,8 @@ export function initReaderChildCards() {
 		const copy = t.closest("[data-copy-id]");
 		if (copy) return copyId(copy.dataset.copyId);
 		if (t.closest("[data-child-save]")) return saveCompose(n);
-		if (t.closest("[data-child-focus]")) return focusCompose(n);
+		if (t.closest("[data-child-focus]")) return setChildFocus(!childFocused());
+		if (t.closest("[data-child-notepad]")) return focusCompose(n);
 		if (t.closest("[data-child-old-turn]")) return turnOldNote(n);
 		const open = t.closest("[data-open-note]");
 		if (open) return openCardBeside(open.dataset.openNote);
@@ -191,6 +199,13 @@ export function initReaderChildCards() {
 	pane.addEventListener("pointerup", (e) => endDrag(e));
 	pane.addEventListener("pointercancel", (e) => endDrag(e, true));
 	pane.addEventListener("keydown", (e) => {
+		// Escape leaves focus mode, and only that: the card stays open.
+		if (e.key === "Escape" && childFocused()) {
+			e.preventDefault();
+			e.stopPropagation();
+			setChildFocus(false);
+			return;
+		}
 		if (e.target.closest?.(".child-compose") && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
 			e.preventDefault();
 			const n = currentReaderNote();
@@ -198,6 +213,23 @@ export function initReaderChildCards() {
 			return;
 		}
 		keyMove(e);
+	});
+	// A card renamed (card-actions.js: setTitle): its row here, and the reader's title when it is the open card, change before the save ends.
+	document.addEventListener("sy-card-renamed", (e) => {
+		const note = e.detail?.note;
+		if (!note || !session.note) return;
+		const name = shortName(note);
+		for (const row of document.querySelectorAll("#pane-cards [data-child-id]")) {
+			if (row.dataset.childId !== note.id) continue;
+			const label = row.querySelector(".child-cards__name");
+			if (label) label.textContent = name;
+		}
+		if (session.note.id === note.id) {
+			const title = $("#reader-title");
+			if (title && note.title && document.activeElement !== title) title.textContent = note.title;
+			const doc = $("#reader-doc-title");
+			if (doc && title) doc.textContent = title.textContent;
+		}
 	});
 	// A card moved in or out, or the notes put in a new order: draw the tab again.
 	document.addEventListener("sy-child-cards", () => {
