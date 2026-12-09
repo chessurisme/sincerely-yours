@@ -60,7 +60,7 @@ import { initSettingsUsage } from "./controllers/settings/usage.js";
 import { initSettingsAi } from "./controllers/settings/ai.js";
 import { initHelp } from "./controllers/help.js";
 import { saveSharedNote } from "./controllers/share-target.js";
-import { initSync } from "./controllers/sync.js";
+import { initSync, startLiveSync } from "./controllers/sync.js";
 import { initSettingsSync } from "./controllers/settings-sync.js";
 import { initThread } from "./controllers/thread.js";
 import { initDoor } from "./controllers/door.js";
@@ -187,6 +187,8 @@ boot().then(() => {
 	setTimeout(maybeNudgeExport, 4000);
 	// Signed in from before the age check (COPPA): asked once (controllers/age-check.js).
 	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(() => {}), 2500);
+	// Cards saved on another device show here at once (controllers/live-sync.js), once the cards are up.
+	setTimeout(startLiveSync, 1500);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
 	setTimeout(refreshSavedLyrics, 8000);
 }).catch(showBootError);

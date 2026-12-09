@@ -174,6 +174,14 @@ as they were. Settings and box pages appear over the current view.
   (`drive-sync.js: driveMoved`: the backup's version or a waiting API op) and syncs if so. Before the
   download, `pullRemote`'s `onIncoming` gets the ids it will bring (`sync-plan.js: incomingIds`, tested)
   and `views/incoming.js` shows "Fetching N new cards" (its CSS, `styles/home/incoming.css`, loads with it).
+- **Live sync, like mymind.** A card saved on one device shows on the others at once
+  (`controllers/live-sync.js`, loaded after boot by `sync.js: startLiveSync`). `markDirty` pings
+  "coming" with the new ids (Fetching shows at once over there), a finished upload pings "ready"
+  (they sync). Pings hold ids only (`models/live-sync.js`, tested). The line is Ably with no
+  library: a pass from `api/share.js` action `live` (`api/_live.js`: one channel per person, a
+  keyed hash, `ABLY_API_KEY`), `EventSource` to listen, a `fetch` to publish
+  (`services/live.js`), open only while the app is in front. API writes ping too
+  (`_api-core.js: pingDevices`). While it is open `watchDrive` looks every 5 minutes, not every one.
 - **Sync star.** `controllers/pull-to-sync.js`. While a sync runs the page
   is not pushed down; the star turns in the top left corner.
 
