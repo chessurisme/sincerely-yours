@@ -35,7 +35,12 @@ const FOREGROUND_GAP_MS = 30 * 1000;
 // While the app is open and in front, Drive is asked this often whether another device saved something
 // (two small listings, no download), so new cards come in without a reload.
 const WATCH_MS = 60 * 1000;
+// While the live line to the other devices is open (controllers/live-sync.js), they say when
+// they saved: Drive is only looked at this often, in case a ping went missing.
+const LIVE_WATCH_MS = 5 * 60 * 1000;
 let lastStartedAt = 0;
+// controllers/live-sync.js, once loaded (startLiveSync).
+let live = null;
 
 export let syncTimer = 0;
 let syncTimerAt = 0;
@@ -56,6 +61,8 @@ export async function markDirty({ now = false, lazy = false } = {}) {
 		await db.setSetting("pendingBackup", true);
 	}
 	scheduleSync(lazy ? LAZY_MS : now ? 0 : 1200, { soonest: lazy });
+	// A card made here: the other open devices show it coming at once.
+	live?.changed();
 	paintSyncMarks();
 	explainDashes();
 }
@@ -158,6 +165,7 @@ async function syncOnce() {
 		const backupGen = dirty.snapshot();
 		let missing = [];
 		let filesUp = true;
+		let uploaded = false;
 		const endFiles = trace.span("Upload files");
 		try {
 			missing = await pushFiles(backupData);
@@ -201,6 +209,7 @@ async function syncOnce() {
 			const endPush = trace.span("Upload backup");
 			const saved = await pushBackup(backupData, { fileRefs: missing.refs });
 			endPush();
+			uploaded = true;
 			tlog("Backup uploaded", "routine");
 			await seenRemote(saved && saved.modifiedTime);
 			if (filesUp) dirty.uploaded(backupGen);
@@ -234,6 +243,8 @@ async function syncOnce() {
 		// For Security & Data: when the backup last went up.
 		if (filesUp) await db.setSetting("lastBackupAt", new Date().toISOString());
 		window.dispatchEvent(new Event("sy-backup-done"));
+		// The other open devices fetch it now (controllers/live-sync.js).
+		live?.synced({ uploaded });
 		renderData();
 		metric("Sync ok", filesUp ? 1 : 0);
 			metric("Notes sync ok", 1);
@@ -291,11 +302,25 @@ export function showSignInNeeded() {
 async function watchDrive() {
 	if (!state.driveBackup || !navigator.onLine || document.hidden || !isSignedIn() || syncRun) return;
 	if (Date.now() - lastStartedAt < WATCH_MS / 2) return;
+	if (live?.liveOpen() && Date.now() - lastStartedAt < LIVE_WATCH_MS) return;
 	try {
 		if (await driveMoved(await db.getSetting("apiOpsDone", []))) sync();
 	} catch (_) {
 		// No network or no sign-in: the next save, the retry timer or coming back tries again.
 	}
+}
+
+/** Opens the live line to the person's other devices (controllers/live-sync.js). After boot: not needed to open the app. */
+export function startLiveSync() {
+	if (live) return;
+	import("./live-sync.js")
+		.then((m) => {
+			live = m;
+			return m.startLive({ sync });
+		})
+		.catch(() => {
+			/* no live line: the minute's look at Drive still runs */
+		});
 }
 
 export function initSync() {

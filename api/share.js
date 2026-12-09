@@ -12,20 +12,22 @@
 //   { action: "update", id, face, rev }      -> { id, expiresAt }   (keeps the first expiry)
 //   { action: "list" }                       -> { shares: [...], limit }
 //   { action: "stop", id }                   -> { ok: true }
+//   { action: "live" }                       -> { token, expires, channel }  (a pass for the
+//                                               person's live channel, api/_live.js; no Redis needed)
 //
 // The token is only asked about at Google and never kept. Redis holds a link
 // for exactly 24 hours (EX), and a person's list of live links as a set sorted
 // by when each ends. The person is stored as a keyed hash of their Google ID,
 // never the ID itself. The key is a secret this server already has (the Redis
 // token), so no new setting is needed.
-import { createHmac, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { liveChannel, liveReady, liveToken, ownerOfAccess } from "./_live.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
 import { checkQuota } from "./_per-caller.js";
 import { cleanFace, SHARE_LIMIT, SHARE_SECONDS, validId } from "./_share-face.js";
 import { sharePage } from "./_share-page.js";
 import { ownerKey, redis, shareKey } from "./_share-store.js";
 
-const TOKEN_INFO = "https://oauth2.googleapis.com/tokeninfo";
 const PER_CALLER_DAY = 200;
 
 
@@ -49,27 +51,10 @@ function readBody(req) {
 	}
 }
 
-/** Who this token belongs to: their Google ID, from Google, and only for this app. */
+/** Who this token belongs to: their Google ID, from Google, and only for this app, as a keyed hash. */
 async function whoIs(req) {
 	const m = /^Bearer\s+(\S{10,4096})$/.exec(String(req.headers.authorization || ""));
-	if (!m) return null;
-	let info;
-	try {
-		const r = await fetch(TOKEN_INFO, {
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: new URLSearchParams({ access_token: m[1] }),
-		});
-		if (!r.ok) return null;
-		info = await r.json();
-	} catch (_) {
-		return null;
-	}
-	if (!info || typeof info.sub !== "string" || !info.sub) return null;
-	// A token from some other app must not count. (Previews have no client ID set.)
-	const mine = process.env.GOOGLE_CLIENT_ID;
-	if (mine && info.aud !== mine && info.azp !== mine) return null;
-	return createHmac("sha256", process.env.KV_REST_API_TOKEN || "").update(info.sub).digest("base64url");
+	return m ? ownerOfAccess(m[1]) : null;
 }
 
 export default async function handler(req, res) {
@@ -80,6 +65,17 @@ export default async function handler(req, res) {
 	const origin = ALLOWED_ORIGIN.find((o) => o === req.headers.origin);
 	if (!origin) return res.status(403).json({ error: "forbidden" });
 	if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
+	// A pass to hear the person's other devices: asked every few hours per open device,
+	// and only Google's word on the token decides it, so it takes no share of the daily limits.
+	if (readBody(req).action === "live") {
+		if (!liveReady()) return res.status(503).json({ error: "not_configured" });
+		const owner = await whoIs(req);
+		if (!owner) return res.status(401).json({ error: "needs_sign_in" });
+		const channel = liveChannel(owner);
+		const pass = await liveToken(channel);
+		if (!pass) return res.status(502).json({ error: "live_unavailable" });
+		return res.status(200).json({ ...pass, channel });
+	}
 	const db = redis();
 	if (!db) return res.status(503).json({ error: "not_configured" });
 	// Answers 429 (past the day's limit) or 503 (no way to count) itself.

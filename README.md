@@ -334,5 +334,10 @@ hash of the deployment-provided caller address, not note content. Restrict
 direct access to the trusted hosting proxy; do not trust client-supplied
 forwarding headers on a different host without adapting this boundary.
 
+Live sync between open devices needs `ABLY_API_KEY` (an Ably app's root key,
+`appId.keyId:secret`). The server only hands each signed-in person a short pass
+for their own channel (`api/_live.js`); the key never reaches the browser.
+Without it the app falls back to looking at Drive once a minute.
+
 See `docs/refactoring-validation.md` for release gates, backup-protocol rollout,
 rollback constraints and the exact limits of local verification.
