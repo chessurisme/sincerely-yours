@@ -78,8 +78,8 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 	const position = saved?.id === id ? saved : null;
 	// A PDF opens as its pages, or as text once Marker has read it (its Markdown kept in the note).
 	session.plainText = position ? position.plainText : opensAsText(n) ? id : null;
-	// A song, album or recording opens on its Lyrics tab; other cards never do.
-	if (position) session.notesTab = position.notesTab;
+	// A card opens on Details; only coming back to a card in its own tab keeps the tab it was left on.
+	session.notesTab = position ? position.notesTab : "details";
 	if (session.notesTab === "lyrics" && !hasLyricsTab(n)) session.notesTab = "details";
 	// The Note tab is gone: a card last left on it opens on Cards, where its old note shows.
 	if (session.notesTab === "notes") session.notesTab = "cards";

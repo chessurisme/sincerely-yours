@@ -43,6 +43,18 @@ function placeOf(path) {
 	return [cardType(note) || "note", note ? shortName(note) : "A card", true];
 }
 
+/**
+ * What a tab shows: its place, or the Notepad while it holds one (open in it, or set
+ * aside there), so the writing has its own name in the tabs and isn't hidden under Home's.
+ */
+function tabPlace(t) {
+	const parked = parkedEdits.get(t.id);
+	const open = composer.tabId === t.id && document.getElementById("editor")?.classList.contains("editor--open");
+	if (!open && !parked) return placeOf(t.path);
+	const note = open ? state.editing : parked.note;
+	return ["notebook-pen", note ? shortName(note) : "New card"];
+}
+
 const icon = (name) => `<svg class="icon icon--16" aria-hidden="true"><use href="#i-${name}" /></svg>`;
 
 let last = null;
@@ -122,7 +134,7 @@ function tabEl(t, on, group) {
 	tab.className = "strip__tab";
 	tab.dataset.tabId = t.id;
 	tab.classList.toggle("strip__tab--on", on);
-	const [ic, name, isCard] = placeOf(t.path);
+	const [ic, name, isCard] = tabPlace(t);
 	const glyph = isCard ? typeIcon(ic, "icon icon--16") : icon(ic);
 	tab.title = t.muted ? `${name} (muted)` : name;
 	tab.classList.toggle("strip__tab--pinned", !!t.pinned);
@@ -207,7 +219,7 @@ export function drawStrip(tabs = last, path = route) {
 	// Window controls take up padding inside the tracks, so the split stays aligned.
 	strip.style.gridTemplateColumns = spans.map(({ f }) => `minmax(0, ${f}fr)`).join(" ");
 	if (wide.matches) drawPanes(tabs, spans, beside?.id, new Set([reader?.id, editor?.id]));
-	const sig = tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${placeOf(t.path).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|");
+	const sig = tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${tabPlace(t).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|");
 	if (sig === drawnSig) {
 		markTabFocus(tabs.focus);
 		return besidePath;

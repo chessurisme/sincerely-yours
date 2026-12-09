@@ -32,8 +32,14 @@ export async function setTitle(note, title) {
 	const cur = state.notes.find((n) => n.id === note.id) || note;
 	const next = title.trim();
 	if (next === (cur.title || "").trim()) return;
-	await saveNoteChange({ ...cur, title: next, updatedAt: new Date().toISOString() }, { base: cur });
+	const named = { ...cur, title: next, updatedAt: new Date().toISOString() };
+	// The new name shows at once where it is in view (the reader's Cards tab and title); the rest follows the save.
+	document.dispatchEvent(new CustomEvent("sy-card-renamed", { detail: { note: named } }));
+	await saveNoteChange(named, { base: cur });
 	renderThread({ keepScroll: true });
+	// The reader's Cards tab and an open Index list the card by name too.
+	document.dispatchEvent(new CustomEvent("sy-child-cards"));
+	window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
 	markDirty({ now: true });
 	toast("Renamed");
 }

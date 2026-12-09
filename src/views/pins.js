@@ -1,6 +1,7 @@
 // Pinned Indexes, boxes and cards on Home and in the side panel. In the side panel a
 // box can unfold to show its cards. Home shows the pins as small framed faces.
 import { boardNotes } from "../models/board.js";
+import { cardsUnder } from "../models/index-rules.js";
 import { SURPRISE_MIN_CARDS } from "../models/door.js";
 import { shortName } from "../models/on-this-day.js";
 import { orderBoxes } from "../models/shelf.js";
@@ -173,6 +174,25 @@ function boxPinEl(box, count) {
 	return pin;
 }
 
+/** A pinned Index on Home opens its page: the Index's icon in the same frame a box has, its name and how many cards it reaches. */
+function indexPinEl(index, count) {
+	const pin = document.createElement("button");
+	pin.type = "button";
+	pin.className = "home-pin home-pin--box home-pin--index";
+	pin.dataset.nav = `index/${index.id}`;
+	const frame = document.createElement("span");
+	frame.className = "home-pin__frame home-pin__frame--box home-pin__frame--index";
+	frame.innerHTML = `<svg class="icon home-pin__index-icon" aria-hidden="true"><use href="#i-list-tree" /></svg>`;
+	const name = document.createElement("span");
+	name.className = "home-pin__name";
+	name.textContent = index.name;
+	const total = document.createElement("span");
+	total.className = "home-pin__box-count";
+	total.textContent = `${count} card${count === 1 ? "" : "s"}`;
+	pin.append(frame, name, total);
+	return pin;
+}
+
 /** Puts the pinned boxes and cards on Home and in the side panel, if they changed. */
 export function renderPins() {
 	if (drawnName !== state.name) {
@@ -186,7 +206,10 @@ export function renderPins() {
 	const boxSig = boxes.map(({ box, cards }) => [box.id, box.updatedAt, cards.length, cards.slice(0, BOX_ROWS).map((n) => `${n.id}@${n.updatedAt}`)]);
 	// Pinned Indexes lead the side panel's Pinned group, the last pinned first.
 	const indexes = (state.indexes || []).filter((x) => x.pinnedAt).sort((a, b) => (a.pinnedAt < b.pinnedAt ? 1 : -1));
-	const sig = JSON.stringify([noteSig, boxSig, indexes.map((x) => [x.id, x.name])]);
+	// Pinned Indexes lead Home's row too, each with how many cards it reaches (its sections' too).
+	const noteIds = new Set(state.notes.map((n) => n.id));
+	const homeIndexes = indexes.slice(0, PINS_SHOWN).map((index) => ({ index, count: cardsUnder(state.indexes, index.id, noteIds).size }));
+	const sig = JSON.stringify([noteSig, boxSig, indexes.map((x) => [x.id, x.name]), homeIndexes.map((x) => x.count)]);
 	// The "All your cards" link under Home's row, once there are cards.
 	doorMore.hidden = !state.notes.length;
 	doorSurprise.hidden = state.notes.length < SURPRISE_MIN_CARDS;
@@ -199,11 +222,11 @@ export function renderPins() {
 	sideGroup.querySelector("[data-side-fold]").setAttribute("aria-expanded", String(!sideList.hidden));
 	sideList.replaceChildren(...indexes.map(indexRow), ...boxes.map(({ box, cards }) => boxRow(box, cards, folded.has(box.id))), ...notes.map(cardRow));
 	const homeBoxes = boxes.slice(0, PINS_SHOWN);
-	const homeSig = JSON.stringify([noteSig, boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length, cards.slice(0, 4).map((n) => `${n.id}@${n.updatedAt}`)])]);
+	const homeSig = JSON.stringify([noteSig, homeIndexes.map(({ index, count }) => [index.id, index.name, count]), boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length, cards.slice(0, 4).map((n) => `${n.id}@${n.updatedAt}`)])]);
 	if (homeSig === drawnHome) return;
 	drawnHome = homeSig;
 
-	pinsRow.hidden = !notes.length && !boxes.length;
+	pinsRow.hidden = !notes.length && !boxes.length && !homeIndexes.length;
 	if (pinsRow.hidden) {
 		pinsRow.replaceChildren();
 		return;
@@ -236,6 +259,6 @@ export function renderPins() {
 	if (links.childElementCount) head.append(links);
 	const row = document.createElement("div");
 	row.className = "home-pins__row";
-	row.append(...homeBoxes.map(({ box, cards }) => boxPinEl(box, cards.length)), ...notes.slice(0, PINS_SHOWN).map(pinEl));
+	row.append(...homeIndexes.map(({ index, count }) => indexPinEl(index, count)), ...homeBoxes.map(({ box, cards }) => boxPinEl(box, cards.length)), ...notes.slice(0, PINS_SHOWN).map(pinEl));
 	pinsRow.replaceChildren(head, row);
 }

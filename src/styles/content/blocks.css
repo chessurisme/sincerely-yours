@@ -485,3 +485,25 @@ figure[data-width] :is(.pic-frame, .pic-frame__scroll, .pic-surface) {
 	bottom: auto;
 	top: calc(100% - 1.6em - 12px);
 }
+
+/* A README's row of badges (utils/markdown.js: isBadgeRow): side by side, wrapping, at their own small size. */
+.badge-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+[align="center"] > .badge-row {
+	justify-content: center;
+}
+.card__body .badge-row img,
+.reader__body .badge-row img,
+.reader--article .reader__body .badge-row img {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	height: 20px;
+	margin: 0;
+	border-radius: 0;
+	cursor: pointer;
+}

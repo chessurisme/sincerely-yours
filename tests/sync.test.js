@@ -250,3 +250,11 @@ test("a sync never takes a note off its card because another device edited an ol
 	assert.equal(out.remoteStale, true, "and the fixed copy goes back up");
 	state.synced = null;
 });
+
+test("cards Drive lists that this device never had are known before they download", async () => {
+	const { incomingIds } = await import("../src/models/sync-plan.js");
+	const volumes = [{ ids: ["a", "b"] }, { ids: ["c", "d", "e"] }];
+	const got = incomingIds({ volumes, notes: [{ id: "a" }], trash: [{ note: { id: "b" } }], deleted: { c: "2026-01-01T00:00:00.000Z" } });
+	assert.deepEqual(got, ["d", "e"]);
+	assert.deepEqual(incomingIds({ volumes: [], notes: [] }), []);
+});

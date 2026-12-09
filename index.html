@@ -648,7 +648,7 @@
 			</div>
 			<nav class="side__nav" aria-label="Places">
 				<!-- New Card opens the editor and changes to Continue while a draft waits. -->
-				<button class="side__item side__item--new" id="tab-notepad" type="button">
+				<button class="side__item side__item--new" id="tab-notepad" type="button" data-side-path="editor">
 					<svg class="icon icon--16" aria-hidden="true"><use href="#i-plus" /></svg><span>New Card</span>
 				</button>
 				<button class="side__item" type="button" data-nav="home" data-side-path="home">
@@ -657,12 +657,12 @@
 				<button class="side__item" type="button" data-nav="cards" data-side-path="cards">
 					<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
 				</button>
-				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
-					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
-				</button>
 				<!-- Indexes: lists that point to cards (controllers/indexes.js); the Shelf's boxes live here now. The dot: an Index is suggested (controllers/index-watch.js). -->
 				<button class="side__item" type="button" data-nav="index" data-side-path="index">
 					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span><span class="index-dot" data-index-dot hidden><span class="sr-only">, a suggestion waits</span></span>
+				</button>
+				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
+					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
 			</nav>
 			<!-- The pinned boxes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->

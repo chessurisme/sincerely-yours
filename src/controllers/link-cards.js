@@ -24,6 +24,11 @@ import { withVersion } from "../models/versions.js";
 /** What the card says while it loads: a step, like "Reading Wikipedia…". */
 function markFetching(id, step) {
 	if (step) articleInFlight.set(id, step);
+	// A card on a card shows in the reader's Cards tab: its row wears the same ring.
+	for (const row of document.querySelectorAll(`[data-child-id="${CSS.escape(id)}"]`)) {
+		if (step) row.dataset.fetching = step;
+		else delete row.dataset.fetching;
+	}
 	// It may be parked off the page (views/thread/virtual.js).
 	const tile = findTile(id);
 	if (!tile) return;
@@ -171,6 +176,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 	} finally {
 		articleInFlight.delete(id);
 		renderThread({ keepScroll: true });
+		// The reader's Cards tab names it by its new title and kind.
+		document.dispatchEvent(new CustomEvent("sy-child-cards"));
 	}
 }
 

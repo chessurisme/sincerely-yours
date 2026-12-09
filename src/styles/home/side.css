@@ -1436,3 +1436,9 @@
 	color: #111;
 	text-shadow: none;
 }
+
+/* A pinned Index on Home: its list icon large in the box's frame. */
+.home-pin__index-icon {
+	width: 40px;
+	height: 40px;
+}
