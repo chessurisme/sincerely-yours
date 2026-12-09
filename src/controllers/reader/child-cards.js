@@ -12,7 +12,7 @@ import { openPopMenu } from "../../views/components/pop-menu.js";
 import { $ } from "../../views/dom.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { shortName } from "../../models/on-this-day.js";
-import { childComposeText, clearChildCompose, fillChildCards } from "../../views/reader/child-cards.js";
+import { childComposeText, childFocused, clearChildCompose, fillChildCards, setChildFocus } from "../../views/reader/child-cards.js";
 import { isDrawer } from "../../views/side.js";
 import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
 import { cardOf, chooseCardFor, moveNoteTo, oldNoteToCard, takeCardOut, writeCardOn } from "../child-cards.js";
@@ -42,6 +42,7 @@ async function saveCompose(n) {
 	const saved = await writeCardOn(n.id, body).catch(() => null);
 	if (saved) {
 		clearChildCompose();
+		setChildFocus(false);
 		// A lone link becomes its kind of card (an article, a recipe, a song…), as from Home's Quick Note.
 		resolveArticle(saved.id);
 	}
@@ -62,6 +63,7 @@ async function focusCompose(n) {
 		await saveCurrentDraft();
 	}
 	clearChildCompose();
+	setChildFocus(false);
 	// Saved there, the card lands on this one.
 	openEditor(null, { intoCard: n.id, focusEnd: true });
 }
@@ -168,7 +170,9 @@ export function initReaderChildCards() {
 		const t = e.target;
 		const copy = t.closest("[data-copy-id]");
 		if (copy) return copyId(copy.dataset.copyId);
-		if (t.closest("[data-child-expand]")) return focusCompose(n);
+		if (t.closest("[data-child-save]")) return saveCompose(n);
+		if (t.closest("[data-child-focus]")) return setChildFocus(!childFocused());
+		if (t.closest("[data-child-notepad]")) return focusCompose(n);
 		if (t.closest("[data-child-old-turn]")) return turnOldNote(n);
 		const open = t.closest("[data-open-note]");
 		if (open) return openCardBeside(open.dataset.openNote);
@@ -181,6 +185,12 @@ export function initReaderChildCards() {
 		}
 		if (t.closest("[data-child-add]")) return chooseCardFor(n);
 	});
+	// Save lights up once there are words; Ctrl or Cmd + Enter saves.
+	pane.addEventListener("input", (e) => {
+		if (e.target.id !== "child-compose-text") return;
+		const save = pane.querySelector("[data-child-save]");
+		if (save) save.disabled = !e.target.value.trim();
+	});
 	pane.addEventListener("pointerdown", (e) => {
 		const grip = e.target.closest("[data-child-grip]");
 		if (grip) startDrag(e, grip);
@@ -189,6 +199,13 @@ export function initReaderChildCards() {
 	pane.addEventListener("pointerup", (e) => endDrag(e));
 	pane.addEventListener("pointercancel", (e) => endDrag(e, true));
 	pane.addEventListener("keydown", (e) => {
+		// Escape leaves focus mode, and only that: the card stays open.
+		if (e.key === "Escape" && childFocused()) {
+			e.preventDefault();
+			e.stopPropagation();
+			setChildFocus(false);
+			return;
+		}
 		if (e.target.closest?.(".child-compose") && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
 			e.preventDefault();
 			const n = currentReaderNote();

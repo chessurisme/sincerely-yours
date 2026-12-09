@@ -82,22 +82,48 @@ function composeEl(cardId) {
 	Object.assign(text, { rows: 3, placeholder: "Write a card on this card…" });
 	text.id = "child-compose-text";
 	text.setAttribute("aria-label", "New card on this card");
-	// One button: the words go to the Notepad, full size with its toolbar, and are saved on this card.
-	// Ctrl or Cmd + Enter saves them from here.
-	const expand = button("child-compose__icon", sprite("move-diagonal", "icon"), { childExpand: "" });
-	expand.setAttribute("aria-label", "Write full screen, saved on this card");
-	expand.title = "Full screen";
+	// Focus mode fills this pane with the box and the Notepad's toolbar, the card still beside it;
+	// from there the box goes full screen (the Notepad), still saved on this card.
+	const focus = button("child-compose__icon", sprite("focus", "icon"), { childFocus: "" });
+	focus.setAttribute("aria-label", "Focus mode");
+	focus.setAttribute("aria-pressed", "false");
+	focus.title = "Focus mode";
+	const notepad = button("child-compose__icon child-compose__notepad", sprite("move-diagonal", "icon"), { childNotepad: "" });
+	notepad.setAttribute("aria-label", "Full screen, saved on this card");
+	notepad.title = "Full screen";
+	const save = button("child-compose__icon child-compose__save", sprite("square-plus", "icon"), { childSave: "" });
+	save.setAttribute("aria-label", "Save as a card on this card");
+	save.title = "Save";
+	save.disabled = true;
 	const tools = el("div", "child-compose__tools");
-	tools.append(expand);
+	tools.append(notepad, focus, save);
 	compose.append(text, tools);
 	// The same rich text as Quick Note on Home: it turns into the body editor on first use.
 	compose.box = richBox(text, {
 		className: "child-compose__rich",
 		label: "New card on this card",
 		placeholder: "Write a card on this card…",
+		onChange: (md) => (save.disabled = !md.trim()),
+		// The Notepad's toolbar row, shown in focus mode (and while "/" picks a block).
+		editor: { dock: true, dockClass: "child-compose__dock" },
 	});
 	return compose;
 }
+
+/** Focus mode on or off: the Quick Note box fills the Cards tab, in this pane only. */
+export function setChildFocus(on) {
+	if (!compose) return;
+	compose.classList.toggle("child-compose--focus", on);
+	compose.closest(".notes-pane")?.classList.toggle("notes-pane--focus", on);
+	const b = compose.querySelector("[data-child-focus]");
+	b.setAttribute("aria-pressed", String(on));
+	b.title = on ? "Leave focus mode" : "Focus mode";
+	b.setAttribute("aria-label", b.title);
+	if (on) compose.box.start().then(() => compose?.box.focus());
+}
+
+/** Whether the Quick Note box is in focus mode. */
+export const childFocused = () => !!compose?.classList.contains("child-compose--focus");
 
 /** The Quick Note box's words, as Markdown. */
 export const childComposeText = () => compose?.box.markdown() || "";
@@ -106,6 +132,7 @@ export const childComposeText = () => compose?.box.markdown() || "";
 export function clearChildCompose() {
 	if (!compose) return;
 	compose.box.clear();
+	compose.querySelector("[data-child-save]").disabled = true;
 }
 
 /** An old note from the Note tab, shown short, with a way to make it a card on this one. */
@@ -177,6 +204,8 @@ export function fillChildCards(n) {
 	}
 	pane.classList.toggle("child-cards--nested", !!parent);
 	pane.replaceChildren(...parts);
+	// Focus mode belongs to the box: another card's tab (a new box) starts without it.
+	$("#pane-cards")?.classList.toggle("notes-pane--focus", !parent && childFocused());
 	const count = $("#tab-cards-count");
 	if (count) count.textContent = kids.length ? String(kids.length) : "";
 }

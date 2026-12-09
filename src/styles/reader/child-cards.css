@@ -347,3 +347,49 @@
 	animation: pic-spin 2.4s linear infinite;
 }
 
+/* Focus mode (views/reader/child-cards.js: setChildFocus): the Quick Note box fills this
+   tab, in this pane only, the card still open beside it. Escape or the button leaves it. */
+.notes-pane--cards.notes-pane--focus {
+	display: flex;
+	flex-direction: column;
+}
+.notes-pane--focus > .child-cards {
+	flex: 1;
+	min-height: 0;
+}
+.notes-pane--focus > .child-cards > :not(.child-compose) {
+	display: none;
+}
+.child-compose--focus {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+.child-compose--focus .child-compose__text,
+.child-compose--focus .child-compose__rich {
+	flex: 1;
+	max-height: none;
+}
+.child-compose__notepad {
+	display: none;
+}
+.child-compose--focus .child-compose__notepad {
+	display: grid;
+}
+/* The Notepad's toolbar over the box: only in focus mode, or while "/" picks a block. */
+.child-compose > .child-compose__dock {
+	display: none;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--line);
+	border-radius: 16px 16px 0 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.child-compose--focus > .child-compose__dock,
+.child-compose > .child-compose__dock:has(.is-typing) {
+	display: block;
+}
+.child-compose__icon[aria-pressed="true"] {
+	background: var(--sand);
+	color: var(--teal);
+}
