@@ -1,0 +1,295 @@
+/* Liquid glass. Panels, bars, menus and sheets are frosted glass over a soft
+   colored world: a see-through fill, a blur of what is behind, a bright rim
+   where the light hits the top left edge, and a soft shadow under it. Read
+   last, so it wins over each part's own plain fill. Cards are glass without
+   the blur: hundreds of blurs would make scrolling slow. */
+
+:root {
+	--glass-rgb: 255 255 255;
+	--glass-a: 0.58; /* bars and panels */
+	--glass-a-solid: 0.8; /* menus, sheets and cards: words sit on them */
+	--glass-blur: 22px;
+	--glass-sat: 180%;
+	--glass-hi: rgb(255 255 255 / 0.9); /* the lit edge */
+	--glass-lo: rgb(255 255 255 / 0.35); /* the far edge */
+	--glass-line: rgb(255 255 255 / 0.55);
+	--glass-dark-line: rgb(20 40 38 / 0.08);
+	--glass-shadow: 0 10px 28px -10px rgb(16 40 38 / 0.22), 0 2px 6px -2px rgb(16 40 38 / 0.1);
+	--glass-bevel: inset 1px 1px 0 var(--glass-hi), inset -1px -1px 0 var(--glass-lo), inset 0 0 0 1px var(--glass-dark-line);
+	--glass-press: color-mix(in srgb, var(--ink) 9%, transparent);
+	--glass-world:
+		radial-gradient(60vmax 50vmax at 0% 0%, rgb(110 210 198 / 0.6), transparent 70%),
+		radial-gradient(50vmax 45vmax at 100% 10%, rgb(255 186 150 / 0.55), transparent 70%),
+		radial-gradient(55vmax 50vmax at 85% 100%, rgb(160 182 255 / 0.55), transparent 70%),
+		radial-gradient(45vmax 40vmax at 10% 95%, rgb(208 176 250 / 0.5), transparent 70%),
+		var(--cream);
+	--r-card: 16px;
+	--r-glass: 22px;
+	--sand: rgb(14 94 99 / 0.08);
+	--line: rgb(20 50 48 / 0.12);
+	--menu-active: rgb(14 94 99 / 0.1);
+}
+:root[data-theme="dark"] {
+	--glass-rgb: 26 34 33;
+	--glass-a: 0.55;
+	--glass-a-solid: 0.78;
+	--glass-hi: rgb(255 255 255 / 0.16);
+	--glass-lo: rgb(255 255 255 / 0.04);
+	--glass-line: rgb(255 255 255 / 0.14);
+	--glass-dark-line: rgb(255 255 255 / 0.04);
+	--glass-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+	--glass-press: rgb(255 255 255 / 0.1);
+	--glass-world:
+		radial-gradient(60vmax 50vmax at 0% 0%, rgb(22 128 122 / 0.42), transparent 70%),
+		radial-gradient(50vmax 45vmax at 100% 10%, rgb(160 80 40 / 0.3), transparent 70%),
+		radial-gradient(55vmax 50vmax at 85% 100%, rgb(60 70 170 / 0.35), transparent 70%),
+		radial-gradient(45vmax 40vmax at 10% 95%, rgb(110 60 160 / 0.28), transparent 70%),
+		var(--cream);
+	--sand: rgb(255 255 255 / 0.08);
+	--line: rgb(255 255 255 / 0.1);
+}
+
+/* The world under the glass. The views that used to paint the page cream let it
+   show; the reader and pages, which cover the window, paint it themselves. */
+body,
+.reader,
+.page,
+.lock-wall {
+	background: var(--glass-world);
+}
+body {
+	background-attachment: fixed;
+}
+.home,
+.thread__inner,
+.pane {
+	background: transparent;
+}
+
+/* ---- The material --------------------------------------------------------- */
+.side,
+.strip,
+.topbar,
+.reader__quick,
+.reader__notes,
+.door__composer,
+.door--photo .door__composer,
+.door__btn,
+.door--photo .door__more,
+.search__input,
+.search--filled .search__input,
+.search__input:focus,
+.topbar__btn,
+.reader > .reader__close,
+.reader__reveal,
+.to-top,
+.select-bar,
+.pm-menu,
+.pop,
+.menu,
+.versions,
+.palette__box,
+.sheet {
+	background: rgb(var(--glass-rgb) / var(--glass-a));
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: var(--glass-bevel), var(--glass-shadow);
+}
+/* Words sit on these, so they are frosted more. */
+.reader__notes,
+.door__composer,
+.door--photo .door__composer,
+.search__input:focus,
+.search--filled .search__input,
+.pm-menu,
+.pop,
+.menu,
+.versions,
+.palette__box,
+.sheet {
+	background: rgb(var(--glass-rgb) / var(--glass-a-solid));
+}
+
+/* Round, like a drop of glass. */
+.pop,
+.menu,
+.versions {
+	border-radius: var(--r-glass);
+}
+.pop__item,
+.lift .menu__item,
+.versions__item,
+.palette__row {
+	border-radius: 14px;
+}
+.palette__box {
+	border-radius: 30px;
+}
+.sheet {
+	border-radius: 30px 30px 0 0;
+}
+.door__composer {
+	border-radius: 28px;
+}
+.search__input,
+.topbar__btn,
+.btn {
+	border-radius: var(--r-pill);
+}
+.door__icon,
+.side__link,
+.side__row,
+.side__icon {
+	border-radius: 14px;
+}
+
+/* The bar over the cards is one sheet of glass, edge to edge. */
+.topbar {
+	box-shadow: inset 0 -1px 0 var(--glass-line);
+}
+
+/* The side panel and the tabs: one sheet of glass along the edges. */
+.side {
+	border-right: 0;
+	box-shadow: inset -1px 0 0 var(--glass-line), var(--glass-bevel);
+}
+:root.side-open .side {
+	box-shadow: inset -1px 0 0 var(--glass-line), 8px 0 40px rgb(0 0 0 / 0.18);
+}
+.side__link[aria-current="page"] {
+	background: rgb(var(--glass-rgb) / 0.75);
+	box-shadow: var(--glass-bevel), 0 2px 8px -3px rgb(0 0 0 / 0.15);
+}
+@media (min-width: 1024px) {
+	.strip {
+		box-shadow: inset 0 -1px 0 var(--glass-line);
+	}
+	.strip__pane--focus {
+		background: rgb(var(--glass-rgb) / 0.3);
+	}
+	.strip__tab {
+		border-radius: 12px;
+	}
+	.strip__tab--on {
+		background: rgb(var(--glass-rgb) / 0.85);
+		box-shadow: var(--glass-bevel), 0 2px 8px -3px rgb(0 0 0 / 0.18);
+	}
+	.pane {
+		box-shadow: inset 1px 0 0 var(--glass-line);
+	}
+}
+
+/* Cards: glass without the blur, so a wall of them still scrolls smoothly. */
+.card {
+	background: rgb(var(--glass-rgb) / 0.88);
+	box-shadow: var(--glass-bevel), 0 6px 18px -10px rgb(16 40 38 / 0.25);
+}
+/* A lifted card floats over the others, so nothing may show through it. */
+.card--lifted {
+	background: rgb(var(--glass-rgb));
+}
+.day__cards .card--clipped::after {
+	background: linear-gradient(to bottom, transparent, rgb(var(--glass-rgb) / 0.95));
+}
+.search__chip {
+	background: rgb(var(--glass-rgb) / 0.7);
+	box-shadow: var(--glass-bevel);
+}
+
+/* Toasts are dark glass, like a phone's banner. */
+.toast,
+.update-bar {
+	background: rgb(18 26 25 / 0.72);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.08), var(--glass-shadow);
+}
+:root[data-theme="dark"] .toast,
+:root[data-theme="dark"] .update-bar {
+	background: rgb(240 246 245 / 0.78);
+}
+
+/* Switches: a glass knob on a pill. */
+.toggle__knob {
+	box-shadow: inset 1px 1px 0 #fff, 0 2px 6px rgb(0 0 0 / 0.22);
+}
+
+/* Settings rows sit together on a glass card, like a phone's settings. */
+.rows:not(:empty) {
+	padding: 0 var(--sp-sm);
+	border-radius: var(--r-glass);
+	background: rgb(var(--glass-rgb) / 0.62);
+	box-shadow: var(--glass-bevel), 0 6px 18px -12px rgb(16 40 38 / 0.25);
+}
+.rows--top-line {
+	border-top: 0;
+}
+.rows > :last-child > .row,
+.rows > .row:last-child {
+	border-bottom: 0;
+}
+.page__note {
+	background: rgb(var(--glass-rgb) / 0.6);
+	box-shadow: var(--glass-bevel);
+}
+
+/* The reader's own back of the page stays clear, so its words sit on the world;
+   its round buttons are drops of glass. */
+.reader--details-panel .reader__quick {
+	background: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow: none;
+}
+
+/* The Notepad: the world behind the words, its toolbar a band of glass. The band
+   has no blur: its pickers open inside it, and a blur would hold them in. */
+#editor.editor--open {
+	background: var(--glass-world);
+}
+.editor__box > .pm-dock {
+	background: rgb(var(--glass-rgb) / 0.55);
+	border-bottom: 0;
+	box-shadow: inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-dark-line);
+}
+
+/* The Search pop-up loads its own styles later, so these rules ask more firmly. */
+:root .palette__box {
+	background: rgb(var(--glass-rgb) / var(--glass-a-solid));
+	-webkit-backdrop-filter: blur(30px) saturate(var(--glass-sat));
+	backdrop-filter: blur(30px) saturate(var(--glass-sat));
+	box-shadow: var(--glass-bevel), 0 24px 60px -12px rgb(0 0 0 / 0.3);
+}
+:root .palette__backdrop {
+	background: rgb(10 20 20 / 0.18);
+	-webkit-backdrop-filter: blur(3px);
+	backdrop-filter: blur(3px);
+}
+
+/* The reader's panel: its head is clear, its groups are glass cards. */
+.reader__notes-head {
+	background: transparent;
+}
+.reader__panel {
+	background: rgb(var(--glass-rgb) / 0.6);
+	box-shadow: var(--glass-bevel);
+}
+
+/* Less see-through for those who ask for it (or for more contrast): the same
+   shapes and edges, solid fills, no blur. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	:root {
+		--glass-a: 1;
+		--glass-a-solid: 1;
+		--glass-blur: 0px;
+		--glass-world: var(--cream);
+		--glass-rgb: 251 253 252;
+	}
+	:root[data-theme="dark"] {
+		--glass-rgb: 20 30 29;
+	}
+	.toast,
+	.update-bar {
+		background: var(--ink);
+	}
+}

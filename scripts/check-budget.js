@@ -13,7 +13,7 @@ import { gzipSync } from "node:zlib";
 const KB = 1024;
 const BUDGET = {
 	script: 340 * KB, // the app's code that runs before the first card shows
-	style: 70 * KB, // the app's styles
+	style: 72 * KB, // the app's styles (raised from 70 for the liquid glass look, base/glass.css)
 };
 
 const dist = process.argv[2] || "dist";
