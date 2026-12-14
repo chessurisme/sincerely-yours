@@ -40,8 +40,8 @@
 	gap: var(--sp-sm);
 	padding: var(--sp-md);
 	border: 1px dashed var(--teal-50);
-	border-radius: 14px;
-	background: var(--cream-light);
+	border-radius: var(--r-glass, 14px);
+	background: rgb(var(--glass-rgb) / var(--glass-a));
 }
 .index-suggest__text {
 	margin: 0;
@@ -88,6 +88,13 @@
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+}
+/* The list sits on one glass card, like the settings rows. */
+.index-list:not(:empty) {
+	padding: 4px;
+	border-radius: var(--r-glass, 16px);
+	background: rgb(var(--glass-rgb) / 0.62);
+	box-shadow: var(--glass-bevel), 0 6px 18px -12px rgb(16 40 38 / 0.25);
 }
 .index-list__row {
 	display: flex;
@@ -148,11 +155,14 @@
 	max-width: 1080px;
 	padding-top: var(--sp-xs);
 }
+/* Both are glass cards (styles/base/glass.css). */
 .index-info,
 .index-entries {
-	border: 1px solid var(--line);
-	border-radius: 16px;
-	background: var(--white);
+	border-radius: var(--r-glass, 16px);
+	background: rgb(var(--glass-rgb) / var(--glass-a-solid));
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: var(--glass-bevel), var(--glass-shadow);
 }
 .index-info {
 	position: sticky;
@@ -638,7 +648,9 @@
 	margin-block: 2px;
 	margin-inline-start: calc(var(--depth, 0) * var(--indent));
 	padding-inline-start: 0;
-	background: var(--cream);
+	border-radius: 14px;
+	background: rgb(var(--glass-rgb) / 0.55);
+	box-shadow: var(--glass-bevel);
 }
 /* My order: a held row follows the pointer. Its grip stays out of sight, since a row
    is held to move anyway, and shows only to the keyboard, where arrows move the row. */

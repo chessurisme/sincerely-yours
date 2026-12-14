@@ -25,7 +25,7 @@ and the Extensions API and MCP server for reaching cards from outside).
 | `npm run build` | Build, then `check-precache` and `check-budget` |
 
 The build fails when the first-load script passes **340 KB gzip** or the
-style passes 70 KB (`scripts/check-budget.js`). It sits close to the limit:
+style passes 72 KB (`scripts/check-budget.js`). It sits close to the limit:
 anything that is not needed to open the app should be a dynamic `import()`
 (Surprise Me, the music player, home backgrounds, the link readers behind
 `services/link-cards/fetch-card.js` and the saved-page reader are loaded this way;
@@ -533,6 +533,14 @@ New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
   in `index.html` or the existing helpers in `src/views/icons/`. Draw a custom
   icon only when Lucide has no suitable match.
 
+- **Liquid glass.** `styles/base/glass.css`, read last, makes the look: a soft colored
+  world (`--glass-world`) behind see-through panels (`--glass-rgb`, `--glass-a`, a blur,
+  a lit edge `--glass-bevel`). Bars, the side panel, tabs, menus, sheets, the Search pop-up
+  and toasts are blurred glass; cards and settings groups are glass without the blur (a
+  wall of blurs scrolls slowly). Never blur a box whose pickers or menus open inside it as
+  `position: fixed`: the blur holds them in. Styles loaded later (Index, Search) use the
+  same tokens, or `:root` in front to win. `prefers-reduced-transparency` and
+  `prefers-contrast: more` turn it solid.
 - Tokens (colors, spacing, radii, easing) are in `styles/base/tokens.css`
   and `theme.css`. Dark mode is `:root[data-theme="dark"]`.
 - Because `<html>` carries `data-theme`, never match a click with a bare
