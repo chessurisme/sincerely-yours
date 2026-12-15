@@ -20,6 +20,7 @@ import { renderPins } from "../views/pins.js";
 import { $ } from "../views/dom.js";
 import { checkIndexes } from "./index-watch.js";
 import { openBranch, toggleBranch, treeEl } from "./index-tree.js";
+import { pickIndexFile, shareIndex } from "./index-share.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
 
@@ -429,6 +430,7 @@ export function indexMenu(index, { anchor = null, at = null } = {}) {
 			{ id: "sort", label: "Sort", icon: "list-sort-descending", key: "O", sub: sortItems(index) },
 			{ id: "smart", label: index.follow ? "Smart Indexer (on)…" : "Smart Indexer…", icon: "sparkles", key: "S" },
 			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", icon: index.pinnedAt ? "pin-off" : "pin", key: "P" },
+			{ id: "share", label: "Share as a file…", icon: "share-2", key: "F" },
 			"-",
 			{ id: "delete", label: "Delete Index", icon: "trash", key: "D", danger: true },
 		],
@@ -438,7 +440,7 @@ export function indexMenu(index, { anchor = null, at = null } = {}) {
 		onClose: () => anchor?.setAttribute("aria-expanded", "false"),
 		onPick: (id) => {
 			if (id.startsWith("sort:")) return applySort(index, id);
-			const run = { rename: renameIndex, note: editNote, smart: openSmart, pin: treeHooks.pin, delete: confirmDelete }[id];
+			const run = { rename: renameIndex, note: editNote, smart: openSmart, pin: treeHooks.pin, share: shareIndex, delete: confirmDelete }[id];
 			return run?.(index);
 		},
 	});
@@ -1102,6 +1104,8 @@ function wire() {
 		toast(what === "sort" ? "Sort undone" : what === "move" ? "Move undone" : `${what} undone`);
 	});
 	$("#index-new").addEventListener("click", () => openCreate());
+	// A shared Index from another account (controllers/index-share.js).
+	$("#index-import").addEventListener("click", pickIndexFile);
 	// The Smart Indexer added cards, or another device's Indexes came in: the open page follows.
 	window.addEventListener("sy-indexes-changed", redraw);
 }

@@ -178,3 +178,50 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page.locator(".index-list__row", { hasText: "Europe" })).toHaveCount(1);
 	expect((await stored(page, "trip-1"))?.title).toBe("Notes from Kyoto");
 });
+
+test("an Index shared as a file comes back as new cards, private ones left out", async ({ page }, info) => {
+	test.setTimeout(60000);
+	await page.goto("/__test/blank");
+	const beach = card("beach", "Beach day", ["travel"], 3);
+	const shells = { ...card("shells", "Shells we found", [], 3), parentId: "beach", childOrder: 1 };
+	const secret = card("secret", "Hotel codes", ["private"], 4);
+	const trip = { id: "trip", name: "Trip to Hawaii", entries: ["beach", "secret", "trip-1"].map((id) => ({ kind: "note", id, addedAt: day(5), by: "you" })), createdAt: day(5), updatedAt: day(5), approvedAt: day(5) };
+	await writeNotes(page, [beach, shells, secret, trips[1]], true, { indexes: [trip] });
+	await page.goto("/#/index/trip");
+	await expect(page.locator(".index-info__title")).toHaveText("Trip to Hawaii");
+
+	await page.getByRole("button", { name: "More for Trip to Hawaii" }).click();
+	await page.getByRole("menuitem", { name: /Share as a file/ }).click();
+	const sheet = page.locator("#sheet");
+	await expect(sheet).toContainText("1 private card is in this Index");
+	await shot(page, "share-index-ask");
+	expect(await axe(page), "the share sheet").toEqual([]);
+	const saving = page.waitForEvent("download");
+	await sheet.getByRole("button", { name: "Save without private cards" }).click();
+	const download = await saving;
+	expect(download.suggestedFilename()).toBe("Trip to Hawaii.sy-index.zip");
+	const file = info.outputPath("trip.sy-index.zip");
+	await download.saveAs(file);
+
+	await page.goto("/#/index");
+	const picking = page.waitForEvent("filechooser");
+	await page.locator("#index-import").click();
+	await (await picking).setFiles(file);
+	await expect(sheet).toContainText("This adds the Index with 3 cards to your account, as new cards.");
+	await shot(page, "share-index-add");
+	await sheet.getByRole("button", { name: "Add Index" }).click();
+	await expect(page).toHaveURL(/#\/index\/(?!trip$)[\w-]+$/);
+	await expect(page.locator(".index-info__title")).toHaveText("Trip to Hawaii");
+	await shot(page, "share-index-added");
+	// A copy: the old Index and its cards stay as they were, the private card isn't copied.
+	await page.goto("/#/index");
+	await expect(page.locator(".index-list__row", { hasText: "Trip to Hawaii" })).toHaveCount(2);
+	expect((await stored(page, "beach")).title).toBe("Beach day");
+	const all = await page.evaluate(() => new Promise((resolve) => {
+		const request = indexedDB.open("sincerely-yours");
+		request.onsuccess = () => { const row = request.result.transaction("notes").objectStore("notes").getAll(); row.onsuccess = () => resolve(row.result); };
+	}));
+	expect(all.filter((n) => n.title === "Hotel codes")).toHaveLength(1);
+	const newBeach = all.find((n) => n.title === "Beach day" && n.id !== "beach");
+	expect(all.find((n) => n.title === "Shells we found" && n.id !== "shells").parentId).toBe(newBeach.id);
+});

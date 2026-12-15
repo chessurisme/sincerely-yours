@@ -52,6 +52,8 @@ export function initSettingsImportExport() {
 	importFile.addEventListener("change", async () => {
 		const file = importFile.files && importFile.files[0];
 		if (!file) return;
+		// A shared Index (controllers/index-share.js) is added as new cards, not restored.
+		if (/\.sy-index\.zip$/i.test(file.name)) return (await import("../index-share.js")).importIndexFile(file);
 		importCancelled = false;
 		const ui = showSheet({
 			title: "Import data",
@@ -76,7 +78,12 @@ export function initSettingsImportExport() {
    hideSheet(); setAvatar(); renderThread(); markDirty();
    window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: result.settings }));
    toast(`Imported ${result.added} notes${result.rejected ? `; ${result.rejected} invalid notes were skipped` : ""}${archive.legacy ? "; legacy JSON does not include attachment bytes" : " and attachment files"}`);
-  } catch (e) { hideSheet(); importFailed(e.message); }
+  } catch (e) {
+   hideSheet();
+   // A renamed shared Index has no backup.json: it is brought in as one.
+   if (/manifest is missing/.test(e.message || "")) return (await import("../index-share.js")).importIndexFile(file);
+   importFailed(e.message);
+  }
 
 	});
 }
