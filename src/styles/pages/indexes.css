@@ -144,13 +144,13 @@
 	}
 }
 
-/* One Index: two columns. What it is sits in one card on the left, its
-   entries in one card on the right, both starting on the same line. */
+/* One Index: what it is in one card on top, its entries in one card under it,
+   on a computer and a phone alike. */
 .index-detail__cols {
 	display: grid;
-	grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
 	align-items: start;
-	gap: var(--sp-lg);
+	gap: var(--sp-md);
 	width: 100%;
 	max-width: 1080px;
 	padding-top: var(--sp-xs);
@@ -165,8 +165,6 @@
 	box-shadow: var(--glass-bevel), var(--glass-shadow);
 }
 .index-info {
-	position: sticky;
-	top: 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--sp-sm);
@@ -225,13 +223,42 @@
 	text-decoration: underline;
 	text-underline-offset: 2px;
 }
-.index-info__warn {
+/* A warning, with an X to close it. */
+.index-warn {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--sp-2xs);
+	font-size: var(--fs-caption);
+	color: var(--orange-ink);
+}
+.index-warn[hidden] {
+	display: none;
+}
+.index-warn__text {
+	flex: 1;
 	margin: 0;
-	padding: var(--sp-xs) var(--sp-sm);
+	padding-top: 6px;
+}
+.index-warn__close {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	margin: -2px -6px 0 0;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+}
+@media (hover: hover) {
+	.index-warn__close:hover {
+		background: rgb(0 0 0 / 0.08);
+	}
+}
+.index-info__warn {
+	padding: var(--sp-2xs) var(--sp-xs) var(--sp-xs) var(--sp-sm);
 	border-radius: 10px;
 	background: var(--orange-soft);
-	color: var(--orange-ink);
-	font-size: var(--fs-caption);
 }
 /* Pin, and "…" for the rest, under a line. */
 .index-info__tools {
@@ -372,16 +399,10 @@
 	color: var(--orange-ink);
 }
 
-/* A phone, or a narrow pane: one column, what it is on top. */
 @media (max-width: 760px) {
 	.index-detail__cols {
-		grid-template-columns: minmax(0, 1fr);
 		gap: var(--sp-sm);
 	}
-	.index-info {
-		position: static;
-	}
-
 }
 
 /* The suggestion's name is a field in a card, not a page's title. */
@@ -698,9 +719,20 @@
 	}
 }
 
-/* Pin and "…" as two icons on the right. */
+/* Pin and "…" as two icons in the card's top right corner, beside the name. */
+.index-info {
+	position: relative;
+}
 .index-info__tools {
+	position: absolute;
+	top: var(--sp-sm);
+	right: var(--sp-sm);
 	justify-content: flex-end;
+	padding: 0;
+	border: 0;
+}
+.index-info__title {
+	padding-right: 72px;
 }
 .index-info__icon {
 	flex: none;

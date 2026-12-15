@@ -80,6 +80,37 @@ export async function openIndexPage(path) {
 	if (parseHash().path === path && !drawDetail(path.slice(6))) go("index", { replace: true });
 }
 
+/** A warning with an X: closing it is the person saying they know. `onClose` takes it away (it is only taken off the page by default). */
+function warnEl(cls, text, onClose) {
+	const box = el("div", `index-warn ${cls}`);
+	box.setAttribute("role", "note");
+	box.append(el("p", "index-warn__text", text));
+	const x = el("button", "index-warn__close");
+	x.type = "button";
+	x.innerHTML = sprite("x");
+	x.setAttribute("aria-label", "Close this warning");
+	x.addEventListener("click", () => (onClose ? onClose(box) : box.remove()));
+	box.append(x);
+	return box;
+}
+
+// Closed depth warnings, by Index, with the depth they warned of: a deeper one shows again.
+const WARN_KEY = "sy-index-warn-closed";
+function closedWarnings() {
+	try {
+		return JSON.parse(localStorage.getItem(WARN_KEY) || "{}") || {};
+	} catch (_) {
+		return {};
+	}
+}
+function closeWarning(id, levels) {
+	try {
+		localStorage.setItem(WARN_KEY, JSON.stringify({ ...closedWarnings(), [id]: levels }));
+	} catch (_) {
+		/* shown again next time */
+	}
+}
+
 /** "3 shelves were joined with Index entries.", once, until it's read. */
 function joinedNoteEl() {
 	let count = 0;
@@ -325,9 +356,9 @@ export function openCreate({ suggestion = null, withNote = null, parent = null, 
 	setTimeout(() => name.focus(), 350);
 }
 
-// ---- One Index: two columns ------------------------------------------------
+// ---- One Index: what it is, then its entries ------------------------------
 
-/** Draws one Index: what it is on the left, what it points to on the right. False when it's gone. */
+/** Draws one Index: what it is on top, what it points to under it. False when it's gone. */
 function drawDetail(id) {
 	const index = findIndex(id);
 	if (!index) return false;
@@ -362,7 +393,10 @@ function infoEl(index) {
 		side.append(p);
 	}
 	const levels = depthOver(state.indexes, index.id) + 1 + depthUnder(state.indexes, index.id);
-	if (levels > SOFT_DEPTH) side.append(el("p", "index-info__warn", `This Index sits in ${levels} levels of Indexes. Lists that deep can be hard to follow, so ${SOFT_DEPTH} levels or fewer reads best.`));
+	if (levels > SOFT_DEPTH && (closedWarnings()[index.id] || 0) < levels) side.append(warnEl("index-info__warn", `This Index sits in ${levels} levels of Indexes. Lists that deep can be hard to follow, so ${SOFT_DEPTH} levels or fewer reads best.`, (box) => {
+		closeWarning(index.id, levels);
+		box.remove();
+	}));
 
 	// Two icons at the foot, on the right: Pin (to the top of the Index list) and "…" for the rest.
 	const tools = el("div", "index-info__tools");
@@ -721,7 +755,8 @@ function openPicker(index) {
 	Object.assign(input, { type: "search", placeholder: "Search cards and Indexes", autocomplete: "off" });
 	input.setAttribute("aria-label", "Search cards and Indexes");
 	const ul = el("ul", "rows index-pick__list");
-	const warn = el("p", "index-pick__warn");
+	// The X only hides it: the next deep add shows it again.
+	const warn = warnEl("index-pick__warn", "", (box) => (box.hidden = true));
 	warn.hidden = true;
 	wrap.append(input, warn, ul);
 	const draw = () => {
@@ -762,7 +797,7 @@ function openPicker(index) {
 		else {
 			if (kind === "index" && tooDeep(state.indexes, index.id, pick)) {
 				warn.hidden = false;
-				warn.textContent = `Added. That makes more than ${SOFT_DEPTH} levels of Indexes, which can be hard to read.`;
+				warn.firstChild.textContent = `Added. That makes more than ${SOFT_DEPTH} levels of Indexes, which can be hard to read.`;
 			}
 			await addToIndex(index.id, kind, pick);
 		}
