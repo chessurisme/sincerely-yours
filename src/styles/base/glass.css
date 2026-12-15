@@ -128,6 +128,19 @@ body {
 .sheet {
 	border-radius: 30px 30px 0 0;
 }
+/* A delete or a dark sheet keeps its own solid color: its white words were lost on
+   pale glass. White on red in both themes, since dark mode turns --white dark. */
+.sheet.sheet--danger {
+	background: var(--red);
+	color: #fff;
+}
+.sheet--danger .sheet__title,
+.sheet--danger .sheet__close {
+	color: #fff;
+}
+.sheet.sheet--dark {
+	background: var(--ink);
+}
 .door__composer {
 	border-radius: 28px;
 }
