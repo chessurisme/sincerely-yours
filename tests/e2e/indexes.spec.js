@@ -2,6 +2,7 @@
 // Indexer, corrected with one tap, nested, and ordered by hand in My order.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { settle } from "./settle.js";
 import { mkdirSync } from "node:fs";
 
 const day = (d) => `2026-01-${String(d).padStart(2, "0")}T09:00:00.000Z`;
@@ -18,7 +19,7 @@ async function shot(page, name) {
 // ADA: the Index pages pass the same WCAG A/AA checks as the rest of the app.
 async function axe(page) {
 	await page.evaluate(() => document.fonts.ready);
-	await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+	await settle(page);
 	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
 }
