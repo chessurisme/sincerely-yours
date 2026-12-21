@@ -145,6 +145,21 @@ const SHOW_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 // A short summary for show_card: a link card's summary, else the card's first words.
 const SHORT = 280;
 const CARD_MARKDOWN = "For an inline comment or quote, prefix its lines with `> `. For a callout, start with `> [!info|blue]` on its own line, then prefix its body lines with `> `. Omit `|blue` for the default color. Passage-linked comments belong to the reader's Comment tab.";
+// Smart tables, as an agent reads and writes them (models/smart-table-text.js, api/_api-core.js: replaceContent).
+const TABLE_MARKDOWN =
+	"A smart table is a Markdown table with a line like `{: smart=…}` after it (a blank line between): that line holds each column's type, so keep it as it is. get_card lists each smart table's columns under tables. A table sent back without that line, or with columns added or moved, keeps its column types by column name. Checkbox cells are [x] or [ ]; select cells hold one option's name, multi-select cells names split by commas; dates are YYYY-MM-DD. Pictures already in a card read as ![name](#picture-N): keep that to keep the picture.";
+const TYPES_LIST = "text, number, file, select, multi, date, checkbox, url, email, phone";
+const TABLES_IN = {
+	type: "array",
+	description: `Make a table smart, change its columns' types, or make it plain again. table counts every table in content from 1. columns has one entry per column, in order: a type (${TYPES_LIST}) or an object such as { "type": "select", "options": [{ "name": "Done", "color": "green" }] } or { "type": "number", "format": "currency", "currency": "USD" }. Leave it out to keep the types a table has.`,
+	items: obj({ table: { type: "integer", minimum: 1 }, columns: { type: "array", items: {} }, smart: { type: "boolean", description: "false makes the table plain." } }, ["table"]),
+};
+const FILES_IN = {
+	type: "array",
+	description: "Files to put in the note's words, most often in a smart table's File column: write [name](#new-file-1) where the first goes, #new-file-2 for the second, and so on. Pictures (JPEG, PNG, GIF, WebP, AVIF, HEIC) show in place; a PDF or sound is kept with the card and shown as a link. Each up to 3 MB, and every file must be placed.",
+	items: obj({ file_base64: { ...S, description: "The file's bytes, as base64." }, file_name: S }, ["file_base64", "file_name"]),
+};
+
 // How long a picture link from show_card works: the chat loads it right away.
 const PICTURE_LINK_MS = 10 * 60 * 1000;
 
@@ -175,6 +190,18 @@ function brief(mind, id, origin) {
 	};
 }
 
+/** Files to place in a note's words (FILES_IN), as bytes: [{ bytes, name }]. */
+function filesArg(a) {
+	if (a.files === undefined) return [];
+	if (!Array.isArray(a.files)) throw new ApiError(400, "BadRequest", "files is a list of { file_base64, file_name }.");
+	if (a.files.length > 10) throw new ApiError(400, "BadRequest", "Send up to 10 files at a time.");
+	return a.files.map((f) => {
+		const file = fileArg(f || {});
+		if (!file) throw new ApiError(400, "BadRequest", "Each file needs file_base64.");
+		return file;
+	});
+}
+
 /** A file from a tool's arguments, as bytes: { bytes, name }. */
 function fileArg(a) {
 	if (typeof a.file_base64 !== "string" || !a.file_base64) return null;
@@ -198,7 +225,7 @@ const OLD_TOOLS = [
 		name: "get_card",
 		title: "Read a card",
 		cost: COST.read,
-		description: "Read one card in full by its id: its title, its whole text as Markdown, where it came from, its tags, boxes and files.",
+		description: "Read one card in full by its id: its title, its whole text as Markdown (pictures in it as #picture-N), its smart tables' columns (tables), where it came from, its tags, boxes and files.",
 		inputSchema: obj({ id: { ...S, description: ID_HELP } }, ["id"]),
 		run: (mind, grant, a, origin) => {
 			const o = core.getCard(mind, cardId(mind, a.id), origin);
@@ -353,7 +380,10 @@ const OLD_TOOLS = [
 			const id = cardId(mind, a.id);
 			let out = core.getCard(mind, id, origin);
 			if (a.title !== undefined || a.completed !== undefined) out = await core.updateCard(mind, grant, id, { ...(a.title !== undefined ? { title: a.title } : {}), ...(a.completed !== undefined ? { completed: a.completed } : {}) }, origin);
-			if (a.content !== undefined) out = await core.replaceContent(mind, grant, id, a.content, origin);
+			if (a.content !== undefined || a.tables !== undefined || a.files !== undefined) {
+				if (a.files !== undefined && a.content === undefined) throw new ApiError(400, "BadRequest", "Send content too: it says where each file goes.");
+				out = await core.replaceContent(mind, grant, id, a.content === undefined ? null : a.content, origin, { tables: a.tables, files: filesArg(a) });
+			}
 			if (a.add_tags || a.remove_tags) out = await core.changeTags(mind, grant, id, { add: core.tagNames(a.add_tags || []), remove: core.tagNames(a.remove_tags || []) }, origin);
 			if (typeof a.pinned === "boolean") out = await core.pinCard(mind, grant, id, a.pinned, origin);
 			if (typeof a.parent === "string") out = await core.moveCard(mind, grant, id, a.parent, origin);
@@ -432,6 +462,7 @@ function fullCard(mind, id, origin) {
 		...(o.parent ? { parent: { ...o.parent, short_id: shortId(o.parent.id) } } : {}),
 		...(o.notes ? { notes: o.notes.map((n) => ({ ...n, short_id: shortId(n.id) })) } : {}),
 		...(o.private ? { private: true } : {}),
+		...(o.tables ? { tables: o.tables } : {}),
 		in_index: core.cardIndexes(mind, o.id),
 		metadata: { type: o.type, tags: o.tags.map((t) => t.name), files: o.files || [], completed: o.completed, pinned: !!o.pinned, created: o.created, modified: o.modified, ...(o.summary ? { summary: o.summary } : {}), ...(o.deleted ? { deleted: o.deleted } : {}) },
 	};
@@ -502,7 +533,9 @@ const TOOLS = [
 		description:
 			"Save a new card. Send exactly one of: content (a written note, Markdown), url (a web address: the app reads the page and makes it an article, video, book, … card when it syncs; a link saved before gives back that card), file_base64 with file_name (a picture, PDF or sound, up to 3 MB; content is then its text), canvas (a diagram from code), or copy_of (a copy of a card already there, with parent). Set parent to save it inside that card as one of its notes, and index to list it in an Index. It appears in the app the next time it syncs.",
 		inputSchema: obj({
-			content: { ...S, description: `A written note, as Markdown. ${CARD_MARKDOWN}` },
+			content: { ...S, description: `A written note, as Markdown. ${CARD_MARKDOWN} ${TABLE_MARKDOWN}` },
+			tables: { ...TABLES_IN, description: `With content: ${TABLES_IN.description}` },
+			files: { ...FILES_IN, description: `With content: ${FILES_IN.description}` },
 			url: { ...S, description: "A full web address, starting with https://." },
 			file_base64: { ...S, description: "A file's bytes, as base64." },
 			file_name: S,
@@ -513,7 +546,7 @@ const TOOLS = [
 			parent: { ...S, description: `A card id: the new card is saved inside that card, as its last note. ${NOTES_RULES}` },
 			index: { ...INDEX_IN, description: "Also list the card in this Index (its id or name)." },
 		}),
-		cost: (a) => (a.file_base64 ? COST.upload : COST.write),
+		cost: (a) => (a.file_base64 || a.files ? COST.upload : COST.write),
 		run: async (mind, grant, a, origin) => {
 			const kinds = ["content", "url", "file_base64", "canvas", "copy_of"].filter((k) => a[k] !== undefined && !(k === "content" && a.file_base64 !== undefined));
 			if (kinds.length !== 1) throw new ApiError(400, "BadRequest", "Send exactly one of content, url, file_base64, canvas or copy_of.");
@@ -528,6 +561,10 @@ const TOOLS = [
 				else if (a.url !== undefined) input.url = a.url;
 				else if (a.file_base64 !== undefined) Object.assign(input, { content: a.content ?? "", file: fileArg(a) });
 				else input.content = a.content;
+				if (a.tables !== undefined || a.files !== undefined) {
+					if (input.content === undefined) throw new ApiError(400, "BadRequest", "tables and files go with content.");
+					Object.assign(input, { tables: a.tables, files: filesArg(a) });
+				}
 				const made = await core.createCard(mind, grant, input, origin);
 				card = made.card;
 				warnings = made.warnings || [];
@@ -541,9 +578,9 @@ const TOOLS = [
 		name: "update_card",
 		title: "Change a card",
 		write: true,
-		cost: COST.write,
+		cost: (a) => (a.files ? COST.upload : COST.write),
 		description:
-			"Change a card: its title, whether it's done (completed), whether it's pinned to Home, its tags, (written notes only) its whole text, which card it sits on as a note (parent), its place among its card's notes (position, 1 first), or (canvas cards) its board, drawn again from code. Send only what should change.",
+			"Change a card: its title, whether it's done (completed), whether it's pinned to Home, its tags, (written notes only) its whole text, its smart tables' columns (tables) and files placed in its words (files, such as a picture in a table's File cell), which card it sits on as a note (parent), its place among its card's notes (position, 1 first), or (canvas cards) its board, drawn again from code. Send only what should change.",
 		inputSchema: obj({
 			id: ID,
 			title: S,
@@ -551,7 +588,9 @@ const TOOLS = [
 			pinned: { type: "boolean" },
 			add_tags: tagsIn,
 			remove_tags: tagsIn,
-			content: { ...S, description: `New Markdown for a written note. Replaces all of it. ${CARD_MARKDOWN}` },
+			content: { ...S, description: `New Markdown for a written note. Replaces all of it: read it with get_card first. ${CARD_MARKDOWN} ${TABLE_MARKDOWN}` },
+			tables: TABLES_IN,
+			files: { ...FILES_IN, description: `With content: ${FILES_IN.description}` },
 			parent: { ...S, description: `Move the card inside this card as its last note, or send "" to make it a card of its own again. ${NOTES_RULES}` },
 			position: { type: "integer", minimum: 1, description: "For a note on a card: its place among that card's notes (1 is the first)." },
 			canvas: { ...CANVAS_IN, description: "Redraw a canvas card from code. Mermaid, D2 and JSON Canvas redraw one page, and things whose names stay keep their place and look: read the page first with get_card and the same canvas_format." },

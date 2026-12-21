@@ -281,7 +281,8 @@ A card is anything you saved in SY.
 | `title` | string | The title. For a note without one, its first line. |
 | `summary?` | string | A link card's summary, when it has one. |
 | `excerpt` | string | The first 280 letters of the text. |
-| `content?` | Content | The whole text as Markdown: `{ "type": "text/markdown", "body": "…" }`. Always there for one card. In a list, only with `include=content`. Pictures pasted into a note are left out. |
+| `content?` | Content | The whole text as Markdown: `{ "type": "text/markdown", "body": "…" }`. Always there for one card. In a list, only with `include=content`. A picture pasted into a note reads as `![name](#picture-N)` (N counts from 1); send that back to keep it. A smart table keeps its `{: smart=…}` line. |
+| `tables?` | array | A note's smart tables, with `content`: `[{ "table": 1, "columns": [{ "name": "Paid", "type": "checkbox" }] }]`. `table` counts every table in the note from 1. See [Smart tables](#smart-tables). |
 | `source?` | object | `{ "url": "…" }`, where a link card came from. |
 | `tags` | array | `[{ "name": "reading" }]` |
 | `boxes` | array | `[{ "id": "…" }]`, the boxes it is in. |
@@ -423,7 +424,13 @@ To link to any card in Markdown, write `[[its short ID]]`, such as `[[3f2a9c1d]]
 
 `PUT /cards/:id/content`
 
-Replaces the whole text of a **written note**. Send the new Markdown as the body, with `Content-Type: text/markdown`. Answers `422` for a link card, a canvas, or a card made of files.
+Replaces the whole text of a **written note** (one with files too). Send the new Markdown as the body, with `Content-Type: text/markdown`. Answers `422` for a link card or a canvas, or for a `#picture-N` the note doesn't have.
+
+### Smart tables
+
+A smart table is a Markdown table whose columns each have a type: `text`, `number`, `file`, `select`, `multi`, `date`, `checkbox`, `url`, `email` or `phone`. The types are kept on a `{: smart=…}` line after the table, with a blank line between. Keep that line as it is. A table sent back without it, or with columns added, dropped or moved, keeps each column's type by its name; a new column takes a type from its cells. Checkbox cells are `[x]` or `[ ]`, dates `YYYY-MM-DD`, a multi-select's picks are split by commas, and a File cell holds `![name](#picture-N)` pictures or `[name](#file-<id>)` links to the card's files.
+
+To make a table smart, change its columns, or make it plain, send `tables` with `POST /cards` (JSON, with `content`), or `tables` with MCP's `save_card` and `update_card`: `[{ "table": 1, "columns": ["text", "checkbox", { "type": "select", "options": [{ "name": "Done", "color": "green" }] }] }]`, one entry per column in order, or `{ "table": 1, "smart": false }`.
 
 The app keeps earlier copies of a note's writing, so a replaced text can be found again on the device.
 
@@ -867,8 +874,8 @@ Twelve tools at most, so an agent picks the right one fast. Today there are elev
 | `show_card` | Displays a card in the chat, as mymind's show_object does: the text "Rendered <title>", and the card with its picture, title, short summary and a link that opens it in SY. Large static pictures automatically use an optimized copy (up to 2 MiB, from originals up to 32 MiB), loaded through a link valid for 10 minutes. Animations keep their frames, up to 3 MiB. Use `get_card` for the whole text. A card you can't read is not found. | 1 |
 | `list` | `what`: `indexes` (every Index, with its count, sections, pin and Smart Indexer), `tags`, or `usage` (the limits and their warnings; free). | 1 (usage 0) |
 | `get_index` | Read one Index (by id or name) as the app shows it: its sections, then its cards, in its sort. | 1 |
-| `save_card` | Save one of: `content` (a note), `url` (a link), `file_base64` + `file_name` (a picture, PDF or sound, up to 3 MB), `canvas` (`{ format, code }`, a diagram), or `copy_of` (a copy of a card, inside `parent`). `parent` saves it as a note on that card; `index` lists it in an Index. | 5 (a file 10) |
-| `update_card` | Change a title, tags, done, pinned, a note's text, the card it sits on (`parent`), its place among its card's notes (`position`), or a canvas board (`canvas`). | 5 |
+| `save_card` | Save one of: `content` (a note), `url` (a link), `file_base64` + `file_name` (a picture, PDF or sound, up to 3 MB), `canvas` (`{ format, code }`, a diagram), or `copy_of` (a copy of a card, inside `parent`). `parent` saves it as a note on that card; `index` lists it in an Index. With `content`: `tables` (see [Smart tables](#smart-tables)) and `files` (below). | 5 (files 10) |
+| `update_card` | Change a title, tags, done, pinned, a note's text, the card it sits on (`parent`), its place among its card's notes (`position`), or a canvas board (`canvas`). A note's smart tables' columns (`tables`), and `files` placed in its text with `content`: `[{ file_base64, file_name }]`, each written where it goes as `[name](#new-file-1)`, `#new-file-2` and on, most often in a smart table's File column. A picture shows in place (made small first); a PDF or sound is kept with the card and linked as `#file-<id>`. Every file must be placed. | 5 (files 10) |
 | `delete_card` | Move a card to the trash, or `restore: true` to bring it back. A card with notes keeps them as cards, unless `notes: "delete"` sends them too. | 5 |
 | `edit_index` | `action`: `create`, `update` (name, description, sort, pinned, view, Smart Indexer), `delete` (the Index alone, never its cards), `add`, `remove` or `move` a card or a section. Only when the person asks. | 5 |
 

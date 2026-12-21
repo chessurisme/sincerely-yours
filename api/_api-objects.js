@@ -5,6 +5,7 @@ import { cardType } from "../src/models/note.js";
 import { childrenOf, parentOf } from "../src/models/child-cards.js";
 import { hasPrivateTag } from "../src/models/private-cards.js";
 import { withoutDataImages } from "../src/utils/data-images.js";
+import { smartTablesOf, withPicturePlaces } from "../src/models/smart-table-text.js";
 
 const EXCERPT = 280;
 
@@ -82,6 +83,19 @@ function cardFamily(n, notes) {
 	};
 }
 
+// A card's words as an agent edits them (models/smart-table-text.js), worked out once per card.
+const editables = new WeakMap();
+function editable(n) {
+	let e = editables.get(n);
+	if (!e) {
+		const body = unescapeWikilinks(n.body || "");
+		const tables = n.article ? [] : smartTablesOf(body);
+		e = { content: { type: "text/markdown", body: n.article ? textOf(n).body : withPicturePlaces(body) }, ...(tables.length ? { tables } : {}) };
+		editables.set(n, e);
+	}
+	return e;
+}
+
 /**
  * A card as the API gives it.
  * @param {object} n The note.
@@ -99,7 +113,8 @@ export function toCard(n, boxes, { content = false, deleted = "", origin = "", n
 		title: titleOf(n),
 		...(summary ? { summary } : {}),
 		excerpt: t.body.replace(/\s+/g, " ").trim().slice(0, EXCERPT),
-		...(content ? { content: { type: "text/markdown", body: t.body } } : {}),
+		// The words to read and send back: pictures as #picture-N, smart tables with their setup line.
+		...(content ? editable(n) : {}),
 		...(a && a.url ? { source: { url: a.url } } : {}),
 		tags: (n.tags || []).map((name) => ({ name })),
 		boxes: boxes.filter((b) => boxHas(b, n)).map((b) => ({ id: b.id })),

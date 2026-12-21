@@ -46,6 +46,7 @@ import { CELL_MIN, smartTablePlugin, TableView } from "./smart-table.js";
 import { timecodesPlugin } from "./timecodes.js";
 import { tableTouchResizePlugin } from "./table-touch-resize.js";
 import { tableTouchSelectPlugin } from "./table-touch-select.js";
+import { tableDragSelectPlugin } from "./table-drag-select.js";
 import { wikilinkPlugin } from "./wikilinks.js";
 
 const { nodes, marks } = schema;
@@ -856,6 +857,8 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				// Drag a column's edge to size it; before tableEditing, as prosemirror-tables asks. Our TableView draws the table.
 				columnResizing({ View: null, cellMinWidth: 60, defaultCellMinWidth: CELL_MIN }),
 				tableEditing(),
+				// After tableEditing: a mouse drag down one column picks the column, sideways too the table.
+				tableDragSelectPlugin(),
 				placeholderPlugin(placeholder),
 				imageDropPlugin,
 				markdownPastePlugin,

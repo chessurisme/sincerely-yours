@@ -882,7 +882,7 @@ class TableControls {
 				{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: insertRowBelow },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateRows },
 				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-				...(head ? [] : [{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows }]),
+				...(head ? [] : [{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows, divided: true }]),
 			];
 		}
 		if (kind === "col") {
@@ -900,21 +900,30 @@ class TableControls {
 				{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, run: insertColumn(1) },
 				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateColumns },
 				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-				{ label: "Delete", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns },
+				{ label: "Delete", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns, divided: true },
 			];
 		}
 		const items = [color, align];
 		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: tableCellsMergeIcon, run: mergeCells });
 		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: tableCellsSplitIcon, run: splitCell });
-		// The row the cell is in (a smart table's header row stays).
-		if (!(smart && rowAt === 0)) items.push({ label: "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
 		const view = this.view;
 		items.push(
 			...tableItems(this.view, tablePos, smartIcons),
 			{ label: "Paste", keys: "clipboard insert", icon: clipboardPasteIcon, shortcut: PASTE_KEYS, run: () => void pasteClipboard(view), divided: true },
 			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-			{ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable, divided: true },
 		);
+		// Every delete together at the end, under one line, so none is met by surprise
+		// among the other actions: the picked rows (a smart table's header row stays),
+		// the picked columns, then the table.
+		const sel = this.menu.target.sel;
+		const rows = sel ? sel.bottom - sel.top : 1;
+		const cols = sel ? sel.right - sel.left : 1;
+		const deletes = [];
+		if (!(smart && rowAt === 0)) deletes.push({ label: rows > 1 ? "Delete rows" : "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
+		deletes.push({ label: cols > 1 ? "Delete columns" : "Delete column", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns });
+		deletes.push({ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable });
+		deletes[0].divided = true;
+		items.push(...deletes);
 		return items;
 	}
 

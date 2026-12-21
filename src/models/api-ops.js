@@ -48,7 +48,7 @@ export const KEYS_FILE = "sy-api-keys.json";
 export const SEEN_FILE = "sy-api-seen.json";
 export const BOARD_SIZE = 100; // models/board.js: the pinned cards on Home
 export const MAX_BOX_NAME = 40;
-const MAX_BODY = 2_000_000;
+export const MAX_BODY = 2_000_000;
 const SAFE_ID = /^[\w-]{1,100}$/;
 
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
