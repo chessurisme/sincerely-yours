@@ -1002,3 +1002,32 @@ test("lists, checkboxes and pictures stay inside a callout", async ({ page }) =>
 	await expect.poll(async () => (await stored(page, "notes", id)).body).toContain("> - [x] box two");
 	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box one");
 });
+
+test("a mouse drag down a table picks its column, sideways the table; the cell menu keeps deletes together", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "A mouse drag; a finger holds and slides instead.");
+	const table = "| Item | Cost |\n| --- | --- |\n| Rent | 330 |\n| Food | 677 |\n| Gas | 50 |";
+	await seed(page, [example("drag-table", table)]);
+	await editor(page, "drag-table");
+	const cells = page.locator("#editor-body .ProseMirror td");
+	const picked = () => page.locator("#editor-body .selectedCell").allInnerTexts();
+	const drag = async (from, to) => {
+		const a = await cells.nth(from).boundingBox();
+		const b = await cells.nth(to).boundingBox();
+		await page.mouse.move(a.x + 30, a.y + a.height / 2);
+		await page.mouse.down();
+		for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + 30 + ((b.x - a.x) * i) / 8, a.y + a.height / 2 + ((b.y - a.y) * i) / 8);
+		await page.mouse.up();
+	};
+	await drag(0, 2);
+	await expect.poll(picked).toEqual(["Item", "Rent", "Food", "Gas"]);
+	await drag(0, 3);
+	await expect.poll(async () => (await picked()).length).toBe(8);
+	await cells.nth(2).click();
+	await cells.nth(2).click({ button: "right" });
+	const items = page.locator(".pm-table-menu__item:visible");
+	await expect(items.last()).toHaveText("Delete table");
+	const labels = await items.allInnerTexts();
+	expect(labels.slice(-3)).toEqual(["Delete row", "Delete column", "Delete table"]);
+	await items.filter({ hasText: "Delete column" }).click();
+	await expect(page.locator("#editor-body .ProseMirror th")).toHaveCount(1);
+});

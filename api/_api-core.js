@@ -3,7 +3,7 @@
 // call these. Each takes the caller's `mind` (their cards as loadMind read
 // them) and their grant.
 import { randomUUID } from "node:crypto";
-import { applyOps, BOARD_SIZE, cleanTag, MAX_FILES_PER_CARD } from "../src/models/api-ops.js";
+import { applyOps, BOARD_SIZE, cleanTag, MAX_BODY, MAX_FILES_PER_CARD } from "../src/models/api-ops.js";
 import { docCode, newId, parseCode, TEXT_SIZES } from "../src/models/canvas.js";
 import { pageCode, readCode } from "../src/models/canvas-langs.js";
 import { ApiError, accessFor, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp } from "./_api-drive.js";
@@ -15,6 +15,7 @@ import { creditsOf } from "./_api-http.js";
 import { canCopyInto, canMoveInto, childrenOf, isChild } from "../src/models/child-cards.js";
 import { aboutName, cardsUnder, cleanIndexName, indexesWith, rootIndexes, shelvesToIndexes, sortIndexes, sortOf, treeEntries, wouldLoop } from "../src/models/index-rules.js";
 import { isPrivate } from "../src/models/private-cards.js";
+import { keepSmartTables, withPicturesBack } from "../src/models/smart-table-text.js";
 import { connectionsOf, sameLink, search, shortId, tagList, titleOf as cardTitle, toBox, toCard } from "./_api-objects.js";
 
 const SAFE_ID = /^[\w-]{1,100}$/;
@@ -135,6 +136,72 @@ export function checkFile(file) {
 	return { id: randomUUID(), name: file.name || "file", type: found[0], kind: found[1], size: file.bytes.length, bytes: file.bytes };
 }
 
+// Pictures a table cell or a note's words hold go in as data: links, as the
+// app's editor puts them (views/editor/smart-table.js: chooseFiles), made small first.
+const INLINE_PICTURES = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/heic"];
+const NEW_FILE_RE = /(!?)\[([^\]\n]*)\]\(#new-file-(\d+)\)/g;
+
+/**
+ * Puts files an agent sent with a note's words where the words name them,
+ * `[name](#new-file-N)` (N counts from 1), most often in a smart table's File
+ * column: a picture as a data: link in the text, a PDF or sound kept with the
+ * card and linked as `#file-<id>`. Checks every place and file before keeping any.
+ * Resolves { md, attachments }.
+ */
+export async function placeFiles(mind, md, files = [], had = 0) {
+	const places = [...md.matchAll(NEW_FILE_RE)].map((m) => Number(m[3]));
+	if (!files.length) {
+		if (places.length) throw invalid(`The content names #new-file-${places[0]}, but no files were sent.`);
+		return { md, attachments: [] };
+	}
+	const checked = files.map(checkFile);
+	for (const n of places) if (n < 1 || n > checked.length) throw invalid(`#new-file-${n} names no file: ${checked.length} were sent.`);
+	const unused = checked.findIndex((_, i) => !places.includes(i + 1));
+	if (unused >= 0) throw invalid(`File ${unused + 1} isn't placed: put [${checked[unused].name}](#new-file-${unused + 1}) where it goes, such as a cell of a File column.`);
+	const kept = checked.filter((f) => !INLINE_PICTURES.includes(f.type));
+	if (had + kept.length > MAX_FILES_PER_CARD) throw invalid(`A card holds up to ${MAX_FILES_PER_CARD} files.`);
+	const shown = [];
+	const attachments = [];
+	for (const f of checked) {
+		if (INLINE_PICTURES.includes(f.type)) {
+			let small = { bytes: f.bytes, type: f.type };
+			try {
+				small = await optimizedImage(f.bytes, f.type, "card");
+			} catch (e) {
+				console.error("sy-api: could not make a cell picture small", e);
+			}
+			shown.push({ image: true, url: `data:${small.type};base64,${Buffer.from(small.bytes).toString("base64")}` });
+		} else {
+			const meta = await keepFile(mind, f);
+			attachments.push(meta);
+			shown.push({ image: false, url: `#file-${meta.id}` });
+		}
+	}
+	const out = md.replace(NEW_FILE_RE, (all, bang, alt, n) => {
+		const f = shown[Number(n) - 1];
+		const name = (alt || checked[Number(n) - 1].name).replace(/[[\]|]/g, " ").trim();
+		return `${f.image ? "!" : ""}[${name}](${f.url})`;
+	});
+	return { md: out, attachments };
+}
+
+/** A note's words as they will be kept: its smart tables kept smart (models/smart-table-text.js). */
+function smartBody(before, md, tables) {
+	if (tables !== undefined && !Array.isArray(tables)) throw invalid("tables is a list: [{ table: 1, columns: [...] }].");
+	try {
+		return keepSmartTables(before, md, tables || []);
+	} catch (e) {
+		throw invalid(e.message);
+	}
+}
+
+// Files from MCP come as bytes; a REST body is JSON, so it can never send them this way.
+const bytesOnly = (files) => (Array.isArray(files) ? files.filter((f) => f && Buffer.isBuffer(f.bytes)) : []);
+
+const tooLong = (md) => {
+	if (md.length > MAX_BODY) throw invalid(`The note would be ${md.length} characters; a card's text holds up to ${MAX_BODY}. Pictures take the most room.`);
+};
+
 async function keepFile(mind, file) {
 	await writeFile(mind, file.id, file.bytes, file.type);
 	return { id: file.id, name: file.name, type: file.type, size: file.size, kind: file.kind };
@@ -202,7 +269,11 @@ export async function createCard(mind, grant, input, origin = "") {
 	const boxes = (Array.isArray(input.boxes) ? input.boxes : []).map((s) => boxOf(mind, s && s.id));
 	const tags = input.tags === undefined ? [] : tagNames(input.tags);
 	const id = randomUUID();
-	const attachments = file ? [await keepFile(mind, file)] : [];
+	if (hasContent && body) body = smartBody("", body, input.tables);
+	const placed = hasContent ? await placeFiles(mind, body, bytesOnly(input.files)) : { md: body, attachments: [] };
+	body = placed.md;
+	tooLong(body);
+	const attachments = [...(file ? [await keepFile(mind, file)] : []), ...placed.attachments];
 	const title = typeof input.title === "string" ? input.title : "";
 	// A note on another card: one level only, as in the app (models/child-cards.js).
 	const parentId = input.parent === undefined || input.parent === null || input.parent === "" ? "" : parentInput(mind, input.parent);
@@ -291,12 +362,31 @@ export async function updateCard(mind, grant, id, input, origin = "") {
 	return shownAfterSave(mind, id, { origin });
 }
 
-export async function replaceContent(mind, grant, id, markdown, origin = "") {
+/**
+ * Replaces a written note's words. Pictures read as `#picture-N` come back as
+ * they were, smart tables stay smart (`tables` can set their columns), and
+ * `files` go where the words name them (placeFiles). `markdown` null keeps the
+ * words and only sets `tables`.
+ */
+export async function replaceContent(mind, grant, id, markdown, origin = "", { tables, files = [] } = {}) {
 	mustWrite(grant);
 	const n = cardOf(mind, id);
-	if (n.article || n.canvas || (n.attachments && n.attachments.length)) throw invalid("Only a written note's content can be replaced.");
-	if (typeof markdown !== "string" || !markdown.trim()) throw invalid("The new content is empty.");
-	await change(mind, grant, { type: "update", noteId: id, body: markdown });
+	if (n.article || n.canvas) throw invalid("Only a written note's content can be replaced.");
+	const before = n.body || "";
+	let md = before;
+	if (markdown !== null) {
+		if (typeof markdown !== "string" || !markdown.trim()) throw invalid("The new content is empty.");
+		try {
+			md = withPicturesBack(before, markdown);
+		} catch (e) {
+			throw invalid(e.message);
+		}
+	}
+	md = smartBody(before, md, tables);
+	const placed = await placeFiles(mind, md, files, (n.attachments || []).length);
+	tooLong(placed.md);
+	for (const attachment of placed.attachments) await change(mind, grant, { type: "file.add", noteId: id, attachment });
+	if (placed.md !== before) await change(mind, grant, { type: "update", noteId: id, body: placed.md });
 	return shownAfterSave(mind, id, { origin });
 }
 

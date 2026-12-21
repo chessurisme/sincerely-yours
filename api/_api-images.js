@@ -17,14 +17,15 @@ export function cachedImage(key) {
 	return null;
 }
 
-export async function optimizedImage(bytes, type) {
-	const { maxBytes, maxDimension } = IMAGE_PROFILES.share;
+/** A smaller copy for sharing, or with `profile` "card" one small enough to sit in a note's words. */
+export async function optimizedImage(bytes, type, profile = "share") {
+	const { maxBytes, maxDimension } = IMAGE_PROFILES[profile];
 	if (bytes.length > MAX_IMAGE_SOURCE_BYTES) throw new Error("This picture is too large to prepare through the API");
 	type = sniff(bytes)?.[0] || type;
 	const info = imageInfo(bytes.subarray(0, 256 * 1024));
 	if (info.animated || info.animated === null) return { bytes, type, optimized: false };
 	if ((bytes.length < 150_000 && !["image/avif", "image/heic"].includes(type) && (!info.width || Math.max(info.width, info.height) <= maxDimension)) || !["image/jpeg", "image/png", "image/webp", "image/avif", "image/heic"].includes(type)) return { bytes, type, optimized: false };
-	const key = createHash("sha256").update(bytes).digest("hex");
+	const key = createHash("sha256").update(bytes).update(profile).digest("hex");
 	const cached = cachedImage(key);
 	if (cached) return { ...cached, key };
 	const { default: sharp } = await import("sharp");

@@ -1069,3 +1069,63 @@ test("MCP: an old tool name says what replaced it, and stops on its end date", a
 	assert.equal(oldToolNotice("save_card"), null, "a listed tool is never old");
 	assert.equal(oldToolNotice("get_file"), null, "kept tools aren't old");
 });
+
+test("MCP: an AI's edit keeps smart tables smart, keeps pasted pictures, and puts files in cells", async (t) => {
+	const { encodeSmart, decodeSmart } = await import("../src/models/smart-table.js");
+	const { tablesIn } = await import("../src/models/smart-table-text.js");
+	const drive = pretendDrive();
+	t.mock.method(globalThis, "fetch", drive.fetcher);
+	const app = { origin: "https://sincerely-yours-murex.vercel.app" };
+	const redirect = "https://claude.ai/api/mcp/auth_callback";
+	const client = (await call(mcp, "POST", "/api/mcp?op=register", { body: { client_name: "Claude", redirect_uris: [redirect] } })).json;
+	const verifier = "w".repeat(50);
+	const challenge = createHash("sha256").update(verifier).digest("base64url");
+	const granted = (await call(mcp, "POST", "/api/mcp?op=grant", { headers: app, body: { client_id: client.client_id, redirect_uri: redirect, refresh_token: "rt-table", code_challenge: challenge, code_challenge_method: "S256", access: "full" } })).json;
+	const token = (await call(mcp, "POST", "/api/mcp?op=token", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: granted.code, client_id: client.client_id, redirect_uri: redirect, code_verifier: verifier }).toString() })).json.access_token;
+	drive.put(KEYS_FILE, { keys: [{ id: granted.id, name: "Claude", access: "full", kind: "agent" }] });
+	const pic = "data:image/png;base64,iVBORw0KGgoAAAA=";
+	const code = encodeSmart({ cols: [{ type: "text" }, { type: "checkbox" }, { type: "file" }] });
+	const body = `Plan ![sky](${pic})\n\n| Task | Done | Proof |\n| --- | --- | --- |\n| Rent | \\[x\\] |  |\n\n{: smart=${code}}`;
+	drive.put("sincerely-yours-backup.json", { app: "sincerely-yours", name: "Ada", notes: [note("budget", body, { title: "Budget" })], boxes: [], deleted: {}, trash: [] });
+	const rpc = async (method, params) => (await call(mcp, "POST", "/api/mcp", { headers: { authorization: `Bearer ${token}` }, body: { jsonrpc: "2.0", id: 5, method, params } })).json;
+	const tool = async (name, args) => (await rpc("tools/call", { name, arguments: args })).result;
+
+	// Read: the picture as a short place, the smart table's columns by name.
+	const read = (await tool("get_card", { id: "budget" })).structuredContent;
+	assert.match(read.text, /!\[sky\]\(#picture-1\)/);
+	assert.equal(read.text.includes("base64"), false);
+	assert.deepEqual(read.tables[0].columns.map((c) => [c.name, c.type]), [["Task", "text"], ["Done", "checkbox"], ["Proof", "file"]]);
+
+	// Written back without the setup line, with a new row and a picture and a PDF in the File column.
+	const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#0a7" } }).png().toBuffer();
+	const text = "Plan ![sky](#picture-1)\n\n| Task | Done | Proof |\n| --- | --- | --- |\n| Rent | [x] | [bill.png](#new-file-1) |\n| Food | [ ] | [receipt.pdf](#new-file-2) |";
+	const files = [{ file_base64: png.toString("base64"), file_name: "bill.png" }, { file_base64: PDF.toString("base64"), file_name: "receipt.pdf" }];
+	const out = await tool("update_card", { id: "budget", content: text, files });
+	assert.notEqual(out.isError, true, out.content && out.content[0].text);
+	const after = out.structuredContent;
+	assert.deepEqual(after.tables[0].columns.map((c) => c.type), ["text", "checkbox", "file"], "still smart");
+	assert.equal(after.metadata.files.length, 1, "the PDF is kept with the card");
+	assert.match(after.text, /!\[bill\.png\]\(#picture-2\)/, "the cell's picture reads as a place too");
+	assert.match(after.text, new RegExp(`\\[receipt\\.pdf\\]\\(#file-${after.metadata.files[0].id}\\)`));
+	// What the app takes in: the old picture whole, checkboxes as the app writes them, the setup line back.
+	const ops = [...drive.files.values()].filter((f) => f.name.startsWith("sy-api-op-")).map((f) => JSON.parse(f.body.toString("utf8")));
+	const saved = ops.find((o) => o.type === "update").body;
+	assert.ok(saved.includes(pic));
+	assert.match(saved, /\| Food \| \\\[ \\\] \|/);
+	assert.match(saved, /!\[bill\.png\]\(data:image\/png;base64,/);
+	assert.deepEqual(decodeSmart(tablesIn(saved)[0].code).cols.map((c) => c.type), ["text", "checkbox", "file"]);
+
+	// Columns set by the AI; a place it never had is refused; files must be placed.
+	const typed = (await tool("update_card", { id: "budget", tables: [{ table: 1, columns: ["text", "checkbox", "text"] }] })).structuredContent;
+	assert.equal(typed.tables[0].columns[2].type, "text");
+	const lost = await tool("update_card", { id: "budget", content: "![x](#picture-9)" });
+	assert.equal(lost.isError, true);
+	assert.match(lost.content[0].text, /#picture-9/);
+	const loose = await tool("update_card", { id: "budget", content: "No place", files: [files[1]] });
+	assert.equal(loose.isError, true);
+	assert.match(loose.content[0].text, /isn't placed/);
+
+	// A new note made smart from the start.
+	const made = (await tool("save_card", { content: "| Item | Got |\n| --- | --- |\n| Milk | x |", tables: [{ table: 1, columns: ["text", "checkbox"] }] })).structuredContent;
+	assert.deepEqual(made.tables[0].columns.map((c) => c.type), ["text", "checkbox"]);
+});
