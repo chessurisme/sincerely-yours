@@ -9,6 +9,7 @@ import { bumpNote, findDuplicate } from "../models/duplicates.js";
 import { gcFiles } from "../services/file-cleanup.js";
 import { socialArticle, socialPostOf } from "../models/social.js";
 import { state } from "../models/state.js";
+import { cardLink } from "../services/link-cards/links.js";
 import { dayKey } from "../utils/dates.js";
 import { isEmptyMarkdown, trimMarkdown } from "../utils/markdown.js";
 import { isMarkdownFile, markdownFileToNote, MAX_MARKDOWN_BYTES } from "../models/markdown-file.js";
@@ -242,7 +243,7 @@ async function saveShared(shared, { announce = true } = {}) {
 		if (!title && picture && isEmptyMarkdown(note.body)) nameSharedPicture(note.id, picture.id);
 		// A locked app says only that it's saved; the full screen waits for no one.
 		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
-		else if (announce) showKept(note.id);
+		else if (announce) showKept(note.id, () => askWhy(note.id));
 		tellExtension(shared.card, { ok: true, already: false, noteId: note.id });
 	} else tellExtension(shared.card, { ok: false });
 }
@@ -288,6 +289,12 @@ async function saveMarkdownFiles(metas, { announce }) {
  * with its words, its pictures kept in the note, and a video as its
  * thumbnail (models/social.js). The same post sent again moves its card to the top.
  */
+/** A new link or post: once "Good find!" closes, the toast asks why it was saved (controllers/save-why.js). */
+function askWhy(id) {
+	const n = state.notes.find((x) => x.id === id);
+	if (n && (n.article || cardLink(n.body || ""))) import("./save-why.js").then((m) => m.offerWhy(id, "Saved")).catch(() => {});
+}
+
 async function saveSocial(shared, metas) {
 	const post = socialPostOf(shared.card);
 	const now = new Date();
@@ -317,7 +324,7 @@ async function saveSocial(shared, metas) {
 	markDirty({ now: true });
 	sendNewCard(note.id);
 	if (!lockWall.hidden) toast(`Saved from ${a.source}`);
-	else showKept(note.id);
+	else showKept(note.id, () => askWhy(note.id));
 	tellExtension(shared.card, { ok: true, already: false, noteId: note.id });
 }
 

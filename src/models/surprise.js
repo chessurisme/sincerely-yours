@@ -22,17 +22,56 @@ export function agoLabel(iso, now = new Date()) {
 
 const titleOf = (n) => (n.title || (n.article && n.article.title) || "").trim();
 
+// Seeing something again after a while, then after a longer while, is what
+// makes it stay. So a saved card comes round a week, a month and a year on.
+const ROUNDS = [
+	{ days: 7, ago: "a week ago" },
+	{ days: 30, ago: "a month ago" },
+	{ days: 365, ago: "a year ago" },
+];
+
+/**
+ * The cards due to come round: past one of the ROUNDS since they were saved,
+ * and not shown since. The one that reached its round most lately is first,
+ * so a big library's old cards don't stand in front of this week's.
+ * @param {object[]} notes
+ * @param {{ now?: Date, shownAt?: Record<string, string> }} [o] `shownAt`: when Surprise Me last showed each card (its day, "2026-12-21").
+ * @returns {{ note: object, ago: string }[]}
+ */
+export function dueCards(notes, { now = new Date(), shownAt = {} } = {}) {
+	const due = [];
+	for (const note of notes) {
+		const age = (now - new Date(note.createdAt)) / DAY;
+		const round = ROUNDS.findLast((r) => age >= r.days);
+		if (!round) continue;
+		const came = new Date(new Date(note.createdAt).getTime() + round.days * DAY);
+		if (shownAt[note.id] && shownAt[note.id] >= dayKey(came)) continue;
+		// Long past its round it is no longer "a week ago": say how long it has been.
+		due.push({ note, late: age - round.days, ago: age - round.days < round.days / 7 ? round.ago : agoLabel(note.createdAt, now) });
+	}
+	return due.sort((a, b) => a.late - b.late).map(({ note, ago }) => ({ note, ago }));
+}
+
 /**
  * A card to show, and why: { note, kind, why }, or null with no cards.
  * The ways to pick are tried in a shuffled order (the likelier ones more
  * often first); the first that finds a card not shown this visit wins.
  * @param {object[]} notes
- * @param {{ now?: Date, seen?: Set<string>, rand?: () => number, emotionsOf?: (n: object) => string[] }} [o]
+ * With `round`, a card due to come round (dueCards) goes before all of them.
+ * @param {{ now?: Date, seen?: Set<string>, rand?: () => number, emotionsOf?: (n: object) => string[], round?: boolean, shownAt?: Record<string, string>, whyOf?: (n: object) => string }} [o]
+ *   `whyOf`: the person's own reason for saving a card (models/save-why.js), or "".
  */
-export function pickSurprise(notes, { now = new Date(), seen = new Set(), rand = Math.random, emotionsOf = () => [] } = {}) {
+export function pickSurprise(notes, { now = new Date(), seen = new Set(), rand = Math.random, emotionsOf = () => [], round = false, shownAt = {}, whyOf = () => "" } = {}) {
 	const pool = notes.filter((n) => !seen.has(n.id));
 	const from = pool.length ? pool : notes;
 	if (!from.length) return null;
+	if (round) {
+		const [next] = dueCards(pool, { now, shownAt });
+		if (next) {
+			const mine = whyOf(next.note);
+			return { note: next.note, kind: "round", why: `You ${next.note.article ? "saved" : "wrote"} this ${next.ago}. ${mine ? `Your reason: “${mine.length > 160 ? `${mine.slice(0, 159)}…` : mine}”` : "Does it still matter to you?"}`, own: !!mine };
+		}
+	}
 	const any = (list) => list[Math.floor(rand() * list.length)];
 	const age = (n) => (now - new Date(n.createdAt)) / DAY;
 	const today = dayKey(now);

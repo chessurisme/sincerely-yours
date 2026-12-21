@@ -90,6 +90,22 @@ export async function releaseCards(list) {
 	await saveCards(list.map((c) => outOfCard(current(c.id) || c, now)));
 }
 
+/** Notes taken off a card that came back (Undo after a delete) go onto it again, in the order they had. */
+export async function putBack(kids) {
+	const now = new Date().toISOString();
+	let notes = state.notes;
+	const back = [];
+	for (const kid of kids) {
+		const cur = current(kid.id);
+		// Gone meanwhile, or put on another card: left as it is.
+		if (!cur || isChild(cur) || !canMoveInto(notes, kid.id, kid.parentId).ok) continue;
+		const card = intoCard(notes, cur, kid.parentId, now);
+		notes = notes.map((n) => (n.id === card.id ? card : n));
+		back.push(card);
+	}
+	await saveCards(back);
+}
+
 /** A new card with `body`, written straight onto card `parentId` (the Cards tab's Quick Note box). */
 export async function writeCardOn(parentId, body) {
 	const parent = current(parentId);
@@ -213,7 +229,8 @@ export function chooseCardFor(parent) {
 /**
  * Deleting a card that has notes asks what happens to them. Keeping them
  * (the first choice) makes each a card of its own; the other choice sends
- * them to the Trash with it. `trash(cards)` does the deleting.
+ * them to the Trash with it. `trash(cards, { released })` does the deleting;
+ * `released` are the notes kept, as they were, so Undo can put them back.
  */
 export function askAboutNotes(card, trash) {
 	const kids = childrenOf(state.notes, card.id);
@@ -228,7 +245,7 @@ export function askAboutNotes(card, trash) {
 				style: "dark",
 				onClick: async () => {
 					await releaseNotes(card.id);
-					await trash([current(card.id) || card]);
+					await trash([current(card.id) || card], { released: kids });
 				},
 			},
 			{ label: `Delete ${count} too`, style: "ghost", onClick: () => trash([current(card.id) || card, ...childrenOf(state.notes, card.id)]) },

@@ -125,9 +125,9 @@
 .tag__remove {
 	display: grid;
 	place-items: center;
-	width: 22px;
-	height: 22px;
-	margin-right: 4px;
+	/* As tall as the chip: 22px was under the 24px a finger needs (WCAG 2.2). */
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	border: 0;
 	border-radius: 50%;

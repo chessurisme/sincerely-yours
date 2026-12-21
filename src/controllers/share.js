@@ -346,7 +346,7 @@ export async function showShared() {
 }
 
 /** A card was deleted: stop its link if this device made one. Quiet when there is none. */
-export async function stopSharesOf(notes) {
+export async function stopSharesOf(notes, { say = (msg) => toast(msg) } = {}) {
 	const known = sharedIds();
 	if (!notes.some((n) => known.has(n.id)) || !signedIn() || state.offline) return;
 	try {
@@ -355,7 +355,7 @@ export async function stopSharesOf(notes) {
 		const ids = new Set(notes.map((n) => n.id));
 		const hit = shares.filter((s) => ids.has(s.noteId));
 		await Promise.all(hit.map((s) => svc.stopShare(s.id)));
-		if (hit.length) toast("This card was shared. The link has been stopped.");
+		if (hit.length) say("This card was shared. The link has been stopped.");
 	} catch (_) {
 		/* the link ends by itself within 24 hours */
 	}

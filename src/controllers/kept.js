@@ -1,10 +1,12 @@
 // "Good find!": what was shared is a card already. It closes by itself after
-// KEPT_MS (held down, it waits); "+ Add details" opens the card.
+// KEPT_MS (held down, it waits); "+ Add details" opens the card. Left alone,
+// what `then` holds comes after it (asking why a link was saved).
 import { $ } from "../views/dom.js";
 import { kept, KEPT_MS } from "../views/kept.js";
 import { go } from "./router.js";
 
 let keptNoteId = null;
+let keptThen = null;
 // The close runs on its own timer (the bar only shows it), paused while held.
 let keptTimer = 0;
 let keptLeft = 0;
@@ -25,8 +27,9 @@ function holdKept(on) {
 	} else runKeptTimer();
 }
 
-export function showKept(id) {
+export function showKept(id, then = null) {
 	keptNoteId = id;
+	keptThen = then;
 	keptLeft = KEPT_MS;
 	runKeptTimer();
 	kept.style.setProperty("--kept-time", `${KEPT_MS}ms`);
@@ -45,6 +48,9 @@ function closeKept() {
 	setTimeout(() => {
 		kept.hidden = true;
 		kept.classList.remove("is-closing", "is-held");
+		const then = keptThen;
+		keptThen = null;
+		then?.();
 	}, 400);
 }
 
@@ -61,6 +67,7 @@ export function initKept() {
 	});
 	$("#kept-details").addEventListener("click", () => {
 		const id = keptNoteId;
+		keptThen = null;
 		closeKept();
 		if (id) go(`note/${id}`);
 	});

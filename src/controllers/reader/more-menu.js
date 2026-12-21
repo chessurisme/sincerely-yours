@@ -15,10 +15,9 @@ import { readerAction } from "../downloads.js";
 const OWN = new Set(["copy", "cover", "download", "share", "share-link", "delete"]);
 
 function itemsFor(n) {
-	const items = plainItems(cardMenuItems(n, { reader: true })).filter((i) => i === "-" || i.id !== "cover");
-	if (canChangeCover(n)) items.unshift({ id: "cover", label: "Choose cover", key: "O" }, ...(items[0] === "-" ? [] : ["-"]));
-	// No two lines in a row, and none at the top.
-	return items.filter((i, k, all) => i !== "-" || (k > 0 && all[k - 1] !== "-"));
+	const items = plainItems(cardMenuItems(n, { reader: true }));
+	if (canChangeCover(n)) items.find((i) => i.id === "more").sub.unshift({ id: "cover", label: "Choose cover", key: "O" }, "-");
+	return items;
 }
 
 export function initReaderMore() {

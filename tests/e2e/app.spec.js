@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { encodeSmart } from "../../src/models/smart-table.js";
+import { settle } from "./settle.js";
 
 const example = (id, body = "Original body") => ({ id, title: "Original", body, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", dayKey: "2026-01-01" });
 
@@ -242,7 +243,8 @@ test("two stale editors preserve independent changes", async ({ page, context })
 });
 
 test("nested modal contains focus and Escape returns to its opener", async ({ page }, info) => {
-	await seed(page, [example("focus")]);
+	// A card with a note on it still asks what happens to the note.
+	await seed(page, [example("focus"), { ...example("focus-note"), parentId: "focus", childOrder: 1 }]);
 	await page.goto("http://localhost:8081/#/note/focus");
 	await showNotes(page, info);
 	await page.getByRole("tab", { name: "Details" }).click();
@@ -253,6 +255,79 @@ test("nested modal contains focus and Escape returns to its opener", async ({ pa
 	await page.keyboard.press("Escape");
 	await expect(page.locator("#sheet")).toBeHidden();
 	expect(await page.evaluate(() => document.activeElement.id)).toBe("reader-more");
+});
+
+// Forgiveness (docs/design-laws.md): a delete happens at once, and Undo brings the card back.
+test("deleting a card offers Undo, and Undo puts kept notes back on it", async ({ page }, info) => {
+	await seed(page, [example("lone"), { ...example("holder"), title: "Holder" }, { ...example("held"), title: "Held", parentId: "holder", childOrder: 1 }]);
+	const remove = async (id) => {
+		await page.goto(`http://localhost:8081/#/note/${id}`);
+		await showNotes(page, info);
+		await page.getByRole("tab", { name: "Details" }).click();
+		await page.locator("#reader-more").click();
+		await page.getByRole("menuitem", { name: "Delete" }).click();
+	};
+	await remove("lone");
+	await expect(page.locator("#toast")).toContainText("Moved to Trash");
+	await expect(page.locator("#sheet")).toBeHidden();
+	await expect.poll(() => stored(page, "notes", "lone")).toBeNull();
+	expect(await axe(page), "the Undo toast").toEqual([]);
+	await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+	await expect(page.locator("#toast")).toHaveText("Your card is back");
+	await expect.poll(async () => (await stored(page, "notes", "lone"))?.body).toBe("Original body");
+	await remove("holder");
+	await page.locator("#sheet").getByRole("button", { name: "Keep 1 note as cards" }).click();
+	await expect.poll(async () => (await stored(page, "notes", "held"))?.parentId ?? null).toBeNull();
+	await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+	await expect.poll(async () => (await stored(page, "notes", "held"))?.parentId).toBe("holder");
+	expect(await stored(page, "notes", "holder")).not.toBeNull();
+});
+
+// Hick's law: few rows first, the rest under More.
+test("a card's menu is short, and More holds the rest", async ({ page }, info) => {
+	await seed(page, [example("menu")]);
+	await cards(page);
+	const card = page.locator("#thread-inner .card").first();
+	await expect(card).toBeVisible();
+	if (info.project.name === "phone") {
+		await card.dispatchEvent("pointerdown", { pointerType: "touch", button: 0, bubbles: true });
+		const menu = page.locator("#lift-menu");
+		await expect(menu.getByRole("menuitem")).toHaveText(["Edit", "Pin to Home", "Add to Index", "Share", "More", "Delete"]);
+		await menu.getByRole("menuitem", { name: "More" }).click();
+		await expect(menu.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+		await menu.getByRole("menuitem", { name: "Download" }).click();
+	} else {
+		await card.click({ button: "right" });
+		await expect(page.locator(".pop").getByRole("menuitem")).toHaveText([/Open in/, /Edit/, /Pin to Home/, /Add to Index/, /Share/, /More/, /Delete/]);
+		await page.locator(".pop [data-id=more]").click();
+		await expect(page.locator(".pop--sub [data-id=rename]")).toBeVisible();
+		expect(await axe(page), "the More menu").toEqual([]);
+		await page.keyboard.press("Escape");
+		// A letter still works from the first list, for a row inside More.
+		await page.keyboard.press("w");
+	}
+	await expect(page.locator("#sheet")).toBeVisible();
+});
+
+// The generation effect: a saved link asks why, and the answer is a card on it.
+test("a saved link asks why, and leaving it alone skips it", async ({ page }) => {
+	await seed(page);
+	await (await quickNote(page)).fill("https://example.com/a-page");
+	await page.getByRole("button", { name: "Save Quick Note" }).click();
+	await expect(page.locator("#toast")).toContainText("Why this one?");
+	await page.locator("#toast").getByRole("button", { name: "Say why" }).click();
+	await expect(page.locator("#sheet-title")).toHaveText("Why did you save this?");
+	expect(await axe(page), "the why sheet").toEqual([]);
+	await page.getByRole("textbox", { name: "Why did you save this?" }).fill("For the trip");
+	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	const all = () => page.evaluate(() => new Promise((done) => { const r = indexedDB.open("sincerely-yours"); r.onsuccess = () => { const q = r.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; }));
+	await expect.poll(async () => (await all()).length).toBe(2);
+	const [why, link] = (await all()).sort((a) => (a.parentId ? -1 : 1));
+	expect(why).toMatchObject({ title: "Why I saved this", body: "For the trip", parentId: link.id });
+	// Words that aren't a link are only saved.
+	await (await quickNote(page)).fill("Just a thought");
+	await page.getByRole("button", { name: "Save Quick Note" }).click();
+	await expect(page.locator("#toast")).toHaveText("Saved to Cards");
 });
 
 test("share fallback runs under production CSP and saves with consent", async ({ page }) => {
@@ -501,18 +576,6 @@ test("local PDF pages reopen after reader resource cleanup", async ({ page }) =>
 	await expect(page.locator(".textLayer").first()).toContainText("Offline PDF regression");
 });
 
-// Lets fades and slides end before axe measures colors. An animation's
-// finished promise can stay pending (one that is stopped or started again
-// before its frame comes), which once held a whole scan until the timeout, so
-// the wait has a cap and then ends what is still running.
-async function settle(page) {
-	await page.evaluate(async () => {
-		const ending = () => document.getAnimations().filter((animation) => animation.playState !== "finished" && animation.effect?.getComputedTiming().iterations !== Infinity);
-		await Promise.race([Promise.all(ending().map((animation) => animation.finished.catch(() => {}))), new Promise((done) => setTimeout(done, 2000))]);
-		for (const animation of ending()) try { animation.finish(); } catch { /* an animation with no end can't be finished */ }
-	});
-}
-
 test("core screens have no automated WCAG A/AA violations", async ({ page }) => {
 	// Four screens, each scanned whole: slower than one flow on a two-core runner.
 	test.setTimeout(90000);
@@ -524,7 +587,7 @@ test("core screens have no automated WCAG A/AA violations", async ({ page }) => 
 		if (route.startsWith("#/note/")) await page.locator("#reader.reader--open").waitFor();
 		await page.waitForTimeout(50);
 		await settle(page);
-		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+		const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 		expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }))).toEqual([]);
 	}
 });
@@ -557,7 +620,7 @@ async function axe(page) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(50);
 	await settle(page);
-	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
 }
 

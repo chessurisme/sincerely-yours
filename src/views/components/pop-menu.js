@@ -4,7 +4,8 @@
 // panel and for a tab (controllers/card-menu.js, controllers/strip.js).
 //
 // Keys: the arrows move (→ opens a second menu, ← closes it), Enter or Space
-// chooses, a row's letter chooses it at once, Escape or Tab closes.
+// chooses, a row's letter chooses it at once (one inside a ▸ row too, without
+// opening it), Escape or Tab closes.
 
 let open = null;
 
@@ -93,6 +94,13 @@ export function openPopMenu({ items, at = null, anchor = null, label = "Menu", o
 			if (hit) {
 				e.preventDefault();
 				pick(hit);
+				return;
+			}
+			const inside = menu === root && items.flatMap((i) => i.sub || []).find((i) => i.key?.toLowerCase() === e.key.toLowerCase() && !i.disabled);
+			if (inside) {
+				e.preventDefault();
+				close();
+				onPick?.(inside.id);
 			}
 		}
 	}

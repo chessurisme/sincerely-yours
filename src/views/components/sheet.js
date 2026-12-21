@@ -132,19 +132,44 @@ const SUCCESS = /^(copied|saved|kept|done|added|restored|downloaded|shared)\b|\b
 // Every toast stays long enough to read: three seconds at least, however
 // short its caller asked for (some asked for under a second).
 export const TOAST_MIN_MS = 3000;
+// One with a button stays longer: it has to be read, chosen and reached.
+const TOAST_ACTION_MS = 9000;
 
-export function toast(msg, ms = TOAST_MIN_MS) {
-  ms = Math.max(ms, TOAST_MIN_MS);
+/** `action`: { label, onClick }, a button at the toast's end (Undo). Pointing at it or focusing it keeps the toast. */
+
+export function toast(msg, ms = TOAST_MIN_MS, action = null) {
+  ms = Math.max(ms, action ? TOAST_ACTION_MS : TOAST_MIN_MS);
   const by = document.activeElement;
   if (SUCCESS.test(msg) && by && by !== document.body && by.matches('button, [role="button"], .btn')) pulse(by);
   clearTimeout(toastTimer); clearTimeout(toastOut);
   toastEl.classList.remove('is-closing');
   toastEl.textContent = msg;
-  toastEl.hidden = false;
-  toastTimer = setTimeout(() => {
+  toastEl.classList.toggle('toast--action', !!action);
+  toastEl.onpointerenter = toastEl.onpointerleave = null;
+  const close = () => {
     toastEl.classList.add('is-closing');
     toastOut = setTimeout(() => { toastEl.hidden = true; toastEl.classList.remove('is-closing'); }, 280);
-  }, ms);
+  };
+  const run = () => { clearTimeout(toastTimer); toastTimer = setTimeout(close, ms); };
+  if (action) {
+    const b = el('button', 'toast__go', action.label);
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      if (b.disabled) return;
+      b.disabled = true;
+      clearTimeout(toastTimer);
+      close();
+      try { await action.onClick(); }
+      catch (e) { toast((e && e.message) || 'Could not finish. Please try again.', 5000); }
+    });
+    toastEl.append(b);
+    toastEl.onpointerenter = () => clearTimeout(toastTimer);
+    toastEl.onpointerleave = () => { if (!b.disabled) run(); };
+    b.onfocus = () => clearTimeout(toastTimer);
+    b.onblur = () => { if (!b.disabled && b.isConnected) run(); };
+  }
+  toastEl.hidden = false;
+  run();
 }
 
 document.addEventListener('keydown', (e) => {
