@@ -1,6 +1,6 @@
 // Long press on a card (on the thread, or in a box on the shelf): it lifts,
 // and under it the same menu as the side panel's "…" (card-actions.js:
-// cardMenuItems), in groups with lines between them. Copy and Share open in
+// cardMenuItems), in groups with lines between them. Share and More open in
 // place, with a way back. A right-click with a mouse skips the lift and opens
 // the small menu at the pointer (controllers/card-menu.js: openCardMenu).
 import { hasCover, imageNote, isVideo } from "../models/note.js";
@@ -126,11 +126,11 @@ function drawMenu(items) {
 	stagger(liftMenu);
 }
 
-/** Copy or Share opens in place: its rows, with a way back at the top. */
+/** Share or More opens in place: its rows, with a way back at the top. */
 function openSub(id) {
 	const item = liftItems.find((i) => i !== "-" && i.id === id);
 	if (!item) return;
-	drawMenu([{ back: true, label: item.label }, "-", ...item.sub.map((s) => ({ ...s, icon: s.icon || item.icon }))]);
+	drawMenu([{ back: true, label: item.label }, "-", ...item.sub.map((s) => (s === "-" ? s : { ...s, icon: s.icon || item.icon }))]);
 	liftMenu.querySelector("button")?.focus({ preventScroll: true });
 }
 

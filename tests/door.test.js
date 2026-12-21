@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { doorPhrase, findThemes, partOfDay } from "../src/models/door.js";
-import { agoLabel, pickSurprise } from "../src/models/surprise.js";
+import { whyOf, WHY_TITLE } from "../src/models/save-why.js";
+import { agoLabel, dueCards, pickSurprise } from "../src/models/surprise.js";
 
 const now = new Date(2026, 10, 10, 9, 0, 0);
 const daysAgo = (d) => new Date(now - d * 86400000).toISOString();
@@ -51,6 +52,29 @@ test("an old link still waiting says so", () => {
 	const got = pickSurprise(notes, { now, rand: () => 0.25 });
 	assert.equal(got.kind, "waiting");
 	assert.match(got.why, /3 months ago/);
+});
+
+test("a card comes round a week, a month and a year after it was saved, once each time", () => {
+	const ids = (shownAt = {}) => dueCards([note("new", 3), note("week", 7), note("month", 31), note("between", 20), note("year", 366)], { now, shownAt }).map((d) => d.note.id);
+	// The one that just reached its round is first; one saved three days ago waits.
+	assert.deepEqual(ids(), ["week", "month", "year", "between"]);
+	// Shown since its last round: not again until the next one.
+	assert.deepEqual(ids({ week: daysAgo(0).slice(0, 10), between: daysAgo(12).slice(0, 10) }), ["month", "year"]);
+	// Shown before its last round: it comes again.
+	assert.ok(ids({ month: daysAgo(20).slice(0, 10) }).includes("month"));
+	assert.equal(dueCards([note("week", 7)], { now })[0].ago, "a week ago");
+	assert.equal(dueCards([note("between", 20)], { now })[0].ago, "3 weeks ago");
+});
+
+test("a card that comes round says the person's own reason", () => {
+	const notes = [note("a", 200), note("b", 7, { article: { title: "A link" } })];
+	const got = pickSurprise(notes, { now, round: true, whyOf: () => "For the trip" });
+	assert.equal(got.note.id, "b");
+	assert.equal(got.own, true);
+	assert.match(got.why, /You saved this a week ago\. Your reason: “For the trip”/);
+	assert.match(pickSurprise(notes, { now, round: true }).why, /Does it still matter to you\?/);
+	assert.equal(whyOf([{ title: "Other", body: "no" }, { title: WHY_TITLE, body: "For\n\nthe trip" }]), "For the trip");
+	assert.equal(whyOf([]), "");
 });
 
 test("themes show only with enough cards, and only real groups", () => {

@@ -1,12 +1,17 @@
-# 20 design laws, and how Sincerely Yours uses them
+# 25 design laws, and how Sincerely Yours uses them
 
-These are 20 well-known rules about how people see and use apps. For each
+These are 25 well-known rules about how people see and use apps. For each
 one, this page says what it means in plain words, where the app already
-follows it, and what changed in November 2026 because of it. The last part
-lists what is still left to do.
+follows it, and what changed because of it. The last part lists what is still
+left to do.
 
-The changes came from two real problems: a whole journal lost to one delete,
-and a Shelf that froze for half a second at a time.
+Laws 1 to 20 were written in November 2026. Those changes came from two real
+problems: a whole journal lost to one delete, and a Shelf that froze for half a
+second at a time. Laws 21 to 25 were added in December 2026.
+
+**About the Shelf:** the Shelf and its boxes are now part of the Index, so the
+Shelf is no longer a page you can open. Where a "Changed" part below names the
+Shelf, it tells what was done back then. Its code still draws pinned boxes.
 
 ---
 
@@ -15,7 +20,7 @@ and a Shelf that froze for half a second at a time.
 **What it means:** People think a good-looking app is easier to use. They
 forgive small problems more when it looks nice.
 
-**In the app:** Cards look like real cards. Boxes on the Shelf are drawn as
+**In the app:** Cards look like real cards. Pinned boxes are drawn as
 small stacks of cards. The front page has a warm phrase and a background
 picture.
 
@@ -117,7 +122,8 @@ one more tap down.
 **What it means:** Things inside the same border or background feel like one
 group.
 
-**In the app:** Each box on the Shelf is one framed area. Settings rows sit
+**In the app:** An Index's page is two framed cards: what it is, and what is in
+it. Settings rows sit
 inside one rounded list. Canvas frames hold the things inside them.
 
 **Changed:** The daily copies are shown as rows in one list inside the Bring
@@ -138,15 +144,13 @@ Developer download counts its files too.
 
 **What it means:** Things that look alike are expected to work alike.
 
-**In the app:** The Shelf search looks just like the Cards search.
+**In the app:** A card's menu keeps the same order wherever it
+opens: the side panel, the cards, the reader and an Index.
 
 **Changed:** Before, they looked the same but didn't work the same. The Shelf
 didn't forgive spelling slips and read the words differently. Now it uses the
 Cards search's own rules (`models/search.js: notesMatching`), so "recipie"
 finds "recipe" in both.
-
-**Still to do:** The Cards search shows suggestion chips (kinds of cards,
-tags) under the box. The Shelf search doesn't yet. See "Next steps".
 
 ## 12. Recognition over recall
 
@@ -256,6 +260,69 @@ moment like that can spoil how someone feels about the app forever.
 - Every hard moment now ends kindly: "655 cards are in the Trash" with
   **Undo** right there, and "112 cards are back" after a rescue.
 
+## 21. Forgiveness (let people undo)
+
+**What it means:** Mistakes happen. Making them easy to fix is kinder, and
+faster, than asking "are you sure?" every time.
+
+**In the app:** The Trash keeps cards for 30 days. Ctrl/Cmd+Z undoes the last
+sort or move in an Index.
+
+**Changed:** Deleting one card used to ask first and then give no way back
+except the Trash. Now the card goes at once, and the message has an **Undo**
+button for 9 seconds (longer while you point at it). Deleting many picked cards
+still asks, and has Undo too. A card with notes on it still asks, because
+keeping or deleting the notes is a real choice; Undo puts kept notes back on
+the card (`controllers/note-actions.js: trashWithUndo`). A 24-hour share link
+stops when its card is deleted, and Undo doesn't start it again.
+
+## 22. Hick's law
+
+**What it means:** The more choices there are, the longer it takes to choose.
+
+**In the app:** Home has a few buttons at its foot, not every feature.
+
+**Changed:** A card's menu had 11 rows or more. Now it shows Edit, Pin to Home,
+Add to Index, Share, More and Delete (a computer adds Open in, and a song adds
+Play). The rest is under **More**. The key letters still work for the rows
+inside More, without opening it (`controllers/card-actions.js: cardMenuItems`).
+
+## 23. Generation effect
+
+**What it means:** People remember words they made themselves better than words
+they only read.
+
+**In the app:** Notes and comments on a card are in your own words.
+
+**Changed:** After you save a link, the message asks "Why this one?" with a
+**Say why** button. Leaving it alone skips it. Your answer becomes a card on the
+link's card, called "Why I saved this", so search finds it
+(`controllers/save-why.js`).
+
+## 24. Fitts's law
+
+**What it means:** Small things, and things far away, are slower and harder to
+hit.
+
+**In the app:** On a phone, menu rows are 40px tall.
+
+**Changed:** The × on tags and feelings was 22px wide. It is 28px now. The
+automatic checks (`tests/e2e/`) now also fail when a button is smaller than 24px
+with no space around it, which is the WCAG 2.2 rule.
+
+## 25. Spacing effect
+
+**What it means:** Seeing something again after a while, then after a longer
+while, helps it stay in your mind.
+
+**In the app:** On this day shows cards from past years. Same Space brings up
+cards that are close to the one you're on.
+
+**Changed:** Surprise Me brings a card back a week, a month and a year after you
+saved it, once each time. Up to three of the day's eight are such cards, and the
+rest are still chance. If you said why you saved it, your own words come back
+with it, and they are never sent to the AI (`models/surprise.js: dueCards`).
+
 ---
 
 ## What changed, in one table
@@ -269,6 +336,12 @@ moment like that can spoil how someone feels about the app forever.
 | Bring back deleted cards, in Settings > Data and the Trash | Progressive disclosure, Proximity, Recognition over recall, Serial position | `controllers/bring-back.js` |
 | The Shelf search uses the Cards search's rules | Similarity | `models/search.js`, `models/shelf.js` |
 | A faster Shelf and Shelf search | Aesthetic-usability, Cognitive load, Pareto | `views/shelf.js`, `styles/pages/shelf.css` |
+
+| Undo after a delete, with no question for a single card | Forgiveness, Peak-end | `controllers/note-actions.js`, `views/components/sheet.js: toast` |
+| A shorter card menu, with More | Hick's law, Progressive disclosure | `controllers/card-actions.js` |
+| "Why this one?" after saving a link | Generation effect | `controllers/save-why.js`, `models/save-why.js` |
+| A bigger × on tags, and a check for small buttons | Fitts's law | `styles/reader/tags.css`, `tests/e2e/` |
+| Cards come back after a week, a month and a year | Spacing effect | `models/surprise.js`, `controllers/surprise.js` |
 
 ## Done since, and what is still open
 

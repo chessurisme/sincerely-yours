@@ -3,10 +3,10 @@ import { hasChildren } from "../models/child-cards.js";
 import { shortId } from "../models/note-links.js";
 import { state } from "../models/state.js";
 import { log } from "../models/telemetry.js";
-import { moveToTrash, TRASH_DAYS } from "../models/trash.js";
+import { moveToTrash, restoreFromTrash } from "../models/trash.js";
 import { noteImageFiles } from "../models/note-images.js";
 import { noteText } from "../models/note.js";
-import { showSheet, toast } from "../views/components/sheet.js";
+import { toast } from "../views/components/sheet.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
 import { haptic } from "../utils/haptics.js";
@@ -35,44 +35,52 @@ export async function shareNote(note) {
 	}
 }
 
-/** Asks first; `onDeleted` runs once the note is gone (the reader closes itself). */
-export function confirmDeleteNote(note, { onDeleted } = {}) {
-	// A card with notes on it asks what happens to them (controllers/child-cards.js).
-	if (hasChildren(state.notes, note.id)) {
-		import("./child-cards.js").then((m) =>
-			m.askAboutNotes(note, async (cards) => {
-				await moveToTrash(cards);
-				import("./share.js").then((s) => s.stopSharesOf(cards));
-				log("Trash", `${cards.length} card${cards.length === 1 ? "" : "s"} moved to Trash (${shortId(note)} and its notes)`);
-				renderThread({ keepScroll: true });
-				markDirty({ now: true });
-				if (onDeleted) onDeleted();
-				haptic("warning");
-				toast("Moved to Trash");
-			}),
-		);
-		return;
-	}
-	showSheet({
-		tone: "danger",
-		title: "Move to Trash",
-		text: `This note goes to the Trash. You can bring it back for ${TRASH_DAYS} days. Type “trash” in the search to find it.`,
-		actions: [
-			{
-				label: "Yes, move to Trash",
-				style: "ghost",
-				onClick: async () => {
-					await moveToTrash([note]);
-					import("./share.js").then((m) => m.stopSharesOf([note]));
-					log("Trash", `1 card moved to Trash (${shortId(note)})`);
-					renderThread({ keepScroll: true });
-					markDirty({ now: true });
-					if (onDeleted) onDeleted();
-					haptic("warning");
-					toast("Moved to Trash");
-				},
-			},
-			{ label: "Cancel", style: "white" },
-		],
-	});
+/** What shows the cards by name draws them again: the reader's Cards tab and an open Index. */
+function cardsChanged() {
+	renderThread({ keepScroll: true });
+	markDirty({ now: true });
+	document.dispatchEvent(new CustomEvent("sy-child-cards"));
+	window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
+}
+
+/**
+ * Moves cards to the Trash and offers Undo in the toast. `released`: notes
+ * that were taken off a deleted card to be kept; Undo puts them back on it.
+ * `onDeleted` runs once the cards are gone.
+ */
+export async function trashWithUndo(cards, { released = [], onDeleted } = {}) {
+	await moveToTrash(cards);
+	const n = cards.length;
+	log("Trash", `${n} card${n === 1 ? "" : "s"} moved to Trash${n === 1 ? ` (${shortId(cards[0])})` : ""}`);
+	if (onDeleted) onDeleted();
+	cardsChanged();
+	haptic("warning");
+	let undone = false;
+	const undo = {
+		label: "Undo",
+		onClick: async () => {
+			undone = true;
+			const back = await restoreFromTrash(cards.map((c) => c.id));
+			if (released.length) await (await import("./child-cards.js")).putBack(released);
+			log("Trash", `${back} card${back === 1 ? "" : "s"} brought back (Undo)`);
+			cardsChanged();
+			toast(back === 1 ? "Your card is back" : `${back} cards are back`);
+		},
+	};
+	toast(n === 1 ? "Moved to Trash" : `${n} cards moved to Trash`, undefined, undo);
+	// A 24-hour link stops with its card. Saying so keeps Undo in reach, and never talks over what came after it.
+	import("./share.js").then((m) => m.stopSharesOf(cards, { say: (msg) => undone || toast(msg, undefined, undo) })).catch(() => {});
+}
+
+/**
+ * Deletes a card at once, with Undo: no question first, since the Trash keeps
+ * it anyway. Only a card with notes on it asks, because what happens to the
+ * notes is a real choice. `onDeleted` runs once the note is gone (the reader closes itself).
+ */
+export function deleteNote(note, { onDeleted } = {}) {
+	const trash = (cards, { released } = {}) => trashWithUndo(cards, { released, onDeleted });
+	const failed = (e) => toast((e && e.message) || "Could not delete this card. Please try again.", 5000);
+	if (hasChildren(state.notes, note.id)) return void import("./child-cards.js").then((m) => m.askAboutNotes(note, trash)).catch(failed);
+	// The newest copy, not the one a menu was opened with.
+	trash([state.notes.find((n) => n.id === note.id) || note]).catch(failed);
 }

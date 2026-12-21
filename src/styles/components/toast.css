@@ -23,6 +23,18 @@
 	animation: toastOut 0.28s var(--ease-out) both; /* 20% quicker than it came */
 }
 
+/* A toast with a button (Undo): snug around it, like the new-version bar. */
+.toast--action {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: max-content; /* one line where there is room, not half the screen */
+	padding: 4px 4px 4px 16px;
+}
+.toast--action[hidden] {
+	display: none;
+}
+
 /* The new-version bar: a toast that stays until it is answered. At the foot
    of the screen, where a thumb reaches it; at the top it sat under the tabs
    and the installed app's title bar, which a click drags instead. */
@@ -54,7 +66,9 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+.toast__go,
 .update-bar__go {
+	flex: none;
 	min-height: 32px;
 	padding: 0 14px;
 	border-radius: var(--r-pill);

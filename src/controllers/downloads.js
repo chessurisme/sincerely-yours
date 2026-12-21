@@ -21,7 +21,7 @@ import { portablePictures } from "../models/picture-layout.js";
 import { reader } from "../views/reader/elements.js";
 import { downloadAttachment } from "./attachments.js";
 import { chooseCover } from "./cover.js";
-import { confirmDeleteNote, shareNote } from "./note-actions.js";
+import { deleteNote, shareNote } from "./note-actions.js";
 import { openShare } from "./share-entry.js";
 
 /**
@@ -205,7 +205,7 @@ export async function readerAction(action) {
 	if (action === "share") shareNote(n);
 	if (action === "share-link") openShare(n);
 	if (action === "delete") {
-		confirmDeleteNote(n, {
+		deleteNote(n, {
 			onDeleted: () => {
 				// Nothing of the deleted card may be saved again on the way out.
 				clearTimeout(session.annotationTimer);

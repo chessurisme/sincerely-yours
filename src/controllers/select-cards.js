@@ -7,14 +7,14 @@ import { db } from "../models/db.js";
 import { selection } from "../models/selection.js";
 import { addCards, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
-import { log } from "../models/telemetry.js";
-import { moveToTrash, TRASH_DAYS } from "../models/trash.js";
+import { TRASH_DAYS } from "../models/trash.js";
 import { normalizeTags } from "../models/tags.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { thread } from "../views/elements.js";
 import { boxCards, refreshShelf } from "../views/shelf.js";
 import { renderThread } from "../views/thread/thread.js";
+import { trashWithUndo } from "./note-actions.js";
 import { markDirty } from "./sync.js";
 
 const bar = $("#select-bar");
@@ -145,13 +145,7 @@ function deleteMany() {
 	const kids = notes.flatMap((x) => childrenOf(state.notes, x.id)).filter((c) => !ids.has(c.id));
 	const trash = async (cards, { release = false } = {}) => {
 		if (release) await (await import("./child-cards.js")).releaseCards(kids);
-		await moveToTrash(cards);
-		import("./share.js").then((m) => m.stopSharesOf(cards));
-		log("Trash", `${cards.length} card${cards.length === 1 ? "" : "s"} moved to Trash`);
-		stopSelecting();
-		renderThread({ keepScroll: true });
-		markDirty({ now: true });
-		toast(`${cards.length} card${cards.length === 1 ? "" : "s"} moved to Trash`);
+		await trashWithUndo(cards, { released: release ? kids : [], onDeleted: stopSelecting });
 	};
 	if (kids.length) {
 		const k = `${kids.length} note${kids.length === 1 ? "" : "s"}`;

@@ -16,7 +16,9 @@
 // The wait is part of it: the star turns for a moment before a new surprise
 // lands, long enough to wonder what's coming, never so long it drags. Going
 // back to one already seen has no wait.
-import { shownCards } from "../models/private-cards.js";
+import { childrenOf } from "../models/child-cards.js";
+import { shownCards, withoutPrivate } from "../models/private-cards.js";
+import { whyOf } from "../models/save-why.js";
 import { moodOf, MOODS } from "../config/emotions.js";
 import { QUESTIONS } from "../config/questions.js";
 import { logAiCall } from "../models/ai-history.js";
@@ -69,6 +71,34 @@ const DAILY = 8;
 const TODAY_KEY = "sy-surprise-today";
 
 const full = () => series.length >= DAILY;
+
+// The day each card was last shown here, so the ones that come round after a
+// week, a month and a year (models/surprise.js: dueCards) come once each time.
+// Kept on this device only; up to three of a day's eight are such cards, and
+// the rest stay chance.
+const SHOWN_KEY = "sy-surprise-shown";
+const ROUNDS_A_DAY = 3;
+
+function readShown() {
+	try {
+		const kept = JSON.parse(localStorage.getItem(SHOWN_KEY) || "{}");
+		return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
+	} catch (_) {
+		return {};
+	}
+}
+
+function keepShown(id) {
+	try {
+		// Cards that are gone are let go of here, so it never outgrows the library.
+		const alive = new Set(state.notes.map((n) => n.id));
+		const kept = Object.fromEntries(Object.entries(readShown()).filter(([k]) => alive.has(k)));
+		kept[id] = dayKey(new Date());
+		localStorage.setItem(SHOWN_KEY, JSON.stringify(kept));
+	} catch (_) {
+		/* fine: the card may then come round again sooner */
+	}
+}
 
 /** After today's eight, a ninth slide says thanks and that they stay till tomorrow. */
 function thanks() {
@@ -173,12 +203,20 @@ async function make() {
 	}
 	// A card (also when there was nothing else to say).
 	// Private cards are never a surprise (models/private-cards.js).
-	const picked = pickSurprise(shownCards(state.notes), { seen: seenCards, emotionsOf: cardEmotions });
+	const picked = pickSurprise(shownCards(state.notes), {
+		seen: seenCards,
+		emotionsOf: cardEmotions,
+		round: series.filter((s) => s.round).length < ROUNDS_A_DAY,
+		shownAt: readShown(),
+		whyOf: (n) => whyOf(childrenOf(withoutPrivate(state.notes), n.id)),
+	});
 	if (!picked) return reflectionSurprise(QUESTIONS, { asked });
 	seenCards.add(picked.note.id);
+	keepShown(picked.note.id);
 	if (seenCards.size >= state.notes.length) seenCards.clear(); // every card shown once: start over
-	const line = await warmLine(picked.note, picked.why);
-	return { kind: "card", note: picked.note, text: line.why || picked.why, by: line.why ? line.provider || "the AI" : "", action: { label: "Open", open: picked.note.id } };
+	// The person's own reason is said as they wrote it, and never goes to the AI.
+	const line = picked.own ? { why: "", provider: "" } : await warmLine(picked.note, picked.why);
+	return { kind: "card", ...(picked.kind === "round" ? { round: true } : {}), note: picked.note, text: line.why || picked.why, by: line.why ? line.provider || "the AI" : "", action: { label: "Open", open: picked.note.id } };
 }
 
 /** A feeling, a fact or a question, as a card of its own. */

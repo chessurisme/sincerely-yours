@@ -307,6 +307,13 @@ async function persistNewNote({ title, body, files, when, aiLocked = false }) {
 	return { note: saved, duplicate };
 }
 
+/** A new link: the toast also asks why it was saved (loaded only then). False when the note isn't one. */
+function sayLinkSaved(note) {
+	if (!cardLink(note.body || "")) return false;
+	import("../save-why.js").then((m) => m.offerWhy(note.id)).catch(() => toast("Saved to Cards"));
+	return true;
+}
+
 export async function saveQuickNote() {
 	if (composer.quickSaving || draftEditorTab()) return false;
 	const { title, files } = state.draft;
@@ -322,7 +329,8 @@ export async function saveQuickNote() {
 		markDirty({ now: true });
 		if (!duplicate) resolveArticle(note.id);
 		haptic("success");
-		toast(duplicate ? "Already saved, so it moved to the top" : "Saved to Cards");
+		if (duplicate) toast("Already saved, so it moved to the top");
+		else sayLinkSaved(note) || toast("Saved to Cards");
 		return true;
 	} catch {
 		toast("Could not save. Your writing is still here; please try again.");
@@ -392,6 +400,7 @@ async function saveOnce() {
 	} else {
 		if (boxed) toast(`Saved in ${boxed}`);
 		else if (carded) toast(`Saved on “${carded}”`);
+		else if (!prev) sayLinkSaved(note);
 		resolveArticle(note.id);
 	}
 }

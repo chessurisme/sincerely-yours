@@ -18,7 +18,7 @@ import { openEditor } from "./composer/composer.js";
 import { chooseCover } from "./cover.js";
 import { chooseDownload } from "./downloads.js";
 import { refreshCard } from "./link-cards.js";
-import { confirmDeleteNote, shareNote } from "./note-actions.js";
+import { deleteNote, shareNote } from "./note-actions.js";
 import { go } from "./router.js";
 import { openShare } from "./share-entry.js";
 import { openSameSpace } from "./same-space.js";
@@ -192,7 +192,7 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 			openShare(note);
 			break;
 		case "delete":
-			confirmDeleteNote(note);
+			deleteNote(note);
 			break;
 	}
 }
@@ -200,8 +200,9 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 /**
  * A card menu's rows, in groups, for views/components/pop-menu.js. The side
  * panel's "…", a right-click on a card and a long press all use this list, so
- * they look and read the same. Copy and Share fold their two kinds into a ▸
- * row each, which keeps the list short. `openIn` adds New tab and Split right
+ * they look and read the same. Only what is done most stays in the first list
+ * (fewer rows are quicker to choose from); the rest is one step away in
+ * More ▸, and Share folds its two kinds. `openIn` adds New tab and Split right
  * (a computer only). `reader` leaves out what the reader's own bar already
  * has (Edit, Same Space) and what only makes sense among the cards (Select).
  */
@@ -210,32 +211,34 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 	if (openIn) {
 		items.push({ id: "open-in", label: "Open in", icon: "external-link", sub: [{ id: "tab", label: "New tab", key: "N" }, { id: "split", label: "Split right", key: "V" }] }, "-");
 	}
-	const first = [];
-	if (!reader && isPlayable(note)) first.push({ id: "play", label: nowPlaying.id === note.id ? "Stop" : "Play", key: "Y", icon: nowPlaying.id === note.id ? "stop" : "play" });
-	if (!reader && (!isReadOnly(note) || isCanvas(note))) first.push({ id: "edit", label: "Edit", key: "E", icon: "square-pen" });
-	if (!reader) first.push({ id: "rename", label: "Rename", key: "R", icon: "pencil" });
-	if (note.article && (note.article.link || note.article.url) && !isSocialPost(note)) first.push({ id: "refresh", label: "Refresh", key: "F", icon: "refresh" });
-	if (isWebArticle(note)) first.push({ id: "cover", label: "Choose cover", key: "O", icon: "image" });
-	if (first.length) items.push(...first, "-");
+	if (!reader && isPlayable(note)) items.push({ id: "play", label: nowPlaying.id === note.id ? "Stop" : "Play", key: "Y", icon: nowPlaying.id === note.id ? "stop" : "play" });
+	if (!reader && (!isReadOnly(note) || isCanvas(note))) items.push({ id: "edit", label: "Edit", key: "E", icon: "square-pen" });
+	const about = [];
+	if (!reader) about.push({ id: "rename", label: "Rename", key: "R", icon: "pencil" }, { id: "date", label: "Change Date", key: "T", icon: "calendar" });
+	if (note.article && (note.article.link || note.article.url) && !isSocialPost(note)) about.push({ id: "refresh", label: "Refresh", key: "F", icon: "refresh" });
+	// The reader adds its own Choose cover, which a product has too (controllers/reader/more-menu.js).
+	if (!reader && isWebArticle(note)) about.push({ id: "cover", label: "Choose cover", key: "O", icon: "image" });
+	if (about.length) about.push("-");
 	items.push(
 		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", key: "P", icon: "pin" },
 		{ id: "index", label: "Add to Index", key: "X", icon: "list-tree" },
-		{ id: "into-card", label: note.parentId ? "Move to another card…" : "Move into a card…", key: "M", icon: "corner-down-right" },
-		{ id: "copy-into", label: "Copy into a card…", key: "J", icon: "copy-plus" },
-		...(note.parentId ? [{ id: "take-out", label: "Take out of its card", key: "U", icon: "arrow-up-from-line" }] : []),
-	);
-	if (!reader) {
-		items.push(
-			{ id: "space", label: "Same Space", key: "S", icon: "galaxy", className: "pop__item--space" },
-			{ id: "date", label: "Change Date", key: "T", icon: "calendar" },
-			{ id: "select", label: "Select Cards", key: "L", icon: "check" },
-		);
-	}
-	items.push(
-		"-",
-		{ id: "copy-as", label: "Copy", icon: "copy", sub: [{ id: "copy", label: "Copy text", key: "C", icon: "copy" }, { id: "copy-id", label: "Copy ID", key: "I", icon: "clipboard", value: shortId(note) }] },
 		{ id: "share-as", label: "Share", icon: "share-2", sub: [{ id: "share", label: "Share…", key: "H", icon: "share-2" }, { id: "share-link", label: "Link for 24 hours", key: "G", icon: "external-link" }] },
-		{ id: "download", label: "Download", key: "W", icon: "download" },
+		{
+			id: "more",
+			label: "More",
+			icon: "ellipsis",
+			sub: [
+				...about,
+				{ id: "into-card", label: note.parentId ? "Move to another card…" : "Move into a card…", key: "M", icon: "corner-down-right" },
+				{ id: "copy-into", label: "Copy into a card…", key: "J", icon: "copy-plus" },
+				...(note.parentId ? [{ id: "take-out", label: "Take out of its card", key: "U", icon: "arrow-up-from-line" }] : []),
+				"-",
+				...(reader ? [] : [{ id: "space", label: "Same Space", key: "S", icon: "galaxy", className: "pop__item--space" }, { id: "select", label: "Select Cards", key: "L", icon: "check" }, "-"]),
+				{ id: "copy", label: "Copy text", key: "C", icon: "copy" },
+				{ id: "copy-id", label: "Copy ID", key: "I", icon: "clipboard", value: shortId(note) },
+				{ id: "download", label: "Download", key: "W", icon: "download" },
+			],
+		},
 		"-",
 		{ id: "delete", label: "Delete", key: "D", icon: "trash", danger: true },
 	);
