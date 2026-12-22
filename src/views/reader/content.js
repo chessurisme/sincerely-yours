@@ -4,9 +4,9 @@ import { applyHighlights } from "./highlights.js";
 import { backlinks } from "../../models/note-links.js";
 import { childNumber, parentOf } from "../../models/child-cards.js";
 import { backLabel } from "../../models/come-back.js";
-import { sameDayCards } from "../../models/same-day.js";
 import { state } from "../../models/state.js";
 import { fillChildCards } from "./child-cards.js";
+import { fillSameDay } from "./same-day.js";
 import { wordCount } from "../../models/note-text.js";
 import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isCanvas, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -33,7 +33,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
 import { paintAiQuick } from "./ai-quick.js";
 import { feelingsEl } from "./feelings.js";
-import { articleMetaRows, cardLinks, dayLinks, fromLink, idChip, indexLinks, sourceLinkEl } from "./metadata.js";
+import { articleMetaRows, cardLinks, fromLink, idChip, indexLinks, sourceLinkEl } from "./metadata.js";
 import { indexesWith } from "../../models/index-rules.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
@@ -412,6 +412,7 @@ export function fillReader(n) {
 	fillSummary(n);
 	fillTags(n);
 	fillChildCards(n);
+	fillSameDay(n);
 	fillBoxes(n);
 	fillExtras(n);
 	// The words read off a card's pictures stay for search, not for About this card.
@@ -430,9 +431,6 @@ export function fillReader(n) {
 	// The Index entries that point to this card, each a tap away (the Shelf's boxes live there now).
 	const indexed = indexesWith(state.indexes, "note", n.id);
 	if (indexed.length) rows.push(["In Index", indexLinks(indexed)]);
-	// What was around it when it was saved helps bring the memory back.
-	const sameDay = sameDayCards(state.notes, n);
-	if (sameDay.length) rows.push(["Same day", dayLinks(sameDay, n.dayKey)]);
 	readerMeta.replaceChildren(
 		...rows.flatMap(([k, v]) => {
 			const dt = document.createElement("dt");

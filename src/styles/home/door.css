@@ -242,19 +242,37 @@
 		box-shadow: 0 0 0 1px var(--line);
 	}
 }
+/* On the icons' row, starting where the words above it do; the bar is as long as its words. */
 .door__togo {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+	display: grid;
+	gap: 6px;
+	margin-inline-start: calc(var(--door-inset) - 12px);
 	color: var(--gray);
 	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
 }
-.door__togo[hidden] {
+/* While writing, Save takes its room. */
+.door__togo[hidden],
+.door__composer:has(.door__save-slot[aria-hidden="false"]) .door__togo {
 	display: none;
 }
 .door__togo progress {
-	width: 48px;
-	accent-color: var(--teal);
+	appearance: none;
+	width: 100%;
+	height: 4px;
+	border: 0;
+	border-radius: 2px;
+	overflow: hidden;
+	background: var(--line);
+}
+.door__togo ::-webkit-progress-bar {
+	background: none;
+}
+.door__togo ::-webkit-progress-value {
+	border-radius: 2px;
+	background: var(--teal);
+}
+.door__togo ::-moz-progress-bar {
+	background: var(--teal);
 }
 /* Surprise Me, while it's looking: the label breathes. */
 .door__btn[aria-busy="true"] {
@@ -413,6 +431,7 @@
 .door--photo .door__shortcut {
 	color: #141a19;
 }
+.door--photo .door__togo,
 .door--photo .door__note::placeholder { color: #555d5b; }
 .door--photo .door__focus { color: #a94616; }
 .door--photo .door__save { background: #0e5e63; color: #fff; }

@@ -202,8 +202,9 @@ function indexPinEl(index, count) {
 function paintToGo(count) {
 	doorToGo.hidden = !count || count >= SURPRISE_MIN_CARDS;
 	if (doorToGo.hidden) return;
-	doorToGo.firstElementChild.value = count;
-	doorToGo.lastElementChild.textContent = `${count} of ${SURPRISE_MIN_CARDS} cards to open Surprise Me`;
+	doorToGo.lastElementChild.value = count;
+	doorToGo.firstElementChild.textContent = `Surprise Me: ${count} of ${SURPRISE_MIN_CARDS} cards`;
+	doorToGo.title = `Surprise Me opens at ${SURPRISE_MIN_CARDS} cards`;
 }
 
 /** The cards whose day has come (models/come-back.js), over the pins, each with a way to put it away. */

@@ -537,6 +537,10 @@
 	}
 }
 /* One row that scrolls sideways; each card a small frame over its name. */
+/* Put away starts where the card's name over it does. */
+#come-back .home-pins__all {
+	margin-inline-start: -6px;
+}
 .home-pins__row {
 	display: flex;
 	gap: var(--pin-gap, 14px);

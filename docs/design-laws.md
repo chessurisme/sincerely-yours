@@ -340,15 +340,16 @@ were around it.
 
 **In the app:** A card keeps its date and feelings.
 
-**Changed:** About this card has a **Same day** row: up to three other cards you
-saved that day, and a way to see them all (`models/same-day.js`).
+**Changed:** An open card has a **Same Day** tab. It shows the other cards you
+saved that day, and **See in Cards** opens the whole day in Cards
+(`views/reader/same-day.js`).
 
 ## 28. Endowed progress effect
 
 **What it means:** People keep going when they can see they have already started.
 
 **Changed:** Surprise Me opens at 50 cards, but Home never said so. Now it shows
-"12 of 50 cards to open Surprise Me" with a small bar (`views/pins.js`).
+"Surprise Me: 12 of 50 cards" with a small bar (`views/pins.js`).
 
 ## 29. Miller's law (chunking)
 
@@ -412,8 +413,8 @@ March 2027 (`api/mcp.js: OLD_TOOLS_END`).
 | A bigger × on tags, and a check for small buttons | Fitts's law | `styles/reader/tags.css`, `tests/e2e/` |
 | Cards come back after a week, a month and a year | Spacing effect | `models/surprise.js`, `controllers/surprise.js` |
 | Bring a card back to Home on a day you pick | Implementation intentions, Zeigarnik | `models/come-back.js`, `controllers/come-back.js` |
-| What else was saved the same day | Encoding specificity | `models/same-day.js`, `views/reader/metadata.js` |
-| "12 of 50 cards to open Surprise Me" | Endowed progress, Goal-gradient | `views/pins.js` |
+| What else was saved the same day | Encoding specificity | `models/same-day.js`, `views/reader/same-day.js` |
+| "Surprise Me: 12 of 50 cards" | Endowed progress, Goal-gradient | `views/pins.js` |
 | Settings in four groups | Miller's law, Proximity | `index.html` |
 
 ## Done since, and what is still open

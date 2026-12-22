@@ -27,8 +27,8 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
 import { go, parseHash } from "../router.js";
-import { searchHistory, showSearch } from "../search.js";
 import { openCardBeside } from "../strip.js";
+import { hasSameDay } from "../../views/reader/same-day.js";
 import { drawStrip } from "../../views/strip.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 import { confirmRemoveBookmark } from "./bookmarks.js";
@@ -82,6 +82,7 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 	// A card opens on Details; only coming back to a card in its own tab keeps the tab it was left on.
 	session.notesTab = position ? position.notesTab : "details";
 	if (session.notesTab === "lyrics" && !hasLyricsTab(n)) session.notesTab = "details";
+	if (session.notesTab === "same-day" && !hasSameDay(n)) session.notesTab = "details";
 	// The Note tab is gone: a card last left on it opens on Cards, where its old note shows.
 	if (session.notesTab === "notes") session.notesTab = "cards";
 	session.note = n;
@@ -265,12 +266,5 @@ export function initReader() {
 		}
 		const index = e.target.closest("[data-open-index]");
 		if (index) go(`index/${index.dataset.openIndex}`);
-		// Every card of its day, as a search in Cards.
-		const day = e.target.closest("[data-open-day]");
-		if (day) {
-			go("cards");
-			showSearch(`on:${day.dataset.openDay}`);
-			searchHistory(`on:${day.dataset.openDay}`);
-		}
 	});
 }

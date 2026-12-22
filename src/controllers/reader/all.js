@@ -19,6 +19,7 @@ import { initReaderPictureColors } from "./picture-colors.js";
 import { initReaderPins } from "./pins.js";
 import { initReaderPlainText } from "./plain-text.js";
 import { initReader } from "./reader.js";
+import { initReaderSameDay } from "./same-day.js";
 import { initReaderSummaryEdit } from "./summary-edit.js";
 import { initReaderTags } from "./tags.js";
 import { initReaderTitleEdit } from "./title-edit.js";
@@ -50,6 +51,7 @@ export function initAll() {
 	initReaderVersions();
 	initReaderNotesPane();
 	initReaderChildCards();
+	initReaderSameDay();
 	watchReaderRoom();
 	initReaderComments();
 	initReaderBookmarks();

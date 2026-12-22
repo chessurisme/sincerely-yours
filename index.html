@@ -783,7 +783,7 @@
 							<div class="door__tools" role="group" aria-label="Shortcuts">
 								<button class="door__btn door__surprise" id="door-surprise" type="button" hidden><svg class="icon icon--16 door__gift" aria-hidden="true"><use href="#i-gift" /></svg><span>Surprise Me</span></button>
 								<!-- Until there are enough cards for it: how far along they are (views/pins.js). -->
-								<label class="door__togo" id="door-togo" hidden><progress max="50" value="0"></progress><span></span></label>
+								<label class="door__togo" id="door-togo" hidden><span></span><progress max="50" value="0"></progress></label>
 								<div class="door__actions">
 									<button class="door__icon door__shortcut" type="button" data-nav="cards" aria-label="Cards" title="Cards">
 										<svg class="icon" aria-hidden="true"><use href="#i-playing-cards-fan" /></svg>
@@ -1004,7 +1004,7 @@
 				<ul class="rows rows--top-line settings-results" id="settings-results" hidden></ul>
 				<!-- In small groups, so a row is found at a glance. The Developer row joins the last one. -->
 				<div id="settings-rows">
-					<h2 class="rows-group__title" id="settings-group-1">You</h2>
+					<h2 class="rows-group__title" id="settings-group-1">General</h2>
 					<ul class="rows rows--top-line" aria-labelledby="settings-group-1">
 						<li>
 							<button class="row" type="button" data-nav="profile">
@@ -2436,6 +2436,10 @@
 						<button class="notes-tabs__tab" id="tab-cards" type="button" role="tab" aria-selected="false" aria-controls="pane-cards" data-tab="cards" tabindex="-1">
 							Cards<span class="notes-tabs__count" id="tab-cards-count"></span>
 						</button>
+						<!-- The other cards saved on the same day (views/reader/same-day.js); hidden when there are none. -->
+						<button class="notes-tabs__tab" id="tab-same-day" type="button" role="tab" aria-selected="false" aria-controls="pane-same-day" data-tab="same-day" tabindex="-1" hidden>
+							Same Day<span class="notes-tabs__count" id="tab-same-day-count"></span>
+						</button>
 						<button class="notes-tabs__tab" id="tab-notes" type="button" role="tab" aria-selected="false" aria-controls="pane-notes" data-tab="notes" tabindex="-1" hidden>Note</button>
 						<button class="notes-tabs__tab" id="tab-comments" type="button" role="tab" aria-selected="false" aria-controls="pane-comments" data-tab="comments" tabindex="-1">
 							Comment<span class="notes-tabs__count" id="tab-comments-count"></span>
@@ -2517,6 +2521,7 @@
 					<section class="notes-pane notes-pane--cards" id="pane-cards" role="tabpanel" aria-labelledby="tab-cards" hidden>
 						<div class="child-cards" id="reader-child-cards"></div>
 					</section>
+					<section class="notes-pane notes-pane--same-day" id="pane-same-day" role="tabpanel" aria-labelledby="tab-same-day" hidden></section>
 					<section class="notes-pane notes-pane--details" id="pane-details" role="tabpanel" aria-labelledby="tab-details">
 						<!-- On a wide screen the card's title, date, summary and buttons live here (views/reader/content.js: placeReaderHead). -->
 						<div class="details-top" id="details-head"></div>

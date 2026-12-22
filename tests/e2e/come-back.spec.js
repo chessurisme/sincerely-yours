@@ -94,23 +94,39 @@ test("the card's menu sets the day, by a tap or typed", async ({ page }, info) =
 	await expect(page.locator("#reader-meta")).not.toContainText("Comes back");
 });
 
-test("a card says what else was saved the same day", async ({ page }, info) => {
+test("the Same Day tab shows that day's cards, and opens the day in Cards", async ({ page }, info) => {
 	const at = (h) => ({ createdAt: `2026-01-01T${h}:00:00.000Z` });
-	await seed(page, [card("a", at("10")), card("b", at("11")), card("c", at("12")), card("d", at("13")), card("e", at("14")), card("x", { createdAt: "2026-02-02T12:00:00.000Z", dayKey: "2026-02-02" })]);
+	const alone = card("x", { createdAt: "2026-02-02T12:00:00.000Z", dayKey: "2026-02-02" });
+	await seed(page, [card("a", at("10")), card("b", { ...at("11"), body: "- [ ] A box to tick" }), card("c", at("12")), card("d", at("13")), card("e", { ...at("14"), tags: ["private"] }), alone]);
 	await openCard(page, "a", info);
-	const meta = page.locator("#reader-meta");
-	await expect(meta).toContainText("Same day");
-	await expect(meta.getByRole("button", { name: "Card b" })).toBeVisible();
-	await expect(meta.getByRole("button", { name: "Card e" })).toHaveCount(0);
-	await meta.getByRole("button", { name: "See all 5" }).click();
-	await expect(page.locator("#thread-inner .card")).toHaveCount(5);
+	const tab = page.getByRole("tab", { name: /Same Day/ });
+	await expect(tab).toContainText("3");
+	await tab.click();
+	const pane = page.locator("#pane-same-day");
+	await expect(pane.getByRole("link")).toHaveCount(3);
+	expect(await axe(page), "the Same Day tab").toEqual([]);
+	await pane.getByRole("link", { name: "Card b" }).click();
+	await expect(page.locator("#reader-title")).toHaveText("Card b");
+	await page.goBack();
+	await expect(page.locator("#reader-title")).toHaveText("Card a");
+	if (!(await pane.isVisible())) {
+		if (!(await tab.isVisible())) await page.getByRole("button", { name: "Show details" }).click();
+		await tab.click();
+	}
+	await pane.getByRole("button", { name: "See in Cards" }).click();
+	await expect(page.locator("#thread-inner .card")).toHaveCount(4);
+
+	// The only card of its day has no such tab.
+	await page.evaluate(() => { location.hash = "#/note/x"; });
+	await expect(page.locator("#reader-title")).toHaveText("Card x");
+	await expect(page.locator("#tab-same-day")).toBeHidden();
 });
 
 test("Home counts the cards to Surprise Me, and Settings sits in groups", async ({ page }) => {
 	await seed(page, Array.from({ length: 12 }, (_, i) => card(`n${i}`)));
-	await expect(page.locator("#door-togo")).toContainText("12 of 50 cards");
+	await expect(page.locator("#door-togo")).toContainText("Surprise Me: 12 of 50 cards");
 	await page.evaluate(() => { location.hash = "#/settings"; });
-	for (const name of ["You", "Your cards", "AI and tools", "The app"]) await expect(page.getByRole("list", { name, exact: true })).toBeVisible();
+	for (const name of ["General", "Your cards", "AI and tools", "The app"]) await expect(page.getByRole("list", { name, exact: true })).toBeVisible();
 	await expect(page.locator("#settings-rows .row")).toHaveCount(11);
 	expect(await axe(page), "Settings").toEqual([]);
 });
