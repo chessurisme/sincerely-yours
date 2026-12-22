@@ -27,6 +27,7 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
 import { go, parseHash } from "../router.js";
+import { searchHistory, showSearch } from "../search.js";
 import { openCardBeside } from "../strip.js";
 import { drawStrip } from "../../views/strip.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
@@ -264,5 +265,12 @@ export function initReader() {
 		}
 		const index = e.target.closest("[data-open-index]");
 		if (index) go(`index/${index.dataset.openIndex}`);
+		// Every card of its day, as a search in Cards.
+		const day = e.target.closest("[data-open-day]");
+		if (day) {
+			go("cards");
+			showSearch(`on:${day.dataset.openDay}`);
+			searchHistory(`on:${day.dataset.openDay}`);
+		}
 	});
 }

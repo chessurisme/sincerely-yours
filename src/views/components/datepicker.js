@@ -1,7 +1,9 @@
 // "Change Date" sheet: a box to type a date in ("Dec 25", "yesterday 9 pm"),
 // a month calendar to tap a day on, and hour + minute wheels for the time.
 // Days run from about three years back up to today (a note can't be dated in
-// the future).
+// the future). With `future` it picks a day ahead, with no time: tomorrow to
+// about three years on (controllers/come-back.js).
+import { nextTime } from "../../models/come-back.js";
 import { readTypedDateTime } from "../../models/typed-date.js";
 
 const picker = document.getElementById("date-picker");
@@ -17,13 +19,17 @@ const cancelBtn = document.getElementById("date-picker-cancel");
 const closeBtn = document.getElementById("date-picker-close");
 const typed = document.getElementById("date-picker-type");
 const typedHint = document.getElementById("date-picker-hint");
+const title = document.getElementById("date-picker-title");
+const timeRow = picker.querySelector(".cal__time");
 
 const ROW = 20;
-const DAYS_BACK = 1095; // ~3 years
+const DAYS_BACK = 1095; // ~3 years, and as far ahead with `future`
+const EXAMPLE = typed.placeholder;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 let built = false;
 let handlers = {};
+let future = false;
 let chosen = startOfDay(new Date()); // the day picked
 let shown = monthOf(chosen); // the first of the month on screen
 
@@ -39,6 +45,12 @@ const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() ==
 
 function limits() {
 	const last = startOfDay(new Date());
+	if (future) {
+		const first = new Date(last);
+		first.setDate(first.getDate() + 1);
+		last.setDate(last.getDate() + DAYS_BACK);
+		return { first, last };
+	}
 	const first = new Date(last);
 	first.setDate(first.getDate() - DAYS_BACK);
 	return { first, last };
@@ -107,25 +119,26 @@ function onTyped() {
 	}
 	const read = readTypedDateTime(text);
 	if (!read) {
-		typedHint.textContent = "Try a date like Dec 25, 12/25/2026 or yesterday.";
+		typedHint.textContent = `Try a date like Dec 25, 12/25/2026 or ${future ? "tomorrow" : "yesterday"}.`;
 		return;
 	}
 	const { first, last } = limits();
+	if (future) read.date = nextTime(read.date, text);
 	if (read.date > last) {
-		typedHint.textContent = "A card can't be dated in the future.";
+		typedHint.textContent = future ? "That's more than three years away." : "A card can't be dated in the future.";
 		return;
 	}
 	if (read.date < first) {
-		typedHint.textContent = "That's more than three years back.";
+		typedHint.textContent = future ? "Pick a day after today." : "That's more than three years back.";
 		return;
 	}
 	choose(read.date);
-	if (read.time) {
+	if (read.time && !future) {
 		scrollTo(hoursCol, read.time[0], false);
 		scrollTo(minsCol, read.time[1], false);
 		paint();
 	}
-	typedHint.textContent = read.date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (read.time ? `, ${String(read.time[0]).padStart(2, "0")}:${String(read.time[1]).padStart(2, "0")}` : "");
+	typedHint.textContent = read.date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (read.time && !future ? `, ${String(read.time[0]).padStart(2, "0")}:${String(read.time[1]).padStart(2, "0")}` : "");
 }
 
 // ── The time wheels ───────────────────────────────────────────────────────
@@ -203,12 +216,16 @@ function ensureBuilt() {
 }
 
 let closing = 0;
-export function openDatePicker({ date = new Date(), onSave } = {}) {
+export function openDatePicker({ date = new Date(), future: ahead = false, onSave } = {}) {
 	ensureBuilt();
 	clearTimeout(closing);
 	picker.classList.remove("is-closing");
 	backdrop.classList.remove("is-closing");
 	handlers = { onSave };
+	future = ahead;
+	title.textContent = future ? "Bring back on" : "Change Date";
+	timeRow.hidden = future;
+	typed.placeholder = future ? "Dec 25, or tomorrow" : EXAMPLE;
 
 	const { first, last } = limits();
 	const day = startOfDay(date);

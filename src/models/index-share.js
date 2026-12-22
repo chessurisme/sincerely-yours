@@ -63,8 +63,8 @@ export function packIndex({ rootId, indexes, notes, withPrivate = false }) {
 			if (card !== n) take(n);
 		}
 	}
-	// Account-only marks stay home: where it was pinned, and the boxes it was made from.
-	const packNote = ({ pinnedAt: _p, ...n }) => n;
+	// Account-only marks stay home: where it was pinned, the day it comes back, and the boxes it was made from.
+	const packNote = ({ pinnedAt: _p, backOn: _b, ...n }) => n;
 	const packIndexOf = (x) => {
 		const { pinnedAt, from: _f, about, follow, skip, ...rest } = x;
 		const entries = rest.entries.filter((e) => (e.kind === "note" ? picked.has(e.id) : tree.some((y) => y.id === e.id)));

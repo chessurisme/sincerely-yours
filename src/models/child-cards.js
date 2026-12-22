@@ -135,7 +135,7 @@ export function outOfCard(card, now) {
  * tags and files, but none of its pins, notes or history.
  */
 export function copyIntoCard(notes, card, parentId, id, now) {
-	const { pinnedAt, versions, parentId: _p, childOrder: _o, ...rest } = card;
+	const { pinnedAt, backOn: _b, versions, parentId: _p, childOrder: _o, ...rest } = card;
 	return { ...rest, id, parentId, childOrder: nextOrder(notes, parentId), placedAt: now, createdAt: now, updatedAt: now };
 }
 

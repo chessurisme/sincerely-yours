@@ -10,6 +10,7 @@ import { door, doorPeek, draftEditorTab, openDoor, quickNote, renderQuickNote, r
 import { app } from "../views/elements.js";
 import { richBox } from "../views/editor/rich-box.js";
 import { dayKey } from "../utils/dates.js";
+import { renderPins } from "../views/pins.js";
 import { quickNoteQuery } from "../models/door.js";
 import { openEditor, saveQuickNote } from "./composer/composer.js";
 import { focusedTab, focusTab, openInNewTab } from "./strip.js";
@@ -136,9 +137,12 @@ export function initDoor() {
 	$("#tab-notepad").addEventListener("click", () => $("#editor-open").click());
 	// Surprise Me's code comes down on its first press (the button breathes meanwhile).
 	paintSurprise();
-	// A new day while the app sat open: it glows again when the app comes back.
+	// A new day while the app sat open: it glows again when the app comes back,
+	// and the cards set for that day show.
 	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "visible") paintSurprise();
+		if (document.visibilityState !== "visible") return;
+		paintSurprise();
+		if (state.ready) renderPins();
 	});
 	$("#door-surprise").addEventListener("click", (e) => {
 		const btn = e.currentTarget;

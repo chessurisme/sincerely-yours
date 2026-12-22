@@ -523,6 +523,9 @@
 	color: var(--gray);
 	font: 500 var(--fs-callout) / 1 var(--f-sans);
 }
+[data-put-away] {
+	min-height: 32px;
+}
 @media (hover: hover) {
 	.home-pins__all:hover {
 		background: var(--sand);

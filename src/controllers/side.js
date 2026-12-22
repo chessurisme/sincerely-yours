@@ -5,7 +5,7 @@
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
 import { state } from "../models/state.js";
 import { $ } from "../views/dom.js";
-import { pinsRow, setSideFold } from "../views/pins.js";
+import { backRow, pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
 import { initDropToBox } from "./drop-to-box.js";
@@ -103,8 +103,10 @@ export function initSide() {
 	// New note on the cards' bar (a phone) opens the editor, as the panel's does.
 	$("#btn-new").addEventListener("click", () => $("#editor-open").click());
 
-	// The pinned cards on Home.
-	pinsRow.addEventListener("click", (e) => {
+	// The pinned cards on Home, and the ones that came back today.
+	for (const row of [pinsRow, backRow]) row.addEventListener("click", (e) => {
+		const away = e.target.closest("[data-put-away]");
+		if (away) return void import("./come-back.js").then((m) => m.putAway(away.dataset.putAway));
 		if (e.target.closest("[data-pins-all]")) {
 			go("cards");
 			showSearch("is:pinned");
@@ -114,7 +116,7 @@ export function initSide() {
 		const pin = e.target.closest(".home-pin[data-id]");
 		if (pin) go(`note/${pin.dataset.id}`);
 	});
-	pinsRow.addEventListener("keydown", (e) => {
+	for (const row of [pinsRow, backRow]) row.addEventListener("keydown", (e) => {
 		const pin = e.target.closest(".home-pin[data-id]");
 		if (pin && (e.key === "Enter" || e.key === " ")) {
 			e.preventDefault();

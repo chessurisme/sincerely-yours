@@ -251,6 +251,20 @@ export function cardLinks(notes) {
 	return wrap;
 }
 
+/** The first few cards saved the same day, and a way to see the whole day in Cards. */
+export function dayLinks(notes, day) {
+	const wrap = cardLinks(notes.slice(0, 3));
+	if (notes.length > 3) {
+		const all = document.createElement("button");
+		all.type = "button";
+		all.className = "reader__from";
+		all.dataset.openDay = day;
+		all.textContent = `See all ${notes.length + 1}`;
+		wrap.append(all);
+	}
+	return wrap;
+}
+
 /** Index entries as links in About this card. */
 export function indexLinks(indexes) {
 	const wrap = document.createElement("span");

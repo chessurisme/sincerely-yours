@@ -8,7 +8,7 @@ import { state } from "../models/state.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
 import { thread } from "../views/elements.js";
 import { boxCards, boxPage } from "../views/shelf.js";
-import { pinsRow } from "../views/pins.js";
+import { backRow, pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { spaceOpen } from "./same-space.js";
 import { cardMenuItems, runCardAction } from "./card-actions.js";
@@ -224,6 +224,7 @@ export function initLiftMenu() {
 	wirePress(thread, thread);
 	wirePress(boxCards, boxPage);
 	wirePress(pinsRow, pinsRow);
+	wirePress(backRow, backRow);
 
 	lift.addEventListener("pointerdown", (e) => {
 		if (e.target.closest("[data-lift-close]")) closeLift();

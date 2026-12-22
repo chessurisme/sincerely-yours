@@ -242,6 +242,20 @@
 		box-shadow: 0 0 0 1px var(--line);
 	}
 }
+.door__togo {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.2 var(--f-sans);
+}
+.door__togo[hidden] {
+	display: none;
+}
+.door__togo progress {
+	width: 48px;
+	accent-color: var(--teal);
+}
 /* Surprise Me, while it's looking: the label breathes. */
 .door__btn[aria-busy="true"] {
 	animation: door-breathe 0.9s var(--ease-in-out) infinite alternate;

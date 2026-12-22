@@ -1,12 +1,14 @@
 // Pinned Indexes, boxes and cards on Home and in the side panel. In the side panel a
 // box can unfold to show its cards. Home shows the pins as small framed faces.
 import { boardNotes } from "../models/board.js";
+import { backLabel, cardsBack } from "../models/come-back.js";
 import { cardsUnder } from "../models/index-rules.js";
 import { SURPRISE_MIN_CARDS } from "../models/door.js";
 import { shortName } from "../models/on-this-day.js";
 import { orderBoxes } from "../models/shelf.js";
 import { withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
+import { dayKey } from "../utils/dates.js";
 import { tileEl } from "./cards/card.js";
 import { $ } from "./dom.js";
 import { cardRow } from "./side-cards.js";
@@ -125,8 +127,10 @@ function indexRow(index) {
 export const PINS_SHOWN = 12;
 
 export const pinsRow = $("#pins");
+export const backRow = $("#come-back");
 const doorMore = $("#door-more");
 const doorSurprise = $("#door-surprise");
+const doorToGo = $("#door-togo");
 const sideGroup = $("#side-pins-group");
 const sideList = $("#side-pins");
 const sideName = $("#side-name");
@@ -135,6 +139,7 @@ const sideName = $("#side-name");
 let drawnSig = "";
 let drawnName = null;
 let drawnHome = "";
+let drawnBack = "";
 
 /** A pinned card on Home: its face in a small frame, its name under it. */
 function pinEl(n) {
@@ -193,6 +198,48 @@ function indexPinEl(index, count) {
 	return pin;
 }
 
+/** How far the cards are from opening Surprise Me; gone once it opens, and before the first card. */
+function paintToGo(count) {
+	doorToGo.hidden = !count || count >= SURPRISE_MIN_CARDS;
+	if (doorToGo.hidden) return;
+	doorToGo.firstElementChild.value = count;
+	doorToGo.lastElementChild.textContent = `${count} of ${SURPRISE_MIN_CARDS} cards to open Surprise Me`;
+}
+
+/** The cards whose day has come (models/come-back.js), over the pins, each with a way to put it away. */
+function renderBack() {
+	const notes = withoutPrivate(cardsBack(state.notes));
+	const sig = JSON.stringify([dayKey(), notes.map((n) => `${n.id}@${n.updatedAt}`)]);
+	if (sig === drawnBack) return;
+	drawnBack = sig;
+	backRow.hidden = !notes.length;
+	if (!notes.length) return void backRow.replaceChildren();
+	const head = document.createElement("div");
+	head.className = "home-pins__head";
+	const title = document.createElement("h2");
+	title.className = "home-pins__title";
+	title.id = "come-back-title";
+	title.textContent = "Back for you";
+	head.append(title);
+	const row = document.createElement("div");
+	row.className = "home-pins__row";
+	row.append(
+		...notes.map((n) => {
+			const item = document.createElement("div");
+			const away = document.createElement("button");
+			away.type = "button";
+			away.className = "home-pins__all";
+			away.dataset.putAway = n.id;
+			away.textContent = "Put away";
+			away.setAttribute("aria-label", `Put away ${shortName(n)}`);
+			away.title = `Came back ${backLabel(n.backOn)}`;
+			item.append(pinEl(n), away);
+			return item;
+		}),
+	);
+	backRow.replaceChildren(head, row);
+}
+
 /** Puts the pinned boxes and cards on Home and in the side panel, if they changed. */
 export function renderPins() {
 	if (drawnName !== state.name) {
@@ -213,6 +260,8 @@ export function renderPins() {
 	// The "All your cards" link under Home's row, once there are cards.
 	doorMore.hidden = !state.notes.length;
 	doorSurprise.hidden = state.notes.length < SURPRISE_MIN_CARDS;
+	paintToGo(state.notes.length);
+	renderBack();
 	if (sig === drawnSig) return;
 	drawnSig = sig;
 
