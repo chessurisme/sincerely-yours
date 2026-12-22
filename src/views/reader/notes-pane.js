@@ -9,6 +9,7 @@ import { allNotesText, notePages } from "../../models/annotation-pages.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { $, $$ } from "../dom.js";
+import { fillSameDay } from "./same-day.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerCommentCount, readerNotes, readerNotesHint, readerNotesToggle, readerSaved, readerShowComments, readerShowNotes } from "./elements.js";
 
 /** The tick in the notes footer: shown once the note is saved, gone while there's typing to save. */
@@ -96,6 +97,8 @@ export function applyNotesTab() {
 	$("#reader-notes-foot").hidden = session.notesTab !== "notes";
 	$("#pane-comments").hidden = session.notesTab !== "comments";
 	$("#pane-cards").hidden = session.notesTab !== "cards";
+	$("#pane-same-day").hidden = session.notesTab !== "same-day";
+	fillSameDay();
 }
 
 export function closeNotesMenu() {

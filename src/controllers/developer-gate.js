@@ -16,7 +16,7 @@ const TAP_GAP_MS = 600; // each within this long of the one before
 export function paintDeveloperRow() {
 	document.getElementById("row-bring-back-item").hidden = !devMode();
 	document.getElementById("trash-bring-back").hidden = !devMode();
-	const rows = $("#settings-rows");
+	const rows = $("#settings-rows > ul:last-child");
 	let li = document.getElementById("dev-row");
 	if (!devMode()) {
 		li?.remove();

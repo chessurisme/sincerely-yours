@@ -27,6 +27,7 @@ import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
 import { CARD_TYPES } from "./card-types.js";
+import { cleanBackOn } from "./come-back.js";
 import { normalizeHighlights } from "./highlights.js";
 import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
@@ -278,6 +279,8 @@ export function normalizeNotes(arr) {
 		...(typeof n.placedAt === "string" && !isNaN(Date.parse(n.placedAt)) ? { placedAt: n.placedAt } : {}),
 		// Pinned to the cork board on home (models/board.js), and when.
 		...(typeof n.pinnedAt === "string" && n.pinnedAt ? { pinnedAt: n.pinnedAt } : {}),
+		// The day it comes back to Home (models/come-back.js).
+		...(cleanBackOn(n.backOn) ? { backOn: n.backOn } : {}),
 		// "Already read / watched / bought" (the reader's CTA), and when.
 		...(typeof n.doneAt === "string" && n.doneAt ? { doneAt: n.doneAt } : {}),
 		// Feelings the person set by hand (the reader's Feelings row): they win over

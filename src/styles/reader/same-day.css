@@ -1,0 +1,43 @@
+/* The reader's Same Day tab (views/reader/same-day.js): a line with its button, then the day's cards in columns. */
+.notes-pane--same-day {
+	padding: 12px 16px 16px;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+}
+.same-day__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+.same-day__say {
+	margin: 0;
+	color: var(--gray);
+	font: 500 var(--fs-caption) / 1.4 var(--f-sans);
+}
+.same-day__head .lyrics__btn {
+	flex: none;
+}
+.same-day__cards {
+	--card-w: 140px;
+	columns: var(--card-w) auto;
+	column-gap: 12px;
+}
+/* On Cards a tile is placed by hand and sized by the masonry; here the columns do it. */
+.same-day__cards > .tile {
+	position: relative;
+	display: block;
+	width: auto;
+	margin-bottom: 14px;
+	break-inside: avoid;
+	translate: none;
+	cursor: pointer;
+}
+.same-day__cards .card {
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.same-day__cards .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+	max-height: 200px;
+	overflow: hidden;
+}

@@ -78,6 +78,9 @@
 	gap: 16px;
 	margin-top: 20px;
 }
+.cal__time[hidden] {
+	display: none;
+}
 .cal__time-label {
 	font: 500 var(--fs-callout) / var(--lh-ui) var(--f-sans);
 	color: var(--gray);

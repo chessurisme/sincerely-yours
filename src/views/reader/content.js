@@ -3,8 +3,10 @@ import * as attView from "../attachments.js";
 import { applyHighlights } from "./highlights.js";
 import { backlinks } from "../../models/note-links.js";
 import { childNumber, parentOf } from "../../models/child-cards.js";
+import { backLabel } from "../../models/come-back.js";
 import { state } from "../../models/state.js";
 import { fillChildCards } from "./child-cards.js";
+import { fillSameDay } from "./same-day.js";
 import { wordCount } from "../../models/note-text.js";
 import { activityDay, articleDetails, cardType, conversationMessages, isArticle, isCanvas, isChecklist, isConversation, isDocument, isFileCard, isPostCard, isReadOnly, isVideo, isWebArticle, pdfFile, substackNoteSlides, substackNoteText, webArticleText } from "../../models/note.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -410,10 +412,12 @@ export function fillReader(n) {
 	fillSummary(n);
 	fillTags(n);
 	fillChildCards(n);
+	fillSameDay(n);
 	fillBoxes(n);
 	fillExtras(n);
 	// The words read off a card's pictures stay for search, not for About this card.
 	$("#reader-feelings").replaceChildren(feelingsEl(n));
+	if (n.backOn) rows.push(["Comes back", backLabel(n.backOn)]);
 	rows.push(["ID", idChip(n)]);
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).
 	paintAiQuick(n);

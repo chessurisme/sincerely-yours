@@ -1,13 +1,13 @@
-# 25 design laws, and how Sincerely Yours uses them
+# 34 design laws, and how Sincerely Yours uses them
 
-These are 25 well-known rules about how people see and use apps. For each
+These are 34 well-known rules about how people see, use and build apps. For each
 one, this page says what it means in plain words, where the app already
 follows it, and what changed because of it. The last part lists what is still
 left to do.
 
 Laws 1 to 20 were written in November 2026. Those changes came from two real
 problems: a whole journal lost to one delete, and a Shelf that froze for half a
-second at a time. Laws 21 to 25 were added in December 2026.
+second at a time. Laws 21 to 34 were added in December 2026.
 
 **About the Shelf:** the Shelf and its boxes are now part of the Index, so the
 Shelf is no longer a page you can open. Where a "Changed" part below names the
@@ -323,6 +323,76 @@ saved it, once each time. Up to three of the day's eight are such cards, and the
 rest are still chance. If you said why you saved it, your own words come back
 with it, and they are never sent to the AI (`models/surprise.js: dueCards`).
 
+## 26. Implementation intentions (if-then plans)
+
+**What it means:** "I'll read it on Saturday" works better than "I'll read it
+someday". Picking when makes people more likely to do it.
+
+**Changed:** A card's menu has **More, then Bring back on…**. Pick tomorrow,
+Saturday, a week from now, or any day. On that day the card waits on Home under
+"Back for you" until you tap **Put away** (`models/come-back.js`,
+`controllers/come-back.js`). It shows on Home only; no notification is sent.
+
+## 27. Encoding specificity
+
+**What it means:** A memory comes back more easily when you see the things that
+were around it.
+
+**In the app:** A card keeps its date and feelings.
+
+**Changed:** An open card has a **Same Day** tab. It shows the other cards you
+saved that day, and **See in Cards** opens the whole day in Cards
+(`views/reader/same-day.js`).
+
+## 28. Endowed progress effect
+
+**What it means:** People keep going when they can see they have already started.
+
+**Changed:** Surprise Me opens at 50 cards, but Home never said so. Now it shows
+"Surprise Me: 12 of 50 cards" with a small bar (`views/pins.js`).
+
+## 29. Miller's law (chunking)
+
+**What it means:** People hold only a few things in mind at once, so small
+groups are easier than one long list.
+
+**Changed:** Settings was one list of 11 rows. It is now four groups of two or
+three: You, Your cards, AI and tools, The app.
+
+## 30. Gall's law
+
+**What it means:** Big things that work grow from small things that worked first.
+
+**How we build:** One small piece at a time, tested before the next. Laws 26 to
+29 were built this way: a small version first, with no new notifications.
+
+## 31. Jakob's law
+
+**What it means:** People expect your app to work like the ones they know.
+
+**In the app:** Tabs, right-click menus and Ctrl+Z work as they do elsewhere.
+
+## 32. Postel's law
+
+**What it means:** Accept messy input, and give back clean output.
+
+**In the app:** Search forgives a spelling slip. Dates can be typed many ways,
+and "Jan 5" typed in December means next January when you bring a card back.
+
+## 33. Hyrum's law
+
+**What it means:** Once people use something, someone depends on every part of it.
+
+**In the app:** When the AI tools got new names, the old names kept working until
+March 2027 (`api/mcp.js: OLD_TOOLS_END`).
+
+## 34. Doherty threshold
+
+**What it means:** An app that answers in under 0.4 seconds keeps people in flow.
+
+**In the app:** A key typed in Cards search takes about 0.1 seconds on the
+460-card test set (measured earlier, see the end of this page).
+
 ---
 
 ## What changed, in one table
@@ -342,6 +412,10 @@ with it, and they are never sent to the AI (`models/surprise.js: dueCards`).
 | "Why this one?" after saving a link | Generation effect | `controllers/save-why.js`, `models/save-why.js` |
 | A bigger × on tags, and a check for small buttons | Fitts's law | `styles/reader/tags.css`, `tests/e2e/` |
 | Cards come back after a week, a month and a year | Spacing effect | `models/surprise.js`, `controllers/surprise.js` |
+| Bring a card back to Home on a day you pick | Implementation intentions, Zeigarnik | `models/come-back.js`, `controllers/come-back.js` |
+| What else was saved the same day | Encoding specificity | `models/same-day.js`, `views/reader/same-day.js` |
+| "Surprise Me: 12 of 50 cards" | Endowed progress, Goal-gradient | `views/pins.js` |
+| Settings in four groups | Miller's law, Proximity | `index.html` |
 
 ## Done since, and what is still open
 

@@ -2,6 +2,7 @@
 // (controllers/lift-menu.js) and the "…" menu on a card in the side panel
 // (controllers/card-menu.js) both run these, so they always offer the same.
 import { BOARD_SIZE, togglePin } from "../models/board.js";
+import { backLabel } from "../models/come-back.js";
 import { copyItem } from "../models/copied.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { shortId } from "../models/note-links.js";
@@ -155,6 +156,10 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 			}
 			break;
 		}
+		case "back":
+			// Loaded on first use (controllers/come-back.js).
+			import("./come-back.js").then((m) => m.chooseBackDay(note));
+			break;
 		case "date":
 			openDatePicker({
 				date: new Date(note.createdAt),
@@ -228,6 +233,7 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 			label: "More",
 			icon: "ellipsis",
 			sub: [
+				{ id: "back", label: note.backOn ? "Comes back" : "Bring back on…", key: "B", icon: "calendar", ...(note.backOn ? { value: backLabel(note.backOn) } : {}) },
 				...about,
 				{ id: "into-card", label: note.parentId ? "Move to another card…" : "Move into a card…", key: "M", icon: "corner-down-right" },
 				{ id: "copy-into", label: "Copy into a card…", key: "J", icon: "copy-plus" },

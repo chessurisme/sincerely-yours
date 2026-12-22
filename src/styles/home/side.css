@@ -523,6 +523,9 @@
 	color: var(--gray);
 	font: 500 var(--fs-callout) / 1 var(--f-sans);
 }
+[data-put-away] {
+	min-height: 32px;
+}
 @media (hover: hover) {
 	.home-pins__all:hover {
 		background: var(--sand);
@@ -534,6 +537,10 @@
 	}
 }
 /* One row that scrolls sideways; each card a small frame over its name. */
+/* Put away starts where the card's name over it does. */
+#come-back .home-pins__all {
+	margin-inline-start: -6px;
+}
 .home-pins__row {
 	display: flex;
 	gap: var(--pin-gap, 14px);
