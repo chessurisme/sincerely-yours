@@ -17,6 +17,7 @@ import { session } from "../models/reader-session.js";
 import { focusPane, frontPaneOf, isSettingsPath, paneSpans, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPanes } from "./panes.js";
+import { copyWorkspace, dropIndexCopies } from "./pane-workspace.js";
 
 export const strip = $("#strip");
 const readerEl = $("#reader");
@@ -86,7 +87,10 @@ export function liveWidth() {
 function markNarrow() {
 	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && roomWidth() * readerShare < 900);
 	const modal = String(!wide.matches || paneCount === 1);
-	if (readerEl.getAttribute("aria-modal") !== modal) readerEl.setAttribute("aria-modal", modal);
+	if (readerEl.getAttribute("aria-modal") !== modal) {
+		readerEl.setAttribute("aria-modal", modal);
+		document.getElementById("viewer").setAttribute("aria-modal", modal);
+	}
 }
 addEventListener("resize", markNarrow);
 
@@ -182,7 +186,7 @@ function chipEl(gid, group, count) {
  * Draws the tabs and returns the workspace route beside the reader or Notepad, if any.
  * With no arguments, redraws from the last tabs and route.
  */
-export function drawStrip(tabs = last, path = route) {
+export function drawStrip(tabs = last, path = route, { hold = false } = {}) {
 	if (!tabs) return;
 	last = tabs;
 	route = path;
@@ -196,6 +200,10 @@ export function drawStrip(tabs = last, path = route) {
 	}) : [];
 	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
 	const workspace = beside || focusedPane;
+	// The cards or an Index are leaving a pane that stays on screen: a copy keeps their place there.
+	const left = workspace.id !== workspaceId && tabs.panes.find((p) => p.id === workspaceId);
+	if (left && wide.matches) copyWorkspace(tabIn(left).path);
+	dropIndexCopies(new Set(tabs.panes.flatMap((p) => p.list.map((t) => t.path))));
 	if (path !== "editor" || beside) workspaceId = workspace.id;
 	const spans = paneSpans(tabs);
 	const besidePath = beside && tabIn(beside).path;
@@ -218,7 +226,7 @@ export function drawStrip(tabs = last, path = route) {
 	markNarrow();
 	// Window controls take up padding inside the tracks, so the split stays aligned.
 	strip.style.gridTemplateColumns = spans.map(({ f }) => `minmax(0, ${f}fr)`).join(" ");
-	if (wide.matches) drawPanes(tabs, spans, beside?.id, new Set([reader?.id, editor?.id]));
+	if (wide.matches) drawPanes(tabs, spans, beside?.id, new Set([reader?.id, editor?.id]), { hold });
 	const sig = tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${tabPlace(t).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|");
 	if (sig === drawnSig) {
 		markTabFocus(tabs.focus);

@@ -184,8 +184,27 @@ export function openViewer(img) {
 	growFrom = img.getBoundingClientRect();
 	viewer.hidden = false;
 	showViewerImage(i);
-	releaseFocus = trapFocus(viewer);
+	// Focus is kept in only while its card is the page: with panes, the one beside it can be at work.
+	releaseFocus = trapFocus(viewer, { active: () => location.hash.startsWith("#/note/") });
 	$("#viewer-close").focus({ preventScroll: true });
+}
+
+/** Which picture is open and how it is zoomed, to come back to; null when none is. */
+export function viewerPlace() {
+	if (viewer.hidden || !viewerSet.length) return null;
+	return { src: viewerSet[viewerIndex].src, index: viewerIndex, ...view };
+}
+
+/** Opens the picture of `place` again as it was left, with no motion. */
+export function reopenViewer(place) {
+	const images = readerImages();
+	const img = images[place.index]?.src === place.src ? images[place.index] : images.find((x) => x.src === place.src);
+	if (!img) return;
+	viewer.classList.add("viewer--still");
+	openViewer(img);
+	growFrom = null;
+	Object.assign(view, { scale: place.scale, x: place.x, y: place.y });
+	applyView();
 }
 
 export function closeViewer() {
@@ -194,7 +213,7 @@ export function closeViewer() {
 	growFrom = null;
 	releaseFocus?.();
 	releaseFocus = null;
-	viewer.classList.remove("viewer--picking", "viewer--pinning");
+	viewer.classList.remove("viewer--picking", "viewer--pinning", "viewer--still");
 	$("#viewer-dropper").setAttribute("aria-pressed", "false");
 	$("#viewer-picked").hidden = true;
 	viewerImg.removeAttribute("src");

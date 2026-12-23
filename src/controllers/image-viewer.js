@@ -154,7 +154,7 @@ export function initImageViewer() {
 	$("#viewer-prev").addEventListener("click", () => stepViewer(-1));
 	$("#viewer-next").addEventListener("click", () => stepViewer(1));
 	document.addEventListener("keydown", (e) => {
-		if (viewer.hidden || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+		if (viewer.hidden || !location.hash.startsWith("#/note/") || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
 		e.preventDefault();
 		stepViewer(e.key === "ArrowLeft" ? -1 : 1);
 	});

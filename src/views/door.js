@@ -52,7 +52,8 @@ export const atDoor = () => app.classList.contains("app--door");
 
 export function draftEditorTab() {
 	if (composer.tabId && !state.editing && editor.classList.contains("editor--open")) return composer.tabId;
-	for (const [id, edit] of parkedEdits) if (!edit.note) return id;
+	// One put aside in Drafts has its own words: the current draft is free.
+	for (const [id, edit] of parkedEdits) if (!edit.note && !edit.draftId) return id;
 	return "";
 }
 

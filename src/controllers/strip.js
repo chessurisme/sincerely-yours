@@ -26,11 +26,13 @@ import { openGroupEditor } from "../views/group-editor.js";
 import { panesEl } from "../views/panes.js";
 import { app } from "../views/elements.js";
 import { editor } from "../views/composer/elements.js";
+import { keepCopyScroll, readerCopies, releaseHeld } from "../views/pane-copies.js";
+import { returnToIndex } from "../views/pane-workspace.js";
 import { reader } from "../views/reader/elements.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
-import { go, parseHash, renderRoute } from "./router.js";
+import { go, parseHash, renderNow, renderRoute } from "./router.js";
 import { renderThread } from "../views/thread/thread.js";
 import { initTabDrag } from "./tab-drag.js";
 import { initHistoryNav } from "./history-nav.js";
@@ -72,15 +74,18 @@ function save() {
 /** Takes the new tabs, draws them, and makes the route the tab in focus. */
 let stillTimer = 0;
 /**
- * Puts a pane in focus. The card it shows is already on screen, drawn where the
- * reader draws it, so the reader takes over without its opening slide
- * (`panes-focusing`, styles/reader/reader.css). The router opens it a moment later.
+ * Between panes the reader takes over without its opening slide: the card is
+ * already on screen, where the reader draws it (`panes-focusing`, styles/reader/reader.css).
  */
-function focusPane(id) {
+function keepStill() {
 	const root = document.documentElement;
 	root.classList.add("panes-focusing");
 	clearTimeout(stillTimer);
 	stillTimer = setTimeout(() => root.classList.remove("panes-focusing"), 500);
+}
+
+/** Puts a pane in focus. */
+function focusPane(id) {
 	set(focusOn(tabs, id));
 }
 
@@ -98,11 +103,20 @@ function set(next, { route = true } = {}) {
 		save();
 		for (const id of parkedEdits.keys()) if (!paneOf(tabs, id)) parkedEdits.delete(id);
 		for (const id of readerPositions.keys()) if (!paneOf(tabs, id)) readerPositions.delete(id);
+		for (const id of readerCopies.keys()) if (!paneOf(tabs, id)) readerCopies.delete(id);
 	}
 	if (resume) resumeTabEdit(after.id, after.path);
 	const previousWorkspace = workspacePath;
 	const front = route ? (composer.tabId === after.id ? "editor" : after.path) : path;
-	workspacePath = drawStrip(tabs, front);
+	// To a pane already on screen: nothing slides, and what it shows stays until the live one is ready.
+	const across = switching && !isDrawer() && tabs.panes.length > 1;
+	if (across) {
+		keepStill();
+		keepCopyScroll(after.id);
+		returnToIndex(front);
+		if (front.startsWith("note/") && session.tabId !== after.id && frontPaneOf(tabs, session.tabId)) document.dispatchEvent(new CustomEvent("sy-reader-leaving"));
+	}
+	workspacePath = drawStrip(tabs, front, { hold: across && front.startsWith("note/") });
 	// A muted tab silences the music while it is the one in front.
 	const silent = !!after.muted;
 	if (silent !== muted) {
@@ -110,10 +124,12 @@ function set(next, { route = true } = {}) {
 		document.dispatchEvent(new CustomEvent("music:mute", { detail: { muted } }));
 	}
 	if (!route) return workspacePath;
-	if (parseHash().path !== front) go(front);
-	else if (switching || previousWorkspace !== workspacePath) {
+	if (parseHash().path !== front) {
+		go(front);
+		if (switching) renderNow().finally(releaseHeld);
+	} else if (switching || previousWorkspace !== workspacePath) {
 		if (switching) go(front);
-		renderRoute();
+		renderNow().finally(releaseHeld);
 	}
 }
 
@@ -298,7 +314,7 @@ function placeAt(target) {
 export function initStrip() {
 	// A mounted reader or editor can stay in the pane beside the focused one.
 	// Interacting with it gives its own tab focus before the control handles the event.
-	for (const [surface, owner] of [[editor, composer], [reader, session]]) {
+	for (const [surface, owner] of [[editor, composer], [reader, session], [document.getElementById("viewer"), session]]) {
 		const activate = () => {
 			if (!tabs || isDrawer()) return;
 			const pane = frontPaneOf(tabs, owner.tabId);
@@ -365,6 +381,14 @@ export function initStrip() {
 		}
 	});
 
+	// A copy of the reader is only seen: its buttons, links and boxes wait until its pane is in focus.
+	panesEl.addEventListener("click", (e) => {
+		if (!e.target.closest(".pane-copy")) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const pane = e.target.closest(".pane[data-pane-id]");
+		if (pane && !String(getSelection()).trim()) focusPane(pane.dataset.paneId);
+	}, true);
 	// A click on a pane out of focus puts it in focus (not the end of a drag to select words).
 	panesEl.addEventListener("click", (e) => {
 		const pane = e.target.closest(".pane");

@@ -5,7 +5,7 @@
 // arrow keys on it).
 import { childrenOf } from "../../models/child-cards.js";
 import { putDraftAside, saveCurrentDraft } from "../../models/drafts.js";
-import { currentReaderNote, session } from "../../models/reader-session.js";
+import { childDrafts, currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { haptic } from "../../utils/haptics.js";
 import { openPopMenu } from "../../views/components/pop-menu.js";
@@ -18,7 +18,7 @@ import { cardMenuItems, plainItems, runCardAction } from "../card-actions.js";
 import { cardOf, chooseCardFor, moveNoteTo, oldNoteToCard, takeCardOut, writeCardOn } from "../child-cards.js";
 import { openCardBeside } from "../strip.js";
 import { resolveArticle } from "../link-cards.js";
-import { openEditor } from "../composer/composer.js";
+import { freeDraft, openEditor } from "../composer/composer.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
 
 const find = (id) => state.notes.find((n) => n.id === id) || null;
@@ -52,6 +52,8 @@ async function saveCompose(n) {
 async function focusCompose(n) {
 	const body = childComposeText().trim();
 	if (body) {
+		// A new card being written in another tab keeps its own words.
+		freeDraft();
 		// A new note in the Notepad is the current draft: one with words is put aside in Drafts first, never written over.
 		const d = state.draft;
 		const busy = !!((d.title || "").trim() || (d.body || "").trim() || d.files.length);
@@ -190,6 +192,7 @@ export function initReaderChildCards() {
 		if (e.target.id !== "child-compose-text") return;
 		const save = pane.querySelector("[data-child-save]");
 		if (save) save.disabled = !e.target.value.trim();
+		childDrafts[e.target.value.trim() ? "add" : "delete"](e.target.closest(".child-compose").dataset.card);
 	});
 	pane.addEventListener("pointerdown", (e) => {
 		const grip = e.target.closest("[data-child-grip]");

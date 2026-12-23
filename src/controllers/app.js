@@ -8,7 +8,7 @@ import { loadDrafts } from "../models/drafts.js";
 import { registerSW } from "virtual:pwa-register";
 import * as att from "../models/attachments.js";
 import { db } from "../models/db.js";
-import { session } from "../models/reader-session.js";
+import { childDrafts, session } from "../models/reader-session.js";
 import * as rem from "../models/reminders.js";
 import { normalizeBoxes } from "../models/shelf.js";
 import { normalizeIndexes } from "../models/index-rules.js";
@@ -67,7 +67,7 @@ async function loadState() {
 }
 
 /** No autosave or sync is in flight, so a reload loses nothing. */
-const isSaved = () => !session.annotationTimer && !session.annotationFailed && !session.commentFailed && !cv.unsaved && !parkedEdits.size && !hasPendingWrites();
+const isSaved = () => !session.annotationTimer && !session.annotationFailed && !session.commentFailed && !cv.unsaved && !parkedEdits.size && !childDrafts.size && !hasPendingWrites();
 // A sync running is no reason to stop a reload: what it sends is already kept on the
 // device and goes up on the next open. Only the quiet update waits for it.
 const isSettled = () => isSaved() && !syncRun;

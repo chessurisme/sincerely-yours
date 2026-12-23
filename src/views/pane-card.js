@@ -32,6 +32,7 @@ export function drawPaneCard(root, n) {
 	// The title as the reader sets it for this kind, so it doesn't change size in focus.
 	root.classList.toggle("pane-card--small-title", !BIG_TITLE.includes(type));
 	root.classList.toggle("pane-card--article", isArticle(n));
+	root.classList.toggle("pane-card--picture", type === "image");
 	const parts = [];
 	const head = document.createElement("header");
 	head.className = "pane-card__head";

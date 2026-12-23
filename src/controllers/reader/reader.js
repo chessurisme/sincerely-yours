@@ -13,7 +13,7 @@ import { state } from "../../models/state.js";
 import { isSheetOpen, toast } from "../../views/components/sheet.js";
 import { showLinkConfirm } from "../../views/dialogs.js";
 import { $, $$ } from "../../views/dom.js";
-import { closeViewer, openViewer, viewer } from "../../views/image-viewer.js";
+import { closeViewer, openViewer, reopenViewer, viewer, viewerPlace } from "../../views/image-viewer.js";
 import { closeBookmarks } from "../../views/reader/bookmarks.js";
 import { fillReader, opensAsText } from "../../views/reader/content.js";
 import { annotationEditor, notesMenu, notesMore, reader, readerAtts, readerBody, readerBookmarksPanel, readerDoc, readerLead, readerMeta, readerNotes, readerToc, readerVersions, readerVideo } from "../../views/reader/elements.js";
@@ -27,7 +27,8 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
 import { go, parseHash } from "../router.js";
-import { openCardBeside } from "../strip.js";
+import { openCardBeside, tabBeside } from "../strip.js";
+import { copyReader, readerCopies } from "../../views/pane-copies.js";
 import { hasSameDay } from "../../views/reader/same-day.js";
 import { drawStrip } from "../../views/strip.js";
 import { flushAnnotation, mountAnnotation } from "./annotation.js";
@@ -52,12 +53,25 @@ function readingPosition() {
 		notesTab: session.notesTab,
 		notesOpen: readerNotes.classList.contains("reader__notes--open"),
 		notesWidth: reader.style.getPropertyValue("--notes-w"),
+		viewer: viewerPlace(), // the picture open over the card, if any
 	};
 }
 
-function rememberScroll() {
-	if (session.tabId && session.note) readerPositions.set(session.tabId, readingPosition());
+function rememberScroll(beside = tabBeside(session.tabId)) {
+	if (!session.tabId || !session.note) return;
+	readerPositions.set(session.tabId, readingPosition());
+	// Its pane stays on screen beside the one in focus: it keeps showing just this.
+	if (beside) copyReader(session.tabId);
 }
+
+// Another pane is about to take the reader (controllers/strip.js): its place is read
+// now, before the tabs are drawn anew, since reading it after lays the page out again.
+let remembered = "";
+document.addEventListener("sy-reader-leaving", () => {
+	if (!session.note || !session.tabId) return;
+	rememberScroll(true);
+	remembered = session.tabId;
+});
 
 export async function openReader(id, { tabId = "", current = () => true, refresh = false } = {}) {
 	if (!current()) return;
@@ -72,7 +86,8 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 	if (session.note) {
 		if ((await flushComments()) === false || (await flushAnnotation()) === false) return false;
 		if (!current()) return;
-		if (!sameTab) rememberScroll();
+		if (!sameTab && remembered !== session.tabId) rememberScroll();
+		remembered = "";
 		if (session.note.id !== id) releasePdf();
 	}
 	const saved = wasOpen && sameTab ? readingPosition() : readerPositions.get(tabId);
@@ -87,6 +102,7 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 	if (session.notesTab === "notes") session.notesTab = "cards";
 	session.note = n;
 	session.tabId = tabId;
+	readerCopies.delete(tabId);
 	drawStrip();
 	if (!sameTab) closeViewer(); // the tabs and the side panel stay in reach beside an open picture
 	hideHlBar();
@@ -121,6 +137,8 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 		});
 	}
 	readerDoc.scrollTo({ top: position?.top || 0, left: position?.left || 0, behavior: "instant" });
+	// The picture that was open when this tab was left is open again, at the same zoom.
+	if (position?.viewer && viewer.hidden) reopenViewer(position.viewer);
 }
 
 export async function closeReader({ current = () => true, restoreFocus = true } = {}) {

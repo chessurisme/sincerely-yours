@@ -6,7 +6,7 @@
 // them, and go up with the backup. Only then are the files removed
 // (`clear`), so a change is never lost between the two. One taken in but not
 // yet removed is remembered ("apiOpsDone"), so it isn't made twice.
-import * as att from "../models/attachments.js";
+import * as att from "../services/attachments.js";
 import { applyOps } from "../models/api-ops.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
@@ -34,7 +34,7 @@ function newFileIds(ops) {
 /**
  * The cards that came in with files (the ones the API just added) get their
  * files read here: each file's size, picture shape and sound's length are
- * worked out (models/attachments.js: describe), and its bytes kept on this device.
+ * worked out (services/attachments.js: describe), and its bytes kept on this device.
  * Returns the notes, with those files described.
  */
 async function readArrivingFiles(notes, arriving) {
