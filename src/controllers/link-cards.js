@@ -3,6 +3,7 @@ import { saveNoteChange } from "../models/note-commands.js";
 // article anywhere else) becomes a card for what's behind it. This fetches
 // the card (services/link-cards/) and shows its progress on the thread.
 import * as attFiles from "../services/attachments.js";
+import { withAiCaptions } from "../models/captions.js";
 import { db } from "../models/db.js";
 import { articleInFlight } from "../models/link-fetches.js";
 import { normalizeArticle } from "../models/note-schema.js";
@@ -139,6 +140,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 				metas.push(meta);
 			}
 			updated.attachments = [...(cur.attachments || []), ...metas];
+			// The sentences the summary wrote for them.
+			updated = withAiCaptions(updated, a.captions);
 		}
 		updated = await saveNoteChange(updated, { base: cur });
 		markDirty({ now: true });

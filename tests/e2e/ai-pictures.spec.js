@@ -11,7 +11,7 @@ async function open(page, { status = () => 200 } = {}) {
 	await page.route("**/api/summarize", (route) => {
 		asked.push(route.request().postDataJSON());
 		const code = status(asked.length);
-		return route.fulfill({ status: code, json: code === 200 ? ANSWER : { error: "upstream" } });
+		return route.fulfill({ status: code, json: code === 200 ? { ...ANSWER, captions: (asked.at(-1).pieces || []).map(() => "A small black mark sits on a white page.") } : { error: "upstream" } });
 	});
 	await page.goto("http://localhost:8081/");
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
@@ -51,6 +51,8 @@ test("dropped pictures are looked at, on white, and get all the AI found", async
 		expect(n.title).toBe("A Red Square");
 		expect(n.summary).toBe("A plain red square.");
 		expect(n.tags).toEqual(["red", "square"]);
+		// Its caption came in the same look, kept by its file.
+		expect(n.captions).toEqual({ [`file:${n.attachments[0].id}`]: { text: "A small black mark sits on a white page." } });
 	}
 	expect(asked).toHaveLength(2);
 	// The long one goes in pieces.

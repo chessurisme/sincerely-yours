@@ -14,6 +14,7 @@
 // Never a card locked from the AI. Every call shows in "Sent to AI". This
 // only asks; controllers/reader/extras.js puts what came back on the card.
 import * as attFiles from "./attachments.js";
+import { captionKey } from "../models/captions.js";
 import { isPictureCard } from "../models/ai-auto.js";
 import { feelingText, pictureSources } from "../models/space.js";
 import { lyricsForAi, summaryMissesLyrics } from "../models/lyrics-for-ai.js";
@@ -57,7 +58,7 @@ export function picturesKey(n) {
 }
 
 /** A picture's file, from a card's source ("file:<id>", a data: or https: address), or null. */
-async function blobOf(src) {
+export async function blobOf(src) {
 	if (src.startsWith("file:")) return attFiles.blobFor(src.slice(5)).catch(() => null);
 	try {
 		const res = await fetch(src);
@@ -124,7 +125,7 @@ const worse = (a, b) => (RANK.indexOf(a) !== -1 && (RANK.indexOf(b) === -1 || RA
  * Asks the AI for everything a card is missing. Resolves
  * { filled: ["summary", "tags", "title", "words", "feelings"…], patch, status }:
  * `patch` is what to put on the card ({ article: {…}, tags, title,
- * pictureText, pictureTextFor, summary and emotions for a note }), to be
+ * pictureText, pictureTextFor, captions, summary and emotions for a note }), to be
  * saved by the caller; `status` is "ok", or why some part didn't come
  * ("busy", "off", "nokey", "offline", "failed"); "sent" when nothing was missing.
  * `only` picks from the missing parts (what may go unasked, models/ai-auto.js).
@@ -159,6 +160,7 @@ export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
 					filled.push("tags");
 				}
 				if (emotions && emotions.length) filled.push("feelings");
+				if (card.captions && Object.keys(card.captions).length) patch.captions = card.captions;
 				// A picture card's summary read the words in its pictures too.
 				if (parts.includes("words") && SHOWN.includes(n.article.type) && input.files.length && typeof card.words === "string") {
 					patch.pictureText = card.words;
@@ -191,13 +193,17 @@ export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
 		const needWords = parts.includes("words") && patch.pictureTextFor === undefined;
 		if (needLook || needTitle || needWords) {
 			const blobs = [];
+			const looked = [];
 			for (const src of readableSources(n)) {
 				if (blobs.length >= MAX_PICTURES) break;
 				const blob = await blobOf(src);
-				if (blob) blobs.push(blob);
+				if (blob) blobs.push(blob) && looked.push(src);
 			}
-			const { title, words, summary, tags, emotions, status: got } = blobs.length ? await readPictures(blobs) : { status: "empty" };
+			const { title, words, summary, tags, emotions, captions, status: got } = blobs.length ? await readPictures(blobs) : { status: "empty" };
 			if (got === "ok") {
+				// A sentence for each picture, shown under it in the viewer.
+				const found = looked.map((src, i) => [captionKey(src), captions[i]]).filter(([, text]) => text);
+				if (found.length) patch.captions = { ...patch.captions, ...Object.fromEntries(found) };
 				if (needTitle && title) {
 					patch.title = title;
 					filled.push("title");

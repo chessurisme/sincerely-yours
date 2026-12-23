@@ -3,6 +3,7 @@
 // (controllers/reader/extras.js) and a new link card (link-cards.js,
 // share-target.js) both use it, so a card is never asked twice for one part.
 import { autoParts, mayTryAgain } from "../models/ai-auto.js";
+import { withAiCaptions } from "../models/captions.js";
 import { forgetFeelings } from "../models/feelings.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { normalizeArticle } from "../models/note-schema.js";
@@ -45,7 +46,7 @@ export async function fillCard(id, { again = false, only } = {}) {
 	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n, { only });
 	const cur = state.notes.find((x) => x.id === id);
 	let updated = null;
-	if (cur && !cur.aiLocked && (patch.article || patch.summary || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
+	if (cur && !cur.aiLocked && (patch.article || patch.summary || patch.tags || patch.title || patch.captions || patch.pictureTextFor !== undefined)) {
 		updated = { ...cur, updatedAt: new Date().toISOString() };
 		if (patch.article && cur.article) {
 			const merged = { ...cur.article, ...patch.article };
@@ -67,6 +68,7 @@ export async function fillCard(id, { again = false, only } = {}) {
 			if (patch.pictureText) updated.pictureText = patch.pictureText;
 			else delete updated.pictureText;
 		}
+		if (patch.captions) updated = withAiCaptions(updated, patch.captions);
 		// Saved even when the card was closed while the AI worked.
 		updated = await saveNoteChange(updated, { base: cur });
 		// A note's feelings from its summary, for its words as now saved (services/feelings.js).

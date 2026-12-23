@@ -27,6 +27,7 @@ import { paintBookmarks } from "./bookmarks.js";
 import { paintComments, renderComments } from "./comments.js";
 import { conversationEl } from "./conversation.js";
 import { reader, readerAtts, readerHead, readerBody, readerEyebrowText, readerMeta, readerOld, readerReadtime, readerPageNumsBtn, readerSortBtn, readerTextBtn, readerTitle } from "./elements.js";
+import { describePictures } from "../image-viewer.js";
 import { fillExtras } from "./extras.js";
 import { fontViewerEl } from "./font-specimen.js";
 import { pdfPagesEl } from "./pdf.js";
@@ -395,6 +396,7 @@ export function fillReader(n) {
 	reader.classList.toggle("reader--small-title", !BIG_TITLE.includes(cardType(n)));
 	// A PDF is read-only too.
 	$("#reader-edit").hidden = isReadOnly(n);
+	describePictures(n);
 	syncSortButton(n);
 	syncTextButton(n);
 	if (article && n.article.lang) readerBody.lang = n.article.lang;

@@ -28,6 +28,7 @@ import { initReaderTranscript } from "./transcript.js";
 import { initReaderVersions } from "./versions.js";
 import { initReaderHighlightBar } from "../../views/reader/highlight-bar.js";
 import { initAiQuick } from "../../views/reader/ai-quick.js";
+import { initViewerCaption } from "./caption.js";
 import { initViewerColors } from "./viewer-colors.js";
 // The picture viewer only opens from a card, so its styles come with the reader.
 import "../../styles/components/image-viewer.css";
@@ -39,6 +40,7 @@ export function initAll() {
 	// Before initReader: a tap on a color circle copies it and goes no further.
 	initReaderPictureColors();
 	initViewerColors();
+	initViewerCaption();
 	initReaderExtras();
 	initAiQuick();
 	initReaderLyrics();
