@@ -267,10 +267,12 @@ test("Add cards lists only cards, and an Index inside another isn't offered", as
 
 test("an Index's music plays within it, its sections too", async ({ page }) => {
 	await page.goto("/__test/blank");
-	await writeNotes(page, [song("s1", "First song", 1), song("s2", "Second song", 2), song("s3", "Outside song", 3), trips[0]], true, { indexes: [list("mix", "Night mix", [entry("index", "calm"), entry("note", "s1"), entry("note", "trip-0")]), list("calm", "Calm", [entry("note", "s2")])] });
+	await writeNotes(page, [song("s1", "First song", 1), song("s2", "Second song", 2), song("s3", "Outside song", 3), trips[0]], true, { indexes: [list("mix", "Night mix", [entry("index", "calm"), entry("note", "s1"), entry("note", "trip-0")]), list("calm", "Calm", [entry("note", "s2")]), list("quiet", "Quiet", [entry("note", "trip-0")])] });
 	await page.goto("/#/index/mix");
-	const play = page.getByRole("button", { name: "Play the music in Night mix" });
-	await play.click();
+	// Play lives in the Index's "…", and only where there is music.
+	const more = page.locator(".index-info").getByRole("button", { name: /^More for/ });
+	await more.click();
+	await page.getByRole("menuitem", { name: /Play music/ }).click();
 	const title = page.locator(".player__title");
 	// The section's song leads, as on the page; then round again, never to the song outside.
 	await expect(title).toHaveText("Second song");
@@ -283,11 +285,17 @@ test("an Index's music plays within it, its sections too", async ({ page }) => {
 	await next.click();
 	await expect(title).toHaveText("Second song");
 	expect(await axe(page), "an Index with music").toEqual([]);
-	await page.getByRole("button", { name: "Stop the music" }).click();
+	await more.click();
+	await page.getByRole("menuitem", { name: /Stop music/ }).click();
 	await expect(page.locator(".player__title")).toBeHidden();
 	// One song's own Play keeps to the Index as well.
 	await page.locator(".index-tree").getByRole("button", { name: "Play First song" }).click();
 	await expect(page.locator(".player__by")).toContainText("From Night mix");
 	await next.click();
 	await expect(title).toHaveText("Second song");
+	// An Index with no songs has no Play.
+	await page.goto("/#/index/quiet");
+	await more.click();
+	await expect(page.getByRole("menuitem", { name: /Rename/ })).toBeVisible();
+	await expect(page.getByRole("menuitem", { name: /Play music/ })).toHaveCount(0);
 });
