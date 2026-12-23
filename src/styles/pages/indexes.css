@@ -757,13 +757,6 @@
 	align-items: center;
 	gap: var(--sp-2xs);
 }
-.index-play {
-	background: var(--teal);
-	color: var(--white);
-}
-:root[data-theme="dark"] .index-play {
-	color: #0d1514;
-}
 .index-view {
 	display: flex;
 	padding: 2px;

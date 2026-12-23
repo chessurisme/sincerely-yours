@@ -169,7 +169,7 @@ icons and name live there.
   card can be in many Indexes and stays where it is. An Index can hold
   sections, which are Indexes inside it. **Add** puts cards in, starts a
   section, or puts an Index you already have inside. An Index with songs or
-  recordings has **Play**, which stays within it. Old boxes became Indexes.
+  recordings has **Play music** in its "…", which stays within it. Old boxes became Indexes.
 - **Canvas:** the third tab (grip icon), a dotted board to draw, diagram and
   lay out cards on (`controllers/canvas/`, `views/canvas/`, `models/canvas.js`).
   Home's bar steps aside for the canvas's own: its name, pages (1 2 3 +) and

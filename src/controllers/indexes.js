@@ -203,17 +203,9 @@ const isScope = (index) => !!nowPlaying.id && nowPlaying.scope === index.id;
 /** Plays an Index's songs, its sections' too, one after another; or stops them while they are on. */
 const playIndex = (index) => document.dispatchEvent(new CustomEvent("music:queue", { detail: { index: index.id } }));
 
-/** The page's Play button says Stop while its music is on, and the row of the song it is on lights. */
+/** The row of the song that is on lights, and its button says Stop. */
 function paintPlaying() {
-	const { path } = parseHash();
-	if (!path.startsWith("index/")) return;
-	const index = findIndex(path.slice(6));
-	const btn = detailEl.querySelector(".index-play");
-	if (index && btn) {
-		const on = isScope(index);
-		btn.innerHTML = `${sprite(on ? "stop" : "play")}${on ? "Stop" : "Play"}`;
-		btn.setAttribute("aria-label", on ? "Stop the music" : `Play the music in ${index.name}`);
-	}
+	if (!parseHash().path.startsWith("index/")) return;
 	for (const b of detailEl.querySelectorAll("[data-index-song]")) {
 		const on = b.dataset.indexSong === nowPlaying.id;
 		b.innerHTML = sprite(on ? "stop" : "play");
@@ -642,13 +634,6 @@ function entriesTreeEl(index) {
 	const h = el("h2", "sr-only", "What's in it");
 	h.id = "index-entries-title";
 	const tools = el("div", "index-entries__tools");
-	if (hasMusic(index)) {
-		// Its songs and recordings, sections too (controllers/music-player.js); paintPlaying names it.
-		const play = el("button", "page__btn index-play");
-		play.type = "button";
-		play.addEventListener("click", () => playIndex(index));
-		tools.append(play);
-	}
 	tools.append(addButton(index));
 	head.append(h, tools, viewSwitch(index));
 	main.append(head);
