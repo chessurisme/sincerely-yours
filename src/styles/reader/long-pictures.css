@@ -1,0 +1,58 @@
+/* Long pictures in the reader (past 9:16 or 16:9, models/picture-shape.js):
+   a tall one takes the column's whole width and the card scrolls down it; a
+   wide one stands in a 16:9 window and scrolls sideways. */
+.reader__atts.atts--row .att--image[data-long="tall"] {
+	width: 100%;
+	max-height: none;
+}
+.reader__atts.atts--row .att--image[data-long="tall"].att--loaded .att__img {
+	width: 100%;
+	max-height: none;
+}
+.reader__atts.atts--row .att--image[data-long="wide"],
+.reader__atts.atts--row .att--image[data-long="wide"].att--loaded {
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	overflow: auto hidden;
+	overscroll-behavior-x: contain;
+}
+.reader__atts.atts--row .att--image[data-long="wide"].att--loaded .att__img {
+	width: auto;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+}
+
+/* Its hover ring would scroll away with the picture. */
+.reader__atts.atts--row .att--image[data-long="wide"]::after {
+	display: none;
+}
+
+/* The same for a picture kept in the note's text. */
+.reader__body--pictures .pic[data-long] {
+	display: block;
+}
+.reader--media-first .reader__body--pictures .pic[data-long="tall"] .pic-surface {
+	width: 100%;
+}
+.reader--media-first .reader__body--pictures .pic[data-long="tall"] .pic-surface > img {
+	width: 100%;
+	max-height: none;
+}
+.reader__body--pictures .pic[data-long="wide"] .pic-frame__scroll {
+	aspect-ratio: 16 / 9;
+	border-radius: 14px;
+	overflow: auto hidden;
+	overscroll-behavior-x: contain;
+}
+.reader__body--pictures .pic[data-long="wide"] .pic-surface {
+	width: max-content;
+	max-width: none;
+	height: 100%;
+}
+.reader--media-first .reader__body--pictures .pic[data-long="wide"] .pic-surface > img {
+	width: auto;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+}

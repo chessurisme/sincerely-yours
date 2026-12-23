@@ -16,6 +16,7 @@ import { fullDate, readingTime } from "../../utils/format.js";
 import { markdownToCardHTML, parseImageNote, parseQuoteNote, quoteNoteToCardHTML } from "../../utils/markdown.js";
 import { colorName, inkOn, parsePaletteNote } from "../../utils/palette.js";
 import { addPictureColors, framePictures } from "./pictures.js";
+import { markLongToScroll } from "../long-picture.js";
 import { labelCheckbox } from "../cards/card.js";
 import { carouselViewerEl } from "../cards/carousel.js";
 import { addCodeCopy } from "../code-copy.js";
@@ -378,6 +379,11 @@ export function fillReader(n) {
 		// A picture shows whole at its own shape (styles/components/attachments.css).
 		...files.map((meta) => attView.attachmentEl(meta)),
 	);
+	files.forEach((meta, i) => {
+		// A wide picture's own card is what scrolls (styles/reader/long-pictures.css).
+		const card = readerAtts.children[i];
+		if (meta.kind === "image") markLongToScroll(card.querySelector("img"), card, card, meta);
+	});
 	readerAtts.hidden = !files.length;
 	// A fetched article reads like a book (serif text, hyphenated in its own
 	// language) and is read-only: the read/edit switch goes away.

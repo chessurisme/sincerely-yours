@@ -1,5 +1,6 @@
 // Pictures on cards: one picture, a gallery, a play badge.
 import { cardPicture } from "../../services/card-thumbs.js";
+import { markLong } from "../long-picture.js";
 
 // A card picture that failed to load gets a Retry button over its place.
 // An image's error doesn't bubble, so it is caught on the way down, then read
@@ -31,6 +32,7 @@ export function imageEl(image, cls) {
 /** A card's single picture, with its caption (if it has one) underneath. */
 export function captionedImage(image) {
 	const img = imageEl(image, "card__image");
+	markLong(img);
 	if (!image.caption) return img;
 	const figure = document.createElement("figure");
 	figure.className = "card__figure";

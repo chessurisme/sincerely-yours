@@ -2,6 +2,7 @@
 import { parseSubtitles, isSubtitleName, subtitlesLength, timecode } from "../utils/subtitles.js";
 import { baseName, extensionOf, fileKind } from "../models/attachments.js";
 import { blobFor, urlFor, readText } from "../services/attachments.js";
+import { markLong } from "./long-picture.js";
 const PEAK_COUNT = 56;
 
 // ---- download -------------------------------------------------------------------
@@ -160,6 +161,7 @@ function imageCard(meta, preview) {
 	img.addEventListener("error", () => {
 		if (img.getAttribute("src")) card.classList.add("att--broken");
 	});
+	markLong(img, card, meta);
 	card.insertAdjacentHTML("beforeend", NO_PICTURE);
 	card.append(img);
 	withURL(card, meta, (url) => {

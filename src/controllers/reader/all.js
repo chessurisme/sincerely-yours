@@ -31,6 +31,7 @@ import { initAiQuick } from "../../views/reader/ai-quick.js";
 import { initViewerColors } from "./viewer-colors.js";
 // The picture viewer only opens from a card, so its styles come with the reader.
 import "../../styles/components/image-viewer.css";
+import "../../styles/reader/long-pictures.css";
 
 export { closeReader, openReader } from "./reader.js";
 

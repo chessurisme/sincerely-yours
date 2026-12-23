@@ -21,13 +21,35 @@
 
 /* A note that is only images, two or more: a two-column grid of square tiles. */
 
-/* On the thread, the shelf and the board, a tall picture is cropped to 3:4
-   (the height text cards stop at), from its top; the whole picture is a tap
-   away. Video thumbnails keep their own centred 16:9. */
+/* On the thread, the shelf and the board, a picture shows whole up to 9:16
+   or 16:9. A longer one (data-long, views/long-picture.js) is cut there and
+   fades out where it goes on; the reader scrolls through all of it. Video
+   thumbnails keep their own centred 16:9. */
 .tile .card:not(.card--video) .card__body .card__image {
-	max-height: calc(var(--card-w, 320px) * 4 / 3);
 	object-fit: cover;
 	object-position: center top;
+}
+.tile .card:not(.card--video) .card__body .card__image[data-long="tall"],
+.atts--stack .att--image[data-long="tall"] {
+	aspect-ratio: 9 / 16;
+}
+.tile .card:not(.card--video) .card__body .card__image[data-long="wide"],
+.atts--stack .att--image[data-long="wide"] {
+	aspect-ratio: 16 / 9;
+}
+.atts--stack .att--image[data-long] .att__img {
+	object-position: left top;
+}
+.tile .card:not(.card--video) .card__body .card__image[data-long="wide"] {
+	object-position: left center;
+}
+.tile .card__image[data-long="tall"],
+.atts--stack .att--image[data-long="tall"] .att__img {
+	mask-image: linear-gradient(to top, transparent, #000 25%);
+}
+.tile .card__image[data-long="wide"],
+.atts--stack .att--image[data-long="wide"] .att__img {
+	mask-image: linear-gradient(to left, transparent, #000 25%);
 }
 
 /* A card picture still on its way: a rainbow turns around the card
