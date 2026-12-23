@@ -200,7 +200,10 @@ test("keys: a signed request is good only for its method and path, and only whil
 	assert.equal(auth.grantFromJwt(req(jwt(key, "GET", "/api/v1/objects", { secret: Buffer.alloc(32).toString("base64") })), "GET", ["/api/v1/objects"]), null);
 	// The key id can't be read or changed by its holder.
 	assert.equal(key.kid.includes("google-refresh"), false);
-	assert.equal(auth.unseal("sy_", key.kid.slice(0, -2) + "AA"), null);
+	// Its middle, not its end: the last characters can hold spare bits, so a new end may still be the same bytes.
+	const middle = key.kid.length >> 1;
+	const changed = key.kid[middle] === "A" ? "B" : "A";
+	assert.equal(auth.unseal("sy_", key.kid.slice(0, middle) + changed + key.kid.slice(middle + 1)), null);
 	assert.equal(auth.grantFromToken(req(`${key.kid}:${key.secret}`)).rt, "google-refresh");
 	assert.equal(auth.grantFromToken(req(`${key.kid}:wrong`)), null);
 });
