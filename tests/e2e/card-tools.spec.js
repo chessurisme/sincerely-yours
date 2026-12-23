@@ -198,3 +198,61 @@ test("a picture opened large shows its colors, to copy or keep as a card", async
 	await expect(page.locator("#reader-title")).toHaveText("Other");
 	await expect(viewer).toBeHidden();
 });
+
+test("a picture shows whole in the middle, and only a long one scrolls", async ({ page }) => {
+	await page.goto("http://localhost:8081/__test/blank");
+	const shapes = { portrait: [450, 800], landscape: [800, 450], tall: [400, 1600], wide: [1800, 400] };
+	const pictures = await page.evaluate((shapes) => Object.fromEntries(Object.entries(shapes).map(([id, [w, h]]) => {
+		const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+		const ctx = canvas.getContext("2d");
+		ctx.fillStyle = "#0e5e63"; ctx.fillRect(0, 0, w, h);
+		return [id, canvas.toDataURL("image/png")];
+	})), shapes);
+	const files = Object.entries(shapes).map(([id, [w, h]]) => ({ id: `file-${id}`, name: `${id}.png`, type: "image/png", size: 900, kind: "image", w, h }));
+	await seed(page, [
+		...Object.keys(shapes).map((id) => card(`text-${id}`, `text-${id}`, `![](${pictures[id]})`)),
+		...files.map((file) => card(file.id, file.id, "", { attachments: [file] })),
+	]);
+	await page.evaluate(async (pictures) => {
+		const database = await new Promise((resolve) => { const request = indexedDB.open("sincerely-yours"); request.onsuccess = () => resolve(request.result); });
+		const rows = await Promise.all(Object.entries(pictures).map(async ([id, src]) => ({ id: `file-${id}`, blob: await (await fetch(src)).blob() })));
+		await new Promise((resolve) => { const transaction = database.transaction("files", "readwrite"); rows.forEach((row) => transaction.objectStore("files").put(row)); transaction.oncomplete = resolve; });
+		database.close();
+	}, pictures);
+
+	const computer = page.viewportSize().width >= 900;
+	for (const kind of ["text", "file"]) for (const id of Object.keys(shapes)) {
+		await page.goto(`http://localhost:8081/#/note/${kind}-${id}`);
+		await expect(page.locator("#reader-title")).toHaveText(`${kind}-${id}`);
+		const img = page.locator(kind === "text" ? "#reader-body img" : "#reader-atts img");
+		await expect.poll(() => img.evaluate((el) => el.naturalWidth)).toBe(shapes[id][0]);
+		const seen = () => img.evaluate((el) => {
+			const doc = document.querySelector(".reader__doc"), view = doc.getBoundingClientRect(), box = el.getBoundingClientRect();
+			const side = el.closest(".pic-frame__scroll, .att--image");
+			return { above: box.top - view.top, below: view.top + doc.clientHeight - box.bottom, width: box.width, column: document.querySelector("#reader-stage").clientWidth, down: doc.scrollHeight - doc.clientHeight, across: side.scrollWidth - side.clientWidth };
+		});
+		if (id === "tall") {
+			await expect.poll(async () => { const s = await seen(); return Math.abs(s.width - s.column) < 2 && s.below < 0 && s.down > 0; }).toBe(true);
+			continue;
+		}
+		// In the very middle; on a computer nothing is under it, so nothing scrolls.
+		await expect.poll(async () => { const s = await seen(); return s.above > 0 && Math.abs(s.above - s.below) < 2; }).toBe(true);
+		const s = await seen();
+		if (computer) expect(s.down).toBe(0);
+		if (id === "wide") {
+			expect(s.across).toBeGreaterThan(100);
+			await expect(page.getByRole("group", { name: "Wide picture, scroll sideways" })).toBeVisible();
+		} else expect(s.across).toBeLessThan(2);
+	}
+
+	// Among the cards a long one is cut at 9:16 or 16:9.
+	await page.goto("http://localhost:8081/#/cards");
+	for (const [id, ratio] of [["tall", 16 / 9], ["wide", 9 / 16]]) {
+		for (const [kind, part] of [["text", ".card__image"], ["file", ".att--image"]]) {
+			// Searched for: a card far down a phone's page is parked off it (views/thread/virtual.js).
+			await page.locator("#search").fill(`${kind}-${id}`);
+			const face = page.locator(`#thread-inner [data-id="${kind}-${id}"] ${part}`);
+			await expect.poll(() => face.evaluate((el) => el.offsetHeight / el.offsetWidth)).toBeCloseTo(ratio, 1);
+		}
+	}
+});

@@ -357,7 +357,7 @@
 .tile--big .card--cover .card__body .card__article-image {
 	max-height: calc(var(--card-w) * 1.1);
 }
-.tile.tile--big .card--image:not(.card--video) .card__body .card__image {
+.tile.tile--big .card--image:not(.card--video) .card__body .card__image:not([data-long]) {
 	max-height: calc(var(--card-w) * 2 / 3);
 	object-position: center;
 }
