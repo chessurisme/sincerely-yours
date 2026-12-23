@@ -199,6 +199,9 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
 - **Wikipedia** is its own kind (`type:wikipedia`), worked out from
   `article.kind === "wikipedia"`; the stored `article.type` stays
   `"article"` so old backups still read. No line under its title.
+- **TED** is its own kind (`type:ted`, a `tv` icon; `type:video` finds it too): a talk's link (`link-kinds.js: TED_RE`,
+  `go.ted.com` short links as well) is read from TED's oEmbed (`files.js: fetchTed`) and plays from `embed.ted.com`. Its
+  `article.kind` stays `"video"` so older copies of the app show a video. A TED page that is no talk is read as a webpage.
 - **HTML from outside** (card and reader markdown, comments, quotes, the dictionary) is cleaned by
   `utils/purify.js: purify`, never `DOMPurify.sanitize` directly: it also drops every form part
   (a password box could send to another site), keeping only a checklist's tick box (`isFormPart`, tested).

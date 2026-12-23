@@ -249,8 +249,8 @@ export function matches(n, { types, tags, words, has = [], moods = [], not = [],
 	for (const tag of tags) if (!r.tags.some((t) => t.startsWith(tag))) return false;
 	if (types.length) {
 		if (r.type === undefined) r.type = cardType(n);
-		// A series is a kind of film to a search: "type:movie" finds both.
-		if (types.some((t) => t !== r.type && !(t === "movies" && r.type === "tv"))) return false;
+		// A series is a kind of film to a search: "type:movie" finds both. A TED talk is a kind of video.
+		if (types.some((t) => t !== r.type && !(t === "movies" && r.type === "tv") && !(t === "video" && r.type === "ted"))) return false;
 	}
 	for (const word of words) if (!r.text.includes(word)) return false;
 	return true;

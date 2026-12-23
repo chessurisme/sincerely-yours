@@ -46,7 +46,15 @@ export async function fetchCard(link, opts = {}) {
 	if (link.kind === "book") return fetchBook(link);
 	if (link.kind === "movies") return fetchMovie(link);
 	if (link.kind === "file") return link.as === "commons" ? fetchCommons(link) : link.as === "pdf" ? fetchPdf(link.url) : fetchImage(link.url);
-	if (link.kind === "video") return fetchVideo(link);
+	if (link.kind === "video") {
+		try {
+			return await fetchVideo(link);
+		} catch (e) {
+			// A TED link that isn't a talk (a list of talks, a short link to an event) is still a page.
+			if (link.provider === "TED" && e.permanent) return fetchWeb(link, opts);
+			throw e;
+		}
+	}
 	if (link.kind === "carousel") return fetchCarousel(link);
 	if (link.kind === "music") return fetchMusic(link, opts);
 	if (link.kind === "font") return fetchFont(link);

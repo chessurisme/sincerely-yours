@@ -9,7 +9,7 @@
 
 import { normalizeTasks } from "../utils/tasks.js";
 
-export const CARD_TYPES = ["ai-chat","article","image","video","pdf","reddit","substack-note","instagram-post","facebook-post","mastodon-post","bluesky-post","x-post","threads-post","linkedin-post","tiktok-post","tumblr-post","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage","event","place","listing","podcast","tv","app","game","course","job","paper","design","hn","stack"];
+export const CARD_TYPES = ["ai-chat","article","image","video","ted","pdf","reddit","substack-note","instagram-post","facebook-post","mastodon-post","bluesky-post","x-post","threads-post","linkedin-post","tiktok-post","tumblr-post","product","music","album","playlist","font","carousel","recipe","book","movies","repo","webpage","event","place","listing","podcast","tv","app","game","course","job","paper","design","hn","stack"];
 export const NOTE_TYPES = ["note", "quote", "checklist", "gallery", "audio", "palette", "canvas", "code", "contact", "table", "countdown"];
 
 export const TYPE_LABEL = {
@@ -18,6 +18,7 @@ export const TYPE_LABEL = {
 	wikipedia: "Wikipedia",
 	image: "Image",
 	video: "Video",
+	ted: "TED",
 	pdf: "Document",
 	reddit: "Reddit",
 	"substack-note": "Substack Note",
@@ -68,7 +69,7 @@ export const TYPE_LABEL = {
 };
 
 // Other words the search's "type:" takes for a type ("type:document" finds PDFs).
-const TYPE_ALIASES = { wiki: "wikipedia", encyclopedia: "wikipedia", document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote", board: "canvas", whiteboard: "canvas", drawing: "canvas", diagram: "canvas",
+const TYPE_ALIASES = { wiki: "wikipedia", encyclopedia: "wikipedia", document: "pdf", doc: "pdf", movie: "movies", film: "movies", song: "music", repository: "repo", chat: "ai-chat", photo: "image", picture: "image", sound: "audio", recording: "audio", "ted-talk": "ted", tedtalk: "ted", talk: "ted", substack: "substack-note", "substack-notes": "substack-note", snote: "substack-note", quotes: "quote", quotation: "quote", quotations: "quote", board: "canvas", whiteboard: "canvas", drawing: "canvas", diagram: "canvas",
 	// A social post: by its site's name too ("type:instagram", "type:twitter").
 	instagram: "instagram-post", ig: "instagram-post", facebook: "facebook-post", fb: "facebook-post", mastodon: "mastodon-post", toot: "mastodon-post", bluesky: "bluesky-post", bsky: "bluesky-post", x: "x-post", twitter: "x-post", tweet: "x-post", "twitter-post": "x-post", threads: "threads-post", linkedin: "linkedin-post", tiktok: "tiktok-post", tumblr: "tumblr-post",
 	// The newer kinds, by the words people use for them.
@@ -88,6 +89,7 @@ const PATHS = {
 	"listing": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", // house
 	"podcast": "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>", // mic
 	"tv": "<path d=\"m17 2-5 5-5-5\"/><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\"/>", // tv
+	"ted": "<path d=\"m17 2-5 5-5-5\"/><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\"/>", // tv
 	"app": "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>", // smartphone
 	"game": "<line x1=\"6\" x2=\"10\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"15\" x2=\"15.01\" y1=\"13\" y2=\"13\"/><line x1=\"18\" x2=\"18.01\" y1=\"11\" y2=\"11\"/><rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/>", // gamepad
 	"course": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", // graduation-cap

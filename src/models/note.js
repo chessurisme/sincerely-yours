@@ -22,9 +22,9 @@ export function noteText(n) {
 	return n.article ? `${text}\n\n${articleCredit(n)}` : text;
 }
 
-/** A video card: YouTube, Vimeo, Dailymotion, TikTok, or a video file. */
+/** A video card: YouTube, Vimeo, Dailymotion, TikTok, a TED talk, or a video file. */
 export function isVideo(n) {
-	return !!(n && n.article && (n.article.kind === "youtube" || n.article.type === "video"));
+	return !!(n && n.article && (n.article.kind === "youtube" || n.article.type === "video" || n.article.type === "ted"));
 }
 
 /** A tall video, shown 9:16: a YouTube Short (a /shorts/ link) or a TikTok. */
@@ -196,7 +196,7 @@ export function isTextPage(n) {
  */
 export function doneWords(n) {
 	const type = cardType(n);
-	if (["video", "movies", "tv"].includes(type)) return { ask: "Already watched", done: "Watched" };
+	if (["video", "ted", "movies", "tv"].includes(type)) return { ask: "Already watched", done: "Watched" };
 	if (["music", "album", "playlist", "audio", "podcast"].includes(type)) return { ask: "Already listened", done: "Listened" };
 	if (type === "product") return { ask: "Already bought", done: "Bought" };
 	if (DONE_WORDS[type]) return { ask: `Already ${DONE_WORDS[type].toLowerCase()}`, done: DONE_WORDS[type] };

@@ -12,6 +12,9 @@ const VIDEO_RES = [
 	["Dailymotion", /^https?:\/\/(?:www\.)?(?:dailymotion\.com\/video|dai\.ly)\/([a-z0-9]+)/i],
 	["TikTok", /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/i],
 ];
+// A TED talk by its own page (with /transcript or a language after it), its
+// player's address, or the short link TED's Share button gives.
+const TED_RE = /^https?:\/\/(?:(?:www\.|m\.|embed\.)?ted\.com\/talks\/(?:lang\/([a-z-]+)\/)?([\w-]+)|go\.ted\.com\/[\w-]+)/i;
 const PINTEREST_RE = /^https?:\/\/(?:pin\.it\/[\w]+|(?:[a-z]{2}\.|www\.)?pinterest\.[a-z.]+\/pin\/[\w-]+)/i;
 const INSTAGRAM_RE = /^https?:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/[\w-]+/i;
 
@@ -25,6 +28,11 @@ export function mediaLinkOf(url) {
 	for (const [name, re] of VIDEO_RES) {
 		const m = re.exec(url);
 		if (m) return { kind: "video", provider: name, id: m[1], url };
+	}
+	const ted = TED_RE.exec(url);
+	if (ted) {
+		const lang = ted[1] || (/[?&]language=([a-z-]+)/i.exec(url) || [])[1] || "";
+		return { kind: "video", provider: "TED", id: (ted[2] || "").toLowerCase(), lang: lang.toLowerCase(), url }; // no id: a short link
 	}
 	if (PINTEREST_RE.test(url)) return { kind: "carousel", provider: "Pinterest", url };
 	if (INSTAGRAM_RE.test(url)) return { kind: "carousel", provider: "Instagram", url };
