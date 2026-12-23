@@ -24,8 +24,7 @@
 // The key never leaves the server, and the question is
 // written here, so the app can only ask for a card's summary, never a prompt
 // of its own. Only what a link card already fetched from a public page is
-// sent, or a picture shared into the app without a title (to name it), or
-// the pictures of a card its owner sent with its "Send to AI" button (to read
+// sent, or the pictures a person saved (to name them, sum them up and read
 // the words in them), or (type "note") a note's own writing, only when its
 // owner pressed that button on it. Stores nothing, logs nothing.
 
@@ -39,7 +38,7 @@ const PER_CALLER_DAY = 150; // summaries one caller may ask for a day (api/_per-
 const MAX_TEXT = 12000; // characters of the card's text
 const MAX_LYRICS = 6000; // characters of a music card's lyrics (src/models/lyrics-for-ai.js)
 const MUSIC = ["music", "album", "playlist"];
-const MAX_PICTURES = 3;
+const MAX_PICTURES = 6; // the same as the app sends (src/services/link-cards/summarize.js)
 const MAX_PICTURE = 1024 * 1024; // characters of one picture's data: address
 
 // Card types whose summary has a plot beside it.
@@ -77,7 +76,9 @@ function question(type) {
 			: type === "note"
 			? "a note the person wrote themselves (a journal entry, a list, an idea, a plan). The summary says plainly what the note is about and what it holds, the way the person would say it back to themselves, never judging it or giving advice."
 			: type === "image" || type === "carousel"
-			? "a picture (or a set of pictures) saved from the web. Describe what it shows and what it's useful for, from the pictures and their text."
+			? "a picture (or a set of pictures) the person saved. Describe what it shows and what it's useful for, from the pictures and their text."
+			: type === "post"
+			? "a post saved from a social site. The summary says what the post says and, when it has pictures, what they show."
 			: "a saved web link. Say what it is about and why it matters.";
 	return [
 		`You write the title, summary and tags for a card in a personal notes app. This card is ${what}`,
@@ -123,7 +124,7 @@ async function quoteAuthor(req, res, text) {
 	if (!text) return res.status(400).json({ error: "nothing_to_read" });
 	if (!(await checkQuota("summarize", req, res, PER_CALLER_DAY))) return;
 	if (!aiHasRoom()) return res.status(429).json({ error: "slow_down", retryAfter: 60 });
-	const got = await askJson({ system: QUOTE_QUESTION, text: `Quotation:\n${text}`, pictures: [], schema: QUOTE_SCHEMA, temperature: 0, maxTokens: 128 });
+	const got = await askJson({ system: QUOTE_QUESTION, text: `Quotation:\n${text}`, pictures: [], schema: QUOTE_SCHEMA, temperature: 0, maxTokens: 512 });
 	if (!got.ok && got.status === 429) return res.status(429).json({ error: "slow_down", retryAfter: got.retryAfter || 3600 });
 	if (!got.ok) return res.status(got.status === 503 ? 503 : 502).json({ error: got.unreachable ? "unreachable" : "upstream" });
 	const j = got.json || {};
@@ -174,8 +175,9 @@ export default async function handler(req, res) {
 	if (!aiHasRoom()) return res.status(429).json({ error: "slow_down", retryAfter: 60 });
 
 	const card = [`Type: ${type || "link"}`, title && `Title: ${title}`, details && `Details: ${details}`, text && `Text:\n${text}`, lyrics && `Lyrics:\n${lyrics}`].filter(Boolean).join("\n");
-	// Room for the words written in the pictures too (a page of handwriting is long).
-	const got = await askJson({ system: question(type), text: card, pictures, schema: SCHEMA, temperature: 0.3, maxTokens: pictures.length ? 4096 : 1024 });
+	// Room for the whole answer: one that is cut off can't be read at all. More for
+	// the words written in the pictures (a page of handwriting is long).
+	const got = await askJson({ system: question(type), text: card, pictures, schema: SCHEMA, temperature: 0.3, maxTokens: pictures.length ? 8192 : 4096 });
 	// Over the AI's limit (per minute or per day): rest, keep the description.
 	if (!got.ok && got.status === 429) return res.status(429).json({ error: "slow_down", retryAfter: got.retryAfter || 3600 });
 	if (!got.ok) return res.status(got.status === 503 ? 503 : 502).json({ error: got.unreachable ? "unreachable" : "upstream" });

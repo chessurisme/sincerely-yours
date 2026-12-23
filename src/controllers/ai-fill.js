@@ -2,6 +2,7 @@
 // (services/fill-card.js) and puts it on the card. The reader's AI button
 // (controllers/reader/extras.js) and a new link card (link-cards.js,
 // share-target.js) both use it, so a card is never asked twice for one part.
+import { autoParts, mayTryAgain } from "../models/ai-auto.js";
 import { forgetFeelings } from "../models/feelings.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { normalizeArticle } from "../models/note-schema.js";
@@ -10,6 +11,7 @@ import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
 import { fillMissing, missingParts } from "../services/fill-card.js";
 import { keepFeelings } from "../services/feelings.js";
+import { LONG_DESCRIPTION, maySummarize } from "../services/link-cards/summarize.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markDirty } from "./sync.js";
 
@@ -22,6 +24,9 @@ export function asIfNeverSent(n) {
 	if (n.article) {
 		const { summary: _s, summaryByHand: _h, facts: _f, emotions: _e, lyricsRead: _l, ...rest } = n.article;
 		copy.article = rest;
+		// Its long description gave way to the summary (link-cards/summarize.js): the
+		// summary is then all there is to read, so the AI gets that rather than nothing.
+		if (LONG_DESCRIPTION.includes(rest.type) && !rest.description && n.article.summary) rest.description = n.article.summary;
 	}
 	return copy;
 }
@@ -29,14 +34,15 @@ export function asIfNeverSent(n) {
 /**
  * Asks the AI for what card `id` is missing and saves it. Resolves
  * { filled, status, updated } (`updated` only when the card changed).
- * `again` asks as if the card was never sent (Regenerate).
+ * `again` asks as if the card was never sent (Regenerate); `only` picks from
+ * the missing parts.
  */
-export async function fillCard(id, { again = false } = {}) {
+export async function fillCard(id, { again = false, only } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || n.aiLocked) return { filled: [], status: "locked", updated: null };
 	// Regenerate: the AI is asked as if the card had none of what it gave before.
 	if (again) forgetFeelings(id);
-	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n);
+	const { filled, patch, status } = await fillMissing(again ? asIfNeverSent(n) : n, { only });
 	const cur = state.notes.find((x) => x.id === id);
 	let updated = null;
 	if (cur && !cur.aiLocked && (patch.article || patch.summary || patch.tags || patch.title || patch.pictureTextFor !== undefined)) {
@@ -72,25 +78,99 @@ export async function fillCard(id, { again = false } = {}) {
 	return { filled, status, updated };
 }
 
-// Cards already sent on their own this session: never twice.
-const autoSent = new Set();
+// How often each new card was sent on its own (localStorage, on this device), so
+// one the AI can't read isn't asked about for ever.
+const TRIES_KEY = "sy-ai-tries";
+
+function triesKept() {
+	try {
+		const kept = JSON.parse(localStorage.getItem(TRIES_KEY) || "{}");
+		return kept && typeof kept === "object" ? kept : {};
+	} catch (_) {
+		return {};
+	}
+}
+
+function countTry(id) {
+	const kept = Object.entries(triesKept()).filter(([k]) => k !== id);
+	try {
+		// The newest 200 are enough: only a week's cards are tried again.
+		localStorage.setItem(TRIES_KEY, JSON.stringify(Object.fromEntries([...kept, [id, (triesKept()[id] || 0) + 1]].slice(-200))));
+	} catch (_) {
+		/* fine: it is then tried again next time */
+	}
+}
+
+// The AI couldn't be reached or asked: the card waits and isn't counted as tried.
+const WAITS = ["busy", "offline", "nokey", "needs_sign_in"];
 
 /**
- * A new link card (an article, a product, a shared post…) is sent to the AI
- * on its own, as if Send to AI was pressed, so its OCR, feelings and the rest
- * come in with its summary and the button shows bot-check. Quietly: no toasts,
- * and a card that needs a sign-in just waits for the button. Notes the person
- * writes (no `article`) are never sent this way.
+ * A new card with something to look at (a link, a post, a picture however it
+ * came in: dropped, uploaded, pasted, shared, from the extension or the API)
+ * is sent to the AI on its own, as if Send to AI was pressed. Quietly: no
+ * toasts. Of a written note only its pictures go; its words wait for the button
+ * (models/ai-auto.js). One that didn't get through is sent again by catchUp.
+ * Resolves the status.
  */
 export async function autoFill(id) {
 	const n = state.notes.find((x) => x.id === id);
-	if (!n || !n.article || n.aiLocked || autoSent.has(id) || state.offline) return;
-	if (!missingParts(n).length) return;
-	autoSent.add(id);
-	const { updated } = await fillCard(id).catch(() => ({ updated: null }));
+	if (!n || state.offline || !autoParts(n, missingParts(n)).length) return "sent";
+	const { updated, status } = await fillCard(id, { only: autoParts }).catch(() => ({ updated: null, status: "failed" }));
+	if (!WAITS.includes(status)) countTry(id);
+	if (status !== "ok" && status !== "sent") catchUpSoon();
 	// Open and only being read: what came shows at once.
 	if (updated && session.note && session.note.id === id && session.preview < 0) {
 		session.note = updated;
 		import("../views/reader/content.js").then((m) => m.fillReader(updated)).catch(() => {});
 	}
+	return status;
+}
+
+// What makes a card worth sending again. Feelings alone don't: the server may have them switched off.
+const WORTH = ["summary", "look", "title", "words"];
+
+const ROUND = 10; // cards in one go: the server takes 12 calls a minute
+let catching = false;
+
+/**
+ * Sends the past week's cards the AI hasn't seen yet: it was busy, the app
+ * was offline, signed out or closed, or the card came in from the API. A few
+ * at a time, stopping as soon as the AI can't be asked. Run when the app opens,
+ * comes back online, and a while after a card didn't get through.
+ */
+export async function catchUp() {
+	if (catching || state.offline) return;
+	catching = true;
+	try {
+		const tries = triesKept();
+		const waiting = [];
+		for (const n of state.notes) {
+			if (waiting.length >= ROUND) break;
+			if (!mayTryAgain(n, tries[n.id]) || !autoParts(n, missingParts(n)).some((p) => WORTH.includes(p))) continue;
+			if (await maySummarize(n)) waiting.push(n.id);
+		}
+		let last = "";
+		for (const id of waiting) {
+			last = await autoFill(id);
+			if (WAITS.includes(last)) break;
+			// One got through: the waits start over, and a full round means there may be more.
+			if (last === "ok") again = 0;
+		}
+		if (waiting.length === ROUND && !WAITS.includes(last)) catchUpSoon();
+	} finally {
+		catching = false;
+	}
+}
+
+// A little later each time, and no more once these are used up (until the app opens again).
+const AGAIN_AFTER = [2 * 60000, 10 * 60000, 60 * 60000];
+let again = 0;
+let timer = 0;
+
+function catchUpSoon() {
+	if (timer || again >= AGAIN_AFTER.length) return;
+	timer = setTimeout(() => {
+		timer = 0;
+		catchUp();
+	}, AGAIN_AFTER[again++]);
 }

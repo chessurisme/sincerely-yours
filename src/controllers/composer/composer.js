@@ -13,6 +13,7 @@ import { saveNoteChange } from "../../models/note-commands.js";
 import { titleFromHeading } from "../../models/note-title.js";
 import { haptic } from "../../utils/haptics.js";
 import { addCards, findBox } from "../../models/shelf.js";
+import { pictureSources } from "../../models/space.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
@@ -307,6 +308,11 @@ async function persistNewNote({ title, body, files, when, aiLocked = false }) {
 	return { note: saved, duplicate };
 }
 
+/** A saved card's pictures go to the AI on their own; its writing never does (models/ai-auto.js). Loaded only when there is one. */
+function sendPictures(note) {
+	if (!note.aiLocked && pictureSources(note).length) import("../ai-fill.js").then((m) => m.autoFill(note.id)).catch(() => {});
+}
+
 /** A new link: the toast also asks why it was saved (loaded only then). False when the note isn't one. */
 function sayLinkSaved(note) {
 	if (!cardLink(note.body || "")) return false;
@@ -327,7 +333,10 @@ export async function saveQuickNote() {
 		refreshCollapsedHint();
 		renderThread({ keepScroll: true });
 		markDirty({ now: true });
-		if (!duplicate) resolveArticle(note.id);
+		if (!duplicate) {
+			resolveArticle(note.id);
+			sendPictures(note);
+		}
 		haptic("success");
 		if (duplicate) toast("Already saved, so it moved to the top");
 		else sayLinkSaved(note) || toast("Saved to Cards");
@@ -402,6 +411,7 @@ async function saveOnce() {
 		else if (carded) toast(`Saved on “${carded}”`);
 		else if (!prev) sayLinkSaved(note);
 		resolveArticle(note.id);
+		sendPictures(note);
 	}
 }
 
