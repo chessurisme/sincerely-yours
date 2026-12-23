@@ -49,7 +49,7 @@ const LABEL = {
 	heads: "Arrowheads",
 	export: "Export selection",
 	more: "More",
-	appearance: "Card and shelf design",
+	appearance: "Card design",
 	changeIcon: "Change icon",
 	rename: "Rename frame",
 	layout: "Auto layout",

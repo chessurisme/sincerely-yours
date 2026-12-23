@@ -48,7 +48,7 @@ function passwordField(placeholder, label) {
 
 function askNewPassword() {
 	const wrap = document.createElement("div");
-	wrap.className = "box-name lock-fields";
+	wrap.className = "ask-name lock-fields";
 	const first = passwordField("Password", "New password");
 	const again = passwordField("Type it again", "Type the password again");
 	wrap.append(first, again);
@@ -104,7 +104,7 @@ export function askBackupPassword(envelope, then) {
 	if (asking) return;
 	asking = true;
 	const wrap = document.createElement("div");
-	wrap.className = "box-name lock-fields";
+	wrap.className = "ask-name lock-fields";
 	const input = passwordField("Password", "Backup password");
 	input.autocomplete = "current-password";
 	wrap.append(input);

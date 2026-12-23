@@ -224,8 +224,8 @@
 	border-radius: 14px;
 	box-shadow: 0 4px 18px rgb(0 0 0 / 0.08);
 }
-/* The key buttons: a rail down the left side, then Add cards and Add
-   shelves, then Snap. Kept short screens scrollable. */
+/* The key buttons: a rail down the left side, then Add cards,
+   then Snap. Kept short screens scrollable. */
 .cv__tools {
 	top: calc(56px + var(--safe-t) + 12px);
 	left: 12px;
@@ -785,8 +785,7 @@
 	pointer-events: none;
 	border-radius: 6px;
 }
-.cv-picker-face > .tile,
-.cv-picker-face > .box {
+.cv-picker-face > .tile {
 	width: 240px;
 	position: static;
 	opacity: 1;

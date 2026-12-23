@@ -1,7 +1,7 @@
 // The Search pop-up, opened by the side panel's Search (loaded on the first
 // tap, with its CSS: views/palette.js). The cursor is in its box at once.
 // Empty, it lists what you looked at lately and a few actions; typed in, it
-// finds cards (by the Cards search's own rules), boxes and actions. Up and
+// finds cards (by the Cards search's own rules), Indexes and actions. Up and
 // down move, Enter opens, left and right change the kind (when the box is
 // empty), Tab hands the words to the Cards search, Escape closes.
 import { typeIcon } from "../models/card-types.js";
@@ -9,14 +9,14 @@ import { shortName } from "../models/on-this-day.js";
 import { byActivity, cardType } from "../models/note.js";
 import { recentSearches, rememberSearch } from "../models/recent-searches.js";
 import { notesMatching } from "../models/search.js";
-import { boxNotes, boxesMatching } from "../models/shelf.js";
+import { cardsUnder, placesOf, rootIndexes, sortIndexes } from "../models/index-rules.js";
 import { state } from "../models/state.js";
 import { KINDS, drawList, lightRow, paletteEl, showKind } from "../views/palette.js";
 import { go, openCardsSearch } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
 
 const CARDS_SHOWN = 8;
-const BOXES_SHOWN = 6;
+const INDEXES_SHOWN = 6;
 const RECENT_CARDS = 5;
 const RECENT_SEARCHES = 3;
 
@@ -38,12 +38,19 @@ const ACTIONS = [
 ];
 
 const cardRow = (n) => ({ title: shortName(n), svg: typeIcon(cardType(n) || "note", "palette__kindicon"), run: () => go(`note/${n.id}`) });
-const boxRow = ({ box, found }) => ({
-	title: box.name,
-	icon: "archive",
-	sub: found ? `${found} ${found === 1 ? "card" : "cards"} match` : `${boxNotes(box).length} cards`,
-	run: () => go(`shelf/${box.id}`),
-});
+
+/** An Index's row: where it sits when it is inside another, and how many cards it reaches. */
+const indexRow = (x) => {
+	const cards = cardsUnder(state.indexes, x.id, new Set(state.notes.map((n) => n.id))).size;
+	const place = placesOf(state.indexes, x.id)[0];
+	return { title: x.name, icon: "list-tree", sub: [place, `${cards} ${cards === 1 ? "card" : "cards"}`].filter(Boolean).join(" · "), run: () => go(`index/${x.id}`) };
+};
+/** The Indexes whose name has the words typed, at any level; the ones that start with them first. */
+function indexesNamed(q) {
+	const words = q.toLowerCase();
+	const found = sortIndexes(state.indexes).filter((x) => x.name.toLowerCase().includes(words));
+	return [...found.filter((x) => x.name.toLowerCase().startsWith(words)), ...found.filter((x) => !x.name.toLowerCase().startsWith(words))];
+}
 
 /** The groups to show for what is typed and the kind in use. */
 function groupsFor(typed) {
@@ -57,12 +64,12 @@ function groupsFor(typed) {
 			groups.push({ title: "Recents", rows: [...searches, ...recent] });
 		}
 		if (kind === "cards") groups.push({ title: "Recent cards", rows: [...state.notes].sort(byActivity).slice(0, CARDS_SHOWN).map(cardRow) });
-		if (want("shelves")) groups.push({ title: "Shelves", rows: boxesMatching("").slice(0, BOXES_SHOWN).map(boxRow) });
+		if (want("indexes")) groups.push({ title: "Indexes", rows: rootIndexes(state.indexes).slice(0, INDEXES_SHOWN).map(indexRow) });
 		if (want("actions")) groups.push({ title: "Actions", rows: ACTIONS.map((a) => ({ ...a, hint: a.hint })) });
 		return groups;
 	}
 	if (want("cards")) groups.push({ title: "Cards", rows: notesMatching(state.notes, q).sort(byActivity).slice(0, CARDS_SHOWN).map(cardRow) });
-	if (want("shelves")) groups.push({ title: "Shelves", rows: boxesMatching(q).slice(0, BOXES_SHOWN).map(boxRow) });
+	if (want("indexes")) groups.push({ title: "Indexes", rows: indexesNamed(q).slice(0, INDEXES_SHOWN).map(indexRow) });
 	if (want("actions")) groups.push({ title: "Actions", rows: ACTIONS.filter((a) => a.title.toLowerCase().includes(q.toLowerCase())) });
 	return groups;
 }

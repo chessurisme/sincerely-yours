@@ -21,10 +21,8 @@ import { db, uid } from "../../models/db.js";
 import { cardType, isCanvas } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { searchNotes } from "../../models/search.js";
-import { boxesMatching } from "../../models/shelf.js";
 import { shortName } from "../../models/on-this-day.js";
 import { tileEl } from "../../views/cards/card.js";
-import { boxFaceEl } from "../../views/shelf.js";
 import { dayKey } from "../../utils/dates.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { CANVAS_IMAGE_CHARS } from "../../config/images.js";
@@ -78,7 +76,6 @@ function paintTools() {
 		TOOLS.map(([t, k, label]) => `<button type="button" class="cv-tool" data-tool="${t}" aria-pressed="${cv.tool === t}" title="${label} (${k})" aria-label="${label}" aria-keyshortcuts="${k}">${ICONS[t]}<kbd>${k}</kbd></button>`).join("") +
 		`<span class="cv-tools__sep" aria-hidden="true"></span>` +
 		`<button type="button" class="cv-tool" data-add="cards" title="Add cards (Alt+C)" aria-label="Add cards" aria-keyshortcuts="Alt+C">${ICONS.card}</button>` +
-		`<button type="button" class="cv-tool" data-add="shelves" title="Add shelves (Alt+S)" aria-label="Add shelves" aria-keyshortcuts="Alt+S">${ICONS.shelf}</button>` +
 		`<button type="button" class="cv-tool" data-picture title="Add pictures (P)" aria-label="Add pictures" aria-keyshortcuts="P">${ICONS.image}<kbd>P</kbd></button>` +
 		`<span class="cv-tools__sep" aria-hidden="true"></span><button type="button" class="cv-tool cv-tool--snap" data-snap aria-pressed="${cv.snap}" title="Snap (Z): to the dots and to other elements" aria-label="Snap" aria-keyshortcuts="Z">${ICONS.snap}<kbd>Z</kbd></button>`;
 }
@@ -87,7 +84,7 @@ function paintView() {
 	$("#cv-view").innerHTML = `<button type="button" class="cv-btn" data-view="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${ICONS.undo}</button><button type="button" class="cv-btn" data-view="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">${ICONS.redo}</button><span class="cv-view__sep" aria-hidden="true"></span><button type="button" class="cv-btn" data-view="out" title="Zoom out (Ctrl −)" aria-label="Zoom out">${ICONS.zoomOut}</button><button type="button" class="cv-view__zoom" data-view="reset" data-cv-zoom-label title="Zoom to 100%" aria-label="Zoom to 100%">100%</button><button type="button" class="cv-btn" data-view="in" title="Zoom in (Ctrl +)" aria-label="Zoom in">${ICONS.zoomIn}</button><button type="button" class="cv-btn" data-view="recenter" title="Re-center (Shift+1)" aria-label="Re-center">${ICONS.recenter}</button><button type="button" class="cv-btn" data-view="full" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">${ICONS.fullscreen}</button>`;
 }
 
-/** Fullscreen: the Cards / Shelf / Canvas tabs hide, and the browser goes full screen where it can. */
+/** Fullscreen: the side panel and the tabs hide, and the browser goes full screen where it can. */
 function setFull(on) {
 	document.documentElement.classList.toggle("cv-full", on);
 	const b = $('[data-view="full"]');
@@ -201,7 +198,7 @@ function askText({ title, text, value = "", label, action, onDone }) {
 	const wrap = document.createElement("div");
 	const input = document.createElement("input");
 	input.className = "name-input";
-	wrap.className = "box-name";
+	wrap.className = "ask-name";
 	input.type = "text";
 	input.value = value;
 	input.maxLength = 120;
@@ -258,9 +255,9 @@ function deletePage(i = cv.page) {
 	// Typing the words first keeps a page from going by a slip of the finger (as deleting a box asks for its name).
 	const PHRASE = "Delete this page";
 	const wrap = document.createElement("div");
-	wrap.className = "box-name";
+	wrap.className = "ask-name";
 	const input = document.createElement("input");
-	input.className = "name-input box-name__input box-name__input--danger";
+	input.className = "name-input ask-name__input ask-name__input--danger";
 	input.type = "text";
 	input.placeholder = PHRASE;
 	input.autocomplete = "off";
@@ -607,11 +604,6 @@ function realSize(kind, id) {
 	return h || (kind === "card" ? 160 : 260);
 }
 
-function addBox(id, at) {
-	const appearance = $("#cv-appearance").value;
-	place(makeElement("box", { boxId: id, appearance, w: REAL_SIZE, h: appearance === "compact" ? 140 : realSize("box", id) }), at);
-}
-
 function addCard(id, at) {
 	const appearance = $("#cv-appearance").value;
 	place(makeElement("card", { noteId: id, appearance, w: REAL_SIZE, h: appearance === "compact" ? 150 : realSize("card", id) }), at);
@@ -762,7 +754,7 @@ function openDrawer(mode) {
 	$("#cv-appearance-label").hidden = mode === "components";
 	const d = $("#cv-cards");
 	d.hidden = false;
-	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], shelves: ["Add shelves", "Find a box", "Tap a box of the Shelf to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick elements and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
+	const text = { cards: ["Add cards", "Find a card", "Tap a card to add it, or drag it onto the board."], components: ["Components", "Find a component", "Pick elements and press Ctrl+K (or More › Create component) to make one. Tap to add, or drag onto the board."] }[mode];
 	d.setAttribute("aria-label", text[0]);
 	$("#cv-cards-search").placeholder = text[1];
 	$("#cv-cards-search").value = "";
@@ -790,14 +782,6 @@ async function paintDrawer() {
 	const list = $("#cv-cards-list");
 	const query = $("#cv-cards-search").value;
 	const q = words(query);
-	if (drawerMode === "shelves") {
-		const found = boxesMatching(query).map((r) => r.box);
-		list.innerHTML = found.length
-			? found.map((b) => `<li><button type="button" class="cv-drawer-item" draggable="true" data-cv-box="${esc(b.id)}"><span class="cv-drawer-item__icon">${ICONS.shelf}</span><span class="cv-drawer-item__title">${esc(b.name)}</span><span class="cv-drawer-item__type">${b.cards.length} card${b.cards.length === 1 ? "" : "s"}</span></button></li>`).join("")
-			: `<li class="cv-drawer-empty">${state.boxes.length ? "No boxes found." : "No boxes yet: make one on the Shelf."}</li>`;
-		fillDrawerFaces(list, "box");
-		return;
-	}
 	if (drawerMode === "cards") {
 		const candidates = searchNotes(state.notes, query).filter((n) => n.id !== cv.noteId);
 		const found = candidates.slice(0, drawerLimit);
@@ -811,7 +795,7 @@ async function paintDrawer() {
 					.join("")
 			: '<li class="cv-drawer-empty">No cards found.</li>';
 		if (candidates.length > found.length) list.insertAdjacentHTML("beforeend", `<li><button type="button" class="cv-drawer-item" data-drawer-more>Show more cards (${candidates.length - found.length} remaining)</button></li>`);
-		fillDrawerFaces(list, "card");
+		fillDrawerFaces(list);
 		return;
 	}
 	const comps = (await loadComponents()).filter((c) => !q.length || q.every((w) => c.name.toLowerCase().includes(w)));
@@ -825,7 +809,7 @@ async function paintDrawer() {
 		: '<li class="cv-drawer-empty">No components yet.</li>';
 }
 
-function fillDrawerFaces(list, kind) {
+function fillDrawerFaces(list) {
 	if ($("#cv-appearance").value !== "original") return;
 	// A long library should not build every rich face before the drawer opens.
 	const pending = new WeakMap();
@@ -833,12 +817,12 @@ function fillDrawerFaces(list, kind) {
 		for (const e of entries) {
 			if (!e.isIntersecting) continue;
 			const item = pending.get(e.target);
-			e.target.append(kind === "card" ? tileEl(item) : boxFaceEl(item, 224));
+			e.target.append(tileEl(item));
 			drawerFaces.unobserve(e.target);
 		}
 	}, { root: list, rootMargin: "160px" });
 	for (const button of list.querySelectorAll(".cv-drawer-item")) {
-		const item = kind === "card" ? notesMap().get(button.dataset.card) : boxesMap().get(button.dataset.cvBox);
+		const item = notesMap().get(button.dataset.card);
 		if (!item) continue;
 		const preview = document.createElement("span");
 		preview.className = "cv-picker-face";
@@ -1045,15 +1029,14 @@ function copySelection() {
 	return true;
 }
 
-/** What a paste would put down now: this canvas's copied elements, or a card or box copied elsewhere. */
-const pasteNow = () => pasteSource({ clip, item: copiedItem(), notes: state.notes, boxes: state.boxes });
+/** What a paste would put down now: this canvas's copied elements, or a card copied elsewhere. */
+const pasteNow = () => pasteSource({ clip, item: copiedItem(), notes: state.notes });
 
 /** Pastes the last copy with its middle at a board point. Returns false when there's nothing to paste. */
 function pasteAt(at) {
 	const src = pasteNow();
 	if (!src) return false;
 	if (src.kind === "card") addCard(src.id, at);
-	else if (src.kind === "box") addBox(src.id, at);
 	else pasteEls(clip.els, at);
 	return true;
 }
@@ -1072,9 +1055,9 @@ function onKey(e) {
 		return;
 	}
 	if (cv.present) return presentCode?.keys(e);
-	if (e.altKey && !mod && (e.code === "KeyC" || e.code === "KeyS")) {
+	if (e.altKey && !mod && e.code === "KeyC") {
 		e.preventDefault();
-		openDrawer(e.code === "KeyC" ? "cards" : "shelves");
+		openDrawer("cards");
 		return;
 	}
 	if (e.altKey && !mod && e.code === "KeyL") {
@@ -1192,7 +1175,7 @@ async function onPaste(e) {
 	const text = data.getData("text/plain");
 	e.preventDefault();
 	if (files.length) return addPictures(files);
-	// A card or box copied from Cards or the Shelf (its words are on the clipboard).
+	// A card copied from Cards (its words are on the clipboard).
 	const item = copiedItem();
 	const src = pasteNow();
 	if (item && src && src.kind === item.kind && text === item.text) return pasteAt(middle());
@@ -1227,8 +1210,6 @@ function onDrop(e) {
 	dom.root.classList.remove("is-drop");
 	const at = toBoard(e.clientX, e.clientY);
 	const dt = e.dataTransfer;
-	const box = dt.getData("application/x-sy-box");
-	if (box) return addBox(box, at);
 	const card = dt.getData("application/x-sy-card");
 	const comp = dt.getData("application/x-sy-component");
 	if (card) return addCard(card, at);
@@ -1451,12 +1432,6 @@ export function initCanvas() {
 		}
 		const del = e.target.closest("[data-component-del]");
 		if (del) return deleteComponent(del.dataset.componentDel);
-		const boxBtn = e.target.closest("[data-cv-box]");
-		if (boxBtn) {
-			addBox(boxBtn.dataset.cvBox);
-			if (matchMedia("(max-width: 640px)").matches) closeDrawer();
-			return;
-		}
 		const card = e.target.closest("[data-card]");
 		if (card) {
 			addCard(card.dataset.card);
@@ -1472,9 +1447,7 @@ export function initCanvas() {
 	$("#cv-cards-list").addEventListener("dragstart", (e) => {
 		const card = e.target.closest("[data-card]");
 		const comp = e.target.closest("[data-component]");
-		const boxBtn = e.target.closest("[data-cv-box]");
-		if (boxBtn) e.dataTransfer.setData("application/x-sy-box", boxBtn.dataset.cvBox);
-		else if (card) e.dataTransfer.setData("application/x-sy-card", card.dataset.card);
+		if (card) e.dataTransfer.setData("application/x-sy-card", card.dataset.card);
 		else if (comp) e.dataTransfer.setData("application/x-sy-component", comp.dataset.component);
 		e.dataTransfer.effectAllowed = "copy";
 	});

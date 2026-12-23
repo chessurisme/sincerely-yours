@@ -39,6 +39,7 @@
 import { docText, normalizeCanvas } from "./canvas.js";
 import { titleFromHeading } from "./note-title.js";
 import { canCopyInto, canMoveInto, copyIntoCard, intoCard, nextOrder, outOfCard, reorderChildren } from "./child-cards.js";
+import { stampIndex } from "./index-merge.js";
 import { addEntry, cleanIndexName, cleanSort, fitsAbout, isManual, makeIndex, MAX_INDEX_NOTE, moveEntry, normalizeIndexes, readAbout, removeEntry, setSort, shelvesToIndexes, sortIndexes, togglePinned, wouldLoop } from "./index-rules.js";
 import { cardType } from "./note.js";
 import { isPrivate } from "./private-cards.js";
@@ -261,7 +262,7 @@ export function applyOps(mind, ops) {
 	let shelvesMerged = false;
 
 	const putIndex = (x) => {
-		indexes.set(x.id, x);
+		indexes.set(x.id, stampIndex(indexes.get(x.id), x, x.updatedAt));
 		indexesChanged = true;
 	};
 	// The Indexes as the app shows them: a shelf not merged yet becomes its Index first.
@@ -439,10 +440,9 @@ export function applyOps(mind, ops) {
 				mergeShelves(op.at);
 				const gone = indexes.get(op.indexId);
 				if (!gone) break;
-				// The Index alone: its cards stay, and Indexes that pointed to it lose that entry (models/indexes.js: deleteIndex).
+				// The Index alone: its cards stay, and the pointers to it stay unseen (models/indexes.js: deleteIndex).
 				indexes.delete(gone.id);
 				indexesChanged = true;
-				for (const x of [...indexes.values()]) if (x.entries.some((e) => e.kind === "index" && e.id === gone.id)) putIndex(removeEntry(x, "index", gone.id, op.at));
 				deleted[gone.id] = op.at;
 				// The shelves it was made from stay merged, so it never comes back on its own.
 				for (const b of gone.from || []) deleted[`box-${b}`] = op.at;

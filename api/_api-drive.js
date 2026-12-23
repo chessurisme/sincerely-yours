@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { applyOps, KEYS_FILE, normalizeOp, OP_PREFIX, SEEN_FILE } from "../src/models/api-ops.js";
 import { BACKUP_FILE_NAME, EXPORT_SIGNATURE, SPACE_FILE_NAME } from "../src/config/constants.js";
 import { unpackSpace } from "../src/models/space-pack.js";
+import { isIndexDead } from "../src/models/index-merge.js";
 import { normalizeIndexes } from "../src/models/index-rules.js";
 import { owner } from "./_api-auth.js";
 
@@ -245,7 +246,7 @@ export async function loadMind(grant, { needCards = true } = {}) {
 		out.notes = [...byId.values()].filter((n) => !(deleted[n.id] && deleted[n.id] >= (n.updatedAt || "")));
 		out.boxes = cleanBoxes(backup.boxes).filter((b) => !(deleted[b.id] && deleted[b.id] >= b.updatedAt));
 		// Indexes (models/index-rules.js): a deleted one stays gone.
-		out.indexes = normalizeIndexes(backup.indexes).filter((x) => !(deleted[x.id] && deleted[x.id] >= x.updatedAt));
+		out.indexes = normalizeIndexes(backup.indexes).filter((x) => !isIndexDead(x, deleted));
 		out.trash = (Array.isArray(backup.trash) ? backup.trash : []).filter((e) => e && typeof e.trashedAt === "string" && okNote(e.note));
 		out.deleted = deleted;
 	}

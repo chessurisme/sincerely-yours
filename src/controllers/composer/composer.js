@@ -12,7 +12,6 @@ import { shortName } from "../../models/on-this-day.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { titleFromHeading } from "../../models/note-title.js";
 import { haptic } from "../../utils/haptics.js";
-import { addCards, findBox } from "../../models/shelf.js";
 import { pictureSources } from "../../models/space.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
@@ -27,7 +26,6 @@ import { $, autosize } from "../../views/dom.js";
 import { paintPrivate } from "../../views/private-chip.js";
 import { draftEditorTab, renderQuickNote } from "../../views/door.js";
 import { app } from "../../views/elements.js";
-import { refreshShelf } from "../../views/shelf.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { resolveArticle } from "../link-cards.js";
@@ -46,13 +44,12 @@ function showDate(when) {
 }
 
 /**
- * Opens the Notepad on a new note, or on `note` to edit it. `box`: a box's
- * id; the new note goes into that box when it's saved (a box's New note).
+ * Opens the Notepad on a new note, or on `note` to edit it.
  */
 let editorTurn = 0;
 const scroller = editor.querySelector(".editor__body");
 
-export function openEditor(note = null, { box = "", intoCard = "", resumed = null, focusEnd = false } = {}) {
+export function openEditor(note = null, { intoCard = "", resumed = null, focusEnd = false } = {}) {
 	if (saving || composer.attaching || (!note && composer.quickSaving)) return;
 	const tab = focusedTab();
 	if (composer.tabId && composer.tabId !== tab?.id && !parkTabEdit(composer.tabId)) return;
@@ -61,7 +58,6 @@ export function openEditor(note = null, { box = "", intoCard = "", resumed = nul
 	// A card opened afresh keeps its words as they were in Earlier copies once, on its first autosave.
 	composer.autosaved = !!resumed?.autosaved;
 	composer.returnPath = resumed?.returnPath || tab?.path || "";
-	composer.intoBox = note ? "" : (resumed?.intoBox || box);
 	composer.intoCard = note ? "" : (resumed?.intoCard || intoCard);
 	if (parseHash().path !== "editor") {
 		composer.routePushed = true;
@@ -145,7 +141,6 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	composer.tabId = "";
 	composer.routePushed = false;
 	composer.returnPath = "";
-	composer.intoBox = "";
 	composer.intoCard = "";
 	composer.aiLocked = false;
 	editorBody.destroy();
@@ -177,7 +172,6 @@ export function parkTabEdit(tabId) {
 		title: editorTitle.value,
 		when: composer.when,
 		files: composer.files.slice(),
-		intoBox: composer.intoBox,
 		intoCard: composer.intoCard,
 		aiLocked: composer.aiLocked,
 		autosaved: composer.autosaved,
@@ -395,7 +389,6 @@ async function saveOnce() {
 	} else {
 		({ note, duplicate } = await persistNewNote({ title, body, files, when, aiLocked: composer.aiLocked }));
 	}
-	const boxed = prev ? "" : await putInBox(note.id);
 	const carded = prev || duplicate ? "" : await putOnCard(note);
 	refreshCollapsedHint();
 	state.editing = null;
@@ -405,10 +398,9 @@ async function saveOnce() {
 	renderThread();
 	markDirty({ now: true });
 	if (duplicate) {
-		toast(boxed ? `Already saved, so it moved to the top of ${boxed}` : "Already saved, so it moved to the top");
+		toast("Already saved, so it moved to the top");
 	} else {
-		if (boxed) toast(`Saved in ${boxed}`);
-		else if (carded) toast(`Saved on “${carded}”`);
+		if (carded) toast(`Saved on “${carded}”`);
 		else if (!prev) sayLinkSaved(note);
 		resolveArticle(note.id);
 		sendPictures(note);
@@ -422,15 +414,6 @@ async function putOnCard(note) {
 	const saved = await saveNoteChange(intoCard(state.notes, note, parentId, new Date().toISOString()), { base: note });
 	document.dispatchEvent(new CustomEvent("sy-child-cards"));
 	return saved ? shortName(state.notes.find((n) => n.id === parentId)) : "";
-}
-
-/** A new note opened from a box goes into it. Returns the box's name, or "" when there's none. */
-async function putInBox(noteId) {
-	const box = composer.intoBox && findBox(composer.intoBox);
-	if (!box) return "";
-	await addCards(box, [noteId]);
-	refreshShelf();
-	return box.name;
 }
 
 export function initComposer() {

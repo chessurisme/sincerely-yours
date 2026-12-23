@@ -1,5 +1,5 @@
 // Same Space surprises read from the cache (models/space-cache.js), no AI:
-//   - Nebulas: tight groups of cards that feel alike and aren't in a box yet,
+//   - Nebulas: tight groups of cards that feel alike and aren't in an Index yet,
 //     and a name for each.
 //   - Lost star: once a day, an old card close to what was saved today.
 import { SPACE_MIN_CARDS } from "../config/constants.js";
@@ -10,7 +10,6 @@ import { shortName } from "./on-this-day.js";
 import { noteByShort, rowFor } from "./space-cache.js";
 import { NONE } from "./space-score.js";
 import { state } from "./state.js";
-import { boxNotes } from "./shelf.js";
 
 // ---- Nebulas --------------------------------------------------------------------
 //
@@ -18,7 +17,7 @@ import { boxNotes } from "./shelf.js";
 // the others, so one card can't pull in a chain of cards that have nothing to
 // do with the rest (A like B, B like C, but A nothing like C). And two cards
 // are only "alike" when they share what they're about or what they show, not
-// just a week, a color or a box.
+// just a week, a color or an Index.
 
 const NEBULA_NEAR = 10; // two cards must each be in the other's 10 nearest free cards
 const NEBULA_SCORE = 45; // and this close (most cards' 8th nearest is 20-57)
@@ -26,7 +25,7 @@ const NEBULA_TIGHT = 0.5; // a card joins when it's alike with this share of the
 const NEBULA_MIN = 5;
 const NEBULA_MAX = 12;
 // The threads that say two cards are alike in what they are (0-100, as in
-// an entry's parts: meaning, look, tags, links). Color, box and time only
+// an entry's parts: meaning, look, tags, links). Color, Index and time only
 // add to the score.
 const MEANING = 0;
 const LOOK = 1;
@@ -92,13 +91,13 @@ export function tightGroups(ids, rowOf) {
 }
 
 /**
- * Tight groups of cards not in any box. Biggest first: [{ notes, score }],
+ * Tight groups of cards not in any Index. Biggest first: [{ notes, score }],
  * the most central card first.
  */
 export function nebulas() {
 	if (state.notes.length < SPACE_MIN_CARDS) return [];
-	const boxed = new Set(state.boxes.flatMap((b) => boxNotes(b).map((n) => n.id)));
-	const free = state.notes.filter((n) => !boxed.has(n.id) && rowFor(shortId(n))).map(shortId);
+	const listed = new Set(state.indexes.flatMap((x) => x.entries.filter((e) => e.kind === "note").map((e) => e.id)));
+	const free = state.notes.filter((n) => !listed.has(n.id) && rowFor(shortId(n))).map(shortId);
 	return tightGroups(free, rowFor).map((g) => ({ notes: g.ids.map(noteByShort).filter(Boolean), score: g.score }));
 }
 
@@ -115,7 +114,7 @@ function shared(lists, need) {
 }
 
 /**
- * A name for a nebula's box, from what most of its cards share: a tag (or
+ * A name for a nebula's Index, from what most of its cards share: a tag (or
  * two), else an emotion or mood word, else a word in their titles; else the
  * name of its most central card (the first).
  */

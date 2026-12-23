@@ -16,7 +16,6 @@ import { app, searchInput } from "../views/elements.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
-import { closeShelf, openBoxId, renderBox, renderShelf } from "../views/shelf.js";
 import { closeCanvas, openCanvas } from "./canvas/index.js";
 import { leaveEditor, parkTabEdit } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/index.js";
@@ -78,9 +77,9 @@ const PARENT = {
 	"display/text-size": "display",
 };
 
-// A box's page is one page for every box: shelf/<box id> opens "shelf/box"; an Index's, index/<id> opens "index/detail".
-const pageOf = (p) => (p.startsWith("shelf/") ? "shelf/box" : p.startsWith("index/") ? "index/detail" : p);
-const parentOf = (p) => (p.startsWith("shelf/") ? "shelf" : p.startsWith("index/") ? "index" : PARENT[p]);
+// An Index's page is one page for every Index: index/<id> opens "index/detail".
+const pageOf = (p) => (p.startsWith("index/") ? "index/detail" : p);
+const parentOf = (p) => (p.startsWith("index/") ? "index" : PARENT[p]);
 
 export function parseHash() {
 	const raw = location.hash.replace(/^#\/?/, "");
@@ -108,20 +107,18 @@ export function go(path, { from = "", replace = false } = {}) {
 function viewOf(path) {
 	if (path === "home") return "home";
 	if (path === "cards") return "cards";
-	if (path === "shelf" || path.startsWith("shelf/")) return "shelf";
 	if (path === "canvas" || path.startsWith("canvas/")) return "canvas";
 	return "";
 }
 
 /**
  * Puts a view in front at once (the route follows): Home's doorway, the
- * cards, the boxes or the canvas. The others stay as they were, hidden, so
+ * cards or the canvas. The others stay as they were, hidden, so
  * coming back finds them where they were left. Cards is drawn the first time.
  */
 export function showView(view) {
 	app.classList.toggle("app--door", view === "home");
 	app.classList.toggle("app--cards", view === "cards");
-	app.classList.toggle("app--shelf", view === "shelf");
 	app.classList.toggle("app--canvas", view === "canvas");
 	if (view === "cards") wakeCards();
 	syncDoor();
@@ -157,8 +154,8 @@ export async function renderRoute({ refresh = false } = {}) {
 
 async function drawRoute(generation = routeGeneration, refresh = false) {
 	const { path, from } = parseHash();
-	// The Shelf lives in the Index now (models/indexes.js: mergeShelves): an old
-	// link to it, or to a box, opens the Index the box became.
+	// Boxes became Indexes (models/indexes.js: mergeShelves): an old link or a
+	// saved tab that points to the Shelf, or to a box, opens the Index the box became.
 	if (path === "shelf" || path.startsWith("shelf/")) {
 		const boxId = path.slice(6);
 		const box = boxId && state.boxes.find((b) => b.id === boxId);
@@ -215,9 +212,9 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 		el.setAttribute("aria-hidden", String(!on));
 	});
 	pagesHeld = true;
-	// A page opened from Home, Cards, Shelf or Canvas keeps that view under it.
+	// A page opened from Home, Cards or Canvas keeps that view under it.
 	const view = viewOf(workspace);
-	const onTab = path === "editor" || (view !== "" && !workspace.startsWith("shelf/"));
+	const onTab = path === "editor" || view !== "";
 	if (view) showView(view);
 	else syncDoor();
 	// Back on the cards: which ones belong in the page is judged again (it waits behind other views).
@@ -226,22 +223,12 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	// The Notepad is its own place: New Card lights while it is open.
 	markSide(path);
 	setDrawer(false);
-	pageBackdrop.classList.toggle("page-backdrop--visible", workspace.startsWith("shelf/") || (!onTab && !readingId));
+	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");
 	useEl.setAttribute("href", from === "home" ? "#i-x" : "#i-arrow-left");
 	profile.querySelector("[data-back]").setAttribute("aria-label", from === "home" ? "Close" : "Back");
 
-	if (workspace === "shelf") renderShelf();
-	else if (workspace.startsWith("shelf/")) {
-		// The box was deleted (here or on another device): back to the shelf.
-		const id = workspace.slice(6);
-		if ((workspace === path || openBoxId() !== id) && !renderBox(id) && workspace === path) {
-			history.replaceState(history.state, "", "#/shelf");
-			drawRoute();
-			return;
-		}
-	} else closeShelf();
 	if (onCanvas) openCanvas(path.slice(7));
 	else closeCanvas();
 	if (path === "trash") renderTrash();

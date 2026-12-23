@@ -8,7 +8,7 @@ import { $ } from "../views/dom.js";
 import { backRow, pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
-import { initDropToBox } from "./drop-to-box.js";
+import { initDropToIndex } from "./drop-to-index.js";
 import { initPinOrder } from "./pin-order.js";
 import { go } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
@@ -59,7 +59,7 @@ export function initSide() {
 	});
 	// On a phone a choice closes the drawer, even one that changes nothing (the place you're on).
 	side.addEventListener("click", (e) => {
-		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-box-more], [data-index-more], [data-side-fold]")) setDrawer(false);
+		if (e.target.closest("button") && isDrawer() && !e.target.closest("#side-close, [data-card-more], [data-index-more], [data-side-fold]")) setDrawer(false);
 	});
 	// A pinned Index's "…", or a right-click on its row: the Index's own menu, loaded with the Index pages.
 	const indexMenu = (button, at = null) => {
@@ -76,7 +76,7 @@ export function initSide() {
 		e.preventDefault();
 		indexMenu(button, { x: e.clientX, y: e.clientY });
 	});
-	// A pinned box's icon (a chevron on pointing), or the Pinned label: folds its list away or opens it.
+	// The Pinned label folds its list away or opens it.
 	side.addEventListener("click", (e) => {
 		const fold = e.target.closest("[data-side-fold]");
 		if (!fold) return;
@@ -85,16 +85,15 @@ export function initSide() {
 		const open = list.hidden;
 		list.hidden = !open;
 		fold.setAttribute("aria-expanded", String(open));
-		if (fold.title) fold.title = open ? "Fold" : "Open";
 		setSideFold(fold.dataset.sideFold, open);
 	});
 	// Grown past a phone's width with the drawer open: the panel is just there.
 	matchMedia("(min-width: 1024px)").addEventListener("change", () => setDrawer(false));
 
-	// The pinned boxes and cards: grabbed, they move up or down.
+	// The pinned Indexes and cards: grabbed, they move up or down.
 	initPinOrder();
-	// Any card dragged onto a box goes into it.
-	initDropToBox();
+	// Any card dragged onto an Index goes into it.
+	initDropToIndex();
 
 	const searchBtn = $("#side-search");
 	// Fetched as the pointer arrives, so the pop-up is there by the tap.

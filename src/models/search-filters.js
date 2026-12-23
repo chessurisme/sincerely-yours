@@ -24,8 +24,10 @@ const IS = {
 	written: ["Written by you", "i-pencil"],
 	untagged: ["No tags", "i-x"],
 	tagged: ["Tagged", "i-list-checks"],
-	boxed: ["In a box", "i-archive"],
-	unboxed: ["In no box", "i-archive"],
+	listed: ["In an Index", "i-list-tree"],
+	unlisted: ["In no Index", "i-list-tree"],
+	boxed: ["In an Index", "i-list-tree"],
+	unboxed: ["In no Index", "i-list-tree"],
 };
 
 const HAS = {
@@ -85,7 +87,7 @@ export function filterChip(word) {
 	if (op === "color" || op === "colour") return colorNamed(arg) ? { query, label: cap(arg), icon: "i-droplet" } : null;
 	if (op === "from" || op === "site" || op === "source") return { query, label: `From ${spoken(arg)}`, icon: "i-external-link" };
 	if (op === "by" || op === "author") return { query, label: `By ${cap(spoken(arg))}`, icon: "i-user-round" };
-	if (op === "in" || op === "box" || op === "shelf") return { query, label: `In ${cap(spoken(arg))}`, icon: "i-archive" };
+	if (op === "in" || op === "index" || op === "box" || op === "shelf") return { query, label: `In ${cap(spoken(arg))}`, icon: "i-list-tree" };
 	if (op === "title") return { query, label: `Title: ${spoken(arg)}`, icon: "i-a-large-small" };
 	return null;
 }

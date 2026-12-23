@@ -46,7 +46,6 @@ import { initReaderLoading } from "./controllers/reader/index.js";
 import { initSavedPage } from "./controllers/saved-page.js";
 import { initSearchSuggestions } from "./controllers/search-suggestions.js";
 import { initSearch } from "./controllers/search.js";
-import { initShelf } from "./controllers/shelf.js";
 import { initCanvas } from "./controllers/canvas/index.js";
 import { initSpaceIndexer } from "./controllers/space-indexer.js";
 import { initIndexWatch } from "./controllers/index-watch.js";
@@ -133,7 +132,6 @@ initResources();
 initSettingsSync();
 initPullToSync();
 initSearch();
-initShelf();
 initCanvas();
 initSpaceIndexer();
 initIndexWatch(); // the Smart Indexer and Index suggestions, at quiet moments
@@ -143,7 +141,7 @@ initKept();
 initTrash();
 initDropUpload();
 // The music player's code comes down the first time something asks it to
-// play (a card's Play, a box's, the shelf's "Play all"), not with the app:
+// play (a card's Play, or an Index's), not with the app:
 // it then hears that first ask again, and every one after it, itself.
 let musicPlayer = null;
 for (const ask of ["music:play", "music:toggle", "music:queue"])

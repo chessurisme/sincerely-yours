@@ -127,9 +127,8 @@
 	pointer-events: auto;
 }
 
-/* Home's scroller, and the shelf's: it fills the screen under the bar. */
-.thread,
-.shelf__scroll {
+/* Home's scroller: it fills the screen under the bar. */
+.thread {
 	position: absolute;
 	inset: 0;
 	overflow-y: auto;
@@ -145,8 +144,7 @@
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
 }
-.thread::-webkit-scrollbar,
-.shelf__scroll::-webkit-scrollbar {
+.thread::-webkit-scrollbar {
 	display: none;
 }
 

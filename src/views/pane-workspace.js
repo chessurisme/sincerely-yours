@@ -1,10 +1,8 @@
 import { byActivity } from "../models/note.js";
-import { boxNotes, findBox, orderBoxes } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { isSettingsPath } from "../models/tabs.js";
 import { tileEl } from "./cards/card.js";
 import { door } from "./door.js";
-import { boxFaceEl } from "./shelf.js";
 
 const PREVIEW_LIMIT = 24;
 
@@ -39,23 +37,18 @@ export function workspacePreview(path) {
 		preview.append(copy);
 		return preview;
 	}
-	const box = path.startsWith("shelf/") ? findBox(path.slice(6)) : null;
-	if (path !== "cards" && path !== "shelf" && !box) return null;
+	if (path !== "cards") return null;
 	preview.className = "pane-workspace-preview";
 	const title = document.createElement("h2");
 	title.className = "page__title";
-	title.textContent = box?.name || (path === "shelf" ? "Shelf" : "Your cards");
+	title.textContent = "Your cards";
 	const grid = document.createElement("div");
 	grid.className = "pane-workspace-preview__grid";
-	if (path === "shelf") grid.append(...orderBoxes(state.boxes).slice(0, PREVIEW_LIMIT).map((item) => boxFaceEl(item, 140)));
-	else {
-		const notes = box ? boxNotes(box) : state.notes;
-		grid.append(...notes.slice().sort(byActivity).slice(0, PREVIEW_LIMIT).map(tileEl));
-	}
+	grid.append(...state.notes.slice().sort(byActivity).slice(0, PREVIEW_LIMIT).map(tileEl));
 	if (!grid.childElementCount) {
 		const empty = document.createElement("p");
-		empty.className = "shelf__empty";
-		empty.textContent = box ? "This box is empty." : path === "shelf" ? "Your shelf is empty." : "You don’t have any cards yet.";
+		empty.className = "pane-workspace-preview__empty";
+		empty.textContent = "You don’t have any cards yet.";
 		grid.append(empty);
 	}
 	preview.append(title, grid);

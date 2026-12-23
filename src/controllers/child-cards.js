@@ -167,7 +167,7 @@ function pickCard({ title, text, filter, onPick, empty = "Nothing found." }) {
 			const name = shortName(n);
 			if (q && !name.toLowerCase().includes(q) && !shortId(n).startsWith(q.replace(/^#/, "")) && !(n.tags || []).some((t) => t.includes(q.replace(/^#/, "")))) continue;
 			const li = el("li");
-			const b = el("button", "row box-pick__row");
+			const b = el("button", "row pick__row");
 			b.type = "button";
 			b.dataset.pick = n.id;
 			b.innerHTML = `${typeIcon(cardType(n) || "note", "icon icon--16")}<span class="row__label"></span><span class="child-pick__id"></span>`;

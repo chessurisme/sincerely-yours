@@ -364,7 +364,7 @@ function commentMarkup(el, theme, live, num) {
 	return out;
 }
 
-/** A box of the Shelf: drawn as a box, with its name and how many cards are in it. */
+/** A box, on a canvas made before boxes became Indexes: drawn as a box, with its name and how many cards are in it. */
 function boxMarkup(el, boxes, theme) {
 	const b = boxes && boxes.get(el.boxId);
 	const dark = theme === "dark";
@@ -436,7 +436,7 @@ function textMarkup(el, theme) {
  * One element's markup. Boxed elements are drawn in their own box (0,0 at
  * their corner; the caller moves them there), lines and arrows on the board.
  * ctx: { theme, byId (elements by id, for lines held to them), notes (cards by id),
- * boxes (the Shelf's boxes by id), pinNum (a comment's number), live }
+ * boxes (boxes by id), pinNum (a comment's number), live }
  */
 export function elementMarkup(el, ctx) {
 	const theme = ctx.theme || "light";

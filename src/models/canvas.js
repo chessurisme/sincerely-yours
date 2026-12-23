@@ -35,7 +35,7 @@
 //            fullH and holds (only while collapsed: its open height, and what it hides)
 //   comment  text, createdAt
 //   card     noteId (a card of the notes, drawn small)
-//   box      boxId (a box of the Shelf, drawn with its name and how many cards)
+//   box      boxId (a box from before Indexes, drawn with its name and how many cards)
 //   image    src (a data: picture); iw, ih (its own size), fx, fy (which part shows when it is
 //            cropped: 0 to 1, the middle is .5) and zoom (1 and up): drawn from these (double-click)
 // Any element can also carry group (the id it shares with the rest of a

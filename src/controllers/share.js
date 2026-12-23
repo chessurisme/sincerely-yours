@@ -197,8 +197,8 @@ function askConfirm(note) {
 	const writing = !!shareText(note);
 	const list = el("ul", "share__facts");
 	const lines = writing
-		? ["What they see: the title, your words and one picture.", "What they don't see: comments, tags and boxes."]
-		: ["What they see: the title, the picture and the link.", "What they don't see: your notes, comments, tags and boxes.", "Articles open on the author's site."];
+		? ["What they see: the title, your words and one picture.", "What they don't see: comments, tags and Indexes."]
+		: ["What they see: the title, the picture and the link.", "What they don't see: your notes, comments, tags and Indexes.", "Articles open on the author's site."];
 	for (const line of lines) list.append(el("li", "", line));
 	const box = el("div", "share");
 	box.append(list, el("p", "share__fine", "We keep a scrambled copy of your Google ID for 24 hours to count your shares."));

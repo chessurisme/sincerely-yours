@@ -32,7 +32,7 @@ function typing() {
 	if (/^type:/i.test(word)) return { word, mode: "types", q: word.slice(5).toLowerCase() };
 	if (/^mood:/i.test(word)) return { word, mode: "moods", q: word.slice(5).toLowerCase() };
 	// "on:", "color:", "is:", "in:", "from:" and "has:" each offer what can follow them.
-	const op = /^(on|date|saved|when|before|after|since|until|color|colour|is|in|box|shelf|from|site|source|has):(.*)$/i.exec(word);
+	const op = /^(on|date|saved|when|before|after|since|until|color|colour|is|in|index|box|shelf|from|site|source|has):(.*)$/i.exec(word);
 	if (op) return { word, mode: "op", op: op[1].toLowerCase(), q: op[2].toLowerCase() };
 	return { word, mode: "both", q: word.toLowerCase() };
 }
@@ -89,8 +89,9 @@ function moodChips(mode, q) {
 // What can follow each finer filter (models/search.js: parseQuery).
 const WHENS = ["today", "yesterday", "this-week", "last-week", "this-month", "last-month", "this-year", "last-year"];
 const COLOR_DOT = { red: "#d0453f", orange: "#e8842c", yellow: "#e0b400", green: "#4f9d69", teal: "#2a9d8f", blue: "#3f78c8", purple: "#7a5cc4", pink: "#d86a9c", brown: "#8a5a3c", black: "#161616", white: "#f4f4f0", gray: "#8c8c8c" };
-const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unboxed", "In no box"]];
+const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unlisted", "In no Index"]];
 const HAS_WORDS = ["comment", "highlight", "note", "bookmark", "file", "pin"];
+const dashed = (name) => name.toLowerCase().replace(/\s+/g, "-");
 const words = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /** The chips for what's typed after a filter's colon ("on:la" offers Last week, Last month…). */
@@ -100,7 +101,7 @@ function opValues(op, q) {
 	if (op === "color" || op === "colour") return COLOR_NAMES.filter(starts).map((v) => ({ fill: `color:${v}`, label: words(v), color: COLOR_DOT[v] }));
 	if (op === "is") return IS_WORDS.filter(([v]) => starts(v)).map(([v, label]) => ({ fill: `is:${v}`, label }));
 	if (op === "has") return HAS_WORDS.filter(starts).map((v) => ({ fill: `has:${v}`, label: `Has a ${v}` }));
-	if (["in", "box", "shelf"].includes(op)) return state.boxes.filter((b) => !q || b.name.toLowerCase().replace(/\s+/g, "-").includes(q)).slice(0, 10).map((b) => ({ fill: `in:${b.name.toLowerCase().replace(/\s+/g, "-")}`, label: b.name }));
+	if (["in", "index", "box", "shelf"].includes(op)) return state.indexes.filter((x) => !q || dashed(x.name).includes(q)).slice(0, 10).map((x) => ({ fill: `in:${dashed(x.name)}`, label: x.name }));
 	// from: the places links were saved from, most first.
 	const count = new Map();
 	for (const n of state.notes) {
@@ -120,7 +121,7 @@ const FILTERS = [
 	{ insert: "color:", label: "Color" },
 	{ insert: "mood:", label: "Mood" },
 	{ insert: "from:", label: "From" },
-	{ insert: "in:", label: "Box" },
+	{ insert: "in:", label: "Index" },
 	{ insert: "is:", label: "Is…" },
 	{ insert: "has:", label: "Has…" },
 ];

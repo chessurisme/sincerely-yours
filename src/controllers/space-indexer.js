@@ -4,13 +4,13 @@
 //
 //   - Nothing runs until the thread is on screen and the app is idle.
 //   - It notices changes itself: every few seconds it checks whether the notes
-//     or the boxes changed (a change makes a new list), so no save has to tell it.
+//     or the Indexes changed (a change makes a new list), so no save has to tell it.
 //   - A changed card is placed SPACE_SAVE_WAIT_MS after its last save, and only
 //     when what it gives the AI changed (models/space.js).
 //   - Cards are placed newest first, a batch at a time, while the app is
 //     open and idle: not while typing, scrolling or with the editor open,
 //     and not on a low battery that isn't charging.
-//   - A deleted card leaves every list (its spares fill in); a box change
+//   - A deleted card leaves every list (its spares fill in); an Index change
 //     works the lists of its cards out again (math only, no AI).
 import { SPACE_BATCH, SPACE_SAVE_WAIT_MS, SPACE_VERSION } from "../config/constants.js";
 import { db } from "../models/db.js";
@@ -19,7 +19,6 @@ import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCach
 import { cardMoodCues, dayNumber, isPictureCard, linkTargets } from "../models/space.js";
 import { state } from "../models/state.js";
 import { feelingsVersion } from "../models/feelings.js";
-import { boxNotes } from "../models/shelf.js";
 import * as space from "../services/space/index.js";
 import { syncSpace } from "../services/space/sync.js";
 import { setKeptStar } from "../views/thread/lost-star.js";
@@ -32,12 +31,12 @@ export const spaceSettings = { wifiOnly: true, lostStar: false, dataOk: false };
 
 let started = false;
 let seenNotes = null;
-let seenBoxes = null;
+let seenIndexes = null;
 let seenFeelings = -1;
 let placed = null; // short ID -> { h, ph, v, lk }, read once
 const inputs = new WeakMap(); // note -> its input, worked out once per version of a note
 const changedAt = new Map(); // short ID -> when its card last changed
-let lastBoxes = new Map(); // short ID -> its boxes, as last sent
+let lastLists = new Map(); // short ID -> its Indexes, as last sent
 let queue = []; // notes to place, newest first
 let busy = false;
 let wake = 0;
@@ -66,8 +65,8 @@ function needsPlacing(n, id) {
 
 /** What the math worker needs to know about each card besides its numbers. */
 function factsFor() {
-	const boxesOf = new Map();
-	for (const b of state.boxes) for (const { id } of boxNotes(b)) (boxesOf.get(id) || boxesOf.set(id, []).get(id)).push(b.id);
+	const listsOf = new Map();
+	for (const x of state.indexes) for (const e of x.entries) if (e.kind === "note") (listsOf.get(e.id) || listsOf.set(e.id, []).get(e.id)).push(x.id);
 	return state.notes.map((n) => {
 		const id = shortId(n);
 		const links = [];
@@ -75,17 +74,17 @@ function factsFor() {
 			const to = linkedNote(t);
 			if (to) links.push(shortId(to));
 		}
-		return { id, tags: n.tags || [], boxes: boxesOf.get(n.id) || [], links, day: dayNumber(n), isPicture: isPictureCard(n), mood: cardMoodCues(n) };
+		return { id, tags: n.tags || [], boxes: listsOf.get(n.id) || [], links, day: dayNumber(n), isPicture: isPictureCard(n), mood: cardMoodCues(n) };
 	});
 }
 
-/** Compares the notes and boxes with what's placed, and queues the work. */
+/** Compares the notes and Indexes with what's placed, and queues the work. */
 async function reconcile() {
 	if (!space.models.text) return;
 	if (!placed) placed = await space.placedInputs();
 	const prev = seenNotes;
 	seenNotes = state.notes;
-	seenBoxes = state.boxes;
+	seenIndexes = state.indexes;
 	seenFeelings = feelingsVersion();
 	const now = Date.now();
 	const here = new Set();
@@ -106,19 +105,23 @@ async function reconcile() {
 		}
 		await space.forgetCards(gone);
 	}
-	// Boxes changed: the lists of the cards whose boxes changed are worked out again.
+	// Indexes changed: the lists of the cards whose Indexes changed are worked out again.
 	const facts = factsFor();
-	const boxesNow = new Map(facts.map((f) => [f.id, f.boxes.join(",")]));
-	if (lastBoxes.size) {
-		const moved = [...boxesNow].filter(([id, b]) => (lastBoxes.get(id) || "") !== b).map(([id]) => id);
+	const listsNow = new Map(facts.map((f) => [f.id, f.boxes.join(",")]));
+	if (lastLists.size) {
+		const moved = [...listsNow].filter(([id, b]) => (lastLists.get(id) || "") !== b).map(([id]) => id);
 		if (moved.length) {
-			// The cards in the same boxes as a moved card feel it too.
+			// The cards in the same Indexes as a moved card feel it too.
 			const touched = new Set(moved);
-			for (const box of state.boxes) if (box.cards.some((c) => moved.includes(shortId({ id: c })))) box.cards.forEach((c) => touched.add(shortId({ id: c })));
+			const movedIds = new Set(moved);
+			for (const x of state.indexes) {
+				const cards = x.entries.filter((e) => e.kind === "note").map(shortId);
+				if (cards.some((c) => movedIds.has(c))) cards.forEach((c) => touched.add(c));
+			}
 			markStale([...touched]);
 		}
 	}
-	lastBoxes = boxesNow;
+	lastLists = listsNow;
 	queue = state.notes.filter((n) => needsPlacing(n, shortId(n)));
 	progress = { placed: state.notes.length - queue.length, total: state.notes.length };
 	tellProgress();
@@ -297,7 +300,7 @@ export function initSpaceIndexer() {
 	setTimeout(() => whenIdle(start), START_AFTER_MS);
 	setInterval(() => {
 		if (!started || !space.models.text) return;
-		if (state.notes !== seenNotes || state.boxes !== seenBoxes || seenFeelings !== feelingsVersion()) reconcile();
+		if (state.notes !== seenNotes || state.indexes !== seenIndexes || seenFeelings !== feelingsVersion()) reconcile();
 		else pump();
 	}, CHECK_EVERY_MS);
 	window.addEventListener("scroll", () => (lastScroll = Date.now()), { capture: true, passive: true });

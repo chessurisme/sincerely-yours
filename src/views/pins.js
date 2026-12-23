@@ -1,24 +1,19 @@
-// Pinned Indexes, boxes and cards on Home and in the side panel. In the side panel a
-// box can unfold to show its cards. Home shows the pins as small framed faces.
+// Pinned Indexes and cards on Home and in the side panel. Home shows the pins as small framed faces.
 import { boardNotes } from "../models/board.js";
 import { backLabel, cardsBack } from "../models/come-back.js";
 import { cardsUnder } from "../models/index-rules.js";
 import { SURPRISE_MIN_CARDS } from "../models/door.js";
 import { shortName } from "../models/on-this-day.js";
-import { orderBoxes } from "../models/shelf.js";
 import { withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { tileEl } from "./cards/card.js";
 import { $ } from "./dom.js";
 import { cardRow } from "./side-cards.js";
-import { boxArt, shownIn } from "./shelf.js";
 
-/** How many of a pinned box's cards the side panel lists; "See all" opens the box. */
-const BOX_ROWS = 8;
 const FOLDED_KEY = "sy-side-folded";
 
-/** The pinned boxes (and "pinned", for the whole group) folded away on this device. */
+/** The groups folded away on this device ("pinned"). */
 export function foldedSide() {
 	try {
 		return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) || "[]"));
@@ -27,7 +22,7 @@ export function foldedSide() {
 	}
 }
 
-/** Folds a pinned box, or the whole group, away or open, and remembers it. */
+/** Folds a group away or open, and remembers it. */
 export function setSideFold(id, open) {
 	const folded = foldedSide();
 	if (open) folded.delete(id);
@@ -40,61 +35,6 @@ export function setSideFold(id, open) {
 }
 
 const svg = (name, cls) => `<svg class="icon icon--16 ${cls}" aria-hidden="true"><use href="#i-${name}" /></svg>`;
-
-/** A pinned box in the side panel: its icon (a chevron on pointing) that folds it, its name, and its first cards under it. */
-function boxRow(box, notes, folded) {
-	const li = document.createElement("li");
-	li.className = "side__box";
-	li.dataset.boxRow = box.id;
-	const head = document.createElement("div");
-	head.className = "side__row side__row--box";
-	const listId = `side-box-${box.id}`;
-	const fold = document.createElement("button");
-	fold.type = "button";
-	fold.className = "side__fold";
-	fold.dataset.sideFold = box.id;
-	fold.setAttribute("aria-expanded", String(!folded));
-	fold.setAttribute("aria-controls", listId);
-	fold.setAttribute("aria-label", `Show the cards in ${box.name}`);
-	fold.title = folded ? "Open" : "Fold";
-	fold.innerHTML = svg("archive", "side__fold-box") + svg("chevron-down", "side__fold-chev");
-	const link = document.createElement("button");
-	link.type = "button";
-	link.className = "side__link";
-	link.dataset.nav = `shelf/${box.id}`;
-	link.dataset.sidePath = `shelf/${box.id}`;
-	const name = document.createElement("span");
-	name.className = "side__title";
-	name.textContent = box.name;
-	link.append(name);
-	const more = document.createElement("button");
-	more.type = "button";
-	more.className = "side__more";
-	more.dataset.boxMore = box.id;
-	more.setAttribute("aria-label", `Options for ${box.name}`);
-	more.setAttribute("aria-haspopup", "menu");
-	more.setAttribute("aria-expanded", "false");
-	more.innerHTML = svg("ellipsis", "");
-	head.append(fold, link, more);
-	const list = document.createElement("ul");
-	list.className = "side__list side__sub";
-	list.id = listId;
-	list.hidden = folded;
-	list.append(...notes.slice(0, BOX_ROWS).map(cardRow));
-	if (notes.length > BOX_ROWS || !notes.length) {
-		const more = document.createElement("li");
-		more.className = "side__row";
-		const b = document.createElement("button");
-		b.type = "button";
-		b.className = "side__link side__link--more";
-		b.dataset.nav = `shelf/${box.id}`;
-		b.textContent = notes.length ? `See all ${notes.length}` : "No cards yet";
-		more.append(b);
-		list.append(more);
-	}
-	li.append(head, list);
-	return li;
-}
 
 /** A pinned Index in the side panel: its icon and name, a link to its page. */
 function indexRow(index) {
@@ -160,39 +100,20 @@ function pinEl(n) {
 	return tile;
 }
 
-/** A pinned box on Home opens the box on the Shelf, drawn as the Shelf draws it: its newest cards stacked. */
-function boxPinEl(box, count) {
-	const pin = document.createElement("button");
-	pin.type = "button";
-	pin.className = "home-pin home-pin--box";
-	pin.dataset.nav = `shelf/${box.id}`;
-	const frame = document.createElement("span");
-	frame.className = "home-pin__frame home-pin__frame--box";
-	frame.append(boxArt(shownIn(box)));
-	const name = document.createElement("span");
-	name.className = "home-pin__name";
-	name.textContent = box.name;
-	const total = document.createElement("span");
-	total.className = "home-pin__box-count";
-	total.textContent = `${count} card${count === 1 ? "" : "s"}`;
-	pin.append(frame, name, total);
-	return pin;
-}
-
-/** A pinned Index on Home opens its page: the Index's icon in the same frame a box has, its name and how many cards it reaches. */
+/** A pinned Index on Home opens its page: the Index's icon in the same frame a card has, its name and how many cards it reaches. */
 function indexPinEl(index, count) {
 	const pin = document.createElement("button");
 	pin.type = "button";
-	pin.className = "home-pin home-pin--box home-pin--index";
+	pin.className = "home-pin home-pin--index";
 	pin.dataset.nav = `index/${index.id}`;
 	const frame = document.createElement("span");
-	frame.className = "home-pin__frame home-pin__frame--box home-pin__frame--index";
+	frame.className = "home-pin__frame home-pin__frame--index";
 	frame.innerHTML = `<svg class="icon home-pin__index-icon" aria-hidden="true"><use href="#i-list-tree" /></svg>`;
 	const name = document.createElement("span");
 	name.className = "home-pin__name";
 	name.textContent = index.name;
 	const total = document.createElement("span");
-	total.className = "home-pin__box-count";
+	total.className = "home-pin__count";
 	total.textContent = `${count} card${count === 1 ? "" : "s"}`;
 	pin.append(frame, name, total);
 	return pin;
@@ -241,7 +162,7 @@ function renderBack() {
 	backRow.replaceChildren(head, row);
 }
 
-/** Puts the pinned boxes and cards on Home and in the side panel, if they changed. */
+/** Puts the pinned Indexes and cards on Home and in the side panel, if they changed. */
 export function renderPins() {
 	if (drawnName !== state.name) {
 		drawnName = state.name;
@@ -249,15 +170,13 @@ export function renderPins() {
 	}
 	// Private cards are not shown pinned either (models/private-cards.js).
 	const notes = withoutPrivate(boardNotes());
-	const boxes = orderBoxes(state.boxes.filter((b) => b.pinnedAt)).map((box) => ({ box, cards: shownIn(box) }));
 	const noteSig = notes.map((n) => `${n.id}@${n.updatedAt}`).join(" ");
-	const boxSig = boxes.map(({ box, cards }) => [box.id, box.updatedAt, cards.length, cards.slice(0, BOX_ROWS).map((n) => `${n.id}@${n.updatedAt}`)]);
 	// Pinned Indexes lead the side panel's Pinned group, the last pinned first.
 	const indexes = (state.indexes || []).filter((x) => x.pinnedAt).sort((a, b) => (a.pinnedAt < b.pinnedAt ? 1 : -1));
 	// Pinned Indexes lead Home's row too, each with how many cards it reaches (its sections' too).
 	const noteIds = new Set(state.notes.map((n) => n.id));
 	const homeIndexes = indexes.slice(0, PINS_SHOWN).map((index) => ({ index, count: cardsUnder(state.indexes, index.id, noteIds).size }));
-	const sig = JSON.stringify([noteSig, boxSig, indexes.map((x) => [x.id, x.name]), homeIndexes.map((x) => x.count)]);
+	const sig = JSON.stringify([noteSig, indexes.map((x) => [x.id, x.name]), homeIndexes.map((x) => x.count)]);
 	// The "All your cards" link under Home's row, once there are cards.
 	doorMore.hidden = !state.notes.length;
 	doorSurprise.hidden = state.notes.length < SURPRISE_MIN_CARDS;
@@ -267,16 +186,15 @@ export function renderPins() {
 	drawnSig = sig;
 
 	const folded = foldedSide();
-	sideGroup.hidden = !notes.length && !boxes.length && !indexes.length;
+	sideGroup.hidden = !notes.length && !indexes.length;
 	sideList.hidden = folded.has("pinned");
 	sideGroup.querySelector("[data-side-fold]").setAttribute("aria-expanded", String(!sideList.hidden));
-	sideList.replaceChildren(...indexes.map(indexRow), ...boxes.map(({ box, cards }) => boxRow(box, cards, folded.has(box.id))), ...notes.map(cardRow));
-	const homeBoxes = boxes.slice(0, PINS_SHOWN);
-	const homeSig = JSON.stringify([noteSig, homeIndexes.map(({ index, count }) => [index.id, index.name, count]), boxes.length, homeBoxes.map(({ box, cards }) => [box.id, box.name, cards.length, cards.slice(0, 4).map((n) => `${n.id}@${n.updatedAt}`)])]);
+	sideList.replaceChildren(...indexes.map(indexRow), ...notes.map(cardRow));
+	const homeSig = JSON.stringify([noteSig, homeIndexes.map(({ index, count }) => [index.id, index.name, count])]);
 	if (homeSig === drawnHome) return;
 	drawnHome = homeSig;
 
-	pinsRow.hidden = !notes.length && !boxes.length && !homeIndexes.length;
+	pinsRow.hidden = !notes.length && !homeIndexes.length;
 	if (pinsRow.hidden) {
 		pinsRow.replaceChildren();
 		return;
@@ -295,20 +213,20 @@ export function renderPins() {
 		all.type = "button";
 		all.className = "home-pins__all";
 		all.dataset.pinsAll = "";
-		all.textContent = boxes.length ? "See all pinned cards" : notes.length > PINS_SHOWN ? `See all ${notes.length}` : "See all";
+		all.textContent = homeIndexes.length ? "See all pinned cards" : notes.length > PINS_SHOWN ? `See all ${notes.length}` : "See all";
 		links.append(all);
 	}
-	if (boxes.length > PINS_SHOWN) {
+	if (indexes.length > PINS_SHOWN) {
 		const all = document.createElement("button");
 		all.type = "button";
 		all.className = "home-pins__all";
-		all.dataset.nav = "shelf";
-		all.textContent = "See all boxes";
+		all.dataset.nav = "index";
+		all.textContent = "See all Indexes";
 		links.append(all);
 	}
 	if (links.childElementCount) head.append(links);
 	const row = document.createElement("div");
 	row.className = "home-pins__row";
-	row.append(...homeIndexes.map(({ index, count }) => indexPinEl(index, count)), ...homeBoxes.map(({ box, cards }) => boxPinEl(box, cards.length)), ...notes.slice(0, PINS_SHOWN).map(pinEl));
+	row.append(...homeIndexes.map(({ index, count }) => indexPinEl(index, count)), ...notes.slice(0, PINS_SHOWN).map(pinEl));
 	pinsRow.replaceChildren(head, row);
 }

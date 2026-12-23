@@ -70,7 +70,7 @@ export function doorPhrase({ name = "", hour = new Date().getHours(), rand = Mat
 // Groups worth a look, found in what's saved: a tag many cards share, a kind
 // of card, a feeling, a month, a place links come from. Shown on the thread
 // once there are THEME_MIN_CARDS cards (views/thread/themes.js); a tap
-// searches for the group, and from there it can be made a box on the shelf.
+// searches for the group, and from there it can be made an Index.
 
 export const THEME_MIN_CARDS = 50;
 /** A row of themes comes after every this many cards on the thread. */
@@ -86,7 +86,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 /**
  * @param {object[]} notes
  * @param {{ rand?: () => number, typeOf?: (n: object) => string, typeLabel?: (t: string) => string, emotionsOf?: (n: object) => string[], coverOf?: (n: object) => string, taken?: Set<string> }} [o]
- *   `taken`: names of boxes there already are (lowercase), left out.
+ *   `taken`: names of Indexes there already are (lowercase), left out.
  *   `rows`: how many rows of THEMES_SHOWN to pick (one, unless asked for more).
  * @returns {{ key: string, label: string, query: string, count: number, cover: string, ids: string[] }[]}
  */
