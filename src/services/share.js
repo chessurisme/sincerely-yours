@@ -2,7 +2,7 @@
 // the 10 links per Google account) and shrinks the card's picture first.
 // Loaded the first time someone shares (controllers/share.js), so it isn't
 // part of opening the app.
-import * as att from "../models/attachments.js";
+import * as att from "./attachments.js";
 import { faceRev, pictureRefOf, SHARE_PICTURE_CHARS, SHARE_PICTURE_PX, shareFace } from "../models/share.js";
 import { getAccessToken } from "./google/auth.js";
 
