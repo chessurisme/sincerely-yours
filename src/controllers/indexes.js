@@ -467,14 +467,14 @@ export function indexMenu(index, { anchor = null, at = null } = {}) {
 	openPopMenu({
 		items: [
 			...(music ? [{ id: "play", label: isScope(index) ? "Stop music" : "Play music", icon: isScope(index) ? "stop" : "play", key: "M" }, "-"] : []),
-			{ id: "rename", label: "Rename", icon: "pencil", key: "R" },
+			{ id: "rename", label: "Rename", quick: "Rename", icon: "pencil", key: "R" },
 			{ id: "note", label: index.note ? "Edit description" : "Add description", icon: "notebook-pen", key: "E" },
 			{ id: "sort", label: "Sort", icon: "list-sort-descending", key: "O", sub: sortItems(index) },
 			{ id: "smart", label: index.follow ? "Smart Indexer (on)…" : "Smart Indexer…", icon: "sparkles", key: "S" },
-			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", icon: index.pinnedAt ? "pin-off" : "pin", key: "P" },
-			{ id: "share", label: "Share as a file…", icon: "share-2", key: "F" },
+			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", quick: index.pinnedAt ? "Unpin" : "Pin", icon: index.pinnedAt ? "pin-off" : "pin", key: "P" },
+			{ id: "share", label: "Share as a file…", quick: "Share", icon: "share-2", key: "F" },
 			"-",
-			{ id: "delete", label: "Delete Index", icon: "trash", key: "D", danger: true },
+			{ id: "delete", label: "Delete Index", quick: "Delete", icon: "trash", key: "D", danger: true },
 		],
 		anchor,
 		at,

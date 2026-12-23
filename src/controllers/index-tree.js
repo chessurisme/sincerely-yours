@@ -241,7 +241,7 @@ function leafEl(note, parent, depth, ctx, path) {
 
 /** The card's own menu, with Remove in Index just over Delete: both take it away from here. */
 export function withRemove(items) {
-	const remove = { id: "index-off", label: "Remove in Index", key: "K" };
+	const remove = { id: "index-off", label: "Remove in Index", key: "K", icon: "circle-x" };
 	const at = items.findIndex((x) => x && x.id === "delete");
 	if (at < 0) return [...items, "-", remove];
 	return [...items.slice(0, at), remove, ...items.slice(at)];
@@ -262,10 +262,10 @@ function outTo(path) {
 function cardMenu(note, parent, path, { anchor = null, at = null }, hooks) {
 	anchor?.setAttribute("aria-expanded", "true");
 	const out = outTo(path);
-	const items = withRemove(plainItems(cardMenuItems(note, { openIn: !isDrawer() })));
-	if (out) items.unshift({ id: "index-out", label: `Move out to ${out.to.name}`, key: "B" }, "-");
+	const items = withRemove(cardMenuItems(note, { openIn: !isDrawer() }));
+	if (out) items.unshift({ id: "index-out", label: `Move out to ${out.to.name}`, key: "B", icon: "arrow-up-from-line" }, "-");
 	openPopMenu({
-		items,
+		items: plainItems(items),
 		anchor,
 		at,
 		label: "Card",
@@ -287,20 +287,20 @@ function sectionMenu(index, path, { anchor = null, at = null }, hooks) {
 	// A section inside a section can move out a level, to sit beside its old parent.
 	const out = outTo(path.split("/").slice(0, -1).join("/"));
 	openPopMenu({
-		items: [
-			...(hooks.hasMusic(index) ? [{ id: "play", label: hooks.playing(index) ? "Stop music" : "Play music", key: "L" }, "-"] : []),
-			{ id: "add", label: "Add cards", key: "A" },
-			{ id: "section", label: "New section inside", key: "N" },
-			...(hooks.canPutInside(index) ? [{ id: "inside", label: "Put an Index inside…", key: "U" }] : []),
-			...(out ? [{ id: "out", label: `Move out to ${out.to.name}`, key: "M" }] : []),
+		items: plainItems([
+			...(hooks.hasMusic(index) ? [{ id: "play", label: hooks.playing(index) ? "Stop music" : "Play music", key: "L", icon: hooks.playing(index) ? "stop" : "play" }, "-"] : []),
+			{ id: "add", label: "Add cards", quick: "Add cards", key: "A", icon: "file-plus" },
+			{ id: "section", label: "New section inside", key: "N", icon: "list-tree" },
+			...(hooks.canPutInside(index) ? [{ id: "inside", label: "Put an Index inside…", key: "U", icon: "corner-down-right" }] : []),
+			...(out ? [{ id: "out", label: `Move out to ${out.to.name}`, key: "M", icon: "arrow-up-from-line" }] : []),
 			"-",
-			{ id: "rename", label: "Rename", key: "R" },
-			{ id: "sort", label: "Sort", key: "O", sub: hooks.sortItems(index) },
-			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", key: "P" },
-			{ id: "details", label: "Details", key: "I" },
+			{ id: "rename", label: "Rename", quick: "Rename", key: "R", icon: "pencil" },
+			{ id: "sort", label: "Sort", key: "O", icon: "list-sort-descending", sub: hooks.sortItems(index) },
+			{ id: "pin", label: index.pinnedAt ? "Unpin" : "Pin to top", quick: index.pinnedAt ? "Unpin" : "Pin", key: "P", icon: index.pinnedAt ? "pin-off" : "pin" },
+			{ id: "details", label: "Details", key: "I", icon: "info" },
 			"-",
-			{ id: "delete", label: "Delete", key: "D", danger: true },
-		],
+			{ id: "delete", label: "Delete", quick: "Delete", key: "D", icon: "trash", danger: true },
+		]),
 		anchor,
 		at,
 		label: index.name,

@@ -1,11 +1,14 @@
 // A small menu that opens at a spot (a right-click) or under a button (a
 // "…"): short rows, a key letter at the right of each, lines between groups,
 // and a ▸ row that opens a second menu beside it. Used for a card in the side
-// panel and for a tab (controllers/card-menu.js, controllers/strip.js).
+// panel and for a tab (controllers/card-menu.js, controllers/strip.js). On a
+// phone the same rows open as a sheet from the bottom (views/components/menu-sheet.js).
 //
 // Keys: the arrows move (→ opens a second menu, ← closes it), Enter or Space
 // chooses, a row's letter chooses it at once (one inside a ▸ row too, without
 // opening it), Escape or Tab closes.
+
+import { phone } from "../media-queries.js";
 
 let open = null;
 
@@ -13,10 +16,58 @@ let open = null;
  * items: [{ id, label, key?, icon?, value?, checked?, danger?, disabled?, title?, sub?: items } | { head } | "-"]
  * checked: true or false makes it a choice among others (a tick at the end of the one chosen).
  * icon: a sprite name (#i-…) shown before the label; head: a quiet line of words, not a row.
+ * quick, spread, svg: for the phone's sheet only (models/menu-sheet.js, menu-sheet.js).
  * at: { x, y } (a right-click) or anchor: the button it opens from.
  * onPick(id): what was chosen. onClose(): it closed, chosen or not.
  */
-export function openPopMenu({ items, at = null, anchor = null, label = "Menu", onPick, onClose }) {
+export function openPopMenu(menu) {
+	return phone.matches ? openSheet(menu) : openSmall(menu);
+}
+
+/** The phone's sheet, loaded the first time; the small menu stands in if it can't load. */
+function openSheet(menu) {
+	closePopMenu();
+	const returnFocus = document.activeElement;
+	let takeAway = null;
+	const close = (back = true) => {
+		if (open?.close !== close) return;
+		open = null;
+		phone.removeEventListener("change", gone);
+		window.removeEventListener("hashchange", gone);
+		takeAway?.();
+		if (back && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+		menu.onClose?.();
+	};
+	// No longer a phone's screen, or the page behind it changed.
+	const gone = () => close(false);
+	open = { close };
+	phone.addEventListener("change", gone);
+	window.addEventListener("hashchange", gone);
+	import("./menu-sheet.js").then(
+		({ openMenuSheet }) => {
+			if (open?.close !== close) return;
+			takeAway = openMenuSheet({
+				items: menu.items,
+				label: menu.label || "Menu",
+				onDismiss: () => close(),
+				onPick: (id) => {
+					close();
+					menu.onPick?.(id);
+				},
+			});
+		},
+		() => {
+			if (open?.close !== close) return;
+			phone.removeEventListener("change", gone);
+			window.removeEventListener("hashchange", gone);
+			open = null;
+			openSmall(menu);
+		},
+	);
+	return close;
+}
+
+function openSmall({ items, at = null, anchor = null, label = "Menu", onPick, onClose }) {
 	closePopMenu();
 	const returnFocus = document.activeElement;
 	const root = build(items, label);

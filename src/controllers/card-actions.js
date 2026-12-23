@@ -13,6 +13,7 @@ import { state } from "../models/state.js";
 import { dayKey } from "../utils/dates.js";
 import { openDatePicker } from "../views/components/datepicker.js";
 import { showSheet, toast } from "../views/components/sheet.js";
+import { phone } from "../views/media-queries.js";
 import { isPlayable } from "../views/reader/music.js";
 import { renderThread } from "../views/thread/thread.js";
 import { openEditor } from "./composer/composer.js";
@@ -206,6 +207,8 @@ export async function runCardAction(action, note, { rename = null } = {}) {
  * More ▸, and Share folds its two kinds. `openIn` adds New tab and Split right
  * (a computer only). `reader` leaves out what the reader's own bar already
  * has (Edit, Same Space) and what only makes sense among the cards (Select).
+ * `quick` and `spread` are for the phone's sheet (models/menu-sheet.js): its
+ * row of icons, and More's rows shown straight away.
  */
 export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 	const items = [];
@@ -213,7 +216,7 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 		items.push({ id: "open-in", label: "Open in", icon: "external-link", sub: [{ id: "tab", label: "New tab", key: "N" }, { id: "split", label: "Split right", key: "V" }] }, "-");
 	}
 	if (!reader && isPlayable(note)) items.push({ id: "play", label: nowPlaying.id === note.id ? "Stop" : "Play", key: "Y", icon: nowPlaying.id === note.id ? "stop" : "play" });
-	if (!reader && (!isReadOnly(note) || isCanvas(note))) items.push({ id: "edit", label: "Edit", key: "E", icon: "square-pen" });
+	if (!reader && (!isReadOnly(note) || isCanvas(note))) items.push({ id: "edit", label: "Edit", quick: "Edit", key: "E", icon: "square-pen" });
 	const about = [];
 	if (!reader) about.push({ id: "rename", label: "Rename", key: "R", icon: "pencil" }, { id: "date", label: "Change Date", key: "T", icon: "calendar" });
 	if (note.article && (note.article.link || note.article.url) && !isSocialPost(note)) about.push({ id: "refresh", label: "Refresh", key: "F", icon: "refresh" });
@@ -221,13 +224,14 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 	if (!reader && isWebArticle(note)) about.push({ id: "cover", label: "Choose cover", key: "O", icon: "image" });
 	if (about.length) about.push("-");
 	items.push(
-		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", key: "P", icon: "pin" },
+		{ id: "pin", label: note.pinnedAt ? "Unpin from Home" : "Pin to Home", quick: note.pinnedAt ? "Unpin" : "Pin", key: "P", icon: note.pinnedAt ? "pin-off" : "pin" },
 		{ id: "index", label: "Add to Index", key: "X", icon: "list-tree" },
-		{ id: "share-as", label: "Share", icon: "share-2", sub: [{ id: "share", label: "Share…", key: "H", icon: "share-2" }, { id: "share-link", label: "Link for 24 hours", key: "G", icon: "external-link" }] },
+		{ id: "share-as", label: "Share", quick: "Share", icon: "share-2", sub: [{ id: "share", label: "Share…", key: "H", icon: "share-2" }, { id: "share-link", label: "Link for 24 hours", key: "G", icon: "external-link" }] },
 		{
 			id: "more",
 			label: "More",
 			icon: "ellipsis",
+			spread: true,
 			sub: [
 				{ id: "back", label: note.backOn ? "Comes back" : "Bring back on…", key: "B", icon: "calendar", ...(note.backOn ? { value: backLabel(note.backOn) } : {}) },
 				...about,
@@ -236,16 +240,16 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 				...(note.parentId ? [{ id: "take-out", label: "Take out of its card", key: "U", icon: "arrow-up-from-line" }] : []),
 				"-",
 				...(reader ? [] : [{ id: "space", label: "Same Space", key: "S", icon: "galaxy", className: "pop__item--space" }, { id: "select", label: "Select Cards", key: "L", icon: "check" }, "-"]),
-				{ id: "copy", label: "Copy text", key: "C", icon: "copy" },
+				{ id: "copy", label: "Copy text", quick: "Copy", key: "C", icon: "copy" },
 				{ id: "copy-id", label: "Copy ID", key: "I", icon: "clipboard", value: shortId(note) },
 				{ id: "download", label: "Download", key: "W", icon: "download" },
 			],
 		},
 		"-",
-		{ id: "delete", label: "Delete", key: "D", icon: "trash", danger: true },
+		{ id: "delete", label: "Delete", quick: "Delete", key: "D", icon: "trash", danger: true },
 	);
 	return items;
 }
 
-/** The rows without their icons, for the small menu: with a key letter at the end of each, an icon too was one thing more to read. */
-export const plainItems = (items) => items.map((i) => (i === "-" || i.head ? i : { ...i, icon: undefined, sub: i.sub && plainItems(i.sub) }));
+/** The rows without their icons, for the small menu: with a key letter at the end of each, an icon too was one thing more to read. The phone's sheet shows no letters, and keeps the icons. */
+export const plainItems = (items) => phone.matches ? items : items.map((i) => (i === "-" || i.head ? i : { ...i, icon: undefined, sub: i.sub && plainItems(i.sub) }));

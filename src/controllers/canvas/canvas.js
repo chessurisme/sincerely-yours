@@ -34,6 +34,7 @@ import { esc, lineBox, picture, textBox, textWidth } from "../../views/canvas/re
 import { closePopMenu, openPopMenu } from "../../views/components/pop-menu.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
+import { phone } from "../../views/media-queries.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { go } from "../router.js";
@@ -328,6 +329,10 @@ function menuItems() {
 	];
 }
 
+// The phone's sheet has room for an icon by each row (views/components/menu-sheet.js).
+const MENU_ICON = { new: "newPage", "save-card": "card", "show-card": "card", "add-card": "open", components: "component", code: "code", present: "fullscreen", "fold-all": "fold", "open-all": "unfold", "export-png": "image", "export-svg": "download", "new-page": "newPage", "rename-page": "pen", "delete-page": "trash" };
+const menuRows = () => menuItems().map((i) => (i === "-" || !phone.matches ? i : { ...i, svg: ICONS[MENU_ICON[i.id]] }));
+
 let menuClosedAt = 0;
 function toggleMenu(force) {
 	const btn = $("#cv-menu-btn");
@@ -340,7 +345,7 @@ function toggleMenu(force) {
 	closePops();
 	btn.setAttribute("aria-expanded", "true");
 	openPopMenu({
-		items: menuItems(),
+		items: menuRows(),
 		anchor: btn,
 		label: "Canvas",
 		onClose: () => {
@@ -1263,6 +1268,9 @@ export function initCanvas() {
 		openPlaceMenu(x, y, () => pasteAt(at));
 		return true;
 	};
+	pointerHooks.copy = copySelection;
+	pointerHooks.paste = () => pasteAt(middle());
+	pointerHooks.canPaste = () => !!pasteNow();
 	hooks.appearance = (el, appearance) => {
 		el.appearance = appearance;
 		el.h = appearance === "compact" ? (el.type === "box" ? 140 : 150) : realSize(el.type === "box" ? "box" : "card", el.boxId || el.noteId) * el.w / REAL_SIZE;
