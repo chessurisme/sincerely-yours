@@ -10,7 +10,7 @@ import { makePaletteCard } from "./picture-colors.js";
 
 const MOST = 6;
 let colors = [];
-let open = false; // kept from one picture to the next
+let open = false; // closed whenever the viewer opens, so the picture has the room; kept while stepping through a card's pictures
 let said = 0; // the newest words under the strip, so a slow name never writes over them
 
 /**
@@ -125,6 +125,12 @@ async function copy(text) {
 }
 
 export function initViewerColors() {
+	// Put away, it closes: the next picture opened starts whole, without the strip.
+	new MutationObserver(() => {
+		if (!viewer.hidden) return;
+		open = false;
+		clear();
+	}).observe(viewer, { attributes: true, attributeFilter: ["hidden"] });
 	viewerImg.addEventListener("load", read);
 	viewerImg.addEventListener("error", clear);
 	$("#viewer-colors-toggle").addEventListener("click", () => {

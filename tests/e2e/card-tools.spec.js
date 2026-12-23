@@ -190,6 +190,10 @@ test("a picture opened large shows its colors, to copy or keep as a card", async
 	// Going to another card puts the picture away.
 	await small.first().click();
 	await expect(viewer).toBeVisible();
+	// The strip was open last time: a picture still opens whole, its colors a tap away.
+	await expect(colors).toHaveAttribute("aria-expanded", "false");
+	await expect(colors).toBeVisible();
+	await expect(strip).toBeHidden();
 	await page.evaluate(() => { location.hash = "#/note/other"; });
 	await expect(page.locator("#reader-title")).toHaveText("Other");
 	await expect(viewer).toBeHidden();
