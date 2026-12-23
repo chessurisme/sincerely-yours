@@ -10,7 +10,6 @@
 	flex-direction: column;
 	gap: var(--sp-sm);
 	width: 100%;
-	max-width: 860px;
 }
 .index-page__empty {
 	padding: var(--sp-md) var(--sp-2xs);
@@ -26,7 +25,6 @@
 	align-items: start;
 	gap: var(--sp-md);
 	width: 100%;
-	max-width: 860px;
 	padding-top: var(--sp-xs);
 }
 /* A warning, with an X to close it. */
@@ -870,7 +868,6 @@
 		position: relative;
 		z-index: 1;
 		justify-content: flex-end;
-		max-width: 860px;
 		margin-bottom: -44px;
 	}
 }
