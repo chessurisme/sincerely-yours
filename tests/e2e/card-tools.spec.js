@@ -2,6 +2,7 @@
 // the title typed into in Details, the Notepad's Manual / Block AI choice,
 // private cards kept out of sight, and Bring back deleted cards in Developer.
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 
 const at = "2026-01-01T00:00:00.000Z";
@@ -131,4 +132,65 @@ test("Bring back deleted cards is a Developer tool, not Recovery's", async ({ pa
 	await page.goto("http://localhost:8081/#/developer");
 	await expect(page.locator('[data-page="developer"]').getByRole("button", { name: "Bring back deleted cards" })).toBeVisible();
 	await shot(page, "developer");
+});
+
+test("a picture opened large shows its colors, to copy or keep as a card", async ({ page, context }) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await page.goto("http://localhost:8081/__test/blank");
+	const picture = await page.evaluate(() => {
+		const canvas = document.createElement("canvas");
+		canvas.width = 600; canvas.height = 400;
+		const ctx = canvas.getContext("2d");
+		["#0e5e63", "#f2a541", "#f3efe0"].forEach((color, i) => { ctx.fillStyle = color; ctx.fillRect(0, [0, 200, 340][i], 600, 200); });
+		return canvas.toDataURL("image/png");
+	});
+	// One site shares its pictures, the other won't let them be read.
+	await context.route("https://pictures.example/**", (route) => {
+		const request = route.request();
+		if (request.url().includes("closed") && request.headers()["sec-fetch-mode"] !== "no-cors") return route.abort();
+		return route.fulfill({ contentType: "image/png", body: Buffer.from(picture.split(",")[1], "base64"), headers: { "access-control-allow-origin": "*" } });
+	});
+	await seed(page, [card("pic", "Picture", `![Three bands](${picture})\n\n![](https://pictures.example/open.png)\n\n![](https://pictures.example/closed.png)`), card("other", "Other", "Another card")]);
+	await page.goto("http://localhost:8081/#/note/pic");
+	const small = page.locator("#reader-body img");
+	await expect(small).toHaveCount(3);
+	await small.first().click();
+	const viewer = page.getByRole("dialog", { name: "Image" });
+	const colors = viewer.getByRole("button", { name: "Colors in this picture" });
+	await expect(colors).toHaveAttribute("aria-expanded", "false");
+	await colors.click();
+	const strip = viewer.getByRole("group", { name: "Tap a color to copy it" });
+	await expect(strip.getByRole("button", { name: /#0E5E63/ })).toBeVisible();
+	await strip.getByRole("button", { name: /#0E5E63/ }).click();
+	await expect(viewer.getByText("#0E5E63 copied")).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("#0E5E63");
+	// Nothing sits on the picture: not the foot, and not the side panel.
+	await expect.poll(() => page.evaluate(() => {
+		const box = (s) => document.querySelector(s).getBoundingClientRect();
+		const img = box("#viewer-img"), side = box("#side");
+		return img.bottom <= box("#viewer-foot").top + 17 && (innerWidth < 1024 || img.left >= side.right);
+	})).toBe(true);
+	await shot(page, "picture-colors");
+	const { violations } = await new AxeBuilder({ page }).include("#viewer").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+	expect(violations.map((v) => v.id)).toEqual([]);
+	const save = viewer.getByRole("button", { name: "Save as card" });
+	await save.click();
+	await expect(save).toBeDisabled();
+	await expect(page.locator("#toast")).toContainText("Palette card made");
+	// The strip stays open for the next picture, and steps aside for one it can't read.
+	await page.keyboard.press("ArrowRight");
+	await expect(save).toBeEnabled();
+	await expect(strip.getByRole("button", { name: /#0E5E63/ })).toBeVisible();
+	await page.keyboard.press("ArrowRight");
+	await expect(colors).toBeHidden();
+	await expect(strip).toBeHidden();
+	await page.keyboard.press("Escape");
+	await expect(viewer).toBeHidden();
+	await expect(page.locator("#reader")).toHaveClass(/reader--open/);
+	// Going to another card puts the picture away.
+	await small.first().click();
+	await expect(viewer).toBeVisible();
+	await page.evaluate(() => { location.hash = "#/note/other"; });
+	await expect(page.locator("#reader-title")).toHaveText("Other");
+	await expect(viewer).toBeHidden();
 });

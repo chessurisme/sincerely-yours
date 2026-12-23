@@ -108,16 +108,12 @@ async function showPicked(hex) {
 	out.innerHTML = `<span class="viewer__picked-dot"></span><span class="viewer__picked-text"></span>`;
 	out.firstElementChild.style.setProperty("--c", hex);
 	out.lastElementChild.textContent = hex;
+	const words = out.lastElementChild;
 	out.hidden = false;
-	colorName(hex)
-		.then((name) => (out.lastElementChild.textContent = `${name} · ${hex}`))
-		.catch(() => {});
-	try {
-		await navigator.clipboard.writeText(hex);
-		toast(`Copied ${hex}`);
-	} catch (_) {
-		toast(hex);
-	}
+	// The chip says it was copied: a toast would sit on top of it.
+	const copied = navigator.clipboard ? navigator.clipboard.writeText(hex).then(() => true, () => false) : false;
+	const name = await colorName(hex).catch(() => "");
+	words.textContent = [name, hex].filter(Boolean).join(" · ") + ((await copied) ? " copied" : "");
 }
 
 export function initImageViewer() {
@@ -216,6 +212,18 @@ export function initImageViewer() {
 			}
 		}
 	});
+	// The room around the picture closes it too, like the backdrop beside it.
+	viewer.addEventListener("click", (e) => {
+		if (e.target === viewer && view.scale <= 1.001 && !viewer.matches(".viewer--picking, .viewer--pinning")) closeViewer();
+	});
+	// The picture takes the room the foot leaves: a caption or the colors make it taller.
+	new ResizeObserver(([entry]) => {
+		const height = entry.borderBoxSize[0].blockSize;
+		if (viewer.hidden || !height) return;
+		viewer.style.setProperty("--foot-h", `${Math.ceil(height)}px`);
+		clampView();
+		applyView();
+	}).observe($("#viewer-foot"));
 	viewerStage.addEventListener("pointerup", endPointer);
 	viewerStage.addEventListener("pointercancel", endPointer);
 	window.addEventListener("resize", () => {

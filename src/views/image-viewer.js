@@ -7,6 +7,7 @@
 // 100%), the side arrows or the arrow keys step through them in reading order.
 import { state } from "../models/state.js";
 import { $, $$ } from "./dom.js";
+import { trapFocus } from "./focus.js";
 import { readerAtts, readerBody, readerLead } from "./reader/elements.js";
 import { rubberClamp, swapUse } from "../utils/motion.js";
 
@@ -26,6 +27,8 @@ const ZOOM_MAX = 6;
 export const view = { scale: 1, x: 0, y: 0 };
 export const pointers = new Map();
 let viewerReturnFocus = null;
+let releaseFocus = null;
+let growFrom = null; // where the tapped picture sat on the page, until its larger self has loaded
 export let viewerSet = [];
 export let viewerIndex = 0;
 let renderedX = 0;
@@ -84,6 +87,16 @@ export function zoomAt(next, cx, cy, animate = false) {
  */
 export function shapeViewer() {
 	viewerStage.scrollTo(0, 0);
+	const from = growFrom;
+	growFrom = null;
+	if (!from || !from.width || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	// It grows out of the picture that was tapped.
+	const to = viewerImg.getBoundingClientRect();
+	if (!to.width) return;
+	const scale = from.width / to.width;
+	const x = from.left - to.left;
+	const y = from.top + from.height / 2 - (to.top + (to.height * scale) / 2);
+	viewerImg.animate([{ translate: `${x}px ${y}px`, scale }, { translate: "0 0", scale: 1 }], { duration: 280, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
 }
 
 export function stageCenter() {
@@ -116,6 +129,7 @@ export function largerCover(src) {
 /** Show image `i` of the set at 100%; `dir` (-1 / 1) slides it in from that side. */
 function showViewerImage(i, dir = 0) {
 	viewerIndex = i;
+	$("#viewer-picked").hidden = true;
 	syncPinTools(viewerSet[i]);
 	const img = viewerSet[i];
 	// A book cover keeps its book shape (square spine, rounded fore-edge) here too.
@@ -167,14 +181,19 @@ export function openViewer(img) {
 	}
 	pointers.clear();
 	gesture.pinch = gesture.pan = null;
+	growFrom = img.getBoundingClientRect();
 	viewer.hidden = false;
 	showViewerImage(i);
+	releaseFocus = trapFocus(viewer);
 	$("#viewer-close").focus({ preventScroll: true });
 }
 
 export function closeViewer() {
 	if (viewer.hidden) return;
 	viewer.hidden = true;
+	growFrom = null;
+	releaseFocus?.();
+	releaseFocus = null;
 	viewer.classList.remove("viewer--picking", "viewer--pinning");
 	$("#viewer-dropper").setAttribute("aria-pressed", "false");
 	$("#viewer-picked").hidden = true;

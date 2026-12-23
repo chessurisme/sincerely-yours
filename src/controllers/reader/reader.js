@@ -88,6 +88,7 @@ export async function openReader(id, { tabId = "", current = () => true, refresh
 	session.note = n;
 	session.tabId = tabId;
 	drawStrip();
+	if (!sameTab) closeViewer(); // the tabs and the side panel stay in reach beside an open picture
 	hideHlBar();
 	closeToc();
 	closeBookmarks();

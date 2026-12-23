@@ -1,0 +1,21 @@
+/* Rules for the whole page: no motion for those who ask, and the frame around
+   the app on wide screens. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* On wide screens, frame the column so it still reads as a phone-sized journal. */
+@media (min-width: 520px) {
+	body {
+		background: var(--frame-bg);
+	}
+	.sheet,
+	.editor--open {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+	}
+}
