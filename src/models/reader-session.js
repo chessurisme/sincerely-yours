@@ -16,6 +16,9 @@ export const session = {
 	pageNums: true, // a PDF read as text shows its page numbers at the side (on until hidden)
 };
 
+// Cards with words typed for a new card on them, not saved yet (views/reader/child-cards.js).
+export const childDrafts = new Set();
+
 export const readerPositions = new Map(); // tab ID -> the card and scroll position
 
 export const currentReaderNote = () => (session.note && state.notes.find((x) => x.id === session.note.id)) || session.note;

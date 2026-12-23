@@ -42,6 +42,29 @@ export async function putDraftAside() {
 	return true;
 }
 
+/**
+ * Puts the current draft aside at once, for a new card begun beside it. Returns
+ * its id in Drafts, or "" when it can't be (no words, files on it, no room).
+ */
+export function setDraftAside() {
+	if (!hasText(state.draft) || state.draft.files.length || state.drafts.length >= MAX_DRAFTS) return "";
+	const aside = { id: uid(), title: state.draft.title, body: state.draft.body, savedAt: new Date().toISOString() };
+	state.drafts = [aside, ...state.drafts];
+	state.draft = { title: "", body: "", files: [] };
+	void db.commit({ settings: [["drafts", state.drafts], ["draft", null], ["draftFiles", []]] }).catch(() => {});
+	return aside.id;
+}
+
+/** Makes `draft` the current one again; `id` is the place it had in Drafts, if any. */
+export function takeDraftBack(id, draft) {
+	state.drafts = state.drafts.filter((d) => d.id !== id);
+	state.draft = draft;
+	void db.commit({ settings: [["drafts", state.drafts], ["draft", hasText(draft) ? { title: draft.title, body: draft.body } : null], ["draftFiles", draft.files]] }).catch(() => {});
+}
+
+/** Whether the current draft holds anything. */
+export const draftBusy = () => hasText(state.draft) || state.draft.files.length > 0;
+
 /** Makes a put-aside draft the current one; the current one (if any) takes its place in the list. */
 export async function switchToDraft(id) {
 	const pick = state.drafts.find((d) => d.id === id);

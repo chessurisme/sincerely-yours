@@ -1,6 +1,6 @@
 // The editor at the bottom of the home screen (the composer): opening it for
 // a new note or an edit, saving, and its buttons and keys.
-import { saveCurrentDraft } from "../../models/drafts.js";
+import { draftBusy, saveCurrentDraft, setDraftAside, takeDraftBack } from "../../models/drafts.js";
 import * as attView from "../../views/attachments.js";
 import { composer, parkedEdits } from "../../models/composer-session.js";
 import { uid } from "../../models/db.js";
@@ -17,7 +17,7 @@ import { pictureSources } from "../../models/space.js";
 import { withVersion } from "../../models/versions.js";
 import { cardLink } from "../../services/link-cards/links.js";
 import { dayChipLabel, dayKey, dayLabel } from "../../utils/dates.js";
-import { isEmptyMarkdown, parseQuoteNote, trimMarkdown } from "../../utils/markdown.js";
+import { isEmptyMarkdown, markdownToCardHTML, parseQuoteNote, trimMarkdown } from "../../utils/markdown.js";
 import { openDatePicker } from "../../views/components/datepicker.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
@@ -32,7 +32,8 @@ import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { resolveArticle } from "../link-cards.js";
 import { go, parseHash } from "../router.js";
-import { focusedTab } from "../strip.js";
+import { drawStrip } from "../../views/strip.js";
+import { focusTab, focusedTab } from "../strip.js";
 import { markDirty } from "../sync.js";
 import { paintAiMode } from "./ai-mode.js";
 import { saveDraftFiles } from "./attachments.js";
@@ -56,11 +57,21 @@ export function openEditor(note = null, { box = "", intoCard = "", resumed = nul
 	if (saving || composer.attaching || (!note && composer.quickSaving)) return;
 	const tab = focusedTab();
 	if (composer.tabId && composer.tabId !== tab?.id && !parkTabEdit(composer.tabId)) return;
+	if (!note && !resumed && !freeDraft()) {
+		// Its files can't be put aside: that card is brought forward instead of a second one.
+		const [busy] = [...parkedEdits].find(([, p]) => !p.note && !p.draftId);
+		toast("Save the new card you started first. It has files, or Drafts is full", 5000);
+		return focusTab(busy);
+	}
+	// The same card half-written in another tab: go on from those words, not the ones before them.
+	const beside = note && !resumed && [...parkedEdits.values()].find((p) => p.note?.id === note.id && !isClean(p));
+	if (beside) resumed = { ...beside, snapshot: null, scrollTop: 0, returnPath: "" };
 	const turn = ++editorTurn;
 	composer.tabId = tab?.id || "";
 	// A card opened afresh keeps its words as they were in Earlier copies once, on its first autosave.
 	composer.autosaved = !!resumed?.autosaved;
 	composer.returnPath = resumed?.returnPath || tab?.path || "";
+	if (beside) resumed.autosaved = composer.autosaved = false;
 	composer.intoBox = note ? "" : (resumed?.intoBox || box);
 	composer.intoCard = note ? "" : (resumed?.intoCard || intoCard);
 	if (parseHash().path !== "editor") {
@@ -112,6 +123,46 @@ export function openEditor(note = null, { box = "", intoCard = "", resumed = nul
 		if (focusEnd && !editor.contains(document.activeElement)) requestAnimationFrame(focusBody);
 		if (resumed) scroller.scrollTop = resumed.scrollTop;
 	});
+}
+
+/** Whether a parked edit holds nothing its card doesn't have. */
+function isClean(edit) {
+	return sameWords(edit, edit.note) && !!edit.aiLocked === !!edit.note.aiLocked && +edit.when === +new Date(edit.note.createdAt);
+}
+function sameWords(edit, note) {
+	const ids = (list) => (list || []).map((a) => a.id).join();
+	return trimMarkdown(edit.body || "") === trimMarkdown(note.body || "") && (edit.title || "").trim() === (note.title || "") && ids(edit.files) === ids(note.attachments);
+}
+
+/**
+ * The words of a new card begun in another tab leave the current draft for
+ * Drafts, so the next new card starts empty. False when they can't be moved.
+ */
+export function freeDraft() {
+	if (composer.tabId && !state.editing && composer.tabId !== focusedTab()?.id && !parkTabEdit(composer.tabId)) return false;
+	const owner = [...parkedEdits.values()].find((p) => !p.note && !p.draftId);
+	if (!owner || !draftBusy()) return true;
+	owner.draftId = setDraftAside();
+	return !!owner.draftId;
+}
+
+/** A card was saved: an edit of it put aside in another tab, with nothing of its own, takes the new words. */
+function refreshParked(saved) {
+	let redrawn = false;
+	for (const [id, p] of parkedEdits) {
+		if (p.note?.id !== saved.id || p.note === saved) continue;
+		if (sameWords(p, saved)) p.note = saved;
+		else if (isClean(p)) {
+			const preview = p.preview?.cloneNode(true);
+			const page = preview?.querySelector(".ProseMirror");
+			if (page) page.innerHTML = markdownToCardHTML(saved.body || "");
+			const title = preview?.querySelector(".editor__title");
+			if (title) title.value = saved.title || "";
+			parkedEdits.set(id, { ...p, note: saved, body: saved.body, title: saved.title || "", files: [...(saved.attachments || [])], when: new Date(saved.createdAt), aiLocked: !!saved.aiLocked, snapshot: null, preview, autosaved: false });
+			redrawn = true;
+		}
+	}
+	if (redrawn) drawStrip();
 }
 
 export function closeEditor({ skipDraftSave = false, fromHistory = false, committed = false } = {}) {
@@ -196,9 +247,32 @@ export function resumeTabEdit(tabId, returnPath) {
 		return false;
 	}
 	if (editor.classList.contains("editor--open") && closeEditor({ fromHistory: true }) === false) return false;
+	if (saved.note) {
+		// Saved elsewhere since (the pane beside, another device): its words are the ones to go on from.
+		const now = state.notes.find((n) => n.id === saved.note.id);
+		if (now !== saved.note && isClean(saved)) refreshParked(now);
+	} else {
+		// This new card's words are the current draft again; another's wait in Drafts.
+		const other = draftBusy() && (saved.draftId || [...parkedEdits].some(([id, p]) => id !== tabId && !p.note && !p.draftId));
+		if (other) {
+			const owner = [...parkedEdits].find(([id, p]) => id !== tabId && !p.note && !p.draftId)?.[1];
+			const aside = setDraftAside();
+			if (!aside) {
+				toast("Save the other new card first. It has files, or Drafts is full", 5000);
+				return false;
+			}
+			if (owner) owner.draftId = aside;
+		}
+		if (saved.draftId) takeDraftBack(saved.draftId, { title: saved.title, body: saved.body, files: saved.files.slice() });
+	}
+	resumeWith(tabId, returnPath);
+	return true;
+}
+
+function resumeWith(tabId, returnPath) {
+	const saved = parkedEdits.get(tabId);
 	parkedEdits.delete(tabId);
 	openEditor(saved.note, { resumed: { ...saved, returnPath } });
-	return true;
 }
 
 /** Whether the card open in the Notepad has changes not yet saved (its words, title or files). */
@@ -261,11 +335,9 @@ function autosaveNow() {
 			composer.autosaved = true;
 			// Still the same card in the Notepad: later changes are measured from what was saved.
 			if (state.editing && state.editing.id === saved.id) state.editing = saved;
-			else {
-				// Put aside with its tab: its card on Cards shows the new words.
-				for (const p of parkedEdits.values()) if (p.note && p.note.id === saved.id) p.note = saved;
-				renderThread();
-			}
+			// Put aside with its tab: its card on Cards shows the new words.
+			else renderThread();
+			refreshParked(saved);
 			markDirty();
 			return saved;
 		})
@@ -392,6 +464,7 @@ async function saveOnce() {
 			delete note.linkChecked;
 		}
 		note = await saveNoteChange(note, { base: prev });
+		refreshParked(note);
 	} else {
 		({ note, duplicate } = await persistNewNote({ title, body, files, when, aiLocked: composer.aiLocked }));
 	}

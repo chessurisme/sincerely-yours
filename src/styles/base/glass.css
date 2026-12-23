@@ -257,7 +257,8 @@ body {
 
 /* The Notepad: the world behind the words, its toolbar a band of glass. The band
    has no blur: its pickers open inside it, and a blur would hold them in. */
-#editor.editor--open {
+:is(#editor, .pane-editor-preview).editor--open,
+.pane.pane--card {
 	background: var(--glass-world);
 }
 .editor__box > .pm-dock {

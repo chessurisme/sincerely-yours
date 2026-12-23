@@ -732,6 +732,36 @@
 		position: absolute;
 		inset: 0;
 	}
+	/* What a pane was showing, left in its place (views/pane-copies.js). */
+	.pane-copy,
+	.pane-cards {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+	}
+	.pane-copy > .pane-reader,
+	.pane-copy > .pane-viewer {
+		position: absolute;
+		inset: 0;
+		width: auto;
+		transition: none;
+		animation: none;
+	}
+	.pane-copy *,
+	.pane-cards *,
+	.pane-home * {
+		animation: none !important;
+		transition: none !important;
+	}
+	/* Over the reader and its open picture until they have drawn theirs. */
+	.pane--held {
+		z-index: 36;
+		pointer-events: none;
+	}
+	/* Beside another pane, Home is already there: its words don't arrive again on each switch. */
+	:root.panes-split :is(.door__phrase, .door__composer, .door__more, .home-pins) {
+		animation: none;
+	}
 	.pane-workspace-preview__grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
@@ -744,7 +774,8 @@
 	}
 	/* With panes, the one in focus wears a line on its left too. */
 	:root.panes-split #app,
-	:root.panes-split #reader {
+	:root.panes-split #reader,
+	.pane-copy > .pane-reader {
 		box-shadow: inset 1px 0 0 var(--line);
 	}
 	/* The line between two panes: the panes' own 1px borders are the seam, so at rest
@@ -826,20 +857,20 @@
 		font: italic 900 22px / 1.2 var(--f-serif);
 	}
 	/* A narrow pane gives the card its full width. Details can open over it. */
-	:root.panes-narrow #reader .reader__notes:not(.reader__notes--open),
-	:root.panes-narrow #reader .reader__divider {
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__notes:not(.reader__notes--open),
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__divider {
 		display: none !important;
 	}
-	:root.panes-narrow #reader .reader__notes--open {
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__notes--open {
 		position: absolute;
 		inset: 0 0 0 auto;
 		width: min(100%, 420px);
 		box-shadow: -6px 0 24px rgb(6 22 21 / 0.12);
 	}
-	:root.panes-narrow #reader {
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	:root.panes-narrow #reader .reader__doc {
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__doc {
 		padding-inline: var(--gutter);
 	}
 	.side {
@@ -1310,6 +1341,22 @@
 	max-width: 420px;
 	translate: none;
 	transform: none;
+}
+/* A picture on its own stands as the reader shows it: whole, in the middle. */
+.pane-card--picture {
+	display: grid;
+	align-content: center;
+	min-height: 100%;
+}
+.pane-card--picture > * {
+	width: 100%;
+}
+.pane-card--picture .pane-card__head,
+.pane-card--picture .tile__title {
+	display: none;
+}
+.pane-card--picture .tile {
+	max-width: none;
 }
 .pane-card__body {
 	color: var(--ink);

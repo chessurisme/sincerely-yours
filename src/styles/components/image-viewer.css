@@ -24,10 +24,14 @@
 @media (min-width: 1024px) {
 	.viewer {
 		top: var(--strip-h);
-		left: calc(var(--side-w) + var(--room) * var(--live-x, 0));
+		left: calc(var(--side-w) + var(--room) * var(--reader-x, 0));
 		right: auto;
-		width: calc(var(--room) * var(--live-f, 1));
+		width: calc(var(--room) * var(--reader-f, 1));
 	}
+}
+/* Opened again with its tab: it was there all along. */
+.viewer--still {
+	animation: none;
 }
 /* The picture rests between the buttons on top and the foot; zoomed, it runs
    on under both. */

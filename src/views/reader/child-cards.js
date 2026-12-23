@@ -16,7 +16,7 @@ import { cardType } from "../../models/note.js";
 import { backlinks, shortId } from "../../models/note-links.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { isPrivate } from "../../models/private-cards.js";
-import { currentReaderNote } from "../../models/reader-session.js";
+import { childDrafts, currentReaderNote } from "../../models/reader-session.js";
 import { shortName } from "../../models/on-this-day.js";
 import { state } from "../../models/state.js";
 import { $ } from "../dom.js";
@@ -72,10 +72,16 @@ function rowEl(child, i, count) {
 }
 
 // The Quick Note box is kept between drawings, so words typed stay while the
-// list redraws (a note moved, another device's change). It belongs to one card.
+// list redraws (a note moved, another device's change). It belongs to one card, and
+// one with words waits for its card to be opened again (another tab, the pane beside).
 let compose = null;
+const waiting = new Map(); // card id -> its box, with words not saved yet
 function composeEl(cardId) {
 	if (compose && compose.dataset.card === cardId) return compose;
+	if (compose && childComposeText().trim()) waiting.set(compose.dataset.card, compose);
+	compose = waiting.get(cardId) || null;
+	waiting.delete(cardId);
+	if (compose) return compose;
 	compose = el("div", "child-compose");
 	compose.dataset.card = cardId;
 	const text = el("textarea", "child-compose__text");
@@ -103,7 +109,10 @@ function composeEl(cardId) {
 		className: "child-compose__rich",
 		label: "New card on this card",
 		placeholder: "Write a card on this card…",
-		onChange: (md) => (save.disabled = !md.trim()),
+		onChange: (md) => {
+			save.disabled = !md.trim();
+			childDrafts[md.trim() ? "add" : "delete"](cardId);
+		},
 		// The Notepad's toolbar row, shown in focus mode (and while "/" picks a block).
 		editor: { dock: true, dockClass: "child-compose__dock" },
 	});
@@ -132,6 +141,7 @@ export const childComposeText = () => compose?.box.markdown() || "";
 export function clearChildCompose() {
 	if (!compose) return;
 	compose.box.clear();
+	childDrafts.delete(compose.dataset.card);
 	compose.querySelector("[data-child-save]").disabled = true;
 }
 

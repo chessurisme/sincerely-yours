@@ -283,8 +283,20 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	}
 }
 
+// A switch of tabs draws its route at once, in the same frame as the tabs
+// (controllers/strip.js): the hash's own event, a moment later, has nothing left to do.
+let drawnUrl = "";
+export function renderNow() {
+	drawnUrl = location.href;
+	return renderRoute();
+}
+
 export function initRouter() {
-	window.addEventListener("hashchange", renderRoute);
+	window.addEventListener("hashchange", (e) => {
+		const done = drawnUrl && e.newURL === drawnUrl;
+		drawnUrl = "";
+		if (!done) renderRoute();
+	});
 	desktop.addEventListener("change", () => {
 		if (document.documentElement.classList.contains("panes-split")) renderRoute();
 	});

@@ -10,6 +10,7 @@ import { readerPositions } from "../models/reader-session.js";
 import { isSettingsPath, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
 import { drawPaneCard } from "./pane-card.js";
+import { holdPane, readerCopy, refreshCopyNames } from "./pane-copies.js";
 import { workspacePreview } from "./pane-workspace.js";
 
 export const panesEl = $("#panes");
@@ -27,7 +28,7 @@ function placeEl(path) {
 }
 
 /** Draws the panes that aren't in focus (nothing changes for one that shows the same as before). */
-export function drawPanes(tabs, spans, workspaceId, mounted) {
+export function drawPanes(tabs, spans, workspaceId, mounted, { hold = false } = {}) {
 	const keep = new Set();
 	drawGaps(spans);
 	tabs.panes.forEach((p, i) => {
@@ -37,6 +38,7 @@ export function drawPanes(tabs, spans, workspaceId, mounted) {
 		const workspace = p.id === workspaceId;
 		const note = tab.path.startsWith("note/") ? state.notes.find((n) => n.id === tab.path.slice(5)) : null;
 		const edit = parkedEdits.get(tab.id);
+		const copy = edit ? null : readerCopy(tab.id, note);
 		let el = panesEl.querySelector(`[data-pane-id="${CSS.escape(p.id)}"]`);
 		if (!el) {
 			el = document.createElement("section");
@@ -50,17 +52,24 @@ export function drawPanes(tabs, spans, workspaceId, mounted) {
 		el.classList.toggle("pane--workspace", workspace);
 		const homePreview = !workspace && tab.path === "home";
 		el.classList.toggle("pane--home-preview", homePreview);
+		el.classList.toggle("pane--card", !workspace && !!(note || edit));
 		el.classList.toggle("pane--page", !workspace && !note && !edit && isSettingsPath(tab.path));
 		el.setAttribute("aria-label", edit ? `Editing ${edit.title || "a note"}` : note ? `Pane: ${note.title || "a card"}. Click to work in it` : "Pane. Click to work in it");
-		const sig = workspace ? "workspace" : edit || (note ? `${tab.id}:${note.id}@${note.updatedAt}` : `place:${tab.path}`);
+		const sig = workspace ? "workspace" : edit || copy || (note ? `${tab.id}:${note.id}@${note.updatedAt}` : `place:${tab.path}`);
 		const previous = drawn.get(p.id);
 		const preview = !workspace && !note;
+		if (copy && previous?.sig === copy && previous.notes !== state.notes) refreshCopyNames(copy);
 		if (previous?.sig === sig && (!preview || (previous.notes === state.notes && previous.boxes === state.boxes))) return;
 		drawn.set(p.id, { sig, notes: state.notes, boxes: state.boxes });
 		if (workspace) el.replaceChildren();
-		else if (edit?.snapshot) {
+		else if (edit?.preview) {
 			el.replaceChildren(edit.preview);
 			edit.preview.querySelector(".editor__body").scrollTop = edit.scrollTop;
+		}
+		else if (copy) {
+			refreshCopyNames(copy);
+			el.replaceChildren(copy.el);
+			copy.restore();
 		}
 		else if (edit || note) {
 			const card = document.createElement("article");
@@ -70,17 +79,22 @@ export function drawPanes(tabs, spans, workspaceId, mounted) {
 			const position = readerPositions.get(tab.id);
 			el.scrollTop = edit ? edit.scrollTop : position?.id === note.id ? position.top : 0;
 		} else {
-			el.replaceChildren(workspacePreview(tab.path) || placeEl(tab.path));
+			const shown = workspacePreview(tab.path) || placeEl(tab.path);
+			el.replaceChildren(shown);
+			shown.restore?.();
 			// A Settings page copied as it was left: scrolled to the same rows.
 			const copy = el.querySelector(".pane-page > .page");
 			const live = copy && document.querySelector(`#app .page[data-page="${CSS.escape(copy.dataset.page)}"]`);
 			if (live) copy.scrollTop = live.scrollTop;
 		}
 	});
-	for (const el of [...panesEl.querySelectorAll(".pane")]) {
+	for (const el of [...panesEl.querySelectorAll(".pane:not(.pane--held)")]) {
 		if (keep.has(el.dataset.paneId)) continue;
-		drawn.delete(el.dataset.paneId);
-		el.remove();
+		const id = el.dataset.paneId;
+		drawn.delete(id);
+		// The pane coming into focus: its card stays on top until the reader has drawn its own.
+		if (hold && id === tabs.focus && el.matches(".pane--card") && !el.querySelector(".pane-editor-preview")) holdPane(el);
+		else el.remove();
 	}
 }
 

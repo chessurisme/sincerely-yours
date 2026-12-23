@@ -4,6 +4,7 @@ import { state } from "../models/state.js";
 import { isSettingsPath } from "../models/tabs.js";
 import { tileEl } from "./cards/card.js";
 import { door } from "./door.js";
+import { copyOf } from "./pane-copies.js";
 import { boxFaceEl } from "./shelf.js";
 
 const PREVIEW_LIMIT = 24;
@@ -26,9 +27,53 @@ function settingsPreview(path) {
 	return preview;
 }
 
+// The cards as they were left: the same layout at the same place, not another one.
+let cardsCopy = null; // { el, notes, width, restore }
+let copying = 0;
+
+/** Copies the cards as they stand (they are drawn even while another view is in front). */
+export function copyCards() {
+	const app = document.getElementById("app");
+	const thread = document.getElementById("thread");
+	const width = thread.clientWidth;
+	const { el, restore } = copyOf(thread);
+	// The search row heads the cards only while they are in front.
+	if (!el.querySelector(".topbar")) el.prepend(copyOf(document.querySelector("#app .topbar")).el);
+	const box = document.createElement("div");
+	box.className = app.className;
+	box.classList.remove("app--door", "app--shelf", "app--canvas");
+	box.classList.add("app--cards", "pane-cards");
+	box.inert = true;
+	box.append(el);
+	box.restore = () => {
+		// Drawn for a pane of another width: scaled to this one.
+		const room = box.clientWidth;
+		if (room && width && Math.abs(room - width) > 12) el.style.zoom = String(room / width);
+		restore();
+	};
+	cardsCopy = { el: box, notes: state.notes };
+	return box;
+}
+
+/** A card was added or changed since: the copy is taken again once the cards have settled. */
+function copyCardsSoon() {
+	clearTimeout(copying);
+	copying = setTimeout(() => {
+		const old = cardsCopy?.el;
+		if (!old?.isConnected) return;
+		const next = copyCards();
+		old.replaceWith(next);
+		next.restore();
+	}, 350);
+}
+
 /** The visible content of a workspace when the live workspace is in another pane. */
 export function workspacePreview(path) {
 	if (isSettingsPath(path)) return settingsPreview(path);
+	if (path === "cards" && cardsCopy) {
+		if (cardsCopy.notes !== state.notes) copyCardsSoon();
+		return cardsCopy.el;
+	}
 	const preview = document.createElement("div");
 	preview.inert = true;
 	if (path === "home") {
