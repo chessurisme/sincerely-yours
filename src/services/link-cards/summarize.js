@@ -224,8 +224,8 @@ async function summarize(a) {
 	const keep = (status) => ({ card: a, status });
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
-	// A series is summarized like a film (a plot, not the ending).
-	const type = a.type === "tv" ? "movies" : a.type || a.kind;
+	// A series is summarized like a film (a plot, not the ending), a TED talk like any video.
+	const type = a.type === "tv" ? "movies" : a.type === "ted" ? "video" : a.type || a.kind;
 	// A picture card's own pictures go only once the person may share them (services/ai-gate.js);
 	// its words from the open web go either way.
 	const mine = (a.type === "image" || a.type === "carousel") && !(await picturesMayGo()) ? [] : null;

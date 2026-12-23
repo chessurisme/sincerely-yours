@@ -161,7 +161,7 @@ function siteVideoLink(a, v) {
 /**
  * Moves the reader's video to `seconds` (a time written in a note). A video
  * that isn't playing yet starts at that time. True when it moved; false for a
- * video the app can't steer (Vimeo, Dailymotion, TikTok) or none here.
+ * video the app can't steer (Vimeo, Dailymotion, TikTok, TED) or none here.
  */
 export function seekReaderVideo(seconds) {
 	const a = videoCard;

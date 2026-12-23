@@ -1,13 +1,15 @@
 // Cards for links to files and media: pictures (saved in the note, with
 // their EXIF details), PDFs (saved in the note), videos (Vimeo, Dailymotion,
-// TikTok, or a video file, played in place) and carousels (Pinterest pins
+// TikTok, TED, or a video file, played in place) and carousels (Pinterest pins
 // with several pictures, each saved). Saved files become the note's
 // attachments, so they work offline and back up with it. Instagram doesn't
 // let apps read posts, so its links stay links (extension/ saves them from
 // the browser instead, through the share target).
 import { uid } from "../../models/db.js";
 import { sniffType } from "../attachments.js";
+import { mediaLinkOf } from "./link-kinds.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
+import { escapeMd } from "../../utils/escape-markdown.js";
 export { mediaLinkOf } from "./link-kinds.js";
 
 const MAX_SAVE = 25 * 1024 * 1024; // the most a link's file adds to a note
@@ -225,6 +227,7 @@ export async function fetchVideo(link) {
 		const name = fileName(link.url, "");
 		return { kind: "video", type: "video", via: "file", provider: "file", source: host(link.url), license: "", title: titleOf(name), description: "", url: link.url, image: "", media: { provider: "file", src: link.url, playable: true }, body: null };
 	}
+	if (link.provider === "TED") return fetchTed(link);
 	const enc = encodeURIComponent(link.url);
 	let o;
 	let embed = "";
@@ -252,6 +255,44 @@ export async function fetchVideo(link) {
 		image: thumb,
 		media: { provider: link.provider, embed, duration: Number(o.duration) || null, author: o.author_name || "", playable: true, tall: link.provider === "TikTok" || (o.height > o.width && o.width > 0) },
 		body: null,
+	};
+}
+
+/** A talk's title without what TED adds to it: 'Shane Griffin: "Chromatic"' is Chromatic. */
+export function tedTitle(title, speaker) {
+	const t = (title || "").trim();
+	const own = speaker && t.startsWith(`${speaker}: `) ? t.slice(speaker.length + 2).trim() : t;
+	return own.replace(/^["“]([^"“”]+)["”]$/, "$1");
+}
+
+/**
+ * A TED talk's card: its title, speaker, picture and what it's about (TED's
+ * oEmbed), with TED's own player. A short link (go.ted.com) is followed to
+ * its talk first. Throws ArticleError, a permanent one when it's no talk.
+ */
+async function fetchTed(link) {
+	let talk = link;
+	if (!talk.id) {
+		const led = mediaLinkOf((await fetchPage(link.url)).url);
+		if (!led || led.provider !== "TED" || !led.id) throw new ArticleError("That TED link isn't a talk", true);
+		talk = led;
+	}
+	const url = `https://www.ted.com/talks/${talk.id}${talk.lang ? `?language=${talk.lang}` : ""}`;
+	const o = await oembed(`https://www.ted.com/services/v1/oembed.json?url=${encodeURIComponent(url)}`, "TED");
+	const speaker = o.author_name || "";
+	return {
+		kind: "video", // an older copy of the app, which has no TED cards, shows a video
+		type: "ted",
+		via: "api",
+		provider: "TED",
+		source: "TED",
+		license: "",
+		title: tedTitle(o.title, speaker) || "TED talk",
+		description: speaker,
+		url,
+		image: /^https:\/\//.test(o.thumbnail_url || "") ? o.thumbnail_url : "",
+		media: { provider: "TED", embed: `https://embed.ted.com/talks/${talk.lang ? `lang/${talk.lang}/` : ""}${talk.id}`, duration: Number(o.duration) || null, author: speaker, playable: true },
+		body: o.description ? escapeMd(o.description) : null,
 	};
 }
 

@@ -99,7 +99,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 			const counted = { ...c, firecrawlTries: (c.firecrawlTries || 0) + 1 };
 			saveNoteChange(counted, { base: c }).catch(() => {});
 		};
-		const read = (firecrawl && !refresh && (await cachedCard(link.url))) || (await (await import("../services/link-cards/fetch-card.js")).fetchCard(link, { firecrawl, tried }));
+		// A video is never read by Firecrawl: a kept copy of one is the webpage it was before the app knew that site.
+		const read = (firecrawl && !refresh && link.kind !== "video" && (await cachedCard(link.url))) || (await (await import("../services/link-cards/fetch-card.js")).fetchCard(link, { firecrawl, tried }));
 		if (read.via === "firecrawl") cacheCard(link.url, read);
 		songsWhy = read.songsWhy || "";
 		// A new link's card gets Gemini's summary and tags in place of its long description.

@@ -239,7 +239,7 @@ const BIG_TITLE = ["", "note", "checklist", "article", "wikipedia", "webpage", "
 // (or a quote, set large on its own):
 // it opens whole, and the date, source, title and facts wait under it (above
 // the buttons and metadata). Articles and other cards to read keep them on top.
-const MEDIA_FIRST = ["canvas", "quote", "video", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
+const MEDIA_FIRST = ["canvas", "quote", "video", "ted", "carousel", "image", "gallery", "music", "album", "playlist", "font", "book", "movies", "tv", "product", "pdf", "audio"];
 
 // With room for the panel beside the card, the card's title, date, summary and
 // buttons live in the panel's Details tab, and the card itself has the page to

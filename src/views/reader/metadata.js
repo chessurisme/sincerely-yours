@@ -142,8 +142,8 @@ function typeMetaRows(a) {
 		add("Software", cardText(x.software));
 		if (/^https?:\/\//.test(md.src || "") && md.src !== a.url) rows.push(["File", sourceLinkEl({ url: md.src, source: new URL(md.src).hostname.replace(/^www\./, "") })]);
 	}
-	if (a.type === "video" && md && a.kind !== "youtube") {
-		add("Channel", cardText(md.author));
+	if ((a.type === "video" || a.type === "ted") && md && a.kind !== "youtube") {
+		add(a.type === "ted" ? "Speaker" : "Channel", cardText(md.author));
 		add("Length", cardCount(md.duration) ? `${Math.floor(md.duration / 60)}:${String(Math.round(md.duration % 60)).padStart(2, "0")}` : "");
 	}
 	if (a.type === "carousel" && Array.isArray(a.slides)) add("Pictures", a.slides.length.toLocaleString());

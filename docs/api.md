@@ -512,7 +512,7 @@ Until the app reads a link, it is a note holding the address, with no type yet.
 
 ## Other types
 
-Every type's name is listed by the search: `type:<name>`, such as `type:recipe`. The full list is `ai-chat`, `article`, `image`, `video`, `pdf`, `reddit`, `substack-note`, `instagram-post`, `facebook-post`, `mastodon-post`, `bluesky-post`, `x-post`, `threads-post`, `linkedin-post`, `tiktok-post`, `tumblr-post`, `product`, `music`, `album`, `playlist`, `font`, `carousel`, `recipe`, `book`, `movies`, `repo`, `webpage`, `event`, `place`, `listing`, `podcast`, `tv`, `app`, `game`, `course`, `job`, `paper`, `design`, `hn`, `stack`, `note`, `checklist`, `quote`, `gallery`, `audio`, `palette`, `canvas`, `code`, `contact`, `table`, `countdown`, `wikipedia`.
+Every type's name is listed by the search: `type:<name>`, such as `type:recipe`. The full list is `ai-chat`, `article`, `image`, `video`, `ted`, `pdf`, `reddit`, `substack-note`, `instagram-post`, `facebook-post`, `mastodon-post`, `bluesky-post`, `x-post`, `threads-post`, `linkedin-post`, `tiktok-post`, `tumblr-post`, `product`, `music`, `album`, `playlist`, `font`, `carousel`, `recipe`, `book`, `movies`, `repo`, `webpage`, `event`, `place`, `listing`, `podcast`, `tv`, `app`, `game`, `course`, `job`, `paper`, `design`, `hn`, `stack`, `note`, `checklist`, `quote`, `gallery`, `audio`, `palette`, `canvas`, `code`, `contact`, `table`, `countdown`, `wikipedia`.
 
 ---
 

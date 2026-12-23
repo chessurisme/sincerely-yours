@@ -69,7 +69,7 @@ export function galleryTiles(images) {
 
 /**
  * A video link's player, playing: a video file in the browser's own player,
- * YouTube from youtube-nocookie.com, Vimeo, Dailymotion and TikTok from their
+ * YouTube from youtube-nocookie.com, Vimeo, Dailymotion, TikTok and TED from their
  * own. Null when the card has nothing that plays.
  */
 export function videoPlayerEl(a, cls, start = 0) {
@@ -83,7 +83,7 @@ export function videoPlayerEl(a, cls, start = 0) {
 		v.playsInline = true;
 		return v;
 	}
-	const embed = /^https:\/\/(?:player\.vimeo\.com|www\.dailymotion\.com\/embed|www\.tiktok\.com\/embed)\//.test(m.embed || "") ? m.embed : "";
+	const embed = /^https:\/\/(?:player\.vimeo\.com|www\.dailymotion\.com\/embed|www\.tiktok\.com\/embed|embed\.ted\.com\/talks)\//.test(m.embed || "") ? m.embed : "";
 	// enablejsapi lets the reader send it seekTo (a time typed in a note); start is where it begins.
 	const from = start > 0 ? `&start=${Math.floor(start)}` : "";
 	const src = a.videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.videoId)}?autoplay=1&rel=0&enablejsapi=1${from}` : embed;
