@@ -1,8 +1,9 @@
 // Pictures in the reader: their main colors as circles in the corner, and a
-// frame that shows every picture whole at the column's width; and the pin
+// frame that shows every picture whole (a long one to scroll); and the pin
 // button a PDF page has.
 import { pictureKey } from "../../models/pins.js";
 import { colorName, imageColors } from "../../utils/palette.js";
+import { markLongToScroll } from "../long-picture.js";
 
 // A picture card's main colors, as overlapping circles in the picture's
 // corner. Pointing at the picture fans them out; a tap copies one, and a
@@ -61,7 +62,7 @@ export function pinButton() {
 
 /**
  * Each picture in `root` in a frame, shown whole: never wider than the column
- * or than its own size, never a scrollbox of its own. Pins sit on the picture
+ * or than its own size. Only a picture card's wide one scrolls in its frame. Pins sit on the picture
  * itself, so they move with it
  * (views/reader/pins.js); they're put down from the viewer a tap on the
  * picture opens, where its tools are.
@@ -89,5 +90,8 @@ export function framePictures(root) {
 		surface.append(img);
 		scroll.append(surface);
 		frame.append(scroll);
+		// A picture card's own picture: a long one is shown large, to scroll through.
+		const pic = frame.closest(".pic");
+		if (pic) markLongToScroll(img, pic, scroll);
 	});
 }

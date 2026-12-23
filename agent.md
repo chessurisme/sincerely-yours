@@ -223,6 +223,7 @@ face by kind. One file per face in `views/cards/`, one CSS file per face in
   `views/cards/pic-retry.js`, loaded on the first failure; `styles/cards/image.css`).
   `controllers/resources.js` lets go of picture copies only when no card,
   parked ones included (`virtual.js: allTiles`), still shows them.
+- **Long pictures.** `models/picture-shape.js: longShape` (tested) is the one limit: past 9:16 a picture is `tall`, past 16:9 `wide`, set as `data-long` by `views/long-picture.js`. On a card it is cut there and fades out where it goes on (`styles/cards/image.css`). In the reader a picture inside the limit shows whole in the very middle with nothing to scroll (`--media-gap`, `--screen-fit` in `styles/reader/reader.css`); a tall one takes the column's width and scrolls down, a wide one scrolls sideways in a 16:9 window (`styles/reader/long-pictures.css`, loaded with the reader).
 - **Image imports.** `config/images.js` defines separate card, note, Canvas
   and API sharing budgets. `utils/image-compress.js` loads the encoder late
   (`image-encode.js`; the drawing and encoding are `image-shrink.js`, run in
