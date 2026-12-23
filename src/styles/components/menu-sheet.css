@@ -1,0 +1,175 @@
+/* A menu on a phone (views/components/menu-sheet.js): a sheet from the bottom
+   with a row of icons on top and groups of rows under it. Loaded with it. */
+.msheet-back {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	touch-action: none;
+}
+.msheet {
+	position: fixed;
+	inset: auto 0 0;
+	z-index: 61;
+	display: flex;
+	flex-direction: column;
+	max-width: 640px;
+	max-height: 60vh;
+	max-height: 60dvh;
+	margin: 0 auto;
+	border-radius: 24px 24px 0 0;
+	/* Nothing dims behind it, so it is nearly solid to keep its words clear. */
+	background: rgb(var(--glass-rgb) / max(0.94, var(--glass-a-solid)));
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow:
+		inset 0 1px 0 var(--glass-hi),
+		0 0 0 1px var(--line),
+		0 -12px 40px rgb(0 0 0 / 0.18);
+	color: var(--ink);
+	font: 400 var(--fs-heading) / 1.25 var(--f-sans);
+	outline: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	transition:
+		translate 0.25s var(--ease-out),
+		max-height 0.25s var(--ease-out);
+	animation: rise 0.36s var(--ease-expo) both;
+}
+.msheet--tall {
+	max-height: calc(100vh - 48px);
+	max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 24px);
+}
+.msheet.is-dragging {
+	transition: none;
+}
+.msheet.is-closing {
+	animation: msheet-out 0.22s var(--ease-out) both;
+}
+/* On from where a drag left it. */
+@keyframes msheet-out {
+	to {
+		translate: 0 100%;
+	}
+}
+.msheet__top {
+	position: relative;
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 60px;
+	padding: 12px 56px 0;
+	touch-action: none;
+}
+.msheet__top::before {
+	content: "";
+	position: absolute;
+	top: 7px;
+	left: 50%;
+	width: 40px;
+	height: 4px;
+	margin-left: -20px;
+	border-radius: 2px;
+	background: var(--gray-light);
+}
+.msheet__title {
+	min-width: 0;
+	overflow: hidden;
+	font: 600 var(--fs-heading) / 1.25 var(--f-sans);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.msheet__btn {
+	position: absolute;
+	top: 14px;
+	left: 6px;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	color: var(--ink);
+}
+.msheet__close {
+	left: auto;
+	right: 6px;
+}
+.msheet__body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding-bottom: calc(8px + var(--safe-b));
+}
+.msheet__quick {
+	display: flex;
+	justify-content: center;
+	gap: 4px;
+	padding: 4px 8px 12px;
+}
+.msheet__icon {
+	flex: 0 1 76px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 60px;
+	border-radius: 14px;
+	color: inherit;
+	font-size: var(--fs-subheading);
+	font-weight: 500;
+}
+.msheet__group {
+	padding: 8px 0;
+}
+.msheet__quick + .msheet__group,
+.msheet__group + .msheet__group {
+	border-top: 1px solid var(--line);
+}
+.msheet__row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	min-height: 46px;
+	padding: 4px 18px;
+	color: inherit;
+	text-align: left;
+}
+.msheet__row .msheet__label {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.msheet svg {
+	flex: none;
+	width: 22px;
+	height: 22px;
+}
+.msheet__value {
+	color: var(--gray);
+}
+.msheet__head {
+	padding: 6px 18px 4px;
+	color: var(--gray);
+	font-size: var(--fs-subheading);
+}
+.msheet :is(.msheet__row, .msheet__icon):active,
+.msheet button:focus-visible {
+	background: var(--sand);
+	outline: none;
+}
+.msheet button[disabled] {
+	opacity: 0.4;
+}
+.msheet--danger {
+	color: var(--red);
+}
+@media (prefers-reduced-motion: reduce) {
+	.msheet {
+		animation: none;
+		transition: none;
+	}
+}

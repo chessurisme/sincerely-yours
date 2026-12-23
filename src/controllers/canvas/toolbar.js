@@ -3,11 +3,13 @@
 // (shape, color, weight, size, fonts, text style, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
 import { boundsOf, COLOR_LABEL, isHex, TEXT_STYLE_LABEL, TEXT_STYLES, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup, withHeld } from "../../models/canvas.js";
+import { openPopMenu } from "../../views/components/pop-menu.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
 import { colorIcon, ICONS } from "../../views/canvas/icons.js";
 import { esc, FONT_STACK, lineBox, paint, textBox } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
+import { phone } from "../../views/media-queries.js";
 import { begin, change, dom, els, elsById, end, folded, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
 import { copyPicture, exportPicture } from "./io.js";
 import { lastStyle, pointerHooks, toggleTextStyle } from "./pointer.js";
@@ -482,6 +484,7 @@ function onBar(e) {
 	if (!b) return;
 	const id = b.dataset.bar;
 	const sel = selectedEls();
+	if (id === "more" && phone.matches) return openElementSheet(sel);
 	if (POPS.includes(id) || id === "appearance") {
 		if (openFor === id) return closePop();
 		openPop(id, panelFor(id, sel), b);
@@ -607,8 +610,11 @@ function colorize(act, v) {
 function onPop(e) {
 	const b = e.target.closest("[data-act]");
 	if (!b) return;
-	const act = b.dataset.act;
-	const v = b.dataset.v;
+	runAct(b.dataset.act, b.dataset.v);
+}
+
+/** What a panel's button, or a row of the phone's sheet, does. */
+function runAct(act, v) {
 	const sel = selectedEls();
 	const keepOpen = ["fill", "tone", "stroke", "look", "textColor", "pen-color", "textStyle"].includes(act);
 	switch (act) {
@@ -755,8 +761,50 @@ export function initToolbar() {
 export function openElementMenu(x, y) {
 	const sel = selectedEls();
 	if (!sel.length) return;
+	if (phone.matches) return openElementSheet(sel);
 	const tools = offersFor(sel).filter((o) => o !== "more" && o !== "|");
 	openPopAt("context", `<div class="cv-context-tools">${barMarkup(tools, sel)}</div>${panelFor("more", sel)}`, x, y);
+}
+
+const KIND_LABEL = { shape: "Shape", text: "Text", draw: "Drawing", line: "Line", arrow: "Arrow", icon: "Icon", frame: "Frame", card: "Card", box: "Box", comment: "Comment", image: "Picture" };
+
+/**
+ * On a phone, More and a long press open the menu as a sheet from the bottom
+ * (views/components/menu-sheet.js). The bar keeps the looks: color, size, font.
+ */
+function openElementSheet(sel) {
+	closePop();
+	const locked = sel.every((e) => e.locked);
+	const row = (id, label, icon, more = {}) => ({ id, label, svg: ICONS[icon], ...more });
+	const fold = sel.length === 1 && folded().sides.has(sel[0].id);
+	const items = [
+		row("take", "Copy", "copy", { quick: "Copy" }),
+		row("put", "Paste", "paste", { quick: "Paste", disabled: !pointerHooks.canPaste() }),
+		row("duplicate:1", "Duplicate", "duplicate", { quick: "Duplicate" }),
+		row("delete:1", "Delete", "trash", { quick: "Delete", danger: true }),
+		row("component:1", "Create component", "component"),
+		...(canGroup(sel) ? [row("group:1", "Group", "group")] : []),
+		...(canUngroup(sel) ? [row("ungroup:1", "Ungroup", "ungroup")] : []),
+		...(fold ? [row("fold:1", sel[0].collapsed ? "Expand" : "Collapse", sel[0].collapsed ? "unfold" : "fold")] : []),
+		"-",
+		row("order", "Change order", "order", { sub: [row("order:front", "Bring to front", "front"), row("order:forward", "Bring forward", "forward"), row("order:backward", "Send backward", "backward"), row("order:back", "Send to back", "back")] }),
+		"-",
+		row("lock:1", locked ? "Unlock" : "Lock", "lock"),
+		"-",
+		row("copy:png", "Copy as PNG", "image"),
+		row("copy:svg", "Copy as SVG", "code"),
+		row("export:png", "Export selection", "download"),
+	];
+	openPopMenu({
+		items,
+		label: sel.length > 1 ? `${sel.length} things` : KIND_LABEL[sel[0].type] || "Selection",
+		onPick: (id) => {
+			if (id === "take") {
+				if (pointerHooks.copy()) toast("Copied", 1200);
+			} else if (id === "put") pointerHooks.paste();
+			else runAct(...id.split(":"));
+		},
+	});
 }
 
 let pasteHere = null; // what the empty spot's Paste does

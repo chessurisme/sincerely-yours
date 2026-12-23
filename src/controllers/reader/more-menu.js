@@ -15,9 +15,9 @@ import { readerAction } from "../downloads.js";
 const OWN = new Set(["copy", "cover", "download", "share", "share-link", "delete"]);
 
 function itemsFor(n) {
-	const items = plainItems(cardMenuItems(n, { reader: true }));
-	if (canChangeCover(n)) items.find((i) => i.id === "more").sub.unshift({ id: "cover", label: "Choose cover", key: "O" }, "-");
-	return items;
+	const items = cardMenuItems(n, { reader: true });
+	if (canChangeCover(n)) items.find((i) => i.id === "more").sub.unshift({ id: "cover", label: "Choose cover", key: "O", icon: "image" }, "-");
+	return plainItems(items);
 }
 
 export function initReaderMore() {
