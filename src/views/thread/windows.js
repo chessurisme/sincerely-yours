@@ -1,12 +1,12 @@
 // Keep card DOM near the viewport. Each small day segment retains its measured
 // height when parked, so scrolling back mounts the same notes in the same place.
 const windows = new Map();
-// The cards behind the Shelf or Canvas aren't drawn (content-visibility:
+// The cards behind Canvas aren't drawn (content-visibility:
 // hidden), so they all read as off the screen. Taking them down then meant
 // building every one again on the way back: they are left as they are.
 const behind = () => {
 	const app = document.getElementById("app");
-	return !!app && (app.classList.contains("app--shelf") || app.classList.contains("app--canvas"));
+	return !!app && app.classList.contains("app--canvas");
 };
 
 const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {

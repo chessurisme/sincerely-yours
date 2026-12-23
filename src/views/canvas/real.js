@@ -1,11 +1,11 @@
 // Cards and boxes on a canvas, in their own design: a card as on Cards (its
-// face and title), a box as on the Shelf (its stack of cards, name and
-// count). Drawn as HTML inside the SVG (a foreignObject), at a fixed width and
+// face and title), a box from before Indexes as its stack of cards, name and
+// count. Drawn as HTML inside the SVG (a foreignObject), at a fixed width and
 // scaled to the element, so they look the same at any size. Built once per
 // card or box and reused while it hasn't changed, so the board stays quick.
 // A picture saved from the canvas uses the plain drawing (render.js) instead:
 // a picture file can't carry the app's styles.
-import { boxFaceEl } from "../shelf.js";
+import { boxFaceEl } from "./box-face.js";
 import { tileEl } from "../cards/card.js";
 
 /** The width a card or box is laid out at, before it's scaled to its element. */

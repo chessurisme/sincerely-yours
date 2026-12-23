@@ -10,7 +10,7 @@ export function paintOffline() {
 	pill.hidden = !state.offline;
 }
 
-/** Every card on the page (thread, board, shelf) with the edge it should have, without redrawing any. Returns how many are dashed. */
+/** Every card on the page (thread, board) with the edge it should have, without redrawing any. Returns how many are dashed. */
 export function paintSyncMarks() {
 	const byId = new Map(state.notes.map((n) => [n.id, n]));
 	let dashed = 0;

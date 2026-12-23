@@ -2,7 +2,7 @@
 // card, a feeling, a month, a site), offered in the middle of the cards: a
 // row of them after every fifty cards scrolled past, new groups each time
 // (models/door.js: findThemes; views/thread/thread.js puts them in). A tap searches for the
-// group; over what it finds, a bar offers to make it a box on the shelf.
+// group; over what it finds, a bar offers to make it an Index.
 //
 // The groups are picked at random once a visit, so the same ones stay while
 // the app is open and new ones turn up next time.
@@ -45,23 +45,23 @@ function seed({ fresh = false } = {}) {
 // A picture a theme's tile can show: a link's cover that is a real address.
 const coverOf = (n) => (n.article && typeof n.article.image === "string" && /^(https?:|data:image\/|blob:)/.test(n.article.image) ? n.article.image : "");
 
-// The themes found, kept while the notes and the boxes stay the same.
+// The themes found, kept while the notes and the Indexes stay the same.
 let kept = null;
 
 /** The themes for now (none below THEME_MIN_CARDS cards). */
 export function themes() {
-	if (kept && kept.notes === state.notes && kept.boxes === state.boxes) return kept.list;
+	if (kept && kept.notes === state.notes && kept.indexes === state.indexes) return kept.list;
 	const list = findThemes(state.notes, {
 		rand: seeded(seed()),
 		typeOf: cardType,
 		typeLabel: typePlural,
 		emotionsOf: cardEmotions,
 		coverOf,
-		taken: new Set(state.boxes.map((b) => b.name.toLowerCase())),
+		taken: new Set(state.indexes.map((x) => x.name.toLowerCase())),
 		// A row for every THEMES_EVERY cards there are to scroll past.
 		rows: Math.max(1, Math.floor(state.notes.length / THEMES_EVERY)),
 	});
-	kept = { notes: state.notes, boxes: state.boxes, list };
+	kept = { notes: state.notes, indexes: state.indexes, list };
 	return list;
 }
 
@@ -124,7 +124,7 @@ export function setOpenedTheme(key) {
 }
 
 /**
- * The bar over a theme's cards: its name, how many, and "Make it a box".
+ * The bar over a theme's cards: its name, how many, and "Make it an Index".
  * Null unless the search on show is that theme's own.
  */
 export function themeBarEl(query, count) {
@@ -142,8 +142,8 @@ export function themeBarEl(query, count) {
 	const btn = document.createElement("button");
 	btn.type = "button";
 	btn.className = "theme-bar__btn";
-	btn.dataset.themeBox = opened.key;
-	btn.textContent = "Make it a box";
+	btn.dataset.themeIndex = opened.key;
+	btn.textContent = "Make it an Index";
 	bar.append(text, btn);
 	return bar;
 }

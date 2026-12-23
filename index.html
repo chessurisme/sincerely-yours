@@ -525,13 +525,6 @@
 				<circle cx="19" cy="19" r="1" />
 				<circle cx="5" cy="19" r="1" />
 			</symbol>
-			<!-- arrow-up-down (Lucide, ISC license): the shelf's sort. -->
-			<symbol id="i-arrow-up-down" viewBox="0 0 24 24">
-				<path d="m21 16-4 4-4-4" />
-				<path d="M17 20V4" />
-				<path d="m3 8 4-4 4 4" />
-				<path d="M7 4v16" />
-			</symbol>
 			<symbol id="i-plus" viewBox="0 0 24 24">
 				<path d="M5 12h14" />
 				<path d="M12 5v14" />
@@ -662,15 +655,15 @@
 				<button class="side__item" type="button" data-nav="cards" data-side-path="cards">
 					<svg class="icon icon--16"><use href="#i-playing-cards-fan" /></svg><span>Cards</span>
 				</button>
-				<!-- Indexes: lists that point to cards (controllers/indexes.js); the Shelf's boxes live here now. The dot: an Index is suggested (controllers/index-watch.js). -->
+				<!-- Indexes: lists that point to cards (controllers/indexes.js). -->
 				<button class="side__item" type="button" data-nav="index" data-side-path="index">
-					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span><span class="index-dot" data-index-dot hidden><span class="sr-only">, a suggestion waits</span></span>
+					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span>
 				</button>
 				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
 					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
 			</nav>
-			<!-- The pinned boxes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
+			<!-- The pinned Indexes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
 			<div class="side__scroll">
 				<section class="side__group" id="side-pins-group" aria-labelledby="side-pins-title" hidden>
 					<h2 class="side__label" id="side-pins-title">
@@ -696,7 +689,7 @@
 			</div>
 		</aside>
 		<!-- The tabs over the app, on a computer (views/strip.js, controllers/strip.js):
-		     each open card, box, canvas or view keeps its own tab. -->
+		     each open card, Index, canvas or view keeps its own tab. -->
 		<nav class="strip" id="strip" aria-label="Open tabs" data-beside></nav>
 		<!-- The panes out of focus, side by side with the app (views/panes.js). -->
 		<div class="panes" id="panes" data-beside></div>
@@ -730,24 +723,6 @@
 						</button>
 						<!-- Kinds of card and tags to search by, under the box while it's in use (controllers/search-suggestions.js). -->
 						<div class="search-suggest" id="search-suggest" hidden></div>
-					</div>
-					<!-- On the Shelf tab the same bar searches the boxes instead (views/shelf.js). -->
-					<div class="search shelf-search" id="shelf-search-wrap">
-						<label class="sr-only" for="shelf-search">Search boxes</label>
-						<svg class="icon icon--16 search__lens" aria-hidden="true"><use href="#i-search" /></svg>
-						<input
-							class="search__input"
-							id="shelf-search"
-							type="search"
-							placeholder="Search boxes and cards"
-							autocomplete="off"
-							enterkeyhint="search"
-						/>
-						<button class="search__clear" id="shelf-search-clear" type="button" aria-label="Clear search" tabindex="-1">
-							<svg class="icon icon--16"><use href="#i-x" /></svg>
-						</button>
-						<!-- The same chips as Home's search: the kinds of card and tags in the boxes (controllers/shelf-suggestions.js). -->
-						<div class="search-suggest" id="shelf-suggest" hidden></div>
 					</div>
 					<!-- New note, on Cards on a phone (the side panel has it on a computer). -->
 					<button class="topbar__btn topbar__new" id="btn-new" type="button" aria-label="New note" title="New note">
@@ -789,7 +764,7 @@
 										<svg class="icon" aria-hidden="true"><use href="#i-playing-cards-fan" /></svg>
 									</button>
 									<button class="door__icon door__shortcut door__index" type="button" data-nav="index" aria-label="Index" title="Index">
-										<svg class="icon" aria-hidden="true"><use href="#i-list-tree" /></svg><span class="index-dot" data-index-dot hidden></span>
+										<svg class="icon" aria-hidden="true"><use href="#i-list-tree" /></svg>
 									</button>
 									<button class="door__icon door__shortcut" id="door-search" type="button" aria-label="Search" title="Search">
 										<svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
@@ -805,7 +780,7 @@
 					</div>
 					<!-- Cards whose day has come (Bring back on…, models/come-back.js), until they are put away. -->
 					<section class="home-pins" id="come-back" aria-labelledby="come-back-title" hidden></section>
-					<!-- The pinned boxes and cards (views/pins.js). -->
+					<!-- The pinned Indexes and cards (views/pins.js). -->
 					<section class="home-pins" id="pins" aria-labelledby="home-pins-title" hidden></section>
 					<button class="door__more" id="door-more" type="button" data-nav="cards" hidden>
 						<span>All your cards</span><svg class="icon icon--16"><use href="#i-arrow-right" /></svg>
@@ -820,36 +795,6 @@
 				<h2 class="sr-only">Your cards</h2>
 				<div class="thread" id="thread">
 					<div class="thread__inner" id="thread-inner"></div>
-				</div>
-				<!-- The Shelf tab: named boxes of cards (views/shelf.js), shown in place
-				     of the thread under the same bar (.app--shelf), no page sliding in. -->
-				<div class="shelf__scroll" id="shelf" tabindex="-1">
-					<div class="shelf__inner">
-						<div class="shelf__head">
-							<h1 class="page__title">Shelf</h1>
-							<div class="shelf__head-tools">
-								<!-- Sort: an icon that opens a short menu of orders (controllers/shelf.js). -->
-								<div class="shelf__sort-wrap">
-									<button class="shelf__icon" id="shelf-sort-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="shelf-sort-menu" aria-label="Sort boxes" title="Sort boxes">
-										<svg class="icon icon--16"><use href="#i-arrow-up-down" /></svg>
-									</button>
-									<ul class="menu shelf__sort-menu" id="shelf-sort-menu" role="menu" hidden>
-										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="newest">Newest<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
-										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="name">Name<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
-										<li><button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-sort="recent">Last changed<svg class="icon icon--16"><use href="#i-check" /></svg></button></li>
-									</ul>
-								</div>
-								<!-- Every song and recording saved, one after another (controllers/music-player.js). -->
-								<button class="shelf__icon" id="shelf-play-all" type="button" aria-label="Play all" title="Play all" hidden>
-									<svg class="icon icon--16"><use href="#i-play" /></svg>
-								</button>
-								<button class="shelf__icon" id="box-new" type="button" aria-label="New box" title="New box">
-									<svg class="icon icon--16"><use href="#i-plus" /></svg>
-								</button>
-							</div>
-						</div>
-						<div class="shelf__grid" id="shelf-grid"></div>
-					</div>
 				</div>
 				<!-- The Canvas tab: a board to draw, diagram and lay out cards on, in pages
 				     (controllers/canvas/, views/canvas/), shown in place of the thread (.app--canvas). -->
@@ -913,7 +858,7 @@
 						</header>
 						<p class="cv__drawer-hint">Tap a card to add it, or drag it onto the board.</p>
 						<label class="cv__drawer-hint" id="cv-appearance-label">Design
-							<select id="cv-appearance" aria-label="Card and shelf design"><option value="original">Original</option><option value="compact">Compact</option></select>
+							<select id="cv-appearance" aria-label="Card design"><option value="original">Original</option><option value="compact">Compact</option></select>
 						</label>
 						<ul class="cv__drawer-list" id="cv-cards-list"></ul>
 					</div>
@@ -931,8 +876,8 @@
 					<svg class="icon icon--16"><use href="#i-x" /></svg>
 				</button>
 				<span class="select-bar__count" id="select-count" aria-live="polite">1 selected</span>
-				<button class="select-bar__btn" type="button" data-select-action="box">
-					<svg class="icon icon--16"><use href="#i-archive" /></svg><span>Box</span>
+				<button class="select-bar__btn" type="button" data-select-action="index">
+					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span>
 				</button>
 				<button class="select-bar__btn" type="button" data-select-action="tag">
 					<span aria-hidden="true">#</span><span>Tag</span>
@@ -1090,63 +1035,37 @@
 			</section>
 
 
-			<section class="page box-page" tabindex="-1" data-page="shelf/box" aria-hidden="true">
-				<header class="page__bar shelf__bar">
-					<button class="iconbtn" type="button" data-back aria-label="Back">
-						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
-					</button>
-					<span class="shelf__tools">
-						<!-- The box's songs and recordings, one after another in the music player (controllers/music-player.js). -->
-						<button class="iconbtn" id="box-play" type="button" aria-label="Play this box's music" title="Play this box's music" hidden>
-							<svg class="icon icon--16"><use href="#i-play" /></svg>
-						</button>
-						<!-- A new note that goes straight into this box when saved (controllers/shelf.js). -->
-						<button class="iconbtn" id="box-new-note" type="button" aria-label="New note in this box" title="New note in this box">
-							<svg class="icon icon--16"><use href="#i-square-pen" /></svg>
-						</button>
-						<button class="iconbtn" id="box-pin" type="button" aria-pressed="false" aria-label="Pin to the front of the shelf" title="Pin to the front">
-							<svg class="icon icon--16"><use href="#i-pin" /></svg>
-						</button>
-						<!-- The box's name and cards as words, and the box to paste on a canvas (controllers/shelf.js). -->
-						<button class="iconbtn" id="box-copy" type="button" aria-label="Copy box" title="Copy box">
-							<svg class="icon icon--16"><use href="#i-copy" /></svg>
-						</button>
-						<button class="iconbtn" id="box-rename" type="button" aria-label="Rename box" title="Rename box">
-							<svg class="icon icon--16"><use href="#i-pencil" /></svg>
-						</button>
-						<button class="iconbtn" id="box-delete" type="button" aria-label="Delete box" title="Delete box">
-							<svg class="icon icon--16"><use href="#i-trash" /></svg>
-						</button>
-					</span>
-				</header>
-				<h1 class="page__title box-page__title" id="box-title"></h1>
-				<p class="box-page__count" id="box-count"></p>
-				<div class="box-page__cards" id="box-cards"></div>
-			</section>
 
-			<!-- Indexes: every Index, and the ones suggested (controllers/indexes.js, loaded on first open). -->
+			<!-- Indexes: every Index (controllers/indexes.js, loaded on first open). -->
 			<section class="page index-page" tabindex="-1" data-page="index" aria-hidden="true">
-				<header class="page__bar shelf__bar">
+				<header class="page__bar page__bar--split">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
-					<span class="shelf__tools">
-						<button class="shelf__new" id="index-import" type="button" title="Add an Index someone shared with you">
+					<span class="page__tools">
+						<button class="page__btn" id="index-import" type="button" title="Add an Index someone shared with you">
 							<svg class="icon icon--16"><use href="#i-download" /></svg>Import
 						</button>
-						<button class="shelf__new" id="index-new" type="button">
+						<button class="page__btn" id="index-new" type="button">
 							<svg class="icon icon--16"><use href="#i-plus" /></svg>New Index
 						</button>
 					</span>
 				</header>
-				<h1 class="page__title box-page__title">Index</h1>
-				<p class="box-page__count">Lists that point to your cards. A card stays where it is, in its boxes and tags.</p>
-				<div class="index-page__body" id="index-list"></div>
+				<h1 class="page__title page__title--sub">Index</h1>
+				<p class="page__count">Lists that point to your cards.</p>
+				<div class="index-page__body">
+					<!-- Finds an Index by name at any level; shown once there are many (controllers/indexes.js). -->
+					<label class="index-find" hidden>
+						<svg class="icon icon--16" aria-hidden="true"><use href="#i-search" /></svg>
+						<input id="index-find" type="search" placeholder="Find an Index" aria-label="Find an Index" autocomplete="off" />
+					</label>
+					<div id="index-list"></div>
+				</div>
 			</section>
 
-			<!-- One Index: what it is on one side, what it points to on the other (controllers/indexes.js). -->
+			<!-- One Index: what it is on top, what it points to under it (controllers/indexes.js). -->
 			<section class="page index-page index-detail" tabindex="-1" data-page="index/detail" aria-hidden="true">
-				<header class="page__bar shelf__bar">
+				<header class="page__bar page__bar--split">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
@@ -2020,36 +1939,36 @@
 
 			<!-- The Trash: deleted cards wait here for 30 days. Type "trash" in the search (controllers/trash.js). -->
 			<section class="page trash-page" tabindex="-1" data-page="trash" aria-hidden="true">
-				<header class="page__bar shelf__bar">
+				<header class="page__bar page__bar--split">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
-					<span class="shelf__tools">
+					<span class="page__tools">
 						<!-- Shown only while Developer settings are on (controllers/developer-gate.js). -->
-						<button class="shelf__new" id="trash-bring-back" type="button" hidden>
+						<button class="page__btn" id="trash-bring-back" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-history" /></svg>Bring back older
 						</button>
-						<button class="shelf__new" id="trash-restore-all" type="button" hidden>
+						<button class="page__btn" id="trash-restore-all" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg>Restore all
 						</button>
-						<button class="shelf__new trash__empty-btn" id="trash-empty" type="button" hidden>
+						<button class="page__btn trash__empty-btn" id="trash-empty" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-trash" /></svg>Empty Trash
 						</button>
 					</span>
 				</header>
-				<h1 class="page__title box-page__title">Trash</h1>
-				<p class="box-page__count" id="trash-count"></p>
-				<div class="box-page__cards" id="trash-cards"></div>
+				<h1 class="page__title page__title--sub">Trash</h1>
+				<p class="page__count" id="trash-count"></p>
+				<div class="trash__cards" id="trash-cards"></div>
 			</section>
 
 			<!-- Debug: type "/debug" in the search (controllers/debug.js). No note text is shown here. -->
 			<section class="page debug-page" tabindex="-1" data-page="debug" aria-hidden="true">
-				<header class="page__bar shelf__bar">
+				<header class="page__bar page__bar--split">
 					<button class="iconbtn" type="button" data-back aria-label="Back">
 						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
 					</button>
-					<span class="shelf__tools">
-						<button class="shelf__new" id="debug-copy" type="button">
+					<span class="page__tools">
+						<button class="page__btn" id="debug-copy" type="button">
 							<svg class="icon icon--16"><use href="#i-copy" /></svg>Copy report
 						</button>
 					</span>
@@ -2534,9 +2453,6 @@
 							<!-- Feelings are chips like tags, so they sit with them, not among the facts (views/reader/feelings.js). -->
 							<h2 class="reader__meta-label reader__boxes-label" id="reader-feelings-label">Feelings</h2>
 							<div class="reader__feelings-box" id="reader-feelings" role="group" aria-labelledby="reader-feelings-label"></div>
-							<!-- The Shelf's boxes live in the Index now: About this card lists a card's Index entries (In Index). -->
-							<h2 class="reader__meta-label reader__boxes-label" id="reader-boxes-label" hidden>Boxes</h2>
-							<ul class="tags" id="reader-boxes" aria-labelledby="reader-boxes-label" hidden></ul>
 						</section>
 						<section class="reader__meta" aria-labelledby="reader-meta-label">
 							<h2 class="reader__meta-label" id="reader-meta-label">About this card</h2>

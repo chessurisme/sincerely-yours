@@ -157,7 +157,11 @@ async function syncOnce() {
 		}
 		tlog(changed ? `${changed} change${changed === 1 ? "" : "s"} came in` : "No changes", changed ? "info" : "routine");
 		// Notes first: show what came in before any file moves.
-		if (changed) renderThread({ keepScroll: true });
+		if (changed) {
+			renderThread({ keepScroll: true });
+			// An open Index page shows what came in too, cards and Indexes (controllers/indexes.js).
+			window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
+		}
 		hideIncoming();
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.

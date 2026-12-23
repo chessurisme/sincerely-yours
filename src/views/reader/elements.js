@@ -10,7 +10,6 @@ export const readerEyebrow = $("#reader-eyebrow");
 export const readerTitle = $("#reader-title");
 export const readerBody = $("#reader-body");
 export const readerMeta = $("#reader-meta");
-export const readerBoxes = $("#reader-boxes");
 export const readerAtts = $("#reader-atts");
 export const readerHead = $("#reader-head");
 export const readerNotes = $("#reader-notes");

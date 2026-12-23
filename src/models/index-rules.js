@@ -12,7 +12,12 @@
 //     note?,                       // its description
 //     sort?: { by, dir },          // how its entries are shown (SORTS); "manual" is My order, dragged by hand
 //     view?: "masonry",           // its cards as a masonry of cards (a list when missing)
-//     from?: [boxId] }            // the shelves (boxes) merged into it (shelvesToIndexes)
+//     from?: [boxId],             // the old shelves (boxes) merged into it (shelvesToIndexes)
+//     metaAt?,                     // when its name, order, sort, pin… last changed (updatedAt when missing)
+//     gone?: { "note:<id>": when } } // entries taken off, so a sync never brings one back (models/index-merge.js)
+//
+// An entry may carry `at`: when it was put back after being taken off.
+// addedAt keeps its first day, so sorting by date added never jumps.
 //
 // AI and the app only ever suggest one (`suggestIndexes`). Nothing is made
 // until the person says yes, and the Smart Indexer (`smartIndex`) only works
@@ -33,6 +38,7 @@ export function cleanIndexName(name) {
 	return typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_INDEX_NAME) : "";
 }
 
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isTime = (t) => typeof t === "string" && Number.isFinite(Date.parse(t));
 const ids = (list) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && id))] : []);
 
@@ -65,6 +71,18 @@ export const sortOf = (index) => cleanSort(index.sort) || DEFAULT_SORT;
 /** Whether the Index is in My order, so its rows can be dragged. */
 export const isManual = (index) => sortOf(index).by === "manual";
 
+/** How many taken-off entries an Index remembers: the newest. */
+const MAX_GONE = 500;
+
+/** The entries taken off, without the ones listed again: { "note:<id>": when }, or null. In one order, so two devices write it the same. */
+export function cleanGone(gone, listed = new Set()) {
+	if (!gone || typeof gone !== "object") return null;
+	const rows = Object.entries(gone).filter(([key, at]) => /^(note|index):./.test(key) && isTime(at) && !listed.has(key));
+	if (!rows.length) return null;
+	rows.sort((a, b) => cmp(b[1], a[1]) || cmp(a[0], b[0]));
+	return Object.fromEntries(rows.slice(0, MAX_GONE));
+}
+
 /** Indexes from a backup or an older save: only well-formed ones, cleaned up. */
 export function normalizeIndexes(list) {
 	if (!Array.isArray(list)) return [];
@@ -80,7 +98,7 @@ export function normalizeIndexes(list) {
 			// An Index never lists itself, and each thing once.
 			if ((e.kind === "index" && e.id === x.id) || seen.has(`${e.kind}:${e.id}`)) continue;
 			seen.add(`${e.kind}:${e.id}`);
-			entries.push({ kind: e.kind, id: e.id, addedAt: isTime(e.addedAt) ? e.addedAt : x.createdAt, by: e.by === "indexer" ? "indexer" : "you" });
+			entries.push({ kind: e.kind, id: e.id, addedAt: isTime(e.addedAt) ? e.addedAt : x.createdAt, by: e.by === "indexer" ? "indexer" : "you", ...(isTime(e.at) ? { at: e.at } : {}) });
 		}
 		const about = cleanAbout(x.about);
 		const skip = ids(x.skip);
@@ -103,6 +121,8 @@ export function normalizeIndexes(list) {
 			...(note ? { note } : {}),
 			...(x.view === "masonry" ? { view: "masonry" } : {}),
 			...(ids(x.from).length ? { from: ids(x.from) } : {}),
+			...(isTime(x.metaAt) ? { metaAt: x.metaAt } : {}),
+			...(cleanGone(x.gone, seen) ? { gone: cleanGone(x.gone, seen) } : {}),
 		});
 	}
 	return out;
@@ -178,13 +198,14 @@ export function aboutName(about, boxes = []) {
 export const aboutKey = (about) => (about?.pattern ? `re:${about.pattern}` : about?.tag ? `tag:${about.tag}` : about?.box ? `box:${about.box}` : "");
 
 /**
- * Indexes worth suggesting: a tag on `at` cards or more, or a box holding that
- * many, that has no Index yet, wasn't dismissed, and shares a card with an Index
- * the person made (none before their first). Biggest first. Private cards
+ * Indexes worth suggesting: a tag on `at` cards or more that has no Index yet
+ * (at any level: a section counts, whatever its name's spelling), whose cards
+ * aren't mostly in one already, wasn't dismissed, and shares a card with an
+ * Index the person made (none before their first). Biggest first. Private cards
  * and private tags never count. Each is { key, about, name, noteIds (newest first) }.
  * Suggestions only: nothing here makes an Index.
  */
-export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed = {}, at = SUGGEST_AT } = {}) {
+export function suggestIndexes({ notes = [], indexes = [], dismissed = {}, at = SUGGEST_AT } = {}) {
 	// Nothing is suggested until the person has made an Index of their own, and
 	// then only a topic that shares a card with one: the app follows their lead.
 	const pointed = new Set(indexes.flatMap((x) => x.entries.filter((e) => e.kind === "note").map((e) => e.id)));
@@ -192,7 +213,10 @@ export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed
 	const related = (list) => list.some((n) => pointed.has(n.id));
 	const open = notes.filter((n) => !isPrivate(n));
 	const taken = new Set(indexes.map((x) => aboutKey(x.about)).filter(Boolean));
-	const takenNames = new Set(indexes.map((x) => x.name.toLowerCase()));
+	const takenNames = new Set(indexes.map((x) => nameKey(x.name)));
+	// An Index, with its sections, that already lists most of a topic's cards covers it.
+	const reach = indexes.map((x) => cardsUnder(indexes, x.id));
+	const covered = (list) => reach.some((cards) => list.filter((n) => cards.has(n.id)).length >= list.length * COVERED);
 	const out = [];
 	const byTag = new Map();
 	for (const n of open) for (const t of n.tags || []) if (!PRIVATE_TAGS.includes(t)) (byTag.get(t) || byTag.set(t, []).get(t)).push(n);
@@ -200,21 +224,16 @@ export function suggestIndexes({ notes = [], boxes = [], indexes = [], dismissed
 	for (const [tag, list] of byTag) {
 		const about = { tag };
 		const key = aboutKey(about);
-		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(tag) || !related(list)) continue;
+		if (list.length < at || taken.has(key) || dismissed[key] || takenNames.has(nameKey(tag)) || !related(list) || covered(list)) continue;
 		out.push({ key, about, name: titleCase(tag), noteIds: newest(list) });
-	}
-	for (const box of boxes) {
-		// A smart box follows a tag: its tag's suggestion already covers it.
-		if (box.tag) continue;
-		const about = { box: box.id };
-		const key = aboutKey(about);
-		if (taken.has(key) || dismissed[key] || takenNames.has(box.name.toLowerCase())) continue;
-		const list = open.filter((n) => fitsAbout(about, n, boxes));
-		if (list.length < at || !related(list)) continue;
-		out.push({ key, about, name: box.name, noteIds: newest(list) });
 	}
 	return out.sort((a, b) => b.noteIds.length - a.noteIds.length || a.name.localeCompare(b.name));
 }
+
+/** A name without its case, dashes or spacing: "Case Study" and the tag "case-study" are one topic. */
+const nameKey = (name) => String(name).toLowerCase().replace(/[-_\s]+/g, " ").trim();
+/** The share of a topic's cards an Index must list to cover it. */
+const COVERED = 0.7;
 
 /** "road-trips" reads "Road trips". */
 export function titleCase(tag) {
@@ -281,8 +300,6 @@ export function removeEntry(index, kind, id, now = new Date().toISOString()) {
 	return { ...rest, ...(skip.length ? { skip } : {}), entries: index.entries.filter((e) => !(e.kind === kind && e.id === id)), updatedAt: now };
 }
 
-const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
 /**
  * The entries as shown, by the Index's sort. `facts` tells about each entry's
  * card or Index: { name(e), modified(e), type(e) } (models/indexes.js:
@@ -342,7 +359,12 @@ export function moveEntry(index, from, to, now = new Date().toISOString()) {
  * A box with the same name as an Index joins that Index instead (its cards
  * added, nothing taken away). Merged boxes are kept in each Index's `from`,
  * so it happens once, on any device, and two devices make the same Index
- * (its id is the box's). Returns { changed: [Index], made, joined }.
+ * (its id is the box's).
+ *
+ * What it makes carries the box's own time, never now: a device that was away
+ * makes the same old Index again before its first sync, and with today's time
+ * that copy won over every change made to it since on other devices.
+ * Returns { changed: [Index], made, joined }.
  */
 export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now, deleted = {} }) {
 	// A box whose Index was deleted is done too: it never comes back on its own.
@@ -351,9 +373,10 @@ export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now, de
 	const changed = new Map();
 	let made = 0;
 	let joined = 0;
-	const t = Date.parse(now);
 	for (const box of boxes) {
 		if (!box || done.has(box.id) || byId.has(`box-${box.id}`)) continue;
+		const boxAt = isTime(box.updatedAt) ? box.updatedAt : isTime(box.createdAt) ? box.createdAt : now;
+		const t = Date.parse(boxAt);
 		const name = cleanIndexName(box.name) || "Box";
 		const about = cleanTag(box.tag) ? { tag: cleanTag(box.tag) } : { box: box.id };
 		// The box's own order: the cards put there by hand first, then the ones its tag brings.
@@ -365,13 +388,13 @@ export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now, de
 		if (same) {
 			const have = new Set(same.entries.filter((e) => e.kind === "note").map((e) => e.id));
 			const added = noteIds.filter((id) => !have.has(id)).map((id, i) => ({ kind: "note", id, addedAt: new Date(t - i).toISOString(), by: "you" }));
-			const next = { ...same, entries: [...added, ...same.entries], from: [...(same.from || []), box.id], updatedAt: now };
+			const next = { ...same, entries: [...added, ...same.entries], ...(isTime(box.pinnedAt) && !same.pinnedAt ? { pinnedAt: box.pinnedAt } : {}), from: [...(same.from || []), box.id], updatedAt: now };
 			byId.set(next.id, next);
 			changed.set(next.id, next);
 			joined++;
 			continue;
 		}
-		const next = { ...makeIndex({ id: `box-${box.id}`, name, about, follow: true, noteIds, now }), from: [box.id] };
+		const next = { ...makeIndex({ id: `box-${box.id}`, name, about, follow: true, noteIds, now: boxAt }), ...(isTime(box.pinnedAt) ? { pinnedAt: box.pinnedAt } : {}), from: [box.id] };
 		byId.set(next.id, next);
 		changed.set(next.id, next);
 		made++;
@@ -395,6 +418,19 @@ export function togglePinned(index, now = new Date().toISOString()) {
 /** The Indexes that point to `id` (a card's, or an Index's). */
 export function indexesWith(indexes, kind, id) {
 	return indexes.filter((x) => x.entries.some((e) => e.kind === kind && e.id === id));
+}
+
+/**
+ * Where an Index or a card sits, in words, one for each Index that lists it:
+ * "Social Media", or "Work › Clients" when that one is inside another. Tells two of
+ * the same name apart. Empty for one no Index lists.
+ */
+export function placesOf(indexes, id, kind = "index") {
+	const pathOf = (x, seen) => {
+		const up = seen.has(x.id) ? null : indexesWith(indexes, "index", x.id)[0];
+		return up && up.id !== x.id ? `${pathOf(up, new Set([...seen, x.id]))} › ${x.name}` : x.name;
+	};
+	return indexesWith(indexes, kind, id).filter((x) => x.id !== id).map((x) => pathOf(x, new Set([id])));
 }
 
 /** Whether putting Index `childId` inside `parentId` would make a loop (an Index inside itself). */
@@ -462,40 +498,28 @@ export function cardsUnder(indexes, id, noteIds = null) {
 	return cards;
 }
 
+/**
+ * Every card an Index reaches, in the order its page shows them, its sections'
+ * too, each once: what its Play goes through (controllers/music-player.js).
+ */
+export function cardsInOrder(index, noteById, indexById, facts = null) {
+	const seen = new Set();
+	const cards = new Map();
+	const walk = (x) => {
+		if (!x || seen.has(x.id)) return;
+		seen.add(x.id);
+		for (const e of treeEntries(x, noteById, indexById, facts)) {
+			if (e.kind === "index") walk(indexById.get(e.id));
+			else if (!cards.has(e.id)) cards.set(e.id, noteById.get(e.id));
+		}
+	};
+	walk(index);
+	return [...cards.values()];
+}
+
 /** Entries whose card or Index is gone (deleted): left out of the page, kept in case it comes back. */
 export function liveEntries(index, noteById, indexById, facts = null) {
 	return orderedEntries(index, facts).filter((e) => (e.kind === "note" ? noteById.has(e.id) : indexById.has(e.id)));
-}
-
-/**
- * Merges Indexes from Drive into this device's, per Index: the newer
- * updatedAt wins, and a delete newer than an Index's last change removes it.
- * Returns { list, changed, stale } (stale: Drive lacks something this device has).
- */
-export function mergeIndexLists(mine, incoming, deleted = {}) {
-	const isDead = (x) => !!deleted[x.id] && deleted[x.id] >= x.updatedAt;
-	const byId = new Map(mine.map((x) => [x.id, x]));
-	const incomingById = new Map(incoming.map((x) => [x.id, x]));
-	let changed = 0;
-	for (const x of incoming) {
-		if (isDead(x)) continue;
-		const cur = byId.get(x.id);
-		if (!cur || x.updatedAt > cur.updatedAt) {
-			byId.set(x.id, x);
-			changed++;
-		}
-	}
-	for (const x of byId.values()) {
-		if (isDead(x)) {
-			byId.delete(x.id);
-			changed++;
-		}
-	}
-	const stale = [...byId.values()].some((x) => {
-		const r = incomingById.get(x.id);
-		return !r || x.updatedAt > r.updatedAt;
-	});
-	return { list: sortIndexes([...byId.values()]), changed, stale };
 }
 
 /** Pinned first (newest pin first), then newest made first. */

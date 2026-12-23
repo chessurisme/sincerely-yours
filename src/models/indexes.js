@@ -1,14 +1,17 @@
 // The person's Indexes, kept in settings ("indexes") and sent up with the
 // backup beside the boxes (models/backup.js, models/merge.js). The rules are
-// in models/index-rules.js; this keeps them in state and on the device.
+// in models/index-rules.js, and how two devices' copies are made one in
+// models/index-merge.js; this keeps them in state and on the device.
 // Dismissed suggestions are a synced setting ("indexDismissed": { key: when }),
 // so a "no thanks" on one device holds on every device.
 import { trustedISO } from "./clock.js";
 import { db, uid } from "./db.js";
-import { addEntry, makeIndex, mergeIndexLists, moveEntry, normalizeIndexes, removeEntry, setSort, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
+import { foldTwins, mergeIndexLists, stampIndex, touchedAt } from "./index-merge.js";
+import { addEntry, cardsInOrder, cleanIndexName, makeIndex, MAX_INDEX_NAME, moveEntry, normalizeIndexes, removeEntry, setSort, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
 import { TYPE_LABEL } from "./card-types.js";
 import { cardType } from "./note.js";
 import { shortName } from "./on-this-day.js";
+import { withoutPrivate } from "./private-cards.js";
 import { state } from "./state.js";
 
 export function findIndex(id) {
@@ -19,7 +22,8 @@ function save() {
 	return db.setSetting("indexes", state.indexes);
 }
 
-async function put(index) {
+async function put(changed) {
+	const index = stampIndex(findIndex(changed.id), changed);
 	state.indexes = sortIndexes([...state.indexes.filter((x) => x.id !== index.id), index]);
 	await save();
 	return index;
@@ -71,7 +75,7 @@ export async function undoIndexes() {
 	const last = undos.pop();
 	if (!last) return "";
 	const now = new Date().toISOString();
-	const back = last.before.map((x) => ({ ...x, updatedAt: now }));
+	const back = last.before.map((x) => stampIndex(findIndex(x.id), { ...x, updatedAt: now }, now));
 	const ids = new Set(back.map((x) => x.id));
 	state.indexes = sortIndexes([...state.indexes.filter((x) => !ids.has(x.id)), ...back]);
 	await save();
@@ -108,13 +112,35 @@ export function entryFacts() {
 	return facts;
 }
 
-/** Deletes the Index alone: never a card. Other Indexes that pointed to it drop that entry. */
+/** The cards an Index shows, its sections' too, in its page's order; private ones left out while they are hidden. */
+export function indexNotes(id) {
+	const notes = new Map(withoutPrivate(state.notes).map((n) => [n.id, n]));
+	const indexes = new Map(state.indexes.map((x) => [x.id, x]));
+	return cardsInOrder(indexes.get(id), notes, indexes, entryFacts());
+}
+
+/** An Index name nobody has yet: the name itself, or with a number after it. */
+export function freeIndexName(name) {
+	const base = cleanIndexName(name) || "Index";
+	const taken = new Set(state.indexes.map((x) => x.name.toLowerCase()));
+	for (let i = 1; ; i++) {
+		const tail = i === 1 ? "" : ` ${i}`;
+		const next = base.slice(0, MAX_INDEX_NAME - tail.length) + tail;
+		if (!taken.has(next.toLowerCase())) return next;
+	}
+}
+
+/**
+ * Deletes the Index alone: never a card. Other Indexes that point to it keep the
+ * pointer, unseen: if another device changed it later it comes back, and
+ * then it comes back in its place instead of loose at the top.
+ */
 export async function deleteIndex(id) {
-	const now = new Date().toISOString();
 	const gone = findIndex(id);
-	state.indexes = state.indexes.filter((x) => x.id !== id).map((x) => removeEntry(x, "index", id, now));
-	// The boxes it was made from stay merged, so the Shelf never brings it back.
-	const at = trustedISO();
+	state.indexes = state.indexes.filter((x) => x.id !== id);
+	// The boxes it was made from stay merged, so an old shelf never brings it back.
+	// Never earlier than its own last change, or a clock running ahead would undo the delete.
+	const at = [trustedISO(), gone ? touchedAt(gone) : ""].sort().pop();
 	state.deleted = { ...state.deleted, [id]: at, ...Object.fromEntries((gone?.from || []).map((b) => [`box-${b}`, at])) };
 	await save();
 	await db.setSetting("deleted", state.deleted);
@@ -122,7 +148,7 @@ export async function deleteIndex(id) {
 
 /** The suggestions waiting now (models/index-rules.js: suggestIndexes). */
 export function waitingSuggestions() {
-	return suggestIndexes({ notes: state.notes, boxes: state.boxes, indexes: state.indexes, dismissed: state.indexDismissed });
+	return suggestIndexes({ notes: state.notes, indexes: state.indexes, dismissed: state.indexDismissed });
 }
 
 /** "Not now" on a suggestion, kept on every device. */
@@ -138,7 +164,7 @@ export async function dismissSuggestion(key) {
 export async function runSmartIndexer(now = new Date().toISOString()) {
 	let added = 0;
 	const next = state.indexes.map((x) => {
-		const y = smartIndex(x, state.notes, state.boxes, now);
+		const y = stampIndex(x, smartIndex(x, state.notes, state.boxes, now), now);
 		added += y.entries.length - x.entries.length;
 		return y;
 	});
@@ -150,34 +176,66 @@ export async function runSmartIndexer(now = new Date().toISOString()) {
 
 /**
  * Shelves not yet merged into the Index become Indexes (models/index-rules.js:
- * shelvesToIndexes). Resolves { made, joined }; a join is remembered on this
- * device so the Index page can say so once.
+ * shelvesToIndexes), and any made twice go together (models/index-merge.js:
+ * foldTwins). Resolves { made, joined, pinned }.
  */
 export async function mergeShelves(now = new Date().toISOString()) {
-	const { changed, made, joined } = shelvesToIndexes({ boxes: state.boxes, indexes: state.indexes, notes: state.notes, now, deleted: state.deleted || {} });
-	if (!changed.length) return { made: 0, joined: 0 };
-	const ids = new Set(changed.map((x) => x.id));
-	state.indexes = sortIndexes([...state.indexes.filter((x) => !ids.has(x.id)), ...changed]);
-	await save();
-	if (joined) {
-		try {
-			localStorage.setItem(JOINED_KEY, String(Number(localStorage.getItem(JOINED_KEY) || 0) + joined));
-		} catch (_) {
-			/* the note is only a courtesy */
-		}
-	}
-	return { made, joined };
+	const merged = await mergeBoxesIn(now);
+	const pinned = await carryPins(now);
+	return { ...merged, pinned };
 }
 
-/** The one-time note "N shelves were joined with Index entries", while it waits. */
-export const JOINED_KEY = "sy-shelves-joined";
+/**
+ * A box pinned after its Index was made was still shown pinned as a box. Boxes
+ * show nowhere now, so its pin goes to its Index, once: the box gives its pin up.
+ */
+async function carryPins(now) {
+	const pinnedBoxes = state.boxes.filter((b) => b.pinnedAt);
+	let carried = 0;
+	for (const box of pinnedBoxes) {
+		const index = state.indexes.find((x) => (x.from || []).includes(box.id));
+		if (!index) continue;
+		if (!index.pinnedAt) {
+			await put({ ...togglePinned(index, now), pinnedAt: box.pinnedAt });
+			carried++;
+		}
+		const { pinnedAt: _p, ...rest } = box;
+		state.boxes = state.boxes.map((b) => (b === box ? { ...rest, updatedAt: now } : b));
+	}
+	if (pinnedBoxes.length) await db.setSetting("boxes", state.boxes);
+	return carried;
+}
 
-/** Indexes from Drive: merged per Index, as boxes are. */
+async function mergeBoxesIn(now) {
+	const { changed, made, joined } = shelvesToIndexes({ boxes: state.boxes, indexes: state.indexes, notes: state.notes, now, deleted: state.deleted || {} });
+	const ids = new Set(changed.map((x) => x.id));
+	const all = [...state.indexes.filter((x) => !ids.has(x.id)), ...changed.map((x) => stampIndex(findIndex(x.id), x, now))];
+	const { list, folded } = foldTwins(all);
+	const twins = Object.keys(folded).length;
+	if (!changed.length && !twins) return { made: 0, joined: 0 };
+	state.indexes = sortIndexes(list);
+	await save();
+	await markFolded(folded);
+	return { made, joined: joined + twins };
+}
+
+/** Keeps the delete markers of doubles put together, so no older copy brings one back. */
+async function markFolded(folded) {
+	const fresh = Object.entries(folded).filter(([id, at]) => at > (state.deleted[id] || ""));
+	if (!fresh.length) return;
+	state.deleted = { ...state.deleted, ...Object.fromEntries(fresh) };
+	await db.setSetting("deleted", state.deleted);
+}
+
+/** Indexes from Drive: merged entry by entry (models/index-merge.js). */
 export async function mergeIndexes(incoming, deleted) {
-	const { list, changed, stale } = mergeIndexLists(state.indexes, normalizeIndexes(incoming), deleted);
-	state.indexes = list;
-	if (changed) await save();
-	return { changed, stale };
+	const { list, changed, stale, folded } = mergeIndexLists(state.indexes, normalizeIndexes(incoming), deleted);
+	if (changed) {
+		state.indexes = list;
+		await save();
+	}
+	await markFolded(folded);
+	return { changed, stale: stale || Object.keys(folded).length > 0 };
 }
 
 export { normalizeIndexes };

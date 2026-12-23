@@ -7,7 +7,6 @@ import {
 	depthUnder,
 	indexesWith,
 	makeIndex,
-	mergeIndexLists,
 	moveEntry,
 	normalizeIndexes,
 	orderedEntries,
@@ -22,6 +21,7 @@ import {
 	tooDeep,
 	wouldLoop,
 } from "../src/models/index-rules.js";
+import { mergeIndexLists } from "../src/models/index-merge.js";
 
 const day = (d) => `2026-01-${String(d).padStart(2, "0")}T00:00:00.000Z`;
 const note = (id, tags = [], d = 1) => ({ id, title: id, body: "", tags, createdAt: day(d), updatedAt: day(d), dayKey: "2026-01-01" });
@@ -62,13 +62,15 @@ test("a dismissed or already made topic is not suggested again", () => {
 	assert.deepEqual(suggestIndexes({ notes, indexes: [made] }), []);
 });
 
-test("a plain box with 8 cards is suggested; a smart box is left to its tag", () => {
-	const notes = many(8, []);
-	const boxes = [{ id: "b", name: "Recipes", cards: notes.map((n) => n.id) }];
-	const [s] = suggestIndexes({ notes, boxes, indexes: mine });
-	assert.equal(s.key, "box:b");
-	assert.equal(s.name, "Recipes");
-	assert.deepEqual(suggestIndexes({ notes, boxes: [{ ...boxes[0], tag: "food" }], indexes: mine }), []);
+test("a topic an Index already covers is not suggested: its name spelled another way, a section, or most of its cards", () => {
+	const notes = many(10, ["case-study"]);
+	const section = makeIndex({ id: "s", name: "Case Study", now: day(9) });
+	const top = makeIndex({ id: "t", name: "Work", noteIds: ["n1"], indexIds: ["s"], now: day(9) });
+	assert.deepEqual(suggestIndexes({ notes, indexes: [top, section] }), []);
+	// Under another name, but its section lists 7 of the 10 cards.
+	const covers = { ...section, name: "Research", entries: makeIndex({ id: "s", name: "s", noteIds: notes.slice(0, 7).map((n) => n.id), now: day(9) }).entries };
+	assert.deepEqual(suggestIndexes({ notes, indexes: [top, covers] }), []);
+	assert.equal(suggestIndexes({ notes, indexes: [top, { ...covers, entries: covers.entries.slice(0, 3) }] }).length, 1);
 });
 
 test("an Index holds ids only, and a card can be in many at once", () => {

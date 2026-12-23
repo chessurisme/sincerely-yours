@@ -1,16 +1,18 @@
-// The Index pages (#/index and #/index/<id>), the creation dialog, the
-// suggestions, and "Add to Index" from a card's menu. Loaded on first use
+// The Index pages (#/index and #/index/<id>), the creation dialog, the ideas
+// for new Indexes, and "Add to Index" from a card's menu. Loaded on first use
 // (controllers/router.js, controllers/card-actions.js) with its styles.
 //
 // An Index points to cards and never holds them: taking an entry off, or
-// deleting an Index, never touches a card, its boxes or its other Indexes.
-// A suggestion is only a suggestion: nothing is made until the person says yes.
+// deleting an Index, never touches a card or its other Indexes.
+// An idea is only an idea: one quiet line under the list, and nothing is made
+// until the person says yes.
 import "../styles/pages/indexes.css";
-import { SOFT_DEPTH, SORTS, aboutName, cardsUnder, fitsAbout, readAbout, isManual, rootIndexes, treeEntries, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
-import { JOINED_KEY, addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, followIndex, mergeShelves, moveInIndex, pinIndex, rememberIndexes, removeFromIndex, sortIndex, undoIndexes, waitingSuggestions } from "../models/indexes.js";
+import { placesOf, SOFT_DEPTH, SORTS, aboutName, cardsUnder, fitsAbout, readAbout, isManual, rootIndexes, sortIndexes, treeEntries, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
+import { addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, followIndex, indexNotes, mergeShelves, moveInIndex, pinIndex, rememberIndexes, removeFromIndex, sortIndex, undoIndexes, waitingSuggestions } from "../models/indexes.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
+import { nowPlaying } from "../models/now-playing.js";
 import { shortName } from "../models/on-this-day.js";
 import { withoutPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
@@ -18,15 +20,20 @@ import { haptic } from "../utils/haptics.js";
 import { hideSheet, isSheetOpen, showSheet, toast } from "../views/components/sheet.js";
 import { renderPins } from "../views/pins.js";
 import { $ } from "../views/dom.js";
+import { isPlayable } from "../views/reader/music.js";
 import { checkIndexes } from "./index-watch.js";
-import { openBranch, toggleBranch, treeEl } from "./index-tree.js";
+import { entryName, openBranch, toggleBranch, treeEl } from "./index-tree.js";
 import { pickIndexFile, shareIndex } from "./index-share.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
 
 const listEl = $("#index-list");
 const detailEl = $("#index-detail");
-const SHOWN_SUGGESTIONS = 3;
+const findEl = $("#index-find");
+/** With more Indexes than this, the list gets a box to find one by name. */
+const FIND_FROM = 8;
+/** How many cards the picker lists at once; a search reaches the rest. */
+const PICK_SHOWN = 40;
 
 const sprite = (name, cls = "icon icon--16") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}" /></svg>`;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -40,13 +47,13 @@ const el = (tag, cls, text) => {
 const noteById = () => new Map(state.notes.map((n) => [n.id, n]));
 const indexById = () => new Map(state.indexes.map((x) => [x.id, x]));
 
-/** What an Index holds, in words: "12 cards, 2 Indexes". */
+/** What an Index holds, in words: "12 cards · 2 sections". */
 function countWords(index) {
 	const live = liveEntries(index, noteById(), indexById());
 	// Every card it reaches, in its sections too, each once.
 	const cards = cardsUnder(state.indexes, index.id, new Set(state.notes.map((n) => n.id))).size;
 	const subs = live.filter((e) => e.kind === "index").length;
-	return [plural(cards, "card"), ...(subs ? [plural(subs, "Index", "Indexes")] : [])].join(", ");
+	return [plural(cards, "card"), ...(subs ? [plural(subs, "section")] : [])].join(" · ");
 }
 
 /** Saved, sent up on the next sync, and the open page drawn again. */
@@ -65,14 +72,14 @@ function redraw() {
 
 /** The router opens a page: the list, or one Index. */
 export async function openIndexPage(path) {
-	// Shelves live in the Index now: any box not merged yet comes in first (models/indexes.js).
+	// Boxes live in the Index now: any box not merged yet comes in first (models/indexes.js).
 	const merging = mergeShelves().then((r) => {
-		if (r.made || r.joined) markDirty({ now: true });
+		if (r.made || r.joined || r.pinned) markDirty({ now: true });
 		return r;
 	});
 	if (path === "index") {
 		drawList();
-		if ((await merging).made || (await merging).joined) redraw();
+		if ((await merging).made || (await merging).joined || (await merging).pinned) redraw();
 		return;
 	}
 	if (drawDetail(path.slice(6))) return;
@@ -112,66 +119,67 @@ function closeWarning(id, levels) {
 	}
 }
 
-/** "3 shelves were joined with Index entries.", once, until it's read. */
-function joinedNoteEl() {
-	let count = 0;
-	try {
-		count = Number(localStorage.getItem(JOINED_KEY) || 0);
-	} catch (_) {
-		return null;
-	}
-	if (!count) return null;
-	const note = el("div", "index-joined");
-	note.setAttribute("role", "status");
-	note.append(el("p", "index-joined__text", `${plural(count, "shelf", "shelves")} ${count === 1 ? "was" : "were"} joined with Index entries of the same name.`));
-	const ok = el("button", "shelf__new", "Got it");
-	ok.type = "button";
-	ok.addEventListener("click", () => {
-		try {
-			localStorage.removeItem(JOINED_KEY);
-		} catch (_) {
-			/* shown again next time */
-		}
-		note.remove();
-	});
-	note.append(ok);
-	return note;
-}
-
 // ---- The list --------------------------------------------------------------
 
 function drawList() {
+	const words = findEl.value.trim().toLowerCase();
+	// The top Indexes only, each one row; its sections and cards fold open on its own page.
+	// Finding one by name looks at every level, and says where each sits.
+	const shown = words ? sortIndexes(state.indexes).filter((x) => x.name.toLowerCase().includes(words)) : rootIndexes(state.indexes);
+	findEl.parentElement.hidden = !words && state.indexes.length < FIND_FROM;
 	listEl.replaceChildren();
-	const joined = joinedNoteEl();
-	if (joined) listEl.append(joined);
-	const suggestions = waitingSuggestions();
-	if (suggestions.length) listEl.append(suggestionsEl(suggestions));
-	listEl.append(el("h2", "index-page__label", "Your Indexes"));
 	if (!state.indexes.length) {
-		const empty = el("p", "index-page__empty", "No Indexes yet. Make one with New Index. Once you have one, the app suggests others like it. An Index only points to cards, so a card can be in many.");
+		const empty = el("div", "index-page__none");
+		empty.innerHTML = sprite("list-tree", "icon icon--24");
+		empty.append(el("p", "", "No Indexes yet"), el("p", "index-page__empty", "An Index is a list that points to your cards. One card can be in many."));
 		listEl.append(empty);
 		return;
 	}
-	// The top Indexes only, each one row; its sections and cards fold open on its own page.
-	const ul = el("ul", "index-list");
-	for (const index of rootIndexes(state.indexes)) {
-		const li = el("li");
-		const btn = el("button", "index-list__row");
-		btn.type = "button";
-		btn.dataset.openIndex = index.id;
-		btn.innerHTML = `${sprite("list-tree", "icon icon--16 index-list__icon")}<span class="index-list__text"><span class="index-list__name"></span><span class="index-list__meta"></span></span>${index.pinnedAt ? sprite("pin", "icon icon--16 index-list__pin") : ""}${sprite("chevron-right", "icon icon--16 index-list__go")}`;
-		btn.querySelector(".index-list__name").textContent = index.name;
-		const follows = index.follow && index.about ? ` · follows ${aboutName(index.about, state.boxes)}` : "";
-		btn.querySelector(".index-list__meta").textContent = countWords(index) + follows;
-		li.append(btn);
-		ul.append(li);
+	if (!shown.length) listEl.append(el("p", "index-page__empty", "No Index has that name."));
+	else {
+		const ul = el("ul", "index-list");
+		for (const index of shown) ul.append(listRowEl(index, words ? placesOf(state.indexes, index.id)[0] : ""));
+		listEl.append(ul);
 	}
-	listEl.append(ul);
+	const ideas = words ? [] : waitingSuggestions();
+	if (ideas.length) listEl.append(ideasLineEl(ideas));
+}
+
+/** One Index in the list: its name, what it holds (and where it sits, when found by name), and its "…". */
+function listRowEl(index, place) {
+	const li = el("li", "index-list__item");
+	const btn = el("button", "index-list__row");
+	btn.type = "button";
+	btn.dataset.openIndex = index.id;
+	btn.innerHTML = `<span class="index-list__icon">${sprite("list-tree")}</span><span class="index-list__text"><span class="index-list__name"></span><span class="index-list__meta"></span></span>${index.pinnedAt ? sprite("pin", "icon icon--16 index-list__pin") : ""}`;
+	btn.querySelector(".index-list__name").textContent = index.name;
+	const follows = index.follow && index.about ? `follows ${aboutName(index.about, state.boxes)}` : "";
+	btn.querySelector(".index-list__meta").textContent = [place && `in ${place}`, countWords(index), follows].filter(Boolean).join(" · ");
+	const more = moreButton(index, "index-list__more");
+	li.append(btn, more);
+	return li;
+}
+
+/** An Index's "…", on its row and on its page. */
+function moreButton(index, cls) {
+	const more = el("button", cls);
+	more.type = "button";
+	more.innerHTML = sprite("ellipsis");
+	more.setAttribute("aria-label", `More for ${index.name}`);
+	more.setAttribute("aria-haspopup", "menu");
+	more.title = "More";
+	more.addEventListener("click", () => indexMenu(index, { anchor: more }));
+	return more;
 }
 
 /** What the tree's "···" menus do (controllers/index-tree.js). */
 const treeHooks = {
-	addCards: (index) => openPicker(index),
+	addCards: (index, path) => openPicker(index, path),
+	putInside: (index, path) => openInside(index, path),
+	canPutInside: (index) => insideChoices(index).length > 0,
+	hasMusic: (index) => hasMusic(index),
+	playing: (index) => isScope(index),
+	play: (index) => playIndex(index),
 	newSection: (index, path) => openCreate({ parent: index, parentPath: path }),
 	rename: (index) => renameIndex(index),
 	pin: async (index) => {
@@ -188,82 +196,106 @@ const treeHooks = {
 	changed: () => changed(),
 };
 
-function suggestionsEl(list) {
-	const box = el("section", "index-suggest");
-	box.setAttribute("aria-labelledby", "index-suggest-title");
-	const title = el("h2", "index-page__label", "Suggested");
-	title.id = "index-suggest-title";
-	box.append(title);
-	for (const s of list.slice(0, SHOWN_SUGGESTIONS)) box.append(suggestionEl(s));
-	if (list.length > SHOWN_SUGGESTIONS) box.append(el("p", "index-suggest__more", `${plural(list.length - SHOWN_SUGGESTIONS, "more suggestion")} after these.`));
-	return box;
+// ---- Music ------------------------------------------------------------------
+
+const hasMusic = (index) => indexNotes(index.id).some(isPlayable);
+const isScope = (index) => !!nowPlaying.id && nowPlaying.scope === index.id;
+/** Plays an Index's songs, its sections' too, one after another; or stops them while they are on. */
+const playIndex = (index) => document.dispatchEvent(new CustomEvent("music:queue", { detail: { index: index.id } }));
+
+/** The page's Play button says Stop while its music is on, and the row of the song it is on lights. */
+function paintPlaying() {
+	const { path } = parseHash();
+	if (!path.startsWith("index/")) return;
+	const index = findIndex(path.slice(6));
+	const btn = detailEl.querySelector(".index-play");
+	if (index && btn) {
+		const on = isScope(index);
+		btn.innerHTML = `${sprite(on ? "stop" : "play")}${on ? "Stop" : "Play"}`;
+		btn.setAttribute("aria-label", on ? "Stop the music" : `Play the music in ${index.name}`);
+	}
+	for (const b of detailEl.querySelectorAll("[data-index-song]")) {
+		const on = b.dataset.indexSong === nowPlaying.id;
+		b.innerHTML = sprite(on ? "stop" : "play");
+		b.setAttribute("aria-label", `${on ? "Stop" : "Play"} ${b.dataset.name}`);
+		b.closest(".index-tree__row").classList.toggle("index-tree__row--playing", on);
+	}
 }
 
-/** "You've saved 8 notes about travel. Turn this into an Index?" with a name to change, Accept, Edit and Not now. */
-function suggestionEl(s) {
-	const card = el("article", "index-suggest__card");
-	const topic = s.about.tag ? s.about.tag.replace(/-/g, " ") : s.name;
-	const text = el("p", "index-suggest__text");
-	text.append(`You've saved ${s.noteIds.length} notes about `, el("strong", "", topic), ". Turn this into an Index?");
-	const label = el("label", "index-suggest__field");
-	label.append(el("span", "index-suggest__field-name", "Name"));
-	const input = el("input", "name-input index-suggest__name");
-	input.type = "text";
-	input.maxLength = MAX_INDEX_NAME;
-	input.value = s.name;
-	input.autocomplete = "off";
-	label.append(input);
-	const why = el("p", "index-suggest__why", `${aboutName(s.about, state.boxes)} · suggested by the app. Nothing is made until you say yes.`);
-	const row = el("div", "index-suggest__actions");
-	const accept = el("button", "btn btn--dark index-suggest__accept", "Accept");
-	accept.type = "button";
-	const edit = el("button", "btn btn--outline", "Edit first");
-	edit.type = "button";
-	const dismiss = el("button", "btn index-suggest__dismiss", "Not now");
-	dismiss.type = "button";
-	dismiss.setAttribute("aria-label", `Not now: no Index for ${topic}`);
-	row.append(accept, edit, dismiss);
-	card.append(text, label, why, row);
-	const make = async () => {
-		const name = cleanIndexName(input.value) || s.name;
-		const index = await createIndex({ name, about: s.about, follow: true, noteIds: s.noteIds });
-		haptic("success");
-		toast(`Made the ${index.name} Index`);
-		markDirty({ now: true });
-		checkIndexes();
-		drawList();
+// ---- Ideas for new Indexes ----------------------------------------------------
+
+/** One quiet line under the list: "3 ideas for new Indexes". The ideas themselves wait in a sheet. */
+function ideasLineEl(ideas) {
+	const btn = el("button", "index-ideas-line");
+	btn.type = "button";
+	btn.innerHTML = `${sprite("sparkles")}<span></span>`;
+	btn.querySelector("span").textContent = `${plural(ideas.length, "idea")} for ${ideas.length === 1 ? "a new Index" : "new Indexes"}`;
+	btn.setAttribute("aria-haspopup", "dialog");
+	btn.addEventListener("click", openIdeas);
+	return btn;
+}
+
+/** The ideas, a row each: Make it, change it first, or say no for good. */
+function openIdeas() {
+	const ul = el("ul", "index-ideas");
+	const draw = () => {
+		const ideas = waitingSuggestions();
+		ul.replaceChildren(...ideas.map(ideaEl));
+		return ideas.length;
 	};
-	accept.addEventListener("click", make);
-	input.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") {
-			e.preventDefault();
-			make();
-		}
-	});
-	edit.addEventListener("click", () => openCreate({ suggestion: { ...s, name: cleanIndexName(input.value) || s.name } }));
-	dismiss.addEventListener("click", async () => {
-		await dismissSuggestion(s.key);
+	const settled = () => {
 		markDirty({ now: true });
 		checkIndexes();
 		drawList();
-		toast("Okay. It won't be suggested again.");
-	});
-	return card;
+		if (!draw()) hideSheet();
+		else ul.querySelector("button")?.focus({ preventScroll: true });
+	};
+	const ideaEl = (s) => {
+		const li = el("li", "index-idea");
+		const text = el("div", "index-idea__text");
+		text.append(el("span", "index-idea__name", s.name), el("span", "index-idea__meta", `${plural(s.noteIds.length, "card")} tagged ${aboutName(s.about, state.boxes)}`));
+		const button = (cls, label, name, run) => {
+			const b = el("button", cls, label);
+			b.type = "button";
+			b.setAttribute("aria-label", name);
+			b.addEventListener("click", run);
+			return b;
+		};
+		const make = button("page__btn", "Make", `Make the ${s.name} Index`, async () => {
+			await createIndex({ name: s.name, about: s.about, follow: true, noteIds: s.noteIds });
+			haptic("success");
+			settled();
+			toast(`Made the ${s.name} Index`);
+		});
+		const edit = button("index-idea__btn", "Edit", `Edit ${s.name} first`, () => openCreate({ from: { ...s, follow: true } }));
+		const no = button("index-idea__btn index-idea__no", "", `No Index for ${s.name}`, async () => {
+			await dismissSuggestion(s.key);
+			settled();
+			toast("Okay. It won't be suggested again.");
+		});
+		no.innerHTML = sprite("x");
+		no.title = "Don't suggest this";
+		li.append(text, edit, make, no);
+		return li;
+	};
+	draw();
+	showSheet({ title: "Ideas for new Indexes", text: "Tags you use a lot. Make adds the cards now, and new ones as you save them.", content: ul, actions: [{ label: "Done", style: "dark" }] });
 }
 
 // ---- The creation dialog -------------------------------------------------
 
 /**
- * Makes an Index once the person says so: a name, the cards it points to
- * (from a suggestion, each one ticked and free to untick), and whether new
- * cards about the same topic join it on their own. `with` starts it with a card.
+ * Makes an Index once the person says so: a name, the cards it points to, and
+ * whether new cards about the same topic join it on their own. `from` starts it
+ * from a topic ({ name, about, noteIds, follow }: an idea, or a theme found on
+ * Cards), each card ticked and free to untick; `withNotes` starts it with cards.
  */
-export function openCreate({ suggestion = null, withNote = null, parent = null, parentPath = "" } = {}) {
+export function openCreate({ from: suggestion = null, withNotes = [], parent = null, parentPath = "", onDone = null } = {}) {
 	const wrap = el("div", "index-create");
 	const nameLabel = el("label", "index-create__field");
 	nameLabel.append(el("span", "index-create__label", "Name"));
 	const name = el("input", "name-input index-create__name");
-	Object.assign(name, { type: "text", maxLength: MAX_INDEX_NAME, autocomplete: "off", enterKeyHint: "done", placeholder: "Index name", value: suggestion?.name || "" });
+	Object.assign(name, { type: "text", maxLength: MAX_INDEX_NAME, autocomplete: "off", enterKeyHint: "done", placeholder: parent ? "Section name" : "Index name", value: suggestion?.name || "" });
 	nameLabel.append(name);
 	const noteLabel = el("label", "index-create__field");
 	noteLabel.append(el("span", "index-create__label", "What it's for (optional)"));
@@ -273,21 +305,22 @@ export function openCreate({ suggestion = null, withNote = null, parent = null, 
 	wrap.append(nameLabel, noteLabel);
 
 	let follow = null;
-	const picked = new Set(suggestion ? suggestion.noteIds : withNote ? [withNote.id] : []);
-	if (suggestion) {
+	const picked = new Set(suggestion ? suggestion.noteIds : withNotes.map((n) => n.id));
+	if (suggestion?.about) {
 		const row = el("div", "index-create__follow");
 		const words = el("span", "index-create__follow-text");
 		words.append(el("strong", "", "Smart Indexer"), el("span", "", `Add new cards about ${aboutName(suggestion.about, state.boxes)} from now on. You can take any out.`));
 		follow = el("button", "toggle");
 		follow.type = "button";
 		follow.setAttribute("role", "switch");
-		follow.setAttribute("aria-checked", "true");
+		follow.setAttribute("aria-checked", String(!!suggestion.follow));
 		follow.setAttribute("aria-label", "Smart Indexer: add new cards from now on");
 		follow.append(el("span", "toggle__knob"));
 		follow.addEventListener("click", () => follow.setAttribute("aria-checked", String(follow.getAttribute("aria-checked") !== "true")));
 		row.append(words, follow);
 		wrap.append(row);
-
+	}
+	if (suggestion) {
 		const byId = noteById();
 		const count = el("p", "index-create__count");
 		const paint = () => (count.textContent = `${picked.size} of ${suggestion.noteIds.length} cards picked`);
@@ -316,7 +349,7 @@ export function openCreate({ suggestion = null, withNote = null, parent = null, 
 	const submit = async () => {
 		const clean = cleanIndexName(name.value);
 		if (!clean) {
-			toast("Give the Index a name first");
+			toast(`Give the ${parent ? "section" : "Index"} a name first`);
 			name.focus();
 			return;
 		}
@@ -336,8 +369,10 @@ export function openCreate({ suggestion = null, withNote = null, parent = null, 
 			redraw();
 		} else {
 			toast(`Made the ${index.name} Index`);
-			go(`index/${index.id}`);
+			// Cards picked elsewhere stay in front; an Index made on its own opens.
+			if (!withNotes.length) go(`index/${index.id}`);
 		}
+		onDone?.();
 	};
 	name.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
@@ -347,10 +382,10 @@ export function openCreate({ suggestion = null, withNote = null, parent = null, 
 	});
 	showSheet({
 		title: suggestion ? "Make this Index" : parent ? `New section in ${parent.name}` : "New Index",
-		text: suggestion ? "Pick the cards it points to. They stay where they are: in their boxes, tags and other Indexes." : parent ? "A section is an Index inside another. It can hold cards and more sections." : withNote ? "It starts with this card. The card stays where it is." : "An Index points to cards and other Indexes, like a table of contents.",
+		text: suggestion ? "Pick the cards it points to. They stay where they are: in their tags and other Indexes." : parent ? "A section is an Index inside another. It can hold cards and more sections." : withNotes.length ? `It starts with ${withNotes.length === 1 ? "this card" : `these ${withNotes.length} cards`}. Cards stay where they are.` : "A list that points to your cards, like a table of contents.",
 		content: wrap,
 		actions: [
-			{ label: "Create Index", style: "dark", close: false, onClick: submit },
+			{ label: parent ? "Add section" : "Create Index", style: "dark", close: false, onClick: submit },
 			{ label: "Cancel", style: "white" },
 		],
 	});
@@ -365,13 +400,14 @@ function drawDetail(id) {
 	if (!index) return false;
 	// An accordion of its sections and cards; in My order its rows have grips to drag.
 	detailEl.replaceChildren(infoEl(index), entriesTreeEl(index));
+	paintPlaying();
 	return true;
 }
 
 function infoEl(index) {
 	const side = el("aside", "index-info");
 	side.setAttribute("aria-label", "About this Index");
-	side.append(el("p", "index-info__eyebrow", "Index"));
+	side.append(crumbsEl(index));
 	const title = el("h1", "page__title index-info__title", index.name);
 	title.id = "index-title";
 	side.append(title);
@@ -381,25 +417,13 @@ function infoEl(index) {
 	// The Smart Indexer is set in "…"; here only what it follows, while on.
 	if (index.follow && index.about) side.append(el("p", "index-info__meta", `Smart Indexer: new cards tagged ${aboutName(index.about, state.boxes)} join on their own`));
 
-	const parents = indexesWith(state.indexes, "index", index.id);
-	if (parents.length) {
-		const p = el("div", "index-info__parents");
-		p.append(el("span", "index-info__parents-label", "Inside "));
-		parents.forEach((x, i) => {
-			const a = el("button", "index-info__link", x.name);
-			a.type = "button";
-			a.dataset.openIndex = x.id;
-			p.append(...(i ? [", "] : []), a);
-		});
-		side.append(p);
-	}
 	const levels = depthOver(state.indexes, index.id) + 1 + depthUnder(state.indexes, index.id);
 	if (levels > SOFT_DEPTH && (closedWarnings()[index.id] || 0) < levels) side.append(warnEl("index-info__warn", `This Index sits in ${levels} levels of Indexes. Lists that deep can be hard to follow, so ${SOFT_DEPTH} levels or fewer reads best.`, (box) => {
 		closeWarning(index.id, levels);
 		box.remove();
 	}));
 
-	// Two icons at the foot, on the right: Pin (to the top of the Index list) and "…" for the rest.
+	// Two icons beside the name: Pin (to the top of the Index list) and "…" for the rest.
 	const tools = el("div", "index-info__tools");
 	const pin = el("button", "index-info__tool index-info__icon");
 	pin.type = "button";
@@ -408,23 +432,49 @@ function infoEl(index) {
 	pin.title = index.pinnedAt ? "Unpin from the top of your Indexes" : "Pin to the top of your Indexes";
 	pin.setAttribute("aria-label", pin.title);
 	pin.addEventListener("click", () => treeHooks.pin(index));
-	const more = el("button", "index-info__tool index-info__icon");
-	more.type = "button";
-	more.innerHTML = sprite("ellipsis");
-	more.setAttribute("aria-label", `More for ${index.name}`);
-	more.setAttribute("aria-haspopup", "menu");
-	more.title = "More";
-	more.addEventListener("click", () => indexMenu(index, { anchor: more }));
-	tools.append(pin, more);
+	tools.append(pin, moreButton(index, "index-info__tool index-info__icon"));
 	side.append(tools);
 	return side;
+}
+
+/** Where this Index sits: "Index › Social Media", each a way up. One in several shows a line for each. */
+function crumbsEl(index) {
+	const nav = el("nav", "index-crumbs");
+	nav.setAttribute("aria-label", "Where this Index sits");
+	const link = (label, path) => {
+		const b = el("button", "index-crumbs__link", label);
+		b.type = "button";
+		b.addEventListener("click", () => go(path));
+		return b;
+	};
+	const up = (x) => {
+		// The way up from `x`, nearest last; a loop from old data stops where it began.
+		const way = [];
+		const seen = new Set([index.id]);
+		for (let at = x; at && !seen.has(at.id); at = indexesWith(state.indexes, "index", at.id)[0]) {
+			seen.add(at.id);
+			way.unshift(at);
+		}
+		return way;
+	};
+	const parents = indexesWith(state.indexes, "index", index.id).filter((x) => x.id !== index.id);
+	for (const way of parents.length ? parents.map(up) : [[]]) {
+		const line = el("p", "index-crumbs__line");
+		line.append(link("Index", "index"));
+		for (const x of way) line.append(el("span", "index-crumbs__sep", "›"), link(x.name, `index/${x.id}`));
+		nav.append(line);
+	}
+	for (const sep of nav.querySelectorAll(".index-crumbs__sep")) sep.setAttribute("aria-hidden", "true");
+	return nav;
 }
 
 /** An Index's own menu: its "…", and a right-click on it in the list or on its page. */
 export function indexMenu(index, { anchor = null, at = null } = {}) {
 	anchor?.setAttribute("aria-expanded", "true");
+	const music = hasMusic(index);
 	openPopMenu({
 		items: [
+			...(music ? [{ id: "play", label: isScope(index) ? "Stop music" : "Play music", icon: isScope(index) ? "stop" : "play", key: "M" }, "-"] : []),
 			{ id: "rename", label: "Rename", icon: "pencil", key: "R" },
 			{ id: "note", label: index.note ? "Edit description" : "Add description", icon: "notebook-pen", key: "E" },
 			{ id: "sort", label: "Sort", icon: "list-sort-descending", key: "O", sub: sortItems(index) },
@@ -440,7 +490,7 @@ export function indexMenu(index, { anchor = null, at = null } = {}) {
 		onClose: () => anchor?.setAttribute("aria-expanded", "false"),
 		onPick: (id) => {
 			if (id.startsWith("sort:")) return applySort(index, id);
-			const run = { rename: renameIndex, note: editNote, smart: openSmart, pin: treeHooks.pin, share: shareIndex, delete: confirmDelete }[id];
+			const run = { play: playIndex, rename: renameIndex, note: editNote, smart: openSmart, pin: treeHooks.pin, share: shareIndex, delete: confirmDelete }[id];
 			return run?.(index);
 		},
 	});
@@ -558,9 +608,12 @@ async function applySort(index, id) {
 	if (next.by === "manual" && cur.by !== "manual") toast("My order: hold a card or section, then drag it");
 }
 
-/** One Add button: a card, or a section to sort cards into. */
+/**
+ * What Add can do, on an Index's page and in a section's "···": put cards in it,
+ * start a new section, or put an Index there already is inside (only offered when one can go in).
+ */
 function addButton(index) {
-	const add = el("button", "shelf__new index-add");
+	const add = el("button", "page__btn index-add");
 	add.type = "button";
 	add.innerHTML = `${sprite("plus")}Add${sprite("chevron-down", "icon icon--16 index-add__chevron")}`;
 	add.setAttribute("aria-haspopup", "menu");
@@ -568,13 +621,14 @@ function addButton(index) {
 		add.setAttribute("aria-expanded", "true");
 		openPopMenu({
 			items: [
-				{ id: "card", label: "Add a card", icon: "file-plus", key: "C" },
-				{ id: "section", label: "Add a section", icon: "list-tree", key: "S" },
+				{ id: "cards", label: "Add cards", icon: "file-plus", key: "C" },
+				{ id: "section", label: "New section", icon: "list-tree", key: "S" },
+				...(insideChoices(index).length ? [{ id: "inside", label: "Put an Index inside…", icon: "corner-down-right", key: "I" }] : []),
 			],
 			anchor: add,
 			label: `Add to ${index.name}`,
 			onClose: () => add.setAttribute("aria-expanded", "false"),
-			onPick: (id) => (id === "card" ? openPicker(index) : id === "section" ? openCreate({ parent: index, parentPath: index.id }) : null),
+			onPick: (id) => (id === "cards" ? openPicker(index, index.id) : id === "section" ? openCreate({ parent: index, parentPath: index.id }) : id === "inside" ? openInside(index, index.id) : null),
 		});
 	});
 	return add;
@@ -585,16 +639,21 @@ function entriesTreeEl(index) {
 	const main = el("section", "index-entries");
 	main.setAttribute("aria-labelledby", "index-entries-title");
 	const head = el("div", "index-entries__head");
-	const h = el("h2", "index-entries__title", "Entries");
+	const h = el("h2", "sr-only", "What's in it");
 	h.id = "index-entries-title";
-	const count = liveEntries(index, noteById(), indexById()).length;
-	if (count) h.append(el("span", "index-entries__count", String(count)));
 	const tools = el("div", "index-entries__tools");
-	tools.append(viewSwitch(index), addButton(index));
-	head.append(h, tools);
+	if (hasMusic(index)) {
+		// Its songs and recordings, sections too (controllers/music-player.js); paintPlaying names it.
+		const play = el("button", "page__btn index-play");
+		play.type = "button";
+		play.addEventListener("click", () => playIndex(index));
+		tools.append(play);
+	}
+	tools.append(addButton(index));
+	head.append(h, tools, viewSwitch(index));
 	main.append(head);
 	if (!liveEntries(index, noteById(), indexById()).length) {
-		main.append(el("p", "index-page__empty", "Nothing here yet. Add cards, or a section to sort them into. They stay where they are."));
+		main.append(el("p", "index-page__empty", "Nothing here yet. Use Add to put cards in, or to start a section."));
 		return main;
 	}
 	// Masonry: its sections stay rows to fold open, and every card, in them too, shows as a card.
@@ -688,19 +747,20 @@ function askText({ title, value, max, label, save, multiline = false, onSave }) 
 
 /**
  * An empty Index goes with one tap on Delete; one that points to anything asks
- * for its name to be typed first, like a box with cards in it.
+ * for its name to be typed first.
  */
 function confirmDelete(index) {
 	const remove = async () => {
 		await deleteIndex(index.id);
 		markDirty({ now: true });
 		checkIndexes();
-		toast(index.entries.length ? "Index deleted. Your cards are all still here." : "Index deleted");
+		toast(live.length ? "Index deleted. Your cards are all still here." : "Index deleted");
 		const { path } = parseHash();
 		if (path === `index/${index.id}`) go("index", { replace: true });
 		else redraw();
 	};
-	if (!index.entries.length) {
+	const live = liveEntries(index, noteById(), indexById());
+	if (!live.length) {
 		showSheet({
 			title: "Delete empty Index?",
 			text: `Delete “${index.name}”? Nothing is in it.`,
@@ -712,8 +772,8 @@ function confirmDelete(index) {
 		return;
 	}
 	// Typing the name first keeps an Index from going by a slip of the finger.
-	const wrap = el("div", "box-name");
-	const input = el("input", "name-input box-name__input box-name__input--danger");
+	const wrap = el("div", "ask-name");
+	const input = el("input", "name-input ask-name__input ask-name__input--danger");
 	Object.assign(input, { type: "text", placeholder: index.name, autocomplete: "off", spellcheck: false });
 	input.setAttribute("aria-label", `Type ${index.name} to delete it`);
 	wrap.append(input);
@@ -729,7 +789,7 @@ function confirmDelete(index) {
 	showSheet({
 		tone: "danger",
 		title: "Delete Index",
-		text: `“${index.name}” points to ${plural(index.entries.length, "thing")}. Only the Index goes: every card stays, with its boxes, tags and other Indexes. Type its name to delete it.`,
+		text: `“${index.name}” has ${countWords(index)}. Only the Index goes: its cards and sections all stay. Type its name to delete it.`,
 		content: wrap,
 		actions: [
 			{ label: "Delete Index", style: "ghost", close: false, onClick: submit },
@@ -750,106 +810,173 @@ function confirmDelete(index) {
 
 // ---- Adding things: from the Index, and from a card -------------------------
 
-/** Search your cards and Indexes and tap to add or take off. Nesting never makes a loop. */
-function openPicker(index) {
+/** Every Index under `index` (its sections, and theirs), without itself. */
+function sectionsUnder(index) {
+	const byId = indexById();
+	const out = new Map();
+	const walk = (x) => {
+		for (const e of x.entries) {
+			const sub = e.kind === "index" && byId.get(e.id);
+			if (!sub || out.has(sub.id) || sub.id === index.id) continue;
+			out.set(sub.id, sub);
+			walk(sub);
+		}
+	};
+	walk(index);
+	return [...out.values()];
+}
+
+/** A row to tap in a picking list, ticked while `on` ("mixed" when only some of the cards are in). */
+function pickRow({ id, icon, label, sub = "", on }) {
+	const li = el("li");
+	const b = el("button", "row pick__row index-pick__row");
+	b.type = "button";
+	b.dataset.pick = id;
+	b.setAttribute("aria-pressed", String(on));
+	b.innerHTML = `${icon}<span class="row__label"></span>${sprite("check", "icon icon--16 pick__check")}`;
+	b.querySelector(".row__label").textContent = label;
+	if (sub) b.querySelector(".row__label").after(el("span", "index-pick__sub", sub));
+	li.append(b);
+	return li;
+}
+
+/** Draws the list again, keeping its scroll and the focus on the row just tapped. */
+function redrawPick(ul, draw, id) {
+	const top = ul.scrollTop;
+	draw();
+	ul.scrollTop = top;
+	ul.querySelector(`[data-pick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+
+/**
+ * Add cards: your cards and nothing else, newest first, ticked where they are in
+ * this Index already. A card in one of its sections says which one.
+ */
+function openPicker(index, path = "") {
 	const wrap = el("div", "index-pick");
 	const input = el("input", "name-input index-pick__search");
-	Object.assign(input, { type: "search", placeholder: "Search cards and Indexes", autocomplete: "off" });
-	input.setAttribute("aria-label", "Search cards and Indexes");
+	Object.assign(input, { type: "search", placeholder: "Search your cards", autocomplete: "off" });
+	input.setAttribute("aria-label", "Search your cards");
 	const ul = el("ul", "rows index-pick__list");
-	// The X only hides it: the next deep add shows it again.
-	const warn = warnEl("index-pick__warn", "", (box) => (box.hidden = true));
-	warn.hidden = true;
-	wrap.append(input, warn, ul);
+	const more = el("p", "index-pick__more");
+	wrap.append(input, ul, more);
+	// Newest first, once: a card tapped stays where it is in the list.
+	const notes = [...withoutPrivate(state.notes)].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 	const draw = () => {
 		const cur = findIndex(index.id);
 		if (!cur) return;
 		const q = input.value.trim().toLowerCase();
-		const has = new Set(cur.entries.map((e) => `${e.kind}:${e.id}`));
-		const rows = [];
-		for (const x of state.indexes) if (x.id !== cur.id && (!q || x.name.toLowerCase().includes(q)) && !wouldLoop(state.indexes, cur.id, x.id)) rows.push({ kind: "index", id: x.id, name: x.name });
-		const notes = withoutPrivate(state.notes);
-		for (const n of notes) {
-			if (rows.length >= 40) break;
-			const name = shortName(n);
-			if (!q || name.toLowerCase().includes(q) || (n.tags || []).some((t) => t.includes(q.replace(/^#/, "")))) rows.push({ kind: "note", id: n.id, name, note: n });
-		}
-		ul.replaceChildren();
-		for (const r of rows) {
-			const li = el("li");
-			const b = el("button", "row box-pick__row");
-			b.type = "button";
-			b.dataset.kind = r.kind;
-			b.dataset.pick = r.id;
-			b.setAttribute("aria-pressed", String(has.has(`${r.kind}:${r.id}`)));
-			b.innerHTML = `${r.kind === "index" ? sprite("list-tree") : typeIcon(cardType(r.note) || "note", "icon icon--16")}<span class="row__label"></span>${sprite("check", "icon icon--16 box-pick__check")}`;
-			b.querySelector(".row__label").textContent = r.kind === "index" ? `${r.name} (Index)` : r.name;
-			li.append(b);
-			ul.append(li);
-		}
-		if (!rows.length) ul.append(el("li", "index-page__empty", "Nothing found."));
+		const has = new Set(cur.entries.filter((e) => e.kind === "note").map((e) => e.id));
+		const inside = new Map();
+		for (const s of sectionsUnder(cur)) for (const e of s.entries) if (e.kind === "note" && !inside.has(e.id)) inside.set(e.id, s.name);
+		const found = q ? notes.filter((n) => shortName(n).toLowerCase().includes(q) || (n.tags || []).some((t) => t.includes(q.replace(/^#/, "")))) : notes;
+		ul.replaceChildren(...found.slice(0, PICK_SHOWN).map((n) => {
+			const shown = entryName(n);
+			return pickRow({ id: n.id, icon: typeIcon(cardType(n) || "note", "icon icon--16"), label: `${shown.child ? "⤷ " : ""}${shown.name}`, sub: !has.has(n.id) && inside.has(n.id) ? `in ${inside.get(n.id)}` : "", on: has.has(n.id) });
+		}));
+		if (!found.length) ul.append(el("li", "index-page__empty", q ? "No card found." : "You have no cards yet."));
+		more.textContent = found.length > PICK_SHOWN ? "Search to find older cards." : "";
 	};
 	input.addEventListener("input", draw);
 	ul.addEventListener("click", async (e) => {
 		const b = e.target.closest("[data-pick]");
 		if (!b) return;
-		const { kind, pick } = b.dataset;
-		const on = b.getAttribute("aria-pressed") === "true";
-		if (on) await removeFromIndex(index.id, kind, pick);
-		else {
-			if (kind === "index" && tooDeep(state.indexes, index.id, pick)) {
-				warn.hidden = false;
-				warn.firstChild.textContent = `Added. That makes more than ${SOFT_DEPTH} levels of Indexes, which can be hard to read.`;
-			}
-			await addToIndex(index.id, kind, pick);
-		}
+		const id = b.dataset.pick;
+		await (b.getAttribute("aria-pressed") === "true" ? removeFromIndex(index.id, "note", id) : addToIndex(index.id, "note", id));
 		markDirty({ now: true });
-		draw();
-		ul.querySelector(`[data-pick="${pick}"]`)?.focus({ preventScroll: true });
+		redrawPick(ul, draw, id);
 	});
 	draw();
-	showSheet({ title: `Add to ${index.name}`, text: "Tap to add or take off. Cards stay where they are.", content: wrap, actions: [{ label: "Done", style: "dark" }], onDismiss: () => redraw() });
-	// "Done" closes it as an action: draw the page again either way.
+	if (path) openBranch(path);
+	showSheet({ title: `Add cards to ${index.name}`, text: "Tap a card to add it or take it off.", content: wrap, actions: [{ label: "Done", style: "dark" }] });
 	document.addEventListener("sheet:closed", () => redraw(), { once: true });
 	setTimeout(() => input.focus(), 350);
 }
 
-/** A card menu's "Add to Index": every Index, ticked where the card is. */
-export function chooseIndexes(note) {
-	const ul = el("ul", "rows box-pick");
+/** The Indexes that can go inside this one: only ones that sit in no other Index, and never one that would make a loop. */
+const insideChoices = (index) => rootIndexes(state.indexes).filter((x) => x.id !== index.id && !wouldLoop(state.indexes, index.id, x.id));
+
+/** Put an Index inside: the free ones, ticked once they are in, so a slip is one tap to undo. */
+function openInside(index, path = "") {
+	const wrap = el("div", "index-pick");
+	const ul = el("ul", "rows index-pick__list");
+	// The X only hides it: the next deep add shows it again.
+	const warn = warnEl("index-pick__warn", "", (box) => (box.hidden = true));
+	warn.hidden = true;
+	wrap.append(warn, ul);
+	const choices = insideChoices(index);
 	const draw = () => {
-		ul.replaceChildren();
-		for (const x of state.indexes) {
-			const li = el("li");
-			const b = el("button", "row box-pick__row");
-			b.type = "button";
-			b.dataset.pick = x.id;
-			b.setAttribute("aria-pressed", String(x.entries.some((e) => e.kind === "note" && e.id === note.id)));
-			b.innerHTML = `${sprite("list-tree")}<span class="row__label"></span>${sprite("check", "icon icon--16 box-pick__check")}`;
-			b.querySelector(".row__label").textContent = x.name;
-			li.append(b);
-			ul.append(li);
-		}
+		const cur = findIndex(index.id);
+		if (!cur) return;
+		const has = new Set(cur.entries.filter((e) => e.kind === "index").map((e) => e.id));
+		ul.replaceChildren(...choices.filter((x) => findIndex(x.id)).map((x) => pickRow({ id: x.id, icon: sprite("list-tree"), label: x.name, sub: countWords(x), on: has.has(x.id) })));
 	};
+	ul.addEventListener("click", async (e) => {
+		const b = e.target.closest("[data-pick]");
+		if (!b) return;
+		const id = b.dataset.pick;
+		if (b.getAttribute("aria-pressed") === "true") await removeFromIndex(index.id, "index", id);
+		else {
+			if (tooDeep(state.indexes, index.id, id)) {
+				warn.hidden = false;
+				warn.firstChild.textContent = `Added. That makes more than ${SOFT_DEPTH} levels of Indexes, which can be hard to read.`;
+			}
+			await addToIndex(index.id, "index", id);
+		}
+		markDirty({ now: true });
+		redrawPick(ul, draw, id);
+	});
 	draw();
+	if (path) openBranch(path);
+	showSheet({ title: `Put an Index inside ${index.name}`, text: "It becomes a section here, with all its cards. Indexes already inside another one aren't listed.", content: wrap, actions: [{ label: "Done", style: "dark" }] });
+	document.addEventListener("sheet:closed", () => { redraw(); renderPins(); }, { once: true });
+}
+
+/**
+ * "Add to Index" for one card or many: every Index, ticked where they all are,
+ * and where each one sits, so two of the same name can be told apart.
+ */
+export function chooseIndexes(notes, { onDone = null } = {}) {
+	const ids = notes.map((n) => n.id);
+	const wrap = el("div", "index-pick");
+	const input = el("input", "name-input index-pick__search");
+	Object.assign(input, { type: "search", placeholder: "Find an Index", autocomplete: "off" });
+	input.setAttribute("aria-label", "Find an Index");
+	input.hidden = state.indexes.length < FIND_FROM;
+	const ul = el("ul", "rows index-pick__list");
+	wrap.append(input, ul);
+	const listed = (x) => ids.filter((id) => x.entries.some((e) => e.kind === "note" && e.id === id));
+	const draw = () => {
+		const q = input.value.trim().toLowerCase();
+		ul.replaceChildren(...sortIndexes(state.indexes).filter((x) => !q || x.name.toLowerCase().includes(q)).map((x) => {
+			const n = listed(x).length;
+			const place = placesOf(state.indexes, x.id)[0];
+			return pickRow({ id: x.id, icon: sprite("list-tree"), label: x.name, sub: place ? `in ${place}` : "", on: n === ids.length ? true : n ? "mixed" : false });
+		}));
+	};
+	input.addEventListener("input", draw);
 	ul.addEventListener("click", async (e) => {
 		const b = e.target.closest("[data-pick]");
 		const x = b && findIndex(b.dataset.pick);
 		if (!x) return;
 		const on = b.getAttribute("aria-pressed") === "true";
-		await (on ? removeFromIndex(x.id, "note", note.id) : addToIndex(x.id, "note", note.id));
-		markDirty({ now: true });
-		draw();
-		ul.querySelector(`[data-pick="${x.id}"]`)?.focus({ preventScroll: true });
-		toast(on ? `Taken off ${x.name}` : `Added to ${x.name}`);
+		const have = new Set(listed(x));
+		// Last first, so the cards keep the order they were given in.
+		for (const id of on ? ids : ids.filter((i) => !have.has(i)).reverse()) await (on ? removeFromIndex(x.id, "note", id) : addToIndex(x.id, "note", id));
+		changed();
+		redrawPick(ul, draw, x.id);
+		const what = ids.length > 1 ? `${plural(ids.length, "card")} ` : "";
+		toast(on ? `${what ? `${what}taken` : "Taken"} off ${x.name}` : `${what ? `${what}added` : "Added"} to ${x.name}`);
 	});
+	draw();
+	let making = false;
 	showSheet({
-		title: "Add to Index",
-		text: state.indexes.length ? "A card can be in many Indexes. It stays in its boxes too." : "You have no Indexes yet. Make one and this card goes in it.",
-		content: ul,
+		title: ids.length > 1 ? `Add ${ids.length} cards to an Index` : "Add to Index",
+		text: state.indexes.length ? "A card can be in many Indexes." : "You have no Indexes yet. Make one to start.",
+		content: wrap,
 		actions: [
-			{ label: "New Index", style: "outline", onClick: () => openCreate({ withNote: note }) },
-			{ label: "Done", style: "dark" },
+			{ label: "New Index", style: "outline", onClick: () => { making = true; openCreate({ withNotes: notes, onDone }); } },
+			{ label: "Done", style: "dark", onClick: () => { if (!making) onDone?.(); } },
 		],
 	});
 }
@@ -999,7 +1126,7 @@ function pointerDown(e) {
 		return;
 	}
 	// Anything else waits for a held press; its "···" and ID buttons stay buttons.
-	if (e.target.closest(".index-tree__more, .index-tree__id")) return;
+	if (e.target.closest(".index-tree__more, .index-tree__id, .index-tree__song")) return;
 	const start = { x: e.clientX, y: e.clientY };
 	press = { item, start, pointer: e.pointerId, timer: setTimeout(() => {
 		if (!press) return;
@@ -1052,6 +1179,8 @@ function wire() {
 			if (copy) return copyId(copy.dataset.copyId);
 			const openIdx = e.target.closest("[data-open-index]");
 			if (openIdx) return go(`index/${openIdx.dataset.openIndex}`);
+			const song = e.target.closest("[data-index-song]");
+			if (song) return document.dispatchEvent(new CustomEvent("music:toggle", { detail: { id: song.dataset.indexSong } }));
 			const openNote = e.target.closest("[data-open-note]");
 			if (openNote) return go(`note/${openNote.dataset.openNote}`);
 		});
@@ -1092,6 +1221,9 @@ function wire() {
 			indexMenu(index, { at: { x: e.clientX, y: e.clientY } });
 		});
 	}
+	findEl.addEventListener("input", drawList);
+	// The song changed, or stopped (controllers/music-player.js).
+	document.addEventListener("music:changed", paintPlaying);
 	// Ctrl+Z (Cmd+Z) on an Index page puts back the last sort or move.
 	document.addEventListener("keydown", async (e) => {
 		if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;

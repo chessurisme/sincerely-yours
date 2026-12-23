@@ -4,10 +4,10 @@
    are canvas-board.css, loaded with the board's code.
    ========================================================================== */
 
-/* The Canvas tab lives on home (index.html #canvas), like the Shelf, but it
+/* The Canvas tab lives on home (index.html #canvas), but it
    takes the whole screen: home's bar (menu, search, avatar) steps aside for
-   the canvas's own, with its name, pages and menu. The Cards / Shelf / Canvas
-   tabs stay below, until Fullscreen hides them (.cv-full on <html>).
+   the canvas's own, with its name, pages and menu. The side
+   panel stays, until Fullscreen hides it (.cv-full on <html>).
    .app--canvas is set by controllers/router.js. */
 .cv {
 	display: none;
@@ -21,7 +21,6 @@
 .app--canvas .topbar,
 .app--canvas .thread,
 .app--canvas .pull,
-.app--canvas .shelf__scroll,
 .app--canvas .to-top,
 .app--canvas #editor:not(.editor--open) {
 	display: none;

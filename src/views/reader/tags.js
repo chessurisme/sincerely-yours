@@ -1,16 +1,13 @@
-// Summary, tags and boxes.
+// Summary and tags.
 //
 // Under a card, before its metadata: the one-paragraph summary Gemini (or
 // Firecrawl) wrote, a book's or film's plot, then the note's tags. A link card's type is
-// its first tag and can't be removed. Tapping a tag searches for it. At the
-// end of the metadata, the boxes on the shelf the card is in, and a button
-// to add it to one.
+// its first tag and can't be removed. Tapping a tag searches for it.
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { cardType, plotLabel } from "../../models/note.js";
-import { boxesWith } from "../../models/shelf.js";
 import { $ } from "../dom.js";
 import { paintPrivate } from "../private-chip.js";
-import { readerBoxes, readerSummary, readerTags } from "./elements.js";
+import { readerSummary, readerTags } from "./elements.js";
 
 export function fillSummary(n) {
 	const text = (n.article ? n.article.summary : n.summary) || "";
@@ -68,35 +65,6 @@ export function fillTags(n) {
 	readerTags.replaceChildren(...items);
 	// Adding or taking off a private tag turns the reader black or back at once.
 	paintPrivate($("#reader"), $("#reader-private"), n);
-}
-
-export function fillBoxes(n) {
-	const items = boxesWith(n.id).map((box) => {
-		const li = document.createElement("li");
-		li.className = "tag";
-		const btn = document.createElement("button");
-		btn.type = "button";
-		btn.className = "tag__name";
-		btn.innerHTML = '<svg class="icon tag__icon"><use href="#i-archive" /></svg>';
-		btn.append(box.name);
-		btn.title = `Open ${box.name}`;
-		btn.dataset.boxOpen = box.id;
-		li.append(btn);
-		return li;
-	});
-	const add = document.createElement("li");
-	add.className = "tag tag--add";
-	const addBtn = document.createElement("button");
-	addBtn.type = "button";
-	addBtn.className = "tag__name";
-	addBtn.className = "tag__name tag__plus";
-	addBtn.innerHTML = '<svg class="icon icon--12" aria-hidden="true"><use href="#i-plus" /></svg>';
-	const boxName = items.length ? "Add to another box" : "Add to a box";
-	addBtn.setAttribute("aria-label", boxName);
-	addBtn.title = boxName;
-	addBtn.dataset.boxAdd = "";
-	add.append(addBtn);
-	readerBoxes.replaceChildren(...items, add);
 }
 
 function tagButton(tag, text) {

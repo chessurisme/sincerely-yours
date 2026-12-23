@@ -10,7 +10,6 @@ import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
 import { paintPicturesWaiting, paintSyncMarks } from "../offline.js";
 import { reader } from "../reader/elements.js";
-import { refreshShelf } from "../shelf.js";
 import { renderPins } from "../pins.js";
 import { drawStrip } from "../strip.js";
 import { drawSideCards } from "../side-cards.js";
@@ -220,11 +219,7 @@ export function renderThread(opts = {}) {
 		drawSideCards();
 		drawStrip();
 	}
-	if (!awake) {
-		// An open box shows the same cards, and is drawn again with them.
-		if (!opts.searching) refreshShelf();
-		return;
-	}
+	if (!awake) return;
 	const t0 = performance.now();
 	try {
 		drawThread(opts);
@@ -267,9 +262,6 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 		drawn = { notes: state.notes, key };
 	} else {
 		drawn = null;
-		// The shelf shows the same cards: an open box redraws with the thread.
-		// (A search changes no notes, so it leaves the shelf alone.)
-		refreshShelf();
 	}
 	initVirtual();
 	const gen = ++drawGen;

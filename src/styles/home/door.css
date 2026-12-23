@@ -664,7 +664,7 @@
 	opacity: 0.85;
 }
 
-/* Over a search opened from a theme: make it a box on the shelf. */
+/* Over a search opened from a theme: make it an Index. */
 .theme-bar {
 	display: flex;
 	align-items: center;

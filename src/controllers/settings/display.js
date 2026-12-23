@@ -47,7 +47,7 @@ export function initSettingsDisplay() {
 		renderThread({ keepScroll: true });
 	});
 
-	// The maximum column count for Cards, the Shelf, and cards in a box.
+	// The maximum column count for Cards.
 	$("#columns-options").addEventListener("click", async (e) => {
 		const b = e.target.closest("[data-columns-option]");
 		if (!b) return;

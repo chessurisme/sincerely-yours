@@ -1,4 +1,4 @@
-// Shared card grouping for Home and Shelf; independent of either page.
+// Cards grouped by day, for the thread.
 import { activityDay } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { dayLabel } from "../../utils/dates.js";
@@ -60,8 +60,7 @@ export function addTiles(cards, group, onTile, { keep, reuse }) {
 /**
  * The cards grouped by day, newest day first; inside a day, newest note first.
  * With dates hidden (Display > Show dates), everything is one group with no
- * label. `onTile` sees each tile as it's made. The home thread and a box on
- * the shelf both draw their cards with this; the thread keeps its tiles
+ * label. `onTile` sees each tile as it's made. The thread keeps its tiles
  * (`keep`), and reuses them (`reuse`) while searching.
  */
 export function dayGroups(notes, onTile, opts = {}) {

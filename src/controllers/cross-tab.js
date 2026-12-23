@@ -27,6 +27,7 @@ export function initCrossTab() {
 			loadSyncedSettings(settings);
 			readDisplaySettings((key, fallback) => settings.has(key) ? settings.get(key) : fallback);
 			applyDisplay(); renderThread({ keepScroll: true });
+			window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
 		} catch (_) { /* storage failure is surfaced by the next explicit save */ }
 	};
 	channel.onmessage = () => { clearTimeout(timer); timer = setTimeout(refresh, 30); };

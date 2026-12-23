@@ -162,3 +162,39 @@ test("Cards keeps its look and place while Home is in focus", async ({ page }) =
 	await tab(page, "l");
 	await expect.poll(() => thread.evaluate((el) => el.scrollTop)).toBe(700);
 });
+
+test("an Index keeps its look and place while Home or another Index is in focus", async ({ page }) => {
+	const entries = (ids) => ids.map((id) => ({ kind: "note", id, addedAt: at, by: "person" }));
+	const index = (id, name, ids) => ({ id, name, note: "", createdAt: at, updatedAt: at, approvedAt: at, entries: entries(ids) });
+	await open(page, "note/left", "note/right");
+	for (const right of ["home", "index/work"]) {
+		await page.evaluate(({ indexes, right }) => new Promise((resolve) => {
+			const tabs = JSON.parse(localStorage.getItem("sy-tabs"));
+			tabs.panes[0].list[0].path = "index/trip";
+			tabs.panes[1].list[0].path = right;
+			tabs.focus = "l";
+			const request = indexedDB.open("sincerely-yours");
+			request.onsuccess = () => {
+				const transaction = request.result.transaction("settings", "readwrite");
+				transaction.objectStore("settings").put({ key: "indexes", value: indexes });
+				transaction.oncomplete = () => { request.result.close(); localStorage.setItem("sy-tabs", JSON.stringify(tabs)); resolve(); };
+			};
+		}), { right, indexes: [index("trip", "Trip plan", CARDS.filter((c) => c.id.startsWith("more")).map((c) => c.id)), index("work", "Work list", ["left"])] });
+		await page.goto("/__test/blank");
+		await page.goto("/#/index/trip");
+		const live = page.locator('#app .page[data-page="index/detail"]');
+		await expect(live).toContainText("Trip plan", { timeout: 15000 });
+		await expect(live).toContainText("More 39");
+		await live.evaluate((el) => { el.scrollTop = 400; });
+		expect(await live.evaluate((el) => el.scrollTop)).toBe(400);
+		await tab(page, "r");
+		await expect(right === "home" ? page.locator("#door") : live).toBeVisible();
+		if (right !== "home") await expect(live).toContainText("Work list");
+		const copy = page.locator(".pane-index .page");
+		await expect(copy).toContainText("Trip plan");
+		expect(await copy.evaluate((el) => el.scrollTop)).toBe(400);
+		await tab(page, "l");
+		await expect(live).toContainText("Trip plan");
+		await expect.poll(() => live.evaluate((el) => el.scrollTop)).toBe(400);
+	}
+});

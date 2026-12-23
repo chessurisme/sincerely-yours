@@ -6,6 +6,7 @@ import { keepPlace } from "./child-cards.js";
 import { wins } from "./note-schema.js";
 import { mergeTrash } from "./trash.js";
 import { normalizeIndexes } from "./index-rules.js";
+import { mergeIndexLists } from "./index-merge.js";
 import { compareSyncedSettings } from "./synced-settings.js";
 
 export async function restoreBackup({ data, files = [], local = null }) {
@@ -24,11 +25,12 @@ export async function restoreBackup({ data, files = [], local = null }) {
 	}
 	const boxes = new Map(state.boxes.map((b) => [b.id, b]));
 	for (const b of data.boxes) if (!boxes.has(b.id) || b.updatedAt > boxes.get(b.id).updatedAt) boxes.set(b.id, b);
-	const indexes = new Map(state.indexes.map((x) => [x.id, x]));
-	for (const x of data.indexes || []) if (!indexes.has(x.id) || x.updatedAt > indexes.get(x.id).updatedAt) indexes.set(x.id, x);
+	const { list, folded } = mergeIndexLists(state.indexes, normalizeIndexes(data.indexes || []));
+	const indexes = new Map(list.map((x) => [x.id, x]));
 	const deleted = { ...state.deleted };
 	for (const [id, at] of Object.entries(data.deleted)) if (!byId.has(id) && !boxes.has(id) && !indexes.has(id) && at > (deleted[id] || "")) deleted[id] = at;
 	for (const n of [...data.notes, ...data.boxes, ...(data.indexes || [])]) delete deleted[n.id];
+	Object.assign(deleted, folded);
 	const trash = mergeTrash(state.trash, data.trash, deleted, new Set(byId.keys()));
 	const settings = [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash], ["boxes", [...boxes.values()], null, state.boxes], ["indexes", [...indexes.values()], null, state.indexes], ...compareSyncedSettings(data.settings).take];
 	const emptyDraft = !state.draft.title && !state.draft.body && !state.draft.files.length;

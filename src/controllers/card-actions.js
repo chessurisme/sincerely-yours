@@ -24,7 +24,6 @@ import { go } from "./router.js";
 import { openShare } from "./share-entry.js";
 import { openSameSpace } from "./same-space.js";
 import { startSelecting } from "./select-cards.js";
-import { chooseBoxes } from "./shelf.js";
 import { openInNewTab, openInSplit } from "./strip.js";
 import { markDirty } from "./sync.js";
 
@@ -116,12 +115,9 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 		case "cover":
 			if (isWebArticle(note)) chooseCover(note);
 			break;
-		case "box":
-			chooseBoxes(note);
-			break;
 		case "index":
 			// Loaded on first use, with the Index pages (controllers/indexes.js).
-			import("./indexes.js").then((m) => m.chooseIndexes(note));
+			import("./indexes.js").then((m) => m.chooseIndexes([note]));
 			break;
 		// A card into another card as one of its notes, a copy there, or out again (controllers/child-cards.js).
 		case "into-card":

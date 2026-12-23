@@ -3,7 +3,8 @@
 // Rebuild and Delete the model.
 import { initAiHistory } from "./ai-history.js";
 import { initFeelings, paintFeelings } from "./feelings.js";
-import { addCards, boxNameTaken, cleanBoxName, createBox } from "../../models/shelf.js";
+import { cleanIndexName, MAX_INDEX_NAME } from "../../models/index-rules.js";
+import { createIndex, freeIndexName } from "../../models/indexes.js";
 import { nebulas, nebulaTitle } from "../../models/space-groups.js";
 import { cacheSize } from "../../models/space-cache.js";
 import { isPictureCard, spaceReady } from "../../models/space.js";
@@ -155,13 +156,6 @@ function confirmDelete() {
 	setTimeout(() => input.focus({ preventScroll: true }), 50);
 }
 
-/** A name for a nebula's box (models/space-groups.js), not one a box already has. */
-function nebulaName(notes) {
-	let name = cleanBoxName(nebulaTitle(notes));
-	for (let i = 2; boxNameTaken(name); i++) name = cleanBoxName(`${name.replace(/ \d+$/, "")} ${i}`);
-	return name;
-}
-
 /** A card as it looks on the thread, small, that can't be opened from here. */
 function previewTile(n) {
 	const tile = tileEl(n);
@@ -197,16 +191,16 @@ function showNebulas() {
 		item.append(head, peek, review);
 		list.append(item);
 	}
-	showSheet({ title: "Nebulas", text: "Cards that feel alike and aren't in a box yet. Review one to keep the cards you want in a new box.", content: list, actions: [{ label: "Done", style: "white" }] });
+	showSheet({ title: "Nebulas", text: "Cards that feel alike and aren't in an Index yet. Review one to keep the cards you want in a new Index.", content: list, actions: [{ label: "Done", style: "white" }] });
 }
 
-/** One nebula, card by card: tap to leave a card out or take it back, name the box, make it. */
+/** One nebula, card by card: tap to leave a card out or take it back, name the Index, make it. */
 function reviewNebula(g) {
 	const picked = new Set(g.notes.map((n) => n.id));
 	const box = document.createElement("div");
 	box.className = "nebula-review";
-	box.innerHTML = `<label class="nebula-review__label" for="nebula-name">Box name</label>
-		<input class="nebula-review__name" id="nebula-name" type="text" maxlength="60" autocomplete="off" />
+	box.innerHTML = `<label class="nebula-review__label" for="nebula-name">Index name</label>
+		<input class="nebula-review__name" id="nebula-name" type="text" maxlength="${MAX_INDEX_NAME}" autocomplete="off" />
 		<div class="nebula-review__tools">
 			<p class="nebula-review__count" aria-live="polite"></p>
 			<button class="nebula-review__all" type="button"></button>
@@ -217,7 +211,7 @@ function reviewNebula(g) {
 			<button class="btn btn--white" type="button" data-nebula-back>Back</button>
 		</div>`;
 	const name = box.querySelector("#nebula-name");
-	name.value = nebulaName(g.notes);
+	name.value = freeIndexName(nebulaTitle(g.notes));
 	const grid = box.querySelector(".nebula-review__grid");
 	const count = box.querySelector(".nebula-review__count");
 	const all = box.querySelector(".nebula-review__all");
@@ -226,8 +220,8 @@ function reviewNebula(g) {
 		const k = picked.size;
 		count.textContent = `${k} of ${g.notes.length} chosen`;
 		all.textContent = k === g.notes.length ? "Unselect all" : "Select all";
-		make.textContent = k ? `Make a box with ${k} card${k === 1 ? "" : "s"}` : "Choose some cards";
-		make.disabled = !k || !cleanBoxName(name.value);
+		make.textContent = k ? `Make an Index with ${k} card${k === 1 ? "" : "s"}` : "Choose some cards";
+		make.disabled = !k || !cleanIndexName(name.value);
 		grid.querySelectorAll(".nebula-pick").forEach((p) => p.setAttribute("aria-checked", String(picked.has(p.dataset.id))));
 	};
 	for (const n of g.notes) {
@@ -260,14 +254,11 @@ function reviewNebula(g) {
 	});
 	name.addEventListener("input", paint);
 	make.addEventListener("click", async () => {
-		let boxName = cleanBoxName(name.value);
-		if (!picked.size || !boxName) return;
-		for (let i = 2; boxNameTaken(boxName); i++) boxName = cleanBoxName(`${cleanBoxName(name.value)} ${i}`);
+		if (!picked.size || !cleanIndexName(name.value)) return;
 		make.disabled = true;
-		const made = await createBox(boxName);
-		await addCards(made, g.notes.filter((n) => picked.has(n.id)).map((n) => n.id));
+		const made = await createIndex({ name: freeIndexName(name.value), noteIds: g.notes.filter((n) => picked.has(n.id)).map((n) => n.id) });
 		markDirty({ now: true });
-		toast(`Box “${made.name}” made with ${picked.size} card${picked.size === 1 ? "" : "s"}`);
+		toast(`Made the ${made.name} Index with ${picked.size} card${picked.size === 1 ? "" : "s"}`);
 		renderAi();
 		if (nebulas().length) showNebulas();
 		else hideSheet();

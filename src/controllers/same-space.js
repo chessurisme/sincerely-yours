@@ -9,7 +9,7 @@ import { db } from "../models/db.js";
 import { shortId } from "../models/note-links.js";
 import { shortName } from "../models/on-this-day.js";
 import { currentReaderNote } from "../models/reader-session.js";
-import { addCards, boxNameTaken, cleanBoxName, createBox } from "../models/shelf.js";
+import { createIndex, freeIndexName } from "../models/indexes.js";
 import { listsFor, onCacheChange, rowFor } from "../models/space-cache.js";
 import { cardsToGo, isPictureCard, parseSpace, spaceReady } from "../models/space.js";
 import { state } from "../models/state.js";
@@ -101,12 +101,9 @@ async function keepTrail() {
 	const byShort = new Map(state.notes.map((n) => [shortId(n), n]));
 	const notes = ids.map((i) => byShort.get(i)).filter(Boolean);
 	if (notes.length < 2) return;
-	let name = cleanBoxName(`Trail from ${shortName(notes[0])}`);
-	for (let i = 2; boxNameTaken(name); i++) name = cleanBoxName(`${name.replace(/ \d+$/, "")} ${i}`);
-	const box = await createBox(name);
-	await addCards(box, notes.map((n) => n.id));
+	const index = await createIndex({ name: freeIndexName(`Trail from ${shortName(notes[0])}`), noteIds: notes.map((n) => n.id) });
 	markDirty({ now: true });
-	toast(`Trail kept in “${box.name}”`);
+	toast(`Trail kept in the ${index.name} Index`);
 }
 
 let opened = false; // Same Space has been open on this device (the one-time note)

@@ -21,7 +21,7 @@ This is how the app meets them, not legal advice.
 - `tests/accessible-names.test.js` reads `index.html`, `privacy.html` and
   `api-docs.html` and checks every picture, button and field.
 - `tests/e2e/app.spec.js` runs axe (WCAG 2.1 A and AA) on Home, Cards, a search,
-  an open card, the editor, Shelf, Canvas, the settings pages, the Trash, the
+  an open card, the editor, Index, Canvas, the settings pages, the Trash, the
   phone drawer and the age question.
 
 **By hand, before a release.** Automatic checks catch about half the problems.
@@ -29,7 +29,7 @@ Once a release, go through the app with a real screen reader:
 
 1. Turn on VoiceOver (iPhone: Settings > Accessibility; Mac: Cmd+F5) or
    TalkBack (Android).
-2. Swipe through Home, Cards, an open card, the editor, Shelf, Canvas and
+2. Swipe through Home, Cards, an open card, the editor, Index, Canvas and
    Settings.
 3. Each thing it reads should say what it is and what it does ("Search,
    button", not "button").

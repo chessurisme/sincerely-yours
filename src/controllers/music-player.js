@@ -15,18 +15,20 @@
 // browser's own player, in the same queue as the links.
 //
 // What plays next is the queue: every song, album, playlist and recording
-// saved ("Play all" on the Shelf), or only the ones in one box (the box's
-// Play button). Playing a card that isn't in that box goes back to all.
+// saved, or only the ones in one Index, its sections' too, in the order its page
+// shows them (the Index's Play button). A song started from an Index's page,
+// or from a card opened there, keeps to that Index as well. Playing a card
+// from anywhere else goes back to all.
 //
 // The reader asks for a song with a "music:play" or "music:toggle" event (its
 // views can't reach this controller), with the note's id, and for one song
-// of a YouTube album or playlist, its `video` to start from. The shelf asks
-// for everything, or a box, with "music:queue" ({ box?: id }).
+// of a YouTube album or playlist, its `video` to start from. An Index's page
+// asks for its music with "music:queue" ({ index: id }).
 import { forgetTime, heardTime, nowPlaying, playingTime } from "../models/now-playing.js";
 import * as attView from "../views/attachments.js";
 import * as attFiles from "../services/attachments.js";
 import { isLocalAudio, soloFile } from "../models/note.js";
-import { boxNotes, findBox } from "../models/shelf.js";
+import { findIndex, indexNotes } from "../models/indexes.js";
 import { state } from "../models/state.js";
 import { cdEl } from "../views/cards/media-cards.js";
 import { toast } from "../views/components/sheet.js";
@@ -43,8 +45,6 @@ let player = null;
 let frame = null;
 // A recording kept in a note plays in an <audio> of its own, not a service's frame.
 let audio = null;
-// The box whose music is playing (its id), or "" for everything saved.
-let scope = "";
 let service = "";
 let listenTimer = 0;
 let heard = false;
@@ -58,26 +58,40 @@ let tucked = false;
 
 /**
  * What plays, in order: every saved song, album, playlist and recording,
- * newest first (the thread's order); or, playing a box, only the ones in it,
- * in the box's order.
+ * newest first (the thread's order); or, playing an Index, only the ones in it,
+ * in its page's order.
  */
 function queue() {
-	const box = scope ? findBox(scope) : null;
-	if (scope && !box) scope = ""; // the box was deleted meanwhile
-	return (box ? boxNotes(box) : state.notes).filter(isPlayable);
+	if (nowPlaying.scope && !findIndex(nowPlaying.scope)) nowPlaying.scope = ""; // the Index was deleted meanwhile
+	return (nowPlaying.scope ? indexNotes(nowPlaying.scope) : state.notes).filter(isPlayable);
 }
 
-/** Plays everything saved from the top, or (with a box's id) only that box's music. */
-export function playQueue(boxId = "") {
-	scope = boxId && findBox(boxId) ? boxId : "";
+/**
+ * The Index a song is started from: the one on its page, or the one a card open
+ * now was opened from; "" anywhere else, or when the song isn't in it.
+ */
+function scopeFor(id) {
+	const { path } = parseHash();
+	const from = path.startsWith("index/") ? path : path === `note/${id}` ? history.state?.syFrom || "" : "";
+	const index = from.startsWith("index/") ? from.slice(6) : "";
+	return index && findIndex(index) && indexNotes(index).some((n) => n.id === id) ? index : "";
+}
+
+/** Plays an Index's music from the top, or everything saved. */
+export function playQueue(indexId = "") {
+	const was = nowPlaying.scope;
+	nowPlaying.scope = indexId && findIndex(indexId) ? indexId : "";
 	const list = queue();
 	if (!list.length) {
-		scope = "";
-		return toast(boxId ? "There's no music in this box to play" : "Save a song or a recording, and it will play here");
+		nowPlaying.scope = was;
+		return toast(indexId ? "There's no music in this Index to play" : "Save a song or a recording, and it will play here");
 	}
 	// Offline, the first thing that can play: a recording kept on this device.
 	const first = state.offline ? list.find(isLocalAudio) : list[0];
-	if (!first) return toast("Go online to play this");
+	if (!first) {
+		nowPlaying.scope = was;
+		return toast("Go online to play this");
+	}
 	playMusic(first.id, { keepScope: true });
 }
 
@@ -170,6 +184,8 @@ function syncDiscs() {
 		const label = btn.querySelector("[data-music-label]");
 		if (label) label.textContent = on ? "Stop" : label.dataset.musicLabel;
 	}
+	// An open Index page: its Play button, and the row of the song it's on (controllers/indexes.js).
+	document.dispatchEvent(new CustomEvent("music:changed"));
 }
 
 /** The name of the song a YouTube album or playlist is on, in the player, when it's one of the card's. */
@@ -184,8 +200,12 @@ export function playMusic(id, { keepScope = false, video = "" } = {}) {
 	if (!n || !isPlayable(n)) return;
 	const file = isLocalAudio(n) ? soloFile(n) : null;
 	if (!file && state.offline) return toast("Go online to play this");
-	// A card from outside the box that's playing: back to everything saved.
-	if (!keepScope && scope && !queue().some((x) => x.id === id)) scope = "";
+	// Started from an Index, it keeps to that one. A card from outside the Index that's playing: back to everything saved.
+	if (!keepScope) {
+		const from = scopeFor(id);
+		if (from) nowPlaying.scope = from;
+		else if (nowPlaying.scope && !queue().some((x) => x.id === id)) nowPlaying.scope = "";
+	}
 	if (!player) buildPlayer();
 	const a = n.article || null;
 	const m = (a && a.music) || {};
@@ -242,9 +262,9 @@ export function playMusic(id, { keepScope = false, video = "" } = {}) {
 	player.querySelector(".player__cd").replaceChildren(cd);
 	const words = player.querySelector(".player__words");
 	words.replaceChildren(Object.assign(document.createElement("span"), { className: "player__title", textContent: name }));
-	// Who it's by and where it's from, then what is playing: one box, or everything.
-	const box = scope ? findBox(scope) : null;
-	const by = [m.artist, file ? "Recording" : m.service || a.source, box ? `From ${box.name}` : queue().length > 1 ? "All songs" : ""].filter((s) => typeof s === "string" && s).join(" · ");
+	// The Index it plays from comes first, where a narrow player still shows it.
+	const index = nowPlaying.scope ? findIndex(nowPlaying.scope) : null;
+	const by = [index ? `From ${index.name}` : "", m.artist, file ? "Recording" : m.service || a.source, !index && queue().length > 1 ? "All songs" : ""].filter((s) => typeof s === "string" && s).join(" · ");
 	if (by) words.append(Object.assign(document.createElement("span"), { className: "player__by", textContent: by }));
 	const many = queue().length > 1;
 	player.querySelector(".player__btn--prev").disabled = !many;
@@ -274,7 +294,7 @@ function step(dir) {
 	if (!list.length) return stop();
 	const i = list.findIndex((n) => n.id === nowPlaying.id);
 	const at = i < 0 ? 0 : (i + dir + list.length) % list.length;
-	playMusic(list[at].id);
+	playMusic(list[at].id, { keepScope: true });
 }
 
 export function stop() {
@@ -288,7 +308,7 @@ export function stop() {
 	frame = null;
 	if (audio) audio.pause();
 	audio = null;
-	scope = "";
+	nowPlaying.scope = "";
 	untuck(false);
 	if (player) {
 		player.hidden = true;
@@ -653,8 +673,12 @@ function onMessage(e) {
 export function initMusicPlayer() {
 	window.addEventListener("message", onMessage);
 	document.addEventListener("music:play", (e) => e.detail && playMusic(e.detail.id, { video: e.detail.video || "" }));
-	// The shelf's "Play all", and a box's Play.
-	document.addEventListener("music:queue", (e) => playQueue((e.detail && e.detail.box) || ""));
+	// An Index's Play (or Stop, while its music is on).
+	document.addEventListener("music:queue", (e) => {
+		const index = (e.detail && e.detail.index) || "";
+		if (index && nowPlaying.id && nowPlaying.scope === index) stop();
+		else playQueue(index);
+	});
 	document.addEventListener("music:toggle", (e) => {
 		const { id, video = "" } = e.detail || {};
 		// A song's own Play stops only that song; another song of the same album starts there.
