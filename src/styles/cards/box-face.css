@@ -1,0 +1,177 @@
+/* A box on an old canvas: its cards stacked, its name and how many. Boxes are
+   Indexes now, but a board made before still shows the ones put on it
+   (views/canvas/box-face.js, loaded with the canvas's drawing). */
+.box {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--sp-2xs);
+	padding: var(--sp-sm) var(--sp-xs) var(--sp-md);
+	border-radius: var(--r-card);
+	text-align: center;
+	color: var(--black);
+	transition:
+		background-color 0.2s ease,
+		scale 0.15s ease;
+}
+/* The drawing is a 290 x 284 stage scaled to the box's width (--box-scale,
+   set in views/canvas/box-face.js): the box's cards stacked in the middle of it. */
+.box__art {
+	position: relative;
+	width: 100%;
+	max-width: 320px;
+	aspect-ratio: 290 / 284;
+	margin-bottom: var(--sp-xs);
+	transition: translate 0.35s var(--ease-in-out); /* a move on screen */
+}
+.box__stage {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 290px;
+	height: 284px;
+	transform-origin: 0 0;
+	scale: var(--box-scale, 1);
+	pointer-events: none;
+}
+.box__cards {
+	position: absolute;
+	inset: 0;
+}
+/* A real card in the stack: white with the app's rounded corners and a soft
+   shadow, turned and moved a little (--r, --x, --y) around the middle. */
+.box__card {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	overflow: hidden;
+	background: var(--white);
+	border-radius: 10px;
+	box-shadow:
+		0 0 0 1px rgba(10, 19, 18, 0.06),
+		0 8px 18px -8px rgba(10, 19, 18, 0.35);
+	translate: calc(-50% + var(--x, 0px)) calc(-50% + var(--y, 0px));
+	rotate: var(--r, 0deg);
+	transition: rotate 0.35s var(--ease-in-out);
+}
+/* A long note fades out at the card's foot instead of stopping on a cut line. */
+.box__card:not(.box__card--empty)::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 36px;
+	background: linear-gradient(transparent, var(--white));
+	pointer-events: none;
+}
+/* A box with nothing in it: a dashed outline where its cards will go. */
+.box__card--empty {
+	background: transparent;
+	border: 2px dashed var(--line);
+	box-shadow: none;
+}
+/* A card of only files: its first file's icon, name and size, in the middle. */
+.box__card--file::after {
+	display: none;
+}
+.box__file {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 100%;
+	padding: 16px 14px;
+	background: var(--att-bg);
+	color: var(--att-ink);
+	text-align: center;
+}
+.box__file-icon {
+	width: 56px;
+	height: 67px;
+	margin-bottom: 8px;
+}
+.box__file-icon .att__icon-ext {
+	margin-bottom: 11px;
+	font-size: 12px;
+}
+.box__file-name {
+	display: -webkit-box;
+	max-width: 100%;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font: 700 15px / 1.25 var(--f-book);
+	overflow-wrap: anywhere;
+}
+.box__file-info {
+	color: var(--gray);
+	font: 500 11px / 1.2 var(--f-sans);
+}
+/* Drawn a bit larger and zoomed down (views/canvas/box-face.js: CARD_ZOOM = 1.4), so
+   the text on the top card is big enough to read. */
+.box__card > .card {
+	width: var(--card-zoom-w);
+	border: 0;
+	border-radius: 0;
+	zoom: 0.7143;
+}
+.box__card--cd > .card {
+	height: var(--card-zoom-w);
+	padding: 12px;
+	background: var(--white);
+}
+/* A picture, a link's cover, a video or a color palette fills the whole
+   card, edge to edge, so it doesn't leave a white strip under it (the card
+   is taller than the picture's own shape). Its title panel stays at the foot. */
+.box__card > .card:is(.card--cover, .card--image, .card--video, .card--palette) {
+	height: var(--card-zoom-h);
+}
+.box__card > .card:is(.card--cover, .card--image, .card--video, .card--palette) > .card__body,
+.box__card .card--palette .color-strip,
+.box__card .card--cover .card__article-media,
+.box__card .card--video .card__video,
+.box__card .card--image .card__figure {
+	height: 100%;
+	aspect-ratio: auto;
+}
+.box__card .card--video .card__video {
+	background: #10201e;
+}
+.box__card .card--image .card__figure {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+}
+.box__card .card--image .card__figure .card__image {
+	flex: 1;
+	min-height: 0;
+}
+.box__card .card:is(.card--cover, .card--image, .card--video) .card__body :is(.card__article-image, .card__image) {
+	width: 100%;
+	height: 100%;
+	max-height: none;
+	aspect-ratio: auto;
+	object-fit: cover;
+	object-position: center;
+	border-radius: 0;
+}
+/* Nothing is cut off on these, so no white fade at the foot. */
+.box__card:has(> .card:is(.card--cover, .card--image, .card--video, .card--palette))::after {
+	display: none;
+}
+.box__name {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	font: 400 var(--fs-title2) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-title);
+	text-wrap: balance;
+}
+.box__name em {
+	font-style: italic;
+}
+.box__count {
+	font-size: var(--fs-callout);
+	color: var(--gray);
+}

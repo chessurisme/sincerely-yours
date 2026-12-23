@@ -64,15 +64,13 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await page.goto("/");
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
 
-	// A dot, never an Index: nothing is made before the person says yes.
 	const homeIndex = page.locator(".door__index");
-	await expect(homeIndex.locator("[data-index-dot]")).toBeVisible({ timeout: 20000 });
-	await shot(page, "index-home-dot");
 	if (phone) await homeIndex.click();
 	else await page.locator('#side [data-nav="index"]').click();
 	await expect(page).toHaveURL(/#\/index$/);
-	const suggestion = page.locator(".index-suggest__card");
-	await expect(suggestion).toContainText("You've saved 9 notes about travel. Turn this into an Index?");
+	// Ideas are one quiet line under the list, and nothing is made before the person says yes.
+	const idea = page.getByRole("button", { name: "1 idea for a new Index" });
+	await expect(idea).toBeVisible();
 	// The first view is the plain list of Indexes, one row each.
 	const listRows = page.locator(".index-list__row");
 	await expect(listRows).toHaveCount(1);
@@ -80,10 +78,17 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await shot(page, "index-suggestion");
 	expect(await axe(page), "the Index list").toEqual([]);
 
-	// Accept with a name of one's own: a new row, its cards counted.
-	await suggestion.getByRole("textbox", { name: "Name" }).fill("Trips");
-	await suggestion.getByRole("button", { name: "Accept" }).click();
-	await expect(page).toHaveURL(/#\/index$/);
+	// Edit first, with a name of one's own.
+	await idea.click();
+	await expect(page.locator(".index-idea")).toContainText("9 cards tagged #travel");
+	await shot(page, "index-ideas");
+	expect(await axe(page), "the ideas").toEqual([]);
+	await page.getByRole("button", { name: "Edit Travel first" }).click();
+	await page.locator(".index-create__name").fill("Trips");
+	await page.getByRole("button", { name: "Create Index" }).click();
+	await expect(page.locator("#index-title")).toHaveText("Trips");
+	await page.goto("/#/index");
+	await expect(idea).toHaveCount(0);
 	await expect(listRows).toHaveCount(2);
 	const tripsRow = listRows.filter({ hasText: "Trips" });
 	await expect(tripsRow).toContainText("9 cards · follows #travel");
@@ -116,9 +121,9 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 
 	// A section inside: an Index in the Index, open where it was made.
 	await page.getByRole("button", { name: "Add", exact: true }).click();
-	await page.getByRole("menuitem", { name: "Add a section" }).click();
+	await page.getByRole("menuitem", { name: "New section" }).click();
 	await page.locator(".index-create__name").fill("Europe");
-	await page.getByRole("button", { name: "Create Index" }).click();
+	await page.getByRole("button", { name: "Add section" }).click();
 	const europe = page.getByRole("button", { name: /^Europe/ });
 	await expect(europe).toHaveAttribute("aria-expanded", "true");
 	await expect(page.locator(".index-tree__empty")).toBeVisible();
@@ -142,7 +147,7 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	// My order (Sort in the Index's "…"): its top rows get grips to put them in order by hand.
 	const rows = page.locator(".index-tree > li");
 	await expect(page.locator(".index-tree__grip")).toHaveCount(0);
-	await page.getByRole("button", { name: "More for Trips" }).click();
+	await page.locator(".index-info").getByRole("button", { name: "More for Trips" }).click();
 	await page.getByRole("menuitem", { name: "Sort" }).click();
 	await page.getByRole("menuitemradio", { name: "My order" }).click();
 	// The section leads as it did; Valparaíso comes next and steps down one.
@@ -167,7 +172,7 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page.locator(".index-tree__group .index-tree__leaf", { hasText: "Notes from Tallinn" })).toHaveCount(1);
 
 	// An Index with things in it asks for its name before it goes.
-	await page.getByRole("button", { name: "More for Trips" }).click();
+	await page.locator(".index-info").getByRole("button", { name: "More for Trips" }).click();
 	await page.getByRole("menuitem", { name: "Delete Index" }).click();
 	const confirm = page.locator(".sheet__actions").getByRole("button", { name: "Delete Index" });
 	await expect(confirm).toBeDisabled();
@@ -225,4 +230,64 @@ test("an Index shared as a file comes back as new cards, private ones left out",
 	expect(all.filter((n) => n.title === "Hotel codes")).toHaveLength(1);
 	const newBeach = all.find((n) => n.title === "Beach day" && n.id !== "beach");
 	expect(all.find((n) => n.title === "Shells we found" && n.id !== "shells").parentId).toBe(newBeach.id);
+});
+
+const entry = (kind, id, d = 5) => ({ kind, id, addedAt: day(d), by: "you" });
+const list = (id, name, entries) => ({ id, name, entries, createdAt: day(5), updatedAt: day(5), approvedAt: day(5) });
+const song = (id, title, d) => ({ ...card(id, title, [], d), body: "", article: { kind: "music", type: "music", title, source: "Spotify", url: `https://open.spotify.com/track/${id}aaaaaaaaaaaaaaaaaaaa`.slice(0, 53), hook: "", music: { service: "Spotify", artist: "Someone", embed: `https://open.spotify.com/embed/track/${id}${"a".repeat(20)}` } } });
+
+test("Add cards lists only cards, and an Index inside another isn't offered", async ({ page }) => {
+	await page.goto("/__test/blank");
+	await writeNotes(page, trips.slice(0, 3), true, { indexes: [list("work", "Work", [entry("index", "clients")]), list("clients", "Clients", [entry("note", "trip-0")]), list("home", "House", []), list("garden", "Garden", [])] });
+	await page.goto("/#/index/home");
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Add cards" }).click();
+	const rows = page.locator("#sheet-body .pick__row");
+	await expect(rows).toHaveCount(3);
+	await expect(rows.filter({ hasText: /Work|Clients|Garden/ })).toHaveCount(0);
+	expect(await axe(page), "Add cards").toEqual([]);
+	await rows.first().click();
+	await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
+	await page.getByRole("button", { name: "Done" }).click();
+	await expect(page.locator(".index-tree__leaf")).toHaveCount(1);
+
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await page.getByRole("menuitem", { name: /Put an Index inside/ }).click();
+	// Clients sits in Work already; House is the one being filled.
+	await expect(rows).toHaveCount(2);
+	await expect(rows.filter({ hasText: "Work" })).toHaveCount(1);
+	await expect(rows.filter({ hasText: "Garden" })).toHaveCount(1);
+	await rows.filter({ hasText: "Garden" }).click();
+	await page.getByRole("button", { name: "Done" }).click();
+	await expect(page.locator(".index-tree__branch")).toContainText("Garden");
+	// A nested Index says where it sits.
+	await page.goto("/#/index/clients");
+	await expect(page.locator(".index-crumbs")).toHaveText("Index›Work");
+});
+
+test("an Index's music plays within it, its sections too", async ({ page }) => {
+	await page.goto("/__test/blank");
+	await writeNotes(page, [song("s1", "First song", 1), song("s2", "Second song", 2), song("s3", "Outside song", 3), trips[0]], true, { indexes: [list("mix", "Night mix", [entry("index", "calm"), entry("note", "s1"), entry("note", "trip-0")]), list("calm", "Calm", [entry("note", "s2")])] });
+	await page.goto("/#/index/mix");
+	const play = page.getByRole("button", { name: "Play the music in Night mix" });
+	await play.click();
+	const title = page.locator(".player__title");
+	// The section's song leads, as on the page; then round again, never to the song outside.
+	await expect(title).toHaveText("Second song");
+	await expect(page.locator(".player__by")).toContainText("From Night mix");
+	await shot(page, "index-music");
+	const next = page.locator(".player__btn--next");
+	await next.click();
+	await expect(title).toHaveText("First song");
+	await expect(page.locator(".index-tree__row--playing")).toContainText("First song");
+	await next.click();
+	await expect(title).toHaveText("Second song");
+	expect(await axe(page), "an Index with music").toEqual([]);
+	await page.getByRole("button", { name: "Stop the music" }).click();
+	await expect(page.locator(".player__title")).toBeHidden();
+	// One song's own Play keeps to the Index as well.
+	await page.locator(".index-tree").getByRole("button", { name: "Play First song" }).click();
+	await expect(page.locator(".player__by")).toContainText("From Night mix");
+	await next.click();
+	await expect(title).toHaveText("Second song");
 });

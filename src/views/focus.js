@@ -3,7 +3,7 @@
 // in reach.
 //
 // What is behind is not made inert: inert changes the style of every element
-// under it, and #app holds thousands (the cards, the Shelf, the pages), so
+// under it, and #app holds thousands (the cards, the pages), so
 // opening and closing a card each made the browser style the whole app again.
 // The dialog covers what is behind (a tap can't reach it), aria-modal keeps
 // screen readers in it, and focus that lands behind it (Shift+Tab from the

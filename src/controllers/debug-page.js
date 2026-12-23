@@ -593,7 +593,7 @@ const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("
 /**
  * Where the page's elements are, so a report of a "Big page" says which part
  * is big: the cards on home (with how many cards are on the page, and how many
- * of those are the heaviest kinds), the Shelf, a box, Canvas, the reader, the
+ * of those are the heaviest kinds), the Index, Canvas, the reader, the
  * editor, the icons, and the rest.
  */
 function elementsWhere() {
@@ -612,7 +612,7 @@ function elementsWhere() {
 		kinds[kind].elements += n;
 	}
 	const heaviest = Object.entries(kinds).sort((x, y) => y[1].elements - x[1].elements).slice(0, 6);
-	const parts = { all: document.getElementsByTagName("*").length, home: count("#thread"), cardsOnPage: tiles.length, shelf: count("#shelf-grid"), box: count("#box-cards"), canvas: count(".cv"), reader: count(".reader"), editor: count("#editor"), icons: count("svg[style*='display: none'], body > svg"), pages: [...document.querySelectorAll(".page")].reduce((n, p) => n + p.getElementsByTagName("*").length, 0) };
+	const parts = { all: document.getElementsByTagName("*").length, home: count("#thread"), cardsOnPage: tiles.length, index: count("#index-list") + count("#index-detail"), canvas: count(".cv"), reader: count(".reader"), editor: count("#editor"), icons: count("svg[style*='display: none'], body > svg"), pages: [...document.querySelectorAll(".page")].reduce((n, p) => n + p.getElementsByTagName("*").length, 0) };
 	return { ...parts, heaviestKinds: Object.fromEntries(heaviest) };
 }
 

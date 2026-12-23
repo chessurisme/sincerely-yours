@@ -28,7 +28,7 @@ export function setVirtualHooks(more) {
 	hooks = { ...hooks, ...more };
 }
 
-/** Every tile in a masonry, in order, including those parked. Boxes the thread doesn't track (the shelf's) are their children. */
+/** Every tile in a masonry, in order, including those parked. Day boxes the thread doesn't track are their children. */
 export function tilesOf(box) {
 	return lists.get(box) || Array.from(box.children);
 }
@@ -122,9 +122,9 @@ function windowTiles() {
 	const viewH = thread.clientHeight;
 	// Hidden (the Canvas tab): nothing to judge by. It runs again on showing.
 	if (!viewH) return;
-	// Behind the Shelf or Canvas the cards aren't drawn, and measuring them
+	// Behind Canvas the cards aren't drawn, and measuring them
 	// would make the browser work them out for nothing. Nothing moves there.
-	if (app.classList.contains("app--shelf") || app.classList.contains("app--canvas")) return;
+	if (app.classList.contains("app--canvas")) return;
 	const reach = Math.max(800, viewH * REACH);
 	const top = thread.getBoundingClientRect().top;
 	const focused = document.activeElement;

@@ -1,5 +1,4 @@
-// The home thread: taps, keys and checkboxes on cards, and scrolling. A box
-// on the shelf shows the same cards and takes the same taps.
+// The home thread: taps, keys and checkboxes on cards, and scrolling.
 import { db } from "../models/db.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { toast } from "../views/components/sheet.js";
@@ -9,7 +8,6 @@ import { fillCard, relabelCard } from "../views/cards/card.js";
 import { showLinkConfirm } from "../views/dialogs.js";
 import { app, thread, threadInner } from "../views/elements.js";
 import { lift } from "../views/lift-menu.js";
-import { boxCards } from "../views/shelf.js";
 import { reduceMotion } from "../views/media-queries.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
 import { attachmentClick } from "./attachments.js";
@@ -20,7 +18,6 @@ import { markDirty } from "./sync.js";
 import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";
 import { allTiles } from "../views/thread/virtual.js";
 import { searchHistory, showSearch } from "./search.js";
-import { makeBoxFrom } from "./shelf.js";
 import { haptic } from "../utils/haptics.js";
 
 const toTop = document.getElementById("to-top");
@@ -55,10 +52,10 @@ export function initThread() {
 		},
 		{ passive: true },
 	);
-	// A theme (views/thread/themes.js): a tap shows its cards; "Make it a box" keeps them together on the shelf.
+	// A theme (views/thread/themes.js): a tap shows its cards; "Make it an Index" keeps them together in one.
 	threadInner.addEventListener("click", (e) => {
 		// (.theme, not just [data-theme]: the page itself carries data-theme="dark",
-		// which made every tap here, "Make it a box" among them, look like a theme's.)
+		// which made every tap here, "Make it an Index" among them, look like a theme's.)
 		const tile = e.target.closest(".theme[data-theme]");
 		if (tile) {
 			const theme = setOpenedTheme(tile.dataset.theme);
@@ -67,20 +64,20 @@ export function initThread() {
 			searchHistory(state.query);
 			return;
 		}
-		const make = e.target.closest("[data-theme-box]");
+		const make = e.target.closest("[data-theme-index]");
 		const theme = make && openedTheme();
 		if (!theme) return;
-		// A tag's theme can keep filling itself: the box is offered as a smart one.
+		// A tag's theme can keep filling itself: the Index is offered following it.
 		const tag = theme.key.startsWith("tag:") ? theme.key.slice(4) : "";
 		const shown = allTiles().map((t) => t.dataset.id);
-		makeBoxFrom({ name: theme.label, tag, cards: theme.ids.length >= shown.length ? theme.ids : shown });
+		const noteIds = theme.ids.length >= shown.length ? theme.ids : shown;
+		import("./indexes.js").then((m) => m.openCreate({ from: { name: theme.label, about: tag ? { tag } : null, noteIds } }));
 	});
 	toTop.addEventListener("click", () => {
 		thread.scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });
 		toTop.hidden = true;
 	});
 	wireCards(thread);
-	wireCards(boxCards);
 }
 
 /** Taps and keys on the cards inside `root`. */

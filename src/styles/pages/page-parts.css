@@ -1,0 +1,69 @@
+/* Parts several pages share: a bar with buttons at its end, the line under a
+   page's title, a list to pick from in a sheet, and a name asked for in one. */
+.page__bar--split {
+	justify-content: space-between;
+}
+.page__tools {
+	display: flex;
+	gap: var(--sp-2xs);
+}
+.page__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-xs);
+	height: 36px;
+	padding: 0 var(--sp-md);
+	background: var(--sand);
+	border-radius: var(--r-pill);
+	font-size: var(--fs-callout);
+	font-weight: 500;
+	color: var(--black);
+	transition: scale 0.15s ease;
+}
+.page__btn[hidden] {
+	display: none;
+}
+.page__btn:active {
+	scale: var(--press);
+}
+
+.page__title--sub {
+	margin-bottom: 0;
+}
+.page__count {
+	margin: var(--sp-2xs) 0 var(--sp-lg);
+	padding: 0 var(--sp-2xs);
+	font-size: var(--fs-callout);
+	color: var(--gray);
+}
+/* A list to pick from, ticked where the thing is picked. */
+.pick {
+	max-height: 50vh;
+	margin-bottom: var(--sp-md);
+	overflow-y: auto;
+}
+.pick__check {
+	margin-left: auto;
+	color: var(--teal);
+	opacity: 0;
+	scale: 0.6;
+	transition:
+		opacity 0.2s ease,
+		scale 0.3s var(--ease-pop);
+}
+.pick__row[aria-pressed="true"] .pick__check {
+	opacity: 1;
+	scale: 1;
+}
+.ask-name {
+	margin-bottom: var(--sp-lg);
+}
+/* Typing a name to delete what it names, on the red sheet. */
+.ask-name__input--danger,
+.ask-name__input--danger:focus {
+	color: #fff;
+	border-bottom-color: rgba(255, 255, 255, 0.6);
+}
+.ask-name__input--danger::placeholder {
+	color: rgba(255, 255, 255, 0.65);
+}

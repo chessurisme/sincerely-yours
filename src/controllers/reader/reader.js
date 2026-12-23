@@ -41,7 +41,7 @@ import { releasePdfDocuments } from "../../services/pdf-document.js";
 function releasePdf() { closePagePeek(); resetPdfView(); resetPdfTextView(); releasePdfDocuments(); }
 
 // What an open card covers whole.
-const BEHIND = ["#thread", "#door", "#shelf"];
+const BEHIND = ["#thread", "#door"];
 
 function readingPosition() {
 	return {

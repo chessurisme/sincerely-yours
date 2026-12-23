@@ -11,7 +11,7 @@ second at a time. Laws 21 to 34 were added in December 2026.
 
 **About the Shelf:** the Shelf and its boxes are now part of the Index, so the
 Shelf is no longer a page you can open. Where a "Changed" part below names the
-Shelf, it tells what was done back then. Its code still draws pinned boxes.
+Shelf, it tells what was done back then. Its code was taken out in December 2026.
 
 ---
 

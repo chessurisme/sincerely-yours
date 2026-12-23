@@ -61,7 +61,7 @@ export function notesMap() {
 }
 
 let boxesCache = { boxes: null, map: null };
-/** The Shelf's boxes by id, for box elements. */
+/** The boxes by id, for the box elements on old canvases. */
 export function boxesMap() {
 	if (boxesCache.boxes !== state.boxes) boxesCache = { boxes: state.boxes, map: new Map(state.boxes.map((b) => [b.id, b])) };
 	return boxesCache.map;

@@ -128,7 +128,7 @@ icons and name live there.
 - **Thread order:** newest at the top, oldest at the bottom; the stack sits just
   above the editor when short; scroll down for older days; the star + "Nothing
   is here anymore!" marks the end.
-- **Layout:** Cards and the Shelf fit columns to their available width, up to
+- **Layout:** Cards fit columns to their available width, up to
   the Display setting. Each day's cards form a masonry, newest first. Cards
   switch columns immediately and settle vertically as their positions change.
   **Display > Show dates** off hides the date labels and lines and puts every
@@ -165,18 +165,11 @@ icons and name live there.
   Share API, plain text), Delete. Long notes are clipped with a fade so the
   menu never leaves the screen.
 - **Search** looks through note text, titles and date labels.
-- **Shelf:** the box button next to the menu opens the shelf, which comes
-  down from the top (and goes back up). It has home's bar, with a cards
-  button (playing cards) in place of the box one to go back; its search finds
-  boxes by name. Boxes sit in as many columns as the thread (Display >
-  Columns). **New box** makes a named box. Long-press a card and choose
-  **Add to Box**, or use **Boxes** at the end of a card's metadata in the
-  reader, to put it in (or take it out of) any number of boxes; the reader
-  lists the boxes it's in. A box shows its newest cards (up to four) standing
-  in it, drawn as on home. Tapping a box shows its cards exactly as home does
-  (by day, ticking and links work); the pencil renames it, and the bin
-  deletes it once you type its name (the cards stay in your notes). Boxes
-  back up and sync with the notes.
+- **Index:** lists that point to your cards, in the side panel and on Home. A
+  card can be in many Indexes and stays where it is. An Index can hold
+  sections, which are Indexes inside it. **Add** puts cards in, starts a
+  section, or puts an Index you already have inside. An Index with songs or
+  recordings has **Play**, which stays within it. Old boxes became Indexes.
 - **Canvas:** the third tab (grip icon), a dotted board to draw, diagram and
   lay out cards on (`controllers/canvas/`, `views/canvas/`, `models/canvas.js`).
   Home's bar steps aside for the canvas's own: its name, pages (1 2 3 +) and
@@ -185,7 +178,7 @@ icons and name live there.
   Lucide icon, lab ones too, and Simple Icons brands, in a panel you can drag
   by its grip; a double tap on the grip puts it back), Frame `F` (with
   elements picked, it frames them all), Comment `C` (a numbered pin), then Add cards
-  `Alt+C`, Add shelves `Alt+S`, and Snap `Z` (on by default: to the dots, and
+  `Alt+C`, and Snap `Z` (on by default: to the dots, and
   to other elements' edges and middles, with guide lines). `Ctrl+D` duplicate,
   `Ctrl+C` / `Ctrl+V` copy and paste, `Delete`, `Ctrl+K` make a component of
   what's picked (Components in the canvas menu; synced with the settings),

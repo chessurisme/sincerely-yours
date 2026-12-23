@@ -7,7 +7,6 @@
 // (models/tabs.js: paneSpans; the lines between them drag). The one in focus
 // is the app itself. When a card is in focus, its reader can sit beside
 // the workspace instead of covering it (styles/home/side.css).
-import { findBox } from "../models/shelf.js";
 import { findIndex } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
@@ -24,7 +23,7 @@ const readerEl = $("#reader");
 const root = document.documentElement;
 const wide = matchMedia("(min-width: 1024px)");
 
-const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], shelf: ["archive", "Shelf"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"] };
+const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"] };
 
 const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
 
@@ -36,7 +35,8 @@ function placeOf(path) {
 		return [head === "trash" ? "trash" : "settings", SETTINGS_NAMES[head] || "Settings"];
 	}
 	const [kind, id] = [path.slice(0, path.indexOf("/")), path.slice(path.indexOf("/") + 1)];
-	if (kind === "shelf") return ["archive", findBox(id)?.name || "A box"];
+	// A tab kept from when there was a Shelf opens the Index (controllers/router.js).
+	if (path.startsWith("shelf")) return PLACES.index;
 	if (kind === "index") return ["list-tree", findIndex(id)?.name || "An Index"];
 	const note = state.notes.find((n) => n.id === id);
 	if (kind === "canvas") return ["canvas", note ? shortName(note) : "Canvas", true];
@@ -192,7 +192,7 @@ export function drawStrip(tabs = last, path = route) {
 	const overlay = path === "editor" || path.startsWith("note/");
 	const candidates = overlay ? tabs.panes.filter((p) => {
 		const place = tabIn(p).path;
-		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "index" || place.startsWith("index/") || place === "shelf" || place.startsWith("shelf/"));
+		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "index" || place.startsWith("index/"));
 	}) : [];
 	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
 	const workspace = beside || focusedPane;

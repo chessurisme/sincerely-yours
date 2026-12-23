@@ -467,7 +467,7 @@ test("comments save and open web links and wikilinks", async ({ page }, info) =>
 	await expect.poll(async () => (await stored(page, "notes", note.id))?.comments[0].text).toBe(`${text}\nEdited.`);
 });
 
-test("pinned boxes open from Home and have sidebar options", async ({ page }, info) => {
+test("a pinned box from before is a pinned Index: it opens from Home and has sidebar options", async ({ page }, info) => {
 	const date = "2026-01-01T00:00:00.000Z";
 	const box = { id: "project-box", name: "Project box", cards: [], pinnedAt: date, createdAt: date, updatedAt: date };
 	await seed(page, [], false, [box]);
@@ -478,10 +478,10 @@ test("pinned boxes open from Home and have sidebar options", async ({ page }, in
 	await expect(page.locator("#index-title")).toHaveText("Project box");
 	await page.goto("http://localhost:8081/");
 	if (info.project.name === "phone") await page.locator(".door__menu").click();
-	await page.getByRole("button", { name: "Options for Project box" }).click();
-	await page.getByRole("menuitem", { name: /Rename box/ }).click();
-	await page.getByRole("textbox", { name: "Box name" }).fill("Renamed project");
-	await page.locator("#sheet").getByRole("button", { name: "Save", exact: true }).click();
+	await page.locator("#side-pins").getByRole("button", { name: /Project box/ }).last().click();
+	await page.getByRole("menuitem", { name: "Rename" }).click();
+	await page.getByRole("textbox", { name: "Index name" }).fill("Renamed project");
+	await page.locator("#sheet").getByRole("button", { name: "Rename", exact: true }).click();
 	await expect(pins.getByRole("button", { name: /Renamed project/ })).toBeVisible();
 });
 

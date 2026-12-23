@@ -17,7 +17,6 @@
 import { GROUP_COLORS, MAX_PANES, activeTab, collapseAll, evenPanes, groupPane, isFolded, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitGroupTo, splitRight, tabIn, toggleCollapse, toggleMute, togglePin, ungroup } from "../models/tabs.js";
 import { composer, parkedEdits } from "../models/composer-session.js";
 import { readerPositions, session } from "../models/reader-session.js";
-import { findBox } from "../models/shelf.js";
 import { findIndex } from "../models/indexes.js";
 import { nestedOpen } from "../models/nested-open.js";
 import { state } from "../models/state.js";
@@ -133,10 +132,9 @@ export function restoreHistoryTab(id, path) {
 	return true;
 }
 
-/** A place that still exists: a deleted card or box leaves its tab on Home. */
+/** A place that still exists: a deleted card or Index leaves its tab on Home. */
 function exists(path) {
 	if (path.startsWith("note/") || path.startsWith("canvas/")) return state.notes.some((n) => n.id === path.slice(path.indexOf("/") + 1));
-	if (path.startsWith("shelf/")) return !!findBox(path.slice(6));
 	if (path.startsWith("index/")) return !!findIndex(path.slice(6));
 	return true;
 }

@@ -44,7 +44,7 @@ export const HELP = {
 	},
 	columns: {
 		title: "Columns on a computer",
-		lead: "Sets the maximum columns for Cards and the Shelf.",
+		lead: "Sets the maximum columns for Cards.",
 		points: ["The layout uses fewer columns when the sidebar, a split pane, or a smaller screen leaves less room."],
 	},
 	nested: {
@@ -84,11 +84,11 @@ export const HELP = {
 	},
 	nebulas: {
 		title: "Nebulas",
-		lead: "Groups of cards that feel alike but aren't in a box yet.",
+		lead: "Groups of cards that feel alike but aren't in an Index yet.",
 		points: [
 			"Each one has 5 to 12 cards, and every card is close to at least half of the others.",
 			"Its name comes from what most of its cards share: a tag, a feeling or a word.",
-			"Open one to check its cards, leave out any that don't fit, and make a box.",
+			"Open one to check its cards, leave out any that don't fit, and make an Index.",
 		],
 		tip: "No nebulas yet? Save more cards, or wait until they're all placed.",
 	},
@@ -100,7 +100,7 @@ export const HELP = {
 	"delete-model": {
 		title: "Delete the model",
 		lead: "Frees the space the Same Space model takes on this device.",
-		points: ["Same Space stops until you download the model again.", "Your cards, boxes and backup aren't touched."],
+		points: ["Same Space stops until you download the model again.", "Your cards, Indexes and backup aren't touched."],
 	},
 	feelings: {
 		title: "Feelings for every card",
@@ -133,7 +133,7 @@ export const HELP = {
 		points: [
 			"A note you wrote shows its title, its words and one picture. Anyone with the link can read it.",
 			"A card with a link shows only the title, the picture and the link. Your own notes on it never go.",
-			"Comments, tags and boxes never go with any card.",
+			"Comments, tags and Indexes never go with any card.",
 			"You can share up to 10 cards at a time. A slot frees up when a link ends or you stop it.",
 			"Articles open on the author's own site. We don't copy them.",
 		],

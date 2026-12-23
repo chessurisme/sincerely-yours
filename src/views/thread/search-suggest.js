@@ -25,7 +25,7 @@ function chip(cls, label, iconHTML, data) {
 }
 
 // The finer filters, said in words ("on:last-week" reads "Last week").
-const OP_WORDS = { is: { done: "Done", unread: "Not done yet", pinned: "Pinned", link: "Links", mine: "Written by you", untagged: "No tags", unboxed: "In no box" } };
+const OP_WORDS = { is: { done: "Done", unread: "Not done yet", pinned: "Pinned", link: "Links", mine: "Written by you", untagged: "No tags", unlisted: "In no Index", unboxed: "In no Index" } };
 const spoken = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /**
@@ -64,11 +64,11 @@ function recentChip(q) {
 		} else if (op && op[1].toLowerCase() === "mood") {
 			flush();
 			part(MOOD_DOT[op[2].toLowerCase()] ? dot(MOOD_DOT[op[2].toLowerCase()]) : "", `Feeling ${op[2].replace(/-/g, " ")}`);
-		} else if (op && /^(on|date|saved|when|before|after|since|until|color|colour|is|in|box|shelf|from|site|source|has)$/i.test(op[1])) {
+		} else if (op && /^(on|date|saved|when|before|after|since|until|color|colour|is|in|index|box|shelf|from|site|source|has)$/i.test(op[1])) {
 			flush();
 			const k = op[1].toLowerCase();
 			const v = op[2].toLowerCase();
-			const text = k === "is" ? OP_WORDS.is[v] || spoken(v) : k === "has" ? `Has a ${v}` : ["from", "site", "source"].includes(k) ? `From ${spoken(v)}` : ["in", "box", "shelf"].includes(k) ? `In ${spoken(v)}` : ["before", "after", "since", "until"].includes(k) ? `${spoken(k)} ${spoken(v).toLowerCase()}` : spoken(v);
+			const text = k === "is" ? OP_WORDS.is[v] || spoken(v) : k === "has" ? `Has a ${v}` : ["from", "site", "source"].includes(k) ? `From ${spoken(v)}` : ["in", "index", "box", "shelf"].includes(k) ? `In ${spoken(v)}` : ["before", "after", "since", "until"].includes(k) ? `${spoken(k)} ${spoken(v).toLowerCase()}` : spoken(v);
 			part("", text);
 		} else {
 			words.push(w);
@@ -104,7 +104,7 @@ const short = (s, n = 30) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
  *   cards    { id, label, type }: cards whose name is being typed, to open
  *   values   { fill, label, color? }: what can follow "on:", "color:", "is:"…
  *   filters  { insert, label }: the finer ways to search, to start one
- *   panel    where the row goes: Home's (the default), or the Shelf's
+ *   panel    where the row goes: Home's by default
  */
 export function fillSuggestions(types, tags, pages = [], moods = [], more = {}) {
 	const { recents = [], cards = [], values = [], filters = [], panel = suggestPanel } = more;

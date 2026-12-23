@@ -1,4 +1,4 @@
-// Long press on a card (on the thread, or in a box on the shelf): it lifts,
+// Long press on a card (on the thread, or pinned on Home): it lifts,
 // and under it the same menu as the side panel's "…" (card-actions.js:
 // cardMenuItems), in groups with lines between them. Share and More open in
 // place, with a way back. A right-click with a mouse skips the lift and opens
@@ -7,7 +7,6 @@ import { hasCover, imageNote, isVideo } from "../models/note.js";
 import { state } from "../models/state.js";
 import { cardHTML, fillCard } from "../views/cards/card.js";
 import { thread } from "../views/elements.js";
-import { boxCards, boxPage } from "../views/shelf.js";
 import { backRow, pinsRow } from "../views/pins.js";
 import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { spaceOpen } from "./same-space.js";
@@ -222,7 +221,6 @@ function wirePress(root, scroller) {
 
 export function initLiftMenu() {
 	wirePress(thread, thread);
-	wirePress(boxCards, boxPage);
 	wirePress(pinsRow, pinsRow);
 	wirePress(backRow, backRow);
 

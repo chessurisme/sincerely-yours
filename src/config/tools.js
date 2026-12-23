@@ -5,7 +5,7 @@
 // Developer settings on.
 export const TOOLS = [
 	{ words: ["canvas", "board", "draw", "whiteboard", "diagram", "sketch"], label: "Open Canvas", icon: "i-grip", page: "canvas" },
-	{ words: ["shelf", "shelves", "box", "boxes"], label: "Open Shelf", icon: "i-archive", page: "shelf" },
+	{ words: ["index", "indexes", "list", "lists", "shelf", "box"], label: "Open Index", icon: "i-list-tree", page: "index" },
 	{ words: ["settings", "preferences", "options"], label: "Open Settings", icon: "i-menu", page: "settings" },
 	{ words: ["notepad", "write", "new", "compose", "editor", "journal"], label: "Open Notepad", icon: "i-notebook-pen", action: "notepad" },
 	{ words: ["surprise", "random", "lucky", "shuffle"], label: "Surprise Me", icon: "i-shuffle", action: "surprise" },

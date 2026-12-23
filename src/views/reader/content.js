@@ -38,7 +38,7 @@ import { articleMetaRows, cardLinks, fromLink, idChip, indexLinks, sourceLinkEl 
 import { indexesWith } from "../../models/index-rules.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
-import { fillBoxes, fillSummary, fillTags } from "./tags.js";
+import { fillSummary, fillTags } from "./tags.js";
 import { buildToc } from "./toc.js";
 
 export function renderReaderContent(title, body, day) {
@@ -419,7 +419,6 @@ export function fillReader(n) {
 	fillTags(n);
 	fillChildCards(n);
 	fillSameDay(n);
-	fillBoxes(n);
 	fillExtras(n);
 	// The words read off a card's pictures stay for search, not for About this card.
 	$("#reader-feelings").replaceChildren(feelingsEl(n));
@@ -434,7 +433,7 @@ export function fillReader(n) {
 	// Backlinks: every card whose [[links]] point here, each one a tap away.
 	const linked = backlinks(n);
 	if (linked.length) rows.push(["Linked From", cardLinks(linked)]);
-	// The Index entries that point to this card, each a tap away (the Shelf's boxes live there now).
+	// The Index entries that point to this card, each a tap away.
 	const indexed = indexesWith(state.indexes, "note", n.id);
 	if (indexed.length) rows.push(["In Index", indexLinks(indexed)]);
 	readerMeta.replaceChildren(

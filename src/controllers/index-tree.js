@@ -17,6 +17,7 @@ import { openPopMenu } from "../views/components/pop-menu.js";
 import { toast } from "../views/components/sheet.js";
 import { isDrawer } from "../views/side.js";
 import { tileEl } from "../views/cards/card.js";
+import { isPlayable } from "../views/reader/music.js";
 import { cardMenuItems, plainItems, runCardAction } from "./card-actions.js";
 
 // Which branches are open, by their path from the top ("kyle/spiritual"), since
@@ -47,7 +48,7 @@ const el = (tag, cls, text) => {
 /**
  * The tree of one Index's insides, ready to put on its page: its sections and
  * cards at the top, each section folding open. `hooks` are the Index sheets:
- * { addCards(index), newSection(index), rename(index), details(index), remove(index), pin(index),
+ * { addCards(index), newSection(index), putInside(index), play(index), rename(index), details(index), remove(index), pin(index),
  * sortItems(index), sort(index, "sort:by:name"), changed() }. With `masonry` its cards show as cards.
  */
 export function treeEl(hooks, index, { grips = false, masonry = false } = {}) {
@@ -165,7 +166,12 @@ function branchEl(index, path, depth, seen, ctx) {
 		if (!kids.length) {
 			const empty = el("li", "index-tree__empty");
 			empty.style.setProperty("--depth", depth + 1);
-			empty.textContent = "Nothing here yet. Use ··· to add cards or a section.";
+			empty.textContent = "Nothing here yet.";
+			const add = el("button", "index-tree__add", "Add cards");
+			add.type = "button";
+			add.setAttribute("aria-label", `Add cards to ${index.name}`);
+			add.addEventListener("click", () => ctx.hooks.addCards(index, path));
+			empty.append(" ", add);
 			group.append(empty);
 		}
 		li.append(group);
@@ -196,7 +202,9 @@ function leafEl(note, parent, depth, ctx, path) {
 	const openBtn = el("button", "index-tree__card");
 	openBtn.type = "button";
 	openBtn.dataset.openNote = note.id;
-	openBtn.innerHTML = `${shown.child ? '<span class="index-tree__child" aria-hidden="true">⤷</span>' : ""}${typeIcon(shown.hidden ? "note" : cardType(note) || "note", "icon icon--16 index-tree__kind")}<span class="index-tree__title"></span>`;
+	// A song or a recording: its icon is a Play button, and it plays within this Index (controllers/indexes.js: paintPlaying).
+	const song = !shown.hidden && isPlayable(note);
+	openBtn.innerHTML = `${shown.child ? '<span class="index-tree__child" aria-hidden="true">⤷</span>' : ""}${song ? "" : typeIcon(shown.hidden ? "note" : cardType(note) || "note", "icon icon--16 index-tree__kind")}<span class="index-tree__title"></span>`;
 	if (shown.hidden) {
 		openBtn.classList.add("index-tree__card--private");
 		delete openBtn.dataset.openNote;
@@ -219,6 +227,13 @@ function leafEl(note, parent, depth, ctx, path) {
 		e.preventDefault();
 		cardMenu(note, parent, path, { at: { x: e.clientX, y: e.clientY } }, ctx.hooks);
 	});
+	if (song) {
+		const play = el("button", "index-tree__song");
+		play.type = "button";
+		play.dataset.indexSong = note.id;
+		play.dataset.name = name;
+		row.append(play);
+	}
 	row.append(openBtn, id, more);
 	li.append(row);
 	return li;
@@ -232,7 +247,6 @@ export function withRemove(items) {
 	return [...items.slice(0, at), remove, ...items.slice(at)];
 }
 
-/** A card's "···": the card's own menu, with Remove in Index beside Delete. */
 /**
  * Where an entry in the list at `path` ("trips/europe") can move out to: the
  * Index the list's own Index sits in, on this page. Null at the page's top.
@@ -244,6 +258,7 @@ function outTo(path) {
 	return to ? { from: parts[parts.length - 1], to } : null;
 }
 
+/** A card's "···": the card's own menu, with Remove in Index beside Delete. */
 function cardMenu(note, parent, path, { anchor = null, at = null }, hooks) {
 	anchor?.setAttribute("aria-expanded", "true");
 	const out = outTo(path);
@@ -268,13 +283,15 @@ function cardMenu(note, parent, path, { anchor = null, at = null }, hooks) {
 /** A section's "···". */
 function sectionMenu(index, path, { anchor = null, at = null }, hooks) {
 	anchor?.setAttribute("aria-expanded", "true");
-	const run = { add: hooks.addCards, section: hooks.newSection, rename: hooks.rename, pin: hooks.pin, details: hooks.details, delete: hooks.remove };
+	const run = { play: hooks.play, add: hooks.addCards, section: hooks.newSection, inside: hooks.putInside, rename: hooks.rename, pin: hooks.pin, details: hooks.details, delete: hooks.remove };
 	// A section inside a section can move out a level, to sit beside its old parent.
 	const out = outTo(path.split("/").slice(0, -1).join("/"));
 	openPopMenu({
 		items: [
+			...(hooks.hasMusic(index) ? [{ id: "play", label: hooks.playing(index) ? "Stop music" : "Play music", key: "L" }, "-"] : []),
 			{ id: "add", label: "Add cards", key: "A" },
 			{ id: "section", label: "New section inside", key: "N" },
+			...(hooks.canPutInside(index) ? [{ id: "inside", label: "Put an Index inside…", key: "U" }] : []),
 			...(out ? [{ id: "out", label: `Move out to ${out.to.name}`, key: "M" }] : []),
 			"-",
 			{ id: "rename", label: "Rename", key: "R" },

@@ -1,18 +1,16 @@
 // Picking many cards at once: "Select Cards" in a card's long-press menu
 // starts it with that card picked; then a tap picks or unpicks a card
-// instead of opening it. A bar at the foot says how many, and puts them in a
-// box, tags them or deletes them together. Done (×) or Escape stops.
+// instead of opening it. A bar at the foot says how many, and puts them in an
+// Index, tags them or deletes them together. Done (×) or Escape stops.
 import { childrenOf } from "../models/child-cards.js";
 import { db } from "../models/db.js";
 import { selection } from "../models/selection.js";
-import { addCards, findBox } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { TRASH_DAYS } from "../models/trash.js";
 import { normalizeTags } from "../models/tags.js";
-import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
+import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { thread } from "../views/elements.js";
-import { boxCards, refreshShelf } from "../views/shelf.js";
 import { renderThread } from "../views/thread/thread.js";
 import { trashWithUndo } from "./note-actions.js";
 import { markDirty } from "./sync.js";
@@ -57,43 +55,15 @@ function onTap(e) {
 	paintSelection();
 }
 
-function chooseBox() {
-	const notes = picked();
-	const list = document.createElement("ul");
-	list.className = "rows box-pick";
-	for (const box of state.boxes) {
-		const li = document.createElement("li");
-		const btn = document.createElement("button");
-		btn.className = "row box-pick__row";
-		btn.type = "button";
-		btn.dataset.pick = box.id;
-		btn.innerHTML = `<svg class="icon icon--16"><use href="#i-archive" /></svg><span class="row__label"></span>`;
-		btn.querySelector(".row__label").textContent = box.name;
-		li.append(btn);
-		list.append(li);
-	}
-	list.addEventListener("click", async (e) => {
-		const box = findBox(e.target.closest("[data-pick]")?.dataset.pick);
-		if (!box) return;
-		const added = await addCards(box, notes.map((n) => n.id));
-		markDirty({ now: true });
-		refreshShelf();
-		toast(added ? `${added} card${added === 1 ? "" : "s"} added to ${box.name}` : `They're all in ${box.name} already`);
-		stopSelecting();
-		hideSheet();
-	});
-	showSheet({
-		title: `Add ${notes.length} card${notes.length === 1 ? "" : "s"} to a box`,
-		text: state.boxes.length ? "" : "You have no boxes yet. Make one on the Shelf first.",
-		content: list,
-		actions: [{ label: "Cancel", style: "white" }],
-	});
+function chooseIndex() {
+	// Loaded on first use, with the Index pages (controllers/indexes.js).
+	import("./indexes.js").then((m) => m.chooseIndexes(picked(), { onDone: stopSelecting }));
 }
 
 function addTag() {
 	const notes = picked();
 	const wrap = document.createElement("div");
-	wrap.className = "box-name";
+	wrap.className = "ask-name";
 	const input = document.createElement("input");
 	input.className = "name-input";
 	input.type = "text";
@@ -178,21 +148,21 @@ function deleteMany() {
 
 export function initSelectCards() {
 	// Before the cards' own tap handling (controllers/thread.js), so a tap only picks.
-	for (const root of [thread, boxCards]) root.addEventListener("click", onTap, true);
+	thread.addEventListener("click", onTap, true);
 	$("#select-cancel").addEventListener("click", stopSelecting);
 	bar.addEventListener("click", (e) => {
 		const act = e.target.closest("[data-select-action]")?.dataset.selectAction;
 		if (!act || !selection.ids.size) return;
-		if (act === "box") chooseBox();
+		if (act === "index") chooseIndex();
 		if (act === "tag") addTag();
 		if (act === "delete") deleteMany();
 	});
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && selection.active && document.getElementById("sheet").hidden) stopSelecting();
 	});
-	// Leaving home and the shelf ends it.
+	// Leaving the cards ends it.
 	window.addEventListener("hashchange", () => {
-		if (selection.active && !/^#?\/?(shelf(\/.*)?)?$/.test(location.hash)) stopSelecting();
+		if (selection.active && !/^#?\/?(cards)?$/.test(location.hash)) stopSelecting();
 	});
 	// Cards drawn again (a sync, a search) keep their marks.
 	new MutationObserver(() => selection.active && paintSelection()).observe(document.getElementById("thread-inner"), { childList: true });

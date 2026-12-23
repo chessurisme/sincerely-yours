@@ -101,10 +101,9 @@ export function renderQuickNote() {
 
 /**
  * Keeps the doorway and the search row in step with the view in front
- * (controllers/router.js sets .app--door, .app--cards, .app--shelf,
- * .app--canvas). On Cards the row heads the cards and sticks at the top; on
- * the Shelf it searches the boxes. The input never moves while it's in use,
- * so typing into it never loses focus. Reads no sizes: cheap on every scroll.
+ * (controllers/router.js sets .app--door, .app--cards, .app--canvas). On
+ * Cards the row heads the cards and sticks at the top. The input never moves
+ * while it's in use, so typing into it never loses focus. Reads no sizes: cheap on every scroll.
  */
 export function syncDoor() {
 	app.classList.toggle("app--searching", !!state.query.trim());

@@ -12,6 +12,7 @@ import { cardType } from "./note.js";
 import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
 import { withoutSpace } from "./space.js";
+import { cardsUnder } from "./index-rules.js";
 import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private-cards.js";
 
 /**
@@ -32,8 +33,8 @@ import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private
  *   color:red  color:#cc5500   a palette (or a color in a note) of that color
  *   from:nytimes  (or site:)   where a link is from
  *   by:author                  who wrote it
- *   in:box-name                cards in that box on the shelf
- *   is:done  is:unread  is:pinned  is:link  is:mine  is:untagged  is:unboxed
+ *   in:index-name              cards in that Index, its sections too
+ *   is:done  is:unread  is:pinned  is:link  is:mine  is:untagged  is:unlisted (in no Index)
  *   is:private                 cards tagged private, nsfw or hidden (models/private-cards.js);
  *                              they show in no other search unless it names one of those words
  *   title:word                 only in the title
@@ -51,7 +52,7 @@ export function parseQuery(q, now = new Date()) {
 	const colors = [];
 	const sources = [];
 	const by = [];
-	const boxes = [];
+	const lists = []; // names of Indexes
 	const is = [];
 	const titles = [];
 	const hues = []; // a word that also names a color: { word, want }
@@ -92,8 +93,8 @@ export function parseQuery(q, now = new Date()) {
 			if (arg) sources.push(arg);
 		} else if (op === "by" || op === "author") {
 			if (arg) by.push(arg.replace(/-/g, " "));
-		} else if (op === "in" || op === "box" || op === "shelf") {
-			if (arg) boxes.push(arg.replace(/-/g, " "));
+		} else if (op === "in" || op === "index" || op === "box" || op === "shelf") {
+			if (arg) lists.push(arg.replace(/-/g, " "));
 		} else if (op === "is") {
 			const what = IS_ALIASES[arg];
 			if (what) is.push(what);
@@ -106,21 +107,25 @@ export function parseQuery(q, now = new Date()) {
 		else if (plainColor(word)) hues.push({ word, want: plainColor(word) });
 		else words.push(word);
 	}
-	return { types, tags, words, has, moods, not, dates, colors, sources, by, boxes, is, titles, hues };
+	return { types, tags, words, has, moods, not, dates, colors, sources, by, lists, is, titles, hues };
 }
 
 // The words that ask for a date, and what each means (models/search-when.js).
 const WHEN_OPS = { on: "on", date: "on", saved: "on", when: "on", before: "before", until: "before", after: "after", since: "since" };
 
 // What "is:" can ask for.
-const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", boxed: "boxed", unboxed: "unboxed", private: "private", hidden: "private", nsfw: "private" };
+const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", listed: "listed", unlisted: "unlisted", boxed: "listed", unboxed: "unlisted", private: "private", hidden: "private", nsfw: "private" };
 
-/** Whether a box holds a card: put there by hand, or by the box's own tag (models/shelf.js). */
-export function boxHolds(b, n) {
-	if ((b.cards || []).includes(n.id)) return true;
-	return !!b.tag && !(b.skip || []).includes(n.id) && (n.tags || []).includes(b.tag);
+// The Indexes with every card they reach, their sections' too: made once for
+// each state.indexes (a new array on every change), not once a card.
+let reached = { indexes: null, list: [], all: new Set() };
+function indexReach() {
+	if (reached.indexes === state.indexes) return reached;
+	const list = state.indexes.map((x) => ({ name: x.name.toLowerCase().replace(/-/g, " "), cards: cardsUnder(state.indexes, x.id) }));
+	reached = { indexes: state.indexes, list, all: new Set(list.flatMap((x) => [...x.cards])) };
+	return reached;
 }
-const inAnyBox = (n) => state.boxes.some((b) => boxHolds(b, n));
+const inAnyIndex = (n) => indexReach().all.has(n.id);
 
 const IS = {
 	done: (n) => !!n.doneAt,
@@ -130,9 +135,9 @@ const IS = {
 	mine: (n) => !n.article,
 	untagged: (n) => !(n.tags || []).length,
 	tagged: (n) => !!(n.tags || []).length,
-	boxed: inAnyBox,
+	listed: inAnyIndex,
 	private: isPrivate,
-	unboxed: (n) => !inAnyBox(n),
+	unlisted: (n) => !inAnyIndex(n),
 };
 
 /** Whether a card's emotions answer one "mood:": a color, a group (pleasant, high…), an emotion, or the start of one. */
@@ -228,10 +233,10 @@ function colorsOf(n, r) {
 const feelsColor = (r, want) => !!want.name && !!MOODS[want.name] && r.emotions.some((e) => moodOf(e) === want.name);
 
 // The parts of a search that either stay the same or start it over (no narrowing from them).
-const fixedParts = (q) => JSON.stringify([q.not || [], q.dates || [], q.colors || [], q.sources || [], q.by || [], q.boxes || [], q.is || [], q.titles || [], (q.hues || []).map((h) => h.word)]);
+const fixedParts = (q) => JSON.stringify([q.not || [], q.dates || [], q.colors || [], q.sources || [], q.by || [], q.lists || [], q.is || [], q.titles || [], (q.hues || []).map((h) => h.word)]);
 
 /** Whether a note matches a search read by parseQuery. The quick checks go first. */
-export function matches(n, { types, tags, words, has = [], moods = [], not = [], dates = [], colors = [], sources = [], by = [], boxes = [], is = [], titles = [], hues = [] }) {
+export function matches(n, { types, tags, words, has = [], moods = [], not = [], dates = [], colors = [], sources = [], by = [], lists = [], is = [], titles = [], hues = [] }) {
 	const r = record(n);
 	for (const what of has) if (!HAS[what](n)) return false;
 	for (const what of is) if (!IS[what](n)) return false;
@@ -240,7 +245,7 @@ export function matches(n, { types, tags, words, has = [], moods = [], not = [],
 	for (const s of sources) if (!r.source.includes(s)) return false;
 	for (const b of by) if (!r.by.includes(b)) return false;
 	for (const t of titles) if (!r.title.includes(t)) return false;
-	for (const name of boxes) if (!state.boxes.some((b) => b.name.toLowerCase().includes(name) && boxHolds(b, n))) return false;
+	for (const name of lists) if (!indexReach().list.some((x) => x.name.includes(name) && x.cards.has(n.id))) return false;
 	for (const want of colors) if (!hasColor(colorsOf(n, r), want) && !feelsColor(r, want)) return false;
 	for (const word of not) if (r.text.includes(word)) return false;
 	for (const h of hues) if (!r.text.includes(h.word) && !hasColor(colorsOf(n, r), h.want)) return false;
@@ -400,7 +405,7 @@ export function lastSearchWasClose() {
 /**
  * The cards in `notes` that `q` finds, by the very rules of the Cards search,
  * spelling slips forgiven the same way (when nothing matches as typed). For
- * searches over part of the cards, like a box on the Shelf: `all` is every
+ * searches over part of the cards, like an Index: `all` is every
  * card, whose words the forgiving reads from. Leaves the Cards search's own
  * narrowing alone. `q` is the typed search, or one parseQuery has read.
  */

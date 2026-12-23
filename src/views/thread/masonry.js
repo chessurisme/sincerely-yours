@@ -271,7 +271,7 @@ export function layoutDays(boxes, reuse = null, trustParked = false) {
 }
 
 /**
- * Lays out one masonry: a day's cards, or a box's (views/shelf.js). With
+ * Lays out one masonry: a day's cards. With
  * `from`, only the cards from that index on are placed, under the earlier
  * ones; if the columns changed since, the whole masonry is laid out instead.
  */

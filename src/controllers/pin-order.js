@@ -1,20 +1,18 @@
-// Reordering the side panel's Pinned list by hand. Grab a pinned box or card
+// Reordering the side panel's Pinned list by hand. Grab a pinned Index or card
 // (on a phone, press and hold first, so a finger can still scroll) and it
 // lifts and follows the pointer up or down while the others slide aside.
-// Boxes move among boxes, cards among cards; a card let go over a box (a
-// pinned one, or one on the Shelf) goes into it instead (controllers/drop-to-box.js). Let go, and it takes a pin time
+// Indexes move among Indexes, cards among cards; a card let go over a pinned
+// Index goes into it instead (controllers/drop-to-index.js). Let go, and it takes a pin time
 // between its new neighbors (models/board.js: pinPlaces), so Home's
-// pinned row and the Shelf keep the same order, and it syncs like any pin.
+// pinned row and the Index list keep the same order, and it syncs like any pin.
 // Every size is read once, when the drag begins.
 import { boardNotes, pinPlaces, setPinTime } from "../models/board.js";
 import { withoutPrivate } from "../models/private-cards.js";
-import { findBox, orderBoxes, setBoxPinTime } from "../models/shelf.js";
 import { state } from "../models/state.js";
 import { $ } from "../views/dom.js";
 import { reduceMotion } from "../views/media-queries.js";
-import { refreshShelf } from "../views/shelf.js";
 import { renderThread } from "../views/thread/thread.js";
-import { boxAt, dropInBox, lightBox } from "./drop-to-box.js";
+import { dropInIndex, indexAt, lightIndex } from "./drop-to-index.js";
 import { markDirty } from "./sync.js";
 import { changeIndex } from "../models/indexes.js";
 import { renderPins } from "../views/pins.js";
@@ -24,14 +22,14 @@ const START_PX = 6;
 const HOLD_MS = 350; // a finger's press before it lifts
 const root = document.documentElement;
 
-const kindOf = (li) => (li.dataset.indexRow ? "index" : li.dataset.boxRow ? "box" : "card");
-const idOf = (li) => li.dataset.indexRow || li.dataset.boxRow || li.dataset.cardRow;
+const kindOf = (li) => (li.dataset.indexRow ? "index" : "card");
+const idOf = (li) => li.dataset.indexRow || li.dataset.cardRow;
 
 export function initPinOrder() {
 	const list = $("#side-pins");
 	list.addEventListener("pointerdown", (e) => {
 		const item = e.target.closest("#side-pins > li");
-		if (!item || e.button !== 0 || e.target.closest("[data-card-more], [data-box-more], [data-index-more], [data-side-fold], input")) return;
+		if (!item || e.button !== 0 || e.target.closest("[data-card-more], [data-index-more], input")) return;
 		const x0 = e.clientX;
 		const y0 = e.clientY;
 		const touch = e.pointerType === "touch";
@@ -64,8 +62,8 @@ export function initPinOrder() {
 			ev.preventDefault();
 			stop();
 			drag.to = drag.from;
-			drag.box = null;
-			lightBox(null);
+			drag.into = null;
+			lightIndex(null);
 			finish(drag);
 		};
 		function stop() {
@@ -98,11 +96,11 @@ function begin(list, item, y0) {
 }
 
 function follow(d, x, y) {
-	// A card over a box: that box lights, and the list stays as it was.
+	// A card over an Index: that Index lights, and the list stays as it was.
 	if (d.kind === "card") {
-		d.box = boxAt(document.elementFromPoint(x, y));
-		lightBox(d.box);
-		d.item.classList.toggle("side-pin--boxing", !!d.box);
+		d.into = indexAt(document.elementFromPoint(x, y));
+		lightIndex(d.into);
+		d.item.classList.toggle("side-pin--filing", !!d.into);
 	}
 	const dy = y - d.y0;
 	const top = d.boxes[0].top - d.boxes[d.from].top;
@@ -132,12 +130,12 @@ async function finish(d) {
 	setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
 	const settle = () => {
 		for (const li of d.items) li.style.translate = "";
-		d.item.classList.remove("side-pin--lifted", "side-pin--boxing");
+		d.item.classList.remove("side-pin--lifted", "side-pin--filing");
 		root.classList.remove("pin-dragging");
 	};
-	if (d.box) {
+	if (d.into) {
 		settle();
-		return dropInBox(d.box.id, idOf(d.item));
+		return dropInIndex(d.into.id, idOf(d.item));
 	}
 	if (d.to === d.from) {
 		d.item.style.translate = "";
@@ -150,18 +148,15 @@ async function finish(d) {
 		settle();
 		return placeIndex(id, d.to);
 	}
-	const order = (d.kind === "box" ? orderBoxes(state.boxes.filter((b) => b.pinnedAt)) : withoutPrivate(boardNotes())).filter((x) => x.id !== id);
+	const order = withoutPrivate(boardNotes()).filter((x) => x.id !== id);
 	const { when, moved } = pinPlaces(
 		order.map((x) => x.pinnedAt),
 		d.to,
 	);
 	settle();
-	const setTime = d.kind === "box" ? setBoxPinTime : setPinTime;
-	if (d.kind === "box" && !findBox(id)) return;
-	await setTime(id, when);
-	for (const m of moved) await setTime(order[m.index].id, m.pinnedAt);
-	if (d.kind === "box") refreshShelf();
-	else renderThread({ keepScroll: true });
+	await setPinTime(id, when);
+	for (const m of moved) await setPinTime(order[m.index].id, m.pinnedAt);
+	renderThread({ keepScroll: true });
 	markDirty({ now: true });
 }
 

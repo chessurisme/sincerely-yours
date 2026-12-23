@@ -198,11 +198,6 @@
 .side__end {
 	height: 1px;
 }
-/* A little room between two pinned boxes, and after the last one. */
-.side__box + .side__box,
-.side__box + .side__row {
-	margin-top: 6px;
-}
 /* A card: its name, and its "…" at the right, seen on pointing or on the card you're on. */
 .side__row {
 	position: relative;
@@ -298,64 +293,6 @@
 .side__list[hidden] {
 	display: none;
 }
-/* A pinned box: its icon, its name, and its cards under it on a thin line.
-   Pointing at the box (or a keyboard on its icon) turns the icon into a
-   chevron, which folds the cards away or opens them. */
-.side__row--box .side__fold {
-	flex: none;
-	position: relative;
-	width: 26px;
-	height: 28px;
-	margin-left: 6px;
-	display: grid;
-	place-items: center;
-	border-radius: 6px;
-	color: var(--ink);
-}
-.side__fold .icon {
-	grid-area: 1 / 1;
-	transition:
-		opacity 0.15s ease,
-		rotate 0.2s var(--ease-out);
-}
-.side__fold-chev {
-	opacity: 0;
-	color: var(--gray);
-}
-.side__fold[aria-expanded="false"] .side__fold-chev {
-	rotate: -90deg;
-}
-/* The box's archive icon stays, on a phone too; the chevron shows only while
-   a mouse points at the box (or a keyboard is on its icon). A tap on the icon
-   folds the cards all the same. */
-@media (hover: hover) {
-	.side__row--box:hover .side__fold-box {
-		opacity: 0;
-	}
-	.side__row--box:hover .side__fold-chev {
-		opacity: 1;
-	}
-	.side__fold:hover {
-		background: var(--line);
-	}
-}
-.side__fold:focus-visible .side__fold-box {
-	opacity: 0;
-}
-.side__fold:focus-visible .side__fold-chev {
-	opacity: 1;
-}
-.side__row--box .side__link {
-	padding-left: 4px;
-	padding-right: 34px;
-}
-.side__sub {
-	margin: 2px 0 6px 19px;
-	border-left: 1px solid var(--line);
-}
-.side__sub .side__link {
-	padding-left: 12px;
-}
 .side__link--more {
 	color: var(--gray);
 	font-size: var(--fs-caption);
@@ -393,12 +330,12 @@
 #side-pins > li.side-pin--lifted {
 	pointer-events: none;
 }
-#side-pins > li.side-pin--boxing {
+#side-pins > li.side-pin--filing {
 	opacity: 0.6;
 }
-/* A box a dragged card would go into (controllers/drop-to-box.js): on the
-   Shelf, in the side panel, or an open box's page. */
-.box-drop--over {
+/* An Index a dragged card would go into (controllers/drop-to-index.js): in the
+   side panel, or an open Index's page. */
+.index-drop--over {
 	border-radius: 12px;
 	background-color: color-mix(in srgb, var(--teal) 12%, transparent);
 	box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--teal) 55%, transparent);
@@ -406,7 +343,7 @@
 		background-color 0.15s ease,
 		box-shadow 0.15s ease;
 }
-.box-page.box-drop--over {
+.index-detail.index-drop--over {
 	border-radius: 0;
 	box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--teal) 55%, transparent);
 }
@@ -579,7 +516,7 @@
 		box-shadow 0.2s ease,
 		translate 0.2s var(--ease-out);
 }
-.home-pin__frame:not(.home-pin__frame--box) > * {
+.home-pin__frame:not(.home-pin__frame--index) > * {
 	width: 260px;
 	zoom: calc(168 / 260);
 	/* What the frame cuts off fades out instead of stopping mid-line. The
@@ -590,25 +527,17 @@
 .home-pin__frame > .tile__title {
 	display: none;
 }
-.home-pin--box {
+.home-pin--index {
 	text-align: left;
 }
-/* A box shows its stacked cards, the Shelf's own drawing (a 290 x 284 stage)
-   scaled to fit inside the same frame a pinned card has, on a tinted fill, so
-   boxes and cards read as one row. */
-.home-pin__frame--box {
-	--box-scale: calc(110 / 284);
+/* A pinned Index: its icon on a tinted fill, in the same frame a pinned card has. */
+.home-pin__frame--index {
 	display: grid;
 	place-items: center;
 	background: var(--sand);
 	color: var(--teal);
 }
-.home-pin__frame--box .box__art {
-	width: calc(290px * var(--box-scale));
-	height: calc(284px * var(--box-scale));
-	margin: 0;
-}
-.home-pin__box-count {
+.home-pin__count {
 	display: block;
 	margin: 2px 2px 0;
 	color: var(--gray);
@@ -876,10 +805,7 @@
 	.home-pin__frame {
 		height: 150px;
 	}
-	.home-pin__frame--box {
-		--box-scale: calc(132 / 284);
-	}
-	.home-pin__frame:not(.home-pin__frame--box) > * {
+	.home-pin__frame:not(.home-pin__frame--index) > * {
 		zoom: calc(200 / 260);
 	}
 
@@ -1414,27 +1340,6 @@
 	}
 }
 
-/* An Index is suggested: a small dot on Index in the panel and on Home's Index
-   button (controllers/index-watch.js). A dot only, never a pop-up. */
-.index-dot {
-	flex: none;
-	width: 7px;
-	height: 7px;
-	margin-inline-start: auto;
-	border-radius: 50%;
-	background: var(--orange);
-}
-.index-dot[hidden] {
-	display: none;
-}
-.door__index {
-	position: relative;
-}
-.door__index .index-dot {
-	position: absolute;
-	top: 8px;
-	right: 8px;
-}
 
 /* A light picture (views/door.js: isLightPicture): the words over it are black, with no shadow. */
 .door--photo.door--light .home-pins__title,

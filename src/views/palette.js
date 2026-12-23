@@ -7,7 +7,7 @@ import "../styles/components/palette.css";
 export const KINDS = [
 	["all", "All"],
 	["cards", "Cards"],
-	["shelves", "Shelves"],
+	["indexes", "Indexes"],
 	["actions", "Actions"],
 ];
 

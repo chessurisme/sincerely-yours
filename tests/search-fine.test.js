@@ -1,5 +1,5 @@
 // The finer parts of the search: dates, colors, where a link is from, who
-// wrote it, boxes, quotes and "-word".
+// wrote it, Indexes, quotes and "-word".
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseQuery, searchNotes } from "../src/models/search.js";
@@ -91,15 +91,18 @@ test("quotes keep words together, and a minus leaves cards out", () => {
 	assert.equal(ids("is:mine -pie -rainy"), "bc");
 });
 
-test("in: finds the cards in a box, by hand or by its tag", () => {
-	state.boxes = [
-		{ id: "x", name: "Far Away", cards: ["a"], tag: "travel", createdAt: "", updatedAt: "" },
-		{ id: "y", name: "Weather", cards: [], tag: "rain", skip: ["e"], createdAt: "", updatedAt: "" },
+test("in: finds the cards in an Index, its sections' too", () => {
+	const at = "2026-01-01T00:00:00.000Z";
+	const to = (kind, id) => ({ kind, id, addedAt: at, by: "you" });
+	state.indexes = [
+		{ id: "x", name: "Far Away", entries: [to("note", "a"), to("index", "y")], createdAt: at, updatedAt: at },
+		{ id: "y", name: "Hills", entries: [to("note", "b")], createdAt: at, updatedAt: at },
 	];
 	assert.equal(ids("in:far-away"), "ab");
-	assert.equal(ids("in:weather"), "");
+	assert.equal(ids("box:hills"), "b");
+	assert.equal(ids("is:unlisted"), "cde");
 	assert.equal(ids("is:unboxed"), "cde");
-	state.boxes = [];
+	state.indexes = [];
 });
 
 // ── Colors in pictures ──────────────────────────────────────────────────────
