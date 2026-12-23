@@ -2590,11 +2590,23 @@
 				</button>
 			</div>
 			<p class="viewer__picked" id="viewer-picked" aria-live="polite" hidden></p>
-			<p class="viewer__caption" id="viewer-caption" hidden></p>
-			<div class="viewer__zoom">
-				<button class="viewer__btn" id="viewer-out" type="button" aria-label="Zoom out"><svg class="icon"><use href="#i-zoom-out" /></svg></button>
-				<button class="viewer__level" id="viewer-level" type="button" aria-label="Reset zoom">100%</button>
-				<button class="viewer__btn" id="viewer-in" type="button" aria-label="Zoom in"><svg class="icon"><use href="#i-zoom-in" /></svg></button>
+			<!-- At the foot: the caption, the picture's colors when open, then the bar. -->
+			<div class="viewer__foot" id="viewer-foot">
+				<p class="viewer__caption" id="viewer-caption" hidden></p>
+				<section class="viewer__colors" id="viewer-colors" aria-label="Colors in this picture" hidden>
+					<div class="viewer__strip" id="viewer-strip" role="group" aria-label="Tap a color to copy it"></div>
+					<div class="viewer__colors-row">
+						<p class="viewer__color" id="viewer-color" aria-live="polite"></p>
+						<button class="viewer__act" id="viewer-colors-copy" type="button">Copy all</button>
+						<button class="viewer__act" id="viewer-colors-save" type="button">Save as card</button>
+					</div>
+				</section>
+				<div class="viewer__bar">
+					<button class="viewer__dots" id="viewer-colors-toggle" type="button" aria-label="Colors in this picture" title="Colors" aria-expanded="false" aria-controls="viewer-colors" hidden></button>
+					<button class="viewer__btn" id="viewer-out" type="button" aria-label="Zoom out"><svg class="icon"><use href="#i-zoom-out" /></svg></button>
+					<button class="viewer__level" id="viewer-level" type="button" aria-label="Reset zoom">100%</button>
+					<button class="viewer__btn" id="viewer-in" type="button" aria-label="Zoom in"><svg class="icon"><use href="#i-zoom-in" /></svg></button>
+				</div>
 			</div>
 		</div>
 

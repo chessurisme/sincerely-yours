@@ -19,7 +19,7 @@ async function copy(text, said) {
 	}
 }
 
-async function makePaletteCard(colors) {
+export async function makePaletteCard(colors) {
 	const now = new Date();
 	const note = {
 		id: uid(),

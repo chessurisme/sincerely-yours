@@ -61,7 +61,7 @@
 @import "./reader/article.css";
 @import "./reader/tags.css";
 @import "./reader/notes-pane.css";
-@import "./components/image-viewer.css";
+@import "./base/page-frame.css";
 @import "./base/pictures.css";
 @import "./content/blocks.css";
 @import "./content/smart-table.css";
