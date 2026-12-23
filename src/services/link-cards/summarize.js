@@ -9,6 +9,7 @@
 //     (pausedUntil) and cards keep their descriptions in the meantime.
 // Cards summarized are counted per day and month for the Usage page.
 import { cleanEmotions } from "../../config/emotions.js";
+import { captionKey } from "../../models/captions.js";
 import { answerOf, logAiCall } from "../../models/ai-history.js";
 import { db } from "../../models/db.js";
 import { picturesMayGo } from "../ai-gate.js";
@@ -166,21 +167,33 @@ async function historyPicture(blob) {
 	}
 }
 
-/** Several pictures ready to send, each in its pieces, MAX_PICTURES in all: every picture's first piece before any second. */
+/**
+ * Several pictures ready to send, each in its pieces, MAX_PICTURES in all: every
+ * picture's first piece before any second. { pictures, pieces: how many each took (0: it wouldn't open) }.
+ */
 async function allSendable(blobs) {
 	const each = await Promise.all(blobs.slice(0, MAX_PICTURES).map((b) => sendable(b)));
 	let room = MAX_PICTURES - each.filter((p) => p.length).length;
-	return each.flatMap((p) => {
+	const sent = each.map((p) => {
 		const more = Math.min(room, Math.max(0, p.length - 1));
 		room -= more;
 		return p.slice(0, 1 + more);
 	});
+	return { pictures: sent.flat(), pieces: sent.map((p) => p.length) };
 }
 
-/** The files of the pictures a picture, carousel or post card shows, for Gemini to look at. */
+/** The answer's captions, one for each of the pictures asked about ("" where there is none). */
+function captionsFor(pieces, data) {
+	const list = Array.isArray(data.captions) ? data.captions : [];
+	let next = 0;
+	const each = pieces.map((count) => (count ? list[next++] : ""));
+	return next === list.length ? each.map((c) => (typeof c === "string" ? c.trim() : "")) : pieces.map(() => "");
+}
+
+/** The pictures ({ id, file }) a picture, carousel or post card shows, for Gemini to look at. */
 function cardPictures(a) {
 	if (!SHOWN.includes(a.type)) return [];
-	return (Array.isArray(a.files) ? a.files : []).map((f) => f.file).filter((f) => f && !/^(?:video|audio|application\/pdf)/.test(f.type || "")).slice(0, MAX_PICTURES);
+	return (Array.isArray(a.files) ? a.files : []).filter(({ file: f }) => f && !/^(?:video|audio|application\/pdf)/.test(f.type || "")).slice(0, MAX_PICTURES);
 }
 
 /** Puts a call to Gemini in the "Sent to AI" history: what went, and what came back. */
@@ -293,11 +306,13 @@ async function summarize(a) {
 	const type = a.type === "tv" ? "movies" : a.type === "ted" ? "video" : a.type || a.kind;
 	// A picture card's own pictures go only once the person may share them (services/ai-gate.js);
 	// its words from the open web go either way.
-	const files = cardPictures(a);
+	const kept = cardPictures(a);
+	const files = kept.map((f) => f.file);
 	const locked = files.length > 0 && !(await picturesMayGo());
 	// A song's, album's or playlist's lyrics from LRCLIB (models/lyrics-for-ai.js): the summary and its feelings come from its words.
 	const lyrics = typeof a.lyrics === "string" && ["music", "album", "playlist"].includes(type) ? a.lyrics.slice(0, MAX_LYRICS) : "";
-	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), ...(lyrics ? { lyrics } : {}), pictures: locked ? [] : await allSendable(files) };
+	const { pictures, pieces } = locked ? { pictures: [], pieces: [] } : await allSendable(files);
+	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), ...(lyrics ? { lyrics } : {}), pictures, ...(pictures.length ? { pieces: pieces.filter(Boolean) } : {}) };
 	// A card that is its pictures is never summed up from its site's name alone.
 	if (!input.text && !input.pictures.length && !lyrics && (!input.details || files.length)) return keep(locked ? "needs_sign_in" : "empty");
 	const small = input.pictures.length ? (await Promise.all(files.map(historyPicture))).filter(Boolean) : [];
@@ -334,6 +349,8 @@ async function summarize(a) {
 	// The words written in its pictures (handwriting too), for the search.
 	// Kept even when there were none, so the pictures aren't sent again for them.
 	if (input.pictures.length && typeof data.words === "string") out.words = data.words.trim();
+	// A sentence for each of its pictures (models/captions.js), by the file it is kept as.
+	if (pictures.length) out.captions = Object.fromEntries(captionsFor(pieces, data).map((text, i) => [kept[i].id ? captionKey(`file:${kept[i].id}`) : "", text]).filter(([key, text]) => key && text));
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;
@@ -346,7 +363,7 @@ async function summarize(a) {
  * Gemini looks at a card's pictures (at most MAX_PICTURES): their title, a
  * summary, tags and feelings, and every word written in them (printed or
  * handwritten). Counted and rested like a summary. Resolves
- * { title, words, summary, tags, emotions, status: "ok" | "busy" | "offline" |
+ * { title, words, summary, tags, emotions, captions (one for each picture, "" for none), status: "ok" | "busy" | "offline" |
  * "failed" | "empty" }.
  */
 export function readPictures(blobs) {
@@ -355,7 +372,7 @@ export function readPictures(blobs) {
 	return run.catch(() => nothingRead("failed"));
 }
 
-const nothingRead = (status) => ({ title: "", words: "", summary: "", tags: [], emotions: [], status });
+const nothingRead = (status) => ({ title: "", words: "", summary: "", tags: [], emotions: [], captions: [], status });
 
 async function askPicture(blobs) {
 	const none = nothingRead;
@@ -364,9 +381,9 @@ async function askPicture(blobs) {
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return none("busy");
 	const list = blobs.filter(Boolean).slice(0, MAX_PICTURES);
-	const pictures = await allSendable(list);
+	const { pictures, pieces } = await allSendable(list);
 	if (!pictures.length) return none("empty");
-	const input = { type: "image", title: "", text: "", details: "", pictures };
+	const input = { type: "image", title: "", text: "", details: "", pictures, pieces: pieces.filter(Boolean) };
 	const small = (await Promise.all(list.map(historyPicture))).filter(Boolean);
 	let res;
 	try {
@@ -392,8 +409,49 @@ async function askPicture(blobs) {
 		summary: typeof data.summary === "string" ? data.summary.trim() : "",
 		tags: Array.isArray(data.tags) ? withoutPrivateTags(data.tags.filter((t) => typeof t === "string")) : [],
 		emotions: cleanEmotions(data.emotions),
+		captions: captionsFor(pieces, data),
 		status: "ok",
 	};
+}
+
+/**
+ * A caption for one picture, when it is opened with none
+ * (controllers/reader/caption.js). Counted and rested like a summary.
+ * Resolves { text, status }, with status as readPictures's.
+ */
+export function captionPicture(blob) {
+	const run = chain.then(() => askCaption(blob));
+	chain = run.catch(() => {});
+	return run.catch(() => ({ text: "", status: "failed" }));
+}
+
+async function askCaption(blob) {
+	const none = (status) => ({ text: "", status });
+	// A person's own picture: signed in and past the age check first (COPPA).
+	if (!(await picturesMayGo())) return none("needs_sign_in");
+	const u = await summaryUsage();
+	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return none("busy");
+	const { pictures, pieces } = await allSendable([blob]);
+	if (!pictures.length) return none("empty");
+	const input = { type: "caption", pictures, pieces };
+	const small = [await historyPicture(blob)].filter(Boolean);
+	let res;
+	try {
+		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+	} catch (_) {
+		await remember("caption", input, null, null, small);
+		return none("offline");
+	}
+	const data = await res.json().catch(() => ({}));
+	await remember("caption", input, res, data, small);
+	if (res.status === 429 || (res.status === 503 && data.error !== "not_configured")) {
+		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
+		return none("busy");
+	}
+	if (res.status === 503) return none("nokey");
+	await saveUsage({ ...u, calls: u.calls + 1, pausedUntil: 0 });
+	const [text = ""] = res.ok ? captionsFor(pieces, data) : [];
+	return { text, status: res.ok ? (text ? "ok" : "empty") : "failed" };
 }
 
 /** A product whose seller's title offers cash on delivery keeps that as a "cod" tag. */

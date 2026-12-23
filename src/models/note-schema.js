@@ -26,6 +26,7 @@
 import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
+import { normalizeCaptions } from "./captions.js";
 import { CARD_TYPES } from "./card-types.js";
 import { cleanBackOn } from "./come-back.js";
 import { normalizeHighlights } from "./highlights.js";
@@ -305,6 +306,8 @@ export function normalizeNotes(arr) {
 		// search, and which pictures they were read from.
 		...(typeof n.pictureText === "string" && n.pictureText.trim() ? { pictureText: n.pictureText.slice(0, 20000) } : {}),
 		...(typeof n.pictureTextFor === "string" && n.pictureTextFor ? { pictureTextFor: n.pictureTextFor.slice(0, 64) } : {}),
+		// One sentence for each of its pictures, by the AI or by hand (models/captions.js).
+		...(normalizeCaptions(n.captions) ? { captions: normalizeCaptions(n.captions) } : {}),
 		...(typeof n.from === "string" && n.from ? { from: n.from, ...(n.fromNotes === true ? { fromNotes: true } : {}) } : {}),
 		// A canvas card's board, page by page (models/canvas.js).
 		...(normalizeCanvas(n.canvas) ? { canvas: normalizeCanvas(n.canvas) } : {}),

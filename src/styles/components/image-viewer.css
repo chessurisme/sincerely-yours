@@ -73,6 +73,7 @@
 .viewer__tools,
 .viewer__picked,
 .viewer__caption,
+.viewer__caption-form,
 .viewer__colors,
 .viewer__bar {
 	background: var(--viewer-glass);
@@ -100,7 +101,7 @@
 .viewer :is(.viewer__close, .viewer__nav, .viewer__tool, .viewer__btn, .viewer__level, .viewer__dots, .viewer__act, .viewer__swatch):active {
 	scale: var(--press);
 }
-.viewer :is(.viewer__tool, .viewer__nav, .viewer__count, .viewer__picked, .viewer__caption, .viewer__colors, .viewer__dots)[hidden] {
+.viewer :is(.viewer__tool, .viewer__nav, .viewer__count, .viewer__picked, .viewer__caption, .viewer__caption-form, .viewer__colors, .viewer__dots)[hidden] {
 	display: none;
 }
 .viewer button:focus-visible {
@@ -204,6 +205,95 @@
 	text-align: center;
 	text-wrap: pretty;
 	transition: opacity 0.2s ease;
+}
+.viewer__caption {
+	min-height: 44px;
+	color: inherit;
+}
+.viewer__caption .icon {
+	display: inline-block;
+	margin-left: 6px;
+	vertical-align: -1px;
+}
+/* The AI is looking: two lines of shine, the size of the sentence to come, so
+   the picture doesn't move when it lands. */
+.viewer__caption--writing {
+	width: min(360px, 100%);
+	display: grid;
+	justify-items: center;
+	gap: 11px;
+	padding: 15px 16px;
+}
+.viewer__caption--writing span {
+	width: 92%;
+	height: 10px;
+	border-radius: var(--r-pill);
+	background: currentColor;
+	opacity: 0.16;
+	animation: captionWait 1.2s ease-in-out infinite alternate;
+}
+.viewer__caption--writing span + span {
+	width: 58%;
+	animation-delay: 0.2s;
+}
+/* With more room the sentence fits on one line. */
+@media (min-width: 640px) {
+	.viewer__caption--writing {
+		width: 480px;
+		align-content: center;
+		padding-block: 0;
+	}
+	.viewer__caption--writing span + span {
+		display: none;
+	}
+}
+@keyframes captionWait {
+	to {
+		opacity: 0.32;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.viewer__caption--writing span {
+		animation: none;
+	}
+}
+.viewer__caption-form {
+	width: min(440px, 100%);
+	padding: 8px;
+	border-radius: var(--r-glass);
+}
+.viewer__caption-input {
+	field-sizing: content;
+	display: block;
+	width: 100%;
+	min-height: 64px;
+	max-height: 132px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 15px;
+	background: var(--white);
+	color: var(--ink);
+	font: 400 16px / 1.45 var(--f-sans); /* 16px: a phone zooms the page into anything smaller */
+	resize: none;
+}
+.viewer__caption-input:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 1px;
+}
+.viewer__caption-row {
+	display: flex;
+	justify-content: flex-end;
+	gap: 4px;
+	padding-top: 6px;
+}
+.viewer .viewer__act--main {
+	padding: 0 18px;
+	background: var(--ink);
+	color: var(--cream);
+}
+/* While it is written, the colors and zoom leave their room to the picture: a phone's keyboard is up. */
+.viewer--captioning :is(.viewer__bar, .viewer__colors) {
+	display: none;
 }
 /* It steps aside while the picture is zoomed. */
 .viewer--zoomed .viewer__caption {

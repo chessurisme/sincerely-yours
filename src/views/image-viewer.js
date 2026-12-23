@@ -5,6 +5,8 @@
 // drag pans once zoomed. Transform is translate + scale from the top-left corner.
 // When the card has more than one image, the viewer is a carousel: swipe (at
 // 100%), the side arrows or the arrow keys step through them in reading order.
+import { captionOf, realWords } from "../models/captions.js";
+import { pictureSources } from "../models/space.js";
 import { state } from "../models/state.js";
 import { $, $$ } from "./dom.js";
 import { trapFocus } from "./focus.js";
@@ -104,15 +106,18 @@ export function stageCenter() {
 	return [r.left + r.width / 2, r.top + r.height / 2];
 }
 
-/** Every image in the open card that the viewer can show, in reading order. */
-function readerImages() {
+/** Every picture in the open card, in reading order, those still waiting for their file too. */
+function readerPictures() {
 	return [
 		...(readerLead.hidden ? [] : [readerLead]),
 		...$$("#reader-options img"),
 		...$$("img", readerBody).filter((img) => !img.closest("a[href]")),
 		...$$(".att--image img", readerAtts),
-	].filter((img) => img.getAttribute("src"));
+	];
 }
+
+/** The ones the viewer can show. */
+const readerImages = () => readerPictures().filter((img) => img.getAttribute("src"));
 
 /**
  * The bigger copy of a cover from sites that size it in the address: Amazon
@@ -125,6 +130,40 @@ export function largerCover(src) {
 	if (/covers\.openlibrary\.org\//.test(src)) return src.replace(/-[SM](\.jpg)(?=$|\?)/, "-L$1");
 	return src;
 }
+
+/** Where a picture in the open card comes from, as models/space.js: pictureSources names it. */
+export function sourceOf(img, n) {
+	const file = img.closest("[data-att]");
+	if (file) return `file:${file.dataset.att}`;
+	const slide = /^slide:(.+)$/.exec(img.dataset.pinKey || "");
+	if (slide) return (n.attachments || []).some((a) => a.id === slide[1]) ? `file:${slide[1]}` : slide[1];
+	const src = img.getAttribute("src") || "";
+	// The page may write an address a little differently ("é" as "%C3%A9").
+	return pictureSources(n).find((s) => s === src || (s.startsWith("https:") && URL.canParse(s) && new URL(s).href === img.src)) || src;
+}
+
+/**
+ * The words to show under a picture of card `n`: the person's own caption, then
+ * the words it came with (a page's caption, a description), then the AI's. "" when
+ * there are none, or only a file's name.
+ */
+export function captionText(img, n) {
+	const kept = captionOf(n, sourceOf(img, n));
+	if (kept?.byHand) return kept.text;
+	const under = img.closest("figure")?.querySelector("figcaption");
+	return realWords(under?.textContent) || realWords(img.getAttribute("title")) || (img.dataset.captioned ? "" : realWords(img.alt)) || kept?.text || "";
+}
+
+/** Screen readers hear a picture's caption in the open card, never its file's name. */
+export function describePicture(img, n) {
+	const text = captionText(img, n);
+	if (text === img.alt) return;
+	if (!text && !img.alt) return;
+	img.alt = text || "Picture";
+	img.dataset.captioned = "true"; // its words are the caption's now, not its own
+}
+
+export const describePictures = (n) => readerPictures().forEach((img) => describePicture(img, n));
 
 /** Show image `i` of the set at 100%; `dir` (-1 / 1) slides it in from that side. */
 function showViewerImage(i, dir = 0) {
@@ -139,11 +178,8 @@ function showViewerImage(i, dir = 0) {
 	viewerImg.onerror = big === img.src ? null : () => ((viewerImg.onerror = null), (viewerImg.src = img.src));
 	viewerImg.src = big;
 	viewerImg.alt = img.alt || "";
-	// The picture's caption (or, failing that, its description) under it.
-	const caption = $("#viewer-caption");
-	const figcaption = img.closest("figure") && img.closest("figure").querySelector("figcaption");
-	caption.textContent = ((figcaption && figcaption.textContent) || img.getAttribute("title") || img.alt || "").trim();
-	caption.hidden = !caption.textContent;
+	// Its caption is shown, asked for and written over by controllers/reader/caption.js.
+	viewer.dispatchEvent(new CustomEvent("sy-viewer-picture", { detail: { img } }));
 	view.scale = 1;
 	view.x = 0;
 	view.y = 0;

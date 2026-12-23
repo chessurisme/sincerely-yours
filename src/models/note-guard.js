@@ -13,6 +13,7 @@
 //
 // No DOM: the database, the service worker and the tests use it too.
 import { FIRST_PAGE } from "./annotation-pages.js";
+import { mergeCaptions } from "./captions.js";
 
 const pagesOf = (n) => (n && Array.isArray(n.annotationPages) ? n.annotationPages : []);
 const ordered = (list) => [...list].sort((a, b) => ((a.createdAt || "") < (b.createdAt || "") ? -1 : (a.createdAt || "") > (b.createdAt || "") ? 1 : a.id < b.id ? -1 : 1));
@@ -94,6 +95,9 @@ export function keepWriting(incoming, other) {
 	// A transcript is never removed on purpose: the one copy that has it, or the newer.
 	const transcript = newerTranscript(incoming.transcript, other.transcript);
 	if (transcript !== incoming.transcript) changed = true;
+	// Nor is a picture's caption: taken off by hand, it leaves an empty one (models/captions.js).
+	const captions = mergeCaptions(incoming.captions, other.captions);
+	if (captions !== incoming.captions) changed = true;
 	const tombsChanged = JSON.stringify(tombs) !== JSON.stringify(incoming.pagesDeleted || {});
 	const clearChanged = cleared !== (incoming.annotationClearedAt || "");
 	if (!changed && !tombsChanged && !clearChanged) return incoming;
@@ -101,6 +105,7 @@ export function keepWriting(incoming, other) {
 	const pages = ordered([...byId.values()]);
 	const out = { ...rest };
 	if (transcript) out.transcript = transcript;
+	if (captions) out.captions = captions;
 	if (annotation) out.annotation = annotation;
 	if (pages.length) out.annotationPages = pages;
 	if (Object.keys(tombs).length) out.pagesDeleted = tombs;

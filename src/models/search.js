@@ -11,7 +11,8 @@ import { cardEmotions, feelingsVersion } from "./feelings.js";
 import { cardType } from "./note.js";
 import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
-import { withoutSpace } from "./space.js";
+import { captionOf } from "./captions.js";
+import { pictureSources, withoutSpace } from "./space.js";
 import { cardsUnder } from "./index-rules.js";
 import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private-cards.js";
 
@@ -182,8 +183,11 @@ const HAS = {
 // is searched. A note changed is a new object, so what's kept here is always
 // current for its note. Pictures kept in the text (data: links) are left out:
 // they're long and nobody searches for them. The words the AI read in them
-// (pictureText: a photo of handwriting, a screenshot) are searched.
+// (pictureText: a photo of handwriting, a screenshot) and their captions are searched.
 const records = new WeakMap();
+
+/** The captions of the pictures still on a card. */
+const captionWords = (n) => (n.captions ? pictureSources(n).map((src) => captionOf(n, src)?.text || "").join("\n") : "");
 
 function record(n) {
 	let r = records.get(n);
@@ -205,7 +209,7 @@ function record(n) {
 	const card = n.article ? `${n.article.title}\n${n.article.source}\n${n.article.summary || ""}` : n.summary || "";
 	const body = withoutDataImages(n.body || "");
 	r = {
-		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${n.pictureText || ""}\n${emotions.join("\n")}`.toLowerCase(),
+		text: `${shortId(n)}\n${n.title || ""}\n${body}\n${allNotesText(n)}\n${comments}\n${files}\n${dayLabel(n.dayKey)}\n${(n.tags || []).join("\n")}\n${card}\n${n.pictureText || ""}\n${captionWords(n)}\n${emotions.join("\n")}`.toLowerCase(),
 		tags: (n.tags || []).map((t) => t.replace(/\s+/g, "-").toLowerCase()),
 		emotions,
 		title: `${n.title || ""}\n${n.article ? n.article.title || "" : ""}`.toLowerCase(),

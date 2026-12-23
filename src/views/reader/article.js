@@ -78,6 +78,9 @@ export function fillArticleParts(n) {
 	readerSource.href = a.url;
 	readerSource.setAttribute("aria-label", `Open the original on ${a.source}`);
 	readerDesc.textContent = a.description || "";
+	// The last card's caption goes with it (views/image-viewer.js: describePicture).
+	readerLead.alt = "";
+	delete readerLead.dataset.captioned;
 	if (a.image) readerLead.src = a.image;
 	else readerLead.removeAttribute("src");
 	readerFacts.replaceChildren(...articleFacts(articleDetails(n)).map((t) => Object.assign(document.createElement("li"), { textContent: t })));

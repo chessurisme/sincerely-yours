@@ -2508,7 +2508,16 @@
 			<p class="viewer__picked" id="viewer-picked" aria-live="polite" hidden></p>
 			<!-- At the foot: the caption, the picture's colors when open, then the bar. -->
 			<div class="viewer__foot" id="viewer-foot">
-				<p class="viewer__caption" id="viewer-caption" hidden></p>
+				<!-- A tap on the caption writes it over (controllers/reader/caption.js). -->
+				<button class="viewer__caption" id="viewer-caption" type="button" title="Edit the caption" hidden></button>
+				<form class="viewer__caption-form" id="viewer-caption-form" hidden>
+					<textarea class="viewer__caption-input" id="viewer-caption-input" rows="2" maxlength="300" aria-label="Caption" placeholder="What does this picture show?"></textarea>
+					<div class="viewer__caption-row">
+						<button class="viewer__act" id="viewer-caption-cancel" type="button">Cancel</button>
+						<button class="viewer__act viewer__act--main" type="submit">Save</button>
+					</div>
+				</form>
+				<p class="sr-only" id="viewer-caption-said" role="status"></p>
 				<section class="viewer__colors" id="viewer-colors" aria-label="Colors in this picture" hidden>
 					<div class="viewer__strip" id="viewer-strip" role="group" aria-label="Tap a color to copy it"></div>
 					<div class="viewer__colors-row">
