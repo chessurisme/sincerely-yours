@@ -17,8 +17,8 @@ const AT_ONCE = 3;
 // ---- Gemini (Google) ---------------------------------------------------------------
 
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
-// The newest Flash-Lite first (GEMINI_MODEL overrides it); the next is tried
-// only when Google no longer knows a model by that name.
+// The newest Flash-Lite first (GEMINI_MODEL overrides it). The next is tried
+// when one is gone, busy or down, or its answer was cut off and can't be read.
 const GEMINI_MODELS = () => [process.env.GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean);
 
 /** Plain JSON Schema in Gemini's own words (its types are in capitals). */
@@ -49,20 +49,22 @@ const gemini = {
 			contents: [{ role: "user", parts: [{ text }, ...pictures.map((p) => ({ inlineData: { mimeType: p.mimeType, data: p.data } }))] }],
 			generationConfig: { responseMimeType: "application/json", responseSchema: geminiSchema(schema), temperature, maxOutputTokens: maxTokens },
 		};
-		let g;
+		let busy = null;
 		for (const model of GEMINI_MODELS()) {
-			g = await geminiCall(model, gemini.key(), body);
-			if (g.status !== 404) break;
+			const g = await geminiCall(model, gemini.key(), body);
+			if (g.status === 429) busy = busy || { ok: false, status: 429, retryAfter: Number(g.headers.get("retry-after")) || 3600 };
+			if (g.status === 404 || g.status === 429 || g.status >= 500) continue;
+			// A refused question (a bad key, a picture it can't take) is refused by every model.
+			if (!g.ok) break;
+			const out = await g.json().catch(() => ({}));
+			const reply = (((out.candidates || [])[0] || {}).content || {}).parts || [];
+			try {
+				return { ok: true, json: JSON.parse(reply.map((p) => p.text || "").join("")) };
+			} catch (_) {
+				/* cut off or not JSON: the next model may do better */
+			}
 		}
-		if (g.status === 429) return { ok: false, status: 429, retryAfter: Number(g.headers.get("retry-after")) || 3600 };
-		if (!g.ok) return { ok: false, status: 502 };
-		const out = await g.json().catch(() => ({}));
-		const reply = (((out.candidates || [])[0] || {}).content || {}).parts || [];
-		try {
-			return { ok: true, json: JSON.parse(reply.map((p) => p.text || "").join("")) };
-		} catch (_) {
-			return { ok: false, status: 502 };
-		}
+		return busy || { ok: false, status: 502 };
 	},
 };
 

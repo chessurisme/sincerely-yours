@@ -20,9 +20,15 @@ export const DAILY = 100;
 // Cards whose description gives way to the summary.
 const TRIMMED = ["product", "book", "movies", "image", "carousel"];
 // ...and of those, the ones whose `description` is long text, not a short line of details.
-const LONG_DESCRIPTION = ["product", "image", "carousel"];
+export const LONG_DESCRIPTION = ["product", "image", "carousel"];
+// Cards whose own pictures are looked at with their words.
+const SHOWN = ["image", "carousel", "post"];
 const MAX_TEXT = 12000;
-const PICTURE_SIDE = 768;
+// Big enough that small print and handwriting stay legible.
+const PICTURE_SIDE = 1280;
+export const MAX_PICTURES = 6; // in one call, as api/summarize.js takes them
+const MAX_PICTURE = 600000; // characters of one picture's data: address, so six fit in one request
+const TALL = 2.2; // a picture this many times taller than wide (a long screenshot) goes in pieces
 const HISTORY_SIDE = 160; // the small copy of a sent picture kept in the "Sent to AI" history
 
 let since = null;
@@ -65,7 +71,7 @@ async function saveUsage(u) {
 
 /** Whether a card has anything for Gemini to summarize (words, details, or pictures to look at). */
 export function canSummarize(a) {
-	return !!a && !!(cardText(a) || cardDetails(a) || ((a.type === "image" || a.type === "carousel") && Array.isArray(a.files) && a.files.length));
+	return !!a && !!(cardText(a) || cardDetails(a) || (SHOWN.includes(a.type) && Array.isArray(a.files) && a.files.length));
 }
 
 /** A card's text for Gemini: its description and body, pictures and links left out. */
@@ -95,27 +101,86 @@ function cardDetails(a) {
 	return out.filter(Boolean).join("\n");
 }
 
-/** A picture made small enough to send (or, `side` smaller, to keep in the history), as a JPEG data: address, or "". */
-async function smallPicture(blob, side = PICTURE_SIDE, quality = 0.8) {
+/** A picture ready to draw: a bitmap, or an <img> for what only that opens (an SVG). */
+async function openPicture(blob) {
 	try {
-		const bmp = await createImageBitmap(blob);
-		const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
-		const canvas = document.createElement("canvas");
-		canvas.width = Math.max(1, Math.round(bmp.width * scale));
-		canvas.height = Math.max(1, Math.round(bmp.height * scale));
-		canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
-		bmp.close && bmp.close();
-		return canvas.toDataURL("image/jpeg", quality);
+		return await createImageBitmap(blob);
+	} catch (_) {
+		const url = URL.createObjectURL(blob);
+		try {
+			const img = new Image();
+			img.src = url;
+			await img.decode();
+			return img;
+		} finally {
+			URL.revokeObjectURL(url);
+		}
+	}
+}
+
+/** One piece of a picture (`top` to `top + height`), made small, as a JPEG data: address. */
+function drawSmall(pic, width, top, height, side, quality) {
+	const scale = Math.min(1, side / Math.max(width, height));
+	const canvas = document.createElement("canvas");
+	canvas.width = Math.max(1, Math.round(width * scale));
+	canvas.height = Math.max(1, Math.round(height * scale));
+	const ctx = canvas.getContext("2d");
+	// A JPEG has no see-through parts: without white under them they turn black, and dark words on them vanish.
+	ctx.fillStyle = "#fff";
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	ctx.drawImage(pic, 0, top, width, height, 0, 0, canvas.width, canvas.height);
+	let out = canvas.toDataURL("image/jpeg", quality);
+	for (let q = quality - 0.2; out.length > MAX_PICTURE && q > 0.2; q -= 0.2) out = canvas.toDataURL("image/jpeg", q);
+	return out.length > MAX_PICTURE ? "" : out;
+}
+
+/**
+ * A picture made small enough to send, as JPEG data: addresses: one, or for a
+ * long screenshot up to three pieces from top to bottom, since shrunk whole
+ * its words couldn't be read. [] when it can't be opened.
+ */
+async function sendable(blob, side = PICTURE_SIDE) {
+	try {
+		const pic = await openPicture(blob);
+		const width = pic.width || 1024;
+		const height = pic.height || 1024;
+		const pieces = height / width > TALL ? Math.min(3, Math.ceil(height / width / TALL)) : 1;
+		const each = Math.ceil(height / pieces);
+		const out = Array.from({ length: pieces }, (_, i) => drawSmall(pic, width, i * each, Math.min(each, height - i * each), side, 0.8));
+		pic.close && pic.close();
+		return out.filter(Boolean);
+	} catch (_) {
+		return [];
+	}
+}
+
+/** The small copy of a sent picture for the history, or "". */
+async function historyPicture(blob) {
+	try {
+		const pic = await openPicture(blob);
+		const out = drawSmall(pic, pic.width || 1024, 0, pic.height || 1024, HISTORY_SIDE, 0.6);
+		pic.close && pic.close();
+		return out;
 	} catch (_) {
 		return "";
 	}
 }
 
-/** The pictures a picture or carousel card shows, for Gemini to look at. */
-async function cardPictures(a, side) {
-	if (a.type !== "image" && a.type !== "carousel") return [];
-	const files = (Array.isArray(a.files) ? a.files : []).slice(0, 3);
-	return (await Promise.all(files.map((f) => smallPicture(f.file, side, side ? 0.6 : 0.8)))).filter(Boolean);
+/** Several pictures ready to send, each in its pieces, MAX_PICTURES in all: every picture's first piece before any second. */
+async function allSendable(blobs) {
+	const each = await Promise.all(blobs.slice(0, MAX_PICTURES).map((b) => sendable(b)));
+	let room = MAX_PICTURES - each.filter((p) => p.length).length;
+	return each.flatMap((p) => {
+		const more = Math.min(room, Math.max(0, p.length - 1));
+		room -= more;
+		return p.slice(0, 1 + more);
+	});
+}
+
+/** The files of the pictures a picture, carousel or post card shows, for Gemini to look at. */
+function cardPictures(a) {
+	if (!SHOWN.includes(a.type)) return [];
+	return (Array.isArray(a.files) ? a.files : []).map((f) => f.file).filter((f) => f && !/^(?:video|audio|application\/pdf)/.test(f.type || "")).slice(0, MAX_PICTURES);
 }
 
 /** Puts a call to Gemini in the "Sent to AI" history: what went, and what came back. */
@@ -228,12 +293,14 @@ async function summarize(a) {
 	const type = a.type === "tv" ? "movies" : a.type === "ted" ? "video" : a.type || a.kind;
 	// A picture card's own pictures go only once the person may share them (services/ai-gate.js);
 	// its words from the open web go either way.
-	const mine = (a.type === "image" || a.type === "carousel") && !(await picturesMayGo()) ? [] : null;
+	const files = cardPictures(a);
+	const locked = files.length > 0 && !(await picturesMayGo());
 	// A song's, album's or playlist's lyrics from LRCLIB (models/lyrics-for-ai.js): the summary and its feelings come from its words.
 	const lyrics = typeof a.lyrics === "string" && ["music", "album", "playlist"].includes(type) ? a.lyrics.slice(0, MAX_LYRICS) : "";
-	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), ...(lyrics ? { lyrics } : {}), pictures: mine || (await cardPictures(a)) };
-	if (!input.text && !input.pictures.length && !input.details && !lyrics) return keep(mine ? "needs_sign_in" : "empty");
-	const small = input.pictures.length ? await cardPictures(a, HISTORY_SIDE) : [];
+	const input = { type, title: a.title || "", text: cardText(a), details: cardDetails(a), ...(lyrics ? { lyrics } : {}), pictures: locked ? [] : await allSendable(files) };
+	// A card that is its pictures is never summed up from its site's name alone.
+	if (!input.text && !input.pictures.length && !lyrics && (!input.details || files.length)) return keep(locked ? "needs_sign_in" : "empty");
+	const small = input.pictures.length ? (await Promise.all(files.map(historyPicture))).filter(Boolean) : [];
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
@@ -265,7 +332,8 @@ async function summarize(a) {
 	// The facts its own text gives ("Author: …"), kept even when none: the card is then tidied once.
 	out.facts = Array.isArray(data.metadata) ? data.metadata : [];
 	// The words written in its pictures (handwriting too), for the search.
-	if (typeof data.words === "string" && data.words.trim()) out.words = data.words.trim();
+	// Kept even when there were none, so the pictures aren't sent again for them.
+	if (input.pictures.length && typeof data.words === "string") out.words = data.words.trim();
 	// A book or film keeps its own plot text unless Gemini wrote one.
 	if (TRIMMED.includes(type) && (data.plot || !["book", "movies"].includes(type))) {
 		out.body = null;
@@ -275,53 +343,31 @@ async function summarize(a) {
 }
 
 /**
- * A title for a picture shared into the app without one (Gemini's app shares
- * only the picture; Pinterest only "Take a look! 📌"): Gemini looks at it and
- * names what it shows. Resolves to the title, or "" when it can't be asked.
- * Counted and rested like a card's summary.
- */
-export function titlePicture(blob) {
-	return titlePictureStatus(blob).then((r) => r.title);
-}
-
-/** The same, with how it went: { title, status: "ok" | "busy" | "offline" | "failed" | "empty" }. */
-export function titlePictureStatus(blob) {
-	const run = chain.then(() => askTitle(blob));
-	chain = run.catch(() => {});
-	return run.catch(() => ({ title: "", status: "failed" }));
-}
-
-async function askTitle(blob) {
-	const { title, status } = await askPicture([blob]);
-	return title ? { title, status: "ok" } : { title: "", status: status === "ok" ? "failed" : status };
-}
-
-// Pictures go a little bigger to be read than to be named: small handwriting must stay legible.
-const READ_SIDE = 1280;
-
-/**
- * Gemini looks at a card's pictures (at most 3): their title, and every
- * word written in them (printed or handwritten). Counted and rested like a
- * summary. Resolves { title, words, status: "ok" | "busy" | "offline" |
+ * Gemini looks at a card's pictures (at most MAX_PICTURES): their title, a
+ * summary, tags and feelings, and every word written in them (printed or
+ * handwritten). Counted and rested like a summary. Resolves
+ * { title, words, summary, tags, emotions, status: "ok" | "busy" | "offline" |
  * "failed" | "empty" }.
  */
 export function readPictures(blobs) {
-	const run = chain.then(() => askPicture(blobs, READ_SIDE));
+	const run = chain.then(() => askPicture(blobs));
 	chain = run.catch(() => {});
-	return run.catch(() => ({ title: "", words: "", status: "failed" }));
+	return run.catch(() => nothingRead("failed"));
 }
 
-async function askPicture(blobs, side = PICTURE_SIDE) {
-	const none = (status) => ({ title: "", words: "", status });
+const nothingRead = (status) => ({ title: "", words: "", summary: "", tags: [], emotions: [], status });
+
+async function askPicture(blobs) {
+	const none = nothingRead;
 	// A person's own pictures: signed in and past the age check first (COPPA).
 	if (!(await picturesMayGo())) return none("needs_sign_in");
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return none("busy");
-	const list = blobs.filter(Boolean).slice(0, 3);
-	const pictures = (await Promise.all(list.map((b) => smallPicture(b, side)))).filter(Boolean);
+	const list = blobs.filter(Boolean).slice(0, MAX_PICTURES);
+	const pictures = await allSendable(list);
 	if (!pictures.length) return none("empty");
 	const input = { type: "image", title: "", text: "", details: "", pictures };
-	const small = (await Promise.all(list.map((b) => smallPicture(b, HISTORY_SIDE, 0.6)))).filter(Boolean);
+	const small = (await Promise.all(list.map(historyPicture))).filter(Boolean);
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
@@ -339,7 +385,15 @@ async function askPicture(blobs, side = PICTURE_SIDE) {
 	if (!res.ok) return none("failed");
 	const title = typeof data.title === "string" ? data.title.trim() : "";
 	const words = typeof data.words === "string" ? data.words.trim() : "";
-	return title || words ? { title, words, status: "ok" } : none("failed");
+	if (!title && !words) return none("failed");
+	return {
+		title,
+		words,
+		summary: typeof data.summary === "string" ? data.summary.trim() : "",
+		tags: Array.isArray(data.tags) ? withoutPrivateTags(data.tags.filter((t) => typeof t === "string")) : [],
+		emotions: cleanEmotions(data.emotions),
+		status: "ok",
+	};
 }
 
 /** A product whose seller's title offers cash on delivery keeps that as a "cod" tag. */

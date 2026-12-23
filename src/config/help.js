@@ -112,7 +112,8 @@ export const HELP = {
 		title: "Sent to AI",
 		lead: "A list of everything this app sent to an AI outside your device.",
 		points: [
-			"Right now that's Google's Gemini. It writes summaries, tags and feelings for link cards.",
+			"Right now that's Google's Gemini. It writes summaries, tags and feelings for links and pictures.",
+			"Notes you write are sent only when you tap Send to AI. A picture in one goes without your words.",
 			"Tap an entry to see exactly what went and what came back.",
 			"Same Space isn't in the list, because it never sends anything.",
 		],
@@ -169,7 +170,7 @@ export const HELP = {
 	},
 	summaries: (daily) => ({
 		title: "Gemini summaries",
-		lead: "Gemini writes a short summary and tags for each new link card, and a plot for books and films.",
+		lead: "Gemini writes a short summary and tags for each new link and picture, and a plot for books and films.",
 		points: [`This device can make up to ${daily} summaries a day.`, "It also picks the card's top feelings, for search.", "If Gemini can't help, the card keeps its full description."],
 		tip: "Everything sent shows in Settings > AI > Sent to AI.",
 	}),

@@ -18,8 +18,6 @@ import { lockWall } from "../views/elements.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markArriving } from "../views/thread/arrivals.js";
 import { showKept } from "./kept.js";
-import { picturesKey } from "../services/fill-card.js";
-import { readPictures } from "../services/link-cards/summarize.js";
 import { resolveArticle } from "./link-cards.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
@@ -238,9 +236,8 @@ async function saveShared(shared, { announce = true } = {}) {
 		renderThread();
 		markDirty({ now: true });
 		resolveArticle(note.id);
-		// A picture shared with no title of its own gets one from what it shows.
-		const picture = metas.length === 1 && metas[0].kind === "image" ? metas[0] : null;
-		if (!title && picture && isEmptyMarkdown(note.body)) nameSharedPicture(note.id, picture.id);
+		// Its pictures go to the AI, however many and titled or not; any words with them don't.
+		if (metas.some((m) => m.kind === "image")) sendNewCard(note.id);
 		// A locked app says only that it's saved; the full screen waits for no one.
 		if (!lockWall.hidden) toast(metas.length ? `Saved ${metas.length} shared file${metas.length === 1 ? "" : "s"}` : "Saved");
 		else if (announce) showKept(note.id, () => askWhy(note.id));
@@ -416,26 +413,4 @@ function sendToExtension(card, result) {
 	try {
 		chrome.runtime.sendMessage(ext, { type: "saved", key: String(card.key || ""), ...result }, () => void chrome.runtime.lastError);
 	} catch (_) {}
-}
-
-/**
- * Gives a shared picture's card the title Gemini sees in it, unless it got
- * one meanwhile, and the words written in it (handwriting too), for the
- * search: one look at the picture gives both.
- */
-async function nameSharedPicture(noteId, fileId) {
-	const blob = await attFiles.blobFor(fileId).catch(() => null);
-	if (!blob) return;
-	const { title, words, status } = await readPictures([blob]);
-	const cur = status === "ok" && state.notes.find((n) => n.id === noteId);
-	if (!cur || (cur.title && cur.pictureTextFor)) return;
-	let updated = { ...cur, updatedAt: new Date().toISOString() };
-	if (!cur.title && title) updated.title = title;
-	if (!cur.pictureTextFor) {
-		updated.pictureTextFor = picturesKey(cur);
-		if (words) updated.pictureText = words;
-	}
-	updated = await saveNoteChange(updated, { base: cur });
-	renderThread({ keepScroll: true });
-	markDirty();
 }

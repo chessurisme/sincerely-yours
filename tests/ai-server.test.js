@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { geminiSchema } from "../api/_ai.js";
+import { askJson, geminiSchema } from "../api/_ai.js";
 import feelings, { readAnswer, readCards } from "../api/feelings.js";
 import summarize from "../api/summarize.js";
 
@@ -50,7 +50,7 @@ test("summarize reads the words written in pictures, and only when there are pic
 	assert.equal(r.code, 200);
 	assert.equal(r.body.words, "I waited on the edge\nUnwilling to go inside my mind\n\nFor once I entered");
 	// A picture's words need room.
-	assert.equal(asked[0].body.generationConfig.maxOutputTokens, 4096);
+	assert.equal(asked[0].body.generationConfig.maxOutputTokens, 8192);
 	fakeGemini(answer);
 	const noPictures = res();
 	await summarize(req({ type: "link", title: "A page", text: "Words." }), noPictures);
@@ -130,4 +130,23 @@ test("Surprise Me's line: one sentence back, and nothing without a reason", asyn
 	r = res();
 	await surpriseApi(req({ type: "article", title: "On Slow Photography" }), r);
 	assert.equal(r.code, 400);
+});
+
+test("a model that is down, busy or cut off gives way to the next", async () => {
+	process.env.GEMINI_API_KEY = "test";
+	const good = JSON.stringify({ title: "A", summary: "Whole.", tags: ["a"] });
+	const reply = (text, status = 200) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status });
+	for (const first of [() => reply("{}", 503), () => reply("{}", 429), () => reply('{"title":"A","summary":"Cut of')]) {
+		const asked = [];
+		globalThis.fetch = async (url) => (asked.push(url), asked.length === 1 ? first() : reply(good));
+		const got = await askJson({ system: "s", text: "t", schema: { type: "object" } });
+		assert.equal(got.ok, true);
+		assert.equal(got.json.summary, "Whole.");
+		assert.equal(asked.length, 2);
+	}
+	// A refused question isn't asked again.
+	let count = 0;
+	globalThis.fetch = async () => (count++, reply("{}", 400));
+	assert.deepEqual(await askJson({ system: "s", text: "t", schema: { type: "object" } }), { ok: false, status: 502 });
+	assert.equal(count, 1);
 });

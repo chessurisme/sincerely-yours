@@ -8,6 +8,7 @@
 import { normalizeArticle } from "../models/note-schema.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { summaryMissesLyrics } from "../models/lyrics-for-ai.js";
+import { isPrivate } from "../models/private-cards.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
@@ -19,7 +20,7 @@ import { markDirty } from "./sync.js";
 /** Writes a card's summary again from its new lyrics, when it needs and may. */
 export async function summarizeFromLyrics(id) {
 	const n = state.notes.find((x) => x.id === id);
-	if (!n || n.aiLocked || state.offline || !summaryMissesLyrics(n) || !(await maySummarize(n))) return;
+	if (!n || n.aiLocked || isPrivate(n) || state.offline || !summaryMissesLyrics(n) || !(await maySummarize(n))) return;
 	const { patch } = await fillMissing(n);
 	const cur = state.notes.find((x) => x.id === id);
 	if (!cur || !cur.article || !patch.article) return;

@@ -4,8 +4,9 @@
 // take it out like any other words. Loaded only when such a quote is saved.
 //
 // It goes only as the person's own cards do: signed in and past the age
-// check (services/ai-gate.js), online, and never for a card locked from the AI.
+// check (services/ai-gate.js), online, and never for a private card or one locked from the AI.
 import { saveNoteChange } from "../models/note-commands.js";
+import { isPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { picturesMayGo } from "../services/ai-gate.js";
 import { quoteAuthor } from "../services/link-cards/summarize.js";
@@ -16,7 +17,7 @@ import { markDirty } from "./sync.js";
 
 /** A quote note with no author, or null. */
 function bareQuote(n) {
-	if (!n || n.article || n.aiLocked) return null;
+	if (!n || n.article || n.aiLocked || isPrivate(n)) return null;
 	const q = parseQuoteNote(n.body);
 	return q && !q.author ? q : null;
 }

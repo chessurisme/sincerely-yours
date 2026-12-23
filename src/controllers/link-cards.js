@@ -6,6 +6,7 @@ import * as attFiles from "../services/attachments.js";
 import { db } from "../models/db.js";
 import { articleInFlight } from "../models/link-fetches.js";
 import { normalizeArticle } from "../models/note-schema.js";
+import { isPrivate } from "../models/private-cards.js";
 import { session } from "../models/reader-session.js";
 import { state } from "../models/state.js";
 import { normalizeTags } from "../models/tags.js";
@@ -14,7 +15,7 @@ import { cardLink, linkSourceName } from "../services/link-cards/links.js";
 import { mediumStory } from "../services/link-cards/link-kinds.js";
 import { isTrackJunk } from "../models/music-tracks.js";
 import { ArticleError } from "../services/link-cards/page.js";
-import { maySummarize, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
+import { maySummarize, summariesSince, summarizeCard, withCodTag } from "../services/link-cards/summarize.js";
 import { toast } from "../views/components/sheet.js";
 import { renderThread } from "../views/thread/thread.js";
 import { findTile } from "../views/thread/virtual.js";
@@ -105,8 +106,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		songsWhy = read.songsWhy || "";
 		// A new link's card gets Gemini's summary and tags in place of its long description.
 		// Gemini also gives it a plain title; a seller's "COD" becomes a tag either way.
-		// A card locked from the AI (its metadata's AI button) never goes.
-		const summarize = (!retry || manual) && !n.aiLocked && (await maySummarize(n));
+		// A card locked from the AI (its metadata's AI button) never goes, nor a private one unasked.
+		const summarize = (!retry || manual) && !n.aiLocked && !isPrivate(n) && (await maySummarize(n));
 		if (summarize) markFetching(id, "Writing a summary…");
 		const a = withCodTag(summarize ? await summarizeCard(read) : read, read.title);
 		const cur = state.notes.find((x) => x.id === id);
@@ -184,6 +185,8 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 
 /** Fetch every lone link still waiting (synced from elsewhere, or saved offline). */
 export async function resolvePendingArticles() {
+	// Set as the app opens: first asked while saving a card, it came out later than that card, which was then never sent.
+	await summariesSince();
 	for (const n of state.notes.filter((x) => !x.article && !x.linkChecked && cardLink(x.body))) {
 		await resolveArticle(n.id);
 	}
@@ -193,6 +196,8 @@ export async function resolvePendingArticles() {
 		const medium = state.notes.filter((x) => !x.article && x.linkChecked && cardLink(x.body) && mediumStory(cardLink(x.body).url));
 		for (const n of medium) await resolveArticle(n.id, { retry: true });
 	}
+	// Then the new cards the AI hasn't seen yet, once the app has settled.
+	if (!state.offline) setTimeout(() => import("./ai-fill.js").then((m) => m.catchUp()).catch(() => {}), 15000);
 }
 
 /** The card's long-press Refresh: read its link again. */
