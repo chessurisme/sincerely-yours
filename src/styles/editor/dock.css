@@ -1,0 +1,272 @@
+/* The Notepad's toolbar (views/editor/menus.js), loaded with the editor. On a
+   computer it is one bar of glass, as wide as its buttons, in the middle over
+   the note. On a phone it sits at the bottom, over the keyboard, and its
+   chevron opens every tool in a panel (views/editor/dock-panel.js).
+   No blur on it: nothing passes behind it. */
+.editor__box > .pm-dock {
+	align-self: center;
+	display: flex;
+	align-items: center;
+	max-width: calc(100% - 2 * var(--gutter));
+	margin: 4px var(--gutter) 6px;
+	padding: 4px 6px;
+	border-radius: var(--r-glass);
+	background: rgb(var(--glass-rgb) / var(--glass-a));
+	box-shadow: var(--glass-bevel), var(--glass-shadow);
+}
+.editor__box .pm-slash--dock {
+	flex: 0 1 auto;
+	gap: 1px;
+	width: auto;
+	min-width: 0;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 14px;
+	background: transparent;
+}
+.editor__box .pm-slash--dock .pm-slash__item {
+	border-radius: 10px;
+}
+.editor__box .pm-slash--dock .pm-dock__headings {
+	padding: 0 4px 0 6px;
+	width: 44px;
+}
+/* Wider than its room, it goes on past the edge it fades at. */
+.pm-slash--dock.is-after {
+	-webkit-mask-image: linear-gradient(to left, transparent, #000 28px);
+	mask-image: linear-gradient(to left, transparent, #000 28px);
+}
+.pm-slash--dock.is-before {
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+	mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+.pm-slash--dock.is-before.is-after {
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+	mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+}
+
+/* ---- A phone -------------------------------------------------------------- */
+
+/* The part of the screen the keyboard leaves (dock-panel.js: followKeyboard). */
+#editor.editor--open {
+	top: var(--kb-top, 0px);
+	bottom: var(--kb, 0px);
+}
+.editor__box > .pm-dock--phone {
+	order: 3;
+	position: relative;
+	align-self: stretch;
+	max-width: none;
+	margin: 0;
+	padding: 4px 4px calc(4px + var(--dock-safe, var(--safe-b)));
+	border-radius: var(--r-glass) var(--r-glass) 0 0;
+	background: rgb(var(--glass-rgb) / var(--glass-a-solid));
+	box-shadow:
+		inset 0 1px 0 var(--glass-hi),
+		0 0 0 1px var(--glass-dark-line),
+		0 -10px 28px -14px rgb(16 40 38 / 0.28);
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.pm-dock--phone > .pm-slash--dock {
+	flex: 1;
+	gap: 2px;
+}
+/* Big enough for a finger, and as far apart as Word's. */
+.pm-dock--phone .pm-slash--dock .pm-slash__item,
+.pm-dock--phone > .pm-dock__more,
+.pm-dock--phone .editor__tools > .iconbtn {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	height: 44px;
+	padding: 0;
+	border-radius: 12px;
+}
+.pm-dock--phone .pm-slash--dock .pm-slash__item svg,
+.pm-dock--phone .editor__tools > .iconbtn > svg:first-child {
+	width: 20px;
+	height: 20px;
+}
+.pm-dock--phone .pm-slash--dock .pm-dock__headings {
+	width: 52px;
+	gap: 2px;
+}
+.pm-dock--phone .pm-slash--dock .pm-dock__headings .pm-dock__chevron {
+	width: 14px;
+	height: 14px;
+	rotate: 180deg;
+}
+.pm-slash--dock > .editor__tools {
+	display: flex;
+}
+/* The chevron stays at the right end, after a line, however far the row scrolls. */
+.pm-dock--phone > .pm-dock__more {
+	position: relative;
+	margin-left: 5px;
+	color: var(--teal);
+}
+.pm-dock--phone > .pm-dock__more::before {
+	content: "";
+	position: absolute;
+	left: -3px;
+	width: 1px;
+	height: 24px;
+	background: var(--line);
+}
+.pm-dock__more svg {
+	width: 22px;
+	height: 22px;
+}
+/* The word count sits just over the bar, taking no room of its own. */
+.pm-dock--phone ~ .editor__words {
+	order: 2;
+	position: relative;
+	right: auto;
+	bottom: 24px;
+	align-self: flex-end;
+	height: 0;
+	margin-right: var(--gutter);
+}
+.editor--open .pm-dock--phone ~ .editor__body {
+	padding-bottom: 44px;
+}
+
+/* The panel, in place of the row and the keyboard. */
+.pm-dock--panel > :not(.pm-panel) {
+	display: none;
+}
+.editor__box > .pm-dock--panel {
+	padding: 0;
+}
+.pm-panel {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	height: min(46vh, 400px);
+	height: min(46dvh, 400px);
+	color: var(--ink);
+	font: 400 var(--fs-heading) / 1.25 var(--f-sans);
+	overflow: hidden;
+	border-radius: inherit;
+}
+.pm-panel[hidden] {
+	display: none;
+}
+.pm-panel__top {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px 6px;
+	border-bottom: 1px solid var(--line);
+}
+.pm-panel__space {
+	flex: 1;
+}
+.pm-panel__btn {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 12px;
+	color: inherit;
+}
+.pm-panel__tab {
+	height: 36px;
+	margin: 4px 2px;
+	padding: 0 14px;
+	border-radius: var(--r-pill);
+	color: var(--gray);
+	font-weight: 500;
+}
+.pm-panel__tab[aria-pressed="true"] {
+	background: var(--menu-active);
+	color: var(--teal);
+}
+.pm-panel__title {
+	font-weight: 600;
+}
+.pm-panel__list {
+	flex: 1;
+	min-height: 0;
+	padding: 8px 10px calc(12px + var(--dock-safe, var(--safe-b)));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+}
+/* Each group is a card of glass, its rows parted by thin lines. */
+.pm-panel__group {
+	border-radius: 16px;
+	background: rgb(var(--glass-rgb) / 0.5);
+	box-shadow: var(--glass-bevel);
+	overflow: hidden;
+}
+.pm-panel__group + .pm-panel__group {
+	margin-top: 10px;
+}
+.pm-panel__group > * + * {
+	border-top: 1px solid var(--line);
+}
+.pm-panel__row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	min-height: 50px;
+	padding: 4px 14px;
+	color: inherit;
+	text-align: left;
+}
+.pm-panel__label {
+	flex: 1;
+	min-width: 0;
+}
+.pm-panel__value {
+	color: var(--gray);
+}
+.pm-panel__grid {
+	display: flex;
+}
+.pm-panel__cell {
+	flex: 1;
+	display: grid;
+	place-items: center;
+	height: 50px;
+	color: inherit;
+}
+.pm-panel__cell + .pm-panel__cell {
+	border-left: 1px solid var(--line);
+}
+.pm-panel svg {
+	flex: none;
+	width: 21px;
+	height: 21px;
+}
+.pm-panel__check {
+	visibility: hidden;
+}
+.is-active > .pm-panel__check {
+	visibility: visible;
+}
+.pm-panel :is(.pm-panel__row, .pm-panel__cell).is-active {
+	background: var(--menu-active);
+	color: var(--teal);
+}
+.pm-panel button:not(:disabled):active {
+	background: var(--glass-press);
+}
+.pm-panel button:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: -2px;
+}
+.pm-panel button:disabled {
+	opacity: 0.35;
+}
