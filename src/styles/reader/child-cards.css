@@ -95,8 +95,7 @@
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
-.child-cards__id,
-.child-pick__id {
+.child-cards__id {
 	flex: none;
 	font: 400 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
 	color: var(--gray);
