@@ -135,6 +135,7 @@ async function openRoute({ refresh = false } = {}) {
 	}
 }
 
+let pageFocus = 0;
 async function drawRoute(generation = routeGeneration, refresh = false) {
 	const { path, from } = parseHash();
 	// Boxes became Indexes (models/indexes.js: mergeShelves): an old link or a
@@ -254,9 +255,11 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	if (path === "extensions" || path === "extensions/connect") import("./settings/extensions.js").then((m) => m.openExtensions(path));
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();
+	clearTimeout(pageFocus);
 	if (!onTab && !readingId) {
 		const current = pages.find((el) => el.dataset.page === pageOf(path));
-		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
+		// Never out from under someone already typing in it, nor to a page since left (an Index's list stays open under it).
+		if (current && path !== "profile/name") pageFocus = setTimeout(() => current.contains(document.activeElement) || current.focus({ preventScroll: true }), 500);
 	} else {
 		hideSheet(true);
 	}
@@ -294,27 +297,5 @@ export function initRouter() {
 		else go("home");
 	});
 	// The avatar (the side panel's, Home's, the cards' bar) opens the quick settings menu.
-	// On a phone the side panel's name goes straight to Settings, as its gear does:
-	// a menu over the drawer was one step too many there.
-	const phone = window.matchMedia("(max-width: 1023px)");
-	const sideProfile = document.querySelector(".side__profile");
-	const syncProfile = () => {
-		if (!sideProfile) return;
-		if (phone.matches) {
-			sideProfile.removeAttribute("aria-haspopup");
-			sideProfile.removeAttribute("aria-expanded");
-		} else {
-			sideProfile.setAttribute("aria-haspopup", "menu");
-			sideProfile.setAttribute("aria-expanded", "false");
-		}
-	};
-	syncProfile();
-	phone.addEventListener("change", syncProfile);
-	$$("[data-open-profile]").forEach((btn) =>
-		btn.addEventListener("click", () => {
-			const gear = btn.classList.contains("side__profile") && phone.matches && btn.parentElement.querySelector('[data-nav="settings"]');
-			if (gear) gear.click();
-			else openQuickSettings(btn);
-		}),
-	);
+	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => openQuickSettings(btn)));
 }

@@ -36,9 +36,22 @@ Files: `views/pins.js`, `controllers/side.js`, `styles/home/side.css`
 
 - The side panel: Search (`#side-search`) and close/fold (`#side-close`) in `.side__head` beside the app name, then New Card (`#tab-notepad`, changes to Continue with a glow while a draft waits), Home, Cards, Index, Canvas (last), then one scroll (`.side__scroll`) of the pinned cards and every card, latest first, each row led by a small gray icon of its kind (`side-cards.js: cardRow`, `.side__kind`, `typeIcon`), under Today, Yesterday, Previous 7 days, Previous 30 days and months (`views/side-cards.js: groupOf`, by `activityAt`), then profile and Settings.
 - Search opens a centered pop-up (`controllers/palette.js`, `views/palette.js`, loaded on the first tap with its CSS: the cursor is in it at once; All, Cards, Indexes and Actions; Recents, arrows, Enter, Tab to search in Cards). The list draws 60 rows and 60 more as it nears its end, only while the panel shows (`sideShown`) and the notes changed.
-- On a computer (1024px and up) it stays at the left and folds away (kept in `localStorage`); on a phone it is a drawer opened by any `[data-side-open]` button, closed by a move to another place (`router.js: drawnPath`)
+- On a computer (1024px and up) it stays at the left and folds away (kept in `localStorage`); on a phone it is a drawer opened by any `[data-side-open]` button, closed by a move to another place (`router.js: drawnPath`), a tap outside, Escape or a push to the left (below)
 
 Files: `views/side.js`, `views/side-cards.js`, `controllers/side.js`, `styles/home/side.css`
+
+## The phone's drawer
+
+Under 1024px. Its look and motion copy a video Kyle sent (Dec 24, 2026), measured frame by frame; keep these numbers together.
+
+- Four things move as one, from shut (0) to open (1): the drawer slides in from the left to 81% of the width; the page (`#app`) shrinks around its middle to 93%; its corners round to 24px in the first third of the way; the dim over it goes to 20% black (30% in dark mode). The page's own color, darker, shows around it.
+- A tap takes 180ms: `--ease-out` on the way in, a softer curve on the way out (`--drawer-t`). With reduced motion it is instant.
+- A finger pushing left on the drawer or the dimmed page drags all four with it (`controllers/side-drag.js`, `views/side.js: placeDrawer`); let go, a quick push decides, else the half it is in. Up and down still scrolls, and a pin held and lifted is moved instead. A mouse doesn't drag it.
+- `side-moving` on `<html>` lasts from the first step until the motion itself has finished (never a timer: on a slow phone that ended first and the page blinked out). Only then is `#app` a fixed, clipped, scaled box: at rest it would hold every `position: fixed` thing inside it. What lives outside `#app` (the reader, the music player) doesn't shrink.
+- The drawer is solid, not glass: a blur over a moving page drops frames.
+- The same buttons as on a computer, placed differently by CSS alone: Settings, Search and New Card (orange while a draft waits) float at the foot, with the list fading out above them. The person's picture is left out (Kyle, Dec 24, 2026): Settings leads to the profile. The close button shows only when a keyboard reaches it.
+
+Files: `views/side.js`, `controllers/side-drag.js`, `styles/home/side.css`
 
 ## Search box
 
