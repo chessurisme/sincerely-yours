@@ -550,22 +550,17 @@
 	:root .side #tab-notepad.side__item--draft {
 		background: var(--orange-ink);
 	}
-	/* Words for screen readers alone here: the plus and the picture say it. */
-	#tab-notepad span,
-	.side__who {
+	/* Words for screen readers alone here: the plus says it. */
+	#tab-notepad span {
 		position: absolute;
 		width: 1px;
 		height: 1px;
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	/* The person, at the top across from the name. */
+	/* Settings, at the foot, already leads to the profile. */
 	.side__profile {
-		position: absolute;
-		top: calc(var(--safe-t) + 20px);
-		right: 12px;
-		width: 44px;
-		padding: 7px;
+		display: none;
 	}
 	/* A tap outside, a swipe or Escape closes it; the button stays for screen readers and keys. */
 	#side-close:not(:focus-visible) {
@@ -574,9 +569,6 @@
 		height: 1px;
 		overflow: hidden;
 		clip-path: inset(50%);
-	}
-	#side-close {
-		margin-right: 44px;
 	}
 }
 @media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {

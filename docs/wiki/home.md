@@ -49,7 +49,7 @@ Under 1024px. Its look and motion copy a video Kyle sent (Dec 24, 2026), measure
 - A finger pushing left on the drawer or the dimmed page drags all four with it (`controllers/side-drag.js`, `views/side.js: placeDrawer`); let go, a quick push decides, else the half it is in. Up and down still scrolls, and a pin held and lifted is moved instead. A mouse doesn't drag it.
 - `side-moving` on `<html>` lasts from the first step until the motion itself has finished (never a timer: on a slow phone that ended first and the page blinked out). Only then is `#app` a fixed, clipped, scaled box: at rest it would hold every `position: fixed` thing inside it. What lives outside `#app` (the reader, the music player) doesn't shrink.
 - The drawer is solid, not glass: a blur over a moving page drops frames.
-- The same buttons as on a computer, placed differently by CSS alone: the person at the top right, then Settings, Search and New Card (orange while a draft waits) floating at the foot, with the list fading out above them. The close button shows only when a keyboard reaches it.
+- The same buttons as on a computer, placed differently by CSS alone: Settings, Search and New Card (orange while a draft waits) float at the foot, with the list fading out above them. The person's picture is left out (Kyle, Dec 24, 2026): Settings leads to the profile. The close button shows only when a keyboard reaches it.
 
 Files: `views/side.js`, `controllers/side-drag.js`, `styles/home/side.css`
 
