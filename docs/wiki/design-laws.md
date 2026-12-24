@@ -15,6 +15,40 @@ Shelf, it tells what was done back then. Its code was taken out in December 2026
 
 ---
 
+## Check these before a screen is done
+
+Use this list for anything people see or tap. Look a law up below when you
+need the reason. The legal rules (ADA, TCPA, COPPA) are in `docs/laws.md`.
+
+**A menu or a list of choices**
+
+1. **Few rows first** (Hick, 22). Show what is done most. The rest goes in a
+   ▸ row: More, or a list named for what it holds, like Insert.
+2. **Small groups** (Miller, 29; Proximity, 2). Up to four rows in a group, a
+   line between groups. Put rows together by what they act on.
+3. **One step in, no deeper** (Progressive disclosure, 8). A ▸ row's list has no
+   ▸ rows of its own.
+4. **The same order everywhere** (Similarity, 11; Jakob, 31). A row sits in the
+   same group in every menu that has it.
+5. **Deletes last, together** (Serial position, 7). Only the one that takes the
+   most is red (Von Restorff, 3).
+6. **Hidden is still easy to find** (Recognition over recall, 12). A menu's search
+   box finds the rows inside its ▸ lists too.
+
+A new row makes a menu longer for everyone. Before you add one, ask which list it
+belongs in, even when the request names every row.
+
+**A screen**
+
+1. One title, a sentence or two, and one clear main button (Prägnanz, 6;
+   Cognitive load, 18).
+2. Things to tap are 24px or more, 40px on a phone (Fitts, 24).
+3. The safe choice is the default and comes first (Default effect, 19).
+4. A mistake can be undone (Forgiveness, 21).
+5. It answers in under 0.4 seconds (Doherty, 34).
+
+---
+
 ## 1. Aesthetic-usability effect
 
 **What it means:** People think a good-looking app is easier to use. They
@@ -28,7 +62,7 @@ picture.
 but froze on every key. Speed is part of looking good.
 
 **Changed:** The Shelf now opens 2 to 3 times faster and typing in its search
-no longer freezes (`views/shelf.js`).
+no longer freezes.
 
 ## 2. Law of proximity
 
@@ -287,6 +321,10 @@ Add to Index, Share, More and Delete (a computer adds Open in, and a song adds
 Play). The rest is under **More**. The key letters still work for the rows
 inside More, without opening it (`controllers/card-actions.js: cardMenuItems`).
 
+A table's column menu had grown to 19 rows. It is 13 at most now, in groups of
+three or four, with Insert and More as ▸ lists
+(`views/editor/table-menu-items.js: menuItems`).
+
 ## 23. Generation effect
 
 **What it means:** People remember words they made themselves better than words
@@ -404,11 +442,9 @@ March 2027 (`api/mcp.js: OLD_TOOLS_END`).
 | Drive keeps deleted cards' files for 30 days | Tesler's law, Parkinson's law | `services/drive-sync.js` |
 | A daily copy on each device | Tesler's law, Paradox of the active user, Occam's razor | `models/daily-copies.js` |
 | Bring back deleted cards, in Settings > Data and the Trash | Progressive disclosure, Proximity, Recognition over recall, Serial position | `controllers/bring-back.js` |
-| The Shelf search uses the Cards search's rules | Similarity | `models/search.js`, `models/shelf.js` |
-| A faster Shelf and Shelf search | Aesthetic-usability, Cognitive load, Pareto | `views/shelf.js`, `styles/pages/shelf.css` |
-
 | Undo after a delete, with no question for a single card | Forgiveness, Peak-end | `controllers/note-actions.js`, `views/components/sheet.js: toast` |
 | A shorter card menu, with More | Hick's law, Progressive disclosure | `controllers/card-actions.js` |
+| Table menus in small groups, with Insert and More | Hick's law, Miller's law, Progressive disclosure | `views/editor/table-menu-items.js` |
 | "Why this one?" after saving a link | Generation effect | `controllers/save-why.js`, `models/save-why.js` |
 | A bigger × on tags, and a check for small buttons | Fitts's law | `styles/reader/tags.css`, `tests/e2e/` |
 | Cards come back after a week, a month and a year | Spacing effect | `models/surprise.js`, `controllers/surprise.js` |
@@ -424,8 +460,7 @@ These were the next steps. Each is done, with what was measured.
 1. **The same suggestion chips on the Shelf search** (Similarity,
    Recognition over recall). Done. The Shelf search shows the same row of
    chips as Home: the kinds of card and the tags in your boxes, narrowed as
-   you type. A tap puts `type:…` or `#tag` in the box
-   (`controllers/shelf-suggestions.js`).
+   you type. A tap puts `type:…` or `#tag` in the box.
 2. **A smaller Home page** (Cognitive load, Aesthetic-usability). Partly
    done. Your report showed the Shelf's boxes were about 6,400 of the
    19,661 elements, and they were still worked out on every change on Home.

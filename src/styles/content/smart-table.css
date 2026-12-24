@@ -138,16 +138,14 @@
 	line-height: 1;
 }
 
-/* Numbers sit at the right, in the code font; a checkbox in the middle. */
+/* Numbers sit at the right, in the code font. A checkbox starts at the left,
+   under its header's icon. */
 :is(td, th)[data-type="number"] {
 	text-align: right;
 }
 td[data-type="number"] {
 	font-family: var(--f-num);
 	font-variant-numeric: tabular-nums;
-}
-:is(td, tbody th)[data-type="checkbox"] .sm-show {
-	justify-content: center;
 }
 .reader__body input.sm-checkbox {
 	accent-color: var(--teal-fill);

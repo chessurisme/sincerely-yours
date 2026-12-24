@@ -266,6 +266,7 @@
 }
 .pm-editor .ProseMirror th {
 	background: var(--sand);
+	color: var(--gray);
 	font-weight: 700;
 }
 /* A pinned header shows a firmer edge on the side the table scrolls past. */

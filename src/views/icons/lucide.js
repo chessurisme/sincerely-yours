@@ -125,7 +125,7 @@ export const alignRightIcon = svg('<path d="M21 12H9" /><path d="M21 18H7" /><pa
 export const arrowUpNarrowWideIcon = svg('<path d="m3 8 4-4 4 4" /><path d="M7 4v16" /><path d="M11 12h4" /><path d="M11 16h7" /><path d="M11 20h10" />');
 export const arrowDownWideNarrowIcon = svg('<path d="m3 16 4 4 4-4" /><path d="M7 20V4" /><path d="M11 4h10" /><path d="M11 8h7" /><path d="M11 12h4" />');
 export const dollarSignIcon = svg('<line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />');
-export const decimalsArrowRightIcon = svg('<path d="M10 18h10" /><path d="m17 21 3-3-3-3" /><path d="M3 11h.01" /><rect x="15" y="3" width="5" height="8" rx="2.5" /><rect x="6" y="3" width="5" height="8" rx="2.5" />');
+export const ellipsisIcon = svg('<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />');
 export const sheetIcon = svg('<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><line x1="3" x2="21" y1="9" y2="9" /><line x1="3" x2="21" y1="15" y2="15" /><line x1="9" x2="9" y1="9" y2="21" /><line x1="15" x2="15" y1="9" y2="21" />');
 export const ellipsisVerticalIcon = svg('<circle cx="12" cy="12" r="1" /><circle cx="12" cy="5" r="1" /><circle cx="12" cy="19" r="1" />');
 export const smileIcon = svg('<circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" x2="9.01" y1="9" y2="9" /><line x1="15" x2="15.01" y1="9" y2="9" />');

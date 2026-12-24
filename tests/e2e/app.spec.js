@@ -288,7 +288,7 @@ test("nested modal contains focus and Escape returns to its opener", async ({ pa
 	expect(await page.evaluate(() => document.activeElement.id)).toBe("reader-more");
 });
 
-// Forgiveness (docs/design-laws.md): a delete happens at once, and Undo brings the card back.
+// Forgiveness (docs/wiki/design-laws.md): a delete happens at once, and Undo brings the card back.
 test("deleting a card offers Undo, and Undo puts kept notes back on it", async ({ page }, info) => {
 	await seed(page, [example("lone"), { ...example("holder"), title: "Holder" }, { ...example("held"), title: "Held", parentId: "holder", childOrder: 1 }]);
 	const remove = async (id) => {
@@ -1121,10 +1121,20 @@ test("a mouse drag over cells picks only that box; each handle has its own menu"
 	const grip = await page.getByRole("button", { name: "Cell options" }).boundingBox();
 	expect(Math.abs(grip.x + grip.width / 2 - (wall.x + wall.width))).toBeLessThan(2);
 	await page.getByRole("button", { name: "Cell options" }).click();
-	expect(await labels()).toEqual(["Paste", "Color", "Align", "Insert above", "Insert below", "Clear contents", "Convert to smart", "Delete row", "Delete table"]);
+	expect(await labels()).toEqual(["Paste", "Insert", "Clear contents", "Color", "Align", "Convert to smart", "Delete row", "Delete table"]);
 	await page.keyboard.press("Escape");
 	await page.getByRole("button", { name: "Column options" }).click();
-	expect(await labels()).toEqual(["Paste", "Header column", "Color", "Sort", "Align", "Insert left", "Insert right", "Duplicate", "Clear contents", "Convert to smart", "Delete column", "Delete table"]);
+	expect(await labels()).toEqual(["Paste", "Insert", "Duplicate", "Color", "Sort", "Align", "More", "Convert to smart", "Delete column", "Delete table"]);
+	// A switch inside More flips with both lists left open; the search box finds what More holds.
+	await items.filter({ hasText: "More" }).click();
+	const heads = items.filter({ hasText: /^\s*Header column/ });
+	await heads.click();
+	await expect(heads).toHaveAttribute("aria-checked", "true");
+	await expect(page.locator("#editor-body .ProseMirror tbody th")).toHaveCount(6);
+	await heads.click();
+	await page.getByRole("searchbox", { name: "Search actions" }).fill("insert");
+	expect(await labels()).toEqual(["Paste", "Insert left", "Insert right"]);
+	await page.getByRole("searchbox", { name: "Search actions" }).fill("");
 	await expect.poll(picked).toEqual(["Cost", "330", "677", "50"]);
 	await items.filter({ hasText: "Delete column" }).click();
 	await expect(page.locator("#editor-body .ProseMirror th")).toHaveCount(2);

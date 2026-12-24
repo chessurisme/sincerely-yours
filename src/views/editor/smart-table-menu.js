@@ -5,10 +5,10 @@ import { openIconPicker } from "./icon-picker.js";
 import { TYPE_ICONS } from "../smart-cells.js";
 import { cellRef, columnsOf, nodes, setColumn, setType, tableAt, toggleSmart } from "./smart-table-cells.js";
 
-/** The column menu's smart items: Icon, Type, Calculate, Number format, Decimal places, Column icons. */
+/** The column menu's smart items: `first` (Type, Number format, Calculate), and `more`, for its More list. */
 export function colItems(view, tablePos, c, icons) {
 	const t = tableAt(view.state.doc, tablePos);
-	if (!t || !t.table.attrs.smart) return [];
+	if (!t || !t.table.attrs.smart) return { first: [], more: [] };
 	const col = columnsOf(t)[c];
 	// The column's own icon, picked like a callout's: any Lucide icon or an emoji.
 	const pickIcon = () => {
@@ -32,7 +32,7 @@ export function colItems(view, tablePos, c, icons) {
 			{ presets: false },
 		);
 	};
-	const items = [
+	const more = [
 		{
 			label: "Icon",
 			keys: "emoji symbol picture header",
@@ -40,6 +40,9 @@ export function colItems(view, tablePos, c, icons) {
 			run: pickIcon,
 		},
 		...(col.icon ? [{ label: "Reset icon", keys: "type default remove", icon: TYPE_ICONS[col.type], run: () => setColumn(view, tablePos, c, { ...col, icon: undefined }) }] : []),
+		{ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, command: tableSwitch(tablePos, "icons") },
+	];
+	const items = [
 		{
 			label: "Type",
 			keys: "kind number select date checkbox file url email phone",
@@ -50,7 +53,7 @@ export function colItems(view, tablePos, c, icons) {
 			}),
 		},
 	];
-	items.push({
+	const calculate = {
 		label: "Calculate",
 		keys: "sum count average percent total",
 		icon: icons.calc,
@@ -64,7 +67,7 @@ export function colItems(view, tablePos, c, icons) {
 				]),
 			],
 		}),
-	});
+	};
 	const recent = recentCurrencies();
 	// Its sign beside its code ("₱ PHP"); a currency with no sign shows its code alone.
 	const currencyItem = (code) => ({
@@ -80,7 +83,7 @@ export function colItems(view, tablePos, c, icons) {
 	if (col.type === "number") {
 		items.push({
 			label: "Number format",
-			keys: "currency percent commas money",
+			keys: "currency percent commas money decimals digits places",
 			icon: icons.format,
 			submenu: () => ({
 				title: "Number format",
@@ -90,6 +93,8 @@ export function colItems(view, tablePos, c, icons) {
 						checked: (col.format || "plain") === f.id,
 						run: () => setColumn(view, tablePos, c, { ...col, format: f.id, currency: undefined }),
 					})),
+					{ rule: true, label: "Decimal places" },
+					...DECIMALS.map((d) => ({ label: d == null ? "No limit" : String(d), keys: "decimals digits places", checked: (col.decimals ?? null) === d, run: () => setColumn(view, tablePos, c, { ...col, decimals: d ?? undefined }) })),
 					// The two picked last first, then every currency (those two not again).
 					...(recent.length ? [{ rule: true, label: "Recent" }, ...recent.map(currencyItem)] : []),
 					{ rule: true, label: "Currency" },
@@ -97,22 +102,13 @@ export function colItems(view, tablePos, c, icons) {
 						.filter((code) => !recent.includes(code))
 						.map(currencyItem),
 				],
-				search: "Search currencies…",
+				search: "Search formats…",
 				wide: true,
 			}),
 		});
-		items.push({
-			label: "Decimal places",
-			keys: "decimals digits places",
-			icon: icons.decimals,
-			submenu: () => ({
-				title: "Decimal places",
-				items: DECIMALS.map((d) => ({ label: d == null ? "Default (no limit)" : String(d), checked: (col.decimals ?? null) === d, run: () => setColumn(view, tablePos, c, { ...col, decimals: d ?? undefined }) })),
-			}),
-		});
 	}
-	items.push({ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, run: tableSwitch(tablePos, "icons") });
-	return items;
+	items.push(calculate);
+	return { first: items, more };
 }
 
 /** A switch on the table at tablePos: flips its `key` attribute. */

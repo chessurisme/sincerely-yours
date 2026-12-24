@@ -608,7 +608,7 @@ class TableControls {
 			const lines = item.divided ? ["-"] : [];
 			if (!item.submenu) return [...lines, row(item, `${i}`, item.toggle != null ? { checked: !!item.toggle } : {})];
 			const sub = item.submenu();
-			const inside = sub.items.flatMap((it, j) => (it.rule ? ["-", { head: it.label }] : [row(it, `${i}.${j}`, { checked: !!it.checked, value: it.end })]));
+			const inside = sub.items.flatMap((it, j) => (it.rule ? ["-", { head: it.label }] : [row(it, `${i}.${j}`, { checked: !!(it.checked || it.toggle), value: it.end })]));
 			return [...lines, row(item, `${i}`, { sub: inside, search: sub.search })];
 		});
 		this.update();
@@ -646,7 +646,9 @@ class TableControls {
 		const { menu } = this;
 		const all = menuItems(this.view, menu.kind, menu.target);
 		const q = menu.query.trim().toLowerCase();
-		const shown = q ? all.filter((it) => `${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) : all;
+		// Typing finds what sits inside Insert and More too.
+		const open = q ? all.flatMap((it) => (it.folds ? it.submenu().items.map((sub) => ({ ...sub, run: sub.command || sub.run })) : [it])) : all;
+		const shown = q ? open.filter((it) => `${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) : open;
 		menu.index = Math.min(menu.index, Math.max(0, shown.length - 1));
 		menu.shown = shown;
 		this.menuEl.replaceChildren(this.grip(this.menuEl, (at) => (menu.moved = at)));
@@ -658,6 +660,7 @@ class TableControls {
 				this.search.setAttribute("aria-label", "Search actions");
 				this.search.addEventListener("input", () => {
 					menu.query = this.search.value;
+					this.colorEl.hidden = true;
 					menu.index = 0;
 					this.renderMenu();
 				});
@@ -666,7 +669,7 @@ class TableControls {
 			this.menuEl.append(this.search);
 		}
 		shown.forEach((item, i) => {
-			if (item.divided) this.menuEl.append(el("div", "pm-table-menu__rule"));
+			if (item.divided && i) this.menuEl.append(el("div", "pm-table-menu__rule"));
 			const row = el("button", "pm-table-menu__item", `${item.icon}<span>${item.label}</span>`);
 			row.type = "button";
 			row.setAttribute("role", item.toggle != null ? "menuitemcheckbox" : "menuitem");
@@ -724,7 +727,7 @@ class TableControls {
 
 	/**
 	 * A menu beside the row that opened it (or over the menu on a phone):
-	 * `item.submenu()` gives { title, items: [{ label, end, icon, checked, command | run, rule }], search, wide }.
+	 * `item.submenu()` gives { title, items: [{ label, end, icon, checked, toggle, command | run, rule }], search, wide }.
 	 */
 	openSub(row, item) {
 		const sub = item.submenu();
@@ -756,11 +759,20 @@ class TableControls {
 				b.append(el("span", "pm-table-menu__text", it.label));
 				if (it.end) b.append(el("span", "pm-table-menu__end pm-table-menu__key", it.end));
 				b.type = "button";
-				b.setAttribute("role", "menuitemradio");
-				b.setAttribute("aria-checked", String(!!it.checked));
+				const plain = it.checked == null && it.toggle == null;
+				b.setAttribute("role", plain ? "menuitem" : it.toggle != null ? "menuitemcheckbox" : "menuitemradio");
+				if (!plain) b.setAttribute("aria-checked", String(!!(it.checked || it.toggle)));
+				if (it.toggle != null) b.append(el("span", `pm-table-menu__switch${it.toggle ? " is-on" : ""}`));
 				if (it.checked) b.insertAdjacentHTML("beforeend", `<span class="pm-table-menu__end">${checkIcon}</span>`);
 				b.addEventListener("mousedown", (e) => e.preventDefault());
 				b.addEventListener("click", () => {
+					if (it.toggle != null) {
+						// A switch flips in place: both lists stay open, drawn anew.
+						it.command(this.view.state, this.view.dispatch);
+						this.renderMenu();
+						const at = this.menu.shown.findIndex((x) => x.label === item.label);
+						return this.openSub(this.menuEl.querySelectorAll(".pm-table-menu__item")[at], this.menu.shown[at]);
+					}
 					if (it.command) return this.run(it.command);
 					it.run();
 					this.closeMenu();
