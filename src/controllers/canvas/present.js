@@ -10,7 +10,7 @@ import { ICONS } from "../../views/canvas/icons.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { deselect, dom, els, elsById, forgetRect, MIN_Z, saveNow, schedule, svgRect, toBoard, touch, touchAll, visibleEls } from "./core.js";
-import { pointerHooks } from "./pointer.js";
+import { pointerHooks } from "./hand.js";
 
 const svg = (inner) => `<svg class="cv-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const I = {

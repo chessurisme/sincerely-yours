@@ -12,7 +12,7 @@ import { showSheet, toast } from "../../views/components/sheet.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { markDirty } from "../sync.js";
 import { clearThreadStale, dom, flushSave, forgetHistory, forgetRect, hooks, inChange, lastOpen, loadScratch, markVersionBase, recenter, saveLast, saveNow, saveScratch, schedule, setSaved, threadStale, touchAll } from "./core.js";
-import { commitEdit, isEditing } from "./pointer.js";
+import { commitEdit, isEditing } from "./typing.js";
 import { closeNote } from "./comments.js";
 import { closeDrawer } from "./drawer.js";
 import { exitPresent } from "./late.js";

@@ -9,7 +9,7 @@ import { cv } from "../../models/canvas-session.js";
 import { isSheetOpen, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { change, deselect, recenter, redo, saveNow, select, selectedEls, undo, visibleEls, zoomTo } from "./core.js";
-import { startEdit, TEXT_KEYS, toggleTextStyle } from "./pointer.js";
+import { startEdit, TEXT_KEYS, toggleTextStyle } from "./typing.js";
 import { deleteSelected, duplicate, groupSelected, reorder, toggleLock, ungroupSelected } from "./toolbar.js";
 import { openComment } from "./comments.js";
 import { createComponent } from "./components.js";

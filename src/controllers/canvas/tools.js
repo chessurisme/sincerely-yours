@@ -8,7 +8,8 @@ import { lineBox } from "../../views/canvas/render.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { canRedo, canUndo, change, dom, els, elsById, forgetRect, schedule, select, selectedEls } from "./core.js";
-import { commitEdit, isEditing, pointerHooks } from "./pointer.js";
+import { commitEdit, isEditing } from "./typing.js";
+import { pointerHooks } from "./hand.js";
 
 const TOOLS = [
 	["select", "V", "Selection"],

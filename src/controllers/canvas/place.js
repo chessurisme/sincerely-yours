@@ -13,7 +13,7 @@ import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { boxesMap, change, dom, els, notesMap, saveNow, select, svgRect, toBoard, touchAll } from "./core.js";
-import { lastStyle } from "./pointer.js";
+import { lastStyle } from "./hand.js";
 import { setTool } from "./tools.js";
 
 /** The middle of the board on screen, as a board point. */

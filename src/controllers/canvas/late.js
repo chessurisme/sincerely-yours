@@ -2,7 +2,7 @@
 import { cv } from "../../models/canvas-session.js";
 import { toast } from "../../views/components/sheet.js";
 import { els } from "./core.js";
-import { pointerHooks } from "./pointer.js";
+import { pointerHooks } from "./hand.js";
 
 // Folding and its motion, loaded at the first fold.
 let foldCode = null;

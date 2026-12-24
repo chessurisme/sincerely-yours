@@ -6,7 +6,7 @@ import { esc } from "../../views/canvas/render.js";
 import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { forgetHistory, forgetRect, hooks, recenter, saveLast, saveNow, touchAll } from "./core.js";
-import { commitEdit, isEditing } from "./pointer.js";
+import { commitEdit, isEditing } from "./typing.js";
 import { closeNote } from "./comments.js";
 import { askText } from "./panels.js";
 

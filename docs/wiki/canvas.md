@@ -61,18 +61,18 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 ## Colors, text and lines
 
 - Canvas colors are a name from `COLORS` or any `#rrggbb` picked by hand (the picker at the end of each swatch row, `toolbar.js: picker`, `colorize`); `models/canvas.js: colorHex` turns either into hex (`render.js: paint` is it), so exports and `canvas-langs.js` read both.
-- Texts and shape labels carry `bold`, `italic`, `underline`, `strike` for all their words (the bar's Text style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `pointer.js: toggleTextStyle`, `TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right.
-- While typing, `pointer.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn node never shows its words under the text box. An elbow shows a bar on each straight piece (`pointer.js: paintOverlay`, `data-seg`).
+- Texts and shape labels carry `bold`, `italic`, `underline`, `strike` for all their words (the bar's Text style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `typing.js: toggleTextStyle`, `TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right.
+- While typing, `typing.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn node never shows its words under the text box. An elbow shows a bar on each straight piece (`overlay.js: paintOverlay`, `data-seg`).
 - The first slide shapes it by hand: `models/canvas-lines.js: shapeElbow` keeps it as drawn in `runs`/`runsFrom` (sliding a piece through an end puts two new turns there), `elbowRuns` draws from them (its end pieces follow the boxes; a short piece goes in where an end needs it), `tidyRuns` takes out pieces slid flat when let go. `lineSides(el)` is what routing reads.
 - Choosing Elbow again, or taking an end to another box or side, starts it afresh.
 
 ## Drawer, menus and moving things
 
-- Canvas's Picture tool uses `P`. Its cards drawer uses the same search rules as Cards and offers Original/Compact designs; `appearance` is kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead of square size handles (`canvas/pointer.js: paintOverlay`).
+- Canvas's Picture tool uses `P`. Its cards drawer uses the same search rules as Cards and offers Original/Compact designs; `appearance` is kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead of square size handles (`canvas/overlay.js: paintOverlay`).
 - Element right-clicks use the existing selection tools and More actions (`canvas/toolbar.js`). A long press does the same on a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger is skipped so it can't pick a row.
 - Right-click or a long press on an empty spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's own copy and a card copied elsewhere (`models/copied.js`, set by the card's long-press Copy). Both menus have a grab bar on top (`toolbar.js: dragPop`) that moves them inside the board.
 - Home previews use the original faces too (`canvas/card-face.js`, a shell that loads the drawing in `card-face-draw.js` with the first canvas card; `canvas/real.js`); recursive canvas references fall back to a compact drawing. The drawer's Show more button loads another 80 matches so older cards are reachable. Cropped image elements and original faces keep rounded corners.
-- Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving things snaps, only to what is on screen, to edges and middles (`pointer.js: smartSnap`) and to the whitespace between things: the same gap to a neighbor that two others have, or the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
+- Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving things snaps, only to what is on screen, to edges and middles (`move.js: smartSnap`) and to the whitespace between things: the same gap to a neighbor that two others have, or the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
 - Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
 
 ## Presenting

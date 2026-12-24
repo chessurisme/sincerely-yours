@@ -1,7 +1,7 @@
 // Snapping to the whitespace between things: a moving box lands the same
 // distance from a neighbor as two other things already are from each other, or
 // in the middle of the space between two things. Boxes are { x, y, w, h }.
-// No DOM here; controllers/canvas/pointer.js asks and draws the guides.
+// No DOM here; controllers/canvas/move.js asks, and overlay.js draws the guides.
 
 const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 0;
 const AXES = {

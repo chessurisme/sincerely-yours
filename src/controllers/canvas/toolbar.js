@@ -14,7 +14,8 @@ import { $ } from "../../views/dom.js";
 import { phone } from "../../views/media-queries.js";
 import { begin, change, dom, els, elsById, end, folded, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
 import { copyPicture, exportPicture } from "./io.js";
-import { lastStyle, pointerHooks, toggleTextStyle } from "./pointer.js";
+import { lastStyle, pointerHooks } from "./hand.js";
+import { toggleTextStyle } from "./typing.js";
 
 const bar = () => $("#cv-bar");
 const pop = () => $("#cv-pop");
