@@ -1,7 +1,8 @@
 // The tabs across the top on a computer, in panes side by side (the rules are
 // models/tabs.js; the drawing views/strip.js and views/panes.js). They follow the
 // route, and are kept on this device only. See docs/wiki/tabs-and-panes.md.
-import { GROUP_COLORS, MAX_PANES, activeTab, collapseAll, evenPanes, groupPane, isFolded, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitGroupTo, splitRight, tabIn, toggleCollapse, toggleMute, togglePin, ungroup } from "../models/tabs.js";
+import { GROUP_COLORS, MAX_PANES, activeTab, collapseAll, evenPanes, groupPane, isFolded, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, splitGroupTo, splitRight, tabIn, toggleCollapse, toggleMute, togglePin, ungroup } from "../models/tabs.js";
+import { focusedTab, keepTabs, loadTabs, tabs } from "../models/open-tabs.js";
 import { composer, parkedEdits } from "../models/composer-session.js";
 import { readerPositions, session } from "../models/reader-session.js";
 import { findIndex } from "../models/indexes.js";
@@ -19,18 +20,14 @@ import { reader } from "../views/reader/elements.js";
 import { isDrawer } from "../views/side.js";
 import { drawStrip, roomLeft, roomWidth, strip } from "../views/strip.js";
 import { parkTabEdit, resumeTabEdit } from "./composer/composer.js";
-import { go, parseHash, renderNow, renderRoute } from "./router.js";
+import { go, parseHash, renderNow, renderRoute, setDetour } from "./route.js";
 import { renderThread } from "../views/thread/thread.js";
 import { initTabDrag } from "./tab-drag.js";
 import { initHistoryNav } from "./history-nav.js";
 
-const KEY = "sy-tabs";
-let tabs = null;
 let started = false;
 let muted = false;
 let workspacePath;
-
-export const focusedTab = () => tabs && activeTab(tabs);
 
 export function focusTab(id) {
 	if (tabs) set(pickTab(tabs, id));
@@ -40,22 +37,6 @@ export function tabBeside(tabId, path) {
 	if (!tabs || isDrawer()) return false;
 	const pane = frontPaneOf(tabs, tabId);
 	return !!pane && pane.id !== tabs.focus && (!path || tabIn(pane).path === path);
-}
-
-function load() {
-	try {
-		return readTabs(JSON.parse(localStorage.getItem(KEY) || "null"));
-	} catch (_) {
-		return readTabs(null);
-	}
-}
-
-function save() {
-	try {
-		localStorage.setItem(KEY, JSON.stringify(tabs));
-	} catch (_) {
-		/* private mode or full: the tabs only last this visit */
-	}
 }
 
 /** Takes the new tabs, draws them, and makes the route the tab in focus. */
@@ -86,8 +67,7 @@ function set(next, { route = true } = {}) {
 		if (!parkTabEdit(composer.tabId)) return;
 	}
 	if (next !== tabs) {
-		tabs = next;
-		save();
+		keepTabs(next);
 		for (const id of parkedEdits.keys()) if (!paneOf(tabs, id)) parkedEdits.delete(id);
 		for (const id of readerPositions.keys()) if (!paneOf(tabs, id)) readerPositions.delete(id);
 		for (const id of readerCopies.keys()) if (!paneOf(tabs, id)) readerCopies.delete(id);
@@ -123,7 +103,7 @@ function set(next, { route = true } = {}) {
 /** Browser history carries the tab that owned the route when it was opened. */
 export function restoreHistoryTab(id, path) {
 	if (!id) return true;
-	if (!tabs) tabs = load();
+	if (!tabs) loadTabs();
 	if (!paneOf(tabs, id)) return true;
 	const next = pickTab(tabs, id);
 	const resume = path === "editor" && composer.tabId !== id && parkedEdits.has(id);
@@ -144,7 +124,7 @@ function exists(path) {
 
 /** The route changed: the pane in focus follows it (or a tab already there comes forward). */
 export function followTabs(path) {
-	if (!tabs) tabs = load();
+	if (!tabs) loadTabs();
 	if (!started) {
 		// The app just opened: the tabs kept from last time stay as they were, and
 		// the place it opened on gets a tab of its own if the pane in focus has none.
@@ -299,6 +279,14 @@ function placeAt(target) {
 }
 
 export function initStrip() {
+	// While the Notepad is open in this tab, a card opens in a new tab beside
+	// it (a computer has tabs), so the writing stays as it is in its own.
+	setDetour((path) => {
+		if (!path.startsWith("note/") || parseHash().path !== "editor" || !composer.tabId || composer.tabId !== focusedTab()?.id || composer.leaving || isDrawer()) return false;
+		openInNewTab(path);
+		return true;
+	});
+	document.addEventListener("sy-focus-tab", (e) => focusTab(e.detail.id));
 	// A mounted reader or editor can stay in the pane beside the focused one.
 	// Interacting with it gives its own tab focus before the control handles the event.
 	for (const [surface, owner] of [[editor, composer], [reader, session], [document.getElementById("viewer"), session]]) {

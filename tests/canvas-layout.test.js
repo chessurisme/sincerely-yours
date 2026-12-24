@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { foldInfo, makeElement } from "../src/models/canvas.js";
+import { foldInfo } from "../src/models/canvas-folding.js";
+import { makeElement } from "../src/models/canvas.js";
 import { BAR, GAP, held, joinFrames, kidsOf, layoutFrame, PAD } from "../src/models/canvas-layout.js";
 
 const shape = (id, x, y, w = 40, h = 20, extra = {}) => makeElement("shape", { id, x, y, w, h, ...extra });

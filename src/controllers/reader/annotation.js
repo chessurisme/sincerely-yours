@@ -15,7 +15,7 @@ import { annotationEditor, readerAnnotation, readerMeta, readerNotes, readerNote
 import { setTimeSeeker } from "../../views/editor/time-seeker.js";
 import { renderNotePages, setNoteSaved, setNotesHint, setNotesOpen } from "../../views/reader/notes-pane.js";
 import { markDirty } from "../sync.js";
-import { syncSeparatedNotes } from "./notes-pane.js";
+import { syncSeparatedNotes } from "./separate-notes.js";
 
 /** The page open in the pad, as one of the note's pages (the first if it's gone). */
 function openPage(n) {

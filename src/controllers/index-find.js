@@ -1,4 +1,4 @@
-// The search in one Index's page (controllers/indexes.js puts it there): it
+// The search in one Index's page (controllers/index-detail.js puts it there): it
 // looks only through that Index's cards, its sections' too, and the notes on
 // them (models/index-search.js). Its chips are the kinds and tags this Index
 // has; they show only while the search is in use, so the page stays plain. Once

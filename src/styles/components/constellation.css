@@ -49,7 +49,7 @@
 .constellation__map:active, .constellation--dragging .constellation__map { cursor: grabbing; }
 /* No ring around the whole sky when it has focus: the page's teal (or white) outline drew two lines across the map, above and below. Keyboard focus brightens the stars' circle instead. */
 .constellation__map:focus, .constellation__map:focus-visible { outline: none; }
-/* Threads are bundled, many to a path, each bundle faded with stroke-opacity (views/same-space/constellation.js). */
+/* Threads are bundled, many to a path, each bundle faded with stroke-opacity (views/same-space/map-drawing.js). */
 .constellation__line { fill: none; stroke: #91a9bd; stroke-width: 0.8px; vector-effect: non-scaling-stroke; transition: stroke-opacity 0.3s; }
 .constellation__line--near { stroke: #89bdb5; }
 /* Pointing at or holding a star fades the rest over 0.3 s, and back again on letting go. */
@@ -67,7 +67,7 @@
 .constellation__star.is-arriving { animation: constellation-arrive 0.2s ease-out backwards; }
 @keyframes constellation-arrive { from { opacity: 0; } }
 .constellation__label { fill: #bdcad8; font: 450 calc(5.5px / var(--k, 1)) var(--f-sans); dominant-baseline: hanging; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #111820; stroke-width: calc(2px / var(--k, 1)); transition: opacity 0.3s; }
-/* Names fade in with the zoom: --names and --names-near are set each frame by paintView in views/same-space/constellation.js. */
+/* Names fade in with the zoom: --names and --names-near are set each frame by paintView in views/same-space/map-camera.js. */
 .constellation__label { opacity: calc(0.6 * var(--names, 0)); }
 .constellation__label[data-prominent="true"] { opacity: calc(0.75 * var(--names-near, 0)); }
 .constellation__star--middle .constellation__label { fill: #f0d8b2; opacity: 0.9; }

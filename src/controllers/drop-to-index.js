@@ -7,7 +7,7 @@
 import { addToIndex, findIndex } from "../models/indexes.js";
 import { renderPins } from "../views/pins.js";
 import { toast } from "../views/components/sheet.js";
-import { parseHash } from "./router.js";
+import { parseHash } from "./route.js";
 import { markDirty } from "./sync.js";
 
 const TYPE = "application/x-sy-card";

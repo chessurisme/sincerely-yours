@@ -12,7 +12,7 @@ import { state } from "../models/state.js";
 import { isNeedsSignIn } from "../services/drive-sync.js";
 import * as drive from "../services/google/drive.js";
 import { toast } from "../views/components/sheet.js";
-import { showSignInNeeded } from "./sync.js";
+import { showSignInNeeded } from "./sign-in-needed.js";
 
 const FILE_WORKERS = 6;
 const fileQueue = new Map(); // attachment id -> { driveId, meta }

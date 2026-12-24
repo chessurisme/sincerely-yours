@@ -22,7 +22,7 @@ import { $ } from "../views/dom.js";
 import { setPhrase } from "../views/door.js";
 import { reshuffleThemes } from "../views/thread/themes.js";
 import { renderThread } from "../views/thread/thread.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { markDirty } from "./sync.js";
 
 const sizeLabel = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`);

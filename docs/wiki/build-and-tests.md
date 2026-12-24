@@ -10,6 +10,10 @@ The build fails when the first-load script passes **340 KB gzip** or the style p
 
 The production browser suite serves exact deployment headers, exercises offline shell/Canvas, storage failures, two tabs, sharing, archives, PDFs, list admission, focus, zoom and automated WCAG checks. Live Google/AI/OCR, native share, real mobile devices and screen readers need separate checks.
 
+## How files may depend on each other
+
+`tests/architecture.test.js` fails when a model imports a view or a service, a view imports a controller, or files import each other in a loop. To undo a loop, put what the two share in a file of its own, or have the higher file hand the lower one what it needs in its `init…()`.
+
 ## Longer documents
 
 `docs/design-laws.md` explains the 34 design laws the app follows and what is left to do; `docs/audit-and-refactoring-plan.md` records the inspected baseline; `docs/refactoring-validation.md` records implementation and release limits.

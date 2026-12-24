@@ -20,7 +20,7 @@ import { showSheet } from "../views/components/sheet.js";
 import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
 import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
 import { clearSearch, openCommandPage, runSearch, showSearch, searchHistory } from "./search.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 
 const MAX_TAGS = 14;
 const MAX_MOODS = 8;

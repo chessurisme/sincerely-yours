@@ -9,7 +9,7 @@ import { bookmarkIcon } from "../icons/lucide.js";
 import { reduceMotion } from "../media-queries.js";
 import { readerBody, readerBookmarkList, readerBookmarksBtn, readerBookmarksPanel } from "./elements.js";
 import { locate } from "./passages.js";
-import { closeToc } from "./toc.js";
+import { closeToc, closeBookmarks } from "./bar-lists.js";
 
 /** A ribbon at the start of each bookmarked passage still in the card. */
 export function paintBookmarks() {
@@ -83,11 +83,4 @@ export function openBookmarks() {
 	readerBookmarksBtn.setAttribute("aria-expanded", "true");
 	const first = readerBookmarkList.querySelector("button:not(:disabled)");
 	if (first) first.focus({ preventScroll: true });
-}
-
-export function closeBookmarks({ refocus = false } = {}) {
-	if (readerBookmarksPanel.hidden) return;
-	readerBookmarksPanel.hidden = true;
-	readerBookmarksBtn.setAttribute("aria-expanded", "false");
-	if (refocus) readerBookmarksBtn.focus({ preventScroll: true });
 }

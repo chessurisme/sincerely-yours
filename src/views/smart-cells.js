@@ -1,7 +1,7 @@
 // How a smart table's cells look (models/smart-table.js has the rules):
 // chips for selects, links, emails and phones, a box for a checkbox, a
 // friendly date, a formatted number, files as chips and pictures as
-// pictures. The editor draws these over its cells (views/editor/smart-table.js)
+// pictures. The editor draws these over its cells (views/editor/smart-table-decorations.js)
 // and cards and the reader draw a saved table with them (utils/markdown.js:
 // drawSmartTable), so both look the same.
 import { calculate, checkboxText, dateLabel, formatNumber, isChecked, LINK_TYPES, moneyParts, isEmail, isPhone, readDate, readNumber, readPicks, urlHref } from "../models/smart-table.js";

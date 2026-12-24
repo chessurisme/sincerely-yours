@@ -4,7 +4,8 @@ import { chatMessages, chatTitle } from "./chat.js";
 import { firecrawl } from "./firecrawl.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage } from "./page.js";
-import { articleHTMLToMarkdown, decodeEntities, fetchWeb } from "./web.js";
+import { articleHTMLToMarkdown, decodeEntities } from "./article-html.js";
+import { fetchWeb } from "./web.js";
 import { escapeMd } from "./wikipedia.js";
 
 /** Markdown without the line breaks ("<br />", "\") a message can start or end with. */

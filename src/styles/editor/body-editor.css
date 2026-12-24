@@ -213,7 +213,7 @@
 }
 /* A table fills the column, and once its columns can't fit at a readable
    width it scrolls sideways rather than squeezing them: the box around it
-   scrolls (views/editor/smart-table.js: TableView). A column dragged to a
+   scrolls (views/editor/smart-table-view.js: TableView). A column dragged to a
    width keeps it (its <col>); prosemirror-tables sets the table's width then. */
 .pm-editor .ProseMirror .tableWrapper {
 	max-width: 100%;

@@ -3,7 +3,7 @@
 // what `then` holds comes after it (asking why a link was saved).
 import { $ } from "../views/dom.js";
 import { kept, KEPT_MS } from "../views/kept.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 
 let keptNoteId = null;
 let keptThen = null;

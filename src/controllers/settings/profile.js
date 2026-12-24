@@ -10,7 +10,7 @@ import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { logoutYes, pictureFrameImg, pictureFrameLetter } from "../../views/settings/profile.js";
 import { setAvatarSource, unlinkGoogle } from "../account.js";
-import { go } from "../router.js";
+import { go } from "../route.js";
 import { markDirty, sync, syncRun, syncTimer } from "../sync.js";
 import { exportData } from "./import-export.js";
 

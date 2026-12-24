@@ -4,6 +4,7 @@
 // start, and the Canvas model loads only with the Canvas.
 
 export const cv = {
+	active: false, // the Canvas tab is in front
 	doc: null, // the canvas on the board (models/canvas.js), made when the Canvas first loads (initCanvas)
 	noteId: "", // the card it's saved in, or "" for the board kept on this device
 	title: "",

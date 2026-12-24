@@ -10,7 +10,7 @@ import { state } from "../models/state.js";
 import { cdEl } from "../views/cards/media-cards.js";
 import { toast } from "../views/components/sheet.js";
 import { isPlayable } from "../views/reader/music.js";
-import { go, parseHash } from "./router.js";
+import { go, parseHash } from "./route.js";
 
 const ORIGINS = {
 	youtube: "https://www.youtube-nocookie.com",

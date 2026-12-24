@@ -9,7 +9,8 @@ import { fetchMusic } from "./music.js";
 import { fetchBitbucket, fetchGitHub } from "./repos.js";
 import { placeFromLink } from "./more-sites.js";
 import { fetchSubstackNote } from "./substack.js";
-import { fetchWeb, loadArticleTools } from "./web.js";
+import { fetchWeb } from "./web.js";
+import { loadArticleTools } from "./article-html.js";
 import { fetchWikipedia } from "./wikipedia.js";
 import { fetchYouTube } from "./youtube.js";
 

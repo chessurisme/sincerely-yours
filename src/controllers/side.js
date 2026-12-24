@@ -10,7 +10,7 @@ import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
 import { initDropToIndex } from "./drop-to-index.js";
 import { initPinOrder } from "./pin-order.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { initSideDrag } from "./side-drag.js";
 import { searchHistory, showSearch } from "./search.js";
 

@@ -26,6 +26,7 @@ import { conversationCardEl } from "./conversation-card.js";
 import { fontCardEl } from "./font-card.js";
 import { captionedImage, galleryTiles, imageEl, playBadge } from "./media.js";
 import { cdEl, documentCardEl, localVideoEl, textPageEl } from "./media-cards.js";
+import { nameLink } from "./name-link.js";
 import { paletteStrip } from "./palette.js";
 import { showcaseCaption, showcaseCardEl } from "./showcase-card.js";
 import { substackNoteCardEl } from "./substack-note-card.js";
@@ -346,21 +347,6 @@ function fillFace(el, n) {
 		img.draggable = false;
 	});
 	if (hasAttachments(n)) body.prepend(attView.attachmentsEl(n.attachments, "atts atts--stack card__atts"));
-}
-
-/**
- * A link with nothing to read out (an empty [](url), or a picture with no
- * alt text) is named after where it goes, so a screen reader doesn't just say "link".
- */
-export function nameLink(a) {
-	if (a.textContent.trim() || a.getAttribute("aria-label") || a.querySelector("img[alt]:not([alt=''])")) return;
-	let where = a.getAttribute("href") || "";
-	try {
-		where = new URL(where, location.href).hostname.replace(/^www\./, "") || where;
-	} catch {
-		/* not a full address: keep it as written */
-	}
-	a.setAttribute("aria-label", where ? `Link to ${where}` : "Link");
 }
 
 /** A checklist box says what it's for (the item's text) to screen readers. */

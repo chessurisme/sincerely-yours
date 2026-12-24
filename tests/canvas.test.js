@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElements, colorHex, docCode, elbowRuns, lineEnds, linePoints, lineSides, moveBy, shapeElbow, tidyRuns, foldInfo, groupInto, makeElement, newDoc, normalizeCanvas, normalizeElement, parseCode, peelGroup, routePoints, withHeld } from "../src/models/canvas.js";
+import { cloneElements, groupInto, peelGroup, withHeld } from "../src/models/canvas-groups.js";
+import { colorHex, makeElement, newDoc } from "../src/models/canvas.js";
+import { docCode, parseCode } from "../src/models/canvas-code.js";
+import { elbowRuns, lineEnds, linePoints, lineSides, shapeElbow, tidyRuns, routePoints } from "../src/models/canvas-lines.js";
+import { moveBy } from "../src/models/canvas-boxes.js";
+import { foldInfo } from "../src/models/canvas-folding.js";
+import { normalizeCanvas, normalizeElement } from "../src/models/canvas-check.js";
 import { pageCode, readCode, sniffLang } from "../src/models/canvas-langs.js";
 import { foldUnder, mindLayout, organize } from "../src/models/canvas-mind.js";
 

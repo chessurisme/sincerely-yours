@@ -17,7 +17,7 @@ import { editorTitle } from "../views/composer/elements.js";
 import { $ } from "../views/dom.js";
 import { dayKey } from "../utils/dates.js";
 import { reduceMotion } from "../utils/motion.js";
-import { go, parseHash } from "./router.js";
+import { go, parseHash } from "./route.js";
 import { searchHistory, showSearch } from "./search.js";
 
 const box = $("#surprise");

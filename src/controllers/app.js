@@ -29,7 +29,7 @@ import { resolvePendingArticles } from "./link-cards.js";
 import { BIO_UNLOCKED_KEY } from "./lock.js";
 import { warmNewestCards } from "./offline-cards.js";
 import { refreshFromDrive } from "./pull-to-sync.js";
-import { renderRoute } from "./router.js";
+import { renderRoute } from "./route.js";
 import { saveSharedNote } from "./share-target.js";
 import { loadSyncedSettings } from "../models/synced-settings.js";
 import { applyDisplay, readDisplaySettings } from "./settings-sync.js";

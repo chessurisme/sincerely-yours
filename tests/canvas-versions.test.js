@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeElement, normalizeCanvas, SAME } from "../src/models/canvas.js";
+import { makeElement } from "../src/models/canvas.js";
+import { normalizeCanvas, SAME } from "../src/models/canvas-check.js";
 import { addVersion, KEEP, resolve, starVersion } from "../src/models/canvas-versions.js";
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";

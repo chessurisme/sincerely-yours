@@ -11,7 +11,7 @@ export const composer = {
 	intoCard: "", // a card's id: the new note sits on that card when saved (the reader's Cards tab, models/child-cards.js)
 	aiLocked: false, // Block AI picked in the Notepad (controllers/composer/ai-mode.js): saved as the note's aiLocked
 	autosaved: false, // the card being edited was autosaved once (its earlier copy is kept)
-	leaving: false, // the Notepad is going back where it came from: a card opens in this tab (router.js: go)
+	leaving: false, // the Notepad is going back where it came from: a card opens in this tab (strip.js: setDetour)
 };
 
 export const parkedEdits = new Map(); // unfinished card edits keyed by app tab ID

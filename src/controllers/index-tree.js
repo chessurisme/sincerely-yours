@@ -1,8 +1,8 @@
 // One Index's page as an accordion: its sections (Indexes inside it, as
 // deep as they go) fold open to their own sections and cards. A card row is its kind's icon, its name, its short ID (a tap
 // copies it) and a "···" menu; a section row folds open or shut and has its own "···". In My order the
-// top rows have a grip to drag (controllers/indexes.js does the dragging).
-// Drawn by controllers/indexes.js, which owns the sheets this calls back to.
+// top rows have a grip to drag (controllers/index-drag.js does the dragging).
+// Drawn by controllers/index-detail.js, which says what its menus do.
 import { treeEntries, wallEntries } from "../models/index-rules.js";
 import { entryFacts, removeFromIndex } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
@@ -58,7 +58,7 @@ export function treeEl(hooks, index, { grips = false } = {}) {
 	const ctx = { notes, indexes, hooks, facts: entryFacts() };
 	const ul = el("ul", "index-tree");
 	ul.setAttribute("aria-label", index.name);
-	// Whose entries these are: a long press drags among them (controllers/indexes.js).
+	// Whose entries these are: a long press drags among them (controllers/index-drag.js).
 	ul.dataset.owner = index.id;
 	const top = childrenEls(index, index.id, 0, new Set([index.id]), ctx);
 	const count = top.length;
@@ -248,7 +248,7 @@ function leafEl(note, parent, depth, ctx, path) {
 	const openBtn = el("button", "index-tree__card");
 	openBtn.type = "button";
 	openBtn.dataset.openNote = note.id;
-	// A song or a recording: its icon is a Play button, and it plays within this Index (controllers/indexes.js: paintPlaying).
+	// A song or a recording: its icon is a Play button, and it plays within this Index (controllers/index-music.js: paintPlaying).
 	const song = !shown.hidden && isPlayable(note);
 	openBtn.innerHTML = `${shown.child ? '<span class="index-tree__child" aria-hidden="true">⤷</span>' : ""}${song ? "" : typeIcon(shown.hidden ? "note" : cardType(note) || "note", "icon icon--16 index-tree__kind")}<span class="index-tree__title"></span>`;
 	if (shown.hidden) {

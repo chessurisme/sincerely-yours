@@ -1,18 +1,12 @@
 // Adding and removing files in the editor (the composer).
 import * as attFiles from "../../services/attachments.js";
 import { composer } from "../../models/composer-session.js";
+import { saveDraftFiles } from "../../models/drafts.js";
 import { db } from "../../models/db.js";
-import { state } from "../../models/state.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { editorAttach, editorFile } from "../../views/composer/elements.js";
 import { saveNote } from "./composer.js";
-
-export function saveDraftFiles() {
-	if (state.editing) return;
-	state.draft.files = composer.files.slice();
-	db.setSetting("draftFiles", state.draft.files);
-}
 
 /** Store and list the files; returns how many made it. A file that can't be kept says why. */
 async function addFiles(files) {
@@ -37,7 +31,7 @@ async function addFiles(files) {
 }
 
 export function initComposerAttachments() {
-	// A smart table's file cell (views/editor/smart-table.js) keeps its files
+	// A smart table's file cell (views/editor/smart-table-pickers.js) keeps its files
 	// with the note, like Attach files; the cell links to each by its id. The
 	// note isn't saved here: the person is still writing in the table.
 	document.getElementById("editor-body").addEventListener("sy-cell-files", (e) => {

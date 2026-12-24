@@ -21,7 +21,7 @@ import { chooseCover } from "./cover.js";
 import { chooseDownload } from "./downloads.js";
 import { refreshCard } from "./link-cards.js";
 import { deleteNote, shareNote } from "./note-actions.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { openShare } from "./share-entry.js";
 import { openSameSpace } from "./same-space.js";
 import { startSelecting } from "./select-cards.js";
