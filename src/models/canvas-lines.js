@@ -84,7 +84,7 @@ export function elbowRuns(a, b, sides = {}) {
 /** Where two pieces meet. */
 const corner = (p, q) => (p.axis === "x" ? [p.at, q.at] : [q.at, p.at]);
 
-/** Points with the repeats and the points in a straight row left out. */
+/** Points with the repeats and the points in a straight row left out, but never fewer than two. */
 function tidy(pts) {
 	const clean = [];
 	for (const p of pts) {
@@ -92,6 +92,8 @@ function tidy(pts) {
 		if (last && Math.abs(last[0] - p[0]) < 0.01 && Math.abs(last[1] - p[1]) < 0.01) continue;
 		clean.push(p);
 	}
+	// Both ends on one spot (a line just begun): it still has two, for its arrowheads.
+	if (clean.length === 1) clean.push([...clean[0]]);
 	for (let i = clean.length - 2; i > 0; i--) {
 		const [p, q, r] = [clean[i - 1], clean[i], clean[i + 1]];
 		if ((Math.abs(p[0] - q[0]) < 0.01 && Math.abs(q[0] - r[0]) < 0.01) || (Math.abs(p[1] - q[1]) < 0.01 && Math.abs(q[1] - r[1]) < 0.01)) clean.splice(i, 1);
