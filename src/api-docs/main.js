@@ -46,6 +46,13 @@ for (const h of doc.querySelectorAll("h1, h2")) {
 	} else (group || navList).appendChild(li);
 	links.set(h, a);
 }
+// Smaller headings aren't in the contents, but the words link to them.
+for (const h of doc.querySelectorAll("h3")) {
+	const id = slug(h.textContent);
+	if (used.has(id)) continue;
+	used.add(id);
+	h.id = id;
+}
 
 // Tables scroll sideways inside themselves on a phone, never the page.
 for (const table of doc.querySelectorAll("table")) {

@@ -122,14 +122,14 @@ const AGENTS = {
 	claude: {
 		label: "Claude",
 		title: "Connect to Claude",
-		steps: ["In Claude, open Settings, then Connectors.", "Choose Add custom connector.", "Name it Sincerely Yours and paste this address:"],
+		steps: ["In Claude, open Customize, then Connectors.", "Choose Add, then Add custom connector.", "Name it Sincerely Yours and paste this address:"],
 		after: "Claude then opens this app to ask if it may connect.",
 	},
 	chatgpt: {
 		label: "ChatGPT",
 		title: "Connect to ChatGPT",
-		steps: ["In ChatGPT on the web, open Settings, then Apps (or Connectors).", "Choose Create, and name it Sincerely Yours.", "Set Authentication to OAuth and paste this address:"],
-		after: "ChatGPT then opens this app to ask if it may connect.",
+		steps: ["In ChatGPT on the web, open Plugins.", "Choose the plus button, then Add custom MCP server.", "Name it Sincerely Yours, set the sign-in to OAuth, and paste this address as the Server URL:"],
+		after: "Choose Create as a plugin, then install it. ChatGPT then opens this app to ask if it may connect.",
 	},
 	other: {
 		label: "Another agent",

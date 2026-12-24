@@ -9,12 +9,14 @@ The SY API lets you reach your cards from outside the app. SY is Sincerely Yours
 | Word | What it is |
 | --- | --- |
 | **Card** | Anything you saved: a note you wrote, a link, a picture, a PDF, a sound, or a canvas board. |
-| **Box** | A named group of cards on the Shelf. A card can be in many boxes. |
+| **Note on a card** | A whole card that sits on another card, one level deep. See [Notes on cards](#notes-on-cards). |
+| **Index** | A named list that points to cards, like a book's table of contents. A card can be in many. Agents read and change Indexes through [MCP](#mcp). |
+| **Box** | The older kind of group, from before Indexes. The app turns each box into an Index. See [Boxes](#boxes). |
 | **Tag** | A free word on a card, like `reading`. |
-| **Pin** | Putting a card on the board at the top of home. The board holds 10. |
+| **Pin** | Keeping a card first on Home. Up to 100 cards can be pinned. |
 | **File** | A picture, PDF or sound a card keeps. |
 | **Same Space** | SY's feature that finds cards close to a card. |
-| **Canvas** | A board of shapes and pictures. You can read one through the API, not make one. |
+| **Canvas** | A board of shapes, lines and pictures. You can read one, make one from diagram code, and draw on it again. |
 
 ## Where your cards live
 
@@ -49,7 +51,7 @@ curl "{{origin}}/api/v1/cards?limit=5" \
 
 ## Requests
 
-Every request must send a `User-Agent` header naming your app. Requests with a JSON body must set `Content-Type: application/json`. Requests that send a file use `multipart/form-data`. All times are ISO 8601 in UTC.
+Every request must send a `User-Agent` header naming your app; without one the answer is `400`. Requests with a JSON body must set `Content-Type: application/json`. Requests that send a file use `multipart/form-data`. All times are ISO 8601 in UTC.
 
 ---
 
@@ -136,6 +138,8 @@ A token that is missing, wrong, run out, or signed for another method or path ge
 
 There is one scope today: **everything**. A key sees every card in your backup, private notes too. Finer scopes may come later.
 
+Private cards (tagged `private`, `nsfw` or `hidden`) come back in lists and searches like any other, marked `private: true`. If your script shows cards to someone, leave those out yourself.
+
 ## How turning a key off works
 
 The list of your keys is kept in **your** Google Drive, next to your backup. The server checks that list on every request. Deleting a key on the Extensions page takes it off the list, so it stops working at once, everywhere.
@@ -155,9 +159,9 @@ Every call costs credits. Each key gets **600 credits every 5 minutes**. When th
 | Kind of call | Cost |
 | --- | --- |
 | Usage check | 0 (free) |
-| Read: list, get, read a file, read a canvas, tags, boxes | 1 |
-| Search, and Same Space connections | 3 |
-| Write: create, change, delete, tags, boxes, pins | 5 |
+| Read: list, get, read a file, read a canvas, tags, boxes, session | 1 |
+| Search (`/search`, or `/cards` with `q`), and Same Space connections | 3 |
+| Write: create, change, delete, tags, boxes, pins, drawing on a canvas | 5 |
 | Upload a picture, PDF or sound | 10 |
 
 > **Honest note.** The count is kept in the server's memory. It is a brake against a runaway script, not an exact meter: after a quiet spell the count starts fresh. Google Drive has its own limits behind it, and the API passes those on as `503`.
@@ -169,10 +173,14 @@ Every call costs credits. Each key gets **600 credits every 5 minutes**. When th
 | A whole request (any call) | 4.5 MB. This is Vercel's limit for every request. |
 | One picture, PDF or sound, sent through the API | 4 MB |
 | One file, sent through MCP as text (base64) | 3 MB |
-| One file read back through the API | 4.5 MB |
+| One file read back through the API | 4 MB (4,000,000 bytes) |
 | Original image used to make an optimized sharing copy | 32 MiB (64 megapixels) |
 | Static optimized image copy | At most 2 MiB, longest edge 2560 px |
 | Files a card keeps | 10 |
+| A card's text, pasted pictures included | 2,000,000 characters |
+| A title | 300 characters |
+| Tags on a card | 30, each up to 40 letters |
+| Diagram code | 200,000 characters |
 | Changes waiting for the app to take in | 200 |
 
 A file bigger than the upload limits is added in the app, or compressed by the caller before sending. To read a large picture, request its optimized copy below. Upload limits apply before the server can process an image.
@@ -253,15 +261,16 @@ Branch on `type`. The `detail` text is for people and may change.
 | 200 | | It worked. |
 | 201 | | Created. |
 | 204 | | It worked, and there is nothing to send back. |
-| 400 | BadRequest | The request is malformed or missing something. |
+| 400 | BadRequest | The request is malformed or missing something, such as the `User-Agent` header. |
 | 401 | Unauthorized | The token is missing or wrong, or the key was deleted. |
 | 403 | Forbidden | The key is read only, or the backup is locked with a password. |
 | 404 | NotFound | Nothing with that ID. |
 | 406 | NotAcceptable | Content was asked for in a format the API can't give. |
 | 409 | Conflict | A box with that name exists already. |
-| 413 | PayloadTooLarge | A file is over 4 MB. |
+| 409 | Ambiguous | A short ID sent as `parent` fits more than one card. Send more of it. |
+| 413 | PayloadTooLarge | A file is over 4 MB, or diagram code is over 200,000 characters. |
 | 415 | UnsupportedMediaType | The file isn't a picture, PDF or sound the API takes, or the content type isn't supported. |
-| 422 | Unprocessable | Well formed, but it can't be done (the board is full, the card is a link card, the note is empty). |
+| 422 | Unprocessable | Well formed, but it can't be done (100 cards are pinned already, the card is a link card, the note is empty, there is no Drive backup yet). |
 | 429 | RateLimited | Out of credits. See the `RateLimit` header. |
 | 500 | InternalServerError | Our mistake. A read is safe to try again; after a write, check whether the change was saved before trying again. |
 | 503 | Unavailable | Google Drive can't be reached, or too many changes are waiting. Try later. |
@@ -276,7 +285,7 @@ A card is anything you saved in SY.
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `id` | string | The card's ID. |
+| `id` | string | The card's full ID. The app shows its first 8 characters, the **short ID**. Addresses here (`/cards/:id`) need the full one; `parent` and the [MCP tools](#card-ids) take either. |
 | `type` | string | The kind of card. See [Card types](#card-types). |
 | `title` | string | The title. For a note without one, its first line. |
 | `summary?` | string | A link card's summary, when it has one. |
@@ -285,7 +294,7 @@ A card is anything you saved in SY.
 | `tables?` | array | A note's smart tables, with `content`: `[{ "table": 1, "columns": [{ "name": "Paid", "type": "checkbox" }] }]`. `table` counts every table in the note from 1. See [Smart tables](#smart-tables). |
 | `source?` | object | `{ "url": "…" }`, where a link card came from. |
 | `tags` | array | `[{ "name": "reading" }]` |
-| `boxes` | array | `[{ "id": "…" }]`, the boxes it is in. |
+| `boxes` | array | `[{ "id": "…" }]`, the [boxes](#boxes) it is in. Indexes don't show here. |
 | `files?` | array | The pictures, PDFs and sounds the card keeps (see [Files](#files)). |
 | `completed` | boolean | Marked done (read, watched, bought). |
 | `pinned?` | Timestamp | When it was pinned to the board. Missing when it isn't pinned. |
@@ -316,7 +325,7 @@ A card is anything you saved in SY.
 
 `GET /cards`
 
-Returns your cards, the newest first. Cards in the trash are left out.
+Returns your cards, the newest first. Cards in the trash are left out. Notes on cards are in the list too, each with its `parent`, and so are private cards.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -340,16 +349,18 @@ GET /api/v1/cards?boxId=5d0c1a52-0f6e-4f0a-8a59-0f0d7f0e4b11&include=content
 
 Saves a link, a written note, or a picture, PDF or sound. It answers `201 Created` with the new card.
 
-**From JSON** (a link or a note). Send **exactly one** of `url` or `content`:
+**From JSON** (a link, a note or a diagram). Send **exactly one** of `url`, `content` or `canvas`:
 
 | Property | Type | Description |
 | --- | --- | --- |
 | `url` | string | A web address to save. |
 | `content` | string or Content | A note. A plain string is read as Markdown. |
-| `title` | string | A title. Optional. |
+| `canvas` | object | A diagram as code: `{ "format", "code" }`. See [Canvas](#canvas). |
+| `tables` | array | With `content`: its tables' column types. See [Smart tables](#smart-tables). Optional. |
+| `title` | string | A title. Optional. A note without one takes its first `#` heading as its title. |
 | `tags` | array | `[{ "name": "work" }]`. Plain strings work too. |
 | `boxes` | array | `[{ "id": "…" }]`, boxes to put it in. |
-| `parent` | string | A card's ID: the new card is saved inside it, as one of its notes. Optional. |
+| `parent` | string | A card's ID, full or short: the new card is saved inside it, as its last note. Optional. |
 
 ```json
 {
@@ -407,7 +418,7 @@ Send only what should change.
 | --- | --- | --- |
 | `title` | string | A new title. |
 | `completed` | boolean | Mark it done, or `false` to clear that. |
-| `parent` | string or null | Move the card inside this card as one of its notes. `null` or `""` makes it a card of its own again. |
+| `parent` | string or null | A card's ID, full or short: move the card inside it, as its last note. `null` or `""` makes it a card of its own again. |
 
 ## Notes on cards
 
@@ -416,7 +427,7 @@ A card can hold other cards as its notes, one level deep. A note is a whole card
 - A note can't hold notes.
 - A card that has notes can't go inside another card. Move its notes out first (`422`, "This card has notes. Move them out first.").
 - A note is private when its card is.
-- Deleting a card through the API leaves its notes as cards of their own.
+- `DELETE /cards/:id` leaves its notes as cards of their own. An agent on [MCP](#tools) can choose to delete them too.
 
 To link to any card in Markdown, write `[[its short ID]]`, such as `[[3f2a9c1d]]`. The app shows the card's title, "Deleted card" once it is deleted, and "Private card" while private cards are hidden.
 
@@ -448,7 +459,7 @@ Tags are kept in small letters. Adding a tag that is already there does nothing.
 
 ## Boxes on a card
 
-`POST /cards/:id/boxes` puts the card in the boxes listed in the body: `[{ "id": "…" }]`.
+`POST /cards/:id/boxes` puts the card in the boxes listed in the body: `[{ "id": "…" }]`. Read [Boxes and Indexes](#boxes-and-indexes) first: this may not change the Index in the app.
 
 ## Pin and unpin
 
@@ -466,7 +477,7 @@ Moves the card to the trash. Answers `204`. It can be restored for 30 days, here
 
 `POST /cards/:id/restore`
 
-Brings a card back from the trash.
+Brings a card back from the trash. Answers `200` with the card.
 
 ---
 
@@ -490,6 +501,7 @@ Each card gets a type. Some types you choose by what you save. Others, a link's 
 | Several pictures | `file` sent once per picture, to the same card | `gallery` |
 | A PDF | `file` with a PDF | `pdf` (Document) |
 | A sound | `file` with an MP3, M4A, AAC, WAV, FLAC, OGG or AIFF | `audio` |
+| Another file, added in the app (a zip, a Word file) | Not through the API | `file` |
 | A diagram or drawing board | `canvas`: `{ "format": "mermaid", "code": "…" }`. See [Canvas](#canvas). | `canvas` |
 | A link to a web page | `url` | Decided by the app (see below) |
 
@@ -512,7 +524,7 @@ Until the app reads a link, it is a note holding the address, with no type yet.
 
 ## Other types
 
-Every type's name is listed by the search: `type:<name>`, such as `type:recipe`. The full list is `ai-chat`, `article`, `image`, `video`, `ted`, `pdf`, `reddit`, `substack-note`, `instagram-post`, `facebook-post`, `mastodon-post`, `bluesky-post`, `x-post`, `threads-post`, `linkedin-post`, `tiktok-post`, `tumblr-post`, `product`, `music`, `album`, `playlist`, `font`, `carousel`, `recipe`, `book`, `movies`, `repo`, `webpage`, `event`, `place`, `listing`, `podcast`, `tv`, `app`, `game`, `course`, `job`, `paper`, `design`, `hn`, `stack`, `note`, `checklist`, `quote`, `gallery`, `audio`, `palette`, `canvas`, `code`, `contact`, `table`, `countdown`, `wikipedia`.
+Every type's name is listed by the search: `type:<name>`, such as `type:recipe`. The full list is `ai-chat`, `article`, `image`, `video`, `ted`, `pdf`, `reddit`, `substack-note`, `instagram-post`, `facebook-post`, `mastodon-post`, `bluesky-post`, `x-post`, `threads-post`, `linkedin-post`, `tiktok-post`, `tumblr-post`, `product`, `music`, `album`, `playlist`, `font`, `carousel`, `recipe`, `book`, `movies`, `repo`, `webpage`, `event`, `place`, `listing`, `podcast`, `tv`, `app`, `game`, `course`, `job`, `paper`, `design`, `hn`, `stack`, `note`, `checklist`, `quote`, `gallery`, `audio`, `palette`, `canvas`, `code`, `contact`, `table`, `countdown`, `wikipedia`, `file`.
 
 ---
 
@@ -538,7 +550,7 @@ Send `multipart/form-data` with one `file` part. A card can keep up to 10 files.
 
 `GET /cards/:id/files/:fileId`
 
-Returns the file's bytes, with its own type (`Content-Type`). A file over 4.5 MB is not sent through the API; open it in the app.
+Returns the file's bytes, with its own type (`Content-Type`). A file over 4 MB (4,000,000 bytes) answers `422`; open it in the app.
 
 For a smaller image to share, use `GET /cards/:id/files/:fileId?optimized=1` (or `optimized=true`). Static pictures are resized only when needed, to at most 2560 px on the longest edge and 2 MiB. Screenshots keep lossless PNG when it fits; larger photos use high-quality WebP with transparency retained. The response's `Content-Type` and filename describe the copy. `X-Original-Size` gives the original byte count; `X-Image-Optimized` says whether a new copy was made. The Drive attachment stays unchanged.
 
@@ -640,7 +652,7 @@ A mind map:
 }
 ```
 
-A line that can't be read is left out, and the rest is drawn. The answer then lists those lines under `warnings`. When nothing can be drawn, it answers `422` and makes no card. Code can be up to 200,000 characters.
+A line that can't be read is left out, and the rest is drawn. The answer then lists those lines under `warnings`. When nothing can be drawn, it answers `422` and makes no card. Code over 200,000 characters answers `413`.
 
 ## Read a canvas
 
@@ -671,7 +683,17 @@ The safe way to change a diagram: read it with `GET /cards/:id/canvas?format=mer
 
 # Boxes
 
-A box is a named group of cards on the Shelf. Some boxes are **smart**: they have a `tag`, and every card with that tag is in the box on its own.
+A box is the older kind of group, from before Indexes. The app has no boxes page any more: it shows **Indexes**. These routes still work, for scripts that use them. For anything new, use Indexes through [MCP](#mcp).
+
+Some boxes are **smart**: they have a `tag`, and every card with that tag is in the box on its own.
+
+## Boxes and Indexes
+
+- The next time the app syncs, a new box becomes an Index with the same name and cards. If an Index already has that name, the cards join it.
+- **This happens once for each box.** After that, putting a card in the box or taking one out changes the box, but may not change the Index the person sees.
+- So send a new box's `cards` along with it in `POST /boxes`.
+- An Index made in the app doesn't show in `GET /boxes`.
+- The REST API has no routes for Indexes. The MCP tools `list`, `get_index` and `edit_index` read and change them. A script can call those too, with its key (see [Connect another agent](#connect-another-agent)).
 
 ## The box model
 
@@ -711,15 +733,15 @@ Returns the box with the list of cards in it.
 
 `PUT /boxes/:boxId/cards/:cardId`
 
-Answers `204`. Adding a card that is already there does nothing.
+Answers `204`. Adding a card that is already there does nothing. It may not change the Index in the app (see [Boxes and Indexes](#boxes-and-indexes)).
 
 ## Take a card out of a box
 
 `DELETE /boxes/:boxId/cards/:cardId`
 
-Answers `204`. The card itself stays.
+Answers `204`. The card itself stays, and so does its place in the Index the box became.
 
-Renaming and deleting a box are done in the app for now.
+A box can't be renamed or deleted through the API. To rename or delete the Index it became, use the app, or `edit_index` through MCP.
 
 ---
 
@@ -789,8 +811,8 @@ Write `field:value`. Put the value in quotes when it has a space: `title:"plain 
 | `title` | `title:"plain text"` | Words in the title only. |
 | `domain` | `domain:nytimes.com` | Links saved from that site. |
 | `completed` | `completed:false` | Done, or not done. |
-| `pinned` | `pinned:true` | On the board. |
-| `box` | `box:"Design research"` | In that box (by name or ID). |
+| `pinned` | `pinned:true` | Pinned to Home. |
+| `box` | `box:"Design research"` | In that [box](#boxes) (by name or ID), not in an Index. In MCP, `search_cards` has `index` for that. |
 | `file` | `file:image` | Keeping a picture, PDF or sound (`image`, `audio`, or `file`). |
 | `created` | `created:2026-03` | Saved in that year, month or day. |
 | `modified` | `modified:2026-03-01T00:00:00Z/P7D` | Changed in the 7 days from that moment. |
@@ -831,17 +853,24 @@ The server speaks MCP over HTTP and signs agents in with OAuth. The server's nam
 
 ## Connect Claude
 
-1. In Claude, open **Settings**, then **Connectors**.
-2. Choose **Add custom connector**.
-3. Name it SY and paste the address above.
-4. Claude opens the SY app. Pick Read & write or Read only, then **Allow**.
+1. In Claude, open the [Connectors page](https://claude.ai/customize/connectors).
+2. Choose **Add**, then **Add custom connector**.
+3. Paste the address above, and name it Sincerely Yours.
+4. Keep the sign-in choice Claude picked (OAuth), and choose **Add**.
+5. If you see **Connect**, choose it. Claude opens the SY app. Pick Read & write or Read only, then **Allow**.
+
+On a Team or Enterprise plan, an Owner adds the connector first, in the organization's settings. Then each person connects.
 
 ## Connect ChatGPT
 
-1. In ChatGPT on the web, open **Settings**, then **Apps** (or Connectors).
-2. Choose **Create**, name it SY, and paste the address above.
-3. Set **Authentication** to **OAuth**.
-4. ChatGPT opens the SY app. Pick what it may do, then **Allow**.
+1. In ChatGPT on the web, open the [Plugins page](https://chatgpt.com/plugins).
+2. Choose the plus button, then **Add custom MCP server**.
+3. Name it Sincerely Yours, and paste the address above as the **Server URL**.
+4. Set the sign-in to **OAuth**.
+5. Read the warning, tick **I understand and want to continue**, then choose **Create as a plugin**.
+6. Install the plugin. ChatGPT opens the SY app. Pick what it may do, then **Allow**.
+
+A work or school account may need an admin to allow this.
 
 ## Connect another agent
 
@@ -867,7 +896,7 @@ Twelve tools at most, so an agent picks the right one fast. Today there are elev
 
 | Tool | What it does | Cost |
 | --- | --- | --- |
-| `search_cards` | Find cards by a query (the same syntax as [Search](#search)), or the newest with no query. `index` looks only in one Index and its sections. A note on a card shows its card under `on_card`. | 3 |
+| `search_cards` | Find cards by a query (the same syntax as [Search](#search)), or the newest with no query. Gives 20, or up to 200 with `limit`. `index` looks only in one Index and its sections. A note on a card shows its card under `on_card`. | 3 |
 | `get_card` | Read one card in full: its text, tags, files, the Indexes it is in (`in_index`), its notes in order (`notes`) or the card it sits on (`parent`), and `private`. For a canvas card, `canvas_format` (`mermaid`, `d2`, `jsoncanvas` or `canvas`) gives its board as code. | 1 |
 | `get_connections` | Cards close to one card, as [Same Space](#same-space) worked them out. | 3 |
 | `get_file` | Read a picture, PDF or sound as base64, up to 3 MB. Optional `optimized: true` returns a smaller image copy and adds `optimized` and `original_size` to its details. The original stays unchanged. | 1 |
@@ -875,7 +904,7 @@ Twelve tools at most, so an agent picks the right one fast. Today there are elev
 | `list` | `what`: `indexes` (every Index, with its count, sections, pin and Smart Indexer), `tags`, or `usage` (the limits and their warnings; free). | 1 (usage 0) |
 | `get_index` | Read one Index (by id or name) as the app shows it: its sections, then its cards, in its sort. | 1 |
 | `save_card` | Save one of: `content` (a note), `url` (a link), `file_base64` + `file_name` (a picture, PDF or sound, up to 3 MB), `canvas` (`{ format, code }`, a diagram), or `copy_of` (a copy of a card, inside `parent`). `parent` saves it as a note on that card; `index` lists it in an Index. With `content`: `tables` (see [Smart tables](#smart-tables)) and `files` (below). | 5 (files 10) |
-| `update_card` | Change a title, tags, done, pinned, a note's text, the card it sits on (`parent`), its place among its card's notes (`position`), or a canvas board (`canvas`). A note's smart tables' columns (`tables`), and `files` placed in its text with `content`: `[{ file_base64, file_name }]`, each written where it goes as `[name](#new-file-1)`, `#new-file-2` and on, most often in a smart table's File column. A picture shows in place (made small first); a PDF or sound is kept with the card and linked as `#file-<id>`. Every file must be placed. | 5 (files 10) |
+| `update_card` | Change a title, tags, done, pinned, a note's text, the card it sits on (`parent`), its place among its card's notes (`position`), or a canvas board (`canvas`). A note's smart tables' columns (`tables`), and `files` placed in its text with `content`: `[{ file_base64, file_name }]`, each written where it goes as `[name](#new-file-1)`, `#new-file-2` and on, most often in a smart table's File column. A picture shows in place (made small first); a PDF or sound is kept with the card and linked as `#file-<id>`. Every file must be placed, up to 10 at a time and 3 MB each. | 5 (files 10) |
 | `delete_card` | Move a card to the trash, or `restore: true` to bring it back. A card with notes keeps them as cards, unless `notes: "delete"` sends them too. | 5 |
 | `edit_index` | `action`: `create`, `update` (name, description, sort, pinned, view, Smart Indexer), `delete` (the Index alone, never its cards), `add`, `remove` or `move` a card or a section. Only when the person asks. | 5 |
 
@@ -922,9 +951,11 @@ SY's API uses the app's own words, so what you see in the app is what the API ca
 | In the app | In the API |
 | --- | --- |
 | Card | `card` (`/cards`) |
-| Box (on the Shelf) | `box` (`/boxes`) |
+| Note on a card | `parent` and `notes` |
+| Index | `index`, through MCP (`list`, `get_index`, `edit_index`) |
+| Box (from before Indexes) | `box` (`/boxes`) |
 | Tag | `tag` (`/tags`) |
-| Pin, board | `pinned` |
+| Pin | `pinned` |
 | Picture, PDF, sound | `file` (`/files`) |
 | Same Space | `connections` |
 | Canvas | `canvas` |
@@ -1020,7 +1051,7 @@ One block that sums up the whole SY API. Paste it into Claude, ChatGPT, Cursor o
 
 Base URL: `{{origin}}/api/v1`. JSON unless noted.
 
-SY is a private journal and card keeper. A "card" is anything saved (note, link, picture, PDF, sound, canvas). A "box" is a named group of cards. The data lives in the user's own Google Drive backup: the API reads it from there, and writes wait on Drive until the user's app syncs (reads through the API show them at once).
+SY is a private journal and card keeper. A "card" is anything saved (note, link, picture, PDF, sound, canvas). A card can hold other cards as its notes, one level deep. An "Index" is a named list of cards (read and changed through MCP only). A "box" is the older group from before Indexes. The data lives in the user's own Google Drive backup: the API reads it from there, and writes wait on Drive until the user's app syncs (reads through the API show them at once).
 
 ## Authentication
 
@@ -1037,42 +1068,46 @@ Keys are `Read only` or `Read & write`. A read-only key gets `403` on writes.
 ## Errors
 
 `application/problem+json`: `{ "type": "<PascalCase>", "status": <int>, "detail": "<text>" }`. Branch on `type`.
-`400` BadRequest, `401` Unauthorized, `403` Forbidden, `404` NotFound, `406` NotAcceptable, `409` Conflict, `413` PayloadTooLarge (file over 4 MB), `415` UnsupportedMediaType, `422` Unprocessable, `429` RateLimited, `500` InternalServerError, `503` Unavailable.
+`400` BadRequest, `401` Unauthorized, `403` Forbidden, `404` NotFound, `406` NotAcceptable, `409` Conflict or Ambiguous (a short ID fits several cards), `413` PayloadTooLarge (file over 4 MB, or diagram code over 200,000 characters), `415` UnsupportedMediaType, `422` Unprocessable, `429` RateLimited, `500` InternalServerError, `503` Unavailable.
 
 ## Credits and usage
 
 600 credits per 5 minutes per key. Usage check free (0); read 1; search and connections 3; write 5; upload 10. Headers: `RateLimit-Policy`, `RateLimit` (`r` left, `t` seconds to reset), `RateLimit-Cost`. After `429`, wait `t` seconds. `GET /usage` returns credits, waiting changes, Drive space and `warnings`: check it before large jobs.
 
-Size: a whole request is at most 4.5 MB; a file is at most 4 MB through the API.
+Size: a whole request is at most 4.5 MB; a file is at most 4 MB through the API. A card's text holds up to 2,000,000 characters, a title 300, and a card 30 tags of up to 40 letters.
 
 ## Card
 
-`{ id, type, title, summary?, excerpt, content?: { type: "text/markdown", body }, source?: { url }, tags: [{ name }], boxes: [{ id }], files?: [{ id, name, type, size, kind, width?, height?, duration?, url }], completed: boolean, pinned?: Timestamp, created, modified, deleted?: Timestamp }`
+`{ id, type, title, summary?, excerpt, content?: { type: "text/markdown", body }, tables?: [{ table, columns: [{ name, type }] }], source?: { url }, tags: [{ name }], boxes: [{ id }], files?: [{ id, name, type, size, kind, width?, height?, duration?, url }], completed: boolean, pinned?: Timestamp, created, modified, deleted?: Timestamp, parent?: { id, title, number }, notes?: [{ id, title, number }], private?: boolean }`
+
+`:id` in an address is the full ID, never the 8-character short one. `parent` in a body takes either.
 
 Endpoints:
 
-- `GET /cards`: list, newest first. Query: `q` (search syntax, best first, max 1000), `id` (repeatable), `boxId`, `include=content`, `limit` (default 1000, max 10000). `Accept: application/jsonl` streams every match.
-- `POST /cards`: JSON with exactly one of `url` or `content` (string or `{ type, body }`), plus optional `title`, `tags`, `boxes`. Or `multipart/form-data` with a `file` part (picture, PDF or sound, up to 4 MB) and optional `content`, `title`, `tags` (JSON list), `boxes` (JSON list). `201` with the card. A link saved before returns the existing card with `200`.
+- `GET /cards`: list, newest first, with notes on cards (they have `parent`) and private cards (`private: true`) included. Query: `q` (search syntax, best first, max 1000), `id` (repeatable), `boxId`, `include=content`, `limit` (default 1000, max 10000). `Accept: application/jsonl` streams every match.
+- `POST /cards`: JSON with exactly one of `url`, `content` (string or `{ type, body }`) or `canvas` (below), plus optional `title`, `tags`, `boxes`, `parent` (a card's ID: saved as a note on it) and, with `content`, `tables` (smart table columns: `[{ "table": 1, "columns": ["text", "checkbox", { "type": "select", "options": [{ "name": "Done", "color": "green" }] }] }]`; types: text, number, file, select, multi, date, checkbox, url, email, phone). Or `multipart/form-data` with a `file` part (picture, PDF or sound, up to 4 MB) and optional `content`, `title`, `tags` (JSON list), `boxes` (JSON list). `201` with the card. A link saved before returns the existing card with `200`.
 - `GET /cards/:id`: one card with content (works for a card in the trash; it has `deleted`).
 - `GET /cards/:id/content`: text as `text/markdown`.
-- `PATCH /cards/:id`: body `{ title?, completed? }`.
-- `PUT /cards/:id/content`: replace a written note's text (`Content-Type: text/markdown`). `422` for link cards and canvases.
+- `PATCH /cards/:id`: body `{ title?, completed?, parent? }`, at least one. `parent` moves the card inside another as a note; `null` or `""` makes it a card of its own. `422` when the card has notes itself, or when `parent` is a note.
+- `PUT /cards/:id/content`: replace a written note's text (`Content-Type: text/markdown`). `422` for link cards and canvases. Read the content first: keep `![name](#picture-N)` to keep a picture, and the `{: smart=…}` line after a table to keep its column types. `[[short ID]]` links to a card.
 - `POST /cards/:id/tags`, `DELETE /cards/:id/tags`: body `[{ name }]`.
 - `POST /cards/:id/boxes`: body `[{ id }]`.
-- `POST /cards/:id/pin`, `DELETE /cards/:id/pin`: the board holds 10.
+- `POST /cards/:id/pin`, `DELETE /cards/:id/pin`: up to 100 pinned cards.
 - `POST /cards/:id/files`: multipart with a `file` part. Up to 10 files per card.
-- `GET /cards/:id/files/:fileId`: the original file's bytes (up to 4.5 MB). Add `?optimized=1` for a compact image copy (static: at most 2 MiB and 2560 px; originals up to 32 MiB). Animation is preserved, up to 3 MiB. `X-Original-Size` and `X-Image-Optimized` describe the copy; the original is unchanged.
+- `GET /cards/:id/files/:fileId`: the original file's bytes (up to 4,000,000). Add `?optimized=1` for a compact image copy (static: at most 2 MiB and 2560 px; originals up to 32 MiB). Animation is preserved, up to 3 MiB. `X-Original-Size` and `X-Image-Optimized` describe the copy; the original is unchanged.
 - `GET /cards/:id/connections?images=1&limit=24`: Same Space's nearest cards: `{ ready, connections: [{ id, type, title, score (0 to 1), threads }] }`.
 - `GET /cards/:id/canvas`: a canvas board as JSON. `422` if not a canvas. `?format=mermaid|d2|jsoncanvas|canvas` (and `&page=1`) gives it as diagram code: `{ code, format, pages }`.
-- `POST /cards` with `{ "title": "…", "canvas": { "format": "mermaid" | "d2" | "jsoncanvas" | "canvas", "code": "…" } }`: makes a canvas card from diagram code (Mermaid `flowchart`/`graph`/`mindmap`, D2, JSON Canvas, or SY canvas code). SY lays out Mermaid and D2. `201` with the card; unreadable lines are listed in `warnings`; `422` when nothing can be drawn.
+- `POST /cards` with `{ "title": "…", "canvas": { "format": "mermaid" | "d2" | "jsoncanvas" | "canvas", "code": "…" } }`: makes a canvas card from diagram code (Mermaid `flowchart`/`graph`/`mindmap`, D2, JSON Canvas, or SY canvas code). SY lays out Mermaid and D2. `201` with the card; unreadable lines are listed in `warnings`; `422` when nothing can be drawn. Code is up to 200,000 characters.
 - `PUT /cards/:id/canvas` with `{ "format", "code", "page"?, "page_name"? }`: redraws one page of a canvas card (the whole board for `canvas`). Things whose names stay keep their place and look; new names are placed near what they join; missing names are removed; drawings, pictures, icons and comments stay. Read the page as code first, edit it, send it back.
-- `DELETE /cards/:id`: to the trash (`204`). `POST /cards/:id/restore`: out of the trash.
+- `DELETE /cards/:id`: to the trash (`204`), for 30 days. Its notes stay, as cards of their own. `POST /cards/:id/restore`: out of the trash.
 
 Card types, by what the user wants: note (plain text), checklist (most lines `- [ ]`), quote (text in quote marks, author after a dash), code (fenced block), table (Markdown table), contact (2 to 8 short lines, name first), countdown (one line: name and date), palette (only colors), image (one picture), gallery (several pictures), pdf (a PDF), audio (a sound), canvas (a diagram from code: send `canvas` with a format and code, or draw it in the app). A link's type is decided by the app when it reads the page: YouTube video, Wikipedia, GitHub repo, article, social posts, and so on.
 
 ## Box
 
 `{ id, name, tag?, created, modified, cards?: [{ id }] }`. `tag` marks a smart box that holds every card with that tag.
+
+Boxes are from before Indexes. The app turns each new box into an Index once, at its next sync; later changes to the box may not reach that Index. Send `cards` with `POST /boxes`, or use MCP's `edit_index` to change an Index.
 
 - `GET /boxes`, `GET /boxes/:id`
 - `POST /boxes`: body `{ name (required, max 40), cards?: [{ id }] }`. Duplicate name is `409`.
@@ -1099,5 +1134,5 @@ Query syntax (case-insensitive): words (all must match; parts of words match), `
 
 ## MCP
 
-Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools (twelve at most): `search_cards`, `get_card`, `get_connections`, `get_file`, `show_card`, `list`, `get_index`, `save_card`, `update_card`, `delete_card`, `edit_index`. Older tool names still answer, unlisted. Local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in.
+Remote MCP server at `{{origin}}/mcp` (OAuth 2.1 with PKCE and dynamic client registration). Server name `sy`. Tools (twelve at most): `search_cards`, `get_card`, `get_connections`, `get_file`, `show_card`, `list`, `get_index`, `save_card`, `update_card`, `delete_card`, `edit_index`. Tools take a card's full or short ID (its first 8 characters). Older tool names answer, unlisted, until 2027-03-08. Scripts and local agents may send `Authorization: Bearer <kid>:<secret>` instead of signing in. Indexes can only be read and changed here: `list` with `what: "indexes"`, `get_index`, `edit_index`.
 ````

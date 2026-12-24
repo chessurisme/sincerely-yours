@@ -6,7 +6,11 @@ Other apps and AI agents reach the cards through `api/v1.js` (REST, at
 `/api/v1/…`) and `api/mcp.js` (MCP at `/mcp`, with its OAuth sign-in). The
 reference is `docs/api.md`, shown at `/api` by `api-docs.html` and
 `src/api-docs/` (a page of its own, like `privacy.html`). Change the API and
-that file together. `vercel.json` maps the addresses; `vite.config.js` does
+that file together, its LLM Instructions block at the end too: it says everything
+again in short. `tests/api-docs.test.js` checks its tool names, card types and
+limits against the code. The steps to connect Claude and ChatGPT are there and in
+`controllers/settings/extensions.js: AGENTS`; both apps move their menus, so look
+them up again when changing either. `vercel.json` maps the addresses; `vite.config.js` does
 the same in dev. The API is named SY in its docs and MCP server ("sy").
 New routes go in `api/v1.js` or `api/mcp.js`, not as new files in `api/`.
 
@@ -28,6 +32,13 @@ place that says what an op does: the server lays waiting ops over what it
 reads, and the app takes them in during a sync (`controllers/api-inbox.js`,
 loaded by `controllers/sync.js` when a sync runs, and saved in one durable commit), then removes the files once the backup
 is up. A new kind of write is a new op there, with a test in `tests/api.test.js`.
+
+## Boxes in REST
+
+REST still has `/boxes`, and no routes for Indexes (MCP has those). The app turns a
+box into an Index once (`models/index-rules.js: shelvesToIndexes`), so a later
+`PUT` or `DELETE /boxes/:id/cards/:id` changes the box and not the Index the
+person sees. The docs say so.
 
 ## Keys
 
@@ -56,7 +67,7 @@ allows it. Client ids, codes and tokens are sealed notes, not stored rows.
 Every MCP tool that takes a card runs its id through
 `_api-core.js: resolveCardId` (full id, or a start of 6+ characters such as
 the app's 8-character short id; trash counts; more than one match is a 409
-"Ambiguous ID"). The REST routes still take the full id. `[[links]]` are
+"Ambiguous ID"). The REST routes still take the full id, all but a body's `parent` (`parentInput`). `[[links]]` are
 saved unescaped (`markdown-schema.js: esc`), and older escaped ones are read
 back plain (`_api-objects.js: unescapeWikilinks`).
 
@@ -83,7 +94,7 @@ nearest cards. The API only reads it; the app works the lists out.
 
 `POST /cards` with `canvas: { format, code }` makes a canvas
 card, `PUT /cards/:id/canvas` draws on one, `GET …/canvas?format=` gives
-it back as code; MCP has `draw_canvas`. All go through
+it back as code; MCP has `canvas` in `save_card` and `update_card`, and `canvas_format` in `get_card`. All go through
 `_api-core.js: drawCanvas` and `models/canvas-langs.js`, the same reader
 the Code panel uses. The ops are `create` with a `canvas`, and `canvas.set`.
 
