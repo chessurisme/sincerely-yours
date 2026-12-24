@@ -28,7 +28,7 @@ import { checkIndexes } from "./index-watch.js";
 import { closeFinds, findBar } from "./index-find.js";
 import { entryName, openBranch, placeWall, toggleBranch, treeEl, wallEl } from "./index-tree.js";
 import { pickIndexFile, shareIndex } from "./index-share.js";
-import { go, parseHash } from "./router.js";
+import { go, parseHash } from "./route.js";
 import { markDirty } from "./sync.js";
 
 const listEl = $("#index-list");

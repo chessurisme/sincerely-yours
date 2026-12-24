@@ -16,7 +16,7 @@ import { hasRefreshToken, refreshToken } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { go } from "../router.js";
+import { go } from "../route.js";
 
 const AGENT_KEY = "sy_agent_request";
 const MCP_URL = `${location.origin}/mcp`;

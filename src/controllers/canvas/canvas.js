@@ -37,7 +37,7 @@ import { $ } from "../../views/dom.js";
 import { phone } from "../../views/media-queries.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
 import { renderThread } from "../../views/thread/thread.js";
-import { go } from "../router.js";
+import { go } from "../route.js";
 import { markDirty } from "../sync.js";
 import { boxesMap, pinNum, canRedo, canUndo, change, clearThreadStale, deselect, dom, els, elsById, flushSave, folded, forgetHistory, markVersionBase, forgetRect, hooks, initCore, inChange, lastOpen, loadScratch, notesMap, recenter, redo, saveLast, saveNow, saveScratch, schedule, select, selectedEls, setSaved, svgRect, threadStale, toBoard, toScreen, touchAll, undo, visibleEls, zoomTo } from "./core.js";
 import { exportPicture } from "./io.js";

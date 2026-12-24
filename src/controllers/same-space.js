@@ -21,7 +21,7 @@ import { hideLostStar } from "../views/thread/lost-star.js";
 import { searchSpace } from "../views/thread/search.js";
 import { forgetVibes, spaceView, onLensSearch, onVibeSearch, setVibeResult } from "../views/thread/space.js";
 import { refreshLostStar, renderThread } from "../views/thread/thread.js";
-import { go, parseHash } from "./router.js";
+import { go, parseHash } from "./route.js";
 import { openSpaceSearch, showSearch } from "./search.js";
 import { placeNow } from "./space-indexer.js";
 import { markDirty } from "./sync.js";

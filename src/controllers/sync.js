@@ -12,11 +12,10 @@ import { recordSynced, syncSnapshot } from "../models/sync-status.js";
 import { LAZY_KEYS, LAZY_MS, dirtyTracker, driveDiffers } from "../models/sync-plan.js";
 import { collectBackupFiles, driveMoved, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
 import { LockedBackupError, finishBackupMigration } from "../services/backup-crypto.js";
-import { askBackupPassword } from "./settings/backup-lock.js";
+import { askBackupPassword } from "./settings/backup-password.js";
 import { isSignedIn } from "../services/google/auth.js";
 import { toast } from "../views/components/sheet.js";
 import { paintSyncMarks } from "../views/offline.js";
-import { renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
 import { markArriving } from "../views/thread/arrivals.js";
 import { hideIncoming, showIncoming } from "../views/incoming.js";
@@ -26,7 +25,8 @@ import { readServerTime } from "../services/clock.js";
 import { warmNewestCards } from "./offline-cards.js";
 import { explainDashes } from "./offline-notice.js";
 import { paintBackupStatus } from "./settings/backup-status.js";
-import { renderData } from "./settings/data.js";
+import { renderData } from "./settings/data-page.js";
+import { showSignInNeeded } from "./sign-in-needed.js";
 
 const RETRY_MS = 60 * 1000;
 // A sync that finds Drive changed under it runs again, this many times at most (then the next save or pull does).
@@ -304,14 +304,6 @@ async function syncOnce() {
 export async function confirmLoss(loss) {
 	const { askAboutLoss } = await import("./loss-guard.js");
 	return askAboutLoss(loss);
-}
-
-// Google can no longer renew access quietly (revoked, or signed in with the
-// old 1-hour flow): bring back the sign-in button. Only shown in this case.
-export function showSignInNeeded() {
-	if (!state.googleLinked || state.needsSignIn) return;
-	state.needsSignIn = true;
-	renderProfile();
 }
 
 /** Syncs when Drive has moved on: a card saved on another device comes in while the app stays open. */

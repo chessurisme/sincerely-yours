@@ -19,7 +19,7 @@ import { renderThread } from "../views/thread/thread.js";
 import { markArriving } from "../views/thread/arrivals.js";
 import { showKept } from "./kept.js";
 import { resolveArticle } from "./link-cards.js";
-import { go, parseHash } from "./router.js";
+import { go, parseHash } from "./route.js";
 import { markDirty } from "./sync.js";
 
 let sharedSaving = null;

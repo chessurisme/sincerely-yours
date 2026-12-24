@@ -1,7 +1,7 @@
 // Contents: the card's headings.
 import { session } from "../../models/reader-session.js";
 import { $$ } from "../dom.js";
-import { closeBookmarks } from "./bookmarks.js";
+import { closeBookmarks, closeToc } from "./bar-lists.js";
 import { readerBody, readerDoc, readerToc, readerTocBtn, readerTocList } from "./elements.js";
 import { stagger } from "../../utils/motion.js";
 
@@ -50,13 +50,6 @@ export function openToc() {
 		current.scrollIntoView({ block: "nearest" });
 		current.focus({ preventScroll: true });
 	}
-}
-
-export function closeToc({ refocus = false } = {}) {
-	if (readerToc.hidden) return;
-	readerToc.hidden = true;
-	readerTocBtn.setAttribute("aria-expanded", "false");
-	if (refocus) readerTocBtn.focus({ preventScroll: true });
 }
 
 /** The heading the reader is under now. */

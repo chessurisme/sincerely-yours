@@ -4,10 +4,12 @@ import { holdEndless } from "../utils/motion.js";
 import { scheduleWindow } from "../views/thread/virtual.js";
 import { wakeCards } from "../views/thread/thread.js";
 import { isDrawer, markSide, setDrawer } from "../views/side.js";
-import { focusedTab, followTabs, openInNewTab, restoreHistoryTab, tabBeside } from "./strip.js";
+import { focusedTab } from "../models/open-tabs.js";
+import { go, initRoute, parseHash, renderRoute } from "./route.js";
+import { followTabs, restoreHistoryTab, tabBeside } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
-// change it.
+// change it (reading and changing the address itself: route.js).
 import { state } from "../models/state.js";
 import { hideSheet } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
@@ -19,7 +21,7 @@ import { renderReminders } from "../views/settings/reminders.js";
 import { closeCanvas, openCanvas } from "./canvas/index.js";
 import { leaveEditor, parkTabEdit } from "./composer/composer.js";
 import { closeReader, openReader } from "./reader/index.js";
-import { renderData } from "./settings/data.js";
+import { renderData } from "./settings/data-page.js";
 import { setTextSize, setTheme } from "./settings/display.js";
 import { renderPicturePage, resetDeleteConfirm, resetLogout } from "./settings/profile.js";
 import { renderUsage } from "./settings/usage.js";
@@ -82,28 +84,6 @@ const PARENT = {
 const pageOf = (p) => (p.startsWith("index/") ? "index/detail" : p);
 const parentOf = (p) => (p.startsWith("index/") ? "index" : PARENT[p]);
 
-export function parseHash() {
-	const raw = location.hash.replace(/^#\/?/, "");
-	const [path, qs] = raw.split("?");
-	const params = new URLSearchParams(qs || "");
-	return { path: path || "home", from: params.get("from") || "" };
-}
-
-export function go(path, { from = "", replace = false } = {}) {
-	// While the Notepad is open in this tab, a card opens in a new tab beside
-	// it (a computer has tabs), so the writing stays as it is in its own.
-	if (path.startsWith("note/") && parseHash().path === "editor" && composer.tabId && composer.tabId === focusedTab()?.id && !composer.leaving && !isDrawer()) return openInNewTab(path);
-	const tab = focusedTab();
-	const previous = parseHash().path;
-	const previousTab = history.state?.syTab;
-	const samePage = previous === path;
-	const returnPath = previousTab === tab?.id ? (samePage ? history.state?.syFrom : previous) : "";
-	const hash = path === "home" ? "" : `#/${path}${from ? `?from=${from}` : ""}`;
-	if (replace) location.replace(location.pathname + location.search + hash);
-	else location.hash = hash;
-	if (tab) history.replaceState({ ...history.state, syTab: tab.id, syFrom: returnPath }, "");
-}
-
 /** Which view a route shows. A settings page, the editor, or a card opens over the current view. */
 function viewOf(path) {
 	if (path === "home") return "home";
@@ -141,7 +121,7 @@ let pagesHeld = false;
 // The place last drawn, so only a move to another one closes the phone's drawer.
 let drawnPath = "";
 const desktop = matchMedia("(min-width: 1024px)");
-export async function renderRoute({ refresh = false } = {}) {
+async function openRoute({ refresh = false } = {}) {
  if (!state.ready) return;
  const generation = ++routeGeneration;
 	const t0 = performance.now();
@@ -282,20 +262,8 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	}
 }
 
-// A switch of tabs draws its route at once, in the same frame as the tabs
-// (controllers/strip.js): the hash's own event, a moment later, has nothing left to do.
-let drawnUrl = "";
-export function renderNow() {
-	drawnUrl = location.href;
-	return renderRoute();
-}
-
 export function initRouter() {
-	window.addEventListener("hashchange", (e) => {
-		const done = drawnUrl && e.newURL === drawnUrl;
-		drawnUrl = "";
-		if (!done) renderRoute();
-	});
+	initRoute(openRoute);
 	desktop.addEventListener("change", () => {
 		if (document.documentElement.classList.contains("panes-split")) renderRoute();
 	});

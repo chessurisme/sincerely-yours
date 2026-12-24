@@ -2,6 +2,7 @@
 // closing the app doesn't lose it, and up to MAX_DRAFTS more can be put aside
 // to come back to (state.drafts: { id, title, body, savedAt }, newest first).
 // Drafts stay on this device; they aren't backed up.
+import { composer } from "./composer-session.js";
 import { db, uid } from "./db.js";
 import { state } from "./state.js";
 
@@ -13,6 +14,13 @@ const hasText = (d) => !!(d && ((d.title || "").trim() || (d.body || "").trim())
 export function saveCurrentDraft() {
 	const { title, body } = state.draft;
 	return db.setSetting("draft", hasText(state.draft) ? { title, body } : null);
+}
+
+/** Keeps the current draft's files: the ones in the Notepad. */
+export function saveDraftFiles() {
+	if (state.editing) return;
+	state.draft.files = composer.files.slice();
+	db.setSetting("draftFiles", state.draft.files);
 }
 
 /** Reads both back at start, from the settings already loaded. */

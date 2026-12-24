@@ -5,7 +5,7 @@
 // and tab menus (views/components/pop-menu.js), with icons.
 import { state } from "../models/state.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { setTheme } from "./settings/display.js";
 
 const THEMES = [

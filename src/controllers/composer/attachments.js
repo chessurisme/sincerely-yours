@@ -1,18 +1,12 @@
 // Adding and removing files in the editor (the composer).
 import * as attFiles from "../../services/attachments.js";
 import { composer } from "../../models/composer-session.js";
+import { saveDraftFiles } from "../../models/drafts.js";
 import { db } from "../../models/db.js";
-import { state } from "../../models/state.js";
 import { toast } from "../../views/components/sheet.js";
 import { renderComposerFiles } from "../../views/composer/attachments.js";
 import { editorAttach, editorFile } from "../../views/composer/elements.js";
 import { saveNote } from "./composer.js";
-
-export function saveDraftFiles() {
-	if (state.editing) return;
-	state.draft.files = composer.files.slice();
-	db.setSetting("draftFiles", state.draft.files);
-}
 
 /** Store and list the files; returns how many made it. A file that can't be kept says why. */
 async function addFiles(files) {

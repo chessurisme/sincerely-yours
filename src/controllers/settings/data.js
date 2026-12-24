@@ -1,6 +1,5 @@
 // Settings > Data: Google Drive backup, biometric lock and deleting the backup.
-import { initBackupLock, paintBackupLock } from "./backup-lock.js";
-import { paintBackupStatus } from "./backup-status.js";
+import { initBackupLock } from "./backup-lock.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
 import * as bio from "../../services/biometric.js";
@@ -8,17 +7,9 @@ import { isNeedsSignIn } from "../../services/drive-sync.js";
 import * as drive from "../../services/google/drive.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
-import { paintData, toggleBiometric } from "../../views/settings/data.js";
-import { showSignInNeeded } from "../sync.js";
-import { renderDriveUsage } from "./usage.js";
-
-/** The Data page, and the Drive storage figures the Usage page shows. */
-export function renderData() {
-	paintData();
-	paintBackupLock();
-	paintBackupStatus();
-	renderDriveUsage();
-}
+import { toggleBiometric } from "../../views/settings/data.js";
+import { showSignInNeeded } from "../sign-in-needed.js";
+import { renderData } from "./data-page.js";
 
 export function initSettingsData() {
 	initBackupLock();

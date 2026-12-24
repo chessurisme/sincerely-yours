@@ -2,8 +2,7 @@
 import { trimLeftovers } from "../../utils/article-text.js";
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage } from "./page.js";
-import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./web.js";
-export { mediumStory } from "./link-kinds.js";
+import { articleHTMLToMarkdown, decodeEntities, metaContent } from "./article-html.js";
 
 // Medium stories are read through Freedium, a mirror that serves Medium's
 // stories as plain pages. Only the reading goes through it: the card links

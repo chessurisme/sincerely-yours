@@ -14,7 +14,8 @@ import { setNotesOpen } from "../../views/reader/notes-pane.js";
 import { anchorFor } from "../../views/reader/passages.js";
 import { wikilinkClick } from "../note-links.js";
 import { markDirty } from "../sync.js";
-import { showNotesPane, syncSeparatedNotes } from "./notes-pane.js";
+import { showNotesPane } from "./show-notes-pane.js";
+import { syncSeparatedNotes } from "./separate-notes.js";
 
 let commentTimer = 0;
 let failedComments = null;

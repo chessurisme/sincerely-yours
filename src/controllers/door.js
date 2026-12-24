@@ -13,7 +13,8 @@ import { dayKey } from "../utils/dates.js";
 import { renderPins } from "../views/pins.js";
 import { quickNoteQuery } from "../models/door.js";
 import { openEditor, saveQuickNote } from "./composer/composer.js";
-import { focusedTab, focusTab, openInNewTab } from "./strip.js";
+import { focusedTab } from "../models/open-tabs.js";
+import { focusTab, openInNewTab } from "./strip.js";
 import { isDrawer } from "../views/side.js";
 
 // Surprise Me glows until it is opened on a day, then rests in gray till the

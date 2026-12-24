@@ -7,7 +7,7 @@ import { fullDate } from "../../utils/format.js";
 import { $ } from "../../views/dom.js";
 import { readerMeta, readerTags } from "../../views/reader/elements.js";
 import { fillTags } from "../../views/reader/tags.js";
-import { go } from "../router.js";
+import { go } from "../route.js";
 import { searchHistory, showSearch } from "../search.js";
 import { markDirty } from "../sync.js";
 import { closeReader } from "./reader.js";

@@ -5,7 +5,7 @@
 // `window._preloads`, or at least its text in the page's description.
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError, fetchPage } from "./page.js";
-import { decodeEntities } from "./web.js";
+import { decodeEntities } from "./article-html.js";
 import { escapeMd } from "./wikipedia.js";
 export { substackNoteLinkOf } from "./link-kinds.js";
 

@@ -9,7 +9,7 @@ import { showSheet, toast } from "../../views/components/sheet.js";
 import { fillLyrics, lyricsStatus, shownTrack } from "../../views/reader/lyrics.js";
 import { trackKey, trackOf, trackSongOf } from "../../views/reader/track-lyrics.js";
 import { change } from "./extras.js";
-import { showNotesPane } from "./notes-pane.js";
+import { showNotesPane } from "./show-notes-pane.js";
 
 const stillOpen = (id) => {
 	const cur = currentReaderNote();

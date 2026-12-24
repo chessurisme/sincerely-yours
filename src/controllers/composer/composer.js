@@ -1,6 +1,6 @@
 // The editor at the bottom of the home screen (the composer): opening it for
 // a new note or an edit, saving, and its buttons and keys.
-import { draftBusy, saveCurrentDraft, setDraftAside, takeDraftBack } from "../../models/drafts.js";
+import { draftBusy, saveCurrentDraft, saveDraftFiles, setDraftAside, takeDraftBack } from "../../models/drafts.js";
 import * as attView from "../../views/attachments.js";
 import { composer, parkedEdits } from "../../models/composer-session.js";
 import { uid } from "../../models/db.js";
@@ -29,12 +29,11 @@ import { app } from "../../views/elements.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { resolveArticle } from "../link-cards.js";
-import { go, parseHash } from "../router.js";
+import { go, parseHash } from "../route.js";
 import { drawStrip } from "../../views/strip.js";
-import { focusTab, focusedTab } from "../strip.js";
+import { focusedTab } from "../../models/open-tabs.js";
 import { markDirty } from "../sync.js";
 import { paintAiMode } from "./ai-mode.js";
-import { saveDraftFiles } from "./attachments.js";
 import { flushDraftSave, initDrafts, scheduleDraftSave, syncDraftsButton } from "./drafts.js";
 
 /** The title bar's date: a calendar chip with the short date ("Oct 31"); the full one is its label. */
@@ -58,7 +57,8 @@ export function openEditor(note = null, { intoCard = "", resumed = null, focusEn
 		// Its files can't be put aside: that card is brought forward instead of a second one.
 		const [busy] = [...parkedEdits].find(([, p]) => !p.note && !p.draftId);
 		toast("Save the new card you started first. It has files, or Drafts is full", 5000);
-		return focusTab(busy);
+		document.dispatchEvent(new CustomEvent("sy-focus-tab", { detail: { id: busy } }));
+		return;
 	}
 	// The same card half-written in another tab: go on from those words, not the ones before them.
 	const beside = note && !resumed && [...parkedEdits.values()].find((p) => p.note?.id === note.id && !isClean(p));
@@ -174,7 +174,7 @@ export function closeEditor({ skipDraftSave = false, fromHistory = false, commit
 	}
 	if (!fromHistory && parseHash().path === "editor") {
 		// The Notepad going back where it came from (a card, often): in this
-		// tab, never a new one (router.js: go).
+		// tab, never a new one (strip.js: setDetour).
 		composer.leaving = true;
 		try {
 			if (composer.returnPath) {
