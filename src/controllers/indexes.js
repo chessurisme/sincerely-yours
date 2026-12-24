@@ -25,6 +25,7 @@ import { renderPins } from "../views/pins.js";
 import { $ } from "../views/dom.js";
 import { isPlayable } from "../views/reader/music.js";
 import { checkIndexes } from "./index-watch.js";
+import { closeFinds, findBar } from "./index-find.js";
 import { entryName, openBranch, placeWall, toggleBranch, treeEl, wallEl } from "./index-tree.js";
 import { pickIndexFile, shareIndex } from "./index-share.js";
 import { go, parseHash } from "./router.js";
@@ -81,6 +82,8 @@ export async function openIndexPage(path) {
 		return r;
 	});
 	if (path === "index") {
+		// Back at the list, a search in one Index is done with.
+		closeFinds();
 		drawList();
 		if ((await merging).made || (await merging).joined || (await merging).pinned) redraw();
 		return;
@@ -393,12 +396,19 @@ export function openCreate({ from: suggestion = null, withNotes = [], parent = n
 function drawDetail(id) {
 	const index = findIndex(id);
 	if (!index) return false;
+	// Drawn again while someone types in its search (a sync, a card added): the cursor stays there.
+	const typing = document.activeElement?.closest?.(".index-search") && detailEl.contains(document.activeElement) ? document.activeElement : null;
 	// An accordion of its sections and cards; in My order its rows have grips to drag.
 	detailEl.replaceChildren(infoEl(index), entriesTreeEl(index));
-	// Masonry is placed once it is in the page, where its cards have sizes to read.
+	if (typing?.isConnected) typing.focus({ preventScroll: true });
+	settleEntries();
+	return true;
+}
+
+/** Masonry is placed once it is in the page, where its cards have sizes to read; the song that is on lights. */
+function settleEntries() {
 	placeWall(detailEl.querySelector(".index-masonry"));
 	paintPlaying();
-	return true;
 }
 
 function infoEl(index) {
@@ -642,13 +652,32 @@ function entriesTreeEl(index) {
 	tools.append(addButton(index));
 	head.append(h, tools, viewSwitch(index));
 	main.append(head);
-	if (!liveEntries(index, noteById(), indexById()).length) {
-		main.append(el("p", "index-page__empty", "Nothing here yet. Use Add to put cards in, or to start a section."));
+	if (!cardsUnder(state.indexes, index.id, new Set(state.notes.map((n) => n.id))).size) {
+		main.append(entriesEl(index));
 		return main;
 	}
-	if (index.view === "masonry") main.append(wallEl(treeHooks, index) || el("p", "index-page__empty", "No cards here yet. Its sections show in List."));
-	else main.append(treeEl(treeHooks, index, { grips: isManual(index) }));
+	// The search in this Index: with nothing asked, its entries as they are.
+	const body = el("div", "index-entries__body");
+	const find = findBar(index, {
+		hooks: treeHooks,
+		show: (found) => {
+			body.replaceChildren(found || entriesEl(index));
+			settleEntries();
+		},
+	});
+	tools.after(find.box);
+	body.append(find.found || entriesEl(index));
+	main.append(find.chips, find.status, body);
 	return main;
+}
+
+/** The entries themselves, as a list or a wall, or a line saying there are none. */
+function entriesEl(index) {
+	if (!liveEntries(index, noteById(), indexById()).length) {
+		return el("p", "index-page__empty", "Nothing here yet. Use Add to put cards in, or to start a section.");
+	}
+	if (index.view === "masonry") return wallEl(treeHooks, index) || el("p", "index-page__empty", "No cards here yet. Its sections show in List.");
+	return treeEl(treeHooks, index, { grips: isManual(index) });
 }
 
 /** List (the default) or Masonry, kept on the Index. */

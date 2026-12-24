@@ -706,9 +706,96 @@
 .index-entries__head {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	gap: var(--sp-xs);
 	margin-bottom: var(--sp-xs);
+}
+/* The search in this Index: between Add and the views where there is room, and
+   a row of its own under them on a phone or in a narrow pane. */
+.index-entries__head {
+	container: index-head / inline-size;
+}
+.index-search {
+	flex: 1;
+	min-width: 0;
+	max-width: 560px;
+	min-height: 40px;
+	padding-inline-end: 4px;
+}
+@container index-head (max-width: 560px) {
+	.index-search {
+		flex: 1 0 100%;
+		order: 1;
+		min-height: 44px;
+	}
+}
+.index-search input::-webkit-search-cancel-button {
+	display: none;
+}
+.index-search__clear {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	color: var(--gray);
+}
+.index-search__clear[hidden],
+.index-search__chips[hidden],
+.index-search__status[hidden] {
+	display: none;
+}
+/* One row of chips that scrolls sideways, like the Cards search's. */
+.index-search__chips {
+	display: flex;
+	gap: 8px;
+	margin: 0 calc(-1 * var(--sp-2xs)) var(--sp-xs);
+	padding: 3px var(--sp-2xs);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+.index-search__chips::-webkit-scrollbar {
+	display: none;
+}
+.index-search__chip[aria-pressed="true"],
+.index-search__chip[aria-pressed="true"]:hover {
+	background: var(--ink);
+	color: var(--cream);
+}
+.index-search__chip[aria-pressed="true"] :is(.suggest-chip__icon, .suggest-chip__hash, .index-search__n) {
+	color: inherit;
+}
+.index-search__n {
+	font-size: var(--fs-caption);
+	font-weight: 400;
+	color: var(--gray);
+}
+.index-search__status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 6px;
+	min-height: 32px;
+	margin-bottom: 4px;
+	padding: 0 var(--sp-2xs);
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.index-search__words {
+	margin: 0;
+}
+/* The section a card found is in. */
+.index-found__in {
+	flex: none;
+	overflow: hidden;
+	max-width: 40%;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .index-entries__tools {
 	display: flex;

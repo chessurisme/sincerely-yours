@@ -115,11 +115,35 @@ export function wallEl(hooks, index) {
 	const notes = new Map(state.notes.map((n) => [n.id, n]));
 	const entries = wallEntries(index, notes, new Map(state.indexes.map((x) => [x.id, x])), entryFacts());
 	if (!entries.length) return null;
+	return wallOf(hooks, index, entries.map((e) => ({ note: notes.get(e.id), owner: e.owner, path: e.path })));
+}
+
+/** A wall of these cards: `{ note, owner, path }` each. `secret`: private ones show their face (a search asked for them). */
+function wallOf(hooks, index, cards, secret = false) {
 	const box = el("div", "day__cards index-masonry");
 	box.setAttribute("role", "group");
 	box.setAttribute("aria-label", `Cards in ${index.name}`);
-	for (const e of entries) box.append(tileOf(notes.get(e.id), e.owner, e.path, hooks));
+	for (const c of cards) box.append(tileOf(c.note, c.owner, c.path, hooks, secret));
 	return box;
+}
+
+/**
+ * What a search in the Index found (models/index-search.js), as the view it is
+ * in: one plain list, each row saying which section it is in, or one wall.
+ * These rows don't drag: a search has no order of its own to change.
+ */
+export function foundEl(hooks, index, cards, secret) {
+	if (index.view === "masonry") return wallOf(hooks, index, cards, secret);
+	const ul = el("ul", "index-tree index-found");
+	ul.setAttribute("aria-label", `Cards found in ${index.name}`);
+	for (const c of cards) {
+		const li = leafEl(c.note, c.owner, 0, { hooks, secret }, c.path);
+		delete li.dataset.entry;
+		delete li.dataset.entryId;
+		if (c.owner && c.owner.id !== index.id) li.querySelector(".index-tree__title").after(el("span", "index-found__in", `in ${c.owner.name}`));
+		ul.append(li);
+	}
+	return ul;
 }
 
 /** Places the cards of the wall just put in the page, and keeps them placed. Null lets the last one go. */
@@ -133,8 +157,8 @@ export function placeWall(box) {
 }
 
 /** A card in Masonry: its face, like on Cards. */
-function tileOf(n, parent, path, hooks) {
-	if (entryName(n).hidden) {
+function tileOf(n, parent, path, hooks, secret) {
+	if (entryName(n, secret).hidden) {
 		const tile = el("div", "tile index-masonry__private");
 		tile.append(el("div", "card card--private incognito", "Private card"));
 		return tile;
@@ -203,10 +227,11 @@ function branchEl(index, path, depth, seen, ctx) {
 /**
  * A card's name in an Index row. A note on a card says where it sits:
  * "Trip to Hawaii - Card #1: Beach day", after a ⤷. A private card, while
- * private cards are hidden, is only "Private card".
+ * private cards are hidden, is only "Private card"; `secret` shows its name,
+ * for a search in the Index that asked for it.
  */
-export function entryName(note) {
-	if (isPrivate(note) && !asksForPrivate(parseQuery(state.query || ""))) return { name: "Private card", hidden: true, child: false };
+export function entryName(note, secret = false) {
+	if (!secret && isPrivate(note) && !asksForPrivate(parseQuery(state.query || ""))) return { name: "Private card", hidden: true, child: false };
 	const parent = parentOf(state.notes, note);
 	if (!parent) return { name: shortName(note), hidden: false, child: false };
 	return { name: `${childPlace(shortName(parent), childNumber(state.notes, note))}: ${shortName(note)}`, hidden: false, child: true };
@@ -218,7 +243,7 @@ function leafEl(note, parent, depth, ctx, path) {
 	li.dataset.entry = "note";
 	li.dataset.entryId = note.id;
 	const row = el("div", "index-tree__row index-tree__row--card");
-	const shown = entryName(note);
+	const shown = entryName(note, ctx.secret);
 	const name = shown.name;
 	const openBtn = el("button", "index-tree__card");
 	openBtn.type = "button";
@@ -279,11 +304,12 @@ function outTo(path) {
 	return to ? { from: parts[parts.length - 1], to } : null;
 }
 
-/** A card's "···": the card's own menu, with Remove in Index beside Delete. */
+/** A card's "···": the card's own menu, with Remove in Index beside Delete. No `parent`: a note found on a listed card, which no Index points to. */
 function cardMenu(note, parent, path, { anchor = null, at = null }, hooks) {
 	anchor?.setAttribute("aria-expanded", "true");
-	const out = outTo(path);
-	const items = withRemove(cardMenuItems(note, { openIn: !isDrawer() }));
+	const out = parent && outTo(path);
+	const own = cardMenuItems(note, { openIn: !isDrawer() });
+	const items = parent ? withRemove(own) : own;
 	if (out) items.unshift({ id: "index-out", label: `Move out to ${out.to.name}`, key: "B", icon: "arrow-up-from-line" }, "-");
 	openPopMenu({
 		items: plainItems(items),
