@@ -33,14 +33,73 @@
 	color: var(--red);
 	box-shadow: 0 0 0 1px var(--red);
 }
-.trash__empty-btn {
-	color: var(--red);
+.trash-page > .page__count {
+	margin-bottom: var(--sp-sm);
 }
-.trash__empty-icon {
-	width: 56px;
-	height: 56px;
-	color: var(--gray-light);
-	stroke-width: 1.4;
+.trash-page > .page__count[hidden] {
+	display: none;
+}
+/* What can be done to all of them, under the count: two even halves on a phone. */
+.trash__acts {
+	display: flex;
+	gap: var(--sp-xs);
+	margin-bottom: var(--sp-lg);
+}
+.trash__acts[hidden] {
+	display: none;
+}
+@media (max-width: 759px) {
+	.trash__acts > .page__btn {
+		flex: 1;
+		justify-content: center;
+		height: 44px;
+	}
+}
+/* Toward the page's own ink, so the red reads in dark mode too. */
+.trash__empty-btn {
+	color: color-mix(in srgb, var(--red) 62%, var(--black));
+}
+/* Bring back older keeps its place at the end, also where a computer hides the back arrow. */
+.trash-page > .page__bar > .page__tools {
+	margin-left: auto;
+}
+/* Nothing here: a drop of glass and two short lines, in the middle of the page. */
+.trash__none {
+	display: grid;
+	justify-items: center;
+	align-content: center;
+	min-height: 52vh;
+	min-height: 52dvh;
+	padding: var(--sp-lg) var(--sp-md);
+	text-align: center;
+}
+.trash__none-icon {
+	display: grid;
+	place-items: center;
+	width: 88px;
+	height: 88px;
+	margin-bottom: var(--sp-md);
+	border-radius: 50%;
+	background: rgb(var(--glass-rgb) / 0.62);
+	box-shadow: var(--glass-bevel), var(--glass-shadow);
+	color: var(--teal);
+}
+.trash__none-icon .icon {
+	width: 34px;
+	height: 34px;
+}
+.trash__none-title {
+	margin: 0 0 var(--sp-2xs);
+	font: 400 var(--fs-heading) / 1.4 var(--f-serif);
+	color: var(--black);
+}
+.trash__none-text {
+	max-width: 32ch;
+	margin: 0;
+	font-size: var(--fs-callout);
+	line-height: 1.5;
+	color: var(--gray);
+	text-wrap: balance;
 }
 
 /* ---- Debug -------------------------------------------------------------- */

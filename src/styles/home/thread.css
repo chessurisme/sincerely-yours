@@ -252,9 +252,7 @@
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
-	background: var(--black);
-	color: var(--white);
-	box-shadow: 0 8px 22px -8px rgba(10, 19, 18, 0.55);
+	color: var(--ink); /* on glass (styles/base/glass.css), like the bar's own buttons */
 	animation: pop var(--t-menu) var(--ease-out) both;
 	transform-origin: bottom right;
 	transition: scale var(--t-press) var(--ease-out);

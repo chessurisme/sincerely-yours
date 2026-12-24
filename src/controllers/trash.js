@@ -38,11 +38,11 @@ export function renderTrash() {
 	relayout.disconnect();
 	const list = state.trash;
 	count.textContent = list.length ? `${plural(list.length, "card")} · deleted for good after ${TRASH_DAYS} days` : "";
-	$("#trash-restore-all").hidden = !list.length;
-	$("#trash-empty").hidden = !list.length;
+	count.hidden = !list.length;
+	$("#trash-acts").hidden = !list.length;
 	cards.replaceChildren();
 	if (!list.length) {
-		cards.innerHTML = `<div class="box__empty trash__empty"><svg class="icon trash__empty-icon" aria-hidden="true"><use href="#i-trash" /></svg><p>The Trash is empty. Cards you delete wait here for ${TRASH_DAYS} days, so you can bring them back.</p></div>`;
+		cards.innerHTML = `<div class="trash__none"><span class="trash__none-icon"><svg class="icon" aria-hidden="true"><use href="#i-trash" /></svg></span><h2 class="trash__none-title">The Trash is empty</h2><p class="trash__none-text">Cards you delete wait here for ${TRASH_DAYS} days, so you can bring them back.</p></div>`;
 		return;
 	}
 	const box = document.createElement("div");

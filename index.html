@@ -725,8 +725,8 @@
 						<div class="search-suggest" id="search-suggest" hidden></div>
 					</div>
 					<!-- New note, on Cards on a phone (the side panel has it on a computer). -->
-					<button class="topbar__btn topbar__new" id="btn-new" type="button" aria-label="New note" title="New note">
-						<svg class="icon icon--24"><use href="#i-notebook-pen" /></svg>
+					<button class="topbar__btn topbar__new" id="btn-new" type="button" aria-label="New Card" title="New Card">
+						<svg class="icon icon--24"><use href="#i-plus" /></svg>
 					</button>
 					<button class="topbar__btn topbar__btn--avatar" id="btn-avatar" type="button" data-open-profile aria-haspopup="menu" aria-expanded="false" aria-label="Quick settings">
 						<span class="avatar__letter" id="avatar-letter" aria-hidden="true">&amp;</span>
@@ -1948,16 +1948,18 @@
 						<button class="page__btn" id="trash-bring-back" type="button" hidden>
 							<svg class="icon icon--16"><use href="#i-history" /></svg>Bring back older
 						</button>
-						<button class="page__btn" id="trash-restore-all" type="button" hidden>
-							<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg>Restore all
-						</button>
-						<button class="page__btn trash__empty-btn" id="trash-empty" type="button" hidden>
-							<svg class="icon icon--16"><use href="#i-trash" /></svg>Empty Trash
-						</button>
 					</span>
 				</header>
 				<h1 class="page__title page__title--sub">Trash</h1>
 				<p class="page__count" id="trash-count"></p>
+				<div class="trash__acts" id="trash-acts" hidden>
+					<button class="page__btn" id="trash-restore-all" type="button">
+						<svg class="icon icon--16"><use href="#i-rotate-ccw" /></svg>Restore all
+					</button>
+					<button class="page__btn trash__empty-btn" id="trash-empty" type="button">
+						<svg class="icon icon--16"><use href="#i-trash" /></svg>Empty Trash
+					</button>
+				</div>
 				<div class="trash__cards" id="trash-cards"></div>
 			</section>
 
