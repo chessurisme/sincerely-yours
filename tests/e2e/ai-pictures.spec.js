@@ -74,7 +74,7 @@ test("an uploaded picture goes without the words written beside it; a written no
 	await page.evaluate(() => { location.hash = "#/cards"; });
 	await expect(page.locator("#app")).toHaveClass(/app--cards/);
 	const write = async (words, file) => {
-		await page.getByRole("button", { name: info.project.name === "phone" ? "New note" : "New Card", exact: true }).click();
+		await page.getByRole("button", { name: "New Card", exact: true }).click();
 		const body = page.locator("#editor-body .ProseMirror");
 		await expect(body).toBeVisible();
 		if (words) await body.fill(words);

@@ -1,0 +1,150 @@
+/* The color picker over the picture viewer (views/color-loupe.js, loaded with
+   it): a ring on the spot and, above it, drops of the same glass as the
+   viewer's other controls. */
+.loupe {
+	--ring: 30px;
+	--drop: 152px;
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 3;
+	width: 0;
+	height: 0;
+	pointer-events: none; /* the picture under it still takes the finger */
+}
+.loupe__ring {
+	position: absolute;
+	inset: calc(var(--ring) / -2);
+	width: var(--ring);
+	height: var(--ring);
+	border: 3px solid #fff;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(0 0 0 / 0.35), 0 4px 12px rgb(0 0 0 / 0.25);
+}
+.loupe__box {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	width: max-content;
+	padding-block: calc(var(--ring) / 2 + 10px);
+	translate: calc(-50% + var(--shift, 0px)) 0;
+}
+.loupe--below .loupe__box {
+	top: 0;
+	bottom: auto;
+	flex-direction: column-reverse;
+}
+.loupe__pill,
+.loupe__drop {
+	border-radius: var(--r-pill);
+	background: var(--viewer-glass);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+	box-shadow: var(--glass-bevel), var(--glass-shadow);
+	pointer-events: auto;
+}
+.loupe__pill {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 4px 4px 12px;
+}
+.loupe__dot {
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--c);
+	box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.35);
+}
+.loupe__hex {
+	min-width: 8ch;
+	padding: 0 6px;
+	font: 500 var(--fs-callout) / 1 var(--f-mono, ui-monospace, monospace);
+}
+.loupe__act,
+.loupe__nudge {
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	color: inherit;
+	transition:
+		background-color 0.15s ease,
+		scale var(--t-press) var(--ease-out);
+}
+.loupe__act {
+	width: 44px;
+	height: 44px;
+}
+.loupe__act--main {
+	background: var(--ink);
+	color: var(--cream);
+}
+.loupe :is(.loupe__act, .loupe__nudge):active {
+	scale: var(--press);
+}
+.loupe__drop {
+	position: relative;
+	width: var(--drop);
+	height: var(--drop);
+	border-radius: 50%;
+}
+.loupe__lens {
+	position: absolute;
+	inset: 28px;
+	width: calc(100% - 56px);
+	height: calc(100% - 56px);
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--glass-hi), 0 0 0 3px var(--glass-dark-line), 0 4px 14px rgb(0 0 0 / 0.18);
+}
+.loupe__nudge {
+	position: absolute;
+	width: 28px;
+	height: 28px;
+}
+.loupe__nudge--up,
+.loupe__nudge--down {
+	left: calc(50% - 14px);
+}
+.loupe__nudge--left,
+.loupe__nudge--right {
+	top: calc(50% - 14px);
+}
+.loupe__nudge--up {
+	top: 0;
+}
+.loupe__nudge--down {
+	bottom: 0;
+}
+.loupe__nudge--left {
+	left: 0;
+}
+.loupe__nudge--right {
+	right: 0;
+}
+/* A mouse's click picks, so the pill only says the value and nothing takes the pointer. */
+.loupe--mouse :is(.loupe__pill, .loupe__drop) {
+	pointer-events: none;
+}
+.loupe--mouse .loupe__pill {
+	min-height: 44px;
+	padding-right: 8px;
+}
+.loupe--mouse .loupe__act {
+	display: none;
+}
+/* A phone on its side: smaller, so it fits over the spot. */
+@media (max-height: 480px) {
+	.loupe {
+		--drop: 120px;
+	}
+}
+@media (hover: hover) and (pointer: fine) {
+	.loupe__act:not(.loupe__act--main):hover,
+	.loupe__nudge:hover {
+		background: var(--glass-press);
+	}
+}

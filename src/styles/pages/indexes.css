@@ -18,7 +18,7 @@
 	text-wrap: pretty;
 }
 
-/* One Index: what it is, then its entries on one glass card, on a computer and a phone alike. */
+/* One Index: what it is, then its entries, on a computer and a phone alike. */
 .index-detail__cols {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -131,8 +131,10 @@
 	}
 }
 
-/* The tree: an accordion of Indexes, sections inside them, and cards.
-   Each level steps in by --indent; a thin line runs down an open branch. */
+/* The tree: an accordion of Indexes, sections inside them, and cards. The page
+   itself holds the Index's own cards, each on its glass row; only a section is
+   a box, with its cards as plain rows inside. Each level steps in by --indent;
+   a thin line runs down an open branch from the middle of its chevron. */
 .index-tree,
 .index-tree__group {
 	display: flex;
@@ -142,11 +144,14 @@
 .index-tree {
 	--indent: 22px;
 }
-.index-tree > .index-tree__branch + li,
-.index-tree > li + .index-tree__branch {
-	margin-top: 4px;
-	padding-top: 4px;
-	border-top: 1px solid var(--line);
+.index-tree > .index-tree__branch {
+	margin-block: 2px;
+	border-radius: 14px;
+	background: rgb(var(--glass-rgb) / 0.55);
+	box-shadow: var(--glass-bevel);
+}
+.index-tree > .index-tree__branch > .index-tree__group {
+	padding-bottom: 6px;
 }
 .index-tree__group {
 	position: relative;
@@ -155,8 +160,9 @@
 	content: "";
 	position: absolute;
 	top: 0;
-	bottom: 6px;
-	left: calc(var(--depth, 0) * var(--indent) + 16px);
+	bottom: 10px;
+	/* The chevron's middle: the row's 8px, then half its 16px icon, less half the line. */
+	left: calc(var(--depth, 0) * var(--indent) + 15.5px);
 	width: 1px;
 	background: var(--line);
 }
@@ -249,7 +255,7 @@
 	color: var(--gray);
 }
 .index-tree__empty {
-	padding: 8px 0 8px calc(var(--depth, 0) * var(--indent) + 40px);
+	padding: 8px 0 8px calc(var(--depth, 0) * var(--indent) + 8px);
 	font-size: var(--fs-caption);
 	color: var(--gray);
 }
@@ -264,12 +270,7 @@
 		color: var(--black);
 	}
 }
-/* A phone: a smaller step in, and the ID only where there is room. */
-@media (max-width: 480px) {
-	.index-tree {
-		--indent: 14px;
-	}
-}
+/* The ID shows only where there is room. */
 @media (max-width: 360px) {
 	.index-tree__id {
 		display: none;
@@ -291,7 +292,10 @@
 	--card-w: 240px;
 	columns: var(--card-w) auto;
 	column-gap: 16px;
-	padding: var(--sp-xs) var(--sp-xs) var(--sp-lg);
+	padding: var(--sp-xs) var(--sp-xs) 0;
+}
+.index-tree > .index-tree__wall > .index-masonry {
+	padding-inline: 0;
 }
 .index-masonry > .tile {
 	position: static;
@@ -331,8 +335,10 @@
    branch lines on its left instead of covering them. */
 .index-tree__row--card {
 	margin-block: 2px;
-	margin-inline-start: calc(var(--depth, 0) * var(--indent));
+	margin-inline: calc(var(--depth, 0) * var(--indent)) 0;
 	padding-inline-start: 0;
+}
+.index-tree > .index-tree__leaf > .index-tree__row--card {
 	border-radius: 14px;
 	background: rgb(var(--glass-rgb) / 0.55);
 	box-shadow: var(--glass-bevel);
@@ -344,6 +350,7 @@
 	flex: none;
 	place-items: center;
 	width: 0;
+	margin-inline-end: -2px; /* the row's gap: unseen, it takes no room at all */
 	overflow: hidden;
 	opacity: 0;
 	height: 36px;
@@ -354,6 +361,7 @@
 }
 .index-tree__grip:focus-visible {
 	width: 28px;
+	margin-inline-end: 0;
 	opacity: 1;
 }
 .index-tree__top {
@@ -385,7 +393,7 @@
 
 /* Masonry inside the tree: a section's cards as cards, under its row. */
 .index-tree__wall {
-	padding-inline-start: calc(var(--depth, 0) * 20px);
+	padding-inline-start: calc(var(--depth, 0) * var(--indent));
 	list-style: none;
 }
 
@@ -405,7 +413,9 @@
 	rotate: -1.5deg;
 	filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.18));
 }
+.index-ghost,
 .index-ghost > .index-tree__row {
+	border-radius: 14px;
 	background: var(--white);
 }
 .index-dragging {
@@ -740,10 +750,6 @@
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding: 10px;
-	border-radius: 20px;
-	background: rgb(var(--glass-rgb) / 0.62);
-	box-shadow: var(--glass-bevel), 0 6px 18px -12px rgb(16 40 38 / 0.25);
 }
 .index-entries__head {
 	display: flex;
@@ -847,12 +853,6 @@
 		-webkit-line-clamp: 2;
 		padding-block: 6px;
 		white-space: normal;
-	}
-}
-/* A phone's smaller step in: the branch line stays clear of the rows beside it. */
-@media (max-width: 480px) {
-	.index-tree__group::before {
-		left: calc(var(--depth, 0) * var(--indent) + 6px);
 	}
 }
 /* A computer has no back arrow here, so Import and New Index sit on the title's line. */

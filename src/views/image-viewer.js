@@ -249,8 +249,8 @@ export function closeViewer() {
 	growFrom = null;
 	releaseFocus?.();
 	releaseFocus = null;
-	viewer.classList.remove("viewer--picking", "viewer--pinning", "viewer--still");
-	$("#viewer-dropper").setAttribute("aria-pressed", "false");
+	viewer.classList.remove("viewer--pinning", "viewer--still");
+	viewer.dispatchEvent(new CustomEvent("sy-viewer-closed")); // the color picker goes with it
 	$("#viewer-picked").hidden = true;
 	viewerImg.removeAttribute("src");
 	viewerSet = [];

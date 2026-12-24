@@ -195,8 +195,7 @@ test("create, reload, search and open a note", async ({ page }, info) => {
 	await cards(page);
 	await expect(page.locator("#thread-inner .card")).toHaveCount(1);
 	const savedId = await page.locator("#thread-inner .card").getAttribute("data-id");
-	const newLabel = info.project.name === "phone" ? "New note" : "New Card";
-	await page.getByRole("button", { name: newLabel, exact: true }).click();
+	await page.getByRole("button", { name: "New Card", exact: true }).click();
 	await page.locator("#editor-title").fill("Browser regression");
 	await page.locator("#editor-body .ProseMirror").fill("Persistent searchable writing");
 	await page.locator("#editor-save").click();

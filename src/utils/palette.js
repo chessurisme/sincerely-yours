@@ -143,6 +143,24 @@ export async function colorName(css) {
 // ---- Colors in a picture ----------------------------------------------------
 
 /**
+ * Another site's picture can't be read as shown, so a copy is asked for that
+ * the site agrees to share; null if it won't, or if `src` is no web address.
+ */
+export async function sharedCopy(src) {
+	if (!/^https?:/.test(src)) return null;
+	const copy = new Image();
+	copy.crossOrigin = "anonymous";
+	copy.referrerPolicy = "no-referrer";
+	copy.src = src;
+	try {
+		await copy.decode();
+		return copy;
+	} catch (_) {
+		return null;
+	}
+}
+
+/**
  * The main colors in a loaded <img>, most of the picture first, as "#RRGGBB":
  * k-means over a small copy of it, with colors that look alike merged. Empty
  * when the picture can't be read (another site's picture, not loaded yet).
