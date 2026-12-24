@@ -5,7 +5,7 @@
    tabs sit across the top, like a notebook app. The app (#app), and the open
    card (#reader), fit in the room left beside and under them: #app is the
    box its views, pages and editor are placed in. On a phone the panel is a
-   drawer that opens over everything, and there are no tabs.
+   drawer that slides over the page, and there are no tabs.
 
    Folding the panel is instant, not animated: every step of a sliding width
    would lay all the cards out again. */
@@ -31,26 +31,9 @@
 	z-index: 40;
 	display: flex;
 	flex-direction: column;
-	width: min(86vw, 300px);
 	padding: calc(var(--safe-t) + 12px) 10px calc(var(--safe-b) + 10px);
-	background: var(--cream-light);
 	border-right: 1px solid var(--line);
 	color: var(--black);
-	visibility: hidden;
-}
-:root.side-open .side {
-	visibility: visible;
-	box-shadow: 8px 0 40px rgb(0 0 0 / 0.18);
-}
-.side-backdrop {
-	position: fixed;
-	inset: 0;
-	z-index: 39;
-	background: rgb(0 0 0 / 0.32);
-	animation: fade 0.25s var(--ease-out) both;
-}
-.side-backdrop[hidden] {
-	display: none;
 }
 
 .side__head {
@@ -392,6 +375,214 @@
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+/* ---- A phone: the drawer, and the page that steps back behind it ---------- */
+/* The numbers are measured from Kyle's video (docs/wiki/home.md). A finger's
+   drag sets the same four things by hand (views/side.js: placeDrawer). */
+@media (max-width: 1023.98px) {
+	:root {
+		--drawer-t: 180ms cubic-bezier(0.25, 0.1, 0.4, 1);
+		--drawer-dim: 0.2;
+	}
+	:root.side-open {
+		--drawer-t: 180ms var(--ease-out);
+	}
+	:root[data-theme="dark"] {
+		--drawer-dim: 0.3;
+	}
+	/* Solid, never glass: a blur over a moving page drops frames on a phone. */
+	:root .side {
+		width: min(81vw, 340px);
+		padding: calc(var(--safe-t) + 20px) 10px 0;
+		border-radius: 0 16px 16px 0;
+		background: var(--cream);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		box-shadow: none;
+		touch-action: pan-y;
+		translate: -100% 0;
+		visibility: hidden;
+		transition: translate var(--drawer-t), visibility 0s 180ms;
+	}
+	:root.side-moving .side {
+		box-shadow: 0 0 18px rgb(0 0 0 / 0.14);
+	}
+	:root.side-open .side {
+		translate: 0 0;
+		visibility: visible;
+		transition: translate var(--drawer-t), visibility 0s;
+	}
+	.side-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 39;
+		background: rgb(0 0 0 / var(--drawer-dim));
+		opacity: 0;
+		visibility: hidden;
+		touch-action: none;
+		transition: opacity var(--drawer-t), visibility 0s 180ms;
+	}
+	:root.side-open .side-backdrop {
+		opacity: 1;
+		visibility: visible;
+		transition: opacity var(--drawer-t), visibility 0s;
+	}
+	/* Dark on dark: the drawer a shade up, the page's edge lit, or the two would melt together. */
+	:root[data-theme="dark"] .side {
+		background: var(--cream-light);
+	}
+	:root[data-theme="dark"].side-moving #app {
+		outline: 1px solid var(--line);
+	}
+	/* Only from the drawer's first step to its last: at rest a scaled box would hold every fixed thing in it. */
+	:root.side-moving body {
+		background: color-mix(in srgb, var(--cream) 77%, #000);
+	}
+	:root.side-moving #app {
+		position: fixed;
+		inset: 0;
+		overflow: clip;
+		background: var(--glass-world);
+		scale: 1;
+		will-change: scale;
+		transition: scale var(--drawer-t), border-radius var(--drawer-t);
+	}
+	:root.side-open #app {
+		scale: 0.93;
+		border-radius: 24px;
+		transition: scale var(--drawer-t), border-radius 60ms linear;
+	}
+	:root.side-dragging :is(.side, .side-backdrop, #app) {
+		transition: none;
+	}
+
+	/* The look: a big name, airy rows, and three round things floating at the foot. */
+	.side__head {
+		min-height: 44px;
+		margin-bottom: 10px;
+	}
+	.side__name {
+		font-size: 21px;
+	}
+	.side__item,
+	:root .side__link {
+		min-height: 44px;
+		gap: 16px;
+		font-weight: 400;
+	}
+	:root .side__link {
+		padding-block: 12px;
+	}
+	.side__item .icon {
+		width: 20px;
+		height: 20px;
+		color: var(--black);
+		stroke-width: 1.6;
+	}
+	.side__kind {
+		width: 18px;
+		height: 18px;
+		margin-inline: 1px;
+	}
+	.side__label,
+	.side__when {
+		font: 400 var(--fs-footnote, 13px) / 24px var(--f-sans);
+		letter-spacing: 0;
+		text-transform: none;
+	}
+	/* The list runs on under the foot and fades before it. */
+	.side__scroll {
+		margin-top: 18px;
+		padding-bottom: calc(var(--safe-b) + 84px);
+		touch-action: pan-y;
+		mask: linear-gradient(#000 calc(100% - var(--safe-b) - 96px), transparent calc(100% - var(--safe-b) - 60px));
+	}
+	.side__foot {
+		display: contents;
+	}
+	:root .side :is(#side-search, #tab-notepad, [data-nav="settings"]) {
+		position: absolute;
+		bottom: calc(var(--safe-b) + 16px);
+		z-index: 1;
+		width: 44px;
+		height: 44px;
+		min-height: 0;
+		border-radius: var(--r-pill);
+		background: var(--drawer-pill);
+		box-shadow: 0 0 0 1px var(--line);
+		color: var(--black);
+	}
+	:root {
+		--drawer-pill: #fff;
+	}
+	:root[data-theme="dark"] {
+		--drawer-pill: #1c2827;
+	}
+	.side [data-nav="settings"] {
+		left: 16px;
+	}
+	:root .side #side-search {
+		left: 70px;
+		right: 70px;
+		width: auto;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 0 16px;
+		color: var(--gray);
+	}
+	#side-search::after {
+		content: "Search";
+		font: 400 var(--fs-callout) / 1 var(--f-sans);
+	}
+	:root .side #tab-notepad {
+		right: 16px;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		background: var(--black);
+		box-shadow: none;
+	}
+	#tab-notepad .icon {
+		color: var(--cream);
+	}
+	:root .side #tab-notepad.side__item--draft {
+		background: var(--orange-ink);
+	}
+	/* Words for screen readers alone here: the plus and the picture say it. */
+	#tab-notepad span,
+	.side__who {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* The person, at the top across from the name. */
+	.side__profile {
+		position: absolute;
+		top: calc(var(--safe-t) + 20px);
+		right: 12px;
+		width: 44px;
+		padding: 7px;
+	}
+	/* A tap outside, a swipe or Escape closes it; the button stays for screen readers and keys. */
+	#side-close:not(:focus-visible) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	#side-close {
+		margin-right: 44px;
+	}
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+	:root:root :is(.side, .side-backdrop, #app) {
+		transition: none;
+	}
 }
 
 /* ---- The buttons that open the panel ------------------------------------- */
@@ -805,10 +996,6 @@
 	}
 	.side {
 		width: var(--side-w);
-		translate: none;
-		visibility: visible;
-		transition: none;
-		box-shadow: none;
 		background: var(--cream);
 	}
 	:root.side-folded .side {

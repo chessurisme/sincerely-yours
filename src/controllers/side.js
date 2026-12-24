@@ -1,5 +1,5 @@
 // The side panel (views/side.js): on a phone, a drawer that the menu buttons
-// open and a tap outside, Escape or a choice closes; on a computer, always
+// open and a tap outside, a swipe (side-drag.js), Escape or a choice closes; on a computer, always
 // there, and folded away (remembered on this device) by its own button.
 // Search opens a pop-up with the cursor in it (controllers/palette.js, loaded on the first tap). And the pinned cards on Home
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
@@ -11,6 +11,7 @@ import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "
 import { initDropToIndex } from "./drop-to-index.js";
 import { initPinOrder } from "./pin-order.js";
 import { go } from "./router.js";
+import { initSideDrag } from "./side-drag.js";
 import { searchHistory, showSearch } from "./search.js";
 
 const FOLDED_KEY = "sy-side-folded";
@@ -90,6 +91,7 @@ export function initSide() {
 	// Grown past a phone's width with the drawer open: the panel is just there.
 	matchMedia("(min-width: 1024px)").addEventListener("change", () => setDrawer(false));
 
+	initSideDrag();
 	// The pinned Indexes and cards: grabbed, they move up or down.
 	initPinOrder();
 	// Any card dragged onto an Index goes into it.

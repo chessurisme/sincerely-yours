@@ -166,9 +166,6 @@ body {
 	border-right: 0;
 	box-shadow: inset -1px 0 0 var(--glass-line), var(--glass-bevel);
 }
-:root.side-open .side {
-	box-shadow: inset -1px 0 0 var(--glass-line), 8px 0 40px rgb(0 0 0 / 0.18);
-}
 .side__link[aria-current="page"] {
 	background: rgb(var(--glass-rgb) / 0.75);
 	box-shadow: var(--glass-bevel), 0 2px 8px -3px rgb(0 0 0 / 0.15);

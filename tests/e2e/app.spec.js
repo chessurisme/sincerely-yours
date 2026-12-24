@@ -425,15 +425,9 @@ test("browser magnification is permitted", async ({ page }) => {
 	expect(await page.evaluate(() => { const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
 });
 
-test("pages, switches and the sidebar do not slide horizontally", async ({ page }, info) => {
+// The phone's drawer does slide (side-drawer.spec.js); nothing else may.
+test("pages and switches do not slide horizontally", async ({ page }) => {
 	await seed(page);
-	if (info.project.name === "phone") {
-		await page.locator(".door__menu").click();
-		await expect(page.locator("#side")).toBeVisible();
-		await expect(page.locator("#side")).toHaveCSS("translate", "none");
-		await page.locator("#side-close").click();
-		await expect(page.locator("#side")).toBeHidden();
-	}
 	await page.goto("http://localhost:8081/#/display");
 	const display = page.locator('[data-page="display"]');
 	await expect(display).toBeVisible();
