@@ -1,4 +1,4 @@
-// What a smart table adds to the table menus (views/editor/table-controls.js).
+// What a smart table adds to the table menus (views/editor/table-menu-items.js).
 import { calcGroups, cleanIcon, currencies, currencyName, currencySymbol, DECIMALS, NUMBER_FORMATS, SMART_TYPES } from "../../models/smart-table.js";
 import { recentCurrencies, rememberCurrency } from "../../models/recent-currencies.js";
 import { openIconPicker } from "./icon-picker.js";

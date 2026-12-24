@@ -22,7 +22,7 @@ Files: `controllers/reader/edit-mode.js`, `controllers/composer/composer.js`
 ## Pasting
 
 - Pasting: Markdown pasted as plain text is read as Markdown (`utils/markdown-paste.js: looksLikeMarkdown`, unless the HTML has its own formatting, `richHtml`), each line its own paragraph (`body-editor.js: linesApart`).
-- The serializer's own writers are replaced in `markdown-schema.js` (`SerializerState`, keeping `tail`): reading the end of a long text made saving a note the square of its length. The cell menu has Paste (`table-controls.js: pasteClipboard`). The Change Date sheet takes a typed date and time (`models/typed-date.js`).
+- The serializer's own writers are replaced in `markdown-schema.js` (`SerializerState`, keeping `tail`): reading the end of a long text made saving a note the square of its length. The cell menu has Paste (`table-menu-items.js: pasteClipboard`). The Change Date sheet takes a typed date and time (`models/typed-date.js`).
 - The word count shows "2 of 5 done" for a checklist (`getTasks`)
 
 Files: `views/editor/body-editor.js`, `views/composer/composer.js`

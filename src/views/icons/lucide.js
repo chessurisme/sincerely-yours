@@ -67,7 +67,7 @@ export const bookAIcon = svg(
 );
 export const downloadIcon = svg('<path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />');
 export const bookmarkIcon = svg('<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" />');
-// The table controls' menus (views/editor/table-controls.js).
+// The table controls' menus (views/editor/table-menu-items.js).
 export const gripHorizontalIcon = svg(
 	'<circle cx="12" cy="9" r="1" /><circle cx="19" cy="9" r="1" /><circle cx="5" cy="9" r="1" /><circle cx="12" cy="15" r="1" /><circle cx="19" cy="15" r="1" /><circle cx="5" cy="15" r="1" />',
 );

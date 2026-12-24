@@ -10,8 +10,8 @@ Column types, Calculate, sorting, sizing and picking cells. The API side is in e
 - Kept on the table's `{: …}` line as `smart=<code>` (base64 in letters, digits, `-`, `.`), each column's setup on its header cell's `col`; cells keep plain words.
 - The rules are pure and tested (`models/smart-table.js`, `tests/smart-table.test.js`); cards and the reader draw it with `views/smart-cells.js: drawSmartTable`; the editor draws chips as widgets made only when a cell changes, its `TableView` adds the Calculate `<tfoot>` sized by a ResizeObserver.
 - Every table: drag a column's edge to size it (prosemirror-tables `columnResizing` for a mouse; a finger on a phone grabs the line within 14px, `views/editor/table-touch-resize.js`, listened to on the touched cell since a redraw takes it off the page; kept as `.w-C-180` on the `{: …}` line, `utils/table-layout.js`, drawn in cards by `utils/markdown.js: applyWidths`); in the Notepad its scroll box (`.tableWrapper`, `smart-table-view.js: TableView`) reaches across the note's margins, so a wide table scrolls sideways through them, and read mode does the same (`.reader__body .table-wrap` in `styles/reader/article.css`, measured from `.reader__doc` plus `--doc-pad-x`, columns 120px at least); in both the sideways scrollbar is hidden (a swipe, a finger or Shift + the wheel still scrolls); Full width (`.full`, the column menu) makes the table fill it.
-- A new row (Insert below, or the + under the table) follows the rows above it, per column: the same words, or the next number or date (`models/row-pattern.js: nextCellText`, tested), with their bold or italic, color and alignment (`table-controls.js: fillNewRow`); a blank line between paragraphs in a cell is kept as `<br />` (`markdown-schema.js`).
-- A new column copies each row's cell color from its left (`table-controls.js: addColumnAt`). A table with merged cells can be turned smart anyway after a caution sheet: a merged cell takes its leftmost column's type and counts once (`smart-table-cells.js: startsAt`, `smart-cells.js: gridCells`). A date can be typed (`smart-table.js: readTypedDate`).
+- A new row (Insert below, or the + under the table) follows the rows above it, per column: the same words, or the next number or date (`models/row-pattern.js: nextCellText`, tested), with their bold or italic, color and alignment (`table-edits.js: fillNewRow`); a blank line between paragraphs in a cell is kept as `<br />` (`markdown-schema.js`).
+- A new column copies each row's cell color from its left (`table-edits.js: addColumnAt`). A table with merged cells can be turned smart anyway after a caution sheet: a merged cell takes its leftmost column's type and counts once (`smart-table-cells.js: startsAt`, `smart-cells.js: gridCells`). A date can be typed (`smart-table.js: readTypedDate`).
 - The Number format list offers the two currencies picked last first (`models/recent-currencies.js`, kept in `localStorage`). A tap that opens a table menu has its own click ignored (`table-controls.js: swallowNextClick`): on a phone the long menu opens over the finger.
 - Column icons and Full width are in the column menu; the cell menu ends with every delete under one line: Delete row, Delete column, Delete table (the row and column menus end with their Delete too).
 - A mouse drag from a cell picks words in it, then the whole column once it goes straight down or up into another cell, and the whole table once it also goes sideways (`models/table-drag.js: dragPick`, tested; `views/editor/table-drag-select.js`, after `tableEditing`); Shift+click still picks a box of cells, and a finger holds and slides (`table-touch-select.js`).
@@ -23,6 +23,8 @@ Column types, Calculate, sorting, sizing and picking cells. The API side is in e
 Files: `models/smart-table.js`, `views/smart-cells.js`, `views/editor/smart-table.js`, `views/editor/table-controls.js`, `styles/content/smart-table.css`, `styles/editor/smart-table.css`
 
 ## Table controls (`views/editor/table-controls.js`)
+
+The handles, bars, dragging and drawing the menus are in `table-controls.js`; what a menu lists is `table-menu-items.js: menuItems`; the changes themselves (copy, move, insert, delete a line) are `table-edits.js`.
 
 Table controls for the body editor (`body-editor.js`), after Notion's:
 
@@ -52,6 +54,6 @@ Smart tables in the body editor (`models/smart-table.js` has the rules):
 - each cell shows what its column's type makes of its words: chips for selects, links, emails and phones, a box for a checkbox, a date, a formatted number, pictures and file chips. Typed types (number, URL, email, phone) show their words again while the cursor is in the cell; picked types (select, multi-select, date, checkbox, file) open a picker on a tap, Enter or a letter, and Backspace clears them
 - a header shows its column's type icon (the table's Column icons switch)
 - the Calculate row under the table: tap a column's spot to pick a sum, a count, a percent… ("?" says what each one does)
-- the column menu's Type, Number format, Decimal places and Sort, and the table's Turn into smart table / plain table (`views/editor/table-controls.js` asks colItems() and tableItems() for them)
+- the column menu's Type, Number format, Decimal places and Sort, and the table's Turn into smart table / plain table (`views/editor/table-menu-items.js` asks colItems() and tableItems() for them)
 
 The pickers are `position: fixed` panels on <body>, like the table menus.
