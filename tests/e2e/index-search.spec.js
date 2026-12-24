@@ -59,6 +59,18 @@ test.beforeEach(async ({ context, page }) => {
 	await expect(page.locator("#index-title")).toHaveText("Trips");
 });
 
+test("a page just opened never takes the focus from its search box", async ({ page }) => {
+	await page.evaluate(() => { location.hash = "#/index"; });
+	await expect(page.locator("#index-title")).toBeHidden();
+	await page.evaluate(() => { location.hash = "#/index/trips"; });
+	await expect(page.locator("#index-title")).toBeVisible();
+	const box = page.getByRole("searchbox", { name: "Search in Trips" });
+	await box.focus();
+	// The page takes the focus itself half a second after opening, for screen readers.
+	await page.waitForTimeout(800);
+	await expect(box).toBeFocused();
+});
+
 test("a search in an Index finds only its cards, and narrows by kind and tag", async ({ page }) => {
 	const box = page.getByRole("searchbox", { name: "Search in Trips" });
 	const rows = page.locator("#index-detail .index-found .index-tree__leaf");

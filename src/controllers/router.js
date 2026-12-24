@@ -135,6 +135,7 @@ async function openRoute({ refresh = false } = {}) {
 	}
 }
 
+let pageFocus = 0;
 async function drawRoute(generation = routeGeneration, refresh = false) {
 	const { path, from } = parseHash();
 	// Boxes became Indexes (models/indexes.js: mergeShelves): an old link or a
@@ -254,9 +255,11 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	if (path === "extensions" || path === "extensions/connect") import("./settings/extensions.js").then((m) => m.openExtensions(path));
 	if (path === "profile/logout") resetLogout();
 	if (path === "profile/delete") resetDeleteConfirm();
+	clearTimeout(pageFocus);
 	if (!onTab && !readingId) {
 		const current = pages.find((el) => el.dataset.page === pageOf(path));
-		if (current && path !== "profile/name") setTimeout(() => current.focus({ preventScroll: true }), 500);
+		// Never out from under someone already typing in it, nor to a page since left (an Index's list stays open under it).
+		if (current && path !== "profile/name") pageFocus = setTimeout(() => current.contains(document.activeElement) || current.focus({ preventScroll: true }), 500);
 	} else {
 		hideSheet(true);
 	}

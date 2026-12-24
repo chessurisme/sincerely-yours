@@ -48,6 +48,7 @@ A sheet or menu calls `redraw` (or `changed`, after saving) in `index-parts.js`;
 - Searching inside one Index: the box in its page's head (shown once it has a card; the row reads Search, as wide as there is room, then List/Masonry, then Add at the far right) looks only through its cards, its sections' and the notes on them, by the Cards search's rules (`models/index-search.js`, tested; an ID is found however it was copied; private cards only when the words ask).
 - While the search is in use (`index-find.js: leave`) chips show the kinds and tags this Index has, each with how many cards it leaves: one kind at a time, tags add up. Out of it they go, and Search all cards with them; only the picked chips stay.
 - What is found shows in the Index's own view and sort, as one plain list ("in Portugal" names a section) or one wall (`index-tree.js: foundEl`), with no dragging; with nothing found, Search all cards takes the same search to Cards. Each Index keeps its search until the Index list is opened (`index-find.js: closeFinds`)
+- A page takes the focus itself half a second after it opens, for screen readers (`router.js: drawRoute`), but never from a box already in use on it: that put the chips and Search all cards away under someone typing.
 
 Files: `models/index-search.js`, `controllers/index-find.js`, `controllers/index-tree.js`, `styles/pages/indexes.css`
 
