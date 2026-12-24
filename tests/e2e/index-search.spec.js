@@ -64,12 +64,27 @@ test("a search in an Index finds only its cards, and narrows by kind and tag", a
 	const rows = page.locator("#index-detail .index-found .index-tree__leaf");
 	const chips = page.getByRole("group", { name: "Narrow by kind or tag" });
 	await expect(chips).toBeHidden();
+	// The row reads Search, List or Masonry, Add; on a phone the search has the row above to itself.
+	const place = (l) => l.boundingBox();
+	const [search, views, add] = await Promise.all([place(page.locator(".index-search")), place(page.getByRole("group", { name: "Show entries as" })), place(page.getByRole("button", { name: "Add", exact: true }))]);
+	expect(views.x + views.width).toBeLessThan(add.x);
+	const row = await place(page.locator(".index-entries__head"));
+	expect(Math.abs(add.x + add.width - row.x - row.width)).toBeLessThan(2);
+	expect(Math.abs(search.x - row.x)).toBeLessThan(2);
+	if (page.viewportSize().width >= 900) expect(views.x - search.x - search.width).toBeLessThan(24);
+	else {
+		expect(search.width).toBeGreaterThan(row.width - 2);
+		expect(search.y).toBeLessThan(add.y);
+	}
 	await shot(page, "1-index");
 
 	await box.click();
 	await expect(chips.getByRole("button", { name: "Articles 2" })).toBeVisible();
 	await expect(chips.getByRole("button", { name: "private" })).toHaveCount(0);
 	await shot(page, "2-open");
+	// Out of the box the suggestions go, and the page is as it was.
+	await page.locator("#index-title").click();
+	await expect(chips).toBeHidden();
 
 	// Its own card, the note on it, and one in a section; not the card in no Index, nor the private one.
 	await box.fill("lisbon");
@@ -88,12 +103,21 @@ test("a search in an Index finds only its cards, and narrows by kind and tag", a
 	await expect(page.getByRole("menuitem", { name: "Remove in Index" })).toHaveCount(0);
 	await page.keyboard.press("Escape");
 
+	// The menu took the focus out of the search: back in the box, its suggestions are there again.
+	await box.click();
 	const articles = chips.getByRole("button", { name: /^Articles/ });
 	await articles.click();
 	await expect(articles).toHaveAttribute("aria-pressed", "true");
 	await expect(articles).toBeFocused();
 	await expect(rows).toHaveCount(1);
 	await shot(page, "4-narrowed");
+
+	// Out of the search, only the picked chip stays: it still narrows what is shown.
+	await page.locator("#index-title").click();
+	await expect(chips.getByRole("button")).toHaveCount(1);
+	await expect(articles).toHaveAttribute("aria-pressed", "true");
+	await expect(rows).toHaveCount(1);
+	await shot(page, "7-left");
 
 	// A card opened from the results comes back to them.
 	await rows.first().locator("[data-open-note]").click();
@@ -115,13 +139,47 @@ test("a search in an Index finds only its cards, and narrows by kind and tag", a
 	// Nothing here: the same words can go on to every card.
 	await box.fill("rent");
 	await expect(page.getByText("Nothing found in Trips.")).toBeVisible();
-	await shot(page, "5-nothing");
+	const all = page.getByRole("button", { name: "Search all cards" });
+	await expect(all).toBeVisible();
+	await page.locator("#index-title").click();
+	await expect(all).toHaveCount(0);
+	await expect(page.getByText("Nothing found in Trips.")).toBeVisible();
+	await box.click();
+	await expect(all).toBeVisible();
 	await box.press("Escape");
 	await expect(box).toHaveValue("");
 	await box.fill("rent");
-	await page.getByRole("button", { name: "Search all cards" }).click();
+	await all.click();
 	await expect(page).toHaveURL(/#\/cards/);
 	await expect(page.locator("#search")).toHaveValue("rent");
+});
+
+test("one press on a card opens it while the suggestions are showing", async ({ page }) => {
+	await page.getByRole("searchbox", { name: "Search in Trips" }).click();
+	await expect(page.getByRole("group", { name: "Narrow by kind or tag" })).toBeVisible();
+	// Pressed slowly: the list must not move up from under the pointer.
+	await page.locator("#index-detail [data-open-note]", { hasText: "Kyoto temples" }).click({ delay: 200 });
+	await expect(page).toHaveURL(/#\/note\/a2a2a2a2-1/);
+});
+
+test("the Cards search shows its x only with something to clear", async ({ page }) => {
+	await page.goto("/#/cards");
+	const box = page.locator("#search");
+	const x = page.locator("#search-clear");
+	await box.click();
+	await expect(box).toBeFocused();
+	await expect(x).toHaveCSS("opacity", "0");
+	await shot(page, "8-cards-empty");
+	await box.pressSequentially("lisbon");
+	await expect(x).toHaveCSS("opacity", "1");
+	await box.fill("");
+	await expect(box).toBeFocused();
+	await expect(x).toHaveCSS("opacity", "0");
+	// A chip on its own can be cleared too.
+	await box.pressSequentially("#travel ");
+	await expect(x).toHaveCSS("opacity", "1");
+	await x.click();
+	await expect(x).toHaveCSS("opacity", "0");
 });
 
 test("Masonry shows what a search finds on the wall", async ({ page }) => {

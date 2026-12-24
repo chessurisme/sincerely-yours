@@ -119,8 +119,8 @@
 		scale var(--t-menu) var(--ease-out),
 		filter var(--t-menu) var(--ease-out);
 }
-.search--filled .search__clear,
-.search:focus-within .search__clear {
+/* Only while there is something to clear: words or a chip. */
+.search--filled .search__clear {
 	opacity: 1;
 	scale: 1;
 	filter: blur(0);

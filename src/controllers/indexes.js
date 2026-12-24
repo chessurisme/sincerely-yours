@@ -650,7 +650,8 @@ function entriesTreeEl(index) {
 	h.id = "index-entries-title";
 	const tools = el("div", "index-entries__tools");
 	tools.append(addButton(index));
-	head.append(h, tools, viewSwitch(index));
+	// Search first, taking the room there is, then the views, then Add at the far right.
+	head.append(h, viewSwitch(index), tools);
 	main.append(head);
 	if (!cardsUnder(state.indexes, index.id, new Set(state.notes.map((n) => n.id))).size) {
 		main.append(entriesEl(index));
@@ -665,7 +666,7 @@ function entriesTreeEl(index) {
 			settleEntries();
 		},
 	});
-	tools.after(find.box);
+	h.after(find.box);
 	body.append(find.found || entriesEl(index));
 	main.append(find.chips, find.status, body);
 	return main;
