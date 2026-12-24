@@ -145,7 +145,7 @@ registerRoute(
 
 // The Canvas's brand icons (Simple Icons, 4 MB) aren't precached either, so
 // every update stays light; the page fetches them once in a quiet moment
-// (controllers/canvas/canvas.js), and they're kept here for offline after.
+// (controllers/canvas/open.js), and they're kept here for offline after.
 registerRoute(
   ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/build/brand-icons-'),
   new CacheFirst({

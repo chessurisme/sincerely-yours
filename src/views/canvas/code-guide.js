@@ -1,5 +1,5 @@
 // The Code panel's guide: how to write a canvas as code, line by line, with
-// examples that draw a diagram in one tap (controllers/canvas/canvas.js puts
+// examples that draw a diagram in one tap (controllers/canvas/code.js puts
 // an example on a page of its own).
 import { esc } from "./render.js";
 

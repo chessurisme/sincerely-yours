@@ -737,7 +737,7 @@ function build() {
 
 // ---- Keys, taps, and what is held back ---------------------------------------------
 
-/** The keys while presenting (controllers/canvas/canvas.js passes them on). */
+/** The keys while presenting (controllers/canvas/keys.js passes them on). */
 export function keys(e) {
 	if (e.ctrlKey || e.metaKey || e.altKey) return;
 	const k = e.key.toLowerCase();

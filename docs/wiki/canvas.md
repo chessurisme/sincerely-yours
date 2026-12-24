@@ -4,9 +4,30 @@ The board: code, folding, layout, drawing, presenting and versions.
 
 ## The page
 
-Canvas (its "…" menu is the shared pop-up menu, `canvas.js: menuItems`, `toggleMenu`; the board's styles are `styles/pages/canvas-board.css`, loaded with `canvas.js`; `styles/pages/canvas.css` keeps only the view, card faces and the reader's viewer, and hides the board until the rest arrives)
+Canvas (its "…" menu is the shared pop-up menu, `menu.js: menuItems`, `toggleMenu`; the board's styles are `styles/pages/canvas-board.css`, loaded with `canvas.js`; `styles/pages/canvas.css` keeps only the view, card faces and the reader's viewer, and hides the board until the rest arrives)
 
 Files: `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, and the models below
+
+| File in `controllers/canvas/` | Its one job |
+| --- | --- |
+| `index.js` | Loads the rest on first entry |
+| `canvas.js` | Starts the parts and ties them to the board |
+| `core.js` | The board: drawing, what is picked, undo, saving |
+| `pointer.js` | Hears the finger, pen or mouse, and says which gesture it is |
+| `aim.js` | What is under a point |
+| `move.js`, `make.js` | Moving and resizing; new shapes, lines and strokes |
+| `overlay.js` | The marks over the board: handles, nodes, guides |
+| `typing.js` | Typing in place |
+| `hand.js` | What the hand is doing now (`hand`), the last look used, and `pointerHooks` |
+| `toolbar.js`, `tools.js`, `keys.js` | The bar for what is picked; the tools and view buttons; the keys |
+| `open.js`, `pages.js`, `menu.js` | Opening and saving a canvas; its pages; its "…" |
+| `place.js`, `clipboard.js` | Putting things on the board; copy, paste, drop |
+| `drawer.js`, `components.js`, `comments.js`, `code.js` | One panel each |
+| `late.js` | Loads `fold.js` and `present.js` when first wanted |
+| `crop.js`, `versions.js`, `io.js` | Cropping, versions, export; each loaded when wanted |
+| `panels.js` | What the panels share |
+
+A part never imports `canvas.js`. When a lower part needs a higher one (a tap opens a comment), it calls a hook in `hand.js: pointerHooks` or `core.js: hooks`, which `canvas.js` fills in.
 
 | Model | Its one job |
 | --- | --- |
@@ -84,7 +105,7 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 
 Presenting the Canvas: Alt+P hides the editing tools and leaves a slim rail on the left; Alt+E goes back to editing. While presenting, a tap on a thing zooms to it; tapping it again widens to its group, then the frame around it, then everything. Build (B, on at first): the board starts with one card and each Next (or tap) shows one more, in the way the arrows read, with its arrows and frame. The rail: See all, Previous / Next (the frames in reading order, else the groups), Zoom to what you tap, Spotlight, Hide arrows, Auto layout when folding, Collapse / Expand all, Fullscreen. Nothing here edits: the board is only looked at, and what folding moved is put back on leaving.
 
-A journey (J, on at first): a tap on a thing that lines touch shows it with every card its lines reach, centered, and only those lines; tap one of those cards to go on from there, Backspace to step back. A tap on an arrow shows it and the two cards it joins. Shift+tap keeps a card in view through the steps (K lets them all go). Fold buttons work here too. Loaded on first use (`controllers/canvas/canvas.js`), with its own small stylesheet.
+A journey (J, on at first): a tap on a thing that lines touch shows it with every card its lines reach, centered, and only those lines; tap one of those cards to go on from there, Backspace to step back. A tap on an arrow shows it and the two cards it joins. Shift+tap keeps a card in view through the steps (K lets them all go). Fold buttons work here too. Loaded on first use (`controllers/canvas/late.js`), with its own small stylesheet.
 
 ## Mermaid, D2 and JSON Canvas (`models/canvas-langs.js`)
 
