@@ -21,3 +21,28 @@ Column types, Calculate, sorting, sizing and picking cells. The API side is in e
 - While typing in a table its handles hide (`table-controls.js: changed`), and smart cells redraw only where a change reached (`smart-table.js: nextDecorations`)
 
 Files: `models/smart-table.js`, `views/smart-cells.js`, `views/editor/smart-table.js`, `views/editor/table-controls.js`, `styles/content/smart-table.css`, `styles/editor/smart-table.css`
+
+## Table controls (`views/editor/table-controls.js`)
+
+Table controls for the body editor (`body-editor.js`), after Notion's:
+
+- three handles on a table's lines: one on its top edge over the column under the pointer (or the cursor's column), one on its left edge beside that row, and one on the right edge of the cursor's cell or the selected cells
+- tapping a handle selects that row, column or those cells and opens a menu for them: header row/column, color, insert, duplicate, clear, delete; merge and unmerge for cells
+- dragging the row or column handle moves it. A merged cell has to stay whole: a row or column crossed by one can't move until it's unmerged, and nothing can be dropped inside one
+- a "+" bar past the right edge adds a column, one under the bottom edge adds a row; each shows while the pointer is near that edge
+- an outline around the cursor's cell or the selected cells
+- each menu has a grab bar on top: dragging it slides the menu aside, so the cells under it can be seen (handy on a phone, where the color list covers the table)
+- a right-click on a table opens the cell menu there; its Turn into smart table, and a smart table's column items (Type, Number format…), come from `views/editor/smart-table.js`; a plain table's columns can be aligned, and any table sorted by a column
+
+The handles, bars and menus are `position: fixed` elements on <body>, like the other editor menus (`menus.js`); the outline is a decoration on the cells.
+
+## Smart cells in the editor (`views/editor/smart-table.js`)
+
+Smart tables in the body editor (`models/smart-table.js` has the rules):
+
+- each cell shows what its column's type makes of its words: chips for selects, links, emails and phones, a box for a checkbox, a date, a formatted number, pictures and file chips. Typed types (number, URL, email, phone) show their words again while the cursor is in the cell; picked types (select, multi-select, date, checkbox, file) open a picker on a tap, Enter or a letter, and Backspace clears them
+- a header shows its column's type icon (the table's Column icons switch)
+- the Calculate row under the table: tap a column's spot to pick a sum, a count, a percent… ("?" says what each one does)
+- the column menu's Type, Number format, Decimal places and Sort, and the table's Turn into smart table / plain table (`views/editor/table-controls.js` asks colItems() and tableItems() for them)
+
+The pickers are `position: fixed` panels on <body>, like the table menus.

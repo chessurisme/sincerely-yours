@@ -87,3 +87,35 @@ Files: `controllers/bring-back.js`
 Attachment metadata / bytes / DOM
 
 Files: `models/attachments.js`, `services/attachments.js`, `views/attachments.js`; cache trimming in `controllers/resources.js`
+
+## Volumes (`models/volumes.js`)
+
+The backup on Google Drive, split into volumes.
+
+One file used to hold every card, so one changed card sent everything up again. Now the backup is a small file of prerequisites (your name, boxes, settings, the trash, what was deleted, and the list of volumes) and the cards themselves in volumes of VOLUME_SIZE: Volume I, Volume II, and so on. A sync sends up only the volumes whose cards changed, and brings down only the ones another device changed.
+
+Which card is in which volume is decided once and kept: a card stays in its volume for good, new cards go into the last volume until it is full, and a deleted card just leaves a space behind. (If cards moved down to fill spaces, one delete would change every volume after it.) When too much space has built up, the cards are dealt out afresh.
+
+No DOM and no Drive here (`services/drive-sync.js` does the sending), so this can be tested on its own.
+
+## Keeping what people wrote (`models/note-guard.js`)
+
+Keeps what people write on a card (the notes pad's pages) from being lost.
+
+- keepWriting(incoming, other): when one copy of a note replaces another (a sync, an import), any page or first-page text the incoming copy lacks is kept from the other one, unless it was removed on purpose (its mark in `models/annotation-pages.js`). Pages removed on purpose stay removed. A video's transcript is kept too: the newer of the two, or the only one (a copy from a device whose app predates transcripts has none).
+- lostWriting(before, after): what a save removes without such a mark: the database keeps a safety copy then (`models/db.js`) and the Debug page says so.
+- withCopyBack(note, copy): an earlier safety copy brought back, adding what is missing and never writing over what is there.
+
+No DOM: the database, the service worker and the tests use it too.
+
+## Settings that sync (`models/synced-settings.js`)
+
+Settings that travel with the backup to Google Drive, so every device has them: your callout presets, the Canvas's components and the board you haven't saved as a card yet, how the app looks, what you hid or showed, reminders, feelings found for cards, AI history and where you were in each PDF. Notes, boxes and the trash sync on their own (`models/merge.js`).
+
+Each setting keeps the time it last changed here. When two devices hold different values, the newer change wins, the same as for a note. What belongs to this device alone (its sign-in, its id, sync bookkeeping, caches, a draft being typed) never leaves it.
+
+No IndexedDB here: `models/db.js` stamps each write and tells this module, so this copy in memory is current and the backup can be built at once.
+
+## Writing to Drive safely
+
+Drive writers use immutable volumes and exact attachment ids plus conditional manifest writes. A write that drops cards (deleted, or deleted from the Trash) puts their old volume files and pictures in the backup's `keep` ({ fileId: until }, `KEEP_DAYS` 30, `drive-sync.js: keepAfterDrop`, `backup.js: normalizeKeep`), writes Trash-only cards to a volume file of their own (number 0, never listed), and every device's orphan clean-up leaves kept files alone until then. Each volume in the list carries `sum` (`services/volume-digest.js: fileDigest`, over the JSON as written), which proves the file whole; `digest` goes through `normalizeNotes`, differs between app versions, and only skips downloads. Do not deploy a protocol change or roll back to an older writer without the compatibility/recovery checks in `docs/refactoring-validation.md`.

@@ -1,15 +1,6 @@
-// Vercel serverless function: the SY API (Sincerely Yours' Extensions API).
-//
-//   https://<the app>/api/v1/cards, /boxes, /tags, /search, /usage, /sessions/current
-//
-// (vercel.json sends /api/v1/<path> here as ?path=<path>.) The reference is
-// docs/api.md, shown at /api. A request is signed with an access key made on
-// the app's Extensions page; the key carries what the server needs to read
-// that person's own Google Drive backup (api/_api-auth.js), so the server
-// keeps nothing of anyone's.
-//
-// One route is the app's own: POST /api/v1/keys makes a key. Only the app
-// may call it (its Origin), with the Google token the person's device holds.
+// Vercel serverless function: the SY API at /api/v1/… (vercel.json sends the path here
+// as ?path=). The reference is docs/api.md: change both together. The server keeps
+// nothing of anyone's. See docs/wiki/extensions-api.md.
 import { ALLOWED_ORIGIN } from "./_origin.js";
 import { configured, grantFromJwt, makeKey } from "./_api-auth.js";
 import * as core from "./_api-core.js";

@@ -1,16 +1,7 @@
-// Vercel serverless function: POST /api/feelings      (FLAGGED: off for now)
-//
-//   { cards: [{ id, text }], lang }
-//     Asks the AI (api/_ai.js) for each card's top feelings, from the mood
-//     meter's list (src/config/emotions.js), many cards in one call.
-//     Answers { cards: [{ id, emotions }], provider }.
-//
-// Unlike /api/summarize, this one reads a card's OWN WRITING (a journal
-// note's title and text), so it stays shut until FEELINGS_ENABLED is "1" in
-// Vercel, and the app only calls it when FEELINGS_FOR_ALL is on
-// (src/config/constants.js). Before turning it on for anyone but the owner,
-// say so in privacy.html, and use a paid AI plan whose terms keep the text
-// out of training. Stores nothing, logs nothing.
+// Vercel serverless function: POST /api/feelings (FLAGGED: off for now). It reads a
+// card's OWN WRITING, so it stays shut until FEELINGS_ENABLED is "1" in Vercel. Before
+// turning it on for anyone but the owner, say so in privacy.html and use a paid AI plan
+// whose terms keep the text out of training. See docs/wiki/server-functions.md.
 
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";

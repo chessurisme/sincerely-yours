@@ -15,13 +15,13 @@ const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
 
 // Names a page may use for something that isn't a file here.
 const ELSEWHERE = new Set(["backup.json", "index.json", "README.txt", "sincerely-yours-space.json",
-	"sy-api-keys.json", "sy-api-seen.json"]);
-const MAX_MAP_WORDS = 3500;
+	"sy-api-keys.json", "sy-api-seen.json", "Transformers.js"]);
+const MAX_MAP_WORDS = 1800;
 
 /** The file names in a page's code marks: `views/door.js`, `door.js: syncDoor`. */
 function filesNamed(text) {
 	const names = [];
-	for (const [, code] of text.matchAll(/`([^`]+)`/g)) {
+	for (const [, code] of text.replace(/^~~~[\s\S]*?^~~~$/gm, "").matchAll(/`([^`]+)`/g)) {
 		const m = /^((?:[\w.-]+\/)*[\w-][\w.-]*\.(?:m?js|css|md|html|json|txt))(?=$|:|\s)/.exec(code.trim());
 		if (m && !ELSEWHERE.has(m[1])) names.push(m[1]);
 	}
@@ -41,6 +41,14 @@ test("every file the wiki and agent.md name is still in the repo", () => {
 		}
 	}
 	assert.deepEqual(gone, [], "Fix the page, or its file's name, in the same commit");
+});
+
+test("every wiki page a comment points to exists", () => {
+	const lost = [];
+	for (const file of files.filter((f) => /^(src|api|extension)\/.*\.(js|css)$/.test(f))) {
+		for (const [, page] of read(file).matchAll(/docs\/wiki\/([\w-]+\.md)/g)) if (!pages.includes(page)) lost.push(`${file}: ${page}`);
+	}
+	assert.deepEqual(lost, []);
 });
 
 test("agent.md stays short: details go in docs/wiki/", () => {

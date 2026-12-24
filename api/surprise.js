@@ -1,16 +1,7 @@
-// Vercel serverless function: POST /api/surprise
-//
-//   { type, title, summary, tags, reason }
-//     "Surprise Me" picked a link card (src/models/door.js) and knows the
-//     plain reason ("Saved 3 months ago, and still waiting for you."). This
-//     asks the AI (api/_ai.js) to say it in one warm line that makes the
-//     person want to open the card. Answers { why, provider }.
-//
-// Only what a link card already fetched from a public page is sent (its
-// title, its AI summary and tags), with the reason; never a note's own
-// writing: for a card the person wrote, the app shows its own reason and
-// never calls this. The question is written here, so the app can't send a
-// prompt of its own. Stores nothing, logs nothing.
+// Vercel serverless function: POST /api/surprise says why a link card was picked, in
+// one warm line. Never sent: a note's own writing. The question is written here, so
+// the app can't send a prompt of its own. Stores nothing, logs nothing. See
+// docs/wiki/server-functions.md.
 import { aiHasRoom, aiName, aiReady, askJson } from "./_ai.js";
 import { checkQuota } from "./_per-caller.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";

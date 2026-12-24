@@ -26,3 +26,47 @@ Kept fast with a thousand stars or more: threads are drawn as a few paths, one p
 
 - Connect to selects card types through the search's `type:` chip; photos start in Only photos (`+images`). The worker filters kinds before taking its shortlist. `models/space-mood.js` compares saved atmosphere cues; the math worker searches the whole index for each lens. Eight-signal connection entries still accept old seven-signal backups (`models/space-score.js`).
 - The applied case study and its limits are in `docs/same-space-connections.md`.
+
+## How close two cards are (`models/space-score.js`)
+
+Same Space: how close two cards are, and the lists of nearest cards. Pure math, no DOM and no app state, so the math worker (`services/space/math-worker.js`) and the tests can use it as it is.
+
+Two cards are close along eight threads, each a number from 0 to 1:
+
+~~~text
+meaning  what they're about (the text model's numbers)
+look     what they look like (the picture model; a picture beside a
+         picture, or beside a note's words)
+color    the colors in their pictures (or a palette card's colors)
+tags     tags they share, rare tags counting more
+box      boxes they're both in
+links    a [[link]] from one to the other
+time     saved the same week, or the same day another year
+mood     atmosphere cues already kept with the card
+~~~
+
+A card's score for another is those threads mixed by SPACE_WEIGHTS, over the threads both cards have (two notes with no pictures aren't marked down for having no look or color).
+
+## Working in the background (`controllers/space-indexer.js`)
+
+Same Space, in the background: places cards with the AI and keeps every card's list of nearest cards fresh (`models/space-cache.js`), without ever making the app feel slower.
+
+- Nothing runs until the thread is on screen and the app is idle.
+- It notices changes itself: every few seconds it checks whether the notes or the Indexes changed (a change makes a new list), so no save has to tell it.
+- A changed card is placed SPACE_SAVE_WAIT_MS after its last save, and only when what it gives the AI changed (`models/space.js`).
+- Cards are placed newest first, a batch at a time, while the app is open and idle: not while typing, scrolling or with the editor open, and not on a low battery that isn't charging.
+- A deleted card leaves every list (its spares fill in); an Index change works the lists of its cards out again (math only, no AI).
+
+## The on-device AI (`services/space/ai-worker.js`)
+
+Same Space's AI, in its own worker so the page never waits for it. Two small models from Hugging Face, run here on the device with `Transformers.js`:
+
+~~~text
+text:    what a card is about (SPACE_TEXT_MODEL, 384 numbers)
+picture: what a picture looks like, and a few words in the same space
+         (SPACE_IMAGE_MODEL, 512 numbers)
+~~~
+
+Nothing a card says leaves the device: the models come down once and are kept in Cache Storage (SPACE_MODEL_CACHE), with the AI engine the app serves itself (SPACE_ENGINE_PATH, vite.config.js), since this app's security rules only run scripts from its own site.
+
+Messages in: { id, op, ... }. Out: { id, ok, result } or { id, ok: false, error }, and { op: "progress", file, loaded, total } while a model downloads.

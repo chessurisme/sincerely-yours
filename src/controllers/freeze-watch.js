@@ -1,23 +1,6 @@
-// Why the page froze, for the Debug page's Freezes tab (controllers/debug.js).
-//
-// A freeze is a moment the page couldn't answer a tap or draw a frame. For
-// each one this keeps what is known about it, and a guess at its cause in
-// plain words:
-//   - Chromium's Long Animation Frames say which code ran, what started it
-//     (a tap, a timer, an image loading…), and how long went to placing and
-//     drawing the page, or to "forced layout" (code reading sizes right after
-//     changing the page, which makes the browser lay it out again and again);
-//   - in other browsers, a timer that should tick every 250ms and comes late
-//     says the page was stuck that long, with less detail;
-//   - with both: what the person had just done, the page they were on, the
-//     app's jobs still running (a sync, drawing the cards) and the log lines
-//     just before it, how many elements the page had, and memory.
-// A freeze that never ended (the tab was closed or crashed while stuck)
-// can't be seen from inside: the page leaves a note every second, and the
-// next visit finds the note was never closed, and says so.
-//
-// Like the rest of the Debug page it never keeps a note's text: only names
-// of app parts, element tags and ids, timings and counts.
+// Why the page froze, for the Debug page's Freezes tab (controllers/debug.js). It
+// never keeps a note's text: only names of app parts, element tags and ids, timings
+// and counts. How a cause is worked out: docs/wiki/settings.md.
 import { alert, log, logs, metric, traces } from "../models/telemetry.js";
 
 const MAX_FREEZES = 50;

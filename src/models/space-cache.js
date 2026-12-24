@@ -1,18 +1,6 @@
-// Same Space's cache: every card's nearest cards, kept in IndexedDB ("space")
-// and in memory once read. Opening Same Space is a lookup here, never a
-// search. A row:
-//   { id,        the card's short ID
-//     at,        when its lists were last worked out (ISO)
-//     v,         the model version that worked them out
-//     all,       its SPACE_KEPT nearest cards of any kind, closest first
-//     images,    a picture card's nearest pictures (pictures only)
-//     stale }    true when the lists should be worked out again
-// An entry in a list is { to, s, parts } (models/space-score.js).
-//
-// Rows are read once, after the thread is on screen; until then `listsFor`
-// reads the one row it's asked for. Changes are written together, at most
-// every two seconds, and mark the cache as changed for Drive
-// (services/space/sync.js).
+// Same Space's cache: every card's nearest cards, kept in IndexedDB ("space") and in
+// memory once read. Opening Same Space is a lookup here, never a search. A row's
+// fields: docs/wiki/data-formats.md.
 import { SPACE_KEPT, SPACE_SHOWN } from "../config/constants.js";
 import { db } from "./db.js";
 import { shortId } from "./note-links.js";

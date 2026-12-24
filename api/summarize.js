@@ -1,40 +1,7 @@
-// Vercel serverless function: POST /api/summarize
-//
-//   { type, title, text, details, lyrics, pictures: ["data:image/jpeg;base64,..."], lang }
-//     `lyrics`: a song's, album's or playlist's lyrics from LRCLIB (public text),
-//     read so the summary, vibe and emotions say what the music is about and
-//     how it feels, in the AI's own words, never quoted back.
-//     Asks the AI (api/_ai.js: Gemini unless AI_PROVIDER says otherwise) for a card's summary and tags (and a
-//     book's or film's plot) and a clean title, in English, or in the card's
-//     own language when its text is clearly in another one (tags stay English),
-//     the facts its text gives (author, date, price…) as "Label: value" lines, and
-//     a few mood words for Same Space, and the card's top emotions from the
-//     mood meter's list (src/config/emotions.js), for the search.
-//     And, when pictures are sent, every word written in them (printed or
-//     handwritten), so the card can be found by those words in the search.
-//     For an article, a webpage or a recipe, also a "hook": one line under the
-//     title that says why it's worth opening. For a book, whether it is fiction
-//     (its "plot" is then the story; for non-fiction, the book's details).
-//     Answers { title, summary, plot, hook, fiction, tags, vibe, emotions, metadata, words, provider }.
-//
-//     With `pieces` ([1, 3]: how many of the pictures sent belong to each of the
-//     person's pictures, a long one goes in pieces), also { captions: ["…", "…"] },
-//     one sentence for each, as a photojournalist writes it.
-//
-//   { type: "caption", pictures, pieces }
-//     Only that sentence, for one picture opened with no caption yet
-//     (src/controllers/reader/caption.js). Answers { captions: ["…"], provider }.
-//
-//   { type: "quote", text }
-//     Who said or wrote a quotation saved without a name (src/controllers/quote-author.js).
-//     Answers { author, provider }: "" when the AI isn't sure.
-//
-// The key never leaves the server, and the question is
-// written here, so the app can only ask for a card's summary, never a prompt
-// of its own. Only what a link card already fetched from a public page is
-// sent, or the pictures a person saved (to name them, sum them up and read
-// the words in them), or (type "note") a note's own writing, only when its
-// owner pressed that button on it. Stores nothing, logs nothing.
+// Vercel serverless function: POST /api/summarize. The question is written here, so
+// the app can only ask for a card's summary, never a prompt of its own. The key
+// never leaves the server. Stores nothing, logs nothing. What goes in and comes
+// back: docs/wiki/server-functions.md.
 
 import { cleanEmotions, MAX_EMOTIONS, MOODS } from "../src/config/emotions.js";
 import { PRIVATE_TAGS_NOTE, withoutPrivateTags } from "../src/models/private-cards.js";

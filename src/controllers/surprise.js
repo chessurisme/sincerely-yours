@@ -1,21 +1,6 @@
-// Surprise Me: a series of surprises, one at a time, with a way back.
-//
-// Most are a card of yours and a line on why it was picked. Between them
-// come other things (models/door.js): something about how your cards feel,
-// something noticed in what you've saved, or a question to sit with. "Next"
-// brings a new one; the arrow goes back through the ones already seen, and
-// the left and right keys do the same. Opening a card from here and coming
-// back returns to the series where it was left.
-//
-// Everything is worked out on this device. Only for a link card (what it
-// shows came from a public page) is the server's AI asked to say the reason
-// in one warmer line (api/surprise.js), and that call shows in "Sent to AI".
-// A card you wrote yourself, and everything about your feelings, never
-// leaves the device.
-//
-// The wait is part of it: the star turns for a moment before a new surprise
-// lands, long enough to wonder what's coming, never so long it drags. Going
-// back to one already seen has no wait.
+// Surprise Me: a series of surprises, one at a time, with a way back. Only a link
+// card is ever sent to the AI (api/surprise.js); a card you wrote, and everything
+// about your feelings, never leaves the device. See docs/wiki/ai.md.
 import { childrenOf } from "../models/child-cards.js";
 import { shownCards, withoutPrivate } from "../models/private-cards.js";
 import { whyOf } from "../models/save-why.js";

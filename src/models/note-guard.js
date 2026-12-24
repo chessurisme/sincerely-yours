@@ -1,17 +1,6 @@
-// Keeps what people write on a card (the notes pad's pages) from being lost.
-//
-//   - keepWriting(incoming, other): when one copy of a note replaces another
-//     (a sync, an import), any page or first-page text the incoming copy lacks
-//     is kept from the other one, unless it was removed on purpose (its mark in
-//     models/annotation-pages.js). Pages removed on purpose stay removed. A
-//     video's transcript is kept too: the newer of the two, or the only one
-//     (a copy from a device whose app predates transcripts has none).
-//   - lostWriting(before, after): what a save removes without such a mark: the
-//     database keeps a safety copy then (models/db.js) and the Debug page says so.
-//   - withCopyBack(note, copy): an earlier safety copy brought back, adding what
-//     is missing and never writing over what is there.
-//
-// No DOM: the database, the service worker and the tests use it too.
+// Keeps what people write on a card from being lost when one copy of a note replaces
+// another. Only what was removed on purpose stays removed. No DOM: the database, the
+// service worker and the tests use it too. See docs/wiki/sync-and-backup.md.
 import { FIRST_PAGE } from "./annotation-pages.js";
 import { mergeCaptions } from "./captions.js";
 

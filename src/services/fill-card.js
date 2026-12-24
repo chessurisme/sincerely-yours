@@ -1,18 +1,6 @@
-// "Send to AI" for one card (the button in its metadata): the AI fills in
-// whatever the card is still missing, with the tools the app already has.
-//   - A link card with no summary: Gemini's summary, plot, tags and feelings
-//     (services/link-cards/summarize.js), as a new link gets.
-//   - A note the person wrote, with no summary yet: a summary, tags and
-//     feelings from its words (summarizeNoteStatus). Only from this button.
-//   - A card that is only its pictures: a title, a summary, tags and feelings
-//     for what they show, all from one look.
-//   - Any card with pictures (kept, pasted in its text, or a picture card):
-//     every word written in them, handwriting too (pictureText), so the
-//     search finds the card by them.
-//   - Any card with no feelings yet (or new words since): its feelings
-//     (services/feelings.js).
-// Never a card locked from the AI. Every call shows in "Sent to AI". This
-// only asks; controllers/reader/extras.js puts what came back on the card.
+// "Send to AI" for one card: the AI fills in what the card is still missing. Never a
+// card locked from the AI. This only asks; the caller puts what came back on the
+// card. What each kind of card gets: docs/wiki/ai.md.
 import * as attFiles from "./attachments.js";
 import { captionKey } from "../models/captions.js";
 import { isPictureCard } from "../models/ai-auto.js";

@@ -15,6 +15,7 @@ This is how the app meets them, not legal advice.
 - A form field has a `<label for>`, or `aria-label` / `aria-labelledby`.
 - Icons inside a named button are `aria-hidden="true"`.
 - A list of tabs (`role="tablist"`) holds only tabs. Other buttons go beside it.
+- Among the cards a card is one item: one name on the card (`views/cards/card.js: asOneItem`, `models/card-label.js`: "Groceries, a checklist, 2 of 5 done"), its insides hidden from screen readers and out of the Tab order (they still work with a tap; a tick updates the name, `relabelCard`). Opened in the reader, its checkboxes and links are reached one by one.
 
 **Tests.**
 
@@ -56,6 +57,8 @@ passes. Under 13, sign-in stops. Only the outcome (`"ok"` or `"under"`) is kept,
 on this device, never the birth date, and an "under" can't be answered again
 there. Someone already signed in is asked once; under 13 signs that device out,
 and the notes stay on it.
+
+A person's own writing and pictures (Send to AI, a saved picture on its own, a picture card's summary, feelings) go to the AI only when signed in and past it (`services/ai-gate.js: picturesMayGo`, `models/age.js: mayShareWithAi`).
 
 - Rules: `src/models/age.js` (tested in `tests/age.test.js`).
 - Question and sign-out: `src/controllers/age-check.js`, called from

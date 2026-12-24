@@ -1,27 +1,6 @@
-// Table controls for the body editor (body-editor.js), after Notion's:
-//   - three handles on a table's lines: one on its top edge over the column
-//     under the pointer (or the cursor's column), one on its left edge beside
-//     that row, and one on the right edge of the cursor's cell or the
-//     selected cells
-//   - tapping a handle selects that row, column or those cells and opens a
-//     menu for them: header row/column, color, insert, duplicate, clear,
-//     delete; merge and unmerge for cells
-//   - dragging the row or column handle moves it. A merged cell has to stay
-//     whole: a row or column crossed by one can't move until it's unmerged,
-//     and nothing can be dropped inside one
-//   - a "+" bar past the right edge adds a column, one under the bottom edge
-//     adds a row; each shows while the pointer is near that edge
-//   - an outline around the cursor's cell or the selected cells
-//   - each menu has a grab bar on top: dragging it slides the menu aside, so
-//     the cells under it can be seen (handy on a phone, where the color list
-//     covers the table)
-//   - a right-click on a table opens the cell menu there; its Turn into smart
-//     table, and a smart table's column items (Type, Number format…), come
-//     from views/editor/smart-table.js; a plain table's columns can be aligned,
-//     and any table sorted by a column
-//
-// The handles, bars and menus are `position: fixed` elements on <body>, like
-// the other editor menus (menus.js); the outline is a decoration on the cells.
+// Table controls for the body editor (body-editor.js), after Notion's: handles, "+"
+// bars and menus. A row or column crossed by a merged cell can't move: the cell must
+// stay whole. What each one does: docs/wiki/smart-tables.md.
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import {
 	addColumn,

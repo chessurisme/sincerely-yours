@@ -1,16 +1,6 @@
-// More kinds of card a page can say it is in its schema.org JSON-LD, read
-// for free like recipes and products (structured.js): an event, a place, a
-// home for sale or rent, a podcast episode, an app, a game, a course and a
-// job post; and a research paper, from its citation tags. Each reader
-// returns { title, description, image, details } or null when the page
-// doesn't say enough to be that card; the details are kept on the card under
-// the type's own name (article.event, article.place…).
-//
-// KINDS is the table web.js walks: the first row whose JSON-LD types are on
-// the page, and whose reader is satisfied, is the card. No DOM here, so the
-// readers are tested with saved page data (tests/kinds.test.js). Loaded only
-// when a page is read (web.js), so it isn't part of the app's first load;
-// what a card shows of its details is in structured-kinds.js.
+// More kinds of card a page can say it is in its schema.org JSON-LD, read for free.
+// KINDS is the table web.js walks: the first row that fits is the card, so order
+// matters. No DOM here. See docs/wiki/links.md.
 import { duration, ldImage as image, ldList as list, ldText as text } from "./structured.js";
 
 const typesOf = (o) => [].concat((o && o["@type"]) || []).map(String);

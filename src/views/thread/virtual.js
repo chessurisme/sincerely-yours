@@ -1,16 +1,6 @@
-// Virtual scrolling for the home thread.
-//
-// Every card is placed by the masonry with `translate` inside a day box of a
-// set height, so a card can leave the page without anything else moving.
-// Cards far from the screen are taken out ("parked") and put back as they
-// come near again. With a thousand cards the page then holds only the few
-// dozen around the screen: scrolling, a resize report or a style change has
-// far fewer elements to work through, and far-off pictures are let go.
-//
-// Each day box keeps its full list of tiles here, in order, so the masonry
-// and the thread still see every card (`tilesOf`). A layout that must measure
-// cards again puts the box's parked cards back first (`unparkAll`); one that
-// reuses sizes, or only adds cards at the end, never needs them in the page.
+// Virtual scrolling for the home thread: cards far from the screen are taken out
+// ("parked") and put back as they come near. Each day box keeps its full list here, so
+// ask `tilesOf`, not the page, for every card. See docs/wiki/cards-wall.md.
 import { app, thread, threadInner } from "../elements.js";
 
 // Day box → every tile in it, in order, parked or not.

@@ -1,18 +1,6 @@
-// Presenting the Canvas: Alt+P hides the editing tools and leaves a slim rail on
-// the left; Alt+E goes back to editing. While presenting, a tap on a thing zooms
-// to it; tapping it again widens to its group, then the frame around it, then
-// everything. Build (B, on at first): the board starts with one card and each Next
-// (or tap) shows one more, in the way the arrows read, with its arrows and frame. The rail: See all, Previous / Next (the frames in reading order,
-// else the groups), Zoom to what you tap, Spotlight, Hide arrows, Auto layout
-// when folding, Collapse / Expand all, Fullscreen. Nothing here edits: the board
-// is only looked at, and what folding moved is put back on leaving.
-//
-// A journey (J, on at first): a tap on a thing that lines touch shows it with
-// every card its lines reach, centered, and only those lines; tap one of those
-// cards to go on from there, Backspace to step back. A tap on an arrow shows it
-// and the two cards it joins. Shift+tap keeps a card in view through the steps
-// (K lets them all go). Fold buttons work here too. Loaded on
-// first use (controllers/canvas/canvas.js), with its own small stylesheet.
+// Presenting the Canvas (Alt+P in, Alt+E out). Nothing here edits: the board is only
+// looked at, and what folding moved is put back on leaving. Loaded on first use.
+// The rail, Build and journeys: docs/wiki/canvas.md.
 import { bounds, boundsOf, contains, hitTest, isLinear, moveBy } from "../../models/canvas.js";
 import { held } from "../../models/canvas-layout.js";
 import { crosses } from "../../models/canvas-room.js";

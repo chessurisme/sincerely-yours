@@ -1,28 +1,7 @@
-// Indexes: lists that point to cards, like a book's table of contents. An
-// Index never holds a card: each entry is only an id, so a card can be in no
-// Index, one, or many, and its boxes, tags and other Indexes stay as they are.
-// An entry can point to another Index too, so they nest.
-//
-//   { id, name, entries: [{ kind: "note" | "index", id, addedAt, by: "you" | "indexer" }],
-//     createdAt, updatedAt, approvedAt,
-//     about?: { tag } | { box } | { pattern },   // what it follows: a tag, a box, or a pattern (regex) over tags
-//     follow?: true,               // the Smart Indexer adds new cards that fit `about`
-//     skip?: [noteId],             // taken out by hand: never added back by the indexer
-//     pinnedAt?,                   // pinned to the top of the Index list
-//     note?,                       // its description
-//     sort?: { by, dir },          // how its entries are shown (SORTS); "manual" is My order, dragged by hand
-//     view?: "masonry",           // its cards as a masonry of cards (a list when missing)
-//     from?: [boxId],             // the old shelves (boxes) merged into it (shelvesToIndexes)
-//     metaAt?,                     // when its name, order, sort, pin… last changed (updatedAt when missing)
-//     gone?: { "note:<id>": when } } // entries taken off, so a sync never brings one back (models/index-merge.js)
-//
-// An entry may carry `at`: when it was put back after being taken off.
-// addedAt keeps its first day, so sorting by date added never jumps.
-//
-// AI and the app only ever suggest one (`suggestIndexes`). Nothing is made
-// until the person says yes, and the Smart Indexer (`smartIndex`) only works
-// on an Index the person made (`approvedAt`). Pure rules here, no storage or
-// DOM: models/indexes.js keeps them, controllers/indexes.js draws them.
+// Indexes: lists that point to cards. An Index never holds a card, only its id, so a
+// card can be in none, one or many. Nothing is made until the person says yes, and
+// the Smart Indexer only works on an Index a person made (`approvedAt`). Pure rules,
+// no storage or DOM. Its fields: docs/wiki/data-formats.md.
 
 import { cleanTag } from "./tags.js";
 import { PRIVATE_TAGS, isPrivate } from "./private-cards.js";
@@ -354,16 +333,9 @@ export function moveEntry(index, from, to, now = new Date().toISOString()) {
 }
 
 /**
- * The Shelf, merged into the Index: every box (shelf) not merged yet becomes
- * an Index with its cards, in the box's order, following the box from now on.
- * A box with the same name as an Index joins that Index instead (its cards
- * added, nothing taken away). Merged boxes are kept in each Index's `from`,
- * so it happens once, on any device, and two devices make the same Index
- * (its id is the box's).
- *
- * What it makes carries the box's own time, never now: a device that was away
- * makes the same old Index again before its first sync, and with today's time
- * that copy won over every change made to it since on other devices.
+ * The Shelf, merged into the Index: every box not merged yet becomes an Index, or
+ * joins the one of its name. What it makes carries the box's own time, never now: a
+ * device that was away would win over every change made since (docs/wiki/index-pages.md).
  * Returns { changed: [Index], made, joined }.
  */
 export function shelvesToIndexes({ boxes = [], indexes = [], notes = [], now, deleted = {} }) {

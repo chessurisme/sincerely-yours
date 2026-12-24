@@ -99,3 +99,50 @@ logged (`console.error`), and a failed write never says "safe to try again".
 - Limits are sent as they are: `GET /usage` (`core.usage`) reports credits,
 waiting changes, Drive space and warnings. Changes get strictly increasing
 times (`nextAt` in `_api-drive.js`), so a card and its box keep their order.
+
+## What is sealed in a key (`api/_api-auth.js`)
+
+Who is calling the Extensions API (`api/v1.js`) or the MCP server (`api/mcp.js`).
+
+The server keeps no list of people and no list of keys. Everything it needs to act for someone rides inside what they hold, scrambled so only this server can read it (AES-256-GCM under SERVER_KEY):
+
+~~~text
+an access key's id ("sy_…")   { id, rt, access }
+an MCP access token ("syt_…") { id, rt, access, exp }
+an MCP refresh token ("syr_…")  { id, rt, access }
+a one-time sign-in code ("syx_…") and a registered client ("syc_…")
+~~~
+
+`rt` is the person's Google refresh token, the same kind their own device holds, good only for this app's hidden Drive folder. `id` names the grant: it must also be on the list the person keeps in their Drive (sy-api-keys.json), so deleting it there turns the key off at once.
+
+An access key's secret is made from its id (HMAC under SERVER_KEY), so the server can check a signature without keeping the secret anywhere.
+
+## The MCP server's addresses (`api/mcp.js`)
+
+Vercel serverless function: the Sincerely Yours MCP server, at /mcp, and the sign-in (OAuth 2.1) that Claude, ChatGPT and other agents use to reach it.
+
+vercel.json sends these here:
+
+~~~text
+/mcp                                          the MCP server (POST, JSON-RPC)
+/.well-known/oauth-protected-resource[/mcp]   ?op=resource
+/.well-known/oauth-authorization-server       ?op=metadata
+/oauth/register                               ?op=register  (an agent introduces itself)
+/oauth/token                                  ?op=token     (a code or refresh token for an access token)
+~~~
+
+/oauth/authorize is the app itself: it asks the person, then calls ?op=client and ?op=grant here (the app's Origin only).
+
+Nothing is stored: a client id, a code and the tokens are each a sealed note to ourselves (`api/_api-auth.js`). The grant is listed in the person's own Drive by the app, where deleting it turns the agent's access off.
+
+## The REST function (`api/v1.js`)
+
+Vercel serverless function: the SY API (Sincerely Yours' Extensions API).
+
+~~~text
+https://<the app>/api/v1/cards, /boxes, /tags, /search, /usage, /sessions/current
+~~~
+
+(vercel.json sends /api/v1/<path> here as ?path=<path>.) The reference is `docs/api.md`, shown at /api. A request is signed with an access key made on the app's Extensions page; the key carries what the server needs to read that person's own Google Drive backup (`api/_api-auth.js`), so the server keeps nothing of anyone's.
+
+One route is the app's own: POST /api/v1/keys makes a key. Only the app may call it (its Origin), with the Google token the person's device holds.

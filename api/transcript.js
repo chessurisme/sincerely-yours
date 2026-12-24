@@ -1,18 +1,6 @@
-// Vercel serverless function: POST /api/transcript { videoId, lang, auto, own }
-//
-// A YouTube video's transcript, for the box under the reader's video: YouTube
-// doesn't let a browser read its captions from another site, so the app asks
-// here. Answers { lang, name, auto, cues: [{ start, end, text }], tracks:
-// [{ lang, name, auto }], via }, the track picked by `lang` (a language code,
-// and `auto` for YouTube's automatic captions in it) or else `own` (the
-// reader's language). 404 { error: "none" } when the video has no captions;
-// 502 { error: "blocked", detail } when YouTube turned this server away.
-// It stores nothing and logs nothing.
-//
-// YouTube often turns servers away, or hands them caption links that answer
-// with nothing, so a few ways are tried in turn: its apps' players (Android,
-// iOS, TV, embedded), the video's own page, and last, public Invidious
-// servers, which fetch the captions on their side.
+// Vercel serverless function: POST /api/transcript { videoId, lang, auto, own }.
+// YouTube often turns servers away or answers with nothing, so a few ways are tried
+// in turn. Stores nothing, logs nothing. See docs/wiki/server-functions.md.
 import { captionTracks, parseTimedText, pickTrack } from "./_youtube-captions.js";
 import { checkQuota } from "./_per-caller.js";
 import { parseSubtitles } from "../src/utils/subtitles.js";

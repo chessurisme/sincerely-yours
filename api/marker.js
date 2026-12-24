@@ -1,17 +1,7 @@
-// Vercel serverless function: /api/marker
-//
-//   POST (the PDF's bytes, Content-Type: application/pdf)
-//     Hands the PDF to Datalab's hosted Marker (github.com/datalab-to/marker),
-//     which reads it, scanned pages too (OCR), and writes it as Markdown, page
-//     by page. Answers { check }: where to ask whether it's done.
-//   GET ?check=<that address>
-//     Asks Datalab whether it's done. Answers { done: false } while it works,
-//     then { done: true, markdown, pages }.
-//
-// The app polls rather than waiting here, so no call runs long. The key
-// (DATALAB_API_KEY) never leaves the server, and it's only ever sent to
-// Datalab's own address. Only a PDF the person asked to read as text is sent
-// (views/reader/pdf-text.js). Stores nothing, logs nothing.
+// Vercel serverless function: /api/marker has Datalab read a PDF as Markdown. The app
+// polls, so no call runs long. The key never leaves the server and only goes to
+// Datalab's own address. Stores nothing, logs nothing. See
+// docs/wiki/server-functions.md.
 import { ALLOWED_ORIGIN } from "./_origin.js";
 import { checkQuota } from "./_per-caller.js";
 import { fetchWithDeadline } from "../src/services/request.js";

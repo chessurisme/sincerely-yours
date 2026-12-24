@@ -32,3 +32,16 @@ Files: `views/editor/body-editor.js`, `views/composer/composer.js`
 Canvas in a note (the "/" menu's Canvas: a small board kept in the note as a ```` ```mermaid ```` fence, `canvas_block` in `models/markdown-schema.js`; laid out from the code each time, and a change on the board (Add, Link, Delete, Turn, a box's words) written back as Mermaid; Code shows it to write by hand; the drawing loads with the first one, and the reader draws each fence in place of its code)
 
 Files: `views/editor/canvas-block.js`, `models/inline-canvas.js` (tested), `views/canvas/inline-canvas.js`, `styles/content/canvas-block.css`
+
+## Floating menus (`views/editor/menus.js`)
+
+Floating UI for the body editor (`body-editor.js`):
+
+- a selection toolbar: bold, italic, strike, underline, highlight, link
+- a link tooltip when the cursor sits in a link: open, copy, edit, remove
+- a "/" slash menu on an empty line to change or insert a block; given a `dock` (the notes pad, the note being written), it's a row of buttons there instead, always in view: typing "/" narrows it down On a phone the Notepad's row sits at the bottom, over the keyboard, and its chevron opens every tool in a panel (`dock-panel.js`)
+- an image bar when a picture is selected: download it, give it a caption
+
+(A table's handles and menus live in `table-controls.js`.)
+
+Each is a `position: fixed` element on <body>, placed from the editor's own coordinates: the note sheets animate with transforms, which would otherwise trap a fixed element inside them.

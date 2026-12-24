@@ -30,3 +30,25 @@ Files: `models/lyrics-for-ai.js`, `controllers/lyrics-summary.js`, `services/fil
 Surprise Me (up to 3 of a day's 8 are cards come round a week, a month or a year after they were saved, `models/surprise.js: dueCards`, tested; the day each card was last shown is kept in `localStorage`, `sy-surprise-shown`; the person's own reason for saving is said with it and never goes to the AI. 8 new a day; today's are kept in `localStorage`, `sy-surprise-today`, so they open again to look back through; after the eighth a ninth slide thanks the person by name (`surprise.js: thanks`), and a press then opens it; on 760px and up the card is on the left and its words and buttons on the right (`.surprise__side`); while one is picked a skeleton card with drifting colors shows (`.surprise__skeleton`, colors from `shuffleSkeleton`); the Home button glows until opened on a day, then is gray till the next: `door__surprise--opened`, the day kept in `localStorage` by `controllers/door.js`)
 
 Files: `controllers/surprise.js`, `models/surprise.js`, `api/surprise.js`
+
+## How a surprise is shown (`controllers/surprise.js`)
+
+Surprise Me: a series of surprises, one at a time, with a way back.
+
+Most are a card of yours and a line on why it was picked. Between them come other things (`models/door.js`): something about how your cards feel, something noticed in what you've saved, or a question to sit with. "Next" brings a new one; the arrow goes back through the ones already seen, and the left and right keys do the same. Opening a card from here and coming back returns to the series where it was left.
+
+Everything is worked out on this device. Only for a link card (what it shows came from a public page) is the server's AI asked to say the reason in one warmer line (`api/surprise.js`), and that call shows in "Sent to AI". A card you wrote yourself, and everything about your feelings, never leaves the device.
+
+The wait is part of it: the star turns for a moment before a new surprise lands, long enough to wonder what's coming, never so long it drags. Going back to one already seen has no wait.
+
+## What Send to AI fills in (`services/fill-card.js`)
+
+"Send to AI" for one card (the button in its metadata): the AI fills in whatever the card is still missing, with the tools the app already has.
+
+- A link card with no summary: Gemini's summary, plot, tags and feelings (`services/link-cards/summarize.js`), as a new link gets.
+- A note the person wrote, with no summary yet: a summary, tags and feelings from its words (summarizeNoteStatus). Only from this button.
+- A card that is only its pictures: a title, a summary, tags and feelings for what they show, all from one look.
+- Any card with pictures (kept, pasted in its text, or a picture card): every word written in them, handwriting too (pictureText), so the search finds the card by them.
+- Any card with no feelings yet (or new words since): its feelings (`services/feelings.js`).
+
+Never a card locked from the AI. Every call shows in "Sent to AI". This only asks; `controllers/reader/extras.js` puts what came back on the card.

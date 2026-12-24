@@ -37,3 +37,22 @@ While searching, `.thread__inner` loses its `margin-top: auto`, so a few results
 ## Arriving cards
 
 `views/thread/arrivals.js`: a note shared into the app or brought in by a sync shows first as a faux card, then gives way to the real one. Call `markArriving(ids)` before `renderThread()`.
+
+## Packing the columns (`views/thread/pack.js`)
+
+Where each card goes in a masonry, worked out from heights alone (no DOM), so it can be tested on its own.
+
+Most cards are one column wide and go under whichever column is shortest. A big card (a link with a cover picture, or a wide photo) is two columns wide, like the articles in a magazine feed: it goes where two columns side by side end highest. If those two columns end at different heights, the space under the shorter one would stay empty, so:
+
+1. a small card from just after it is moved up to fill that space first, when it fits better than the space left as it is;
+2. what is still empty is kept as a hole, and a small card that comes a little later and fits in it goes there instead of at the bottom.
+
+Holes nothing fits in are left for the masonry to draw a little shelf in.
+
+## Why cards are parked (`views/thread/virtual.js`)
+
+Virtual scrolling for the home thread.
+
+Every card is placed by the masonry with `translate` inside a day box of a set height, so a card can leave the page without anything else moving. Cards far from the screen are taken out ("parked") and put back as they come near again. With a thousand cards the page then holds only the few dozen around the screen: scrolling, a resize report or a style change has far fewer elements to work through, and far-off pictures are let go.
+
+Each day box keeps its full list of tiles here, in order, so the masonry and the thread still see every card (`tilesOf`). A layout that must measure cards again puts the box's parked cards back first (`unparkAll`); one that reuses sizes, or only adds cards at the end, never needs them in the page.

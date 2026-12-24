@@ -1,18 +1,6 @@
-// Smart tables: a table whose columns each have a type (text, number, file,
-// select, multi-select, date, checkbox, URL, email, phone), with a Calculate
-// row under it and sorting. Plain rules and data, no DOM: the editor
-// (views/editor/smart-table.js) and the card renderer (utils/markdown.js,
-// views/smart-cells.js) both read them, and so does the API, with no page.
-//
-// The cells keep plain words, so the Markdown still reads anywhere:
-//   number    `1007.5`             select     `Done`
-//   date      `2026-12-02`         multi      `Red, Blue`
-//   checkbox  `[x]` or `[ ]`       file       `![a.png](data:…)` or `[a.pdf](#file-<id>)`
-// What the columns are is kept on the table's `{: …}` line, after its other
-// options, as `smart=<code>`: the JSON of { icons, cols: [{ type, format,
-// currency, decimals, calc, options: [{ name, color }] }] }, in base64 that
-// uses only letters, digits, `-` and `.` (so Markdown never reads it as
-// emphasis or a link).
+// Smart tables: typed columns, a Calculate row and sorting. Plain rules, no DOM: the
+// editor, the cards and the API all read them. Cells keep plain words, so the
+// Markdown still reads anywhere. How it is saved: docs/wiki/data-formats.md.
 
 /** The column types, in the order the Type menu lists them. */
 export const SMART_TYPES = [

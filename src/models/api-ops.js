@@ -1,40 +1,7 @@
-// Changes asked for through the API (api/v1.js, api/mcp.js).
-//
-// The server never rewrites the backup: that is this app's job, and a
-// half-written volume would stop every device's sync. Instead each change
-// is left on Drive as a small file of its own, an "op". The server lays the
-// waiting ops over the backup when it reads, so a caller sees its own
-// change at once; the app takes them in for real on its next sync
-// (controllers/api-inbox.js) and removes the files.
-//
-// An op: { id, at, by, type, … }. `at` is when it was asked, `by` the key
-// that asked. By type:
-//   create        note: { id, title, body, tags, canvas?, parentId? } (with a canvas, a canvas card;
-//                 with parentId, a note on that card, models/child-cards.js)
-//   canvas.set    noteId, canvas (a canvas card's whole board, drawn again)
-//   update        noteId, title?, body?, completed?
-//   tag           noteId, add: [], remove: []
-//   move          noteId, parentId (into that card as one of its notes; "" takes it out)
-//   order         noteId, to (a note's place among its card's notes, 0 first)
-//   copy          noteId, newId, parentId (a copy of the card, as a note on that card)
-//   pin           noteId, on
-//   delete        noteId, withNotes? (its notes go to the trash too; else they stay as cards)
-//   restore       noteId
-//   space.create  box: { id, name }
-//   space.add     boxId, noteId
-//   space.remove  boxId, noteId
-//   index.create  index: { id, name, note?, about?, follow?, noteIds?, indexIds?, sort?, view? }, intoId? (a section of that Index)
-//   index.update  indexId, name?, note?, sort?, pinned?, view?, about? (null: none), follow?
-//   index.delete  indexId (the Index alone: never a card)
-//   index.add     indexId, kind ("note" | "index"), itemId
-//   index.remove  indexId, kind, itemId
-//   index.move    indexId, kind, itemId, to (0 first; the Index turns to My order)
-//
-// The Index ops work on the Indexes as the app shows them: shelves (boxes)
-// not merged yet are merged first (models/index-rules.js: shelvesToIndexes).
-//
-// No DOM, no storage and no shared state here: the server runs this for
-// many people at once, and the tests run it on its own.
+// Changes asked for through the API (api/v1.js, api/mcp.js), each a small file, an
+// "op". The server never rewrites the backup: a half-written volume would stop every
+// device's sync. No DOM, storage or shared state: the server runs this for many
+// people at once. Every op and its fields: docs/wiki/data-formats.md.
 
 import { docText, normalizeCanvas } from "./canvas.js";
 import { titleFromHeading } from "./note-title.js";

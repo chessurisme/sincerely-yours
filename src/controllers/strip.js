@@ -1,19 +1,6 @@
-// The tabs across the top on a computer, in panes side by side (the rules
-// are models/tabs.js; the drawing views/strip.js and views/panes.js). They
-// follow the route (controllers/router.js calls followTabs). A tap brings a
-// tab to the front of its pane and puts that pane in focus; a click on a pane
-// does the same for its tab. × or a middle click closes a tab, + opens a new
-// one, Ctrl or Cmd with a click opens a card or place in a new tab, and a tab
-// can be dragged along its row, into another pane, or to a pane's side to
-// split it (controllers/tab-drag.js). A right-click offers
-// Pin, Mute, Refresh, Add to group, Split right, Duplicate and closing; a pinned
-// tab is only its icon and keeps to the start of its row. Tab groups work like
-// Edge's: a tab dropped on another makes one, a click on its chip folds its
-// tabs away or opens them, a right-click opens its panel (name, color, new tab
-// in group, ungroup, move to a new pane, close), and the chip drags the whole
-// group (controllers/tab-drag.js). A muted tab silences the music
-// player while it is in front. The line between two panes drags to
-// share the room differently. Kept on this device only.
+// The tabs across the top on a computer, in panes side by side (the rules are
+// models/tabs.js; the drawing views/strip.js and views/panes.js). They follow the
+// route, and are kept on this device only. See docs/wiki/tabs-and-panes.md.
 import { GROUP_COLORS, MAX_PANES, activeTab, collapseAll, evenPanes, groupPane, isFolded, paneSpans, resizeAt, closeGroup, closeOthers, closePane, closeRight, closeTab, dropMissing, duplicateTab, focusOn, followRoute, frontPaneOf, groupAdd, groupEdit, groupLeave, groupNew, isTabPath, openPane, openTab, paneOf, pickTab, readTabs, splitGroupTo, splitRight, tabIn, toggleCollapse, toggleMute, togglePin, ungroup } from "../models/tabs.js";
 import { composer, parkedEdits } from "../models/composer-session.js";
 import { readerPositions, session } from "../models/reader-session.js";

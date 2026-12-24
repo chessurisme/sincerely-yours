@@ -1,17 +1,6 @@
-// Smart tables in the body editor (models/smart-table.js has the rules):
-//   - each cell shows what its column's type makes of its words: chips for
-//     selects, links, emails and phones, a box for a checkbox, a date, a
-//     formatted number, pictures and file chips. Typed types (number, URL,
-//     email, phone) show their words again while the cursor is in the cell;
-//     picked types (select, multi-select, date, checkbox, file) open a
-//     picker on a tap, Enter or a letter, and Backspace clears them
-//   - a header shows its column's type icon (the table's Column icons switch)
-//   - the Calculate row under the table: tap a column's spot to pick a sum,
-//     a count, a percent… ("?" says what each one does)
-//   - the column menu's Type, Number format, Decimal places and Sort, and
-//     the table's Turn into smart table / plain table (views/editor/table-controls.js
-//     asks colItems() and tableItems() for them)
-// The pickers are `position: fixed` panels on <body>, like the table menus.
+// Smart tables in the body editor (models/smart-table.js has the rules). The pickers
+// are `position: fixed` panels on <body>, like the table menus. How each type shows
+// and is picked: docs/wiki/smart-tables.md.
 import "../../styles/editor/smart-table.css";
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { CellSelection, TableMap, updateColumnsOnResize } from "prosemirror-tables";

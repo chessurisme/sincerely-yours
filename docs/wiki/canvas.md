@@ -69,3 +69,17 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 
 - The icon finders (the Canvas's and the editor's) search names and Lucide's tags: `models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from `lucide-static`'s tags.json, to run after updating `lucide`).
 - **Updating Lucide: follow `docs/lucide-updates.md`** (save drawings first, `scripts/check-lucide.mjs --save`/`--update`/`--fix-copies`): notes keep icons by name, so a name an update drops keeps its old drawing in `config/lucide-retired.json`, `config/lucide-names.txt` is every name ever offered, and `tests/lucide.test.js` fails if one no longer draws.
+
+## The presenting rail and journeys (`controllers/canvas/present.js`)
+
+Presenting the Canvas: Alt+P hides the editing tools and leaves a slim rail on the left; Alt+E goes back to editing. While presenting, a tap on a thing zooms to it; tapping it again widens to its group, then the frame around it, then everything. Build (B, on at first): the board starts with one card and each Next (or tap) shows one more, in the way the arrows read, with its arrows and frame. The rail: See all, Previous / Next (the frames in reading order, else the groups), Zoom to what you tap, Spotlight, Hide arrows, Auto layout when folding, Collapse / Expand all, Fullscreen. Nothing here edits: the board is only looked at, and what folding moved is put back on leaving.
+
+A journey (J, on at first): a tap on a thing that lines touch shows it with every card its lines reach, centered, and only those lines; tap one of those cards to go on from there, Backspace to step back. A tap on an arrow shows it and the two cards it joins. Shift+tap keeps a card in view through the steps (K lets them all go). Fold buttons work here too. Loaded on first use (`controllers/canvas/canvas.js`), with its own small stylesheet.
+
+## Mermaid, D2 and JSON Canvas (`models/canvas-langs.js`)
+
+A page of the Canvas in other people's languages: Mermaid (flowcharts and mind maps), D2 and JSON Canvas. No DOM here, so the app, the tests and the API all read and write them the same way.
+
+Out: the page's things that these languages can say (shapes, texts, cards, boxes, frames, and the lines held between them) become a small graph, and the graph becomes text. Drawings, pictures, icons and comments have no word there and are left out.
+
+In: text becomes a graph, and the graph is laid over the page as it is (readCode). A thing whose name is already on the page keeps its place, size and look; a new one is put down by a layout (Mermaid and D2 say nothing of where things are), near what it is joined to. What the languages can't say stays as it was; what they can say and no longer do is taken away.

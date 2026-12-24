@@ -1,16 +1,6 @@
-// Where each card goes in a masonry, worked out from heights alone (no DOM),
-// so it can be tested on its own.
-//
-// Most cards are one column wide and go under whichever column is shortest.
-// A big card (a link with a cover picture, or a wide photo) is two columns
-// wide, like the articles in a magazine feed: it goes where two columns side
-// by side end highest. If those two columns end at different heights, the
-// space under the shorter one would stay empty, so:
-//   1. a small card from just after it is moved up to fill that space first,
-//      when it fits better than the space left as it is;
-//   2. what is still empty is kept as a hole, and a small card that comes a
-//      little later and fits in it goes there instead of at the bottom.
-// Holes nothing fits in are left for the masonry to draw a little shelf in.
+// Where each card goes in a masonry, worked out from heights alone (no DOM), so it can
+// be tested on its own. A big card is two columns wide; small ones fill the holes it
+// leaves. How: docs/wiki/cards-wall.md.
 
 /** How many cards ahead a gap may borrow from. */
 const LOOK_AHEAD = 3;

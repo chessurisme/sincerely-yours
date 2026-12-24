@@ -1,21 +1,7 @@
-// Who is calling the Extensions API (api/v1.js) or the MCP server (api/mcp.js).
-//
-// The server keeps no list of people and no list of keys. Everything it
-// needs to act for someone rides inside what they hold, scrambled so only
-// this server can read it (AES-256-GCM under SERVER_KEY):
-//
-//   an access key's id ("sy_…")   { id, rt, access }
-//   an MCP access token ("syt_…") { id, rt, access, exp }
-//   an MCP refresh token ("syr_…")  { id, rt, access }
-//   a one-time sign-in code ("syx_…") and a registered client ("syc_…")
-//
-// `rt` is the person's Google refresh token, the same kind their own device
-// holds, good only for this app's hidden Drive folder. `id` names the
-// grant: it must also be on the list the person keeps in their Drive
-// (sy-api-keys.json), so deleting it there turns the key off at once.
-//
-// An access key's secret is made from its id (HMAC under SERVER_KEY), so
-// the server can check a signature without keeping the secret anywhere.
+// Who is calling the Extensions API (api/v1.js) or the MCP server (api/mcp.js). The
+// server keeps no list: what it needs rides inside the key, sealed so only this
+// server can read it (AES-256-GCM). A grant must also be on the person's own list in
+// Drive, so deleting it there turns it off: docs/wiki/extensions-api.md.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // API_SECRET if it's set; otherwise made from the Google client secret, so

@@ -1,17 +1,6 @@
-// A table's merged cells and colors, kept on the `{: …}` line under a
-// markdown table (models/markdown-schema.js writes it). Shared by the editor
-// and the card renderer (utils/markdown.js):
-//   `.merge-R-C-ROWS-COLS`  the cell at row R, column C covers ROWS x COLS
-//   `.row-R-blue`           every cell in row R is blue
-//   `.col-C-blue`           every cell in column C is blue (over a row's color)
-//   `.cell-R-C-blue`        that one cell (over both)
-//   `.w-C-180`              column C is 180px wide (dragged in the editor)
-//   `.full`                 the table takes the page's whole width
-//   `.alrow-R-center`       every cell in row R is centered (a column's own
-//                           alignment is the Markdown `:---:`, over a row's)
-//   `.al-R-C-right`         that one cell (over both)
-// R and C count from 0 over the table's own rows; an all-empty header row
-// (a table without one) isn't counted.
+// A table's merged cells, colors, widths and alignment, kept on the `{: …}` line under
+// a markdown table. Shared by the editor and the cards. R and C count from 0. Every
+// mark it reads: docs/wiki/data-formats.md.
 
 /** A table cell's colors (styles: [data-color] on th/td). */
 export const TABLE_COLORS = ["gray", "orange", "yellow", "green", "blue", "purple", "pink"];

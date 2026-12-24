@@ -1,17 +1,6 @@
-// Floating UI for the body editor (body-editor.js):
-//   - a selection toolbar: bold, italic, strike, underline, highlight, link
-//   - a link tooltip when the cursor sits in a link: open, copy, edit, remove
-//   - a "/" slash menu on an empty line to change or insert a block; given a
-//     `dock` (the notes pad, the note being written), it's a row of buttons
-//     there instead, always in view: typing "/" narrows it down
-//     On a phone the Notepad's row sits at the bottom, over the keyboard, and
-//     its chevron opens every tool in a panel (dock-panel.js)
-//   - an image bar when a picture is selected: download it, give it a caption
-// (A table's handles and menus live in table-controls.js.)
-//
-// Each is a `position: fixed` element on <body>, placed from the editor's
-// own coordinates: the note sheets animate with transforms, which would
-// otherwise trap a fixed element inside them.
+// Floating UI for the body editor (body-editor.js). Each is a `position: fixed`
+// element on <body>: the note sheets animate with transforms, which would trap a
+// fixed element inside them. The list of them: docs/wiki/editor.md.
 import "../../styles/editor/dock.css";
 import { toggleMark } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";

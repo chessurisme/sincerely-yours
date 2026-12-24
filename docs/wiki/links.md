@@ -32,3 +32,21 @@ Files: `controllers/share-target.js`, `api/share-target.js`, `src/sw.js`
 ## Instagram carousels
 
 Instagram carousel imports keep native GIF/video files (`extension/sites.js`, `extension/send.js`). Saving an older poster-only post again upgrades its media in place (`controllers/share-target.js`), keeping the card's notes.
+
+## What reads each kind of link (`services/link-cards/fetch-card.js`)
+
+Link cards. A note whose whole body is one link becomes a card for what's behind it:
+
+- Wikipedia: the article — text, every picture with its caption, and the description (CC BY-SA, credited). (`wikipedia.js`)
+- YouTube: the video — title, channel, thumbnail; it plays in the reader. (`youtube.js`)
+- GitHub and Bitbucket: the repository — its README, stars, forks, language, licence. (`repos.js`)
+- Any other page: read by Firecrawl (`firecrawl.js`) when the link is new enough and credits allow: the article or page, a summary, tags, cover, author and date. Otherwise, for free: the article on it (Defuddle, or Readability), or for a page that isn't an article, its title, description and picture. (`web.js`, `medium.js`)
+- And the kinds in their own files: music, fonts, books, films, pictures, PDFs, videos, AI chats, Reddit threads and Substack Notes.
+
+Wikipedia, YouTube and GitHub are asked straight from the browser (they allow it); other pages go through /api/article, since sites don't let a browser read them from another origin. Everything is kept in the note, so the card works offline and syncs like any other note.
+
+## Kinds read from a page's own data (`services/link-cards/structured-readers.js`)
+
+More kinds of card a page can say it is in its schema.org JSON-LD, read for free like recipes and products (`structured.js`): an event, a place, a home for sale or rent, a podcast episode, an app, a game, a course and a job post; and a research paper, from its citation tags. Each reader returns { title, description, image, details } or null when the page doesn't say enough to be that card; the details are kept on the card under the type's own name (article.event, article.place…).
+
+KINDS is the table `web.js` walks: the first row whose JSON-LD types are on the page, and whose reader is satisfied, is the card. No DOM here, so the readers are tested with saved page data (tests/kinds.test.js). Loaded only when a page is read (`web.js`), so it isn't part of the app's first load; what a card shows of its details is in `structured-kinds.js`.

@@ -1,25 +1,7 @@
 // Vercel serverless function: POST /api/share, and GET for the public page
-// (/s/:id: vercel.json sends it here, api/_share-page.js draws it). Both live in
-// one function because the Hobby plan allows 12 and the app already uses 11.
-//
-// 24-hour links to one card's face (api/_share-face.js). The person must be
-// signed in with Google: the cap of 10 live links is counted here, on the
-// server, against their Google account, so clearing the app's data or using
-// another device doesn't get round it.
-//
-//   Authorization: Bearer <Google access token>
-//   { action: "create", face, noteId, rev }  -> { id, url, expiresAt, used, limit }
-//   { action: "update", id, face, rev }      -> { id, expiresAt }   (keeps the first expiry)
-//   { action: "list" }                       -> { shares: [...], limit }
-//   { action: "stop", id }                   -> { ok: true }
-//   { action: "live" }                       -> { token, expires, channel }  (a pass for the
-//                                               person's live channel, api/_live.js; no Redis needed)
-//
-// The token is only asked about at Google and never kept. Redis holds a link
-// for exactly 24 hours (EX), and a person's list of live links as a set sorted
-// by when each ends. The person is stored as a keyed hash of their Google ID,
-// never the ID itself. The key is a secret this server already has (the Redis
-// token), so no new setting is needed.
+// (/s/:id). Both are one function because the Hobby plan allows 12. The cap of 10 is
+// counted here, per Google account, so another device can't get round it. The person
+// is kept only as a keyed hash. Actions and answers: docs/wiki/server-functions.md.
 import { randomBytes } from "node:crypto";
 import { liveChannel, liveReady, liveToken, ownerOfAccess } from "./_live.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";

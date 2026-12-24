@@ -15,3 +15,15 @@ Notes that sit on a card, one level deep.
 - Deleting a card with notes asks: keep them as cards (first) or delete them too (`child-cards.js: askAboutNotes`; picking many cards and deleting them asks the same, `select-cards.js: deleteMany`, `releaseCards`). About this card says "Card #2 on X". A card's Download (.md, .txt) carries its notes under "Cards on this card"
 
 Files: `models/child-cards.js`, `controllers/child-cards.js`, `views/reader/child-cards.js`, `controllers/reader/child-cards.js`
+
+## The rules (`models/child-cards.js`)
+
+Child cards: a card can hold other cards as its notes, one level deep. A child is a whole card of its own (its words, tags, links, Index entries) with `parentId`, the card it sits on, `childOrder`, its place among that card's notes, and `placedAt`, when either last changed (keepPlace). Children stay out of Cards, the side panel, the pins, Same Space and Surprise Me; the search finds them ("Note on Trip to Hawaii") and the reader lists them in its Cards tab.
+
+The rules, in one place (the app and the API both follow them):
+
+- one level only: a card that is a note can't hold notes, and a card that holds notes can't go inside another ("This card has notes. Move them out first.");
+- a child whose card is gone (deleted, not synced yet) shows as a card of its own;
+- a child is private when its card is (`models/private-cards.js`).
+
+Pure rules, no storage or DOM.

@@ -61,3 +61,30 @@ Files: `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf
 ## PDF text and Contents
 
 OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in `views/reader/toc.js` does no measurements while closed; when open it searches the ordered page boxes before measuring the visible page's headings.
+
+## The music bar and its queue
+
+The music player: a small bar in the corner that plays a saved song, album or playlist in its service's own player and goes on to the next saved one. It stays while you read and browse other cards.
+
+Each service's player says (by postMessage) when it has finished, where it can: YouTube, SoundCloud and Spotify go on by themselves. Apple Music and Deezer don't say, so there Next is a tap.
+
+The bar can be dragged by its handle anywhere on the screen, and it stays there. It can be tucked away off the side of the screen while the music goes on: then a small disc floats in its place. Drag the disc anywhere (it rests against the nearer side); tap it to bring the bar back.
+
+A recording or song kept in a note (an "audio" card) plays here too, in the browser's own player, in the same queue as the links.
+
+What plays next is the queue: every song, album, playlist and recording saved, or only the ones in one Index, its sections' too, in the order its page shows them (the Index's Play button). A song started from an Index's page, or from a card opened there, keeps to that Index as well. Playing a card from anywhere else goes back to all.
+
+The reader asks for a song with a "music:play" or "music:toggle" event (its views can't reach this controller), with the note's id, and for one song of a YouTube album or playlist, its `video` to start from. An Index's page asks for its music with "music:queue" ({ index: id }).
+
+## Joining PDF pages (`utils/page-joins.js`)
+
+A PDF is read page by page, so a paragraph (or a bullet) that runs on past the foot of a page comes back cut in two: half at the end of one page, the rest at the top of the next. This puts them back together: the rest is moved up to the end of the page it started on, so it reads whole.
+
+What's joined, at each page break, is the last block of the page before (a paragraph, or a list's last item) and the first block of the page after:
+
+- a word broken by a hyphen ("impor-" / "tant") is made whole again;
+- a paragraph that hasn't ended (no full stop, question mark…) goes on;
+- text that starts in lowercase goes on what came before, whatever that was;
+- a bullet goes on when it ends on a comma or a word like "and", or when the list's other bullets end with a full stop and this one doesn't.
+
+A new bullet, a heading, a table, a quote or code at the top of a page is never joined: it starts something of its own. A lone page number left at the foot or head of a page is set aside when the two halves are joined.

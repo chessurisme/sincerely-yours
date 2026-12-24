@@ -1,35 +1,6 @@
-// The body editor's document model and its markdown round-trip: a
-// ProseMirror schema (prosemirror-markdown's CommonMark schema plus task
-// items, tables, strikethrough, highlight and underline) and the parser/serializer
-// pair that turn a note's stored markdown into that document and back.
-//
-// The markdown this writes stays the same dialect notes have always been
-// saved in, so cards (utils/markdown.js) and older notes keep working:
-//   `==text==`   highlight      `++text++`   underline     `~~text~~` strike
-//   `^text^`     superscript    `~text~`     subscript
-//   `[1](#fn-1)` a footnote mark; its note is item 1 of the last numbered list
-//   `a. item`    a lettered list (`A.` capitals); `i. item` Roman numerals (`I.`)
-//   `- [ ] item` task item      `<br />`     an empty line (blank paragraph)
-//   `![alt](data:... "caption")` images, kept as base64 data URLs; a
-//                `{: .left}`, `{: .right}` or `{: .full}` and `width=40%` right
-//                after one: its layout and size (models/picture-layout.js)
-//   `| a | b |` GFM tables    ``` fenced code
-//                An all-empty header row means the table has none; a
-//                `{: .header-col .pin-row .pin-col}` line under a table
-//                makes its first column a header and pins the headers;
-//                the same line keeps merged cells and cell colors
-//                (utils/table-layout.js): a merged cell's text sits in its
-//                top-left spot, the spots it covers are left empty;
-//                `smart=<code>` at its end makes it a smart table, its
-//                columns typed (models/smart-table.js)
-//   `> [!pencil]` a callout: a quote whose first line names its icon, a
-//                Lucide icon name (kebab-case) or an emoji, and maybe its
-//                color after a bar (`> [!info|blue]`, models/callouts.js)
-//   `$x^2$`      LaTeX math in a line    `$$` … `$$` a block of math
-//                (drawn by KaTeX, utils/tex.js); a `$` that would read as
-//                math but was typed as text is saved escaped (`\$`)
-//   ```mermaid    a canvas in the note (views/editor/canvas-block.js): a
-//                fenced Mermaid flowchart or mind map, drawn as a little board
+// The body editor's document model and its markdown round-trip. The markdown this
+// writes must stay the dialect notes have always been saved in, so cards
+// (utils/markdown.js) and older notes keep working: docs/wiki/data-formats.md.
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";

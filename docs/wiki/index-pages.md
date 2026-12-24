@@ -55,3 +55,20 @@ Files: `controllers/drop-to-index.js`, `controllers/pin-order.js`
 - Boxes stay in storage and the backup, since the API still writes them and older backups hold them: never drop `models/shelf.js` or this step. A box drawn on an old canvas still shows (`views/canvas/box-face.js`)
 
 Files: `models/shelf.js`, `models/index-rules.js`, `models/indexes.js`
+
+## Merging an old box into an Index
+
+The Shelf, merged into the Index: every box (shelf) not merged yet becomes an Index with its cards, in the box's order, following the box from now on. A box with the same name as an Index joins that Index instead (its cards added, nothing taken away). Merged boxes are kept in each Index's `from`, so it happens once, on any device, and two devices make the same Index (its id is the box's).
+
+What it makes carries the box's own time, never now: a device that was away makes the same old Index again before its first sync, and with today's time that copy won over every change made to it since on other devices. Returns { changed: [Index], made, joined }.
+
+## How two copies of an Index become one (`models/index-merge.js`)
+
+Two devices' Indexes made one. Pure rules, no storage or DOM: used by a sync (`models/indexes.js: mergeIndexes`), an import (`models/restore.js`) and the Extensions API (`models/api-ops.js`).
+
+An Index used to be taken whole from whichever device changed it last, so a card added on one device was lost to a rename on another, and a device that had been away wiped out newer sections. Now each entry is judged by itself:
+
+- An entry on either copy stays, unless it was taken off after it was put there (`gone`).
+- The name, description, order, sort, view, pin and Smart Indexer come from the copy where a person changed one of them last (`metaAt`). The Smart Indexer adding a card doesn't count, so it can't win over a rename made elsewhere.
+
+Both devices work out the same answer, whichever syncs first.

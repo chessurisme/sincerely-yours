@@ -1,18 +1,6 @@
-// Vercel serverless function: the Sincerely Yours MCP server, at /mcp, and
-// the sign-in (OAuth 2.1) that Claude, ChatGPT and other agents use to reach it.
-//
-// vercel.json sends these here:
-//   /mcp                                          the MCP server (POST, JSON-RPC)
-//   /.well-known/oauth-protected-resource[/mcp]   ?op=resource
-//   /.well-known/oauth-authorization-server       ?op=metadata
-//   /oauth/register                               ?op=register  (an agent introduces itself)
-//   /oauth/token                                  ?op=token     (a code or refresh token for an access token)
-// /oauth/authorize is the app itself: it asks the person, then calls
-// ?op=client and ?op=grant here (the app's Origin only).
-//
-// Nothing is stored: a client id, a code and the tokens are each a sealed
-// note to ourselves (api/_api-auth.js). The grant is listed in the person's
-// own Drive by the app, where deleting it turns the agent's access off.
+// Vercel serverless function: the MCP server, at /mcp, and the sign-in (OAuth 2.1)
+// agents use to reach it. Nothing is stored: ids, codes and tokens are sealed notes
+// to ourselves (api/_api-auth.js). Its addresses: docs/wiki/extensions-api.md.
 import { createHash } from "node:crypto";
 import { cachedImage, optimizedImage, MAX_IMAGE_SOURCE_BYTES } from "./_api-images.js";
 import { ALLOWED_ORIGIN } from "./_origin.js";
