@@ -168,8 +168,49 @@ test("an Index's own cards sit on the page; a section is the box, its line under
 	await shot(page, "index");
 	expect(await axe(page, ".index-detail")).toEqual([]);
 	await page.getByRole("button", { name: "Masonry" }).click();
-	await expect(page.locator(".index-masonry").first()).toBeVisible();
+	// Every card, the ones in folded sections too, each once, on one wall with no sections.
+	const wall = page.locator(".index-masonry");
+	await expect(wall).toHaveCount(1);
+	await expect(wall.locator(".tile")).toHaveCount(6);
+	await expect(page.locator(".index-tree")).toHaveCount(0);
+	const boxes = await wall.locator(".tile").evaluateAll((all) => all.map((t) => t.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
+	for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
 	await shot(page, "index-masonry");
+	expect(await axe(page, ".index-detail")).toEqual([]);
+	await wall.locator(".card").first().focus();
+	await page.keyboard.press("Enter");
+	await expect(page).toHaveURL(/#\/note\//);
+});
+
+test("rows to pick from reach both edges, and a tick moves nothing", async ({ page }) => {
+	const entry = (kind, id) => ({ kind, id, addedAt: now, by: "me" });
+	const index = (id, name, entries) => ({ id, name, entries, createdAt: now, updatedAt: now, approvedAt: now });
+	const notes = Array.from({ length: 12 }, (_, i) => card(`card-${i}`, `Card ${i}`));
+	await seed(page, notes, { indexes: [
+		index("top", "Shibani Joshi LLC", [entry("note", "card-0")]),
+		index("kyle", "Kyle Angelo Galendez", [entry("index", "sub"), ...notes.slice(0, 11).map((n) => entry("note", n.id))]),
+		index("sub", "Sub", []),
+		index("app", "App Wishlist", [entry("note", "card-1")]),
+	] });
+	await page.goto("/#/index/top");
+	await page.locator(".index-add").click();
+	await page.getByText("Put an Index inside…").click();
+	const list = page.locator(".index-pick__list");
+	await expect(list.locator(".row")).toHaveCount(2);
+	await page.waitForTimeout(500);
+	const edges = () => list.evaluate((ul) => [...ul.querySelectorAll(".row")].map((row) => {
+		const r = row.getBoundingClientRect();
+		const at = (cls) => row.querySelector(cls).getBoundingClientRect();
+		return { start: at(".icon").left - r.left, gap: at(".row__label").left - at(".icon").right, sub: r.right - at(".index-pick__sub").right, end: r.right - at(".pick__check").right };
+	}));
+	const before = await edges();
+	for (const e of before) { expect(e).toEqual(before[0]); expect(e.gap).toBeLessThan(16); expect(Math.abs(e.end - e.start)).toBeLessThan(1); }
+	await shot(page, "put-inside");
+	await list.locator(".row").first().click();
+	await expect(list.locator('[aria-pressed="true"]')).toHaveCount(1);
+	expect(await edges()).toEqual(before);
+	await shot(page, "put-inside-picked");
+	expect(await axe(page, ".index-pick")).toEqual([]);
 });
 
 test("back to the top shows its arrow in the page's ink", async ({ page }) => {

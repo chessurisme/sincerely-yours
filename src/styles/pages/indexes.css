@@ -270,32 +270,17 @@
 	color: var(--gray);
 	font-style: italic;
 }
-/* Masonry: the Index's cards as cards, in columns. The order is the list's;
-   the columns may move a card up or down to fill the room. */
+/* Masonry: every card in the Index, its sections' too, on one wall placed like
+   Cards (views/thread/masonry.js places it; styles/home/thread.css draws it). */
 .index-masonry {
-	--card-w: 240px;
-	columns: var(--card-w) auto;
-	column-gap: 16px;
-	padding: var(--sp-xs) var(--sp-xs) 0;
-}
-.index-tree > .index-tree__wall > .index-masonry {
-	padding-inline: 0;
+	margin-top: var(--sp-xs);
 }
 .index-masonry > .tile {
-	position: static;
-	display: block;
-	break-inside: avoid;
-	margin-bottom: 16px;
 	cursor: pointer;
-	translate: none;
 }
 /* A photo opens its card like any other card here, so it keeps the same hand. */
 .index-masonry > .tile * {
 	cursor: inherit;
-}
-.index-masonry .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
-	max-height: calc(var(--card-w) * 4 / 3);
-	overflow: hidden;
 }
 .index-masonry__private .card {
 	display: grid;
@@ -303,15 +288,6 @@
 	min-height: 120px;
 	color: var(--cream);
 	background: var(--ink);
-}
-@media (max-width: 759px) {
-	.index-masonry {
-		--card-w: 150px;
-		column-gap: 10px;
-	}
-}
-.index-masonry .card {
-	box-shadow: inset 0 0 0 1px var(--line);
 }
 
 /* Card rows look like the reader's Cards tab: soft rounded rows, a little apart.
@@ -375,12 +351,6 @@
 	}
 }
 
-/* Masonry inside the tree: a section's cards as cards, under its row. */
-.index-tree__wall {
-	padding-inline-start: calc(var(--depth, 0) * var(--indent));
-	list-style: none;
-}
-
 /* Held and dragged: a copy follows the pointer, the place it left fades,
    and a line (or a lit section) shows where it lands. */
 [data-entry-id] {
@@ -406,9 +376,7 @@
 	opacity: 0.35;
 }
 .index-drop--before,
-.index-drop--after,
-.index-masonry > .tile.index-drop--before,
-.index-masonry > .tile.index-drop--after {
+.index-drop--after {
 	position: relative;
 }
 .index-drop--before::before,

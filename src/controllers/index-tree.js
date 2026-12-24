@@ -3,7 +3,7 @@
 // copies it) and a "···" menu; a section row folds open or shut and has its own "···". In My order the
 // top rows have a grip to drag (controllers/indexes.js does the dragging).
 // Drawn by controllers/indexes.js, which owns the sheets this calls back to.
-import { treeEntries } from "../models/index-rules.js";
+import { treeEntries, wallEntries } from "../models/index-rules.js";
 import { entryFacts, removeFromIndex } from "../models/indexes.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
@@ -18,6 +18,7 @@ import { toast } from "../views/components/sheet.js";
 import { isDrawer } from "../views/side.js";
 import { tileEl } from "../views/cards/card.js";
 import { isPlayable } from "../views/reader/music.js";
+import { layoutDay } from "../views/thread/masonry.js";
 import { cardMenuItems, plainItems, runCardAction } from "./card-actions.js";
 
 // Which branches are open, by their path from the top ("kyle/spiritual"), since
@@ -49,12 +50,12 @@ const el = (tag, cls, text) => {
  * The tree of one Index's insides, ready to put on its page: its sections and
  * cards at the top, each section folding open. `hooks` are the Index sheets:
  * { addCards(index), newSection(index), putInside(index), play(index), rename(index), details(index), remove(index), pin(index),
- * sortItems(index), sort(index, "sort:by:name"), changed() }. With `masonry` its cards show as cards.
+ * sortItems(index), sort(index, "sort:by:name"), changed() }.
  */
-export function treeEl(hooks, index, { grips = false, masonry = false } = {}) {
+export function treeEl(hooks, index, { grips = false } = {}) {
 	const notes = new Map(state.notes.map((n) => [n.id, n]));
 	const indexes = new Map(state.indexes.map((x) => [x.id, x]));
-	const ctx = { notes, indexes, hooks, facts: entryFacts(), masonry };
+	const ctx = { notes, indexes, hooks, facts: entryFacts() };
 	const ul = el("ul", "index-tree");
 	ul.setAttribute("aria-label", index.name);
 	// Whose entries these are: a long press drags among them (controllers/indexes.js).
@@ -63,7 +64,7 @@ export function treeEl(hooks, index, { grips = false, masonry = false } = {}) {
 	const count = top.length;
 	top.forEach((node, i) => {
 		node.classList.add("index-tree__top");
-		if (grips && !node.classList.contains("index-tree__wall")) {
+		if (grips) {
 			const name = node.querySelector(".index-tree__title, .index-tree__name")?.textContent || "this entry";
 			const grip = el("button", "index-tree__grip");
 			grip.type = "button";
@@ -79,37 +80,61 @@ export function treeEl(hooks, index, { grips = false, masonry = false } = {}) {
 	return ul;
 }
 
-/**
- * An Index's sections and cards, each a row at `depth`. In Masonry the cards
- * next to each other share one wall of cards, in every section too.
- */
+/** An Index's sections and cards, each a row at `depth`. */
 function childrenEls(index, path, depth, seen, ctx) {
 	const out = [];
-	let wall = null;
 	for (const e of treeEntries(index, ctx.notes, ctx.indexes, ctx.facts)) {
 		if (e.kind === "index") {
-			wall = null;
 			// A loop (an Index inside itself, further down) is shown once, never followed.
 			if (seen.has(e.id)) continue;
 			out.push(branchEl(ctx.indexes.get(e.id), `${path}/${e.id}`, depth, new Set([...seen, e.id]), ctx));
-		} else if (ctx.masonry) {
-			if (!wall) {
-				const li = el("li", "index-tree__wall");
-				li.style.setProperty("--depth", depth);
-				wall = el("div", "index-masonry");
-				li.append(wall);
-				out.push(li);
-			}
-			wall.append(tileOf(ctx.notes.get(e.id), index, path, ctx));
 		} else out.push(leafEl(ctx.notes.get(e.id), index, depth, ctx, path));
 	}
 	return out;
 }
 
-/** A card in Masonry: its face, like on Cards. A note on a card says where it sits. */
-function tileOf(n, parent, path, ctx) {
-	const shown = entryName(n);
-	if (shown.hidden) {
+// The open wall is placed again when its width or a card's height changes. It
+// waits for the next frame: placing cards inside the resize report makes the
+// browser warn of a loop.
+let wall = null;
+let wallFrame = 0;
+const wallResize = new ResizeObserver(() => {
+	if (wallFrame) return;
+	wallFrame = requestAnimationFrame(() => {
+		wallFrame = 0;
+		if (wall?.isConnected) layoutDay(wall);
+	});
+});
+
+/**
+ * Masonry: every card the Index reaches, in one wall placed like the ones on
+ * Cards (views/thread/masonry.js). Which section or card each one sits on is
+ * the list's to say. Null when there are no cards. Call placeWall once it is in the page.
+ */
+export function wallEl(hooks, index) {
+	const notes = new Map(state.notes.map((n) => [n.id, n]));
+	const entries = wallEntries(index, notes, new Map(state.indexes.map((x) => [x.id, x])), entryFacts());
+	if (!entries.length) return null;
+	const box = el("div", "day__cards index-masonry");
+	box.setAttribute("role", "group");
+	box.setAttribute("aria-label", `Cards in ${index.name}`);
+	for (const e of entries) box.append(tileOf(notes.get(e.id), e.owner, e.path, hooks));
+	return box;
+}
+
+/** Places the cards of the wall just put in the page, and keeps them placed. Null lets the last one go. */
+export function placeWall(box) {
+	wallResize.disconnect();
+	wall = box;
+	if (!box) return;
+	layoutDay(box);
+	wallResize.observe(box);
+	for (const tile of box.children) wallResize.observe(tile);
+}
+
+/** A card in Masonry: its face, like on Cards. */
+function tileOf(n, parent, path, hooks) {
+	if (entryName(n).hidden) {
 		const tile = el("div", "tile index-masonry__private");
 		tile.append(el("div", "card card--private incognito", "Private card"));
 		return tile;
@@ -118,15 +143,11 @@ function tileOf(n, parent, path, ctx) {
 	// A right-click anywhere on it, its pictures too, opens the same menu as a row's ···.
 	tile.addEventListener("contextmenu", (e) => {
 		e.preventDefault();
-		cardMenu(n, parent, path, { at: { x: e.clientX, y: e.clientY } }, ctx.hooks);
+		cardMenu(n, parent, path, { at: { x: e.clientX, y: e.clientY } }, hooks);
 	});
 	tile.dataset.openNote = n.id;
-	tile.dataset.entry = "note";
-	tile.dataset.entryId = n.id;
-	if (shown.child) {
-		tile.querySelector(".tile__on")?.remove();
-		tile.append(el("p", "tile__on", shown.name.slice(0, shown.name.lastIndexOf(":"))));
-	}
+	// The card a note sits on is named in the list, not here.
+	tile.querySelector(".tile__on")?.remove();
 	return tile;
 }
 

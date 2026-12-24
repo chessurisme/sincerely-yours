@@ -151,8 +151,8 @@ function dayStart(box, from = 0, reuse = false) {
 	const last = placed.get(box);
 	const extend = from > 0 && last && last.cols === cols && last.colW === colW && last.count === from;
 	const cards = extend ? all.slice(from) : all;
-	// Big cards only on the thread, and only with room for two columns.
-	const mosaic = cols > 1 && threadInner.contains(box);
+	// Big cards only on the thread and an Index's Masonry, and only with room for two columns.
+	const mosaic = cols > 1 && (threadInner.contains(box) || box.classList.contains("index-masonry"));
 	const spans = cards.map((c) => (mosaic && isBig(c) ? 2 : 1));
 	// Same columns, same cards, each measured at the width it has now.
 	const known = reuse && !extend && last && last.cols === cols && last.colW === colW && last.count === all.length && cards.every((c, i) => measured.get(c)?.span === spans[i]);
