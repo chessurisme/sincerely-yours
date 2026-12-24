@@ -5,12 +5,12 @@ Lists that point to cards: the pages, searching in one, sharing one, and the old
 ## Index
 
 - Index (`#/index`, `#/index/<id>`; in the side panel after Canvas and on Home's quick buttons): lists that point to cards, never hold them.
-- An entry is `{ kind: note|index, id, addedAt, by }`, so a card is in any number of Indexes; Indexes nest (no loops, `wouldLoop`; past 3 levels only a warning, `tooDeep`, with an X that closes it: on the Index page it stays closed until the Index gets deeper, `indexes.js: closeWarning`, `localStorage` `sy-index-warn-closed`).
+- An entry is `{ kind: note|index, id, addedAt, by }`, so a card is in any number of Indexes; Indexes nest (no loops, `wouldLoop`; past 3 levels only a warning, `tooDeep`, with an X that closes it: on the Index page it stays closed until the Index gets deeper, `index-detail.js: closeWarning`, `localStorage` `sy-index-warn-closed`).
 - A tag on 8+ cards is only suggested (`suggestIndexes`), never before the person's first Index, only when it shares a card with one, and never when an Index or section already has its name, follows it or lists 70% of its cards.
-- Suggestions are one quiet line under the list ("3 ideas for new Indexes", `indexes.js: ideasLineEl`), never a card or a dot; it opens a sheet with Make, Edit (the creation sheet: untick cards, Smart Indexer on/off) and an X for never (`indexDismissed`, a synced setting).
-- The Smart Indexer (`smartIndex`; in the Index's "…", `controllers/indexes.js: openSmart`) follows a tag or a regular expression over tags (`about: { pattern }`, `index-rules.js: readAbout`, `tagPattern`, never the private tags) and adds new cards that fit `about` only to an Index a person made (`approvedAt`) with `follow` on; one tap takes an entry off and puts it in `skip`.
-- Sort ▸ in the Index's "…" and in each section's "···" (`indexes.js: sortItems`, `applySort`) picks My order, Date added (the default, newest first), Date modified, Name or Type, either way (`sort: { by, dir }` on the Index, `index-rules.js: SORTS`, `orderedEntries` with `indexes.js: entryFacts`, tested); in My order a held row moves (its grip is hidden, shown only to the keyboard for arrow keys).
-- Holding a card or section (450 ms) drags it anywhere: a copy follows the pointer, dropped on another entry of its list it takes that place (a sorted list turns to My order first, keeping what it showed: `setSort` puts sections first, as `treeEntries` shows them), dropped on the middle of a section's row it moves into that section (`indexes.js: dropAt`, `moveInto`; `drop-to-index.js` leaves `.index-tree` alone).
+- Suggestions are one quiet line under the list ("3 ideas for new Indexes", `index-ideas.js: ideasLineEl`), never a card or a dot; it opens a sheet with Make, Edit (the creation sheet: untick cards, Smart Indexer on/off) and an X for never (`indexDismissed`, a synced setting).
+- The Smart Indexer (`smartIndex`; in the Index's "…", `controllers/index-smart.js: openSmart`) follows a tag or a regular expression over tags (`about: { pattern }`, `index-rules.js: readAbout`, `tagPattern`, never the private tags) and adds new cards that fit `about` only to an Index a person made (`approvedAt`) with `follow` on; one tap takes an entry off and puts it in `skip`.
+- Sort ▸ in the Index's "…" and in each section's "···" (`index-sort.js: sortItems`, `applySort`) picks My order, Date added (the default, newest first), Date modified, Name or Type, either way (`sort: { by, dir }` on the Index, `index-rules.js: SORTS`, `orderedEntries` with `indexes.js: entryFacts`, tested); in My order a held row moves (its grip is hidden, shown only to the keyboard for arrow keys).
+- Holding a card or section (450 ms) drags it anywhere: a copy follows the pointer, dropped on another entry of its list it takes that place (a sorted list turns to My order first, keeping what it showed: `setSort` puts sections first, as `treeEntries` shows them), dropped on the middle of a section's row it moves into that section (`index-drag.js: dropAt`, `moveInto`; `drop-to-index.js` leaves `.index-tree` alone).
 - Pin puts an Index at the top of the Index list, or a section at the top of the Index it is in (`treeEntries`), and lists it under Pinned in the side panel (`views/pins.js: indexRow`, with the Index's own "…" on its button or a right-click, `side.js`; dragged among the pinned Indexes it takes a pin time between its neighbors, `pin-order.js: placeIndex`); nothing else.
 - A right-click on an Index in the list or on its page's column opens its "…" (`indexMenu`); a nested card or section has Move out to (the Index above it, `index-tree.js: outTo`), and dragging one onto another list's rows moves it there (`relocate`). Ctrl/Cmd+Z undoes the last sort or move (`indexes.js: rememberIndexes`, `undoIndexes`).
 - The list's count is every card reached, sections too (`cardsUnder`). Deleting an Index made from a box marks the box so the merge never makes it again. In Masonry a card's right-click opens its row's menu. An older pin with no `sort` is read as My order.
@@ -21,12 +21,27 @@ Lists that point to cards: the pages, searching in one, sharing one, and the old
 - Kept in settings `indexes`, in the backup beside the boxes and merged entry by entry (`models/index-merge.js: mergeIndexLists`, tested: each entry has its own time and a taken-off one leaves a mark in `gone`, the name and note go by `metaAt`, an Index made twice from one box or shelf name is folded into one, deletes in `state.deleted`). A card's menu has Add to Index.
 - `#/index` is a plain list of the Indexes no other points to (`rootIndexes`), one row each with its count and "…", and from 8 Indexes a box that finds one by name at any level; an Index's page holds its entries as an accordion, its sections (Indexes inside it) folding open, before its cards (`treeEntries`, both tested); a card row is its kind's icon, name, short ID and a ··· (the card's own menu with Remove in Index just over Delete, `index-tree.js: withRemove`); a section's ··· has Add cards, New section inside, Rename, Sort ▸, Pin, Details, Delete (an empty Index goes on one tap; one with entries asks for its name typed).
 - Open branches are kept by path in `localStorage` (`sy-index-open`).
-- Entries show as List (the default) or Masonry (`view: "masonry"` on the Index, `indexes.js: viewSwitch`): every card it reaches, its sections' too, each once, on one wall placed like Cards (`index-rules.js: wallEntries`, tested, in the Index's own sort; `index-tree.js: wallEl`, `placeWall`, `thread/masonry.js: layoutDay`), with no sections, no parent names and no dragging: those are the List's.
+- Entries show as List (the default) or Masonry (`view: "masonry"` on the Index, `index-detail.js: viewSwitch`): every card it reaches, its sections' too, each once, on one wall placed like Cards (`index-rules.js: wallEntries`, tested, in the Index's own sort; `index-tree.js: wallEl`, `placeWall`, `thread/masonry.js: layoutDay`), with no sections, no parent names and no dragging: those are the List's.
 - A note on a card reads "⤷ Trip to Hawaii - Card #1: Beach day" and a private card, while private cards are hidden, "Private card" (`index-tree.js: entryName`). About this card lists a card's Indexes under In Index.
 - Sharing one with another account: Share as a file… in its "…" saves `<name>.sy-index.zip` (`index.json` and `files/<id>`): the Index, its sections and their cards, each card with its notes and a note listed alone with its card, so none comes loose; private cards stay out unless the person adds them; pins and boxes stay home (`models/index-share.js: packIndex`, tested).
 - Import on `#/index` (or Settings > Data's Import, by the file's name or a missing `backup.json`) adds it as new cards: new ids for cards, Indexes and files, `[[ID]]` links and `#file-` links follow (`unpackIndex`), never writing over anything (`services/index-share.js`, `controllers/index-share.js`)
 
-Files: `models/index-rules.js` (tested), `models/indexes.js`, `controllers/indexes.js` (loaded on first open, with `styles/pages/indexes.css`), `controllers/index-tree.js`, `controllers/index-watch.js`, `models/index-share.js`, `services/index-share.js`, `controllers/index-share.js`
+Files: `models/index-rules.js` (tested), `models/indexes.js`, `models/index-share.js`, `services/index-share.js`, and in `controllers/`:
+
+| File | Its one job |
+| --- | --- |
+| `indexes.js` | The front door: opens a page, draws the list, hears taps and keys. Loaded on first open, with `styles/pages/indexes.css`; the rest of the app imports only this one |
+| `index-detail.js` | One Index's page |
+| `index-tree.js` | Its entries, as an accordion or a wall |
+| `index-menu.js` | The "…" menu: pin, rename, describe, delete |
+| `index-sort.js`, `index-smart.js`, `index-music.js`, `index-share.js` | One thing each from that menu |
+| `index-create.js`, `index-ideas.js` | Making an Index, and the ideas for one |
+| `index-pick.js` | The sheets to pick cards or Indexes from |
+| `index-drag.js` | Moving entries by hand |
+| `index-watch.js` | The Smart Indexer and the ideas, kept up to date |
+| `index-parts.js` | Small pieces they share, and `redraw` |
+
+A sheet or menu calls `redraw` (or `changed`, after saving) in `index-parts.js`; `indexes.js` tells it how with `onRedraw`, so none of them imports the page back.
 
 ## Searching inside one Index
 
@@ -40,7 +55,7 @@ Files: `models/index-search.js`, `controllers/index-find.js`, `controllers/index
 
 Picking a card or an Index from a list (Add cards, Add to Index, Add a card, Move to, Copy into): the sheet never outgrows the window, only its list scrolls (`showSheet`'s `className: "sheet--pick"`); a card is found by name, tag or ID, however the ID was copied (`pickMatches`, tested). Its styles load with whichever controller opens it, never with the Index pages' own
 
-Files: `models/card-pick.js`, `styles/components/index-pick.css`, `controllers/child-cards.js: pickCard`, `controllers/indexes.js: openPicker`, `chooseIndexes`
+Files: `models/card-pick.js`, `styles/components/index-pick.css`, `controllers/child-cards.js: pickCard`, `controllers/index-pick.js: openPicker`, `chooseIndexes`
 
 ## Dragging a card into an Index
 

@@ -366,7 +366,7 @@ export function applyOps(mind, ops) {
 				const all = [...indexes.values()];
 				const made = makeIndex({ id, name, about, follow, noteIds: noteIds.filter((x) => notes.has(x)), indexIds: indexIds.filter((x) => indexes.has(x) && !wouldLoop(all, id, x)), now: op.at });
 				let next = { ...made, ...(note ? { note } : {}), ...(sort ? { sort } : {}), ...(view ? { view } : {}) };
-				// Turned on, the Smart Indexer takes the cards that fit now too (controllers/indexes.js: cardsReached).
+				// Turned on, the Smart Indexer takes the cards that fit now too (controllers/index-smart.js: cardsReached).
 				if (next.follow) for (const n of notes.values()) if (!isPrivate(n) && fitsAbout(next.about, n, [...boxes.values()])) next = addEntry(next, "note", n.id, op.at);
 				putIndex(next);
 				const into = op.intoId && indexes.get(op.intoId);
