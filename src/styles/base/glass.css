@@ -255,18 +255,11 @@ body {
 	box-shadow: none;
 }
 
-/* The Notepad: the world behind the words, its toolbar a band of glass. The band
-   has no blur: its pickers open inside it, and a blur would hold them in. */
+/* The Notepad: the world behind the words. Its toolbar is styles/editor/dock.css. */
 :is(#editor, .pane-editor-preview).editor--open,
 .pane.pane--card {
 	background: var(--glass-world);
 }
-.editor__box > .pm-dock {
-	background: rgb(var(--glass-rgb) / 0.55);
-	border-bottom: 0;
-	box-shadow: inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-dark-line);
-}
-
 /* The Search pop-up loads its own styles later, so these rules ask more firmly. */
 :root .palette__box {
 	background: rgb(var(--glass-rgb) / var(--glass-a-solid));

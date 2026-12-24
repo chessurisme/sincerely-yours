@@ -10,7 +10,7 @@ export const editorDate = $("#editor-date");
 export const editorTitle = $("#editor-title");
 export const editorAttach = $("#editor-attach");
 export const editorAi = $("#editor-ai");
-export const editorBody = createLazyBodyEditor($("#editor-body"), { onDefine: (w) => showDefinition(w), dock: true, dockEnd: $("#editor-tools") });
+export const editorBody = createLazyBodyEditor($("#editor-body"), { onDefine: (w) => showDefinition(w), dock: true, dockEnd: $("#editor-tools"), phoneBar: true });
 export const editorSave = $("#editor-save");
 export const editorClose = $("#editor-close");
 export const editorAtts = $("#editor-atts");
