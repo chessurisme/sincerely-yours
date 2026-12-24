@@ -1,5 +1,5 @@
 /* Smart tables in the editor: what a cell shows over its words, the
-   Calculate row, and the pickers (views/editor/smart-table.js). Loaded with
+   Calculate row, and the pickers (views/editor/smart-table-pickers.js). Loaded with
    the editor, not with the app; the chips themselves are content/smart-table.css. */
 
 /* In the editor. A picked cell (and a typed one away from the cursor) shows

@@ -12,7 +12,8 @@ import { notesMatching } from "../models/search.js";
 import { cardsUnder, placesOf, rootIndexes, sortIndexes } from "../models/index-rules.js";
 import { state } from "../models/state.js";
 import { KINDS, drawList, lightRow, paletteEl, showKind } from "../views/palette.js";
-import { go, openCardsSearch } from "./router.js";
+import { go } from "./route.js";
+import { openCardsSearch } from "./router.js";
 import { searchHistory, showSearch } from "./search.js";
 
 const CARDS_SHOWN = 8;

@@ -4,7 +4,8 @@
 // them) and their grant.
 import { randomUUID } from "node:crypto";
 import { applyOps, BOARD_SIZE, cleanTag, MAX_BODY, MAX_FILES_PER_CARD } from "../src/models/api-ops.js";
-import { docCode, newId, parseCode, TEXT_SIZES } from "../src/models/canvas.js";
+import { docCode, parseCode } from "../src/models/canvas-code.js";
+import { newId, TEXT_SIZES } from "../src/models/canvas.js";
 import { pageCode, readCode } from "../src/models/canvas-langs.js";
 import { ApiError, accessFor, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp } from "./_api-drive.js";
 import { liveChannel, livePublish, liveReady, ownerOfAccess } from "./_live.js";
@@ -137,7 +138,7 @@ export function checkFile(file) {
 }
 
 // Pictures a table cell or a note's words hold go in as data: links, as the
-// app's editor puts them (views/editor/smart-table.js: chooseFiles), made small first.
+// app's editor puts them (views/editor/smart-table-pickers.js: chooseFiles), made small first.
 const INLINE_PICTURES = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/heic"];
 const NEW_FILE_RE = /(!?)\[([^\]\n]*)\]\(#new-file-(\d+)\)/g;
 

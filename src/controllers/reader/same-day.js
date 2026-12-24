@@ -2,7 +2,7 @@
 // Cards searches for the whole day there.
 import { $ } from "../../views/dom.js";
 import { openLinkedNote } from "../note-links.js";
-import { go } from "../router.js";
+import { go } from "../route.js";
 import { searchHistory, showSearch } from "../search.js";
 
 export function initReaderSameDay() {

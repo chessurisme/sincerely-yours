@@ -16,7 +16,7 @@ import { tileEl } from "../../views/cards/card.js";
 import { $ } from "../../views/dom.js";
 import { renderAiPage } from "../../views/settings/ai.js";
 import { forgetSpace, rebuildSpace, setSpaceSetting, spaceProgress, spaceSettings, startSpace } from "../space-indexer.js";
-import { parseHash } from "../router.js";
+import { parseHash } from "../route.js";
 import { markDirty } from "../sync.js";
 
 let bytes = 0;

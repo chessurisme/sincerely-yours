@@ -2,7 +2,8 @@
 import { $$ } from "../../views/dom.js";
 import { reduceMotion } from "../../views/media-queries.js";
 import { readerToc, readerTocBtn, readerTocList } from "../../views/reader/elements.js";
-import { closeToc, openToc } from "../../views/reader/toc.js";
+import { closeToc } from "../../views/reader/bar-lists.js";
+import { openToc } from "../../views/reader/toc.js";
 
 export function initReaderToc() {
 	readerTocBtn.addEventListener("click", () => (readerToc.hidden ? openToc() : closeToc()));

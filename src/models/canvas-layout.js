@@ -2,7 +2,8 @@
 // what is inside it in order, a gap apart, and takes the size that fits. No DOM
 // here; controllers/canvas/fold.js asks and moves the things. Loaded with the
 // first fold, not with the app.
-import { bounds, contains, isLinear } from "./canvas.js";
+import { bounds, contains } from "./canvas-boxes.js";
+import { isLinear } from "./canvas.js";
 
 export const PAD = 16; // least between a frame's edge and what is inside
 export const GAP = 16; // the usual gap between one thing and the next (a frame's `gap` changes it)

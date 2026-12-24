@@ -17,8 +17,8 @@ import { toggleDrive } from "../views/settings/data.js";
 import { profileLogin, renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
 import { saveNote } from "./composer/composer.js";
-import { go } from "./router.js";
-import { renderData } from "./settings/data.js";
+import { go } from "./route.js";
+import { renderData } from "./settings/data-page.js";
 import { confirmLoss, sync } from "./sync.js";
 
 export async function setAvatarSource(src) {

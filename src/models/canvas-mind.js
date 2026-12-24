@@ -3,7 +3,8 @@
 // its branches are set in order, and what folds shut with a thing. It is
 // loaded with the first fold (controllers/canvas/fold.js), not with the app.
 
-import { canConnect, foldInfo, lineFlow } from "./canvas.js";
+import { canConnect } from "./canvas.js";
+import { foldInfo, lineFlow } from "./canvas-folding.js";
 
 /** The held lines of a page, by the thing they leave and the thing they reach. */
 function ways(elements) {

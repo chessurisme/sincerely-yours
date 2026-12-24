@@ -9,7 +9,7 @@ import { SOCIAL } from "../../models/social.js";
 import { cardText } from "../../utils/format.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { imageEl, playBadge } from "./media.js";
-import { nameLink } from "./card.js";
+import { nameLink } from "./name-link.js";
 import { cardPicture } from "../../services/card-thumbs.js";
 
 // At most this many pictures on the card; the rest are in the reader.

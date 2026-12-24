@@ -2,7 +2,7 @@
 // same is copied, and a number or a date that steps the same way each row
 // takes its next step ("Week 1", "Week 2" → "Week 3"; 2026-12-01, 2026-12-08
 // → 2026-12-15). Anything it can't see a pattern in is left empty.
-// Used by views/editor/table-controls.js when a row is added under others.
+// Used by views/editor/table-edits.js when a row is added under others.
 
 const DATE_RE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
 const NUM_RE = /-?\d+(?:\.\d+)?/g;

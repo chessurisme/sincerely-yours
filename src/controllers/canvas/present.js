@@ -1,7 +1,8 @@
 // Presenting the Canvas (Alt+P in, Alt+E out). Nothing here edits: the board is only
 // looked at, and what folding moved is put back on leaving. Loaded on first use.
 // The rail, Build and journeys: docs/wiki/canvas.md.
-import { bounds, boundsOf, contains, hitTest, isLinear, moveBy } from "../../models/canvas.js";
+import { bounds, boundsOf, contains, hitTest, moveBy } from "../../models/canvas-boxes.js";
+import { isLinear } from "../../models/canvas.js";
 import { held } from "../../models/canvas-layout.js";
 import { crosses } from "../../models/canvas-room.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
@@ -9,7 +10,7 @@ import { ICONS } from "../../views/canvas/icons.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { deselect, dom, els, elsById, forgetRect, MIN_Z, saveNow, schedule, svgRect, toBoard, touch, touchAll, visibleEls } from "./core.js";
-import { pointerHooks } from "./pointer.js";
+import { pointerHooks } from "./hand.js";
 
 const svg = (inner) => `<svg class="cv-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const I = {
@@ -736,7 +737,7 @@ function build() {
 
 // ---- Keys, taps, and what is held back ---------------------------------------------
 
-/** The keys while presenting (controllers/canvas/canvas.js passes them on). */
+/** The keys while presenting (controllers/canvas/keys.js passes them on). */
 export function keys(e) {
 	if (e.ctrlKey || e.metaKey || e.altKey) return;
 	const k = e.key.toLowerCase();

@@ -10,7 +10,7 @@ import { exportIndex, importIndex, readIndexFile } from "../services/index-share
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { renderPins } from "../views/pins.js";
 import { renderThread } from "../views/thread/thread.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { markDirty } from "./sync.js";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

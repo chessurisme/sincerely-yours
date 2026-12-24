@@ -4,7 +4,7 @@
 // one of those links is read (fetch-card.js), not with the app.
 import { trimLeftovers } from "../../utils/article-text.js";
 import { ArticleError, getJSON } from "./page.js";
-import { articleHTMLToMarkdown, decodeEntities } from "./web.js";
+import { articleHTMLToMarkdown, decodeEntities } from "./article-html.js";
 import { escapeMd } from "./wikipedia.js";
 
 const MAX_COMMENTS = 30;

@@ -13,7 +13,7 @@ import { showSheet, toast } from "../views/components/sheet.js";
 import { setWikiProvider } from "../views/editor/wiki-provider.js";
 import { renderThread } from "../views/thread/thread.js";
 import { isDrawer } from "../views/side.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { openCardBeside, openInNewTab } from "./strip.js";
 import { markDirty } from "./sync.js";
 

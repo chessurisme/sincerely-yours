@@ -10,9 +10,9 @@ import { summaryUsage } from "../../services/link-cards/summarize.js";
 import { markerUsage } from "../../services/marker-usage.js";
 import { $ } from "../../views/dom.js";
 import { driveUsage, paintAllDevices, paintDriveUsage, paintFirecrawlUsage, paintMarkerUsage, paintSummaryUsage, usageLoading } from "../../views/settings/usage.js";
-import { parseHash } from "../router.js";
+import { parseHash } from "../route.js";
 import { recordOwnUsage, usageAcrossDevices } from "../../models/usage-share.js";
-import { showSignInNeeded } from "../sync.js";
+import { showSignInNeeded } from "../sign-in-needed.js";
 
 let usageAt = 0;
 let usage = null;

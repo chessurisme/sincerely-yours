@@ -2,104 +2,16 @@
 // bars and menus. A row or column crossed by a merged cell can't move: the cell must
 // stay whole. What each one does: docs/wiki/smart-tables.md.
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
-import {
-	addColumn,
-	addRow,
-	addRowBefore,
-	CellSelection,
-	deleteCellSelection,
-	deleteColumn,
-	deleteRow,
-	deleteTable,
-	isInTable,
-	mergeCells,
-	selectedRect,
-	setCellAttr,
-	splitCell,
-	TableMap,
-	toggleHeader,
-} from "prosemirror-tables";
+import { CellSelection, isInTable, selectedRect } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { schema, tableHeaders } from "../../models/markdown-schema.js";
-import { TABLE_COLORS } from "../../utils/table-layout.js";
-import { nextCellText } from "../../models/row-pattern.js";
 import { closePopMenu, openPopMenu } from "../components/pop-menu.js";
 import { toast } from "../components/sheet.js";
 import { phone } from "../media-queries.js";
-import { colItems, sortRows, tableItems, tableSwitches } from "./smart-table.js";
+import { tableAt } from "./smart-table-cells.js";
+import { checkIcon, chevronRightIcon, gripHorizontalIcon, gripVerticalIcon } from "../icons/lucide.js";
+import { addLineAtEnd, duplicateColumns, duplicateRows, lineSelection, moveLine, moveProblem, nodes, selectCells } from "./table-edits.js";
+import { menuItems } from "./table-menu-items.js";
 
-const PASTE_KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
-
-/**
- * The cell menu's Paste: what was copied goes into the picked cells, as Ctrl+V
- * would put it (a copied table fills the cells, Markdown is read as Markdown).
- * The browser asks once before it lets the page read what was copied.
- */
-async function pasteClipboard(view) {
-	let text = "";
-	let html = "";
-	try {
-		if (navigator.clipboard?.read) {
-			for (const item of await navigator.clipboard.read()) {
-				if (!html && item.types.includes("text/html")) html = await (await item.getType("text/html")).text();
-				if (!text && item.types.includes("text/plain")) text = await (await item.getType("text/plain")).text();
-			}
-		} else text = await navigator.clipboard.readText();
-	} catch {
-		try {
-			text = await navigator.clipboard.readText();
-		} catch {
-			toast(`The browser kept what you copied to itself. Press ${PASTE_KEYS} to paste.`);
-			return;
-		}
-	}
-	if (!text && !html) {
-		toast("There's nothing copied to paste.");
-		return;
-	}
-	view.focus();
-	// Sent as a real paste, so every paste rule (tables, Markdown, pictures' cells) has its say.
-	const data = new DataTransfer();
-	if (text) data.setData("text/plain", text);
-	if (html) data.setData("text/html", html);
-	const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
-	if (event.clipboardData) view.dom.dispatchEvent(event);
-	else if (html) view.pasteHTML(html);
-	else view.pasteText(text);
-}
-import {
-	alignCenterIcon,
-	alignLeftIcon,
-	alignRightIcon,
-	arrowDownWideNarrowIcon,
-	arrowUpNarrowWideIcon,
-	decimalsArrowRightIcon,
-	dollarSignIcon,
-	sheetIcon,
-	expandIcon,
-	smileIcon,
-	sigmaIcon,
-	arrowDownIcon,
-	arrowLeftIcon,
-	arrowRightIcon,
-	arrowUpIcon,
-	checkIcon,
-	chevronRightIcon,
-	circleXIcon,
-	clipboardPasteIcon,
-	copyIcon,
-	gripHorizontalIcon,
-	gripVerticalIcon,
-	paintRollerIcon,
-	panelLeftIcon,
-	panelTopIcon,
-	pinIcon,
-	tableCellsMergeIcon,
-	tableCellsSplitIcon,
-	trashIcon,
-} from "../icons/lucide.js";
-
-const { nodes } = schema;
 const GAP = 6;
 // The "+" under a table is this tall (styles/editor/table-controls.css: .pm-table-add--row).
 const ROW_BAR_H = 20;
@@ -119,263 +31,6 @@ function el(tag, className, html) {
 	return node;
 }
 
-// ── The table under a position ────────────────────────────────────────────
-
-/** The table at `tablePos`: { table, tableStart, map }, or null. */
-function tableAt(doc, tablePos) {
-	const table = tablePos != null && tablePos >= 0 && tablePos < doc.content.size ? doc.nodeAt(tablePos) : null;
-	return table && table.type === nodes.table ? { table, tableStart: tablePos + 1, map: TableMap.get(table) } : null;
-}
-
-/** The cell's rect ({ top, left, bottom, right } in grid spots) and node at grid spot (r, c). */
-function cellAt({ table, map }, r, c) {
-	const pos = map.map[r * map.width + c];
-	return { pos, node: table.nodeAt(pos), rect: map.findCell(pos) };
-}
-
-// ── Commands ──────────────────────────────────────────────────────────────
-
-/** A selection of the whole of row (or column) `index`. */
-function lineSelection(doc, tablePos, axis, index) {
-	const { map, tableStart } = tableAt(doc, tablePos);
-	const [a, b] = axis === "row" ? [index * map.width, index * map.width + map.width - 1] : [index, (map.height - 1) * map.width + index];
-	const $a = doc.resolve(tableStart + map.map[a]);
-	const $b = doc.resolve(tableStart + map.map[b]);
-	return axis === "row" ? CellSelection.rowSelection($a, $b) : CellSelection.colSelection($a, $b);
-}
-
-/** Selects the cursor's cell when the cursor is in one, so cell commands cover it. */
-function selectCells(state) {
-	if (state.selection instanceof CellSelection || !isInTable(state)) return state.tr;
-	const { map, tableStart, top, left } = selectedRect(state);
-	return state.tr.setSelection(new CellSelection(state.doc.resolve(tableStart + map.map[top * map.width + left])));
-}
-
-// A copied header row or column stops being a header: there's one of each.
-function asCopy(cell, keepHeader) {
-	return cell.type === nodes.table_header && !keepHeader ? nodes.table_cell.create(cell.attrs, cell.content) : cell;
-}
-
-/** Copies the selected rows (a row selection) in below them. */
-function duplicateRows(state, dispatch) {
-	if (!(state.selection instanceof CellSelection) || !state.selection.isRowSelection()) return false;
-	const { table, tableStart, top, bottom } = selectedRect(state);
-	if (dispatch) {
-		const { headerRow, headerCol } = tableHeaders(table);
-		const copies = [];
-		for (let r = top; r < bottom; r++) {
-			const row = table.child(r);
-			const cells = [];
-			row.forEach((cell, _o, i) => cells.push(top === 0 && headerRow ? asCopy(cell, headerCol && i === 0) : cell));
-			copies.push(row.type.create(row.attrs, cells));
-		}
-		let at = tableStart;
-		for (let r = 0; r < bottom; r++) at += table.child(r).nodeSize;
-		dispatch(state.tr.insert(at, copies).scrollIntoView());
-	}
-	return true;
-}
-
-/** Copies the selected columns (a column selection) in to their right. */
-function duplicateColumns(state, dispatch) {
-	if (!(state.selection instanceof CellSelection) || !state.selection.isColSelection()) return false;
-	const { table, tableStart, map, left, right } = selectedRect(state);
-	if (dispatch) {
-		const { headerRow, headerCol } = tableHeaders(table);
-		const tr = state.tr;
-		// Bottom row first, so the positions still to come stay put.
-		let rowStart = tableStart + table.content.size;
-		for (let r = table.childCount - 1; r >= 0; r--) {
-			const row = table.child(r);
-			rowStart -= row.nodeSize;
-			const copies = [];
-			let end = null;
-			row.forEach((cell, offset) => {
-				const rect = map.findCell(rowStart + 1 + offset - tableStart);
-				if (rect.left < left || rect.right > right) return;
-				copies.push(left === 0 && headerCol ? asCopy(cell, headerRow && r === 0) : cell);
-				end = rowStart + 1 + offset + cell.nodeSize;
-			});
-			if (end != null) tr.insert(end, copies);
-		}
-		dispatch(tr.scrollIntoView());
-	}
-	return true;
-}
-
-/** Deletes the selected rows, or the whole table when they're all of it. */
-function deleteRows(state, dispatch) {
-	return deleteRow(state, dispatch) || deleteTable(state, dispatch);
-}
-
-function deleteColumns(state, dispatch) {
-	return deleteColumn(state, dispatch) || deleteTable(state, dispatch);
-}
-
-/**
- * Why row (or column) `index` can't be moved to `gap` (the line before
- * row/column `gap`), or "" when it can. A merged cell has to stay whole.
- */
-function moveProblem(t, axis, index, gap) {
-	const { map } = t;
-	if (axis === "row" && t.table.attrs.smart && (index === 0 || gap === 0)) return "A smart table's header row stays on top";
-	const along = axis === "row" ? map.width : map.height;
-	for (let i = 0; i < along; i++) {
-		const { rect } = axis === "row" ? cellAt(t, index, i) : cellAt(t, i, index);
-		const [from, to] = axis === "row" ? [rect.top, rect.bottom] : [rect.left, rect.right];
-		if (to - from > 1) return axis === "row" ? "Unmerge cells to move this row" : "Unmerge cells to move this column";
-	}
-	const count = axis === "row" ? map.height : map.width;
-	if (gap > 0 && gap < count) {
-		for (let i = 0; i < along; i++) {
-			const { rect } = axis === "row" ? cellAt(t, gap, i) : cellAt(t, i, gap);
-			if ((axis === "row" ? rect.top : rect.left) < gap) return "Can't drop inside merged cells";
-		}
-	}
-	return "";
-}
-
-/** Moves row or column `index` to `gap`; null when it can't (see moveProblem). */
-function moveLine(state, tablePos, axis, index, gap) {
-	const t = tableAt(state.doc, tablePos);
-	if (!t || moveProblem(t, axis, index, gap)) return null;
-	const { table, map } = t;
-	const to = gap > index ? gap - 1 : gap;
-	if (to === index) return null;
-	const order = Array.from({ length: axis === "row" ? map.height : map.width }, (_, i) => i);
-	order.splice(index, 1);
-	order.splice(to, 0, index);
-	const rank = new Map(order.map((line, i) => [line, i]));
-	let moved;
-	if (axis === "row") {
-		const rows = [];
-		table.forEach((row) => rows.push(row));
-		moved = table.type.create(
-			table.attrs,
-			order.map((r) => rows[r]),
-		);
-	} else {
-		const rows = [];
-		table.forEach((row, rowOffset) => {
-			const cells = [];
-			row.forEach((cell, offset) => cells.push({ cell, left: map.findCell(rowOffset + 1 + offset).left }));
-			cells.sort((a, b) => rank.get(a.left) - rank.get(b.left));
-			rows.push(
-				row.type.create(
-					row.attrs,
-					cells.map((c) => c.cell),
-				),
-			);
-		});
-		moved = table.type.create(table.attrs, rows);
-	}
-	const tr = state.tr.replaceWith(tablePos, tablePos + table.nodeSize, moved);
-	return tr.setSelection(lineSelection(tr.doc, tablePos, axis, to));
-}
-
-/**
- * Adds a column at grid column `col`. Each of its cells takes the color of
- * the cell on its left in the same row (the one on its right when it's the
- * first column), so a colored row stays colored.
- */
-function addColumnAt(state, tablePos, col) {
-	const t = tableAt(state.doc, tablePos);
-	if (!t) return null;
-	const tr = state.tr;
-	addColumn(tr, t, col);
-	const n = tableAt(tr.doc, tablePos);
-	const from = col > 0 ? col - 1 : col + 1;
-	if (!n || from >= n.map.width) return tr;
-	for (let r = 0; r < n.map.height; r++) {
-		const at = n.map.map[r * n.map.width + col];
-		const src = n.map.map[r * n.map.width + from];
-		const cell = n.table.nodeAt(at);
-		// A merged cell that grew to cover the new spot keeps its own color.
-		if (at === src || cell.attrs.colspan > 1) continue;
-		const color = n.table.nodeAt(src).attrs.background || null;
-		if ((cell.attrs.background || null) !== color) tr.setNodeMarkup(n.tableStart + at, null, { ...cell.attrs, background: color });
-	}
-	return tr;
-}
-
-/** Insert left (side -1) or right (1) of the selected columns, colors copied as addColumnAt says. */
-function insertColumn(side) {
-	return (state, dispatch) => {
-		if (!isInTable(state)) return false;
-		const rect = selectedRect(state);
-		const tr = addColumnAt(state, rect.tableStart - 1, side < 0 ? rect.left : rect.right);
-		if (tr && dispatch) dispatch(tr.scrollIntoView());
-		return !!tr;
-	};
-}
-
-/** A cell's words, and the marks on them, when it is one plain line; null for anything richer. */
-function plainCell(cell) {
-	if (cell.childCount !== 1 || cell.firstChild.type !== nodes.paragraph) return null;
-	const p = cell.firstChild;
-	let plain = true;
-	p.forEach((child) => {
-		if (!child.isText) plain = false;
-	});
-	return plain ? { text: p.textContent, marks: p.firstChild?.marks || [] } : null;
-}
-
-/**
- * A row just added at grid row `r` takes what the rows above it show: each cell
- * the color and alignment of the cell over it, and words that follow the
- * column's pattern (models/row-pattern.js: "Week 1", "Week 2" → "Week 3",
- * the same word kept, a date a week on), with that cell's bold or italic.
- * The header row is never part of a pattern.
- */
-function fillNewRow(tr, tablePos, r) {
-	const t = tableAt(tr.doc, tablePos);
-	if (!t || r < 1 || r >= t.map.height) return tr;
-	const { map, table, tableStart } = t;
-	const w = map.width;
-	const rows = [];
-	for (let k = r - 1; k >= 1 && rows.length < 3; k--) rows.unshift(k);
-	// Right to left, so a cell's new words never move the cells still to do.
-	for (let col = w - 1; col >= 0; col--) {
-		const at = map.map[r * w + col];
-		// A cell from above reaching down, or one merged across from the left: not this row's own.
-		if (at === map.map[(r - 1) * w + col] || (col > 0 && at === map.map[r * w + col - 1])) continue;
-		const cell = table.nodeAt(at);
-		const over = table.nodeAt(map.map[(r - 1) * w + col]);
-		const attrs = { ...cell.attrs, background: over.attrs.background || null, align: over.attrs.align ?? cell.attrs.align ?? null };
-		const above = rows.map((k) => plainCell(table.nodeAt(map.map[k * w + col])));
-		const text = above.length && above.every(Boolean) ? nextCellText(above.map((x) => x.text)) : "";
-		const content = text ? nodes.paragraph.create(null, schema.text(text, above.at(-1).marks)) : cell.content;
-		tr.replaceWith(tableStart + at, tableStart + at + cell.nodeSize, cell.type.create(attrs, content));
-	}
-	return tr;
-}
-
-/** Insert below the selected rows: the new row follows the pattern of the rows above it (fillNewRow). */
-function insertRowBelow(state, dispatch) {
-	if (!isInTable(state)) return false;
-	if (dispatch) {
-		const rect = selectedRect(state);
-		const tr = state.tr;
-		addRow(tr, rect, rect.bottom);
-		fillNewRow(tr, rect.tableStart - 1, rect.bottom);
-		dispatch(tr.scrollIntoView());
-	}
-	return true;
-}
-
-function addLineAtEnd(state, tablePos, axis) {
-	const t = tableAt(state.doc, tablePos);
-	if (!t) return null;
-	const tr = state.tr;
-	if (axis === "row") {
-		addRow(tr, t, t.map.height);
-		fillNewRow(tr, tablePos, t.map.height);
-	} else return addColumnAt(state, tablePos, t.map.width);
-	return tr;
-}
-
-// ── Outline decorations ───────────────────────────────────────────────────
-
 const controlsKey = new PluginKey("tableControls");
 
 // An outline around the selected cells, or the cursor's cell while the
@@ -394,9 +49,6 @@ function outline(state) {
 	return DecorationSet.create(state.doc, decos);
 }
 
-// ── Controls ──────────────────────────────────────────────────────────────
-
-const COLOR_NAMES = { gray: "Gray", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", purple: "Purple", pink: "Pink" };
 const canHover = () => window.matchMedia("(hover: hover)").matches;
 
 class TableControls {
@@ -603,7 +255,7 @@ class TableControls {
 	measure(tablePos) {
 		const { view } = this;
 		const t = tableAt(view.state.doc, tablePos);
-		// The table itself, inside the box that scrolls it (smart-table.js: TableView).
+		// The table itself, inside the box that scrolls it (smart-table-view.js: TableView).
 		const holder = t && view.nodeDOM(tablePos);
 		const tableEl = holder instanceof Element ? (holder.tagName === "TABLE" ? holder : holder.querySelector("table")) : null;
 		if (!t || !(tableEl instanceof HTMLElement)) return null;
@@ -836,79 +488,6 @@ class TableControls {
 		this.closeMenu();
 	}
 
-	items(kind) {
-		const { state } = this.view;
-		const t = tableAt(state.doc, this.menu.target.tablePos);
-		const { headerRow, headerCol } = t ? tableHeaders(t.table) : {};
-		const setPin = (key) => (s, dispatch) => {
-			const at = this.menu.target.tablePos;
-			const table = s.doc.nodeAt(at);
-			if (table && table.type === nodes.table) dispatch(s.tr.setNodeMarkup(at, null, { ...table.attrs, [key]: !table.attrs[key] }));
-			return true;
-		};
-		const color = { label: "Color", icon: paintRollerIcon, submenu: () => this.colorSub() };
-		// Where the words sit in the picked cells, a whole row or column, or one cell.
-		const align = { label: "Align", keys: "left center right alignment", icon: alignLeftIcon, submenu: () => this.alignSub() };
-		const { tablePos, row: rowAt, col: colAt } = this.menu.target;
-		const smart = !!t?.table.attrs.smart;
-		const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon, full: expandIcon, icon: smileIcon };
-		if (kind === "row") {
-			// A smart table names its columns in its header row: it stays, on top.
-			const head = smart && rowAt === 0;
-			return [
-				...(smart ? [] : [{ label: "Header row", icon: panelTopIcon, toggle: headerRow, run: toggleHeader("row") }]),
-				...(headerRow ? [{ label: "Pin header row", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinRow, run: setPin("pinRow") }] : []),
-				color,
-				align,
-				...(head ? [] : [{ label: "Insert above", keys: "add new row", icon: arrowUpIcon, run: addRowBefore }]),
-				{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: insertRowBelow },
-				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateRows },
-				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-				...(head ? [] : [{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows, divided: true }]),
-			];
-		}
-		if (kind === "col") {
-			return [
-				...colItems(this.view, tablePos, colAt, smartIcons),
-
-				{ label: "Sort ascending", keys: "order a-z 1-9 up", icon: arrowUpNarrowWideIcon, run: () => sortRows(this.view, tablePos, colAt, 1) },
-				{ label: "Sort descending", keys: "order z-a 9-1 down", icon: arrowDownWideNarrowIcon, run: () => sortRows(this.view, tablePos, colAt, -1) },
-				...tableSwitches(this.view, tablePos, smartIcons),
-				{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column") },
-				...(headerCol ? [{ label: "Pin header column", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinCol, run: setPin("pinCol") }] : []),
-				color,
-				align,
-				{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, run: insertColumn(-1) },
-				{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, run: insertColumn(1) },
-				{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateColumns },
-				{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-				{ label: "Delete", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns, divided: true },
-			];
-		}
-		const items = [color, align];
-		if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: tableCellsMergeIcon, run: mergeCells });
-		if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: tableCellsSplitIcon, run: splitCell });
-		const view = this.view;
-		items.push(
-			...tableItems(this.view, tablePos, smartIcons),
-			{ label: "Paste", keys: "clipboard insert", icon: clipboardPasteIcon, shortcut: PASTE_KEYS, run: () => void pasteClipboard(view), divided: true },
-			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-		);
-		// Every delete together at the end, under one line, so none is met by surprise
-		// among the other actions: the picked rows (a smart table's header row stays),
-		// the picked columns, then the table.
-		const sel = this.menu.target.sel;
-		const rows = sel ? sel.bottom - sel.top : 1;
-		const cols = sel ? sel.right - sel.left : 1;
-		const deletes = [];
-		if (!(smart && rowAt === 0)) deletes.push({ label: rows > 1 ? "Delete rows" : "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
-		deletes.push({ label: cols > 1 ? "Delete columns" : "Delete column", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns });
-		deletes.push({ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable });
-		deletes[0].divided = true;
-		items.push(...deletes);
-		return items;
-	}
-
 	/** Opens the menu for the selected cells (after picking them with a finger). */
 	openCellMenu() {
 		const { state } = this.view;
@@ -948,7 +527,7 @@ class TableControls {
 			picks.set(id, item);
 			return { id, label: item.label, keys: item.keys, svg: item.icon, danger: item.danger, ...more };
 		};
-		const items = this.items(menu.kind).flatMap((item, i) => {
+		const items = menuItems(this.view, menu.kind, menu.target).flatMap((item, i) => {
 			const lines = item.divided ? ["-"] : [];
 			if (!item.submenu) return [...lines, row(item, `${i}`, item.toggle != null ? { checked: !!item.toggle } : {})];
 			const sub = item.submenu();
@@ -988,7 +567,7 @@ class TableControls {
 
 	renderMenu() {
 		const { menu } = this;
-		const all = this.items(menu.kind);
+		const all = menuItems(this.view, menu.kind, menu.target);
 		const q = menu.query.trim().toLowerCase();
 		const shown = q ? all.filter((it) => `${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) : all;
 		menu.index = Math.min(menu.index, Math.max(0, shown.length - 1));
@@ -1064,39 +643,6 @@ class TableControls {
 			return;
 		}
 		this.run(item.run);
-	}
-
-	/** The Color list: the selected cells' background. */
-	colorSub() {
-		const { state } = this.view;
-		const current = new Set();
-		if (state.selection instanceof CellSelection) state.selection.forEachCell((cell) => current.add(cell.attrs.background || null));
-		const only = current.size === 1 ? [...current][0] : undefined;
-		return {
-			title: "Background",
-			items: [null, ...TABLE_COLORS].map((name) => ({
-				label: name ? COLOR_NAMES[name] : "Default",
-				icon: `<span class="pm-table-swatch"${name ? ` data-color="${name}"` : ""}></span>`,
-				checked: only === name,
-				command: setCellAttr("background", name),
-			})),
-		};
-	}
-
-	/** A plain table column's alignment (kept as `:---:` in the Markdown). */
-	alignSub() {
-		const { state } = this.view;
-		const current = new Set();
-		if (state.selection instanceof CellSelection) state.selection.forEachCell((cell) => current.add(cell.attrs.align || "left"));
-		const only = current.size === 1 ? [...current][0] : undefined;
-		return {
-			title: "Align",
-			items: [
-				["left", "Left", alignLeftIcon],
-				["center", "Center", alignCenterIcon],
-				["right", "Right", alignRightIcon],
-			].map(([value, label, icon]) => ({ label, icon, checked: only === value, command: setCellAttr("align", value) })),
-		};
 	}
 
 	/**

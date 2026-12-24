@@ -13,7 +13,7 @@ import { prepareSearch } from "../models/search.js";
 import { rememberSearch } from "../models/recent-searches.js";
 import { pictureColorsVersion } from "../models/picture-colors.js";
 import { indexPictureColors } from "../services/picture-colors.js";
-import { go, parseHash, renderRoute } from "./router.js";
+import { go, parseHash, renderRoute } from "./route.js";
 
 let searchTimer = 0;
 let searchInputAt = 0;

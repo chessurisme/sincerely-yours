@@ -12,7 +12,7 @@ import { reduceMotion } from "../views/media-queries.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
 import { attachmentClick } from "./attachments.js";
 import { openLift } from "./lift-menu.js";
-import { go } from "./router.js";
+import { go } from "./route.js";
 import { openCardBeside } from "./strip.js";
 import { markDirty } from "./sync.js";
 import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";

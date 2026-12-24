@@ -11,7 +11,7 @@ Files: `controllers/composer/`, `views/editor/`, `views/composer/`
 ## Editing a card
 
 - Editing a card: always in the Notepad, never in the reader. The reader's pencil (`#reader-edit`, `controllers/reader/edit-mode.js`) opens `openEditor(note)`, the writing alone (to read a card beside it, split its tab); saving or closing goes back to the originating tab's page.
-- While the Notepad is open in the tab in focus, opening a card puts it in a new tab beside it (`router.js: go`; `composer.leaving` keeps the Notepad's own way back in its tab); on a phone, or any route that leaves the Notepad, a changed card is saved first (`composer.js: leaveEditor`), never dropped.
+- While the Notepad is open in the tab in focus, opening a card puts it in a new tab beside it (`strip.js: setDetour`; `composer.leaving` keeps the Notepad's own way back in its tab); on a phone, or any route that leaves the Notepad, a changed card is saved first (`composer.js: leaveEditor`), never dropped.
 - A card being edited autosaves 1.5 s after typing stops, when its tab is put aside and when the page goes out of sight (`composer.js: autosaveNow`; only the first autosave of an edit keeps an earlier copy, `composer.autosaved`; a new note's words go to its draft, `drafts.js: flushDraftSave`).
 - Switching app tabs sets aside an existing card's editor state, title, date and files in `models/composer-session.js`, then restores them when that tab returns. One card edited in two tabs follows its newest save (`composer.js: refreshParked`), unless the other tab has words of its own.
 - A second new card starts empty: the first one's words wait in Drafts until its tab returns (`freeDraft`, `models/drafts.js: setDraftAside`). The tab holding the Notepad shows the notebook-pen icon ("New card" for a new one, `strip.js: tabPlace`) and New Card lights in the side panel (`router.js: markSide`).
@@ -22,7 +22,7 @@ Files: `controllers/reader/edit-mode.js`, `controllers/composer/composer.js`
 ## Pasting
 
 - Pasting: Markdown pasted as plain text is read as Markdown (`utils/markdown-paste.js: looksLikeMarkdown`, unless the HTML has its own formatting, `richHtml`), each line its own paragraph (`body-editor.js: linesApart`).
-- The serializer's own writers are replaced in `markdown-schema.js` (`SerializerState`, keeping `tail`): reading the end of a long text made saving a note the square of its length. The cell menu has Paste (`table-controls.js: pasteClipboard`). The Change Date sheet takes a typed date and time (`models/typed-date.js`).
+- The serializer's own writers are replaced in `markdown-schema.js` (`SerializerState`, keeping `tail`): reading the end of a long text made saving a note the square of its length. The cell menu has Paste (`table-menu-items.js: pasteClipboard`). The Change Date sheet takes a typed date and time (`models/typed-date.js`).
 - The word count shows "2 of 5 done" for a checklist (`getTasks`)
 
 Files: `views/editor/body-editor.js`, `views/composer/composer.js`

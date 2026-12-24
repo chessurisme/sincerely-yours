@@ -31,6 +31,8 @@ Files: `models/backup-status.js`, `controllers/settings/backup-status.js`
 
 Files: `controllers/sync.js`, `models/merge.js`, `models/sync-plan.js`, `services/drive-sync.js`
 
+A sync draws Settings, asks for the backup's password and says when Google needs a new sign-in. The buttons for the same things start syncs, so the two are apart: `controllers/settings/data-page.js` (draws) and `data.js` (buttons), `settings/backup-password.js` (asks) and `backup-lock.js` (the switch), `controllers/sign-in-needed.js`.
+
 ## Clock guard
 
 Clock guard: deletes are stamped by the server's time (`models/clock.js: trustedISO`; `services/clock.js: readServerTime` reads the Date header of a `HEAD /api/share`, before each merge, at most every 10 minutes), and `mergeRemote` pulls any delete marker later than that (plus a minute) back to it, with its Trash entry (`merge-guard.js: capMarks`, tested), so a clock at 2099 can't make a delete no edit beats

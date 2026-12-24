@@ -41,3 +41,22 @@ test("everything used from an `import * as` of our own files is there", async ()
 		}
 	}
 });
+
+// Files that need each other can't be read, moved or loaded one at a time. What two of
+// them share goes in a file of its own, or the lower one is handed what it needs.
+test("no import loops", async () => {
+	const all = await files("src");
+	const uses = new Map(await Promise.all(all.map(async (file) => {
+		const source = (await readFile(file, "utf8")).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+		const names = [...source.matchAll(/^\s*(?:import|export)\s+(?:[^"';]*?\sfrom\s+)?["'](\.[^"'?]+)/gm)].map((m) => m[1]);
+		return [file, names.map((name) => path.normalize(path.join(path.dirname(file), name)))];
+	})));
+	const done = new Set();
+	const visit = (file, way) => {
+		if (way.includes(file)) assert.fail(`Import loop: ${[...way.slice(way.indexOf(file)), file].join(" → ")}`);
+		if (done.has(file)) return;
+		for (const next of uses.get(file) || []) visit(next, [...way, file]);
+		done.add(file);
+	};
+	for (const file of all) visit(file, []);
+});

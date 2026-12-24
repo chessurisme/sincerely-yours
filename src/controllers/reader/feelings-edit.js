@@ -9,7 +9,7 @@ import { state } from "../../models/state.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { feelingsEl } from "../../views/reader/feelings.js";
-import { go } from "../router.js";
+import { go } from "../route.js";
 import { searchHistory, showSearch } from "../search.js";
 import { markDirty } from "../sync.js";
 import { closeReader } from "./reader.js";

@@ -13,7 +13,7 @@ import { normalizePin } from "./pins.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
 import { normalizePages, normalizeTombstones } from "./annotation-pages.js";
-import { normalizeCanvas } from "./canvas.js";
+import { normalizeCanvas } from "./canvas-check.js";
 
 export const CONTEXT_CHARS = 32;
 
