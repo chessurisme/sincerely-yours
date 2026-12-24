@@ -74,6 +74,37 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* The row's parts sit close, and its edges line up with the lines between rows. */
+.index-pick__list .row {
+	gap: 12px;
+	padding-inline: var(--sp-2xs);
+}
+.index-pick__list .row > .icon:first-child {
+	flex: none;
+}
+/* The tick has a ring to sit in, so a row not picked has no empty room at its
+   end, and the counts line up whether a row is picked or not. */
+.index-pick__row .pick__check {
+	box-sizing: border-box;
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-left: 0;
+	padding: 3px;
+	border: 1.5px solid var(--gray);
+	border-radius: 50%;
+	color: transparent;
+	opacity: 1;
+	scale: 1;
+	transition:
+		background-color 0.2s ease,
+		border-color 0.2s ease;
+}
+.index-pick__row:is([aria-pressed="true"], [aria-pressed="mixed"]) .pick__check {
+	border-color: var(--teal-fill);
+	background: var(--teal-fill);
+	color: #fff;
+}
 .index-pick__row .row__label {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -81,7 +112,6 @@
 }
 .index-pick__row[aria-pressed="mixed"] .pick__check {
 	opacity: 0.4;
-	scale: 1;
 }
 .index-pick__more {
 	margin: 0;

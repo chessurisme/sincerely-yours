@@ -25,7 +25,7 @@ import { renderPins } from "../views/pins.js";
 import { $ } from "../views/dom.js";
 import { isPlayable } from "../views/reader/music.js";
 import { checkIndexes } from "./index-watch.js";
-import { entryName, openBranch, toggleBranch, treeEl } from "./index-tree.js";
+import { entryName, openBranch, placeWall, toggleBranch, treeEl, wallEl } from "./index-tree.js";
 import { pickIndexFile, shareIndex } from "./index-share.js";
 import { go, parseHash } from "./router.js";
 import { markDirty } from "./sync.js";
@@ -395,6 +395,8 @@ function drawDetail(id) {
 	if (!index) return false;
 	// An accordion of its sections and cards; in My order its rows have grips to drag.
 	detailEl.replaceChildren(infoEl(index), entriesTreeEl(index));
+	// Masonry is placed once it is in the page, where its cards have sizes to read.
+	placeWall(detailEl.querySelector(".index-masonry"));
 	paintPlaying();
 	return true;
 }
@@ -629,7 +631,7 @@ function addButton(index) {
 	return add;
 }
 
-/** The Index's sections (fold open) before its cards, newest first, as the accordion (controllers/index-tree.js). */
+/** What the Index holds: an accordion of its sections and cards, or in Masonry every card in one wall (controllers/index-tree.js). */
 function entriesTreeEl(index) {
 	const main = el("section", "index-entries");
 	main.setAttribute("aria-labelledby", "index-entries-title");
@@ -644,9 +646,8 @@ function entriesTreeEl(index) {
 		main.append(el("p", "index-page__empty", "Nothing here yet. Use Add to put cards in, or to start a section."));
 		return main;
 	}
-	// Masonry: its sections stay rows to fold open, and every card, in them too, shows as a card.
-	const masonry = index.view === "masonry";
-	main.append(treeEl(treeHooks, index, { grips: isManual(index) && !masonry, masonry }));
+	if (index.view === "masonry") main.append(wallEl(treeHooks, index) || el("p", "index-page__empty", "No cards here yet. Its sections show in List."));
+	else main.append(treeEl(treeHooks, index, { grips: isManual(index) }));
 	return main;
 }
 
@@ -1174,6 +1175,12 @@ function wire() {
 			if (openNote) return go(`note/${openNote.dataset.openNote}`);
 		});
 	}
+	// A card in Masonry opens from the keyboard too, as on Cards.
+	detailEl.addEventListener("keydown", (e) => {
+		if ((e.key !== "Enter" && e.key !== " ") || !e.target.matches(".index-masonry .card[data-id]")) return;
+		e.preventDefault();
+		go(`note/${e.target.dataset.id}`);
+	});
 	detailEl.addEventListener("pointerdown", pointerDown);
 	document.addEventListener("pointermove", pointerMove);
 	document.addEventListener("pointerup", (e) => pointerUp(e));

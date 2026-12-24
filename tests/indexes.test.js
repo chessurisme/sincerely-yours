@@ -224,3 +224,23 @@ test("the tree starts at the Indexes nobody points to, and shows sections before
 	assert.deepEqual(treeEntries(mine, notes, all).map((e) => e.id), ["wish", "n1"]);
 	assert.deepEqual(treeEntries(moveEntry(mine, 1, 0, day(7)), notes, all).map((e) => e.id), ["n1", "wish"]);
 });
+
+test("Masonry shows every card an Index reaches, once, in the Index's own sort", async () => {
+	const { wallEntries } = await import("../src/models/index-rules.js");
+	const entry = (kind, id, d) => ({ kind, id, addedAt: day(d), by: "me" });
+	const top = { ...makeIndex({ id: "top", name: "Top", now: day(1) }), entries: [entry("note", "a", 3), entry("index", "sub", 1), entry("index", "none", 1)] };
+	const sub = { ...makeIndex({ id: "sub", name: "Sub", now: day(1) }), entries: [entry("note", "b", 5), entry("note", "a", 2), entry("index", "deep", 1)] };
+	// A loop back to the top is followed once, and a gone card is left out.
+	const deep = { ...makeIndex({ id: "deep", name: "Deep", now: day(1) }), entries: [entry("note", "c", 4), entry("note", "gone", 6), entry("index", "top", 1)] };
+	const none = makeIndex({ id: "none", name: "None", now: day(1) });
+	const notes = new Map(["a", "b", "c"].map((id) => [id, { id }]));
+	const byId = new Map([top, sub, deep, none].map((x) => [x.id, x]));
+	const ids = (index) => wallEntries(index, notes, byId).map((e) => e.id);
+	assert.deepEqual(ids({ ...top, sort: { by: "added", dir: "desc" } }), ["b", "c", "a"]);
+	// My order reads as the page does: this Index's entries by hand, each section's cards where it sits.
+	assert.deepEqual(ids({ ...top, sort: { by: "manual", dir: "asc" } }), ["a", "c", "b"]);
+	const c = wallEntries(top, notes, byId).find((e) => e.id === "c");
+	assert.equal(c.owner.id, "deep");
+	assert.equal(c.path, "top/sub/deep");
+	assert.deepEqual(ids(none), []);
+});

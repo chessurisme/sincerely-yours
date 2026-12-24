@@ -517,6 +517,27 @@ export function cardsInOrder(index, noteById, indexById, facts = null) {
 	return [...cards.values()];
 }
 
+/**
+ * What Masonry shows: every card an Index reaches, its sections' too, each
+ * once, as one list in the Index's own sort. In My order that is the order
+ * its page reads down. Each entry says which Index holds it (`owner`) and
+ * where that one sits on the page (`path`), for the card's menu.
+ */
+export function wallEntries(index, noteById, indexById, facts = null) {
+	const seen = new Set();
+	const cards = new Map();
+	const walk = (x, path) => {
+		if (!x || seen.has(x.id)) return;
+		seen.add(x.id);
+		for (const e of treeEntries(x, noteById, indexById, facts)) {
+			if (e.kind === "index") walk(indexById.get(e.id), `${path}/${e.id}`);
+			else if (!cards.has(e.id)) cards.set(e.id, { ...e, owner: x, path });
+		}
+	};
+	walk(index, index.id);
+	return orderedEntries({ ...index, entries: [...cards.values()] }, facts);
+}
+
 /** Entries whose card or Index is gone (deleted): left out of the page, kept in case it comes back. */
 export function liveEntries(index, noteById, indexById, facts = null) {
 	return orderedEntries(index, facts).filter((e) => (e.kind === "note" ? noteById.has(e.id) : indexById.has(e.id)));
