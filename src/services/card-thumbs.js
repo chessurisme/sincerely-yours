@@ -1,15 +1,6 @@
-// Small copies of the big pictures kept inside cards' own text.
-//
-// A pasted or added picture is kept in the note as a data: link, up to 2560
-// px (and an older one can be larger, several MB). A card shows it a few
-// hundred px wide, but the browser still unpacked the whole picture to draw
-// it: with a hundred and more of them that was gigabytes to unpack while
-// scrolling, and seconds of drawing. So a card shows a copy WIDTH px wide,
-// made once while the browser is idle and kept in the Cache Storage for the
-// next visits. The reader still shows the picture itself.
-//
-// Until its copy is made, a card shows the picture as it is. A GIF keeps
-// moving and an SVG stays sharp: they're always shown as they are.
+// Small copies of the big pictures kept inside cards' own text: unpacking a hundred full
+// pictures took gigabytes while scrolling. GIFs and SVGs are always shown as they are,
+// and the reader shows the picture itself. See docs/wiki/card-faces.md.
 
 const CACHE = "card-thumbs-v2";
 const PREFIX = "/__card-thumbs/";

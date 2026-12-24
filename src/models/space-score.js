@@ -1,20 +1,6 @@
-// Same Space: how close two cards are, and the lists of nearest cards.
-// Pure math, no DOM and no app state, so the math worker
-// (services/space/math-worker.js) and the tests can use it as it is.
-//
-// Two cards are close along eight threads, each a number from 0 to 1:
-//   meaning  what they're about (the text model's numbers)
-//   look     what they look like (the picture model; a picture beside a
-//            picture, or beside a note's words)
-//   color    the colors in their pictures (or a palette card's colors)
-//   tags     tags they share, rare tags counting more
-//   box      boxes they're both in
-//   links    a [[link]] from one to the other
-//   time     saved the same week, or the same day another year
-//   mood     atmosphere cues already kept with the card
-// A card's score for another is those threads mixed by SPACE_WEIGHTS, over
-// the threads both cards have (two notes with no pictures aren't marked down
-// for having no look or color).
+// Same Space: how close two cards are, and the lists of nearest cards. Pure math, no
+// DOM and no app state, so the worker and the tests can use it as it is. The eight
+// things compared: docs/wiki/same-space.md.
 import { SPACE_KEPT, SPACE_MATCH_MIN, SPACE_WEIGHTS } from "../config/constants.js";
 import { moodScore } from "./space-mood.js";
 

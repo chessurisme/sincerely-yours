@@ -1,19 +1,5 @@
-// The finer parts of a search (models/search.js): when a card was saved, and
-// what color it is. No DOM and no app state, so it can be tested on its own.
-//
-// Dates
-//   on:2026-11-10   on:2026-11   on:2026      one day, month or year
-//   on:today        on:yesterday              (also date:, saved:, when:)
-//   on:this-week    on:last-month  on:last-year
-//   on:november     on:nov-2025               a month of any year, or of one
-//   on:7d  on:2w  on:3m  on:1y                the last 7 days, 2 weeks…
-//   before:2026-06  after:last-month  since:2025
-// Written plainly ("last week", "yesterday") they work too, and then the
-// words are also looked for in the cards, in case they were meant as words.
-//
-// Colors
-//   color:red  color:teal  color:#cc5500      a palette (or a color written
-//   in a note) close to that color.
+// The finer parts of a search (models/search.js): when a card was saved, and what
+// color it is. No DOM and no app state. The forms it takes: docs/wiki/search.md.
 import { dayKey } from "../utils/dates.js";
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];

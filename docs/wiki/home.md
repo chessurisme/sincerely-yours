@@ -1,0 +1,69 @@
+# Home and the side panel
+
+The doorway, its Quick Note and pins, and the panel at the left.
+
+## Home
+
+- Home (`#/`, the doorway) shows a phrase, Quick Note, pinned Indexes and cards, the menu at top left, and the background preview eye. Quick Note and the pins share a column up to 760px wide.
+- Cards, Index and Search sit at the foot of the composer with Surprise Me when the library has at least 50 cards (until then "Surprise Me: 12 of 50 cards" on the same row, `views/pins.js: paintToGo`).
+- With words in Quick Note, its Search looks for them in Cards, in a new tab on a computer (`models/door.js: quickNoteQuery`, tested), and the words stay as the draft; with none it opens the Search pop-up.
+
+Files: `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css`
+
+## Quick Note
+
+- Home's box writes to the current local draft: a textarea at first, then rich text (the body editor, `views/editor/rich-box.js: richBox`, shared with the reader's Cards tab; `views/door.js: useRichQuickNote`) once its code comes in on the first point, focus or idle moment (it then takes the saved draft if that came in later, `door.js: useRichQuickNote`, and is `aria-readonly` while a Notepad in another tab holds the draft, `body-editor.js: setEditable`).
+- The focus button opens it in Notepad, as does typing beyond the textarea's maximum height. The square-plus saves the draft via the same note command as Notepad.
+
+## Doorway words
+
+The initial phrase is “Sincerely Yours” until the background decodes (1.5 s at most), then a random phrase for the time of day: a new one each open and after 10 minutes away, never the last one shown or the placeholder.
+
+## Home's picture
+
+`.door__bg` sits just after `.door`, under it and outside its scroll, so it stays put while Home scrolls. `.door` has `overflow-anchor: none`: words wrapping again when a pane changes width made the browser move Home's scroll. A light picture (`views/door.js: isLightPicture`) sets `.door--light`: black words, no shadow.
+
+## Pinned cards and Indexes
+
+- Pinned cards: up to 100 (`models/board.js: BOARD_SIZE`, also in `api-ops.js`). Home draws up to 12 pinned Indexes and 12 pinned cards as small framed faces with names (`.home-pin`, never `.pin`: the reader uses that); "See all" searches `is:pinned` on Cards.
+- Their names are in the side panel too, under the pinned Indexes; the Pinned label folds the group (`pins.js: setSideFold`, kept in `localStorage`).
+- Grabbing a pinned Index or card (a held finger on a phone) moves it among its kind: it takes a `pinnedAt` between its new neighbors (`board.js: pinPlaces`, tested; the pins in the way step down a millisecond when the gap runs out; `controllers/pin-order.js`), so Home and the Index list follow.
+- Pinned Indexes lead Home's row (`pins.js: indexPinEl`, a list icon and "N cards", `cardsUnder`). Redrawn only when a pinned card or Index changes
+
+Files: `views/pins.js`, `controllers/side.js`, `styles/home/side.css`
+
+## The side panel
+
+- The side panel: Search (`#side-search`) and close/fold (`#side-close`) in `.side__head` beside the app name, then New Card (`#tab-notepad`, changes to Continue with a glow while a draft waits), Home, Cards, Index, Canvas (last), then one scroll (`.side__scroll`) of the pinned cards and every card, latest first, each row led by a small gray icon of its kind (`side-cards.js: cardRow`, `.side__kind`, `typeIcon`), under Today, Yesterday, Previous 7 days, Previous 30 days and months (`views/side-cards.js: groupOf`, by `activityAt`), then profile and Settings.
+- Search opens a centered pop-up (`controllers/palette.js`, `views/palette.js`, loaded on the first tap with its CSS: the cursor is in it at once; All, Cards, Indexes and Actions; Recents, arrows, Enter, Tab to search in Cards). The list draws 60 rows and 60 more as it nears its end, only while the panel shows (`sideShown`) and the notes changed.
+- On a computer (1024px and up) it stays at the left and folds away (kept in `localStorage`); on a phone it is a drawer opened by any `[data-side-open]` button, closed by a move to another place (`router.js: drawnPath`)
+
+Files: `views/side.js`, `views/side-cards.js`, `controllers/side.js`, `styles/home/side.css`
+
+## Search box
+
+- There is one `<input id="search">` in `.topbar`. On Cards the row heads the cards and sticks at the top (`styles/home/door.css`), with the menu button at its start and New Card (a plus) at its end on a phone (`#btn-new`). On Home it is hidden.
+- The doorway's Search shortcut (`#door-search`) and the panel's Search both open the Search pop-up (`controllers/palette.js: openPalette`); its Tab or "Search in Cards" calls `router.js: openCardsSearch`, which shows Cards within the tap so the cursor (and a phone's keyboard) can go in. `syncDoor()` moves the row between Cards and the shared header; it reads no sizes.
+- A search is Cards' own: `showSearch` goes to `#/cards`, and its history steps live there.
+
+## A new note's title
+
+Saved with no title, a note takes its first H1 as the title (`models/note-title.js: titleFromHeading`, tested; used by `composer.js: persistNewNote` and the API's `create` op); an opening H1 leaves the words. With no H1 the first line stands in wherever a name shows (`on-this-day.js: shortName`), and Rename writes a shorter one over it.
+
+## A quote with no name
+
+- A new note that is only a quote (`utils/markdown.js: parseQuoteNote`) with no `— who` line: `composer.js: persistNewNote` loads `controllers/quote-author.js`, which asks the AI who said it (`summarize.js: quoteAuthor`, `api/summarize.js` type `quote`, a name only when the AI is sure) and adds `— Name` under it unless the words changed meanwhile.
+- Signed in and past the age check only (`picturesMayGo`), never a locked card.
+
+## Bring back on a day
+
+- Bring back on…: a card's menu (More) sets a day on the card, `backOn` ("2026-12-26", a local day; checked by `note-schema.js`). From that day it waits on Home under "Back for you" (`#come-back`, over the pins, `views/pins.js: renderBack`; redrawn on coming back on a new day) until Put away takes the day off; no notification.
+- The sheet and Undo load on first use; the date picker's `future` mode picks the day (`datepicker.js`). Copies and shared Indexes leave it out
+
+Files: `models/come-back.js` (tested), `controllers/come-back.js`, `views/pins.js`
+
+## Quick settings
+
+Quick settings: any avatar (`[data-open-profile]`) opens a small menu (name, Profile, Settings, Theme ▸, Display, Usage, Security & Data, Trash, Extensions, About, Log out when signed in), `views/components/pop-menu.js` with `icon` rows and a `head` line
+
+Files: `controllers/quick-settings.js`

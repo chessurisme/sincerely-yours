@@ -17,30 +17,9 @@ import { cardsUnder } from "./index-rules.js";
 import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private-cards.js";
 
 /**
- * The search, read once. "type:audio" asks for a kind of card
- * ("type:document" for PDFs, see typeNamed); "#word" asks for a tag, and a
- * tag with spaces is searched with dashes ("#rainy-days"). Every other word
- * is looked for on its own in the text, tags and summary, so "pie apple"
- * finds "apple pie". A "type:" still being typed ("type:aud") asks for
- * nothing yet; nor does a lone "#". "has:comment" (or highlight, note,
- * bookmark, file, link, pin, done) asks for cards that have one.
- * "mood:blue" (or yellow, green, red) asks for cards whose top emotions are
- * in that color; "mood:nostalgic" for cards that feel that way, with dashes
- * for spaces ("mood:burned-out"). A word on its own finds an emotion too.
- *
- * And the finer parts (models/search-when.js has the dates and colors):
- *   on:2026-11  on:last-week  before:2026  after:yesterday  since:3m
- *     when it was saved; "last week" or "yesterday" written plainly work too
- *   color:red  color:#cc5500   a palette (or a color in a note) of that color
- *   from:nytimes  (or site:)   where a link is from
- *   by:author                  who wrote it
- *   in:index-name              cards in that Index, its sections too
- *   is:done  is:unread  is:pinned  is:link  is:mine  is:untagged  is:unlisted (in no Index)
- *   is:private                 cards tagged private, nsfw or hidden (models/private-cards.js);
- *                              they show in no other search unless it names one of those words
- *   title:word                 only in the title
- *   "two words"                the words together, in that order
- *   -word                      cards without it
+ * The search, read once: what each word, #tag and "type:" part asks for. One still
+ * being typed ("type:aud", a lone "#") asks for nothing yet. Every part it knows:
+ * docs/wiki/search.md.
  */
 export function parseQuery(q, now = new Date()) {
 	const types = [];

@@ -1,18 +1,7 @@
 import { saveNoteChange } from "../models/note-commands.js";
-// Developer settings: hidden until the logo on the About page is tapped five
-// times in a row; then a "Developer" row shows at the foot of Settings
-// (controllers/developer-gate.js, which loads this file when the page opens).
-//
-//   Saved on Google Drive   the backup as it is split: the prerequisites
-//       (name, boxes, settings, trash, deletes and the list of volumes), then
-//       Volume I, II, III… of fifty cards each (models/volumes.js). A tap
-//       opens one to see what's in it.
-//   Cards and the AI        send every link card to the AI again, or only
-//       write the line under the titles of articles saved before there was one.
-//   Tools                   Bring back deleted cards, the Debug page and a
-//       few things to reset.
-// Recovery (restart, sync, Drive download, upload again) is its
-// own page in Settings now: controllers/recovery.js.
+// Developer settings, shown after five taps on the About logo
+// (controllers/developer-gate.js loads this file when the page opens). What is on
+// the page: docs/wiki/settings.md.
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { payload } from "../models/backup.js";
 import { db } from "../models/db.js";

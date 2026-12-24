@@ -1,47 +1,6 @@
-// The Canvas: a board of shapes, lines, arrows, drawings, text, icons, frames,
-// comments, pictures and cards, in pages. No DOM here: the data, its rules,
-// and the canvas as text ("code") and back.
-//
-// A canvas is a document: { v, pages: [{ id, name, elements }], updatedAt }.
-// The board in the Canvas tab is kept on this device until it is saved as a
-// card; a card that is a canvas keeps it in `note.canvas` (type "canvas"),
-// which backs up and syncs with the note like any other field.
-//
-// Every element has an id, a type and a place (x, y, w, h, in board units).
-// The order of `elements` is the order they're drawn in: last on top.
-//   shape    shape (SHAPES), fill (a color or "none"), tone (light | bold),
-//            stroke (a color), look (plain | shadow | watercolor), weight
-//            (s | m | l | xl), dash, text (a label inside), textColor, size, font
-//   line / arrow   x1 y1 x2 y2 (ends, absolute), route (straight | elbow |
-//            arc | curve; an arrow starts as an elbow; a curve leaves square
-//            to the side it holds to, as a mind map's branches do), label
-//            (words on its middle), bend (arc's pull, -1..1), split
-//            (where an elbow's middle run sits between its ends, 0..1), runs and runsFrom (an
-//            elbow shaped by hand: where each straight piece between its ends lies, in order,
-//            the first on the runsFrom axis ("x": it goes up and down at that x; "y": across
-//            at that y), the rest turning in turn; none: the route is worked out, see
-//            elbowRuns), startHead, endHead, from / to
-//            ({ id, side }: an end held to the node in the middle of a side
-//            of another element, t | r | b | l), stroke, weight, dash
-//   draw     points (flat [x, y, x, y, …] inside the box), stroke, pen (s | m | l | xl)
-//   text     text, textColor, size (s | m | l), font (sans | serif | mono),
-//            textAlign (left | center | right; a shape's label has it too),
-//            bold, italic, underline, strike (the whole text's style; a shape's label has them too)
-// A color is one of COLORS, or any "#rrggbb" picked by hand (colorHex gives its light fill).
-//   icon     icon ("lucide:<name>" | "brand:<slug>"), nodes (its SVG drawn as
-//            [tag, attrs] pairs, kept so it shows offline and exports), filled, color
-//   frame    name, layout (row | column | grid: keeps what is inside in order), gap,
-//            kids (with a layout: what it sets in order; only what is dragged in joins),
-//            fullH and holds (only while collapsed: its open height, and what it hides)
-//   comment  text, createdAt
-//   card     noteId (a card of the notes, drawn small)
-//   box      boxId (a box from before Indexes, drawn with its name and how many cards)
-//   image    src (a data: picture); iw, ih (its own size), fx, fy (which part shows when it is
-//            cropped: 0 to 1, the middle is .5) and zoom (1 and up): drawn from these (double-click)
-// Any element can also carry group (the id it shares with the rest of a
-// component it was placed with: picked and moved together) and locked.
-// One that lines leave can be collapsed: what its lines lead to is folded
-// away, and those lines with it, until it is opened again (foldInfo).
+// The Canvas's data and rules, and the canvas as text ("code") and back. No DOM
+// here. Elements are drawn in the order of `elements`, last on top. Every kind of
+// element and its fields: docs/wiki/data-formats.md.
 
 import { CANVAS_IMAGE_CHARS } from "../config/images.js";
 
@@ -959,18 +918,8 @@ function normalizeVersions(list) {
 }
 
 // ---- The canvas as code -----------------------------------------------------------
-//
-// One line per element, readable and easy to change by hand, then turned back
-// into the picture:
-//
-//   page "Ideas"
-//   rectangle #a1 x=96 y=64 w=160 h=96 fill=yellow tone=light text="Hello"
-//   arrow #a3 from=a1:r to=a2:l route=elbow
-//
-// A line starts with what the element is (a shape's name, or line, arrow,
-// draw, text, icon, frame, comment, card, image), then its #id, then
-// key=value pairs. Words with spaces go in double quotes (\" and \n inside).
-// Anything left out takes the usual value.
+// One line per element: what it is, its #id, then key=value pairs. Anything left
+// out takes the usual value. Written out in docs/wiki/data-formats.md.
 
 const CODE_SKIP = new Set(["id", "type", "shape", "nodes", "holds", "kids"]);
 const CODE_ORDER = ["group", "sub", "locked", "collapsed", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "from", "to", "route", "label", "bend", "split", "runsFrom", "runs", "startHead", "endHead", "fill", "tone", "stroke", "look", "weight", "dash", "pen", "color", "icon", "filled", "name", "layout", "gap", "fullH", "noteId", "boxId", "appearance", "text", "textColor", "size", "font", "textAlign", "bold", "italic", "underline", "strike", "createdAt", "points", "iw", "ih", "fx", "fy", "zoom", "src"];

@@ -1,21 +1,8 @@
 import { fetchWithDeadline } from "../src/services/request.js";
-// Vercel serverless function: /api/firecrawl
-//
-//   POST { url, formats: ["html" | "rawHtml" | "markdown"], json: "<schema name>" }
-//     Reads a page with Firecrawl (https://firecrawl.dev) for a link card:
-//     its main content (html), the whole page as the site sent it (rawHtml,
-//     for the app to find the article in with Defuddle), and with `json` a
-//     summary, tags and the fields of one of the schemas in
-//     _firecrawl-schemas.js. Answers
-//     { url, html, rawHtml, markdown, json, metadata, creditsUsed, remaining }.
-//   GET
-//     The account's credits: { remaining, plan, periodStart, periodEnd,
-//     reserve, off }, for the Usage page.
-//
-// The key (FIRECRAWL_API_KEY) never leaves the server. Credits are shared by
-// everyone using the app, so this guards them: it stops below a reserve, and
-// limits how fast and how much it spends. Firecrawl is asked not to keep a
-// copy of the page (storeInCache: false). Stores nothing, logs nothing.
+// Vercel serverless function: /api/firecrawl reads a page for a link card (POST) or
+// tells the credits left (GET). Everyone shares the credits, so it stops below a
+// reserve and limits how fast it spends. The key never leaves the server. Stores
+// nothing, logs nothing. See docs/wiki/server-functions.md.
 import { schemaFor } from "./_firecrawl-schemas.js";
 
 import { checkQuota } from "./_per-caller.js";

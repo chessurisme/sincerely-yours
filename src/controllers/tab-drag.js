@@ -1,15 +1,6 @@
-// Dragging a tab, or a tab group by its chip (controllers/strip.js hands it
-// the tabs). The tab lifts off its row and follows the pointer, tilted a
-// little, while the row closes up behind it. Over a row of tabs, the tabs
-// make room where it would land; held over the middle of another tab, that
-// tab lights and a drop puts the two in a group (models/tabs.js: groupWith).
-// A tab dragged out of its group's tabs leaves the group; one dropped inside
-// a group joins it. A chip carries its whole group, tabs and all.
-// Over a pane, a tinted area shows what a drop does: its left or right side
-// splits the pane there (models/tabs.js: splitTo, splitGroupTo), its middle
-// moves the tab or group into that pane. On release it takes its new place;
-// Escape, or a drop on nothing, sends it back. Every size is read once, when
-// the drag begins, so moving the pointer never lays the page out again.
+// Dragging a tab, or a tab group by its chip (controllers/strip.js hands it the tabs).
+// Every size is read once, when the drag begins, so moving the pointer never lays the
+// page out again. What each drop does: docs/wiki/tabs-and-panes.md.
 import { MAX_PANES, groupPane, groupWith, moveGroup, moveTab, paneOf, paneSpans, splitGroupTo, splitTo } from "../models/tabs.js";
 import { reduceMotion } from "../views/media-queries.js";
 import { roomLeft, roomWidth, strip } from "../views/strip.js";

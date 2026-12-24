@@ -1,17 +1,6 @@
-// Same Space, in the background: places cards with the AI and keeps every
-// card's list of nearest cards fresh (models/space-cache.js), without ever
-// making the app feel slower.
-//
-//   - Nothing runs until the thread is on screen and the app is idle.
-//   - It notices changes itself: every few seconds it checks whether the notes
-//     or the Indexes changed (a change makes a new list), so no save has to tell it.
-//   - A changed card is placed SPACE_SAVE_WAIT_MS after its last save, and only
-//     when what it gives the AI changed (models/space.js).
-//   - Cards are placed newest first, a batch at a time, while the app is
-//     open and idle: not while typing, scrolling or with the editor open,
-//     and not on a low battery that isn't charging.
-//   - A deleted card leaves every list (its spares fill in); an Index change
-//     works the lists of its cards out again (math only, no AI).
+// Same Space, in the background: places cards with the AI and keeps every card's list
+// of nearest cards fresh (models/space-cache.js). It must never make the app feel
+// slower: when it runs and when it waits is in docs/wiki/same-space.md.
 import { SPACE_BATCH, SPACE_SAVE_WAIT_MS, SPACE_VERSION } from "../config/constants.js";
 import { db } from "../models/db.js";
 import { linkedNote, shortId } from "../models/note-links.js";

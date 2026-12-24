@@ -1,15 +1,7 @@
-// Live pings between the person's open devices, through Ably
-// (src/models/live-sync.js says what a ping holds: card ids, never their words).
-//
-// Each person has one private channel. Its name is a keyed hash of their
-// Google ID, made with the Ably key itself, so Ably never learns who they are
-// and nobody can guess it. The app gets a short pass (an Ably token) that can
-// only publish and listen on that one channel: api/share.js, action "live".
-// The Extensions API pings the same channel when an agent changes a card
-// (api/_api-core.js), so those come in at once too.
-//
-// Needs ABLY_API_KEY in the project's settings. Without it every call here
-// says so (null / false), and the app keeps its once-a-minute look at Drive.
+// Live pings between the person's open devices, through Ably: card ids, never their
+// words. The channel's name is a keyed hash, so Ably never learns who they are.
+// Without ABLY_API_KEY every call says so and the app looks at Drive once a minute.
+// See docs/wiki/server-functions.md.
 import { createHmac } from "node:crypto";
 
 const HOST = "https://main.realtime.ably.net";

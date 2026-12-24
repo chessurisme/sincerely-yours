@@ -1,20 +1,7 @@
-// The backup on Google Drive, split into volumes.
-//
-// One file used to hold every card, so one changed card sent everything up
-// again. Now the backup is a small file of prerequisites (your name, boxes,
-// settings, the trash, what was deleted, and the list of volumes) and the
-// cards themselves in volumes of VOLUME_SIZE: Volume I, Volume II, and so on.
-// A sync sends up only the volumes whose cards changed, and brings down only
-// the ones another device changed.
-//
-// Which card is in which volume is decided once and kept: a card stays in
-// its volume for good, new cards go into the last volume until it is full,
-// and a deleted card just leaves a space behind. (If cards moved down to
-// fill spaces, one delete would change every volume after it.) When too
-// much space has built up, the cards are dealt out afresh.
-//
-// No DOM and no Drive here (services/drive-sync.js does the sending), so
-// this can be tested on its own.
+// The backup on Google Drive, split into volumes, so a sync moves only the ones that
+// changed. A card stays in its volume for good and a deleted one leaves a space: if
+// cards moved down, one delete would change every volume after it. No DOM and no
+// Drive here. See docs/wiki/sync-and-backup.md.
 
 export const VOLUME_SIZE = 50;
 export const VOLUME_PREFIX = "sincerely-yours-volume-";

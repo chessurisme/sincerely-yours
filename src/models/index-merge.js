@@ -1,18 +1,6 @@
-// Two devices' Indexes made one. Pure rules, no storage or DOM: used by a sync
-// (models/indexes.js: mergeIndexes), an import (models/restore.js) and the
-// Extensions API (models/api-ops.js).
-//
-// An Index used to be taken whole from whichever device changed it last, so a
-// card added on one device was lost to a rename on another, and a device that
-// had been away wiped out newer sections. Now each entry is judged by itself:
-//
-// - An entry on either copy stays, unless it was taken off after it was put
-//   there (`gone`).
-// - The name, description, order, sort, view, pin and Smart Indexer come from the copy
-//   where a person changed one of them last (`metaAt`). The Smart Indexer
-//   adding a card doesn't count, so it can't win over a rename made elsewhere.
-//
-// Both devices work out the same answer, whichever syncs first.
+// Two devices' Indexes made one, for a sync, an import and the Extensions API. Pure
+// rules. Each entry is judged by itself, never the whole Index: taking it whole once
+// lost cards to a rename on another device. See docs/wiki/index-pages.md.
 import { cleanGone, normalizeIndexes, sortIndexes, wouldLoop } from "./index-rules.js";
 
 const keyOf = (e) => `${e.kind}:${e.id}`;

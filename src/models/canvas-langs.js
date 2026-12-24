@@ -1,17 +1,6 @@
-// A page of the Canvas in other people's languages: Mermaid (flowcharts and
-// mind maps), D2 and JSON Canvas. No DOM here, so the app, the tests and the
-// API all read and write them the same way.
-//
-// Out: the page's things that these languages can say (shapes, texts, cards,
-// boxes, frames, and the lines held between them) become a small graph, and
-// the graph becomes text. Drawings, pictures, icons and comments have no word
-// there and are left out.
-//
-// In: text becomes a graph, and the graph is laid over the page as it is
-// (readCode). A thing whose name is already on the page keeps its place, size
-// and look; a new one is put down by a layout (Mermaid and D2 say nothing of
-// where things are), near what it is joined to. What the languages can't say
-// stays as it was; what they can say and no longer do is taken away.
+// A page of the Canvas as Mermaid, D2 or JSON Canvas, and back. No DOM, so the app,
+// the tests and the API read and write them the same way. What those languages can't
+// say stays on the page as it was: docs/wiki/canvas.md.
 
 import { bounds, colorHex, COLORS, contains, fitLine, GRID, isLinear, makeElement, newId, normalizeElement, PALETTE } from "./canvas.js";
 

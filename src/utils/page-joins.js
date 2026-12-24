@@ -1,18 +1,6 @@
-// A PDF is read page by page, so a paragraph (or a bullet) that runs on past
-// the foot of a page comes back cut in two: half at the end of one page, the
-// rest at the top of the next. This puts them back together: the rest is
-// moved up to the end of the page it started on, so it reads whole.
-//
-// What's joined, at each page break, is the last block of the page before
-// (a paragraph, or a list's last item) and the first block of the page after:
-//   - a word broken by a hyphen ("impor-" / "tant") is made whole again;
-//   - a paragraph that hasn't ended (no full stop, question mark…) goes on;
-//   - text that starts in lowercase goes on what came before, whatever that was;
-//   - a bullet goes on when it ends on a comma or a word like "and", or when
-//     the list's other bullets end with a full stop and this one doesn't.
-// A new bullet, a heading, a table, a quote or code at the top of a page is
-// never joined: it starts something of its own. A lone page number left at
-// the foot or head of a page is set aside when the two halves are joined.
+// A PDF is read page by page, so a paragraph that runs past the foot of a page comes
+// back cut in two. This puts the halves together. What is joined, and what never is:
+// docs/wiki/reader.md.
 
 // Marker marks where things start with empty anchors: no words, so not text.
 const ANCHOR_RE = /<span id="[^"]*"><\/span>/g;

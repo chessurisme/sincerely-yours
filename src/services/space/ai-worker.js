@@ -1,15 +1,6 @@
-// Same Space's AI, in its own worker so the page never waits for it. Two
-// small models from Hugging Face, run here on the device with Transformers.js:
-//   text:    what a card is about (SPACE_TEXT_MODEL, 384 numbers)
-//   picture: what a picture looks like, and a few words in the same space
-//            (SPACE_IMAGE_MODEL, 512 numbers)
-// Nothing a card says leaves the device: the models come down once and are
-// kept in Cache Storage (SPACE_MODEL_CACHE), with the AI engine the app
-// serves itself (SPACE_ENGINE_PATH, vite.config.js), since this app's
-// security rules only run scripts from its own site.
-//
-// Messages in: { id, op, ... }. Out: { id, ok, result } or { id, ok: false, error },
-// and { op: "progress", file, loaded, total } while a model downloads.
+// Same Space's AI, in its own worker so the page never waits for it. Nothing a card says
+// leaves the device: the models come down once and are kept in Cache Storage. The
+// models and the messages: docs/wiki/same-space.md.
 import { AutoProcessor, AutoTokenizer, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, env, pipeline, RawImage } from "@huggingface/transformers";
 import { SPACE_DTYPE, SPACE_ENGINE_PATH, SPACE_IMAGE_MODEL, SPACE_MODEL_CACHE, SPACE_TEXT_MODEL } from "../../config/constants.js";
 import { quantize, toLab } from "../../models/space-score.js";

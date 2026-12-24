@@ -1,16 +1,7 @@
-// Settings that travel with the backup to Google Drive, so every device has
-// them: your callout presets, the Canvas's components and the board you
-// haven't saved as a card yet, how the app looks, what you hid or showed,
-// reminders, feelings found for cards, AI history and where you were in each
-// PDF. Notes, boxes and the trash sync on their own (models/merge.js).
-//
-// Each setting keeps the time it last changed here. When two devices hold
-// different values, the newer change wins, the same as for a note.
-// What belongs to this device alone (its sign-in, its id, sync bookkeeping,
-// caches, a draft being typed) never leaves it.
-//
-// No IndexedDB here: models/db.js stamps each write and tells this module,
-// so this copy in memory is current and the backup can be built at once.
+// Settings that travel with the backup to Google Drive; the newer change wins. What
+// belongs to this device alone (its sign-in, its id, caches, a draft being typed)
+// never leaves it. No IndexedDB here: models/db.js tells this module of each write.
+// See docs/wiki/sync-and-backup.md.
 
 export const SYNCED_KEYS = new Set([
 	// Content you made

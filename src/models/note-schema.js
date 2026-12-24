@@ -1,28 +1,7 @@
-// Checking notes that come from Drive or an import, so only well-formed
-// notes are kept.
-//
-// A link card is a note with an `article`: what was fetched from the link.
-// Every note that comes from Drive or an import goes through this, so it
-// must keep all of each kind's fields. A field it drops is gone on the other
-// device, and a card that loses its `article` turns into a long written
-// note made of the fetched text. Fields every kind has:
-//   kind, source, license, url (the original), link (as typed), title,
-//   description, image (data: or https:), fetchedAt, lang
-// and by kind:
-//   youtube   videoId
-//   github    repo { owner, fullName, stars, forks, watchers, issues,
-//             language, topics, homepage, branch, archived, fork, createdAt, pushedAt }
-//   web       byline, publication, publishedAt, originalImage, coverSource
-// Every card also has a `type` (models/card-types.js), the kind of thing it is;
-// cards saved before types existed get theirs from their kind. Cards of the
-// newer types keep their kind equal to their type, and carry:
-//   via (api | firecrawl | page | file), provider, summary, plot (a book's
-//   or film's, by Gemini), vibe[] (a few mood words by Gemini, for Same
-//   Space), emotions[] (its top feelings from config/emotions.js, by
-//   Gemini, for the search), pictures[]
-//   and one object of details named after the type (DETAIL_KEYS); a
-//   Substack Note keeps its author, text and pictures in `post`, and so does
-//   a social post (models/social.js; its pictures as files, by fileId).
+// Checking notes that come from Drive or an import, so only well-formed notes are
+// kept. It must keep all of each kind's fields: one it drops is gone on the other
+// device, and a card that loses its `article` turns into a long written note. The
+// fields of each kind: docs/wiki/data-formats.md.
 import { cleanEmotions } from "../config/emotions.js";
 import { dayKey } from "../utils/dates.js";
 import * as att from "./attachments.js";
