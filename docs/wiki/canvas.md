@@ -80,6 +80,8 @@ A journey (J, on at first): a tap on a thing that lines touch shows it with ever
 
 A page of the Canvas in other people's languages: Mermaid (flowcharts and mind maps), D2 and JSON Canvas. No DOM here, so the app, the tests and the API all read and write them the same way.
 
+Files: `models/canvas-langs.js` is the front door (the list of languages, `pageCode`, `readCode`, `sniffLang`). In `models/canvas-langs/`: `graph.js` (a page as a graph), `mermaid.js`, `d2.js` and `json-canvas.js` (each language, out and in), `colors.js`, `layout.js` (where new things go), `build.js` (the graph laid over the page). A new language is one file that turns the graph to text and back, and a row in `LANG`.
+
 Out: the page's things that these languages can say (shapes, texts, cards, boxes, frames, and the lines held between them) become a small graph, and the graph becomes text. Drawings, pictures, icons and comments have no word there and are left out.
 
 In: text becomes a graph, and the graph is laid over the page as it is (readCode). A thing whose name is already on the page keeps its place, size and look; a new one is put down by a layout (Mermaid and D2 say nothing of where things are), near what it is joined to. What the languages can't say stays as it was; what they can say and no longer do is taken away.
