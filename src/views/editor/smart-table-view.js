@@ -1,0 +1,100 @@
+// How every table sits in the editor: its scrolling box, its columns' widths, and a
+// smart table's Calculate row.
+import { TableMap, updateColumnsOnResize } from "prosemirror-tables";
+import { calcEl } from "../smart-cells.js";
+import { columnsOf, columnTexts, el } from "./smart-table-cells.js";
+import { hosts } from "./smart-table-decorations.js";
+
+/** Columns no one has sized take this much room at least (prosemirror-tables' resizing reads it too). */
+export const CELL_MIN = 120;
+
+/**
+ * Every table in the editor, laid out as prosemirror-tables expects for
+ * dragging column widths: a box that scrolls sideways (`.tableWrapper`), and
+ * in it the table, its <colgroup> first (each column's width), its rows, and
+ * for a smart table the Calculate row, a <tfoot> outside the editable rows,
+ * so its cells sit under their columns with nothing to measure.
+ */
+export class TableView {
+	constructor(node, view, getPos) {
+		this.node = node;
+		this.view = view;
+		this.getPos = getPos;
+		this.dom = el("div", "tableWrapper");
+		this.table = this.dom.appendChild(document.createElement("table"));
+		this.table.style.setProperty("--default-cell-min-width", `${CELL_MIN}px`);
+		this.colgroup = this.table.appendChild(document.createElement("colgroup"));
+		this.contentDOM = this.table.appendChild(document.createElement("tbody"));
+		this.foot = null;
+		this.sig = "";
+		this.paint();
+	}
+
+	paint() {
+		const { attrs } = this.node;
+		const cls = [attrs.pinRow && "table--pin-row", attrs.pinCol && "table--pin-col", attrs.smart && "table--smart"].filter(Boolean).join(" ");
+		if (this.table.className !== cls) this.table.className = cls;
+		this.dom.classList.toggle("tableWrapper--full", !!attrs.full);
+		updateColumnsOnResize(this.node, this.colgroup, this.table, CELL_MIN);
+		if (!attrs.smart) {
+			this.foot?.remove();
+			this.foot = null;
+			this.sig = "";
+			return;
+		}
+		const t = { table: this.node, tableStart: 0, map: TableMap.get(this.node) };
+		const cols = columnsOf(t);
+		// Typing in a column with nothing to calculate changes nothing here.
+		const texts = cols.map((col, c) => (col.calc ? columnTexts(t, c) : []));
+		const sig = JSON.stringify([cols, texts]);
+		if (!this.foot) {
+			this.foot = el("tfoot", "sm-tfoot");
+			this.foot.contentEditable = "false";
+			this.table.append(this.foot);
+		}
+		if (sig === this.sig) return;
+		this.sig = sig;
+		const tr = el("tr");
+		cols.forEach((col, c) => {
+			const td = el("td", "sm-foot");
+			const shown = calcEl(document, col, texts[c]);
+			if (!shown.childNodes.length) shown.append(el("span", "sm-calc__hint", "Calculate"));
+			td.append(shown);
+			td.title = shown.title || "Calculate";
+			td.tabIndex = 0;
+			td.setAttribute("role", "button");
+			td.setAttribute("aria-label", `Calculate: ${shown.title || "none"}`);
+			const open = () => {
+				const tablePos = this.getPos();
+				if (tablePos != null) hosts.get(this.view)?.openCalc(tablePos, c, td);
+			};
+			td.addEventListener("mousedown", (e) => e.preventDefault());
+			td.addEventListener("click", open);
+			td.addEventListener("keydown", (e) => {
+				if (e.key === "Enter" || e.key === " ") {
+					e.preventDefault();
+					open();
+				}
+			});
+			tr.append(td);
+		});
+		this.foot.replaceChildren(tr);
+	}
+
+	update(node) {
+		if (node.type !== this.node.type) return false;
+		this.node = node;
+		this.paint();
+		return true;
+	}
+
+	ignoreMutation(m) {
+		if (m.type === "selection") return false;
+		if (this.foot && this.foot.contains(m.target)) return true;
+		return m.target === this.dom || m.target === this.table || this.colgroup.contains(m.target);
+	}
+
+	stopEvent(e) {
+		return !!this.foot && this.foot.contains(e.target);
+	}
+}

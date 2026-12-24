@@ -26,7 +26,8 @@ import { nextCellText } from "../../models/row-pattern.js";
 import { closePopMenu, openPopMenu } from "../components/pop-menu.js";
 import { toast } from "../components/sheet.js";
 import { phone } from "../media-queries.js";
-import { colItems, sortRows, tableItems, tableSwitches } from "./smart-table.js";
+import { colItems, tableItems, tableSwitches } from "./smart-table-menu.js";
+import { sortRows } from "./smart-table-cells.js";
 
 const PASTE_KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
 
@@ -603,7 +604,7 @@ class TableControls {
 	measure(tablePos) {
 		const { view } = this;
 		const t = tableAt(view.state.doc, tablePos);
-		// The table itself, inside the box that scrolls it (smart-table.js: TableView).
+		// The table itself, inside the box that scrolls it (smart-table-view.js: TableView).
 		const holder = t && view.nodeDOM(tablePos);
 		const tableEl = holder instanceof Element ? (holder.tagName === "TABLE" ? holder : holder.querySelector("table")) : null;
 		if (!t || !(tableEl instanceof HTMLElement)) return null;

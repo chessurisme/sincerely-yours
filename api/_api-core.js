@@ -138,7 +138,7 @@ export function checkFile(file) {
 }
 
 // Pictures a table cell or a note's words hold go in as data: links, as the
-// app's editor puts them (views/editor/smart-table.js: chooseFiles), made small first.
+// app's editor puts them (views/editor/smart-table-pickers.js: chooseFiles), made small first.
 const INLINE_PICTURES = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/heic"];
 const NEW_FILE_RE = /(!?)\[([^\]\n]*)\]\(#new-file-(\d+)\)/g;
 
