@@ -138,6 +138,8 @@ export function openCardsSearch() {
 let routeGeneration = 0;
 // Whether every page's endless motion has been looked at once (drawRoute).
 let pagesHeld = false;
+// The place last drawn, so only a move to another one closes the phone's drawer.
+let drawnPath = "";
 const desktop = matchMedia("(min-width: 1024px)");
 export async function renderRoute({ refresh = false } = {}) {
  if (!state.ready) return;
@@ -223,7 +225,10 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 	// The side panel lights where you are; a phone's drawer closes on the way.
 	// The Notepad is its own place: New Card lights while it is open.
 	markSide(path);
-	setDrawer(false);
+	// Not on the first drawing, nor when a sync draws the same place again: a
+	// drawer opened while the app was still starting closed by itself.
+	if (drawnPath && drawnPath !== path) setDrawer(false);
+	drawnPath = path;
 	pageBackdrop.classList.toggle("page-backdrop--visible", !onTab && !readingId);
 	const profile = pages.find((el) => el.dataset.page === "profile");
 	const useEl = profile.querySelector("[data-back-icon]");

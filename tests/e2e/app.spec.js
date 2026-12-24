@@ -110,6 +110,38 @@ test("Quick Note saves inline and unlocks Surprise Me at 50 cards", async ({ pag
 	await expect(page.locator("#thread-inner .card").first()).toContainText("A note written right on Home");
 });
 
+test("card 50 says Same Space is open in a toast, only once Surprise Me is closed", async ({ page }) => {
+	await seed(page, Array.from({ length: 49 }, (_, i) => example(`saved-${i}`, `Saved card ${i}`)));
+	// Counting the cards starts a moment after the app opens.
+	await page.waitForTimeout(3000);
+	await (await quickNote(page)).fill("Card fifty");
+	const shortcuts = page.locator("#door").getByRole("group", { name: "Shortcuts" });
+	await shortcuts.getByRole("button", { name: "Save Quick Note" }).click();
+	await shortcuts.getByRole("button", { name: "Surprise Me" }).click();
+	await expect(page.getByRole("dialog", { name: "A card for you" })).toBeVisible();
+	await expect.poll(async () => (await stored(page, "settings", "spaceOpened"))?.value).toBe(true);
+	await expect(page.locator("#toast")).toBeHidden({ timeout: 10000 });
+	await page.waitForTimeout(1500);
+	await expect(page.locator("#toast")).toBeHidden();
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#toast")).toContainText("Same Space is open");
+	await expect(page.locator("#sheet")).toBeHidden();
+	await shortcuts.getByRole("button", { name: "Cards" }).click();
+	await expect(page.locator("#app")).toHaveClass(/app--cards/);
+});
+
+test("the menu opened while the app is starting stays open", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "the side panel is a drawer on a phone");
+	await seed(page, [example("early")]);
+	await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.querySelector(".door__menu").click()));
+	await page.reload();
+	await expect(page.locator("#side-cards [data-card-row]")).toHaveCount(1);
+	await expect(page.locator("html")).toHaveClass(/side-open/);
+	await page.locator("#side-cards .side__link").click();
+	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	await expect(page.locator("html")).not.toHaveClass(/side-open/);
+});
+
 test("Quick Note keeps the same draft in focus mode and expands when it overflows", async ({ page }) => {
 	await seed(page);
 	const field = page.locator("#door .door__rich .ProseMirror");
@@ -790,8 +822,10 @@ test("card tabs use the sidebar’s type icons and update after a type change", 
 	await page.keyboard.type("[ ] Milk");
 	await expect(editor.locator(".task-item")).toHaveText("Milk");
 	await page.locator("#editor-save").click();
-	await expect.poll(() => pinned.innerHTML()).not.toBe(oldIcon);
-	expect(await pinned.innerHTML()).toBe(await sidebarIcon("list-icon").innerHTML());
+	// The tab wears the Notepad's icon until the Notepad has closed.
+	const listIcon = await sidebarIcon("list-icon").innerHTML();
+	expect(listIcon).not.toBe(oldIcon);
+	await expect.poll(() => pinned.innerHTML()).toBe(listIcon);
 });
 
 test("switching app tabs preserves unfinished card edits independently", async ({ page }, info) => {
@@ -970,10 +1004,11 @@ test("plain and smart table cells keep typed lists and pasted Markdown in the re
 		const text = page.locator("#editor-body .ProseMirror td").first();
 		await expect(text.locator("strong")).toHaveText("Start");
 		await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
-		await text.locator("strong").evaluate((word) => {
-			word.closest(".ProseMirror").focus();
-			getSelection().collapse(word.firstChild, word.textContent.length);
-		});
+		// Focus and cursor apart, as a tap does: just after a focus the editor puts its own
+		// cursor back over one it hasn't heard of. Bold lights once it is in "Start".
+		await text.click();
+		await text.locator("strong").evaluate((word) => getSelection().collapse(word.firstChild, word.textContent.length));
+		await expect(page.locator(".pm-dock").getByRole("button", { name: /^Bold/ })).toHaveClass(/is-active/);
 		await page.keyboard.press("Enter");
 		if (id === "smart-table") {
 			await page.keyboard.type("/bullet");

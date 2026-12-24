@@ -36,8 +36,10 @@ async function open(page, { tags = [], signedIn = true, hold } = {}) {
 		});
 		db.close();
 	}, { tags, signedIn, FILE });
+	// By way of a blank page: the open app doesn't know the card yet, and going
+	// straight there sent it Home, sometimes before the reload.
+	await page.goto("http://localhost:8081/__test/blank");
 	await page.goto("http://localhost:8081/#/note/toucan-card");
-	await page.reload();
 	return asked;
 }
 

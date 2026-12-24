@@ -109,6 +109,21 @@ async function keepTrail() {
 let opened = false; // Same Space has been open on this device (the one-time note)
 let lastCount = -1;
 
+/** Whether something is being read: an open dialog (Surprise Me, a sheet, a card), or another toast. */
+const busy = () => !document.getElementById("toast").hidden || !!document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden], [aria-hidden="true"], [hidden] *)');
+
+/**
+ * Says Same Space is open, in a toast and once nothing else is being read. It
+ * was a sheet: it came up a moment after card 50 was saved, over whatever was
+ * just opened, and took the next tap.
+ */
+function sayOpened() {
+	if (busy() || document.hidden) return void setTimeout(sayOpened, 1000);
+	document.documentElement.classList.add("space-just-opened");
+	setTimeout(() => document.documentElement.classList.remove("space-just-opened"), 4000);
+	toast("Same Space is open. Tap the rainbow button on any card to see the cards near it", 8000);
+}
+
 /** At card 50, once: the button gets its rainbow back, and a small note says so. */
 function watchOpening() {
 	const n = state.notes.length;
@@ -118,9 +133,7 @@ function watchOpening() {
 		if (!was && now && !opened && !state.loadingNotes) {
 			opened = true;
 			db.setSetting("spaceOpened", true);
-			document.documentElement.classList.add("space-just-opened");
-			setTimeout(() => document.documentElement.classList.remove("space-just-opened"), 4000);
-			showSheet({ title: "Same Space is open", text: "Your cards can find each other now. Tap the rainbow Same Space button on any card.", actions: [{ label: "Nice", style: "dark" }] });
+			sayOpened();
 		}
 	}
 	lastCount = n;

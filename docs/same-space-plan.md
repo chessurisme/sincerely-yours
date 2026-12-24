@@ -289,7 +289,7 @@ just be "the other cards you have".
   cards are placed in the background before 50. So when card 50 is saved,
   Same Space works right away.
 - **At card 50:** the button gets its rainbow back with one shimmer, and a
-  small one-time note says: "Same Space is open. Your cards can find each
+  small one-time toast, once nothing else is open, says: "Same Space is open. Your cards can find each
   other now."
 - **If you drop below 50** (by deleting cards), it goes back to faded. The
   saved lists are kept, so it works again the moment you're back at 50.

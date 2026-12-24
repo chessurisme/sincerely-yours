@@ -147,11 +147,17 @@ test("Cards keeps its look and place while Home is in focus", async ({ page }) =
 	await expect(page.locator("#thread .tile").first()).toBeVisible({ timeout: 15000 });
 	await thread.evaluate((el) => { el.scrollTop = 700; });
 	await expect.poll(() => thread.evaluate((el) => el.scrollTop)).toBe(700);
-	await page.waitForTimeout(500);
-	const seen = await page.evaluate(() => {
-		const tile = document.elementFromPoint(document.querySelector("#thread").getBoundingClientRect().x + 150, 400).closest(".tile");
-		return { words: tile.innerText.slice(0, 40), y: Math.round(tile.getBoundingClientRect().y) };
+	const look = () => page.evaluate(() => {
+		const tile = document.elementFromPoint(document.querySelector("#thread").getBoundingClientRect().x + 150, 400)?.closest(".tile");
+		return tile && { words: tile.innerText.slice(0, 40), y: Math.round(tile.getBoundingClientRect().y) };
 	});
+	// The days are placed once more when every card is in, so a card can still move: read it once it rests.
+	let seen = null;
+	await expect.poll(async () => {
+		const before = seen;
+		seen = await look();
+		return !!seen && JSON.stringify(seen) === JSON.stringify(before);
+	}, { intervals: [600] }).toBe(true);
 	await tab(page, "r");
 	await expect(page.locator("#door")).toBeVisible();
 	const copy = await page.evaluate(() => {
