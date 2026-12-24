@@ -25,6 +25,13 @@ async function seed(page, notes) {
 	await expect(page.getByRole("textbox", { name: "Quick Note" })).toBeEditable();
 }
 
+// Screenshots for a person to look at, only when SHOTS names a folder.
+async function shot(page, name) {
+	if (!process.env.SHOTS) return;
+	await page.waitForTimeout(500);
+	await page.screenshot({ path: `${process.env.SHOTS}/${name}-phone.png` });
+}
+
 async function openCard(page, id) {
 	await page.goto(`http://localhost:8081/#/note/${id}`);
 	await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false", { timeout: 15000 });
@@ -94,6 +101,74 @@ test.describe("on a phone", () => {
 		await pull(400);
 		await expect(sheet).toHaveCount(0);
 		await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	});
+
+	test("a held finger on a card in Cards and on Home opens the sheet, and lifting it keeps it open", async ({ page }) => {
+		await seed(page, [card("one"), card("two", { pinnedAt: "2026-01-02T12:00:00.000Z" })]);
+		const touch = await page.context().newCDPSession(page);
+		const sheet = page.locator(".msheet:not(.is-closing)");
+		const hold = async (target) => {
+			await expect(target).toBeVisible();
+			await settle(page);
+			const box = await target.boundingBox();
+			await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + Math.min(30, box.height / 2) }] });
+			await expect(sheet).toBeVisible();
+			await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+			await page.waitForTimeout(400);
+			await expect(sheet).toBeVisible();
+			await expect(page.locator("#lift")).toBeHidden();
+			await expect(page.locator(".pop")).toHaveCount(0);
+			await expect(sheet).toHaveAccessibleName("Card");
+		};
+		await hold(page.locator(".home-pin").first());
+		await shot(page, "home-hold");
+		await sheet.getByRole("button", { name: "Close" }).tap();
+		await expect(sheet).toHaveCount(0);
+		await page.evaluate(() => { location.hash = "#/cards"; });
+		await hold(page.locator('#thread .card[data-id="one"]'));
+		await shot(page, "cards-hold");
+		await expect(sheet.locator(".msheet__icon")).toHaveText(["Edit", "Pin", "Share", "Copy", "Delete"]);
+		await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "true");
+		await sheet.locator("[data-id=pin]").tap();
+		await expect(page.locator("#toast")).toContainText("Pinned to Home");
+		await expect(page.locator(".card--selected")).toHaveCount(0);
+		// A plain tap still opens the card.
+		await page.locator('#thread .card[data-id="one"]').tap();
+		await expect(page.locator("#reader")).toHaveAttribute("aria-hidden", "false");
+	});
+
+	test("a table's cell menu in the Notepad is the sheet, with its lists inside it", async ({ page }) => {
+		await seed(page, [card("table", { body: "| Name | Cost |\n| --- | --- |\n| Milk | 3 |\n| Eggs | 4 |" })]);
+		await openCard(page, "table");
+		await page.locator("#reader-edit").tap();
+		const editor = page.locator("#editor-body .ProseMirror");
+		await expect(editor.locator("td", { hasText: "Milk" })).toBeVisible();
+		await settle(page);
+		const sheet = page.locator(".msheet:not(.is-closing)");
+		const open = async (text, name) => {
+			await editor.locator("td", { hasText: text }).tap();
+			await page.getByRole("button", { name: `${name} options` }).tap();
+			await expect(sheet).toHaveAccessibleName(name);
+			await expect(page.locator(".pm-table-menu:visible")).toHaveCount(0);
+			await page.waitForTimeout(400);
+			await expect(sheet).toBeVisible();
+		};
+		await open("Milk", "Cell");
+		await shot(page, "table-cell");
+		await sheet.getByRole("button", { name: "Color" }).tap();
+		await expect(sheet.getByRole("heading")).toHaveText("Color");
+		await sheet.locator(".msheet__row").nth(1).tap();
+		await expect(sheet).toHaveCount(0);
+		await expect(editor.locator("td", { hasText: "Milk" })).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		await open("Eggs", "Row");
+		await sheet.getByRole("button", { name: "Delete" }).tap();
+		await expect(editor.locator("tr")).toHaveCount(2);
+		await open("Milk", "Cell");
+		await sheet.getByRole("button", { name: "Close" }).tap();
+		await expect(sheet).toHaveCount(0);
+		await open("Milk", "Cell");
+		await sheet.getByRole("button", { name: "Delete table" }).tap();
+		await expect(editor.locator("table")).toHaveCount(0);
 	});
 
 	test("a held finger on a Canvas thing opens the sheet, and Duplicate and Delete work", async ({ page }) => {

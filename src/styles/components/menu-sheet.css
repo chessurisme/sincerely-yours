@@ -151,6 +151,19 @@
 .msheet__value {
 	color: var(--gray);
 }
+/* 16px: a phone zooms the page into a smaller box. */
+.msheet__search {
+	display: block;
+	width: calc(100% - 36px);
+	min-height: 44px;
+	margin: 8px 18px 4px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: transparent;
+	color: inherit;
+	font: 400 max(16px, var(--fs-callout)) / 1.25 var(--f-sans);
+}
 .msheet__head {
 	padding: 6px 18px 4px;
 	color: var(--gray);

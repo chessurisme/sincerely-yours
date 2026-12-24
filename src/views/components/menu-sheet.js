@@ -4,7 +4,7 @@
 // loads it (with its CSS) the first time. A ▸ row opens in the sheet itself,
 // with a way back. Dragging its top up makes it taller; down closes it.
 import "../../styles/components/menu-sheet.css";
-import { sheetParts } from "../../models/menu-sheet.js";
+import { sheetMatches, sheetParts } from "../../models/menu-sheet.js";
 import { reduceMotion } from "../media-queries.js";
 
 const sprite = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}" /></svg>`;
@@ -19,7 +19,8 @@ function el(tag, cls, text) {
 /**
  * Opens the sheet with pop-menu.js's items. An item can also have `svg` (a
  * drawing of its own in place of a sprite's name), `quick` and `spread`
- * (models/menu-sheet.js). onPick(id): a row was tapped. onDismiss(): it was
+ * (models/menu-sheet.js); a ▸ row's `search` puts a box with those words over a
+ * long list. onPick(id): a row was tapped. onDismiss(): it was
  * closed with nothing chosen. Returns a function that takes the sheet away.
  */
 export function openMenuSheet({ items, label, onPick, onDismiss }) {
@@ -34,9 +35,9 @@ export function openMenuSheet({ items, label, onPick, onDismiss }) {
 	root.append(top, body);
 	document.body.append(back, root);
 
-	const draw = (list, title, from = null) => {
+	const draw = (list, title, from = null, search = "") => {
 		drawTop(top, title, !!from);
-		body.replaceChildren(...rowsOf(list, title));
+		body.replaceChildren(...(search ? searched(list, title, search) : rowsOf(list, title)));
 		body.scrollTop = 0;
 	};
 	draw(items, label);
@@ -53,7 +54,7 @@ export function openMenuSheet({ items, label, onPick, onDismiss }) {
 		if (!b) return;
 		const item = find(items, b.dataset.id);
 		if (item?.sub) {
-			draw(item.sub, item.label, items);
+			draw(item.sub, item.label, items, item.search);
 			root.focus({ preventScroll: true });
 		} else onPick(b.dataset.id);
 	});
@@ -64,7 +65,7 @@ export function openMenuSheet({ items, label, onPick, onDismiss }) {
 			onDismiss();
 		} else if (e.key === "Tab") {
 			// Tab goes round inside the sheet.
-			const all = [...root.querySelectorAll("button:not([disabled])")];
+			const all = [...root.querySelectorAll("button:not([disabled]), input")];
 			const edge = e.shiftKey ? all[0] : all.at(-1);
 			if (document.activeElement !== edge && !(e.shiftKey && document.activeElement === root)) return;
 			e.preventDefault();
@@ -109,6 +110,22 @@ function drawTop(top, title, inside) {
 	close.setAttribute("aria-label", "Close");
 	close.innerHTML = sprite("x");
 	top.replaceChildren(...(inside ? [back] : []), el("h2", "msheet__title", title), close);
+}
+
+/** A long list under a box that narrows it. */
+function searched(items, title, words) {
+	const input = el("input", "msheet__search");
+	input.type = "search";
+	input.placeholder = words;
+	input.setAttribute("aria-label", words);
+	const list = el("div");
+	const fill = () => {
+		const found = sheetMatches(items, input.value);
+		list.replaceChildren(...(found.length ? rowsOf(found, title) : [el("p", "msheet__head", "Nothing by that name.")]));
+	};
+	input.addEventListener("input", fill);
+	fill();
+	return [input, list];
 }
 
 function rowsOf(items, title) {

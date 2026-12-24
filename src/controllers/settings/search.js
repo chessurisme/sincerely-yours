@@ -16,7 +16,7 @@ const SETTINGS = [
 	{ label: "Google Drive backup", path: "data", where: "Security & Data", keys: "backup sync drive cloud google" },
 	{ label: "Lock backup with a password", path: "data", where: "Security & Data", keys: "encrypt password private lock backup" },
 	{ label: "Delete Google Drive backup", path: "data", where: "Security & Data", keys: "remove backup drive" },
-	{ label: "Download my data", path: "data", where: "Security & Data", keys: "export download save json" },
+	{ label: "Download what's on this device", path: "data", where: "Security & Data", keys: "export download my data save json" },
 	{ label: "Import data", path: "data", where: "Security & Data", keys: "import restore upload json" },
 	{ label: "Shared links", path: "data", where: "Security & Data", keys: "share sharing link links public 24 hours stop revoke manage" },
 	{ label: "Recovery", path: "recovery", where: "Recovery", keys: "restart sync now download drive bring back deleted rescue trash upload volumes lay out fix broken" },

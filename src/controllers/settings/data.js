@@ -1,5 +1,6 @@
 // Settings > Data: Google Drive backup, biometric lock and deleting the backup.
 import { initBackupLock, paintBackupLock } from "./backup-lock.js";
+import { paintBackupStatus } from "./backup-status.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
 import * as bio from "../../services/biometric.js";
@@ -15,6 +16,7 @@ import { renderDriveUsage } from "./usage.js";
 export function renderData() {
 	paintData();
 	paintBackupLock();
+	paintBackupStatus();
 	renderDriveUsage();
 }
 

@@ -44,7 +44,9 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { TABLE_COLORS } from "../../utils/table-layout.js";
 import { nextCellText } from "../../models/row-pattern.js";
+import { closePopMenu, openPopMenu } from "../components/pop-menu.js";
 import { toast } from "../components/sheet.js";
+import { phone } from "../media-queries.js";
 import { colItems, sortRows, tableItems, tableSwitches } from "./smart-table.js";
 
 const PASTE_KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
@@ -460,7 +462,8 @@ class TableControls {
 			this.schedule();
 		};
 		this.onPointerDown = (e) => {
-			if (!this.menu) return;
+			// The phone's sheet closes itself.
+			if (!this.menu || this.menu.sheet) return;
 			if (this.menuEl.contains(e.target) || this.colorEl.contains(e.target)) return;
 			if ([this.colHandle, this.rowHandle, this.cellHandle].some((h) => h.contains(e.target))) return;
 			// A press in the note: the editor has its focus back before the press
@@ -758,7 +761,7 @@ class TableControls {
 			this.addRow.hidden = y < room.top || y + ROW_BAR_H > room.bottom || right - left < 16;
 			Object.assign(this.addRow.style, { left: `${Math.round(left)}px`, top: `${Math.round(y)}px`, width: `${Math.round(right - left)}px` });
 		}
-		if (this.menu) this.placeMenu();
+		if (this.menu && !this.menu.sheet) this.placeMenu();
 	}
 
 	// ── Press and drag ────────────────────────────────────────────────────
@@ -941,15 +944,55 @@ class TableControls {
 	}
 
 	openMenu(kind, target) {
+		if (this.menu?.sheet) closePopMenu();
 		const { view } = this;
 		const { state } = view;
 		const tr = kind === "cell" ? selectCells(state) : state.tr.setSelection(lineSelection(state.doc, target.tablePos, kind, kind === "row" ? target.row : target.col));
 		this.menu = { kind, target, query: "", index: 0, keyed: false };
 		view.dispatch(tr.setMeta(controlsKey, true));
+		if (phone.matches) return this.openSheet();
 		this.renderMenu();
 		this.update();
 		// The search box, as in Notion; on a phone it would pull up the keyboard.
 		if (this.search && canHover()) this.search.focus();
+	}
+
+	/**
+	 * On a phone the same rows are the sheet from the bottom, as every menu is there
+	 * (views/components/menu-sheet.js); a ▸ row's list opens inside it.
+	 */
+	openSheet() {
+		const { menu } = this;
+		menu.sheet = true;
+		const picks = new Map();
+		const row = (item, id, more) => {
+			picks.set(id, item);
+			return { id, label: item.label, keys: item.keys, svg: item.icon, danger: item.danger, ...more };
+		};
+		const items = this.items(menu.kind).flatMap((item, i) => {
+			const lines = item.divided ? ["-"] : [];
+			if (!item.submenu) return [...lines, row(item, `${i}`, item.toggle != null ? { checked: !!item.toggle } : {})];
+			const sub = item.submenu();
+			const inside = sub.items.flatMap((it, j) => (it.rule ? ["-", { head: it.label }] : [row(it, `${i}.${j}`, { checked: !!it.checked, value: it.end })]));
+			return [...lines, row(item, `${i}`, { sub: inside, search: sub.search })];
+		});
+		this.update();
+		openPopMenu({
+			items,
+			label: { row: "Row", col: "Column", cell: "Cell" }[menu.kind],
+			onClose: () => this.menu === menu && this.closeMenu(),
+			onPick: (id) => {
+				// Its action reads which table, row and column the menu was for.
+				this.menu = menu;
+				const item = picks.get(id);
+				const act = item.command || item.run;
+				if (item.command || !id.includes(".")) this.run(act);
+				else {
+					act();
+					this.closeMenu();
+				}
+			},
+		});
 	}
 
 	closeMenu(refocus = true) {

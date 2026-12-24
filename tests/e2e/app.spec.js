@@ -321,6 +321,7 @@ test("a card's menu is short, and More holds the rest", async ({ page }, info) =
 	const card = page.locator("#thread-inner .card").first();
 	await expect(card).toBeVisible();
 	if (info.project.name === "phone") {
+		// A narrow window with a mouse is no phone: a finger there lifts the card (a phone's sheet: menu-sheet.spec.js).
 		await card.dispatchEvent("pointerdown", { pointerType: "touch", button: 0, bubbles: true });
 		const menu = page.locator("#lift-menu");
 		await expect(menu.getByRole("menuitem")).toHaveText(["Edit", "Pin to Home", "Add to Index", "Share", "More", "Delete"]);

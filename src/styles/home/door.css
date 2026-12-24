@@ -958,6 +958,7 @@
 /* ---- Developer settings ---------------------------------------------------- */
 
 .dev__lead {
+	margin-bottom: var(--sp-md);
 	color: var(--gray);
 }
 .dev__head {
@@ -1173,21 +1174,4 @@
 	.surprise--found .surprise__actions {
 		justify-content: flex-start;
 	}
-}
-
-/* Recovery's "What does each one do?" (config/help.js: recovery). */
-.dev__help {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	margin: 0 0 var(--sp-md);
-	padding: 6px 12px 6px 10px;
-	border-radius: var(--r-pill);
-	background: var(--sand);
-	color: var(--teal);
-	font: 600 var(--fs-callout) / var(--lh-ui) var(--f-sans);
-	transition: scale var(--t-press) var(--ease-out);
-}
-.dev__help:active {
-	scale: var(--press);
 }
