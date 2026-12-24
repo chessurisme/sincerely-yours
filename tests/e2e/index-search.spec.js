@@ -1,0 +1,140 @@
+// Searching inside one Index: only its cards, its sections' and the notes on
+// them; narrowed by kind and tag; in List and in Masonry.
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { settle } from "./settle.js";
+import { mkdirSync } from "node:fs";
+
+const day = (d) => `2026-01-${String(d).padStart(2, "0")}T09:00:00.000Z`;
+const card = (id, title, tags, d, more = {}) => ({ id, title, body: `${title}. Words about it.`, tags, createdAt: day(d), updatedAt: day(d), dayKey: day(d).slice(0, 10), ...more });
+const link = (id, title, tags, d) => card(id, title, tags, d, { body: `https://example.com/${id}`, article: { kind: "article", type: "article", source: "Example", title, url: `https://example.com/${id}`, summary: `${title}, a guide.` } });
+const notes = [
+	card("a1a1a1a1-1", "Lisbon food walk", ["travel", "food"], 9),
+	card("a2a2a2a2-1", "Kyoto temples", ["travel"], 8),
+	card("a3a3a3a3-1", "Packing list", ["travel", "home"], 7),
+	link("b1b1b1b1-1", "A weekend in Lisbon", ["travel", "guide"], 6),
+	link("b2b2b2b2-1", "Porto by train", ["travel", "guide"], 5),
+	card("c1c1c1c1-1", "Lisbon tiles I liked", [], 4, { parentId: "a1a1a1a1-1", childOrder: 1 }),
+	card("d1d1d1d1-1", "Lisbon rent, for work", ["work"], 3),
+	card("e1e1e1e1-1", "Lisbon secret", ["private"], 2),
+];
+const at = day(1);
+const entry = (kind, id) => ({ kind, id, addedAt: at, by: "you" });
+const indexes = [
+	{ id: "trips", name: "Trips", entries: [entry("index", "portugal"), ...["a1a1a1a1-1", "a2a2a2a2-1", "a3a3a3a3-1", "e1e1e1e1-1"].map((id) => entry("note", id))], createdAt: at, updatedAt: at, approvedAt: at },
+	{ id: "portugal", name: "Portugal", entries: ["b1b1b1b1-1", "b2b2b2b2-1"].map((id) => entry("note", id)), createdAt: at, updatedAt: at, approvedAt: at },
+];
+const SHOTS = process.env.SHOTS || "";
+async function shot(page, name) {
+	if (!SHOTS) return;
+	mkdirSync(SHOTS, { recursive: true });
+	await page.waitForTimeout(700);
+	await page.screenshot({ path: `${SHOTS}/${name}-${page.viewportSize().width >= 900 ? "computer" : "phone"}.png` });
+}
+async function axe(page) {
+	await page.evaluate(() => document.fonts.ready);
+	await settle(page);
+	const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+	return results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, why: n.failureSummary })) }));
+}
+
+test.beforeEach(async ({ context, page }) => {
+	await context.route("**/*", (route) => new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort());
+	await page.goto("/__test/blank");
+	await page.evaluate(async ({ notes, indexes }) => {
+		const database = await new Promise((resolve, reject) => {
+			const request = indexedDB.open("sincerely-yours", 5);
+			request.onupgradeneeded = () => { for (const name of ["notes", "settings", "files", "space", "space-vectors", "safety"]) request.result.createObjectStore(name, { keyPath: name === "settings" ? "key" : "id" }); };
+			request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+		});
+		await new Promise((resolve, reject) => {
+			const transaction = database.transaction(["notes", "settings"], "readwrite");
+			for (const note of notes) transaction.objectStore("notes").put(note);
+			transaction.objectStore("settings").put({ key: "lastExportAt", value: new Date().toISOString() });
+			transaction.objectStore("settings").put({ key: "indexes", value: indexes });
+			transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
+		}); database.close();
+	}, { notes, indexes });
+	await page.goto("/#/index/trips");
+	await expect(page.locator("#index-title")).toHaveText("Trips");
+});
+
+test("a search in an Index finds only its cards, and narrows by kind and tag", async ({ page }) => {
+	const box = page.getByRole("searchbox", { name: "Search in Trips" });
+	const rows = page.locator("#index-detail .index-found .index-tree__leaf");
+	const chips = page.getByRole("group", { name: "Narrow by kind or tag" });
+	await expect(chips).toBeHidden();
+	await shot(page, "1-index");
+
+	await box.click();
+	await expect(chips.getByRole("button", { name: "Articles 2" })).toBeVisible();
+	await expect(chips.getByRole("button", { name: "private" })).toHaveCount(0);
+	await shot(page, "2-open");
+
+	// Its own card, the note on it, and one in a section; not the card in no Index, nor the private one.
+	await box.fill("lisbon");
+	await expect(rows).toHaveCount(3);
+	await expect(page.getByText("3 cards found")).toBeVisible();
+	await expect(rows.filter({ hasText: "A weekend in Lisbon" })).toContainText("in Portugal");
+	await expect(rows.filter({ hasText: "Lisbon tiles" })).toContainText("⤷");
+	await expect(rows.filter({ hasText: "rent" })).toHaveCount(0);
+	await expect(box).toBeFocused();
+	await shot(page, "3-found");
+	expect(await axe(page), "the results").toEqual([]);
+
+	// A note on a listed card is not the Index's own entry, so it can't be taken off it.
+	await rows.filter({ hasText: "Lisbon tiles" }).getByRole("button", { name: /^More for/ }).click();
+	await expect(page.getByRole("menuitem", { name: "Delete" }).first()).toBeVisible();
+	await expect(page.getByRole("menuitem", { name: "Remove in Index" })).toHaveCount(0);
+	await page.keyboard.press("Escape");
+
+	const articles = chips.getByRole("button", { name: /^Articles/ });
+	await articles.click();
+	await expect(articles).toHaveAttribute("aria-pressed", "true");
+	await expect(articles).toBeFocused();
+	await expect(rows).toHaveCount(1);
+	await shot(page, "4-narrowed");
+
+	// A card opened from the results comes back to them.
+	await rows.first().locator("[data-open-note]").click();
+	await expect(page).toHaveURL(/#\/note\/b1b1b1b1-1/);
+	await page.goBack();
+	await expect(page).toHaveURL(/#\/index\/trips/);
+	await expect(rows).toHaveCount(1);
+	await expect(box).toHaveValue("lisbon");
+
+	await page.getByRole("button", { name: "Clear the search" }).click();
+	await expect(rows).toHaveCount(0);
+	await expect(page.locator("#index-detail [data-tree-toggle]")).toHaveCount(1);
+
+	// An ID, as copied.
+	await box.fill("#a2a2a2a2");
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toContainText("Kyoto temples");
+
+	// Nothing here: the same words can go on to every card.
+	await box.fill("rent");
+	await expect(page.getByText("Nothing found in Trips.")).toBeVisible();
+	await shot(page, "5-nothing");
+	await box.press("Escape");
+	await expect(box).toHaveValue("");
+	await box.fill("rent");
+	await page.getByRole("button", { name: "Search all cards" }).click();
+	await expect(page).toHaveURL(/#\/cards/);
+	await expect(page.locator("#search")).toHaveValue("rent");
+});
+
+test("Masonry shows what a search finds on the wall", async ({ page }) => {
+	await page.getByRole("button", { name: "Masonry" }).click();
+	const tiles = page.locator("#index-detail .index-masonry .tile");
+	await expect(tiles).toHaveCount(6);
+	const box = page.getByRole("searchbox", { name: "Search in Trips" });
+	await box.fill("lisbon");
+	await expect(tiles).toHaveCount(3);
+	await shot(page, "6-masonry");
+	// Back to List, the search stays.
+	await page.getByRole("button", { name: "List", exact: true }).click();
+	await expect(page.locator(".index-found .index-tree__leaf")).toHaveCount(3);
+	await box.fill("");
+	await expect(page.locator("#index-detail [data-tree-toggle]")).toHaveCount(1);
+});
