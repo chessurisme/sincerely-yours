@@ -7,6 +7,18 @@ Connections between cards, the constellation map and its speed.
 - At card 50 a toast says Same Space is open, once no dialog or other toast shows (`controllers/same-space.js: sayOpened`). Same Space's inline bar stays hidden; its See Connections control floats above the cards (`controllers/same-space.js`). Lens controls live in the map. The map and GSAP load on demand (`views/same-space/constellation.js`, its own CSS).
 - Its spring/repulsion model is `models/constellation.js`, and stops when settled.
 
+The map is `views/same-space/constellation.js` (opens, closes, wires the buttons and keys) and one file for each part:
+
+| File | Its job |
+| --- | --- |
+| `map-data.js` | Which stars, threads and words show |
+| `map-dialog.js` | The dialog's markup: heading, rail, a star's card |
+| `map-drawing.js` | The SVG: circles, threads, stars (`drawMap`) |
+| `map-camera.js` | Where the map looks: fit, glide, follow, zoom, names fading in |
+| `map-motion.js` | Each frame: springs, opening burst, timelapse, sleeping when still |
+| `map-choice.js` | A star pointed at or chosen, and why it is there |
+| `map-hands.js` | Dragging, panning, pinching, the wheel |
+
 ## How it moves
 
 - Its motion copies a recorded graph view (evidence in `.reanimate/stars/`, not committed): the stars burst out from a third of their spread to 120% in 0.13 s and ease back by 0.5 s; a held star stays exactly under the pointer, zoom included (stars never take the press sink), its neighbours trail it like a comet and stop where it is let go (no fling); the rest fade to 0.28 over 0.3 s; the wheel glides around the cursor; names fade in from zoom 2.
@@ -15,7 +27,7 @@ Connections between cards, the constellation map and its speed.
 
 ## Keeping it fast
 
-Kept fast with a thousand stars or more: threads are drawn as a few paths, one per kind and strength (`bundles`, faded with `stroke-opacity`), never one each; settled stars rest, so moving or zooming the sky places none again (`resting`, `stir`); a star is placed again only once it moved a fifth of a pixel; zoomed in, only stars on screen lay out their names (`nameOnScreen`, `.is-named`); the name size `--k` and fades are written in steps; blends hold still past 300 stars.
+Kept fast with a thousand stars or more: threads are drawn as a few paths, one per kind and strength (`map-drawing.js: drawThreads`, faded with `stroke-opacity`), never one each; settled stars rest, so moving or zooming the sky places none again (`map-motion.js: stir`); a star is placed again only once it moved a fifth of a pixel; zoomed in, only stars on screen lay out their names (`map-camera.js: nameOnScreen`, `.is-named`); the name size `--k` and fades are written in steps; blends hold still past 300 stars.
 
 ## The whole space
 
