@@ -1,7 +1,10 @@
 // The Canvas's core, shared by its controllers: the board's elements and how
 // they're drawn (only what changed, once a frame), undo and redo, picking,
 // where the board is on screen, and saving (to the card, or to this device).
-import { boundsOf, fitLine, foldInfo, GRID, isLinear, linesTo, docText, newDoc, normalizeCanvas } from "../../models/canvas.js";
+import { boundsOf, fitLine, linesTo } from "../../models/canvas-boxes.js";
+import { foldInfo } from "../../models/canvas-folding.js";
+import { GRID, isLinear, docText, newDoc } from "../../models/canvas.js";
+import { normalizeCanvas } from "../../models/canvas-check.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { db } from "../../models/db.js";
 import { saveNoteChange } from "../../models/note-commands.js";
@@ -82,7 +85,7 @@ export function pinNum(id) {
 
 let fold = foldInfo([]);
 let foldDrawn = new Set(); // ids put out of view on the board
-/** What folding does to this page now (models/canvas.js: foldInfo). */
+/** What folding does to this page now (models/canvas-folding.js: foldInfo). */
 export const folded = () => fold;
 /** Ids in the middle of folding or opening (controllers/canvas/fold.js): left in view until it ends. */
 export const foldBusy = new Set();

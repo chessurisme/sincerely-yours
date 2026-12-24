@@ -3,7 +3,8 @@
 // device's sync. No DOM, storage or shared state: the server runs this for many
 // people at once. Every op and its fields: docs/wiki/data-formats.md.
 
-import { docText, normalizeCanvas } from "./canvas.js";
+import { docText } from "./canvas.js";
+import { normalizeCanvas } from "./canvas-check.js";
 import { titleFromHeading } from "./note-title.js";
 import { canCopyInto, canMoveInto, copyIntoCard, intoCard, nextOrder, outOfCard, reorderChildren } from "./child-cards.js";
 import { stampIndex } from "./index-merge.js";

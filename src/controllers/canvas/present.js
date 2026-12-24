@@ -1,7 +1,8 @@
 // Presenting the Canvas (Alt+P in, Alt+E out). Nothing here edits: the board is only
 // looked at, and what folding moved is put back on leaving. Loaded on first use.
 // The rail, Build and journeys: docs/wiki/canvas.md.
-import { bounds, boundsOf, contains, hitTest, isLinear, moveBy } from "../../models/canvas.js";
+import { bounds, boundsOf, contains, hitTest, moveBy } from "../../models/canvas-boxes.js";
+import { isLinear } from "../../models/canvas.js";
 import { held } from "../../models/canvas-layout.js";
 import { crosses } from "../../models/canvas-room.js";
 import { cv, currentPage } from "../../models/canvas-session.js";

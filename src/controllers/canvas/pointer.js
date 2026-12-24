@@ -5,7 +5,9 @@
 //
 // On a phone, a finger dragged on empty board pans it; pressed and held, it
 // starts picking: everything it slides over is picked, as with table cells.
-import { anchorPoint, bounds, canConnect, contains, lineSides, shapeElbow, tidyRuns, fitDrawing, fitLine, hitTest, lineEnds, lineMiddle, linePoints, isLinear, makeElement, moveBy, overlaps, PENS, scaleDrawing, SIDES, snap, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
+import { anchorPoint, lineSides, shapeElbow, tidyRuns, lineEnds, lineMiddle, linePoints } from "../../models/canvas-lines.js";
+import { bounds, contains, fitDrawing, fitLine, hitTest, moveBy, overlaps, scaleDrawing, snap } from "../../models/canvas-boxes.js";
+import { canConnect, isLinear, makeElement, PENS, SIDES, TEXT_SIZES, TEXT_STYLES } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
 import { foldMarks, LABEL_SIZE, lineBox, lineHeight, linePath, strokePath, textBox, textWidth, wrapText, FONT_STACK, fontWeight, paint } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";

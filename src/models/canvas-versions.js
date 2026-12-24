@@ -8,7 +8,7 @@
 // the same as in the next newer version (same element, same src) is kept as
 // SAME. The newest version keeps every picture whole, so no version leans on
 // the board as it is now, which can lose a picture at any time.
-import { SAME } from "./canvas.js";
+import { SAME } from "./canvas-check.js";
 
 export const KEEP = 20; // versions kept besides the starred ones
 export const MAX_STARS = 20;

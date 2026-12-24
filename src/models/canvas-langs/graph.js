@@ -1,6 +1,7 @@
 // A page as a graph: things, frames and the lines between them. Every language
 // is written from this shape, and read back into it.
-import { bounds, contains, isLinear } from "../canvas.js";
+import { bounds, contains } from "../canvas-boxes.js";
+import { isLinear } from "../canvas.js";
 
 export const SAFE = /^[\w-]{1,80}$/;
 export const NODE_TYPES = new Set(["shape", "text", "card", "box"]);

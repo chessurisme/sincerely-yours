@@ -2,7 +2,9 @@
 // the options for what it is, as icons. Each opens a small panel above it
 // (shape, color, weight, size, fonts, text style, line type, alignment, export, more).
 // With the Draw tool in hand it holds the pen, the eraser and their sizes.
-import { boundsOf, COLOR_LABEL, isHex, TEXT_STYLE_LABEL, TEXT_STYLES, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, bounds, moveBy, cloneElements, groupInto, newId, peelGroup, withHeld } from "../../models/canvas.js";
+import { boundsOf, bounds, moveBy } from "../../models/canvas-boxes.js";
+import { COLOR_LABEL, isHex, TEXT_STYLE_LABEL, TEXT_STYLES, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, newId } from "../../models/canvas.js";
+import { cloneElements, groupInto, peelGroup, withHeld } from "../../models/canvas-groups.js";
 import { openPopMenu } from "../../views/components/pop-menu.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";

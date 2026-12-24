@@ -1,5 +1,7 @@
 // A graph read from code, laid over the page that was there.
-import { fitLine, isLinear, makeElement, newId, normalizeElement } from "../canvas.js";
+import { fitLine } from "../canvas-boxes.js";
+import { isLinear, makeElement, newId } from "../canvas.js";
+import { normalizeElement } from "../canvas-check.js";
 import { NODE_TYPES, SAFE } from "./graph.js";
 import { flows, layered, round, sidesFor, sizeOf, tree } from "./layout.js";
 

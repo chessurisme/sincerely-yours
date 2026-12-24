@@ -2,7 +2,10 @@
 // (only what changed is drawn again), and a whole page or a selection as a
 // picture of its own (for a card's face, export, and copy).
 import { typeIcon, TYPE_LABEL } from "../../models/card-types.js";
-import { bounds, boundsOf, colorHex, curvePoints, foldInfo, foldSpot, isLinear, lineMiddle, linePoints, lineTrace, PENS, TEXT_SIZES, WEIGHTS } from "../../models/canvas.js";
+import { bounds, boundsOf } from "../../models/canvas-boxes.js";
+import { colorHex, isLinear, PENS, TEXT_SIZES, WEIGHTS } from "../../models/canvas.js";
+import { curvePoints, lineMiddle, linePoints, lineTrace } from "../../models/canvas-lines.js";
+import { foldInfo, foldSpot } from "../../models/canvas-folding.js";
 import { cardType } from "../../models/note.js";
 
 const XML = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };

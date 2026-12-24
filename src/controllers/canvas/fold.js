@@ -1,10 +1,12 @@
 // Folding on the Canvas: a thing that lines leave can be folded shut, and
 // what its lines lead to is put away until it is opened again (the rules are
-// models/canvas.js: foldInfo, and models/canvas-mind.js for mind maps). Here
+// models/canvas-folding.js: foldInfo, and models/canvas-mind.js for mind maps). Here
 // is the doing of it, setting a mind map's branches in order, and the motion: the
 // things fold into the one that hides them, the furthest first, and their
 // lines draw back with them; opening lets them out again, the nearest first.
-import { bounds, boundsOf, foldInfo, isLinear, lineFlow, moveBy } from "../../models/canvas.js";
+import { bounds, boundsOf, moveBy } from "../../models/canvas-boxes.js";
+import { foldInfo, lineFlow } from "../../models/canvas-folding.js";
+import { isLinear } from "../../models/canvas.js";
 import { BAR, held, joinFrames, kidsOf, layoutFrame } from "../../models/canvas-layout.js";
 import { foldUnder, mindLayout, organize } from "../../models/canvas-mind.js";
 import { cv } from "../../models/canvas-session.js";
@@ -22,7 +24,7 @@ const MOST = 120;
 let run = null; // the fold under way: { ids, frame }
 
 /**
- * In a mind map, the branches close up round a fold (models/canvas.js:
+ * In a mind map, the branches close up round a fold (models/canvas-mind.js:
  * mindLayout). Moves the things and returns where each one that moved was:
  * Map(id -> { x, y } before).
  */

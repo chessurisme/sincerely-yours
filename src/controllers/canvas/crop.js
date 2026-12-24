@@ -3,7 +3,7 @@
 // the picture stays), drag inside to move what the window shows, scroll (or
 // the + and - buttons, or the arrow keys) to zoom in, Enter or Done to finish.
 // What is kept on the element: iw, ih (the picture's own size), fx, fy (which part
-// shows, 0 to 1) and zoom; models/canvas.js and views/canvas/render.js read them.
+// shows, 0 to 1) and zoom; models/canvas-check.js and views/canvas/render.js read them.
 // Loaded on first use (controllers/canvas/canvas.js), with its small stylesheet.
 import { cv } from "../../models/canvas-session.js";
 import { begin, dom, end, select, touch } from "./core.js";

@@ -6,7 +6,17 @@ The board: code, folding, layout, drawing, presenting and versions.
 
 Canvas (its "…" menu is the shared pop-up menu, `canvas.js: menuItems`, `toggleMenu`; the board's styles are `styles/pages/canvas-board.css`, loaded with `canvas.js`; `styles/pages/canvas.css` keeps only the view, card faces and the reader's viewer, and hides the board until the rest arrives)
 
-Files: `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, `models/canvas.js`
+Files: `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, and the models below
+
+| Model | Its one job |
+| --- | --- |
+| `models/canvas.js` | The kinds of things, their colors and styles, how a new one starts |
+| `models/canvas-lines.js` | How a line runs: its ends, elbows, arcs, curves |
+| `models/canvas-boxes.js` | What a thing covers, what touches it, moving and fitting it |
+| `models/canvas-folding.js` | What a collapsed thing hides |
+| `models/canvas-groups.js` | Groups, and copies of what is picked |
+| `models/canvas-check.js` | A canvas from outside, made well-formed |
+| `models/canvas-code.js` | The canvas as code, and back |
 
 ## A canvas card in the reader
 
@@ -16,11 +26,11 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 
 ## Code and folding
 
-- The Code panel speaks four languages (`#cv-code-lang`): the canvas's own code (`models/canvas.js: docCode`, `parseCode`; every page) and Mermaid (flowchart, mindmap), D2 and JSON Canvas (`models/canvas-langs.js: pageCode`, `readCode`; one page, loaded on first use, as are the guide `views/canvas/code-guide.js` and `controllers/canvas/fold.js`).
+- The Code panel speaks four languages (`#cv-code-lang`): the canvas's own code (`models/canvas-code.js: docCode`, `parseCode`; every page) and Mermaid (flowchart, mindmap), D2 and JSON Canvas (`models/canvas-langs.js: pageCode`, `readCode`; one page, loaded on first use, as are the guide `views/canvas/code-guide.js` and `controllers/canvas/fold.js`).
 - `readCode` lays code over the page: a thing whose id is still there keeps its place and look, a new one is placed by a layout (`layered`, `tree`) beside what it joins, and what those languages can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON Canvas pasted on the board are drawn.
 - Lines have a `label` (double-tap a line; on the live board it is drawn in a group over every element, `render.js: createBoard` `paintMark`, so nothing covers it, and it hides and fades with its line when folded) and a fourth route, `curve`.
-- A thing that lines leave can be `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place for that rule; a group folds as one: its parts with no lines go with the part a line reaches, and stay if another part is still held by a line in view. A group can sit inside another: `group` is the outer id (pick, move, copy) and `sub` the inner one, which is the unit that folds; `groupInto` and `peelGroup` in `models/canvas.js` keep it, and Ungroup takes off one level).
-- A frame can fold too: it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it hides in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are `models/canvas-layout.js`), and the things under it in its column slide up, or back down (`fold.js: toggleFrame`).
+- A thing that lines leave can be `collapsed`: `models/canvas-folding.js: foldInfo` says what is hidden (the one place for that rule; a group folds as one: its parts with no lines go with the part a line reaches, and stay if another part is still held by a line in view. A group can sit inside another: `group` is the outer id (pick, move, copy) and `sub` the inner one, which is the unit that folds; `groupInto` and `peelGroup` in `models/canvas-groups.js` keep it, and Ungroup takes off one level).
+- A frame can fold too: it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it hides in `holds` (`models/canvas-folding.js: frameFold`; the sizes and the layout maths are `models/canvas-layout.js`), and the things under it in its column slide up, or back down (`fold.js: toggleFrame`).
 - A frame with `layout` (row, column, grid; the bar's Auto layout button; its Gap button sets `gap`, 8 to 48) keeps what it holds in order and takes the size that fits: `fold.js: reflow`, run after a move or resize ends (`pointer.js` calls the `reflow` hook) and after any fold.
 - What is folded away takes no room but keeps its place in the order (`canvas-layout.js`), so opening it puts it back.
 - A mind map's close-up (`fold.js: closeUp`, `place`) moves a grouped thing's group with it, and leaves what a layout frame holds to the frame, `core.js` keeps it out of view and out of picking (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also collapses the branches under it, so it opens one step at a time; in a mind map the other branches close up, y only, root fixed) and Organize branches (the bar's first button on a thing that lines leave: columns to the right, lines set right to left).
@@ -32,7 +42,7 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 - Canvas colors are a name from `COLORS` or any `#rrggbb` picked by hand (the picker at the end of each swatch row, `toolbar.js: picker`, `colorize`); `models/canvas.js: colorHex` turns either into hex (`render.js: paint` is it), so exports and `canvas-langs.js` read both.
 - Texts and shape labels carry `bold`, `italic`, `underline`, `strike` for all their words (the bar's Text style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `pointer.js: toggleTextStyle`, `TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right.
 - While typing, `pointer.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn node never shows its words under the text box. An elbow shows a bar on each straight piece (`pointer.js: paintOverlay`, `data-seg`).
-- The first slide shapes it by hand: `models/canvas.js: shapeElbow` keeps it as drawn in `runs`/`runsFrom` (sliding a piece through an end puts two new turns there), `elbowRuns` draws from them (its end pieces follow the boxes; a short piece goes in where an end needs it), `tidyRuns` takes out pieces slid flat when let go. `lineSides(el)` is what routing reads.
+- The first slide shapes it by hand: `models/canvas-lines.js: shapeElbow` keeps it as drawn in `runs`/`runsFrom` (sliding a piece through an end puts two new turns there), `elbowRuns` draws from them (its end pieces follow the boxes; a short piece goes in where an end needs it), `tidyRuns` takes out pieces slid flat when let go. `lineSides(el)` is what routing reads.
 - Choosing Elbow again, or taking an end to another box or side, starts it afresh.
 
 ## Drawer, menus and moving things

@@ -13,7 +13,11 @@ import "../../styles/pages/canvas-board.css";
 // Ctrl+K make a component of what's picked, Ctrl+G group and Ctrl+Shift+G
 // ungroup what's picked, Alt+L lock, Alt+P present and Alt+E edit again, Ctrl+A pick all,
 // arrows nudge, Ctrl + / − zoom, Shift+1 everything in view.
-import { boundsOf, cloneElements, groupInto, withHeld, docCode, docText, elementCode, frameAround, GRID, isLinear, makeElement, newDoc, newId, newPage, normalizeElement, parseCode, snap } from "../../models/canvas.js";
+import { boundsOf, frameAround, snap } from "../../models/canvas-boxes.js";
+import { cloneElements, groupInto, withHeld } from "../../models/canvas-groups.js";
+import { docCode, elementCode, parseCode } from "../../models/canvas-code.js";
+import { docText, GRID, isLinear, makeElement, newDoc, newId, newPage } from "../../models/canvas.js";
+import { normalizeElement } from "../../models/canvas-check.js";
 import { cv, currentPage } from "../../models/canvas-session.js";
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { copiedItem, pasteSource } from "../../models/copied.js";
