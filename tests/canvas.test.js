@@ -538,3 +538,14 @@ test("an elbow's pieces move with it and go through code", () => {
 	assert.deepEqual(lineSides(el).runs, [60, 100]);
 	assert.ok(lineEnds(el, new Map()));
 });
+
+test("an elbow arrow with no length yet still has two ends, so its heads can be drawn", async () => {
+	const { linePath } = await import("../src/views/canvas/render.js");
+	for (const route of ["straight", "elbow", "arc", "curve"]) {
+		const el = { type: "line", x1: 40, y1: 60, x2: 40, y2: 60, route };
+		const { start, end } = linePath(el, new Map());
+		assert.deepEqual([start[0], end[0]], [[40, 60], [40, 60]], route);
+		assert.ok(start[1] && end[1], route);
+	}
+	assert.deepEqual(routePoints([40, 60], [40, 60], "elbow"), [[40, 60], [40, 60]]);
+});
