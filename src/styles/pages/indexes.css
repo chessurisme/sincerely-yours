@@ -707,27 +707,28 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: var(--sp-xs);
 	margin-bottom: var(--sp-xs);
 }
-/* The search in this Index: between Add and the views where there is room, and
-   a row of its own under them on a phone or in a narrow pane. */
+/* The search in this Index takes the row's width, before the views and Add. On a
+   phone or in a narrow pane it has a row of its own over them. */
 .index-entries__head {
 	container: index-head / inline-size;
 }
 .index-search {
 	flex: 1;
 	min-width: 0;
-	max-width: 560px;
 	min-height: 40px;
 	padding-inline-end: 4px;
 }
 @container index-head (max-width: 560px) {
 	.index-search {
 		flex: 1 0 100%;
-		order: 1;
 		min-height: 44px;
+	}
+	.index-entries__tools {
+		margin-inline-start: auto;
 	}
 }
 .index-search input::-webkit-search-cancel-button {
