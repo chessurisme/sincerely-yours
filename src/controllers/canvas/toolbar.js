@@ -811,6 +811,7 @@ let pasteHere = null; // what the empty spot's Paste does
 
 /** Right-click (or a long press) on an empty spot: Paste, which puts the copy there. */
 export function openPlaceMenu(x, y, paste) {
+	if (phone.matches) return openPopMenu({ items: [{ id: "paste", label: "Paste", svg: ICONS.paste }], label: "Canvas", onPick: paste });
 	pasteHere = paste;
 	openPopAt("place", `<div class="cv-pop__list">${opt("paste", "1", `${ICONS.paste}<span>Paste</span><kbd>Ctrl V</kbd>`)}</div>`, x, y);
 }

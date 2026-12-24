@@ -25,6 +25,7 @@ import { setOffline } from "./network.js";
 import { readServerTime } from "../services/clock.js";
 import { warmNewestCards } from "./offline-cards.js";
 import { explainDashes } from "./offline-notice.js";
+import { paintBackupStatus } from "./settings/backup-status.js";
 import { renderData } from "./settings/data.js";
 
 const RETRY_MS = 60 * 1000;
@@ -59,6 +60,7 @@ export async function markDirty({ now = false, lazy = false } = {}) {
 	if (!state.pendingBackup) {
 		state.pendingBackup = true;
 		await db.setSetting("pendingBackup", true);
+		paintBackupStatus();
 	}
 	scheduleSync(lazy ? LAZY_MS : now ? 0 : 1200, { soonest: lazy });
 	// A card made here: the other open devices show it coming at once.
@@ -98,7 +100,12 @@ export function sync() {
 	};
 	syncRun = (navigator.locks ? navigator.locks.request("sincerely-yours-sync", run) : run()).finally(() => {
 		syncRun = null;
+		state.syncing = false;
+		paintBackupStatus();
 	});
+	// Security & Data and Recovery say so while it runs. Off or offline, nothing runs.
+	state.syncing = state.driveBackup && navigator.onLine;
+	paintBackupStatus();
 	return syncRun;
 }
 
@@ -238,6 +245,7 @@ async function syncOnce() {
 		if (dirty.since(backupGen).again) syncAgain = true;
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
+		state.syncWaits = "";
 		setOffline(false);
 		if (dashed && !paintSyncMarks()) toast("Everything you saved offline is on Google Drive now");
 		// Files this device lacks come down in the background; the next sync
@@ -259,6 +267,7 @@ async function syncOnce() {
 		hideIncoming();
 		// Waiting for the person to say whether many deleted cards should go here too: nothing was written.
 		if (e?.code === "LOSS_PAUSED") {
+			state.syncWaits = "loss";
 			tlog("Waiting for an answer before cards are removed from this device", "warn");
 			trace.end(false, "Waiting for an answer");
 			renderData();
@@ -276,7 +285,10 @@ async function syncOnce() {
 		// Stay pending; we'll try again when back online, on the next save or pull.
 		if (isNeedsSignIn(e)) showSignInNeeded();
 		// Locked with a password on another device: ask for it, then sync again.
-		else if (e instanceof LockedBackupError) askBackupPassword(e.envelope, () => sync());
+		else if (e instanceof LockedBackupError) {
+			state.syncWaits = "locked";
+			askBackupPassword(e.envelope, () => sync());
+		}
 		else if (isNetworkError(e)) setOffline(true);
 		else state.syncStuck = true;
 		const why = isNeedsSignIn(e) ? "Google needs you to sign in again" : e instanceof LockedBackupError ? "The backup is locked with a password" : isNetworkError(e) ? "No internet" : (e && e.message) || "Unknown error";

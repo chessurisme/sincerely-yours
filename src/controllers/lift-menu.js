@@ -1,4 +1,6 @@
-// Long press on a card (on the thread, or pinned on Home): it lifts,
+// Long press on a card (on the thread, or pinned on Home). On a phone its menu
+// comes up as the sheet from the bottom, like every other menu there
+// (views/components/menu-sheet.js). On a larger touch screen the card lifts,
 // and under it the same menu as the side panel's "…" (card-actions.js:
 // cardMenuItems), in groups with lines between them. Share and More open in
 // place, with a way back. A right-click with a mouse skips the lift and opens
@@ -12,6 +14,7 @@ import { lift, liftCard, liftMenu } from "../views/lift-menu.js";
 import { spaceOpen } from "./same-space.js";
 import { cardMenuItems, runCardAction } from "./card-actions.js";
 import { openCardMenu } from "./card-menu.js";
+import { phone } from "../views/media-queries.js";
 import { exitMs, reduceMotion, settleVertically, stagger } from "../utils/motion.js";
 import { haptic } from "../utils/haptics.js";
 
@@ -174,6 +177,33 @@ function closeLift() {
 	}, exitMs(450));
 }
 
+/** The card's menu at a spot; the card stays lit while it is open. */
+function openAt(note, card, x, y) {
+	card.classList.add("card--selected");
+	openCardMenu(note, { at: { x, y } }, { onClose: () => card.classList.remove("card--selected") });
+}
+
+/** A finger held on a card: the sheet on a phone, the lift on a larger touch screen. */
+function held(note, card, x, y) {
+	if (!phone.matches) return openLift(note, card);
+	swallowLift();
+	openAt(note, card, x, y);
+}
+
+/** The click some phones send when the held finger lifts would close the sheet, or open the card. */
+function swallowLift() {
+	const stop = (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+	};
+	const lifted = () => {
+		for (const t of ["pointerup", "pointercancel"]) window.removeEventListener(t, lifted, true);
+		setTimeout(() => window.removeEventListener("click", stop, true), 300);
+	};
+	window.addEventListener("click", stop, true);
+	for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, lifted, true);
+}
+
 /** Long press and right-click on the cards inside `root`, which scrolls in `scroller`. */
 function wirePress(root, scroller) {
 	root.addEventListener("pointerdown", (e) => {
@@ -189,7 +219,7 @@ function wirePress(root, scroller) {
 			const note = state.notes.find((n) => n.id === card.dataset.id);
 			if (note) {
 				haptic("press");
-				openLift(note, card);
+				held(note, card, e.clientX, e.clientY);
 			}
 			cancelPress();
 		}, 450);
@@ -207,15 +237,17 @@ function wirePress(root, scroller) {
 		e.preventDefault();
 		const note = state.notes.find((n) => n.id === card.dataset.id);
 		if (!note) return;
-		// A finger's long press lifts the card (the timer above, or here when the
-		// browser says so first); a mouse gets the small menu at the pointer.
+		// A finger's long press is the timer above, or here when the browser says
+		// so first; a mouse gets the small menu at the pointer.
 		if (lastPointer === "touch" || lastPointer === "pen") {
-			if (lift.hidden) openLift(note, card);
+			// No press waiting: the timer has opened the menu already.
+			if (!pressStart) return;
+			cancelPress();
+			held(note, card, e.clientX, e.clientY);
 			return;
 		}
 		cancelPress();
-		card.classList.add("card--selected");
-		openCardMenu(note, { at: { x: e.clientX, y: e.clientY } }, { onClose: () => card.classList.remove("card--selected") });
+		openAt(note, card, e.clientX, e.clientY);
 	});
 }
 

@@ -127,7 +127,7 @@ test("Bring back deleted cards is a Developer tool, not Recovery's", async ({ pa
 	await page.evaluate(() => localStorage.setItem("sy-dev-mode", "1"));
 	await page.goto("http://localhost:8081/#/recovery");
 	const recovery = page.locator('[data-page="recovery"]');
-	await expect(recovery.getByRole("button", { name: "Sync now" })).toBeVisible();
+	await expect(recovery.getByRole("button", { name: /^Sync now/ })).toBeVisible();
 	await expect(recovery.getByRole("button", { name: "Bring back deleted cards" })).toHaveCount(0);
 	await page.goto("http://localhost:8081/#/developer");
 	await expect(page.locator('[data-page="developer"]').getByRole("button", { name: "Bring back deleted cards" })).toBeVisible();

@@ -10,18 +10,40 @@ const isApple = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.te
 
 export const HELP = {
 	// ---- Recovery ----
-	recovery: {
-		title: "Recovery",
-		lead: "Tools for when the app acts strange. None of them deletes a card. Try them from the top down.",
+	restart: {
+		title: "Restart the app",
+		lead: "Closes the app and opens it again, like turning it off and on.",
+		points: ["What you wrote is saved first.", "Use it first when something looks stuck."],
+	},
+	"sync-now": {
+		title: "Sync now",
+		lead: "Checks Google Drive for changes and sends yours up right away, instead of waiting.",
+		points: ["The word beside it says how syncing is going now. Security & Data shows the same status.", "It needs the internet, and Google Drive backup turned on."],
+	},
+	"download-drive": {
+		title: "Download what's on Google Drive",
+		lead: "Saves a ZIP file of every card, picture and file in your Google Drive backup.",
 		points: [
-			"Restart the app: closes the app and opens it again, like turning it off and on. Use it first when something looks stuck.",
-			"Sync now: checks Google Drive for changes and sends yours up right away, instead of waiting.",
-			"Download what's on Google Drive: saves a ZIP file of every card and picture kept on your Drive. It only reads Drive, so it's safe even if this device looks wrong.",
-			"Trash: cards you deleted stay here for 30 days. Open it to bring one back.",
-			"Upload every volume again: sends all your cards to Drive again, in fresh files. Use it if another device is missing cards that this one has.",
-			"Lay the cards out again: redraws Cards from the start. Use it if cards overlap or leave odd gaps.",
+			"It only reads Drive, so it's safe even if this device looks wrong.",
+			"If this device has changes that haven't synced, they won't be in it.",
+			"To save what this device has, use Download what's on this device in Security & Data.",
 		],
-		tip: "Still stuck? Download what's on Google Drive first, so you have a copy, then try the rest.",
+		tip: "Still stuck? Download this first, so you have a copy, then try the rest.",
+	},
+	trash: {
+		title: "Trash",
+		lead: "Cards you deleted stay here for 30 days.",
+		points: ["Open it to bring one back.", "After 30 days they go for good."],
+	},
+	"upload-volumes": {
+		title: "Upload every volume again",
+		lead: "Sends all your cards to Google Drive again, in fresh files.",
+		points: ["A volume is one file that holds a group of your cards.", "Use it if another device is missing cards that this one has.", "It syncs first, so nothing from your other devices is missed."],
+	},
+	relayout: {
+		title: "Lay the cards out again",
+		lead: "Draws the Cards page again from the start.",
+		points: ["Use it if cards overlap or leave odd gaps.", "Your cards themselves don't change."],
 	},
 
 	// ---- Notifications ----
@@ -154,6 +176,34 @@ export const HELP = {
 		points: ["Only someone with the password can read the backup, not even Google.", "Your other devices ask for the password once.", "Files added before you turned the lock on stay as they were."],
 		tip: "If you forget the password, the backup can't be opened. Keep it somewhere safe.",
 		warn: true,
+	},
+	"delete-backup": {
+		title: "Delete Google Drive backup",
+		lead: "Removes this app's backup from your Google Drive for good.",
+		points: ["The cards on this device stay.", "Google Drive backup turns off. Turn it on again to make a new backup."],
+		tip: "Download what's on this device first, so you still have a copy.",
+		warn: true,
+	},
+	"delete-cards": {
+		title: "Delete All Cards",
+		lead: "Moves every card to the Trash, on all your devices.",
+		points: ["You type a few words first, so it can't happen by mistake.", "A copy is saved to your Downloads first.", "Cards stay in the Trash for 30 days. You can bring them back until then."],
+		warn: true,
+	},
+	"download-device": {
+		title: "Download what's on this device",
+		lead: "Saves a ZIP file of every card, picture and file on this device.",
+		points: [
+			"It works without the internet, and without Google Drive backup.",
+			"If another device has changes that haven't synced here, they won't be in it.",
+			"To save what Google Drive has, use Download what's on Google Drive in Recovery.",
+		],
+		tip: "Import data can read this file later.",
+	},
+	import: {
+		title: "Import data",
+		lead: "Brings cards in from a ZIP or JSON file this app saved.",
+		points: ["Your other cards stay. Importing doesn't erase them.", "It also takes an Index someone shared with you as a file."],
 	},
 
 	// ---- Usage ----

@@ -4,6 +4,12 @@
 // An item says so itself: `quick` is its short name in the row of icons, and
 // `spread` puts what is inside a ▸ row straight into the sheet, which has room for it.
 
+/** The rows whose words have `query` in them, for a long list with a search box; heads and lines go while searching. */
+export function sheetMatches(items, query) {
+	const q = query.trim().toLowerCase();
+	return q ? items.filter((i) => i !== "-" && !i.head && `${i.label} ${i.keys || ""}`.toLowerCase().includes(q)) : items;
+}
+
 /** { quick, rows }: `quick` holds the icons' items, `rows` the others with "-" between groups. */
 export function sheetParts(items) {
 	const quick = [];

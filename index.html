@@ -1581,37 +1581,41 @@
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" type="button" id="row-delete-backup">
 							<svg class="icon icon--16"><use href="#i-trash" /></svg
 							><span class="row__label">Delete Google Drive backup</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
+						<button class="info-btn" type="button" data-info="delete-backup" aria-label="About Delete Google Drive backup"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" type="button" id="row-delete-cards">
 							<svg class="icon icon--16"><use href="#i-trash" /></svg
 							><span class="row__label">Delete All Cards</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
+						<button class="info-btn" type="button" data-info="delete-cards" aria-label="About Delete All Cards"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" type="button" id="row-download">
 							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg
-							><span class="row__label">Download my data</span
+							><span class="row__label">Download what's on this device</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
+						<button class="info-btn" type="button" data-info="download-device" aria-label="About Download what's on this device"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" type="button" id="row-import">
 							<svg class="icon icon--16"><use href="#i-arrow-up-from-line" /></svg
 							><span class="row__label">Import data</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
+						<button class="info-btn" type="button" data-info="import" aria-label="About Import data"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
 				</ul>
-				<p class="page__note" id="drive-status" hidden></p>
-				<p class="page__note" id="backup-health" hidden></p>
+				<p class="page__note" data-backup-status hidden></p>
+				<p class="page__note" data-backup-health hidden></p>
 				<input type="file" id="import-file" accept="application/json,application/zip,.json,.zip" hidden />
 			</section>
 
@@ -1987,43 +1991,48 @@
 					</button>
 				</header>
 				<h1 class="page__title">Recovery</h1>
-				<p class="page__text dev__lead">When something looks wrong: start again, sync, or get your cards from Google Drive.</p>
-				<button class="dev__help" type="button" data-info="recovery">
-					<svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg>What does each one do?
-				</button>
+				<p class="page__text dev__lead">When something looks wrong: start again, sync, or get your cards from Google Drive. Try them from the top down. None of them deletes a card.</p>
 				<ul class="rows rows--top-line">
-					<li>
+					<li class="rows__line">
 						<button class="row" id="dev-restart" type="button">
 							<svg class="icon icon--16"><use href="#i-power" /></svg><span class="row__label">Restart the app</span>
 						</button>
+						<button class="info-btn" type="button" data-info="restart" aria-label="About Restart the app"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" id="dev-sync" type="button">
-							<svg class="icon icon--16"><use href="#i-refresh" /></svg><span class="row__label">Sync now</span><span class="row__value" id="dev-sync-value"></span>
+							<svg class="icon icon--16"><use href="#i-refresh" /></svg><span class="row__label">Sync now</span><span class="row__value" data-backup-short></span>
 						</button>
+						<button class="info-btn" type="button" data-info="sync-now" aria-label="About Sync now"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" id="dev-drive-download" type="button">
 							<svg class="icon icon--16"><use href="#i-cloud-download" /></svg><span class="row__label">Download what's on Google Drive</span><span class="row__value" id="dev-drive-download-value"></span>
 						</button>
+						<button class="info-btn" type="button" data-info="download-drive" aria-label="About Download what's on Google Drive"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" type="button" data-nav="trash">
 							<svg class="icon icon--16"><use href="#i-trash" /></svg><span class="row__label">Trash</span
 							><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
 						</button>
+						<button class="info-btn" type="button" data-info="trash" aria-label="About Trash"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" id="dev-resplit" type="button">
 							<svg class="icon icon--16"><use href="#i-cloud-upload" /></svg><span class="row__label">Upload every volume again</span>
 						</button>
+						<button class="info-btn" type="button" data-info="upload-volumes" aria-label="About Upload every volume again"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
-					<li>
+					<li class="rows__line">
 						<button class="row" id="dev-relayout" type="button">
 							<svg class="icon icon--16"><use href="#i-layout-grid" /></svg><span class="row__label">Lay the cards out again</span>
 						</button>
+						<button class="info-btn" type="button" data-info="relayout" aria-label="About Lay the cards out again"><svg class="icon icon--16" aria-hidden="true"><use href="#i-info" /></svg></button>
 					</li>
 				</ul>
+				<p class="page__note" data-backup-status hidden></p>
+				<p class="page__note" data-backup-health hidden></p>
 			</section>
 			<section class="page" tabindex="-1" data-page="developer" aria-hidden="true">
 				<header class="page__bar">

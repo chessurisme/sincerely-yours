@@ -18,6 +18,8 @@ export const state = {
 	pendingBackup: false,
 	offline: false, // no internet: the browser says so, or a sync couldn't get through (controllers/network.js)
 	syncStuck: false, // changes can't reach Drive right now; set offline and on a failed sync, cleared by a good one
+	syncing: false, // a sync is running (controllers/sync.js)
+	syncWaits: "", // a sync that waits for the person: "loss" (many deleted cards) or "locked" (the backup's password); cleared by a good one
 	synced: null, // id -> updatedAt as last on Drive (models/sync-status.js); null until the first good sync
 	dashNoticeSeen: false, // the dashed edge has been explained, and the explanation stayed open long enough to read
 	googleLinked: false, // true after a successful Google sign-in until log out / delete

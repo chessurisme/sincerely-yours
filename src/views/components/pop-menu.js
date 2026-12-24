@@ -16,7 +16,7 @@ let open = null;
  * items: [{ id, label, key?, icon?, value?, checked?, danger?, disabled?, title?, sub?: items } | { head } | "-"]
  * checked: true or false makes it a choice among others (a tick at the end of the one chosen).
  * icon: a sprite name (#i-…) shown before the label; head: a quiet line of words, not a row.
- * quick, spread, svg: for the phone's sheet only (models/menu-sheet.js, menu-sheet.js).
+ * quick, spread, svg, search: for the phone's sheet only (models/menu-sheet.js, menu-sheet.js).
  * at: { x, y } (a right-click) or anchor: the button it opens from.
  * onPick(id): what was chosen. onClose(): it closed, chosen or not.
  */

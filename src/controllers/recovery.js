@@ -15,6 +15,7 @@ import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { scheduleLayout } from "../views/thread/masonry.js";
 import { renderThread } from "../views/thread/thread.js";
+import { paintBackupStatus } from "./settings/backup-status.js";
 import { sync } from "./sync.js";
 
 /** Signed in to Google and online; says why not when it isn't. */
@@ -46,8 +47,9 @@ const backupChanged = () => window.dispatchEvent(new Event("sy-backup-done"));
 // Wired the first time the page opens: this file comes down then, not with the app.
 let wired = false;
 
-/** The router's: wires the page the first time. */
+/** The router's: shows how the backup is doing, and wires the page the first time. */
 export function renderRecoveryPage() {
+	paintBackupStatus();
 	if (wired) return;
 	wired = true;
 
@@ -55,14 +57,14 @@ export function renderRecoveryPage() {
 	$("#dev-restart").addEventListener("click", () => document.dispatchEvent(new Event("sy-restart")));
 
 	$("#dev-sync").addEventListener("click", async () => {
-		const value = $("#dev-sync-value");
 		if (!state.driveBackup) {
 			toast("Google Drive backup is off");
 			return;
 		}
-		value.textContent = "Syncing…";
+		// The word beside the button follows the backup itself (settings/backup-status.js);
+		// what this one sync did is said once, in a toast.
 		const { ok, changed } = await sync();
-		value.textContent = ok ? (changed ? `${changed} came in` : "Up to date") : "Couldn't sync";
+		if (ok) toast(changed ? `Synced: ${changed} change${changed === 1 ? "" : "s"} came in` : "Synced: everything is up to date");
 	});
 
 	$("#dev-drive-download").addEventListener("click", async () => {

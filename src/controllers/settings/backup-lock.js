@@ -14,26 +14,6 @@ export async function paintBackupLock() {
 	toggle.setAttribute("aria-checked", String(await isLocked()));
 	toggle.disabled = !state.driveBackup;
 	toggle.title = state.driveBackup ? "" : "Turn on Google Drive backup first";
-	// When the backup last went up, and about how big it was.
-	const health = $("#backup-health");
-	const at = await db.getSetting("lastBackupAt", "");
-	const size = await db.getSetting("lastBackupSize", 0);
-	health.hidden = !state.driveBackup || !at;
-	if (await db.getSetting("backupFileMigration", false)) { health.hidden = false; health.textContent = "Backup lock change is waiting for all files to sync"; return; }
-	 if (at) health.textContent = `Last backed up ${agoLabel(at)}${size ? `, about ${sizeLabel(size)}` : ""}.`;
-}
-
-function agoLabel(iso) {
-	const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-	if (s < 60) return "just now";
-	if (s < 3600) return `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? "" : "s"} ago`;
-	if (s < 86400) return `${Math.round(s / 3600)} hour${Math.round(s / 3600) === 1 ? "" : "s"} ago`;
-	return `on ${new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" })}`;
-}
-
-function sizeLabel(bytes) {
-	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-	return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function passwordField(placeholder, label) {
