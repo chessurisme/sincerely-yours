@@ -166,10 +166,9 @@ test("a date can be typed in many ways", () => {
 	assert.equal(readTypedDate("hello", now), "");
 });
 
-test("dragged column widths and Full width are saved with the table", () => {
-	const md = "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n{: .full .w-0-180 .w-1-96}";
-	const doc = parseMarkdown(md);
-	assert.equal(doc.firstChild.attrs.full, true);
+test("dragged column widths are saved with the table; an old Full width is let go", () => {
+	const md = "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n{: .w-0-180 .w-1-96}";
+	const doc = parseMarkdown(md.replace("{: ", "{: .full "));
 	assert.deepEqual(doc.firstChild.child(1).child(0).attrs.colwidth, [180]);
 	assert.equal(serializeMarkdown(doc).trimEnd(), md);
 	assert.deepEqual(TABLE_OPTIONS_RE.exec("{: .w-1-96}").slice(1), [".w-1-96", undefined]);

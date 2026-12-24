@@ -34,7 +34,6 @@ export class TableView {
 		const { attrs } = this.node;
 		const cls = [attrs.pinRow && "table--pin-row", attrs.pinCol && "table--pin-col", attrs.smart && "table--smart"].filter(Boolean).join(" ");
 		if (this.table.className !== cls) this.table.className = cls;
-		this.dom.classList.toggle("tableWrapper--full", !!attrs.full);
 		updateColumnsOnResize(this.node, this.colgroup, this.table, CELL_MIN);
 		if (!attrs.smart) {
 			this.foot?.remove();

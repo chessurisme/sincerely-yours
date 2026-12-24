@@ -10,7 +10,7 @@ import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, Markd
 import { Schema } from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
-import { checkboxText, decodeSmart, encodeSmart } from "./smart-table.js";
+import { checkboxText, cleanColumn, decodeSmart, encodeSmart } from "./smart-table.js";
 import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, packTableCell, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE, unpackTableCell } from "../utils/table-layout.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { tightenEmphasis } from "../utils/tight-emphasis.js";
@@ -112,6 +112,14 @@ const canvasBlock = {
 // `align` carries the column's `:---:` alignment through a round trip;
 // `background` is the cell's color, one of TABLE_COLORS; `col` is a smart
 // table's column setup, kept on its header row's cells (models/smart-table.js).
+function copiedColumn(dom) {
+	if (dom.nodeName !== "TH" || !dom.hasAttribute("data-sy-col")) return null;
+	try {
+		return cleanColumn(JSON.parse(dom.getAttribute("data-sy-col")));
+	} catch (_) {
+		return null;
+	}
+}
 const tables = tableNodes({
 	tableGroup: "block",
 	cellContent: "(paragraph | heading | bullet_list | ordered_list | blockquote | callout | code_block | math_block | horizontal_rule)+",
@@ -130,7 +138,8 @@ const tables = tableNodes({
 				if (value) attrs["data-color"] = value;
 			},
 		},
-		col: { default: null, getFromDOM: () => null, setDOMAttr: () => {} },
+		// Written only on a copy (views/editor/table-clipboard.js), read back when it is pasted.
+		col: { default: null, getFromDOM: copiedColumn, setDOMAttr: () => {} },
 	},
 });
 
@@ -139,11 +148,11 @@ const tables = tableNodes({
 // columns are typed (`smart`); `icons` shows each type's icon in its header.
 tables.table = {
 	...tables.table,
-	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true }, full: { default: false } },
+	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true } },
 	parseDOM: [
 		{
 			tag: "table",
-			getAttrs: (dom) => ({ pinRow: dom.classList.contains("table--pin-row"), pinCol: dom.classList.contains("table--pin-col") }),
+			getAttrs: (dom) => ({ pinRow: dom.classList.contains("table--pin-row"), pinCol: dom.classList.contains("table--pin-col"), smart: dom.hasAttribute("data-sy-smart"), icons: dom.getAttribute("data-sy-smart") !== "plain" }),
 		},
 	],
 	toDOM: (node) => {
@@ -312,7 +321,7 @@ function tableOptionsRule(state) {
 		layout.push(...names);
 		if (opts[2]) smarts[smarts.length - 1] = decodeSmart(opts[2]);
 		const has = (n) => names.includes(`.${n}`);
-		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col"), full: has("full") };
+		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col") };
 		tokens.splice(close + 1, 3);
 		if (!has("header-col")) continue;
 		// The first cell of every row in the body becomes a header cell.
@@ -508,7 +517,7 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	// A single newline inside a paragraph is a line break, the same as cards
 	// show it (marked runs with `breaks: true`).
 	softbreak: { node: "hard_break" },
-	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol, full: !!tok.meta?.full }) },
+	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol }) },
 	thead: { ignore: true },
 	tbody: { ignore: true },
 	tr: { block: "table_row" },
@@ -829,7 +838,7 @@ const serializer = new MarkdownSerializer(
 				state.write(text);
 				state.ensureNewLine();
 			}
-			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", node.attrs.full && ".full", ...merges, ...tints, ...sitMarks, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
+			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", ...merges, ...tints, ...sitMarks, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
 			if (node.attrs.smart && headerRow) {
 				// One setup per grid column: a header cell merged across two gives both its setup.
 				const cols = Array.from({ length: width }, (_, c) => node.nodeAt(map.map[c]).attrs.col || { type: "text" });

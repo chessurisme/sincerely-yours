@@ -372,7 +372,6 @@ function typedLines(p) {
 // (models/markdown-schema.js). A merged cell keeps any text from the cells
 // it covers.
 function applyTableLayout(table, layout) {
-	if (layout.full) table.classList.add("table--full");
 	if (!hasTableLayout(layout)) return;
 	applyWidths(table, layout.widths);
 	const grid = Array.from(table.rows, (tr) => Array.from(tr.cells));
@@ -413,12 +412,12 @@ function applyWidths(table, widths) {
 		const col = document.createElement("col");
 		if (widths[c]) col.style.width = `${widths[c]}px`;
 		else fixed = false;
-		total += widths[c] || 100;
+		total += widths[c] || 120;
 		group.append(col);
 	}
 	table.prepend(group);
 	table.classList.add("table--sized");
-	if (fixed && !table.classList.contains("table--full")) table.style.width = `${total}px`;
+	if (fixed) table.style.width = `${total}px`;
 	table.style.minWidth = `${total}px`;
 }
 

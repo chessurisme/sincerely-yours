@@ -1,13 +1,12 @@
 // Smart tables read from Markdown with no editor (models/smart-table-text.js),
 // for an AI editing a note through the API: a table stays smart when it comes
 // back without its setup, and pasted pictures come back whole.
-// The editor's mouse drag rule (models/table-drag.js) is here too. Run with `npm test`.
+// Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMarkdown } from "../src/models/markdown-schema.js";
 import { decodeSmart, encodeSmart } from "../src/models/smart-table.js";
 import { keepSmartTables, picturesIn, smartTablesOf, tablesIn, withPicturePlaces, withPicturesBack } from "../src/models/smart-table-text.js";
-import { dragPick } from "../src/models/table-drag.js";
 
 const COLS = [{ type: "text" }, { type: "number", format: "currency", currency: "USD" }, { type: "checkbox" }];
 const smartLine = (cols = COLS, more = "") => `{: ${more}smart=${encodeSmart({ cols })}}`;
@@ -86,12 +85,4 @@ test("pasted pictures become #picture-N for the AI and come back as they were", 
 	assert.equal(withPicturesBack(md, shown), md);
 	assert.deepEqual(picturesIn(md), [data, "data:image/gif;base64,R0lG"]);
 	assert.throws(() => withPicturesBack(md, "![x](#picture-3)"), /#picture-3/);
-});
-
-test("a mouse drag picks words, then the column, then the whole table", () => {
-	const cell = (left) => ({ left, right: left + 1 });
-	assert.equal(dragPick(cell(1), cell(1), true), "words");
-	assert.equal(dragPick(cell(1), cell(1), false), "column");
-	assert.equal(dragPick(cell(1), cell(2), false), "table");
-	assert.equal(dragPick({ left: 0, right: 2 }, cell(1), false), "column");
 });

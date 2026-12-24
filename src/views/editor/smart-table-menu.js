@@ -5,7 +5,7 @@ import { openIconPicker } from "./icon-picker.js";
 import { TYPE_ICONS } from "../smart-cells.js";
 import { cellRef, columnsOf, nodes, setColumn, setType, tableAt, toggleSmart } from "./smart-table-cells.js";
 
-/** The column menu's smart items: Type, Number format, Decimal places. */
+/** The column menu's smart items: Icon, Type, Calculate, Number format, Decimal places, Column icons. */
 export function colItems(view, tablePos, c, icons) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t || !t.table.attrs.smart) return [];
@@ -111,10 +111,10 @@ export function colItems(view, tablePos, c, icons) {
 			}),
 		});
 	}
+	items.push({ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, run: tableSwitch(tablePos, "icons") });
 	return items;
 }
 
-/** Turn into smart table / plain table, and the smart table's Column icons switch. */
 /** A switch on the table at tablePos: flips its `key` attribute. */
 function tableSwitch(tablePos, key) {
 	return (state, dispatch) => {
@@ -124,19 +124,10 @@ function tableSwitch(tablePos, key) {
 	};
 }
 
-/** Turn into smart table / plain table (the cell menu). */
+/** Convert to smart / plain, at the end of every table menu. */
 export function tableItems(view, tablePos, icons) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t) return [];
 	const smart = !!t.table.attrs.smart;
-	return [{ label: smart ? "Turn into plain table" : "Turn into smart table", keys: "smart database typed columns", icon: icons.smart, run: () => toggleSmart(view, tablePos), divided: true }];
-}
-
-/** The column menu's switches for the whole table: Full width, and a smart table's Column icons. */
-export function tableSwitches(view, tablePos, icons) {
-	const t = tableAt(view.state.doc, tablePos);
-	if (!t) return [];
-	const items = [{ label: "Full width", keys: "wide stretch page expand size", icon: icons.full, toggle: !!t.table.attrs.full, run: tableSwitch(tablePos, "full"), divided: true }];
-	if (t.table.attrs.smart) items.push({ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, run: tableSwitch(tablePos, "icons") });
-	return items;
+	return [{ label: smart ? "Convert to plain" : "Convert to smart", keys: "turn into table database typed columns", icon: icons.smart, run: () => toggleSmart(view, tablePos) }];
 }

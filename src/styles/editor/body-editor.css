@@ -211,10 +211,11 @@
 	outline: 2px solid var(--teal);
 	outline-offset: 2px;
 }
-/* A table fills the column, and once its columns can't fit at a readable
-   width it scrolls sideways rather than squeezing them: the box around it
-   scrolls (views/editor/smart-table-view.js: TableView). A column dragged to a
-   width keeps it (its <col>); prosemirror-tables sets the table's width then. */
+/* A table is as wide as its words, up to the column; once its columns can't fit
+   at a readable width it scrolls sideways rather than squeezing them: the box
+   around it scrolls (views/editor/smart-table-view.js: TableView). Once its
+   columns are sized by hand, their widths added up are the table's
+   (prosemirror-tables sets it, and `fixed` takes hold only then). */
 .pm-editor .ProseMirror .tableWrapper {
 	max-width: 100%;
 	margin: 0.5em 0;
@@ -228,7 +229,7 @@
 	display: none;
 }
 .pm-editor .ProseMirror table {
-	width: 100%;
+	width: auto;
 	margin: 0;
 	border-collapse: collapse;
 	table-layout: fixed;
@@ -244,8 +245,7 @@
 /* In the Notepad a table's scroll box reaches across the note's margins to the
    Notepad's edges: the table starts in line with the words and, once wider,
    scrolls sideways through the margins instead of being squeezed into the
-   column. Its padding is the margin (padding percents are of the column).
-   Full width: the table itself fills the box, edge to edge. */
+   column. Its padding is the margin (padding percents are of the column). */
 .editor__body {
 	container-type: inline-size;
 }
@@ -257,9 +257,6 @@
 	box-sizing: border-box;
 	scroll-padding-inline: calc((100cqw - 100%) / 2);
 }
-.editor__body .pm-editor .ProseMirror .tableWrapper--full {
-	padding-inline: 0;
-}
 .pm-editor .ProseMirror :is(td, th) {
 	position: relative;
 	padding: 4px 8px;
@@ -267,11 +264,9 @@
 	vertical-align: top;
 	text-align: left;
 }
-/* Columns are sized by the table (a dragged width, or CELL_MIN at least:
-   views/editor/smart-table.js), never by their words, so text wraps inside. */
 .pm-editor .ProseMirror th {
 	background: var(--sand);
-	font-weight: 600;
+	font-weight: 700;
 }
 /* A pinned header shows a firmer edge on the side the table scrolls past. */
 .pm-editor .ProseMirror table.table--pin-row tr:first-child > th {
