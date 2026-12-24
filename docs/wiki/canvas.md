@@ -1,0 +1,71 @@
+# Canvas
+
+The board: code, folding, layout, drawing, presenting and versions.
+
+## The page
+
+Canvas (its "…" menu is the shared pop-up menu, `canvas.js: menuItems`, `toggleMenu`; the board's styles are `styles/pages/canvas-board.css`, loaded with `canvas.js`; `styles/pages/canvas.css` keeps only the view, card faces and the reader's viewer, and hides the board until the rest arrives)
+
+Files: `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, `models/canvas.js`
+
+## A canvas card in the reader
+
+A canvas card in the reader (fills the reader's whole side, edge to edge, beside the notes or over the phone's notes drawer; `.reader--canvas`, set in `views/reader/content.js`; its pages, Show in Canvas and zoom float over its foot; the title and details wait under it; it fits again when its size changes, until moved by hand)
+
+Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
+
+## Code and folding
+
+- The Code panel speaks four languages (`#cv-code-lang`): the canvas's own code (`models/canvas.js: docCode`, `parseCode`; every page) and Mermaid (flowchart, mindmap), D2 and JSON Canvas (`models/canvas-langs.js: pageCode`, `readCode`; one page, loaded on first use, as are the guide `views/canvas/code-guide.js` and `controllers/canvas/fold.js`).
+- `readCode` lays code over the page: a thing whose id is still there keeps its place and look, a new one is placed by a layout (`layered`, `tree`) beside what it joins, and what those languages can't say (drawings, pictures, icons, comments) stays. Mermaid and JSON Canvas pasted on the board are drawn.
+- Lines have a `label` (double-tap a line; on the live board it is drawn in a group over every element, `render.js: createBoard` `paintMark`, so nothing covers it, and it hides and fades with its line when folded) and a fourth route, `curve`.
+- A thing that lines leave can be `collapsed`: `models/canvas.js: foldInfo` says what is hidden (the one place for that rule; a group folds as one: its parts with no lines go with the part a line reaches, and stay if another part is still held by a line in view. A group can sit inside another: `group` is the outer id (pick, move, copy) and `sub` the inner one, which is the unit that folds; `groupInto` and `peelGroup` in `models/canvas.js` keep it, and Ungroup takes off one level).
+- A frame can fold too: it shrinks to a bar (`BAR` high), keeps its open height in `fullH` and what it hides in `holds` (`models/canvas.js: frameFold`; the sizes and the layout maths are `models/canvas-layout.js`), and the things under it in its column slide up, or back down (`fold.js: toggleFrame`).
+- A frame with `layout` (row, column, grid; the bar's Auto layout button; its Gap button sets `gap`, 8 to 48) keeps what it holds in order and takes the size that fits: `fold.js: reflow`, run after a move or resize ends (`pointer.js` calls the `reflow` hook) and after any fold.
+- What is folded away takes no room but keeps its place in the order (`canvas-layout.js`), so opening it puts it back.
+- A mind map's close-up (`fold.js: closeUp`, `place`) moves a grouped thing's group with it, and leaves what a layout frame holds to the frame, `core.js` keeps it out of view and out of picking (`folded()`, `visibleEls()`), `fold.js` does the toggle and its motion (collapsing a thing also collapses the branches under it, so it opens one step at a time; in a mind map the other branches close up, y only, root fixed) and Organize branches (the bar's first button on a thing that lines leave: columns to the right, lines set right to left).
+- The mind map rules are `models/canvas-mind.js` (`foldUnder`, `mindLayout`, `organize`), loaded with `fold.js`, not with the app. Opening a thing brings it and what it let out into view (`core.js: showBox`, called from `fold.js: closeUpView`; not while presenting; grabbing or scrolling the board stops it).
+- `core.js` works folding out again only on a "full" touch, not while things are dragged ("move", "line"), and `render.js: foldMarks` draws the round button (in the overlay on the board; in `picture()` for card faces and the reader, where a tap folds for that look only, `views/canvas/viewer.js`).
+
+## Colors, text and lines
+
+- Canvas colors are a name from `COLORS` or any `#rrggbb` picked by hand (the picker at the end of each swatch row, `toolbar.js: picker`, `colorize`); `models/canvas.js: colorHex` turns either into hex (`render.js: paint` is it), so exports and `canvas-langs.js` read both.
+- Texts and shape labels carry `bold`, `italic`, `underline`, `strike` for all their words (the bar's Text style panel; Ctrl/Cmd+B, I, U, Shift+X while typing or picked: `pointer.js: toggleTextStyle`, `TEXT_KEYS`); `textWidth`/`wrapText` take the element so bold widths measure right.
+- While typing, `pointer.js: markEditing` runs after each board drawing (`core.js` `hooks.drawn`) so a redrawn node never shows its words under the text box. An elbow shows a bar on each straight piece (`pointer.js: paintOverlay`, `data-seg`).
+- The first slide shapes it by hand: `models/canvas.js: shapeElbow` keeps it as drawn in `runs`/`runsFrom` (sliding a piece through an end puts two new turns there), `elbowRuns` draws from them (its end pieces follow the boxes; a short piece goes in where an end needs it), `tidyRuns` takes out pieces slid flat when let go. `lineSides(el)` is what routing reads.
+- Choosing Elbow again, or taking an end to another box or side, starts it afresh.
+
+## Drawer, menus and moving things
+
+- Canvas's Picture tool uses `P`. Its cards drawer uses the same search rules as Cards and offers Original/Compact designs; `appearance` is kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead of square size handles (`canvas/pointer.js: paintOverlay`).
+- Element right-clicks use the existing selection tools and More actions (`canvas/toolbar.js`). A long press does the same on a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger is skipped so it can't pick a row.
+- Right-click or a long press on an empty spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's own copy and a card copied elsewhere (`models/copied.js`, set by the card's long-press Copy). Both menus have a grab bar on top (`toolbar.js: dragPop`) that moves them inside the board.
+- Home previews use the original faces too (`canvas/card-face.js`, a shell that loads the drawing in `card-face-draw.js` with the first canvas card; `canvas/real.js`); recursive canvas references fall back to a compact drawing. The drawer's Show more button loads another 80 matches so older cards are reachable. Cropped image elements and original faces keep rounded corners.
+- Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving things snaps, only to what is on screen, to edges and middles (`pointer.js: smartSnap`) and to the whitespace between things: the same gap to a neighbor that two others have, or the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
+- Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
+
+## Presenting
+
+- Presenting (Alt+P in, Alt+E out; the menu has it too) is `controllers/canvas/present.js`, read on first use with `styles/pages/canvas-present.css`: the editing tools step aside and a left rail stays (See all, Previous/Next over the frames or groups, Zoom to what you tap, Spotlight, Hide arrows, Auto layout when folding, Collapse/Expand all, Fullscreen).
+- A tap on a thing that lines touch starts a journey (J): the thing, every card its lines reach and only those lines (a `<style>` hides the rest), centered; tap a card to go on, Backspace to step back. A tap on an arrow shows it and its two cards. Tapping again widens: the card, its group, each frame around it, then everything.
+- Shift+tap keeps a card in view through the steps (K lets go). Fold buttons show on pointing and work there too. Build (B, on at first; `present.js: buildPlan`, `applyBuild`, `reveal`): the board starts with one card and each Next, Space or tap shows one more, with its arrow and frame.
+- The order follows the arrows from the leftmost cards nothing points at, nearest first; what no arrow reaches comes last. What is not shown yet is faded and skipped by taps and pulls (`gone`); Home shows it all. Nothing is saved (`cv.present`), and what folding or dragging moved is put back on leaving.
+- What lies across the lines shown fades away (`present.js: hideAcross`: a card whole, a frame with all it holds, never a frame an end of a line sits in; the geometry is `models/canvas-room.js`, tested).
+- When one arrow is shown, its far end also glides up close to the near one (`planArrow`), stopping short of anything else in view; all of it goes back when the view moves on (`makeRoom`). Boxes and keys are measured where things began (`atHome`), so moved things never confuse the next tap.
+- A card, or a frame by its name strip (with all it holds, never what is faded), can be pulled by hand; a lock does not stop it, and it ends wherever the hand is let go. Turning Spotlight on zooms to what is shown (`spotNow`). `cv.layoutOnFold` turns off the close-up and re-flow in `fold.js`. Copying or saving a picture uses the canvas's own theme (`io.js: svgOf`).
+
+## Folding rules, copies and cropping
+
+- Folding hides whole cards (a group's lines leaving any part count as the card's), a frame folded away takes what is inside it, and the mind-map close-up only runs when the branches already sit where it would put them (`fold.js: mindOrdered`, `closeUp`'s `mustSit`), so a hand-placed diagram never moves.
+- A frame with a layout keeps its own `kids` (`canvas-layout.js: kidsOf`, `joinFrames`): only what is dragged in or out by hand joins or leaves. Copying or duplicating a frame takes what it holds (`withHeld`).
+- A cropped picture keeps `iw`, `ih`, `fx`, `fy`, `zoom`; double-click crops it: the size handles move the window while the picture stays put, a drag inside moves the picture (`controllers/canvas/crop.js`, its own CSS).
+
+## Versions
+
+- Canvas versions (the clock in its bar) are kept in the canvas (`doc.versions`, `models/canvas-versions.js`; a picture the same as in the next newer version is `SAME`): `core.js: takeVersion` keeps the board as it was when a session starts changing it, then every ten minutes; 20 are kept besides starred milestones.
+- The list, preview and Restore are `controllers/canvas/versions.js` (loaded on first tap, its own CSS).
+
+## Icon finders and Lucide
+
+- The icon finders (the Canvas's and the editor's) search names and Lucide's tags: `models/icon-search.js`, tags in `config/lucide-tags.txt` (only the tag words, one line per icon, read when a finder opens; made by `scripts/make-icon-tags.mjs` from `lucide-static`'s tags.json, to run after updating `lucide`).
+- **Updating Lucide: follow `docs/lucide-updates.md`** (save drawings first, `scripts/check-lucide.mjs --save`/`--update`/`--fix-copies`): notes keep icons by name, so a name an update drops keeps its old drawing in `config/lucide-retired.json`, `config/lucide-names.txt` is every name ever offered, and `tests/lucide.test.js` fails if one no longer draws.

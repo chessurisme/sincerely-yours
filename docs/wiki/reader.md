@@ -1,0 +1,63 @@
+# The reader
+
+An open card: its panel, tabs, summary, lyrics and PDF text. Its notes are in child-cards.md.
+
+## Reader
+
+- Reader.
+- The panel has Details (first, open when a card opens), Lyrics on music, Cards, Same Day, Comment (the old Note tab is hidden: `#tab-notes` stays in the page for its code, a card left on it opens on Cards, and an old note shows at the top of Cards to Turn into a card, `child-cards.js: oldNoteToCard`); its tabs are drawn like the app's tabs, words only (`styles/reader/notes-tabs.css`).
+- With room for the panel (900px and up, not a narrow pane) Details also holds the card's date, title, summary, CTA buttons and all the quick buttons in one bar (Contents, Bookmarks, read as text, page numbers, checked last, Edit, More, Same Space; the reader's X is hidden there: Escape or the tab's × closes the card), moved there by `views/reader/content.js: placeReaderHead` (class `reader--details-panel`; a note or article to read (`BIG_TITLE`) also shows its source and title, not the date, over its words, `#reader-doc-head`, copied by `content.js: syncDocHead`; the head shows only the date, source and title, its description, reading time and facts hidden in CSS; the versions list opens from the date's left edge in Details, `.details-top .versions`; there the title is typed into in place, no Edit mode: `content.js: syncTitleEdit` makes it `contenteditable="plaintext-only"`, `controllers/reader/title-edit.js` saves on Enter or leaving through `card-actions.js: setTitle`, Escape puts it back) and put back where they began on a phone or in a narrow pane.
+- In that mode the bar at the foot has no height (it only anchors the Contents and Bookmarks lists), the panel is open unless hidden with its X, and a floating chevron at the bottom right (`#reader-notes-reveal`) brings it back.
+- Details holds Tags with the card's Feelings under them (each added with a round "+" alone, `.tag__plus`, its name in `aria-label`), then About this card (Added, Edited only when it differs, Length as words and reading time, no colons; the words read off pictures, `pictureText`, are for search only and not shown); the card's other actions are the bar's "…" (`#reader-more`, `controllers/reader/more-menu.js`: Pin, Add to Index, Copy ▸, Share ▸, Download, Delete; a cover where one can change), which replaced the row of buttons under the metadata.
+- The Note tab's More has Copy as Markdown or plain text, Word count, Duplicate or Delete this page, Earlier copies, Make a separate note. Comments with web links or `[[wikilinks]]` show them as clickable text between edits. Quick controls sit under the card's scroller, Same Space first and the rest at the end (in Details too).
+- On a phone nothing of the drawer peeks out when folded (no Details, Note and Comment tabs at the foot: `views/reader/notes-pane.js: syncNotesAccess`, `styles/reader/notes-pane.css`): the info button (`#reader-show-details`) in the quick buttons opens and folds it, and its X only folds it (the computer's `readerNotesHidden` is left alone, `notesTucked`).
+- Narrow split panes keep Details reachable the same way; on a phone the quick buttons ride on top of the open drawer (`reader--notes-up`, set in `views/reader/notes-pane.js: setNotesOpen`, `styles/reader/notes-pane.css`). The reader loads on first use, initializes in `reader/all.js`, and clears its body when it closes.
+
+Files: `controllers/reader/`, `views/reader/`, `styles/reader/`
+
+## Same Day
+
+Same Day, a tab of the reader's panel after Cards (hidden when the day has no other card): the other cards saved that day as card faces, nearest in time first, 24 at most, drawn only while the tab is open; See in Cards searches `on:<day>` there. Private cards and the card's own notes stay out
+
+Files: `models/same-day.js` (tested), `views/reader/same-day.js`, `controllers/reader/same-day.js`, `styles/reader/same-day.css`
+
+## Feelings
+
+- Feelings, chips in the Tags panel of Details, between Tags (`#reader-feelings`): chips with a dot in the mood meter color; a tap searches `mood:<word>`, × removes, Add feeling picks from `config/emotions.js`.
+- Kept on the card as `feelings` (`note-schema.js`, tested): they win over the AI's (`models/feelings.js: cardEmotions`) and the card is not sent for feelings again (`services/feelings.js: cardsToFeel`)
+
+Files: `views/reader/feelings.js`, `controllers/reader/feelings-edit.js`
+
+## Editing a card's summary
+
+Editing a card's summary (a link card's `article.summary`, or a note's own `summary`): the pencil beside Summary in Details writes over the AI's words; saved, `article.summaryByHand` keeps the AI from writing it again unasked (`services/fill-card.js`); cleared, the card goes back to the AI
+
+Files: `controllers/reader/summary-edit.js`, `views/reader/tags.js: fillSummary`
+
+## Album songs
+
+Album songs: plain names with Lyrics and Play buttons at the side (Play starts a YouTube album at that song in the player, `music:toggle` with `video`, followed in `nowPlaying.video`; lyrics kept in `article.music.tracks[i].lyrics`, loaded when an album opens)
+
+Files: `views/reader/tracks.js` (the song list, loaded when a music card opens; a list it can't read offers Refresh, `data-card-refresh` in `controllers/link-cards.js`, which may use Firecrawl past its two tries for a songless album or playlist and says why when it still finds none, `songsWhy`), `views/reader/track-lyrics.js`, `controllers/reader/track-lyrics.js`
+
+## Music player
+
+Music player (links and recordings; plays everything or one Index; loaded on first use from `main.js`)
+
+Files: `controllers/music-player.js`, `models/now-playing.js`, `views/reader/music.js: isPlayable`
+
+## YouTube album song lists
+
+YouTube album song lists from Firecrawl Markdown (song names only, never PLAY ALL/Shuffle/times)
+
+Files: `models/music-markdown.js` (loaded late), `models/music-tracks.js: isTrackJunk`
+
+## PDFs
+
+PDF document lifetime, OCR and rendering
+
+Files: `services/pdf-document.js`, lazy `services/pdf-text.js`, pure `models/pdf-text.js`, `views/reader/pdf*.js`, `controllers/reader/plain-text.js`
+
+## PDF text and Contents
+
+OCR PDF text is in `views/reader/pdf-text.js`. Contents tracking in `views/reader/toc.js` does no measurements while closed; when open it searches the ordered page boxes before measuring the visible page's headings.
