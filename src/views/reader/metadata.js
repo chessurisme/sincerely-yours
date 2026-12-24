@@ -1,5 +1,5 @@
 // The metadata at the end of a card, and the facts under a link card's title.
-import { FACT_TYPES } from "../../models/note.js";
+import { cardType, FACT_TYPES } from "../../models/note.js";
 import { eventCountdown, kindFacts as factsOfKind, listingPrice } from "../../services/link-cards/structured-kinds.js";
 import * as attView from "../attachments.js";
 import { noteLabel, shortId } from "../../models/note-links.js";
@@ -7,8 +7,36 @@ import { SOCIAL_TYPES } from "../../models/social.js";
 import { state } from "../../models/state.js";
 import { isPrivate } from "../../models/private-cards.js";
 import { currentReaderNote } from "../../models/reader-session.js";
-import { cardCount, cardStrings, cardText, fullDate, originalPriceLabel, plural, priceLabel } from "../../utils/format.js";
+import { cardCount, cardStrings, cardText, clock, fullDate, originalPriceLabel, plural, priceLabel, readingTime } from "../../utils/format.js";
 import { toast } from "../components/sheet.js";
+
+/** "1 file · 46.1 MB", or "3 files · 2.4 MB". */
+function filesLabel(list) {
+	const bytes = list.reduce((sum, a) => sum + (a.size || 0), 0);
+	return [`${list.length} file${list.length === 1 ? "" : "s"}`, attView.sizeLabel(bytes)].filter(Boolean).join(" · ");
+}
+
+/** How long music plays: "3:45", or "1 hr 12 min"; "" when it isn't known. */
+function playTime(seconds) {
+	const s = Math.round(seconds || 0);
+	return s >= 3600 ? `${Math.floor(s / 3600)} hr ${Math.floor((s % 3600) / 60)} min` : clock(s);
+}
+
+// Cards to look at or listen to, not read: how many words they have says nothing.
+const LOOKED_AT = ["image", "gallery", "carousel", "video", "ted"];
+const HEARD = ["music", "album", "playlist", "audio"];
+
+/** About this card's Length row, as [[label, value]] or []: words and reading time, or how long a recording plays. */
+export function lengthRow(n, words) {
+	const type = cardType(n);
+	// A link's tracks say their length with its other facts (articleMetaRows).
+	const plays = type === "audio" ? playTime(n.attachments[0].duration) : "";
+	if (plays) return [["Length", plays]];
+	// A card of files and no words says how much it holds, not "0 words".
+	if (!words && n.attachments?.length) return [["Files", filesLabel(n.attachments)]];
+	if (LOOKED_AT.includes(type) || HEARD.includes(type)) return [];
+	return [["Length", words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"} · ${readingTime(words)}` : "No words"]];
+}
 
 /** The line of facts under a link card's title: a repository's stars and forks, an article's author. */
 /** A card's facts for its reader: its own (by kind), then the ones the AI found in its text. */
@@ -144,7 +172,6 @@ function typeMetaRows(a) {
 	}
 	if ((a.type === "video" || a.type === "ted") && md && a.kind !== "youtube") {
 		add(a.type === "ted" ? "Speaker" : "Channel", cardText(md.author));
-		add("Length", cardCount(md.duration) ? `${Math.floor(md.duration / 60)}:${String(Math.round(md.duration % 60)).padStart(2, "0")}` : "");
 	}
 	if (a.type === "carousel" && Array.isArray(a.slides)) add("Pictures", a.slides.length.toLocaleString());
 	const mu = a.music;
@@ -155,7 +182,7 @@ function typeMetaRows(a) {
 		add("Genre", cardText(mu.genre));
 		add("Tracks", cardCount(mu.count) ? cardCount(mu.count).toLocaleString() : "");
 		const total = (Array.isArray(mu.tracks) ? mu.tracks : []).reduce((s, t) => s + (cardCount(t && t.duration) || 0), 0);
-		add("Length", total ? (total >= 3600 ? `${Math.floor(total / 3600)} hr ${Math.round((total % 3600) / 60)} min` : `${Math.round(total / 60)} min`) : "");
+		add("Length", playTime(total));
 	}
 	const fo = a.font;
 	if (a.type === "font" && fo) {

@@ -288,7 +288,7 @@ test("nested modal contains focus and Escape returns to its opener", async ({ pa
 	expect(await page.evaluate(() => document.activeElement.id)).toBe("reader-more");
 });
 
-// Forgiveness (docs/design-laws.md): a delete happens at once, and Undo brings the card back.
+// Forgiveness (docs/wiki/design-laws.md): a delete happens at once, and Undo brings the card back.
 test("deleting a card offers Undo, and Undo puts kept notes back on it", async ({ page }, info) => {
 	await seed(page, [example("lone"), { ...example("holder"), title: "Holder" }, { ...example("held"), title: "Held", parentId: "holder", childOrder: 1 }]);
 	const remove = async (id) => {
@@ -1095,31 +1095,139 @@ test("lists, checkboxes and pictures stay inside a callout", async ({ page }) =>
 	expect((await stored(page, "notes", id)).body).toContain("> - [ ] box one");
 });
 
-test("a mouse drag down a table picks its column, sideways the table; the cell menu keeps deletes together", async ({ page }, info) => {
+test("a mouse drag over cells picks only that box; each handle has its own menu", async ({ page }, info) => {
 	test.skip(info.project.name === "phone", "A mouse drag; a finger holds and slides instead.");
-	const table = "| Item | Cost |\n| --- | --- |\n| Rent | 330 |\n| Food | 677 |\n| Gas | 50 |";
-	await seed(page, [example("drag-table", table)]);
+	const table = "| Item | Cost | Day |\n| --- | --- | --- |\n| Rent | 330 | Mon |\n| Food | 677 | Tue |\n| Gas | 50 | Wed |";
+	await seed(page, [example("drag-table", `Above\n\n${table}\n\nBelow`)]);
 	await editor(page, "drag-table");
 	const cells = page.locator("#editor-body .ProseMirror td");
 	const picked = () => page.locator("#editor-body .selectedCell").allInnerTexts();
-	const drag = async (from, to) => {
-		const a = await cells.nth(from).boundingBox();
-		const b = await cells.nth(to).boundingBox();
-		await page.mouse.move(a.x + 30, a.y + a.height / 2);
-		await page.mouse.down();
-		for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + 30 + ((b.x - a.x) * i) / 8, a.y + a.height / 2 + ((b.y - a.y) * i) / 8);
-		await page.mouse.up();
-	};
-	await drag(0, 2);
-	await expect.poll(picked).toEqual(["Item", "Rent", "Food", "Gas"]);
-	await drag(0, 3);
-	await expect.poll(async () => (await picked()).length).toBe(8);
-	await cells.nth(2).click();
-	await cells.nth(2).click({ button: "right" });
+	const to = async (i, dx = 30) => { const b = await cells.nth(i).boundingBox(); return [b.x + dx, b.y + b.height / 2]; };
+	await page.mouse.move(...await to(0));
+	await page.mouse.down();
+	await page.mouse.move(...await to(0, 34));
+	await page.mouse.move(...await to(4), { steps: 8 });
+	// Live, before the button is let go, and no words marked in the cells.
+	await expect.poll(picked).toEqual(["Rent", "330", "Food", "677"]);
+	await page.mouse.up();
+	await page.waitForTimeout(100);
+	expect(await picked()).toEqual(["Rent", "330", "Food", "677"]);
+
 	const items = page.locator(".pm-table-menu__item:visible");
-	await expect(items.last()).toHaveText("Delete table");
-	const labels = await items.allInnerTexts();
-	expect(labels.slice(-3)).toEqual(["Delete row", "Delete column", "Delete table"]);
+	const labels = async () => (await items.allInnerTexts()).map((x) => x.split("\n")[0]);
+	await cells.nth(4).click();
+	// The cell's handle sits on its right wall.
+	const wall = await cells.nth(4).boundingBox();
+	const grip = await page.getByRole("button", { name: "Cell options" }).boundingBox();
+	expect(Math.abs(grip.x + grip.width / 2 - (wall.x + wall.width))).toBeLessThan(2);
+	await page.getByRole("button", { name: "Cell options" }).click();
+	expect(await labels()).toEqual(["Paste", "Insert", "Clear contents", "Color", "Align", "Convert to smart", "Delete row", "Delete table"]);
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Column options" }).click();
+	expect(await labels()).toEqual(["Paste", "Insert", "Duplicate", "Color", "Sort", "Align", "More", "Convert to smart", "Delete column", "Delete table"]);
+	// A switch inside More flips with both lists left open; the search box finds what More holds.
+	await items.filter({ hasText: "More" }).click();
+	const heads = items.filter({ hasText: /^\s*Header column/ });
+	await heads.click();
+	await expect(heads).toHaveAttribute("aria-checked", "true");
+	await expect(page.locator("#editor-body .ProseMirror tbody th")).toHaveCount(6);
+	await heads.click();
+	await page.getByRole("searchbox", { name: "Search actions" }).fill("insert");
+	expect(await labels()).toEqual(["Paste", "Insert left", "Insert right"]);
+	await page.getByRole("searchbox", { name: "Search actions" }).fill("");
+	await expect.poll(picked).toEqual(["Cost", "330", "677", "50"]);
 	await items.filter({ hasText: "Delete column" }).click();
-	await expect(page.locator("#editor-body .ProseMirror th")).toHaveCount(1);
+	await expect(page.locator("#editor-body .ProseMirror th")).toHaveCount(2);
+});
+
+test("a column is sized and fitted alone, and dragging the plus bar adds columns", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "With a mouse.");
+	await seed(page, [example("size-table", "| Item | Cost |\n| --- | --- |\n| Rent | 330 |")]);
+	await editor(page, "size-table");
+	const cells = page.locator("#editor-body .ProseMirror td");
+	const widths = async () => { const out = []; for (const c of await page.locator("#editor-body .ProseMirror th").all()) out.push(Math.round((await c.boundingBox()).width)); return out; };
+	const start = await widths();
+	let b = await cells.first().boundingBox();
+	const line = [b.x + b.width - 1, b.y + b.height / 2];
+	await page.mouse.move(line[0] - 40, line[1]);
+	await page.mouse.move(...line, { steps: 3 });
+	await expect(page.locator(".column-resize-handle").first()).toBeVisible();
+	await page.mouse.down();
+	await page.mouse.move(line[0] + 80, line[1], { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(widths).toEqual([start[0] + 80, start[1]]);
+	await page.mouse.dblclick(line[0] + 80, line[1]);
+	await expect.poll(async () => (await widths())[0]).toBeLessThan(start[0]);
+	expect((await widths())[1]).toBe(start[1]);
+	b = await cells.last().boundingBox();
+	await page.mouse.move(b.x + 20, b.y + 10);
+	await page.mouse.move(b.x + b.width + 14, b.y + 10, { steps: 4 });
+	await expect(page.getByRole("button", { name: "Add column" })).toBeVisible();
+	await page.mouse.down();
+	await page.mouse.move(b.x + b.width + 14 + 240, b.y + 10, { steps: 6 });
+	await expect(page.locator(".pm-table-ghost:visible")).toHaveAttribute("data-label", "+2 columns");
+	await page.mouse.up();
+	await expect(page.locator("#editor-body .ProseMirror th")).toHaveCount(4);
+});
+
+test("smart cells paste whole in another table, and words with a table are cut together", async ({ page, context }, info) => {
+	test.skip(info.project.name === "phone", "With a mouse and a keyboard.");
+	await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost:8081" });
+	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "number", format: "currency", currency: "USD" }, { type: "checkbox" }] });
+	await seed(page, [example("paste-table", `Top line\n\n| Item | Cost | Paid |\n| --- | --- | --- |\n| **Rent** | 1200 | \\[x\\] |\n\n{: .cell-1-0-yellow smart=${smart}}\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nEnd line`)]);
+	await editor(page, "paste-table");
+	const tables = page.locator("#editor-body .ProseMirror table");
+	const drag = async (from, to, x = 30) => {
+		const [a, z] = [await from.boundingBox(), await to.boundingBox()];
+		await page.mouse.move(a.x + x, a.y + 10);
+		await page.mouse.down();
+		await page.mouse.move(a.x + x + 4, a.y + 10);
+		await page.mouse.move(z.x + 30, z.y + 10, { steps: 6 });
+		await page.mouse.up();
+		await page.waitForTimeout(150);
+	};
+	await drag(tables.first().locator("tbody td").first(), tables.first().locator("tbody td").nth(2));
+	await page.keyboard.press("Control+c");
+	await tables.nth(1).locator("td").first().click();
+	await page.waitForTimeout(250);
+	await page.keyboard.press("Control+v");
+	const landed = tables.nth(1).locator("td");
+	await expect(landed).toHaveText(["Rent", "$1,200.00", "Yes"]);
+	await expect(landed.first().locator("strong")).toHaveText("Rent");
+	await expect(landed.first()).toHaveAttribute("data-color", "yellow");
+
+	await drag(page.locator("#editor-body .ProseMirror > p").first(), tables.first().locator("tbody td").nth(1), 40);
+	await expect(page.locator("#editor-body .table-in-pick")).toHaveCount(1);
+	await page.keyboard.press("Control+x");
+	await expect(tables).toHaveCount(1);
+	await page.locator("#editor-body .ProseMirror > p").last().click();
+	await page.waitForTimeout(250);
+	await page.keyboard.press("End");
+	await page.keyboard.press("Control+v");
+	await expect(tables).toHaveCount(2);
+	await expect(tables.nth(1)).toHaveClass(/table--smart/);
+});
+
+test("About this card has no Length for a picture or a video, and only the playing time for music", async ({ page }, info) => {
+	const link = (id, article) => ({ ...example(id, "Some words that came with it"), article: { url: `https://example.com/${id}`, source: "example.com", ...article } });
+	await seed(page, [
+		link("pic", { type: "image" }),
+		link("vid", { type: "video", media: { provider: "Vimeo", duration: 95 } }),
+		link("song", { type: "music", music: { service: "Deezer", artist: "Someone", tracks: [{ n: 1, title: "Song", duration: 225 }] } }),
+		example("words", "Four words of text"), // and its title
+	]);
+	const rows = async (id) => {
+		await page.goto(`http://localhost:8081/#/note/${id}`);
+		await page.reload();
+		await showNotes(page, info);
+		await expect(page.locator("#reader-meta")).toContainText("Added");
+		return page.locator("#reader-meta").innerText();
+	};
+	expect(await rows("pic")).not.toContain("Length");
+	expect(await rows("vid")).not.toContain("Length");
+	const song = await rows("song");
+	expect(song).toContain("3:45");
+	expect(song.match(/Length/g)).toHaveLength(1);
+	expect(song).not.toMatch(/words|min read/);
+	expect(await rows("words")).toContain("5 words");
 });

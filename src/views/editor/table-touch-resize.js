@@ -4,15 +4,18 @@
 // columns (within EDGE px of it) grabs that line: the column follows the
 // finger, and letting go keeps the width, saved the same way as a mouse
 // drag (a cell's `colwidth`, kept as `.w-C-180` on the table's `{: …}` line).
-// The line shows while held (the same handle the mouse sees).
+// The line shows while held (the same handle the mouse sees). Two quick taps on
+// it fit the column to its words.
 //
 // It listens before the cell picker (table-touch-select.js), so a press on a
 // line sizes the column instead of picking cells or scrolling the table.
 import { Plugin } from "prosemirror-state";
 import { TableMap, cellAround, columnResizingPluginKey } from "prosemirror-tables";
 import { haptic } from "../../utils/haptics.js";
+import { COLUMN_MIN, fitColumn, holdWidths, lineOf, setWidths } from "./table-widths.js";
 
 const EDGE = 14; // px either side of a column's line that a finger can grab
+const DOUBLE_TAP_MS = 350;
 
 /** The cell whose right edge is near (x, y): its position, or -1. */
 function edgeCellAt(view, target, x, y) {
@@ -48,34 +51,19 @@ function widthOf(view, pos) {
 	return dom instanceof HTMLElement ? dom.offsetWidth / (node?.attrs.colspan || 1) : 120;
 }
 
-/** Sets every cell in the column of the cell at `pos` to `width` (as prosemirror-tables does). */
+/** Sets the width of the column whose right edge is at the cell at `pos`. */
 function setColumnWidth(view, pos, width, { history = true } = {}) {
-	const $cell = view.state.doc.resolve(pos);
-	const table = $cell.node(-1);
-	const map = TableMap.get(table);
-	const start = $cell.start(-1);
-	const col = map.colCount($cell.pos - start) + $cell.nodeAfter.attrs.colspan - 1;
-	const tr = view.state.tr;
-	for (let row = 0; row < map.height; row++) {
-		const at = row * map.width + col;
-		if (row && map.map[at] === map.map[at - map.width]) continue;
-		const cellPos = map.map[at];
-		const attrs = table.nodeAt(cellPos).attrs;
-		const index = attrs.colspan === 1 ? 0 : col - map.colCount(cellPos);
-		if (attrs.colwidth && attrs.colwidth[index] === width) continue;
-		const colwidth = attrs.colwidth ? attrs.colwidth.slice() : Array(attrs.colspan).fill(0);
-		colwidth[index] = width;
-		tr.setNodeMarkup(start + cellPos, null, { ...attrs, colwidth });
-	}
+	const { tablePos, col } = lineOf(view.state.doc, pos);
+	const tr = setWidths(view.state.tr, tablePos, { [col]: width });
 	if (!tr.docChanged) return;
 	if (!history) tr.setMeta("addToHistory", false);
 	view.dispatch(tr);
 }
 
 class TouchResize {
-	constructor(view, minWidth) {
+	constructor(view) {
 		this.view = view;
-		this.minWidth = minWidth;
+		this.tapped = { pos: -1, at: 0 }; // the last tap on a line
 		this.drag = null; // { pos, x0, w0, w, id }
 		this.target = null; // the element the finger first pressed
 		this.onStart = this.onStart.bind(this);
@@ -113,14 +101,15 @@ class TouchResize {
 		const t = d && [...e.changedTouches].find((x) => x.identifier === d.id);
 		if (!t) return;
 		e.preventDefault();
-		const w = Math.max(this.minWidth, Math.round(d.w0 + t.clientX - d.x0));
+		const w = Math.max(COLUMN_MIN, Math.round(d.w0 + t.clientX - d.x0));
 		if (w === d.w) return;
+		if (d.w === d.w0) holdWidths(this.view, lineOf(this.view.state.doc, d.pos).tablePos);
 		d.w = w;
 		// Live, but out of Undo: only the width let go is one step back.
 		setColumnWidth(this.view, d.pos, w, { history: false });
 	}
 
-	onEnd() {
+	onEnd(e) {
 		const d = this.drag;
 		this.drag = null;
 		for (const el of [this.target, window]) {
@@ -136,6 +125,13 @@ class TouchResize {
 			// Back to where it began without a step, then the final width as one Undo step.
 			setColumnWidth(this.view, d.pos, Math.round(d.w0), { history: false });
 			setColumnWidth(this.view, d.pos, d.w);
+		} else if (e?.type === "touchend") {
+			const now = performance.now();
+			if (this.tapped.pos === d.pos && now - this.tapped.at < DOUBLE_TAP_MS) {
+				const { tablePos, col } = lineOf(this.view.state.doc, d.pos);
+				fitColumn(this.view, tablePos, col);
+				this.tapped = { pos: -1, at: 0 };
+			} else this.tapped = { pos: d.pos, at: now };
 		}
 		this.view.dispatch(this.view.state.tr.setMeta(columnResizingPluginKey, { setHandle: -1 }));
 	}
@@ -146,7 +142,7 @@ class TouchResize {
 	}
 }
 
-/** Column sizing by touch; `minWidth` as columnResizing's cellMinWidth. */
-export function tableTouchResizePlugin({ minWidth = 60 } = {}) {
-	return new Plugin({ view: (view) => new TouchResize(view, minWidth) });
+/** Column sizing by touch. */
+export function tableTouchResizePlugin() {
+	return new Plugin({ view: (view) => new TouchResize(view) });
 }

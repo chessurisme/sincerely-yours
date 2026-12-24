@@ -8,14 +8,18 @@ import { closePopMenu, openPopMenu } from "../components/pop-menu.js";
 import { toast } from "../components/sheet.js";
 import { phone } from "../media-queries.js";
 import { tableAt } from "./smart-table-cells.js";
-import { checkIcon, chevronRightIcon, gripHorizontalIcon, gripVerticalIcon } from "../icons/lucide.js";
-import { addLineAtEnd, duplicateColumns, duplicateRows, lineSelection, moveLine, moveProblem, nodes, selectCells } from "./table-edits.js";
+import { checkIcon, chevronRightIcon, ellipsisVerticalIcon, gripHorizontalIcon, gripVerticalIcon } from "../icons/lucide.js";
+import { addLinesAtEnd, duplicateColumns, duplicateRows, lineSelection, moveLine, moveProblem, nodes, selectCells } from "./table-edits.js";
 import { menuItems } from "./table-menu-items.js";
+import { spanOf } from "./table-span-select.js";
+import { CELL_MIN } from "./smart-table-view.js";
 
 const GAP = 6;
 // The "+" under a table is this tall (styles/editor/table-controls.css: .pm-table-add--row).
 const ROW_BAR_H = 20;
 const DRAG_START = 4; // px the pointer travels before a press becomes a drag
+const EDGE_NEAR = 10; // px inside the table's edge that already count as going to its "+" bar
+const MAX_ADDED = 50;
 
 /** Keeps a `width` × `height` box at (left, top) inside the window. */
 function clampToWindow(left, top, width, height) {
@@ -37,7 +41,7 @@ const controlsKey = new PluginKey("tableControls");
 // editor (or one of these menus) has focus.
 function outline(state) {
 	const shown = controlsKey.getState(state);
-	if (!shown || !isInTable(state)) return DecorationSet.empty;
+	if (!shown || !isInTable(state) || spanOf(state)) return DecorationSet.empty;
 	const { map, tableStart, top, left, bottom, right } = selectedRect(state);
 	const decos = [];
 	for (const pos of map.cellsInRect({ top, left, bottom, right })) {
@@ -60,18 +64,21 @@ class TableControls {
 		this.overControls = false;
 		this.menu = null; // { kind, tablePos, index } while a menu is open
 		this.drag = null;
+		this.adding = null; // { axis, count } while a "+" bar is dragged
+		this.picked = null; // { kind, target, selection }: the row, column or cells last picked by a handle
 
 		this.colHandle = this.handle("pm-table-handle pm-table-handle--col", gripHorizontalIcon, "Column options", "col");
 		this.rowHandle = this.handle("pm-table-handle pm-table-handle--row", gripVerticalIcon, "Row options", "row");
-		this.cellHandle = this.handle("pm-table-handle pm-table-handle--cell", gripVerticalIcon, "Cell options", "cell");
+		this.cellHandle = this.handle("pm-table-handle pm-table-handle--cell", ellipsisVerticalIcon, "Cell options", "cell");
 		this.addCol = this.addBar("pm-table-add pm-table-add--col", "Add column", "col");
 		this.addRow = this.addBar("pm-table-add pm-table-add--row", "Add row", "row");
 		this.dropLine = el("div", "pm-table-drop");
+		this.ghost = el("div", "pm-table-ghost");
 		this.menuEl = el("div", "pm-table-menu");
 		this.menuEl.setAttribute("role", "menu");
 		this.colorEl = el("div", "pm-table-menu pm-table-menu--colors");
 		this.colorEl.setAttribute("role", "menu");
-		this.all = [this.colHandle, this.rowHandle, this.cellHandle, this.addCol, this.addRow, this.dropLine, this.menuEl, this.colorEl];
+		this.all = [this.colHandle, this.rowHandle, this.cellHandle, this.addCol, this.addRow, this.dropLine, this.ghost, this.menuEl, this.colorEl];
 		for (const node of this.all) {
 			node.hidden = true;
 			document.body.append(node);
@@ -85,11 +92,11 @@ class TableControls {
 		}
 
 		this.onPointerMove = (e) => {
-			if (e.pointerType === "touch" || this.drag) return;
+			if (e.pointerType === "touch" || this.drag || this.adding) return;
 			this.typing = false;
 			const tableEl = e.target instanceof Element ? e.target.closest("table") : null;
 			if (tableEl && view.dom.contains(tableEl)) this.hover = { tableEl, x: e.clientX, y: e.clientY };
-			else if (this.hover && !this.overControls && !this.nearTable(e.clientX, e.clientY)) this.hover = null;
+			else if (this.hover && !this.overControls) this.hover = this.nearTable(e.clientX, e.clientY) ? { ...this.hover, x: e.clientX, y: e.clientY } : null;
 			this.schedule();
 		};
 		this.onPointerDown = (e) => {
@@ -101,7 +108,7 @@ class TableControls {
 			// lands, or it would put the old selection back over the spot pressed.
 			this.closeMenu(view.dom.contains(e.target));
 		};
-		// A right-click on a table: the cell menu, there (Turn into smart table is in it).
+		// A right-click on a table: the cell menu, there (Convert to smart is in it).
 		this.onContext = (e) => {
 			const tableEl = e.target instanceof Element ? e.target.closest("table") : null;
 			if (!tableEl || !view.editable || !view.dom.contains(tableEl) || e.target.closest(".sm-tfoot")) return;
@@ -190,14 +197,75 @@ class TableControls {
 		b.title = label;
 		b.setAttribute("aria-label", label);
 		b.addEventListener("mousedown", (e) => e.preventDefault());
+		b.addEventListener("pointerdown", (e) => this.pressAdd(e, axis));
+		// A drag has added its own lines; a click (or Enter) adds one.
 		b.addEventListener("click", () => {
-			const target = this.target;
-			if (!target) return;
-			const tr = addLineAtEnd(this.view.state, target.tablePos, axis);
-			if (tr) this.view.dispatch(tr);
-			this.view.focus();
+			if (!this.justDragged) this.addLines(axis, 1);
+			this.justDragged = false;
 		});
 		return b;
+	}
+
+	addLines(axis, count) {
+		const tr = this.target && count > 0 && addLinesAtEnd(this.view.state, this.target.tablePos, axis, count);
+		if (tr) this.view.dispatch(tr);
+		this.view.focus();
+	}
+
+	/** Dragging a "+" bar away from the table: the rows or columns it will add are drawn as it goes. */
+	pressAdd(e, axis) {
+		this.justDragged = false;
+		if (e.button !== 0 || !this.target) return;
+		const m = this.measure(this.target.tablePos);
+		if (!m) return;
+		const bar = e.currentTarget;
+		bar.setPointerCapture?.(e.pointerId);
+		const isCol = axis === "col";
+		const from = isCol ? e.clientX : e.clientY;
+		const step = isCol ? CELL_MIN : Math.max(24, m.rows.at(-1).end - m.rows.at(-1).start);
+		const move = (ev) => {
+			const far = (isCol ? ev.clientX : ev.clientY) - from;
+			if (!this.adding && Math.abs(far) < DRAG_START) return;
+			// A line counts once a third of it is out.
+			const count = Math.min(MAX_ADDED, Math.max(0, Math.floor(far / step + 0.67)));
+			this.adding = { axis, count };
+			document.documentElement.classList.add("is-adding-table", `is-adding-table--${axis}`);
+			this.drawGhost(m, axis, count, step);
+		};
+		const end = (ev) => {
+			bar.removeEventListener("pointermove", move);
+			bar.removeEventListener("pointerup", end);
+			bar.removeEventListener("pointercancel", end);
+			const { adding } = this;
+			if (!adding) return;
+			this.adding = null;
+			this.justDragged = true;
+			this.overControls = false;
+			this.ghost.hidden = true;
+			document.documentElement.classList.remove("is-adding-table", "is-adding-table--col", "is-adding-table--row");
+			if (ev.type === "pointerup") this.addLines(axis, adding.count);
+			this.schedule();
+		};
+		bar.addEventListener("pointermove", move);
+		bar.addEventListener("pointerup", end);
+		bar.addEventListener("pointercancel", end);
+	}
+
+	drawGhost({ box }, axis, count, step) {
+		const { ghost } = this;
+		ghost.hidden = !count;
+		if (!count) return;
+		const isCol = axis === "col";
+		const size = count * step;
+		ghost.className = `pm-table-ghost pm-table-ghost--${axis}`;
+		ghost.style.setProperty("--step", `${step}px`);
+		ghost.dataset.label = `+${count} ${isCol ? "column" : "row"}${count === 1 ? "" : "s"}`;
+		Object.assign(ghost.style, {
+			left: `${isCol ? box.right : box.left}px`,
+			top: `${isCol ? box.top : box.bottom}px`,
+			width: `${isCol ? size : box.width}px`,
+			height: `${isCol ? box.height : size}px`,
+		});
 	}
 
 	// While the pointer is just past a table's right or bottom edge (where
@@ -299,7 +367,9 @@ class TableControls {
 		const { state } = view;
 		if (this.menu) return { ...this.menu.target };
 		if (this.drag) return { ...this.drag.target };
-		const focused = view.hasFocus() && isInTable(state);
+		const { picked } = this;
+		if (picked && !picked.selection.eq(state.selection)) this.picked = null;
+		const focused = view.hasFocus() && isInTable(state) && !spanOf(state);
 		let sel = null;
 		if (focused) {
 			const rect = selectedRect(state);
@@ -335,7 +405,12 @@ class TableControls {
 			this.hide();
 			return;
 		}
+		if (this.adding) return;
 		const target = this.resolveTarget();
+		// A picked row or column keeps its handle, wherever the pointer goes.
+		const { picked } = this;
+		const line = target && picked?.target.tablePos === target.tablePos && picked.kind !== "cell" ? picked : null;
+		if (line) target[line.kind] = line.target[line.kind];
 		this.target = target;
 		const m = target && (target.m || this.measure(target.tablePos));
 		if (!m || target.row >= m.rows.length || target.col >= m.cols.length) {
@@ -356,23 +431,24 @@ class TableControls {
 		const col = m.cols[target.col];
 		const row = m.rows[target.row];
 		const menuKind = this.menu?.kind;
-		this.colHandle.classList.toggle("is-active", menuKind === "col" || this.drag?.axis === "col");
-		this.rowHandle.classList.toggle("is-active", menuKind === "row" || this.drag?.axis === "row");
-		this.cellHandle.classList.toggle("is-active", menuKind === "cell");
+		const active = (kind) => menuKind === kind || this.drag?.axis === kind || (!!picked && picked.kind === kind && picked.target.tablePos === target.tablePos);
+		this.colHandle.classList.toggle("is-active", active("col"));
+		this.rowHandle.classList.toggle("is-active", active("row"));
+		this.cellHandle.classList.toggle("is-active", active("cell"));
 		at(this.colHandle, (col.start + col.end) / 2, m.box.top);
 		at(this.rowHandle, m.box.left, (row.start + row.end) / 2);
 		const sel = target.sel;
-		if (sel && !this.drag && menuKind !== "row" && menuKind !== "col") {
+		if (sel && !this.drag && !line && menuKind !== "row" && menuKind !== "col") {
 			const top = m.rows[sel.top].start;
 			const bottom = m.rows[sel.bottom - 1].end;
-			// Just inside the cell: the 5px on each side of its edge is where a column is dragged wider.
-			at(this.cellHandle, m.cols[sel.right - 1].end - 16, (top + bottom) / 2);
+			at(this.cellHandle, m.cols[sel.right - 1].end, (top + bottom) / 2);
 		} else this.cellHandle.hidden = true;
 
-		// The "+" bars, while the pointer is at the last column or row.
+		// Each "+" bar, while the pointer is at or just past its edge.
 		const hovering = !!this.hover && !this.menu && !this.drag;
-		const showCol = hovering && target.col === m.cols.length - 1;
-		const showRow = hovering && target.row === m.rows.length - 1;
+		const { x, y } = this.hover || {};
+		const showCol = hovering && x >= m.box.right - EDGE_NEAR && y < m.box.bottom + GAP;
+		const showRow = hovering && y >= m.box.bottom - EDGE_NEAR && x < m.box.right + GAP;
 		this.addCol.hidden = !showCol;
 		this.addRow.hidden = !showRow;
 		// Cut to what the note's scrolling box shows, like the handles: scrolled under the
@@ -386,11 +462,11 @@ class TableControls {
 			Object.assign(this.addCol.style, { left: `${Math.round(m.box.right + GAP)}px`, top: `${Math.round(top)}px`, height: `${Math.round(bottom - top)}px` });
 		}
 		if (showRow) {
-			const y = m.box.bottom + GAP;
+			const top = m.box.bottom + GAP;
 			const left = Math.max(m.box.left, room.left);
 			const right = Math.min(m.box.right, room.right);
-			this.addRow.hidden = y < room.top || y + ROW_BAR_H > room.bottom || right - left < 16;
-			Object.assign(this.addRow.style, { left: `${Math.round(left)}px`, top: `${Math.round(y)}px`, width: `${Math.round(right - left)}px` });
+			this.addRow.hidden = top < room.top || top + ROW_BAR_H > room.bottom || right - left < 16;
+			Object.assign(this.addRow.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, width: `${Math.round(right - left)}px` });
 		}
 		if (this.menu && !this.menu.sheet) this.placeMenu();
 	}
@@ -508,6 +584,7 @@ class TableControls {
 		const tr = kind === "cell" ? selectCells(state) : state.tr.setSelection(lineSelection(state.doc, target.tablePos, kind, kind === "row" ? target.row : target.col));
 		this.menu = { kind, target, query: "", index: 0, keyed: false };
 		view.dispatch(tr.setMeta(controlsKey, true));
+		this.picked = { kind, target, selection: view.state.selection };
 		if (phone.matches) return this.openSheet();
 		this.renderMenu();
 		this.update();
@@ -531,7 +608,7 @@ class TableControls {
 			const lines = item.divided ? ["-"] : [];
 			if (!item.submenu) return [...lines, row(item, `${i}`, item.toggle != null ? { checked: !!item.toggle } : {})];
 			const sub = item.submenu();
-			const inside = sub.items.flatMap((it, j) => (it.rule ? ["-", { head: it.label }] : [row(it, `${i}.${j}`, { checked: !!it.checked, value: it.end })]));
+			const inside = sub.items.flatMap((it, j) => (it.rule ? ["-", { head: it.label }] : [row(it, `${i}.${j}`, { checked: !!(it.checked || it.toggle), value: it.end })]));
 			return [...lines, row(item, `${i}`, { sub: inside, search: sub.search })];
 		});
 		this.update();
@@ -569,7 +646,9 @@ class TableControls {
 		const { menu } = this;
 		const all = menuItems(this.view, menu.kind, menu.target);
 		const q = menu.query.trim().toLowerCase();
-		const shown = q ? all.filter((it) => `${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) : all;
+		// Typing finds what sits inside Insert and More too.
+		const open = q ? all.flatMap((it) => (it.folds ? it.submenu().items.map((sub) => ({ ...sub, run: sub.command || sub.run })) : [it])) : all;
+		const shown = q ? open.filter((it) => `${it.label} ${it.keys || ""}`.toLowerCase().includes(q)) : open;
 		menu.index = Math.min(menu.index, Math.max(0, shown.length - 1));
 		menu.shown = shown;
 		this.menuEl.replaceChildren(this.grip(this.menuEl, (at) => (menu.moved = at)));
@@ -581,6 +660,7 @@ class TableControls {
 				this.search.setAttribute("aria-label", "Search actions");
 				this.search.addEventListener("input", () => {
 					menu.query = this.search.value;
+					this.colorEl.hidden = true;
 					menu.index = 0;
 					this.renderMenu();
 				});
@@ -589,7 +669,7 @@ class TableControls {
 			this.menuEl.append(this.search);
 		}
 		shown.forEach((item, i) => {
-			if (item.divided) this.menuEl.append(el("div", "pm-table-menu__rule"));
+			if (item.divided && i) this.menuEl.append(el("div", "pm-table-menu__rule"));
 			const row = el("button", "pm-table-menu__item", `${item.icon}<span>${item.label}</span>`);
 			row.type = "button";
 			row.setAttribute("role", item.toggle != null ? "menuitemcheckbox" : "menuitem");
@@ -647,7 +727,7 @@ class TableControls {
 
 	/**
 	 * A menu beside the row that opened it (or over the menu on a phone):
-	 * `item.submenu()` gives { title, items: [{ label, end, icon, checked, command | run, rule }], search, wide }.
+	 * `item.submenu()` gives { title, items: [{ label, end, icon, checked, toggle, command | run, rule }], search, wide }.
 	 */
 	openSub(row, item) {
 		const sub = item.submenu();
@@ -679,11 +759,20 @@ class TableControls {
 				b.append(el("span", "pm-table-menu__text", it.label));
 				if (it.end) b.append(el("span", "pm-table-menu__end pm-table-menu__key", it.end));
 				b.type = "button";
-				b.setAttribute("role", "menuitemradio");
-				b.setAttribute("aria-checked", String(!!it.checked));
+				const plain = it.checked == null && it.toggle == null;
+				b.setAttribute("role", plain ? "menuitem" : it.toggle != null ? "menuitemcheckbox" : "menuitemradio");
+				if (!plain) b.setAttribute("aria-checked", String(!!(it.checked || it.toggle)));
+				if (it.toggle != null) b.append(el("span", `pm-table-menu__switch${it.toggle ? " is-on" : ""}`));
 				if (it.checked) b.insertAdjacentHTML("beforeend", `<span class="pm-table-menu__end">${checkIcon}</span>`);
 				b.addEventListener("mousedown", (e) => e.preventDefault());
 				b.addEventListener("click", () => {
+					if (it.toggle != null) {
+						// A switch flips in place: both lists stay open, drawn anew.
+						it.command(this.view.state, this.view.dispatch);
+						this.renderMenu();
+						const at = this.menu.shown.findIndex((x) => x.label === item.label);
+						return this.openSub(this.menuEl.querySelectorAll(".pm-table-menu__item")[at], this.menu.shown[at]);
+					}
 					if (it.command) return this.run(it.command);
 					it.run();
 					this.closeMenu();
@@ -752,7 +841,7 @@ class TableControls {
 		window.removeEventListener("resize", this.reposition);
 		this.view.dom.removeEventListener("contextmenu", this.onContext);
 		window.removeEventListener("keydown", this.onEscape, true);
-		document.documentElement.classList.remove("is-dragging-table");
+		document.documentElement.classList.remove("is-dragging-table", "is-adding-table", "is-adding-table--col", "is-adding-table--row");
 		for (const node of this.all) node.remove();
 	}
 }

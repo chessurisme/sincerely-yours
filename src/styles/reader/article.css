@@ -260,7 +260,8 @@ a.reader__video-play {
    scroll box reaches across the reader's margins, so a table wider than the
    words scrolls sideways through them instead of being squeezed. It starts in
    line with the words (the padding is the margin); a small one stays in the
-   column. Columns keep 120px at least, as in the editor; Full width fills it.
+   column. Columns keep 120px at least, as in the editor, and
+   the table is as wide as its words until its columns are sized by hand.
    Measured from the scroller, its side padding added back (as the canvas
    viewer does, styles/pages/canvas.css), so the table reaches the reader's
    edges even when the Details panel leaves no wide margins. */
@@ -283,8 +284,9 @@ a.reader__video-play {
 .reader__body .table-wrap::-webkit-scrollbar {
 	display: none;
 }
-.reader__body .table-wrap:has(> .table--full) {
-	padding-inline: 0;
+/* Only while no width is set on it (utils/markdown.js: applyWidths). */
+.reader__body .table-wrap table {
+	width: auto;
 }
 .reader__body .table-wrap :is(th, td) {
 	min-width: 120px;

@@ -16,4 +16,4 @@ The production browser suite serves exact deployment headers, exercises offline 
 
 ## Longer documents
 
-`docs/design-laws.md` explains the 34 design laws the app follows and what is left to do; `docs/audit-and-refactoring-plan.md` records the inspected baseline; `docs/refactoring-validation.md` records implementation and release limits.
+`docs/audit-and-refactoring-plan.md` records the inspected baseline; `docs/refactoring-validation.md` records implementation and release limits.

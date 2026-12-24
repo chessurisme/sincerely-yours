@@ -2,8 +2,8 @@
    handles on a table's lines, the "+" bars past its edges, the line a dragged
    row or column drops on, and the row, column and cell menus. */
 
-/* A handle is a short gray bar on the line until it's pointed at; then a
-   filled grip, and it stays filled while its menu is open or it's dragged. */
+/* A handle is a short bar on the line. Pointed at, the bar turns teal; clicked, it
+   becomes a filled grip (dots for the cell's), for as long as what it picked stays picked. */
 .pm-table-handle {
 	position: fixed;
 	z-index: 999;
@@ -53,16 +53,16 @@
 	width: 14px;
 	height: 14px;
 }
-.pm-table-handle:is(:hover, :focus-visible, .is-active) {
+.pm-table-handle:is(:hover, :focus-visible)::before {
+	background: var(--teal);
+}
+.pm-table-handle.is-active {
 	color: var(--white);
 }
-.pm-table-handle:is(:hover, :focus-visible, .is-active)::before {
+.pm-table-handle.is-active::before {
 	inset: 1px;
 	border-radius: 5px;
 	background: var(--teal-fill);
-}
-.pm-table-handle--cell::before {
-	background: var(--teal-50, var(--teal));
 }
 :root.is-dragging-table,
 :root.is-dragging-table * {
@@ -103,6 +103,53 @@
 	opacity: 1;
 	background: var(--sand);
 	color: var(--teal);
+}
+
+/* What a dragged "+" bar will add: its rows or columns, drawn past the table. */
+:root.is-adding-table--col,
+:root.is-adding-table--col * {
+	cursor: col-resize !important;
+}
+:root.is-adding-table--row,
+:root.is-adding-table--row * {
+	cursor: row-resize !important;
+}
+:root.is-adding-table * {
+	-webkit-user-select: none;
+	user-select: none;
+}
+.pm-table-ghost {
+	--dir: to right;
+	position: fixed;
+	z-index: 998;
+	box-sizing: border-box;
+	border: 1px dashed var(--teal);
+	background:
+		repeating-linear-gradient(var(--dir), transparent 0 calc(var(--step) - 1px), var(--teal) 0 var(--step)),
+		color-mix(in srgb, var(--teal) 8%, transparent);
+	pointer-events: none;
+}
+.pm-table-ghost[hidden] {
+	display: none;
+}
+.pm-table-ghost--col {
+	border-right: 3px solid var(--teal);
+}
+.pm-table-ghost--row {
+	--dir: to bottom;
+	border-bottom: 3px solid var(--teal);
+}
+.pm-table-ghost::after {
+	content: attr(data-label);
+	position: absolute;
+	right: 6px;
+	bottom: 6px;
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: var(--teal-fill);
+	color: var(--white);
+	font: 500 12px / 1.4 var(--f-sans);
+	white-space: nowrap;
 }
 
 .pm-table-drop {
@@ -243,11 +290,10 @@
 	background: var(--menu-active);
 	outline: none;
 }
-.pm-table-menu__item.is-danger:hover,
-.pm-table-menu__item.is-danger.is-current {
+.pm-table-menu__item.is-danger {
 	color: var(--red, #d22b24);
 }
-.pm-table-menu__item.is-danger:hover svg.lucide {
+.pm-table-menu__item.is-danger svg.lucide {
 	color: currentColor;
 }
 .pm-table-menu__end {
@@ -333,4 +379,25 @@
 /* Cells in a table don't offer the phone's own callout on a long press. */
 .pm-editor .ProseMirror :is(td, th) {
 	-webkit-touch-callout: none;
+}
+
+/* Words picked together with a table (views/editor/table-span-select.js): the whole
+   table is tinted, not the words in it. */
+.pm-editor .ProseMirror .table-in-pick table {
+	background: color-mix(in srgb, var(--teal) 24%, transparent);
+}
+.pm-editor .ProseMirror .table-in-pick ::selection {
+	background: transparent;
+}
+
+/* A copy of one column, measured to fit it to its words (views/editor/table-widths.js). */
+.pm-editor .ProseMirror.pm-fit-measure {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: max-content;
+	min-height: 0;
+	padding: 0;
+	visibility: hidden;
+	pointer-events: none;
 }

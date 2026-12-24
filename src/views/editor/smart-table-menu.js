@@ -5,10 +5,10 @@ import { openIconPicker } from "./icon-picker.js";
 import { TYPE_ICONS } from "../smart-cells.js";
 import { cellRef, columnsOf, nodes, setColumn, setType, tableAt, toggleSmart } from "./smart-table-cells.js";
 
-/** The column menu's smart items: Type, Number format, Decimal places. */
+/** The column menu's smart items: `first` (Type, Number format, Calculate), and `more`, for its More list. */
 export function colItems(view, tablePos, c, icons) {
 	const t = tableAt(view.state.doc, tablePos);
-	if (!t || !t.table.attrs.smart) return [];
+	if (!t || !t.table.attrs.smart) return { first: [], more: [] };
 	const col = columnsOf(t)[c];
 	// The column's own icon, picked like a callout's: any Lucide icon or an emoji.
 	const pickIcon = () => {
@@ -32,7 +32,7 @@ export function colItems(view, tablePos, c, icons) {
 			{ presets: false },
 		);
 	};
-	const items = [
+	const more = [
 		{
 			label: "Icon",
 			keys: "emoji symbol picture header",
@@ -40,6 +40,9 @@ export function colItems(view, tablePos, c, icons) {
 			run: pickIcon,
 		},
 		...(col.icon ? [{ label: "Reset icon", keys: "type default remove", icon: TYPE_ICONS[col.type], run: () => setColumn(view, tablePos, c, { ...col, icon: undefined }) }] : []),
+		{ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, command: tableSwitch(tablePos, "icons") },
+	];
+	const items = [
 		{
 			label: "Type",
 			keys: "kind number select date checkbox file url email phone",
@@ -50,7 +53,7 @@ export function colItems(view, tablePos, c, icons) {
 			}),
 		},
 	];
-	items.push({
+	const calculate = {
 		label: "Calculate",
 		keys: "sum count average percent total",
 		icon: icons.calc,
@@ -64,7 +67,7 @@ export function colItems(view, tablePos, c, icons) {
 				]),
 			],
 		}),
-	});
+	};
 	const recent = recentCurrencies();
 	// Its sign beside its code ("₱ PHP"); a currency with no sign shows its code alone.
 	const currencyItem = (code) => ({
@@ -80,7 +83,7 @@ export function colItems(view, tablePos, c, icons) {
 	if (col.type === "number") {
 		items.push({
 			label: "Number format",
-			keys: "currency percent commas money",
+			keys: "currency percent commas money decimals digits places",
 			icon: icons.format,
 			submenu: () => ({
 				title: "Number format",
@@ -90,6 +93,8 @@ export function colItems(view, tablePos, c, icons) {
 						checked: (col.format || "plain") === f.id,
 						run: () => setColumn(view, tablePos, c, { ...col, format: f.id, currency: undefined }),
 					})),
+					{ rule: true, label: "Decimal places" },
+					...DECIMALS.map((d) => ({ label: d == null ? "No limit" : String(d), keys: "decimals digits places", checked: (col.decimals ?? null) === d, run: () => setColumn(view, tablePos, c, { ...col, decimals: d ?? undefined }) })),
 					// The two picked last first, then every currency (those two not again).
 					...(recent.length ? [{ rule: true, label: "Recent" }, ...recent.map(currencyItem)] : []),
 					{ rule: true, label: "Currency" },
@@ -97,24 +102,15 @@ export function colItems(view, tablePos, c, icons) {
 						.filter((code) => !recent.includes(code))
 						.map(currencyItem),
 				],
-				search: "Search currencies…",
+				search: "Search formats…",
 				wide: true,
 			}),
 		});
-		items.push({
-			label: "Decimal places",
-			keys: "decimals digits places",
-			icon: icons.decimals,
-			submenu: () => ({
-				title: "Decimal places",
-				items: DECIMALS.map((d) => ({ label: d == null ? "Default (no limit)" : String(d), checked: (col.decimals ?? null) === d, run: () => setColumn(view, tablePos, c, { ...col, decimals: d ?? undefined }) })),
-			}),
-		});
 	}
-	return items;
+	items.push(calculate);
+	return { first: items, more };
 }
 
-/** Turn into smart table / plain table, and the smart table's Column icons switch. */
 /** A switch on the table at tablePos: flips its `key` attribute. */
 function tableSwitch(tablePos, key) {
 	return (state, dispatch) => {
@@ -124,19 +120,10 @@ function tableSwitch(tablePos, key) {
 	};
 }
 
-/** Turn into smart table / plain table (the cell menu). */
+/** Convert to smart / plain, at the end of every table menu. */
 export function tableItems(view, tablePos, icons) {
 	const t = tableAt(view.state.doc, tablePos);
 	if (!t) return [];
 	const smart = !!t.table.attrs.smart;
-	return [{ label: smart ? "Turn into plain table" : "Turn into smart table", keys: "smart database typed columns", icon: icons.smart, run: () => toggleSmart(view, tablePos), divided: true }];
-}
-
-/** The column menu's switches for the whole table: Full width, and a smart table's Column icons. */
-export function tableSwitches(view, tablePos, icons) {
-	const t = tableAt(view.state.doc, tablePos);
-	if (!t) return [];
-	const items = [{ label: "Full width", keys: "wide stretch page expand size", icon: icons.full, toggle: !!t.table.attrs.full, run: tableSwitch(tablePos, "full"), divided: true }];
-	if (t.table.attrs.smart) items.push({ label: "Column icons", keys: "icons header type", icon: TYPE_ICONS.text, toggle: t.table.attrs.icons, run: tableSwitch(tablePos, "icons") });
-	return items;
+	return [{ label: smart ? "Convert to plain" : "Convert to smart", keys: "turn into table database typed columns", icon: icons.smart, run: () => toggleSmart(view, tablePos) }];
 }

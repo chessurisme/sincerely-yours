@@ -3,15 +3,15 @@ import { addRowBefore, CellSelection, deleteCellSelection, deleteTable, mergeCel
 import { tableHeaders } from "../../models/markdown-schema.js";
 import { TABLE_COLORS } from "../../utils/table-layout.js";
 import { toast } from "../components/sheet.js";
-import { colItems, tableItems, tableSwitches } from "./smart-table-menu.js";
+import { colItems, tableItems } from "./smart-table-menu.js";
 import { sortRows, tableAt } from "./smart-table-cells.js";
-import { alignCenterIcon, alignLeftIcon, alignRightIcon, arrowDownIcon, arrowDownWideNarrowIcon, arrowLeftIcon, arrowRightIcon, arrowUpIcon, arrowUpNarrowWideIcon, circleXIcon, clipboardPasteIcon, copyIcon, decimalsArrowRightIcon, dollarSignIcon, expandIcon, paintRollerIcon, panelLeftIcon, panelTopIcon, pinIcon, sheetIcon, sigmaIcon, smileIcon, tableCellsMergeIcon, tableCellsSplitIcon, trashIcon } from "../icons/lucide.js";
-import { deleteColumns, deleteRows, duplicateColumns, duplicateRows, insertColumn, insertRowBelow, nodes } from "./table-edits.js";
+import { alignCenterIcon, alignLeftIcon, alignRightIcon, arrowDownIcon, arrowDownWideNarrowIcon, arrowLeftIcon, arrowRightIcon, arrowUpIcon, arrowUpNarrowWideIcon, circleXIcon, clipboardPasteIcon, copyIcon, dollarSignIcon, ellipsisIcon, paintRollerIcon, panelLeftIcon, panelTopIcon, pinIcon, plusIcon, sheetIcon, sigmaIcon, smileIcon, tableCellsMergeIcon, tableCellsSplitIcon, trashIcon } from "../icons/lucide.js";
+import { deleteColumns, deleteRows, duplicateColumns, duplicateRows, insertColumn, insertRowBelow, nodes, sortColumns } from "./table-edits.js";
 
 const PASTE_KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘V" : "Ctrl+V";
 
 /**
- * The cell menu's Paste: what was copied goes into the picked cells, as Ctrl+V
+ * The menus' Paste: what was copied goes into the picked cells, as Ctrl+V
  * would put it (a copied table fills the cells, Markdown is read as Markdown).
  * The browser asks once before it lets the page read what was copied.
  */
@@ -66,61 +66,106 @@ export function menuItems(view, kind, target) {
 	const align = { label: "Align", keys: "left center right alignment", icon: alignLeftIcon, submenu: () => alignSub(view) };
 	const { tablePos, row: rowAt, col: colAt } = target;
 	const smart = !!t?.table.attrs.smart;
-	const smartIcons = { format: dollarSignIcon, decimals: decimalsArrowRightIcon, smart: sheetIcon, calc: sigmaIcon, full: expandIcon, icon: smileIcon };
+	const smartIcons = { format: dollarSignIcon, smart: sheetIcon, calc: sigmaIcon, icon: smileIcon };
+	const paste = { label: "Paste", keys: "clipboard insert", icon: clipboardPasteIcon, shortcut: PASTE_KEYS, run: () => void pasteClipboard(view) };
+	const clear = { label: "Clear contents", keys: "empty erase", icon: circleXIcon, command: deleteCellSelection };
+	// A short list first, in small groups; the rest one step in (docs/wiki/design-laws.md).
+	const insert = (...items) => (items.length > 1 ? { label: "Insert", keys: "add new", icon: plusIcon, folds: true, submenu: () => ({ title: "Insert", items }) } : { ...items[0], run: items[0].command });
+	const more = (...items) => ({ label: "More", icon: ellipsisIcon, folds: true, submenu: () => ({ title: "More", items, wide: true }) });
+	const duplicate = (run) => ({ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run });
+	const pin = (label, key) => ({ label, keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs[key], command: setPin(key) });
+	// The end of every menu, under one line: turning the table smart or plain, then
+	// the deletes together, so none is met by surprise among the other actions.
+	const end = (...deletes) => [...tableItems(view, tablePos, smartIcons), ...deletes.filter(Boolean), { label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable }];
+	const remove = (label, run) => ({ label, keys: "remove", icon: trashIcon, run });
+	// A smart table names its columns in its header row: it stays, on top.
+	const smartHead = smart && rowAt === 0;
+	const insertAbove = { label: "Insert above", keys: "add new row", icon: arrowUpIcon, command: addRowBefore };
+	const insertBelow = { label: "Insert below", keys: "add new row", icon: arrowDownIcon, command: insertRowBelow };
 	if (kind === "row") {
-		// A smart table names its columns in its header row: it stays, on top.
-		const head = smart && rowAt === 0;
-		return [
-			...(smart ? [] : [{ label: "Header row", icon: panelTopIcon, toggle: headerRow, run: toggleHeader("row") }]),
-			...(headerRow ? [{ label: "Pin header row", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinRow, run: setPin("pinRow") }] : []),
-			color,
-			align,
-			...(head ? [] : [{ label: "Insert above", keys: "add new row", icon: arrowUpIcon, run: addRowBefore }]),
-			{ label: "Insert below", keys: "add new row", icon: arrowDownIcon, run: insertRowBelow },
-			{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateRows },
-			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-			...(head ? [] : [{ label: "Delete", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows, divided: true }]),
-		];
+		const sort = (dir) => () => {
+			const problem = sortColumns(view, tablePos, rowAt, dir);
+			if (problem) toast(problem);
+		};
+		return grouped(
+			[paste, insert(...(smartHead ? [] : [insertAbove]), insertBelow), duplicate(duplicateRows)],
+			[
+				color,
+				sortItem("Sort columns by this row", sort),
+				align,
+				more(
+					...(smart ? [] : [{ label: "Header row", icon: panelTopIcon, toggle: headerRow, command: toggleHeader("row") }]),
+					...(headerRow ? [pin("Pin header row", "pinRow")] : []),
+					clear,
+				),
+			],
+			end(!smartHead && remove("Delete row", deleteRows)),
+		);
 	}
 	if (kind === "col") {
-		return [
-			...colItems(view, tablePos, colAt, smartIcons),
-
-			{ label: "Sort ascending", keys: "order a-z 1-9 up", icon: arrowUpNarrowWideIcon, run: () => sortRows(view, tablePos, colAt, 1) },
-			{ label: "Sort descending", keys: "order z-a 9-1 down", icon: arrowDownWideNarrowIcon, run: () => sortRows(view, tablePos, colAt, -1) },
-			...tableSwitches(view, tablePos, smartIcons),
-			{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, run: toggleHeader("column") },
-			...(headerCol ? [{ label: "Pin header column", keys: "sticky freeze", icon: pinIcon, toggle: !!t.table.attrs.pinCol, run: setPin("pinCol") }] : []),
-			color,
-			align,
-			{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, run: insertColumn(-1) },
-			{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, run: insertColumn(1) },
-			{ label: "Duplicate", keys: "copy", icon: copyIcon, shortcut: "Ctrl+D", run: duplicateColumns },
-			{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-			{ label: "Delete", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns, divided: true },
-		];
+		const col = colItems(view, tablePos, colAt, smartIcons);
+		return grouped(
+			[
+				paste,
+				insert(
+					{ label: "Insert left", keys: "add new column", icon: arrowLeftIcon, command: insertColumn(-1) },
+					{ label: "Insert right", keys: "add new column", icon: arrowRightIcon, command: insertColumn(1) },
+				),
+				duplicate(duplicateColumns),
+			],
+			col.first,
+			[
+				color,
+				sortItem("Sort rows by this column", (dir) => () => void sortRows(view, tablePos, colAt, dir)),
+				align,
+				more(
+					...col.more,
+					{ label: "Header column", icon: panelLeftIcon, toggle: headerCol, command: toggleHeader("column") },
+					...(headerCol ? [pin("Pin header column", "pinCol")] : []),
+					clear,
+				),
+			],
+			end(remove("Delete column", deleteColumns)),
+		);
 	}
-	const items = [color, align];
-	if (!smart && mergeCells(state)) items.push({ label: "Merge cells", icon: tableCellsMergeIcon, run: mergeCells });
-	if (splitCell(state)) items.push({ label: "Unmerge cells", keys: "split", icon: tableCellsSplitIcon, run: splitCell });
-	items.push(
-		...tableItems(view, tablePos, smartIcons),
-		{ label: "Paste", keys: "clipboard insert", icon: clipboardPasteIcon, shortcut: PASTE_KEYS, run: () => void pasteClipboard(view), divided: true },
-		{ label: "Clear contents", keys: "empty erase", icon: circleXIcon, run: deleteCellSelection },
-	);
-	// Every delete together at the end, under one line, so none is met by surprise
-	// among the other actions: the picked rows (a smart table's header row stays),
-	// the picked columns, then the table.
-	const sel = target.sel;
+	const { sel } = target;
 	const rows = sel ? sel.bottom - sel.top : 1;
 	const cols = sel ? sel.right - sel.left : 1;
-	const deletes = [];
-	if (!(smart && rowAt === 0)) deletes.push({ label: rows > 1 ? "Delete rows" : "Delete row", keys: "remove row", icon: trashIcon, danger: true, run: deleteRows });
-	deletes.push({ label: cols > 1 ? "Delete columns" : "Delete column", keys: "remove column", icon: trashIcon, danger: true, run: deleteColumns });
-	deletes.push({ label: "Delete table", keys: "remove", icon: trashIcon, danger: true, run: deleteTable });
-	deletes[0].divided = true;
-	items.push(...deletes);
-	return items;
+	// Whole columns picked: a delete is for them, not for every row they cross.
+	const wholeCols = !!t && rows === t.map.height && cols < t.map.width && rows > 1;
+	return grouped(
+		[paste, insert(...(smartHead ? [] : [insertAbove]), insertBelow), { ...clear, run: clear.command }],
+		[
+			color,
+			align,
+			...(!smart && mergeCells(state) ? [{ label: "Merge cells", icon: tableCellsMergeIcon, run: mergeCells }] : []),
+			...(splitCell(state) ? [{ label: "Unmerge cells", keys: "split", icon: tableCellsSplitIcon, run: splitCell }] : []),
+		],
+		end(wholeCols ? remove(cols > 1 ? "Delete columns" : "Delete column", deleteColumns) : !smartHead && remove(rows > 1 ? "Delete rows" : "Delete row", deleteRows)),
+	);
+}
+
+/** The groups as one list, a line between each two; an empty group leaves no line. */
+function grouped(...groups) {
+	return groups
+		.filter((group) => group.length)
+		.flatMap((group, g) => group.map((item, i) => (g && !i ? { ...item, divided: true } : item)));
+}
+
+/** The Sort row: a list of its two directions. `run(dir)` gives the action. */
+function sortItem(title, run) {
+	return {
+		label: "Sort",
+		keys: "order ascending descending a-z z-a 1-9",
+		icon: arrowUpNarrowWideIcon,
+		submenu: () => ({
+			title,
+			items: [
+				{ label: "Ascending", end: "A → Z", icon: arrowUpNarrowWideIcon, run: run(1) },
+				{ label: "Descending", end: "Z → A", icon: arrowDownWideNarrowIcon, run: run(-1) },
+			],
+		}),
+	};
 }
 
 /** The Color list: the selected cells' background. */

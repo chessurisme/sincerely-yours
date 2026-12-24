@@ -35,7 +35,7 @@ import { notePdfPages, pdfTextEl } from "./pdf-text.js";
 import { paintPins } from "./pins.js";
 import { paintAiQuick } from "./ai-quick.js";
 import { feelingsEl } from "./feelings.js";
-import { articleMetaRows, cardLinks, fromLink, idChip, indexLinks, sourceLinkEl } from "./metadata.js";
+import { articleMetaRows, cardLinks, fromLink, idChip, indexLinks, lengthRow, sourceLinkEl } from "./metadata.js";
 import { indexesWith } from "../../models/index-rules.js";
 import { musicViewerEl } from "./music.js";
 import { canvasViewerEl } from "../canvas/viewer.js";
@@ -356,12 +356,6 @@ export function watchReaderRoom() {
 	new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 }
 
-/** "1 file · 46.1 MB", or "3 files · 2.4 MB". */
-function filesLabel(list) {
-	const bytes = list.reduce((sum, a) => sum + (a.size || 0), 0);
-	return [`${list.length} file${list.length === 1 ? "" : "s"}`, attView.sizeLabel(bytes)].filter(Boolean).join(" · ");
-}
-
 export function fillReader(n) {
 	placeReaderHead(n);
 	fillArticleParts(n);
@@ -411,8 +405,7 @@ export function fillReader(n) {
 	const rows = [
 		["Added", added],
 		...(edited !== added ? [["Edited", edited]] : []),
-		// A card of files and no words says how much it holds, not "0 words".
-		!words && n.attachments?.length ? ["Files", filesLabel(n.attachments)] : ["Length", words ? `${words.toLocaleString()} word${words === 1 ? "" : "s"} · ${readingTime(words)}` : "No words"],
+		...lengthRow(n, words),
 	];
 	if (n.article) {
 		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);

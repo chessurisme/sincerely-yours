@@ -161,7 +161,7 @@ test.describe("on a phone", () => {
 		await expect(sheet).toHaveCount(0);
 		await expect(editor.locator("td", { hasText: "Milk" })).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 		await open("Eggs", "Row");
-		await sheet.getByRole("button", { name: "Delete" }).tap();
+		await sheet.getByRole("button", { name: "Delete row" }).tap();
 		await expect(editor.locator("tr")).toHaveCount(2);
 		await open("Milk", "Cell");
 		await sheet.getByRole("button", { name: "Close" }).tap();

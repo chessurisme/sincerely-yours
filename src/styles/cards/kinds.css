@@ -314,7 +314,7 @@
 }
 .card__body .kind-table th {
 	border-bottom: 2px solid var(--ink);
-	color: var(--black);
+	color: var(--gray);
 	font-weight: 700;
 }
 .card__body .kind-table :is(td, th):has(p, ul, ol, blockquote, pre) {

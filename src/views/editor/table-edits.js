@@ -1,9 +1,14 @@
 // Changes to a table's rows and columns: copy, move, insert, delete. No page parts:
 // each takes the editor's state and hands back or sends a transaction.
+import { Transform } from "prosemirror-transform";
 import { addColumn, addRow, CellSelection, deleteColumn, deleteRow, deleteTable, isInTable, selectedRect } from "prosemirror-tables";
+import { Fragment } from "prosemirror-model";
 import { schema, tableHeaders } from "../../models/markdown-schema.js";
 import { nextCellText } from "../../models/row-pattern.js";
+import { compareCells } from "../../models/smart-table.js";
 import { tableAt } from "./smart-table-cells.js";
+import { CELL_MIN } from "./smart-table-view.js";
+import { keptWidths, setWidths } from "./table-widths.js";
 
 export const { nodes } = schema;
 
@@ -158,13 +163,15 @@ export function moveLine(state, tablePos, axis, index, gap) {
 /**
  * Adds a column at grid column `col`. Each of its cells takes the color of
  * the cell on its left in the same row (the one on its right when it's the
- * first column), so a colored row stays colored.
+ * first column), so a colored row stays colored. In a table whose columns all
+ * have a width it gets one too, or the whole table would let go of its size.
  */
-function addColumnAt(state, tablePos, col) {
-	const t = tableAt(state.doc, tablePos);
+function addColumnAt(tr, tablePos, col) {
+	const t = tableAt(tr.doc, tablePos);
 	if (!t) return null;
-	const tr = state.tr;
+	const sized = keptWidths(t).every(Boolean);
 	addColumn(tr, t, col);
+	if (sized) setWidths(tr, tablePos, { [col]: CELL_MIN });
 	const n = tableAt(tr.doc, tablePos);
 	const from = col > 0 ? col - 1 : col + 1;
 	if (!n || from >= n.map.width) return tr;
@@ -185,7 +192,7 @@ export function insertColumn(side) {
 	return (state, dispatch) => {
 		if (!isInTable(state)) return false;
 		const rect = selectedRect(state);
-		const tr = addColumnAt(state, rect.tableStart - 1, side < 0 ? rect.left : rect.right);
+		const tr = addColumnAt(state.tr, rect.tableStart - 1, side < 0 ? rect.left : rect.right);
 		if (tr && dispatch) dispatch(tr.scrollIntoView());
 		return !!tr;
 	};
@@ -245,13 +252,41 @@ export function insertRowBelow(state, dispatch) {
 	return true;
 }
 
-export function addLineAtEnd(state, tablePos, axis) {
-	const t = tableAt(state.doc, tablePos);
-	if (!t) return null;
-	const tr = state.tr;
-	if (axis === "row") {
-		addRow(tr, t, t.map.height);
-		fillNewRow(tr, tablePos, t.map.height);
-	} else return addColumnAt(state, tablePos, t.map.width);
+/** Adds `count` rows (or columns) past the table's end, as one change. */
+export function addLinesAtEnd(state, tablePos, axis, count = 1) {
+	if (!tableAt(state.doc, tablePos)) return null;
+	const { tr } = state;
+	for (let i = 0; i < count; i++) {
+		const t = tableAt(tr.doc, tablePos);
+		// A change of its own each time: prosemirror-tables' addColumn reads places through every step made so far.
+		const one = new Transform(tr.doc);
+		if (axis === "row") {
+			addRow(one, t, t.map.height);
+			fillNewRow(one, tablePos, t.map.height);
+		} else addColumnAt(one, tablePos, t.map.width);
+		for (const step of one.steps) tr.step(step);
+	}
 	return tr;
+}
+
+/**
+ * Puts the columns in order of what row `r` says in each, `dir` 1 up or -1 down.
+ * A header column stays first. Empty cells go last, as when rows are sorted.
+ * Returns why it can't, or "".
+ */
+export function sortColumns(view, tablePos, r, dir) {
+	const t = tableAt(view.state.doc, tablePos);
+	if (!t) return "";
+	const { table, map } = t;
+	if (new Set(map.map).size < map.map.length) return "Unmerge the cells first to sort the columns";
+	const words = (c) => table.child(r).child(c).textContent;
+	const held = tableHeaders(table).headerCol ? 1 : 0;
+	const order = Array.from({ length: map.width - held }, (_, i) => i + held).sort((a, b) => compareCells({ type: "text" }, words(a), words(b), dir) || a - b);
+	if (held) order.unshift(0);
+	if (order.every((c, i) => c === i)) return "";
+	const rows = [];
+	table.forEach((row) => rows.push(row.copy(Fragment.from(order.map((c) => row.child(c))))));
+	const tr = view.state.tr.replaceWith(tablePos, tablePos + table.nodeSize, table.copy(Fragment.from(rows)));
+	view.dispatch(tr.setSelection(lineSelection(tr.doc, tablePos, "row", r)));
+	return "";
 }

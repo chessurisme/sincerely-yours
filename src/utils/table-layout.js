@@ -32,7 +32,7 @@ export function unpackTableCell(markdown) {
 
 /** A table's merges and colors from its option names (`.merge-0-0-1-2`, `.row-1-blue`, …). */
 export function readTableLayout(names) {
-	const layout = { merges: [], rows: {}, cols: {}, cells: {}, widths: {}, full: false, rowAligns: {}, cellAligns: {} };
+	const layout = { merges: [], rows: {}, cols: {}, cells: {}, widths: {}, rowAligns: {}, cellAligns: {} };
 	for (const name of names) {
 		let m = /^\.merge-(\d+)-(\d+)-(\d+)-(\d+)$/.exec(name);
 		if (m) {
@@ -58,10 +58,6 @@ export function readTableLayout(names) {
 		m = /^\.al-(\d+)-(\d+)-([a-z]+)$/.exec(name);
 		if (m && TABLE_ALIGNS.includes(m[3])) {
 			layout.cellAligns[`${m[1]}-${m[2]}`] = m[3];
-			continue;
-		}
-		if (name === ".full") {
-			layout.full = true;
 			continue;
 		}
 		m = /^\.cell-(\d+)-(\d+)-([a-z]+)$/.exec(name);

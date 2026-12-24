@@ -51,6 +51,7 @@ File names in it are under `src/` unless they start with another folder.
 | [data-formats](docs/wiki/data-formats.md) | The fields of a canvas, an Index, a link card, a smart table, a note's Markdown, an API op |
 | [server-functions](docs/wiki/server-functions.md) | What each function in `api/` takes, answers and never keeps |
 | [extensions-api](docs/wiki/extensions-api.md) | The REST API, the MCP server, keys, agent sign-in |
+| [design-laws](docs/wiki/design-laws.md) | The 34 design laws. Read its checklist before making or changing a menu, a list or a screen |
 | [styles](docs/wiki/styles.md) | Liquid glass, icons, haptics, motion, fonts |
 | [build-and-tests](docs/wiki/build-and-tests.md) | Size limits, what loads late, what the browser tests cover |
 

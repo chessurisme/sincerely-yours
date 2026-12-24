@@ -172,7 +172,8 @@
 }
 .table-wrap th {
 	background: var(--sand);
-	font-weight: 600;
+	color: var(--gray);
+	font-weight: 700;
 }
 /* A header column: the first cell of each row, set like the header row. */
 .table-wrap tbody th {

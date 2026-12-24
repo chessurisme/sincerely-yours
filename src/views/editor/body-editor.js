@@ -20,7 +20,7 @@ import { Fragment, Slice } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { MAX_WIDTH, MIN_WIDTH, cleanWidth } from "../../models/picture-layout.js";
-import { CellSelection, columnResizing, goToNextCell, tableEditing } from "prosemirror-tables";
+import { CellSelection, columnResizing, goToNextCell } from "prosemirror-tables";
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { parseMarkdown, schema, serializeMarkdown } from "../../models/markdown-schema.js";
@@ -47,7 +47,9 @@ import { smartTablePlugin } from "./smart-table.js";
 import { timecodesPlugin } from "./timecodes.js";
 import { tableTouchResizePlugin } from "./table-touch-resize.js";
 import { tableTouchSelectPlugin } from "./table-touch-select.js";
-import { tableDragSelectPlugin } from "./table-drag-select.js";
+import { tableClipboardPlugin } from "./table-clipboard.js";
+import { tableEditingPlugin, tableSpanPlugin } from "./table-span-select.js";
+import { COLUMN_MIN, tableWidthsPlugin } from "./table-widths.js";
 import { wikilinkPlugin } from "./wikilinks.js";
 
 const { nodes, marks } = schema;
@@ -481,6 +483,8 @@ const markdownPastePlugin = new Plugin({
 			if (!text || $from.parent.type.spec.code || selection instanceof CellSelection) return false;
 			const inCell = selection instanceof TextSelection && $from.sameParent($to) && Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1)).some((node) => ["cell", "header_cell"].includes(node.type.spec.tableRole));
 			const html = event.clipboardData.getData("text/html");
+			// A checkbox cell's "[x]" would read as a checklist, and its table be lost.
+			if (html.includes("data-pm-slice") && /<table\b/i.test(html)) return false;
 			if (inCell ? html : !hasTaskLines(text) && (richHtml(html) || !looksLikeMarkdown(text))) return false;
 			const doc = inCell ? parseMarkdown(text.replace(/\r\n?/g, "\n")) : linesApart(parseMarkdown(text.replace(/\r\n?/g, "\n")));
 			let tr = view.state.tr;
@@ -845,9 +849,11 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock, dockEnd, phoneBar }),
 				// Before the keymaps, so Tab and → fill in an answer on offer.
 				mathGhostPlugin(),
+				// Before anything that reads Backspace or typed words.
+				tableSpanPlugin(),
 				tableControlsPlugin(),
 				// Before the cell picker: a finger on a column's line sizes it.
-				tableTouchResizePlugin({ minWidth: 60 }),
+				tableTouchResizePlugin(),
 				tableTouchSelectPlugin(),
 				// Before the keymaps: a picked smart cell opens its picker on Enter or a letter.
 				smartTablePlugin(),
@@ -858,10 +864,11 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				dropCursor({ color: "var(--teal)", width: 2 }),
 				gapCursor(),
 				// Drag a column's edge to size it; before tableEditing, as prosemirror-tables asks. Our TableView draws the table.
-				columnResizing({ View: null, cellMinWidth: 60, defaultCellMinWidth: CELL_MIN }),
-				tableEditing(),
-				// After tableEditing: a mouse drag down one column picks the column, sideways too the table.
-				tableDragSelectPlugin(),
+				tableWidthsPlugin(),
+				columnResizing({ View: null, cellMinWidth: COLUMN_MIN, defaultCellMinWidth: CELL_MIN }),
+				// Before tableEditing, whose own paste cuts a copied table to the picked cells.
+				tableClipboardPlugin(),
+				tableEditingPlugin(),
 				placeholderPlugin(placeholder),
 				imageDropPlugin,
 				markdownPastePlugin,
