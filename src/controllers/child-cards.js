@@ -3,6 +3,8 @@
 // order, and the sheets that pick where. The reader's Cards tab
 // (views/reader/child-cards.js) and the card menus call these.
 import { HAS_NOTES, canCopyInto, canMoveInto, childrenOf, copyIntoCard, hasChildren, intoCard, isChild, outOfCard, parentOf, reorderChildren } from "../models/child-cards.js";
+import "../styles/components/index-pick.css";
+import { pickMatches } from "../models/card-pick.js";
 import { FIRST_PAGE, allNotesText, notePages, withPageBody, withoutPage } from "../models/annotation-pages.js";
 import { typeIcon } from "../models/card-types.js";
 import { db, uid } from "../models/db.js";
@@ -154,25 +156,23 @@ export const cardOf = (n) => parentOf(state.notes, n);
 function pickCard({ title, text, filter, onPick, empty = "Nothing found." }) {
 	const wrap = el("div", "index-pick child-pick");
 	const input = el("input", "name-input index-pick__search");
-	Object.assign(input, { type: "search", placeholder: "Search cards", autocomplete: "off" });
+	Object.assign(input, { type: "search", placeholder: "Search by name, tag or ID", autocomplete: "off" });
 	input.setAttribute("aria-label", "Search cards");
 	const ul = el("ul", "rows index-pick__list");
 	wrap.append(input, ul);
 	const draw = () => {
-		const q = input.value.trim().toLowerCase();
 		const rows = [];
 		for (const n of shownCards(state.notes)) {
 			if (rows.length >= 40) break;
-			if (!filter(n)) continue;
+			if (!filter(n) || !pickMatches(n, input.value)) continue;
 			const name = shortName(n);
-			if (q && !name.toLowerCase().includes(q) && !shortId(n).startsWith(q.replace(/^#/, "")) && !(n.tags || []).some((t) => t.includes(q.replace(/^#/, "")))) continue;
 			const li = el("li");
 			const b = el("button", "row pick__row");
 			b.type = "button";
 			b.dataset.pick = n.id;
-			b.innerHTML = `${typeIcon(cardType(n) || "note", "icon icon--16")}<span class="row__label"></span><span class="child-pick__id"></span>`;
+			b.innerHTML = `${typeIcon(cardType(n) || "note", "icon icon--16")}<span class="row__label"></span><span class="index-pick__id"></span>`;
 			b.querySelector(".row__label").textContent = name;
-			b.querySelector(".child-pick__id").textContent = shortId(n);
+			b.querySelector(".index-pick__id").textContent = shortId(n);
 			li.append(b);
 			rows.push(li);
 		}
@@ -188,7 +188,7 @@ function pickCard({ title, text, filter, onPick, empty = "Nothing found." }) {
 		onPick(n);
 	});
 	draw();
-	showSheet({ title, text, content: wrap, actions: [{ label: "Cancel", style: "white" }] });
+	showSheet({ title, text, content: wrap, className: "sheet--pick", actions: [{ label: "Cancel", style: "white" }] });
 	setTimeout(() => input.focus(), 350);
 }
 

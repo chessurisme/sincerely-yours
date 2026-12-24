@@ -129,8 +129,8 @@ test("a suggested Index is made only on a yes, then kept up and corrected", asyn
 	await expect(page.locator(".index-tree__empty")).toBeVisible();
 	await page.locator(".index-tree").getByRole("button", { name: "More for Europe" }).click();
 	await page.getByRole("menuitem", { name: "Add cards" }).click();
-	await page.locator("#sheet-body").getByRole("button", { name: "Notes from Lisbon", exact: true }).click();
-	await page.locator("#sheet-body").getByRole("button", { name: "Notes from Tallinn", exact: true }).click();
+	await page.locator("#sheet-body .pick__row").filter({ hasText: "Notes from Lisbon" }).click();
+	await page.locator("#sheet-body .pick__row").filter({ hasText: "Notes from Tallinn" }).click();
 	await page.getByRole("button", { name: "Done" }).click();
 	// Sections come before cards; Lisbon is now in both Trips and Europe.
 	await expect(page.locator(".index-tree > li").first()).toContainText("Europe");

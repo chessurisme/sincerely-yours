@@ -1,0 +1,98 @@
+/* ==========================================================================
+   The sheets that list cards or Indexes to pick from: Add cards and Add to
+   Index (controllers/indexes.js), and Add a card, Move to and Copy into
+   (controllers/child-cards.js). Both load this: kept with the Index pages'
+   styles, a list opened from the reader had none and ran off the screen.
+   ========================================================================== */
+
+/* The sheet is never taller than the window: only its list gives way and
+   scrolls, so the search box and the buttons stay in view. */
+.sheet--pick {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100dvh - var(--sp-md) - env(titlebar-area-height, 0px));
+	overflow-y: auto;
+}
+.sheet--pick[hidden] {
+	display: none;
+}
+.sheet--pick > .sheet__bar,
+.sheet--pick .sheet__text,
+.sheet--pick .sheet__actions {
+	flex: none;
+}
+.sheet--pick > .sheet__body {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+.index-pick {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	gap: var(--sp-xs);
+	min-height: 0;
+	margin-top: var(--sp-sm);
+}
+.index-pick > * {
+	flex: none;
+}
+.index-pick > .index-pick__list {
+	flex: 0 1 auto;
+	min-height: 52px; /* one row */
+	max-height: 50vh;
+	overflow-y: auto;
+}
+.index-pick__search {
+	width: 100%;
+}
+.index-pick__warn {
+	margin: 0;
+	font-size: var(--fs-caption);
+	color: var(--orange-ink);
+}
+.index-pick__id {
+	flex: none;
+	font: 400 var(--fs-caption) / 1 var(--f-mono, ui-monospace, monospace);
+	color: var(--gray);
+	letter-spacing: 0.02em;
+}
+.index-pick__search {
+	font: 400 var(--fs-title3) / 1.3 var(--f-serif);
+	color: var(--black);
+}
+.index-pick__search[hidden] {
+	display: none;
+}
+.index-pick__sub {
+	flex: none;
+	overflow: hidden;
+	max-width: 45%;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.index-pick__row .row__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.index-pick__row[aria-pressed="mixed"] .pick__check {
+	opacity: 0.4;
+	scale: 1;
+}
+.index-pick__more {
+	margin: 0;
+	font-size: var(--fs-caption);
+	color: var(--gray);
+}
+.index-pick__more:empty {
+	display: none;
+}
+.index-pick .index-page__empty {
+	padding: var(--sp-md) var(--sp-2xs);
+	color: var(--gray);
+	font-size: var(--fs-callout);
+}

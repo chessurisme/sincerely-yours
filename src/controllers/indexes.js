@@ -7,9 +7,12 @@
 // An idea is only an idea: one quiet line under the list, and nothing is made
 // until the person says yes.
 import "../styles/pages/indexes.css";
+import "../styles/components/index-pick.css";
 import { placesOf, SOFT_DEPTH, SORTS, aboutName, cardsUnder, fitsAbout, readAbout, isManual, rootIndexes, sortIndexes, treeEntries, cleanIndexName, depthOver, depthUnder, indexesWith, liveEntries, MAX_INDEX_NAME, MAX_INDEX_NOTE, sortOf, tooDeep, wouldLoop } from "../models/index-rules.js";
 import { addToIndex, changeIndex, createIndex, deleteIndex, dismissSuggestion, entryFacts, findIndex, followIndex, indexNotes, mergeShelves, moveInIndex, pinIndex, rememberIndexes, removeFromIndex, sortIndex, undoIndexes, waitingSuggestions } from "../models/indexes.js";
 import { openPopMenu } from "../views/components/pop-menu.js";
+import { pickMatches } from "../models/card-pick.js";
+import { shortId } from "../models/note-links.js";
 import { typeIcon } from "../models/card-types.js";
 import { cardType } from "../models/note.js";
 import { nowPlaying } from "../models/now-playing.js";
@@ -812,7 +815,7 @@ function sectionsUnder(index) {
 }
 
 /** A row to tap in a picking list, ticked while `on` ("mixed" when only some of the cards are in). */
-function pickRow({ id, icon, label, sub = "", on }) {
+function pickRow({ id, icon, label, sub = "", code = "", on }) {
 	const li = el("li");
 	const b = el("button", "row pick__row index-pick__row");
 	b.type = "button";
@@ -820,6 +823,7 @@ function pickRow({ id, icon, label, sub = "", on }) {
 	b.setAttribute("aria-pressed", String(on));
 	b.innerHTML = `${icon}<span class="row__label"></span>${sprite("check", "icon icon--16 pick__check")}`;
 	b.querySelector(".row__label").textContent = label;
+	if (code) b.querySelector(".row__label").after(el("span", "index-pick__id", code));
 	if (sub) b.querySelector(".row__label").after(el("span", "index-pick__sub", sub));
 	li.append(b);
 	return li;
@@ -840,7 +844,7 @@ function redrawPick(ul, draw, id) {
 function openPicker(index, path = "") {
 	const wrap = el("div", "index-pick");
 	const input = el("input", "name-input index-pick__search");
-	Object.assign(input, { type: "search", placeholder: "Search your cards", autocomplete: "off" });
+	Object.assign(input, { type: "search", placeholder: "Search by name, tag or ID", autocomplete: "off" });
 	input.setAttribute("aria-label", "Search your cards");
 	const ul = el("ul", "rows index-pick__list");
 	const more = el("p", "index-pick__more");
@@ -850,16 +854,15 @@ function openPicker(index, path = "") {
 	const draw = () => {
 		const cur = findIndex(index.id);
 		if (!cur) return;
-		const q = input.value.trim().toLowerCase();
 		const has = new Set(cur.entries.filter((e) => e.kind === "note").map((e) => e.id));
 		const inside = new Map();
 		for (const s of sectionsUnder(cur)) for (const e of s.entries) if (e.kind === "note" && !inside.has(e.id)) inside.set(e.id, s.name);
-		const found = q ? notes.filter((n) => shortName(n).toLowerCase().includes(q) || (n.tags || []).some((t) => t.includes(q.replace(/^#/, "")))) : notes;
+		const found = notes.filter((n) => pickMatches(n, input.value));
 		ul.replaceChildren(...found.slice(0, PICK_SHOWN).map((n) => {
 			const shown = entryName(n);
-			return pickRow({ id: n.id, icon: typeIcon(cardType(n) || "note", "icon icon--16"), label: `${shown.child ? "⤷ " : ""}${shown.name}`, sub: !has.has(n.id) && inside.has(n.id) ? `in ${inside.get(n.id)}` : "", on: has.has(n.id) });
+			return pickRow({ id: n.id, icon: typeIcon(cardType(n) || "note", "icon icon--16"), label: `${shown.child ? "⤷ " : ""}${shown.name}`, sub: !has.has(n.id) && inside.has(n.id) ? `in ${inside.get(n.id)}` : "", code: shortId(n), on: has.has(n.id) });
 		}));
-		if (!found.length) ul.append(el("li", "index-page__empty", q ? "No card found." : "You have no cards yet."));
+		if (!found.length) ul.append(el("li", "index-page__empty", input.value.trim() ? "No card found." : "You have no cards yet."));
 		more.textContent = found.length > PICK_SHOWN ? "Search to find older cards." : "";
 	};
 	input.addEventListener("input", draw);
@@ -873,7 +876,7 @@ function openPicker(index, path = "") {
 	});
 	draw();
 	if (path) openBranch(path);
-	showSheet({ title: `Add cards to ${index.name}`, text: "Tap a card to add it or take it off.", content: wrap, actions: [{ label: "Done", style: "dark" }] });
+	showSheet({ title: `Add cards to ${index.name}`, text: "Tap a card to add it or take it off.", content: wrap, className: "sheet--pick", actions: [{ label: "Done", style: "dark" }] });
 	document.addEventListener("sheet:closed", () => redraw(), { once: true });
 	setTimeout(() => input.focus(), 350);
 }
@@ -913,7 +916,7 @@ function openInside(index, path = "") {
 	});
 	draw();
 	if (path) openBranch(path);
-	showSheet({ title: `Put an Index inside ${index.name}`, text: "It becomes a section here, with all its cards. Indexes already inside another one aren't listed.", content: wrap, actions: [{ label: "Done", style: "dark" }] });
+	showSheet({ title: `Put an Index inside ${index.name}`, text: "It becomes a section here, with all its cards. Indexes already inside another one aren't listed.", content: wrap, className: "sheet--pick", actions: [{ label: "Done", style: "dark" }] });
 	document.addEventListener("sheet:closed", () => { redraw(); renderPins(); }, { once: true });
 }
 
@@ -959,6 +962,7 @@ export function chooseIndexes(notes, { onDone = null } = {}) {
 		title: ids.length > 1 ? `Add ${ids.length} cards to an Index` : "Add to Index",
 		text: state.indexes.length ? "A card can be in many Indexes." : "You have no Indexes yet. Make one to start.",
 		content: wrap,
+		className: "sheet--pick",
 		actions: [
 			{ label: "New Index", style: "outline", onClick: () => { making = true; openCreate({ withNotes: notes, onDone }); } },
 			{ label: "Done", style: "dark", onClick: () => { if (!making) onDone?.(); } },

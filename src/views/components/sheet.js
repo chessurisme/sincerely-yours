@@ -39,6 +39,7 @@ function el(tag, cls, text) {
  * showSheet({
  *   tone: 'neutral' | 'danger' | 'dark',
  *   title, text,
+ *   className: '',             // one more class on the sheet, for a layout of its own
  *   content: Node,             // optional rich body, after the text
  *   progress: false,           // adds a progress bar; returns setProgress(0..1)
  *   dismissible: true,         // X and backdrop close it
@@ -53,7 +54,7 @@ export function showSheet(opts) {
   backdrop.classList.remove('is-closing');
   current = opts;
   const toneClass = opts.tone === 'danger' ? ' sheet--danger' : opts.tone === 'dark' ? ' sheet--dark' : '';
-  sheet.className = 'sheet' + toneClass;
+  sheet.className = 'sheet' + toneClass + (opts.className ? ' ' + opts.className : '');
   titleEl.textContent = opts.title || '';
   bodyEl.innerHTML = '';
 
