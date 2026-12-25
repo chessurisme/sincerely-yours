@@ -103,6 +103,27 @@ test("the whole space grows as a disc: wider with more stars, never escaping its
 	assert.ok(big < spaceRadius(120) * 1.25, "and stay inside the edge the camera frames");
 });
 
+test("the whole space is one round sky: stars of every feeling share it, out to its edge", () => {
+	const count = 300;
+	const feelings = ["", "yellow", "", "green", "blue"];
+	let seed = 5;
+	const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+	const nodes = Array.from({ length: count }, (_, i) => ({ x: 0, y: 0, vx: 0, vy: 0, size: 1.6, mass: 1, shown: false, order: i, feeling: feelings[i % 5] }));
+	const links = nodes.slice(1).map((_, i) => ({ a: i + 1, b: Math.floor(rand() * (i + 1)), rest: 16, strength: 0.8 }));
+	for (let i = 0; i < count; i++) { Object.assign(nodes[i], arrivalSpot(i, nodes, i ? [links[i - 1]] : [], rand), { shown: true }); stepSpace(nodes, links); }
+	for (let k = 0; k < 500; k++) stepSpace(nodes, links);
+	const edge = spaceRadius(count);
+	const radii = nodes.map((n) => Math.hypot(n.x, n.y));
+	assert.ok(Math.max(...radii) < edge + 4, "all inside the one circle that is drawn");
+	const outer = radii.filter((r) => r > edge * Math.SQRT1_2).length;
+	assert.ok(outer > count * 0.35 && outer < count * 0.65, `an even fill: the outer half holds ${outer} of ${count}`);
+	for (const f of ["yellow", "green", "blue"]) {
+		const own = nodes.filter((n) => n.feeling === f);
+		const off = Math.hypot(own.reduce((s, n) => s + n.x, 0), own.reduce((s, n) => s + n.y, 0)) / own.length;
+		assert.ok(off < edge * 0.3, `${f} stars are spread through it, not off in a circle of their own`);
+	}
+});
+
 test("a star glows in the mood color most of its card's feelings share", () => {
 	assert.equal(feelingOf(["Calm", "Excited", "Peaceful"]), "green");
 	assert.equal(feelingOf(["excited", "calm"]), "yellow", "a tie goes to the first feeling");

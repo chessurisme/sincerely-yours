@@ -1,13 +1,19 @@
 // A mouse, fingers or a key on the map: dragging a star, moving the sky, zooming, choosing.
-export function wireHands(el, { svg, stars }, nodes, camera, motion, choice) {
+export function wireHands(el, { canvas, buttons, starAt }, nodes, camera, motion, choice) {
 	const pointers = new Map();
 	let press = null; // { star, x, y, moved }
 	let pinch = null;
-	stars.addEventListener("pointermove", (e) => { const star = e.target.closest("[data-star]"); if (star && !motion.held() && !pointers.size && e.pointerType === "mouse") choice.highlight(Number(star.dataset.star)); });
-	stars.addEventListener("pointerleave", () => { if (!motion.held()) choice.settle(); });
+	const under = (e) => starAt(e.clientX - camera.screen.left, e.clientY - camera.screen.top, camera);
+	canvas.addEventListener("pointermove", (e) => {
+		if (motion.held() || pointers.size || e.pointerType !== "mouse") return;
+		const star = under(e);
+		if (star >= 0) choice.highlight(star);
+		else choice.settle();
+	});
+	canvas.addEventListener("pointerleave", () => { if (!motion.held()) choice.settle(); });
 
-	svg.addEventListener("pointerdown", (e) => {
-		svg.setPointerCapture(e.pointerId);
+	canvas.addEventListener("pointerdown", (e) => {
+		canvas.setPointerCapture(e.pointerId);
 		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		if (pointers.size === 2) {
 			const [a, b] = [...pointers.values()];
@@ -16,10 +22,9 @@ export function wireHands(el, { svg, stars }, nodes, camera, motion, choice) {
 			press = null;
 			return;
 		}
-		const s = e.target.closest("[data-star]");
-		press = { star: s ? Number(s.dataset.star) : -1, x: e.clientX, y: e.clientY, moved: false };
+		press = { star: under(e), x: e.clientX, y: e.clientY, moved: false };
 	});
-	svg.addEventListener("pointermove", (e) => {
+	canvas.addEventListener("pointermove", (e) => {
 		const last = pointers.get(e.pointerId);
 		if (!last) return;
 		const now = { x: e.clientX, y: e.clientY };
@@ -59,9 +64,9 @@ export function wireHands(el, { svg, stars }, nodes, camera, motion, choice) {
 		press = null;
 		el.classList.remove("constellation--dragging");
 	};
-	svg.addEventListener("pointerup", up);
-	svg.addEventListener("pointercancel", up);
-	svg.addEventListener(
+	canvas.addEventListener("pointerup", up);
+	canvas.addEventListener("pointercancel", up);
+	canvas.addEventListener(
 		"wheel",
 		(e) => {
 			e.preventDefault();
@@ -70,11 +75,15 @@ export function wireHands(el, { svg, stars }, nodes, camera, motion, choice) {
 		},
 		{ passive: false },
 	);
-	stars.addEventListener("keydown", (e) => {
-		const s = e.target.closest("[data-star]");
-		if (s && (e.key === "Enter" || e.key === " ")) {
-			e.preventDefault();
-			choice.choose(Number(s.dataset.star));
-		}
+	// The keyboard's stars: one reached with Tab lights up, and is brought into view.
+	const starOf = (e) => Number(e.target.dataset.star);
+	buttons.addEventListener("focusin", (e) => {
+		choice.highlight(starOf(e));
+		camera.reveal(nodes[starOf(e)]);
+		motion.wake();
+	});
+	buttons.addEventListener("focusout", () => choice.settle());
+	buttons.addEventListener("click", (e) => {
+		if (e.target.dataset.star) choice.choose(starOf(e));
 	});
 }

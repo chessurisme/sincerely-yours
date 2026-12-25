@@ -14,7 +14,7 @@ The map is `views/same-space/constellation.js` (opens, closes, wires the buttons
 | --- | --- |
 | `map-data.js` | Which stars, threads and words show |
 | `map-dialog.js` | The dialog's markup: heading, rail, a star's card |
-| `map-drawing.js` | The SVG: circles, threads, stars (`drawMap`) |
+| `map-drawing.js` | The canvas: the circle, threads, stars, names (`drawMap`), and the hidden buttons for the stars |
 | `map-camera.js` | Where the map looks: fit, glide, follow, zoom, names fading in |
 | `map-motion.js` | Each frame: springs, opening burst, timelapse, sleeping when still |
 | `map-choice.js` | A star pointed at or chosen, and why it is there |
@@ -22,16 +22,28 @@ The map is `views/same-space/constellation.js` (opens, closes, wires the buttons
 
 ## How it moves
 
-- Its motion copies a recorded graph view (evidence in `.reanimate/stars/`, not committed): the stars burst out from a third of their spread to 120% in 0.13 s and ease back by 0.5 s; a held star stays exactly under the pointer, zoom included (stars never take the press sink), its neighbours trail it like a comet and stop where it is let go (no fling); the rest fade to 0.28 over 0.3 s; the wheel glides around the cursor; names fade in from zoom 2.
+- Its motion copies a recorded graph view (evidence in `.reanimate/stars/`, not committed): the stars burst out from a third of their spread to 120% in 0.13 s and ease back by 0.5 s; a held star stays exactly under the pointer, zoom included, its neighbours trail it like a comet and stop where it is let go (no fling); the rest fade to 0.28 over 0.3 s; the wheel glides around the cursor; names fade in from zoom 2.
 - A card with feelings in two or more mood colors is a star filled with all of them, a turning mesh gradient (`feelingsOf`).
-- The constellation's stars fill one circle evenly out to its edge, the closest card nearest the middle (`layoutStars`: a star's ring is the square root of its rank, tested), and stay inside it (`STAR_EDGE`, not while one is held); the map has no focus outline (it drew two teal lines across the sky), its circle brightens instead; the whole space has one circle per mood color, the biggest in the middle (`spaceGroups`, `node.home` in `stepSpace`).
+- The constellation's stars fill one circle evenly out to its edge, the closest card nearest the middle (`layoutStars`: a star's ring is the square root of its rank, tested), and stay inside it (`STAR_EDGE`, not while one is held); the map has no focus outline (it drew two teal lines across the sky), its circle brightens instead.
 
 ## Keeping it fast
 
-Kept fast with a thousand stars or more: threads are drawn as a few paths, one per kind and strength (`map-drawing.js: drawThreads`, faded with `stroke-opacity`), never one each; settled stars rest, so moving or zooming the sky places none again (`map-motion.js: stir`); a star is placed again only once it moved a fifth of a pixel; zoomed in, only stars on screen lay out their names (`map-camera.js: nameOnScreen`, `.is-named`); the name size `--k` and fades are written in steps; blends hold still past 300 stars.
+The map is drawn on one 2D canvas (`map-drawing.js: paint`), and each frame draws it all again from the camera and the stars' places. It was SVG until Dec 2026: four elements a star, which the browser styled, laid out and painted again on every frame of a zoom.
+
+Measured in headless Chrome with no graphics chip, 786 cards: zooming went from 33-39 frames a second, with stalls of 80-105 ms, to a steady 60. The springs and all other script are 1 to 3 ms of a frame, so WASM would not help: the time was in drawing. WebGL would only be worth it if a canvas stops being enough.
+
+- Threads of one kind and strength share a path, and dots of one color share a fill. What is off the screen is skipped.
+- Settled stars rest, so moving or zooming the sky doesn't step them (`map-motion.js: stir`), and the clock sleeps when all is still. A blended star that turns keeps it awake; past 300 stars blends hold still.
+- The canvas's size is read only when the window changes (`camera.resize`), never in a frame.
+- Names keep one size on screen. One that would lie on another waits until there is room, further in; the star with more threads goes first.
+
+## The keyboard and screen readers
+
+A canvas has nothing for Tab to land on, so each star is also a real button in a `.sr-only` group beside it (`starButtons`). Focus on one lights its star and glides to it if it is off the screen; Enter chooses it. They are never touched in a frame.
 
 ## The whole space
 
+- It is one circle holding every star, whatever its feelings (`spaceRadius`). It was split into a circle per mood color for a while in Dec 2026, and Kyle did not want that: color alone shows the mood.
 - Its rail on the left (like the Canvas's) switches to the whole space (`openSpace`): every placed card, joined to its two closest (`models/constellation.js: spaceLinks`), arriving oldest first at 6.5 a second (40 s at most) beside a star it joins (`arrivalSpot`), on a grid-based step (`stepSpace`) that grows a disc of `spaceRadius`; Replay plays it again.
 - Stars are small and glow in their card's mood-meter color (`feelingOf`). The map has no lens or type controls: it follows Same Space's.
 
