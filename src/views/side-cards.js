@@ -13,13 +13,13 @@ import { activityAt, byActivity, cardType } from "../models/note.js";
 import { shownCards } from "../models/private-cards.js";
 import { state } from "../models/state.js";
 import { $ } from "./dom.js";
+import { computer } from "./media-queries.js";
 import { drawerOpen } from "./side.js";
 
 const STEP = 60;
 const group = $("#side-cards-group");
 const list = $("#side-cards");
 const root = document.documentElement;
-const wide = matchMedia("(min-width: 1024px)");
 
 let drawnFor = null; // the state.notes array last drawn
 let shown = STEP;
@@ -114,7 +114,7 @@ function endMark() {
 }
 
 /** Whether the panel can be seen: a phone's drawer open, or a computer's panel not folded away. */
-export const sideShown = () => (wide.matches ? !root.classList.contains("side-folded") : drawerOpen());
+export const sideShown = () => (computer.matches ? !root.classList.contains("side-folded") : drawerOpen());
 
 /** Draws the list, if the panel shows and the cards changed since it was last drawn. */
 export function drawSideCards() {

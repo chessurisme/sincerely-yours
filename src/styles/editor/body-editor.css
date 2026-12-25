@@ -236,6 +236,11 @@
 	/* prosemirror-tables clips it; that would stop a pinned header row sticking. */
 	overflow: visible;
 }
+/* A new table lines up with the words on both sides, until a column is sized (then
+   its own width is set on it). */
+.pm-editor .ProseMirror table.table--fill {
+	width: 100%;
+}
 /* The line to drag a column's edge by. */
 .pm-editor .ProseMirror .column-resize-handle {
 	right: -2px;

@@ -291,3 +291,9 @@ a.reader__video-play {
 .reader__body .table-wrap :is(th, td) {
 	min-width: 120px;
 }
+/* A new table is as wide as the words, its columns even, as in the editor. */
+.reader__body .table-wrap table.table--fill:not(.table--sized) {
+	width: 100%;
+	table-layout: fixed;
+	min-width: calc(var(--cols) * 100px);
+}

@@ -71,11 +71,13 @@ import { initTrash } from "./controllers/trash.js";
 import { initDebug } from "./controllers/debug.js";
 import { initLucideIcons } from "./views/icons/lucide-set.js";
 import { initMotion } from "./utils/motion.js";
+import { initNoZoom } from "./controllers/no-zoom.js";
 
 // The styles are in (imported above): the page can show (index.html hides it until now).
 document.documentElement.classList.add("styled");
 
 initMotion(); // switches stretch their knobs, everywhere
+initNoZoom();
 initErrorLog(); // first, so it hears about anything that goes wrong after
 initDebug(); // the Debug page starts watching early, so its logs begin at the start
 // Which build is running, at the bottom of Settings (vite.config.js stamps it).

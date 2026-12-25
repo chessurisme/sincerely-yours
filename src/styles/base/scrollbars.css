@@ -50,6 +50,7 @@
 	background: var(--sand);
 }
 .segmented__btn {
+	white-space: nowrap;
 	min-width: 36px;
 	height: 26px;
 	padding: 0 10px;

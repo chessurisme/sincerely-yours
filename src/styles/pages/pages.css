@@ -219,7 +219,7 @@
 
 /* On a computer the tab's Back and Forward chevrons do this, so Settings and the Index pages show no back
    button of their own; a bar that held only that button goes too. A phone keeps it. */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	.page > .page__bar > [data-back] {
 		display: none;
 	}

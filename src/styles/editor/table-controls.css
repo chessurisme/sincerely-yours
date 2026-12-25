@@ -85,6 +85,7 @@
 	color: var(--gray);
 	font: 400 16px / 1 var(--f-sans);
 	cursor: pointer;
+	touch-action: none;
 	opacity: 0.7;
 	transition:
 		opacity 0.12s ease,
@@ -99,10 +100,29 @@
 .pm-table-add--row {
 	height: 20px;
 }
-.pm-table-add:hover {
-	opacity: 1;
-	background: var(--sand);
-	color: var(--teal);
+/* A finger needs more to land on than the bar shows. */
+@media (pointer: coarse) {
+	.pm-table-add {
+		opacity: 1;
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-touch-callout: none;
+	}
+	.pm-table-add::after {
+		content: "";
+		position: absolute;
+		inset: -4px -16px -16px;
+	}
+	.pm-table-add--col::after {
+		inset: 0 -16px 0 -6px;
+	}
+}
+@media (hover: hover) {
+	.pm-table-add:hover {
+		opacity: 1;
+		background: var(--sand);
+		color: var(--teal);
+	}
 }
 
 /* What a dragged "+" bar will add: its rows or columns, drawn past the table. */

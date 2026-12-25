@@ -345,7 +345,7 @@
 	color: var(--gray);
 }
 /* The tab's Back and Forward do this on a computer. */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	.index-detail > .page__bar {
 		display: none;
 	}
@@ -865,7 +865,7 @@
 	}
 }
 /* A computer has no back arrow here, so Import and New Index sit on the title's line. */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	.page[data-page="index"] > .page__bar {
 		position: relative;
 		z-index: 1;

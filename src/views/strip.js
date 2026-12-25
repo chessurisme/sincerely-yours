@@ -16,6 +16,7 @@ import { composer, parkedEdits } from "../models/composer-session.js";
 import { session } from "../models/reader-session.js";
 import { focusPane, frontPaneOf, isSettingsPath, paneSpans, tabIn } from "../models/tabs.js";
 import { $ } from "./dom.js";
+import { computer } from "./media-queries.js";
 import { drawPanes } from "./panes.js";
 import { copyWorkspace, dropIndexCopies } from "./pane-workspace.js";
 import { sideWidth } from "./side.js";
@@ -23,7 +24,6 @@ import { sideWidth } from "./side.js";
 export const strip = $("#strip");
 const readerEl = $("#reader");
 const root = document.documentElement;
-const wide = matchMedia("(min-width: 1024px)");
 
 const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"] };
 
@@ -81,13 +81,13 @@ export const roomWidth = () => windowWidth - roomLeft();
  * How wide the workspace column is, for laying out its cards.
  */
 export function liveWidth() {
-	return wide.matches ? roomWidth() * workspaceShare : windowWidth;
+	return computer.matches ? roomWidth() * workspaceShare : windowWidth;
 }
 
 /** Whether the reader's column has room for its notes beside the card. */
 export function markNarrow() {
-	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && roomWidth() * readerShare < 900);
-	const modal = String(!wide.matches || paneCount === 1);
+	root.classList.toggle("panes-narrow", computer.matches && paneCount > 1 && roomWidth() * readerShare < 900);
+	const modal = String(!computer.matches || paneCount === 1);
 	if (readerEl.getAttribute("aria-modal") !== modal) {
 		readerEl.setAttribute("aria-modal", modal);
 		document.getElementById("viewer").setAttribute("aria-modal", modal);
@@ -203,7 +203,7 @@ export function drawStrip(tabs = last, path = route, { hold = false } = {}) {
 	const workspace = beside || focusedPane;
 	// The cards or an Index are leaving a pane that stays on screen: a copy keeps their place there.
 	const left = workspace.id !== workspaceId && tabs.panes.find((p) => p.id === workspaceId);
-	if (left && wide.matches) copyWorkspace(tabIn(left).path);
+	if (left && computer.matches) copyWorkspace(tabIn(left).path);
 	dropIndexCopies(new Set(tabs.panes.flatMap((p) => p.list.map((t) => t.path))));
 	if (path !== "editor" || beside) workspaceId = workspace.id;
 	const spans = paneSpans(tabs);
@@ -227,7 +227,7 @@ export function drawStrip(tabs = last, path = route, { hold = false } = {}) {
 	markNarrow();
 	// Window controls take up padding inside the tracks, so the split stays aligned.
 	strip.style.gridTemplateColumns = spans.map(({ f }) => `minmax(0, ${f}fr)`).join(" ");
-	if (wide.matches) drawPanes(tabs, spans, beside?.id, new Set([reader?.id, editor?.id]), { hold });
+	if (computer.matches) drawPanes(tabs, spans, beside?.id, new Set([reader?.id, editor?.id]), { hold });
 	const sig = tabs.panes.map((p) => `${p.id}:${p.active}:${p.list.map((t) => `${t.id}=${tabPlace(t).join(":")}${t.pinned ? "!" : ""}${t.muted ? "m" : ""}${t.group ? `g${t.group}:${groupSig(tabs.groups?.[t.group])}` : ""}`).join(",")}`).join("|");
 	if (sig === drawnSig) {
 		markTabFocus(tabs.focus);

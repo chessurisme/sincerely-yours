@@ -621,6 +621,10 @@ function tidyBlocks(html, smartCheckboxes) {
 		if (names.includes(".pin-row") && table.querySelector("thead")) table.classList.add("table--pin-row");
 		if (names.includes(".pin-col") && names.includes(".header-col")) table.classList.add("table--pin-col");
 		// Last: the header column above counts on each row's first cell being column 0.
+		if (names.includes(".fill")) {
+			table.classList.add("table--fill");
+			table.style.setProperty("--cols", Math.max(1, ...Array.from(table.rows, (tr) => tr.cells.length)));
+		}
 		applyTableLayout(table, readTableLayout(names));
 		// A smart table's columns are typed (models/smart-table.js): chips, dates, the Calculate row.
 		const smart = m[2] && decodeSmart(m[2]);

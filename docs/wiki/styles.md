@@ -23,4 +23,12 @@ A buzz under the finger goes through `utils/haptics.js: haptic(kind)`, never `na
 - Hidden is skipped, not only invisible: closed pages and the closed reader are `content-visibility: hidden` (`styles/pages/pages.css`, `styles/reader/reader.css`); theme rows on Cards are `content-visibility: auto`, and a taken-down day box is plain (static, not skipped) so hit tests don't walk hundreds of layers.
 - `views/icons/lucide-set.js: initLucideIcons` fills `[data-lucide]` elements only in what was added to the page, never by searching the whole page on each change.
 - Fonts are loaded at start (`main.js`, JetBrains Mono; Roboto Mono, for smart table numbers, downloads only when one shows): one arriving later made the browser measure every word on the page again. Long background loops pause for a drawn frame (`requestAnimationFrame` then `setTimeout`), never `scheduler.yield()`, which skips it.
-- A setting that only matters on a wide screen takes the class `only-computer` (hidden under 1024px).
+- A setting that only matters on a wide screen takes the class `only-computer` (hidden where the computer's layout is off, below).
+
+## The computer's layout and the phone's
+
+The computer's layout (tabs, panes, the panel at the side) shows from 1024px on any screen, and down to 700px in a window worked by a mouse, so a small window on a PC keeps its tabs. A phone on its side or a small tablet is that wide too, but has no mouse and keeps the drawer. JS asks `views/media-queries.js: computer`; CSS writes the same query out, and the phone's side of it, since a media query can't be shared. `tests/layout-switch.test.js` fails when one of them differs. Between 700 and 899px an open card's Details is the drawer at its foot; in a split it covers its pane.
+
+## No pinch zoom
+
+A pinch never zooms the app (Kyle, December 2026): `touch-action` on `<html>` stops a finger's (`styles/base/elements.css`), `controllers/no-zoom.js` a touchpad's. The canvas, the star map and the picture viewer have their own pinch. For eyes that need it bigger there are Text Size in Settings and the browser's own Ctrl with + or the wheel. The page's viewport tag doesn't forbid zoom: a screen reader check (axe) fails on that.

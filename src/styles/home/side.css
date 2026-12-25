@@ -380,7 +380,7 @@
 /* ---- A phone: the drawer, and the page that steps back behind it ---------- */
 /* The numbers are measured from Kyle's video (docs/wiki/home.md). A finger's
    drag sets the same four things by hand (views/side.js: placeDrawer). */
-@media (max-width: 1023.98px) {
+@media (max-width: 699.98px), (max-width: 1023.98px) and (hover: none), (max-width: 1023.98px) and (pointer: coarse) {
 	:root {
 		--drawer-t: 180ms cubic-bezier(0.25, 0.1, 0.4, 1);
 		--drawer-dim: 0.2;
@@ -571,7 +571,7 @@
 		clip-path: inset(50%);
 	}
 }
-@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) and (max-width: 699.98px), (prefers-reduced-motion: reduce) and (max-width: 1023.98px) and (hover: none), (prefers-reduced-motion: reduce) and (max-width: 1023.98px) and (pointer: coarse) {
 	:root:root :is(.side, .side-backdrop, #app) {
 		transition: none;
 	}
@@ -781,7 +781,7 @@
 }
 
 /* ---- A computer: the panel stays, the tabs show ---------------------------- */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	:root {
 		--side-w: var(--side-width, 260px);
 		--strip-h: 42px;
@@ -978,11 +978,26 @@
 	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__notes--open {
 		position: absolute;
 		inset: 0 0 0 auto;
+		/* The whole height, also in a window small enough for the drawer at the foot (reader/notes-pane.css). */
+		height: auto;
+		border-radius: 0;
 		width: min(100%, 420px);
 		box-shadow: -6px 0 24px rgb(6 22 21 / 0.12);
 	}
 	:is(:root.panes-narrow #reader, .pane-reader--narrow) {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__notes--open::before {
+		display: none;
+	}
+	/* Under the open panel; the icons take a line of their own rather than stack up. */
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__quick {
+		position: relative;
+		bottom: auto;
+		z-index: 8;
+	}
+	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__quick .reader__tools {
+		flex: 1 1 auto;
 	}
 	:is(:root.panes-narrow #reader, .pane-reader--narrow) .reader__doc {
 		padding-inline: var(--gutter);
@@ -1510,7 +1525,7 @@
 		padding-left: max(8px, var(--title-x));
 	}
 }
-@media (display-mode: window-controls-overlay) and (min-width: 1024px) {
+@media (display-mode: window-controls-overlay) and (min-width: 1024px), (display-mode: window-controls-overlay) and (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	:root {
 		--strip-h: max(42px, env(titlebar-area-height, 33px));
 	}
@@ -1530,7 +1545,7 @@
 	}
 }
 /* A narrow window: no tabs, but the bar keeps its room and its handle to drag. */
-@media (display-mode: window-controls-overlay) and (max-width: 1023.98px) {
+@media (display-mode: window-controls-overlay) and (max-width: 699.98px), (display-mode: window-controls-overlay) and (max-width: 1023.98px) and (hover: none), (display-mode: window-controls-overlay) and (max-width: 1023.98px) and (pointer: coarse) {
 	:root {
 		--strip-h: env(titlebar-area-height, 33px);
 	}

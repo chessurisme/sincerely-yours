@@ -15,7 +15,7 @@
 }
 /* On a computer it opens in the room beside the side panel and under the
    tabs, as the reader does, so the panel never covers its Close. */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	.fileview {
 		top: var(--strip-h);
 		left: calc(var(--side-w) + var(--room) * var(--live-x, 0));

@@ -15,6 +15,7 @@ import { hideSheet } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
 import { $, $$ } from "../views/dom.js";
 import { app, searchInput } from "../views/elements.js";
+import { computer } from "../views/media-queries.js";
 import { renderBlockOptions, renderDatesToggle, renderTextSizeOptions, renderThemeOptions } from "../views/settings/display.js";
 import { renderProfile } from "../views/settings/profile.js";
 import { renderReminders } from "../views/settings/reminders.js";
@@ -120,7 +121,6 @@ let routeGeneration = 0;
 let pagesHeld = false;
 // The place last drawn, so only a move to another one closes the phone's drawer.
 let drawnPath = "";
-const desktop = matchMedia("(min-width: 1024px)");
 async function openRoute({ refresh = false } = {}) {
  if (!state.ready) return;
  const generation = ++routeGeneration;
@@ -267,7 +267,7 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 
 export function initRouter() {
 	initRoute(openRoute);
-	desktop.addEventListener("change", () => {
+	computer.addEventListener("change", () => {
 		if (document.documentElement.classList.contains("panes-split")) renderRoute();
 	});
 	document.addEventListener("click", (e) => {

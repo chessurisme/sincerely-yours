@@ -7,6 +7,8 @@ import { hosts } from "./smart-table-decorations.js";
 
 /** Columns no one has sized take this much room at least (prosemirror-tables' resizing reads it too). */
 export const CELL_MIN = 120;
+// Less in a table as wide as the words, so a new one's three columns fit a phone's.
+const FILL_MIN = 100;
 
 /**
  * Every table in the editor, laid out as prosemirror-tables expects for
@@ -22,7 +24,6 @@ export class TableView {
 		this.getPos = getPos;
 		this.dom = el("div", "tableWrapper");
 		this.table = this.dom.appendChild(document.createElement("table"));
-		this.table.style.setProperty("--default-cell-min-width", `${CELL_MIN}px`);
 		this.colgroup = this.table.appendChild(document.createElement("colgroup"));
 		this.contentDOM = this.table.appendChild(document.createElement("tbody"));
 		this.foot = null;
@@ -32,9 +33,11 @@ export class TableView {
 
 	paint() {
 		const { attrs } = this.node;
-		const cls = [attrs.pinRow && "table--pin-row", attrs.pinCol && "table--pin-col", attrs.smart && "table--smart"].filter(Boolean).join(" ");
+		const cls = [attrs.pinRow && "table--pin-row", attrs.pinCol && "table--pin-col", attrs.smart && "table--smart", attrs.fill && "table--fill"].filter(Boolean).join(" ");
 		if (this.table.className !== cls) this.table.className = cls;
-		updateColumnsOnResize(this.node, this.colgroup, this.table, CELL_MIN);
+		const least = attrs.fill ? FILL_MIN : CELL_MIN;
+		this.table.style.setProperty("--default-cell-min-width", `${least}px`);
+		updateColumnsOnResize(this.node, this.colgroup, this.table, least);
 		if (!attrs.smart) {
 			this.foot?.remove();
 			this.foot = null;

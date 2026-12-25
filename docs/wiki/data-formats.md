@@ -225,6 +225,8 @@ A table's merged cells and colors, kept on the `{: …}` line under a markdown t
 `.col-C-blue`           every cell in column C is blue (over a row's color)
 `.cell-R-C-blue`        that one cell (over both)
 `.w-C-180`              column C is 180px wide (dragged in the editor)
+`.fill`                 the table is as wide as the note's words, until every
+                        column has a width (a table made in the editor)
 `.alrow-R-center`       every cell in row R is centered (a column's own
                         alignment is the Markdown `:---:`, over a row's)
 `.al-R-C-right`         that one cell (over both)
