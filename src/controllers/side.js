@@ -12,6 +12,7 @@ import { initDropToIndex } from "./drop-to-index.js";
 import { initPinOrder } from "./pin-order.js";
 import { go } from "./route.js";
 import { initSideDrag } from "./side-drag.js";
+import { initSideResize } from "./side-resize.js";
 import { searchHistory, showSearch } from "./search.js";
 
 const FOLDED_KEY = "sy-side-folded";
@@ -26,6 +27,7 @@ function rememberFolded(folded) {
 }
 
 export function initSide() {
+	initSideResize();
 	try {
 		setFolded(localStorage.getItem(FOLDED_KEY) === "1");
 	} catch (_) {

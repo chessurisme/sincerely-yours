@@ -1,8 +1,9 @@
 // Smart math in the editor: type a sum and "=" ("2+2=", "sqrt(81)=",
 // "(x+x)(2x-x)=", "x(x²+6)=" with the 2 as superscript) and its answer
-// shows after the cursor in grey, not yet typed. A swipe across the note, Tab, the right arrow or a tap on the
-// answer types it in; anything else typed carries on as usual, and Escape
-// hides it. Not in code.
+// shows after the cursor in grey, not yet typed, at the end of a line or between
+// words. A swipe across the note, Tab, a tap on the answer or (at the end of a
+// line) the right arrow types it in; anything else typed carries on as usual,
+// and Escape hides it. Not in code.
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema } from "../../models/markdown-schema.js";
@@ -35,23 +36,36 @@ export function lineText(block, end) {
 	return text;
 }
 
-/** The answer on offer at the cursor: { pos, text }, or null. */
+/**
+ * Whether `answer` can go in front of `after`, the rest of the line: nothing, or
+ * words a space or a mark away. Not when a number or the answer itself is there already.
+ */
+export function roomForAnswer(after, answer) {
+	const rest = after.trimStart();
+	if (!rest) return true;
+	if (/^[^\s.,;:!?)\]}…"'’”]/.test(after)) return false;
+	if (/^[-−+~≈]?\s*\p{Sc}?\s*[.,]?\d/u.test(rest)) return false;
+	return !rest.replace(/\s/g, "").startsWith(answer.replace(/\s/g, ""));
+}
+
+/** The answer on offer at the cursor: { pos, text, last } (`last`: nothing follows it on the line), or null. */
 function offerAt(state) {
 	const { selection } = state;
 	if (!selection.empty) return null;
 	const { $from } = selection;
 	const parent = $from.parent;
 	if (!parent.isTextblock || parent.type.spec.code) return null;
-	// Only at the end of the line, right after the "=".
-	if (parent.textBetween($from.parentOffset, parent.content.size, "", "").trim()) return null;
 	if (schema.marks.code.isInSet(state.storedMarks || $from.marks())) return null;
 	const before = lineText(parent, $from.parentOffset);
 	if (!/=\s*$/.test(before)) return null;
 	const answer = answerFor(before);
 	if (!answer) return null;
+	// A line break or a picture ends the line.
+	const after = parent.textBetween($from.parentOffset, parent.content.size, "", "\n").split("\n")[0];
+	if (!roomForAnswer(after, answer)) return null;
 	// Spaced like the sum: "2 + 2 =" gets " 4", "2+2=" gets "4".
 	const space = /\s=$/.test(before) ? " " : "";
-	return { pos: $from.pos, text: space + answer };
+	return { pos: $from.pos, text: space + answer, last: !after.trim() };
 }
 
 function accept(view) {
@@ -97,8 +111,10 @@ export function mathGhostPlugin() {
 				return DecorationSet.create(state.doc, [ghost]);
 			},
 			handleKeyDown(view, event) {
-				if (!key.getState(view.state)) return false;
-				if ((event.key === "Tab" && !event.shiftKey) || event.key === "ArrowRight") {
+				const offer = key.getState(view.state);
+				if (!offer) return false;
+				// Between words the right arrow still walks through the text.
+				if ((event.key === "Tab" && !event.shiftKey) || (event.key === "ArrowRight" && offer.last)) {
 					event.preventDefault();
 					return accept(view);
 				}

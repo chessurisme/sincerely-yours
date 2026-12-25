@@ -16,21 +16,32 @@ function filesLabel(list) {
 	return [`${list.length} file${list.length === 1 ? "" : "s"}`, attView.sizeLabel(bytes)].filter(Boolean).join(" · ");
 }
 
-/** How long music plays: "3:45", or "1 hr 12 min"; "" when it isn't known. */
+/** How long music or a video plays: "3:45", or "1 hr 12 min"; "" when it isn't known. */
 function playTime(seconds) {
 	const s = Math.round(seconds || 0);
 	return s >= 3600 ? `${Math.floor(s / 3600)} hr ${Math.floor((s % 3600) / 60)} min` : clock(s);
 }
 
 // Cards to look at or listen to, not read: how many words they have says nothing.
-const LOOKED_AT = ["image", "gallery", "carousel", "video", "ted"];
+const WATCHED = ["video", "ted"];
+const LOOKED_AT = ["image", "gallery", "carousel", ...WATCHED];
 const HEARD = ["music", "album", "playlist", "audio"];
 
-/** About this card's Length row, as [[label, value]] or []: words and reading time, or how long a recording plays. */
+// Lengths a kept video told once it was open here: { note id: seconds }. Not saved: only looking isn't an edit.
+const heard = new Map();
+export const hearLength = (id, seconds) => heard.set(id, seconds);
+
+/** How many seconds a video card plays, or 0 when it isn't known. */
+export function videoSeconds(n) {
+	const s = n.article ? n.article.media?.duration : n.attachments?.[0]?.duration;
+	return (Number.isFinite(s) && s > 0 ? s : heard.get(n.id)) || 0;
+}
+
+/** About this card's Length row, as [[label, value]] or []: words and reading time, or how long a recording or video plays. */
 export function lengthRow(n, words) {
 	const type = cardType(n);
 	// A link's tracks say their length with its other facts (articleMetaRows).
-	const plays = type === "audio" ? playTime(n.attachments[0].duration) : "";
+	const plays = type === "audio" ? playTime(n.attachments[0].duration) : WATCHED.includes(type) ? playTime(videoSeconds(n)) : "";
 	if (plays) return [["Length", plays]];
 	// A card of files and no words says how much it holds, not "0 words".
 	if (!words && n.attachments?.length) return [["Files", filesLabel(n.attachments)]];

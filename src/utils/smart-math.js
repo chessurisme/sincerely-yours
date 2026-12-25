@@ -341,24 +341,29 @@ export function evaluate(text) {
 	}
 }
 
+const LONGEST = 200; // characters before the "=" looked through for a sum
+
 /**
  * The answer for a line that ends in "=": the sum is the longest stretch
  * before the "=" that's math, so words in front of it are left out
- * ("Lunch 12+8.5=" → "20.5"). Null when there's nothing to answer.
+ * ("Lunch 12+8.5=" → "20.5"), and so are sums answered earlier on the line
+ * ("2+2=4 and 3+3=" → "6"). Null when there's nothing to answer.
  */
 export function answerFor(line) {
 	const m = /^(.*?)\s*=\s*$/s.exec(line);
-	if (!m || /[=<>]/.test(m[1])) return null;
-	const before = m[1];
-	if (before.length > 200) return null;
-	// Try from each word start, longest first.
-	const starts = [0];
+	if (!m) return null;
+	const from = Math.max(0, m[1].length - LONGEST, m[1].search(/[^=<>]*$/));
+	const before = m[1].slice(from);
+	const ending = line.slice(m[1].length).trimEnd();
+	// Try from each word start, longest first. What touches an earlier sign, or was
+	// cut in two, isn't a start.
+	const starts = from ? [] : [0];
 	for (let i = 1; i < before.length; i++) if (/\s/.test(before[i - 1]) && !/\s/.test(before[i])) starts.push(i);
 	for (const s of starts) {
 		const sum = before.slice(s);
 		const answer = evaluate(sum);
 		// Written tight ("x(x²+6)=") gets a tight answer ("x³+6x").
-		if (answer != null) return /\s/.test(line.slice(s).trim()) ? answer : answer.replace(/\s/g, "");
+		if (answer != null) return /\s/.test((sum + ending).trim()) ? answer : answer.replace(/\s/g, "");
 	}
 	return null;
 }

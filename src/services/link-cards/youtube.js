@@ -1,10 +1,11 @@
 // YouTube videos.
 import { imageAsDataURL } from "./image-data.js";
 import { ArticleError } from "./page.js";
+import { videoLength } from "./video-length.js";
 
 /**
  * A YouTube video's card details: { title, description (the channel), url,
- * videoId, image }. Uses YouTube's public oEmbed endpoint; the thumbnail is
+ * videoId, image, media (its length, when its page gives one) }. Uses YouTube's public oEmbed endpoint; the thumbnail is
  * the full-size one when the video has it, the standard one otherwise.
  * Throws ArticleError.
  */
@@ -20,6 +21,7 @@ export async function fetchYouTube({ id, short }) {
 		if (e instanceof ArticleError) throw e;
 		throw new ArticleError("Could not reach YouTube", false);
 	}
+	const length = videoLength(watch);
 	// A Short has a tall thumbnail of its own ("oar"); the usual ones are 16:9.
 	const image =
 		(short && (await imageAsDataURL(`https://i.ytimg.com/vi/${id}/oardefault.jpg`))) ||
@@ -34,6 +36,7 @@ export async function fetchYouTube({ id, short }) {
 		url: watch,
 		videoId: id,
 		image,
+		...((await length) ? { media: { duration: await length } } : {}),
 		body: null, // the note keeps its link as its text
 	};
 }

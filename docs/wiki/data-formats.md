@@ -166,7 +166,7 @@ description, image (data: or https:), fetchedAt, lang
 and by kind:
 
 ~~~text
-youtube   videoId
+youtube   videoId, media { duration } (seconds, when known)
 github    repo { owner, fullName, stars, forks, watchers, issues,
           language, topics, homepage, branch, archived, fork, createdAt, pushedAt }
 web       byline, publication, publishedAt, originalImage, coverSource
