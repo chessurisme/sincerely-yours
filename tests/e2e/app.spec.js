@@ -718,7 +718,7 @@ test("cards in the side panel open in panes and rename in place", async ({ page 
 	expect(await axe(page), "two panes").toEqual([]);
 	// Drag the line between the panes: the one on the right grows, and stays so.
 	const before = (await page.locator("#panes .pane").boundingBox()).width;
-	const gap = await page.locator(".pane-gap").boundingBox();
+	const gap = await page.locator("#panes .pane-gap").boundingBox();
 	await page.mouse.move(gap.x + gap.width / 2, 300);
 	await page.mouse.down();
 	await page.mouse.move(gap.x - 150, 300, { steps: 6 });
@@ -1208,7 +1208,7 @@ test("smart cells paste whole in another table, and words with a table are cut t
 	await expect(tables.nth(1)).toHaveClass(/table--smart/);
 });
 
-test("About this card has no Length for a picture or a video, and only the playing time for music", async ({ page }, info) => {
+test("About this card has no Length for a picture, and only the playing time for a video or music", async ({ page }, info) => {
 	const link = (id, article) => ({ ...example(id, "Some words that came with it"), article: { url: `https://example.com/${id}`, source: "example.com", ...article } });
 	await seed(page, [
 		link("pic", { type: "image" }),
@@ -1224,7 +1224,9 @@ test("About this card has no Length for a picture or a video, and only the playi
 		return page.locator("#reader-meta").innerText();
 	};
 	expect(await rows("pic")).not.toContain("Length");
-	expect(await rows("vid")).not.toContain("Length");
+	const video = await rows("vid");
+	expect(video).toMatch(/Length\s+1:35/);
+	expect(video).not.toMatch(/words|min read/);
 	const song = await rows("song");
 	expect(song).toContain("3:45");
 	expect(song.match(/Length/g)).toHaveLength(1);

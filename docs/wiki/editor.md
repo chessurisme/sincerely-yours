@@ -27,6 +27,13 @@ Files: `controllers/reader/edit-mode.js`, `controllers/composer/composer.js`
 
 Files: `views/editor/body-editor.js`, `views/composer/composer.js`
 
+## Answers to sums
+
+- Type a sum and `=` and its answer shows in grey after the cursor (`views/editor/math-ghost.js`), at the end of a line or between words: `lop 2+2=| qw 2`. Tab, a tap on it, or a swipe across the note types it in. The right arrow does too, but only at the end of a line: between words it still walks through the text. Escape hides it.
+- It works in every block of words (table cells, callouts, lists, quotes, headings), never in code. Its plugin comes before the keymaps, so Tab takes the answer while one shows, and moves to the next cell or indents a list the rest of the time.
+- Nothing is offered when a number or the answer already follows the `=`, or a word touches it (`math-ghost.js: roomForAnswer`, tested).
+- The sum is the longest stretch of math before the `=`, in the last 200 characters and after any earlier `=`, `<` or `>` (`utils/smart-math.js: answerFor`, tested).
+
 ## Canvas in a note
 
 Canvas in a note (the "/" menu's Canvas: a small board kept in the note as a ```` ```mermaid ```` fence, `canvas_block` in `models/markdown-schema.js`; laid out from the code each time, and a change on the board (Add, Link, Delete, Turn, a box's words) written back as Mermaid; Code shows it to write by hand; the drawing loads with the first one, and the reader draws each fence in place of its code)

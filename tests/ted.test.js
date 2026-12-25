@@ -40,7 +40,9 @@ test("a talk's title loses the speaker's name and quote marks", () => {
 
 test("TED's answer makes a TED card that plays and survives a backup", async () => {
 	let asked = "";
-	globalThis.fetch = async (url) => ((asked = String(url)), json(REPLY));
+	// TED's oEmbed has no length: the talk's page does.
+	const page = { url: "https://www.ted.com/talks/shane_griffin_chromatic", html: '<script type="application/ld+json">{"duration":"PT3M40S"}</script>', contentType: "text/html" };
+	globalThis.fetch = async (url) => (url === "/api/article" ? json(page) : ((asked = String(url)), json(REPLY)));
 	const card = await fetchVideo(mediaLinkOf("https://www.ted.com/talks/shane_griffin_chromatic/transcript"));
 	assert.equal(new URL(asked).searchParams.get("url"), "https://www.ted.com/talks/shane_griffin_chromatic");
 	const now = "2026-12-23T00:00:00.000Z";
@@ -50,6 +52,7 @@ test("TED's answer makes a TED card that plays and survives a backup", async () 
 	assert.equal(article.kind, "video");
 	assert.equal(article.title, "Chromatic");
 	assert.equal(article.description, "Shane Griffin");
+	assert.equal(article.media.duration, 220);
 	assert.equal(article.media.embed, "https://embed.ted.com/talks/shane_griffin_chromatic");
 	assert.equal(isVideo(n), true);
 	assert.equal(isArticle(n), false);

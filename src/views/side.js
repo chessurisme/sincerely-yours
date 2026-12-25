@@ -51,6 +51,43 @@ export function setFolded(folded) {
 	root.classList.toggle("side-folded", folded);
 }
 
+// The panel's width on a computer.
+export const SIDE_WIDTH = 260;
+export const SIDE_MIN = 200;
+const SIDE_MAX = 480;
+let wanted = SIDE_WIDTH;
+let width = SIDE_WIDTH;
+const line = $("#side-gap");
+
+/** The widest the panel can be in this window: the page keeps at least 60% of it. */
+export const sideMax = () => Math.min(SIDE_MAX, Math.round(innerWidth * 0.4));
+export const sideWidth = () => width;
+const inside = (px) => Math.round(Math.max(SIDE_MIN, Math.min(px, sideMax())));
+
+/** Sets the panel's width on a computer, and gives back the width it took. */
+export function setSideWidth(px) {
+	wanted = Math.round(Math.max(SIDE_MIN, Math.min(px, SIDE_MAX)));
+	fitSide();
+	return width;
+}
+
+/** Fits the width asked for to this window: a smaller window narrows the panel, a bigger one gives it back. */
+export function fitSide() {
+	// Not on a phone: reading innerWidth there lays the page out first.
+	if (isDrawer()) return;
+	width = inside(wanted);
+	root.style.setProperty("--side-width", `${width}px`);
+	line.setAttribute("aria-valuenow", String(width));
+	line.setAttribute("aria-valuemin", String(SIDE_MIN));
+	line.setAttribute("aria-valuemax", String(sideMax()));
+}
+
+/** While its line is dragged only the panel follows; the page waits for the end. null lets go. */
+export function previewSideWidth(px) {
+	if (px === null) side.style.removeProperty("--side-live");
+	else side.style.setProperty("--side-live", `${inside(px)}px`);
+}
+
 /** Whether the panel is the drawer kind now (a phone or a narrow window). */
 export const isDrawer = () => !matchMedia("(min-width: 1024px)").matches;
 

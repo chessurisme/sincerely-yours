@@ -40,6 +40,14 @@ Files: `views/pins.js`, `controllers/side.js`, `styles/home/side.css`
 
 Files: `views/side.js`, `views/side-cards.js`, `controllers/side.js`, `styles/home/side.css`
 
+## The panel's width
+
+- On a computer the line at the panel's right edge drags (`#side-gap`, a pane's line in looks, `.pane-gap`): 200 to 480px, and never over 40% of the window, so a small window narrows the panel and a bigger one gives the width back. The arrow keys move it 16px; a double-click or Home brings back 260px. Kept in `localStorage` (`sy-side-width`), on this device only.
+- Only the panel follows the drag (`--side-live`); the page takes the new width (`--side-width`, which `--side-w` reads) on release, since every step would lay the cards out again.
+- Ask `views/side.js: sideWidth` for the width in code (`strip.js: roomLeft` does), never 260.
+
+Files: `views/side.js`, `controllers/side-resize.js`, `styles/home/side.css`
+
 ## The phone's drawer
 
 Under 1024px. Its look and motion copy a video Kyle sent (Dec 24, 2026), measured frame by frame; keep these numbers together.

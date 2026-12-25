@@ -775,14 +775,15 @@
 
 /* ---- The tabs and the panes (a computer only) --------------------------- */
 .strip,
-.panes {
+.panes,
+.side-gap {
 	display: none;
 }
 
 /* ---- A computer: the panel stays, the tabs show ---------------------------- */
 @media (min-width: 1024px) {
 	:root {
-		--side-w: 260px;
+		--side-w: var(--side-width, 260px);
 		--strip-h: 42px;
 	}
 	:root.side-folded {
@@ -987,8 +988,16 @@
 		padding-inline: var(--gutter);
 	}
 	.side {
-		width: var(--side-w);
+		width: var(--side-live, var(--side-w));
 		background: var(--cream);
+	}
+	/* The panel's own line to drag (controllers/side-resize.js): a pane's line, on its right edge. */
+	.side > .side-gap {
+		display: block;
+		position: absolute;
+		top: 0;
+		left: auto;
+		right: -4px;
 	}
 	:root.side-folded .side {
 		display: none;

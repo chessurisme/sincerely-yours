@@ -18,6 +18,7 @@ import { focusPane, frontPaneOf, isSettingsPath, paneSpans, tabIn } from "../mod
 import { $ } from "./dom.js";
 import { drawPanes } from "./panes.js";
 import { copyWorkspace, dropIndexCopies } from "./pane-workspace.js";
+import { sideWidth } from "./side.js";
 
 export const strip = $("#strip");
 const readerEl = $("#reader");
@@ -67,7 +68,7 @@ let workspaceShare = 1;
 let readerShare = 1;
 
 /** Where the room for the panes starts: after the side panel, unless it's folded away. */
-export const roomLeft = () => (root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : 260);
+export const roomLeft = () => (root.classList.contains("side-folded") || root.classList.contains("cv-full") ? 0 : sideWidth());
 // The window's width, kept from the last resize. Reading innerWidth on a phone
 // makes the browser lay the page out first: read while the cards were being
 // added, that took a third of a second at start (the Logs card's freezes).
@@ -84,7 +85,7 @@ export function liveWidth() {
 }
 
 /** Whether the reader's column has room for its notes beside the card. */
-function markNarrow() {
+export function markNarrow() {
 	root.classList.toggle("panes-narrow", wide.matches && paneCount > 1 && roomWidth() * readerShare < 900);
 	const modal = String(!wide.matches || paneCount === 1);
 	if (readerEl.getAttribute("aria-modal") !== modal) {

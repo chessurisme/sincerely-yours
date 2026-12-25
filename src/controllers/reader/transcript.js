@@ -13,9 +13,10 @@ import { decodeSubtitleBytes, isSubtitleName, parseSubtitles, SUBTITLE_ACCEPT } 
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { seekReaderVideo } from "../../views/reader/article.js";
-import { readerVideo } from "../../views/reader/elements.js";
+import { readerAtts, readerVideo } from "../../views/reader/elements.js";
 import { canFindTranscript, fillTranscript, hasTranscript, inParagraphs, isFollowing, itemText, markTranscriptTime, setFollow, setTranscriptFolded, transcriptStatus, transcriptText, transcriptTracks } from "../../views/reader/transcript.js";
 import { change } from "./extras.js";
+import { learnLength } from "./video-length.js";
 
 const YT_ORIGIN = "https://www.youtube-nocookie.com";
 const MAX_FILE = 5 * 1024 * 1024;
@@ -163,6 +164,8 @@ function onPlayerMessage(e) {
 	const info = d.event === "infoDelivery" || d.event === "initialDelivery" ? d.info : null;
 	if (!info || typeof info !== "object") return;
 	const playing = typeof info.playerState === "number" ? info.playerState === 1 : clock.playing;
+	// A live stream's length keeps growing.
+	if (info.duration > 0 && !info.videoData?.isLive) learnLength(info.duration);
 	if (typeof info.playbackRate === "number" && info.playbackRate > 0) clock.rate = info.playbackRate;
 	if (typeof info.currentTime === "number") setClock(info.currentTime, playing);
 	else if (playing !== clock.playing) setClock(now(), playing);
@@ -198,6 +201,10 @@ function watchPlayer() {
 export function initReaderTranscript() {
 	new MutationObserver(watchPlayer).observe(readerVideo, { childList: true });
 	window.addEventListener("message", onPlayerMessage);
+	// A video file, linked or kept, knows its length once it starts to load (the event doesn't bubble).
+	// A file attached to a link card isn't the card's own video.
+	readerVideo.addEventListener("loadedmetadata", (e) => learnLength(e.target.duration), true);
+	readerAtts.addEventListener("loadedmetadata", (e) => e.target.tagName === "VIDEO" && !currentReaderNote()?.article && learnLength(e.target.duration), true);
 
 	const box = $("#reader-transcript");
 	const list = $("#transcript-list");

@@ -38,7 +38,7 @@ Instagram carousel imports keep native GIF/video files (`extension/sites.js`, `e
 Link cards. A note whose whole body is one link becomes a card for what's behind it:
 
 - Wikipedia: the article — text, every picture with its caption, and the description (CC BY-SA, credited). (`wikipedia.js`)
-- YouTube: the video — title, channel, thumbnail; it plays in the reader. (`youtube.js`)
+- YouTube: the video — title, channel, thumbnail, length (from its page, `video-length.js`); it plays in the reader. (`youtube.js`)
 - GitHub and Bitbucket: the repository — its README, stars, forks, language, licence. (`repos.js`)
 - Any other page: read by Firecrawl (`firecrawl.js`) when the link is new enough and credits allow: the article or page, a summary, tags, cover, author and date. Otherwise, for free: the article on it (Defuddle, or Readability), or for a page that isn't an article, its title, description and picture. (`web.js`, `medium.js`; the HTML to Markdown they share is `article-html.js`)
 - And the kinds in their own files: music, fonts, books, films, pictures, PDFs, videos, AI chats, Reddit threads and Substack Notes.
