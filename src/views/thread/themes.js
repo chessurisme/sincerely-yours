@@ -11,6 +11,7 @@ import { cardEmotions } from "../../models/feelings.js";
 import { cardType } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { imageEl } from "../cards/media.js";
+import { reduceMotion } from "../media-queries.js";
 import { typePlural } from "./search-suggest.js";
 
 const SEED_KEY = "sy-themes-seed";
@@ -75,6 +76,57 @@ export function reshuffleThemes() {
 const TINTS = ["#8a6f5a", "#5a7f8a", "#7a6a94", "#5f8a6a", "#94705f", "#6a7594"];
 const tintFor = (key) => TINTS[[...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
 
+// The row's look comes with the first row (the opening style is near its size
+// limit). Till then a row stays hidden: bare, its pictures would be full size.
+let styled = null;
+let ready = false;
+function showStyled(box) {
+	if (ready) return;
+	box.hidden = true;
+	styled ||= import("../../styles/home/themes.css").then(() => (ready = true)).catch(() => (styled = null));
+	styled.then((ok) => (box.hidden = !ok));
+}
+
+// The moving glass behind the tiles: four colored lights, then five shapes.
+function glassEl() {
+	const glass = document.createElement("div");
+	glass.className = "themes__glass";
+	glass.setAttribute("aria-hidden", "true");
+	for (const kind of ["light", "light", "light", "light", "shape", "shape", "shape", "shape", "shape"]) {
+		const el = document.createElement("i");
+		el.className = `themes__${kind}`;
+		glass.append(el);
+	}
+	return glass;
+}
+
+// A mouse has no easy way to scroll sideways: two arrows move the row along by
+// what shows. The first and last tiles being in view say when an end is reached.
+function arrowsEl(row) {
+	const box = document.createElement("div");
+	box.className = "themes__arrows";
+	const arrow = (dir, name, icon) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "themes__arrow";
+		b.setAttribute("aria-label", name);
+		b.innerHTML = `<svg class="icon icon--20" aria-hidden="true"><use href="#i-${icon}" /></svg>`;
+		b.addEventListener("click", () => row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: reduceMotion.matches ? "instant" : "smooth" }));
+		box.append(b);
+		return b;
+	};
+	const back = arrow(-1, "Scroll groups left", "chevron-left");
+	const on = arrow(1, "Scroll groups right", "chevron-right");
+	const ends = new Map([[row.firstElementChild, back], [row.lastElementChild, on]]);
+	// aria-disabled, not disabled: the arrow just pressed keeps the keyboard's place.
+	const seen = new IntersectionObserver((entries) => {
+		for (const e of entries) ends.get(e.target).setAttribute("aria-disabled", String(e.intersectionRatio > 0.95));
+		box.hidden = [back, on].every((b) => b.getAttribute("aria-disabled") === "true");
+	}, { root: row, threshold: 0.95 });
+	for (const tile of ends.keys()) seen.observe(tile);
+	return box;
+}
+
 /**
  * A row of themes for the thread: the `round`th (0 first), each with groups
  * of its own while there are enough, or null when there are too few to show.
@@ -100,7 +152,10 @@ export function themesEl(round = 0) {
 		b.className = "theme";
 		b.dataset.theme = t.key;
 		b.style.setProperty("--theme-tint", tintFor(t.key));
-		if (t.cover) b.append(imageEl({ src: t.cover, alt: "" }, "theme__cover"));
+		const face = document.createElement("span");
+		face.className = "theme__face";
+		if (t.cover) face.append(imageEl({ src: t.cover, alt: "" }, "theme__cover"));
+		b.append(face);
 		const label = document.createElement("span");
 		label.className = "theme__label";
 		label.textContent = t.label;
@@ -111,7 +166,14 @@ export function themesEl(round = 0) {
 		b.append(label);
 		row.append(b);
 	}
-	box.append(head, row);
+	const body = document.createElement("div");
+	body.className = "themes__body";
+	const top = document.createElement("div");
+	top.className = "themes__top";
+	top.append(head, arrowsEl(row));
+	body.append(top, row);
+	box.append(glassEl(), body);
+	showStyled(box);
 	return box;
 }
 
