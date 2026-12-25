@@ -5,6 +5,7 @@
 // (views/pins.js): a tap reads one, "See all" finds them all on Cards.
 import { state } from "../models/state.js";
 import { $ } from "../views/dom.js";
+import { computer } from "../views/media-queries.js";
 import { backRow, pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
 import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
@@ -90,8 +91,8 @@ export function initSide() {
 		fold.setAttribute("aria-expanded", String(open));
 		setSideFold(fold.dataset.sideFold, open);
 	});
-	// Grown past a phone's width with the drawer open: the panel is just there.
-	matchMedia("(min-width: 1024px)").addEventListener("change", () => setDrawer(false));
+	// Grown to the computer's layout with the drawer open: the panel is just there.
+	computer.addEventListener("change", () => setDrawer(false));
 
 	initSideDrag();
 	// The pinned Indexes and cards: grabbed, they move up or down.

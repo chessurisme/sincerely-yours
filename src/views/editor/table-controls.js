@@ -13,13 +13,16 @@ import { addLinesAtEnd, duplicateColumns, duplicateRows, lineSelection, moveLine
 import { menuItems } from "./table-menu-items.js";
 import { spanOf } from "./table-span-select.js";
 import { CELL_MIN } from "./smart-table-view.js";
+import { holdWidths } from "./table-widths.js";
 
 const GAP = 6;
 // The "+" under a table is this tall (styles/editor/table-controls.css: .pm-table-add--row).
+const COL_BAR_W = 20;
 const ROW_BAR_H = 20;
 const DRAG_START = 4; // px the pointer travels before a press becomes a drag
 const EDGE_NEAR = 10; // px inside the table's edge that already count as going to its "+" bar
 const MAX_ADDED = 50;
+const TYPING_PAUSE_MS = 700;
 
 /** Keeps a `width` × `height` box at (left, top) inside the window. */
 function clampToWindow(left, top, width, height) {
@@ -65,6 +68,7 @@ class TableControls {
 		this.menu = null; // { kind, tablePos, index } while a menu is open
 		this.drag = null;
 		this.adding = null; // { axis, count } while a "+" bar is dragged
+		this.touch = !canHover(); // the last pointer was a finger, which can't point at an edge
 		this.picked = null; // { kind, target, selection }: the row, column or cells last picked by a handle
 
 		this.colHandle = this.handle("pm-table-handle pm-table-handle--col", gripHorizontalIcon, "Column options", "col");
@@ -93,6 +97,7 @@ class TableControls {
 
 		this.onPointerMove = (e) => {
 			if (e.pointerType === "touch" || this.drag || this.adding) return;
+			this.touch = false;
 			this.typing = false;
 			const tableEl = e.target instanceof Element ? e.target.closest("table") : null;
 			if (tableEl && view.dom.contains(tableEl)) this.hover = { tableEl, x: e.clientX, y: e.clientY };
@@ -100,6 +105,8 @@ class TableControls {
 			this.schedule();
 		};
 		this.onPointerDown = (e) => {
+			this.touch = e.pointerType === "touch";
+			if (this.touch) this.hover = null;
 			// The phone's sheet closes itself.
 			if (!this.menu || this.menu.sheet) return;
 			if (this.menuEl.contains(e.target) || this.colorEl.contains(e.target)) return;
@@ -207,9 +214,21 @@ class TableControls {
 	}
 
 	addLines(axis, count) {
-		const tr = this.target && count > 0 && addLinesAtEnd(this.view.state, this.target.tablePos, axis, count);
-		if (tr) this.view.dispatch(tr);
-		this.view.focus();
+		const { view, target } = this;
+		if (target && count > 0) {
+			// The table grows past its edge, as drawn: the columns there stay as wide as they are.
+			if (axis === "col" && view.state.doc.nodeAt(target.tablePos)?.attrs.fill) holdWidths(view, target.tablePos);
+			const tr = addLinesAtEnd(view.state, target.tablePos, axis, count);
+			if (tr) view.dispatch(tr);
+			// A table wider than the screen shows its new end, with the bar to add more.
+			const box = view.nodeDOM(target.tablePos);
+			if (tr && axis === "col" && box instanceof Element) box.scrollLeft = box.scrollWidth;
+		}
+		view.focus();
+		if (!this.touch) return;
+		// A finger moves no pointer to bring the bars back.
+		this.typing = false;
+		this.schedule();
 	}
 
 	/** Dragging a "+" bar away from the table: the rows or columns it will add are drawn as it goes. */
@@ -223,14 +242,18 @@ class TableControls {
 		const isCol = axis === "col";
 		const from = isCol ? e.clientX : e.clientY;
 		const step = isCol ? CELL_MIN : Math.max(24, m.rows.at(-1).end - m.rows.at(-1).start);
+		// At the screen's edge there is no room to pull outward: pulling inward adds them too.
+		const room = visibleArea(m.tableEl.closest(".tableWrapper")?.parentElement || m.tableEl);
+		const tight = (isCol ? document.documentElement.clientWidth : room.bottom) - from < step;
 		const move = (ev) => {
-			const far = (isCol ? ev.clientX : ev.clientY) - from;
+			const out = (isCol ? ev.clientX : ev.clientY) - from;
+			const far = tight ? Math.abs(out) : out;
 			if (!this.adding && Math.abs(far) < DRAG_START) return;
 			// A line counts once a third of it is out.
 			const count = Math.min(MAX_ADDED, Math.max(0, Math.floor(far / step + 0.67)));
 			this.adding = { axis, count };
 			document.documentElement.classList.add("is-adding-table", `is-adding-table--${axis}`);
-			this.drawGhost(m, axis, count, step);
+			this.drawGhost(m, axis, count, step, tight && out < 0);
 		};
 		const end = (ev) => {
 			bar.removeEventListener("pointermove", move);
@@ -251,7 +274,7 @@ class TableControls {
 		bar.addEventListener("pointercancel", end);
 	}
 
-	drawGhost({ box }, axis, count, step) {
+	drawGhost({ box }, axis, count, step, inward) {
 		const { ghost } = this;
 		ghost.hidden = !count;
 		if (!count) return;
@@ -261,8 +284,8 @@ class TableControls {
 		ghost.style.setProperty("--step", `${step}px`);
 		ghost.dataset.label = `+${count} ${isCol ? "column" : "row"}${count === 1 ? "" : "s"}`;
 		Object.assign(ghost.style, {
-			left: `${isCol ? box.right : box.left}px`,
-			top: `${isCol ? box.top : box.bottom}px`,
+			left: `${isCol ? box.right - (inward ? size : 0) : box.left}px`,
+			top: `${isCol ? box.top : box.bottom - (inward ? size : 0)}px`,
 			width: `${isCol ? size : box.width}px`,
 			height: `${isCol ? box.height : size}px`,
 		});
@@ -284,6 +307,9 @@ class TableControls {
 		if (prev && view.state.doc !== prev.doc && !this.menu && !this.drag) {
 			this.typing = true;
 			this.hide();
+			// No pointer moves after a finger's typing: a pause brings them back.
+			clearTimeout(this.pause);
+			if (this.touch) this.pause = setTimeout(() => ((this.typing = false), this.schedule()), TYPING_PAUSE_MS);
 			return;
 		}
 		if (this.typing && prev && view.state.selection.eq(prev.selection)) return;
@@ -444,11 +470,12 @@ class TableControls {
 			at(this.cellHandle, m.cols[sel.right - 1].end, (top + bottom) / 2);
 		} else this.cellHandle.hidden = true;
 
-		// Each "+" bar, while the pointer is at or just past its edge.
+		// Each "+" bar, while the pointer is at or just past its edge; under a finger, while the cursor is in the table.
 		const hovering = !!this.hover && !this.menu && !this.drag;
 		const { x, y } = this.hover || {};
-		const showCol = hovering && x >= m.box.right - EDGE_NEAR && y < m.box.bottom + GAP;
-		const showRow = hovering && y >= m.box.bottom - EDGE_NEAR && x < m.box.right + GAP;
+		const touching = this.touch && !!sel && !this.menu && !this.drag;
+		const showCol = touching || (hovering && x >= m.box.right - EDGE_NEAR && y < m.box.bottom + GAP);
+		const showRow = touching || (hovering && y >= m.box.bottom - EDGE_NEAR && x < m.box.right + GAP);
 		this.addCol.hidden = !showCol;
 		this.addRow.hidden = !showRow;
 		// Cut to what the note's scrolling box shows, like the handles: scrolled under the
@@ -458,8 +485,10 @@ class TableControls {
 		if (showCol) {
 			const top = Math.max(m.box.top, room.top);
 			const bottom = Math.min(m.box.bottom, room.bottom);
-			this.addCol.hidden = bottom - top < 16;
-			Object.assign(this.addCol.style, { left: `${Math.round(m.box.right + GAP)}px`, top: `${Math.round(top)}px`, height: `${Math.round(bottom - top)}px` });
+			// Kept on the screen; a table scrolled sideways shows it at its end.
+			const left = Math.min(m.box.right + GAP, room.right - COL_BAR_W);
+			this.addCol.hidden = bottom - top < 16 || m.box.right > room.right + 1;
+			Object.assign(this.addCol.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, height: `${Math.round(bottom - top)}px` });
 		}
 		if (showRow) {
 			const top = m.box.bottom + GAP;
@@ -834,6 +863,7 @@ class TableControls {
 	}
 
 	destroy() {
+		clearTimeout(this.pause);
 		cancelAnimationFrame(this.frame);
 		document.removeEventListener("pointermove", this.onPointerMove);
 		document.removeEventListener("pointerdown", this.onPointerDown, true);

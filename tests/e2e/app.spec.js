@@ -419,10 +419,11 @@ test("failed inbound shares remain retryable after reload", async ({ page }) => 
 	expect((await stored(page, "settings", "sharedDraft")).value.text).toBe("Retryable shared writing");
 });
 
-test("browser magnification is permitted", async ({ page }) => {
+// A pinch is stopped, at Kyle's ask (docs/wiki/styles.md); Ctrl with the wheel or + is not.
+test("browser magnification with Ctrl is permitted", async ({ page }) => {
 	await seed(page);
 	expect(await page.evaluate(() => document.querySelector('meta[name="viewport"]').content)).not.toMatch(/user-scalable=no|maximum-scale=1/);
-	expect(await page.evaluate(() => { const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+	expect(await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true })); const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true }); document.body.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
 });
 
 // The phone's drawer does slide (side-drawer.spec.js); nothing else may.

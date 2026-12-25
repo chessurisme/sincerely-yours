@@ -174,6 +174,16 @@ test("dragged column widths are saved with the table; an old Full width is let g
 	assert.deepEqual(TABLE_OPTIONS_RE.exec("{: .w-1-96}").slice(1), [".w-1-96", undefined]);
 });
 
+test("a new table's width, the words' own, is kept until every column has one", () => {
+	const md = "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n{: .fill}";
+	const doc = parseMarkdown(md);
+	assert.equal(doc.firstChild.attrs.fill, true);
+	assert.equal(serializeMarkdown(doc).trimEnd(), md);
+	const sized = parseMarkdown(md.replace(".fill", ".fill .w-0-180 .w-1-96"));
+	assert.equal(serializeMarkdown(sized).trimEnd(), md.replace(".fill", ".w-0-180 .w-1-96"));
+	assert.equal(parseMarkdown("| a | b |\n| --- | --- |\n| 1 | 2 |").firstChild.attrs.fill, false, "a table from before stays as it was");
+});
+
 test("a smart table with merged cells (turned smart anyway) keeps both", () => {
 	const code = encodeSmart({ cols: [{ type: "text" }, { type: "number", calc: "sum" }, { type: "checkbox" }] });
 	const md = `| Item | Cost | Paid |\n| --- | --- | --- |\n| Rent | 330 | \\[x\\] |\n| Note: shared bill |  |  |\n\n{: .merge-2-0-1-3 smart=${code}}`;

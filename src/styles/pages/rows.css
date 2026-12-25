@@ -31,7 +31,7 @@
 }
 /* A setting that only does anything on a computer's wide screen (Display >
    Columns on a computer) isn't offered on a phone or a tablet. */
-@media (max-width: 1023px) {
+@media (max-width: 699.98px), (max-width: 1023.98px) and (hover: none), (max-width: 1023.98px) and (pointer: coarse) {
 	.only-computer {
 		display: none;
 	}

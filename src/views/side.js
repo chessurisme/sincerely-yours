@@ -2,6 +2,7 @@
 // phone opening and closing. controllers/side.js wires it; views/pins.js
 // fills its list of pinned cards.
 import { $, $$ } from "./dom.js";
+import { computer } from "./media-queries.js";
 
 export const side = $("#side");
 export const sideBackdrop = $("#side-backdrop");
@@ -89,7 +90,7 @@ export function previewSideWidth(px) {
 }
 
 /** Whether the panel is the drawer kind now (a phone or a narrow window). */
-export const isDrawer = () => !matchMedia("(min-width: 1024px)").matches;
+export const isDrawer = () => !computer.matches;
 
 /** Lights the place `path` is in: its row, or a pinned card's or Index's name. */
 export function markSide(path) {

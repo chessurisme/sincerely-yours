@@ -121,13 +121,13 @@
 		filter 0.2s ease,
 		opacity 0.2s ease;
 }
-/* A light passes over it, then rests. It goes under the words, which stay readable. */
+/* A soft light passes over it, then rests. It goes under the words, which stay readable. */
 .reader__space-btn:not(.reader__space-btn--locked)::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	z-index: -1;
-	background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.5) 50%, transparent 70%);
+	background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
 	translate: -100% 0;
 	animation: space-light 4.5s var(--ease-in-out) infinite;
 }

@@ -146,17 +146,18 @@ const tables = tableNodes({
 // Whether a table's header row and header column stay in view while it
 // scrolls (styles: .table--pin-row / .table--pin-col). A smart table's
 // columns are typed (`smart`); `icons` shows each type's icon in its header.
+// `fill`: as wide as the note's words, until its columns are sized (a new table starts so).
 tables.table = {
 	...tables.table,
-	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true } },
+	attrs: { pinRow: { default: false }, pinCol: { default: false }, smart: { default: false }, icons: { default: true }, fill: { default: false } },
 	parseDOM: [
 		{
 			tag: "table",
-			getAttrs: (dom) => ({ pinRow: dom.classList.contains("table--pin-row"), pinCol: dom.classList.contains("table--pin-col"), smart: dom.hasAttribute("data-sy-smart"), icons: dom.getAttribute("data-sy-smart") !== "plain" }),
+			getAttrs: (dom) => ({ pinRow: dom.classList.contains("table--pin-row"), pinCol: dom.classList.contains("table--pin-col"), smart: dom.hasAttribute("data-sy-smart"), icons: dom.getAttribute("data-sy-smart") !== "plain", fill: dom.classList.contains("table--fill") }),
 		},
 	],
 	toDOM: (node) => {
-		const cls = [node.attrs.pinRow && "table--pin-row", node.attrs.pinCol && "table--pin-col"].filter(Boolean).join(" ");
+		const cls = [node.attrs.pinRow && "table--pin-row", node.attrs.pinCol && "table--pin-col", node.attrs.fill && "table--fill"].filter(Boolean).join(" ");
 		return ["table", cls ? { class: cls } : {}, ["tbody", 0]];
 	},
 };
@@ -321,7 +322,7 @@ function tableOptionsRule(state) {
 		layout.push(...names);
 		if (opts[2]) smarts[smarts.length - 1] = decodeSmart(opts[2]);
 		const has = (n) => names.includes(`.${n}`);
-		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col") };
+		tokens[i].meta = { ...tokens[i].meta, pinRow: has("pin-row"), pinCol: has("pin-col"), fill: has("fill") };
 		tokens.splice(close + 1, 3);
 		if (!has("header-col")) continue;
 		// The first cell of every row in the body becomes a header cell.
@@ -517,7 +518,7 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	// A single newline inside a paragraph is a line break, the same as cards
 	// show it (marked runs with `breaks: true`).
 	softbreak: { node: "hard_break" },
-	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol }) },
+	table: { block: "table", getAttrs: (tok) => ({ pinRow: !!tok.meta?.pinRow, pinCol: !!tok.meta?.pinCol, fill: !!tok.meta?.fill }) },
 	thead: { ignore: true },
 	tbody: { ignore: true },
 	tr: { block: "table_row" },
@@ -838,7 +839,7 @@ const serializer = new MarkdownSerializer(
 				state.write(text);
 				state.ensureNewLine();
 			}
-			const opts = [headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", ...merges, ...tints, ...sitMarks, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
+			const opts = [node.attrs.fill && !(widths.length === width && widths.every(Boolean)) && ".fill", headerCol && ".header-col", headerRow && node.attrs.pinRow && ".pin-row", headerCol && node.attrs.pinCol && ".pin-col", ...merges, ...tints, ...sitMarks, ...widths.map((w, c) => w && `.w-${c}-${w}`)].filter(Boolean);
 			if (node.attrs.smart && headerRow) {
 				// One setup per grid column: a header cell merged across two gives both its setup.
 				const cols = Array.from({ length: width }, (_, c) => node.nodeAt(map.map[c]).attrs.col || { type: "text" });

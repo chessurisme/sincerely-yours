@@ -1,6 +1,6 @@
 # Tabs and panes
 
-A computer only: tabs, up to 8 panes side by side, and how the page sits beside the panel.
+A computer only (a window down to 700px wide, `styles.md`): tabs, up to 8 panes side by side, and how the page sits beside the panel.
 
 ## Tabs and panes
 

@@ -170,7 +170,7 @@ body {
 	background: rgb(var(--glass-rgb) / 0.75);
 	box-shadow: var(--glass-bevel), 0 2px 8px -3px rgb(0 0 0 / 0.15);
 }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
 	.strip {
 		box-shadow: inset 0 -1px 0 var(--glass-line);
 	}

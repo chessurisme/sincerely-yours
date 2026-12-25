@@ -8,9 +8,11 @@
 // The dialog covers what is behind (a tap can't reach it), aria-modal keeps
 // screen readers in it, and focus that lands behind it (Shift+Tab from the
 // address bar, say) is brought back in.
+import { computer } from "./media-queries.js";
+
 export function trapFocus(root, { active = () => true } = {}) {
 	const behind = new Set();
-	const beside = matchMedia("(min-width: 1024px)").matches;
+	const beside = computer.matches;
 	for (const child of document.body.children) {
 		if (child === root || child.contains(root) || child.hidden || ["sheet", "sheet-backdrop", "toast"].includes(child.id)) continue;
 		if (beside && child.hasAttribute("data-beside")) continue;

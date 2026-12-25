@@ -178,10 +178,10 @@ function placeCanvas(state, dispatch) {
 	return true;
 }
 
-// A new table is plain: no header row or column until its row or column menu adds one.
+// A new table is as wide as the words around it (`fill`), and plain: no header row or column until its row or column menu adds one.
 function createTable(rows = 3, cols = 3) {
 	const row = () => nodes.table_row.create(null, Array.from({ length: cols }, () => nodes.table_cell.createAndFill()));
-	return nodes.table.create(null, Array.from({ length: rows }, row));
+	return nodes.table.create({ fill: true }, Array.from({ length: rows }, row));
 }
 
 /** The command that makes a plain line into `kind`. */
