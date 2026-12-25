@@ -269,24 +269,6 @@
 	bottom: calc(var(--tabbar-h) + 16px + var(--safe-b));
 }
 
-/* "Found in your cards" between two stretches of a day: the day carries on
-   right under it. */
-.day + .themes {
-	margin-top: var(--sp-lg);
-}
-.themes + .day {
-	margin-top: 0;
-}
-/* A row of themes comes every 50 cards and is never parked as cards are:
-   on a long thread, a thousand buttons and hundreds of pictures were laid
-   out, painted and searched under the pointer on every scroll. Out of sight
-   they are skipped. One row is about 170px high; once seen, its own height
-   is remembered. */
-.thread__inner > .themes {
-	content-visibility: auto;
-	contain-intrinsic-size: auto 170px;
-}
-
 /* ---- A card that has just arrived (views/thread/arrivals.js) --------------- */
 /* Shared into the app, or saved on another device: it shows first as a faux
    card, a blank the size of the real one with a light passing over it, and

@@ -1,0 +1,314 @@
+/* "Found in your cards" (views/thread/themes.js): a big sheet of glass between
+   the cards, with colored light and glass shapes drifting behind its tiles.
+   Loaded with the first row. The shapes only ever move (translate, rotate), so
+   each is painted once: no blur, no size change, nothing for a scroll to redo. */
+
+.themes {
+	position: relative;
+	margin: 0 0 var(--sp-lg);
+	border-radius: 32px;
+	overflow: hidden;
+	container-type: inline-size;
+	background: rgb(var(--glass-rgb) / 0.5);
+	box-shadow: var(--glass-shadow);
+}
+.day + .themes {
+	margin-top: var(--sp-lg);
+}
+.themes + .day {
+	margin-top: 0;
+}
+/* Rows are never parked as cards are. Out of sight they are skipped, and their
+   motion with them. Once seen, a row's own height is remembered. */
+.thread__inner > .themes {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 300px;
+}
+@media (min-width: 1024px) {
+	.thread__inner > .themes {
+		contain-intrinsic-size: auto 600px;
+	}
+}
+.themes[hidden] {
+	display: none;
+}
+/* The lit rim, over the shapes. */
+.themes::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: var(--glass-bevel);
+	pointer-events: none;
+}
+
+/* ---- What moves ------------------------------------------------------------ */
+.themes__glass {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.themes__light,
+.themes__shape {
+	position: absolute;
+	animation: themes-drift var(--time) ease-in-out infinite alternate;
+}
+.themes__light {
+	width: max(62cqw, 420px);
+	aspect-ratio: 1;
+	background: radial-gradient(closest-side, rgb(var(--c) / 0.85), rgb(var(--c) / 0.4) 45%, transparent);
+}
+.themes__light:nth-child(1) {
+	--c: 72 200 186;
+	--x: 22cqw;
+	--y: 60px;
+	--time: 19s;
+	left: -22%;
+	top: -50%;
+}
+.themes__light:nth-child(2) {
+	--c: 255 158 116;
+	--x: -26cqw;
+	--y: 80px;
+	--time: 23s;
+	right: -20%;
+	top: -60%;
+}
+.themes__light:nth-child(3) {
+	--c: 122 150 255;
+	--x: -24cqw;
+	--y: -70px;
+	--time: 21s;
+	right: -14%;
+	bottom: -70%;
+}
+.themes__light:nth-child(4) {
+	--c: 196 142 250;
+	--x: 28cqw;
+	--y: -50px;
+	--time: 26s;
+	left: -10%;
+	bottom: -75%;
+}
+/* A piece of clear glass: bright where the light lands, a thin bright edge, and
+   a little color caught along the far side. */
+.themes__shape {
+	width: var(--w);
+	aspect-ratio: var(--ratio, 1);
+	border-radius: 999px;
+	background:
+		radial-gradient(60% 45% at 28% 16%, rgb(255 255 255 / 0.75), transparent 70%),
+		linear-gradient(145deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.32));
+	box-shadow:
+		inset 2px 2px 3px rgb(255 255 255 / 0.95),
+		inset -2px -2px 4px rgb(255 255 255 / 0.6),
+		inset -14px -18px 34px -12px rgb(110 130 255 / 0.4),
+		inset 14px 18px 34px -14px rgb(60 200 190 / 0.4),
+		0 18px 36px -14px rgb(20 50 70 / 0.35);
+}
+.themes__shape:nth-child(5) {
+	--w: max(17cqw, 130px);
+	--x: 16cqw;
+	--y: 70px;
+	--time: 17s;
+	left: 26%;
+	top: -14%;
+}
+.themes__shape:nth-child(6) {
+	--w: max(24cqw, 190px);
+	--ratio: 2.6;
+	--x: -20cqw;
+	--y: 46px;
+	--turn: 24deg;
+	--from: -18deg;
+	--time: 22s;
+	right: 4%;
+	top: 3%;
+}
+.themes__shape:nth-child(7) {
+	--w: max(20cqw, 150px);
+	--x: 12cqw;
+	--y: -90px;
+	--time: 20s;
+	left: -5%;
+	bottom: -8%;
+}
+.themes__shape:nth-child(8) {
+	--w: max(26cqw, 200px);
+	--ratio: 2.8;
+	--x: 18cqw;
+	--y: -40px;
+	--turn: -14deg;
+	--from: 22deg;
+	--time: 25s;
+	left: 34%;
+	bottom: 4%;
+}
+.themes__shape:nth-child(9) {
+	--w: max(15cqw, 120px);
+	--x: -14cqw;
+	--y: -110px;
+	--time: 18s;
+	right: -3%;
+	bottom: 6%;
+}
+@keyframes themes-drift {
+	from {
+		transform: rotate(var(--from, 0deg));
+	}
+	to {
+		transform: translate(var(--x), var(--y)) rotate(var(--turn, 0deg));
+	}
+}
+/* Behind another view, or a page such as Settings, it waits. */
+.app:is(:not(.app--cards), :has(> .page--open)) .themes__glass > i {
+	animation-play-state: paused;
+}
+:root[data-theme="dark"] .themes__light {
+	opacity: 0.5;
+}
+:root[data-theme="dark"] .themes__shape {
+	opacity: 0.42;
+}
+
+/* ---- The words and the tiles ----------------------------------------------- */
+.themes__body {
+	position: relative;
+	padding: 24px 0 0;
+}
+.themes__title {
+	margin: 0 0 18px;
+	padding: 0 22px;
+	color: var(--black);
+	font: 700 var(--fs-title1) / var(--lh-title) var(--f-serif);
+	letter-spacing: var(--ls-heading);
+}
+/* On a phone, big tiles to swipe through, the next one peeking in. */
+.themes__list {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: min(72cqw, 300px);
+	gap: 14px;
+	padding: 4px 18px 34px; /* room for the tiles' shadows, which the swipe would cut */
+	overflow-x: auto;
+	scrollbar-width: none;
+	scroll-snap-type: x proximity;
+	scroll-padding: 0 18px;
+}
+.themes__list::-webkit-scrollbar {
+	display: none;
+}
+/* A tile is a picture set in a clear glass frame. */
+.theme {
+	--frame: 8px;
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	aspect-ratio: 1.45 / 1;
+	padding: calc(var(--frame) + 16px);
+	border-radius: 26px;
+	background: rgb(var(--glass-rgb) / 0.34);
+	box-shadow: var(--glass-bevel), 0 14px 28px -14px rgb(16 40 38 / 0.4);
+	color: #fff;
+	text-align: left;
+	scroll-snap-align: start;
+	transition: scale var(--t-press) var(--ease-out);
+}
+.theme:active {
+	scale: var(--press);
+}
+.theme__face {
+	position: absolute;
+	inset: var(--frame);
+	border-radius: 18px;
+	overflow: hidden;
+	/* No picture: a block of colored glass, lit from the top left. */
+	background:
+		radial-gradient(70% 90% at 12% 0%, rgb(255 255 255 / 0.5), transparent 70%),
+		radial-gradient(60% 80% at 100% 100%, rgb(255 255 255 / 0.22), transparent 70%),
+		var(--theme-tint, var(--sand));
+}
+.theme__face::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: linear-gradient(transparent 35%, rgb(0 0 0 / 0.68));
+	box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.4);
+}
+.theme__cover {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: scale 0.6s var(--ease-expo);
+}
+.theme__label {
+	position: relative;
+	font: 700 var(--fs-title3) / 1.2 var(--f-sans);
+	text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.theme__count {
+	display: block;
+	margin-top: 4px;
+	font-weight: 500;
+	font-size: var(--fs-callout);
+	opacity: 0.9;
+}
+@media (hover: hover) {
+	.theme:hover .theme__cover {
+		scale: 1.05;
+	}
+}
+
+/* Room for all six at once: two rows of three. */
+@container (min-width: 640px) {
+	.themes__body {
+		padding: 36px 0 34px;
+	}
+	.themes__title {
+		margin-bottom: 24px;
+		padding: 0 38px;
+	}
+	.themes__list {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 22px;
+		padding: 0 34px;
+		overflow: visible;
+	}
+	.theme {
+		aspect-ratio: 1.9 / 1;
+	}
+}
+@container (min-width: 1100px) {
+	.themes__title {
+		font-size: calc(var(--fs-title1) * 1.3);
+	}
+	.theme {
+		--frame: 10px;
+		border-radius: 30px;
+	}
+	.theme__face {
+		border-radius: 20px;
+	}
+	.theme__label {
+		font-size: var(--fs-title2);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.themes__light,
+	.themes__shape {
+		animation: none;
+	}
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	.themes__glass {
+		display: none;
+	}
+	.themes {
+		background: rgb(var(--glass-rgb));
+	}
+}
