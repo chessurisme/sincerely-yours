@@ -262,6 +262,20 @@
 	box-sizing: border-box;
 	scroll-padding-inline: calc((100cqw - 100%) / 2);
 }
+/* cqw leaves out the Notepad's own side padding, all the margin a phone has. Not a
+   table in a list: its box, set off to the right, would run past the screen. */
+.editor__body .pm-editor .ProseMirror > .tableWrapper {
+	--table-edge: calc((100cqw - 100%) / 2 + var(--gutter));
+	width: calc(100cqw + 2 * var(--gutter));
+	margin-inline: calc(-1 * var(--table-edge));
+	padding-inline: calc(var(--table-edge) + var(--table-room, 0px));
+	scroll-padding-inline: var(--table-edge);
+}
+/* A phone's table wider than the note scrolls this far past both ends
+   (views/editor/smart-table-view.js: makeRoom). */
+.pm-editor .ProseMirror > .tableWrapper--wide {
+	--table-room: 48px;
+}
 .pm-editor .ProseMirror :is(td, th) {
 	position: relative;
 	padding: 4px 8px;
