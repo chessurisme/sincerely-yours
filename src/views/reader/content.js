@@ -398,18 +398,7 @@ export function fillReader(n) {
 	const words = wordCount(n);
 	readerReadtime.textContent = readingTime(words);
 	readerReadtime.hidden = !(article || words >= 3 * 230);
-	// Edited shows only when it says something new: a card never changed was
-	// edited the day it was added. Words and reading time share a row.
-	const added = fullDate(n.createdAt);
-	const edited = fullDate(n.updatedAt || n.createdAt);
-	const rows = [
-		["Added", added],
-		...(edited !== added ? [["Edited", edited]] : []),
-		...lengthRow(n, words),
-	];
-	if (n.article) {
-		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);
-	}
+	fillAbout(n);
 	fillSummary(n);
 	fillTags(n);
 	fillChildCards(n);
@@ -417,10 +406,26 @@ export function fillReader(n) {
 	fillExtras(n);
 	// The words read off a card's pictures stay for search, not for About this card.
 	$("#reader-feelings").replaceChildren(feelingsEl(n));
-	if (n.backOn) rows.push(["Comes back", backLabel(n.backOn)]);
-	rows.push(["ID", idChip(n)]);
 	// The AI is a quick button now, not a metadata row (views/reader/ai-quick.js).
 	paintAiQuick(n);
+}
+
+/** About this card: its rows of facts. */
+export function fillAbout(n) {
+	// Edited shows only when it says something new: a card never changed was
+	// edited the day it was added. Words and reading time share a row.
+	const added = fullDate(n.createdAt);
+	const edited = fullDate(n.updatedAt || n.createdAt);
+	const rows = [
+		["Added", added],
+		...(edited !== added ? [["Edited", edited]] : []),
+		...lengthRow(n, wordCount(n)),
+	];
+	if (n.article) {
+		rows.push(["Source", sourceLinkEl(n.article)], ...articleMetaRows(articleDetails(n)), ["Fetched", fullDate(n.article.fetchedAt)]);
+	}
+	if (n.backOn) rows.push(["Comes back", backLabel(n.backOn)]);
+	rows.push(["ID", idChip(n)]);
 	if (n.from) rows.push(["From", fromLink(n.from)]);
 	// A note on a card says which card, and its place there (models/child-cards.js).
 	const parent = parentOf(state.notes, n);

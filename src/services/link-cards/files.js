@@ -9,6 +9,7 @@ import { uid } from "../../models/db.js";
 import { sniffType } from "../attachments.js";
 import { mediaLinkOf } from "./link-kinds.js";
 import { ArticleError, fetchPage, getJSON } from "./page.js";
+import { videoLength } from "./video-length.js";
 import { escapeMd } from "../../utils/escape-markdown.js";
 export { mediaLinkOf } from "./link-kinds.js";
 
@@ -236,9 +237,12 @@ export async function fetchVideo(link) {
 		embed = `https://player.vimeo.com/video/${o.video_id || link.id}?autoplay=1&dnt=1`;
 	} else if (link.provider === "Dailymotion") {
 		o = await oembed(`https://www.dailymotion.com/services/oembed?format=json&url=${enc}`, "Dailymotion");
+		// Its oEmbed leaves the length out.
+		if (!o.duration) o.duration = (await getJSON(`https://api.dailymotion.com/video/${link.id}?fields=duration`, "Dailymotion").catch(() => ({}))).duration;
 		embed = `https://www.dailymotion.com/embed/video/${link.id}?autoplay=1`;
 	} else {
 		o = await oembed(`https://www.tiktok.com/oembed?url=${enc}`, "TikTok");
+		o.duration ||= await videoLength(link.url);
 		embed = `https://www.tiktok.com/embed/v2/${o.embed_product_id || link.id}`;
 	}
 	const thumb = /^https:\/\//.test(o.thumbnail_url || "") ? o.thumbnail_url : "";
@@ -280,6 +284,7 @@ async function fetchTed(link) {
 	const url = `https://www.ted.com/talks/${talk.id}${talk.lang ? `?language=${talk.lang}` : ""}`;
 	const o = await oembed(`https://www.ted.com/services/v1/oembed.json?url=${encodeURIComponent(url)}`, "TED");
 	const speaker = o.author_name || "";
+	o.duration ||= await videoLength(url);
 	return {
 		kind: "video", // an older copy of the app, which has no TED cards, shows a video
 		type: "ted",
