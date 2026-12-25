@@ -487,7 +487,9 @@ class TableControls {
 			const bottom = Math.min(m.box.bottom, room.bottom);
 			// Kept on the screen; a table scrolled sideways shows it at its end.
 			const left = Math.min(m.box.right + GAP, room.right - COL_BAR_W);
-			this.addCol.hidden = bottom - top < 16 || m.box.right > room.right + 1;
+			// With room past the table's end (smart-table-view.js: makeRoom) it waits for that room, never over the last column.
+			const past = m.tableEl.closest(".tableWrapper--wide") ? GAP + COL_BAR_W : -1;
+			this.addCol.hidden = bottom - top < 16 || m.box.right + past > room.right;
 			Object.assign(this.addCol.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, height: `${Math.round(bottom - top)}px` });
 		}
 		if (showRow) {

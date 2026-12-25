@@ -13,10 +13,6 @@
 	cursor: pointer;
 	user-select: none;
 }
-.pm-editor .ProseMirror td[data-type="checkbox"] .sm-widget,
-.pm-editor .ProseMirror td[data-type="checkbox"] {
-	min-width: 3em;
-}
 /* A header's type icon sits beside its words. */
 .pm-editor .ProseMirror .sm-head > .sm-type {
 	float: left;

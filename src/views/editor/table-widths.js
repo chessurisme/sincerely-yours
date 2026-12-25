@@ -5,8 +5,8 @@ import { Plugin } from "prosemirror-state";
 import { cellAround, columnResizingPluginKey, TableMap } from "prosemirror-tables";
 import { tableAt } from "./smart-table-cells.js";
 
-/** The narrowest a column can be made, by hand or by fitting it. */
-export const COLUMN_MIN = 60;
+/** The narrowest a column can be made, by hand or by fitting it: a checkbox or a two-digit number, and its padding. */
+export const COLUMN_MIN = 36;
 // A double click on a column of long paragraphs stops here, where lines still read well.
 const FIT_MAX = 560;
 

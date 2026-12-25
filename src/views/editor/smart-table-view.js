@@ -2,6 +2,7 @@
 // smart table's Calculate row.
 import { TableMap, updateColumnsOnResize } from "prosemirror-tables";
 import { calcEl } from "../smart-cells.js";
+import { phone } from "../media-queries.js";
 import { columnsOf, columnTexts, el } from "./smart-table-cells.js";
 import { hosts } from "./smart-table-decorations.js";
 
@@ -29,6 +30,33 @@ export class TableView {
 		this.foot = null;
 		this.sig = "";
 		this.paint();
+		this.sizes = new ResizeObserver(() => this.makeRoom());
+		this.sizes.observe(this.table);
+		this.sizes.observe(this.dom);
+	}
+
+	/**
+	 * On a phone, a table wider than the note scrolls a little past both its ends
+	 * (`.tableWrapper--wide`), so its first and last columns come away from the
+	 * screen's edge. The table itself stays where it is as the room comes and goes.
+	 */
+	makeRoom() {
+		const { dom, table } = this;
+		const padding = () => parseFloat(getComputedStyle(dom).paddingLeft) || 0;
+		// The words' column: the box less its margins, whether or not the room is there now.
+		const column = this.view.dom.contains(dom) ? dom.parentElement.clientWidth : 0;
+		const wide = phone.matches && column > 0 && table.offsetWidth > column + 1;
+		if (wide === dom.classList.contains("tableWrapper--wide")) return;
+		const before = padding();
+		const left = dom.scrollLeft;
+		// A column just added has scrolled it to its end (table-controls.js: addLines).
+		const atEnd = left > 0 && left + dom.clientWidth >= dom.scrollWidth - 1;
+		dom.classList.toggle("tableWrapper--wide", wide);
+		dom.scrollLeft = wide && atEnd ? dom.scrollWidth : left + padding() - before;
+	}
+
+	destroy() {
+		this.sizes.disconnect();
 	}
 
 	paint() {

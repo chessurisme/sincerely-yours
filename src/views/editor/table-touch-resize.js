@@ -1,7 +1,7 @@
 // Sizing a table's column with a finger. prosemirror-tables' columnResizing
 // listens to the mouse only (its handle shows on hover), so on a phone a
 // column could not be sized at all. Here a press on the line between two
-// columns (within EDGE px of it) grabs that line: the column follows the
+// columns (within EDGE px of it, less in a narrow column) grabs that line: the column follows the
 // finger, and letting go keeps the width, saved the same way as a mouse
 // drag (a cell's `colwidth`, kept as `.w-C-180` on the table's `{: …}` line).
 // The line shows while held (the same handle the mouse sees). Two quick taps on
@@ -22,9 +22,11 @@ function edgeCellAt(view, target, x, y) {
 	const td = target instanceof Element ? target.closest("td, th") : null;
 	if (!td || !view.dom.contains(td)) return -1;
 	const { left, right } = td.getBoundingClientRect();
+	// A narrow column keeps its middle free, so its checkbox can still be tapped.
+	const edge = Math.min(EDGE, (right - left) / 4);
 	let side = "";
-	if (right - x <= EDGE) side = "right";
-	else if (x - left <= EDGE) side = "left";
+	if (right - x <= edge) side = "right";
+	else if (x - left <= edge) side = "left";
 	if (!side) return -1;
 	let inside;
 	try {
