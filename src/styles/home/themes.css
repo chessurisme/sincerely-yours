@@ -26,7 +26,7 @@
 }
 @media (min-width: 1024px) {
 	.thread__inner > .themes {
-		contain-intrinsic-size: auto 600px;
+		contain-intrinsic-size: auto 450px;
 	}
 }
 .themes[hidden] {
@@ -176,20 +176,55 @@
 	position: relative;
 	padding: 24px 0 0;
 }
-.themes__title {
+.themes__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-md);
 	margin: 0 0 18px;
 	padding: 0 22px;
+}
+.themes__title {
+	margin: 0;
 	color: var(--black);
 	font: 700 var(--fs-title1) / var(--lh-title) var(--f-serif);
 	letter-spacing: var(--ls-heading);
 }
-/* On a phone, big tiles to swipe through, the next one peeking in. */
+/* For a mouse; a finger swipes. */
+.themes__arrows {
+	display: none;
+	gap: 10px;
+}
+@media (hover: hover) and (pointer: fine) {
+	.themes__arrows:not([hidden]) {
+		display: flex;
+	}
+}
+.themes__arrow {
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: rgb(var(--glass-rgb) / 0.6);
+	box-shadow: var(--glass-bevel), var(--glass-shadow);
+	color: var(--ink);
+	transition: scale var(--t-press) var(--ease-out), opacity 0.2s ease;
+}
+.themes__arrow:active {
+	scale: var(--press);
+}
+.themes__arrow[aria-disabled="true"] {
+	opacity: 0.4;
+	cursor: default;
+}
+/* One line of big tiles to scroll through, the next one peeking in. */
 .themes__list {
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: min(72cqw, 300px);
 	gap: 14px;
-	padding: 4px 18px 34px; /* room for the tiles' shadows, which the swipe would cut */
+	padding: 4px 18px 34px; /* room for the tiles' shadows, which the scroll would cut */
 	overflow-x: auto;
 	scrollbar-width: none;
 	scroll-snap-type: x proximity;
@@ -262,24 +297,19 @@
 	}
 }
 
-/* Room for all six at once: two rows of three. */
 @container (min-width: 640px) {
 	.themes__body {
-		padding: 36px 0 34px;
+		padding-top: 34px;
 	}
-	.themes__title {
-		margin-bottom: 24px;
-		padding: 0 38px;
+	.themes__top {
+		margin-bottom: 20px;
+		padding: 0 34px 0 38px;
 	}
 	.themes__list {
-		grid-auto-flow: row;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 22px;
-		padding: 0 34px;
-		overflow: visible;
-	}
-	.theme {
-		aspect-ratio: 1.9 / 1;
+		grid-auto-columns: clamp(300px, 30cqw, 480px);
+		gap: 20px;
+		padding: 4px 34px 44px;
+		scroll-padding: 0 34px;
 	}
 }
 @container (min-width: 1100px) {

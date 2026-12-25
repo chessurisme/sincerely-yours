@@ -11,6 +11,7 @@ import { cardEmotions } from "../../models/feelings.js";
 import { cardType } from "../../models/note.js";
 import { state } from "../../models/state.js";
 import { imageEl } from "../cards/media.js";
+import { reduceMotion } from "../media-queries.js";
 import { typePlural } from "./search-suggest.js";
 
 const SEED_KEY = "sy-themes-seed";
@@ -99,6 +100,33 @@ function glassEl() {
 	return glass;
 }
 
+// A mouse has no easy way to scroll sideways: two arrows move the row along by
+// what shows. The first and last tiles being in view say when an end is reached.
+function arrowsEl(row) {
+	const box = document.createElement("div");
+	box.className = "themes__arrows";
+	const arrow = (dir, name, icon) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "themes__arrow";
+		b.setAttribute("aria-label", name);
+		b.innerHTML = `<svg class="icon icon--20" aria-hidden="true"><use href="#i-${icon}" /></svg>`;
+		b.addEventListener("click", () => row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: reduceMotion.matches ? "instant" : "smooth" }));
+		box.append(b);
+		return b;
+	};
+	const back = arrow(-1, "Scroll groups left", "chevron-left");
+	const on = arrow(1, "Scroll groups right", "chevron-right");
+	const ends = new Map([[row.firstElementChild, back], [row.lastElementChild, on]]);
+	// aria-disabled, not disabled: the arrow just pressed keeps the keyboard's place.
+	const seen = new IntersectionObserver((entries) => {
+		for (const e of entries) ends.get(e.target).setAttribute("aria-disabled", String(e.intersectionRatio > 0.95));
+		box.hidden = [back, on].every((b) => b.getAttribute("aria-disabled") === "true");
+	}, { root: row, threshold: 0.95 });
+	for (const tile of ends.keys()) seen.observe(tile);
+	return box;
+}
+
 /**
  * A row of themes for the thread: the `round`th (0 first), each with groups
  * of its own while there are enough, or null when there are too few to show.
@@ -140,7 +168,10 @@ export function themesEl(round = 0) {
 	}
 	const body = document.createElement("div");
 	body.className = "themes__body";
-	body.append(head, row);
+	const top = document.createElement("div");
+	top.className = "themes__top";
+	top.append(head, arrowsEl(row));
+	body.append(top, row);
 	box.append(glassEl(), body);
 	showStyled(box);
 	return box;

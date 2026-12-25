@@ -30,7 +30,7 @@ Files: `views/thread/thread.js`, `controllers/thread.js`
 
 Rows of themes (`views/thread/themes.js`, `models/door.js: findThemes`) go in after every 50 cards, inside `appendCards`. A tap searches for the group; the bar over the results offers "Make it an Index".
 
-It is meant to stand out from the cards around it: a big sheet of glass, two rows of three tiles when it is 640px or wider, and a row of big tiles to swipe on a phone (a container query, so a split pane counts as narrow).
+It is meant to stand out from the cards around it: a big sheet of glass with one line of big tiles that scrolls sideways, on every screen (Kyle's choice, over two rows). The next tile always peeks in. A finger swipes; with a mouse two arrows show beside the title, dimmed at each end and gone when every tile fits. Sizes follow the sheet's own width (a container query), so a split pane counts as narrow.
 
 - Behind the tiles, colored lights and clear glass shapes drift (`.themes__glass`). They are painted once and only moved by `transform`. Don't add a blur or a size change to them: they sit in the longest scroll in the app.
 - Motion stops by itself: a row out of sight is `content-visibility: auto`, another view or an open page pauses it (`animation-play-state`), an open card holds `#thread` (`utils/motion.js: holdEndless`), and reduced motion leaves the shapes still. Less see-through or more contrast takes them away.

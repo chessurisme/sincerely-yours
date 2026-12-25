@@ -97,6 +97,8 @@
 }
 .reader__space-btn {
 	position: relative;
+	isolation: isolate;
+	overflow: hidden;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -118,6 +120,27 @@
 		scale var(--t-press) var(--ease-out),
 		filter 0.2s ease,
 		opacity 0.2s ease;
+}
+/* A light passes over it, then rests. It goes under the words, which stay readable. */
+.reader__space-btn:not(.reader__space-btn--locked)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.5) 50%, transparent 70%);
+	translate: -100% 0;
+	animation: space-light 4.5s var(--ease-in-out) infinite;
+}
+@keyframes space-light {
+	35%,
+	100% {
+		translate: 100% 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.reader__space-btn::after {
+		display: none;
+	}
 }
 .reader__space-btn .icon {
 	color: #fff;

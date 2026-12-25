@@ -1,4 +1,5 @@
-// "Found in your cards": the big sheet of glass between the cards.
+// "Found in your cards": the big sheet of glass between the cards. And the
+// light that passes over the Same Space button.
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -36,7 +37,7 @@ test.beforeEach(async ({ context }) => {
 
 test("the groups are big, their glass moves, and a tap finds the cards", async ({ page }) => {
 	const row = await seed(page);
-	const tile = row.getByRole("button").first();
+	const tile = row.locator(".theme").first();
 	expect((await tile.boundingBox()).width).toBeGreaterThan(240);
 	await expect.poll(() => moving(row)).toBe(9);
 	const { violations } = await new AxeBuilder({ page }).include(".themes").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
@@ -45,8 +46,39 @@ test("the groups are big, their glass moves, and a tap finds the cards", async (
 	await expect(page.getByRole("button", { name: "Make it an Index" })).toBeVisible();
 });
 
+test("the groups sit on one line that scrolls to the last one", async ({ page }) => {
+	const row = await seed(page);
+	const tiles = row.locator(".theme");
+	const tops = await tiles.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
+	expect(tops.length).toBeGreaterThan(3);
+	expect(new Set(tops).size).toBe(1);
+	const right = row.getByRole("button", { name: "Scroll groups right" });
+	const left = row.getByRole("button", { name: "Scroll groups left" });
+	await expect(left).toHaveAttribute("aria-disabled", "true");
+	await expect(right).toHaveAttribute("aria-disabled", "false");
+	for (let i = 0; i < 6 && (await right.getAttribute("aria-disabled")) === "false"; i++) {
+		await right.click();
+		await page.waitForTimeout(700);
+	}
+	await expect(tiles.last()).toBeInViewport({ ratio: 0.9 });
+	await expect(left).toHaveAttribute("aria-disabled", "false");
+	// The page itself never scrolls sideways.
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("the glass is still for someone who asked for less motion", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const row = await seed(page);
 	expect(await moving(row)).toBe(0);
+});
+
+test("a light passes over the Same Space button, but not with less motion", async ({ page }) => {
+	await seed(page);
+	await page.goto("/#/note/n3");
+	const button = page.locator(".reader__space-btn");
+	await expect(button).toBeVisible();
+	const light = () => button.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.animationName === "space-light" && a.playState === "running").length);
+	await expect.poll(light).toBe(1);
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expect.poll(light).toBe(0);
 });
