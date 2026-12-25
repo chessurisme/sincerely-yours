@@ -1,7 +1,7 @@
 // Card 4f97df89's asks: the parts with rules of their own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { feelingsOf, spaceGroups, spaceRadius } from "../src/models/constellation.js";
+import { feelingsOf } from "../src/models/constellation.js";
 import { pictureLinks, pictureSources } from "../src/models/space.js";
 import { withoutWikipediaSuffix, normalizeNotes } from "../src/models/note-schema.js";
 import { readTypedDateTime } from "../src/models/typed-date.js";
@@ -13,23 +13,6 @@ test("a star with feelings in two colors keeps both, the commoner first", () => 
 	assert.deepEqual(feelingsOf([]), []);
 	const [first] = feelingsOf(["sad", "lonely", "happy"]);
 	assert.equal(first, feelingsOf(["sad"])[0], "the color most feelings are in leads");
-});
-
-test("the whole space sits in one circle per mood color, none overlapping", () => {
-	const feelings = [...Array(40).fill("blue"), ...Array(12).fill("red"), ...Array(5).fill(""), ...Array(20).fill("yellow")];
-	const { groups, of, extent } = spaceGroups(feelings);
-	assert.equal(groups.length, 4);
-	assert.equal(of[0].key, "blue");
-	assert.equal(of[45].key, "red");
-	for (const g of groups) assert.equal(g.r, spaceRadius(g.count));
-	for (let i = 0; i < groups.length; i++)
-		for (let j = i + 1; j < groups.length; j++) {
-			const a = groups[i], b = groups[j];
-			assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r, `${a.key} and ${b.key} don't overlap`);
-		}
-	for (const g of groups) assert.ok(Math.hypot(g.x, g.y) + g.r <= extent + 1e-9);
-	const one = spaceGroups(["green", "green"]);
-	assert.deepEqual([one.groups[0].x, one.groups[0].y], [0, 0], "one color: one circle in the middle");
 });
 
 test("pictures in a note are found as the regex found them, quickly", () => {

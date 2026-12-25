@@ -9,7 +9,7 @@
 // views, zooms, recenters and replays the timelapse.
 //
 // This file opens and closes the map and wires its buttons and keys. Its parts:
-// map-data.js (what shows), map-dialog.js, map-drawing.js (the SVG),
+// map-data.js (what shows), map-dialog.js, map-drawing.js (the canvas),
 // map-camera.js, map-motion.js (each frame), map-choice.js (a chosen star) and
 // map-hands.js (dragging and zooming).
 import { gsap } from "gsap";
@@ -69,41 +69,41 @@ async function openMap(options) {
 
 	const el = mapDialog(data, whole);
 	const drawing = drawMap(data, { whole, still });
-	const { svg, world, stars } = drawing;
-	el.insertBefore(svg, el.querySelector(".constellation__hint"));
+	const { canvas, buttons } = drawing;
+	el.querySelector(".constellation__hint").before(canvas, buttons);
 	document.body.append(el);
 	const animations = gsap.context(() => {
 		if (still) return;
 		gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3 });
 		// Every star shows at once, as the burst below begins: no stagger.
-		// clearProps hands opacity back to the stylesheet, which fades the stars a held one isn't joined to.
-		if (!whole) gsap.from(stars.querySelectorAll(".constellation__star"), { opacity: 0, duration: 0.15, ease: "power1.out", clearProps: "opacity" });
+		if (!whole) gsap.from(canvas, { opacity: 0, duration: 0.15, ease: "power1.out", clearProps: "opacity" });
 	}, el);
 
 	const summary = el.querySelector(".constellation__summary");
 	const onSettling = (on) => {
-		world.style.display = on ? "none" : "";
-		if (on) svg.setAttribute("aria-busy", "true");
-		else svg.removeAttribute("aria-busy");
+		canvas.style.visibility = on ? "hidden" : "";
+		if (on) canvas.setAttribute("aria-busy", "true");
+		else canvas.removeAttribute("aria-busy");
 		summary.textContent = on ? "Laying out your cards…" : data.summary;
 	};
-	const camera = mapCamera(drawing, data.nodes, { whole, still });
+	const camera = mapCamera(canvas, data.nodes, { whole, still });
 	const motion = mapMotion(data, drawing, camera, { whole, still, animations, onSettling });
 	const choice = mapChoice(el, data, drawing, camera, motion, { whole, still, animations });
 	wireHands(el, drawing, data.nodes, camera, motion, choice);
 	const tools = wireButtons(el, options, camera, motion, choice);
-	const onKey = keysOf(el, svg, tools, camera, choice);
+	const onKey = keysOf(el, canvas, tools, camera, motion, choice);
 	document.addEventListener("keydown", onKey, true);
 	const observer = new ResizeObserver(() => {
 		camera.resize();
-		if (choice.chosen()) return;
-		if (still || motion.growing()) camera.snap();
-		else {
-			camera.glideTo(camera.fit());
-			motion.wake();
+		if (!choice.chosen()) {
+			if (still || motion.growing()) camera.open();
+			else camera.glideTo(camera.fit());
 		}
+		// A canvas that changes size is blank until it is drawn again.
+		motion.paint();
+		motion.wake();
 	});
-	observer.observe(svg);
+	observer.observe(canvas);
 	open = { el, onKey, back, stop: () => { motion.stop(); animations.kill(); observer.disconnect(); } };
 	requestAnimationFrame(() => el.classList.add("constellation--open"));
 	el.querySelector(whole ? '[data-view="space"]' : ".constellation__close").focus({ preventScroll: true });
@@ -150,12 +150,12 @@ function wireButtons(el, options, camera, motion, choice) {
 }
 
 /** The keys: +, - and the arrows on the map, Tab kept in the dialog, Escape. */
-function keysOf(el, svg, { zoomBy, recenter }, camera, choice) {
+function keysOf(el, canvas, { zoomBy, recenter }, camera, motion, choice) {
 	return (e) => {
-		if (e.target === svg) {
+		if (e.target === canvas) {
 			if (["+", "=", "-"].includes(e.key)) { e.preventDefault(); zoomBy(e.key === "-" ? 0.8 : 1.25); }
 			if (e.key === "0") recenter();
-			if (e.key.startsWith("Arrow")) { e.preventDefault(); const distance = e.shiftKey ? 30 : 10; camera.shift(e.key === "ArrowLeft" ? distance : e.key === "ArrowRight" ? -distance : 0, e.key === "ArrowUp" ? distance : e.key === "ArrowDown" ? -distance : 0); camera.paint(); }
+			if (e.key.startsWith("Arrow")) { e.preventDefault(); const distance = e.shiftKey ? 30 : 10; camera.shift(e.key === "ArrowLeft" ? distance : e.key === "ArrowRight" ? -distance : 0, e.key === "ArrowUp" ? distance : e.key === "ArrowDown" ? -distance : 0); motion.wake(); }
 		}
 		if (e.key === "Tab") {
 			const items = [...el.querySelectorAll('button, [tabindex="0"]')].filter((n) => !n.disabled && !n.closest("[hidden]") && n.getClientRects().length);

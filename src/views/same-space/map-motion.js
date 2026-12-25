@@ -21,8 +21,7 @@ export function mapMotion({ nodes, links, connected }, drawing, camera, { whole,
 	let simulationTime = 0;
 	let energy = 0;
 	// Once the stars have settled they rest: moving or zooming the sky then
-	// doesn't step them, so no star is placed again on those frames (with a
-	// thousand stars, placing each one again made every frame style them all).
+	// doesn't step them.
 	// Holding a star, letting go of one or new stars arriving stirs them again.
 	let resting = false;
 	let stillFor = 0;
@@ -35,19 +34,13 @@ export function mapMotion({ nodes, links, connected }, drawing, camera, { whole,
 	/** One star of the whole space arrives: beside a star it is joined to, fading in with its threads. */
 	const arrive = (i, quietly = false) => {
 		const n = nodes[i];
-		Object.assign(n, arrivalSpot(i, nodes, connected[i]), { vx: 0, vy: 0, shown: true });
-		n.g.classList.remove("is-waiting");
-		if (!quietly) n.g.classList.add("is-arriving");
-		drawing.redraw();
+		Object.assign(n, arrivalSpot(i, nodes, connected[i]), { vx: 0, vy: 0 });
+		drawing.show(n, true, quietly);
 		arriving = i + 1;
 	};
-	const paint = () => {
-		drawing.paintStars(camera.view.k);
-		camera.paint();
-	};
+	const paint = () => drawing.paint(camera);
 	const timelapse = () => {
-		for (const n of nodes) { n.shown = false; n.x = n.y = n.vx = n.vy = 0; n.g.classList.add("is-waiting"); n.g.classList.remove("is-arriving"); }
-		drawing.redraw();
+		for (const n of nodes) { n.x = n.y = n.vx = n.vy = 0; drawing.show(n, false); }
 		arriving = 0;
 		due = 1; // the first star shows at once
 		if (!still || !nodes.length) return;
@@ -99,6 +92,7 @@ export function mapMotion({ nodes, links, connected }, drawing, camera, { whole,
 			while (due >= 1 && arriving < nodes.length) { due--; arrive(arriving); }
 			moving = true;
 		}
+		moving = drawing.step(dt) || moving;
 		moving = camera.stepZoom(dt) || moving;
 		if (dragged && grip) {
 			// A held star stays under the pointer, even while the map zooms under it.
@@ -118,7 +112,8 @@ export function mapMotion({ nodes, links, connected }, drawing, camera, { whole,
 		// The timelapse keeps the clock going until the last star has arrived.
 		const growing = whole && arriving < nodes.length;
 		// A big space never quite stops trembling: when the clock sleeps, the stars rest too.
-		if (!dragged && !growing && (quiet > 450 || elapsed > 10000)) { gsap.ticker.remove(frame); ticking = false; resting = !burst; }
+		if (!dragged && !growing && (quiet > 450 || elapsed > 10000)) resting = !burst;
+		if (resting && !moving && !drawing.turning && (quiet > 450 || elapsed > 10000)) { gsap.ticker.remove(frame); ticking = false; }
 	};
 	const wake = () => { elapsed = quiet = 0; if (!ticking) { ticking = true; gsap.ticker.add(frame); } };
 	/** Wakes the clock and the stars too: a star was moved, or stars came. */
@@ -130,6 +125,7 @@ export function mapMotion({ nodes, links, connected }, drawing, camera, { whole,
 
 	return {
 		wake,
+		paint,
 		stir,
 		/** Whether stars of the whole space are still to arrive. */
 		growing: () => whole && arriving < nodes.length,
@@ -157,7 +153,7 @@ export function mapMotion({ nodes, links, connected }, drawing, camera, { whole,
 		replay() {
 			timelapse();
 			camera.glideTo(null);
-			camera.snap();
+			camera.open();
 			if (!still) stir();
 		},
 		stop() {

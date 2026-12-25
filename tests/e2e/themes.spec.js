@@ -58,7 +58,17 @@ test("the groups sit on one line that scrolls to the last one", async ({ page })
 	await expect(right).toHaveAttribute("aria-disabled", "false");
 	for (let i = 0; i < 6 && (await right.getAttribute("aria-disabled")) === "false"; i++) {
 		await right.click();
-		await page.waitForTimeout(700);
+		// The next press waits for this slide to end, however slow the machine: one pressed
+		// midway moves on from where the row is then, and six of those fell short of the end.
+		await row.locator(".themes__list").evaluate((list) => new Promise((done) => {
+			let last = -1, still = 0;
+			const look = () => {
+				still = list.scrollLeft === last ? still + 1 : 0;
+				last = list.scrollLeft;
+				if (still > 15) done(); else requestAnimationFrame(look);
+			};
+			look();
+		}));
 	}
 	await expect(tiles.last()).toBeInViewport({ ratio: 0.9 });
 	await expect(left).toHaveAttribute("aria-disabled", "false");

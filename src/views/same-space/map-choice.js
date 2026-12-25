@@ -31,17 +31,13 @@ export function mapChoice(el, data, drawing, camera, motion, { whole, still, ani
 	const highlight = (index) => {
 		if (index === highlighted) return;
 		highlighted = index;
-		el.classList.toggle("constellation--focus", index !== null);
-		const neighbors = new Set([index]);
-		const threads = index === null ? [] : connected[index];
-		for (const l of threads) { neighbors.add(l.a); neighbors.add(l.b); }
-		drawing.light(threads);
-		nodes.forEach((n, i) => { n.g.classList.toggle("constellation__star--chosen", i === index); n.g.classList.toggle("constellation__star--lit", neighbors.has(i)); });
+		drawing.point(index ?? -1, index === null ? [] : connected[index]);
+		motion.wake();
 	};
 	/** Back to the chosen star's threads, or to none. */
 	const settle = () => highlight(chosen ? nodes.indexOf(chosen) : null);
 	const unchoose = () => {
-		chosen?.g.setAttribute("aria-pressed", "false");
+		chosen?.button.setAttribute("aria-pressed", "false");
 		chosen = null;
 		card.hidden = true;
 		highlight(null);
@@ -52,7 +48,7 @@ export function mapChoice(el, data, drawing, camera, motion, { whole, still, ani
 		const n = nodes[i];
 		if (!n || !n.shown) return;
 		chosen = n;
-		n.g.setAttribute("aria-pressed", "true");
+		n.button.setAttribute("aria-pressed", "true");
 		highlight(i);
 		card.hidden = false;
 		card.querySelector(".constellation__name").textContent = shortName(n.note);
