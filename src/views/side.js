@@ -8,6 +8,7 @@ export const side = $("#side");
 export const sideBackdrop = $("#side-backdrop");
 const root = document.documentElement;
 const app = $("#app");
+const tabbar = $("#tabbar");
 
 // The page behind an open drawer: how far it shrinks, and its corners, round by the first third of the way.
 const STEP_BACK = 0.07;
@@ -30,7 +31,8 @@ export function setDrawer(open) {
 	if (!open) Promise.allSettled(app.getAnimations().map((a) => a.finished)).then(() => drawerOpen() || root.classList.remove("side-moving"));
 	if (open) {
 		returnFocus = document.activeElement;
-		side.querySelector("[aria-current='page']")?.focus({ preventScroll: true }) || side.querySelector(".side__item")?.focus({ preventScroll: true });
+		// The card you're on, or New Card: the places are the tabs at the foot, not in the drawer.
+		(side.querySelector(".side__link[aria-current='page']") || side.querySelector(".side__item")).focus({ preventScroll: true });
 	} else if (returnFocus?.isConnected && side.contains(document.activeElement)) {
 		returnFocus.focus({ preventScroll: true });
 		returnFocus = null;
@@ -92,11 +94,27 @@ export function previewSideWidth(px) {
 /** Whether the panel is the drawer kind now (a phone or a narrow window). */
 export const isDrawer = () => !computer.matches;
 
+/** Takes a phone's tabs away while its keyboard is up: they would ride on top of it. */
+export function hideTabs(away) {
+	tabbar.classList.toggle("tabbar--away", away);
+}
+
 /** Lights the place `path` is in: its row, or a pinned card's or Index's name. */
 export function markSide(path) {
 	const place = path.startsWith("canvas") ? "canvas" : path.startsWith("index") ? "index" : path;
 	for (const el of $$("[data-side-path]", side)) {
 		if (el.dataset.sidePath === place || el.dataset.sidePath === path) el.setAttribute("aria-current", "page");
+		else el.removeAttribute("aria-current");
+	}
+	// A phone's tabs. A card or the Notepad covers them; what they lit stays for when it closes.
+	const tabs = $$("[data-tab-place]", tabbar);
+	const covered = path === "editor" || path.startsWith("note/");
+	tabbar.inert = !tabs.some((el) => el.dataset.tabPlace === place);
+	if (covered) return;
+	// Over an Index's page, which is a page over the view; under every other page.
+	tabbar.classList.toggle("tabbar--over", place === "index");
+	for (const el of tabs) {
+		if (el.dataset.tabPlace === place) el.setAttribute("aria-current", "page");
 		else el.removeAttribute("aria-current");
 	}
 }

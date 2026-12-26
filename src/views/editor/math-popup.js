@@ -1,6 +1,6 @@
 // The equation pop-up: a centered window to write math in. The result is
-// drawn as you type (Professional: set on its own line; Linear: set inside a
-// line), under it the LaTeX, and below that the parts to build it from:
+// drawn as you type, the way it will sit in the note (Professional: large, on
+// a line of its own; Linear: small, among the words), under it the LaTeX, and below that the parts to build it from:
 // Structures (fractions, scripts, radicals, integrals, large operators,
 // brackets, functions, accents, limits and logs, operators, matrices) and
 // Symbols (config/equation-palette.js). A button puts its part in at the
@@ -8,7 +8,7 @@
 // Loaded the first time math is edited (views/editor/math.js).
 import "../../styles/editor/popups.css";
 import { STRUCTURE_GROUPS, SYMBOL_GROUPS, symbolTex } from "../../config/equation-palette.js";
-import { loadMath, mathReady, texToHTML } from "../../utils/tex.js";
+import { loadMath, mathReady, oneLine, texToHTML } from "../../utils/tex.js";
 
 let root = null;
 let current = null; // the open pop-up's state
@@ -32,13 +32,14 @@ function build() {
 			<header class="popup__head">
 				<h2 class="popup__title" id="math-popup-title">Equation</h2>
 				<div class="popup__seg" role="group" aria-label="How the math is set">
-					<button type="button" class="popup__seg-btn" data-mode="professional" aria-pressed="true" title="Set on its own line, large">Professional</button>
-					<button type="button" class="popup__seg-btn" data-mode="linear" aria-pressed="false" title="Set small, as inside a line">Linear</button>
+					<button type="button" class="popup__seg-btn" data-mode="professional" aria-pressed="true" >Professional</button>
+					<button type="button" class="popup__seg-btn" data-mode="linear" aria-pressed="false" >Linear</button>
 				</div>
 				<button type="button" class="popup__x" data-popup-close aria-label="Close">
 					<svg class="icon icon--16" aria-hidden="true"><use href="#i-x" /></svg>
 				</button>
 			</header>
+			<p class="math-popup__how"></p>
 			<div class="math-popup__preview" aria-live="polite"></div>
 			<label class="sr-only" for="math-popup-tex">LaTeX</label>
 			<textarea class="math-popup__tex" id="math-popup-tex" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="LaTeX, like \\frac{a}{b}"></textarea>
@@ -72,12 +73,31 @@ const q = (s) => root.querySelector(s);
 function drawPreview() {
 	const tex = q(".math-popup__tex").value.trim();
 	const box = q(".math-popup__preview");
+	const linear = current.mode === "linear";
+	q(".math-popup__how").textContent = !linear ? "Professional: big, on a line of its own."
+		: !current.canBlock ? "Linear: small, in line with your words. There is no room for a line of its own here."
+		: tex.includes("$") ? "Math with a $ in it needs a line of its own, so it stays there."
+		: "Linear: small, in line with your words.";
 	box.classList.toggle("math-popup__preview--empty", !tex);
 	if (!tex) {
 		box.textContent = "Your math shows here";
 		return;
 	}
-	box.innerHTML = texToHTML(tex, current.mode === "professional");
+	box.innerHTML = texToHTML(linear ? oneLine(tex) : tex, !linear);
+	// Linear shows among words, or the two would look alike for short math.
+	if (linear) {
+		box.prepend(el("span", "math-popup__words", "Your words "));
+		box.append(el("span", "math-popup__words", " go on"));
+	}
+}
+
+/** Marks the way in use. */
+function setMode(mode) {
+	current.mode = mode;
+	for (const b of root.querySelectorAll("[data-mode]")) {
+		b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+		b.disabled = b.dataset.mode === "professional" && !current.canBlock;
+	}
 }
 
 /** Shows a chevron at an end of the row of kinds when there is more beyond it (and takes it away when there is not). */
@@ -176,16 +196,16 @@ function close(apply) {
 	root.hidden = true;
 	document.documentElement.classList.remove("popup-open");
 	state.back?.focus?.({ preventScroll: true });
-	if (apply) state.onApply?.(tex);
+	if (apply) state.onApply?.(tex, state.mode === "professional");
 	state.onClose?.(apply);
 }
 
 /**
- * Opens the pop-up on `tex`. onApply(tex) runs on Done; onClose(applied) runs
+ * Opens the pop-up on `tex`. onApply(tex, block) runs on Done, `block` when Professional is picked; onClose(applied) runs
  * whenever it closes (so the editor can take focus back, or drop empty math).
- * `block` opens it set on its own line.
+ * `block` opens it set on its own line; `canBlock` false leaves only Linear.
  */
-export function openMathPopup({ tex = "", block = false, onApply, onClose }) {
+export function openMathPopup({ tex = "", block = false, canBlock = true, onApply, onClose }) {
 	if (current) return;
 	if (!root) {
 		root = build();
@@ -201,8 +221,7 @@ export function openMathPopup({ tex = "", block = false, onApply, onClose }) {
 			}
 			const mode = e.target.closest("[data-mode]");
 			if (mode) {
-				current.mode = mode.dataset.mode;
-				for (const b of root.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b === mode));
+				setMode(mode.dataset.mode);
 				return drawPreview();
 			}
 			const tab = e.target.closest("[data-tab]");
@@ -243,9 +262,9 @@ export function openMathPopup({ tex = "", block = false, onApply, onClose }) {
 			} else if (e.key === "Tab" && !e.shiftKey && e.target === q(".math-popup__tex")) nextPart(e);
 		});
 	}
-	current = { onApply, onClose, mode: block ? "professional" : "linear", tab: "structures", group: 0, back: document.activeElement };
+	current = { onApply, onClose, canBlock, tab: "structures", group: 0, back: document.activeElement };
 	q(".math-popup__tex").value = tex;
-	for (const b of root.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === current.mode));
+	setMode(block ? "professional" : "linear");
 	for (const b of root.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === current.tab));
 	root.hidden = false;
 	document.documentElement.classList.add("popup-open");

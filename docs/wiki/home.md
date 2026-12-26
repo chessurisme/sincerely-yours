@@ -48,6 +48,18 @@ Files: `views/side.js`, `views/side-cards.js`, `controllers/side.js`, `styles/ho
 
 Files: `views/side.js`, `controllers/side-resize.js`, `styles/home/side.css`
 
+## A phone's tabs
+
+Wherever the computer's layout is off, the places are four tabs at the foot, as in Claude's app (Kyle, Dec 26, 2026): Home, Cards, Index and Canvas (`#tabbar`, icons with a name for screen readers, the one you're on in a pill). They left the drawer, which keeps the cards, Search, Settings and New Card. A computer keeps them in the side panel.
+
+- The tabs sit in `#app`, over the views and under everything that covers them (Settings, the Notepad, a card), so nothing is laid out again as a card opens. Index is itself a page over the view: `.tabbar--over` lifts the tabs over it.
+- `views/side.js: markSide` lights them. Covered, they are `inert`, and keep what they lit.
+- `--tabbar-h` (60px on a phone, 0 on a computer) is the room they take: Home, Cards, Canvas, the Index pages and the toasts read it. A canvas in full screen has none.
+- With the keyboard up they go (`controllers/side.js: watchKeyboard`), or they would ride on top of it. It is told by the window's height, since the back gesture shuts the keyboard and leaves the cursor.
+- The Index list has the menu button at its top left there, as the other three have, not a back arrow.
+
+Files: `views/side.js`, `controllers/side.js`, `styles/home/side.css`
+
 ## The phone's drawer
 
 Wherever the computer's layout is off (`styles.md`). Its look and motion copy a video Kyle sent (Dec 24, 2026), measured frame by frame; keep these numbers together.
@@ -57,7 +69,7 @@ Wherever the computer's layout is off (`styles.md`). Its look and motion copy a 
 - A finger pushing left on the drawer or the dimmed page drags all four with it (`controllers/side-drag.js`, `views/side.js: placeDrawer`); let go, a quick push decides, else the half it is in. Up and down still scrolls, and a pin held and lifted is moved instead. A mouse doesn't drag it.
 - `side-moving` on `<html>` lasts from the first step until the motion itself has finished (never a timer: on a slow phone that ended first and the page blinked out). Only then is `#app` a fixed, clipped, scaled box: at rest it would hold every `position: fixed` thing inside it. What lives outside `#app` (the reader, the music player) doesn't shrink.
 - The drawer is solid, not glass: a blur over a moving page drops frames.
-- The same buttons as on a computer, placed differently by CSS alone: Settings, Search and New Card (orange while a draft waits) float at the foot, with the list fading out above them. The person's picture is left out (Kyle, Dec 24, 2026): Settings leads to the profile. The close button shows only when a keyboard reaches it.
+- The panel's own buttons, placed differently by CSS alone (the places are hidden: they are the tabs above): Settings, Search and New Card (orange while a draft waits) float at the foot, with the list fading out above them. The person's picture is left out (Kyle, Dec 24, 2026): Settings leads to the profile. The close button shows only when a keyboard reaches it.
 
 Files: `views/side.js`, `controllers/side-drag.js`, `styles/home/side.css`
 

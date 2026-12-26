@@ -871,6 +871,22 @@
 				</button>
 			</main>
 
+			<!-- A phone's tabs: the places, at the foot of the screen (views/side.js: markSide). A computer has them in the side panel. -->
+			<nav class="tabbar" id="tabbar" aria-label="Places">
+				<button class="tabbar__tab" type="button" data-nav="home" data-tab-place="home" aria-label="Home">
+					<svg class="icon icon--24" aria-hidden="true"><use href="#i-house" /></svg>
+				</button>
+				<button class="tabbar__tab" type="button" data-nav="cards" data-tab-place="cards" aria-label="Cards">
+					<svg class="icon icon--24" aria-hidden="true"><use href="#i-playing-cards-fan" /></svg>
+				</button>
+				<button class="tabbar__tab" type="button" data-nav="index" data-tab-place="index" aria-label="Index">
+					<svg class="icon icon--24" aria-hidden="true"><use href="#i-list-tree" /></svg>
+				</button>
+				<button class="tabbar__tab" type="button" data-nav="canvas" data-tab-place="canvas" aria-label="Canvas">
+					<svg class="icon icon--24" aria-hidden="true"><use href="#i-grip" /></svg>
+				</button>
+			</nav>
+
 			<!-- Picking many cards: how many, and what to do with them (controllers/select-cards.js). -->
 			<div class="select-bar" id="select-bar" role="toolbar" aria-label="Selected cards" hidden>
 				<button class="iconbtn select-bar__close" id="select-cancel" type="button" aria-label="Stop selecting" title="Done">
@@ -1040,8 +1056,9 @@
 			<!-- Indexes: every Index (controllers/indexes.js, loaded on first open). -->
 			<section class="page index-page" tabindex="-1" data-page="index" aria-hidden="true">
 				<header class="page__bar page__bar--split">
-					<button class="iconbtn" type="button" data-back aria-label="Back">
-						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					<!-- One of a phone's four tabs, so it has the menu the others have, not a way back. -->
+					<button class="iconbtn" type="button" data-side-open aria-label="Open the menu">
+						<svg class="icon icon--24"><use href="#i-menu" /></svg>
 					</button>
 					<span class="page__tools">
 						<button class="page__btn" id="index-import" type="button" title="Add an Index someone shared with you">

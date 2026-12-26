@@ -61,18 +61,6 @@
 	z-index: 12;
 }
 
-.page--danger {
-	background: var(--red);
-	color: var(--cream-light);
-}
-.page--danger .page__title,
-.page--danger .iconbtn {
-	color: var(--white);
-}
-.page--danger .page__text {
-	color: var(--cream-light);
-}
-
 /* the phrase typed to unlock Delete Account */
 .confirm-label {
 	display: block;
@@ -83,13 +71,13 @@
 	margin-top: var(--sp-xs);
 	padding: var(--sp-xs) var(--sp-2xs);
 	border: 0;
-	border-bottom: 2px solid var(--cream-light);
+	border-bottom: 2px solid #fff;
 	background: transparent;
 	font: inherit;
 	color: var(--white);
 }
 .confirm-input::placeholder {
-	color: var(--cream-light);
+	color: inherit;
 	opacity: 0.5;
 }
 /* In a sheet the page's white text would vanish, so follow the sheet's color. */
@@ -100,7 +88,7 @@
 }
 .confirm-input:focus {
 	outline: 0;
-	border-bottom-color: var(--white);
+	border-bottom-color: currentColor;
 }
 
 .lock-wall {
@@ -220,7 +208,7 @@
 /* On a computer the tab's Back and Forward chevrons do this, so Settings and the Index pages show no back
    button of their own; a bar that held only that button goes too. A phone keeps it. */
 @media (min-width: 1024px), (min-width: 700px) and (hover: hover) and (pointer: fine) {
-	.page > .page__bar > [data-back] {
+	.page > .page__bar > :is([data-back], [data-side-open]) {
 		display: none;
 	}
 	.page > .page__bar:has(> [data-back]:only-child) {

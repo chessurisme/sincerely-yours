@@ -8,7 +8,7 @@ import { $ } from "../views/dom.js";
 import { computer } from "../views/media-queries.js";
 import { backRow, pinsRow, setSideFold } from "../views/pins.js";
 import { drawSideCards } from "../views/side-cards.js";
-import { drawerOpen, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
+import { drawerOpen, hideTabs, isDrawer, setDrawer, setFolded, side, sideBackdrop } from "../views/side.js";
 import { initDropToIndex } from "./drop-to-index.js";
 import { initPinOrder } from "./pin-order.js";
 import { go } from "./route.js";
@@ -27,8 +27,27 @@ function rememberFolded(folded) {
 	}
 }
 
+/**
+ * A phone's keyboard makes the window shorter (index.html: resizes-content).
+ * Told by the height, not the focus: the back gesture shuts the keyboard and
+ * leaves the cursor where it was.
+ */
+function watchKeyboard() {
+	let wide = 0;
+	let tall = 0;
+	const measure = () => {
+		if (innerWidth !== wide) [wide, tall] = [innerWidth, 0];
+		tall = Math.max(tall, innerHeight);
+		hideTabs(isDrawer() && innerHeight < tall * 0.75);
+	};
+	// The full height is read as the cursor goes in, before the keyboard is up.
+	document.addEventListener("focusin", (e) => isDrawer() && e.target.matches("input, textarea, [contenteditable]") && measure());
+	addEventListener("resize", () => isDrawer() && measure());
+}
+
 export function initSide() {
 	initSideResize();
+	watchKeyboard();
 	try {
 		setFolded(localStorage.getItem(FOLDED_KEY) === "1");
 	} catch (_) {

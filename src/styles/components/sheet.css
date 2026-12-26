@@ -31,24 +31,26 @@
 .sheet.is-closing {
 	animation: sink var(--t-sheet-out) var(--ease-out) both; /* 20% quicker than it rose */
 }
-.sheet--danger {
-	background: var(--red);
-	color: var(--cream-light);
+/* The white and ghost buttons are drawn for a red or a dark sheet. On a plain
+   one they are quiet: Cancel in red looked like a delete, loudest in dark mode. */
+.sheet:not(.sheet--danger, .sheet--dark) .btn--white {
+	background: var(--sand);
+	color: var(--ink);
 }
-.sheet--danger .sheet__title,
-.sheet--danger .sheet__close {
-	color: var(--white);
+.sheet:not(.sheet--danger, .sheet--dark) .btn--ghost {
+	border-color: var(--ink);
+	color: var(--ink);
 }
+/* Dark in both themes, so its colors are fixed: --ink and --white trade places in dark mode. */
 .sheet--dark {
-	background: var(--ink);
-	color: var(--cream-light);
+	color: #f3f7f6;
 }
 .sheet--dark .sheet__title,
 .sheet--dark .sheet__close {
-	color: var(--white);
+	color: #fff;
 }
 .sheet--dark .btn--white {
-	color: var(--ink);
+	color: #17211f;
 }
 
 .sheet__bar {
