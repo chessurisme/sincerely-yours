@@ -23,6 +23,10 @@ Google Drive, live sync, delete guards, the Trash and recovery. Read before touc
 
 Files: `models/backup-status.js`, `controllers/settings/backup-status.js`
 
+## When a sync or a restore fails
+
+Every failure on the way to or from Google Drive is reported in plain words (Debug > Problems, see [settings](settings.md)): signing in, each sync, a volume that didn't come, pictures that didn't come down, and cards left out because a delete marker is newer. Signing in also logs how many cards Drive had, and how many this device has after. When Google's account has no backup, the app says so instead of "Backed up".
+
 ## Drive sync and merge
 
 - Drive sync and merge. `markDirty` counts changes (`models/sync-plan.js: dirtyTracker`): one made mid-sync runs it again, except a `lazy` one (`LAZY_KEYS`: a PDF's place), which waits for the next sync or 5 minutes. A synced setting saved with its same value is no change (`db.js: commit` keeps its stamp).

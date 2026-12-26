@@ -1,6 +1,7 @@
 // Floating UI for the body editor (body-editor.js). Each is a `position: fixed`
 // element on <body>: the note sheets animate with transforms, which would trap a
 // fixed element inside them. The list of them: docs/wiki/editor.md.
+import { noted } from "../../models/problems.js";
 import "../../styles/editor/dock.css";
 import { toggleMark } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";
@@ -248,7 +249,7 @@ class Menus {
 				if (!img) return;
 				// Older notes keep a size ratio ("1.00") in the alt: that's no name.
 				const name = (img.node.attrs.title || img.node.attrs.alt || "").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60);
-				downloadImage(img.node.attrs.src, name && !/^[\d.]+$/.test(name) ? name : "image").catch(() => {});
+				downloadImage(img.node.attrs.src, name && !/^[\d.]+$/.test(name) ? name : "image").catch(noted("A picture could not be downloaded", { part: "Files" }));
 			}),
 			button(typeIcon, "Caption", () => this.openCaptionEdit()),
 		);
@@ -294,7 +295,7 @@ class Menus {
 		this.linkHref.rel = "noopener noreferrer";
 		this.linkTip.append(
 			this.linkHref,
-			button(copyIcon, "Copy link", () => navigator.clipboard?.writeText(this.linkHref.href).catch(() => {})),
+			button(copyIcon, "Copy link", () => navigator.clipboard?.writeText(this.linkHref.href).catch(noted("A link could not be copied", { part: "Copy" }))),
 			button(pencilIcon, "Edit link", () => this.openLinkEdit(linkAround(this.view.state))),
 			button(trashIcon, "Remove link", () => {
 				const link = linkAround(this.view.state);

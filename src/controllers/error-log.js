@@ -1,48 +1,35 @@
-// A small, private error log: when something breaks on this device, what
-// broke (the error's message and where in the app's code), never any note's
-// text. It stays in this browser, and goes in the debug report (About >
-// Report a problem, and the Debug page's copy: controllers/debug.js).
-import { alert } from "../models/telemetry.js";
+// Errors no one caught: they go with the other problems (models/problems.js),
+// to the console and Debug > Problems. Also says once, at the start, when the
+// browser won't let the app remember small things; the many places that keep
+// one (a fold, a tab, a try) then stay quiet about it.
+import { isWriteFailure } from "../models/persistence.js";
+import { problemKind } from "../models/problem-words.js";
+import { report } from "../models/problems.js";
 
-const KEY = "sy-error-log";
-const MAX = 30;
-
-function read() {
+function checkSmallStorage() {
 	try {
-		return JSON.parse(localStorage.getItem(KEY) || "[]");
-	} catch (_) {
-		return [];
+		localStorage.setItem("sy-check", "1");
+		localStorage.removeItem("sy-check");
+	} catch (e) {
+		report("This browser does not let the app remember small things, like open tabs", e, { level: "warn", part: "Storage" });
 	}
 }
 
-function record(message, where) {
-	alert("critical", "Something broke", `${String(message || "Unknown error").slice(0, 160)}${where ? ` at ${String(where).replace(/^https?:\/\/[^/]+/, "")}` : ""}`);
-	const list = read();
-	const entry = { at: new Date().toISOString(), message: String(message || "Unknown error").slice(0, 200), where: String(where || "").replace(/^https?:\/\/[^/]+/, "").slice(0, 160) };
-	// The same error again only counts once in a row.
-	const last = list[list.length - 1];
-	if (last && last.message === entry.message && last.where === entry.where) last.times = (last.times || 1) + 1;
-	else list.push(entry);
-	try {
-		localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX)));
-	} catch (_) {}
-}
-
-/** The errors kept on this device, oldest first, for the debug report (controllers/debug.js). */
-export function errorLog() {
-	return read().map((x) => `${x.at} ${x.message}${x.times ? ` (×${x.times})` : ""} ${x.where}`.trim());
-}
-
 export function initErrorLog() {
+	checkSmallStorage();
 	window.addEventListener("error", (e) => {
 		// The browser's note that a resize report waited a frame: harmless, not a bug.
 		if (/ResizeObserver loop/i.test(e.message || "")) return;
-		record(e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : "");
+		// A browser extension's or another site's script tells nothing but "Script error."
+		if (!e.error && !e.message) return;
+		report("Something in the app broke", e.error || Object.assign(new Error(e.message), { stack: e.filename ? `at ${e.filename}:${e.lineno}:${e.colno}` : "" }), { part: "App" });
 	});
 	window.addEventListener("unhandledrejection", (e) => {
-		const r = e.reason;
-		// Being offline isn't a bug.
-		if (r && /Failed to fetch|NetworkError|Load failed|needs_sign_in|AbortError/i.test(`${r.name} ${r.message}`)) return;
-		record(r && r.message ? r.message : String(r), r && r.stack ? String(r.stack).split("\n")[1]?.trim() : "");
+		// A save that failed is reported, in its own words, by controllers/app.js.
+		if (isWriteFailure(e.reason)) return;
+		const kind = problemKind(e.reason);
+		// Being offline, signed out or stopped isn't a bug.
+		const calm = ["offline", "sign_in", "stopped", "timeout"].includes(kind);
+		report(calm ? "Something in the background did not finish" : "Something in the app broke", e.reason, { part: "App", level: calm ? "info" : "error" });
 	});
 }

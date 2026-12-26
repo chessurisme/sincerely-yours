@@ -1,5 +1,6 @@
 // The editor at the bottom of the home screen (the composer): opening it for
 // a new note or an edit, saving, and its buttons and keys.
+import { noted, report } from "../../models/problems.js";
 import { draftBusy, saveCurrentDraft, saveDraftFiles, setDraftAside, takeDraftBack } from "../../models/drafts.js";
 import * as attView from "../../views/attachments.js";
 import { composer, parkedEdits } from "../../models/composer-session.js";
@@ -335,7 +336,7 @@ function autosaveNow() {
 			markDirty();
 			return saved;
 		})
-		.catch(() => null)
+		.catch(noted("A note was not saved on its own while you typed", { level: "error", part: "Saving" }, null))
 		.finally(() => {
 			autosaving = null;
 		});
@@ -348,7 +349,7 @@ export function saveNote() {
   editorSave.disabled = true;
   editor.inert = true;
   editor.setAttribute("aria-busy", "true");
-  saving = saveOnce().catch(() => { toast("Could not save. Your writing is still here; please try again."); return false; }).finally(() => { saving = null; editor.inert = false; editor.removeAttribute("aria-busy"); refreshSave(); });
+  saving = saveOnce().catch((e) => { report("A note could not be saved", e, { part: "Saving" }); toast("Could not save. Your writing is still here; please try again."); return false; }).finally(() => { saving = null; editor.inert = false; editor.removeAttribute("aria-busy"); refreshSave(); });
  }
  return saving;
 }
@@ -370,19 +371,19 @@ async function persistNewNote({ title, body, files, when, aiLocked = false }) {
 	const saved = await saveNoteChange(note, { base: duplicate || null, clearDraft: true });
 	// A quote saved with no name under it: the AI is asked who said it (loaded only then).
 	const quote = !duplicate && parseQuoteNote(saved.body);
-	if (quote && !quote.author && !saved.aiLocked) void import("../quote-author.js").then((m) => m.findQuoteAuthor(saved.id)).catch(() => {});
+	if (quote && !quote.author && !saved.aiLocked) void import("../quote-author.js").then((m) => m.findQuoteAuthor(saved.id)).catch(noted("The author of a quote could not be looked up", { part: "AI" }));
 	return { note: saved, duplicate };
 }
 
 /** A saved card's pictures go to the AI on their own; its writing never does (models/ai-auto.js). Loaded only when there is one. */
 function sendPictures(note) {
-	if (!note.aiLocked && pictureSources(note).length) import("../ai-fill.js").then((m) => m.autoFill(note.id)).catch(() => {});
+	if (!note.aiLocked && pictureSources(note).length) import("../ai-fill.js").then((m) => m.autoFill(note.id)).catch(noted("The AI could not start on a new card", { part: "AI" }));
 }
 
 /** A new link: the toast also asks why it was saved (loaded only then). False when the note isn't one. */
 function sayLinkSaved(note) {
 	if (!cardLink(note.body || "")) return false;
-	import("../save-why.js").then((m) => m.offerWhy(note.id)).catch(() => toast("Saved to Cards"));
+	import("../save-why.js").then((m) => m.offerWhy(note.id)).catch((e) => { report("The \"why did you save this\" box could not open", e, { level: "warn", part: "App" }); toast("Saved to Cards"); });
 	return true;
 }
 
@@ -407,7 +408,8 @@ export async function saveQuickNote() {
 		if (duplicate) toast("Already saved, so it moved to the top");
 		else sayLinkSaved(note) || toast("Saved to Cards");
 		return true;
-	} catch {
+	} catch (e) {
+		report("A Quick Note could not be saved", e, { part: "Saving" });
 		toast("Could not save. Your writing is still here; please try again.");
 		return false;
 	} finally {

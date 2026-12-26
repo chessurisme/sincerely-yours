@@ -1,3 +1,4 @@
+import { noted, report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 // Shared into the app (the manifest's share_target; sw.js stores what came
 // in): saved as a note of its own once the person says it was them.
@@ -51,7 +52,7 @@ async function saveSharedOnce() {
 	// Too big for the server to pass on (only when the service worker wasn't there to take it).
 	if (sharedParam === "too-big") toast("That was too big to share in. Open the app once, then share it again", 4000);
 	if (sharedParam === "failed") toast("The share could not be stored. Please free some space and share it again.");
-		const shared = await db.getSetting("sharedDraft", null).catch(() => null);
+		const shared = await db.getSetting("sharedDraft", null).catch(noted("What was shared to the app could not be read", { level: "error", part: "Sharing" }, null));
 	if (!shared) return;
 	toTell = null;
 	// Any website can POST a form to /share-target, so nothing is saved until
@@ -67,7 +68,8 @@ async function saveSharedOnce() {
 			// What came in shows first on Cards (it arrives there as a faux card), not on Home.
 			const { path } = parseHash();
 			if (!path || path === "home") go("cards", { replace: true });
-		} catch (_) {
+		} catch (e) {
+			report("What was shared to the app could not be saved", e, { part: "Sharing" });
 			toast("Could not save what was shared. It is kept here; reopen the app to try again.");
 			sendToExtension(shared.card, { ok: false });
 			return;
@@ -82,7 +84,7 @@ async function saveSharedOnce() {
 	if (toTell) sendToExtension(...toTell);
 	toTell = null;
 	// A share that bumped a card already saved leaves its copies behind.
-	gcFiles().catch(() => {});
+	gcFiles().catch(noted("Leftover files could not be cleaned up", { part: "Files" }));
 }
 
 /** Whether the extension named in `card` says it sent this share (extension/background.js). */
@@ -158,23 +160,24 @@ export async function saveDroppedFiles(files) {
 			await db.putFile({ id, name: file.name, type: file.type, size: file.size, blob: file });
 			await saveShared({ files: [{ id, name: file.name, type: file.type }] }, { announce: files.length === 1 });
 			saved++;
-		} catch (_) {
+		} catch (e) {
+			report("One of the shared things could not be saved", e, { part: "Sharing" });
 			/* the others still go in */
 		}
 	}
-	gcFiles().catch(() => {});
+	gcFiles().catch(noted("Leftover files could not be cleaned up", { part: "Files" }));
 	return saved;
 }
 
 async function saveShared(shared, { announce = true } = {}) {
 	const metas = [];
 	for (const f of shared.files || []) {
-		const blob = await attFiles.blobFor(f.id).catch(() => null);
+		const blob = await attFiles.blobFor(f.id).catch(noted("A shared file could not be read", { level: "error", part: "Sharing" }, null));
 		if (!blob) continue;
 		// A picture shared from a website often comes as "application/octet-stream":
 		// find what it really is, and keep it as that.
 		const file = await attFiles.withRealType(new File([blob], f.name || "Shared file", { type: f.type || blob.type || "" }));
-		if (file.type !== (f.type || blob.type || "")) await db.putFile({ id: f.id, name: file.name, type: file.type, size: file.size, blob: file }).catch(() => {});
+		if (file.type !== (f.type || blob.type || "")) await db.putFile({ id: f.id, name: file.name, type: file.type, size: file.size, blob: file }).catch(noted("A shared file's type could not be saved", { part: "Files" }));
 		// A file the browser can't measure is still kept, as a plain file.
 		metas.push(await attFiles.describe(file, f.id).catch(() => ({ id: f.id, name: file.name, type: file.type, size: file.size, kind: "file" })));
 	}
@@ -253,7 +256,7 @@ async function saveMarkdownFiles(metas, { announce }) {
 	const done = [];
 	for (const m of metas) {
 		if (!isMarkdownFile(m)) continue;
-		const blob = await attFiles.blobFor(m.id).catch(() => null);
+		const blob = await attFiles.blobFor(m.id).catch(noted("A shared text file could not be read", { part: "Sharing" }, null));
 		const text = blob && blob.size <= MAX_MARKDOWN_BYTES ? await blob.text().catch(() => null) : null;
 		if (text == null || text.includes("\u0000")) continue; // not really text
 		const { title, body } = markdownFileToNote(m.name, text);
@@ -289,7 +292,7 @@ async function saveMarkdownFiles(metas, { announce }) {
 /** A new link or post: once "Good find!" closes, the toast asks why it was saved (controllers/save-why.js). */
 function askWhy(id) {
 	const n = state.notes.find((x) => x.id === id);
-	if (n && (n.article || cardLink(n.body || ""))) import("./save-why.js").then((m) => m.offerWhy(id, "Saved")).catch(() => {});
+	if (n && (n.article || cardLink(n.body || ""))) import("./save-why.js").then((m) => m.offerWhy(id, "Saved")).catch(noted("The \"why did you save this\" box could not open", { part: "App" }));
 }
 
 async function saveSocial(shared, metas) {
@@ -395,7 +398,7 @@ async function saveInstagram(shared, metas) {
 
 /** A new shared card is sent to the AI on its own, like a new link card (controllers/ai-fill.js). */
 function sendNewCard(id) {
-	import("./ai-fill.js").then((m) => m.autoFill(id)).catch(() => {});
+	import("./ai-fill.js").then((m) => m.autoFill(id)).catch(noted("The AI could not start on a shared card", { part: "AI" }));
 }
 
 /**

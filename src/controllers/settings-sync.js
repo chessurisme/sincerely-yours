@@ -4,6 +4,7 @@
 // and the callout picker forgets its presets so it reads the new ones. The
 // Canvas listens for its own (controllers/canvas/canvas.js), and pages that
 // read a setting each time they open (AI history, PDF places) need nothing.
+import { noted } from "../models/problems.js";
 import { db } from "../models/db.js";
 import { normalizeTextSize } from "../models/display.js";
 import { forgetPresets } from "../models/callout-presets.js";
@@ -76,9 +77,7 @@ async function onSynced(keys) {
 		renderThread({ keepScroll: true });
 	}
 	if (keys.includes("homeBackgrounds")) {
-		import("./home-backgrounds.js").then((m) => m.refreshBackground()).catch((error) => {
-			console.error("Could not refresh synced home backgrounds", error);
-		});
+		import("./home-backgrounds.js").then((m) => m.refreshBackground()).catch(noted("The Home background from another device could not be shown", { part: "Home background" }));
 	}
 	if (keys.includes("reminders")) await rem.loadReminders();
 	if (keys.includes("feelings")) await loadFeelings();
@@ -87,5 +86,5 @@ async function onSynced(keys) {
 }
 
 export function initSettingsSync() {
-	window.addEventListener("sy-settings-synced", (e) => onSynced(e.detail || []).catch(() => {}));
+	window.addEventListener("sy-settings-synced", (e) => onSynced(e.detail || []).catch(noted("Settings from another device could not be put to use", { level: "error", part: "Settings" })));
 }

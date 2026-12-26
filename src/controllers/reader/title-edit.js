@@ -2,6 +2,7 @@
 // a click away saves it, Escape puts the old one back. The view makes it
 // typeable (views/reader/content.js: syncTitleEdit); this saves it the same way
 // Rename does (card-actions.js: setTitle).
+import { noted } from "../../models/problems.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { readerTitle } from "../../views/reader/elements.js";
@@ -40,6 +41,6 @@ export function initReaderTitleEdit() {
 		}
 	});
 	readerTitle.addEventListener("blur", () => {
-		save().catch(() => {});
+		save().catch(noted("A card's title could not be saved", { level: "error", part: "Saving" }));
 	});
 }

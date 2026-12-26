@@ -2,6 +2,7 @@
 // words as Markdown (views/reader/pdf-text.js), and back. Once Marker has read
 // a PDF, its Markdown is saved in the note, so it syncs and the card opens
 // as text. The page-number button shows each page's number at its side.
+import { noted } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { samePdfText } from "../../models/pdf-text.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -29,7 +30,7 @@ async function keepPdfText(id, pages) {
 export function initReaderPlainText() {
  onReadPdf(async (note, status) => {
   const reader = await import("../../services/pdf-text.js");
-  reader.onPdfRead((id, pages) => keepPdfText(id, pages).catch(() => {}));
+  reader.onPdfRead((id, pages) => keepPdfText(id, pages).catch(noted("A PDF's words could not be kept", { part: "PDF" })));
   return reader.readPdfMarkdown(note, status);
  });
 	readerTextBtn.addEventListener("click", () => {

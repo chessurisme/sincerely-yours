@@ -5,6 +5,7 @@
 //
 // Ably keeps a dropped line's place for two minutes: coming back within that
 // (`lastEvent`) still hears what was said meanwhile.
+import { report } from "../models/problems.js";
 import { getAccessToken } from "./google/auth.js";
 
 const HOST = "https://main.realtime.ably.net";
@@ -24,27 +25,27 @@ let off = false; // the server has no Ably key: stop for this visit
 let onMessage = () => {};
 
 /** Why the line can't be had: needs_sign_in, not_configured, offline or failed. */
-function fail(code) {
-	return Object.assign(new Error(code), { code });
+function fail(code, cause) {
+	return Object.assign(new Error(code, { cause }), { code });
 }
 
 async function askPass() {
 	let google;
 	try {
 		google = await getAccessToken();
-	} catch (_) {
-		throw fail("needs_sign_in");
+	} catch (e) {
+		throw fail("needs_sign_in", e);
 	}
 	let res;
 	try {
 		res = await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${google}` }, body: JSON.stringify({ action: "live" }) });
-	} catch (_) {
-		throw fail("offline");
+	} catch (e) {
+		throw fail("offline", e);
 	}
 	const data = await res.json().catch(() => ({}));
 	if (res.status === 503 && data.error === "not_configured") throw fail("not_configured");
 	if (res.status === 401) throw fail("needs_sign_in");
-	if (!res.ok || typeof data.token !== "string" || typeof data.channel !== "string") throw fail("failed");
+	if (!res.ok || typeof data.token !== "string" || typeof data.channel !== "string") throw fail("failed", Object.assign(new Error("The live line's server said no"), { status: res.status, reason: data.error }));
 	return { token: data.token, expires: Number(data.expires) || 0, channel: data.channel };
 }
 
@@ -81,7 +82,8 @@ async function connect() {
 	let p;
 	try {
 		p = await currentPass();
-	} catch (_) {
+	} catch (e) {
+		report("The live line to your other devices did not open. The app checks Google Drive every minute instead", e, { level: e.code === "not_configured" ? "info" : "warn", part: "Sync" });
 		return later();
 	}
 	if (source || off) return;
@@ -157,7 +159,8 @@ export async function publish(message) {
 			keepalive: true,
 		});
 		return res.ok;
-	} catch (_) {
+	} catch (e) {
+		report("Your other devices could not be told about a change right away", e, { level: "warn", part: "Sync" });
 		return false;
 	}
 }

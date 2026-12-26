@@ -1,4 +1,5 @@
 // Adding and removing files in the editor (the composer).
+import { report } from "../../models/problems.js";
 import * as attFiles from "../../services/attachments.js";
 import { composer } from "../../models/composer-session.js";
 import { saveDraftFiles } from "../../models/drafts.js";
@@ -22,7 +23,7 @@ async function addFiles(files) {
 			renderComposerFiles();
 			saveDraftFiles();
 		} catch (e) {
-			console.error("Could not attach", file.name, e);
+			report("A file could not be added to the note", e, { part: "Files" });
 			const full = e && e.name === "QuotaExceededError";
 			toast(full ? `Not enough space on this device for ${file.name}` : `Could not attach ${file.name}${e && e.message ? `: ${e.message}` : ""}`);
 		}
@@ -42,7 +43,7 @@ export function initComposerAttachments() {
 		const before = composer.files.length;
 		addFiles(files)
 			.then(() => done(composer.files.slice(before)))
-			.catch(() => done(null))
+			.catch((e) => { report("A file could not be read", e, { level: "warn", part: "Files" }); return done(null); })
 			.finally(() => (composer.attaching = false));
 	});
 	editorAttach.addEventListener("click", () => editorFile.click());

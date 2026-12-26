@@ -622,3 +622,24 @@
 .debug-freeze code {
 	overflow-wrap: anywhere;
 }
+
+/* Problems: a long error line wraps inside its box, never past a phone's edge. */
+.debug-alert code {
+	overflow-wrap: anywhere;
+}
+.debug-alert--info {
+	background: color-mix(in srgb, var(--gray) 12%, transparent);
+}
+.debug-alert--info .debug-alert__icon {
+	background: var(--gray);
+}
+.debug-alert .debug-problem__level {
+	text-transform: none;
+}
+.debug-alert--problem {
+	grid-template-columns: 28px 1fr;
+}
+.debug-alert--problem .debug-problem__level {
+	display: block;
+	margin-left: 0;
+}

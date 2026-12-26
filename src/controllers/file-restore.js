@@ -5,6 +5,7 @@
 // and any card that scrolls near the screen jumps the queue. Each card fills
 // in place as its file lands. Every file is saved as soon as it's in, so if
 // the app closes midway the next sync just asks for what's still missing.
+import { noted, report } from "../models/problems.js";
 import { openFile } from "../services/backup-crypto.js";
 import * as attView from "../views/attachments.js";
 import { db } from "../models/db.js";
@@ -52,12 +53,11 @@ async function fileWorker() {
 				await db.putFile({ id, name: meta.name, type: meta.type, size: meta.size, blob });
 				ok = true;
 				if (state.homeBackgroundId === id) {
-					import("./home-backgrounds.js").then((m) => m.refreshBackground()).catch((error) => {
-						console.error("Could not display the restored home background", error);
-					});
+					import("./home-backgrounds.js").then((m) => m.refreshBackground()).catch(noted("The Home background that came back could not be shown", { part: "Home background" }));
 				}
 			} catch (e) {
 				fileRun.failed++;
+				report("A picture or file could not come down from Google Drive", e, { part: "Restore" });
 				if (isNeedsSignIn(e)) {
 					showSignInNeeded();
 					for (const left of fileQueue.keys()) attView.landed(left, false);
@@ -85,7 +85,7 @@ function fileProgress() {
 	const { done, total, failed } = fileRun;
 	if (total < 5) return;
 	if (done < total) toast(`Bringing back ${done} of ${total} files…`, 60000);
-	else if (failed) toast(`${total - failed} of ${total} files are back. The rest will try again on the next sync.`, 4000);
+	else if (failed) toast(`${total - failed} of ${total} files are back. The rest will try again on the next sync. Type /debug in the search to see why.`, 6000);
 	else toast("All your notes are home.", 2500);
 }
 

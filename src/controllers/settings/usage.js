@@ -1,5 +1,6 @@
 // Settings > Usage: asks Drive and Firecrawl how much is used, at most once a
 // minute, and shows this device's Gemini summaries and Marker PDF reading.
+import { report } from "../../models/problems.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
 import { isNeedsSignIn } from "../../services/drive-sync.js";
@@ -51,6 +52,7 @@ export async function renderDriveUsage() {
 		db.setSetting("driveUsage", usage);
 		paintDriveUsage(usage);
 	} catch (e) {
+		report("The space used on Google Drive could not be read", e, { level: "warn", part: "Google Drive" });
 		usageAt = 0;
 		if (usage) paintDriveUsage(usage);
 		else {
@@ -95,7 +97,8 @@ async function renderFirecrawlUsage() {
 	try {
 		fcAccount = { ...(await accountUsage()), at: new Date().toISOString() };
 		db.setSetting("firecrawlAccount", fcAccount);
-	} catch (_) {
+	} catch (e) {
+		report("The Firecrawl credits could not be read", e, { level: "warn", part: "Settings" });
 		fcAt = 0;
 		fcFailed = true;
 	}

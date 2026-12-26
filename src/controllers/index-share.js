@@ -3,6 +3,7 @@
 // another account as new cards. Loaded with controllers/indexes.js, or on
 // first use from Settings. The file and its rules: services/index-share.js,
 // models/index-share.js.
+import { report } from "../models/problems.js";
 import { flushWrites } from "../models/persistence.js";
 import { packFileName, privateUnder } from "../models/index-share.js";
 import { state } from "../models/state.js";
@@ -34,6 +35,7 @@ async function saveFile(index, withPrivate) {
 		const gone = missing ? ` ${plural(missing, "file")} not on this device yet ${missing === 1 ? "was" : "were"} left out.` : "";
 		toast(`Saved ${index.name} with ${plural(cards, "card")}.${gone}`);
 	} catch (e) {
+		report("An Index could not be saved as a file", e, { part: "Index" });
 		showSheet({ title: "The Index was not saved", text: e.message || "Please try again.", actions: [{ label: "Close", style: "white" }] });
 	}
 }
@@ -91,6 +93,7 @@ export function confirmImport(shared) {
 						const gone = missingFiles ? ` ${plural(missingFiles, "file")} didn't come with it.` : "";
 						toast(`Added ${root.name} with ${plural(cards, "card")}.${gone}`);
 					} catch (e) {
+						report("A shared Index could not be added", e, { part: "Import" });
 						failed(e.message);
 					}
 				},
@@ -106,6 +109,7 @@ export async function importIndexFile(file) {
 	try {
 		confirmImport(await readIndexFile(file));
 	} catch (e) {
+		report("A shared Index could not be read", e, { part: "Import" });
 		hideSheet(true);
 		failed(e.message);
 	}

@@ -1,6 +1,7 @@
 // The newest cards keep everything they show: asks the service worker to hold
 // on to their pictures and typefaces while there's a connection. Files kept in
 // a note are already on the device (controllers/file-restore.js).
+import { noted } from "../models/problems.js";
 import { byActivity } from "../models/note.js";
 import { state } from "../models/state.js";
 
@@ -37,7 +38,7 @@ export function warmNewestCards() {
 	warmedAt = Date.now();
 	// Nothing here is urgent: it waits till the page is idle, out of the way of opening and syncing.
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
-	idle(() => warm().catch(() => {}), { timeout: 5000 });
+	idle(() => warm().catch(noted("The newest cards could not be made ready for offline use", { part: "Offline" })), { timeout: 5000 });
 }
 
 async function warm() {

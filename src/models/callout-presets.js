@@ -2,6 +2,7 @@
 // from the callout's picker (views/editor/icon-picker.js), to use again.
 // Kept with the app's settings, which sync to your other devices
 // (models/synced-settings.js).
+import { noted } from "./problems.js";
 import { db } from "./db.js";
 import { calloutMarker, parseCalloutMarker } from "./callouts.js";
 
@@ -13,7 +14,7 @@ let cache = null;
 /** The saved presets, oldest first: [{ id, label, icon, color }]. */
 export async function myPresets() {
 	if (!cache) {
-		const saved = await db.getSetting(KEY, []).catch(() => []);
+		const saved = await db.getSetting(KEY, []).catch(noted("Your callout styles could not be read", { part: "Saving" }, []));
 		cache = (Array.isArray(saved) ? saved : []).filter((p) => p && typeof p.label === "string" && typeof p.icon === "string");
 	}
 	return cache;
@@ -28,14 +29,14 @@ export async function savePreset(label, icon, color) {
 	const list = (await myPresets()).filter((p) => p.label.toLowerCase() !== name.toLowerCase());
 	list.push({ id: `my-${Date.now().toString(36)}`, label: name, icon: look.icon, color: look.color });
 	cache = list.slice(-MAX);
-	await db.setSetting(KEY, cache).catch(() => {});
+	await db.setSetting(KEY, cache).catch(noted("Your callout style could not be saved", { level: "error", part: "Saving" }));
 	return cache;
 }
 
 /** Removes a saved preset. Resolves to the list. */
 export async function removePreset(id) {
 	cache = (await myPresets()).filter((p) => p.id !== id);
-	await db.setSetting(KEY, cache).catch(() => {});
+	await db.setSetting(KEY, cache).catch(noted("Your callout style could not be saved", { level: "error", part: "Saving" }));
 	return cache;
 }
 

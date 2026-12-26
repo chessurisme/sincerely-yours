@@ -1,5 +1,6 @@
 /* Sincerely Yours — service worker: offline shell, files shared into the app,
    background reminder check. */
+import { report } from "./models/problems.js";
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -55,7 +56,8 @@ async function receiveShare(request) {
       // Only a share of its own: added to another one, it's just files.
       card,
     }, null, undefined, combineSharedDraft]] });
-  } catch (_) {
+  } catch (e) {
+    report('What was shared to the app could not be stored', e, { part: 'Sharing' });
     return Response.redirect('/?shared=failed', 303);
   }
   return Response.redirect('/?shared=1', 303);

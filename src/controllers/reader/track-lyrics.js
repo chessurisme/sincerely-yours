@@ -2,6 +2,7 @@
 // lyrics button after its name, looked up on LRCLIB the first time, and kept
 // with that song in the card (`article.music.tracks[i].lyrics`). Loaded on
 // first use from ./lyrics.js.
+import { noted, report } from "../../models/problems.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { findLyrics } from "../../services/lyrics.js";
@@ -39,7 +40,8 @@ async function findTrackLyrics(n) {
 	let found;
 	try {
 		found = await findLyrics(title, artist, album);
-	} catch (_) {
+	} catch (e) {
+		report("The lyrics could not be looked up", e, { level: "warn", part: "Lyrics" });
 		lyricsStatus.set(key, "unreachable");
 		const cur = stillOpen(n.id);
 		return cur && fillLyrics(cur);
@@ -51,7 +53,7 @@ async function findTrackLyrics(n) {
 	if (found && found.text && track && !track.lyrics) {
 		lyricsStatus.delete(key);
 		await change((x) => withTrack(x, at, (t) => ({ ...t, lyrics: found.text, lyricsFrom: "LRCLIB" })));
-		import("../lyrics-summary.js").then((m) => m.summarizeFromLyrics(n.id)).catch(() => {});
+		import("../lyrics-summary.js").then((m) => m.summarizeFromLyrics(n.id)).catch(noted("A song's summary could not be made", { part: "Lyrics" }));
 		return;
 	}
 	lyricsStatus.set(key, found && found.instrumental ? "instrumental" : "none");
@@ -113,7 +115,8 @@ export async function trackAction(what, n) {
 		try {
 			await navigator.clipboard.writeText(picked.track.lyrics || "");
 			toast("Copied");
-		} catch (_) {
+		} catch (e) {
+			report("The lyrics could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Could not copy on this browser");
 		}
 		return;

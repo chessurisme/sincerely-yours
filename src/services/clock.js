@@ -2,6 +2,7 @@
 // any request with a Date header that the page may read (it is the same
 // site); a HEAD to /api/share with no link id is answered at once, without
 // reaching its store. Once in a while is enough: a clock doesn't drift fast.
+import { report } from "../models/problems.js";
 import { setServerTime } from "../models/clock.js";
 
 const EVERY_MS = 10 * 60 * 1000;
@@ -17,7 +18,8 @@ export async function readServerTime() {
 		const receivedAt = Date.now();
 		const server = Date.parse(res.headers.get("date") || "");
 		if (Number.isFinite(server)) setServerTime(server, sentAt, receivedAt);
-	} catch (_) {
+	} catch (e) {
+		report("The server's clock could not be checked", e, { level: "warn", part: "Sync" });
 		lastAt = 0;
 	}
 }

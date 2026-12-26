@@ -1,4 +1,5 @@
 // Settings > Data: downloading all notes as a file, and importing one.
+import { report } from "../../models/problems.js";
 import { exportArchive, readArchive } from "../../services/backup-archive.js";
 import { restoreBackup } from "../../models/restore.js";
 import { flushWrites } from "../../models/persistence.js";
@@ -9,6 +10,7 @@ import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { importFile } from "../../views/settings/data.js";
 import { renderThread } from "../../views/thread/thread.js";
+import { showProblem } from "../problem-sheet.js";
 import { markDirty } from "../sync.js";
 
 let importCancelled = false;
@@ -24,7 +26,7 @@ export async function exportData() {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
   await db.setSetting("lastExportAt", new Date().toISOString());
   toast("Backup downloaded, including available attachment files");
- } catch (e) { showSheet({ title: "Backup was not downloaded", text: e.message || "Please try again", actions: [{ label: "Close" }] }); }
+ } catch (e) { showProblem(report("The backup could not be downloaded", e, { part: "Export" })); }
 }
 
 // ---- Import -------------------------------------------------------------------
@@ -82,7 +84,8 @@ export function initSettingsImportExport() {
    hideSheet();
    // A renamed shared Index has no backup.json: it is brought in as one.
    if (/manifest is missing/.test(e.message || "")) return (await import("../index-share.js")).importIndexFile(file);
-   importFailed(e.message);
+   const p = report("The file could not be imported", e, { part: "Import" });
+   importFailed(`${p.why} Your cards here were not erased.`);
   }
 
 	});

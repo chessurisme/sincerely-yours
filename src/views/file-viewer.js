@@ -1,6 +1,7 @@
 // The file viewer. Opening a FileCard shows the file before anything
 // downloads. Text files (notes, data, code) read in a monospaced, read-only
 // pane; other files show what they are and offer the download.
+import { noted } from "../models/problems.js";
 import * as att from "../models/attachments.js";
 import * as attFiles from "../services/attachments.js";
 import * as attView from "./attachments.js";
@@ -34,7 +35,7 @@ export async function openFileView(id) {
 			return;
 		}
 	}
-	const read = await attFiles.readText(meta).catch(() => null);
+	const read = await attFiles.readText(meta).catch(noted("A file could not be read", { part: "Files" }, null));
 	if (fileviewMeta !== meta) return; // closed or switched meanwhile
 	const cues = read && isSubtitleName(meta.name) ? parseSubtitles(read.text, meta.name) : [];
 	if (cues.length) {

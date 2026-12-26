@@ -1,5 +1,6 @@
 // Another copy of the app committed data. Refresh the read model, while open
 // editors retain their original base for transaction-time reconciliation.
+import { report } from "../models/problems.js";
 import { db, onDatabaseChange } from "../models/db.js";
 import { state } from "../models/state.js";
 import { loadSyncedSettings } from "../models/synced-settings.js";
@@ -28,7 +29,7 @@ export function initCrossTab() {
 			readDisplaySettings((key, fallback) => settings.has(key) ? settings.get(key) : fallback);
 			applyDisplay(); renderThread({ keepScroll: true });
 			window.dispatchEvent(new CustomEvent("sy-indexes-changed", { detail: { added: 0 } }));
-		} catch (_) { /* storage failure is surfaced by the next explicit save */ }
+		} catch (e) { report("This tab could not load what another tab changed", e, { part: "Saving" }); /* storage failure is surfaced by the next explicit save */ }
 	};
 	channel.onmessage = () => { clearTimeout(timer); timer = setTimeout(refresh, 30); };
 	onDatabaseChange(() => channel.postMessage({ changed: true }));

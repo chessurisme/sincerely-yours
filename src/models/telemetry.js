@@ -45,9 +45,17 @@ const push = (list, item, max) => {
 	if (list.length > max) list.splice(0, list.length - max);
 };
 
-/** One line in the log. `tag` names the part of the app, like "Grid" or "Synchronizer". */
-export function log(tag, msg, { level = "info", cid = "" } = {}) {
+// The browser's console tells the same story (routine lines under "Verbose").
+// Not in Node, where the tests run.
+const ECHO = { error: "error", warn: "warn", info: "info", routine: "debug" };
+function echo(tag, msg, level) {
+	if (typeof document !== "undefined") console[ECHO[level] || "info"](`[Sincerely Yours · ${tag}] ${msg}`);
+}
+
+/** One line in the log. `tag` names the part of the app, like "Grid" or "Synchronizer". `silent` keeps it out of the console (models/problems.js prints its own). */
+export function log(tag, msg, { level = "info", cid = "", silent = false } = {}) {
 	push(logs, { t: Date.now(), level, tag, msg: String(msg).slice(0, 300), cid }, MAX_LOGS);
+	if (!silent) echo(tag, msg, level);
 	notify();
 }
 
@@ -61,14 +69,14 @@ export function metric(name, v) {
 }
 
 /** Raises an alert; the same one again counts up instead of adding a line. */
-export function alert(level, title, detail = "", { cid = "" } = {}) {
+export function alert(level, title, detail = "", { cid = "", silent = false } = {}) {
 	const last = alerts.find((a) => a.title === title && !a.ack);
 	if (last) {
 		last.count++;
 		last.t = Date.now();
 		last.detail = detail || last.detail;
 	} else push(alerts, { id: rand(3), t: Date.now(), level, title, detail, cid, count: 1, ack: false }, MAX_ALERTS);
-	log("Alert", `${title}${detail ? `: ${detail}` : ""}`, { level: level === "critical" ? "error" : "warn", cid });
+	log("Alert", `${title}${detail ? `: ${detail}` : ""}`, { level: level === "critical" ? "error" : "warn", cid, silent });
 }
 
 export function ackAlerts() {

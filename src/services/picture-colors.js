@@ -7,6 +7,7 @@
 // It starts when the search box is first used and after the app has
 // settled, picks up where it left off, and reads a card again only when its
 // picture changes.
+import { report } from "../models/problems.js";
 import * as attFiles from "./attachments.js";
 import { db } from "../models/db.js";
 import { loadPictureColors, mainColors, pictureColorsData, pictureColorsFor, prunePictureColors, setPictureColors } from "../models/picture-colors.js";
@@ -81,7 +82,8 @@ export async function indexPictureColors() {
 			let colors = [];
 			try {
 				colors = await colorsOf(src);
-			} catch (_) {
+			} catch (e) {
+				report("A picture's colors could not be read", e, { level: "warn", part: "Files" });
 				// Can't be read (a site that won't share it, or offline): no colors, and not asked again for this picture.
 			}
 			setPictureColors(n.id, hash, colors);

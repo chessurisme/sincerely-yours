@@ -2,6 +2,7 @@
 // (services/fill-card.js) and puts it on the card. The reader's AI button
 // (controllers/reader/extras.js) and a new link card (link-cards.js,
 // share-target.js) both use it, so a card is never asked twice for one part.
+import { noted } from "../models/problems.js";
 import { autoParts, mayTryAgain } from "../models/ai-auto.js";
 import { withAiCaptions } from "../models/captions.js";
 import { forgetFeelings } from "../models/feelings.js";
@@ -117,13 +118,13 @@ const WAITS = ["busy", "offline", "nokey", "needs_sign_in"];
 export async function autoFill(id) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || state.offline || !autoParts(n, missingParts(n)).length) return "sent";
-	const { updated, status } = await fillCard(id, { only: autoParts }).catch(() => ({ updated: null, status: "failed" }));
+	const { updated, status } = await fillCard(id, { only: autoParts }).catch(noted("The AI could not fill in a card", { part: "AI" }, { updated: null, status: "failed" }));
 	if (!WAITS.includes(status)) countTry(id);
 	if (status !== "ok" && status !== "sent") catchUpSoon();
 	// Open and only being read: what came shows at once.
 	if (updated && session.note && session.note.id === id && session.preview < 0) {
 		session.note = updated;
-		import("../views/reader/content.js").then((m) => m.fillReader(updated)).catch(() => {});
+		import("../views/reader/content.js").then((m) => m.fillReader(updated)).catch(noted("The open card could not show what the AI added", { part: "Reader" }));
 	}
 	return status;
 }

@@ -1,4 +1,5 @@
 // The card in the reader: its text, its files and its metadata.
+import { noted } from "../../models/problems.js";
 import * as attView from "../attachments.js";
 import { applyHighlights } from "./highlights.js";
 import { backlinks } from "../../models/note-links.js";
@@ -83,7 +84,7 @@ export function renderReaderContent(title, body, day) {
 				m.drawCanvasBlocks(body);
 				buildToc();
 			})
-			.catch(() => {});
+			.catch(noted("A canvas in the open card could not be drawn", { part: "Reader" }));
 	}
 	if (pictures) readerBody.querySelectorAll("img").forEach(addPictureColors);
 	resolveWikilinks(readerBody);
@@ -115,7 +116,7 @@ function swatchesEl(colors) {
 				name.textContent = n;
 				sw.setAttribute("aria-label", `${n}, ${c.text}`);
 			})
-			.catch(() => {});
+			.catch(noted("The name of a color did not load", { part: "Reader" }));
 		wrap.append(sw);
 	}
 	return wrap;

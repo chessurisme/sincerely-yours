@@ -9,6 +9,7 @@
 // picked box away; Turn lays it across or down; Code shows the Mermaid to
 // write by hand. The drawing (views/canvas/inline-canvas.js, with the
 // Canvas's renderer) loads with the first canvas.
+import { report } from "../../models/problems.js";
 import { NodeSelection } from "prosemirror-state";
 import { arrowRightIcon, codeIcon, plusIcon, redoDotIcon, trashIcon } from "../icons/lucide.js";
 
@@ -110,7 +111,7 @@ export class CanvasBlockView {
 				this.read();
 				this.draw();
 			})
-			.catch(() => (this.board.textContent = "The canvas couldn't be drawn. Check your connection."));
+			.catch((e) => { report("A canvas in a note could not be drawn", e, { level: "warn", part: "Canvas" }); this.board.textContent = "The canvas couldn't be drawn. Check your connection."; });
 	}
 
 	// ── Reading and drawing ──────────────────────────────────────────────

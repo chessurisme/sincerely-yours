@@ -1,4 +1,5 @@
 // Quick Note, the doorway's shortcuts, and Display > Home backgrounds.
+import { report } from "../models/problems.js";
 import { composer } from "../models/composer-session.js";
 import { saveCurrentDraft } from "../models/drafts.js";
 import { state } from "../models/state.js";
@@ -52,7 +53,7 @@ function initQuickNote() {
 		clearTimeout(draftTimer);
 		draftTimer = 0;
 		refreshCollapsedHint();
-		void saveCurrentDraft().catch(() => toast("Could not keep this draft on this device"));
+		void saveCurrentDraft().catch((e) => { report("A draft could not be kept on this device", e, { part: "Saving" }); toast("Could not keep this draft on this device"); });
 	};
 	const expand = () => {
 		flushDraft();
@@ -171,7 +172,7 @@ export function initDoor() {
 	// The collection editor is only needed when the user opens it.
 	$("#home-bg-row").addEventListener("click", () => {
 		import("./home-backgrounds.js").then((m) => m.openBackgroundPicker()).catch((error) => {
-			console.error("Could not open home backgrounds", error);
+			report("The Home backgrounds could not open", error, { level: "warn", part: "Home background" });
 			toast("Could not open home backgrounds");
 		});
 	});
@@ -181,7 +182,7 @@ export function initDoor() {
 		input.value = "";
 		if (!files.length) return;
 		import("./home-backgrounds.js").then((m) => m.addBackgrounds(files)).catch((error) => {
-			console.error("Could not add home backgrounds", error);
+			report("The Home backgrounds could not be added", error, { part: "Home background" });
 			toast("Could not add those backgrounds");
 		});
 	});

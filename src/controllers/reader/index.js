@@ -1,6 +1,7 @@
 // The reader is needed once a card is opened, not on every open of the app:
 // its code (about a third of the app) loads then, from the device's cache.
 // The router opens and closes cards through here.
+import { report } from "../../models/problems.js";
 import { toast } from "../../views/components/sheet.js";
 
 let loading = null;
@@ -19,7 +20,8 @@ export const readerLoaded = () => !!loading;
 export async function openReader(id, options) {
 	try {
 		return (await loadReader()).openReader(id, options);
-	} catch (_) {
+	} catch (e) {
+		report("A card could not open", e, { part: "Reader" });
 		toast("That card could not open. Check your connection and try again.");
 		return false;
 	}

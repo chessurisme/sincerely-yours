@@ -20,7 +20,13 @@ async function api(path, { method = 'GET', body, headers = {}, raw = false, sign
     res = await send(path, { method, headers, body, signal });
   }
   if (res.status === 401) { const err = new Error('unauthorized'); err.code = 401; throw err; }
-  if (!res.ok) { const error = new Error(`Google returned ${res.status}. Please try again.`); error.code = res.status; throw error; }
+  if (!res.ok) {
+    const error = new Error(`Google returned ${res.status}. Please try again.`);
+    error.code = res.status;
+    // Google's own word for it (storageQuotaExceeded, rateLimitExceeded…), so the report can say what to do.
+    try { const said = (await res.json()).error; error.reason = said?.errors?.[0]?.reason || said?.status || ''; } catch (_) { /* no more to say */ }
+    throw error;
+  }
   if (raw) return res;
   const ct = res.headers.get('content-type') || '';
   return ct.includes('application/json') ? res.json() : res.text();

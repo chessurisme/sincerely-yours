@@ -4,6 +4,7 @@
 //
 // Each worker starts on its first job and closes itself after
 // SPACE_IDLE_CLOSE_MS with nothing to do, so the AI isn't kept in memory.
+import { noted, report } from "../../models/problems.js";
 import { SPACE_IDLE_CLOSE_MS, SPACE_IMAGE_MB, SPACE_IMAGE_MODEL, SPACE_MODEL_CACHE, SPACE_TEXT_MB, SPACE_TEXT_MODEL, SPACE_VERSION } from "../../config/constants.js";
 import * as attFiles from "../attachments.js";
 import { db } from "../../models/db.js";
@@ -88,7 +89,8 @@ export async function checkModels() {
 			const has = (m) => keys.some((r) => r.url.includes(`/${m}/`) && /\.onnx(?:$|\?)/.test(r.url));
 			Object.assign(models, { text: has(SPACE_TEXT_MODEL), picture: has(SPACE_IMAGE_MODEL) });
 		}
-	} catch (_) {
+	} catch (e) {
+		report("The Same Space files could not be checked", e, { level: "warn", part: "Same Space" });
 		Object.assign(models, { text: false, picture: false });
 	}
 	models.checked = true;
@@ -148,7 +150,7 @@ export async function downloadModels({ picture = false } = {}) {
 	} catch (e) {
 		// Cancel stops the worker on purpose: not an error. Files that finished are kept.
 		if (!/stopped|idle/.test(e.message)) {
-			console.warn("Same Space: the download stopped:", e.message);
+			report("The Same Space download stopped", e, { level: "warn", part: "Same Space" });
 			models.error = !navigator.onLine ? "Waiting for a connection…" : models.text ? "The picture model didn't download. Same Space works without it; try again for pictures." : "The download stopped. Try again.";
 		}
 		return false;
@@ -232,7 +234,7 @@ export async function placeCards(notes) {
 	const items = [];
 	for (const [i, n] of notes.entries()) {
 		const src = pictureSources(n)[0];
-		const blob = src && (await pictureBlob(src).catch(() => null));
+		const blob = src && (await pictureBlob(src).catch(noted("A card's picture could not be read for Same Space", { part: "Same Space" }, null)));
 		if (blob) items.push({ id: i, src: blob });
 	}
 	if (items.length) {
@@ -258,7 +260,7 @@ export async function placeCards(notes) {
 /** Every row's input, without the numbers: short ID -> { h, ph, v, lk }. */
 export async function placedInputs() {
 	const out = new Map();
-	for (const r of await db.allRows("space-vectors").catch(() => [])) out.set(r.id, { h: r.h, ph: r.ph, v: r.v, lk: !!r.lk });
+	for (const r of await db.allRows("space-vectors").catch(noted("The Same Space numbers could not be read", { part: "Same Space" }, []))) out.set(r.id, { h: r.h, ph: r.ph, v: r.v, lk: !!r.lk });
 	return out;
 }
 

@@ -1,3 +1,4 @@
+import { noted, report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 // Link cards: a note that is only a link (Wikipedia, YouTube, GitHub or an
 // article anywhere else) becomes a card for what's behind it. This fetches
@@ -99,7 +100,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 			const c = state.notes.find((x) => x.id === id);
 			if (!c) return;
 			const counted = { ...c, firecrawlTries: (c.firecrawlTries || 0) + 1 };
-			saveNoteChange(counted, { base: c }).catch(() => {});
+			saveNoteChange(counted, { base: c }).catch(noted("How often a link was tried could not be saved", { part: "Links" }));
 		};
 		// A video is never read by Firecrawl: a kept copy of one is the webpage it was before the app knew that site.
 		const read = (firecrawl && !refresh && link.kind !== "video" && (await cachedCard(link.url))) || (await (await import("../services/link-cards/fetch-card.js")).fetchCard(link, { firecrawl, tried }));
@@ -151,12 +152,13 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 			import("../views/reader/content.js").then((m) => m.fillReader(updated));
 		}
 		// A new card gets the rest of Send to AI too (the words in its pictures, its feelings…).
-		if (summarize) import("./ai-fill.js").then((m) => m.autoFill(id)).catch(() => {});
+		if (summarize) import("./ai-fill.js").then((m) => m.autoFill(id)).catch(noted("The AI could not start on a link card", { part: "AI" }));
 		return true;
 	} catch (e) {
 		// A page that isn't there stays a plain link card for good; being offline
 		// or a Wikipedia hiccup leaves it to try again later.
 		const cur = state.notes.find((x) => x.id === id);
+		report("A link could not be turned into a full card", e, { level: "warn", part: "Links", next: e.permanent ? "Nothing to do. It stays a plain link." : "Nothing to do. The app tries again later." });
 		if (!e.permanent && cur && cur.body === n.body && !cur.article) retrySoon(id);
 		if (refresh) {
 			toast(e.permanent ? `${failReason(e)}, so the card stays as it was` : "Couldn't refresh it just now. Try again later");
@@ -200,7 +202,7 @@ export async function resolvePendingArticles() {
 		for (const n of medium) await resolveArticle(n.id, { retry: true });
 	}
 	// Then the new cards the AI hasn't seen yet, once the app has settled.
-	if (!state.offline) setTimeout(() => import("./ai-fill.js").then((m) => m.catchUp()).catch(() => {}), 15000);
+	if (!state.offline) setTimeout(() => import("./ai-fill.js").then((m) => m.catchUp()).catch(noted("The AI could not catch up on waiting cards", { part: "AI" })), 15000);
 }
 
 /** The card's long-press Refresh: read its link again. */

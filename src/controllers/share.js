@@ -2,6 +2,7 @@
 // "Shared by you" list in Settings (Security & Data). The network part
 // (services/share.js) is loaded the first time it's needed, so opening the
 // app doesn't pay for it.
+import { report } from "../models/problems.js";
 import { changedSince, faceRev, SHARE_LIMIT, SHARE_TEXT_MAX, shareProblem, shareText, timeLeft } from "../models/share.js";
 import { state } from "../models/state.js";
 import { isSignedIn } from "../services/google/auth.js";
@@ -51,7 +52,9 @@ const PROBLEM = {
 };
 
 function problem(e, fallback = "Couldn't make the link. Nothing was shared. Try again.") {
-	toast(PROBLEM[e && e.code] || fallback);
+	const why = PROBLEM[e && e.code] || "";
+	report("A share link did not work", e, { level: "warn", part: "Sharing", why });
+	toast(why || fallback);
 }
 
 // ---- the countdown on a sheet ------------------------------------------------
@@ -124,7 +127,8 @@ async function copyLink(share) {
 	try {
 		await navigator.clipboard.writeText(share.url);
 		toast(`Link copied. It goes private in ${timeLeft(share.expiresAt).text}.`);
-	} catch (_) {
+	} catch (e) {
+		report("The share link could not be copied", e, { level: "warn", part: "Copy" });
 		toast("Could not copy on this browser");
 	}
 }
@@ -356,7 +360,8 @@ export async function stopSharesOf(notes, { say = (msg) => toast(msg) } = {}) {
 		const hit = shares.filter((s) => ids.has(s.noteId));
 		await Promise.all(hit.map((s) => svc.stopShare(s.id)));
 		if (hit.length) say("This card was shared. The link has been stopped.");
-	} catch (_) {
+	} catch (e) {
+		report("A deleted card's share link could not be stopped now. It ends by itself in 24 hours", e, { level: "warn", part: "Sharing" });
 		/* the link ends by itself within 24 hours */
 	}
 }

@@ -4,6 +4,7 @@
 // showing the cards nearest that card. Also its floating connections control,
 // the map's lenses, keeping the trail, the 50-card rule and
 // the lost star's ×.
+import { report } from "../models/problems.js";
 import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { db } from "../models/db.js";
 import { shortId } from "../models/note-links.js";
@@ -163,7 +164,8 @@ async function seeConnections() {
 		graph = await import("../views/same-space/constellation.js");
 		if (state.query !== query || peekDismissed || parseHash().path !== "cards") return;
 		await graph.openConstellation(sp.id, { images: sp.images, onHop: (n) => openSameSpace(n), onOpen: (n) => go(`note/${n.id}`) });
-	} catch (_) {
+	} catch (e) {
+		report("The connections could not open", e, { level: "warn", part: "Same Space" });
 		toast("Connections couldn't open. Please try again");
 	} finally {
 		mapLoading = false;
@@ -172,7 +174,7 @@ async function seeConnections() {
 }
 
 export function initSameSpace() {
-	onVibeSearch((words, redraw) => { vibeSearch(words, { picturesOnly: false }).then((entries) => setVibeResult(words, entries)).catch(() => setVibeResult(words, "failed")).finally(redraw); }, () => !!models.text);
+	onVibeSearch((words, redraw) => { vibeSearch(words, { picturesOnly: false }).then((entries) => setVibeResult(words, entries)).catch((e) => { report("The feeling search did not work", e, { level: "warn", part: "Same Space" }); setVibeResult(words, "failed"); }).finally(redraw); }, () => !!models.text);
 	onLensSearch((id, options) => relatedEntries(id, options));
 	peek = document.createElement("aside");
 	peek.className = "space-peek";

@@ -1,4 +1,5 @@
 // Settings > Data: Google Drive backup, biometric lock and deleting the backup.
+import { report } from "../../models/problems.js";
 import { initBackupLock } from "./backup-lock.js";
 import { db } from "../../models/db.js";
 import { state } from "../../models/state.js";
@@ -33,6 +34,7 @@ export function initSettingsData() {
 			state.biometricEnabled = true;
 			toast("Biometric credentials turned on.");
 		} catch (e) {
+			report("The finger or face lock could not be set up", e, { level: "warn", part: "Lock" });
 			toast(e.name === "NotAllowedError" ? "Biometric setup was cancelled." : "Could not set up biometric credentials.");
 		}
 		renderData();
@@ -60,6 +62,7 @@ export function initSettingsData() {
 							renderData();
 							toast(n ? "Backup deleted. Automatic backup is now off." : "There was no backup to delete.");
 						} catch (e) {
+							report("The backup on Google Drive could not be deleted", e, { part: "Google Drive" });
 							if (isNeedsSignIn(e)) {
 								showSignInNeeded();
 								toast("Sign in with Google again (Profile > Log-in/Sign up) to delete the backup.");

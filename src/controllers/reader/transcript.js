@@ -4,6 +4,7 @@
 // the note), again on Find again, or read from a subtitle file: picked
 // (Load subtitles), dropped on it, or already attached to the note.
 // Opening a card still doesn't reach YouTube: only playing it, or a press.
+import { report } from "../../models/problems.js";
 import * as attFiles from "../../services/attachments.js";
 import { db } from "../../models/db.js";
 import { currentReaderNote } from "../../models/reader-session.js";
@@ -61,8 +62,8 @@ async function findTranscript(n, { force = false, lang = "", auto = null } = {})
 		// Closed (or another card opened) while looking: try again next time it plays.
 		if (!cur) return transcriptStatus.delete(n.id);
 		transcriptStatus.set(n.id, reason);
-		// What each way of asking YouTube said, in the browser's console, to see why.
-		if (e && e.detail) console.warn(`Transcript: ${reason} (${e.detail})`);
+		// With what each way of asking YouTube said, to see why. A video with no captions is no problem.
+		if (reason !== "none") report("The transcript could not be fetched from YouTube", Object.assign(new Error(reason, { cause: e }), { reason: e?.detail || "" }), { level: "warn", part: "Transcript" });
 		// Lines kept from before stay; a toast says this try didn't work.
 		if (cur.transcript) {
 			toast(reason === "none" ? "No captions on YouTube for this one" : reason === "busy" ? "Too many tries today" : "Couldn't get the transcript just now");
@@ -97,7 +98,8 @@ async function loadFile(file) {
 	let cues = [];
 	try {
 		cues = await readSubtitles(file, file.name);
-	} catch (_) {
+	} catch (e) {
+		report("A transcript file could not be read", e, { level: "warn", part: "Transcript" });
 		return toast("Couldn't read that file");
 	}
 	if (!cues.length) return toast("No timed lines in that file. Try .srt, .vtt, .ass, .sbv, .lrc, .sub or .ttml");
@@ -119,7 +121,8 @@ export async function transcriptFor(n) {
 	try {
 		const blob = await attFiles.blobFor(file.id);
 		if (blob && blob.size <= MAX_FILE) cues = await readSubtitles(blob, file.name);
-	} catch (_) {
+	} catch (e) {
+		report("A transcript file on a card could not be read", e, { level: "warn", part: "Transcript" });
 		return;
 	}
 	const cur = stillOpen(n.id);
@@ -269,7 +272,8 @@ export function initReaderTranscript() {
 				copyOne.classList.add("transcript__copy--done");
 				setTimeout(() => copyOne.classList.remove("transcript__copy--done"), 1200);
 				toast("Copied");
-			} catch (_) {
+			} catch (e) {
+				report("The transcript could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 			return;
@@ -290,7 +294,8 @@ export function initReaderTranscript() {
 			try {
 				await navigator.clipboard.writeText(transcriptText(n.transcript, inParagraphs()));
 				toast("Transcript copied");
-			} catch (_) {
+			} catch (e) {
+				report("The transcript could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 		}

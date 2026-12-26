@@ -1,5 +1,6 @@
 // Start-up: loads what's saved, shows the notes, picks up a share or a
 // return from Google's sign-in, and starts syncing.
+import { noted, report } from "../models/problems.js";
 import { hasPendingWrites, isWriteFailure } from "../models/persistence.js";
 import { cv } from "../models/canvas-session.js";
 import { parkedEdits } from "../models/composer-session.js";
@@ -113,7 +114,7 @@ function startServiceWorker() {
 		// An app left open for days still hears about new versions.
 		onRegisteredSW: (_url, reg) => {
 			if (!reg) return;
-			const check = () => navigator.onLine && reg.update().catch(() => {});
+			const check = () => navigator.onLine && reg.update().catch(noted("The app could not look for a new version of itself", { part: "Update" }));
 			setInterval(check, UPDATE_CHECK_MS);
 			document.addEventListener("visibilitychange", () => !document.hidden && check());
 		},
@@ -177,10 +178,10 @@ export async function boot() {
 			if (state.driveBackup && navigator.onLine) return refreshFromDrive({ onOpen: true });
 			return sync();
 		})
-		.catch(() => { state.syncStuck = true; }).finally(stopLoadingNotes);
+		.catch((e) => { report("The first sync after opening the app did not finish", e, { part: "Sync" }); state.syncStuck = true; }).finally(stopLoadingNotes);
 	startServiceWorker();
 	// Ask the browser not to clear this site's storage when space runs low.
-	if (state.notes.length) navigator.storage?.persist?.().catch(() => {});
+	if (state.notes.length) navigator.storage?.persist?.().catch(noted("The browser did not answer about keeping your cards safe from its clean-up", { part: "Storage" }));
 	warmNewestCards();
 	const alreadyUnlocked = sessionStorage.getItem(BIO_UNLOCKED_KEY) === "1";
 	if (state.biometricEnabled && state.bioSupported && !alreadyUnlocked) lockWall.hidden = false;
@@ -194,19 +195,20 @@ function stopLoadingNotes() {
 
 /** The app couldn't open: say why and offer a way out (controllers/storage-error.js). */
 export function showBootError(err) {
-	console.error("Sincerely Yours could not open", err);
+	report("The app could not open your cards", err, { part: "Opening the app" });
 	showStorageError(err);
 }
 
 export function initApp() {
  window.addEventListener("unhandledrejection", (event) => {
   if (!isWriteFailure(event.reason)) return;
-  event.preventDefault(); toast("That change could not be saved. Your previous saved data is still here; please retry.");
+  event.preventDefault(); report("A change could not be saved", event.reason, { part: "Saving" }); toast("That change could not be saved. Your previous saved data is still here; please retry.");
  });
  window.addEventListener("beforeunload", (e) => { if (!isSaved()) { e.preventDefault(); e.returnValue = ""; } });
 	// The database is upgrading (models/db.js) but another open copy of the app on the
 	// old version is holding it; nothing can load or save until that copy closes.
 	window.addEventListener("sy-db-blocked", () => {
+		report("The app is waiting to update where it keeps your cards", null, { level: "warn", part: "Storage", why: "It is still open in another tab or window.", next: "Close the other tabs, then reload." });
 		showSheet({
 			title: "Close your other tabs",
 			text: "Sincerely Yours is updating, and it is still open in another tab or window. Close the others, then reload this one.",

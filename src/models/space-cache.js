@@ -1,6 +1,7 @@
 // Same Space's cache: every card's nearest cards, kept in IndexedDB ("space") and in
 // memory once read. Opening Same Space is a lookup here, never a search. A row's
 // fields: docs/wiki/data-formats.md.
+import { report } from "./problems.js";
 import { SPACE_KEPT, SPACE_SHOWN } from "../config/constants.js";
 import { db } from "./db.js";
 import { shortId } from "./note-links.js";
@@ -30,7 +31,8 @@ export function loadCache() {
 				loaded = true;
 				back = null;
 			})
-			.catch(() => {
+			.catch((e) => {
+				report("The saved connections could not be read", e, { level: "warn", part: "Same Space" });
 				loading = null;
 			});
 	return loading;
@@ -83,7 +85,8 @@ export async function flushCache() {
 		if (puts.length) await db.putRows("space", puts);
 		if (dels.length) await db.deleteRows("space", dels);
 		await db.setSetting("spaceDirty", true);
-	} catch (_) {
+	} catch (e) {
+		report("The connections could not be saved", e, { level: "warn", part: "Same Space" });
 		/* tried again on the next change */
 		puts.forEach((r) => toWrite.add(r.id));
 		dels.forEach((id) => toDelete.add(id));

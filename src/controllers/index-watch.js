@@ -2,6 +2,7 @@
 // change, at a quiet moment, it adds new cards to the Indexes a person made
 // and set to follow their topic (models/indexes.js: runSmartIndexer). New Indexes are
 // never made here: ideas for them wait at the foot of the Index list.
+import { noted } from "../models/problems.js";
 import { mergeShelves, runSmartIndexer } from "../models/indexes.js";
 import { state } from "../models/state.js";
 import { renderPins } from "../views/pins.js";
@@ -43,9 +44,9 @@ const changed = () => seen.notes !== state.notes || seen.boxes !== state.boxes |
 
 export function initIndexWatch() {
 	setTimeout(() => {
-		whenIdle(() => checkIndexes().catch(() => {}));
+		whenIdle(() => checkIndexes().catch(noted("The Indexes could not be checked for new matches", { part: "Index" })));
 		setInterval(() => {
-			if (!document.hidden && changed()) whenIdle(() => checkIndexes().catch(() => {}));
+			if (!document.hidden && changed()) whenIdle(() => checkIndexes().catch(noted("The Indexes could not be checked for new matches", { part: "Index" })));
 		}, CHECK_EVERY_MS);
 	}, START_AFTER_MS);
 }

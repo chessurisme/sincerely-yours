@@ -9,6 +9,7 @@
 //   - Gzipped, and locked with the backup's password when the backup is.
 //   - Read after a sync of the notes (at most as often), only when Drive's
 //     copy changed; each card's newer list wins (models/space-cache.js).
+import { noted } from "../../models/problems.js";
 import { SPACE_FILE_NAME, SPACE_SYNC_EVERY_MS } from "../../config/constants.js";
 import { db } from "../../models/db.js";
 import { cacheSize, flushCache, loadCache, mergeLists, rowFor, cachedIds } from "../../models/space-cache.js";
@@ -72,7 +73,7 @@ export function syncSpace({ soon = false } = {}) {
 		if (Date.now() - last >= wait) await push();
 		return true;
 	})()
-		.catch(() => false) // tried again next time
+		.catch(noted("The connections could not sync with Google Drive", { part: "Same Space" }, false)) // tried again next time
 		.finally(() => {
 			running = null;
 		});

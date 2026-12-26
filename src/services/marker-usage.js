@@ -3,6 +3,7 @@
 // starts with $10 free, so 2,500 pages. Datalab doesn't tell the app what's
 // left, so this counts the pages this device sent this month. A PDF read
 // again from the device's own copy costs nothing and isn't counted.
+import { noted } from "../models/problems.js";
 import { db } from "../models/db.js";
 
 export const PRICE_PER_PAGE = 4 / 1000; // dollars
@@ -28,6 +29,6 @@ export function countMarkerPages(pages, pdfs = 1) {
 		await db.setSetting("markerUsage", { month: u.month, pages: u.pages + Math.max(0, pages || 0), pdfs: u.pdfs + pdfs });
 		window.dispatchEvent(new Event("sy-marker-usage"));
 	});
-	counting = run.catch(() => {});
+	counting = run.catch(noted("The count of PDF pages read could not be saved", { part: "PDF" }));
 	return run;
 }

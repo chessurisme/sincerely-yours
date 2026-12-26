@@ -1,4 +1,5 @@
 // The home thread: taps, keys and checkboxes on cards, and scrolling.
+import { report } from "../models/problems.js";
 import { db } from "../models/db.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { toast } from "../views/components/sheet.js";
@@ -99,7 +100,7 @@ function wireCards(root) {
 				updatedAt: new Date().toISOString(),
 			};
 			try { updated = await saveNoteChange(updated, { base: note }); }
-			catch (_) { fillCard(card, note); toast("The checkbox change was not saved. Please try again."); return; }
+			catch (e) { report("A checkbox could not be saved", e, { part: "Saving" }); fillCard(card, note); toast("The checkbox change was not saved. Please try again."); return; }
 			if (updated.body !== ticked) {
 				fillCard(card, updated);
 				scheduleLayout();

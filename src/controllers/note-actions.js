@@ -1,4 +1,5 @@
 // Sharing and deleting a note.
+import { noted, report } from "../models/problems.js";
 import { hasChildren } from "../models/child-cards.js";
 import { shortId } from "../models/note-links.js";
 import { state } from "../models/state.js";
@@ -23,13 +24,17 @@ export async function shareNote(note) {
 			if (files.length && !withFiles) toast("This browser can't share images, so only the text was shared");
 		} catch (e) {
 			// AbortError: the user closed the share sheet.
-			if (e && e.name !== "AbortError") toast("Could not share this note");
+			if (e && e.name !== "AbortError") {
+				report("The card could not be shared", e, { level: "warn", part: "Sharing" });
+				toast("Could not share this note");
+			}
 		}
 	} else {
 		try {
 			await navigator.clipboard.writeText(noteText(note));
 			toast("Sharing is not available here, so it was copied");
-		} catch (_) {
+		} catch (e) {
+			report("The card could not be shared or copied", e, { level: "warn", part: "Sharing" });
 			toast("Sharing is not available on this browser");
 		}
 	}
@@ -69,7 +74,7 @@ export async function trashWithUndo(cards, { released = [], onDeleted } = {}) {
 	};
 	toast(n === 1 ? "Moved to Trash" : `${n} cards moved to Trash`, undefined, undo);
 	// A 24-hour link stops with its card. Saying so keeps Undo in reach, and never talks over what came after it.
-	import("./share.js").then((m) => m.stopSharesOf(cards, { say: (msg) => undone || toast(msg, undefined, undo) })).catch(() => {});
+	import("./share.js").then((m) => m.stopSharesOf(cards, { say: (msg) => undone || toast(msg, undefined, undo) })).catch(noted("The share links of deleted cards could not be stopped", { part: "Sharing" }));
 }
 
 /**
@@ -79,7 +84,10 @@ export async function trashWithUndo(cards, { released = [], onDeleted } = {}) {
  */
 export function deleteNote(note, { onDeleted } = {}) {
 	const trash = (cards, { released } = {}) => trashWithUndo(cards, { released, onDeleted });
-	const failed = (e) => toast((e && e.message) || "Could not delete this card. Please try again.", 5000);
+	const failed = (e) => {
+		report("A card could not be deleted", e, { part: "Trash" });
+		toast((e && e.message) || "Could not delete this card. Please try again.", 5000);
+	};
 	if (hasChildren(state.notes, note.id)) return void import("./child-cards.js").then((m) => m.askAboutNotes(note, trash)).catch(failed);
 	// The newest copy, not the one a menu was opened with.
 	trash([state.notes.find((n) => n.id === note.id) || note]).catch(failed);

@@ -1,6 +1,7 @@
 // The body editor's document model and its markdown round-trip. The markdown this
 // writes must stay the dialect notes have always been saved in, so cards
 // (utils/markdown.js) and older notes keep working: docs/wiki/data-formats.md.
+import { report } from "./problems.js";
 import MarkdownIt from "markdown-it";
 import insPlugin from "markdown-it-ins";
 import markPlugin from "markdown-it-mark";
@@ -538,7 +539,7 @@ export function parseMarkdown(markdown) {
 		const doc = parser.parse(text, env);
 		return applyTableLayouts(doc, env.tableLayouts || [], env.tableSmarts || []);
 	} catch (err) {
-		console.warn("Note body could not be parsed as markdown; opening as plain text.", err);
+		report("A note's layout could not be read, so it opened as plain text", err, { level: "warn", part: "Reader" });
 		const lines = (markdown || "").split(/\r?\n/);
 		return schema.node(
 			"doc",

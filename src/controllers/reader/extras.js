@@ -1,3 +1,4 @@
+import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 // The reader's calls to action (views/reader/extras.js): ticking a card off,
 // buying a product; and writing a song's lyrics (the Lyrics tab, ./lyrics.js).
@@ -161,7 +162,8 @@ export function initReaderExtras() {
 			try {
 				await navigator.clipboard.writeText(code ? code.code : "");
 				toast("Copied");
-			} catch (_) {
+			} catch (e) {
+				report("The text could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Couldn't copy it");
 			}
 		}

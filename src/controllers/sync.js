@@ -3,11 +3,12 @@
 // Each sync pulls the Drive copy, merges it (latest change per note wins) and
 // pushes the result back if Drive is behind. That way two devices saving to
 // the same backup never overwrite each other's notes.
+import { report } from "../models/problems.js";
 import { payload } from "../models/backup.js";
 import { db, onSyncedSettingChange } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
-import { alert, log, metric, startTrace } from "../models/telemetry.js";
+import { log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
 import { LAZY_KEYS, LAZY_MS, dirtyTracker, driveDiffers } from "../models/sync-plan.js";
 import { collectBackupFiles, driveMoved, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
@@ -81,7 +82,7 @@ function scheduleSync(ms, { soonest = false } = {}) {
 	}, ms);
 }
 
-/** Resolves to { ok, changed }. Runs one at a time; a call that arrives
+/** Resolves to { ok, changed }, with the `problem` (models/problems.js) when it failed. Runs one at a time; a call that arrives
  *  mid-sync waits for it and then runs once more. */
 export function sync() {
 	if (syncRun) {
@@ -155,7 +156,7 @@ async function syncOnce() {
 			inbox = await takeInApiChanges();
 		} catch (e) {
 			if (isNeedsSignIn(e)) throw e;
-			tlog("Changes from the Extensions API could not be read; trying again next time", "warn");
+			report("Changes sent by apps or agents could not be read", e, { level: "warn", part: "Sync", cid: trace.cid });
 		}
 		if (inbox && inbox.changed) {
 			changed += inbox.changed;
@@ -187,7 +188,7 @@ async function syncOnce() {
 			if (isNeedsSignIn(e)) throw e;
 			/* the notes still sync; files are tried again next time */
 			filesUp = false;
-			tlog("Files could not go up; trying again next time", "warn");
+			report("Your pictures and files could not go up to Google Drive", e, { part: "Sync", cid: trace.cid });
 		}
 		let snapshot;
 		if (!filesUp && await db.getSetting("backupFileMigration", false)) throw new Error("The backup lock change is waiting for all attachment files. Restore the missing files and retry.");
@@ -291,13 +292,12 @@ async function syncOnce() {
 		}
 		else if (isNetworkError(e)) setOffline(true);
 		else state.syncStuck = true;
-		const why = isNeedsSignIn(e) ? "Google needs you to sign in again" : e instanceof LockedBackupError ? "The backup is locked with a password" : isNetworkError(e) ? "No internet" : (e && e.message) || "Unknown error";
+		const problem = report("The sync with Google Drive did not finish", e, { part: "Sync", cid: trace.cid });
 		metric("Sync ok", 0);
-		trace.end(false, why);
-		alert(isNetworkError(e) ? "warning" : "critical", "Sync failed", why, { cid: trace.cid });
+		trace.end(false, problem.why);
 		paintSyncMarks();
 		renderData();
-		return { ok: false, changed };
+		return { ok: false, changed, problem };
 	}
 }
 /** Asks before a merge takes many cards off this device (controllers/loss-guard.js, loaded when needed). */
@@ -313,7 +313,8 @@ async function watchDrive() {
 	if (live?.liveOpen() && Date.now() - lastStartedAt < LIVE_WATCH_MS) return;
 	try {
 		if (await driveMoved(await db.getSetting("apiOpsDone", []))) sync();
-	} catch (_) {
+	} catch (e) {
+		report("The app could not check Google Drive for new cards", e, { level: "warn", part: "Sync" });
 		// No network or no sign-in: the next save, the retry timer or coming back tries again.
 	}
 }
@@ -326,7 +327,8 @@ export function startLiveSync() {
 			live = m;
 			return m.startLive({ sync });
 		})
-		.catch(() => {
+		.catch((e) => {
+			report("Live sync between your devices did not start", e, { level: "warn", part: "Sync" });
 			/* no live line: the minute's look at Drive still runs */
 		});
 }

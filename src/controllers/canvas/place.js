@@ -1,4 +1,5 @@
 // Putting things on the board: icons, cards, pictures, words, copies.
+import { report } from "../../models/problems.js";
 import { boundsOf, snap } from "../../models/canvas-boxes.js";
 import { cloneElements } from "../../models/canvas-groups.js";
 import { GRID, makeElement } from "../../models/canvas.js";
@@ -84,6 +85,7 @@ export async function addPictures(files, at = middle()) {
 			}
 			if (!src || src.length > CANVAS_IMAGE_CHARS || !/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(src)) throw new Error("This picture couldn't be made small enough for the canvas");
 		} catch (error) {
+			report("A picture could not be put on the canvas", error, { level: "warn", part: "Canvas" });
 			toast(error.message || "This picture couldn't be inserted");
 			continue;
 		}
@@ -160,7 +162,8 @@ export async function fillIcons(list) {
 		touchAll();
 		cv.unsaved = true;
 		saveNow();
-	} catch (_) {
+	} catch (e) {
+		report("Some canvas icons did not load", e, { level: "warn", part: "Canvas" });
 		/* offline: they show as a dashed box until online */
 	}
 }
