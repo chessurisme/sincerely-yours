@@ -29,6 +29,37 @@ export function go(path, { from = "", replace = false } = {}) {
 	if (tab) history.replaceState({ ...history.state, syTab: tab.id, syFrom: returnPath }, "");
 }
 
+/** The place an address of this app names, or null for a page that isn't the app. */
+function placeOf(url) {
+	const u = new URL(url || "about:blank", location.href);
+	if (u.origin !== location.origin || u.pathname !== location.pathname) return null;
+	return u.hash.replace(/^#\/?/, "").split("?")[0] || "home";
+}
+
+/**
+ * Leaves this place for the one before it, and always leaves: a plain step
+ * back does nothing at the app's first place, and only shows this place again
+ * after an edit (card, Notepad, card). With nowhere to go back to: `fallback`.
+ */
+export function goBack(fallback = "home") {
+	const here = parseHash().path;
+	const nav = globalThis.navigation;
+	if (nav?.entries && nav.currentEntry) {
+		const places = nav.entries().map((e) => placeOf(e.url));
+		const at = nav.currentEntry.index;
+		let to = at - 1;
+		while (to >= 0 && (places[to] === here || places[to] === "editor")) to--;
+		if (to >= 0 && places[to] !== null) history.go(to - at);
+		else go(fallback);
+		return;
+	}
+	// No list of places in this browser: step back, and see that it did leave.
+	if (history.length > 1) {
+		history.back();
+		setTimeout(() => parseHash().path === here && go(fallback), 400);
+	} else go(fallback);
+}
+
 let draw = async () => {};
 /** Draws the place the address names. Its options are the router's. */
 export const renderRoute = (options) => draw(options);

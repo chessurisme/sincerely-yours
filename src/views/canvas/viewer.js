@@ -42,14 +42,14 @@ export function canvasViewerEl(n) {
 	};
 	// The stage fills the reader's side, so the reader's bar floats over its top
 	// and this viewer's own bar over its foot: the picture fits in between
-	// (--fit-top, --fit-bottom on the stage, styles/pages/canvas.css).
+	// (scroll-padding on the stage, styles/pages/canvas.css).
 	let roamed = false; // moved or zoomed by hand: a new size of the stage leaves it where it is
 	const fit = () => {
 		roamed = false;
 		if (!pic) return;
 		const css = getComputedStyle(stage);
-		const top = parseFloat(css.getPropertyValue("--fit-top")) || 0;
-		const bottom = parseFloat(css.getPropertyValue("--fit-bottom")) || 0;
+		const top = parseFloat(css.scrollPaddingTop) || 0;
+		const bottom = parseFloat(css.scrollPaddingBottom) || 0;
 		const w = stage.clientWidth || 600;
 		const h = Math.max(120, (stage.clientHeight || 360) - top - bottom);
 		const z = Math.min(2, Math.max(0.05, Math.min(w / pic.w, h / pic.h)));

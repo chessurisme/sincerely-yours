@@ -10,7 +10,7 @@
 // where they were to where they land.
 import { state } from "../../models/state.js";
 import { thread, threadInner } from "../elements.js";
-import { reduceMotion } from "../media-queries.js";
+import { computer, reduceMotion } from "../media-queries.js";
 import { log, metric } from "../../models/telemetry.js";
 import { settleVertically, EASE_OUT } from "../../utils/motion.js";
 import { fillGaps, packTiles } from "./pack.js";
@@ -58,9 +58,13 @@ export function setGapFill(on) {
 	fillOn = on;
 }
 
+const smallTwo = () => state.phoneColumns === 2 && !computer.matches;
+
 export function columnCount(width = liveWidth() - 32) {
 	// Keep columns readable when the sidebar or a split pane takes part of the window.
 	const fitting = Math.floor((width + CARD_GAP) / (220 + CARD_GAP));
+	// A phone has room for one, unless two small ones were asked for (Display > Phone columns).
+	if (fitting <= 1 && smallTwo()) return 2;
 	return Math.max(1, Math.min(state.columns, fitting));
 }
 
@@ -152,7 +156,8 @@ function dayStart(box, from = 0, reuse = false) {
 	const extend = from > 0 && last && last.cols === cols && last.colW === colW && last.count === from;
 	const cards = extend ? all.slice(from) : all;
 	// Big cards only on the thread and an Index's Masonry, and only with room for two columns.
-	const mosaic = cols > 1 && (threadInner.contains(box) || box.classList.contains("index-masonry"));
+	// Two on a phone stay two: a big card there would fill the screen again.
+	const mosaic = cols > 1 && !(cols === 2 && smallTwo()) && (threadInner.contains(box) || box.classList.contains("index-masonry"));
 	const spans = cards.map((c) => (mosaic && isBig(c) ? 2 : 1));
 	// Same columns, same cards, each measured at the width it has now.
 	const known = reuse && !extend && last && last.cols === cols && last.colW === colW && last.count === all.length && cards.every((c, i) => measured.get(c)?.span === spans[i]);

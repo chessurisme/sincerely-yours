@@ -67,6 +67,23 @@ export function initSettingsDisplay() {
 		next.focus();
 	});
 
+	// One or two columns on a phone: Cards, and Masonry in an Index.
+	$("#phone-columns-options").addEventListener("click", async (e) => {
+		const b = e.target.closest("[data-phone-columns-option]");
+		if (!b) return;
+		state.phoneColumns = Number(b.dataset.phoneColumnsOption);
+		renderBlockOptions();
+		layoutCards();
+		await db.setSetting("phoneColumns", state.phoneColumns);
+	});
+	$("#phone-columns-options").addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+		e.preventDefault();
+		const next = $(`#phone-columns-options [data-phone-columns-option="${state.phoneColumns === 2 ? 1 : 2}"]`);
+		next.click();
+		next.focus();
+	});
+
 	// Where a card's own card or note opens: a split beside it, or a new tab.
 	$("#nested-options").addEventListener("click", (e) => {
 		const b = e.target.closest("[data-nested-option]");

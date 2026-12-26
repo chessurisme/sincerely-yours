@@ -78,6 +78,7 @@
 	font-weight: 500;
 	text-wrap: pretty;
 	white-space: pre-line;
+	overflow-wrap: anywhere; /* a long link folds inside the sheet */
 }
 .sheet__actions {
 	display: grid;
