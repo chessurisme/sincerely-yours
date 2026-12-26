@@ -21,12 +21,14 @@ test("a cleared device gets its cards back from a Drive that fails now and then"
 	globalThis.localStorage = { getItem: () => "synthetic", setItem() {}, removeItem() {} };
 	globalThis.fetch = fixture.fetch;
 	await db.wipe(); state.notes = []; state.trash = []; state.deleted = {};
+	const writer = await import("../src/services/drive-sync.js?test=part-writer");
+	// The cleared device: it has read none of the backup's files yet.
 	const client = await import("../src/services/drive-sync.js?test=part");
 	const all = Array.from({ length: VOLUME_SIZE * 3 }, (_, i) => note(`c-${String(i).padStart(3, "0")}`));
 	try {
-		await client.pullRemote();
-		await client.pushBackup(payload(all));
-		const { volumes } = await client.pullRemote();
+		await writer.pullRemote();
+		await writer.pushBackup(payload(all));
+		const { volumes } = await writer.pullRemote();
 		assert.equal(volumes.length, 3);
 
 		await t.test("one 503 on every file is asked again, and all the cards come", async () => {
@@ -55,6 +57,7 @@ test("a cleared device gets its cards back from a Drive that fails now and then"
 
 		await t.test("a volume that can't be read leaves the others, and the next pull only fetches that one", async () => {
 			const bad = volumes[1].fileId;
+			const client = await import("../src/services/drive-sync.js?test=part-again");
 			globalThis.fetch = async (raw, init) => (media(raw) && String(raw).includes(`/${bad}?`) ? new Response("not a volume") : fixture.fetch(raw, init));
 			let part;
 			await assert.rejects(client.pullRemote(), (e) => { part = e.part; return /couldn't be read/.test(e.message); });

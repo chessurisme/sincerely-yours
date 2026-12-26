@@ -17,7 +17,7 @@ import { isSignedIn } from "../services/google/auth.js";
 import { hideIncoming, showIncoming } from "../views/incoming.js";
 
 // A "ready" waits this long for others behind it (a run of saves), then one sync.
-const READY_WAIT_MS = 600;
+const READY_WAIT_MS = 200;
 // "Fetching" goes away by itself if the cards never come (the other device lost its signal).
 const COMING_GIVE_UP_MS = 2 * 60 * 1000;
 
@@ -72,11 +72,15 @@ export function changed() {
 	publish(liveMessage("coming", me, ids));
 }
 
-/** A sync finished. `uploaded`: this device's backup went up, so the others can fetch it. */
-export function synced({ uploaded }) {
+/** This device's backup is on Drive: the others can fetch it. */
+export function ready() {
+	publish(liveMessage("ready", me));
+}
+
+/** A sync finished. */
+export function synced() {
 	// What the sync brought in is known now, so it is never announced as this device's.
 	known = new Set(state.notes.map((n) => n.id));
-	if (uploaded) publish(liveMessage("ready", me));
 	// Signed in or out, backup turned on or off: open or close the line to match.
 	follow();
 }

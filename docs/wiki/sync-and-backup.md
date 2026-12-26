@@ -9,7 +9,7 @@ Google Drive, live sync, delete guards, the Trash and recovery. Read before touc
 
 ## Live sync, like mymind
 
-- A card saved on one device shows on the others at once (`controllers/live-sync.js`, loaded after boot by `sync.js: startLiveSync`). `markDirty` pings "coming" with the new ids (Fetching shows at once over there), a finished upload pings "ready" (they sync). Pings hold ids only (`models/live-sync.js`, tested).
+- A card saved on one device shows on the others at once (`controllers/live-sync.js`, loaded after boot by `sync.js: startLiveSync`). `markDirty` pings "coming" with the new ids (Fetching shows at once over there), an upload pings "ready" (they sync) the moment the backup is written, before the clean-up; with API changes in it, after their files are gone, or another device would make them again. Pings hold ids only (`models/live-sync.js`, tested).
 - The line is Ably with no library: a pass from `api/share.js` action `live` (`api/_live.js`: one channel per person, a keyed hash, `ABLY_API_KEY`), `EventSource` to listen, a `fetch` to publish (`services/live.js`), open only while the app is in front. API writes ping too (`_api-core.js: pingDevices`). While it is open `watchDrive` looks every 5 minutes, not every one.
 
 ## Sync star
@@ -48,6 +48,15 @@ Google Drive is busy now and then (503), and one failed file used to undo the wh
 - What happened is said in a sheet (`controllers/restore-notice.js`): "N cards still to come" with Try again now, which closes by itself once the rest are in, and "No cards in this account" with Use another account.
 
 Files: `services/request.js`, `services/google/drive.js`, `services/drive-sync.js`, `models/merge.js`, `controllers/account.js`, `controllers/restore-notice.js`, `controllers/sync.js`; tests in `tests/restore-part.test.js` and `tests/e2e/restore.spec.js`
+
+## How few steps a sync takes
+
+Each question to Drive is a wait, so a save's way to the other devices is kept short (measured Dec 2026 with a pretend Drive at 0.25 s a question: an edit went from 16 questions one by one and 6 seconds to 6 waits and 2.7).
+
+- **Volumes seen are remembered** (`drive-sync.js: seenVolumes`, in memory, by file id): volume files are never rewritten, so an edit doesn't download the volume its card was in. The merge still gets Drive's own copy of each card, not this device's.
+- **Asked together:** the backup's tag and text (`pullRemote`: the text counts only when the tag's time matches the list's from before, or it is read again: a tag newer than the text would let an upload write over cards never read), then the three listings (`listAhead`, only after the backup is read, so an API change it already holds is not made twice).
+- **One check before the write**, in `pushBackup` (412: syncs again). `sync.js` only looks first when there was no backup.
+- **Clean-up at most every 10 minutes** (`cleanUpDue`): leftovers wait a day anyway.
 
 ## Clock guard
 

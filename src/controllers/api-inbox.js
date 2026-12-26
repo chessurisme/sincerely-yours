@@ -72,9 +72,10 @@ async function readArrivingFiles(notes, arriving) {
  * Resolves null when nothing waits, else { changed, arrived, clear }:
  * how many cards and boxes changed, the ids of new cards, and a function
  * that removes the files from Drive (call it once the backup has gone up).
+ * `listing`: the waiting files, when they were asked for early.
  */
-export async function takeInApiChanges() {
-	const files = await drive.listApiOpFiles();
+export async function takeInApiChanges({ listing = null } = {}) {
+	const files = await (listing || drive.listApiOpFiles());
 	if (!files.length) return null;
 	const clear = () => Promise.all(files.map((f) => drive.deleteAppFile(f.id).catch(noted("An old request file could not be removed from Google Drive", { part: "Sync" }))));
 	const done = await db.getSetting(DONE_KEY, []);

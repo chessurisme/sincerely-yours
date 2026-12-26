@@ -112,7 +112,49 @@ test("Drive generations and file reachability survive conflicts and failures", a
 			assert.match(remote.volumes[0].sum, /^[0-9a-f]{64}$/);
 			const file = fixture.files.get(remote.volumes[0].fileId), real = file.blob;
 			file.blob = new Blob([JSON.stringify({ app: "sincerely-yours", kind: "volume", n: remote.volumes[0].n, notes: [note("whole", "Swapped")] })]);
-			try { await assert.rejects(client.pullRemote(), /did not match its committed contents/); } finally { file.blob = real; }
+			// A device that hasn't read this file yet.
+			const cold = await import("../src/services/drive-sync.js?test=cold-sum");
+			try { await assert.rejects(cold.pullRemote(), /did not match its committed contents/); } finally { file.blob = real; }
+		});
+		await t.test("an edit does not download the volume it was in, and still sees Drive's copy of it", async () => {
+			await client.pullRemote();
+			await client.pushBackup(payload([note("mine", "Before")]));
+			state.notes = [{ ...note("mine", "After"), updatedAt: "2026-01-02T00:00:00.000Z" }];
+			const from = fixture.requests.length;
+			const remote = await client.pullRemote();
+			assert.equal(remote.notes[0].body, "Before");
+			assert.ok(!fixture.requests.slice(from).some((r) => r.url.includes(`/${remote.volumes[0].fileId}?`)));
+			state.notes = [];
+		});
+		await t.test("other devices are told before the clean-up, and only once the backup is written", async () => {
+			const pulled = await client.pullRemote();
+			let at = 0;
+			await client.pushBackup(payload([note("told")]), { fileRefs: pulled.fileRefs, onSaved: () => { at = fixture.requests.length; } });
+			const write = fixture.requests.findLastIndex((r) => r.method === "PUT");
+			assert.equal(at, write + 1);
+		});
+		await t.test("a backup written between its tag and its text is read again, never overwritten", async () => {
+			await client.pullRemote();
+			await client.pushBackup(payload([note("ours")]));
+			const id = (await drive.findBackup()).id;
+			// Another device writes just after this one's download has begun.
+			let raced = false;
+			globalThis.fetch = async (raw, init) => {
+				const answer = await fixture.fetch(raw, init);
+				if (!raced && String(raw).includes(`/drive/v3/files/${id}?alt=media`)) {
+					raced = true;
+					const file = fixture.files.get(id), theirs = JSON.parse(await drive.downloadBackup(id));
+					file.blob = new Blob([JSON.stringify({ ...theirs, name: "Theirs" })]); file.version++;
+					file.modifiedTime = new Date(Date.parse(file.modifiedTime) + 1000).toISOString();
+				}
+				return answer;
+			};
+			try {
+				const remote = await client.pullRemote();
+				assert.ok(raced);
+				if (remote.name !== "Theirs") await assert.rejects(client.pushBackup(payload(remote.notes)), (e) => e.code === 412);
+			} finally { globalThis.fetch = fixture.fetch; }
+			assert.equal((await client.pullRemote()).name, "Theirs");
 		});
 		await t.test("duplicate first backups are merged before conditional consolidation", async () => {
 			fixture.add("sincerely-yours-backup.json", new Blob([JSON.stringify(payload([note("independent-first-writer")]))]));
