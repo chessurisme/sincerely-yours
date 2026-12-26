@@ -100,6 +100,9 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 	const localById = new Map(localNotes.map((n) => [n.id, n]));
 	const byId = new Map(localById);
 	const remoteById = new Map(remote.notes.map((n) => [n.id, n]));
+	// Why a card on Drive may not show up here: it was deleted, here or on another device.
+	const gone = remote.notes.filter(isDead).length;
+	if (gone) log("Data guard", `${gone} card${gone === 1 ? "" : "s"} on Google Drive stay${gone === 1 ? "s" : ""} away because ${gone === 1 ? "it was" : "they were"} deleted on one of your devices`, { level: "warn" });
 	const toPut = [];
 	const toDelete = [];
 	let kept = 0;

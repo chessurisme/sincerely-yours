@@ -1,3 +1,4 @@
+import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 // Highlights: the toolbar over selected text (six colours, comment, bookmark,
 // define, extract, copy) and over a highlight (recolour or remove).
@@ -122,7 +123,8 @@ export function initReaderHighlights() {
 			try {
 				await navigator.clipboard.writeText(text);
 				toast("Copied");
-			} catch (_) {
+			} catch (e) {
+				report("A highlight could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 		} else if (action === "extract") {

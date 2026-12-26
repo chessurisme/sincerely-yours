@@ -2,6 +2,7 @@
 // foot, which open a strip of them. A tap on a color copies it and says its
 // name; the strip can be copied whole or kept as a palette card. The same
 // colors tint the room behind the picture.
+import { report } from "../../models/problems.js";
 import { colorName, imageColors, inkOn, sharedCopy } from "../../utils/palette.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
@@ -101,7 +102,8 @@ async function copy(text) {
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;
-	} catch (_) {
+	} catch (e) {
+		report("A color could not be copied", e, { level: "warn", part: "Copy" });
 		toast("Could not copy on this browser");
 		return false;
 	}
@@ -136,7 +138,8 @@ export function initViewerColors() {
 	$("#viewer-colors-save").addEventListener("click", async (e) => {
 		const button = e.currentTarget;
 		button.disabled = true; // once a picture: a second tap would make a second card
-		await makePaletteCard(colors).catch(() => {
+		await makePaletteCard(colors).catch((e) => {
+			report("The palette card could not be saved", e, { part: "Saving" });
 			button.disabled = false;
 			toast("Could not save the palette card");
 		});

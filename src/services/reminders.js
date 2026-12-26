@@ -1,4 +1,5 @@
 // Browser permission and notification I/O, separate from reminder rules.
+import { report } from "../models/problems.js";
 import { db } from "../models/db.js";
 import { getReminders } from "../models/reminders.js";
 import { dayKey, timeOfDayLabel } from "../utils/dates.js";
@@ -51,7 +52,7 @@ async function show(r) {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg && reg.showNotification) return reg.showNotification(title, opts);
   } catch (_) { /* fall through */ }
-  try { new Notification(title, opts); } catch (_) { /* iOS Safari needs the SW path */ }
+  try { new Notification(title, opts); } catch (e) { report("A reminder could not be shown", e, { level: "warn", part: "Reminders" }); /* iOS Safari needs the SW path */ }
 }
 
 

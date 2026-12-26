@@ -3,6 +3,7 @@
 // failed), and saves whatever it reaches. A store that fails is skipped and
 // named in the file, so one broken store doesn't cost the rest.
 // Loaded only from the error sheet (controllers/storage-error.js).
+import { report } from "../models/problems.js";
 import { DB_NAME } from "../config/constants.js";
 import { attachmentIndex } from "../models/attachments.js";
 import { rescueData, safeSettings } from "../models/storage-rescue.js";
@@ -42,6 +43,7 @@ export async function readEverything() {
 	try {
 		database = await openAsIs();
 	} catch (e) {
+		report("The place where your cards are kept could not be opened", e, { part: "Recovery" });
 		return { rows, problems: [`database: ${e?.name || "Error"} ${e?.message || ""}`.trim()] };
 	}
 	if (!database) return { rows, problems: ["database: there is no saved data on this device"] };
@@ -51,7 +53,8 @@ export async function readEverything() {
 			try {
 				rows[name] = await readStore(database, name);
 			} catch (e) {
-				problems.push(`${name}: ${e?.name || "Error"} ${e?.message || ""}`.trim());
+				report("A part of what is kept on this device could not be read", e, { part: "Recovery" });
+			problems.push(`${name}: ${e?.name || "Error"} ${e?.message || ""}`.trim());
 			}
 		}
 	} finally {

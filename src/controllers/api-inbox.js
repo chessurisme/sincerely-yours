@@ -6,6 +6,7 @@
 // them, and go up with the backup. Only then are the files removed
 // (`clear`), so a change is never lost between the two. One taken in but not
 // yet removed is remembered ("apiOpsDone"), so it isn't made twice.
+import { noted, report } from "../models/problems.js";
 import * as att from "../services/attachments.js";
 import { applyOps } from "../models/api-ops.js";
 import { db } from "../models/db.js";
@@ -55,7 +56,8 @@ async function readArrivingFiles(notes, arriving) {
 			let out = meta;
 			try {
 				out = { ...(await att.describe(file, meta.id)), name: meta.name };
-			} catch (_) {
+			} catch (e) {
+				report("A file sent by an app or agent could not be saved here", e, { level: "warn", part: "Sync" });
 				/* the API's own note about the file stays: it's still kept */
 			}
 			await db.putFile({ id: meta.id, name: meta.name, type: meta.type, size: blob.size, blob });
@@ -74,7 +76,7 @@ async function readArrivingFiles(notes, arriving) {
 export async function takeInApiChanges() {
 	const files = await drive.listApiOpFiles();
 	if (!files.length) return null;
-	const clear = () => Promise.all(files.map((f) => drive.deleteAppFile(f.id).catch(() => {})));
+	const clear = () => Promise.all(files.map((f) => drive.deleteAppFile(f.id).catch(noted("An old request file could not be removed from Google Drive", { part: "Sync" }))));
 	const done = await db.getSetting(DONE_KEY, []);
 	const fresh = files.filter((f) => !done.includes(f.id));
 	if (!fresh.length) return { changed: 0, arrived: [], clear };
@@ -86,6 +88,7 @@ export async function takeInApiChanges() {
 			// Not JSON: nothing to take in, and it is removed with the rest. Anything
 			// else (no network, sign-in) stops here and is tried again next sync.
 			if (!(e instanceof SyntaxError)) throw e;
+			report("A change sent by an app or agent could not be read", e, { level: "warn", part: "Sync" });
 		}
 	}
 	const had = new Set(state.notes.map((n) => n.id));

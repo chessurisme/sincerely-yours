@@ -1,6 +1,7 @@
 // The notes pane beside a card: its Notes and Comments tabs, tucking it away
 // and back, and its More menu (copy, download, or make the notes a card of
 // their own).
+import { report } from "../../models/problems.js";
 import { db } from "../../models/db.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
@@ -93,7 +94,8 @@ export function initReaderNotesPane() {
 			try {
 				await navigator.clipboard.writeText(text);
 				toast("Copied as plain text");
-			} catch (_) {
+			} catch (e) {
+				report("The notes could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 		}
@@ -107,7 +109,8 @@ export function initReaderNotesPane() {
 			try {
 				await navigator.clipboard.writeText(text);
 				toast(`Copied ${list.length} highlight${list.length === 1 ? "" : "s"}`);
-			} catch (_) {
+			} catch (e) {
+				report("The notes could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 		}
@@ -121,7 +124,8 @@ export function initReaderNotesPane() {
 			try {
 				await navigator.clipboard.writeText(text);
 				toast("Copied");
-			} catch (_) {
+			} catch (e) {
+				report("The notes could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 		}

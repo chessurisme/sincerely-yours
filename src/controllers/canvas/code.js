@@ -1,4 +1,5 @@
 // The Code panel: the picture as text, and back.
+import { report } from "../../models/problems.js";
 import { docCode, parseCode } from "../../models/canvas-code.js";
 import { currentPage, cv } from "../../models/canvas-session.js";
 import { textBox, textWidth } from "../../views/canvas/render.js";
@@ -137,7 +138,8 @@ export function initCode() {
 		try {
 			await navigator.clipboard.writeText($("#cv-code-text").value);
 			toast("Code copied");
-		} catch (_) {
+		} catch (e) {
+			report("The canvas code could not be copied", e, { level: "warn", part: "Copy" });
 			$("#cv-code-text").select();
 		}
 	});

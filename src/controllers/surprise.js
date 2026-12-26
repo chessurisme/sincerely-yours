@@ -1,6 +1,7 @@
 // Surprise Me: a series of surprises, one at a time, with a way back. Only a link
 // card is ever sent to the AI (api/surprise.js); a card you wrote, and everything
 // about your feelings, never leaves the device. See docs/wiki/ai.md.
+import { report } from "../models/problems.js";
 import { childrenOf } from "../models/child-cards.js";
 import { shownCards, withoutPrivate } from "../models/private-cards.js";
 import { whyOf } from "../models/save-why.js";
@@ -159,7 +160,8 @@ async function warmLine(note, reason) {
 	try {
 		res = await fetch("/api/surprise", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent), signal: stop.signal });
 		data = await res.json().catch(() => ({}));
-	} catch (_) {
+	} catch (e) {
+		report("Surprise Me could not reach the AI", e, { level: "warn", part: "AI" });
 		res = null;
 	} finally {
 		clearTimeout(timer);
@@ -167,7 +169,7 @@ async function warmLine(note, reason) {
 	const why = res && res.ok && typeof data.why === "string" ? data.why.trim() : "";
 	const result = !res ? "offline" : res.ok && why ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
 	// A server with no AI set up (503) wasn't sent anything worth keeping.
-	if (res && res.status !== 503) logAiCall({ what: "surprise", card: sent.title, provider: data.provider || "", sent: { type: sent.type, title: sent.title, details: `Why it was picked: ${reason}`, text: sent.summary }, got: why ? { title: "", summary: why, plot: "", tags: [], vibe: [], emotions: [] } : null, result });
+	if (res && res.status !== 503) logAiCall({ what: "surprise", card: sent.title, provider: data.provider || "", sent: { type: sent.type, title: sent.title, details: `Why it was picked: ${reason}`, text: sent.summary }, got: why ? { title: "", summary: why, plot: "", tags: [], vibe: [], emotions: [] } : null, result, status: res.status, reason: data.error });
 	return { why, provider: why ? data.provider || "" : "" };
 }
 

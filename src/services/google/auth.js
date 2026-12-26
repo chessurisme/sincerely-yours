@@ -1,3 +1,4 @@
+import { report } from "../../models/problems.js";
 import { fetchWithDeadline } from "../request.js";
 // Google sign-in with the authorization-code flow (full-page redirect).
 //
@@ -29,13 +30,14 @@ function writeRefresh(value) {
 	try {
 		if (value) localStorage.setItem(REFRESH_KEY, value);
 		else localStorage.removeItem(REFRESH_KEY);
-	} catch (_) {
+	} catch (e) {
+		report("Your Google sign-in could not be kept on this device", e, { part: "Sign-in" });
 		/* storage blocked: the user will just be asked to sign in again */
 	}
 }
 
-function needsSignIn() {
-	return new Error("needs_sign_in");
+function needsSignIn(why = {}) {
+	return Object.assign(new Error("needs_sign_in"), why);
 }
 
 /**
@@ -62,12 +64,14 @@ async function callTokenServer(body) {
 			body: JSON.stringify(body),
 			cache: "no-store",
 		});
-	} catch (_) {
-		throw new Error("Could not reach Google. Check your connection.");
+	} catch (e) {
+		throw new Error("Could not reach Google. Check your connection.", { cause: e });
 	}
 	const data = await res.json().catch(() => ({}));
-	if (res.status === 401) throw needsSignIn();
-	if (!res.ok || !data.access_token) throw new Error("Google sign-in did not finish. Please try again.");
+	// What the server said goes along for the problem report (models/problems.js); never a token.
+	const said = { status: res.status, reason: typeof data.error === "string" ? data.error : "" };
+	if (res.status === 401) throw needsSignIn(said);
+	if (!res.ok || !data.access_token) throw Object.assign(new Error("Google sign-in did not finish. Please try again."), said);
 	return data;
 }
 
@@ -150,11 +154,12 @@ export async function finishGoogleSignIn() {
 	try {
 		data = await callTokenServer({ code, code_verifier: pending.verifier });
 	} catch (e) {
-		if (e.message === "needs_sign_in") throw new Error("Google sign-in did not finish. Please try again.");
+		if (e.message === "needs_sign_in") throw new Error("Google sign-in did not finish. Please try again.", { cause: e });
 		throw e;
 	}
 	keepAccessToken(data);
 	if (data.refresh_token) writeRefresh(data.refresh_token);
+	else report("Google gave a sign-in that lasts one hour only", null, { level: "warn", part: "Sign-in", why: "Google did not send the longer sign-in this time.", next: "If the app asks you to sign in again soon, sign in once more." });
 	return true;
 }
 

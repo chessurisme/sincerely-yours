@@ -2,6 +2,7 @@
 // cover, a video, a canvas…) as on the cards, with nothing in it to tap, then
 // its words: a web page's text, or what is written in the card. A click on
 // the pane puts it in focus, where the card opens as usual.
+import { noted } from "../models/problems.js";
 import { activityDay, cardType, isArticle, isWebArticle, webArticleText } from "../models/note.js";
 import { TYPE_LABEL } from "../models/card-types.js";
 import { cardLink } from "../services/link-cards/links.js";
@@ -67,7 +68,7 @@ export function drawPaneCard(root, n) {
 		body.querySelectorAll("img").forEach((img) => (img.draggable = false));
 		resolveWikilinks(body);
 		// A canvas kept in the note is drawn in place of its code, as in the reader.
-		if (body.querySelector("pre > code.language-mermaid")) import("./canvas/inline-canvas.js").then((m) => m.drawCanvasBlocks(body)).catch(() => {});
+		if (body.querySelector("pre > code.language-mermaid")) import("./canvas/inline-canvas.js").then((m) => m.drawCanvasBlocks(body)).catch(noted("A canvas in a card could not be drawn", { part: "Canvas" }));
 		parts.push(body);
 	}
 	root.replaceChildren(...parts);

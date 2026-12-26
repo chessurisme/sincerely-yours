@@ -3,6 +3,7 @@
 // cards that fit some words ("space: rainy window", asked of the AI). Saved
 // candidates show immediately, then each lens checks the full local index.
 // Controls are hidden on the thread and shown inside the connections map.
+import { noted } from "../../models/problems.js";
 import { SPACE_MATCH_MIN, SPACE_SHOWN, SPACE_WEIGHTS } from "../../config/constants.js";
 import { searchNotes } from "../../models/search.js";
 import { resort } from "../../models/space-score.js";
@@ -77,7 +78,7 @@ export function spaceResults(q, redraw) {
 			lenses.set(key, null);
 			requestLens(sp.id, { mix: weights, picturesOnly: images, types: type ? [type] : null })
 				.then((entries) => { if (run === lensRun) lenses.set(key, entries); })
-				.catch(() => {})
+				.catch(noted("The closest cards could not be looked up", { part: "Same Space" }))
 				.finally(() => { if (run === lensRun) redraw(); });
 		}
 		const full = lenses.get(key);

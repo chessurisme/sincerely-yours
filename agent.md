@@ -82,6 +82,8 @@ at phone width (375) and a computer's width.
 - A fresh preview has no notes. From the page, set `state.notes`
   (`/src/models/state.js`), then call `renderThread()`
   (`/src/views/thread/thread.js`).
+- **A `catch` is never silent:** call `models/problems.js: report` in plain words,
+  with no card text (wiki: settings).
 - **Comments** say why, in a line or two, beside the line they protect: a browser
   bug, a rule about someone's data, an order that matters. Never repeat the code.
   A longer story goes in the wiki.

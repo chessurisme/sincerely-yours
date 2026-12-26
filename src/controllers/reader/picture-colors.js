@@ -1,3 +1,4 @@
+import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 // A picture card's color circles (views/reader/content.js): a tap copies one
 // color; a right-click or long press on them (or the picture) offers to make a palette card of
@@ -14,7 +15,8 @@ async function copy(text, said) {
 	try {
 		await navigator.clipboard.writeText(text);
 		toast(said);
-	} catch (_) {
+	} catch (e) {
+		report("A color could not be copied", e, { level: "warn", part: "Copy" });
 		toast("Could not copy on this browser");
 	}
 }

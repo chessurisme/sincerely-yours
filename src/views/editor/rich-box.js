@@ -3,6 +3,8 @@
 // point or focus, or when asked. Home's Quick Note and the reader's Cards tab
 // share it, so both write the same rich text.
 
+import { report } from "../../models/problems.js";
+
 /**
  * Upgrades `textarea` in place. `onChange(markdown)` runs as the rich editor
  * changes; `onReady(rich, host, options)` once it has taken the textarea's place.
@@ -30,7 +32,7 @@ export function richBox(textarea, { className, label, placeholder, onChange, onR
 		if (typing) editor.focus({ atEnd: true });
 	};
 	const start = () => {
-		started ||= upgrade().catch(() => (started = null));
+		started ||= upgrade().catch((e) => { report("The full note editor did not load", e, { level: "warn", part: "App" }); started = null; });
 		return started;
 	};
 	textarea.addEventListener("pointerenter", start, { once: true });

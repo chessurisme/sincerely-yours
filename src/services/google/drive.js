@@ -28,9 +28,13 @@ async function request(path, { method = 'GET', body, headers = {}, raw = false, 
     res = await send(path, { method, headers, body, signal, ms });
   }
   if (res.status === 401) { const err = new Error('unauthorized'); err.code = 401; throw err; }
-  if (!res.ok) { const error = new Error(`Google returned ${res.status}. Please try again.`); error.code = res.status;
+  if (!res.ok) {
+    const error = new Error(`Google returned ${res.status}. Please try again.`);
+    error.code = res.status;
+    // Google's own word for it (storageQuotaExceeded, rateLimitExceeded…), so the report can say what to do.
+    try { const said = (await res.json()).error; error.reason = said?.errors?.[0]?.reason || said?.status || ''; } catch (_) { /* no more to say */ }
     // "Too many requests" comes as a 403 too, and passes like the others.
-    if (res.status === 403) error.busy = /rateLimitExceeded/i.test(await res.text().catch(() => ''));
+    if (res.status === 403) error.busy = /rateLimitExceeded/i.test(error.reason || '');
     throw error;
   }
   if (raw) return res;

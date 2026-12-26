@@ -8,6 +8,7 @@
 // Without it (no Ably key on the server, no network, signed out) nothing
 // changes: controllers/sync.js still looks at Drive every minute.
 // Loaded by controllers/sync.js after the app has opened, never with it.
+import { noted } from "../models/problems.js";
 import { liveMessage, missingHere, newIds, readLiveMessage } from "../models/live-sync.js";
 import { state } from "../models/state.js";
 import { deviceId } from "../models/usage-share.js";
@@ -54,7 +55,7 @@ function follow() {
 /** Starts the line. `sync` is controllers/sync.js: sync, run when another device says it's ready. */
 export async function startLive({ sync }) {
 	syncNow = sync;
-	me = await deviceId().catch(() => "") || crypto.randomUUID();
+	me = await deviceId().catch(noted("This device's own name for live sync could not be read", { part: "Sync" }, "")) || crypto.randomUUID();
 	known = new Set(state.notes.map((n) => n.id));
 	document.addEventListener("visibilitychange", follow);
 	window.addEventListener("online", follow);

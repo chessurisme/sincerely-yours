@@ -1,3 +1,4 @@
+import { noted, report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 // Saved songs get their lyrics again from LRCLIB, timed, so they follow the
 // song as it plays (views/reader/lyrics.js). In the background, one song at
@@ -54,7 +55,7 @@ async function keep(id, found) {
 	updated = await saveNoteChange(updated, { base: cur });
 	markDirty();
 	// The summary, written again from the lyrics when it was written without them.
-	import("./lyrics-summary.js").then((m) => m.summarizeFromLyrics(id)).catch(() => {});
+	import("./lyrics-summary.js").then((m) => m.summarizeFromLyrics(id)).catch(noted("A song's summary could not be made", { part: "Lyrics" }));
 	if (session.note && session.note.id === id) {
 		session.note = updated;
 		// The reader is open, so its code is already here.
@@ -70,7 +71,8 @@ export async function refreshLyricsOf(n) {
 	try {
 		const { title, artist } = songOf(n);
 		found = await findLyrics(title, artist);
-	} catch (_) {
+	} catch (e) {
+		report("The lyrics site could not be reached", e, { level: "warn", part: "Lyrics" });
 		asked.delete(n.id); // LRCLIB couldn't be reached: another time
 		return false;
 	}

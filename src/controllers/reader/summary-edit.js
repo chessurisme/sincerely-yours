@@ -2,6 +2,7 @@
 // "Summary" turns it into a box to write in; saved, it is marked
 // `summaryByHand`, so the AI never writes over it unasked (services/fill-card.js).
 // Clearing it gives the card back to the AI.
+import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { normalizeArticle } from "../../models/note-schema.js";
 import { session } from "../../models/reader-session.js";
@@ -59,7 +60,8 @@ async function saveEdit() {
 		renderThread({ keepScroll: true });
 		markDirty({ now: true });
 		toast(words ? "Summary saved" : "Summary cleared");
-	} catch (_) {
+	} catch (e) {
+		report("Your summary could not be saved", e, { part: "Saving" });
 		toast("Could not save the summary. Please try again.");
 	}
 }

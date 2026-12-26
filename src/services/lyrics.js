@@ -7,6 +7,8 @@
 // Most songs there also have their lyrics timed ("[01:02.35] a line"), so
 // the Lyrics tab can follow the song as it plays, line by line.
 
+import { report } from "../models/problems.js";
+
 const API = "https://lrclib.net/api/search";
 
 /** A title without what video sites add to it: "(Official Video)", "[Lyrics]", "| NCS Release", "ft. Someone". */
@@ -71,7 +73,8 @@ export async function findLyrics(title, artist, album = "") {
 			if (!res.ok) continue;
 			list = await res.json();
 			reached = true;
-		} catch (_) {
+		} catch (e) {
+			report("The lyrics site could not be reached", e, { level: "warn", part: "Lyrics" });
 			continue;
 		}
 		if (!Array.isArray(list)) continue;

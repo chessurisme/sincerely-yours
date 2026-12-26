@@ -3,6 +3,7 @@
 // note into a card, opening a note, copying its ID, Add a card, a note's
 // "···", and putting the notes in a new order by dragging a grip (or with the
 // arrow keys on it).
+import { noted, report } from "../../models/problems.js";
 import { childrenOf } from "../../models/child-cards.js";
 import { putDraftAside, saveCurrentDraft } from "../../models/drafts.js";
 import { childDrafts, currentReaderNote, session } from "../../models/reader-session.js";
@@ -39,7 +40,7 @@ function noteMenu(child, anchor) {
 async function saveCompose(n) {
 	const body = childComposeText().trim();
 	if (!body) return;
-	const saved = await writeCardOn(n.id, body).catch(() => null);
+	const saved = await writeCardOn(n.id, body).catch(noted("A note on a card could not be saved", { level: "error", part: "Saving" }, null));
 	if (saved) {
 		clearChildCompose();
 		setChildFocus(false);
@@ -95,7 +96,8 @@ async function copyId(id) {
 		await navigator.clipboard.writeText(id);
 		haptic("tap");
 		toast(`Copied ${id}`);
-	} catch (_) {
+	} catch (e) {
+		report("A card's ID could not be copied", e, { level: "warn", part: "Copy" });
 		toast("Could not copy on this browser");
 	}
 }

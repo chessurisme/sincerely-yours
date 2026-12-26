@@ -1,6 +1,7 @@
 // What a card's menu can do, in one place: the long-press menu on the cards
 // (controllers/lift-menu.js) and the "…" menu on a card in the side panel
 // (controllers/card-menu.js) both run these, so they always offer the same.
+import { report } from "../models/problems.js";
 import { BOARD_SIZE, togglePin } from "../models/board.js";
 import { backLabel } from "../models/come-back.js";
 import { copyItem } from "../models/copied.js";
@@ -81,7 +82,8 @@ async function copyId(note) {
 	try {
 		await navigator.clipboard.writeText(id);
 		toast(`ID copied: ${id}`);
-	} catch (_) {
+	} catch (e) {
+		report("A card's ID could not be copied", e, { level: "warn", part: "Copy" });
 		toast(`The card's ID is ${id}`, 6000);
 	}
 }
@@ -179,7 +181,8 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 			try {
 				await navigator.clipboard.writeText(text);
 				toast("Copied");
-			} catch (_) {
+			} catch (e) {
+				report("A card could not be copied for other apps", e, { level: "warn", part: "Copy" });
 				toast("Copied to paste on a canvas");
 			}
 			break;

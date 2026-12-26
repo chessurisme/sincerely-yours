@@ -5,6 +5,7 @@
 //   - Cards go as numbers ("1", "2" …), never their IDs.
 //   - Each batch is put in the "Sent to AI" history.
 //   - When the AI is busy or over its limit, it stops; the next run goes on.
+import { report } from "../models/problems.js";
 import { FEELINGS_FOR_ALL } from "../config/constants.js";
 import { answerOf, logAiCall } from "../models/ai-history.js";
 import { db } from "../models/db.js";
@@ -52,7 +53,8 @@ async function sendBatch(batch) {
 	try {
 		res = await fetch("/api/feelings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cards }) });
 		data = await res.json().catch(() => ({}));
-	} catch (_) {
+	} catch (e) {
+		report("The feelings of a card could not be looked up", e, { level: "warn", part: "AI" });
 		res = null;
 	}
 	const answers = new Map((res && res.ok && Array.isArray(data.cards) ? data.cards : []).map((c) => [c.id, c.emotions]));
@@ -65,6 +67,8 @@ async function sendBatch(batch) {
 		sent: { cards: batch.map((c) => ({ title: shortName(c.note), text: c.text })) },
 		got: result === "ok" ? { ...answerOf({}), cards: batch.map((c, k) => ({ title: shortName(c.note), emotions: answers.get(String(k + 1)) || [] })) } : null,
 		result,
+		status: res?.status,
+		reason: data.error,
 	});
 	if (result !== "ok") return result;
 	batch.forEach((c, k) => setFeelings(c.note.id, answers.get(String(k + 1)), c.hash));

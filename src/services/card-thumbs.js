@@ -2,6 +2,8 @@
 // pictures took gigabytes while scrolling. GIFs and SVGs are always shown as they are,
 // and the reader shows the picture itself. See docs/wiki/card-faces.md.
 
+import { noted } from "../models/problems.js";
+
 const CACHE = "card-thumbs-v2";
 const PREFIX = "/__card-thumbs/";
 const MIN_CHARS = 150_000; // a smaller picture is cheap to draw as it is
@@ -142,7 +144,7 @@ function want(key, src, img) {
 let maker = null;
 const late = () => (maker = maker || import("./card-thumbs-make.js"));
 function pump() {
-	late().then((m) => m.pump({ waiting, urls, swapLater, stored, show, cache: CACHE, copyPath })).catch(() => {});
+	late().then((m) => m.pump({ waiting, urls, swapLater, stored, show, cache: CACHE, copyPath })).catch(noted("The small pictures for cards could not be made", { part: "Files" }));
 }
 
 export function trimThumbnailMemory(active = new Set()) {

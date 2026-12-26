@@ -1,3 +1,4 @@
+import { noted, report } from "../models/problems.js";
 import { orphanPlan } from "../models/orphans.js";
 import { fileDigest, volumeDigest } from "./volume-digest.js";
 import { readVolume } from "./volume-read.js";
@@ -114,7 +115,7 @@ async function pullVolumes(list) {
 			if (isBusy(e)) busy++;
 			// One that needs the person comes before one that only needs time.
 			if (!failure || isNeedsSignIn(e) || e instanceof LockedBackupError) failure = e;
-			log("Synchronizer", `Volume ${vol.n} (${vol.ids.length} cards) could not be read: ${e.message}`, { level: "warn" });
+			report(`Volume ${vol.n} of the backup (${vol.ids.length} cards) could not be read`, e, { level: "warn", part: "Google Drive" });
 		}
 	});
 	if (failure) {
@@ -133,7 +134,10 @@ export async function pullRemote({ onIncoming = null } = {}) {
  const candidates = await drive.listBackups();
  expectedBackup = candidates.length ? await drive.backupMetadata(candidates[0]) : null;
  extraBackups = await Promise.all(candidates.slice(1).map((file) => drive.backupMetadata(file)));
- if (!expectedBackup) return null;
+ if (!expectedBackup) {
+  log("Synchronizer", "Google Drive has no backup yet");
+  return null;
+ }
  // Read the small manifest on every run. A persisted modifiedTime alone does
  // not restore this process's exact file references or verify a cold start.
  const copies = [];
@@ -232,7 +236,7 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
   const canonical = (await drive.listBackups())[0];
   if (canonical && canonical.id !== saved.id) { const error = new Error("Another device created the first backup; merging both copies"); error.code = 412; throw error; }
  }
- for (const extra of extraBackups) await drive.deleteBackupCopy(extra).catch(() => {});
+ for (const extra of extraBackups) await drive.deleteBackupCopy(extra).catch(noted("An extra copy of the backup could not be removed", { part: "Google Drive" }));
  extraBackups = [];
 	 expectedBackup = undefined;
  committedFileRefs = fileRefs;
@@ -248,7 +252,7 @@ export async function pushBackup(data, { all = false, fileRefs = committedFileRe
   // Clear remembered orphan status for every file that the new commit references.
   for (const volume of list) delete old[volume.fileId];
   const plan = orphanPlan(leftovers, new Set([...list.map((v) => v.fileId), ...Object.keys(keep)]), old);
-  await inParallel(plan.remove, VOLUMES_AT_ONCE, (file) => drive.deleteVolumeFile(file.id).catch(() => {}));
+  await inParallel(plan.remove, VOLUMES_AT_ONCE, (file) => drive.deleteVolumeFile(file.id).catch(noted("An old backup file could not be removed", { part: "Google Drive" })));
   await db.setSetting("orphanVolumes", plan.noticed);
  }
 	return saved;
@@ -354,7 +358,7 @@ export async function pushFiles(data = null) {
   // Neither here nor on Drive: nothing can bring it back, so it can't hold up every sync after.
   else lost++;
  }
- if (lost) log("Synchronizer", `${lost} file${lost === 1 ? " is" : "s are"} on no device and not on Drive; skipped`, { level: "warn" });
+ if (lost) report(`${lost} picture${lost === 1 ? "" : "s"} or file${lost === 1 ? "" : "s"} could not be found`, null, { level: "warn", part: "Files", why: "Your cards point to them, but they are not on this device and not on Google Drive.", next: "Open the app on another device that still shows them and sync there. If none does, a downloaded backup may have them." });
  let failure = null;
  // Each file on its own: one that fails doesn't throw away the ones that went up.
  await inParallel(uploads, UPLOADS_AT_ONCE, async ({ id, meta, fallback }) => {
@@ -369,6 +373,7 @@ export async function pushFiles(data = null) {
    const uploaded = await drive.uploadAttachmentFile(id, sealed, sealed === blob ? meta.type : "application/octet-stream", variant);
    refs[id] = { id: uploaded.id, variant };
   } catch (e) {
+   report("A picture or file could not go up to Google Drive", e, { part: "Files" });
    failure = failure || e;
    complete = false;
    // The copy the backup already names stays named, so it is never collected as a leftover.
@@ -429,6 +434,6 @@ export async function collectBackupFiles() {
  const old = await db.getSetting("orphanAttachments", {});
  for (const id of live) delete old[id];
  const plan = orphanPlan(files, live, old);
- await inParallel(plan.remove, UPLOADS_AT_ONCE, (file) => drive.deleteAttachmentFile(file.id).catch(() => {}));
+ await inParallel(plan.remove, UPLOADS_AT_ONCE, (file) => drive.deleteAttachmentFile(file.id).catch(noted("An old picture or file could not be removed from Google Drive", { part: "Google Drive" })));
  await db.setSetting("orphanAttachments", plan.noticed);
 }

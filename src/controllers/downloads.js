@@ -1,6 +1,7 @@
 // The reader's copy, download, print, share and delete buttons, and
 // downloading a card: as the thing it is (a PDF card its PDF, a video or song
 // kept in the note its file, a picture card its pictures), or as text or a page.
+import { report } from "../models/problems.js";
 import * as attView from "../views/attachments.js";
 import * as att from "../models/attachments.js";
 import { noteImageBlobs } from "../services/note-images.js";
@@ -95,7 +96,8 @@ async function downloadPdf(n) {
 		const res = await fetch(url);
 		if (!res.ok) throw new Error(String(res.status));
 		saveBlob(`${noteFileName(n)}.pdf`, await res.blob());
-	} catch (_) {
+	} catch (e) {
+		report("A file could not be downloaded, so it was opened in a new tab", e, { level: "warn", part: "Files" });
 		window.open(url, "_blank", "noopener");
 	}
 }
@@ -195,7 +197,8 @@ export async function readerAction(action) {
 			const md = isDocument(n) && notePdfMarkdown(n);
 			await navigator.clipboard.writeText(md || noteText(n));
 			toast(md ? "Copied as Markdown" : "Copied");
-		} catch (_) {
+		} catch (e) {
+			report("A card could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Could not copy on this browser");
 		}
 	}

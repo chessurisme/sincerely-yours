@@ -2,6 +2,7 @@
 // show (or hide) a "Developer" row at the foot of Settings. Only this gate is
 // part of the app's first load; the page itself (controllers/developer.js)
 // comes down when it's opened.
+import { report } from "../models/problems.js";
 import { devMode, setDevMode } from "../models/dev-mode.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
@@ -31,12 +32,12 @@ export function paintDeveloperRow() {
 
 /** Settings > Recovery: its code comes down the first time. */
 export function openRecoveryPage() {
-	import("./recovery.js").then((m) => m.renderRecoveryPage()).catch(() => toast("Recovery needs the internet the first time"));
+	import("./recovery.js").then((m) => m.renderRecoveryPage()).catch((e) => { report("The Recovery page could not open", e, { part: "App" }); toast("Recovery needs the internet the first time"); });
 }
 
 /** The Developer page, or one of its volumes: its code comes down the first time. */
 export function openDeveloperPage(path) {
-	import("./developer.js").then((m) => m.renderDeveloperPage(path)).catch(() => toast("Developer settings need the internet the first time"));
+	import("./developer.js").then((m) => m.renderDeveloperPage(path)).catch((e) => { report("The Developer page could not open", e, { level: "warn", part: "App" }); toast("Developer settings need the internet the first time"); });
 }
 
 export function initDeveloperGate() {

@@ -1,4 +1,5 @@
 // PDF OCR, cache, polling and text extraction. The view supplies a status callback.
+import { report } from "../models/problems.js";
 import { pdfFile } from "../models/note.js";
 import * as attFiles from "./attachments.js";
 import { state } from "../models/state.js";
@@ -46,7 +47,8 @@ async function cached(key) {
 async function keep(key, value) {
 	try {
 		await (await caches.open(CACHE)).put(cacheRequest(key), new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json" } }));
-	} catch (_) {
+	} catch (e) {
+		report("A PDF's words could not be kept", e, { level: "warn", part: "PDF" });
 		/* not kept; it's read again next time */
 	}
 }
@@ -90,7 +92,8 @@ async function sendToMarker(blob, say) {
 		let res;
 		try {
 			res = await fetchWithDeadline("/api/marker", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: blob });
-		} catch (_) {
+		} catch (e) {
+			report("The PDF reader's server could not be reached", e, { level: "warn", part: "PDF" });
 			throw new MarkerError("offline");
 		}
 		sent = await res.json().catch(() => ({}));
@@ -303,6 +306,7 @@ export async function readPdfMarkdown(n, onStatus) {
 	try {
 		return { pages: await job, from: "marker" };
 	} catch (e) {
+		report("The PDF reader could not read a PDF, so its own words are shown", e, { level: "warn", part: "PDF" });
 		const why = WHY[e instanceof MarkerError ? e.message : ""] || "Marker couldn't read this PDF.";
 		onStatus("Reading the PDF's own words…");
 		return { pages: await ownWords(n), from: "pdf", why };

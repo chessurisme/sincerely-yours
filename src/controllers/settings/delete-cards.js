@@ -4,6 +4,7 @@
 // Every card goes to the Trash, not away for good: a delete reaches every
 // device, and a whole journal once went this way by mistake. The Trash keeps
 // them TRASH_DAYS days, a copy is downloaded first, and Undo is offered at once.
+import { report } from "../../models/problems.js";
 import { flushWrites } from "../../models/persistence.js";
 import { state } from "../../models/state.js";
 import { log } from "../../models/telemetry.js";
@@ -51,6 +52,7 @@ async function deleteAllCards() {
 						markDirty({ now: true });
 						toast(`${back} card${back === 1 ? " is" : "s are"} back`);
 					} catch (e) {
+						report("The deleted cards could not be brought back here", e, { part: "Trash" });
 						toast(e.message || "They couldn't come back here. Open the Trash to restore them.", 5000);
 					}
 				},
@@ -65,6 +67,7 @@ async function copyThenDelete() {
 	try {
 		await downloadCopy();
 	} catch (e) {
+		report("A copy of your cards could not be saved before deleting", e, { part: "Export" });
 		showSheet({
 			tone: "danger",
 			title: "The copy wasn't saved",
@@ -80,6 +83,7 @@ async function copyThenDelete() {
 }
 
 function failed(e) {
+	report("The cards could not all be moved to the Trash", e, { part: "Trash" });
 	toast(e?.message || "Could not delete all cards. Try again.", 5000);
 }
 

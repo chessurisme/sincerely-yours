@@ -1,5 +1,6 @@
 // The Canvas out: what's picked (or a whole page) as a picture, copied or
 // saved as PNG or SVG.
+import { noted, report } from "../../models/problems.js";
 import { cv } from "../../models/canvas-session.js";
 import { picture } from "../../views/canvas/render.js";
 import { toast } from "../../views/components/sheet.js";
@@ -57,7 +58,7 @@ export async function exportPicture(format = "png", { all = false } = {}) {
 	const pic = svgOf(all);
 	if (!pic) return toast("Nothing to export yet");
 	if (format === "svg") return saveBlob(fileName("svg"), new Blob([pic.svg], { type: "image/svg+xml" }));
-	const blob = await pngOf(pic).catch(() => null);
+	const blob = await pngOf(pic).catch(noted("The canvas picture could not be made", { part: "Canvas" }, null));
 	if (!blob) return toast("Couldn't make the picture");
 	saveBlob(fileName("png"), blob);
 }
@@ -76,7 +77,8 @@ export async function copyPicture(format = "png") {
 		// Safari wants the item made right away, with the picture still to come.
 		await navigator.clipboard.write([new ClipboardItem({ "image/png": pngOf(pic) })]);
 		toast("Copied as PNG");
-	} catch (_) {
+	} catch (e) {
+		report("The canvas could not be copied", e, { level: "warn", part: "Copy" });
 		toast(format === "svg" ? "Couldn't copy here" : "This browser can't copy pictures; try Export instead");
 	}
 }

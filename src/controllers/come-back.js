@@ -1,5 +1,6 @@
 // "Bring back on…" in a card's menu: a sheet of days, and Home's Put away
 // (views/pins.js draws the cards whose day has come). Loaded on first use.
+import { noted } from "../models/problems.js";
 import { backChoices, backLabel, withBackOn } from "../models/come-back.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { session } from "../models/reader-session.js";
@@ -21,7 +22,7 @@ async function setBackOn(id, day, said) {
 	// The open card's facts say its day too.
 	if (session.note?.id === id && session.preview < 0) {
 		session.note = updated;
-		import("../views/reader/content.js").then((m) => m.fillReader(updated)).catch(() => {});
+		import("../views/reader/content.js").then((m) => m.fillReader(updated)).catch(noted("The open card could not show its change", { part: "Reader" }));
 	}
 	if (said) toast(said, undefined, { label: "Undo", onClick: () => setBackOn(id, before) });
 }

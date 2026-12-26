@@ -2,6 +2,7 @@
 // at the side (views/reader/pdf-text.js) shows that page as it looks in the
 // PDF, drawn by pdf.js, in a small window over the reader. Arrows (or ← →)
 // step to the pages before and after; ×, Escape or a tap outside closes it.
+import { report } from "../../models/problems.js";
 import { chevronLeftIcon, chevronRightIcon, xIcon } from "../icons/lucide.js";
 import { pdfDoc } from "./pdf.js";
 
@@ -92,7 +93,8 @@ async function show(page) {
 		canvas.getContext("2d").drawImage(off, 0, 0);
 		canvas.classList.remove("is-loading");
 		status.hidden = true;
-	} catch (_) {
+	} catch (e) {
+		report("A PDF page could not be shown", e, { level: "warn", part: "PDF" });
 		if (turn !== drawing) return;
 		status.textContent = "This page can't be shown here.";
 	}

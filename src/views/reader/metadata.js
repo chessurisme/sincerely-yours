@@ -1,4 +1,5 @@
 // The metadata at the end of a card, and the facts under a link card's title.
+import { report } from "../../models/problems.js";
 import { cardType, FACT_TYPES } from "../../models/note.js";
 import { eventCountdown, kindFacts as factsOfKind, listingPrice } from "../../services/link-cards/structured-kinds.js";
 import * as attView from "../attachments.js";
@@ -264,7 +265,8 @@ export function idChip(n) {
 		try {
 			await navigator.clipboard.writeText(shortId(n));
 			toast(`Copied ID ${shortId(n)}. Link it with [[${shortId(n)}]]`);
-		} catch (_) {
+		} catch (e) {
+			report("A card's ID could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Could not copy on this browser");
 		}
 	});

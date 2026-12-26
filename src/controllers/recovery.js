@@ -4,17 +4,18 @@
 // is a Developer tool: controllers/developer.js.) Only
 // the route is in the app's first load (controllers/router.js); this file
 // comes down the first time the page opens.
+import { report } from "../models/problems.js";
 import { payload } from "../models/backup.js";
 import { state } from "../models/state.js";
 import { pushBackup, seenRemote } from "../services/drive-sync.js";
 import { downloadDriveArchive } from "../services/drive-download.js";
 import { isSignedIn } from "../services/google/auth.js";
-import { LockedBackupError } from "../services/backup-crypto.js";
 import { dayKey } from "../utils/dates.js";
 import { showSheet, toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { scheduleLayout } from "../views/thread/masonry.js";
 import { renderThread } from "../views/thread/thread.js";
+import { showProblem } from "./problem-sheet.js";
 import { paintBackupStatus } from "./settings/backup-status.js";
 import { sync } from "./sync.js";
 
@@ -24,12 +25,6 @@ function driveReady() {
 	else if (!navigator.onLine) toast("You're offline");
 	else return true;
 	return false;
-}
-
-function driveTrouble(e, otherwise) {
-	if (e instanceof LockedBackupError) return "The backup is locked. Turn Drive backup on once and type its password, then try again";
-	if (e && e.message === "needs_sign_in") return "Google needs you to sign in again (Profile > Log-in/Sign up)";
-	return otherwise;
 }
 
 function saveZip(blob, name) {
@@ -63,8 +58,10 @@ export function renderRecoveryPage() {
 		}
 		// The word beside the button follows the backup itself (settings/backup-status.js);
 		// what this one sync did is said once, in a toast.
-		const { ok, changed } = await sync();
+		const { ok, changed, problem } = await sync();
 		if (ok) toast(changed ? `Synced: ${changed} change${changed === 1 ? "" : "s"} came in` : "Synced: everything is up to date");
+		else if (problem) showProblem(problem, { retry: () => $("#dev-sync").click() });
+		else toast(navigator.onLine ? "The sync has not finished. Try again in a moment" : "You're offline");
 	});
 
 	$("#dev-drive-download").addEventListener("click", async () => {
@@ -91,7 +88,7 @@ export function renderRecoveryPage() {
 				});
 			else toast(`Downloaded ${cards} from Google Drive`, 4000);
 		} catch (e) {
-			toast(driveTrouble(e, "Couldn't download it. Try again"), 4000);
+			showProblem(report("The backup on Google Drive could not be downloaded", e, { part: "Recovery" }), { retry: () => $("#dev-drive-download").click() });
 		} finally {
 			value.textContent = "";
 		}
@@ -112,14 +109,16 @@ export function renderRecoveryPage() {
 					onClick: async () => {
 						const first = await sync();
 						if (!first.ok) {
-							toast("Couldn't sync first, so nothing was uploaded");
+							if (first.problem) showProblem(first.problem, { note: "Nothing was uploaded.", retry: () => $("#dev-resplit").click() });
+							else toast("Couldn't sync first, so nothing was uploaded");
 							return;
 						}
 						try {
 							const saved = await pushBackup(payload(), { all: true });
 							await seenRemote(saved && saved.modifiedTime);
 							toast("Every volume uploaded");
-						} catch (_) {
+						} catch (e) {
+							report("Your cards could not all go up to Google Drive again", e, { part: "Recovery" });
 							toast("The upload didn't finish. Sync will try again");
 						}
 						backupChanged();

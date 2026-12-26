@@ -1,5 +1,6 @@
 // Pull to sync: drag the thread down while it is at the top. Past the
 // threshold, letting go syncs with Google Drive; the star spins until it is done.
+import { showProblem } from "./problem-sheet.js";
 import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
@@ -44,14 +45,15 @@ export async function refreshFromDrive({ onOpen = false } = {}) {
 	home.classList.add("home--syncing");
 	const started = Date.now();
 	haptic("press");
-	const { ok, changed } = await sync();
+	const { ok, changed, problem } = await sync();
 	// Let the spin read as a spin even when the sync is instant.
 	await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));
 	home.classList.remove("home--syncing");
 	releasePull(0);
 	pull.busy = false;
 	if (!ok && state.needsSignIn) askSignIn();
-	else if (!ok && !onOpen) toast("Could not reach Google Drive. Check your connection and try again.");
+	else if (!ok && problem && !onOpen) showProblem(problem, { retry: () => refreshFromDrive() });
+	else if (!ok && !onOpen) toast(state.syncWaits === "loss" ? "The sync waits for your answer" : "Drive is still changing. Syncing again soon");
 	else if (changed) toast(`Synced ${changed} note${changed === 1 ? "" : "s"}`);
 	else if (!onOpen) toast("Up to date");
 }

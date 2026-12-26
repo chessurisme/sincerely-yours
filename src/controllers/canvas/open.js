@@ -1,5 +1,6 @@
 // Opening and leaving the Canvas tab, a new canvas, saving one as a card, and a
 // newer copy from another device.
+import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { docText, newDoc } from "../../models/canvas.js";
 import { cv } from "../../models/canvas-session.js";
@@ -51,7 +52,7 @@ let brandsWarm = false;
 function warmBrands() {
 	if (brandsWarm || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
 	brandsWarm = true;
-	const go1 = () => loadBrands().catch(() => (brandsWarm = false));
+	const go1 = () => loadBrands().catch((e) => { report("The brand icons did not load", e, { level: "warn", part: "Canvas" }); brandsWarm = false; });
 	if ("requestIdleCallback" in window) requestIdleCallback(go1, { timeout: 8000 });
 	else setTimeout(go1, 3000);
 }

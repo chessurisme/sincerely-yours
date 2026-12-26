@@ -2,6 +2,7 @@
 // closing the app doesn't lose it, and up to MAX_DRAFTS more can be put aside
 // to come back to (state.drafts: { id, title, body, savedAt }, newest first).
 // Drafts stay on this device; they aren't backed up.
+import { noted } from "./problems.js";
 import { composer } from "./composer-session.js";
 import { db, uid } from "./db.js";
 import { state } from "./state.js";
@@ -59,7 +60,7 @@ export function setDraftAside() {
 	const aside = { id: uid(), title: state.draft.title, body: state.draft.body, savedAt: new Date().toISOString() };
 	state.drafts = [aside, ...state.drafts];
 	state.draft = { title: "", body: "", files: [] };
-	void db.commit({ settings: [["drafts", state.drafts], ["draft", null], ["draftFiles", []]] }).catch(() => {});
+	void db.commit({ settings: [["drafts", state.drafts], ["draft", null], ["draftFiles", []]] }).catch(noted("A draft could not be saved", { level: "error", part: "Saving" }));
 	return aside.id;
 }
 
@@ -67,7 +68,7 @@ export function setDraftAside() {
 export function takeDraftBack(id, draft) {
 	state.drafts = state.drafts.filter((d) => d.id !== id);
 	state.draft = draft;
-	void db.commit({ settings: [["drafts", state.drafts], ["draft", hasText(draft) ? { title: draft.title, body: draft.body } : null], ["draftFiles", draft.files]] }).catch(() => {});
+	void db.commit({ settings: [["drafts", state.drafts], ["draft", hasText(draft) ? { title: draft.title, body: draft.body } : null], ["draftFiles", draft.files]] }).catch(noted("A draft could not be saved", { level: "error", part: "Saving" }));
 }
 
 /** Whether the current draft holds anything. */

@@ -1,5 +1,6 @@
 // The image viewer's gestures: pinch, wheel, drag, double-tap and swipe, and
 // its buttons and keys.
+import { report } from "../models/problems.js";
 import { noteFileName } from "../models/note-text.js";
 import { session } from "../models/reader-session.js";
 import { downloadImage } from "../utils/image-compress.js";
@@ -87,7 +88,7 @@ export function initImageViewer() {
 	$("#viewer-download").addEventListener("click", () => {
 		if (!viewerImg.src) return;
 		const base = session.note ? noteFileName(session.note) : "image";
-		downloadImage(viewerImg.src, base).catch(() => toast("Could not save this image"));
+		downloadImage(viewerImg.src, base).catch((e) => { report("A picture could not be saved to your device", e, { level: "warn", part: "Files" }); toast("Could not save this image"); });
 	});
 
 	// Pictures never bring up the browser's own press menu (save, share, open in

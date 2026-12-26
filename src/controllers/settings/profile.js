@@ -1,4 +1,5 @@
 // Settings > Profile: name, picture, log out and delete account.
+import { report } from "../../models/problems.js";
 import { db } from "../../models/db.js";
 import { articleInFlight } from "../../models/link-fetches.js";
 import { state } from "../../models/state.js";
@@ -149,6 +150,7 @@ export function initSettingsProfile() {
 			}
 			location.replace(location.pathname);
 		} catch (e) {
+			report("Deleting everything did not finish", e, { part: "Account" });
 			btn.disabled = !typedDeletePhrase();
 			tell({ title: "Not everything was deleted", text: "It stopped partway. Some of your data may be gone already, and the rest is still here.", cta: "Try again", onCta: () => btn.click(), other: "Not now" });
 		}

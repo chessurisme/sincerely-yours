@@ -2,6 +2,7 @@
 // (services/card-thumbs.js). Loaded only when a copy is wanted, so it isn't
 // part of opening the app.
 
+import { noted } from "../models/problems.js";
 import { optimizeImage } from "../utils/image-encode.js";
 
 /** A small card copy with its size, or null when the original is already suitable. */
@@ -51,7 +52,7 @@ export async function pump({ waiting, urls, swapLater, stored, show, cache, copy
 			caches
 				.open(cache)
 				.then((c) => c.put(copyPath(key, size), new Response(keep, { headers: { "Content-Type": keep.type || "application/octet-stream", "Content-Length": String(keep.size), "X-SY-At": String(Date.now()) } })))
-				.then(() => pruneCopies(cache, stored)).catch(() => {});
+				.then(() => pruneCopies(cache, stored)).catch(noted("Old small pictures could not be cleaned up", { part: "Files" }));
 			const url = keep.size ? URL.createObjectURL(keep) : "";
 			urls.set(key, url);
 			for (const img of swapLater.get(key) || []) if (url) show(img, key, src, url);

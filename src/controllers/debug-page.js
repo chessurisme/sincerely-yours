@@ -4,6 +4,7 @@
 // Everything comes from models/telemetry.js and stays on this device. It never
 // shows a note's text: only counts, timings, kinds of card and short ids.
 // The page's own styles come with its code, not with the app.
+import { clearProblems, problems, problemText, report as reportTrouble } from "../models/problems.js";
 import "../styles/pages/debug.css";
 import { TYPE_LABEL } from "../models/card-types.js";
 import { db } from "../models/db.js";
@@ -19,13 +20,13 @@ import { escapeHTML } from "../utils/html.js";
 import { toast } from "../views/components/sheet.js";
 import { $ } from "../views/dom.js";
 import { CARD_GAP, columnCount, gridWidth } from "../views/thread/masonry.js";
-import { errorLog } from "./error-log.js";
 import { freezeReport, freezes, lastVisitStuck } from "./freeze-watch.js";
 import { rating, VITALS, vitals } from "./web-vitals.js";
 import { browser, platform, debugFacts } from "./debug.js";
 
 const root = $("#debug-root");
 const TABS = [
+	{ id: "problems", label: "Problems" },
 	{ id: "logs", label: "Logs" },
 	{ id: "trends", label: "Trends" },
 	{ id: "vitals", label: "Vitals" },
@@ -35,7 +36,7 @@ const TABS = [
 	{ id: "alerts", label: "Alerts" },
 	{ id: "slos", label: "SLOs" },
 ];
-const view = { tab: "logs", level: "all", cid: "", find: "", paused: false, routine: false };
+const view = { tab: "problems", level: "all", cid: "", find: "", paused: false, routine: false };
 let isOpen = false;
 let device = "";
 let lastBackupAt = "";
@@ -217,13 +218,13 @@ function kpis() {
 
 function tabsHTML() {
 	return `<div class="debug-tabs" role="tablist" aria-label="Debug views">${TABS.map(
-		(t) => `<button class="debug-tab" type="button" role="tab" data-debug-tab="${t.id}">${t.label}<span class="debug-tab__count${t.id === "alerts" ? " debug-tab__count--alert" : ""}" hidden></span></button>`,
+		(t) => `<button class="debug-tab" type="button" role="tab" data-debug-tab="${t.id}">${t.label}<span class="debug-tab__count${t.id === "alerts" || t.id === "problems" ? " debug-tab__count--alert" : ""}" hidden></span></button>`,
 	).join("")}</div>`;
 }
 
 /** The tabs stay put (so a row swiped sideways keeps its place); only which is on and the counts change. */
 function paintTabs(bar) {
-	const badge = { logs: logs.length, freezes: freezes.filter((f) => f.cause !== "Opening").length, traces: traces.length, alerts: openAlerts().length };
+	const badge = { problems: problems().length, logs: logs.length, freezes: freezes.filter((f) => f.cause !== "Opening").length, traces: traces.length, alerts: openAlerts().length };
 	bar.querySelectorAll("[data-debug-tab]").forEach((b) => {
 		const id = b.dataset.debugTab;
 		const on = view.tab === id;
@@ -373,6 +374,36 @@ function changesPanel() {
 	</div>`;
 }
 
+/** Every problem in plain words, newest first; kept on this device after a reload (models/problems.js). */
+function problemsPanel() {
+	const list = problems().slice().reverse();
+	const icon = { error: "✕", warn: "!", info: "i" };
+	const look = { error: "critical", warn: "warning", info: "info" };
+	const says = { error: "Needs a look", warn: "Small", info: "Good to know" };
+	if (!list.length) return `<p class="debug-none">No problems on this device. When something goes wrong, it shows here with why and what to do.</p>`;
+	return `<div class="debug-tools"><button class="debug-chip" type="button" data-debug-act="copy-problems">Copy all</button><button class="debug-chip" type="button" data-debug-act="clear-problems">Clear</button></div>
+	<ul class="debug-alerts">${list
+		.map(
+			(p) =>
+				`<li class="debug-alert debug-alert--problem debug-alert--${look[p.level] || "warning"}"><span class="debug-alert__icon" aria-hidden="true">${icon[p.level] || "!"}</span><div><strong>${esc(p.what)}</strong>${p.times > 1 ? ` <span class="debug-alert__count">×${Number(p.times) || 1}</span>` : ""} <span class="debug-alert__level debug-problem__level">${esc(p.part)} · ${says[p.level] || "Small"} · ${esc(ago(p.at))}</span><p><b>Why:</b> ${esc(p.why)}</p><p><b>What to do:</b> ${esc(p.next)}</p>${
+					p.technical || p.places?.length ? `<p class="debug-problem__tech"><b>For the person who fixes it:</b> <code>${esc([p.technical, ...(p.places || [])].filter(Boolean).join(" · "))}</code></p>` : ""
+				}</div></li>`,
+		)
+		.join("")}</ul>`;
+}
+
+async function copyProblems() {
+	const { version, commit } = __APP_VERSION__;
+	const text = [`Sincerely Yours ${version}${commit ? ` (${commit})` : ""} · ${browser()} on ${platform()} · Drive backup: ${syncLabel()} · ${state.notes.length} cards`, ...problems().slice().reverse().map((p) => `${p.at} · ${p.part}${p.times > 1 ? ` · ${p.times} times` : ""}\n${problemText(p)}`)].join("\n\n");
+	try {
+		await navigator.clipboard.writeText(text);
+		toast("Problems copied. They have no card text in them");
+	} catch (e) {
+		reportTrouble("The problems could not be copied", e, { level: "warn", part: "Copy" });
+		toast("Couldn't copy on this browser");
+	}
+}
+
 function alertsPanel() {
 	const icon = { critical: "✕", warning: "!", info: "i" };
 	return `<div class="debug-tools"><button class="debug-chip" type="button" data-debug-act="ack" ${openAlerts().length ? "" : "disabled"}>Mark all as seen</button></div>
@@ -467,7 +498,7 @@ function freezesPanel() {
 	return `${summary}${stuck}<div class="debug-freezes">${rows}</div>`;
 }
 
-const PANELS = { vitals: vitalsPanel, freezes: freezesPanel, trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
+const PANELS = { problems: problemsPanel, vitals: vitalsPanel, freezes: freezesPanel, trends: trendsPanel, traces: tracesPanel, changes: changesPanel, alerts: alertsPanel, slos: slosPanel };
 
 /** Sets a part's HTML only when it changed, so what didn't change isn't drawn again. */
 function setPart(name, html) {
@@ -481,7 +512,7 @@ let shellTab = "";
 function paint() {
 	if (!isOpen) return;
 	if (!root.querySelector("[data-part=health]")) {
-		root.innerHTML = `<div data-part="health"></div><div data-part="info"></div><div data-part="kpis"></div>${tabsHTML()}<div class="debug-panel" role="tabpanel" data-part="panel"></div><div class="debug-tip" id="debug-tip" hidden></div>`;
+		root.innerHTML = `<div data-part="health"></div>${tabsHTML()}<div class="debug-panel" role="tabpanel" data-part="panel"></div><div data-part="kpis"></div><div data-part="info"></div><div class="debug-tip" id="debug-tip" hidden></div>`;
 		shellTab = "";
 	}
 	series.clear();
@@ -559,6 +590,8 @@ export function initDebugPage() {
 		if (act === "routine") view.routine = !view.routine;
 		if (act === "clear") logs.splice(0, logs.length);
 		if (act === "ack") ackAlerts();
+		if (act === "copy-problems") await copyProblems();
+		if (act === "clear-problems") clearProblems();
 		if (act) paint();
 	});
 	root.addEventListener("input", (e) => {
@@ -587,7 +620,7 @@ const REPORT_MAIL = `mailto:chessurisme@gmail.com?subject=${encodeURIComponent("
 
 /**
  * The whole debug report, as the Debug page knows it, with this device's
- * error log (controllers/error-log.js): no note's text, only counts,
+ * problems (models/problems.js): no note's text, only counts,
  * timings, kinds of card and short ids. Copies it; resolves whether it could.
  */
 /**
@@ -618,11 +651,12 @@ function elementsWhere() {
 
 export async function copyReport() {
 	if (!device) device = await deviceId().catch(() => "");
-	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, elements: elementsWhere(), cardTypes: cardKinds(), picturesInCards: picturesInCards(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), errors: errorLog() }), null, 2);
+	const text = JSON.stringify(report({ device, version: __APP_VERSION__, browser: browser(), platform: platform(), viewport: `${innerWidth}x${innerHeight}`, cards: state.notes.length, elements: elementsWhere(), cardTypes: cardKinds(), picturesInCards: picturesInCards(), trash: state.trash.length, sync: syncLabel(), freezes: freezeReport(), problems: problems().map((p) => ({ at: p.at, part: p.part, level: p.level, times: p.times, what: p.what, why: p.why, technical: p.technical, places: p.places })) }), null, 2);
 	try {
 		await navigator.clipboard.writeText(text);
 		return true;
-	} catch (_) {
+	} catch (e) {
+		reportTrouble("The debug report could not be copied", e, { level: "warn", part: "Copy" });
 		return false;
 	}
 }

@@ -1,3 +1,4 @@
+import { report } from "../../models/problems.js";
 import { trapFocus } from "../../views/focus.js";
 import { holdEndless } from "../../utils/motion.js";
 let releaseReaderFocus = null;
@@ -240,7 +241,8 @@ export function initReader() {
 			try {
 				await navigator.clipboard.writeText(copy.dataset.color);
 				toast(`Copied ${copy.dataset.color}`);
-			} catch (_) {
+			} catch (e) {
+				report("A color could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 			return;

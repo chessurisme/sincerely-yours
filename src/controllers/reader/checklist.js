@@ -1,3 +1,4 @@
+import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 // Checklists in the reader: a box is ticked right on the card (the text is
 // changed in the Notepad), and ticked items can be kept below the rest
@@ -54,7 +55,8 @@ async function tick(box, checked) {
 		haptic("tap");
 		const body = !smart && base.sortChecked ? sortChecklistMarkdown(ticked) : ticked;
 		updated = body === base.body ? base : await saveNoteChange({ ...base, body, updatedAt: new Date().toISOString() }, { base, requireBody: true });
-	} catch (_) {
+	} catch (e) {
+		report("A checkbox could not be saved", e, { part: "Saving" });
 		if (box.checked === checked) box.checked = box.defaultChecked;
 		toast("The checkbox change was not saved. Please try again.");
 		return;
@@ -79,7 +81,7 @@ export function initReaderChecklist() {
 		const id = session.note?.id;
 		pending = pending.then(() => {
 			if (session.note?.id === id) return toggleSortChecked();
-		}).catch(() => toast("The checklist order was not saved. Please try again."));
+		}).catch((e) => { report("The order of a checklist could not be saved", e, { part: "Saving" }); toast("The checklist order was not saved. Please try again."); });
 	});
 	readerBody.addEventListener("change", (e) => {
 		const box = e.target.closest?.("input:is([data-checkbox-index], [data-smart-checkbox])");

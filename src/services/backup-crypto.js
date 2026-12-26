@@ -101,8 +101,8 @@ async function applyUnlock(at) {
 
 /** The backup came down locked and this device has no key: what it needs to ask for. */
 export class LockedBackupError extends Error {
-	constructor(envelope) {
-		super("locked_backup");
+	constructor(envelope, cause) {
+		super("locked_backup", { cause });
 		this.envelope = envelope;
 	}
 }
@@ -166,9 +166,9 @@ export async function openBackup(text) {
 	try {
 		const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, openKey.cryptoKey, unb64(env.data));
 		return new TextDecoder().decode(plain);
-	} catch (_) {
+	} catch (e) {
 		// The password was changed on another device: ask for the new one.
-		throw new LockedBackupError(env);
+		throw new LockedBackupError(env, e);
 	}
 }
 

@@ -4,6 +4,7 @@
 // icons) or an emoji, searchable. One popover on <body>, placed under the
 // icon that opened it; picking an icon calls back and closes it, picking a
 // color changes the callout and leaves the picker open.
+import { report } from "../../models/problems.js";
 import { calloutColorStyle, CALLOUT_COLORS, CALLOUT_PRESETS, isCustomColor, isLucideIcon } from "../../models/callouts.js";
 import { myPresets, removePreset, savePreset } from "../../models/callout-presets.js";
 import { searchIcons } from "../../models/icon-search.js";
@@ -352,7 +353,8 @@ export function openIconPicker(anchor, current, onPick, onClose, { color = "", o
 				picker.names = names;
 				if (!root.hidden) render();
 			})
-			.catch(() => {
+			.catch((e) => {
+				report("The icons did not load", e, { level: "warn", part: "App" });
 				if (!root.hidden && picker.tab === "icons") root.querySelector(".icon-picker__note").textContent = "Icons couldn't load. Try emoji instead.";
 			});
 	}

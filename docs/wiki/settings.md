@@ -26,6 +26,22 @@ Debug and telemetry (type `/debug` in search; the copied report says where the p
 
 Files: `controllers/debug.js` keeps watching from startup; `controllers/debug-page.js` loads its UI and reports on demand; `models/telemetry.js` stores the readings
 
+The tabs come first, under the health line; the numbers and the device's details are below them.
+
+## Problems: every error in plain words (`models/problems.js`)
+
+Anything that goes wrong goes through `report(what, error, { part, level, why, next })`. It prints to the browser console, raises an alert in Debug when it is an error, and is kept in the Problems tab, the first one in Debug. Each says what went wrong, the likely reason, what to do, and the error itself for whoever fixes it, with the places in the code.
+
+- **A new `catch` calls `report`,** or `.catch(noted(what, options, fallback))` on a promise. `what` is a plain sentence about what the person lost or didn't get. Leave a catch quiet only when nothing failed for them (a small preference that can't be read, a feature the browser lacks), and say why there.
+- **Levels:** `error` something the person wanted didn't happen; `warn` a smaller part is missing; `info` normal but worth knowing. Being offline is never more than a `warn`.
+- **The reason** comes from `models/problem-words.js: explain`, by the kind of error. `why` and `next` replace it when the caller knows better. Services put the server's own code on the error (`status`, `reason`) and the first error in `cause`, or the reason is only a guess.
+- **Nothing private goes in.** People paste this. `safeText` hides quoted text (a parser quotes what it stopped at), emails, keys, long codes and addresses past the host. Never put a card's text or title in `what`: use its id (`cid`).
+- The newest 40 stay on this device (`sy-error-log` in `localStorage`), so a crash can be read after a reload. The same problem within ten minutes only counts up.
+- Something big that stopped (signing in, a restore, an import) shows a sheet that stays: `controllers/problem-sheet.js: showProblem`, built on `tell` ([styles](styles.md)). Its main button signs in when that is the fix, or runs the `retry` it was given; the other one opens Debug.
+- `controllers/error-log.js` catches what nothing else did.
+
+Files: `models/problems.js`, `models/problem-words.js`, `controllers/problem-sheet.js`, `controllers/error-log.js`, `controllers/debug-page.js: problemsPanel`; tests: `tests/problems.test.js`
+
 ## Why the page froze (`controllers/freeze-watch.js`)
 
 Why the page froze, for the Debug page's Freezes tab (`controllers/debug.js`).

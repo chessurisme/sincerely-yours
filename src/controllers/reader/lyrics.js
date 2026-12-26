@@ -4,6 +4,7 @@
 // puts what was copied there into the note (Write them opens the sheet).
 // LRCLIB's lyrics are kept timed too, when it has them, so they follow the
 // song as it plays (like a music app's); a tapped line jumps the song there.
+import { noted, report } from "../../models/problems.js";
 import { nowPlaying } from "../../models/now-playing.js";
 import { currentReaderNote } from "../../models/reader-session.js";
 import { isSongLink } from "../../models/note.js";
@@ -35,7 +36,8 @@ export async function findLyricsFor(n) {
 	let found;
 	try {
 		found = await findLyrics(title, artist);
-	} catch (_) {
+	} catch (e) {
+		report("The lyrics could not be looked up", e, { level: "warn", part: "Lyrics" });
 		lyricsStatus.set(n.id, "unreachable");
 		const cur = stillOpen(n.id);
 		return cur && fillLyrics(cur);
@@ -46,7 +48,7 @@ export async function findLyricsFor(n) {
 	if (found && found.text && !cur.lyrics) {
 		lyricsStatus.delete(n.id);
 		await change((x) => ({ ...x, lyrics: found.text, lyricsFrom: "LRCLIB", ...(found.synced ? { lyricsSynced: found.synced } : {}) }));
-		import("../lyrics-summary.js").then((m) => m.summarizeFromLyrics(n.id)).catch(() => {});
+		import("../lyrics-summary.js").then((m) => m.summarizeFromLyrics(n.id)).catch(noted("A song's summary could not be made", { part: "Lyrics" }));
 		return;
 	}
 	lyricsStatus.set(n.id, found && found.instrumental ? "instrumental" : "none");
@@ -105,7 +107,8 @@ export function initReaderLyrics() {
 			try {
 				await navigator.clipboard.writeText(n.lyrics || "");
 				toast("Copied");
-			} catch (_) {
+			} catch (e) {
+				report("The lyrics could not be copied", e, { level: "warn", part: "Copy" });
 				toast("Could not copy on this browser");
 			}
 		}

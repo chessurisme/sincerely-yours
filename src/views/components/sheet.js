@@ -1,4 +1,5 @@
 // Bottom sheets (modals) and the toast.
+import { report } from "../../models/problems.js";
 import { TOAST_MAX, asSheet } from '../../utils/long-message.js';
 import { pulse } from '../../utils/motion.js';
 
@@ -83,7 +84,7 @@ export function showSheet(opts) {
         b.disabled = true;
         if (a.close !== false) hideSheet(false, true);
         try { if (a.onClick) await a.onClick(); }
-        catch (_) { toast('Could not finish. Please try again.'); }
+        catch (e) { report("A button's action did not finish", e, { part: "App" }); toast('Could not finish. Please try again.'); }
         finally { b.disabled = false; }
       });
       wrap.appendChild(b);
@@ -186,7 +187,7 @@ export function toast(msg, ms = TOAST_MIN_MS, action = null) {
       clearTimeout(toastTimer);
       close();
       try { await action.onClick(); }
-      catch (e) { toast((e && e.message) || 'Could not finish. Please try again.', 5000); }
+      catch (e) { report("A button's action did not finish", e, { part: "App" }); toast((e && e.message) || 'Could not finish. Please try again.', 5000); }
     });
     toastEl.append(b);
     toastEl.onpointerenter = () => clearTimeout(toastTimer);

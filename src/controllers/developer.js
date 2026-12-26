@@ -1,3 +1,4 @@
+import { noted, report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 // Developer settings, shown after five taps on the About logo
 // (controllers/developer-gate.js loads this file when the page opens). What is on
@@ -128,8 +129,8 @@ async function renderVolume() {
 /** The router's: draws the Developer page, or a volume's. */
 export function renderDeveloperPage(path) {
 	init();
-	if (path === "developer") renderDeveloper().catch(() => {});
-	else renderVolume().catch(() => {});
+	if (path === "developer") renderDeveloper().catch(noted("The Developer page could not be drawn", { part: "App" }));
+	else renderVolume().catch(noted("A volume's page could not be drawn", { part: "App" }));
 }
 
 // ── Cards and the AI ───────────────────────────────────────────────────────
@@ -243,7 +244,8 @@ function init() {
 		try {
 			await navigator.clipboard.writeText(shown.json());
 			toast("Copied as JSON");
-		} catch (_) {
+		} catch (e) {
+			report("A volume could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Couldn't copy it");
 		}
 	});
@@ -282,7 +284,8 @@ function init() {
 		try {
 			await navigator.clipboard.writeText(JSON.stringify(info, null, 1));
 			toast("Copied this device's details");
-		} catch (_) {
+		} catch (e) {
+			report("The device details could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Couldn't copy it");
 		}
 	});
@@ -294,6 +297,6 @@ function init() {
 	});
 	// A sync changes what's on Drive: the page, if it's open, follows.
 	window.addEventListener("sy-backup-done", () => {
-		if (document.querySelector('[data-page="developer"].page--open')) renderDeveloper().catch(() => {});
+		if (document.querySelector('[data-page="developer"].page--open')) renderDeveloper().catch(noted("The Developer page could not be drawn", { part: "App" }));
 	});
 }

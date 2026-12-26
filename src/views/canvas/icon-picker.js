@@ -1,6 +1,7 @@
 // The Canvas's icon finder: every Lucide icon (with the lab's beta ones) and
 // every brand from Simple Icons, searchable by name (and icons by their tags). One panel; picking calls
 // back with what the Canvas keeps: { icon, nodes, filled, title }.
+import { noted } from "../../models/problems.js";
 import { searchIcons } from "../../models/icon-search.js";
 import { iconNodesNow, iconSVGNow, isLabIcon, loadIconSet, loadIconTags } from "../icons/lucide-set.js";
 import { loadBrands } from "./brand-icons.js";
@@ -142,7 +143,7 @@ async function render() {
 	const token = (panel.token = (panel.token || 0) + 1);
 	iconNote.textContent = "Loading…";
 	if (!panel.brands) brandNote.textContent = "Loading…";
-	const icons = Promise.all([loadIconSet(), loadIconTags().catch(() => null)]).then(
+	const icons = Promise.all([loadIconSet(), loadIconTags().catch(noted("The icon search words did not load", { part: "Canvas" }, null))]).then(
 		([names, tags]) => {
 			if (token !== panel.token) return;
 			const list = searchIcons(names, tags, q, ICON_MAX);

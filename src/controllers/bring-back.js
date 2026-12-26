@@ -6,15 +6,16 @@
 // Cards brought back get a fresh updatedAt (boxes too), so they are newer
 // than the delete markers on Drive and on other devices, and the next sync
 // keeps them everywhere instead of deleting them again.
+import { noted, report } from "../models/problems.js";
 import { listCopies, missingFrom } from "../models/daily-copies.js";
 import { afterMarks } from "../models/merge-guard.js";
 import { restoreBackup } from "../models/restore.js";
 import { state } from "../models/state.js";
-import { LockedBackupError } from "../services/backup-crypto.js";
 import { isSignedIn } from "../services/google/auth.js";
 import { dayKey } from "../utils/dates.js";
 import { hideSheet, showSheet, toast } from "../views/components/sheet.js";
 import { renderThread } from "../views/thread/thread.js";
+import { showProblem } from "./problem-sheet.js";
 import { markDirty } from "./sync.js";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -51,7 +52,7 @@ async function fromCopy(copy) {
 		const data = { notes: notes.map((n) => ({ ...n, updatedAt: now })), boxes: boxes.map((b) => ({ ...b, updatedAt: now })), deleted: {}, trash: [], settings: {}, name: "" };
 		afterRestore(await restoreBackup({ data, files: [] }), `the copy of ${when(copy.at)}`);
 	} catch (e) {
-		showSheet({ title: "They weren't brought back", text: e.message || "Something went wrong. Nothing was changed.", actions: [{ label: "OK", style: "dark" }] });
+		showProblem(report("The cards in that copy could not be brought back", e, { part: "Recovery" }), { note: "Nothing was changed.", retry: () => fromCopy(copy) });
 	}
 }
 
@@ -59,7 +60,7 @@ const when = (at) => new Date(at).toLocaleString(undefined, { weekday: "short", 
 
 /** The sheet: one row per daily copy, and Google Drive. */
 export async function openBringBack() {
-	const copies = await listCopies().catch(() => []);
+	const copies = await listCopies().catch(noted("The daily safety copies on this device could not be read", { level: "error", part: "Recovery" }, []));
 	const content = document.createElement("div");
 	content.className = "bring-back";
 	const list = document.createElement("ul");
@@ -120,8 +121,7 @@ export async function rescueFromDrive() {
 			ui.update(step === "cards" ? `Reading cards: ${done} of ${total} files` : `Pictures and files: ${done} of ${total}`);
 		});
 	} catch (e) {
-		const why = e instanceof LockedBackupError ? "The backup is locked. Turn Drive backup on once and type its password, then try again." : e?.message === "needs_sign_in" ? "Google needs you to sign in again (Profile > Log-in/Sign up)." : "Google Drive couldn't be read just now. Nothing was changed. Try again in a moment.";
-		showSheet({ title: "The search stopped", text: why, actions: [{ label: "OK", style: "dark" }] });
+		showProblem(report("The search for old cards on Google Drive stopped", e, { part: "Recovery" }), { note: "Nothing was changed.", over: true, retry: rescueFromDrive });
 		return;
 	} finally {
 		rescuing = false;
@@ -163,6 +163,6 @@ async function fromZip(blob) {
 		ui.setProgress(1);
 		afterRestore(result, "Google Drive");
 	} catch (e) {
-		showSheet({ title: "They weren't brought back", text: `${e.message || "Something went wrong."} The recovery file in your Downloads still has them: Settings > Data > Import.`, actions: [{ label: "OK", style: "dark" }] });
+		showProblem(report("The cards found on Google Drive could not be brought back", e, { part: "Recovery" }), { note: "The recovery file in your Downloads still has them: Settings > Data > Import.", over: true, retry: () => fromZip(blob) });
 	}
 }

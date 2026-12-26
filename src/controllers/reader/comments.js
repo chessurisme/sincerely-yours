@@ -1,4 +1,5 @@
 // Comments on passages, and pins on pictures and PDF pages: adding, writing, deleting and finding them.
+import { report } from "../../models/problems.js";
 import { uid } from "../../models/db.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { currentReaderNote, session } from "../../models/reader-session.js";
@@ -33,7 +34,7 @@ async function persistComments(comments) {
 	if (!comments.length) delete updated.comments;
 	let saved;
 	try { saved = await saveNoteChange(updated, { base }); session.commentFailed = false; failedComments = null; }
-	catch (_) { failedComments = { id: base.id, comments }; session.commentFailed = true; toast("Could not save the comment. Keep this card open and try again."); return false; }
+	catch (e) { report("A comment could not be saved", e, { part: "Saving" }); failedComments = { id: base.id, comments }; session.commentFailed = true; toast("Could not save the comment. Keep this card open and try again."); return false; }
 	session.note = saved;
 	session.edited = true;
 	markDirty();

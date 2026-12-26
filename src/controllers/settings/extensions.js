@@ -8,6 +8,7 @@
 // its own ("sy-api-seen.json"), never to the list.
 //
 // Loaded when the page is first opened (controllers/router.js), with its styles.
+import { report } from "../../models/problems.js";
 import "../../styles/pages/extensions.css";
 import { KEYS_FILE, SEEN_FILE } from "../../models/api-ops.js";
 import { state } from "../../models/state.js";
@@ -59,7 +60,8 @@ function copyField(label, value) {
 		try {
 			await navigator.clipboard.writeText(value);
 			toast(`${label} copied`);
-		} catch (_) {
+		} catch (e) {
+			report("The text could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Couldn't copy. Select the text and copy it yourself.");
 		}
 	});
@@ -190,6 +192,7 @@ function newKeySheet(onMade) {
 						shownOnce(key);
 						onMade();
 					} catch (e) {
+						report("A key could not be made", e, { part: "Extensions" });
 						toast(e.message === "needs_sign_in" ? "Sign in with Google again first." : e.message || "The key couldn't be made.");
 					}
 				},
@@ -229,7 +232,8 @@ function keyRow(key, seen, onGone) {
 						try {
 							await writeKeys((await readKeys()).filter((k) => k.id !== key.id));
 							onGone();
-						} catch (_) {
+						} catch (e) {
+							report("A key could not be removed", e, { part: "Extensions" });
 							toast("Couldn't reach Google Drive. Try again.");
 						}
 					},
@@ -278,6 +282,7 @@ async function renderExtensions() {
 		status.textContent = keys.length ? "" : "No keys yet. A key lets another app or agent reach your cards for you.";
 		status.hidden = !!keys.length;
 	} catch (e) {
+		report("The list of keys could not be read", e, { level: "warn", part: "Extensions" });
 		status.textContent = e && e.message === "needs_sign_in" ? "Google needs you to sign in again." : "Couldn't reach Google Drive. Check your connection.";
 	}
 }
@@ -332,6 +337,7 @@ async function renderConnect() {
 	try {
 		({ name } = await post("client", { client_id: ask.client_id, redirect_uri: ask.redirect_uri }));
 	} catch (e) {
+		report("An agent could not be connected", e, { part: "Extensions" });
 		forget();
 		title.textContent = "This agent can't be connected";
 		body.appendChild(el("p", "page__note", e.message));
@@ -376,6 +382,7 @@ async function renderConnect() {
 			await addKey({ id: got.id, name: got.name, access: got.access, kind: "agent", createdAt: new Date().toISOString() });
 			sendBack(ask, { code: got.code });
 		} catch (e) {
+			report("An agent could not be allowed in", e, { part: "Extensions" });
 			allow.disabled = false;
 			toast(e.message === "needs_sign_in" ? "Sign in with Google again first." : e.message);
 		}

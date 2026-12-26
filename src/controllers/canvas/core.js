@@ -1,6 +1,7 @@
 // The Canvas's core, shared by its controllers: the board's elements and how
 // they're drawn (only what changed, once a frame), undo and redo, picking,
 // where the board is on screen, and saving (to the card, or to this device).
+import { noted, report } from "../../models/problems.js";
 import { boundsOf, fitLine, linesTo } from "../../models/canvas-boxes.js";
 import { foldInfo } from "../../models/canvas-folding.js";
 import { GRID, isLinear, docText, newDoc } from "../../models/canvas.js";
@@ -413,7 +414,7 @@ function saveViewSoon() {
 }
 export function saveLast() {
 	clearTimeout(viewTimer);
-	return db.setSetting(LAST, { noteId: cv.noteId, page: cv.page, view: cv.view }).catch(() => {});
+	return db.setSetting(LAST, { noteId: cv.noteId, page: cv.page, view: cv.view }).catch(noted("The place you were in on the canvas was not kept", { part: "Canvas" }));
 }
 
 // ---- Versions: the board as it was, kept now and then (models/canvas-versions.js) ----------
@@ -451,7 +452,7 @@ async function saveSnapshot() {
 	clearTimeout(saveTimer);
 	saveTimer = 0;
 	if (!cv.unsaved) return true;
-	await takeVersion().catch(() => {});
+	await takeVersion().catch(noted("An earlier version of the canvas was not kept", { part: "Canvas" }));
 	cv.unsaved = false;
 	try {
 		if (cv.noteId) await saveCard();
@@ -461,7 +462,7 @@ async function saveSnapshot() {
 	} catch (e) {
 		cv.unsaved = true;
 		setSaved("Not saved");
-		console.error("Canvas: couldn't save", e);
+		report("The canvas could not be saved", e, { part: "Saving", next: "Keep the canvas open. It tries again on your next change." });
 		return false;
 	}
 }

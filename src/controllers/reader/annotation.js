@@ -1,6 +1,7 @@
 // The reader's notes pad: saving what's typed in it, and its pages. Each page
 // is a clean sheet (models/annotation-pages.js); their numbers sit in the
 // pane's header, with + for a new one.
+import { report } from "../../models/problems.js";
 import { FIRST_PAGE, notePages, withNewPage, withoutPage, withPageBody } from "../../models/annotation-pages.js";
 import { withCopyBack } from "../../models/note-guard.js";
 import { uid } from "../../models/db.js";
@@ -26,7 +27,7 @@ function openPage(n) {
 async function saveNote(updated, source = "notes pad") {
 	let saved;
  try { saved = await saveNoteChange(updated, { base: session.annotationBase || currentReaderNote(), source }); }
- catch (_) { session.annotationFailed = true; toast("Your notes are not saved yet. Keep this page open and try again."); throw new Error("notes_save_failed"); }
+ catch (e) { report("What you wrote on a card could not be saved", e, { part: "Saving" }); session.annotationFailed = true; toast("Your notes are not saved yet. Keep this page open and try again."); throw new Error("notes_save_failed"); }
  session.annotationFailed = false;
  if (session.note?.id === saved.id) { session.note = saved; session.annotationBase = saved; }
 	markDirty();

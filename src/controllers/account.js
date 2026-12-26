@@ -1,10 +1,12 @@
 // Google account: signing in (to link the account and back up to Drive),
 // the profile picture it brings, and the Log-in/Sign up button.
+import { report } from "../models/problems.js";
 import { payload } from "../models/backup.js";
 import { composer } from "../models/composer-session.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
+import { log } from "../models/telemetry.js";
 import { LockedBackupError } from "../services/backup-crypto.js";
 import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, seenRemote } from "../services/drive-sync.js";
 import { finishGoogleSignIn, isSignedIn, signOutGoogle, startGoogleSignIn } from "../services/google/auth.js";
@@ -18,6 +20,7 @@ import { toggleDrive } from "../views/settings/data.js";
 import { profileLogin, renderProfile } from "../views/settings/profile.js";
 import { renderThread } from "../views/thread/thread.js";
 import { saveNote } from "./composer/composer.js";
+import { showProblem } from "./problem-sheet.js";
 import { go } from "./route.js";
 import { renderData } from "./settings/data-page.js";
 import { askBackupPassword } from "./settings/backup-password.js";
@@ -64,7 +67,8 @@ export async function signInWithGoogle() {
 	try {
 		const { mayGoogleSignIn } = await import("./age-check.js");
 		if (!(await mayGoogleSignIn())) return false;
-	} catch (_) {
+	} catch (e) {
+		report("The sign-in could not start", e, { part: "Sign-in" });
 		toast("Connect to the internet to sign in");
 		return false;
 	}
@@ -76,7 +80,7 @@ export async function signInWithGoogle() {
 		if (state.draft.title.trim() || state.draft.body.trim()) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state.draft));
 		await startGoogleSignIn(); // the page leaves for Google here
 	} catch (e) {
-		toast(e.message || "Could not open Google sign-in");
+		showProblem(report("The Google sign-in page could not open", e, { part: "Sign-in" }), { retry: signInWithGoogle });
 	}
 	return false;
 }
@@ -95,8 +99,8 @@ export function restoreDraft() {
 		const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
 		sessionStorage.removeItem(DRAFT_KEY);
 		if (saved && !state.draft.title && !state.draft.body) state.draft = { ...state.draft, title: saved.title || "", body: saved.body || "" };
-	} catch (_) {
-		/* nothing to restore */
+	} catch (e) {
+		report("The draft you had before signing in could not be put back", e, { part: "Sign-in" });
 	}
 }
 
@@ -112,7 +116,10 @@ export async function resumeGoogleSignIn() {
 	try {
 		back = await finishGoogleSignIn();
 	} catch (e) {
-		toast(e.message || "Google sign-in did not finish. Please try again.");
+		const cancelled = /cancelled/.test(e?.message || "");
+		const p = report("Google sign-in did not finish", e, { part: "Sign-in", level: cancelled ? "info" : "error" });
+		if (cancelled) toast(e.message);
+		else showProblem(p, { retry: signInWithGoogle });
 		return true;
 	}
 	if (!back) return false;
@@ -132,7 +139,8 @@ async function loadProfile() {
 			await db.setSetting("name", state.name);
 		}
 		if (prof.picture) await setAvatarSource(await drive.fetchAvatar(prof.picture));
-	} catch (_) {
+	} catch (e) {
+		report("Your name and picture from Google did not load", e, { level: "warn", part: "Sign-in" });
 		/* profile is optional */
 	}
 }
@@ -150,6 +158,14 @@ async function connectDrive() {
 		const profile = loadProfile();
 		const remote = await pullRemote({ always: true });
 		let remoteStale = true;
+		const hadCards = state.notes.length;
+		if (!remote)
+			report("Google Drive has no backup for this Google account", null, {
+				part: "Restore",
+				level: hadCards ? "info" : "warn",
+				why: "This is normal the first time. If you had cards before, this may be a different Google account, or the backup was deleted.",
+				next: hadCards ? "Nothing to do. The cards on this device go up now." : "If cards are missing, sign out and sign in with the Google account you used before. Do not erase your other devices.",
+			});
 		if (remote) {
 			let changed;
 			await readServerTime();
@@ -174,6 +190,7 @@ async function connectDrive() {
 		else await seenRemote(remote.modifiedTime);
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
+		log("Restore", `Signed in. Google Drive had ${remote ? remote.notes.length : 0} cards; this device had ${hadCards} and now has ${state.notes.length}, with ${state.trash.length} in the Trash`);
 		state.syncStuck = false;
 		state.cardsToCome = 0;
 		// A cleared device that finds nothing: most often the other Google account.
@@ -199,7 +216,7 @@ async function connectDrive() {
 		}
 		state.driveBackup = false;
 		await db.setSetting("driveBackup", false);
-		toast(e.message || "Could not connect to Google Drive");
+		showProblem(report("Google Drive could not connect, so your cards were not brought back", e, { part: "Restore" }), { note: "Google Drive backup is off for now.", retry: connectDrive });
 		return false;
 	}
 }
@@ -210,6 +227,10 @@ async function keepTrying(e) {
 	state.pendingBackup = true;
 	await db.setSetting("driveBackup", true);
 	await db.setSetting("pendingBackup", true);
+	report("Your cards are not all back from Google Drive yet", e, {
+		part: "Restore",
+		next: e instanceof LockedBackupError ? "Type the backup's password when the app asks for it." : "Keep the app open. It tries again by itself, and keeps the cards that already came.",
+	});
 	if (e instanceof LockedBackupError) {
 		state.syncWaits = "locked";
 		askBackupPassword(e.envelope, () => sync());

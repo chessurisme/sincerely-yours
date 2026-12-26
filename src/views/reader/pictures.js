@@ -1,6 +1,7 @@
 // Pictures in the reader: their main colors as circles in the corner, and a
 // frame that shows every picture whole (a long one to scroll); and the pin
 // button a PDF page has.
+import { noted } from "../../models/problems.js";
 import { pictureKey } from "../../models/pins.js";
 import { colorName, imageColors } from "../../utils/palette.js";
 import { markLongToScroll } from "../long-picture.js";
@@ -36,7 +37,7 @@ export function addPictureColors(img) {
 					dot.title = `${name} · ${c}`;
 					dot.setAttribute("aria-label", `Copy ${name}, ${c}`);
 				})
-				.catch(() => {});
+				.catch(noted("The name of a picture's color did not load", { part: "Reader" }));
 			row.append(dot);
 		});
 		wrap.append(row);

@@ -1,5 +1,6 @@
 // Saved home background photos: the collection, its file storage, and the
 // next photo shown at the start of each app session.
+import { report } from "../models/problems.js";
 import * as attFiles from "../services/attachments.js";
 import { db, uid } from "../models/db.js";
 import { MAX_HOME_BACKGROUNDS, nextHomeBackground, normalizeHomeBackgrounds } from "../models/home-backgrounds.js";
@@ -52,7 +53,7 @@ async function chooseBackground(id) {
 	try {
 		await db.setSetting("homeBackgroundLast", id);
 	} catch (error) {
-		console.error("Could not remember the selected home background", error);
+		report("Which Home background you picked could not be remembered", error, { level: "warn", part: "Home background" });
 		toast("Background set, but its turn in the rotation wasn't saved");
 	}
 	await refreshBackground();
@@ -117,7 +118,7 @@ export function openBackgroundPicker() {
 		remove.setAttribute("aria-label", `Remove ${background.name}`);
 		remove.addEventListener("click", () => {
 			removeBackground(background.id).then(openBackgroundPicker).catch((error) => {
-				console.error("Could not remove the home background", error);
+				report("A Home background could not be removed", error, { part: "Home background" });
 				toast("Could not remove that background");
 			});
 		});
@@ -126,7 +127,7 @@ export function openBackgroundPicker() {
 		attFiles.urlFor(background.id).then((url) => {
 			if (url && img.isConnected) img.src = url;
 		}).catch((error) => {
-			console.error("Could not load a saved home background", error);
+			report("A saved Home background could not be shown", error, { level: "warn", part: "Home background" });
 		});
 	}
 
@@ -151,7 +152,7 @@ export async function addBackgrounds(files) {
 		try {
 			blob = await backgroundFrom(file);
 		} catch (error) {
-			console.error(`Could not read background ${file.name}`, error);
+			report("A picture could not be read for the Home background", error, { level: "warn", part: "Home background" });
 		}
 		if (!blob) {
 			toast(`Couldn't use ${file.name || "that picture"}. Try another one`);
@@ -163,7 +164,7 @@ export async function addBackgrounds(files) {
 			attFiles.rememberBlob(meta.id, blob);
 			added.push(meta);
 		} catch (error) {
-			console.error(`Could not save background ${file.name}`, error);
+			report("A Home background could not be saved", error, { part: "Home background" });
 			toast(error && error.name === "QuotaExceededError" ? "Not enough space on this device for that background" : "Could not save that background");
 		}
 	}
@@ -172,12 +173,12 @@ export async function addBackgrounds(files) {
 			await saveBackgrounds([...state.homeBackgrounds, ...added]);
 			toast(`Added ${added.length} background${added.length === 1 ? "" : "s"}`);
 		} catch (error) {
-			console.error("Could not save the home background list", error);
+			report("The list of Home backgrounds could not be saved", error, { part: "Home background" });
 			toast("Could not save the background list");
 			try {
 				await gcFiles();
 			} catch (cleanupError) {
-				console.error("Could not clean up unsaved home backgrounds", cleanupError);
+				report("Unused Home background files could not be cleaned up", cleanupError, { level: "warn", part: "Home background" });
 			}
 		}
 	}
@@ -202,7 +203,7 @@ export async function refreshBackground() {
 		state.homeBackgroundUrl = url || "";
 	} catch (error) {
 		if (request !== backgroundLoad) return;
-		console.error("Could not load the home background", error);
+		report("The Home background could not be loaded", error, { level: "warn", part: "Home background" });
 		toast("Could not load the home background");
 	}
 	applyDoor();
@@ -232,13 +233,13 @@ async function migrateOldBackground() {
 		state.homeBackground = "";
 		await db.setSetting("homeBackground", "");
 	} catch (error) {
-		console.error("Could not move the old home background into file storage", error);
+		report("The old Home background could not be moved to its new place", error, { part: "Home background" });
 		if (!saved && meta) {
 			try {
 				await db.deleteFile(meta.id);
 				attFiles.forget(meta.id);
 			} catch (cleanupError) {
-				console.error("Could not clean up the old home background", cleanupError);
+				report("The old Home background could not be cleaned up", cleanupError, { level: "warn", part: "Home background" });
 			}
 		}
 		if (saved) state.homeBackground = "";
@@ -260,7 +261,7 @@ export async function startBackgroundSession() {
 		try {
 			await db.setSetting("homeBackgroundLast", next.id);
 		} catch (error) {
-			console.error("Could not save home background rotation", error);
+			report("The next Home background could not be remembered", error, { level: "warn", part: "Home background" });
 			toast("The home background rotation couldn't be saved");
 		}
 	}

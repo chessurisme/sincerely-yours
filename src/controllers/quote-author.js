@@ -5,6 +5,7 @@
 //
 // It goes only as the person's own cards do: signed in and past the age
 // check (services/ai-gate.js), online, and never for a private card or one locked from the AI.
+import { report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { isPrivate } from "../models/private-cards.js";
 import { state } from "../models/state.js";
@@ -34,7 +35,8 @@ export async function findQuoteAuthor(id) {
 	if (!now || now.quote !== q.quote) return;
 	try {
 		await saveNoteChange({ ...cur, body: quoteNoteMarkdown(q.quote, author), updatedAt: new Date().toISOString() }, { base: cur });
-	} catch (_) {
+	} catch (e) {
+		report("A quote's author could not be saved", e, { level: "warn", part: "Saving" });
 		return;
 	}
 	renderThread({ keepScroll: true });

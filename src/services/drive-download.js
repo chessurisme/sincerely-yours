@@ -3,6 +3,7 @@
 // ZIP Settings > Data downloads and imports). The cards come out of every
 // volume; the pictures and other files come down one by one. It only reads:
 // nothing on Drive or on this device changes. Loaded with the Developer page.
+import { report } from "../models/problems.js";
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
@@ -73,6 +74,7 @@ export async function rescueDriveArchive(onStep = () => {}) {
 		} catch (e) {
 			// Signed out or offline: stop, rather than count everything as lost.
 			if (e && (e.message === "needs_sign_in" || e instanceof TypeError)) throw e;
+			report("An old backup file on Google Drive could not be opened", e, { level: "warn", part: "Recovery" });
 			unread++;
 		}
 		onStep("cards", ++read, volumes.length);
@@ -112,6 +114,7 @@ async function withFiles(data, refs, onStep, extra = {}) {
 			} catch (e) {
 				// Signed out or offline: stop, rather than count everything as lost.
 				if (e && (e.message === "needs_sign_in" || e instanceof TypeError)) throw e;
+				report("A copy of a picture or file on Google Drive could not be opened", e, { level: "warn", part: "Recovery" });
 			}
 		}
 		// Not on Drive: this device's own copy is the same file, if it has one.

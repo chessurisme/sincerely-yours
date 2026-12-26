@@ -8,6 +8,7 @@
 // text). Each page can also take pins (views/reader/pins.js). The open PDF
 // is kept while its card is open, so redrawing the card's marks doesn't load
 // it again.
+import { noted, report } from "../../models/problems.js";
 import { savedPositions, keepPosition } from "../../models/pdf-positions.js";
 import { acquirePdfDocument, loadPdfjs, pdfDoc as openDoc } from "../../services/pdf-document.js";
 import { readerDoc } from "./elements.js";
@@ -87,6 +88,7 @@ function fillPages(n, wrap, onText) {
 		.catch((e) => {
 			if (open?.wrap !== wrap) return;
 			if (e instanceof PdfComing) return waitForFile(n, e.fileId, wrap, onText);
+			report("A PDF could not be shown", e, { level: "warn", part: "PDF" });
 			status.dataset.say = "This PDF can't be shown here. Download it to read it.";
 			status.classList.add("pdf-pages__status--error");
 		})
@@ -129,7 +131,7 @@ function watchPosition(id, wrap) {
 		saveTimer = setTimeout(async () => {
 			const pos = wrap.isConnected ? topPosition(wrap) : null;
 			if (!pos) return;
-			await keepPosition(id, pos).catch(() => {});
+			await keepPosition(id, pos).catch(noted("Your place in a PDF could not be saved", { part: "PDF" }));
 		}, 400);
 	};
 	readerDoc.addEventListener("scroll", watching, { passive: true });

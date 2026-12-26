@@ -4,6 +4,7 @@
 // the caption writes it over, and the AI leaves the person's words alone. A
 // private card, or one locked from the AI, is never sent: "Add caption" is
 // there to write one by hand.
+import { report } from "../../models/problems.js";
 import { withAiCaptions, withOwnCaption, captionKey, captionOf } from "../../models/captions.js";
 import { saveNoteChange } from "../../models/note-commands.js";
 import { isPrivate } from "../../models/private-cards.js";
@@ -89,7 +90,8 @@ async function ask(p) {
 			await save(p.id, (c) => withAiCaptions(c, { [captionKey(p.src)]: got.text }), { today: false });
 			text = got.text;
 		}
-	} catch (_) {
+	} catch (e) {
+		report("A picture's caption could not be written", e, { level: "warn", part: "AI" });
 		// Not saved: it is asked for again the next time the picture opens.
 	} finally {
 		asking.delete(name);
@@ -120,7 +122,8 @@ async function keep(p) {
 	if (words === p.text) return;
 	try {
 		await save(p.id, (c) => withOwnCaption(c, p.src, words), { today: true });
-	} catch (_) {
+	} catch (e) {
+		report("Your caption could not be saved", e, { part: "Saving" });
 		toast("Could not save the caption. Please try again.");
 	}
 }

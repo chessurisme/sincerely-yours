@@ -1,5 +1,6 @@
 // A code block's Copy button: top right, shown while the block is pointed at
 // (always on a touch screen). Used in the reader and in the editor.
+import { report } from "../models/problems.js";
 import { toast } from "./components/sheet.js";
 import { pulse, swapUse } from "../utils/motion.js";
 
@@ -27,7 +28,8 @@ export function codeCopyButton(text) {
 			pulse(b);
 			clearTimeout(b._back);
 			b._back = setTimeout(() => swapUse(b.querySelector("svg"), "#i-copy"), 1600);
-		} catch (_) {
+		} catch (e) {
+			report("The code could not be copied", e, { level: "warn", part: "Copy" });
 			toast("Could not copy on this browser");
 		}
 	});

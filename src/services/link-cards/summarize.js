@@ -8,6 +8,7 @@
 //   - When the server says it's busy or over the free limit, it rests
 //     (pausedUntil) and cards keep their descriptions in the meantime.
 // Cards summarized are counted per day and month for the Usage page.
+import { noted, report } from "../../models/problems.js";
 import { cleanEmotions } from "../../config/emotions.js";
 import { captionKey } from "../../models/captions.js";
 import { answerOf, logAiCall } from "../../models/ai-history.js";
@@ -200,7 +201,7 @@ function cardPictures(a) {
 async function remember(what, input, res, data, small) {
 	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
 	const { pictures, ...rest } = input;
-	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result });
+	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result, status: res?.status, reason: data?.error });
 }
 
 let chain = Promise.resolve();
@@ -225,7 +226,7 @@ export function summarizeCard(a) {
 export function summarizeNoteStatus(n) {
 	const run = chain.then(() => summarizeNote(n));
 	chain = run.catch(() => {});
-	return run.catch(() => ({ card: null, status: "failed" }));
+	return run.catch(noted("The AI could not sum up a note", { part: "AI" }, { card: null, status: "failed" }));
 }
 
 async function summarizeNote({ title, text }) {
@@ -239,7 +240,8 @@ async function summarizeNote({ title, text }) {
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-	} catch (_) {
+	} catch (e) {
+		report("The AI could not be reached to sum up a note", e, { level: "warn", part: "AI" });
 		await remember("summary", input, null, null, []);
 		return keep("offline");
 	}
@@ -271,7 +273,7 @@ async function summarizeNote({ title, text }) {
 export function quoteAuthor(quote) {
 	const run = chain.then(() => askQuoteAuthor(quote));
 	chain = run.catch(() => {});
-	return run.catch(() => "");
+	return run.catch(noted("The AI could not find a quote's author", { part: "AI" }, ""));
 }
 
 async function askQuoteAuthor(quote) {
@@ -281,7 +283,8 @@ async function askQuoteAuthor(quote) {
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-	} catch (_) {
+	} catch (e) {
+		report("The AI could not be reached to find a quote's author", e, { level: "warn", part: "AI" });
 		return "";
 	}
 	const data = await res.json().catch(() => ({}));
@@ -295,7 +298,7 @@ async function askQuoteAuthor(quote) {
 export function summarizeCardStatus(a) {
 	const run = chain.then(() => summarize(a));
 	chain = run.catch(() => {});
-	return run.catch(() => ({ card: a, status: "failed" }));
+	return run.catch(noted("The AI could not sum up a card", { part: "AI" }, { card: a, status: "failed" }));
 }
 
 async function summarize(a) {
@@ -319,7 +322,8 @@ async function summarize(a) {
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-	} catch (_) {
+	} catch (e) {
+		report("The AI could not be reached to sum up a card", e, { level: "warn", part: "AI" });
 		await remember("summary", input, null, null, small);
 		return keep("offline");
 	}
@@ -369,7 +373,7 @@ async function summarize(a) {
 export function readPictures(blobs) {
 	const run = chain.then(() => askPicture(blobs));
 	chain = run.catch(() => {});
-	return run.catch(() => nothingRead("failed"));
+	return run.catch((e) => { report("The AI could not read a picture", e, { level: "warn", part: "AI" }); return nothingRead("failed"); });
 }
 
 const nothingRead = (status) => ({ title: "", words: "", summary: "", tags: [], emotions: [], captions: [], status });
@@ -388,7 +392,8 @@ async function askPicture(blobs) {
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-	} catch (_) {
+	} catch (e) {
+		report("The AI could not be reached to read a picture", e, { level: "warn", part: "AI" });
 		await remember("title", input, null, null, small);
 		return none("offline");
 	}
@@ -422,7 +427,7 @@ async function askPicture(blobs) {
 export function captionPicture(blob) {
 	const run = chain.then(() => askCaption(blob));
 	chain = run.catch(() => {});
-	return run.catch(() => ({ text: "", status: "failed" }));
+	return run.catch(noted("The AI could not write a caption", { part: "AI" }, { text: "", status: "failed" }));
 }
 
 async function askCaption(blob) {
@@ -438,7 +443,8 @@ async function askCaption(blob) {
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-	} catch (_) {
+	} catch (e) {
+		report("The AI could not be reached to write a caption", e, { level: "warn", part: "AI" });
 		await remember("caption", input, null, null, small);
 		return none("offline");
 	}

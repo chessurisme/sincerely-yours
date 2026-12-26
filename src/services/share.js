@@ -7,22 +7,22 @@ import { faceRev, pictureRefOf, SHARE_PICTURE_CHARS, SHARE_PICTURE_PX, shareFace
 import { getAccessToken } from "./google/auth.js";
 
 /** An Error whose message is a short code: needs_sign_in, offline, limit, slow_down, gone, failed. */
-function fail(code) {
-	return Object.assign(new Error(code), { code });
+function fail(code, cause) {
+	return Object.assign(new Error(code, { cause }), { code });
 }
 
 async function call(body) {
 	let token;
 	try {
 		token = await getAccessToken();
-	} catch (_) {
-		throw fail("needs_sign_in");
+	} catch (e) {
+		throw fail("needs_sign_in", e);
 	}
 	let res;
 	try {
 		res = await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
-	} catch (_) {
-		throw fail("offline");
+	} catch (e) {
+		throw fail("offline", e);
 	}
 	const data = await res.json().catch(() => ({}));
 	if (res.ok) return data;
@@ -30,7 +30,7 @@ async function call(body) {
 	if (res.status === 409) throw fail("limit");
 	if (res.status === 429) throw fail("slow_down");
 	if (res.status === 404) throw fail("gone");
-	throw fail("failed");
+	throw fail("failed", Object.assign(new Error("The sharing server said no"), { status: res.status, reason: data.error }));
 }
 
 /** The picture as a Blob: from the card's file, or fetched. Null when the browser can't read it (a site that won't share it). */

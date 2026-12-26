@@ -1,6 +1,7 @@
 // Same Space, in the background: places cards with the AI and keeps every card's list
 // of nearest cards fresh (models/space-cache.js). It must never make the app feel
 // slower: when it runs and when it waits is in docs/wiki/same-space.md.
+import { noted, report } from "../models/problems.js";
 import { SPACE_BATCH, SPACE_SAVE_WAIT_MS, SPACE_VERSION } from "../config/constants.js";
 import { db } from "../models/db.js";
 import { linkedNote, shortId } from "../models/note-links.js";
@@ -114,7 +115,7 @@ async function reconcile() {
 	queue = state.notes.filter((n) => needsPlacing(n, shortId(n)));
 	progress = { placed: state.notes.length - queue.length, total: state.notes.length };
 	tellProgress();
-	await space.sendFacts(facts).catch(() => {});
+	await space.sendFacts(facts).catch(noted("The facts about your cards did not reach Same Space", { part: "Same Space" }));
 	pump();
 }
 
@@ -177,7 +178,8 @@ async function step() {
 				return later(SPACE_SAVE_WAIT_MS);
 			}
 		}
-	} catch (_) {
+	} catch (e) {
+		report("Same Space stopped while finding connections", e, { level: "warn", part: "Same Space" });
 		// The AI stopped (closed, cancelled, out of memory): try again in a while.
 		busy = false;
 		return later(10000);
@@ -206,7 +208,8 @@ export async function placeNow(note) {
 		}
 		await space.refreshLists([id], { offers: true, facts: factsFor() });
 		return !!rowFor(id);
-	} catch (_) {
+	} catch (e) {
+		report("A card could not be placed in Same Space", e, { level: "warn", part: "Same Space" });
 		return false;
 	} finally {
 		busy = false;

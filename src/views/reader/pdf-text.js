@@ -1,4 +1,5 @@
 // The PDF text view emits reading intent through its controller adapter.
+import { report } from "../../models/problems.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { joinBrokenPages } from "../../utils/page-joins.js";
 import { addCodeCopy } from "../code-copy.js";
@@ -116,6 +117,7 @@ function fillText(n, wrap, onText) {
 			if (open?.wrap !== wrap) return;
 			skeleton.remove();
 			if (e instanceof PdfComing) return waitForPdfFile(e.fileId, wrap, status, () => fillText(n, wrap, onText));
+			report("A PDF's words could not be shown", e, { level: "warn", part: "PDF" });
 			status.dataset.say = "This PDF can't be read here.";
 			status.classList.add("pdf-pages__status--error");
 		})

@@ -1,3 +1,5 @@
+import { report } from "../models/problems.js";
+
 // The deadline remains attached to the response stream after headers arrive.
 // Clearing a timer at fetch() resolution leaves a stalled body unbounded.
 export function deadlineSignal(ms, signal) {
@@ -27,6 +29,7 @@ export async function patiently(ask, { tries = 5, wait = 1000 } = {}) {
 			return await ask();
 		} catch (error) {
 			if (!isBusy(error) || attempt >= tries) throw error;
+			report("A server was too busy or slow, so the app is asking again", error, { level: "info", part: "Internet", next: "Nothing to do. The app keeps trying." });
 			await new Promise((done) => setTimeout(done, wait * 2 ** (attempt - 1) * (1 + Math.random() / 4)));
 		}
 	}

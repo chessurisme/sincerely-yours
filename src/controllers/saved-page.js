@@ -1,3 +1,4 @@
+import { report } from "../models/problems.js";
 import { saveNoteChange } from "../models/note-commands.js";
 // Filling a Shopee or Lazada card in from the product page the user saved
 // from their own browser (services/link-cards/saved-page.js).
@@ -34,6 +35,7 @@ async function fillFromSavedPage(id, file) {
 	try {
 		card = await cardFromSavedPage(file, n.article.link || n.article.url);
 	} catch (e) {
+		report("A saved page could not be read", e, { level: "warn", part: "Import" });
 		toast(e instanceof SavedPageError ? e.message : "That file couldn't be read");
 		return;
 	}

@@ -7,6 +7,7 @@
 // The document model and the markdown it reads and writes live in
 // models/markdown-schema.js; the floating selection toolbar, link tooltip, slash
 // menu live in menus.js, the table handles and menus in table-controls.js.
+import { report } from "../../models/problems.js";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "prosemirror-tables/style/tables.css";
@@ -179,7 +180,8 @@ async function insertImageFiles(view, files, pos) {
 	for (const file of files) {
 		try {
 			srcs.push(await fileToDataURL(file));
-		} catch (_) {
+		} catch (e) {
+			report("A picture could not be put in the note", e, { part: "Files" });
 			/* unreadable file — skip it */
 		}
 	}

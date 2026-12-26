@@ -1,5 +1,6 @@
 // The panels a smart cell opens: options, a calendar, files, Calculate. Fixed on
 // <body>, like the table menus.
+import { report } from "../../models/problems.js";
 import { TextSelection } from "prosemirror-state";
 import { schema } from "../../models/markdown-schema.js";
 import { calcGroups, checkboxText, dateLabel, isChecked, nextOptionColor, OPTION_COLORS, optionName, PICKED_TYPES, readDate, readPicks, readTypedDate } from "../../models/smart-table.js";
@@ -453,7 +454,8 @@ export class Pickers {
 			for (const file of files.filter((f) => f.type.startsWith("image/"))) {
 				try {
 					added.push({ image: true, src: await fileToDataURL(file), name: file.name });
-				} catch (_) {
+				} catch (e) {
+					report("A file could not be put in the table", e, { part: "Files" });
 					toast(`Couldn't read ${file.name}`);
 				}
 			}

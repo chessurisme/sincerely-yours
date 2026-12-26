@@ -1,6 +1,7 @@
 // "Earlier copies" in the notes menu: the safety copies this device kept of
 // the open card's notes (models/db.js), newest first, each with a button that
 // brings it back without replacing anything written now.
+import { noted } from "../../models/problems.js";
 import { db } from "../../models/db.js";
 import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
 import { bringBackCopy } from "./annotation.js";
@@ -25,7 +26,7 @@ function preview(copy) {
 }
 
 export async function showEarlierCopies(n) {
-	const copies = (await db.safetyCopies(n.id).catch(() => [])).slice().reverse();
+	const copies = (await db.safetyCopies(n.id).catch(noted("The earlier copies of a card could not be read", { level: "error", part: "Saving" }, []))).slice().reverse();
 	if (!copies.length) return toast("No earlier copies of these notes on this device yet");
 	const list = document.createElement("ul");
 	list.className = "copies";

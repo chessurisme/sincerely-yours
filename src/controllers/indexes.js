@@ -6,6 +6,7 @@
 // deleting an Index, never touches a card or its other Indexes.
 // An idea is only an idea: one quiet line under the list, and nothing is made
 // until the person says yes.
+import { report } from "../models/problems.js";
 import "../styles/pages/indexes.css";
 import "../styles/components/index-pick.css";
 import { aboutName, placesOf, rootIndexes, sortIndexes } from "../models/index-rules.js";
@@ -99,7 +100,8 @@ async function copyId(id) {
 		await navigator.clipboard.writeText(id);
 		haptic("tap");
 		toast(`Copied ${id}`);
-	} catch (_) {
+	} catch (e) {
+		report("An Index's ID could not be copied", e, { level: "warn", part: "Copy" });
 		toast("Could not copy on this browser");
 	}
 }

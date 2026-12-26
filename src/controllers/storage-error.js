@@ -5,6 +5,7 @@
 // Reset the app (services/app-reset.js), which is locked behind a typed phrase
 // and offers the download first. Kept small: it is in the first load, since a
 // failed download of the app's parts is one reason it shows.
+import { report } from "../models/problems.js";
 import { bootErrorKind, bootErrorWords, errorLine, isResetPhrase, RESET_PHRASE, rescueFileName } from "../models/storage-rescue.js";
 import { resetApp } from "../services/app-reset.js";
 import { showSheet, toast } from "../views/components/sheet.js";
@@ -51,6 +52,7 @@ async function downloadWhatsHere(back = () => showStorageError(lastError)) {
 		});
 		return true;
 	} catch (e) {
+		report("What is on this device could not be downloaded", e, { part: "Recovery" });
 		showSheet({
 			title: "The download didn't work",
 			text: `${errorLine(e) || "Nothing could be read."} If you used Google Drive backup, your cards are still there.`,
@@ -86,6 +88,7 @@ function askReset() {
 			await resetApp();
 			location.replace(location.pathname);
 		} catch (e) {
+			report("The app could not be reset", e, { part: "Recovery" });
 			go.textContent = "Erase and reset the app";
 			go.disabled = false;
 			toast(e?.message || "The reset didn't finish. Try again.", 6000);

@@ -1,3 +1,4 @@
+import { noted } from "./models/problems.js";
 import { initResources } from "./controllers/resources.js";
 import { initCrossTab } from "./controllers/cross-tab.js";
 // Sincerely Yours: the app's entry point.
@@ -172,7 +173,7 @@ boot().then(() => {
 	// up, and again when the app comes back on a new day. Loaded late: not needed to open.
 	// Not at once: it writes out every card, and the first sync and the cards are busy then.
 	const idleLater = (fn) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 10000 }) : fn()), 20000);
-	const dailyCopy = () => idleLater(() => import("./models/daily-copies.js").then((m) => m.takeDailyCopy()).catch(() => {}));
+	const dailyCopy = () => idleLater(() => import("./models/daily-copies.js").then((m) => m.takeDailyCopy()).catch(noted("Today's safety copy of your cards could not be made", { level: "error", part: "Saving" })));
 	let copiedOn = new Date().toDateString();
 	dailyCopy();
 	document.addEventListener("visibilitychange", () => {
@@ -183,10 +184,10 @@ boot().then(() => {
 	// The editor (and KaTeX) aren't in the first download (views/editor/lazy-editor.js):
 	// fetched once the cards are up and the page is idle, so writing opens with no wait.
 	const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-	idle(() => preloadEditor().catch(() => {}), { timeout: 4000 });
+	idle(() => preloadEditor().catch(noted("The note editor did not load ahead of time", { part: "App" })), { timeout: 4000 });
 	setTimeout(maybeNudgeExport, 4000);
 	// Signed in from before the age check (COPPA): asked once (controllers/age-check.js).
-	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(() => {}), 2500);
+	if (state.googleLinked) setTimeout(() => import("./controllers/age-check.js").then((m) => m.checkSignedInAge(unlinkGoogle)).catch(noted("The age check could not run", { part: "Account" })), 2500);
 	// Cards saved on another device show here at once (controllers/live-sync.js), once the cards are up.
 	setTimeout(startLiveSync, 1500);
 	// Saved songs get their lyrics again from LRCLIB, timed (controllers/lyrics-refresh.js).
