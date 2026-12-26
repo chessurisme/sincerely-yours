@@ -37,7 +37,7 @@ Anything that goes wrong goes through `report(what, error, { part, level, why, n
 - **The reason** comes from `models/problem-words.js: explain`, by the kind of error. `why` and `next` replace it when the caller knows better. Services put the server's own code on the error (`status`, `reason`) and the first error in `cause`, or the reason is only a guess.
 - **Nothing private goes in.** People paste this. `safeText` hides quoted text (a parser quotes what it stopped at), emails, keys, long codes and addresses past the host. Never put a card's text or title in `what`: use its id (`cid`).
 - The newest 40 stay on this device (`sy-error-log` in `localStorage`), so a crash can be read after a reload. The same problem within ten minutes only counts up.
-- Something big that stopped (signing in, a restore, an import) shows a sheet that stays, with the way to Debug: `controllers/problem-sheet.js: showProblem`. A toast is gone before it is read.
+- Something big that stopped (signing in, a restore, an import) shows a sheet that stays: `controllers/problem-sheet.js: showProblem`, built on `tell` ([styles](styles.md)). Its main button signs in when that is the fix, or runs the `retry` it was given; the other one opens Debug.
 - `controllers/error-log.js` catches what nothing else did.
 
 Files: `models/problems.js`, `models/problem-words.js`, `controllers/problem-sheet.js`, `controllers/error-log.js`, `controllers/debug-page.js: problemsPanel`; tests: `tests/problems.test.js`

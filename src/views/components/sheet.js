@@ -1,5 +1,6 @@
 // Bottom sheets (modals) and the toast.
 import { report } from "../../models/problems.js";
+import { TOAST_MAX, asSheet } from '../../utils/long-message.js';
 import { pulse } from '../../utils/motion.js';
 
 const backdrop = document.getElementById('sheet-backdrop');
@@ -126,6 +127,25 @@ export function hideSheet(silent, action = false) {
 
 export function isSheetOpen() { return !sheet.hidden; }
 
+/**
+ * A message that is too long for a toast, or asks for something: a title, a
+ * line or two, and one main button that says what it does.
+ *   tell({ title, text, cta: 'Try again', onCta, other: 'Close', onOther, onClose })
+ * With no `cta` there is one button, Got it. A sheet that is open is never
+ * taken away: this one waits until it closes.
+ */
+export function tell(opts) {
+  if (current) { document.addEventListener('sheet:closed', () => tell(opts), { once: true }); return; }
+  const { title, text, cta = 'Got it', onCta, other, onOther, onClose } = opts;
+  showSheet({
+    title, text, onDismiss: onClose,
+    actions: [
+      { label: cta, style: 'dark', onClick: onCta },
+      ...(other ? [{ label: other, style: 'white', onClick: onOther || onClose }] : []),
+    ],
+  });
+}
+
 let toastTimer = 0;
 let toastOut = 0;
 // Words that mean something just worked: the button pressed for it pulses.
@@ -140,6 +160,11 @@ const TOAST_ACTION_MS = 9000;
 /** `action`: { label, onClick }, a button at the toast's end (Undo). Pointing at it or focusing it keeps the toast. */
 
 export function toast(msg, ms = TOAST_MIN_MS, action = null) {
+  if (!action && !current && String(msg).length > TOAST_MAX) {
+    // Too much to read before it goes (an error's own words, say): a sheet waits for the person.
+    tell(asSheet(String(msg)));
+    return;
+  }
   ms = Math.max(ms, action ? TOAST_ACTION_MS : TOAST_MIN_MS);
   const by = document.activeElement;
   if (SUCCESS.test(msg) && by && by !== document.body && by.matches('button, [role="button"], .btn')) pulse(by);

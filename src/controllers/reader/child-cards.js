@@ -59,7 +59,7 @@ async function focusCompose(n) {
 		const d = state.draft;
 		const busy = !!((d.title || "").trim() || (d.body || "").trim() || d.files.length);
 		if (busy && !(await putDraftAside())) {
-			toast("Save or clear the draft in Quick Note on Home first. Your words here are kept.", 5000);
+			toast("Save or clear the draft in Quick Note on Home first", 5000);
 			return;
 		}
 		state.draft = { title: "", body, files: [] };

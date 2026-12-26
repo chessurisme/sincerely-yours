@@ -63,6 +63,7 @@ export function report(what, error = null, { part = "App", level = "error", why 
 	// Being offline is not the app breaking.
 	if (level === "error" && words.kind === "offline") level = "warn";
 	const p = {
+		kind: words.kind,
 		at: new Date().toISOString(),
 		part,
 		level,

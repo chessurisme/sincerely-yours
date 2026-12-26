@@ -51,7 +51,7 @@ async function saveSharedOnce() {
 	if (sharedParam !== null) history.replaceState(null, "", location.pathname + location.hash);
 	// Too big for the server to pass on (only when the service worker wasn't there to take it).
 	if (sharedParam === "too-big") toast("That was too big to share in. Open the app once, then share it again", 4000);
-	if (sharedParam === "failed") toast("The share could not be stored. Please free some space and share it again.");
+	if (sharedParam === "failed") toast("No room for that share. Free some space, then share it again");
 		const shared = await db.getSetting("sharedDraft", null).catch(noted("What was shared to the app could not be read", { level: "error", part: "Sharing" }, null));
 	if (!shared) return;
 	toTell = null;
@@ -70,7 +70,7 @@ async function saveSharedOnce() {
 			if (!path || path === "home") go("cards", { replace: true });
 		} catch (e) {
 			report("What was shared to the app could not be saved", e, { part: "Sharing" });
-			toast("Could not save what was shared. It is kept here; reopen the app to try again.");
+			toast("Could not save what was shared. Reopen the app to try again");
 			sendToExtension(shared.card, { ok: false });
 			return;
 		}

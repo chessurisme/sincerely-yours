@@ -122,7 +122,7 @@ function sayOpened() {
 	if (busy() || document.hidden) return void setTimeout(sayOpened, 1000);
 	document.documentElement.classList.add("space-just-opened");
 	setTimeout(() => document.documentElement.classList.remove("space-just-opened"), 4000);
-	toast("Same Space is open. Tap the rainbow button on any card to see the cards near it", 8000);
+	toast("Same Space is open. Tap the rainbow button on a card", 8000);
 }
 
 /** At card 50, once: the button gets its rainbow back, and a small note says so. */

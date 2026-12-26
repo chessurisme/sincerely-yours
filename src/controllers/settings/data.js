@@ -9,7 +9,7 @@ import * as drive from "../../services/google/drive.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { toggleBiometric } from "../../views/settings/data.js";
-import { showSignInNeeded } from "../sign-in-needed.js";
+import { askSignIn, showSignInNeeded } from "../sign-in-needed.js";
 import { renderData } from "./data-page.js";
 
 export function initSettingsData() {
@@ -65,7 +65,7 @@ export function initSettingsData() {
 							report("The backup on Google Drive could not be deleted", e, { part: "Google Drive" });
 							if (isNeedsSignIn(e)) {
 								showSignInNeeded();
-								toast("Sign in with Google again (Profile > Log-in/Sign up) to delete the backup.");
+								askSignIn();
 							} else toast(e.message || "Could not reach Google Drive");
 						}
 					},

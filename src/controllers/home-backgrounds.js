@@ -54,7 +54,7 @@ async function chooseBackground(id) {
 		await db.setSetting("homeBackgroundLast", id);
 	} catch (error) {
 		report("Which Home background you picked could not be remembered", error, { level: "warn", part: "Home background" });
-		toast("The background is selected, but its rotation position couldn't be saved");
+		toast("Background set, but its turn in the rotation wasn't saved");
 	}
 	await refreshBackground();
 }

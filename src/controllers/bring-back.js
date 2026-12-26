@@ -52,7 +52,7 @@ async function fromCopy(copy) {
 		const data = { notes: notes.map((n) => ({ ...n, updatedAt: now })), boxes: boxes.map((b) => ({ ...b, updatedAt: now })), deleted: {}, trash: [], settings: {}, name: "" };
 		afterRestore(await restoreBackup({ data, files: [] }), `the copy of ${when(copy.at)}`);
 	} catch (e) {
-		showProblem(report("The cards in that copy could not be brought back", e, { part: "Recovery" }), { note: "Nothing was changed." });
+		showProblem(report("The cards in that copy could not be brought back", e, { part: "Recovery" }), { note: "Nothing was changed.", retry: () => fromCopy(copy) });
 	}
 }
 
@@ -121,7 +121,7 @@ export async function rescueFromDrive() {
 			ui.update(step === "cards" ? `Reading cards: ${done} of ${total} files` : `Pictures and files: ${done} of ${total}`);
 		});
 	} catch (e) {
-		showProblem(report("The search for old cards on Google Drive stopped", e, { part: "Recovery" }), { note: "Nothing was changed." });
+		showProblem(report("The search for old cards on Google Drive stopped", e, { part: "Recovery" }), { note: "Nothing was changed.", over: true, retry: rescueFromDrive });
 		return;
 	} finally {
 		rescuing = false;
@@ -163,6 +163,6 @@ async function fromZip(blob) {
 		ui.setProgress(1);
 		afterRestore(result, "Google Drive");
 	} catch (e) {
-		showProblem(report("The cards found on Google Drive could not be brought back", e, { part: "Recovery" }), { note: "The recovery file in your Downloads still has them: Settings > Data > Import." });
+		showProblem(report("The cards found on Google Drive could not be brought back", e, { part: "Recovery" }), { note: "The recovery file in your Downloads still has them: Settings > Data > Import.", over: true, retry: () => fromZip(blob) });
 	}
 }

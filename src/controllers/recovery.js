@@ -60,7 +60,7 @@ export function renderRecoveryPage() {
 		// what this one sync did is said once, in a toast.
 		const { ok, changed, problem } = await sync();
 		if (ok) toast(changed ? `Synced: ${changed} change${changed === 1 ? "" : "s"} came in` : "Synced: everything is up to date");
-		else if (problem) showProblem(problem);
+		else if (problem) showProblem(problem, { retry: () => $("#dev-sync").click() });
 		else toast(navigator.onLine ? "The sync has not finished. Try again in a moment" : "You're offline");
 	});
 
@@ -88,7 +88,7 @@ export function renderRecoveryPage() {
 				});
 			else toast(`Downloaded ${cards} from Google Drive`, 4000);
 		} catch (e) {
-			showProblem(report("The backup on Google Drive could not be downloaded", e, { part: "Recovery" }));
+			showProblem(report("The backup on Google Drive could not be downloaded", e, { part: "Recovery" }), { retry: () => $("#dev-drive-download").click() });
 		} finally {
 			value.textContent = "";
 		}
@@ -109,7 +109,7 @@ export function renderRecoveryPage() {
 					onClick: async () => {
 						const first = await sync();
 						if (!first.ok) {
-							if (first.problem) showProblem(first.problem, { note: "Nothing was uploaded." });
+							if (first.problem) showProblem(first.problem, { note: "Nothing was uploaded.", retry: () => $("#dev-resplit").click() });
 							else toast("Couldn't sync first, so nothing was uploaded");
 							return;
 						}

@@ -45,9 +45,9 @@ Google Drive is busy now and then (503), and one failed file used to undo the wh
 - **Slow is not stuck:** a download is given up only after 30 seconds with nothing new, not 30 seconds in all (`readWhileComing`).
 - **Keeping a part:** a volume that can't be read doesn't stop the others. `pullRemote` still fails, with `error.part` ({ notes, left, deleted, name }), and `models/merge.js: takePart` adds the cards this device lacks. It only adds: cards here, the Trash, delete markers, Indexes and settings wait for a whole pull, and so does a note whose card hasn't come (alone it would show as its own card, private or not). **Never upload after a part:** an upload needs a whole pull first, so cards never read are never written over.
 - **Backup stays on:** once Google has signed in, `account.js: connectDrive` leaves backup on when the download stops partway (`keepTrying`), so the minute's retry carries on, and a locked backup asks for its password. `state.cardsToCome` puts "N to come" on the backup's status until a sync finishes.
-- A Google account with no backup says so, instead of "Backed up".
+- What happened is said in a sheet (`controllers/restore-notice.js`): "N cards still to come" with Try again now, which closes by itself once the rest are in, and "No cards in this account" with Use another account.
 
-Files: `services/request.js`, `services/google/drive.js`, `services/drive-sync.js`, `models/merge.js`, `controllers/account.js`, `controllers/sync.js`; tests in `tests/restore-part.test.js` and `tests/e2e/restore.spec.js`
+Files: `services/request.js`, `services/google/drive.js`, `services/drive-sync.js`, `models/merge.js`, `controllers/account.js`, `controllers/restore-notice.js`, `controllers/sync.js`; tests in `tests/restore-part.test.js` and `tests/e2e/restore.spec.js`
 
 ## Clock guard
 

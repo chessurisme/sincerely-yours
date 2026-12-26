@@ -26,7 +26,7 @@ export async function exportData() {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
   await db.setSetting("lastExportAt", new Date().toISOString());
   toast("Backup downloaded, including available attachment files");
- } catch (e) { showProblem(report("The backup could not be downloaded", e, { part: "Export" })); }
+ } catch (e) { showProblem(report("The backup could not be downloaded", e, { part: "Export" }), { retry: exportData }); }
 }
 
 // ---- Import -------------------------------------------------------------------

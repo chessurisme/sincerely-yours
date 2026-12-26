@@ -611,7 +611,7 @@ export function initDebugPage() {
 }
 
 export async function reportProblem() {
-	if (!(await copyReport())) return toast("Couldn't copy on this browser. Open /debug in the search to see the report");
+	if (!(await copyReport())) return toast("Couldn't copy here. Search for /debug to see the report");
 	toast("Report copied. Paste it into the email", 4000);
 	setTimeout(() => (location.href = REPORT_MAIL), 700);
 }
