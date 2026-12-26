@@ -12,6 +12,8 @@ test("the status says what is really going on, the thing to act on first", () =>
 	assert.equal(short({}), "Up to date");
 	assert.equal(short({ pendingBackup: true }), "Changes waiting");
 	assert.equal(short({ syncStuck: true, pendingBackup: true }), "Couldn't sync");
+	assert.equal(short({ syncStuck: true, cardsToCome: 12 }), "12 to come");
+	assert.equal(short({ cardsToCome: 12 }), "Up to date");
 	assert.equal(short({ syncWaits: "loss" }), "Waiting for you");
 	assert.equal(short({ syncWaits: "locked" }), "Locked");
 	assert.equal(short({ offline: true, syncStuck: true }), "Offline");

@@ -53,7 +53,7 @@ async function chooseBackground(id) {
 		await db.setSetting("homeBackgroundLast", id);
 	} catch (error) {
 		console.error("Could not remember the selected home background", error);
-		toast("The background is selected, but its rotation position couldn't be saved");
+		toast("Background set, but its turn in the rotation wasn't saved");
 	}
 	await refreshBackground();
 }

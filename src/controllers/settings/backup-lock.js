@@ -34,7 +34,7 @@ function askNewPassword() {
 					hideSheet();
 					markDirty({ now: true });
 					paintBackupLock();
-					toast("Backup lock queued. Keep the app open while its files are protected and uploaded");
+					toast("Locking your backup. Keep the app open until it's done");
 				},
 			},
 			{ label: "Cancel", style: "white" },
@@ -55,7 +55,7 @@ function confirmUnlock() {
 					await db.setSetting("backupUnlockedAt", await unlock());
 					markDirty({ now: true });
 					paintBackupLock();
-					toast("Backup unlock queued. Keep the app open while its files are migrated");
+					toast("Unlocking your backup. Keep the app open until it's done");
 				},
 			},
 			{ label: "Cancel", style: "white" },

@@ -1,4 +1,4 @@
-import { fetchWithDeadline } from "../request.js";
+import { fetchWithDeadline, patiently, readWhileComing } from "../request.js";
 // Google Drive appDataFolder backup. Sign-in and tokens live in
 // auth.js; every request here asks it for a fresh access token.
 import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
@@ -6,21 +6,33 @@ import { OP_PREFIX } from "../../models/api-ops.js";
 import { VOLUME_PREFIX } from "../../models/volumes.js";
 import { dropAccessToken, getAccessToken } from "./auth.js";
 
-async function send(path, { method, headers, body, signal }) {
+// A whole download may take this long while bytes keep coming (request.js: readWhileComing stops a stuck one).
+const DOWNLOAD_MS = 30 * 60 * 1000;
+
+async function send(path, { method, headers, body, signal, ms }) {
   const token = await getAccessToken();
-  return fetchWithDeadline(path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body, signal }, path.includes("upload") ? 120000 : 30000);
+  return fetchWithDeadline(path, { method, headers: { Authorization: 'Bearer ' + token, ...headers }, body, signal }, ms || (path.includes("upload") ? 120000 : 30000));
 }
 
 // One Google API request. If Google rejects the token (401), renew it once
 // and retry. Throws Error('needs_sign_in') when the user must sign in again.
-async function api(path, { method = 'GET', body, headers = {}, raw = false, signal } = {}) {
-  let res = await send(path, { method, headers, body, signal });
+// Google is busy now and then (503): a read is asked again, a write is left to the next sync.
+function api(path, options = {}) {
+  return (options.method || 'GET') === 'GET' && !options.once ? patiently(() => request(path, options)) : request(path, options);
+}
+
+async function request(path, { method = 'GET', body, headers = {}, raw = false, signal, ms } = {}) {
+  let res = await send(path, { method, headers, body, signal, ms });
   if (res.status === 401) {
     dropAccessToken();
-    res = await send(path, { method, headers, body, signal });
+    res = await send(path, { method, headers, body, signal, ms });
   }
   if (res.status === 401) { const err = new Error('unauthorized'); err.code = 401; throw err; }
-  if (!res.ok) { const error = new Error(`Google returned ${res.status}. Please try again.`); error.code = res.status; throw error; }
+  if (!res.ok) { const error = new Error(`Google returned ${res.status}. Please try again.`); error.code = res.status;
+    // "Too many requests" comes as a 403 too, and passes like the others.
+    if (res.status === 403) error.busy = /rateLimitExceeded/i.test(await res.text().catch(() => ''));
+    throw error;
+  }
   if (raw) return res;
   const ct = res.headers.get('content-type') || '';
   return ct.includes('application/json') ? res.json() : res.text();
@@ -83,8 +95,13 @@ async function gzip(text) {
   return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
 }
 
-async function readBackup(res) {
-  const buf = await res.arrayBuffer();
+/** One file's bytes: a busy Google or a dropped line is asked again, and only a download that stops coming is given up. */
+function download(fileId) {
+  return patiently(() => readWhileComing((signal) => api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true, signal, ms: DOWNLOAD_MS, once: true })));
+}
+
+async function readBackup(blob) {
+  const buf = await blob.arrayBuffer();
   const bytes = new Uint8Array(buf);
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
     return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
@@ -122,7 +139,7 @@ export async function uploadBackup(payload, { expected } = {}) {
 
 /** The backup's text (JSON), unpacked if it was gzipped. */
 export async function downloadBackup(fileId) {
-  return readBackup(await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true }));
+  return readBackup(await download(fileId));
 }
 
 export async function deleteBackups() {
@@ -212,7 +229,7 @@ export async function uploadAppFile(name, text) {
 
 /** An app file's text, unpacked if it was gzipped. */
 export async function downloadAppFile(fileId) {
-  return readBackup(await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true }));
+  return readBackup(await download(fileId));
 }
 
 /* ---- the Extensions API's files ----------------------------------------------
@@ -267,24 +284,8 @@ export async function uploadAttachmentFile(id, blob, type, variant = "") {
   return res.json();
 }
 
-/** One file's bytes. Each try gets two minutes; a try that fails or stalls is
- *  tried again (after 1s, then 3s), so one stuck file never holds up the rest. */
-export async function downloadAttachmentFile(fileId) {
-  for (let attempt = 0; ; attempt++) {
-    const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), 120000);
-    try {
-      const res = await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { raw: true, signal: stop.signal });
-      return await res.blob();
-    } catch (e) {
-      // Sign-in trouble or a file Google says is gone (4xx but 429) won't fix itself.
-      if (e.message === 'needs_sign_in' || e.code === 401 || /returned 4(?!29)\d\d/.test(e.message) || attempt >= 2) throw e;
-      await new Promise((r) => setTimeout(r, attempt ? 3000 : 1000));
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-}
+/** One file's bytes, as a Blob. */
+export const downloadAttachmentFile = (fileId) => download(fileId);
 
 export function deleteAttachmentFile(fileId) {
   return api(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE', raw: true });

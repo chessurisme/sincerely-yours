@@ -5,7 +5,8 @@ import { composer } from "../models/composer-session.js";
 import { db } from "../models/db.js";
 import { mergeRemote } from "../models/merge.js";
 import { state } from "../models/state.js";
-import { pullRemote, pushBackup, seenRemote } from "../services/drive-sync.js";
+import { LockedBackupError } from "../services/backup-crypto.js";
+import { isNeedsSignIn, isNetworkError, pullRemote, pushBackup, seenRemote } from "../services/drive-sync.js";
 import { finishGoogleSignIn, isSignedIn, signOutGoogle, startGoogleSignIn } from "../services/google/auth.js";
 import { readServerTime } from "../services/clock.js";
 import * as drive from "../services/google/drive.js";
@@ -19,7 +20,9 @@ import { renderThread } from "../views/thread/thread.js";
 import { saveNote } from "./composer/composer.js";
 import { go } from "./route.js";
 import { renderData } from "./settings/data-page.js";
-import { confirmLoss, sync } from "./sync.js";
+import { askBackupPassword } from "./settings/backup-password.js";
+import { tellNoBackup, tellPartHere } from "./restore-notice.js";
+import { confirmLoss, keepPart, sync } from "./sync.js";
 
 export async function setAvatarSource(src) {
 	state.avatar = src || "";
@@ -97,6 +100,11 @@ export function restoreDraft() {
 	}
 }
 
+async function useAnotherAccount() {
+	await unlinkGoogle();
+	await signInWithGoogle();
+}
+
 /** Runs on page load. Returns true when this load is the way back from
  *  Google's sign-in (finished or not), false otherwise. */
 export async function resumeGoogleSignIn() {
@@ -166,17 +174,49 @@ async function connectDrive() {
 		else await seenRemote(remote.modifiedTime);
 		state.pendingBackup = false;
 		await db.setSetting("pendingBackup", false);
-		toast("Backed up to Google Drive");
+		state.syncStuck = false;
+		state.cardsToCome = 0;
+		// A cleared device that finds nothing: most often the other Google account.
+		if (!remote && !state.notes.length) tellNoBackup(useAnotherAccount);
+		else toast("Backed up to Google Drive");
 		// Pictures and other files come down now, not on the next save.
 		sync();
 		return true;
 	} catch (e) {
+		await keepPart(e);
+		if (!state.name && e?.part?.name) {
+			state.name = e.part.name;
+			await db.setSetting("name", state.name);
+			setAvatar();
+		}
 		stopLoadingNotes();
+		// The sign-in worked and only the download didn't finish: backup stays on, so
+		// syncing carries on from here (sync.js: RETRY_MS). A sync sends nothing up
+		// until it has read the whole backup, so what is on Drive is safe.
+		if (!isNeedsSignIn(e) && e?.code !== "LOSS_PAUSED") {
+			await keepTrying(e);
+			return true;
+		}
 		state.driveBackup = false;
 		await db.setSetting("driveBackup", false);
 		toast(e.message || "Could not connect to Google Drive");
 		return false;
 	}
+}
+
+/** Connecting stopped partway: says so in plain words, and leaves the rest to the next syncs. */
+async function keepTrying(e) {
+	state.driveBackup = true;
+	state.pendingBackup = true;
+	await db.setSetting("driveBackup", true);
+	await db.setSetting("pendingBackup", true);
+	if (e instanceof LockedBackupError) {
+		state.syncWaits = "locked";
+		askBackupPassword(e.envelope, () => sync());
+		return;
+	}
+	state.syncStuck = true;
+	tellPartHere({ offline: isNetworkError(e) });
 }
 
 /** The placeholder cards give way to the notes (or to the empty thread if there are none). */

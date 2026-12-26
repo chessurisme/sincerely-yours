@@ -33,6 +33,18 @@ Files: `controllers/sync.js`, `models/merge.js`, `models/sync-plan.js`, `service
 
 A sync draws Settings, asks for the backup's password and says when Google needs a new sign-in. The buttons for the same things start syncs, so the two are apart: `controllers/settings/data-page.js` (draws) and `data.js` (buttons), `settings/backup-password.js` (asks) and `backup-lock.js` (the switch), `controllers/sign-in-needed.js`.
 
+## A cleared or new device getting its cards back
+
+Google Drive is busy now and then (503), and one failed file used to undo the whole restore and turn backup off. Now:
+
+- **Asking again:** every read of Drive that meets a busy server is asked again, up to 5 times (`services/request.js: patiently`; a 403 counts only when it says too many requests). Writes are not: the first try may have gone through, so they wait for the next sync. The API's reads do the same, 3 times (`api/_api-drive.js: google`).
+- **Slow is not stuck:** a download is given up only after 30 seconds with nothing new, not 30 seconds in all (`readWhileComing`).
+- **Keeping a part:** a volume that can't be read doesn't stop the others. `pullRemote` still fails, with `error.part` ({ notes, left, deleted, name }), and `models/merge.js: takePart` adds the cards this device lacks. It only adds: cards here, the Trash, delete markers, Indexes and settings wait for a whole pull, and so does a note whose card hasn't come (alone it would show as its own card, private or not). **Never upload after a part:** an upload needs a whole pull first, so cards never read are never written over.
+- **Backup stays on:** once Google has signed in, `account.js: connectDrive` leaves backup on when the download stops partway (`keepTrying`), so the minute's retry carries on, and a locked backup asks for its password. `state.cardsToCome` puts "N to come" on the backup's status until a sync finishes.
+- What happened is said in a sheet (`controllers/restore-notice.js`): "N cards still to come" with Try again now, which closes by itself once the rest are in, and "No cards in this account" with Use another account.
+
+Files: `services/request.js`, `services/google/drive.js`, `services/drive-sync.js`, `models/merge.js`, `controllers/account.js`, `controllers/restore-notice.js`, `controllers/sync.js`; tests in `tests/restore-part.test.js` and `tests/e2e/restore.spec.js`
+
 ## Clock guard
 
 Clock guard: deletes are stamped by the server's time (`models/clock.js: trustedISO`; `services/clock.js: readServerTime` reads the Date header of a `HEAD /api/share`, before each merge, at most every 10 minutes), and `mergeRemote` pulls any delete marker later than that (plus a minute) back to it, with its Trash entry (`merge-guard.js: capMarks`, tested), so a clock at 2099 can't make a delete no edit beats

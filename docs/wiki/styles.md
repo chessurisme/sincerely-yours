@@ -31,6 +31,13 @@ A buzz under the finger goes through `utils/haptics.js: haptic(kind)`, never `na
 
 The computer's layout (tabs, panes, the panel at the side) shows from 1024px on any screen, and down to 700px in a window worked by a mouse, so a small window on a PC keeps its tabs. A phone on its side or a small tablet is that wide too, but has no mouse and keeps the drawer. JS asks `views/media-queries.js: computer`; CSS writes the same query out, and the phone's side of it, since a media query can't be shared. `tests/layout-switch.test.js` fails when one of them differs. Between 700 and 899px an open card's Details is the drawer at its foot; in a split it covers its pane.
 
+## A toast or a sheet
+
+- **A toast is one short line**, 70 letters at most (`utils/long-message.js: TOAST_MAX`), for something that worked or a small slip. It may have one button (Undo, Sign in).
+- **Longer, or it asks for something: a sheet** with `views/components/sheet.js: tell`. A short title, a line or two, one main button that says what it does ("Try again now", not "OK"), and a quiet way out.
+- A long message that still reaches `toast()` (an error's own words) turns into a sheet by itself, its first sentence as the title. `tests/toast-length.test.js` stops the app's own words from getting there.
+- `tell` waits for an open sheet to close. Never bring one up over what someone is doing: a note that nobody asked for (Same Space opened) stays a toast.
+
 ## No pinch zoom
 
 A pinch never zooms the app (Kyle, December 2026): `touch-action` on `<html>` stops a finger's (`styles/base/elements.css`), `controllers/no-zoom.js` a touchpad's. The canvas, the star map and the picture viewer have their own pinch. For eyes that need it bigger there are Text Size in Settings and the browser's own Ctrl with + or the wheel. The page's viewport tag doesn't forbid zoom: a screen reader check (axe) fails on that.

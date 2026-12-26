@@ -6,6 +6,7 @@ import { editor } from "../views/composer/elements.js";
 import { home, thread } from "../views/elements.js";
 import { pull, PULL_MAX, PULL_TRIGGER, releasePull, setPull } from "../views/thread/pull-to-sync.js";
 import { cancelPress } from "./lift-menu.js";
+import { askSignIn } from "./sign-in-needed.js";
 import { sync } from "./sync.js";
 import { haptic } from "../utils/haptics.js";
 
@@ -49,7 +50,7 @@ export async function refreshFromDrive({ onOpen = false } = {}) {
 	home.classList.remove("home--syncing");
 	releasePull(0);
 	pull.busy = false;
-	if (!ok && state.needsSignIn) toast("Sign in with Google again (Profile > Log-in/Sign up) to keep syncing.");
+	if (!ok && state.needsSignIn) askSignIn();
 	else if (!ok && !onOpen) toast("Could not reach Google Drive. Check your connection and try again.");
 	else if (changed) toast(`Synced ${changed} note${changed === 1 ? "" : "s"}`);
 	else if (!onOpen) toast("Up to date");
