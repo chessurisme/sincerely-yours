@@ -8,7 +8,7 @@ import { state } from "./state.js";
 import { mergeUsage } from "./usage-share.js";
 import { changedOnBoth } from "./sync-status.js";
 import { keepWriting } from "./note-guard.js";
-import { keepPlace } from "./child-cards.js";
+import { isChild, keepPlace } from "./child-cards.js";
 import { log } from "./telemetry.js";
 import { mergeTrash, sameTrash } from "./trash.js";
 import { compareSyncedSettings } from "./synced-settings.js";
@@ -168,6 +168,28 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
 	const settings = await mergeSettings(remote.settings || {});
 	if (settings.stale) remoteStale = true;
 	return { changed: toPut.length + toDelete.length + shelf.changed + indexes.changed + (trashChanged ? 1 : 0), settingsChanged: settings.keys.length, settingsKeys: settings.keys, remoteStale };
+}
+
+/**
+ * What came down before a pull failed (services/drive-sync.js: pullVolumes):
+ * the cards this device doesn't have are added, so a cleared device fills up
+ * try by try and the next one only fetches the rest. It only adds: a card that is here,
+ * the Trash, delete markers, Indexes and settings wait for a whole pull.
+ * A note whose card hasn't come is held back too: alone it would show as a card of
+ * its own, and it is that card that says whether it is private.
+ * Resolves { added, held }.
+ */
+export async function takePart({ notes = [], deleted = {} }) {
+	const here = new Set([...state.notes.map((n) => n.id), ...state.trash.map((e) => e.note.id)]);
+	const dead = (n) => [deleted[n.id], state.deleted[n.id]].some((at) => at && at >= (n.updatedAt || ""));
+	const wanted = notes.filter((n) => !here.has(n.id) && !dead(n));
+	const cards = new Set([...state.notes, ...wanted].map((n) => n.id));
+	const fresh = wanted.filter((n) => !isChild(n) || cards.has(n.parentId));
+	const held = wanted.length - fresh.length;
+	if (!fresh.length) return { added: 0, held };
+	await db.commit({ put: fresh.map((note) => ({ note, respectDeleted: true })) }, { source: "sync" });
+	state.notes = await db.allNotes();
+	return { added: fresh.length, held };
 }
 
 /** The same tombstones, the same times. */

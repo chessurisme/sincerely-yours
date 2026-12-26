@@ -6,7 +6,7 @@
 import { report } from "../models/problems.js";
 import { payload } from "../models/backup.js";
 import { db, onSyncedSettingChange } from "../models/db.js";
-import { mergeRemote } from "../models/merge.js";
+import { mergeRemote, takePart } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
@@ -247,6 +247,7 @@ async function syncOnce() {
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		state.syncWaits = "";
+		state.cardsToCome = 0;
 		setOffline(false);
 		if (dashed && !paintSyncMarks()) toast("Everything you saved offline is on Google Drive now");
 		// Files this device lacks come down in the background; the next sync
@@ -283,6 +284,7 @@ async function syncOnce() {
 			renderData();
 			return { ok: false, changed };
 		}
+		changed += await keepPart(e);
 		// Stay pending; we'll try again when back online, on the next save or pull.
 		if (isNeedsSignIn(e)) showSignInNeeded();
 		// Locked with a password on another device: ask for it, then sync again.
@@ -300,6 +302,27 @@ async function syncOnce() {
 		return { ok: false, changed, problem };
 	}
 }
+/** Puts in the cards that came down before a pull failed, and shows them. Resolves how many. */
+export async function keepPart(e) {
+	if (!e?.part) return 0;
+	state.cardsToCome = e.part.left;
+	let added = 0;
+	try {
+		const taken = await takePart(e.part);
+		added = taken.added;
+		state.cardsToCome += taken.held;
+	} catch (error) {
+		// Nothing is lost: the next sync brings them again.
+		report("The cards that came in could not be saved on this device", error, { part: "Restore" });
+	}
+	if (added) {
+		state.loadingNotes = false;
+		renderThread({ keepScroll: true });
+		log("Synchronizer", `${added} cards came in before the sync stopped; ${state.cardsToCome} still to come`, { level: "warn" });
+	}
+	return added;
+}
+
 /** Asks before a merge takes many cards off this device (controllers/loss-guard.js, loaded when needed). */
 export async function confirmLoss(loss) {
 	const { askAboutLoss } = await import("./loss-guard.js");
