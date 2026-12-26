@@ -6,7 +6,7 @@ import { isSignedIn, signOutGoogle } from "../../services/google/auth.js";
 import * as drive from "../../services/google/drive.js";
 import { fileToDataURL } from "../../utils/image-compress.js";
 import { setAvatar } from "../../views/avatar.js";
-import { toast } from "../../views/components/sheet.js";
+import { tell, toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { logoutYes, pictureFrameImg, pictureFrameLetter } from "../../views/settings/profile.js";
 import { setAvatarSource, unlinkGoogle } from "../account.js";
@@ -97,7 +97,14 @@ export function initSettingsProfile() {
 			if (!saved) {
 				logoutAnyway = true;
 				logoutYes.textContent = "Log out anyway";
-				toast("Some notes haven't reached Google Drive yet. Log out now and they stay only on this device.", 5000);
+				tell({
+					title: "Some notes aren't backed up yet",
+					text: "They haven't reached Google Drive. If you log out now, they stay only on this device.",
+					cta: "Stay logged in",
+					onCta: resetLogout,
+					other: "Log out anyway",
+					onOther: () => logoutYes.click(),
+				});
 				return;
 			}
 		}
@@ -143,7 +150,7 @@ export function initSettingsProfile() {
 			location.replace(location.pathname);
 		} catch (e) {
 			btn.disabled = !typedDeletePhrase();
-			toast("Deletion did not finish. Some steps may have completed; your remaining data is still here. Please retry.");
+			tell({ title: "Not everything was deleted", text: "It stopped partway. Some of your data may be gone already, and the rest is still here.", cta: "Try again", onCta: () => btn.click(), other: "Not now" });
 		}
 	});
 }

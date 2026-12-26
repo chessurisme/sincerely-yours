@@ -876,7 +876,7 @@ export async function enterPresent() {
 	schedule();
 	if (prefs.build) startBuild();
 	else seeAll();
-	toast(plan ? "Presenting one card at a time. Tap or press Space for the next. B shows all." : "Presenting. Tap a thing to zoom to it. Alt+E to edit.", 2800);
+	toast(plan ? "One card at a time. Tap or press Space for the next" : "Presenting. Tap a thing to zoom to it. Alt+E to edit.", 2800);
 }
 
 /** Back to editing: what folding moved while presenting is put back. */

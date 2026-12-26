@@ -21,6 +21,7 @@ import { saveNote } from "./composer/composer.js";
 import { go } from "./route.js";
 import { renderData } from "./settings/data-page.js";
 import { askBackupPassword } from "./settings/backup-password.js";
+import { tellNoBackup, tellPartHere } from "./restore-notice.js";
 import { confirmLoss, keepPart, sync } from "./sync.js";
 
 export async function setAvatarSource(src) {
@@ -99,6 +100,11 @@ export function restoreDraft() {
 	}
 }
 
+async function useAnotherAccount() {
+	await unlinkGoogle();
+	await signInWithGoogle();
+}
+
 /** Runs on page load. Returns true when this load is the way back from
  *  Google's sign-in (finished or not), false otherwise. */
 export async function resumeGoogleSignIn() {
@@ -171,13 +177,13 @@ async function connectDrive() {
 		state.syncStuck = false;
 		state.cardsToCome = 0;
 		// A cleared device that finds nothing: most often the other Google account.
-		if (!remote && !state.notes.length) toast("This Google account has no backup yet. If you expected your cards, sign in with your other account", 9000);
+		if (!remote && !state.notes.length) tellNoBackup(useAnotherAccount);
 		else toast("Backed up to Google Drive");
 		// Pictures and other files come down now, not on the next save.
 		sync();
 		return true;
 	} catch (e) {
-		const added = await keepPart(e);
+		await keepPart(e);
 		if (!state.name && e?.part?.name) {
 			state.name = e.part.name;
 			await db.setSetting("name", state.name);
@@ -188,7 +194,7 @@ async function connectDrive() {
 		// syncing carries on from here (sync.js: RETRY_MS). A sync sends nothing up
 		// until it has read the whole backup, so what is on Drive is safe.
 		if (!isNeedsSignIn(e) && e?.code !== "LOSS_PAUSED") {
-			await keepTrying(e, added);
+			await keepTrying(e);
 			return true;
 		}
 		state.driveBackup = false;
@@ -199,7 +205,7 @@ async function connectDrive() {
 }
 
 /** Connecting stopped partway: says so in plain words, and leaves the rest to the next syncs. */
-async function keepTrying(e, added) {
+async function keepTrying(e) {
 	state.driveBackup = true;
 	state.pendingBackup = true;
 	await db.setSetting("driveBackup", true);
@@ -210,8 +216,7 @@ async function keepTrying(e, added) {
 		return;
 	}
 	state.syncStuck = true;
-	const came = added ? `${added} card${added === 1 ? " is" : "s are"} back${state.cardsToCome ? `, ${state.cardsToCome} to come` : ""}. ` : "";
-	toast(`${came}${isNetworkError(e) ? "The internet dropped" : "Google Drive stopped partway"}. Your cards are safe. Keep the app open and it tries again`, 9000);
+	tellPartHere({ offline: isNetworkError(e) });
 }
 
 /** The placeholder cards give way to the notes (or to the empty thread if there are none). */

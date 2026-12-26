@@ -100,7 +100,7 @@ async function loadFile(file) {
 	} catch (_) {
 		return toast("Couldn't read that file");
 	}
-	if (!cues.length) return toast("No timed lines in that file. Try .srt, .vtt, .ass, .sbv, .lrc, .sub or .ttml");
+	if (!cues.length) return toast("No timed lines in that file. Try .srt, .vtt or .lrc");
 	transcriptStatus.delete(n.id);
 	await change((x) => ({ ...x, transcript: { cues, from: "file", name: file.name, at: new Date().toISOString() } }));
 	toast(synced("Transcript loaded"));

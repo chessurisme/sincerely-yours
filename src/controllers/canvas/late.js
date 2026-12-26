@@ -27,5 +27,5 @@ export function hookFolds() {
 		if (foldCode) foldCode.reflowAll(false, moved);
 		else loadFold().then((m) => m.reflowAll(true, moved));
 	};
-	pointerHooks.organize = async (id) => (await loadFold()).organizeMind(id) || toast("These branches join up in more than one way, so they can't be set in order");
+	pointerHooks.organize = async (id) => (await loadFold()).organizeMind(id) || toast("These branches cross, so they can't be set in order");
 }

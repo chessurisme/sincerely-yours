@@ -29,10 +29,19 @@ test("the cards that came down stay, and the rest come on the next try", async (
 	await page.evaluate(() => sessionStorage.setItem("gd_oauth_pending", JSON.stringify({ state: "s", verifier: "v" })));
 	await page.goto("/?code=c&state=s#/cards");
 
-	await expect(page.locator("#toast")).toContainText("1 card is back, 1 to come");
+	const sheet = page.locator("#sheet");
+	await expect(sheet).toContainText("1 card still to come");
+	await expect(sheet).toContainText("1 card is here. Nothing is lost.");
+	await expect(sheet.getByRole("button", { name: "Try again now" })).toBeVisible();
+	if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/modal-${page.viewportSize().width >= 900 ? "computer" : "phone"}.png` }); }
 	await expect(page.getByText("Words of card 1").first()).toBeVisible();
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/part-${page.viewportSize().width >= 900 ? "computer" : "phone"}.png` });
 	expect(writes).toEqual([]);
+	// Still not there: it says so again, instead of going quiet.
+	await sheet.getByRole("button", { name: "Try again now" }).click();
+	await expect(sheet).toContainText("1 card still to come");
+	await sheet.getByRole("button", { name: "Close", exact: true }).last().click();
+	await expect(sheet).toBeHidden();
 	await page.evaluate(() => { location.hash = "#/recovery"; });
 	const recovery = page.locator('[data-page="recovery"]');
 	await expect(recovery.locator("[data-backup-short]")).toHaveText("1 to come");
@@ -41,6 +50,7 @@ test("the cards that came down stay, and the rest come on the next try", async (
 	broken = false;
 	await page.locator("#dev-sync").click();
 	await expect(recovery.locator("[data-backup-short]")).not.toHaveText("1 to come");
+	await expect(page.locator("#toast")).toContainText(/All your cards are here|Synced/);
 	await page.evaluate(() => { location.hash = "#/cards"; });
 	await expect(page.getByText("Words of card 2").first()).toBeVisible();
 });

@@ -201,7 +201,7 @@ export function showBootError(err) {
 export function initApp() {
  window.addEventListener("unhandledrejection", (event) => {
   if (!isWriteFailure(event.reason)) return;
-  event.preventDefault(); toast("That change could not be saved. Your previous saved data is still here; please retry.");
+  event.preventDefault(); toast("That change wasn't saved. Please try it again");
  });
  window.addEventListener("beforeunload", (e) => { if (!isSaved()) { e.preventDefault(); e.returnValue = ""; } });
 	// The database is upgrading (models/db.js) but another open copy of the app on the
