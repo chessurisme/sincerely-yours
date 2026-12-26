@@ -26,6 +26,8 @@ Files: `views/thread/thread.js`, `controllers/thread.js`
 
 `views/thread/masonry.js` places tiles with `translate`; `views/thread/pack.js` is the pure packing (tested). Square or wide photos and covers are two columns wide (`isBig`). A full layout measures every day in one pass (`layoutDays`): never read a card's height one day at a time, since each read in an off-screen day forces its own reflow.
 
+A phone shows one column, or two when Settings > Display > Phone columns says so (`state.phoneColumns`, synced; Cards, Trash and an Index's Masonry). With two there, no card is big: it would fill the screen again. The row shows only where one column is all that fits by itself (`.only-phone`, `styles/pages/rows.css`).
+
 ## Found in your cards
 
 Rows of themes (`views/thread/themes.js`, `models/door.js: findThemes`) go in after every 50 cards, inside `appendCards`. A tap searches for the group; the bar over the results offers "Make it an Index".

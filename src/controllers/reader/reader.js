@@ -26,7 +26,7 @@ import { closeVersions } from "../../views/reader/versions.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { attachmentClick } from "../attachments.js";
 import { openLinkedNote, wikilinkClick } from "../note-links.js";
-import { go, parseHash } from "../route.js";
+import { go, goBack, parseHash } from "../route.js";
 import { openCardBeside, tabBeside } from "../strip.js";
 import { copyReader, readerCopies } from "../../views/pane-copies.js";
 import { hasSameDay } from "../../views/reader/same-day.js";
@@ -181,13 +181,24 @@ export function initReader() {
 	// New content, late images and edits change the card's length.
 	new ResizeObserver(scheduleReaderProgress).observe(readerDoc.querySelector(".reader__article"));
 
-	$("#reader-close").addEventListener("click", () => {
+	const leave = () => {
 		if (reader.getAttribute("aria-modal") === "false") {
 			const previous = history.state?.syFrom;
 			go(previous && isTabPath(previous) && previous !== parseHash().path ? previous : "home");
-		} else if (history.length > 1) history.back();
-		else go("home");
+		} else goBack();
+	};
+	const x = $("#reader-close");
+	// A phone drops the click of a tap made while the page still glides from a
+	// swipe (on a canvas too), so a finger lifted on the X is the tap.
+	let byTouch = 0;
+	x.addEventListener("touchend", (e) => {
+		const t = e.changedTouches[0];
+		if (e.touches.length || !x.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
+		if (e.cancelable) e.preventDefault();
+		byTouch = Date.now();
+		leave();
 	});
+	x.addEventListener("click", () => Date.now() - byTouch > 600 && leave());
 	document.addEventListener("keydown", (e) => {
 		if (e.key !== "Escape" || e.defaultPrevented || !parseHash().path.startsWith("note/") || !reader.classList.contains("reader--open") || isSheetOpen()) return;
 		if (!viewer.hidden) closeViewer();

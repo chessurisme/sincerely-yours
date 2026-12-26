@@ -5,7 +5,7 @@ import { scheduleWindow } from "../views/thread/virtual.js";
 import { wakeCards } from "../views/thread/thread.js";
 import { isDrawer, markSide, setDrawer } from "../views/side.js";
 import { focusedTab } from "../models/open-tabs.js";
-import { go, initRoute, parseHash, renderRoute } from "./route.js";
+import { go, goBack, initRoute, parseHash, renderRoute } from "./route.js";
 import { followTabs, restoreHistoryTab, tabBeside } from "./strip.js";
 // The router: the hash in the address (#/note/<id>, #/settings, …) says what
 // is open, so the back button works. Also the links and back buttons that
@@ -278,8 +278,7 @@ export function initRouter() {
 		}
 		const back = e.target.closest("[data-back]");
 		if (back) {
-			if (history.length > 1) history.back();
-			else go("home");
+			goBack(parentOf(parseHash().path));
 			return;
 		}
 		const themeOption = e.target.closest("[data-theme-option]");
@@ -292,10 +291,7 @@ export function initRouter() {
 			setTextSize(textSizeOption.dataset.textSizeOption);
 		}
 	});
-	pageBackdrop.addEventListener("click", () => {
-		if (history.length > 1) history.back();
-		else go("home");
-	});
+	pageBackdrop.addEventListener("click", () => goBack());
 	// The avatar (the side panel's, Home's, the cards' bar) opens the quick settings menu.
 	$$("[data-open-profile]").forEach((btn) => btn.addEventListener("click", () => openQuickSettings(btn)));
 }

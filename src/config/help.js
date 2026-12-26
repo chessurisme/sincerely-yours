@@ -69,6 +69,11 @@ export const HELP = {
 		lead: "Sets the maximum columns for Cards.",
 		points: ["The layout uses fewer columns when the sidebar, a split pane, or a smaller screen leaves less room."],
 	},
+	phoneColumns: {
+		title: "Phone columns",
+		lead: "How many cards sit side by side on a small screen.",
+		points: ["It works on Cards, and in an Index set to Masonry.", "1: big cards, easy to read.", "2: smaller cards, so you see more at once."],
+	},
 	nested: {
 		title: "Open nested cards in",
 		lead: "Where a card opens when you tap it from the card it sits on, or from one of its notes.",

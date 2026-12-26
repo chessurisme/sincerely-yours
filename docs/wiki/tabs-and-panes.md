@@ -21,7 +21,7 @@ Files: `models/tabs.js` (tested), `models/open-tabs.js`, `views/strip.js`, `view
 
 Each needs the others, so what they share sits below them and nothing imports back up:
 
-- `controllers/route.js` is the address: `parseHash`, `go`, `renderRoute`, `renderNow`. Import these from here.
+- `controllers/route.js` is the address: `parseHash`, `go`, `renderRoute`, `renderNow`. Import these from here. `goBack` (the reader's X, a page's back arrow) leaves for the last place that is neither this one nor the Notepad, and goes Home (or to the page's parent) when there is none: `history.back()` alone did nothing at the app's first place, and after an edit (card, Notepad, card) it showed the same card again.
 - `controllers/router.js` is what each route shows. It hands its drawing to `route.js: initRoute`.
 - `models/open-tabs.js` holds the tabs open now, so `go` and the Notepad can ask for `focusedTab`.
 - `controllers/strip.js` moves the tabs. Its one say in `go` (a card opens beside an open Notepad) is given to `route.js: setDetour`. The Notepad brings a tab forward with the `sy-focus-tab` event.

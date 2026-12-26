@@ -41,7 +41,7 @@ A part never imports `canvas.js`. When a lower part needs a higher one (a tap op
 
 ## A canvas card in the reader
 
-A canvas card in the reader (fills the reader's whole side, edge to edge, beside the notes or over the phone's notes drawer; `.reader--canvas`, set in `views/reader/content.js`; its pages, Show in Canvas and zoom float over its foot; the title and details wait under it; it fits again when its size changes, until moved by hand)
+A canvas card in the reader (fills the reader's whole side, edge to edge, beside the notes or over the phone's notes drawer; `.reader--canvas`, set in `views/reader/content.js`; its pages, Show in Canvas and zoom float over its foot; the title and details wait under it; it fits again when its size changes, until moved by hand). The board starts at the very top (`--doc-pad-t: 0px`: a gap there showed the page's colors as a strip) and has no scrollbar on a phone. `fit` keeps the picture clear of the X and the bar with the stage's `scroll-padding`, read as pixels; a custom property holding a `calc()` reads back as words.
 
 Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 

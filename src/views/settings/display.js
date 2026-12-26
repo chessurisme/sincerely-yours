@@ -45,6 +45,7 @@ export function renderBlockOptions() {
 	toggleWrap.setAttribute("aria-checked", String(state.wrap));
 	const nested = nestedOpen();
 	$$("#nested-options [data-nested-option]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.nestedOption === nested)));
+	$$("#phone-columns-options [data-phone-columns-option]").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.phoneColumnsOption) === state.phoneColumns)));
 	$$("#columns-options [data-columns-option]").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.columnsOption) === state.columns)));
 }
 

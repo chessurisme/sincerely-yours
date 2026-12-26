@@ -194,6 +194,7 @@
    rest wait under it (MEDIA_FIRST). */
 .reader--canvas {
 	--doc-pad-x: 20px;
+	--doc-pad-t: 0px; /* the board starts at the very top: a gap showed the page's colors as a strip */
 	--cv-stage-h: calc(100dvh - var(--strip-h) - var(--reader-bar-h) - var(--reader-drawer-space) - var(--doc-pad-t));
 }
 /* Its width is measured from the scroller, so the canvas can reach past the text column. */
@@ -205,6 +206,12 @@
 }
 .reader--canvas .reader__stage {
 	display: block;
+}
+/* On a phone the board is the page: no scrollbar down its side. */
+@media (max-width: 899px) {
+	.reader--canvas .reader__doc {
+		scrollbar-width: none;
+	}
 }
 @media (min-width: 900px) {
 	.reader--canvas {
@@ -218,8 +225,8 @@
 	margin: 0 calc(50% - 50cqw - var(--doc-pad-x, 0px));
 }
 .cv-viewer__stage {
-	--fit-top: var(--reader-bar-h, 0px);
-	--fit-bottom: 64px;
+	/* The room the picture leaves for the X and the bar (views/canvas/viewer.js: fit reads it, worked out to pixels). */
+	scroll-padding: calc(var(--reader-bar-h, 0px) + var(--safe-t)) 0 64px;
 	position: relative;
 	height: var(--cv-stage-h, min(62vh, 520px));
 	min-height: 320px;

@@ -18,6 +18,7 @@ export const SYNCED_KEYS = new Set([
 	"theme",
 	"textSize",
 	"columns",
+	"phoneColumns",
 	"showDates",
 	"wrap",
 	"shelfSort",

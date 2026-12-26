@@ -46,6 +46,7 @@ export function readDisplaySettings(setting) {
 	}
 	const columns = setting("columns", 3);
 	state.columns = [3, 4, 5].includes(columns) ? columns : 3;
+	state.phoneColumns = setting("phoneColumns", 1) === 2 ? 2 : 1;
 	const sort = setting("shelfSort", "newest");
 	state.shelfSort = ["newest", "name", "recent"].includes(sort) ? sort : "newest";
 }
@@ -60,7 +61,7 @@ export function applyDisplay() {
 	applyDoor();
 }
 
-const DISPLAY = new Set(["avatar", "theme", "textSize", "showDates", "boardHidden", "pinsHidden", "readerNotesHidden", "transcriptHidden", "footnotesHidden", "transcriptParagraphs", "transcriptTimes", "wrap", "columns", "shelfSort", "homeScroll", "homeBackground", "homeBackgrounds"]);
+const DISPLAY = new Set(["avatar", "theme", "textSize", "showDates", "boardHidden", "pinsHidden", "readerNotesHidden", "transcriptHidden", "footnotesHidden", "transcriptParagraphs", "transcriptTimes", "wrap", "columns", "phoneColumns", "shelfSort", "homeScroll", "homeBackground", "homeBackgrounds"]);
 
 async function onSynced(keys) {
 	if (keys.some((k) => DISPLAY.has(k))) {
