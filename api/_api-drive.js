@@ -72,7 +72,12 @@ async function accessToken(rt) {
 	return data.access_token;
 }
 
+// Drive is busy now and then (5xx): a read is asked again after each of these. A write
+// isn't, as the first try may have gone through.
+const BUSY_WAITS_MS = [300, 1200];
+
 async function google(rt, url, init = {}) {
+	let busy = 0;
 	for (let attempt = 0; ; attempt++) {
 		const token = await accessToken(rt);
 		let res;
@@ -81,7 +86,11 @@ async function google(rt, url, init = {}) {
 		} catch (_) {
 			throw new ApiError(503, "Unavailable", "Google Drive could not be reached. Try again in a moment.");
 		}
-		if (res.status === 401 && !attempt) {
+		if (res.status >= 500 && !init.method && busy < BUSY_WAITS_MS.length) {
+			await new Promise((done) => setTimeout(done, BUSY_WAITS_MS[busy++]));
+			continue;
+		}
+		if (res.status === 401 && attempt === busy) {
 			tokens.delete(owner(rt));
 			continue;
 		}

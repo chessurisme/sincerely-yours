@@ -9,13 +9,14 @@ import { normalizeKeep, parseBackup } from "../models/backup.js";
 import { db } from "../models/db.js";
 import { state } from "../models/state.js";
 import * as drive from "./google/drive.js";
-import { openBackup, openFile, sealBackup, sealFile, sealStamp, fileVariant } from "./backup-crypto.js";
+import { LockedBackupError, openBackup, openFile, sealBackup, sealFile, sealStamp, fileVariant } from "./backup-crypto.js";
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { jsonBlob } from "../utils/json-blob.js";
 import { wins } from "../models/note-schema.js";
 import { assignVolumes, listMap, normalizeVolumeList, volumeFile, volumeJson, volumeNumber, volumeRev } from "../models/volumes.js";
 import { log } from "../models/telemetry.js";
 import { incomingIds, sameTime } from "../models/sync-plan.js";
+import { isBusy } from "./request.js";
 
 // The backup is a small file of prerequisites (name, boxes, settings, the
 // trash, what was deleted, and the list of volumes) plus the cards, fifty to
@@ -24,6 +25,8 @@ import { incomingIds, sameTime } from "../models/sync-plan.js";
 // knows which volumes it must send and which it can leave.
 const LIST_KEY = "volumeList";
 const VOLUMES_AT_ONCE = 4;
+// This many volumes given up on because Google is busy ends the pull.
+const BUSY_VOLUMES = 3;
 let knownList = null;
 let expectedBackup;
 let extraBackups = [];
@@ -46,7 +49,11 @@ async function rememberVolumes(list) {
 /**
  * The cards in Drive's volumes. A volume whose cards this device already
  * has, the very same versions, isn't fetched: its cards are read from here.
- * A volume whose file is missing gives none (this device's copies go up again).
+ *
+ * One volume that can't be read doesn't stop the others from coming down. The
+ * sync still fails (nothing may go up over cards this device never saw), and
+ * its error carries what did come in: `part` = { notes, left }, `left` being
+ * how many cards are still to come (models/merge.js: takePart).
  */
 async function pullVolumes(list) {
 	const byId = new Map(state.notes.map((n) => [n.id, n]));
@@ -57,7 +64,10 @@ async function pullVolumes(list) {
 	};
 	let files = null;
 	let fetched = 0;
-	await inParallel(list, VOLUMES_AT_ONCE, async (vol) => {
+	let failure = null;
+	let busy = 0;
+	const unread = [];
+	const readOne = async (vol) => {
 		const mine = vol.ids.map((id) => byId.get(id));
 		if (mine.every(Boolean) && (vol.digest ? await volumeDigest(mine) === vol.digest : vol.rev && volumeRev(mine) === vol.rev)) {
 			mine.forEach(take);
@@ -89,7 +99,29 @@ async function pullVolumes(list) {
 		if (!vol.sum && vol.digest && await volumeDigest(normalized) !== vol.digest) log("Synchronizer", `Volume ${vol.n} reads differently in this version of the app`, { level: "warn" });
 		normalized.forEach(take);
 		fetched++;
+	};
+	await inParallel(list, VOLUMES_AT_ONCE, async (vol) => {
+		// Signed out, offline, locked, or Google busy for one volume after another: the rest would only fail too.
+		const hopeless = failure && (isNeedsSignIn(failure) || isNetworkError(failure) || failure instanceof LockedBackupError || busy >= BUSY_VOLUMES);
+		if (hopeless) {
+			unread.push(vol);
+			return;
+		}
+		try {
+			await readOne(vol);
+		} catch (e) {
+			unread.push(vol);
+			if (isBusy(e)) busy++;
+			// One that needs the person comes before one that only needs time.
+			if (!failure || isNeedsSignIn(e) || e instanceof LockedBackupError) failure = e;
+			log("Synchronizer", `Volume ${vol.n} (${vol.ids.length} cards) could not be read: ${e.message}`, { level: "warn" });
+		}
 	});
+	if (failure) {
+		const left = new Set(unread.flatMap((vol) => vol.ids).filter((id) => !byId.has(id) && !out.has(id)));
+		failure.part = { notes: [...out.values()], left: left.size };
+		throw failure;
+	}
 	log("Synchronizer", `${fetched} of ${list.length} volume${list.length === 1 ? "" : "s"} fetched`, { level: "routine" });
 	return [...out.values()];
 }
@@ -112,7 +144,12 @@ export async function pullRemote({ onIncoming = null } = {}) {
    // Cards made on another device: say how many are coming before their volumes download.
    const coming = onIncoming ? incomingIds({ volumes: remote.volumes, notes: state.notes, trash: state.trash, deleted: state.deleted }) : [];
    if (coming.length) onIncoming(coming);
-   remote.notes = await pullVolumes(remote.volumes);
+   try {
+    remote.notes = await pullVolumes(remote.volumes);
+   } catch (e) {
+    if (e.part) Object.assign(e.part, { deleted: remote.deleted, name: remote.name });
+    throw e;
+   }
   }
   else remote.legacy = true;
   copies.push(remote);
