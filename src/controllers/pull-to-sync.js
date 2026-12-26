@@ -1,6 +1,6 @@
 // Pull to sync: drag the thread down while it is at the top. Past the
 // threshold, letting go syncs with Google Drive; the star spins until it is done.
-import { problemToast } from "../models/problems.js";
+import { showProblem } from "./problem-sheet.js";
 import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
@@ -51,8 +51,8 @@ export async function refreshFromDrive({ onOpen = false } = {}) {
 	releasePull(0);
 	pull.busy = false;
 	if (!ok && state.needsSignIn) toast("Sign in with Google again (Profile > Log-in/Sign up) to keep syncing.");
-	else if (!ok && problem && !onOpen) toast(problemToast(problem), 8000);
-	else if (!ok && !onOpen) toast(state.syncWaits === "loss" ? "The sync waits for your answer about cards that would be removed." : "Google Drive is still changing. The sync will run again soon.");
+	else if (!ok && problem && !onOpen) showProblem(problem);
+	else if (!ok && !onOpen) toast(state.syncWaits === "loss" ? "The sync waits for your answer" : "Drive is still changing. Syncing again soon");
 	else if (changed) toast(`Synced ${changed} note${changed === 1 ? "" : "s"}`);
 	else if (!onOpen) toast("Up to date");
 }

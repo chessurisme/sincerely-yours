@@ -98,6 +98,3 @@ export const noted = (what, options = {}, fallback = undefined) => (error) => {
 	report(what, error, { level: "warn", ...options });
 	return fallback;
 };
-
-/** A toast's words: what went wrong, why, and what to do. */
-export const problemToast = (p) => `${p.what.replace(/[.!]?$/, ".")} ${p.why} ${p.next}`;

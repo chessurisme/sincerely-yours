@@ -85,7 +85,7 @@ function fileProgress() {
 	const { done, total, failed } = fileRun;
 	if (total < 5) return;
 	if (done < total) toast(`Bringing back ${done} of ${total} files…`, 60000);
-	else if (failed) toast(`${total - failed} of ${total} files are back. The rest will try again on the next sync. Type /debug in the search to see why.`, 6000);
+	else if (failed) toast(`${total - failed} of ${total} files are back. The rest come on the next sync`, 4000);
 	else toast("All your notes are home.", 2500);
 }
 
