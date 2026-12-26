@@ -70,6 +70,7 @@ body {
 .side,
 .strip,
 .topbar,
+.tabbar,
 .reader__quick,
 .reader__notes,
 .door__composer,
@@ -130,16 +131,21 @@ body {
 }
 /* A delete or a dark sheet keeps its own solid color: its white words were lost on
    pale glass. White on red in both themes, since dark mode turns --white dark. */
-.sheet.sheet--danger {
+.sheet.sheet--danger,
+.page.page--danger {
 	background: var(--red);
 	color: #fff;
 }
 .sheet--danger .sheet__title,
-.sheet--danger .sheet__close {
+.sheet--danger .sheet__close,
+.page--danger .page__title,
+.page--danger .page__text,
+.page--danger .iconbtn,
+.page--danger .confirm-input {
 	color: #fff;
 }
 .sheet.sheet--dark {
-	background: var(--ink);
+	background: #1a2624;
 }
 .door__composer {
 	border-radius: 28px;

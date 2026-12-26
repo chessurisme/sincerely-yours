@@ -28,6 +28,7 @@ const STABLE = {
 	"escaped marker": "a\\. not a list",
 	"escaped caret": "2\\^10",
 	"math in a line": "Energy $E = mc^2$ here",
+	"math in a heading": "Words\n\n## Area $x^2$ of it",
 	"math block": "$$\n\\frac{a}{b}\n$$",
 	"math in a table": "| a | b |\n| --- | --- |\n| $x^2$ | 2 |",
 	"prices stay text": "Costs $5 and $10, or $5-$6",

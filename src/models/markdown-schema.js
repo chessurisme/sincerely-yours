@@ -216,6 +216,8 @@ const image = {
 export const schema = new Schema({
 	nodes: baseSchema.spec.nodes
 		.update("image", image)
+		// Math too: a heading that held some was left out of the editor whole, and lost on Save.
+		.update("heading", { ...baseSchema.spec.nodes.get("heading"), content: "(text | image | math_inline)*" })
 		.update("list_item", listItem)
 		.update("bullet_list", tightList("bullet_list"))
 		.update("ordered_list", orderedList)

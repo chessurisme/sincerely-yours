@@ -8,12 +8,15 @@
 //     does Math in the "/" menu: its TeX is typed straight in, the math drawn
 //     under it, and only the math shows once the cursor leaves it; tapping the
 //     drawn math opens the same pop-up;
+//   - the pop-up's Professional and Linear move math between the two: a block
+//     on its own line, or small among the words (mathToBlock, mathToLine);
 //   - Mod-Shift-M makes the selected words math, or puts in new math to fill.
 import { InputRule } from "prosemirror-inputrules";
+import { Fragment } from "prosemirror-model";
 import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema } from "../../models/markdown-schema.js";
-import { texToHTML } from "../../utils/tex.js";
+import { oneLine, texToHTML } from "../../utils/tex.js";
 import { addLineAfter } from "./line-after.js";
 
 const { nodes, marks } = schema;
@@ -78,6 +81,41 @@ export function insertInlineMath(state, dispatch) {
 	return true;
 }
 
+// ── From a line to a block, and back ──────────────────────────────────────
+
+/** The math at `pos` in a paragraph, set on a line of its own: the words before and after it become paragraphs. Null where no block fits (a heading). */
+export function mathToBlock(state, pos, tex) {
+	const $pos = state.doc.resolve(pos);
+	const words = $pos.parent;
+	if (words.type !== nodes.paragraph || $pos.nodeAfter?.type !== nodes.math_inline) return null;
+	// Without the spaces that sat on either side of the math.
+	const text = words.textBetween(0, words.content.size, "", "\ufffc");
+	const end = text.slice(0, $pos.parentOffset).trimEnd().length;
+	const start = words.content.size - text.slice($pos.parentOffset + 1).trimStart().length;
+	const before = words.copy(words.content.cut(0, end));
+	const after = words.copy(words.content.cut(start));
+	const block = nodes.math_block.create(null, tex ? schema.text(tex) : null);
+	const holder = $pos.node(-1);
+	const index = $pos.index(-1);
+	// A list item has to begin with a paragraph, even an empty one.
+	const ways = before.content.size ? [[before, block, after]] : [[block, after], [before, block, after]];
+	const parts = ways.map((way) => Fragment.from(way)).find((way) => holder.canReplace(index, index + 1, way));
+	if (!parts) return null;
+	const from = $pos.before();
+	const tr = state.tr.replaceWith(from, $pos.after(), parts);
+	return tr.setSelection(TextSelection.create(tr.doc, from + parts.size - after.nodeSize + 1));
+}
+
+/** The block of math at `pos`, set small in a line of words. Null when its TeX holds a `$`, which would end math in a line early. */
+export function mathToLine(state, pos, tex) {
+	const node = state.doc.nodeAt(pos);
+	const line = oneLine(tex);
+	if (node?.type !== nodes.math_block || !line || line.includes("$")) return null;
+	const words = nodes.paragraph.create(null, nodes.math_inline.create({ tex: line }));
+	const tr = state.tr.replaceWith(pos, pos + node.nodeSize, words);
+	return tr.setSelection(TextSelection.create(tr.doc, pos + words.nodeSize - 1));
+}
+
 // ── How math looks in the editor ──────────────────────────────────────────
 
 /** Math in a line: drawn; tapped, the equation pop-up opens to change it. */
@@ -125,7 +163,8 @@ export class MathInlineView {
 			.then(({ openMathPopup }) =>
 				openMathPopup({
 					tex: this.node.attrs.tex,
-					onApply: (tex) => this.apply(tex),
+					canBlock: !!mathToBlock(this.view.state, this.getPos(), this.node.attrs.tex),
+					onApply: (tex, block) => this.apply(tex, block),
 					onClose: () => {
 						this.popup = false;
 						this.leaveIfEmpty();
@@ -136,11 +175,15 @@ export class MathInlineView {
 			.catch(() => (this.popup = false));
 	}
 
-	/** Writes the pop-up's TeX into the math; emptied, the math is taken out. The cursor goes after it. */
-	apply(tex) {
+	/** Writes the pop-up's TeX into the math, on a line of its own if `block`; emptied, the math is taken out. The cursor goes after it. */
+	apply(tex, block = false) {
 		const pos = this.getPos();
 		if (pos == null) return;
 		const { state } = this.view;
+		// A `$` inside would end math in a line early.
+		const own = (block || tex.includes("$")) && tex.trim() && mathToBlock(state, pos, tex);
+		if (own) return this.view.dispatch(own.scrollIntoView());
+		tex = oneLine(tex);
 		let tr = state.tr;
 		if (!tex.trim()) {
 			tr = tr.delete(pos, pos + this.node.nodeSize);
@@ -194,10 +237,12 @@ export class MathBlockView {
 					openMathPopup({
 						tex: this.node.textContent,
 						block: true,
-						onApply: (tex) => {
+						onApply: (tex, block) => {
 							const at = getPos();
 							if (at == null) return;
 							const { state } = view;
+							const inLine = !block && mathToLine(state, at, tex);
+							if (inLine) return view.dispatch(inLine.scrollIntoView());
 							const content = tex ? schema.text(tex) : null;
 							view.dispatch(state.tr.replaceWith(at + 1, at + 1 + this.node.content.size, content || []));
 						},

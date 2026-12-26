@@ -24,7 +24,7 @@
 	overflow-anchor: none;
 	flex-direction: column;
 	align-items: center;
-	padding: var(--safe-t) var(--gutter) var(--safe-b);
+	padding: var(--safe-t) var(--gutter) calc(var(--tabbar-h) + var(--safe-b));
 	translate: 0 var(--pull, 0px);
 }
 /* Home shows the doorway alone: the cards, their bar and buttons wait in
@@ -380,7 +380,7 @@
 .door__peek {
 	position: absolute;
 	right: var(--gutter);
-	bottom: calc(var(--sp-lg) + var(--safe-b));
+	bottom: calc(var(--tabbar-h) + var(--sp-lg) + var(--safe-b));
 	z-index: 1;
 	width: 36px;
 	height: 36px;

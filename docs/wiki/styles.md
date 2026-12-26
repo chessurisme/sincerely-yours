@@ -4,7 +4,9 @@ The look, the tokens, and what keeps motion from costing speed.
 
 ## Liquid glass
 
-`styles/base/glass.css`, read last, makes the look: a soft colored world (`--glass-world`) behind see-through panels (`--glass-rgb`, `--glass-a`, a blur, a lit edge `--glass-bevel`). Bars, the side panel, tabs, menus, sheets, the Search pop-up and toasts are blurred glass; cards and settings groups are glass without the blur (a wall of blurs scrolls slowly). Never blur a box whose pickers or menus open inside it as `position: fixed`: the blur holds them in. Styles loaded later (Index, Search) use the same tokens, or `:root` in front to win. `prefers-reduced-transparency` and `prefers-contrast: more` turn it solid. Delete sheets (`.sheet--danger`) stay solid red with white words in both themes, and dark sheets solid ink: glass under them made their words unreadable.
+`styles/base/glass.css`, read last, makes the look: a soft colored world (`--glass-world`) behind see-through panels (`--glass-rgb`, `--glass-a`, a blur, a lit edge `--glass-bevel`). Bars, the side panel, tabs, menus, sheets, the Search pop-up and toasts are blurred glass; cards and settings groups are glass without the blur (a wall of blurs scrolls slowly). Never blur a box whose pickers or menus open inside it as `position: fixed`: the blur holds them in. Styles loaded later (Index, Search) use the same tokens, or `:root` in front to win. `prefers-reduced-transparency` and `prefers-contrast: more` turn it solid. Delete sheets (`.sheet--danger`) stay solid red with white words in both themes, and dark sheets one fixed dark color: glass under them made their words unreadable. The Delete Account page is red the same way.
+
+In dark mode `--ink`, `--black` and `--white` trade places. A thing that is dark (or red) in both themes, or a dim over the page, needs fixed colors, or its words vanish and its dim turns white. `btn--white` and `btn--ghost` are for red and dark sheets; on a plain sheet they turn quiet by themselves (`styles/components/sheet.css`).
 
 ## Icons
 

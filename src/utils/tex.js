@@ -10,6 +10,9 @@
 /** `$` math in a line, as cards and the editor read it: no space just inside the dollars, no digit just after. */
 export const INLINE_MATH_RE = /^\$([^\s$](?:[^$\n]*?[^\s\\$])?)\$(?!\d)/;
 
+/** TeX fit to sit in a line: its comments out, its lines run together. */
+export const oneLine = (tex) => tex.replace(/(?<!\\)%.*$/gm, "").replace(/\s*\n\s*/g, " ").trim();
+
 let katex = null;
 let loading = null;
 

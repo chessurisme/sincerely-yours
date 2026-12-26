@@ -6,12 +6,17 @@ import { reader, readerDoc, readerProgress, readerTocBtn } from "./elements.js";
 import { markTocSection } from "./toc.js";
 
 let progressFrame = 0;
+let lastTop = 0;
 
 function updateReaderProgress() {
 	progressFrame = 0;
 	if (!reader.classList.contains("reader--open")) return;
 	const max = readerDoc.scrollHeight - readerDoc.clientHeight;
-	const top = readerDoc.scrollTop;
+	const top = Math.max(0, readerDoc.scrollTop);
+	// The round X steps aside on the way down, so it never sits on the words, and is back on the way up (reader.css).
+	if (top < 48 || top < lastTop - 6) reader.classList.remove("reader--reading");
+	else if (top > lastTop + 6) reader.classList.add("reader--reading");
+	if (Math.abs(top - lastTop) > 6 || top < 48) lastTop = top;
 	reader.classList.toggle("reader--scrolled", top > 4);
 	reader.classList.toggle("reader--long", max > readerDoc.clientHeight * 1.5);
 	readerProgress.style.setProperty("--progress", max > 0 ? Math.min(1, readerDoc.scrollTop / max).toFixed(4) : "0");

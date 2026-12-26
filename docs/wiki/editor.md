@@ -8,6 +8,15 @@ Editor (ProseMirror; it opens at once, no sliding; math opens the equation pop-u
 
 Files: `controllers/composer/`, `views/editor/`, `views/composer/`
 
+## Math: Professional and Linear
+
+- Professional is big, on a line of its own (`$$`, `math_block`): fractions and limits are full height. Linear is small, in line with the words (`$`, `math_inline`). The names are Word's. The equation pop-up says which in a line of words, shows Linear among sample words, and Done moves the math to the one picked.
+- To its own line, the words before and after become paragraphs (`math.js: mathToBlock`). A heading has no room for one, so only Linear can be picked there.
+- Into a line, its TeX loses its comments and line breaks (`utils/tex.js: oneLine`), and it stays in a paragraph of its own (`mathToLine`). TeX with a `$` in it stays a block: the `$` would end it early.
+- A heading can hold math in a line (`markdown-schema.js`). Before, such a heading was left out of the editor whole.
+
+Files: `views/editor/math.js`, `views/editor/math-popup.js`, `utils/tex.js`
+
 ## Editing a card
 
 - Editing a card: always in the Notepad, never in the reader. The reader's pencil (`#reader-edit`, `controllers/reader/edit-mode.js`) opens `openEditor(note)`, the writing alone (to read a card beside it, split its tab); saving or closing goes back to the originating tab's page.

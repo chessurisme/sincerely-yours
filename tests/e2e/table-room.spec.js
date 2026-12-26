@@ -81,6 +81,8 @@ test.describe("a finger", () => {
 		const cdp = await context.newCDPSession(page);
 		const at = { x: b.x + b.width - 3, y: b.y + b.height / 2 };
 		await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+		// Held until the line is grabbed (table-touch-resize.js: HOLD_MS); a swipe only scrolls.
+		await page.waitForTimeout(450);
 		for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x - 20 * i, y: at.y }] });
 		await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 		await expect.poll(() => headWidths(table)).toEqual([36, ...start.slice(1)]);
