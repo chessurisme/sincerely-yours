@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pngName, pngSize, toPng, withOwnNames } from "../src/utils/png.js";
+import { gifFrames, isMoving, pngFile, pngName, pngSize, toPng, withOwnNames } from "../src/utils/png.js";
 
 test("a downloaded picture's name ends in .png", () => {
 	assert.equal(pngName("photo.jpg"), "photo.png");
@@ -32,4 +32,32 @@ test("a PNG is kept as it is, and given its type when it came without one", asyn
 test("two pictures that become the same PNG name don't overwrite each other", () => {
 	const names = withOwnNames([{ name: "photo.png" }, { name: "Photo.png" }, { name: "other.png" }, { name: "photo.png" }]).map((f) => f.name);
 	assert.deepEqual(names, ["photo.png", "Photo (2).png", "other.png", "photo (3).png"]);
+});
+
+// A 1×1 GIF: header, screen, a 2-color table, then frames, then the end.
+const gif = (frames) => {
+	const frame = [0x21, 0xf9, 0x04, 0, 0, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, 0x44, 0x01, 0];
+	return new Uint8Array([...Buffer.from("GIF89a"), 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255, ...Array(frames).fill(frame).flat(), 0x3b]);
+};
+
+test("a GIF moves only when it has more than one frame", () => {
+	assert.equal(gifFrames(gif(1)), 1);
+	assert.equal(gifFrames(gif(3)), 2);
+	assert.equal(isMoving(gif(1)), false);
+	assert.equal(isMoving(gif(2)), true);
+});
+
+test("an animated WebP or AVIF moves; a still WebP doesn't", () => {
+	const webp = (flags) => new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBPVP8X"), 10, 0, 0, 0, flags, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+	assert.equal(isMoving(webp(2)), true);
+	assert.equal(isMoving(webp(0)), false);
+	assert.equal(isMoving(new Uint8Array([0, 0, 0, 0, ...Buffer.from("ftypavis")])), true);
+	assert.equal(isMoving(new Uint8Array([0, 0, 0, 0, ...Buffer.from("ftypavif")])), false);
+});
+
+test("a moving picture downloads as it came, with its own name", async () => {
+	const blob = new Blob([gif(2)], { type: "image/gif" });
+	const out = await pngFile(blob, "dance.gif", () => assert.fail("no PNG was tried"));
+	assert.equal(out.blob, blob);
+	assert.equal(out.name, "dance.gif");
 });
