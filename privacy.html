@@ -89,7 +89,7 @@
 			<a class="back" href="/">← Back to the app</a>
 			<img class="logo" src="/assets/logo.svg" alt="Sincerely Yours" />
 			<h1>Privacy Policy</h1>
-			<p class="muted">Last updated: December 9, 2026</p>
+			<p class="muted">Last updated: December 27, 2026</p>
 
 			<p>
 				Sincerely Yours is a private journal. It was built so that your writing stays yours. This page explains, in
@@ -181,10 +181,18 @@
 				<a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.
 			</p>
 			<p>
-				So a card you save on one device shows on your other open devices at once, they tell each other through
-				<a href="https://ably.com/privacy" rel="noopener">Ably</a>, a live-message service. Each message holds only
-				card IDs and a device ID: never a title, words, a link or a picture. The cards themselves still come from
-				your own Google Drive. Your channel's name is a scrambled code, so Ably can't tell who you are.
+				So a change shows on your other open devices at once, the app sends the changed card through
+				<a href="https://ably.com/privacy" rel="noopener">Ably</a>, a live-message service. The card is locked
+				(encrypted) on your device first. The key is kept in the app's hidden folder in your own Google Drive and on
+				your own devices, and Ably never gets it, so Ably can't read the card. Outside the lock, a message holds only
+				card IDs, a device ID and the key's name: never a title, words, a link or a picture. Your pictures and files,
+				and your full backup, still go only through your Google Drive. Your channel's name is a scrambled code, so
+				Ably can't tell who you are.
+			</p>
+			<p>
+				If you connect an app or an AI through the Extensions page, our server makes the changes they ask for. It
+				then reads that same key from your Google Drive to lock the changed card before it sends it through Ably. The
+				server may hold the key in memory for a few minutes, and never stores the key or the card.
 			</p>
 			<p>
 				Sincerely Yours' use of information received from Google APIs will adhere to the

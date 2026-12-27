@@ -65,6 +65,9 @@ Saved on Google Drive   the backup as it is split: the prerequisites
     (name, boxes, settings, trash, deletes and the list of volumes), then
     Volume I, II, III… of fifty cards each (models/volumes.js). A tap
     opens one to see what's in it.
+Send changes straight   on by default. Off, this device neither sends
+to my devices           nor takes locked changes on the live line; Drive
+                        still brings everything (wiki: sync-and-backup).
 Cards and the AI        send every link card to the AI again, or only
     write the line under the titles of articles saved before there was one.
 Tools                   Bring back deleted cards, the Debug page and a

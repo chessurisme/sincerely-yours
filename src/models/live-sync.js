@@ -1,11 +1,15 @@
-// The small pings that tell the person's other open devices a card is on its
-// way (controllers/live-sync.js sends and hears them through Ably). A ping only
-// ever holds card ids and the sending device's id: never a title, words, a
-// link or a picture. It says "look now"; the cards themselves still come from
-// the person's own Google Drive.
+// What the person's open devices tell each other (controllers/live-sync.js sends and
+// hears it through Ably). In the open, a message only ever holds card ids and the
+// sending device's id: never a title, words, a link or a picture. A changed card goes
+// only as text locked with the person's own key (services/live-seal.js).
 //
-//   coming: { from, ids }  cards saved on `from`, not yet on Drive
-//   ready:  { from, ids }  `from` has put its backup (or an API change) on Drive
+//   coming: { from, ids }        cards saved on `from`, not yet on Drive
+//   change: { from, k, sealed }  one changed card, delete or Index, locked with the key named `k`
+//   ready:  { from, ids }        `from` has put its backup (or an API change) on Drive
+//
+// A change is a head start, never the record: Drive's copy still settles everything, so
+// one that is lost, doubled or late does no harm, and one in doubt is left to Drive
+// (what a change holds, and when it is taken: models/live-change.js).
 //
 // Pure, no DOM: tested in tests/live-sync.test.js.
 
@@ -22,26 +26,23 @@ export function liveMessage(kind, from, ids = []) {
 	return { name: kind, data: JSON.stringify({ from: String(from || "").slice(0, 100), ids: cleanIds(ids) }) };
 }
 
+/** The message for one sealed change. */
+export const changeMessage = (from, k, sealed) => ({ name: "change", data: JSON.stringify({ from: String(from || "").slice(0, 100), k, sealed }) });
+
 /** A message as Ably delivers it (over SSE: `{ name, data, encoding }`), or null when it isn't one of ours. */
 export function readLiveMessage(raw) {
 	let msg = raw;
 	try {
 		if (typeof msg === "string") msg = JSON.parse(msg);
-		if (!msg || !KINDS.has(msg.name)) return null;
+		if (!msg || !(KINDS.has(msg.name) || msg.name === "change")) return null;
 		let data = msg.data;
 		if (typeof data === "string") data = JSON.parse(data);
 		if (!data || typeof data !== "object") return null;
+		if (msg.name === "change") return typeof data.k === "string" && typeof data.sealed === "string" && data.sealed ? { kind: "change", from: typeof data.from === "string" ? data.from : "", ids: [], k: data.k, sealed: data.sealed } : null;
 		return { kind: msg.name, from: typeof data.from === "string" ? data.from : "", ids: cleanIds(data.ids) };
 	} catch (_) {
 		return null;
 	}
-}
-
-/** The cards in `notes` that `known` hasn't seen: the ones this device just made. */
-export function newIds(known, notes) {
-	const out = [];
-	for (const n of notes) if (n && n.id && !known.has(n.id)) out.push(n.id);
-	return out;
 }
 
 /** Of the ids a ping names, the ones this device doesn't have yet (nor has thrown away). */

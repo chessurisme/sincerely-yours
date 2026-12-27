@@ -10,6 +10,7 @@ export const GOOGLE_SCOPES = [
 ].join(' ');
 
 export const BACKUP_FILE_NAME = 'sincerely-yours-backup.json';
+export const LIVE_KEY_FILE = 'sincerely-yours-live-key.json';
 export const EXPORT_SIGNATURE = 'sincerely-yours';
 export const EXPORT_VERSION = 1;
 export const DB_NAME = 'sincerely-yours';

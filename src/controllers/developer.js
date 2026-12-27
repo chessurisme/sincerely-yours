@@ -92,6 +92,7 @@ async function renderDeveloper() {
 		const span = from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`;
 		row(v.n, volumeName(v.n), `${v.bytes ? "" : "~"}${sizeLabel(bytes)}`, `${v.notes.length} card${v.notes.length === 1 ? "" : "s"} · ${span}`, state.driveBackup && v.stale);
 	}
+	$("#toggle-live-cards").setAttribute("aria-checked", String(await db.getSetting("liveCards", true)));
 	paintAiRows();
 }
 
@@ -252,6 +253,13 @@ function init() {
 
 	// The same screen as Settings > Data's (controllers/bring-back.js).
 	$("#dev-rescue").addEventListener("click", () => import("./bring-back.js").then((m) => m.openBringBack()));
+
+	// Off: this device neither sends nor takes locked changes (controllers/live-sync.js); Drive still brings everything.
+	$("#toggle-live-cards").addEventListener("click", async (e) => {
+		const on = !(await db.getSetting("liveCards", true));
+		await db.setSetting("liveCards", on);
+		e.target.closest(".toggle").setAttribute("aria-checked", String(on));
+	});
 
 	$("#dev-ai-refresh").addEventListener("click", () => askRefresh(linkCards(), "all"));
 	$("#dev-ai-hooks").addEventListener("click", () => askRefresh(noHook(), "hook"));
