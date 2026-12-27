@@ -249,7 +249,8 @@ class Menus {
 				if (!img) return;
 				// Older notes keep a size ratio ("1.00") in the alt: that's no name.
 				const name = (img.node.attrs.title || img.node.attrs.alt || "").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60);
-				downloadImage(img.node.attrs.src, name && !/^[\d.]+$/.test(name) ? name : "image").catch(noted("A picture could not be downloaded", { part: "Files" }));
+				const onFail = noted("A picture could not be made a PNG, so it saved as it was", { level: "warn", part: "Files" });
+				downloadImage(img.node.attrs.src, name && !/^[\d.]+$/.test(name) ? name : "image", { onFail }).catch(noted("A picture could not be downloaded", { part: "Files" }));
 			}),
 			button(typeIcon, "Caption", () => this.openCaptionEdit()),
 		);

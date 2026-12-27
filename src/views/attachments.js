@@ -3,19 +3,25 @@ import { parseSubtitles, isSubtitleName, subtitlesLength, timecode } from "../ut
 import { baseName, extensionOf, fileKind } from "../models/attachments.js";
 import { blobFor, urlFor, readText } from "../services/attachments.js";
 import { markLong } from "./long-picture.js";
+import { pngFile } from "../utils/png.js";
+import { report } from "../models/problems.js";
 const PEAK_COUNT = 56;
 
 // ---- download -------------------------------------------------------------------
 
-/** Save the original file, with its own name and type. */
+const notPng = (e) => report("A picture could not be made a PNG, so it saved as it was", e, { level: "warn", part: "Files" });
+
+/** Save the original file, with its own name and type; a picture saves as a PNG. */
 export async function download(meta) {
 	const blob = await blobFor(meta.id);
 	if (!blob) return false;
-	const file = blob.type || !meta.type ? blob : new Blob([blob], { type: meta.type });
+	const typed = blob.type || !meta.type ? blob : new Blob([blob], { type: meta.type });
+	const isPicture = meta.kind === "image" || /^image\//.test(typed.type);
+	const { blob: file, name } = isPicture ? await pngFile(typed, meta.name, notPng) : { blob: typed, name: meta.name };
 	const url = URL.createObjectURL(file);
 	const a = document.createElement("a");
 	a.href = url;
-	a.download = meta.name;
+	a.download = name;
 	document.body.append(a);
 	a.click();
 	a.remove();

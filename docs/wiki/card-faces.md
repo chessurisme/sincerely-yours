@@ -37,7 +37,7 @@ A paragraph of only badge pictures (shields and the like) is one wrapping row (`
 ## Pictures on cards
 
 - Pictures on cards go through `views/cards/media.js: imageEl`. A big picture kept in the note's text (a data: link) is shown from a 1000 px copy, made once while idle and kept in Cache Storage (`services/card-thumbs.js`; the making is `card-thumbs-make.js`, loaded late), using `card-thumbs-v2`.
-- Image attachments on cards, carousel covers and social cards use it too, keyed by file id and byte size. The copy's size is in its name, so the card has its shape before it loads. The reader and downloads show the original. Animation is never flattened.
+- Image attachments on cards, carousel covers and social cards use it too, keyed by file id and byte size. The copy's size is in its name, so the card has its shape before it loads. The reader shows the original, and a download saves it as a PNG (see Downloading a picture in the picture viewer page). Animation is never flattened.
 - While a card picture loads its card wears a turning rainbow ring; one that fails shows Retry (`data-pic` set in `card-thumbs.js`, which also puts `pic-failed` on its holder: never a bare `:has()` rule, checked against every element; the button is `views/cards/pic-retry.js`, loaded on the first failure; `styles/cards/image.css`).
 - `controllers/resources.js` lets go of picture copies only when no card, parked ones included (`virtual.js: allTiles`), still shows them.
 

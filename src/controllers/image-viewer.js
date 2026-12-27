@@ -88,7 +88,8 @@ export function initImageViewer() {
 	$("#viewer-download").addEventListener("click", () => {
 		if (!viewerImg.src) return;
 		const base = session.note ? noteFileName(session.note) : "image";
-		downloadImage(viewerImg.src, base).catch((e) => { report("A picture could not be saved to your device", e, { level: "warn", part: "Files" }); toast("Could not save this image"); });
+		const onFail = (e) => report("A picture could not be made a PNG, so it saved as it was", e, { level: "warn", part: "Files" });
+		downloadImage(viewerImg.src, base, { onFail }).catch((e) => { report("A picture could not be saved to your device", e, { level: "warn", part: "Files" }); toast("Could not save this image"); });
 	});
 
 	// Pictures never bring up the browser's own press menu (save, share, open in
