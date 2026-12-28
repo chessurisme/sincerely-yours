@@ -220,6 +220,18 @@ export const db = {
     for (const id of readCache.keys()) if (!ids.has(id)) readCache.delete(id);
     return notes.map(rememberNote).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)); // newest first
   },
+  /** These cards as they are stored now: id -> note. One that is gone isn't in it. */
+  async notesById(ids) {
+    const found = new Map();
+    if (!ids.length) return found;
+    await tx('notes', 'readonly', (s) => {
+      for (const id of ids) {
+        const req = s.get(id);
+        req.onsuccess = () => { if (req.result) found.set(id, rememberNote(req.result)); };
+      }
+    });
+    return found;
+  },
   getNote(id) { return tx('notes', 'readonly', (s) => s.get(id)).then(rememberNote); },
   /** Saves notes. `source` says which part of the app saved them, for the Debug page. */
   commit,

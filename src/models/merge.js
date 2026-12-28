@@ -1,6 +1,7 @@
 // Merging notes from Drive or an import with the ones on this device.
 import { db } from "./db.js";
 import { combineNotes } from "./note-combine.js";
+import { rereadNotes } from "./note-refresh.js";
 import { wins } from "./note-schema.js";
 import { mergeBoxes } from "./shelf.js";
 import { mergeIndexes } from "./indexes.js";
@@ -156,7 +157,7 @@ export async function mergeRemote(remote, { confirmLoss = null } = {}) {
  if (toPut.length || toDelete.length || deletedChanged || trashChanged) {
   const settings = [...(deletedChanged ? [["deleted", deleted, null, state.deleted]] : []), ...(trashChanged ? [["trash", trash, null, state.trash]] : [])];
   await db.commit({ put: toPut.map((note) => ({ note, base: baseById.get(note.id), respectDeleted: true })), remove: toDelete.map((id) => ({ id, deletedAt: deleted[id] })), settings }, { source: "sync" });
-  if (toPut.length || toDelete.length) state.notes = await db.allNotes();
+  if (toPut.length || toDelete.length) await rereadNotes([...toPut.map((n) => n.id), ...toDelete]);
   if (deletedChanged) state.deleted = await db.getSetting("deleted", {});
   if (trashChanged) state.trash = await db.getSetting("trash", []);
  }
@@ -188,7 +189,7 @@ export async function takePart({ notes = [], deleted = {} }) {
 	const held = wanted.length - fresh.length;
 	if (!fresh.length) return { added: 0, held };
 	await db.commit({ put: fresh.map((note) => ({ note, respectDeleted: true })) }, { source: "sync" });
-	state.notes = await db.allNotes();
+	await rereadNotes(fresh.map((n) => n.id));
 	return { added: fresh.length, held };
 }
 

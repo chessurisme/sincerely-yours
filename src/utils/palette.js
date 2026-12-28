@@ -38,8 +38,9 @@ function plainText(md) {
 
 /** The colors of a palette note, in order, or null if the note has anything else in it. */
 export function parsePaletteNote(md) {
-	// Cheap check first: most notes have no color in them at all.
-	if (!md || !findColors(md.replace(/\\(?=[#(),])/g, "")).length) return null;
+	// Cheap checks first: a pasted picture is something else (and megabytes to look through),
+	// and most notes have no color in them at all.
+	if (!md || md.includes("](data:image/") || !findColors(md.replace(/\\(?=[#(),])/g, "")).length) return null;
 	const text = noteText(md);
 	const colors = findColors(text);
 	if (!colors.length) return null;

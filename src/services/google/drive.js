@@ -4,6 +4,7 @@ import { fetchWithDeadline, patiently, readWhileComing } from "../request.js";
 import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
 import { OP_PREFIX } from "../../models/api-ops.js";
 import { VOLUME_PREFIX } from "../../models/volumes.js";
+import { gzipBlob } from "../../utils/gzip.js";
 import { dropAccessToken, getAccessToken } from "./auth.js";
 
 // A whole download may take this long while bytes keep coming (request.js: readWhileComing stops a stuck one).
@@ -94,10 +95,7 @@ export async function findBackup() {
    quarter), so a device coming back has far less to download. Reading
    checks the first two bytes, so plain JSON from before still loads. */
 
-async function gzip(text) {
-  if (typeof CompressionStream === 'undefined') return null;
-  return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
-}
+const gzip = (text) => gzipBlob(new Blob([text]));
 
 /** One file's bytes: a busy Google or a dropped line is asked again, and only a download that stops coming is given up. */
 function download(fileId) {

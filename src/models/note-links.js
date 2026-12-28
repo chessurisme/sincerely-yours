@@ -58,21 +58,31 @@ export function noteKind(n) {
 	return "";
 }
 
-// Notes by id and by title, made once for each `state.notes` (a new array on
-// every change): every link drawn would otherwise look through all the notes, twice.
+// The shortest an ID in a link can be.
+const ID_MIN = 6;
+const plainId = (id) => id.replace(/[^a-z0-9]/gi, "").toLowerCase();
+
+// Notes by id, by title and by the first letters of the ID, made once for each `state.notes` (a new array on
+// every change): every link drawn would otherwise look through all the notes, and Same Space
+// asks for every link of every note.
 const indexes = new WeakMap();
 function linkIndex() {
 	let index = indexes.get(state.notes);
 	if (!index) {
 		const byId = new Map();
 		const byTitle = new Map();
+		const byStart = new Map();
 		for (const n of state.notes) {
 			byId.set(n.id, n);
+			const id = plainId(n.id);
+			const start = id.slice(0, ID_MIN);
+			if (byStart.has(start)) byStart.get(start).push({ id, note: n });
+			else byStart.set(start, [{ id, note: n }]);
 			const title = (n.title || "").trim().toLowerCase();
 			// The first note with a title wins, as the search through the list did.
 			if (title && !byTitle.has(title)) byTitle.set(title, n);
 		}
-		index = { byId, byTitle };
+		index = { byId, byTitle, byStart };
 		indexes.set(state.notes, index);
 	}
 	return index;
@@ -82,14 +92,24 @@ function linkIndex() {
 export function linkedNote(target) {
 	const raw = target.trim();
 	const t = raw.toLowerCase();
-	const { byId, byTitle: titled } = linkIndex();
+	const { byId, byTitle: titled, byStart } = linkIndex();
 	const byTitle = byId.get(raw) || titled.get(t);
 	if (byTitle) return byTitle;
 	const id = t.replace(/^#/, "");
 	if (!/^[a-z0-9]{6,}$/.test(id)) return null;
 	// An ID can be shortened, as long as it still names exactly one card.
-	const hits = state.notes.filter((n) => n.id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(id));
-	return hits.length === 1 ? hits[0] : null;
+	const hits = (byStart.get(id.slice(0, ID_MIN)) || []).filter((x) => x.id.startsWith(id));
+	return hits.length === 1 ? hits[0].note : null;
+}
+
+// A changed note is a new object, so what was found in it stays true for as long as it is around.
+const targetsKnown = new WeakMap();
+
+/** The [[links]] in a card's text, as written (linkedNote says which card each one is). Read only: the list is shared. */
+export function linkTargets(n) {
+	let known = targetsKnown.get(n);
+	if (!known) targetsKnown.set(n, (known = Object.freeze(wikilinkTargets(n.body))));
+	return known;
 }
 
 // Whether private cards may show by name in a link: the card open (in the
@@ -125,7 +145,7 @@ export function linkView(target) {
 
 /** The cards that link here with [[…]], for the reader's About this card. */
 export function backlinks(n) {
-	return state.notes.filter((x) => x.id !== n.id && wikilinkTargets(x.body).some((t) => linkedNote(t) === n));
+	return state.notes.filter((x) => x.id !== n.id && linkTargets(x).some((t) => linkedNote(t) === n));
 }
 
 /** How many notes link here, for the reader's metadata. */

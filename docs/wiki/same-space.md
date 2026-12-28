@@ -82,6 +82,12 @@ Same Space, in the background: places cards with the AI and keeps every card's l
 - Cards are placed newest first, a batch at a time, while the app is open and idle: not while typing, scrolling or with the editor open, and not on a low battery that isn't charging.
 - A deleted card leaves every list (its spares fill in); an Index change works the lists of its cards out again (math only, no AI).
 
+Looking through every card happens on every batch, so it has to be cheap (Dec 2026: with 1,148 cards and 80 MB of pasted pictures it froze the page 0.3 to 0.7 s every few seconds):
+
+- `factsFor` (which card links to which, their tags and Indexes) is worked out once per set of cards, not once per batch.
+- After opening, `readCards` reads the cards a few milliseconds at a time (`utils/breathe.js`), so the look that follows finds it all remembered.
+- One look at a time: a batch waits for the one before it.
+
 ## The on-device AI (`services/space/ai-worker.js`)
 
 Same Space's AI, in its own worker so the page never waits for it. Two small models from Hugging Face, run here on the device with `Transformers.js`:

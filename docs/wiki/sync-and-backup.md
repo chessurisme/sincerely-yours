@@ -87,6 +87,10 @@ Trash page (`#/trash`): Restore all and Empty Trash sit under the count, two eve
 
 Files: `controllers/trash.js`, `models/trash.js`, `styles/pages/trash-debug.css`
 
+## Reading cards back after a change
+
+After the Trash, Undo, a merge, a tag on many cards or another tab's save, only the cards that were touched are read back (`models/note-refresh.js: rereadNotes`). `db.allNotes()` copies every card and every pasted picture out of storage, and gives new objects, so everything remembered about them is worked out again: keep it for opening the app and for rare things such as an import. Tabs tell each other which cards changed (`controllers/cross-tab.js`).
+
 ## Delete All Cards
 
 Delete All Cards (Data page; type-to-confirm sheet, loaded on first tap; moves every card to the Trash, never away for good, downloads a recovery ZIP first, offers Undo)
@@ -95,7 +99,7 @@ Files: `controllers/settings/delete-cards.js`
 
 ## Bring back deleted cards
 
-- Bring back deleted cards (Settings > Data, and the Trash's Bring back older, both shown only while Developer settings are on, `developer-gate.js: paintDeveloperRow`; Developer): this device's daily copies (`models/daily-copies.js`, the `copies` store, one a day, the newest 7 plus the fullest older one for 30 days, taken after boot and on a new day in `main.js`; their pictures are kept by `copyFiles` in `db.js: collectFiles`) and Google Drive (`rescueFromDrive`).
+- Bring back deleted cards (Settings > Data, and the Trash's Bring back older, both shown only while Developer settings are on, `developer-gate.js: paintDeveloperRow`; Developer): this device's daily copies (`models/daily-copies.js`, the `copies` store, one a day, the newest 7 plus the fullest older one for 30 days, taken after boot and on a new day in `main.js`; their pictures are kept by `copyFiles` in `db.js: collectFiles`; written a card at a time, then gzipped in a worker, `utils/gzip.js`, as big uploads are) and Google Drive (`rescueFromDrive`).
 - Brought-back cards are stamped `merge-guard.js: afterMarks`, later than every delete marker (a broken clock is held to a day ahead)
 
 Files: `controllers/bring-back.js`

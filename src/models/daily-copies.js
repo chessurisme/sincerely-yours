@@ -9,6 +9,8 @@ import { attachmentIndex } from "./attachments.js";
 import { db } from "./db.js";
 import { state } from "./state.js";
 import { dayKey } from "../utils/dates.js";
+import { gzipBlob } from "../utils/gzip.js";
+import { jsonBlob } from "../utils/json-blob.js";
 
 const STORE = "copies";
 /** The newest copies kept, one a day. */
@@ -19,10 +21,10 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Today's copy is taken again, with the day's changes, at most this often. */
 export const REFRESH_HOURS = 6;
 
-async function pack(text) {
-	if (typeof CompressionStream === "undefined") return new Blob([text], { type: "application/json" });
-	const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
-	return new Blob([await new Response(stream).arrayBuffer()], { type: "application/gzip" });
+async function pack(data) {
+	// A card at a time: written out in one go, every card and its pictures froze the page for a second or two.
+	const json = await jsonBlob(data);
+	return (await gzipBlob(json)) || json;
 }
 
 async function unpack(blob) {
@@ -76,7 +78,7 @@ export async function takeDailyCopy(now = new Date()) {
 	// today's copy is brought up to date only after a few hours.
 	if (today && now.getTime() - Date.parse(today.at) < REFRESH_HOURS * 60 * 60 * 1000) return null;
 	const files = [...attachmentIndex([...notes, ...trash.map((e) => e.note)]).keys()];
-	const row = { id: dayKey(now), at: now.toISOString(), stamp, cards: notes.length, trash: trash.length, files, blob: await pack(JSON.stringify({ notes, trash, boxes })) };
+	const row = { id: dayKey(now), at: now.toISOString(), stamp, cards: notes.length, trash: trash.length, files, blob: await pack({ notes, trash, boxes }) };
 	const keep = copiesToKeep([...rows.filter((r) => r.id !== row.id), row], now.getTime());
 	const keepIds = new Set(keep.map((r) => r.id));
 	await db.putRows(STORE, [row]);
