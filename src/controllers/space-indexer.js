@@ -4,13 +4,14 @@
 import { noted, report } from "../models/problems.js";
 import { SPACE_BATCH, SPACE_SAVE_WAIT_MS, SPACE_VERSION } from "../config/constants.js";
 import { db } from "../models/db.js";
-import { linkedNote, shortId } from "../models/note-links.js";
+import { linkedNote, linkTargets, shortId } from "../models/note-links.js";
 import { cachedIds, clearCache, flushCache, loadCache, markStale, removeFromCache, rowFor } from "../models/space-cache.js";
-import { cardMoodCues, dayNumber, isPictureCard, linkTargets } from "../models/space.js";
+import { cardMoodCues, dayNumber, isPictureCard } from "../models/space.js";
 import { state } from "../models/state.js";
 import { feelingsVersion } from "../models/feelings.js";
 import * as space from "../services/space/index.js";
 import { syncSpace } from "../services/space/sync.js";
+import { breather } from "../utils/breathe.js";
 import { setKeptStar } from "../views/thread/lost-star.js";
 
 const CHECK_EVERY_MS = 3000;
@@ -53,8 +54,17 @@ function needsPlacing(n, id) {
 	return !p || p.h !== i.h || p.ph !== i.ph || p.v !== SPACE_VERSION || (space.models.picture && !p.lk);
 }
 
-/** What the math worker needs to know about each card besides its numbers. */
+let factsKnown = { notes: null, indexes: null, feelings: -1, facts: [] };
+
+/** What the math worker needs to know about each card besides its numbers. Asked for after every batch, so it is only worked out again when something changed. */
 function factsFor() {
+	const known = factsKnown;
+	if (known.notes === state.notes && known.indexes === state.indexes && known.feelings === feelingsVersion()) return known.facts;
+	factsKnown = { notes: state.notes, indexes: state.indexes, feelings: feelingsVersion(), facts: workOutFacts() };
+	return factsKnown.facts;
+}
+
+function workOutFacts() {
 	const listsOf = new Map();
 	for (const x of state.indexes) for (const e of x.entries) if (e.kind === "note") (listsOf.get(e.id) || listsOf.set(e.id, []).get(e.id)).push(x.id);
 	return state.notes.map((n) => {
@@ -68,10 +78,34 @@ function factsFor() {
 	});
 }
 
+// One look at a time: it gives the page turns, so another could start halfway through it.
+let looking = null;
+
 /** Compares the notes and Indexes with what's placed, and queues the work. */
 async function reconcile() {
+	while (looking) await looking.catch(() => {}); // whoever started that one hears of it
+	looking = look().finally(() => (looking = null));
+	return looking;
+}
+
+/**
+ * Reads the cards not read yet, a few at a time. Each card's answers are kept with it,
+ * so what comes after is quick; all at once, a thousand cards froze the page for a second.
+ */
+async function readCards() {
+	const breathe = breather();
+	for (const n of state.notes) {
+		inputOf(n);
+		linkTargets(n);
+		isPictureCard(n);
+		await breathe();
+	}
+}
+
+async function look() {
 	if (!space.models.text) return;
 	if (!placed) placed = await space.placedInputs();
+	await readCards();
 	const prev = seenNotes;
 	seenNotes = state.notes;
 	seenIndexes = state.indexes;
@@ -292,6 +326,7 @@ export function initSpaceIndexer() {
 	setTimeout(() => whenIdle(start), START_AFTER_MS);
 	setInterval(() => {
 		if (!started || !space.models.text) return;
+		if (looking) return;
 		if (state.notes !== seenNotes || state.indexes !== seenIndexes || seenFeelings !== feelingsVersion()) reconcile();
 		else pump();
 	}, CHECK_EVERY_MS);

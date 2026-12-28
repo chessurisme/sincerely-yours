@@ -12,6 +12,7 @@ import { normalizeTasks } from "./tasks.js";
 import { tightenEmphasis } from "./tight-emphasis.js";
 import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
+import { holdPictures } from "./held-pictures.js";
 import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
 import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
 
@@ -154,6 +155,9 @@ const escapeAttr = (s) => s.replace(/[&<>"]/g, (c) => ATTR_ESCAPES[c]);
 /** Every `[[target]]` a note's markdown links to, in order. */
 export function wikilinkTargets(md) {
 	const out = [];
+	// Every link has one of these in it. Looking for them is far quicker than the regex, which
+	// reads a pasted picture letter by letter.
+	if (!md || !(md.includes("[[") || md.includes("[\\["))) return out;
 	for (const m of (md || "").matchAll(new RegExp(WIKILINK_MD_RE.source.slice(1), "g"))) {
 		const t = unescapeMd(m[1]).trim();
 		if (t) out.push(t);
@@ -223,9 +227,10 @@ export function sizePicture(el, width) {
 
 export function markdownToCardHTML(md, { smartCheckboxes = false } = {}) {
 	if (!md) return "";
-	const html = marked.parse(readLetterLists(tightenEmphasis(normalizeTasks(md)), { tag: true }).text);
+	const { text, putBack } = holdPictures(md);
+	const html = marked.parse(readLetterLists(tightenEmphasis(normalizeTasks(text)), { tag: true }).text);
 	const clean = purify(html, { ADD_ATTR: ["checked", "disabled", "data-wikilink"], FORBID_ATTR: ["data-smart-checkbox", "data-checkbox-index"] });
-	return lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean, smartCheckboxes))));
+	return putBack(lazyPictures(drawMath(addColorSwatches(tidyBlocks(clean, smartCheckboxes)))));
 }
 
 const commentMarkdown = new Marked({

@@ -9,6 +9,7 @@
 // So an entry stays only while its tombstone is the one it was trashed with.
 import { trustedISO } from "./clock.js";
 import { db } from "./db.js";
+import { rereadNotes } from "./note-refresh.js";
 import { normalizeNotes } from "./note-schema.js";
 import { state } from "./state.js";
 
@@ -42,7 +43,7 @@ export async function moveToTrash(notes) {
  await db.commit({ remove: [...ids].map((id) => ({ id, trashedAt: now })), settings: [["deleted", deleted, null, state.deleted], ["trash", trash, null, state.trash]], precondition: ({ notes: current }) => {
   for (const id of ids) if (!current.get(id)) throw new Error("A card was already deleted in another tab. Refresh and try again.");
  } }, { source: "trash" });
- state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []);
+ await rereadNotes(ids); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []);
 }
 
 /** Restore the note and remove its tombstone in the same durable commit. */
@@ -58,8 +59,7 @@ export async function restoreFromTrash(ids) {
   const current = new Map((settings.get("trash") || []).map((e) => [e.note.id, e.trashedAt]));
   for (const [id, at] of expected) if (notes.get(id) || current.get(id) !== at || settings.get("deleted")?.[id] !== at) throw new Error("The Trash changed in another tab. Reopen it and try again.");
  } }, { source: "restore" });
- state.notes = [...back, ...state.notes.filter((n) => !ids.has(n.id))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
- state.notes = await db.allNotes(); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []); return back.length;
+ await rereadNotes(ids); state.deleted = await db.getSetting("deleted", {}); state.trash = await db.getSetting("trash", []); return back.length;
 }
 
 export async function deleteForever(ids) {

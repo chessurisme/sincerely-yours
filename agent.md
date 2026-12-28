@@ -53,7 +53,7 @@ File names in it are under `src/` unless they start with another folder.
 | [extensions-api](docs/wiki/extensions-api.md) | The REST API, the MCP server, keys, agent sign-in |
 | [design-laws](docs/wiki/design-laws.md) | The 34 design laws. Read its checklist before making or changing a menu, a list or a screen |
 | [styles](docs/wiki/styles.md) | Liquid glass, icons, haptics, motion, fonts |
-| [build-and-tests](docs/wiki/build-and-tests.md) | Size limits, what loads late, what the browser tests cover |
+| [build-and-tests](docs/wiki/build-and-tests.md) | Size limits, what loads late, what the browser tests cover, what freezes the page |
 
 ## Commands
 

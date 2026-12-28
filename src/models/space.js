@@ -7,7 +7,6 @@
 // changes, which `spaceHash` tells: ticking a checkbox, a comment or a new
 // date doesn't change it.
 import { SPACE_MIN_CARDS } from "../config/constants.js";
-import { wikilinkTargets } from "../utils/markdown.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { toLab } from "./space-score.js";
 import { cardEmotions } from "./feelings.js";
@@ -197,11 +196,6 @@ function cssToHex(css) {
 	m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(c);
 	if (m) return `#${[m[1], m[2], m[3]].map((v) => Math.min(255, Number(v)).toString(16).padStart(2, "0")).join("")}`;
 	return "";
-}
-
-/** The [[links]] in a card's text, as written (resolved to cards by the caller). */
-export function linkTargets(n) {
-	return wikilinkTargets(n.body || "");
 }
 
 /** Days since 1970 for a card's day ("2026-11-01"). */
