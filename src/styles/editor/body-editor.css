@@ -3,7 +3,8 @@
 /* Body editor (ProseMirror, see views/editor/body-editor.js) — set in the app's palette
    and type scale. */
 .editor__body .pm-editor {
-	--editor-font-size: var(--fs-body);
+	/* --editor-scale: the Notepad's own text size (views/composer/text-size.js). */
+	--editor-font-size: calc(var(--fs-body) * var(--editor-scale, 1));
 	height: 100%;
 	font-family: var(--f-sans);
 	font-size: var(--editor-font-size);
