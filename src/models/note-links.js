@@ -8,6 +8,7 @@ import { parsePaletteNote } from "../utils/palette.js";
 import { noteType, TYPE_LABEL } from "./card-types.js";
 import { notePlainText } from "./note-text.js";
 import { attachmentNote, hasAttachments, imageNote } from "./note.js";
+import { firstLine } from "./on-this-day.js";
 import { isPrivate } from "./private-cards.js";
 import { state } from "./state.js";
 
@@ -22,10 +23,22 @@ export function shortId(n) {
 	return n.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase();
 }
 
-/** What a link to the note says: its title, or its ID when it has none. */
-export function linkName(n) {
+const LINE_MAX = 60;
+
+/**
+ * What a link to the note says: its whole title, else the start of its first line,
+ * else its first file's whole name. Its ID only when it has none of these.
+ * `deep` is off for a link inside that first line, so two cards that link each other end.
+ */
+export function linkName(n, deep = true) {
 	const title = (n.title || "").trim() || (n.article && n.article.title) || "";
-	return title || `#${shortId(n)}`;
+	if (title) return title;
+	const line = firstLine(n)
+		.replace(/\[\[([^[\]\n]+)\]\]/g, (_, target) => (deep ? linkView(target.trim(), false).label : "…"))
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+		.trim();
+	if (line) return line.length > LINE_MAX ? `${line.slice(0, LINE_MAX - 1).trim()}…` : line;
+	return (n.attachments && n.attachments[0] && n.attachments[0].name) || `#${shortId(n)}`;
 }
 
 /** What goes between the brackets to link the note: its ID, so a new title never breaks the link (the link shows the title). */
@@ -130,14 +143,14 @@ function deletedTarget(target) {
 
 /**
  * What a [[link]] shows: { state: "card" | "private" | "deleted" | "missing", note, label }.
- * A link keeps the card's ID and shows its title. A deleted card is "Deleted card"
+ * A link keeps the card's ID and shows its name (linkName). A deleted card is "Deleted card"
  * (never its old title), and a private one "Private card" unless private cards may show.
  */
-export function linkView(target) {
+export function linkView(target, deep = true) {
 	const n = linkedNote(target);
 	if (n) {
 		if (isPrivate(n) && !privateOn()) return { state: "private", note: n, label: "Private card" };
-		return { state: "card", note: n, label: linkName(n) };
+		return { state: "card", note: n, label: linkName(n, deep) };
 	}
 	if (deletedTarget(target)) return { state: "deleted", note: null, label: "Deleted card" };
 	return { state: "missing", note: null, label: target };
