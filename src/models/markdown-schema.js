@@ -13,6 +13,7 @@ import { TableMap, tableNodes } from "prosemirror-tables";
 import { Transform } from "prosemirror-transform";
 import { checkboxText, cleanColumn, decodeSmart, encodeSmart } from "./smart-table.js";
 import { hasTableLayout, layoutAlign, layoutColor, mergeOwners, packTableCell, readTableLayout, TABLE_COLORS, TABLE_OPTIONS_RE, unpackTableCell } from "../utils/table-layout.js";
+import { holdPictures } from "../utils/held-pictures.js";
 import { normalizeTasks } from "../utils/tasks.js";
 import { tightenEmphasis } from "../utils/tight-emphasis.js";
 import { listMarker, readLetterLists } from "../utils/letter-lists.js";
@@ -503,7 +504,7 @@ tokenizer.block.ruler.before("fence", "math_block", blockMathRule, { alt: ["para
 
 const parser = new MarkdownParser(schema, tokenizer, {
 	...defaultMarkdownParser.tokens,
-	image: { node: "image", getAttrs: (tok) => ({ ...defaultMarkdownParser.tokens.image.getAttrs(tok), layout: tok.meta?.layout || "", width: tok.meta?.width ?? null }) },
+	image: { node: "image", getAttrs: (tok) => ({ ...wholePicture(defaultMarkdownParser.tokens.image.getAttrs(tok)), layout: tok.meta?.layout || "", width: tok.meta?.width ?? null }) },
 	callout: { block: "callout", getAttrs: (tok) => ({ icon: tok.meta?.icon || "pencil", color: tok.meta?.color || "" }) },
 	list_item: { block: "list_item", getAttrs: (tok) => ({ checked: tok.meta?.checked ?? null }) },
 	s: { mark: "strike" },
@@ -529,15 +530,41 @@ const parser = new MarkdownParser(schema, tokenizer, {
 	td: { block: "table_cell", getAttrs: cellAttrs },
 });
 
+// While a note of photos is read, their pixels wait here: markdown-it checks and
+// rewrites every address letter by letter, over a second for 26 photos.
+let waiting = null;
+function wholePicture(attrs) {
+	if (!waiting || !attrs.src) return attrs;
+	const src = waiting.putBack(attrs.src);
+	if (src !== attrs.src) waiting.used++;
+	return { ...attrs, src };
+}
+
+/** The document with every picture whole. One that isn't a picture there (it sits in a code block) is read the slow way. */
+function parseWhole(markdown, parse) {
+	const { text, putBack, count } = holdPictures(markdown);
+	if (!count) return parse(markdown);
+	waiting = { putBack, used: 0 };
+	try {
+		const doc = parse(text);
+		if (waiting.used === count) return doc;
+	} finally {
+		waiting = null;
+	}
+	return parse(markdown);
+}
+
 // Never let a parse failure open a note empty — saving would then wipe it.
 // Fall back to the raw markdown as plain lines so nothing is lost.
 export function parseMarkdown(markdown) {
 	try {
 		// "*words *" reads as emphasis, and is saved back tight (utils/tight-emphasis.js).
-		const { text, kinds } = readLetterLists(tightenEmphasis(normalizeTasks(markdown || "")));
-		const env = { listKinds: kinds };
-		const doc = parser.parse(text, env);
-		return applyTableLayouts(doc, env.tableLayouts || [], env.tableSmarts || []);
+		return parseWhole(markdown || "", (md) => {
+			const { text, kinds } = readLetterLists(tightenEmphasis(normalizeTasks(md)));
+			const env = { listKinds: kinds };
+			const doc = parser.parse(text, env);
+			return applyTableLayouts(doc, env.tableLayouts || [], env.tableSmarts || []);
+		});
 	} catch (err) {
 		report("A note's layout could not be read, so it opened as plain text", err, { level: "warn", part: "Reader" });
 		const lines = (markdown || "").split(/\r?\n/);

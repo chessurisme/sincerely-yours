@@ -12,7 +12,6 @@ let refreshTimer = 0;
 export function refreshSave() {
 	clearTimeout(refreshTimer);
 	refreshTimer = 0;
-	const bodyText = trimMarkdown(editorBody.getMarkdown());
 	// The word count in the corner, like the reader's; nothing while it's empty.
 	const words = (editorBody.getText().match(WORD_RE) || []).length;
 	const count = document.getElementById("editor-words");
@@ -22,7 +21,8 @@ export function refreshSave() {
 	if (tasks.total) parts.push(`${tasks.done.toLocaleString()} of ${tasks.total.toLocaleString()} done`);
 	if (words) parts.push(`${words.toLocaleString()} word${words === 1 ? "" : "s"}`);
 	if (count) count.textContent = parts.join(" · ");
-	editorSave.disabled = isEmptyMarkdown(bodyText) && !composer.files.length;
+	// A picture is enough to save: a note of photos isn't written out just to see that it isn't empty.
+	editorSave.disabled = !composer.files.length && !editorBody.hasPicture() && isEmptyMarkdown(trimMarkdown(editorBody.getMarkdown()));
 }
 
 /**

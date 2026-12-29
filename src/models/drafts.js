@@ -9,6 +9,12 @@ import { state } from "./state.js";
 
 export const MAX_DRAFTS = 10;
 
+// Keeping a note of many photos writes tens of MB and holds typing up a moment, so it
+// waits for a longer pause. Closing, switching tabs or leaving the page still keeps it at once.
+const HEAVY_CHARS = 5_000_000;
+/** How long after the last key a note with this text is kept. */
+export const keepWait = (body, ms) => ((body || "").length > HEAVY_CHARS ? 3000 : ms);
+
 const hasText = (d) => !!(d && ((d.title || "").trim() || (d.body || "").trim()));
 
 /** Keeps the current draft's words (its files are kept on their own, as draftFiles). */

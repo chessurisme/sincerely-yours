@@ -10,8 +10,42 @@ const PIXELS = /[A-Za-z0-9+/=]*/y;
 /** Shorter ones are quicker left where they are. */
 const HELD_MIN = 2000;
 
-/** `{ text, putBack }`: the text with a short name for each big picture, and what turns those names back into pixels. */
+// Opening or saving one card asks for the same text a dozen times. The last few
+// answers are kept, for a few seconds only: each one keeps its whole note in memory.
+const KEPT = 3;
+const KEPT_MS = 5000;
+const KEPT_MIN = 50_000;
+let kept = [];
+let forget = 0;
+
+/**
+ * `{ text, putBack, count }`: the text with a short name for each big picture,
+ * what turns those names back into pixels, and how many there are.
+ */
 export function holdPictures(md) {
+	if (md.length < KEPT_MIN) return hold(md);
+	let known = kept.find((k) => k.md === md);
+	if (!known) {
+		known = { md, answer: hold(md) };
+		kept = [known, ...kept].slice(0, KEPT);
+	}
+	clearTimeout(forget);
+	forget = setTimeout(() => (kept = []), KEPT_MS);
+	// Node (the tests) shouldn't wait for it.
+	forget.unref?.();
+	return known.answer;
+}
+
+/** `fn` run on the text with its pictures set aside, and the pictures put back in what it gives. */
+export function aroundPictures(md, fn) {
+	if (!md || !md.includes("data:image/")) return fn(md);
+	const { text, putBack, count } = holdPictures(md);
+	if (!count) return fn(md);
+	const out = fn(text);
+	return out === text ? md : putBack(out);
+}
+
+function hold(md) {
 	const held = [];
 	let name = "";
 	const parts = [];
@@ -28,7 +62,7 @@ export function holdPictures(md) {
 		held.push(md.slice(at, end));
 		from = START.lastIndex = end;
 	}
-	if (!held.length) return { text: md, putBack: (html) => html };
+	if (!held.length) return { text: md, putBack: (html) => html, count: 0 };
 	parts.push(md.slice(from));
-	return { text: parts.join(""), putBack: (html) => html.replace(new RegExp(`${name}\\.(\\d+)\\.`, "g"), (_, i) => held[i]) };
+	return { text: parts.join(""), putBack: (html) => html.replace(new RegExp(`${name}\\.(\\d+)\\.`, "g"), (_, i) => held[i]), count: held.length };
 }

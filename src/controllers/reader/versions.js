@@ -2,6 +2,7 @@ import { saveNoteChange } from "../../models/note-commands.js";
 // Looking at a card's earlier versions, and restoring one.
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { withVersion } from "../../models/versions.js";
+import { numberedPictures, wholeBody } from "../../models/version-pictures.js";
 import { dayKey } from "../../utils/dates.js";
 import { diffWords } from "../../utils/word-diff.js";
 import { clockTime, shortDate } from "../../utils/format.js";
@@ -20,7 +21,7 @@ function previewVersion(i) {
 	hideHlBar();
 	session.preview = i;
 	reader.dataset.preview = "";
-	renderReaderContent(v.title, v.body, dayKey(new Date(v.savedAt)));
+	renderReaderContent(v.title, wholeBody(n, v), dayKey(new Date(v.savedAt)));
 	showingDiff = false;
 	$("#reader-old-diff").setAttribute("aria-pressed", "false");
 	$("#reader-old-diff").textContent = "Show changes";
@@ -44,12 +45,12 @@ function toggleDiff() {
 	btn.setAttribute("aria-pressed", String(showingDiff));
 	btn.textContent = showingDiff ? "Hide changes" : "Show changes";
 	if (!showingDiff) {
-		renderReaderContent(v.title, v.body, dayKey(new Date(v.savedAt)));
+		renderReaderContent(v.title, wholeBody(n, v), dayKey(new Date(v.savedAt)));
 		return;
 	}
 	const box = document.createElement("div");
 	box.className = "version-diff";
-	const parts = diffWords(v.body, n.body);
+	const parts = diffWords(...numberedPictures(v.body, n.body));
 	if (parts.every((p) => p.type === "same")) {
 		box.textContent = "The text is the same as now.";
 		box.classList.add("version-diff--same");
@@ -68,7 +69,8 @@ async function restoreVersion() {
 	const v = n && n.versions && n.versions[session.preview];
 	if (!v) return;
 	const now = new Date().toISOString();
-	let updated = { ...n, title: v.title, body: v.body, versions: withVersion(n), editedAt: now, updatedAt: now };
+	const body = wholeBody(n, v);
+	let updated = { ...n, title: v.title, body, versions: withVersion(n, body), editedAt: now, updatedAt: now };
 	updated = await saveNoteChange(updated, { base: n });
 	session.note = updated;
 	session.edited = true;

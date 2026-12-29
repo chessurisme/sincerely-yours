@@ -21,7 +21,7 @@ Files: `views/editor/math.js`, `views/editor/math-popup.js`, `utils/tex.js`
 
 - Editing a card: always in the Notepad, never in the reader. The reader's pencil (`#reader-edit`, `controllers/reader/edit-mode.js`) opens `openEditor(note)`, the writing alone (to read a card beside it, split its tab); saving or closing goes back to the originating tab's page.
 - While the Notepad is open in the tab in focus, opening a card puts it in a new tab beside it (`strip.js: setDetour`; `composer.leaving` keeps the Notepad's own way back in its tab); on a phone, or any route that leaves the Notepad, a changed card is saved first (`composer.js: leaveEditor`), never dropped.
-- A card being edited autosaves 1.5 s after typing stops, when its tab is put aside and when the page goes out of sight (`composer.js: autosaveNow`; only the first autosave of an edit keeps an earlier copy, `composer.autosaved`; a new note's words go to its draft, `drafts.js: flushDraftSave`).
+- A card being edited autosaves 1.5 s after typing stops (3 s when its photos make it heavy, `drafts.js: keepWait`), when its tab is put aside and when the page goes out of sight (`composer.js: autosaveNow`; only the first autosave of an edit keeps an earlier copy, `composer.autosaved`; a new note's words go to its draft, `drafts.js: flushDraftSave`).
 - Switching app tabs sets aside an existing card's editor state, title, date and files in `models/composer-session.js`, then restores them when that tab returns. One card edited in two tabs follows its newest save (`composer.js: refreshParked`), unless the other tab has words of its own.
 - A second new card starts empty: the first one's words wait in Drafts until its tab returns (`freeDraft`, `models/drafts.js: setDraftAside`). The tab holding the Notepad shows the notebook-pen icon ("New card" for a new one, `strip.js: tabPlace`) and New Card lights in the side panel (`router.js: markSide`).
 - The reader only reads, though a checklist's boxes tick in place (`controllers/reader/checklist.js`, `data-checkbox-index` set in `views/reader/content.js`)
@@ -35,6 +35,24 @@ Files: `controllers/reader/edit-mode.js`, `controllers/composer/composer.js`
 - The word count shows "2 of 5 done" for a checklist (`getTasks`)
 
 Files: `views/editor/body-editor.js`, `views/composer/composer.js`
+
+## Photos in a card
+
+A pasted photo is kept in the card's text, so 26 photos are 30 MB and more, twice that in memory when the text has a letter like "ē". The rule: hold the whole text as few times as possible.
+
+- The editor writes the note out once for each state of it (`body-editor.js: getMarkdown`). To know whether Save can be pressed it only looks for a picture (`hasPicture`).
+- Never remember an answer by a body with photos in it (a `Map` keyed by text keeps every old copy). That was the crash: each pause while writing left one more copy of all the photos, over 3 GB for 26 of them.
+- Work on a body's words goes through `utils/held-pictures.js`: `aroundPictures(md, fn)` runs `fn` with the photos set aside, and gives back the very same string when nothing changed. The last three answers are kept for 5 seconds.
+- Home's hidden textarea stays empty once the rich editor is in. A draft with photos waits for the rich editor and can't be typed in as plain text.
+
+**Earlier versions keep each photo once** (`models/version-pictures.js`). A photo that is in the card now, or in a newer version, is only named in an older one: `![…](data:image/kept,<name>)`. Before, every edit kept all the photos again, up to 20 times, on the device and on Drive.
+
+- A named photo is always whole somewhere in the same card. `db.commit` sees to it at every write (`healVersions`): a photo taken off the card goes back into the newest version that had it.
+- To show, restore or compare a version, ask for `wholeBody` or `numberedPictures`, never `version.body`.
+- An app from before this, on another device, shows a named photo in an earlier version as broken until it updates. The card itself always has its photos whole.
+- A history from before this is packed the next time its card is edited, not before: a card changed with no new `updatedAt` would look different from Drive's copy.
+
+Files: `models/version-pictures.js`, `models/versions.js`, `utils/held-pictures.js`
 
 ## Answers to sums
 
