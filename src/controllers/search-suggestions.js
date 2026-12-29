@@ -18,7 +18,7 @@ import { allTags } from "../models/tags.js";
 import { searchInput, searchWrap } from "../views/elements.js";
 import { showSheet } from "../views/components/sheet.js";
 import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
-import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
+import { addSearchTag, searchTags, searchType, searchWords, setSearchType, syncSearchState } from "../views/thread/search.js";
 import { clearSearch, openCommandPage, runSearch, showSearch, searchHistory } from "./search.js";
 import { go } from "./route.js";
 
@@ -148,7 +148,7 @@ function update() {
 	const tags = mode === "types" ? [] : allTags().map((t) => t.replace(/\s+/g, "-")).filter((t) => !used.has(t) && (!q || t.includes(q))).slice(0, MAX_TAGS);
 	// The app's own tools: typing "canvas" offers Open Canvas, "trash" the Trash (config/tools.js).
 	const v = searchInput.value.trim().toLowerCase();
-	const bare = !searchType() && !used.size;
+	const bare = !searchType() && !used.size && !searchWords().length;
 	const pages = bare && mode === "both" ? toolsFor(v, { dev: devMode() }).map((t) => (t.page === "trash" && state.trash.length ? { ...t, label: `Open Trash · ${state.trash.length}` } : t)) : [];
 	// An empty box offers the searches made before, and the finer ways to search.
 	const empty = !v && bare;
@@ -215,7 +215,7 @@ function pick(btn) {
 	// A search made before: run it again.
 	if (btn.dataset.suggestRecent) {
 		hideSuggestions();
-		showSearch(btn.dataset.suggestRecent);
+		showSearch(btn.dataset.suggestRecent, { words: true });
 		searchHistory(state.query);
 		searchInput.blur();
 		return;

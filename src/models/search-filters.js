@@ -3,7 +3,8 @@
 // plain words, like the Same Space and private chips. Only a filter the search
 // understands turns into one: "is:nope" stays words. No DOM, so it is tested.
 import { emotionNamed, MOOD_GROUPS, moodOf, MOODS } from "../config/emotions.js";
-import { colorNamed, whenRange } from "./search-when.js";
+import { colorNamed, PLAIN_WHEN, whenRange } from "./search-when.js";
+import { parseQuery } from "./search.js";
 
 const IS = {
 	done: ["Done", "i-check"],
@@ -90,4 +91,28 @@ export function filterChip(word) {
 	if (op === "in" || op === "index" || op === "box" || op === "shelf") return { query, label: `In ${cap(spoken(arg))}`, icon: "i-list-tree" };
 	if (op === "title") return { query, label: `Title: ${spoken(arg)}`, icon: "i-a-large-small" };
 	return null;
+}
+
+// One chip's worth of a search: a phrase in quotes, a date of two words ("last week"), or a word.
+const PIECES = new RegExp(`-?"[^"]+"|${PLAIN_WHEN.source}|\\S+`, "gi");
+
+/**
+ * The words of a finished search, one for each chip: `{ words, rest }`. `rest`
+ * is what asks for nothing yet ("type:aud", "is:nope"), left in the box to fix.
+ */
+export function splitWords(text) {
+	const words = [];
+	const rest = [];
+	for (const [piece] of String(text || "").matchAll(PIECES)) {
+		const asks = Object.values(parseQuery(piece)).some((part) => part.length);
+		(asks ? words : rest).push(piece);
+	}
+	return { words, rest: rest.join(" ") };
+}
+
+/** What a word's chip says: "-apple" is "Not apple", and a phrase keeps curly quotes. */
+export function wordLabel(word) {
+	const not = word.length > 1 && word.startsWith("-");
+	const plain = (not ? word.slice(1) : word).replace(/^"(.+)"$/, "“$1”");
+	return not ? `Not ${plain}` : plain;
 }

@@ -96,7 +96,7 @@ export function inRange(key, r) {
 }
 
 // Dates written plainly inside a search, found before it's split into words.
-const PLAIN_WHEN = /(?<![\w:#-])(today|yesterday|(?:this|last)\s+(?:week|month|year))(?![\w-])/g;
+export const PLAIN_WHEN = /(?<![\w:#-])(today|yesterday|(?:this|last)\s+(?:week|month|year))(?![\w-])/g;
 
 /**
  * Takes plain dates ("last week") out of a search. Returns the search

@@ -17,6 +17,8 @@ Files: `utils/data-images.js`
 ## The box and its chips
 
 - The box, its chips, history steps. Finer filters (`is:read`, `mood:nostalgic`, `has:comment`, `on:last-week`, `from:`, `in:`, `color:`…) become chips with an icon or a mood dot and plain words, like Same Space and private, once the search knows them (`models/search-filters.js: filterChip`, tested); the rest stay words.
+- Enter turns the plain words in the box into chips too, one for each word (`models/search-filters.js: splitWords`, tested). A phrase in quotes and "last week" are one chip; `-apple` reads "Not apple". What asks for nothing yet (`type:aud`) stays in the box to fix. The search finds the same cards as before Enter, so they aren't drawn again.
+- A search from the pop-up or the recent ones is finished, so its words are chips (`showSearch` with `words`). Words from Quick Note or an Index's Search all cards stay in the box to edit. The history step remembers which it was.
 - Chips are white with a thin line (dark in dark mode); only the `private` chip is the other way round (`styles/home/home.css`)
 
 Files: `controllers/search.js`, `views/thread/search.js`, `models/search-filters.js`

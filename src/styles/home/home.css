@@ -189,6 +189,13 @@
 	white-space: nowrap;
 	animation: pop var(--t-menu) var(--ease-out) both;
 }
+/* A long word is cut short, so its x stays in reach. */
+.search__chip--word .search__chip-label {
+	max-width: 16ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	line-height: 1.4;
+}
 .search__chip--space {
 	box-shadow: none;
 }

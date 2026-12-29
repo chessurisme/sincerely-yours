@@ -85,7 +85,7 @@ function draw() {
 function search(q) {
 	closePalette(false);
 	rememberSearch(q);
-	showSearch(q);
+	showSearch(q, { words: true });
 	searchHistory(q);
 }
 
