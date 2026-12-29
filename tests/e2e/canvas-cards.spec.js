@@ -54,7 +54,7 @@ const added = (page) => page.evaluate(() => new Promise((done) => {
 	const request = indexedDB.open("sincerely-yours");
 	request.onsuccess = () => {
 		const row = request.result.transaction("settings").objectStore("settings").get("canvasScratch");
-		row.onsuccess = () => { request.result.close(); done((row.result?.value?.doc?.pages[0]?.elements || []).filter((e) => e.type === "card").length); };
+		row.onsuccess = () => { request.result.close(); done((row.result?.value?.doc?.pages[0]?.elements || []).filter((e) => e.type === "card")); };
 	};
 }));
 
@@ -88,22 +88,43 @@ test("a card is found by its ID and goes on the board by a tap or a key", async 
 	await expect(tiles).toHaveCount(1);
 	await expect(tiles).toHaveAccessibleName(/^Card number 4,/);
 	await tiles.click();
-	await expect.poll(() => added(page)).toBe(1);
+	await expect.poll(() => added(page).then((all) => all.length)).toBe(1);
 	if (await page.locator("#cv-cards").isHidden()) await page.keyboard.press("Alt+c");
 	await box.fill("nothing has these words zzqx");
 	await expect(page.locator("#cv-cards")).toContainText("No cards found.");
 	await box.fill("");
 	await tiles.first().focus();
 	await page.keyboard.press("Enter");
-	await expect.poll(() => added(page)).toBe(2);
+	await expect.poll(() => added(page).then((all) => all.length)).toBe(2);
 	await shot(page, "added");
+});
+
+test("cards tapped one after another never land on each other", async ({ page }) => {
+	await open(page);
+	const drawer = page.locator("#cv-cards");
+	for (let i = 0; i < 6; i++) {
+		if (await drawer.isHidden()) await page.keyboard.press("Alt+c");
+		await page.locator("#cv-cards .cv-wall .tile").nth(i).click();
+		await expect.poll(() => added(page).then((all) => all.length)).toBe(i + 1);
+	}
+	const cards = await added(page);
+	cards.forEach((a, i) => cards.slice(i + 1).forEach((b) => expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false)));
+	if (page.viewportSize().width >= 900) expect(cards[1].y, "the second card sits beside the first").toBe(cards[0].y);
+	// The last one is in view, clear of the drawer.
+	await page.waitForTimeout(600);
+	const last = await page.locator(`#cv-svg [data-ref="${cards[5].noteId}"]`).first().boundingBox();
+	const size = page.viewportSize();
+	expect(last.y).toBeGreaterThan(0);
+	expect(last.y + last.height).toBeLessThan(size.height);
+	if (await drawer.isVisible()) expect(last.x + last.width).toBeLessThan((await drawer.boundingBox()).x);
+	await shot(page, "side-by-side");
 });
 
 test("a card is dragged onto the board, and Compact lists names", async ({ page, viewport }) => {
 	await open(page);
 	if (viewport.width >= 900) {
 		await page.locator("#cv-cards .cv-wall .tile").nth(1).dragTo(page.locator("#cv-svg"), { targetPosition: { x: 300, y: 300 } });
-		await expect.poll(() => added(page)).toBe(1);
+		await expect.poll(() => added(page).then((all) => all.length)).toBe(1);
 	}
 	await page.locator("#cv-appearance").selectOption("compact");
 	await expect(page.locator("#cv-cards .cv-wall")).toHaveCount(0);

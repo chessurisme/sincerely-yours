@@ -271,6 +271,17 @@ export function showBox(box, { max = 1.6, pad = 72, animate = true } = {}) {
 	flyView({ x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z }, animate);
 }
 
+/** Slides the board up or down, no more than it takes, until `box` is clear of the bars at its top and foot. */
+export function slideTo(box) {
+	const b = svgRect();
+	const { x, y, z } = cv.view;
+	const top = box.y * z + y, foot = (box.y + box.h) * z + y;
+	const over = Math.max(0, foot - (b.height - (b.width > 640 ? 100 : 130))); // two bars at a phone's foot
+	// A box taller than the room shows its top.
+	const by = top - over < 72 ? 72 - top : -over;
+	if (by) flyView({ x, y: y + by, z });
+}
+
 /** Brings everything on the page into view (or the start, when it's empty). */
 export function recenter({ animate = true } = {}) {
 	const box = boundsOf(visibleEls());
