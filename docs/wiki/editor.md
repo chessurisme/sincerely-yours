@@ -8,6 +8,16 @@ Editor (ProseMirror; it opens at once, no sliding; math opens the equation pop-u
 
 Files: `controllers/composer/`, `views/editor/`, `views/composer/`
 
+## Text size, for the Notepad only
+
+- The toolbar's Aa button (`menus.js: openSizes`; on a phone it opens in the panel, `sizeTool`, so sizes can be tried while the note shows) makes the note's words 85% to 200% of the app's own Text Size. The title, the menus, cards and the reader keep their size, and nothing in the note is changed.
+- It is `--editor-scale` on `#editor`. The words (`--editor-font-size`) and the column's width (`--editor-width`) both follow it, so a line holds as many words at any size.
+- Kept on this device (`localStorage`), not synced: a phone and a computer want different sizes.
+- Changing it keeps the cursor's line where it is on screen, or the top line when the cursor is out of sight (`setTextSize`).
+- Only an editor given `textSize` has the button: the Notepad, not the reader's notes pad.
+
+Files: `models/editor-text-size.js` (tested), `views/composer/text-size.js`, `views/editor/menus.js`
+
 ## Math: Professional and Linear
 
 - Professional is big, on a line of its own (`$$`, `math_block`): fractions and limits are full height. Linear is small, in line with the words (`$`, `math_inline`). The names are Word's. The equation pop-up says which in a line of words, shows Linear among sample words, and Done moves the math to the one picked.

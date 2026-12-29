@@ -22,6 +22,29 @@ async function notepad(page) {
 	return note;
 }
 
+/** Text size: only the note's words change, the line being written stays in view, and the size is kept. `pick` chooses 140%. */
+async function sizesWords(page, pick) {
+	const note = await notepad(page);
+	for (let i = 1; i <= 40; i++) {
+		await page.keyboard.insertText(`Line ${i} of the plan`);
+		await page.keyboard.press("Enter");
+	}
+	await page.keyboard.insertText("The last line");
+	const size = (el) => el.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+	const others = [page.locator("#editor-title"), page.locator("#editor-words"), page.locator("body")];
+	const words = await size(note);
+	const was = await Promise.all(others.map(size));
+	const last = note.getByText("The last line");
+	await expect(last).toBeInViewport();
+	await pick(last);
+	await expect(note).toBeFocused();
+	await expect(last).toBeInViewport();
+	expect(await size(note)).toBeCloseTo(words * 1.4, 1);
+	expect(await Promise.all(others.map(size))).toEqual(was);
+	await page.reload();
+	await expect(page.locator("#editor")).toHaveAttribute("style", /--editor-scale: 1\.4/);
+}
+
 test.beforeEach(async ({ context }) => {
 	await context.route("**/*", (route) => (new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort()));
 });
@@ -112,6 +135,19 @@ test.describe("on a phone", () => {
 		await expect(panel).toBeHidden();
 	});
 
+	test("Text size opens in the panel and changes only the note's words", async ({ page }) => {
+		await sizesWords(page, async () => {
+			await page.getByRole("button", { name: "Text size", exact: true }).tap();
+			const panel = page.getByRole("region", { name: "All tools" });
+			await panel.getByRole("button", { name: "140%" }).tap();
+			await expect(panel.getByRole("button", { name: "140%" })).toHaveAttribute("aria-pressed", "true");
+			await shot(page, "6-text-size-phone");
+			await panel.getByRole("button", { name: "Back" }).tap();
+			await expect(panel.getByRole("button", { name: /^Text size/ })).toContainText("140%");
+			await shot(page, "7-panel-text-size-phone");
+		});
+	});
+
 	test("over an iPhone's keyboard the Notepad fits the part of the screen that shows", async ({ page }) => {
 		await notepad(page);
 		// An iPhone keeps the page's height and shortens only what shows of it.
@@ -153,4 +189,17 @@ test("on a computer the toolbar is one bar with no gap, over the note", async ({
 	await bar.locator(".pm-slash--dock").hover();
 	await page.mouse.wheel(0, 2000);
 	await expect(bar.getByRole("button", { name: "Find and replace" })).toBeInViewport();
+});
+
+test("on a computer Text size changes only the note's words", async ({ page }, info) => {
+	test.skip(info.project.name === "phone", "a computer's toolbar");
+	await sizesWords(page, async (last) => {
+		const before = (await last.boundingBox()).y;
+		await page.getByRole("button", { name: "Text size", exact: true }).click();
+		await shot(page, "3-text-size-computer");
+		await page.getByRole("menuitemradio", { name: "140%" }).click();
+		// The line being written stays where it was.
+		expect(Math.abs((await last.boundingBox()).y - before)).toBeLessThan(12);
+		await shot(page, "4-text-size-140-computer");
+	});
 });

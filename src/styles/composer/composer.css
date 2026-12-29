@@ -59,7 +59,8 @@
    window; the text is set in the note measure, the same column a card is
    edited in (.reader__article). --note-measure is on :root. */
 :is(#editor, .pane-editor-preview) {
-	--editor-width: var(--note-measure);
+	/* As many words on a line at any of the Notepad's own text sizes. */
+	--editor-width: calc(var(--note-measure) * var(--editor-scale, 1));
 }
 .pane-editor-preview {
 	contain: paint;

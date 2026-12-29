@@ -821,8 +821,9 @@ class ImageView {
  * options.dockEnd: an element of the page's own put at the row's very end.
  * options.phoneBar: on a phone the row sits at the bottom over the keyboard, with
  * a chevron that opens every tool in a panel (dock-panel.js; the Notepad).
+ * options.textSize: { sizes, get, set }, a Text size button in the row (the Notepad).
  */
-export function createBodyEditor(root, { onDefine, dock: docked = false, dockClass = "", dockWhileEditing = false, dockEnd = null, phoneBar = false } = {}) {
+export function createBodyEditor(root, { onDefine, dock: docked = false, dockClass = "", dockWhileEditing = false, dockEnd = null, phoneBar = false, textSize = null } = {}) {
 	let view = null;
 	let dock = null;
 	if (docked) {
@@ -848,7 +849,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 			plugins: [
 				// First, so the `[[` picker and the slash menu see Enter/arrow keys before the keymaps.
 				wikilinkPlugin(),
-				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock, dockEnd, phoneBar }),
+				menusPlugin({ toggleTaskItem, pickImages, onDefine, dock, dockEnd, phoneBar, textSize }),
 				// Before the keymaps, so Tab and → fill in an answer on offer.
 				mathGhostPlugin(),
 				// Before anything that reads Backspace or typed words.

@@ -11,6 +11,7 @@ import { CellSelection } from "prosemirror-tables";
 import { schema } from "../../models/markdown-schema.js";
 import { blockAt } from "../../models/editor-block.js";
 import { phone } from "../media-queries.js";
+import { openPopMenu } from "../components/pop-menu.js";
 import { applyBlock } from "./block-switch.js";
 import { addLineAfter } from "./line-after.js";
 import { singleWord } from "../../services/dictionary.js";
@@ -23,7 +24,7 @@ import { openFind } from "./find.js";
 import { insertFootnote } from "./footnote.js";
 import { insertInlineMath } from "./math.js";
 import { botIcon, chevronUpIcon, indentIcon, outdentIcon, paperclipIcon, redoIcon, undoIcon } from "../icons/lucide.js";
-import { boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
+import { aLargeSmallIcon, boldIcon, bookAIcon, bulletListIcon, checkIcon, codeIcon, copyIcon, dividerIcon, downloadIcon, h1Icon, h2Icon, h3Icon, h4Icon, h5Icon, h6Icon, highlighterIcon, imageIcon, italicIcon, linkIcon, orderedListIcon, pencilIcon, quoteIcon, removeFormattingIcon, strikethroughIcon, tableIcon, todoListIcon, trashIcon, typeIcon, underlineIcon } from "../icons/lucide.js";
 import { reduceMotion, EASE_OUT, MENU_MS } from "../../utils/motion.js";
 
 const { nodes, marks } = schema;
@@ -371,6 +372,10 @@ class Menus {
 				insertInlineMath(this.view.state, this.view.dispatch);
 				this.view.focus();
 			});
+			if (options.textSize) {
+				this.dockSize = dockButton(aLargeSmallIcon, "Text size", () => (this.panel ? this.panel.open(this.sizeTool) : this.openSizes()));
+				this.dockSize.setAttribute("aria-haspopup", "menu");
+			}
 			// The row fades at the side it goes on past, so more tools can be seen to wait there.
 			this.syncEdges = () => {
 				const { scrollLeft, scrollWidth, clientWidth } = this.slash;
@@ -459,7 +464,7 @@ class Menus {
 	dockRow() {
 		const block = (...labels) => labels.map((label) => this.blockButton(this.items.find((item) => item.label === label)));
 		const [bold, italic, underline, strike, highlight, sup, sub] = this.dockMarks;
-		const find = [this.dockFind, ...(this.options.onDefine ? [this.dockDefine] : [])];
+		const find = [this.dockFind, ...(this.options.onDefine ? [this.dockDefine] : []), ...(this.dockSize ? [this.dockSize] : [])];
 		const groups = this.onPhone
 			? [
 					[bold, italic, underline, highlight, strike],
@@ -511,8 +516,15 @@ class Menus {
 			value: (s) => this.items.find((i) => i.kind === blockAt(s).text)?.label || "",
 			sub: [styles.map((label) => block(label))],
 		};
+		const { textSize } = this.options;
+		this.sizeTool = textSize && {
+			icon: aLargeSmallIcon,
+			label: "Text size",
+			value: () => `${textSize.get()}%`,
+			sub: [textSize.sizes.map((size) => ({ label: `${size}%`, run: () => this.setTextSize(size), active: () => textSize.get() === size }))],
+		};
 		const home = [
-			[this.stylesTool],
+			[this.stylesTool, ...(this.sizeTool ? [this.sizeTool] : [])],
 			[
 				[mark(marks.strong, boldIcon, "Bold"), mark(marks.em, italicIcon, "Italic"), mark(marks.underline, underlineIcon, "Underline"), mark(marks.strike, strikethroughIcon, "Strikethrough")],
 				mark(marks.highlight, highlighterIcon, "Highlight"),
@@ -756,6 +768,36 @@ class Menus {
 		b.addEventListener("click", () => (this.panel ? this.panel.open(this.stylesTool) : this.toggleHeadings(this.headings.hidden, b)));
 		this.headingsBtn = b;
 		return b;
+	}
+
+	/** The Notepad's own text size, from the row's button on a computer. */
+	openSizes() {
+		const { textSize } = this.options;
+		this.dockSize.setAttribute("aria-expanded", "true");
+		openPopMenu({
+			anchor: this.dockSize,
+			label: "Text size",
+			items: [{ head: "Notepad text size" }, ...textSize.sizes.map((size) => ({ id: String(size), label: `${size}%`, checked: textSize.get() === size }))],
+			onPick: (id) => this.setTextSize(Number(id)),
+			onClose: () => this.dockSize.setAttribute("aria-expanded", "false"),
+		});
+	}
+
+	/** Sets it with the cursor's line staying where it is on screen, or the top line when the cursor is out of sight. */
+	setTextSize(size) {
+		const { view } = this;
+		const scroller = view.dom.closest(".editor__body");
+		const box = scroller.getBoundingClientRect();
+		let pos = view.state.selection.head;
+		let { top } = view.coordsAtPos(pos);
+		if (top < box.top || top > box.bottom) {
+			pos = view.posAtCoords({ left: box.left + box.width / 2, top: box.top + 24 })?.pos ?? pos;
+			top = view.coordsAtPos(pos).top;
+		}
+		this.options.textSize.set(size);
+		scroller.scrollTop += view.coordsAtPos(pos).top - top;
+		// The menus and table handles find their places again.
+		view.dispatch(view.state.tr);
 	}
 
 	toggleHeadings(open, btn = this.headingsBtn) {
