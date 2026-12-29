@@ -36,6 +36,7 @@ A part never imports `canvas.js`. When a lower part needs a higher one (a tap op
 | `models/canvas-boxes.js` | What a thing covers, what touches it, moving and fitting it |
 | `models/canvas-folding.js` | What a collapsed thing hides |
 | `models/canvas-groups.js` | Groups, and copies of what is picked |
+| `models/canvas-spot.js` | Where a card added with a tap goes, and how far a duplicate does |
 | `models/canvas-check.js` | A canvas from outside, made well-formed |
 | `models/canvas-code.js` | The canvas as code, and back |
 
@@ -69,12 +70,21 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 
 ## Drawer, menus and moving things
 
-- Canvas's Picture tool uses `P`. Its cards drawer uses the same search rules as Cards and offers Original/Compact designs; `appearance` is kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead of square size handles (`canvas/overlay.js: paintOverlay`).
+- Canvas's Picture tool uses `P`. `appearance` is kept through backups and canvas code. With Arrow or Line in hand, the picked element shows its round nodes instead of square size handles (`canvas/overlay.js: paintOverlay`).
 - Element right-clicks use the existing selection tools and More actions (`canvas/toolbar.js`). A long press does the same on a phone (`canvas/pointer.js`, `held`), and the click from lifting the finger is skipped so it can't pick a row.
 - Right-click or a long press on an empty spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's own copy and a card copied elsewhere (`models/copied.js`, set by the card's long-press Copy). Both menus have a grab bar on top (`toolbar.js: dragPop`) that moves them inside the board.
-- Home previews use the original faces too (`canvas/card-face.js`, a shell that loads the drawing in `card-face-draw.js` with the first canvas card; `canvas/real.js`); recursive canvas references fall back to a compact drawing. The drawer's Show more button loads another 80 matches so older cards are reachable. Cropped image elements and original faces keep rounded corners.
+- Home previews use the original faces too (`canvas/card-face.js`, a shell that loads the drawing in `card-face-draw.js` with the first canvas card; `canvas/real.js`); recursive canvas references fall back to a compact drawing. Cropped image elements and original faces keep rounded corners.
 - Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving things snaps, only to what is on screen, to edges and middles (`move.js: smartSnap`) and to the whitespace between things: the same gap to a neighbor that two others have, or the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
-- Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
+- Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`), if the new copy would be in view (at least half of it, clear of the drawer). Otherwise it goes right beside the one it was copied from, so it is never lost off screen (`models/canvas-spot.js: copyStep`, tested). When the original itself is out of view, the board goes to the copy.
+
+## Add a card
+
+- The cards drawer (the card button in the tools, Alt+C, or Add a card… in the "…") looks like the reader's Same Day tab: the cards with their own faces in two columns, last changed first, so a card is found by its look. The search box stays on top and follows the same rules as Cards (an ID and `on:<day>` too).
+- A tap (or Enter) adds the card to a row in the middle of the board, clear of the drawer. The next ones go beside it, left to right, as many as fit across (one on a phone), and a full row goes on below its tallest card (`models/canvas-spot.js: freeSpot`, tested; frames and lines don't count). The board slides up or down when the new card is out of view (`core.js: slideTo`). A mouse can drag a card to any spot. On a phone the drawer closes after a tap. The faces are `inert`: nothing in them can be tapped.
+- 24 cards are drawn at a time, more as the list nears its end. Each goes under the shorter column, by sizes a `ResizeObserver` gives before paint: asking for them one by one would freeze a big collection.
+- Design says how the card will look on the board. Compact shows the drawer as a plain list of names too, 80 at a time with Show more.
+
+Files: `controllers/canvas/drawer.js`, `views/canvas/card-wall.js`, `styles/pages/canvas-board.css`; test `tests/e2e/canvas-cards.spec.js`
 
 ## Presenting
 

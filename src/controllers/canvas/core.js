@@ -216,6 +216,21 @@ export function toScreen(x, y) {
 	return [x * cv.view.z + cv.view.x + b.left, y * cv.view.z + cv.view.y + b.top];
 }
 
+/** The part of the board in view beside the tools and the open cards drawer, in board units. */
+export function openRoom() {
+	const b = svgRect();
+	let left = b.left, right = b.right;
+	if (b.width > 640) {
+		left += 72; // the tools
+		const drawer = $("#cv-cards");
+		if (!drawer.hidden) right = Math.min(right, drawer.getBoundingClientRect().left - 8);
+	}
+	// Hardly any room beside the drawer: cards go in the middle, under it.
+	if (right - left < 260) [left, right] = [b.left, b.right];
+	const [x, y] = toBoard(left, b.top), [x2, y2] = toBoard(right, b.bottom);
+	return { x, y, w: x2 - x, h: y2 - y };
+}
+
 export const MIN_Z = 0.1;
 export const MAX_Z = 6;
 
@@ -269,6 +284,17 @@ export function showBox(box, { max = 1.6, pad = 72, animate = true } = {}) {
 	const b = svgRect();
 	const z = Math.min(max, Math.max(MIN_Z, Math.min((b.width - pad * 2) / Math.max(box.w, 1), (b.height - pad * 2 - 120) / Math.max(box.h, 1))));
 	flyView({ x: b.width / 2 - (box.x + box.w / 2) * z, y: b.height / 2 + 20 - (box.y + box.h / 2) * z, z }, animate);
+}
+
+/** Slides the board up or down, no more than it takes, until `box` is clear of the bars at its top and foot. */
+export function slideTo(box) {
+	const b = svgRect();
+	const { x, y, z } = cv.view;
+	const top = box.y * z + y, foot = (box.y + box.h) * z + y;
+	const over = Math.max(0, foot - (b.height - (b.width > 640 ? 100 : 130))); // two bars at a phone's foot
+	// A box taller than the room shows its top.
+	const by = top - over < 72 ? 72 - top : -over;
+	if (by) flyView({ x, y: y + by, z });
 }
 
 /** Brings everything on the page into view (or the start, when it's empty). */
