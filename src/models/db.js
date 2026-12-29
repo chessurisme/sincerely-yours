@@ -13,6 +13,7 @@ import { isSyncedKey, noteSyncedSetting, STAMPS_KEY } from "./synced-settings.js
 import { trackWrite } from "./persistence.js";
 import { reconcileEdit, reconcileSetting, sameData } from "./note-mutation.js";
 import { attachmentIndex } from "./attachments.js";
+import { healVersions } from "./version-pictures.js";
 
 let dbPromise = null;
 const readCache = new Map();
@@ -155,7 +156,8 @@ function commit({ put = [], remove = [], settings = [], files = [], precondition
           const next = entry.note || entry, old = currentNotes.get(next.id);
           if (entry.respectDeleted && (currentSettings.get('deleted')?.[next.id] || '') >= next.updatedAt) continue;
           if (entry.base && !old && !entry.allowMissing) throw new Error('This card was deleted in another copy of the app. Your edit is still here.');
-          const note = reconcileEdit(entry.base, next, old);
+          // A photo an earlier version leans on, taken off the card here, stays in its history.
+          const note = healVersions(reconcileEdit(entry.base, next, old), [next, old, entry.base], old);
           notes.put(note); saved.push(note);
           if (old && !sameWriting(old, note)) {
             const lost = lostWriting(old, note);

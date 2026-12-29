@@ -12,7 +12,7 @@ import { normalizeTasks } from "./tasks.js";
 import { tightenEmphasis } from "./tight-emphasis.js";
 import { readMark } from "../models/picture-layout.js";
 import { LIST_TAG, LIST_TAG_RE, readLetterLists } from "./letter-lists.js";
-import { holdPictures } from "./held-pictures.js";
+import { aroundPictures, holdPictures } from "./held-pictures.js";
 import { INLINE_MATH_RE, mathReady, texToHTML } from "./tex.js";
 import { calloutColorStyle, isLucideIcon, parseCalloutMarker } from "../models/callouts.js";
 
@@ -702,7 +702,8 @@ const AUTHOR_LINE = /^\\?(?:[-‐‑‒–—―−]{1,3}|~)[ \t]*(\S.*)$/;
 /** The quote and who said it, when the whole note is a quotation; otherwise null. */
 export function parseQuoteNote(md) {
 	if (!md) return null;
-	const lines = md
+	const { text, putBack } = holdPictures(md);
+	const lines = text
 		.trim()
 		.split(/\r?\n/)
 		// The editor's hard breaks ("…\" or "…<br />" at a line's end), and a "\" it put before a quote mark.
@@ -720,7 +721,7 @@ export function parseQuoteNote(md) {
 	while (quote.length >= 2 && OPEN_QUOTES.includes(quote[0]) && CLOSE_QUOTES.includes(quote[quote.length - 1])) quote = quote.slice(1, -1).trim();
 	// Two quoted lines one under the other ("Hi" / "Bye") are a note of quotes, not one quote.
 	if (!quote || /["“”«»„]\s*\n\s*["“”«»„]/.test(quote)) return null;
-	return { quote, author };
+	return { quote: putBack(quote), author };
 }
 
 /** A quotation as a note's markdown: "the quote", then "— who" when someone said it. */
@@ -749,17 +750,39 @@ const FILLER_RE = /^(?:\s|<br\s*\/?>|&#x20;|&nbsp;|\\)*$/i;
 
 // Asked about every card again and again (drawing it, what kind it is, search's
 // suggestions), so each body's answer is remembered; a body with no picture
-// at all is a quick no.
+// at all is a quick no, and so is one with words beside its pictures.
+//
+// A remembered body stays in memory whole, pictures and all, so the oldest go
+// once they add up to IMAGE_NOTE_KNOWN_CHARS: a card being edited leaves one
+// behind at every save.
 const imageNoteKnown = new Map();
-const IMAGE_NOTE_KNOWN_MAX = 2000;
+const IMAGE_NOTE_KNOWN_CHARS = 100_000_000;
+let imageNoteChars = 0;
 
 export function parseImageNote(md) {
 	if (!md || !md.includes("![")) return null;
 	if (imageNoteKnown.has(md)) return imageNoteKnown.get(md);
+	if (wordsBesidePictures(md)) return null;
 	const images = readImageNote(md);
-	if (imageNoteKnown.size >= IMAGE_NOTE_KNOWN_MAX) imageNoteKnown.clear();
 	imageNoteKnown.set(md, images);
+	imageNoteChars += md.length;
+	for (const old of imageNoteKnown.keys()) {
+		if (imageNoteChars <= IMAGE_NOTE_KNOWN_CHARS || old === md) break;
+		imageNoteKnown.delete(old);
+		imageNoteChars -= old.length;
+	}
 	return images;
+}
+
+/** Whether a letter shows up outside the pictures. It stops at the first, so a long note of photos costs little. */
+function wordsBesidePictures(md) {
+	const worded = (gap) => /\p{L}/u.test(gap.replace(/<br\s*\/?>|&#x20;|&nbsp;/gi, ""));
+	let at = 0;
+	for (const m of md.matchAll(IMAGE_RE)) {
+		if (worded(md.slice(at, m.index))) return true;
+		at = m.index + m[0].length;
+	}
+	return worded(md.slice(at));
 }
 
 function readImageNote(md) {
@@ -805,6 +828,10 @@ const UNSURE_RE = /^[ \t]*\[[^\]]+\]:|<!--/m;
 
 export function isEmptyMarkdown(md) {
 	md = md || "";
+	// Any picture with a source is content. Asked first, so a note of photos is
+	// never kept in emptyKnown: a draft saved at every pause left a whole copy
+	// of its photos there each time, until the tab ran out of memory.
+	if (md.includes("![") && /!\[[^\]]*\]\(\s*<?[^)\s>]/.test(md)) return false;
 	let empty = emptyKnown.get(md);
 	if (empty === undefined) {
 		empty = checkEmpty(md);
@@ -818,9 +845,6 @@ function checkEmpty(md) {
 	// An unfilled checklist item (`- [ ]`) renders as the literal "[ ]".
 	const body = trimMarkdown(normalizeTasks(md).replace(/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]*$/gm, ""));
 	if (!body) return true;
-	// Any image with a source is content — and skips rendering megabytes of
-	// base64 on every keystroke.
-	if (/!\[[^\]]*\]\(\s*<?[^)\s>]/.test(body)) return false;
 	// A letter or number left once the quiet markup is gone is text on the card.
 	if (!UNSURE_RE.test(body) && /[\p{L}\p{N}]/u.test(body.replace(QUIET_MARKUP_RE, " "))) return false;
 	const doc = new DOMParser().parseFromString(markdownToCardHTML(body), "text/html");
@@ -850,6 +874,11 @@ function dropTrailingBlankLines(md) {
 
 export function trimMarkdown(md) {
 	if (!md) return "";
+	// The photos are set aside, and a note with nothing to trim is the same string, not a second copy.
+	return aroundPictures(md, trimText);
+}
+
+function trimText(md) {
 	return dropTrailingBlankLines(dropEmptyItems(md).replace(BLANK_LINE_RE, "")).trim();
 }
 
@@ -925,7 +954,7 @@ const TASKS_AFTER_INTRO = 3;
 export function isChecklistMarkdown(md) {
 	let tasks = 0;
 	let intro = 0;
-	for (const line of normalizeTasks(md).split("\n")) {
+	for (const line of normalizeTasks(holdPictures(md || "").text).split("\n")) {
 		if (TASK_RE.test(line)) tasks++;
 		else if (!line.trim() || /^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|<br\s*\/?>\s*$)/i.test(line)) continue;
 		else if (tasks === 0 && intro < INTRO_LINES) intro++;

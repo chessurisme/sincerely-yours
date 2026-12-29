@@ -6,6 +6,7 @@
 // a card without pictures). A card is placed again only when what it gives
 // changes, which `spaceHash` tells: ticking a checkbox, a comment or a new
 // date doesn't change it.
+import { aroundPictures } from "../utils/held-pictures.js";
 import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { parsePaletteNote } from "../utils/palette.js";
 import { toLab } from "./space-score.js";
@@ -37,7 +38,11 @@ const MAX_LOOK_WORDS = 30; // the picture model's words are short
 
 /** Markdown as plain words: no pictures, link addresses, marks or checkboxes. */
 export function plainWords(md) {
-	return (md || "")
+	return aroundPictures(md || "", wordsOf);
+}
+
+function wordsOf(md) {
+	return md
 		.replace(DATA_IMAGE_RE, " ")
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
 		.replace(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, "$1")
@@ -133,8 +138,10 @@ export function pictureLinks(body) {
 		const start = PICTURE_START.lastIndex;
 		let end = body.length;
 		for (const ch of SOURCE_ENDS) {
-			const at = body.indexOf(ch, start);
-			if (at !== -1 && at < end) end = at;
+			// Only up to the end found so far: a mark the note doesn't have at all was
+			// looked for through every photo after this one, for each photo.
+			const at = body.slice(start, end).indexOf(ch);
+			if (at !== -1) end = start + at;
 		}
 		if (end > start) out.push(body.slice(start, end));
 		PICTURE_START.lastIndex = Math.max(end, start + 1);

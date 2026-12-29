@@ -6,6 +6,7 @@ import { parsePaletteNote } from "../utils/palette.js";
 import { parseCodeNote, parseContactNote, parseCountdownNote, parseTableNote } from "../utils/note-kinds.js";
 import { bareSrc } from "../utils/picture-width.js";
 import { withoutDataImages } from "../utils/data-images.js";
+import { aroundPictures } from "../utils/held-pictures.js";
 import { noteType, textType } from "./card-types.js";
 import { isSocialPost, SOCIAL_TYPES } from "./social.js";
 
@@ -16,7 +17,7 @@ import { isSocialPost, SOCIAL_TYPES } from "./social.js";
 export const DATA_IMAGE_RE = /!\[[^\]]*\]\((data:image\/[^)\s]+)(?:\s+"[^"]*")?\)(?:\{:[^}\n]{1,40}\})?/g;
 
 export function noteText(n) {
-	const body = n.body.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+	const body = aroundPictures(n.body, (text) => text.replace(DATA_IMAGE_RE, "").replace(/\n{3,}/g, "\n\n").trim());
 	let text = n.title ? `${n.title}\n\n${body}` : body;
 	if (hasAttachments(n)) text = [text, `Attached: ${n.attachments.map((a) => a.name).join(", ")}`].filter(Boolean).join("\n\n");
 	return n.article ? `${text}\n\n${articleCredit(n)}` : text;

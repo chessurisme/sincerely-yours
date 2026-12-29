@@ -117,7 +117,7 @@ export async function resolveArticle(id, { retry = false, manual = false, refres
 		const now = new Date().toISOString();
 		const { linkChecked, linkReason, ...rest } = cur; // it's a card now
 		// A refresh keeps the card as it was among its versions.
-		if (refresh) rest.versions = withVersion(cur);
+		if (refresh) rest.versions = withVersion(cur, rest.body);
 		let updated = {
 			...rest,
 			title: refresh ? cur.title : cur.title || a.title,

@@ -32,6 +32,13 @@ const fileKey = (list) =>
 
 const textKey = (s) => (s || "").replace(/\s+/g, " ").trim();
 
+// Most cards start with other words: no need to read a card's megabytes of photos to know it isn't the same.
+const startKey = (s) => (s || "").slice(0, 400).replace(/\s+/g, " ").trimStart().slice(0, 200);
+function startsApart(a, b) {
+	const k = Math.min(a.length, b.length) - 1; // the last one may be a space at the very end
+	return k > 0 && a.slice(0, k) !== b.slice(0, k);
+}
+
 /**
  * The note already in `notes` that `draft` ({ title, body, attachments })
  * would repeat, or null. The same link is the same card whatever its title;
@@ -40,13 +47,14 @@ const textKey = (s) => (s || "").replace(/\s+/g, " ").trim();
 export function findDuplicate(notes, draft) {
 	const link = linkKey(draft.body);
 	const body = textKey(draft.body);
+	const start = startKey(draft.body);
 	const title = textKey(draft.title);
 	const files = fileKey(draft.attachments);
 	if (!body && !files) return null;
 	return (
 		notes.find((n) => {
 			if (link) return linkKey(n.body) === link && fileKey(n.attachments) === files;
-			return textKey(n.body) === body && fileKey(n.attachments) === files && (!title || textKey(n.title) === title);
+			return !startsApart(start, startKey(n.body)) && textKey(n.body) === body && fileKey(n.attachments) === files && (!title || textKey(n.title) === title);
 		}) || null
 	);
 }

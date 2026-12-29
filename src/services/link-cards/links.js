@@ -13,7 +13,8 @@ const WIKI_RE = /^https?:\/\/([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org\/(?:wiki\
  * any ASCII punctuation may carry such a backslash, so all of them are undone.
  */
 function loneUrl(md) {
-	if (!md) return null;
+	// No link is this long: a note of photos is, and this is asked a dozen times over.
+	if (!md || md.length > 20_000) return null;
 	let text = md.trim().replace(/\\([!-/:-@[-`{-~])/g, "$1");
 	const md1 = /^\[[^\]]*\]\((\S+?)\)$/.exec(text);
 	if (md1) text = md1[1];

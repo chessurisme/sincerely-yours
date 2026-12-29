@@ -46,6 +46,8 @@ async function open(page) {
 	}, { words: WORDS, count: COUNT, start: at(0) });
 	await page.goto("/#/canvas");
 	await expect(page.locator("#cv-svg")).toBeVisible();
+	// The board is in the page before its code has loaded: until then no key does a thing.
+	await expect(page.locator("html")).toHaveClass(/cv-on/);
 	await page.keyboard.press("Alt+c");
 	await expect(page.locator("#cv-cards")).toBeVisible();
 }

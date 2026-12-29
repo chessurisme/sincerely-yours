@@ -15,6 +15,7 @@ The production browser suite serves exact deployment headers, exercises offline 
 Test speed with a real-sized collection: about 1,150 cards with 80 MB of pictures pasted in their text. A handful of small cards hides every one of these.
 
 - A pasted picture is megabytes of letters in `note.body`. Don't run a regex over a whole body on a path that runs often: look for a plain word first (`includes`), remember the answer by note (a `WeakMap`: a changed note is a new object), or set the pixels aside while you work (`utils/held-pictures.js`, used by `markdownToCardHTML`).
+- A `Map` keyed by a body keeps that body in memory. See editor.md, "Photos in a card".
 - Work over every card goes in slices (`utils/breathe.js`), or in a worker.
 - In Debug's log, a freeze's "line" is the letter's place in the built file, so build the same commit and look there. The name beside it is only what started the work.
 

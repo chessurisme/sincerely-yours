@@ -82,12 +82,13 @@ function initQuickNote() {
 	// Rich text: the editor's code comes in on the first point or touch on
 	// Quick Note, or when the app is idle, and then takes the textarea's place
 	// (views/editor/rich-box.js, shared with the reader's Cards tab).
-	quickNote.value = state.draft.body;
+	renderQuickNote();
 	const box = richBox(quickNote, {
 		className: "door__rich",
 		label: "Quick Note",
 		placeholder: "Start typing here...",
 		idle: true,
+		initial: () => state.draft.body,
 		onChange: (body) => {
 			richQuickNoteChanged(body);
 			state.draft.body = body;

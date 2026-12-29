@@ -4,12 +4,18 @@
 //   `☐ a`  `☑ a`  `☒ a`  `✅ a`  `✓ a`  `✔ a`  `□ a`
 // `[x](url)` at the start of a line is a link, not a checkbox, so it stays.
 
+import { aroundPictures } from "./held-pictures.js";
+
 const BRACKET_RE = /^([ \t]*)(?:[-*+•◦▪‣][ \t]*)?\[([ xX✓✔]?)\](?![(:[])[ \t]*(.*)$/;
 const SYMBOL_RE = /^([ \t]*)(?:[-*+•][ \t]*)?([☐□❏❑☑☒✅✓✔])[ \t]+(\S.*)$/;
 const DONE_SYMBOLS = /[☑☒✅✓✔]/;
 
 /** The markdown with every checkbox line in the `- [ ] text` form. */
 export function normalizeTasks(md) {
+	return aroundPictures(md, normalizeLines);
+}
+
+function normalizeLines(md) {
 	if (!md || !/[[☐□❏❑☑☒✅✓✔]/.test(md)) return md || "";
 	let fence = false;
 	return md

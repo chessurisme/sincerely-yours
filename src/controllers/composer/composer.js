@@ -1,7 +1,7 @@
 // The editor at the bottom of the home screen (the composer): opening it for
 // a new note or an edit, saving, and its buttons and keys.
 import { noted, report } from "../../models/problems.js";
-import { draftBusy, saveCurrentDraft, saveDraftFiles, setDraftAside, takeDraftBack } from "../../models/drafts.js";
+import { draftBusy, keepWait, saveCurrentDraft, saveDraftFiles, setDraftAside, takeDraftBack } from "../../models/drafts.js";
 import * as attView from "../../views/attachments.js";
 import { composer, parkedEdits } from "../../models/composer-session.js";
 import { uid } from "../../models/db.js";
@@ -307,7 +307,7 @@ let autosaving = null;
 function scheduleAutosave() {
 	if (!state.editing) return;
 	clearTimeout(autosaveTimer);
-	autosaveTimer = setTimeout(autosaveNow, 1500);
+	autosaveTimer = setTimeout(autosaveNow, keepWait(state.editing.body, 1500));
 }
 
 function autosaveNow() {
@@ -320,7 +320,7 @@ function autosaveNow() {
 	if ((isEmptyMarkdown(body) && !composer.files.length) || (body !== prev.body && !!cardLink(body) !== !!cardLink(prev.body || ""))) return null;
 	const now = new Date();
 	const note = { ...prev, title: editorTitle.value.trim(), body, updatedAt: now.toISOString(), editedAt: now.toISOString() };
-	if (!composer.autosaved) note.versions = withVersion(prev);
+	if (!composer.autosaved) note.versions = withVersion(prev, body);
 	if (composer.files.length) note.attachments = composer.files.slice();
 	else delete note.attachments;
 	if (composer.aiLocked) note.aiLocked = true;
@@ -445,7 +445,7 @@ async function saveOnce() {
 			dayKey: dayKey(when),
 			updatedAt: now.toISOString(),
 		};
-		if (changed) note.versions = withVersion(prev);
+		if (changed) note.versions = withVersion(prev, body);
 		// Edited text goes to the top; a new date picked here goes where it was put.
 		if (redated) delete note.editedAt;
 		else if (changed) note.editedAt = now.toISOString();

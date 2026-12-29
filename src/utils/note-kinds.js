@@ -8,6 +8,8 @@
 // countdown by accident (tests/note-kinds.test.js has the notes that must not).
 // Read on the device only: nothing here is sent anywhere.
 
+import { holdPictures } from "./held-pictures.js";
+
 const lines = (md) => (md || "").replace(/\r\n?/g, "\n").split("\n");
 // The editor escapes markdown punctuation as it saves ("12\-20", "a\@b.c").
 const unescape = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1");
@@ -35,7 +37,9 @@ const isDivider = (line) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.
 
 /** The cells and source lines when most of the note is one table, else null. */
 export function parseTableNote(md) {
-	const all = lines(md).filter((l) => l.trim());
+	// Pictures set aside: a row holding one shows its words.
+	const { text, putBack } = holdPictures(md || "");
+	const all = lines(text).filter((l) => l.trim());
 	const at = all.findIndex(isDivider);
 	if (at < 1 || !all[at - 1].includes("|")) return null;
 	const head = cells(all[at - 1]);
@@ -45,7 +49,7 @@ export function parseTableNote(md) {
 	if (!rows.length) return null;
 	// The table (its head, its rule and its rows) must be most of the note.
 	if ((rows.length + 2) / all.length < 0.6) return null;
-	return { head, rows, source: all.slice(at - 1, at + 1 + rows.length) };
+	return { head: head.map(putBack), rows: rows.map((r) => r.map(putBack)), source: all.slice(at - 1, at + 1 + rows.length).map(putBack) };
 }
 
 // ── Contact: a name, and a phone or an email ───────────────────────────────

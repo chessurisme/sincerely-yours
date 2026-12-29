@@ -1,7 +1,7 @@
 // The Drafts button in the editor: drafts put aside, to switch to or delete,
 // and "Start a new draft", which puts this one aside first (models/drafts.js).
 // It's there while writing a new note, not while editing a card.
-import { deleteDraft, draftName, MAX_DRAFTS, putDraftAside, saveCurrentDraft, switchToDraft } from "../../models/drafts.js";
+import { deleteDraft, draftName, keepWait, MAX_DRAFTS, putDraftAside, saveCurrentDraft, switchToDraft } from "../../models/drafts.js";
 import { state } from "../../models/state.js";
 import { isEmptyMarkdown } from "../../utils/markdown.js";
 import { hideSheet, showSheet, toast } from "../../views/components/sheet.js";
@@ -40,7 +40,7 @@ function keepDraft() {
 export function scheduleDraftSave() {
 	if (state.editing) return;
 	clearTimeout(saveTimer);
-	saveTimer = setTimeout(keepDraft, 800);
+	saveTimer = setTimeout(keepDraft, keepWait(state.draft.body, 800));
 }
 
 /** Keeps the draft now, not in a moment: the page is going out of sight and may not come back. */

@@ -908,8 +908,23 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		});
 	}
 
+	// Written out once for each state of the note: with photos in it that is
+	// megabytes, and Save, the draft and the word count all ask for it.
+	let written = { doc: null, markdown: "" };
 	function getMarkdown() {
-		return view ? serializeMarkdown(view.state.doc) : "";
+		if (!view) return "";
+		if (written.doc !== view.state.doc) written = { doc: view.state.doc, markdown: serializeMarkdown(view.state.doc) };
+		return written.markdown;
+	}
+
+	/** Whether there is a picture in the note, without writing the note out. */
+	function hasPicture() {
+		let found = false;
+		view?.state.doc.descendants((node) => {
+			if (node.type === nodes.image && node.attrs.src) found = true;
+			return !found;
+		});
+		return found;
 	}
 
 	// The checklist's boxes: how many are ticked, of how many.
@@ -946,6 +961,7 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 				/* already gone */
 			}
 			view = null;
+			written = { doc: null, markdown: "" };
 		}
 		root.innerHTML = "";
 		if (dock && dockWhileEditing) dock.hidden = true;
@@ -981,6 +997,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		view?.setProps({ editable: () => !locked });
 	}
 
-	return { mount, getMarkdown, setSortChecked, getText, getTasks, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };
+	return { mount, getMarkdown, hasPicture, setSortChecked, getText, getTasks, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };
 }
 

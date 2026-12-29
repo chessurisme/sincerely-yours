@@ -1,3 +1,4 @@
+import { allNamed } from "./version-pictures.js";
 // Reconcile an editor's base with the durable copy inside the write transaction.
 // A title change in a stale editor must not put back an older body.
 export const sameData = (a, b) => {
@@ -49,7 +50,9 @@ export function reconcileEdit(base, next, current) {
 	const versions = [...(next.versions || []), ...(current.versions || [])];
 	if (conflict) versions.unshift({ title: current.title || "", body: current.body, savedAt: current.updatedAt || current.createdAt });
 	const seen = new Set();
-	out.versions = versions.filter((v) => { const key = JSON.stringify(v); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 20);
+	// Told apart with their pictures named: the same version can hold a picture whole in one copy and only its name in the other.
+	const names = allNamed(versions);
+	out.versions = versions.filter((_, i) => { const key = JSON.stringify(names[i]); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 20);
 	if (!out.versions.length) delete out.versions;
 	// Preserve both versions of a concurrently edited notes pad as well.
 	if (conflict && base.annotation !== next.annotation && base.annotation !== current.annotation && current.annotation && next.annotation && current.annotation !== next.annotation) {

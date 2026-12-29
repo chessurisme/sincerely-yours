@@ -70,6 +70,7 @@ export function useRichQuickNote(editor, host, options) {
 	// saved draft did, and must then take it (onReady runs renderQuickNote).
 	richBody = editor.getMarkdown();
 	quickNote.hidden = true;
+	quickNote.value = "";
 	host.hidden = false;
 }
 
@@ -79,9 +80,12 @@ export function richQuickNoteChanged(body) {
 }
 
 export function renderQuickNote() {
-	if (quickNote.value !== state.draft.body) quickNote.value = state.draft.body;
+	// Only while the textarea is what shows: hidden, it would hold one more copy of every photo in the draft.
+	// A draft with photos waits for the rich editor: as plain text it is megabytes of letters.
+	const photos = !rich && state.draft.body.includes("](data:image/");
+	if (!rich && !photos && quickNote.value !== state.draft.body) quickNote.value = state.draft.body;
 	const hasNote = !isEmptyMarkdown(state.draft.body) || state.draft.files.length > 0;
-	quickNote.readOnly = !state.ready || composer.quickSaving || !!draftEditorTab();
+	quickNote.readOnly = photos || !state.ready || composer.quickSaving || !!draftEditorTab();
 	if (rich) {
 		// A change made elsewhere (the Notepad, a save that empties the draft).
 		// Only while Home shows (syncDoor calls this again on the way back) and
