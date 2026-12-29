@@ -762,9 +762,13 @@
 .cv__drawer-list {
 	flex: 1;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	padding: 4px 6px 10px;
-	list-style: none;
+}
+.cv__drawer-list > ul {
 	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 .cv-drawer-item {
 	width: 100%;
@@ -777,21 +781,59 @@
 	text-align: left;
 	cursor: grab;
 }
-.cv-picker-face {
-	grid-row: span 2;
-	width: 72px;
-	height: 80px;
-	overflow: hidden;
-	pointer-events: none;
-	border-radius: 6px;
+/* The cards as they look, in two columns (views/canvas/card-wall.js). */
+.cv-wall {
+	--card-w: 180px;
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 6px 6px 0;
 }
-.cv-picker-face > .tile {
-	width: 240px;
-	position: static;
-	opacity: 1;
-	transform: scale(0.3);
-	transform-origin: top left;
-	margin: 0;
+.cv-wall__col {
+	flex: 1 1 0;
+	min-width: 0;
+}
+/* New cards wait here, as wide as a column, until their sizes are known. */
+.cv-wall__new {
+	position: absolute;
+	top: 0;
+	left: 6px;
+	width: calc(50% - 12px);
+	visibility: hidden;
+}
+.cv-wall__end {
+	height: 1px;
+}
+/* On Cards a tile is placed by hand and sized by the masonry; here the columns do it. */
+.cv-wall .tile {
+	position: relative;
+	display: block;
+	width: auto;
+	/* Padding, not a margin: it is part of the size the columns are filled by. */
+	padding-bottom: 14px;
+	translate: none;
+	cursor: grab;
+}
+.cv-wall .card {
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.cv-wall .card:not(.card--image, .card--gallery, .card--palette, .card--attachments, .card--showcase) {
+	max-height: 200px;
+	overflow: hidden;
+}
+.cv-wall .tile:focus-visible {
+	outline: none;
+}
+.cv-wall .tile:focus-visible > .card {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+@media (hover: hover) {
+	.cv-wall .tile:hover > .card {
+		outline: 3px solid var(--att-line);
+		outline-offset: -3px;
+	}
 }
 .cv-context-tools {
 	display: flex;
