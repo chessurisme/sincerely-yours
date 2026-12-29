@@ -5,6 +5,7 @@
 import { boundsOf, bounds, moveBy } from "../../models/canvas-boxes.js";
 import { COLOR_LABEL, isHex, TEXT_STYLE_LABEL, TEXT_STYLES, FRAME_GAPS, FRAME_LAYOUTS, COLORS, FONT_LABEL, FONTS, isLinear, LOOK_LABEL, LOOKS, PEN_LABEL, PENS, ROUTE_LABEL, TEXT_ALIGN_LABEL, TEXT_ALIGNS, ROUTES, SHAPE_LABEL, SHAPES, TEXT_SIZE_LABEL, WEIGHT_LABEL, WEIGHTS, newId } from "../../models/canvas.js";
 import { cloneElements, groupInto, peelGroup, withHeld } from "../../models/canvas-groups.js";
+import { copyStep, inView } from "../../models/canvas-spot.js";
 import { openPopMenu } from "../../views/components/pop-menu.js";
 import { toast } from "../../views/components/sheet.js";
 import { cv } from "../../models/canvas-session.js";
@@ -12,7 +13,7 @@ import { colorIcon, ICONS } from "../../views/canvas/icons.js";
 import { esc, FONT_STACK, lineBox, paint, textBox } from "../../views/canvas/render.js";
 import { $ } from "../../views/dom.js";
 import { phone } from "../../views/media-queries.js";
-import { begin, change, dom, els, elsById, end, folded, hooks, schedule, select, selectedEls, theme, touchAll } from "./core.js";
+import { begin, change, dom, els, elsById, end, folded, hooks, openRoom, schedule, select, selectedEls, showBox, theme, touchAll } from "./core.js";
 import { copyPicture, exportPicture } from "./io.js";
 import { lastStyle, pointerHooks } from "./hand.js";
 import { toggleTextStyle } from "./typing.js";
@@ -382,20 +383,17 @@ export function duplicate(list = selectedEls()) {
 	// A frame comes with what is inside it.
 	list = withHeld(els(), list);
 	// Duplicating the copies again repeats the step you moved them by, so a row or a
-	// stair can be made by pressing Ctrl+D over and over. Anything else starts at 24.
-	let dx = 24;
-	let dy = 24;
+	// stair can be made by pressing Ctrl+D over and over, as long as it stays in view.
 	const from = boundsOf(list);
-	if (lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id))) {
-		dx = from.x - lastDuplicate.from.x;
-		dy = from.y - lastDuplicate.from.y;
-		// Copies left exactly on top of the original would stack up unseen.
-		if (!dx && !dy) dx = dy = 24;
-	}
+	const again = lastDuplicate && list.length === lastDuplicate.ids.size && list.every((e) => lastDuplicate.ids.has(e.id));
+	const [dx, dy] = copyStep(from, again && [from.x - lastDuplicate.from.x, from.y - lastDuplicate.from.y], openRoom());
 	const copies = cloneElements(list, dx, dy);
 	change(() => els().push(...copies));
 	select(copies.map((c) => c.id));
 	lastDuplicate = { ids: new Set(copies.map((c) => c.id)), from };
+	// The original itself was out of view: the board goes to the copy.
+	const at = boundsOf(copies);
+	if (!inView(at, openRoom(), 0)) showBox(at, { max: cv.view.z });
 	return copies;
 }
 // The last duplicate: its copies' ids and the box they were copied from.

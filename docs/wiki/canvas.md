@@ -36,7 +36,7 @@ A part never imports `canvas.js`. When a lower part needs a higher one (a tap op
 | `models/canvas-boxes.js` | What a thing covers, what touches it, moving and fitting it |
 | `models/canvas-folding.js` | What a collapsed thing hides |
 | `models/canvas-groups.js` | Groups, and copies of what is picked |
-| `models/canvas-spot.js` | Where a card added with a tap goes |
+| `models/canvas-spot.js` | Where a card added with a tap goes, and how far a duplicate does |
 | `models/canvas-check.js` | A canvas from outside, made well-formed |
 | `models/canvas-code.js` | The canvas as code, and back |
 
@@ -75,7 +75,7 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 - Right-click or a long press on an empty spot offers Paste (`toolbar.js: openPlaceMenu`): the newest of the canvas's own copy and a card copied elsewhere (`models/copied.js`, set by the card's long-press Copy). Both menus have a grab bar on top (`toolbar.js: dragPop`) that moves them inside the board.
 - Home previews use the original faces too (`canvas/card-face.js`, a shell that loads the drawing in `card-face-draw.js` with the first canvas card; `canvas/real.js`); recursive canvas references fall back to a compact drawing. Cropped image elements and original faces keep rounded corners.
 - Dragging near an edge of the board carries it along (`pointer.js: edgePan`). Moving things snaps, only to what is on screen, to edges and middles (`move.js: smartSnap`) and to the whitespace between things: the same gap to a neighbor that two others have, or the middle of a space (`models/canvas-gaps.js`, read on the first drag, tested).
-- Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`).
+- Ctrl+D on the copies again repeats the step you moved them by (`toolbar.js: duplicate`), if the new copy would be in view (at least half of it, clear of the drawer). Otherwise it goes right beside the one it was copied from, so it is never lost off screen (`models/canvas-spot.js: copyStep`, tested). When the original itself is out of view, the board goes to the copy.
 
 ## Add a card
 

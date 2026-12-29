@@ -14,7 +14,7 @@ import { textBox } from "../../views/canvas/render.js";
 import { toast } from "../../views/components/sheet.js";
 import { $ } from "../../views/dom.js";
 import { iconNodesNow, loadIconSet } from "../../views/icons/lucide-set.js";
-import { boxesMap, change, dom, els, notesMap, saveNow, select, slideTo, svgRect, toBoard, touchAll, visibleEls } from "./core.js";
+import { boxesMap, change, dom, els, notesMap, openRoom, saveNow, select, slideTo, svgRect, toBoard, touchAll, visibleEls } from "./core.js";
 import { lastStyle } from "./hand.js";
 import { setTool } from "./tools.js";
 
@@ -62,21 +62,6 @@ export const REAL_SIZE = 224;
 export function realSize(kind, id) {
 	const h = realHeight(kind, id, { notes: notesMap(), boxes: boxesMap() }, dom.root, REAL_SIZE);
 	return h || (kind === "card" ? 160 : 260);
-}
-
-/** The part of the board in view beside the tools and the open cards drawer, in board units. */
-function openRoom() {
-	const b = svgRect();
-	let left = b.left, right = b.right;
-	if (b.width > 640) {
-		left += 72; // the tools
-		const drawer = $("#cv-cards");
-		if (!drawer.hidden) right = Math.min(right, drawer.getBoundingClientRect().left - 8);
-	}
-	// Hardly any room beside the drawer: cards go in the middle, under it.
-	if (right - left < 260) [left, right] = [b.left, b.right];
-	const [x, y] = toBoard(left, b.top), [x2, y2] = toBoard(right, b.bottom);
-	return { x, y, w: x2 - x, h: y2 - y };
 }
 
 /** Puts a card at `at`, or, with none given, in a free spot in view, beside the cards already there. */

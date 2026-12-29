@@ -1,6 +1,6 @@
 // Where a card added with a tap goes: rows, left to right, in the middle of what
 // is on screen, around whatever is there. No DOM here;
-// controllers/canvas/place.js asks.
+// controllers/canvas/place.js asks. Also how far a duplicate goes (toolbar.js).
 import { bounds, overlaps } from "./canvas-boxes.js";
 import { GRID, isLinear } from "./canvas.js";
 
@@ -9,6 +9,25 @@ const GAP = GRID * 2;
 
 // Frames hold cards and lines run between them, so neither takes up a spot.
 const takesRoom = (el) => !isLinear(el) && el.type !== "frame";
+
+/** How much of a length is inside another, from 0 to 1 (all that would fit counts as 1). */
+const inside = (a, length, b, room) => {
+	const size = Math.max(1, length); // a flat line has no height
+	return (Math.min(a + size, b + room) - Math.max(a, b)) / Math.min(size, room);
+};
+
+/** Whether `box` is in view: more than `part` of it each way inside `room`. */
+export const inView = (box, room, part = 0.5) => inside(box.x, box.w, room.x, room.w) > part && inside(box.y, box.h, room.y, room.h) > part;
+
+/**
+ * How far from `from` (a box) its copy goes, [dx, dy]: the step the last copy was
+ * moved by, or right beside the original when that would land out of view.
+ */
+export function copyStep(from, step, room) {
+	const near = [GRID * 1.5, GRID * 1.5];
+	if (!step || (!step[0] && !step[1])) return near;
+	return inView({ ...from, x: from.x + step[0], y: from.y + step[1] }, room) ? step : near;
+}
 
 /**
  * The top left corner, [x, y], for a new thing `w` by `h`. `room` is the part of

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bounds, overlaps } from "../src/models/canvas-boxes.js";
-import { freeSpot } from "../src/models/canvas-spot.js";
+import { copyStep, freeSpot, inView } from "../src/models/canvas-spot.js";
 
 const ROOM = { x: 0, y: 0, w: 900, h: 700 };
 const card = (x, y, w = 224, h = 160) => ({ type: "card", x, y, w, h });
@@ -45,4 +45,21 @@ test("something big in the middle, and a spot that was cleared, are worked aroun
 	const els = add([160, 160, 160]);
 	const gone = els.splice(1, 1)[0];
 	assert.deepEqual(freeSpot({ w: 224, h: 160 }, ROOM, els), [gone.x, gone.y]);
+});
+
+test("a copy repeats the last step while it lands in view, and stays near when it would not", () => {
+	const from = { x: 500, y: 100, w: 200, h: 100 };
+	assert.deepEqual(copyStep(from, null, ROOM), [24, 24]);
+	assert.deepEqual(copyStep(from, [0, 0], ROOM), [24, 24]);
+	assert.deepEqual(copyStep(from, [250, 0], ROOM), [250, 0]);
+	assert.deepEqual(copyStep(from, [400, 0], ROOM), [24, 24]);
+	assert.deepEqual(copyStep(from, [0, -900], ROOM), [24, 24]);
+});
+
+test("in view: half of a thing, or most of the screen for one bigger than it", () => {
+	assert.equal(inView({ x: 750, y: 0, w: 200, h: 100 }, ROOM), true);
+	assert.equal(inView({ x: 850, y: 0, w: 200, h: 100 }, ROOM), false);
+	assert.equal(inView({ x: 850, y: 0, w: 200, h: 100 }, ROOM, 0), true);
+	assert.equal(inView({ x: 100, y: 300, w: 200, h: 0 }, ROOM), true, "a flat line");
+	assert.equal(inView({ x: -500, y: -500, w: 3000, h: 3000 }, ROOM), true);
 });
