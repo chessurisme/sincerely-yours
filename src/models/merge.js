@@ -64,7 +64,16 @@ export async function mergeNotes(incoming, onProgress, isCancelled = () => false
 // Room for honest clocks a little apart before a delete marker counts as ahead.
 const MARK_ROOM_MS = 60 * 1000;
 
-export async function mergeRemote(remote, { confirmLoss = null } = {}) {
+// One at a time: a sync's merge and a change off the live line both start from
+// state.notes, and side by side the one that ends last would undo the other.
+let turn = Promise.resolve();
+export function mergeRemote(remote, options) {
+	const run = turn.then(() => merge(remote, options));
+	turn = run.catch(() => {}); // the caller hears of it; the next merge still runs
+	return run;
+}
+
+async function merge(remote, { confirmLoss = null } = {}) {
 	if (remote.usage) await mergeUsage(remote.usage);
 	let deleted = { ...state.deleted };
 	for (const [id, at] of Object.entries(remote.deleted)) {

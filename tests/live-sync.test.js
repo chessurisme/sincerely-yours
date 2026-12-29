@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { liveMessage, MAX_IDS, missingHere, newIds, readLiveMessage } from "../src/models/live-sync.js";
+import { changeMessage, liveMessage, MAX_IDS, missingHere, readLiveMessage } from "../src/models/live-sync.js";
 
 test("live ping: holds the device and card ids, never a card's words", () => {
 	const msg = liveMessage("coming", "dev-1", ["a1", "b2"]);
@@ -27,9 +27,10 @@ test("live ping: read back as Ably sends it, and nothing else", () => {
 	assert.equal(readLiveMessage({ name: "ready", data: "nope" }), null);
 });
 
-test("live ping: a device announces only the cards it hadn't seen", () => {
-	const known = new Set(["a", "b"]);
-	assert.deepEqual(newIds(known, [{ id: "c" }, { id: "a" }, { id: "d" }]), ["c", "d"]);
+test("live change: read back with its key's name, and one with nothing in it is not one", () => {
+	const msg = changeMessage("dev-1", "key1", "c2VhbGVk");
+	assert.deepEqual(readLiveMessage(JSON.stringify(msg)), { kind: "change", from: "dev-1", ids: [], k: "key1", sealed: "c2VhbGVk" });
+	assert.equal(readLiveMessage({ name: "change", data: JSON.stringify({ from: "d", k: "key1" }) }), null);
 });
 
 test("live ping: a device fetches only cards it lacks and never brings back a deleted one", () => {

@@ -129,8 +129,10 @@ Only what a link card already fetched from a public page is sent (its title, its
 
 ## Live pings (`api/_live.js`)
 
-Live pings between the person's open devices, through Ably (`src/models/live-sync.js` says what a ping holds: card ids, never their words).
+Live pings between the person's open devices, through Ably (`src/models/live-sync.js` says what a ping holds: card ids, never their words in the open).
 
 Each person has one private channel. Its name is a keyed hash of their Google ID, made with the Ably key itself, so Ably never learns who they are and nobody can guess it. The app gets a short pass (an Ably token) that can only publish and listen on that one channel: `api/share.js`, action "live". The Extensions API pings the same channel when an agent changes a card (`api/_api-core.js`), so those come in at once too.
+
+An API change to one card or one Index is sent whole as well, locked with the key the person's devices share (`api/_live-change.js`; the key is the oldest file named `LIVE_KEY_FILE` in their Drive, read by `loadMind` only when needed). It names the op's file, so a device that took it doesn't take the op too. A change to several things, or with a new file, only gets the "ready" ping. The key and the card are never logged; the key stays in memory as long as the rest of the person's files do (`_api-drive.js: remembered`).
 
 Needs ABLY_API_KEY in the project's settings. Without it every call here says so (null / false), and the app keeps its once-a-minute look at Drive.

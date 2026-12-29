@@ -10,7 +10,7 @@
 import { gunzipSync } from "node:zlib";
 import { randomBytes } from "node:crypto";
 import { applyOps, KEYS_FILE, normalizeOp, OP_PREFIX, SEEN_FILE } from "../src/models/api-ops.js";
-import { BACKUP_FILE_NAME, EXPORT_SIGNATURE, SPACE_FILE_NAME } from "../src/config/constants.js";
+import { BACKUP_FILE_NAME, EXPORT_SIGNATURE, LIVE_KEY_FILE, SPACE_FILE_NAME } from "../src/config/constants.js";
 import { unpackSpace } from "../src/models/space-pack.js";
 import { isIndexDead } from "../src/models/index-merge.js";
 import { normalizeIndexes } from "../src/models/index-rules.js";
@@ -107,7 +107,7 @@ async function listFiles(rt) {
 	const out = [];
 	let page = "";
 	do {
-		const res = await google(rt, `${DRIVE}?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,modifiedTime,size)&pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
+		const res = await google(rt, `${DRIVE}?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name,createdTime,modifiedTime,size)&pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
 		const data = await res.json();
 		out.push(...(data.files || []));
 		page = data.nextPageToken || "";
@@ -137,7 +137,8 @@ async function writeJson(rt, name, data, existingId) {
 	const boundary = `sy-${randomBytes(8).toString("hex")}`;
 	const meta = JSON.stringify({ name, parents: ["appDataFolder"], mimeType: "application/json" });
 	const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${boundary}--`;
-	await google(rt, `${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+	const res = await google(rt, `${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+	return (await res.json().catch(() => ({}))).id || "";
 }
 
 async function inParallel(items, fn) {
@@ -265,6 +266,9 @@ export async function loadMind(grant, { needCards = true } = {}) {
 	const spaceData = spaceFile ? await read(spaceFile) : null;
 	out.space = spaceData ? unpackSpace(spaceData) : [];
 	out.bytes = files.reduce((sum, f) => sum + Number(f.size || 0), 0);
+	// Read only when a change is sent live (api/_live-change.js). The oldest, as the app picks it (services/live-key.js).
+	const keyFile = files.filter((f) => f.name === LIVE_KEY_FILE).sort((a, b) => ((a.createdTime || "") + a.id < (b.createdTime || "") + b.id ? -1 : 1))[0];
+	out.liveKey = async () => (keyFile ? read(keyFile) : null);
 	out.fileIds = fileIdsOf(files, backup && backup.app === EXPORT_SIGNATURE ? backup.fileRefs : null);
 
 	const opFiles = files.filter((f) => f.name.startsWith(OP_PREFIX));
@@ -306,15 +310,15 @@ const nextAt = () => {
 	return new Date(lastAt).toISOString();
 };
 
-/** Leaves a change on Drive for the app to take in. Resolves the op as written. */
+/** Leaves a change on Drive for the app to take in. Resolves { full, file }: the op as written, and its file's id. */
 export async function writeOp(mind, grant, op) {
 	if (!mind.hasBackup) throw new ApiError(422, "Unprocessable", "There is no backup on Google Drive yet. Turn on Google Drive backup in the app first.");
 	if (mind.waiting >= MAX_WAITING_OPS) throw new ApiError(503, "Unavailable", "Too many changes are waiting. Open Sincerely Yours so it can take them in, then try again.");
 	const full = normalizeOp({ ...op, id: randomBytes(12).toString("base64url"), at: nextAt(), by: grant.id });
 	if (!full) throw new ApiError(422, "Unprocessable", "That change could not be understood.");
-	await writeJson(mind.rt, `${OP_PREFIX}${Date.now()}-${full.id}.json`, full);
+	const file = await writeJson(mind.rt, `${OP_PREFIX}${Date.now()}-${full.id}.json`, full);
 	mind.waiting++;
-	return full;
+	return { full, file };
 }
 
 /** Notes when a key was last used, at most once an hour (the Extensions page shows it). */

@@ -9,6 +9,7 @@ import { newId, TEXT_SIZES } from "../src/models/canvas.js";
 import { pageCode, readCode } from "../src/models/canvas-langs.js";
 import { ApiError, accessFor, accountQuota, fileBytes, MAX_WAITING_OPS, writeFile, writeOp } from "./_api-drive.js";
 import { liveChannel, livePublish, liveReady, ownerOfAccess } from "./_live.js";
+import { sealedMessage } from "./_live-change.js";
 import { liveMessage } from "../src/models/live-sync.js";
 import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
 import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
@@ -84,14 +85,17 @@ function boxOf(mind, id) {
 }
 
 // Tells the person's open devices that a change waits on Drive, so it comes in
-// at once instead of at their next look (api/_live.js). Only the new card's id
-// goes. Never fails the change: at worst the app finds it a minute later.
-async function pingDevices(mind, full) {
+// at once instead of at their next look (api/_live.js). In the open only the new card's
+// id goes; the card goes too, locked with the key their devices share. Never fails the
+// change: at worst the app finds it a minute later.
+async function pingDevices(mind, full, sealed) {
 	if (!liveReady()) return;
 	try {
 		const owner = await ownerOfAccess((await accessFor(mind.rt)).token);
 		if (!owner) return;
 		const ids = full.type === "create" && full.note && full.note.id ? [full.note.id] : [];
+		const message = await sealed().catch((e) => console.error("sy-api: the change could not be locked for the live line", e));
+		if (message) await livePublish(liveChannel(owner), message);
 		await livePublish(liveChannel(owner), liveMessage("ready", "api", ids));
 	} catch (_) {
 		/* a nudge, nothing more */
@@ -100,9 +104,9 @@ async function pingDevices(mind, full) {
 
 // Writes the change to Drive, then lays it over `mind` so the answer shows it.
 async function change(mind, grant, op) {
-	const full = await writeOp(mind, grant, op);
-	await pingDevices(mind, full);
+	const { full, file } = await writeOp(mind, grant, op);
 	const next = applyOps(mind, [full]);
+	await pingDevices(mind, full, () => sealedMessage(mind, mind, next, file));
 	Object.assign(mind, { notes: next.notes, boxes: next.boxes, indexes: next.indexes, trash: next.trash, deleted: next.deleted });
 	return full;
 }

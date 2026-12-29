@@ -1,7 +1,7 @@
 import { fetchWithDeadline, patiently, readWhileComing } from "../request.js";
 // Google Drive appDataFolder backup. Sign-in and tokens live in
 // auth.js; every request here asks it for a fresh access token.
-import { BACKUP_FILE_NAME, SPACE_FILE_NAME } from "../../config/constants.js";
+import { BACKUP_FILE_NAME, LIVE_KEY_FILE, SPACE_FILE_NAME } from "../../config/constants.js";
 import { OP_PREFIX } from "../../models/api-ops.js";
 import { VOLUME_PREFIX } from "../../models/volumes.js";
 import { gzipBlob } from "../../utils/gzip.js";
@@ -146,7 +146,7 @@ export async function downloadBackup(fileId) {
 
 export async function deleteBackups() {
   const space = await findAppFile(SPACE_FILE_NAME);
-  const files = [...(await listBackups()), ...(await listVolumeFiles()), ...(await listAttachmentFiles()), ...(space ? [space] : [])];
+  const files = [...(await listBackups()), ...(await listVolumeFiles()), ...(await listAttachmentFiles()), ...(space ? [space] : []), ...(await listAppFiles(LIVE_KEY_FILE))];
   for (const f of files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE', raw: true });
   return files.length;
 }
@@ -206,17 +206,28 @@ export async function findAppFile(name) {
   return (out.files || [])[0] || null;
 }
 
+/** Every file named `name`, the first made first (two devices can each make one). */
+export async function listAppFiles(name) {
+  const q = encodeURIComponent(`name = '${name}' and trashed = false`);
+  const out = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,createdTime)&pageSize=100`);
+  return (out.files || []).sort((a, b) => (a.createdTime || '').localeCompare(b.createdTime || '') || a.id.localeCompare(b.id));
+}
+
 /** Writes `text` to the app's file `name` (made the first time). Resolves to { id, modifiedTime }. */
 export async function uploadAppFile(name, text) {
+  const existing = await findAppFile(name);
+  if (!existing) return createAppFile(name, text);
+  const packed = await gzip(text);
+  return api(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`, {
+    method: 'PATCH', headers: { 'Content-Type': packed ? 'application/gzip' : 'application/json' }, body: packed || text,
+  });
+}
+
+/** Writes `text` as a new file named `name`, whatever is there already. */
+export async function createAppFile(name, text) {
   const packed = await gzip(text);
   const type = packed ? 'application/gzip' : 'application/json';
   const content = packed || text;
-  const existing = await findAppFile(name);
-  if (existing) {
-    return api(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`, {
-      method: 'PATCH', headers: { 'Content-Type': type }, body: content,
-    });
-  }
   const boundary = 'sy-' + Date.now();
   const meta = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: type });
   const body = new Blob([

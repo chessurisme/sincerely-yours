@@ -10,8 +10,9 @@ import { mergeRemote, takePart } from "../models/merge.js";
 import { state } from "../models/state.js";
 import { log, metric, startTrace } from "../models/telemetry.js";
 import { recordSynced, syncSnapshot } from "../models/sync-status.js";
+import { heldSince, letGo, stillTheirs } from "../models/live-held.js";
 import { LAZY_KEYS, LAZY_MS, dirtyTracker, driveDiffers } from "../models/sync-plan.js";
-import { collectBackupFiles, driveMoved, isNeedsSignIn, isNetworkError, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
+import { collectBackupFiles, driveMoved, isNeedsSignIn, isNetworkError, listAhead, pullRemote, pushBackup, pushFiles, remoteVersion, seenRemote } from "../services/drive-sync.js";
 import { LockedBackupError, finishBackupMigration } from "../services/backup-crypto.js";
 import { askBackupPassword } from "./settings/backup-password.js";
 import { isSignedIn } from "../services/google/auth.js";
@@ -64,8 +65,8 @@ export async function markDirty({ now = false, lazy = false } = {}) {
 		paintBackupStatus();
 	}
 	scheduleSync(lazy ? LAZY_MS : now ? 0 : 1200, { soonest: lazy });
-	// A card made here: the other open devices show it coming at once.
-	live?.changed();
+	// The other open devices get it at once (a lazy change waits for the sync).
+	if (!lazy) live?.changed();
 	paintSyncMarks();
 	explainDashes();
 }
@@ -130,6 +131,7 @@ async function syncOnce() {
 		// Cards made on another device show as a fetching card while they download (views/incoming.js).
 		const remote = await pullRemote({ onIncoming: (ids) => showIncoming(ids.length) });
 		endSpan();
+		const ahead = listAhead({ volumes: state.pendingBackup });
 		let remoteStale = true;
 		if (remote === "same") remoteStale = false;
 		else if (remote) {
@@ -153,7 +155,7 @@ async function syncOnce() {
 		try {
 			// Loaded here, not with the app: it is only needed once a sync runs.
 			const { takeInApiChanges } = await import("./api-inbox.js");
-			inbox = await takeInApiChanges();
+			inbox = await takeInApiChanges({ listing: ahead.ops });
 		} catch (e) {
 			if (isNeedsSignIn(e)) throw e;
 			report("Changes sent by apps or agents could not be read", e, { level: "warn", part: "Sync", cid: trace.cid });
@@ -173,6 +175,8 @@ async function syncOnce() {
 		hideIncoming();
 		// Files go up before the notes that point at them, so another device
 		// never sees a note whose file isn't on Drive for longer than a sync.
+		// Read before the cards are: one that comes in live after this waits for the next sync.
+		const held = await heldSince();
 		const backupData = payload();
 		const backupGen = dirty.snapshot();
 		let missing = [];
@@ -180,7 +184,7 @@ async function syncOnce() {
 		let uploaded = false;
 		const endFiles = trace.span("Upload files");
 		try {
-			missing = await pushFiles(backupData);
+			missing = await pushFiles(backupData, { listing: inbox ? null : ahead.files });
 			filesUp = missing.complete !== false;
 			endFiles();
 		} catch (e) {
@@ -195,21 +199,28 @@ async function syncOnce() {
 		// Sent up for a local change, files that went up, a first backup, an old one-file
 		// backup or Extensions API changes (their files go once the backup holds them).
 		let upload = !!(state.pendingBackup || missing.changed || !remote || remote.legacy || (inbox && inbox.changed));
+		// Cards another device sent live: it puts them on Drive itself. Drive still lacks them
+		// after two minutes (it was closed, say): this device does (models/live-held.js).
+		// An API change sent live: no other device puts that up, and its file goes once Drive has it.
+		const theirs = !inbox && stillTheirs(held);
+		if (held && (inbox || (!theirs && remote === "same"))) upload = true;
+		let driveHasAll = remote !== "same" && !remoteStale;
 		// Only the merge asks: Drive is checked first, in the merge's own terms, so
 		// a difference in how something is written doesn't send the backup every sync.
-		if (!upload && remoteStale) {
+		if (!upload && remoteStale && !theirs) {
 			const behind = remote === "same" ? "cards" : driveDiffers(backupData, remote);
 			if (behind) {
 				upload = true;
 				tlog(`Drive is behind on its ${behind}`, "routine");
-			} else tlog("Drive already holds all of this; nothing sent", "routine");
+			} else {
+				driveHasAll = true;
+				tlog("Drive already holds all of this; nothing sent", "routine");
+			}
 		}
 		if (upload) {
-			// Another device may have uploaded since this sync pulled: merge that first,
-			// rather than overwrite it with this device's copy.
-			const seen = remote === "same" ? state.remoteSeen : remote ? remote.modifiedTime : null;
-			const now = await remoteVersion();
-			if ((now ?? null) !== (seen ?? null)) {
+			// Another device may have uploaded since this sync pulled: pushBackup checks that just
+			// before it writes (412 below). With no backup there yet, there is no tag to check.
+			if (!remote && (await remoteVersion()) !== null) {
 				tlog("Drive changed during this sync; syncing again", "warn");
 				syncAgain = true;
 				trace.end(false, "Drive changed; syncing again");
@@ -219,7 +230,15 @@ async function syncOnce() {
 			// The snapshot and the upload are taken at the same moment, so they match.
 			snapshot = syncSnapshot(backupData.notes);
 			const endPush = trace.span("Upload backup");
-			const saved = await pushBackup(backupData, { fileRefs: missing.refs });
+			const saved = await pushBackup(backupData, {
+				fileRefs: missing.refs,
+				volumeFiles: ahead.volumes,
+				// The other open devices fetch it now. API changes still have their files on Drive:
+				// another device would make them again, so then "ready" waits for the clean-up.
+				onSaved: () => {
+					if (!inbox) live?.ready();
+				},
+			});
 			endPush();
 			uploaded = true;
 			tlog("Backup uploaded", "routine");
@@ -239,11 +258,13 @@ async function syncOnce() {
 		// The backup holds them now: the waiting files can go.
 		if (inbox) {
 			await inbox.clear();
+			if (uploaded) live?.ready();
 			// A link that came in alone becomes a card (controllers/link-cards.js).
 			if (inbox.arrived.length) import("./link-cards.js").then((m) => m.resolvePendingArticles());
 		}
 		// A change that came in while this ran: an urgent one goes up now, a lazy one keeps its timer.
 		if (dirty.since(backupGen).again) syncAgain = true;
+		if (uploaded || driveHasAll) await letGo(held);
 		await recordSynced(snapshot, { keepFiles: !filesUp });
 		state.syncStuck = !filesUp;
 		state.syncWaits = "";
@@ -257,8 +278,7 @@ async function syncOnce() {
 		// For Security & Data: when the backup last went up.
 		if (filesUp) await db.setSetting("lastBackupAt", new Date().toISOString());
 		window.dispatchEvent(new Event("sy-backup-done"));
-		// The other open devices fetch it now (controllers/live-sync.js).
-		live?.synced({ uploaded });
+		live?.synced();
 		renderData();
 		metric("Sync ok", filesUp ? 1 : 0);
 			metric("Notes sync ok", 1);

@@ -19,6 +19,9 @@ import { dayKey } from "../utils/dates.js";
 const DONE_KEY = "apiOpsDone";
 const REMEMBER = 500;
 
+/** The setting that remembers these files as taken in, added to whatever another copy of the app has written since. */
+export const opsDone = (fileIds) => [DONE_KEY, fileIds, null, undefined, (now = [], ids) => [...new Set([...now, ...ids])].slice(-REMEMBER)];
+
 /** The ids of the files the waiting changes add (the API wrote them as "sy-file-<id>"). */
 function newFileIds(ops) {
 	const ids = new Set();
@@ -72,9 +75,10 @@ async function readArrivingFiles(notes, arriving) {
  * Resolves null when nothing waits, else { changed, arrived, clear }:
  * how many cards and boxes changed, the ids of new cards, and a function
  * that removes the files from Drive (call it once the backup has gone up).
+ * `listing`: the waiting files, when they were asked for early.
  */
-export async function takeInApiChanges() {
-	const files = await drive.listApiOpFiles();
+export async function takeInApiChanges({ listing = null } = {}) {
+	const files = await (listing || drive.listApiOpFiles());
 	if (!files.length) return null;
 	const clear = () => Promise.all(files.map((f) => drive.deleteAppFile(f.id).catch(noted("An old request file could not be removed from Google Drive", { part: "Sync" }))));
 	const done = await db.getSetting(DONE_KEY, []);
@@ -110,16 +114,17 @@ export async function takeInApiChanges() {
 	if (trashChanged) settings.push(["deleted", next.deleted, null, state.deleted], ["trash", next.trash, null, state.trash]);
 	if (next.boxesChanged) settings.push(["boxes", next.boxes, null, state.boxes]);
 	if (next.indexesChanged) settings.push(["indexes", next.indexes, null, state.indexes]);
-	settings.push([DONE_KEY, [...done, ...fresh.map((f) => f.id)].slice(-REMEMBER)]);
-	const saved = await db.commit({ put: toPut.map((note) => ({ note, base: before.get(note.id) || null, allowMissing: true })), remove: [...next.removed], settings }, { source: "api" });
-	const savedById = new Map(saved.map((n) => [n.id, n]));
-	state.notes = notes.map((n) => savedById.get(n.id) || n);
+	settings.push(opsDone(fresh.map((f) => f.id)));
+	await db.commit({ put: toPut.map((note) => ({ note, base: before.get(note.id) || null, allowMissing: true })), remove: [...next.removed], settings }, { source: "api" });
+	// Read back, not taken from `next`: a card saved, or sent live by another device, while the files
+	// above came down is in the database but not in it.
+	state.notes = await db.allNotes();
 	if (trashChanged) {
-		state.deleted = next.deleted;
-		state.trash = next.trash;
+		state.deleted = await db.getSetting("deleted", {});
+		state.trash = await db.getSetting("trash", []);
 	}
-	if (next.boxesChanged) state.boxes = next.boxes;
-	if (next.indexesChanged) state.indexes = next.indexes;
+	if (next.boxesChanged) state.boxes = await db.getSetting("boxes", []);
+	if (next.indexesChanged) state.indexes = await db.getSetting("indexes", []);
 	const changed = toPut.length + next.removed.size + (next.boxesChanged ? 1 : 0) + (next.indexesChanged ? 1 : 0);
 	log("Extensions API", `${ops.length} change${ops.length === 1 ? "" : "s"} taken in`, { level: changed ? "info" : "routine" });
 	return { changed, arrived: toPut.filter((n) => !had.has(n.id)).map((n) => n.id), clear };
