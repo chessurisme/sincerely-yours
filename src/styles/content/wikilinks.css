@@ -7,14 +7,13 @@
 	gap: 0.3em;
 	max-width: 100%;
 	padding: 0.05em 0.6em 0.05em 0.45em;
-	border-radius: var(--r-pill);
+	border-radius: 0.95em; /* round on one line, and still neat when a long name takes more */
 	background: color-mix(in srgb, var(--teal) 10%, transparent);
 	color: var(--teal);
 	font-weight: 500;
 	line-height: 1.45;
 	text-decoration: none;
 	vertical-align: baseline;
-	white-space: nowrap;
 	cursor: pointer;
 	transition:
 		background-color 0.15s ease,
@@ -41,10 +40,11 @@
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
+/* The whole name shows: a long one goes on to the next line, never cut. */
 .wikilink__label {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
+	white-space: normal;
 }
 .wikilink--missing {
 	background: transparent;
