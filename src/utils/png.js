@@ -1,6 +1,7 @@
-// Every picture the person downloads saves as a PNG: a JPEG, WebP, GIF, SVG,
-// AVIF or HEIC the browser can read is drawn on a canvas and saved again as
-// PNG. A PNG stays as it is.
+// Every still picture the person downloads saves as a PNG: a JPEG, WebP, GIF,
+// SVG, AVIF or HEIC the browser can read is drawn on a canvas and saved again
+// as PNG. A PNG stays as it is, and so does a moving picture (an animated GIF,
+// WebP or AVIF), which a canvas would flatten to its first frame.
 
 // iPhone Safari won't draw a canvas past about 16.7 million pixels (it comes
 // out blank), so a bigger picture is drawn just small enough to fit.
@@ -30,6 +31,35 @@ async function isPng(blob) {
 	return PNG_SIGNATURE.every((byte, i) => head[i] === byte);
 }
 
+/** A GIF's frame count, stopping at 2: a GIF with one frame is a still picture. */
+export function gifFrames(bytes) {
+	const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+	const table = (flags) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+	// Data comes in sub-blocks, each led by its length, until a 0.
+	const skipBlocks = (at) => {
+		while (at < b.length && b[at]) at += b[at] + 1;
+		return at + 1;
+	};
+	let at = 13 + table(b[10]), frames = 0;
+	while (at < b.length && frames < 2) {
+		if (b[at] === 0x2c) {
+			frames++;
+			at = skipBlocks(at + 10 + table(b[at + 9]) + 1);
+		} else if (b[at] === 0x21) at = skipBlocks(at + 2);
+		else break;
+	}
+	return frames;
+}
+
+/** True for an animated GIF, WebP or AVIF. */
+export function isMoving(bytes) {
+	const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+	const text = (from, to) => String.fromCharCode(...b.subarray(from, to));
+	if (/^GIF8[79]a$/.test(text(0, 6))) return gifFrames(b) > 1;
+	if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return text(12, 16) === "VP8X" && !!(b[20] & 2);
+	return text(4, 8) === "ftyp" && text(8, 12) === "avis";
+}
+
 /** The picture as a PNG Blob. Throws when the browser can't read or draw it. */
 export async function toPng(blob) {
 	if (await isPng(blob)) return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
@@ -55,12 +85,14 @@ export async function toPng(blob) {
 }
 
 /**
- * { blob, name } as a PNG. When the browser can't make one, the picture is
+ * { blob, name } as a PNG, or as it came for a moving picture. When the browser can't make one, the picture is
  * still saved as it came, so the person gets their picture either way;
  * `onFail(error)` is told why.
  */
 export async function pngFile(blob, name, onFail) {
 	try {
+		// The whole file: a GIF says it moves only at its second frame.
+		if (isMoving(await blob.arrayBuffer())) return { blob, name };
 		return { blob: await toPng(blob), name: pngName(name) };
 	} catch (error) {
 		onFail?.(error);
