@@ -78,8 +78,8 @@ const TYPE_ALIASES = { wiki: "wikipedia", encyclopedia: "wikipedia", document: "
 /** The type a word names ("document" → "pdf"), or "" when it names none. */
 export function typeNamed(word) {
 	const w = (word || "").toLowerCase();
-	const t = TYPE_ALIASES[w] || w;
-	return TYPE_LABEL[t] ? t : "";
+	const named = (x) => TYPE_ALIASES[x] || (TYPE_LABEL[x] ? x : "");
+	return named(w) || (w.endsWith("s") ? named(w.slice(0, -1)) : ""); // "type:articles" too
 }
 
 // Inner SVG of each icon (24x24, stroke-based).

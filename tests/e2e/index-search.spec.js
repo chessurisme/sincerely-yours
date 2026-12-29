@@ -194,6 +194,96 @@ test("the Cards search shows its x only with something to clear", async ({ page 
 	await expect(x).toHaveCSS("opacity", "0");
 });
 
+test("Enter turns the words in the Cards search into chips", async ({ page }) => {
+	await page.goto("/#/cards");
+	const box = page.locator("#search");
+	const chips = page.locator("#search-chips .search__chip");
+	const found = (title) => page.getByRole("article", { name: `${title}, a note` });
+	await box.focus(); // a click lands on a chip on a phone
+	await box.pressSequentially("lisbon");
+	await expect(chips).toHaveCount(0);
+	await box.press("Enter");
+	await expect(chips).toHaveText(["lisbon"]);
+	await expect(box).toHaveValue("");
+	await expect(found("Lisbon food walk")).toBeVisible();
+	await expect(found("Kyoto temples")).toHaveCount(0);
+	await shot(page, "9-word-chip");
+	expect(await axe(page)).toEqual([]);
+	// A second word narrows it, and a tap takes it off again.
+	await box.focus(); // a click lands on a chip on a phone
+	await box.pressSequentially("rent");
+	await box.press("Enter");
+	await expect(chips).toHaveText(["lisbon", "rent"]);
+	await expect(found("Lisbon food walk")).toHaveCount(0);
+	await expect(chips.last()).toBeInViewport();
+	await shot(page, "10-two-word-chips");
+	await page.getByRole("button", { name: "rent. Remove" }).click();
+	await expect(chips).toHaveText(["lisbon"]);
+	await expect(found("Lisbon food walk")).toBeVisible();
+	// Back to every card, then forward: the word is still a chip.
+	await page.goBack();
+	await expect(chips).toHaveCount(0);
+	await expect(found("Kyoto temples")).toBeVisible();
+	await page.goForward();
+	await expect(chips).toHaveText(["lisbon"]);
+	// Backspace in the empty box takes it off.
+	await box.focus(); // a click lands on a chip on a phone
+	await box.press("Backspace");
+	await expect(chips).toHaveCount(0);
+	await expect(found("Kyoto temples")).toBeVisible();
+	// Picked again from the recent searches, both words come back as chips.
+	await box.blur();
+	await box.focus();
+	await page.locator("[data-suggest-recent='lisbon rent']").click();
+	await expect(chips).toHaveText(["lisbon", "rent"]);
+	// So does a search from the pop-up.
+	await page.goto("/#/");
+	await page.locator("#door-search").click();
+	await expect(page.locator("input:focus")).toBeVisible(); // its code loads on the tap
+	await page.keyboard.type("lisbon tiles");
+	await page.keyboard.press("Tab");
+	await expect(chips).toHaveText(["lisbon", "tiles"]);
+});
+
+test("the question mark explains searching, and its chips go in the box", async ({ page }) => {
+	await page.goto("/#/cards");
+	const box = page.locator("#search");
+	const chips = page.locator("#search-chips .search__chip");
+	const help = page.getByRole("button", { name: "How to search" });
+	const card = (title) => page.getByRole("article", { name: `${title}, a note` });
+	await box.fill("lisbon");
+	await expect(card("Lisbon tiles I liked")).toBeVisible();
+	const at = await help.boundingBox();
+	const x = await page.locator("#search-clear").boundingBox();
+	expect(at.x + at.width).toBeLessThanOrEqual(x.x + 1);
+	await help.click();
+	const sheet = page.getByRole("dialog", { name: "How to search" });
+	await expect(sheet).toBeVisible();
+	await shot(page, "11-guide");
+	expect(await axe(page)).toEqual([]);
+	// The nested card goes, and what was typed is a chip as well.
+	await sheet.getByRole("button", { name: "No nested cards" }).click();
+	await expect(sheet).toBeHidden();
+	await expect(chips).toHaveText(["No nested cards", "lisbon"]);
+	await expect(card("Lisbon food walk")).toBeVisible();
+	await expect(card("Lisbon tiles I liked")).toHaveCount(0);
+	await shot(page, "12-no-nested");
+	// Chips or not, there is room left to type the next word.
+	const room = await box.evaluate((el) => el.getBoundingClientRect().width - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight));
+	expect(room).toBeGreaterThan(48);
+	// An example to change waits in the box, ready to type over.
+	await page.locator("#search-clear").click();
+	await help.click();
+	await sheet.getByRole("button", { name: "cats || dogs" }).click();
+	await expect(box).toBeFocused();
+	await page.keyboard.type("kyoto || packing");
+	await page.keyboard.press("Enter");
+	await expect(chips).toHaveText(["kyoto or packing"]);
+	await expect(card("Kyoto temples")).toBeVisible();
+	await expect(card("Packing list")).toBeVisible();
+	await expect(card("Lisbon food walk")).toHaveCount(0);
+});
+
 test("Masonry shows what a search finds on the wall", async ({ page }) => {
 	await page.getByRole("button", { name: "Masonry" }).click();
 	const tiles = page.locator("#index-detail .index-masonry .tile");

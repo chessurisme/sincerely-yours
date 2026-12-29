@@ -1,6 +1,7 @@
 // The search's suggestions: under the box while it's in use, the kinds of card
 // there are (Images, Articles, Notes…, each with its icon) and then the tags,
 // as one row of chips to search by (controllers/search-suggestions.js).
+import { filterChip } from "../../models/search-filters.js";
 import { TYPE_LABEL, typeIcon, typeNamed } from "../../models/card-types.js";
 import { $ } from "../dom.js";
 import { stagger } from "../../utils/motion.js";
@@ -25,7 +26,7 @@ function chip(cls, label, iconHTML, data) {
 }
 
 // The finer filters, said in words ("on:last-week" reads "Last week").
-const OP_WORDS = { is: { done: "Done", unread: "Not done yet", pinned: "Pinned", link: "Links", mine: "Written by you", untagged: "No tags", unlisted: "In no Index", unboxed: "In no Index" } };
+const OP_WORDS = { is: { done: "Done", unread: "Not done yet", pinned: "Pinned", link: "Links", mine: "Written by you", untagged: "No tags", unlisted: "In no Index", unboxed: "In no Index", main: "No nested cards", nested: "Nested cards" } };
 const spoken = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /**
@@ -70,6 +71,9 @@ function recentChip(q) {
 			const v = op[2].toLowerCase();
 			const text = k === "is" ? OP_WORDS.is[v] || spoken(v) : k === "has" ? `Has a ${v}` : ["from", "site", "source"].includes(k) ? `From ${spoken(v)}` : ["in", "index", "box", "shelf"].includes(k) ? `In ${spoken(v)}` : ["before", "after", "since", "until"].includes(k) ? `${spoken(k)} ${spoken(v).toLowerCase()}` : spoken(v);
 			part("", text);
+		} else if (op && filterChip(w)) {
+			flush();
+			part("", filterChip(w).label);
 		} else {
 			words.push(w);
 			continue;

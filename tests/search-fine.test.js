@@ -105,6 +105,37 @@ test("in: finds the cards in an Index, its sections' too", () => {
 	state.indexes = [];
 });
 
+test("either word, text:, object:, format: and a day of any year", () => {
+	const more = [
+		note("p", "A photo day\n![](data:image/jpeg;base64,AAAA)", "2025-05-19", { tags: ["car"], pictureText: "Stop sign" }),
+		note("q", "My car manual", "2026-05-20", { attachments: [{ id: "f", name: "manual.PDF", type: "application/pdf" }] }),
+		note("r", "Cats sleep", "2026-01-02"),
+		note("s", "Dogs run", "2024-05-19"),
+	];
+	const find = (q) => searchNotes(more, q).map((n) => n.id).sort().join("");
+	assert.equal(find("cats || dogs"), "rs");
+	assert.equal(find('cats || "dogs run" sleep'), "r");
+	assert.equal(find("car"), "pq");
+	assert.equal(find("text:car"), "q");
+	assert.equal(find("text:stop"), "p");
+	assert.equal(find("object:car"), "p");
+	assert.equal(find("format:pdf"), "q");
+	assert.equal(find("format:jpeg"), "p");
+	assert.equal(find("May 19th"), "ps");
+	assert.equal(find("may 19 2025"), "p");
+	assert.equal(parseWhen("february 30", now), null);
+});
+
+test("is:main leaves nested cards out; one whose card is gone is a card of its own", () => {
+	const all = [note("m", "Trip", "2026-01-01"), note("k", "Trip packing", "2026-01-01", { parentId: "m" }), note("o", "Trip ideas", "2026-01-01", { parentId: "gone" })];
+	state.notes = all;
+	const find = (q) => searchNotes(all, q).map((n) => n.id).sort().join("");
+	assert.equal(find("trip"), "kmo");
+	assert.equal(find("trip is:main"), "mo");
+	assert.equal(find("trip is:nested"), "k");
+	state.notes = [];
+});
+
 // ── Colors in pictures ──────────────────────────────────────────────────────
 import { mainColors, setPictureColors } from "../src/models/picture-colors.js";
 import { plainColor } from "../src/models/search-when.js";

@@ -6,9 +6,11 @@ import { $ } from "../views/dom.js";
 import { noteByShort } from "../models/space-cache.js";
 import { parseSpace, SPACE_RE, VIBE_RE } from "../models/space.js";
 import { shortName } from "../models/on-this-day.js";
-import { filterChip } from "../models/search-filters.js";
-import { addSearchFilter, addSearchTag, popSearchChip, removeSearchChip, searchFilters, searchPrivate, searchSpace, searchTags, searchType, setSearchChips, setSearchPrivate, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
+import { filterChip, splitWords, tidySearch } from "../models/search-filters.js";
+import { addSearchFilter, addSearchTag, addSearchWords, popSearchChip, removeSearchChip, searchFilters, searchPrivate, searchSpace, searchTags, searchType, searchWords, setSearchChips, setSearchPrivate, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
+import { toast } from "../views/components/sheet.js";
+import { report } from "../models/problems.js";
 import { prepareSearch } from "../models/search.js";
 import { rememberSearch } from "../models/recent-searches.js";
 import { pictureColorsVersion } from "../models/picture-colors.js";
@@ -29,8 +31,9 @@ let searchHref = location.href; // to tell a step within home from a page change
 export function searchHistory(q) {
 	if (searchLeaving) return; // popstate picks this query up once the back lands
 	const inSearch = !!(history.state && history.state.search);
-	if (q.trim() && !inSearch) history.pushState({ search: q }, "");
-	else if (q.trim()) history.replaceState({ ...history.state, search: q }, "");
+	const step = { search: q, words: searchWords().length > 0 }; // words: its words were chips, and are again on the way back
+	if (q.trim() && !inSearch) history.pushState(step, "");
+	else if (q.trim()) history.replaceState({ ...history.state, ...step }, "");
 	else if (inSearch) {
 		searchLeaving = true;
 		history.back();
@@ -47,10 +50,10 @@ const PRIVATE_RE = /(?:^|\s)(?:is:private|#?private|nsfw|hidden)(\s|$)/i;
 // search knows becomes a chip (models/search-filters.js); the rest stay words.
 const FILTER_RE = /(?:^|\s)([a-z]+:[^\s:]+)(?=\s|$)/gi;
 
-/** The whole search: the chips (Same Space, type, then tags), then the text in the box. Same Space's words ("space: …") go last: they run to the end. */
+/** The whole search: the chips (Same Space, type, tags, then words), then the text in the box. Same Space's words ("space: …") go last: they run to the end. */
 function fullQuery() {
 	const s = searchSpace();
-	const parts = [s && !s.words && spaceQuery(s), searchPrivate() && "is:private", ...searchFilters(), searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), searchInput.value];
+	const parts = [s && !s.words && spaceQuery(s), searchPrivate() && "is:private", ...searchFilters(), searchType() && `type:${searchType()}`, ...searchTags().map((t) => `#${t}`), ...searchWords(), searchInput.value];
 	if (s && s.words) parts.push(spaceQuery(s));
 	return parts.filter(Boolean).join(" ");
 }
@@ -63,9 +66,12 @@ export function spaceChipFor(sp, trail) {
 	return { id: sp.id, images: sp.images, label: n ? shortName(n) : "", trail: trail || (searchSpace() && searchSpace().trail) || [] };
 }
 
-/** Moves finished "type:word" and "#tag" words from the box into chips; true when one moved. */
+/** Moves finished "type:word" and "#tag" words from the box into chips, and on Enter (`final`) the plain words too; true when one moved. */
 function pullChips(final = false) {
 	let moved = false;
+	// Written back only when it changes: setting it moves the cursor to the end.
+	const tidy = tidySearch(searchInput.value, final);
+	if (tidy !== searchInput.value) searchInput.value = tidy;
 	// "space:3f2a9c1d" typed: the rainbow chip. "space: words" waits for Enter.
 	for (let m = SPACE_RE.exec(searchInput.value); m && (final || /\s$/.test(searchInput.value)); m = SPACE_RE.exec(searchInput.value)) {
 		searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
@@ -103,6 +109,13 @@ function pullChips(final = false) {
 		addSearchTag(m[1].toLowerCase());
 		moved = true;
 	}
+	// Last, so what's left really is plain words.
+	const plain = final ? splitWords(searchInput.value) : { words: [] };
+	if (plain.words.length) {
+		searchInput.value = plain.rest;
+		addSearchWords(plain.words);
+		moved = true;
+	}
 	return moved;
 }
 
@@ -112,7 +125,7 @@ const COMMANDS = { "/debug": "debug", "/trash": "trash" };
 
 function runCommand(enter) {
 	const v = searchInput.value.trim().toLowerCase();
-	const bare = !searchType() && !searchTags().length && !searchFilters().length && !searchSpace() && !searchPrivate();
+	const bare = !searchType() && !searchTags().length && !searchFilters().length && !searchWords().length && !searchSpace() && !searchPrivate();
 	const page = bare && (COMMANDS[v] || (enter && v === "trash" ? "trash" : ""));
 	if (!page) return false;
 	openCommandPage(page);
@@ -148,6 +161,24 @@ export function clearSearch() {
 	searchInput.blur();
 }
 
+/**
+ * Puts an example from the search guide in the box. A `whole` one ("is:main")
+ * is searched at once, as a chip; any other waits with the part to change
+ * selected (`from` to `to`).
+ */
+export function tryExample({ text, whole = false, from = text.length, to = text.length }) {
+	const before = searchInput.value.trim();
+	const at = before ? before.length + 1 : 0;
+	searchInput.value = `${before}${before ? " " : ""}${text}`;
+	if (whole) {
+		if (pullChips(true)) runSearch();
+		return;
+	}
+	searchInput.focus();
+	searchInput.setSelectionRange(at + from, at + to);
+	searchInput.dispatchEvent(new Event("input"));
+}
+
 /** Runs the search as the box and its chips now say. */
 export function runSearch() {
 	clearTimeout(searchTimer);
@@ -166,12 +197,13 @@ export function runSearch() {
 let lastSearchMs = 0;
 const typingWait = () => Math.min(350, Math.max(60, lastSearchMs));
 
-export function showSearch(q, { trail } = {}) {
+/** Shows a search on Cards. `words`: it is a finished one, so its plain words are chips; without it they stay in the box to edit. */
+export function showSearch(q, { trail, words = false } = {}) {
 	clearTimeout(searchTimer);
 	// A search shows its cards on Cards: from Home or the reader, it goes there.
 	if (q.trim() && parseHash().path !== "cards") go("cards");
 	const sp = parseSpace(q);
-	q = q.replace(SPACE_RE, " ").replace(VIBE_RE, " ");
+	q = tidySearch(q, true).replace(SPACE_RE, " ").replace(VIBE_RE, " ");
 	let secret = false;
 	for (let p = PRIVATE_RE.exec(q); p; p = PRIVATE_RE.exec(q)) {
 		q = q.replace(p[0], " ");
@@ -188,8 +220,9 @@ export function showSearch(q, { trail } = {}) {
 	let rest = type ? q.replace(m[0], " ") : q;
 	const tags = [...rest.matchAll(/(?:^|\s)#([^\s#]+)/g)].map((t) => t[1]);
 	rest = rest.replace(/(?:^|\s)#[^\s#]+/g, " ");
-	searchInput.value = rest.replace(/\s+/g, " ").trim();
-	setSearchChips(type, tags, spaceChipFor(sp, trail), secret, finer);
+	const plain = words ? splitWords(rest) : { words: [], rest };
+	searchInput.value = plain.rest.replace(/\s+/g, " ").trim();
+	setSearchChips(type, tags, spaceChipFor(sp, trail), secret, finer, plain.words);
 	state.query = fullQuery();
 	syncSearchState();
 	renderThread({ searching: true });
@@ -254,9 +287,14 @@ export function initSearch() {
 		searchTimer = setTimeout(runSearch, typingWait());
 	});
 	searchInput.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") {
+		// An Enter that picks a word on a Japanese or Chinese keyboard isn't the search's.
+		if (e.key === "Enter" && !e.isComposing) {
 			if (runCommand(true)) return;
-			if (pullChips(true)) runSearch();
+			if (pullChips(true)) {
+				// The same search, now as chips: the cards on show are already right.
+				if (fullQuery() === state.query) searchHistory(state.query);
+				else runSearch();
+			}
 			rememberSearch(state.query || fullQuery());
 			searchInput.blur();
 		}
@@ -270,16 +308,20 @@ export function initSearch() {
 	$("#search-chips").addEventListener("click", (e) => {
 		const chip = e.target.closest(".search__chip");
 		if (!chip) return;
-		removeSearchChip("chipSpace" in chip.dataset ? { space: true } : "chipPrivate" in chip.dataset ? { secret: true } : chip.dataset.chipFilter ? { filter: chip.dataset.chipFilter } : chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
+		removeSearchChip("chipSpace" in chip.dataset ? { space: true } : "chipPrivate" in chip.dataset ? { secret: true } : chip.dataset.chipWord ? { word: chip.dataset.chipWord } : chip.dataset.chipFilter ? { filter: chip.dataset.chipFilter } : chip.dataset.chipType ? { type: true } : { tag: chip.dataset.chipTag });
 		runSearch();
 		searchInput.focus();
 	});
 	searchClear.addEventListener("click", clearSearch);
+	$("#search-help").addEventListener("click", () => import("./search-guide.js").then((m) => m.showSearchGuide()).catch((e) => {
+		report("The search guide did not open", e, { part: "Search" });
+		toast("The guide could not open. Check your connection.");
+	}));
 	window.addEventListener("hashchange", () => {
 		searchHref = location.href;
 		if (commandReset && parseHash().path === "cards") {
 			commandReset = false;
-			showSearch((history.state && history.state.search) || "");
+			showSearch((history.state && history.state.search) || "", { words: !!(history.state && history.state.words) });
 		}
 	});
 
@@ -295,6 +337,6 @@ export function initSearch() {
 		if (parseHash().path !== "cards") return; // the search waits under the open page
 		const q = (history.state && history.state.search) || "";
 		// Coming home from another page keeps the search, unless this step has its own.
-		if (q !== state.query && (samePage || q)) showSearch(q, { trail: (history.state && history.state.trail) || [] });
+		if (q !== state.query && (samePage || q)) showSearch(q, { trail: (history.state && history.state.trail) || [], words: !!(history.state && history.state.words) });
 	});
 }

@@ -3,7 +3,8 @@
 // plain words, like the Same Space and private chips. Only a filter the search
 // understands turns into one: "is:nope" stays words. No DOM, so it is tested.
 import { emotionNamed, MOOD_GROUPS, moodOf, MOODS } from "../config/emotions.js";
-import { colorNamed, whenRange } from "./search-when.js";
+import { colorNamed, PLAIN_WHEN, whenRange } from "./search-when.js";
+import { EITHER, parseQuery } from "./search.js";
 
 const IS = {
 	done: ["Done", "i-check"],
@@ -28,6 +29,8 @@ const IS = {
 	unlisted: ["In no Index", "i-list-tree"],
 	boxed: ["In an Index", "i-list-tree"],
 	unboxed: ["In no Index", "i-list-tree"],
+	main: ["No nested cards", "i-eye-off"],
+	nested: ["Nested cards", "i-corner-down-right"],
 };
 
 const HAS = {
@@ -89,5 +92,44 @@ export function filterChip(word) {
 	if (op === "by" || op === "author") return { query, label: `By ${cap(spoken(arg))}`, icon: "i-user-round" };
 	if (op === "in" || op === "index" || op === "box" || op === "shelf") return { query, label: `In ${cap(spoken(arg))}`, icon: "i-list-tree" };
 	if (op === "title") return { query, label: `Title: ${spoken(arg)}`, icon: "i-a-large-small" };
+	if (op === "text") return { query, label: `Text: ${spoken(arg)}`, icon: "i-scan-text" };
+	if (op === "object") return { query, label: `Shows: ${spoken(arg)}`, icon: "i-image" };
+	if (op === "format") return { query, label: arg.toUpperCase(), icon: "i-paperclip" };
 	return null;
+}
+
+const SPACED = /(^|\s)(type|tag|mood|on|date|saved|when|before|until|after|since|is|has|from|site|source|by|author|in|index|box|shelf|title|text|object|format|colou?r):\s+(?=\S)/gi;
+
+/**
+ * A search as the box reads it: "tag:trip" is "#trip". When it is finished
+ * (Enter), a space after the colon is let go too: "site: youtube".
+ */
+export function tidySearch(text, final = false) {
+	const t = final ? text.replace(SPACED, "$1$2:") : text;
+	return t.replace(final ? /(^|\s)tag:([^\s:#]+)(?=\s|$)/gi : /(^|\s)tag:([^\s:#]+)(?=\s)/gi, "$1#$2");
+}
+
+// One chip's worth of a search: "cats || dogs", a phrase in quotes, a date of two words ("last week"), or a word.
+const PIECES = new RegExp(`${EITHER.source}|-?"[^"]+"|${PLAIN_WHEN.source}|\\S+`, "gi");
+
+/**
+ * The words of a finished search, one for each chip: `{ words, rest }`. `rest`
+ * is what asks for nothing yet ("type:aud", "is:nope"), left in the box to fix.
+ */
+export function splitWords(text) {
+	const words = [];
+	const rest = [];
+	for (const [piece] of String(text || "").matchAll(PIECES)) {
+		const asks = Object.values(parseQuery(piece)).some((part) => part.length);
+		(asks ? words : rest).push(piece);
+	}
+	return { words, rest: rest.join(" ") };
+}
+
+/** What a word's chip says: "-apple" is "Not apple", "cats || dogs" is "cats or dogs", and a phrase keeps curly quotes. */
+export function wordLabel(word) {
+	if (word.includes("||")) return word.split("||").map((w) => wordLabel(w.trim())).join(" or ");
+	const not = word.length > 1 && word.startsWith("-");
+	const plain = (not ? word.slice(1) : word).replace(/^"(.+)"$/, "“$1”");
+	return not ? `Not ${plain}` : plain;
 }

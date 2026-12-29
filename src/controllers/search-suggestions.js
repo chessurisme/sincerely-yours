@@ -18,7 +18,7 @@ import { allTags } from "../models/tags.js";
 import { searchInput, searchWrap } from "../views/elements.js";
 import { showSheet } from "../views/components/sheet.js";
 import { fillSuggestions, hideSuggestions, suggestPanel, typePlural } from "../views/thread/search-suggest.js";
-import { addSearchTag, searchTags, searchType, setSearchType, syncSearchState } from "../views/thread/search.js";
+import { addSearchTag, searchTags, searchType, searchWords, setSearchType, syncSearchState } from "../views/thread/search.js";
 import { clearSearch, openCommandPage, runSearch, showSearch, searchHistory } from "./search.js";
 import { go } from "./route.js";
 
@@ -32,7 +32,7 @@ function typing() {
 	if (/^type:/i.test(word)) return { word, mode: "types", q: word.slice(5).toLowerCase() };
 	if (/^mood:/i.test(word)) return { word, mode: "moods", q: word.slice(5).toLowerCase() };
 	// "on:", "color:", "is:", "in:", "from:" and "has:" each offer what can follow them.
-	const op = /^(on|date|saved|when|before|after|since|until|color|colour|is|in|index|box|shelf|from|site|source|has):(.*)$/i.exec(word);
+	const op = /^(on|date|saved|when|before|after|since|until|color|colour|is|in|index|box|shelf|from|site|source|has|format):(.*)$/i.exec(word);
 	if (op) return { word, mode: "op", op: op[1].toLowerCase(), q: op[2].toLowerCase() };
 	return { word, mode: "both", q: word.toLowerCase() };
 }
@@ -89,7 +89,8 @@ function moodChips(mode, q) {
 // What can follow each finer filter (models/search.js: parseQuery).
 const WHENS = ["today", "yesterday", "this-week", "last-week", "this-month", "last-month", "this-year", "last-year"];
 const COLOR_DOT = { red: "#d0453f", orange: "#e8842c", yellow: "#e0b400", green: "#4f9d69", teal: "#2a9d8f", blue: "#3f78c8", purple: "#7a5cc4", pink: "#d86a9c", brown: "#8a5a3c", black: "#161616", white: "#f4f4f0", gray: "#8c8c8c" };
-const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unlisted", "In no Index"]];
+const IS_WORDS = [["done", "Done"], ["unread", "Not done yet"], ["pinned", "Pinned"], ["link", "Links"], ["mine", "Written by you"], ["untagged", "No tags"], ["unlisted", "In no Index"], ["main", "No nested cards"]];
+const FORMATS = ["pdf", "jpg", "png", "gif", "mp3", "mp4"];
 const HAS_WORDS = ["comment", "highlight", "note", "bookmark", "file", "pin"];
 const dashed = (name) => name.toLowerCase().replace(/\s+/g, "-");
 const words = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -99,6 +100,7 @@ function opValues(op, q) {
 	const starts = (v) => !q || v.startsWith(q);
 	if (["on", "date", "saved", "when", "before", "after", "since", "until"].includes(op)) return WHENS.filter(starts).map((v) => ({ fill: `${op}:${v}`, label: words(v) }));
 	if (op === "color" || op === "colour") return COLOR_NAMES.filter(starts).map((v) => ({ fill: `color:${v}`, label: words(v), color: COLOR_DOT[v] }));
+	if (op === "format") return FORMATS.filter(starts).map((v) => ({ fill: `format:${v}`, label: v.toUpperCase() }));
 	if (op === "is") return IS_WORDS.filter(([v]) => starts(v)).map(([v, label]) => ({ fill: `is:${v}`, label }));
 	if (op === "has") return HAS_WORDS.filter(starts).map((v) => ({ fill: `has:${v}`, label: `Has a ${v}` }));
 	if (["in", "index", "box", "shelf"].includes(op)) return state.indexes.filter((x) => !q || dashed(x.name).includes(q)).slice(0, 10).map((x) => ({ fill: `in:${dashed(x.name)}`, label: x.name }));
@@ -148,7 +150,7 @@ function update() {
 	const tags = mode === "types" ? [] : allTags().map((t) => t.replace(/\s+/g, "-")).filter((t) => !used.has(t) && (!q || t.includes(q))).slice(0, MAX_TAGS);
 	// The app's own tools: typing "canvas" offers Open Canvas, "trash" the Trash (config/tools.js).
 	const v = searchInput.value.trim().toLowerCase();
-	const bare = !searchType() && !used.size;
+	const bare = !searchType() && !used.size && !searchWords().length;
 	const pages = bare && mode === "both" ? toolsFor(v, { dev: devMode() }).map((t) => (t.page === "trash" && state.trash.length ? { ...t, label: `Open Trash · ${state.trash.length}` } : t)) : [];
 	// An empty box offers the searches made before, and the finer ways to search.
 	const empty = !v && bare;
@@ -215,7 +217,7 @@ function pick(btn) {
 	// A search made before: run it again.
 	if (btn.dataset.suggestRecent) {
 		hideSuggestions();
-		showSearch(btn.dataset.suggestRecent);
+		showSearch(btn.dataset.suggestRecent, { words: true });
 		searchHistory(state.query);
 		searchInput.blur();
 		return;

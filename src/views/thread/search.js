@@ -6,9 +6,10 @@
 // "private" chip, and Cards turns black like an incognito window. The finer
 // filters ("is:read", "mood:nostalgic", "has:comment", "on:last-week"…) become
 // chips too, with an icon or a mood dot and plain words (models/search-filters.js).
+// Plain words come last, each a chip once Enter is pressed.
 import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { PRIVATE_TAGS } from "../../models/private-cards.js";
-import { filterChip } from "../../models/search-filters.js";
+import { filterChip, wordLabel } from "../../models/search-filters.js";
 import { $ } from "../dom.js";
 import { searchInput, searchWrap } from "../elements.js";
 import { typePlural } from "./search-suggest.js";
@@ -22,6 +23,7 @@ let tags = []; // the tags searched for, in the order they were added
 let space = null;
 let secret = false; // private cards asked for (the "private" chip)
 let filters = []; // the finer filters, as searched ("is:read"), in the order added
+let words = []; // plain words finished with Enter, as typed
 
 // The text starts after the chips, by their width as drawn. Read when the
 // browser lays them out, never right after drawing them: drawn while the bar
@@ -37,6 +39,7 @@ export const searchTags = () => tags.slice();
 export const searchSpace = () => space;
 export const searchPrivate = () => secret;
 export const searchFilters = () => filters.slice();
+export const searchWords = () => words.slice();
 
 /** The Same Space part of the search, as typed: "space:3f2a9c1d+images" or "space: rainy window". */
 export function spaceQuery(s = space) {
@@ -89,6 +92,11 @@ function drawChips() {
 	}
 	if (type) chips.push(chip({ chipType: type }, typeIcon(type, "search__chip-icon"), typePlural(type), `Only ${TYPE_LABEL[type]} cards. Remove`));
 	for (const t of tags) chips.push(chip({ chipTag: t }, `<span class="search__chip-hash" aria-hidden="true">#</span>`, t, `Tag ${t}. Remove`));
+	for (const w of words) {
+		const c = chip({ chipWord: w }, "", wordLabel(w), `${wordLabel(w)}. Remove`);
+		c.classList.add("search__chip--word");
+		chips.push(c);
+	}
 	chipsBox.replaceChildren(...chips);
 	chipsBox.hidden = !chips.length;
 	searchWrap.classList.toggle("search--typed", chips.length > 0);
@@ -113,15 +121,25 @@ export function addSearchFilter(word) {
 	drawChips();
 }
 
+const uniqueWords = (list) => list.filter((w, i) => list.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i);
+
+/** Adds a chip for each plain word, and brings the newest into view: the row scrolls sideways when it is full. */
+export function addSearchWords(list) {
+	words = uniqueWords([...words, ...list]);
+	drawChips();
+	requestAnimationFrame(() => (chipsBox.scrollLeft = chipsBox.scrollWidth));
+}
+
 /** Shows or takes off the "private" chip. */
 export function setSearchPrivate(on) {
 	secret = !!on;
 	drawChips();
 }
 
-/** Takes off a chip: Same Space (`{ space: true }`), private (`{ secret: true }`), the type (`{ type: true }`) or a tag. */
-export function removeSearchChip({ type: isType, tag, space: isSpace, secret: isSecret, filter }) {
-	if (filter) filters = filters.filter((f) => f !== filter);
+/** Takes off a chip: Same Space (`{ space: true }`), private (`{ secret: true }`), the type (`{ type: true }`), a word (`{ word }`) or a tag. */
+export function removeSearchChip({ type: isType, tag, space: isSpace, secret: isSecret, filter, word }) {
+	if (word) words = words.filter((w) => w !== word);
+	else if (filter) filters = filters.filter((f) => f !== filter);
 	else if (isSpace) space = null;
 	else if (isSecret) secret = false;
 	else if (isType) type = "";
@@ -137,7 +155,8 @@ export function setSearchSpace(s) {
 
 /** Takes off the last chip (Backspace at the start of the box); false when there's none. */
 export function popSearchChip() {
-	if (tags.length) tags.pop();
+	if (words.length) words.pop();
+	else if (tags.length) tags.pop();
 	else if (type) type = "";
 	else if (filters.length) filters.pop();
 	else if (secret) secret = false;
@@ -147,17 +166,18 @@ export function popSearchChip() {
 	return true;
 }
 
-export function setSearchChips(t, list, s, priv = false, finer = []) {
+export function setSearchChips(t, list, s, priv = false, finer = [], plain = []) {
 	type = t || "";
 	filters = [...new Set(finer.map((w) => filterChip(w)?.query).filter(Boolean))];
 	secret = !!priv;
+	words = uniqueWords(plain);
 	tags = [...new Set(list || [])];
 	if (s !== undefined) space = s ? { ...s } : null;
 	drawChips();
 }
 
 export function syncSearchState() {
-	searchWrap.classList.toggle("search--filled", !!searchInput.value || !!type || tags.length > 0 || filters.length > 0 || !!space || secret);
+	searchWrap.classList.toggle("search--filled", !!searchInput.value || !!type || tags.length > 0 || filters.length > 0 || words.length > 0 || !!space || secret);
 	searchWrap.classList.toggle("search--space", !!space);
 	// Looking through private cards: Cards turns black, like an incognito window (styles/components/private.css).
 	$("#app").classList.toggle("search-incognito", secret || tags.some((t) => PRIVATE_TAGS.includes(t)));

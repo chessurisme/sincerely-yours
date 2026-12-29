@@ -567,6 +567,11 @@
 				<path d="m19 9-3 3 3 3" />
 				<path d="m5 15 3-3-3-3" />
 			</symbol>
+			<symbol id="i-circle-help" viewBox="0 0 24 24">
+				<circle cx="12" cy="12" r="10" />
+				<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+				<path d="M12 17h.01" />
+			</symbol>
 			<symbol id="i-circle-x" viewBox="0 0 24 24">
 				<circle cx="12" cy="12" r="10" />
 				<path d="m15 9-6 6" />
@@ -719,6 +724,10 @@
 							autocomplete="off"
 							enterkeyhint="search"
 						/>
+						<!-- The search guide (controllers/search-guide.js, loaded on the tap). -->
+						<button class="search__clear search__help" id="search-help" type="button" aria-label="How to search" title="How to search" aria-haspopup="dialog">
+							<svg class="icon icon--16" aria-hidden="true"><use href="#i-circle-help" /></svg>
+						</button>
 						<button class="search__clear" id="search-clear" type="button" aria-label="Clear search" tabindex="-1">
 							<svg class="icon icon--16"><use href="#i-x" /></svg>
 						</button>
