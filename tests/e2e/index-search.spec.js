@@ -245,6 +245,45 @@ test("Enter turns the words in the Cards search into chips", async ({ page }) =>
 	await expect(chips).toHaveText(["lisbon", "tiles"]);
 });
 
+test("the question mark explains searching, and its chips go in the box", async ({ page }) => {
+	await page.goto("/#/cards");
+	const box = page.locator("#search");
+	const chips = page.locator("#search-chips .search__chip");
+	const help = page.getByRole("button", { name: "How to search" });
+	const card = (title) => page.getByRole("article", { name: `${title}, a note` });
+	await box.fill("lisbon");
+	await expect(card("Lisbon tiles I liked")).toBeVisible();
+	const at = await help.boundingBox();
+	const x = await page.locator("#search-clear").boundingBox();
+	expect(at.x + at.width).toBeLessThanOrEqual(x.x + 1);
+	await help.click();
+	const sheet = page.getByRole("dialog", { name: "How to search" });
+	await expect(sheet).toBeVisible();
+	await shot(page, "11-guide");
+	expect(await axe(page)).toEqual([]);
+	// The nested card goes, and what was typed is a chip as well.
+	await sheet.getByRole("button", { name: "No nested cards" }).click();
+	await expect(sheet).toBeHidden();
+	await expect(chips).toHaveText(["No nested cards", "lisbon"]);
+	await expect(card("Lisbon food walk")).toBeVisible();
+	await expect(card("Lisbon tiles I liked")).toHaveCount(0);
+	await shot(page, "12-no-nested");
+	// Chips or not, there is room left to type the next word.
+	const room = await box.evaluate((el) => el.getBoundingClientRect().width - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight));
+	expect(room).toBeGreaterThan(48);
+	// An example to change waits in the box, ready to type over.
+	await page.locator("#search-clear").click();
+	await help.click();
+	await sheet.getByRole("button", { name: "cats || dogs" }).click();
+	await expect(box).toBeFocused();
+	await page.keyboard.type("kyoto || packing");
+	await page.keyboard.press("Enter");
+	await expect(chips).toHaveText(["kyoto or packing"]);
+	await expect(card("Kyoto temples")).toBeVisible();
+	await expect(card("Packing list")).toBeVisible();
+	await expect(card("Lisbon food walk")).toHaveCount(0);
+});
+
 test("Masonry shows what a search finds on the wall", async ({ page }) => {
 	await page.getByRole("button", { name: "Masonry" }).click();
 	const tiles = page.locator("#index-detail .index-masonry .tile");

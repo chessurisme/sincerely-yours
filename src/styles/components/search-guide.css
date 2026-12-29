@@ -1,0 +1,39 @@
+/* The search guide (views/thread/search-guide.js): what to do on the left, its chips on the right. */
+.sheet--search-guide {
+	max-width: 640px;
+	max-height: 88dvh;
+	overflow-y: auto;
+}
+.search-guide {
+	margin: var(--sp-sm) 0 0;
+	padding: 0;
+	list-style: none;
+}
+.search-guide__line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px var(--sp-sm);
+	padding: 10px 0;
+	border-top: 1px solid var(--line);
+}
+.search-guide__line:first-child {
+	border-top: 0;
+}
+.search-guide__line p {
+	flex: 1 1 200px;
+	margin: 0;
+	font-weight: 500;
+	text-wrap: pretty;
+}
+.search-guide__chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.search-guide .suggest-chip {
+	height: 40px;
+	background: var(--sand);
+}

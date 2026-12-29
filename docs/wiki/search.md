@@ -23,6 +23,14 @@ Files: `utils/data-images.js`
 
 Files: `controllers/search.js`, `views/thread/search.js`, `models/search-filters.js`
 
+## The question mark (the search guide)
+
+- The question mark sits before the x and is always there. It opens a sheet with one line for each way to search and its examples as chips (`views/thread/search-guide.js`, with its CSS, loaded on the first tap). A whole example (a kind, "yesterday", No nested cards) is searched at once; the others go in the box with the part to change selected (`search.js: tryExample`).
+- "No nested cards" is `is:main`: a chip like any other, for that search only. `is:nested` finds only the nested ones.
+- On a phone, New Card steps aside while there is something in the search, and the lens while there are chips: the chips and the next word need the room.
+
+Files: `controllers/search-guide.js`, `views/thread/search-guide.js`, `styles/components/search-guide.css`
+
 ## Suggestions
 
 Suggestions under the box (rich chips: icon and word, never raw `type:article`)
@@ -56,6 +64,12 @@ is:done  is:unread  is:pinned  is:link  is:mine  is:untagged  is:unlisted (in no
 is:private                 cards tagged private, nsfw or hidden (models/private-cards.js);
                            they show in no other search unless it names one of those words
 title:word                 only in the title
+is:main  is:nested         cards that sit on no other card, or only those that do
+format:pdf                 a kind of file on the card, its pictures' too
+text:car                   only in the note's text, or the words read in its pictures
+object:car                 what its pictures show: their captions, the summary and the tags
+tag:trip                   the same as #trip
+cats || dogs               either word; plain words and phrases only
 "two words"                the words together, in that order
 -word                      cards without it
 ~~~
@@ -71,11 +85,12 @@ on:2026-11-10   on:2026-11   on:2026      one day, month or year
 on:today        on:yesterday              (also date:, saved:, when:)
 on:this-week    on:last-month  on:last-year
 on:november     on:nov-2025               a month of any year, or of one
+on:may-19th     on:may-19-2026            a day of any year, or of one
 on:7d  on:2w  on:3m  on:1y                the last 7 days, 2 weeks…
 before:2026-06  after:last-month  since:2025
 ~~~
 
-Written plainly ("last week", "yesterday") they work too, and then the words are also looked for in the cards, in case they were meant as words.
+Written plainly ("last week", "yesterday", "May 19th") they work too, and then the words are also looked for in the cards, in case they were meant as words.
 
 Colors
 

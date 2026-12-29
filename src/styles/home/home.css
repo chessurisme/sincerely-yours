@@ -69,7 +69,7 @@
 .search__input {
 	width: 100%;
 	height: 52px;
-	padding: 0 44px 0 13px;
+	padding: 0 48px 0 13px;
 	background: var(--sand);
 	border: 0;
 	border-radius: var(--r-card);
@@ -125,6 +125,34 @@
 	scale: 1;
 	filter: blur(0);
 	pointer-events: auto;
+}
+
+/* The question mark: always there, and beside the x when that shows. */
+.search .search__help {
+	opacity: 1;
+	scale: 1;
+	filter: none;
+	pointer-events: auto;
+}
+.search--filled .search__help {
+	right: 46px;
+}
+.search--filled .search__input {
+	padding-right: 86px;
+}
+/* On a phone, a search takes the place of New Card and the lens: its chips need the room. */
+@media (max-width: 639px) {
+	.topbar:has(#search-wrap.search--filled) > #btn-new,
+	#search-wrap.search--typed .search__lens {
+		display: none;
+	}
+	#search-wrap.search--typed .search__chips {
+		left: 8px;
+		max-width: 45%;
+	}
+	#search-wrap.search--typed .search__input {
+		padding-left: calc(8px + var(--type-w, 0px));
+	}
 }
 
 /* Home's scroller: it fills the screen under the bar. */

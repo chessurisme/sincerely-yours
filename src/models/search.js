@@ -9,12 +9,17 @@ import { typeNamed } from "./card-types.js";
 import { shortId } from "./note-links.js";
 import { cardEmotions, feelingsVersion } from "./feelings.js";
 import { cardType } from "./note.js";
+import { sitsOnCard } from "./child-cards.js";
 import { withoutDataImages } from "../utils/data-images.js";
 import { allNotesText } from "./annotation-pages.js";
 import { captionOf } from "./captions.js";
 import { pictureSources, withoutSpace } from "./space.js";
 import { cardsUnder } from "./index-rules.js";
 import { asksForPrivate, isPrivate, shownCards, withoutPrivate } from "./private-cards.js";
+
+// "cats || dogs": either word (or phrase in quotes) will do.
+const EITHER_WORD = '(?:"[^"]+"|[^\\s|":#]+)';
+export const EITHER = new RegExp(`${EITHER_WORD}(?:\\s*\\|\\|\\s*${EITHER_WORD})+`, "g");
 
 /**
  * The search, read once: what each word, #tag and "type:" part asks for. One still
@@ -35,16 +40,24 @@ export function parseQuery(q, now = new Date()) {
 	const lists = []; // names of Indexes
 	const is = [];
 	const titles = [];
+	const any = []; // lists of words, one of each list is enough
+	const texts = []; // words in the text or in a picture
+	const objects = []; // things a picture shows
+	const formats = []; // kinds of file
 	const hues = []; // a word that also names a color: { word, want }
 	// Same Space ("space:…") isn't a word to look for: views/thread/space.js reads it.
 	// Dates written plainly ("last week") come out first: they're two words.
-	const plain = pullPlainDates(withoutSpace(q).toLowerCase(), now);
+	const text = withoutSpace(q).toLowerCase().replace(EITHER, (all) => {
+		any.push(all.split("||").map((w) => w.trim().replace(/^"|"$/g, "")));
+		return " ";
+	});
+	const plain = pullPlainDates(text, now);
 	for (const d of plain.found) dates.push(d);
 	// A phrase in quotes is one word to find, spaces and all.
 	for (const raw of plain.rest.match(/-?"[^"]+"|\S+/g) || []) {
 		const minus = raw.length > 1 && raw.startsWith("-") && !/^-+$/.test(raw);
 		const word = (minus ? raw.slice(1) : raw).replace(/^"|"$/g, "").trim();
-		if (!word || word === "#") continue;
+		if (!word || word === "#" || word === "||") continue;
 		if (minus) {
 			not.push(word.replace(/^#/, ""));
 			continue;
@@ -80,6 +93,12 @@ export function parseQuery(q, now = new Date()) {
 			if (what) is.push(what);
 		} else if (op === "title") {
 			if (arg) titles.push(arg.replace(/-/g, " "));
+		} else if (op === "text") {
+			if (arg) texts.push(arg.replace(/-/g, " "));
+		} else if (op === "object") {
+			if (arg) objects.push(arg.replace(/-/g, " "));
+		} else if (op === "format") {
+			if (arg) formats.push(FORMAT_ALIASES[arg] || arg);
 		} else if (op === "tag") {
 			if (arg) tags.push(arg);
 		} else if (word.startsWith("#")) tags.push(word.slice(1));
@@ -87,14 +106,17 @@ export function parseQuery(q, now = new Date()) {
 		else if (plainColor(word)) hues.push({ word, want: plainColor(word) });
 		else words.push(word);
 	}
-	return { types, tags, words, has, moods, not, dates, colors, sources, by, lists, is, titles, hues };
+	return { types, tags, words, has, moods, not, dates, colors, sources, by, lists, is, titles, hues, any, texts, objects, formats };
 }
+
+// Two names for one kind of file.
+const FORMAT_ALIASES = { jpeg: "jpg", tiff: "tif", markdown: "md", "svg+xml": "svg", mpeg: "mp3", quicktime: "mov", plain: "txt" };
 
 // The words that ask for a date, and what each means (models/search-when.js).
 const WHEN_OPS = { on: "on", date: "on", saved: "on", when: "on", before: "before", until: "before", after: "after", since: "since" };
 
 // What "is:" can ask for.
-const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", listed: "listed", unlisted: "unlisted", boxed: "listed", unboxed: "unlisted", private: "private", hidden: "private", nsfw: "private" };
+const IS_ALIASES = { done: "done", read: "done", watched: "done", finished: "done", unread: "todo", todo: "todo", undone: "todo", pinned: "pinned", pin: "pinned", link: "link", links: "link", saved: "link", note: "mine", notes: "mine", mine: "mine", written: "mine", untagged: "untagged", tagged: "tagged", listed: "listed", unlisted: "unlisted", boxed: "listed", unboxed: "unlisted", private: "private", hidden: "private", nsfw: "private", nested: "nested", main: "main" };
 
 // The Indexes with every card they reach, their sections' too: made once for
 // each state.indexes (a new array on every change), not once a card.
@@ -117,6 +139,9 @@ const IS = {
 	tagged: (n) => !!(n.tags || []).length,
 	listed: inAnyIndex,
 	private: isPrivate,
+	// A card sitting on another card, or not (models/child-cards.js).
+	nested: (n) => sitsOnCard(state.notes, n),
+	main: (n) => !sitsOnCard(state.notes, n),
 	unlisted: (n) => !inAnyIndex(n),
 };
 
@@ -206,6 +231,26 @@ function record(n) {
 	return r;
 }
 
+/** What a card's pictures show, from their captions, its summary and its tags; "" with no picture. */
+function objectsIn(n, r) {
+	if (r.objects === undefined) {
+		const pictured = pictureSources(n).length > 0 || cardType(n) === "image";
+		r.objects = pictured ? `${captionWords(n)}\n${n.summary || ""}\n${(n.article && n.article.summary) || ""}\n${(n.tags || []).join("\n")}`.toLowerCase() : "";
+	}
+	return r.objects;
+}
+
+/** The kinds of file on a card: its attachments', its pictures', and "pdf" for a document. */
+function formatsOf(n, r) {
+	if (r.formats === undefined) {
+		const names = cardType(n) === "pdf" ? ["pdf"] : [];
+		for (const a of n.attachments || []) names.push((/\.([a-z0-9]+)$/i.exec(a.name || "") || [])[1], String(a.type || "").split("/")[1]);
+		for (const src of pictureSources(n)) names.push((/^data:image\/([a-z0-9+]+)/i.exec(src) || /\.([a-z0-9]{3,4})(?:[?#]|$)/i.exec(src.slice(0, 2000)) || [])[1]);
+		r.formats = new Set(names.filter(Boolean).map((f) => FORMAT_ALIASES[f.toLowerCase()] || f.toLowerCase()));
+	}
+	return r.formats;
+}
+
 /** A card's colors as [r, g, b] each: those written on it (a palette, colors in a note), and its picture's main ones. */
 function colorsOf(n, r) {
 	if (r.colors === undefined) r.colors = [...findColors(r.plain).map((c) => rgbOf(c.css)).filter(Boolean), ...pictureColorsOf(n)];
@@ -216,10 +261,10 @@ function colorsOf(n, r) {
 const feelsColor = (r, want) => !!want.name && !!MOODS[want.name] && r.emotions.some((e) => moodOf(e) === want.name);
 
 // The parts of a search that either stay the same or start it over (no narrowing from them).
-const fixedParts = (q) => JSON.stringify([q.not || [], q.dates || [], q.colors || [], q.sources || [], q.by || [], q.lists || [], q.is || [], q.titles || [], (q.hues || []).map((h) => h.word)]);
+const fixedParts = (q) => JSON.stringify([q.not || [], q.dates || [], q.colors || [], q.sources || [], q.by || [], q.lists || [], q.is || [], q.titles || [], (q.hues || []).map((h) => h.word), q.any || [], q.texts || [], q.objects || [], q.formats || []]);
 
 /** Whether a note matches a search read by parseQuery. The quick checks go first. */
-export function matches(n, { types, tags, words, has = [], moods = [], not = [], dates = [], colors = [], sources = [], by = [], lists = [], is = [], titles = [], hues = [] }) {
+export function matches(n, { types, tags, words, has = [], moods = [], not = [], dates = [], colors = [], sources = [], by = [], lists = [], is = [], titles = [], hues = [], any = [], texts = [], objects = [], formats = [] }) {
 	const r = record(n);
 	for (const what of has) if (!HAS[what](n)) return false;
 	for (const what of is) if (!IS[what](n)) return false;
@@ -232,6 +277,13 @@ export function matches(n, { types, tags, words, has = [], moods = [], not = [],
 	for (const want of colors) if (!hasColor(colorsOf(n, r), want) && !feelsColor(r, want)) return false;
 	for (const word of not) if (r.text.includes(word)) return false;
 	for (const h of hues) if (!r.text.includes(h.word) && !hasColor(colorsOf(n, r), h.want)) return false;
+	for (const list of any) if (!list.some((w) => r.text.includes(w))) return false;
+	for (const f of formats) if (!formatsOf(n, r).has(f)) return false;
+	for (const o of objects) if (!objectsIn(n, r).includes(o)) return false;
+	if (texts.length) {
+		const said = `${r.plain}\n${n.pictureText || ""}`.toLowerCase();
+		if (!texts.every((t) => said.includes(t))) return false;
+	}
 	for (const mood of moods) if (!feels(r.emotions, mood)) return false;
 	// A tag matches from its start, so "#gro" finds "groceries" while it's typed.
 	for (const tag of tags) if (!r.tags.some((t) => t.startsWith(tag))) return false;

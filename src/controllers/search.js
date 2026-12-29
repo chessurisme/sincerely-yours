@@ -6,9 +6,11 @@ import { $ } from "../views/dom.js";
 import { noteByShort } from "../models/space-cache.js";
 import { parseSpace, SPACE_RE, VIBE_RE } from "../models/space.js";
 import { shortName } from "../models/on-this-day.js";
-import { filterChip, splitWords } from "../models/search-filters.js";
+import { filterChip, splitWords, tidySearch } from "../models/search-filters.js";
 import { addSearchFilter, addSearchTag, addSearchWords, popSearchChip, removeSearchChip, searchFilters, searchPrivate, searchSpace, searchTags, searchType, searchWords, setSearchChips, setSearchPrivate, setSearchSpace, setSearchType, spaceQuery, syncSearchState } from "../views/thread/search.js";
 import { renderThread } from "../views/thread/thread.js";
+import { toast } from "../views/components/sheet.js";
+import { report } from "../models/problems.js";
 import { prepareSearch } from "../models/search.js";
 import { rememberSearch } from "../models/recent-searches.js";
 import { pictureColorsVersion } from "../models/picture-colors.js";
@@ -67,6 +69,9 @@ export function spaceChipFor(sp, trail) {
 /** Moves finished "type:word" and "#tag" words from the box into chips, and on Enter (`final`) the plain words too; true when one moved. */
 function pullChips(final = false) {
 	let moved = false;
+	// Written back only when it changes: setting it moves the cursor to the end.
+	const tidy = tidySearch(searchInput.value, final);
+	if (tidy !== searchInput.value) searchInput.value = tidy;
 	// "space:3f2a9c1d" typed: the rainbow chip. "space: words" waits for Enter.
 	for (let m = SPACE_RE.exec(searchInput.value); m && (final || /\s$/.test(searchInput.value)); m = SPACE_RE.exec(searchInput.value)) {
 		searchInput.value = searchInput.value.replace(m[0], " ").replace(/^\s+/, "");
@@ -156,6 +161,24 @@ export function clearSearch() {
 	searchInput.blur();
 }
 
+/**
+ * Puts an example from the search guide in the box. A `whole` one ("is:main")
+ * is searched at once, as a chip; any other waits with the part to change
+ * selected (`from` to `to`).
+ */
+export function tryExample({ text, whole = false, from = text.length, to = text.length }) {
+	const before = searchInput.value.trim();
+	const at = before ? before.length + 1 : 0;
+	searchInput.value = `${before}${before ? " " : ""}${text}`;
+	if (whole) {
+		if (pullChips(true)) runSearch();
+		return;
+	}
+	searchInput.focus();
+	searchInput.setSelectionRange(at + from, at + to);
+	searchInput.dispatchEvent(new Event("input"));
+}
+
 /** Runs the search as the box and its chips now say. */
 export function runSearch() {
 	clearTimeout(searchTimer);
@@ -180,7 +203,7 @@ export function showSearch(q, { trail, words = false } = {}) {
 	// A search shows its cards on Cards: from Home or the reader, it goes there.
 	if (q.trim() && parseHash().path !== "cards") go("cards");
 	const sp = parseSpace(q);
-	q = q.replace(SPACE_RE, " ").replace(VIBE_RE, " ");
+	q = tidySearch(q, true).replace(SPACE_RE, " ").replace(VIBE_RE, " ");
 	let secret = false;
 	for (let p = PRIVATE_RE.exec(q); p; p = PRIVATE_RE.exec(q)) {
 		q = q.replace(p[0], " ");
@@ -290,6 +313,10 @@ export function initSearch() {
 		searchInput.focus();
 	});
 	searchClear.addEventListener("click", clearSearch);
+	$("#search-help").addEventListener("click", () => import("./search-guide.js").then((m) => m.showSearchGuide()).catch((e) => {
+		report("The search guide did not open", e, { part: "Search" });
+		toast("The guide could not open. Check your connection.");
+	}));
 	window.addEventListener("hashchange", () => {
 		searchHref = location.href;
 		if (commandReset && parseHash().path === "cards") {

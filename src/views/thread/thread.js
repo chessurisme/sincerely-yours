@@ -254,7 +254,7 @@ function drawThread({ keepScroll = false, searching = false } = {}) {
 	const close = !!q && !space && lastSearchWasClose();
 	// Close matches don't hold the words as typed: nothing to mark.
 	const asked = q && !close ? parseQuery(q) : null;
-	searchWords = asked ? [...asked.words, ...asked.hues.map((h) => h.word)] : [];
+	searchWords = asked ? [...asked.words, ...asked.hues.map((h) => h.word), ...asked.any.flat(), ...asked.texts] : [];
 	if (searching) {
 		const key = `${q ? "?" : ""}${close ? "~" : ""}${space ? `${q}|${spaceView.lean}|${space.status}|${(searchSpace() && searchSpace().trail || []).length}` : ""}${searchWords.join(",")}|${visible.map((n) => n.id).join(" ")}`;
 		// The same cards as before: nothing to draw.

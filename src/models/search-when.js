@@ -21,7 +21,7 @@ function weekStart(d) {
 
 /**
  * The days a word asks for, as { from, to } (day keys, both included), or
- * { month } for a month of any year; null when the word names no date.
+ * { month, date? } for a month (or a day of it) of any year; null when the word names no date.
  * @param {string} word Lowercase, dashes or spaces between its parts.
  * @param {Date} [now]
  */
@@ -62,6 +62,14 @@ export function parseWhen(word, now = new Date()) {
 		if (Number.isNaN(d.getTime()) || d.getMonth() !== Number(m[2]) - 1) return null;
 		return { from: day(d), to: day(d) };
 	}
+	// "may-19", "may-19th": that day of any year; "may-19-2026" of one.
+	if ((m = /^([a-z]+)-(\d{1,2})(?:st|nd|rd|th)?(?:,?-(\d{4}))?$/.exec(w))) {
+		const mo = monthNamed(m[1]);
+		const date = Number(m[2]);
+		const d = new Date(m[3] ? Number(m[3]) : 2024, mo, date); // 2024: a leap year, so February 29th is a day
+		if (mo < 0 || !date || d.getMonth() !== mo) return null;
+		return m[3] ? { from: day(d), to: day(d) } : { month: mo, date };
+	}
 	// "november", "nov-2025", "2025-nov".
 	if ((m = /^([a-z]+)(?:-(\d{4}))?$/.exec(w)) || ((m = /^(\d{4})-([a-z]+)$/.exec(w)) && (m = [m[0], m[2], m[1]]))) {
 		const mo = monthNamed(m[1]);
@@ -91,12 +99,12 @@ export function whenRange(op, word, now = new Date()) {
 /** Whether a day (a day key) is in a range made by whenRange. */
 export function inRange(key, r) {
 	if (!key) return false;
-	if ("month" in r) return Number(key.slice(5, 7)) - 1 === r.month;
+	if ("month" in r) return Number(key.slice(5, 7)) - 1 === r.month && (!r.date || Number(key.slice(8, 10)) === r.date);
 	return (!r.from || key >= r.from) && (!r.to || key <= r.to);
 }
 
 // Dates written plainly inside a search, found before it's split into words.
-export const PLAIN_WHEN = /(?<![\w:#-])(today|yesterday|(?:this|last)\s+(?:week|month|year))(?![\w-])/g;
+export const PLAIN_WHEN = /(?<![\w:#-])(today|yesterday|(?:this|last)\s+(?:week|month|year)|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)(?![\w-])/g;
 
 /**
  * Takes plain dates ("last week") out of a search. Returns the search
