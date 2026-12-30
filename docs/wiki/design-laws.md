@@ -131,7 +131,7 @@ buttons, with no extra boxes or tables.
 **What it means:** People remember the first and last things in a list best.
 The middle gets lost.
 
-**In the app:** The tab bar starts with Notepad and ends with Canvas.
+**In the app:** The tab bar starts with Home and ends with Same Orbit, the daily habit.
 
 **Changed:** In "Bring back deleted cards", the newest copy is first. In the
 big-delete question, the safe choice, "Keep them", is first. The risky

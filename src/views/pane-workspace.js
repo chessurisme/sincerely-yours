@@ -67,7 +67,7 @@ function copyCardsSoon() {
 
 // An Index as it was left: its page is one page for every Index, so each keeps a copy.
 const indexCopies = new Map(); // path -> copy
-const indexPage = (path) => document.querySelector(`#app .page--open[data-page="${path === "index" ? "index" : "index/detail"}"]`);
+const indexPage = (path) => document.querySelector(`#app .page--open[data-page="${path.startsWith("index/") ? "index/detail" : path}"]`);
 
 /** Leaves a copy of what the live workspace shows at `path` for the pane it is moving away from. */
 export function copyWorkspace(path) {
@@ -75,7 +75,7 @@ export function copyWorkspace(path) {
 		if (document.getElementById("app").classList.contains("app--cards")) copyCards();
 		return;
 	}
-	if (path !== "index" && !path.startsWith("index/")) return;
+	if (path !== "index" && path !== "orbit" && !path.startsWith("index/")) return;
 	const page = indexPage(path);
 	if (!page) return;
 	const { el, restore } = copyOf(page);

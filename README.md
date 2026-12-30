@@ -170,7 +170,12 @@ icons and name live there.
   sections, which are Indexes inside it. **Add** puts cards in, starts a
   section, or puts an Index you already have inside. An Index with songs or
   recordings has **Play music** in its "…", which stays within it. Old boxes became Indexes.
-- **Canvas:** the third tab (grip icon), a dotted board to draw, diagram and
+  **Orbits** shows an Index as a glass shape with its cards circling it, and all
+  your Indexes as one sky to zoom into and arrange.
+- **Same Orbit:** a few cards at a time that are in no Index yet. Tap or drag
+  each to the shape it belongs with, start a new shape, or let it wait. **Save**
+  makes the shapes Indexes, named now or later.
+- **Canvas:** opened from the Notepad's toolbar (grip icon), a dotted board to draw, diagram and
   lay out cards on (`controllers/canvas/`, `views/canvas/`, `models/canvas.js`).
   Home's bar steps aside for the canvas's own: its name, pages (1 2 3 +) and
   menu. Key buttons down the left: Selection `V`, Rectangle `R`, Ellipse `O`,

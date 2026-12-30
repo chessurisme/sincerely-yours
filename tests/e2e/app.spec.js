@@ -655,7 +655,7 @@ test("every view, page and panel has no automated WCAG A/AA violations", async (
 	// A dozen screens, each scanned whole by axe.
 	test.setTimeout(120000);
 	await seed(page, [{ ...example("pinned"), pinnedAt: "2026-01-02T00:00:00.000Z" }, example("plain")]);
-	for (const route of ["#/index", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
+	for (const route of ["#/index", "#/orbit", "#/canvas", "#/settings", "#/display", "#/profile", "#/about", "#/legal", "#/privacy", "#/trash"]) {
 		await page.goto(`http://localhost:8081/${route}`);
 		expect(await axe(page), route).toEqual([]);
 	}

@@ -15,7 +15,7 @@ import { MAX_FILE_BYTES, sniff } from "./_api-files.js";
 import { MAX_IMAGE_SOURCE_BYTES, optimizedImage } from "./_api-images.js";
 import { creditsOf } from "./_api-http.js";
 import { canCopyInto, canMoveInto, childrenOf, isChild } from "../src/models/child-cards.js";
-import { aboutName, cardsUnder, cleanIndexName, indexesWith, rootIndexes, shelvesToIndexes, sortIndexes, sortOf, treeEntries, wouldLoop } from "../src/models/index-rules.js";
+import { aboutName, cardsUnder, cleanIndexName, indexesWith, rootIndexes, shelvesToIndexes, sortIndexes, sortOf, treeEntries, VIEWS, wouldLoop } from "../src/models/index-rules.js";
 import { isPrivate } from "../src/models/private-cards.js";
 import { keepSmartTables, withPicturesBack } from "../src/models/smart-table-text.js";
 import { connectionsOf, sameLink, search, shortId, tagList, titleOf as cardTitle, toBox, toCard } from "./_api-objects.js";
@@ -711,7 +711,7 @@ export function getIndex(mind, input, origin = "") {
 	return {
 		...indexBrief(mind, x),
 		sort: { by: sort.by === "manual" ? "my_order" : sort.by, dir: sort.dir },
-		view: x.view === "masonry" ? "masonry" : "list",
+		view: VIEWS.includes(x.view) ? x.view : "list",
 		entries: shown.map((e, i) => {
 			const position = i + 1;
 			if (e.kind === "index") return { kind: "section", position, ...indexBrief(mind, indexes.get(e.id)) };
@@ -778,7 +778,7 @@ export async function editIndex(mind, grant, a = {}, origin = "") {
 		const smart = smartInput(a.smart_indexer) || {};
 		const sort = sortInput(a.sort);
 		const id = randomUUID();
-		await change(mind, grant, { type: "index.create", index: { id, name, note: typeof a.description === "string" ? a.description : "", ...(smart.about ? { about: smart.about, follow: smart.follow !== false } : {}), noteIds, ...(sort ? { sort } : {}), ...(a.view === "masonry" ? { view: "masonry" } : {}) }, ...(into ? { intoId: into.id } : {}) });
+		await change(mind, grant, { type: "index.create", index: { id, name, note: typeof a.description === "string" ? a.description : "", ...(smart.about ? { about: smart.about, follow: smart.follow !== false } : {}), noteIds, ...(sort ? { sort } : {}), ...(VIEWS.includes(a.view) ? { view: a.view } : {}) }, ...(into ? { intoId: into.id } : {}) });
 		if (a.pinned === true) await change(mind, grant, { type: "index.update", indexId: id, pinned: true });
 		return getIndex(mind, id, origin);
 	}
@@ -793,7 +793,7 @@ export async function editIndex(mind, grant, a = {}, origin = "") {
 		if (a.sort !== undefined) op.sort = sortInput(a.sort);
 		if (a.pinned !== undefined) op.pinned = a.pinned === true;
 		if (a.view !== undefined) {
-			if (a.view !== "list" && a.view !== "masonry") throw invalid('view is "list" or "masonry".');
+			if (a.view !== "list" && !VIEWS.includes(a.view)) throw invalid('view is "list", "masonry" or "orbits".');
 			op.view = a.view;
 		}
 		const smart = smartInput(a.smart_indexer);

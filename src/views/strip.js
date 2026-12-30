@@ -25,7 +25,7 @@ export const strip = $("#strip");
 const readerEl = $("#reader");
 const root = document.documentElement;
 
-const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"] };
+const PLACES = { home: ["house", "Home"], cards: ["playing-cards-fan", "Cards"], canvas: ["grip", "Canvas"], index: ["list-tree", "Index"], orbit: ["orbit", "Same Orbit"] };
 
 const SETTINGS_NAMES = { settings: "Settings", profile: "Profile", notifications: "Notifications", display: "Display", ai: "AI", data: "Security & Data", usage: "Usage", extensions: "Extensions", legal: "Legal", privacy: "Privacy", terms: "Terms", about: "About", trash: "Trash", developer: "Developer" };
 
@@ -197,7 +197,7 @@ export function drawStrip(tabs = last, path = route, { hold = false } = {}) {
 	const overlay = path === "editor" || path.startsWith("note/");
 	const candidates = overlay ? tabs.panes.filter((p) => {
 		const place = tabIn(p).path;
-		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "index" || place.startsWith("index/"));
+		return p !== focusedPane && p !== editor && !parkedEdits.has(p.active) && (place === "home" || place === "cards" || place === "index" || place === "orbit" || place.startsWith("index/"));
 	}) : [];
 	const beside = candidates.find((p) => p.id === workspaceId) || candidates[0];
 	const workspace = beside || focusedPane;
