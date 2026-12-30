@@ -9,6 +9,7 @@ const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest("SHA-2
 // a while). After SLICE_MS of that, the page gets a turn before the next card, so
 // the first sync of a big library doesn't freeze it for seconds.
 const SLICE_MS = 8;
+const HEAVY_CHARS = 200_000;
 let sliceFrom = 0;
 async function breathe() {
 	const now = performance.now();
@@ -21,10 +22,13 @@ async function breathe() {
 async function hashAll(notes, cache, text) {
 	const values = [];
 	for (const note of notes) {
+		// One card of photos at a time: its text and its bytes are let go before the next one's.
+		const heavy = (note.body?.length || 0) > HEAVY_CHARS;
 		if (!cache.has(note)) {
 			await breathe();
 			// Another digest may have hashed it while this one waited.
 			if (!cache.has(note)) cache.set(note, sha(text(note)));
+			if (heavy) await cache.get(note);
 		}
 		values.push(cache.get(note));
 	}

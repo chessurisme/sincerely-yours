@@ -4,6 +4,7 @@ import { noted, report } from "../models/problems.js";
 import { hasPendingWrites, isWriteFailure } from "../models/persistence.js";
 import { cv } from "../models/canvas-session.js";
 import { parkedEdits } from "../models/composer-session.js";
+import { log } from "../models/telemetry.js";
 import { startReminderClock } from "./reminder-clock.js";
 import { loadDrafts } from "../models/drafts.js";
 import { registerSW } from "virtual:pwa-register";
@@ -39,7 +40,8 @@ import { setPhrase } from "../views/door.js";
 import { showStorageError } from "./storage-error.js";
 
 async function loadState() {
-	// One read for the notes and one for every setting, side by side.
+	await db.packHistories().then((count) => count && log("Storage", `Old versions of ${count} card${count === 1 ? "" : "s"} made smaller`), noted("Old versions of your cards could not be made smaller", { part: "Storage" }));
+	// The notes, and one read for every setting, side by side.
 	const [notes, settings] = await Promise.all([db.allNotes(), db.allSettings()]);
 	const setting = (key, fallback) => (settings.has(key) ? settings.get(key) : fallback);
 	state.notes = notes;
