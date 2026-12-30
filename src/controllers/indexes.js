@@ -26,7 +26,8 @@ import { isHolding, wireDrag } from "./index-drag.js";
 import { ideasLineEl } from "./index-ideas.js";
 import { indexMenu, moreButton } from "./index-menu.js";
 import { paintPlaying } from "./index-music.js";
-import { changed, countWords, detailEl, el, FIND_FROM, listEl, onRedraw, redraw, sprite } from "./index-parts.js";
+import { changed, countWords, detailEl, el, FIND_FROM, listEl, onRedraw, redraw, sprite, viewButtons } from "./index-parts.js";
+import { skyOfIndexes } from "./index-orbits.js";
 
 // What the rest of the app opens from here, so it comes with the styles above.
 export { openCreate } from "./index-create.js";
@@ -34,6 +35,30 @@ export { indexMenu } from "./index-menu.js";
 export { chooseIndexes } from "./index-pick.js";
 
 const findEl = $("#index-find");
+const viewsEl = $("#index-views");
+
+// List or Orbits, as this device was left. An Index keeps its own view on itself; the page of all of them has nothing to keep it on.
+const VIEW_KEY = "sy-index-view";
+let view = "";
+const listView = () => {
+	try {
+		view = JSON.parse(localStorage.getItem(VIEW_KEY) || '"list"');
+	} catch (_) {
+		/* storage blocked: it holds until the app closes */
+	}
+	return view === "orbits" ? "orbits" : "list";
+};
+function setListView(next) {
+	view = next;
+	try {
+		localStorage.setItem(VIEW_KEY, JSON.stringify(next));
+	} catch (_) {
+		/* kept above until the app closes */
+	}
+	if (next === "orbits") findEl.value = "";
+	drawList();
+	viewsEl.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
 
 /** The router opens a page: the list, or one Index. */
 export async function openIndexPage(path) {
@@ -60,7 +85,12 @@ function drawList() {
 	// The top Indexes only, each one row; its sections and cards fold open on its own page.
 	// Finding one by name looks at every level, and says where each sits.
 	const shown = words ? sortIndexes(state.indexes).filter((x) => x.name.toLowerCase().includes(words)) : rootIndexes(state.indexes);
-	findEl.parentElement.hidden = !words && state.indexes.length < FIND_FROM;
+	const sky = !!state.indexes.length && listView() === "orbits";
+	viewsEl.replaceChildren(...(state.indexes.length ? [viewButtons([["list", "list", "List"], ["orbits", "orbit", "Orbits"]], listView(), setListView, "Show Indexes as")] : []));
+	findEl.parentElement.hidden = sky || (!words && state.indexes.length < FIND_FROM);
+	// The sky pads and scrolls by itself, so the page under it doesn't.
+	listEl.classList.toggle("index-orbits", sky);
+	if (sky) return listEl.replaceChildren(skyOfIndexes());
 	listEl.replaceChildren();
 	if (!state.indexes.length) {
 		const empty = el("div", "index-page__none");

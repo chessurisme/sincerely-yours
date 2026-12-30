@@ -5,6 +5,17 @@
 	z-index: 11;
 }
 
+/* What the page is, and beside it how it shows its Indexes. */
+.index-page__sub {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-sm);
+	margin-bottom: var(--sp-sm);
+}
+.index-page__sub > .page__count {
+	margin-bottom: 0;
+}
 .index-page__body {
 	display: flex;
 	flex-direction: column;

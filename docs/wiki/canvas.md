@@ -4,7 +4,7 @@ The board: code, folding, layout, drawing, presenting and versions.
 
 ## The page
 
-Canvas (its "…" menu is the shared pop-up menu, `menu.js: menuItems`, `toggleMenu`; the board's styles are `styles/pages/canvas-board.css`, loaded with `canvas.js`; `styles/pages/canvas.css` keeps only the view, card faces and the reader's viewer, and hides the board until the rest arrives)
+Canvas (`#/canvas`, opened from the Notepad's Canvas button, Open Canvas in the search box, or Search; a canvas card opens in it; its "…" menu is the shared pop-up menu, `menu.js: menuItems`, `toggleMenu`; the board's styles are `styles/pages/canvas-board.css`, loaded with `canvas.js`; `styles/pages/canvas.css` keeps only the view, card faces and the reader's viewer, and hides the board until the rest arrives)
 
 Files: `controllers/canvas/index.js` loads controllers on first entry; `controllers/canvas/`, `views/canvas/`, and the models below
 

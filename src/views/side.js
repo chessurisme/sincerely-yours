@@ -112,7 +112,7 @@ export function markSide(path) {
 	tabbar.inert = !tabs.some((el) => el.dataset.tabPlace === place);
 	if (covered) return;
 	// Over an Index's page, which is a page over the view; under every other page.
-	tabbar.classList.toggle("tabbar--over", place === "index");
+	tabbar.classList.toggle("tabbar--over", place === "index" || place === "orbit");
 	for (const el of tabs) {
 		if (el.dataset.tabPlace === place) el.setAttribute("aria-current", "page");
 		else el.removeAttribute("aria-current");

@@ -3,6 +3,7 @@
 // the Smart Indexer only works on an Index a person made (`approvedAt`). Pure rules,
 // no storage or DOM. Its fields: docs/wiki/data-formats.md.
 
+import { isShape } from "../config/orbit-shapes.js";
 import { cleanTag } from "./tags.js";
 import { PRIVATE_TAGS, isPrivate } from "./private-cards.js";
 
@@ -62,6 +63,16 @@ export function cleanGone(gone, listed = new Set()) {
 	return Object.fromEntries(rows.slice(0, MAX_GONE));
 }
 
+/** How an Index can show its entries, besides List. */
+export const VIEWS = ["masonry", "orbits"];
+
+/** Where a person put an Index in the sky of the Orbits view, and when. */
+export function cleanSpot(spot) {
+	if (!spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.y) || !isTime(spot.at)) return null;
+	const inside = (v) => Math.round(Math.max(-20000, Math.min(20000, v)));
+	return { x: inside(spot.x), y: inside(spot.y), at: spot.at };
+}
+
 /** Indexes from a backup or an older save: only well-formed ones, cleaned up. */
 export function normalizeIndexes(list) {
 	if (!Array.isArray(list)) return [];
@@ -98,7 +109,9 @@ export function normalizeIndexes(list) {
 			...(isTime(x.pinnedAt) ? { pinnedAt: x.pinnedAt } : {}),
 			...(sort ? { sort } : {}),
 			...(note ? { note } : {}),
-			...(x.view === "masonry" ? { view: "masonry" } : {}),
+			...(VIEWS.includes(x.view) ? { view: x.view } : {}),
+			...(isShape(x.shape) ? { shape: x.shape } : {}),
+			...(cleanSpot(x.spot) ? { spot: cleanSpot(x.spot) } : {}),
 			...(ids(x.from).length ? { from: ids(x.from) } : {}),
 			...(isTime(x.metaAt) ? { metaAt: x.metaAt } : {}),
 			...(cleanGone(x.gone, seen) ? { gone: cleanGone(x.gone, seen) } : {}),
@@ -225,7 +238,7 @@ export function titleCase(tag) {
  * come first in the list; `follow` lets the Smart Indexer add new cards that fit
  * `about` from now on.
  */
-export function makeIndex({ id, name, about = null, follow = false, noteIds = [], indexIds = [], now }) {
+export function makeIndex({ id, name, about = null, follow = false, noteIds = [], indexIds = [], shape = "", now }) {
 	const clean = cleanAbout(about);
 	// Each one a millisecond older than the last, so "most recently added first" keeps the order given.
 	const t = Date.parse(now);
@@ -240,6 +253,7 @@ export function makeIndex({ id, name, about = null, follow = false, noteIds = []
 		approvedAt: now,
 		...(clean ? { about: clean } : {}),
 		...(clean && follow ? { follow: true } : {}),
+		...(isShape(shape) ? { shape } : {}),
 	};
 }
 
