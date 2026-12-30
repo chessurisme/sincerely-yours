@@ -403,6 +403,18 @@ function applyTableLayout(table, layout) {
 			if (align && align !== cell.getAttribute("align")) cell.setAttribute("align", align);
 		}
 	});
+	growHead(table, owner);
+}
+
+// A browser cuts a cell merged down at the end of its <thead>, and the next row's
+// cells slide left under it. So the rows a header cell reaches join the head.
+function growHead(table, owner) {
+	if (!table.tHead) return;
+	const rows = Array.from(table.rows);
+	const start = table.tHead.rows.length;
+	let end = start;
+	for (let r = 0; r < end; r++) for (const span of owner[r]) if (span) end = Math.max(end, span.r + span.h);
+	table.tHead.append(...rows.slice(start, end));
 }
 
 // Columns dragged wider or narrower in the editor: a <colgroup>, sized the
