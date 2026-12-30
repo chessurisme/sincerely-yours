@@ -24,24 +24,6 @@ export const el = (tag, cls, text) => {
 export const noteById = () => new Map(state.notes.map((n) => [n.id, n]));
 export const indexById = () => new Map(state.indexes.map((x) => [x.id, x]));
 
-/** Buttons to choose a view, the one in use pressed: `views` is [[id, icon, name]]. */
-export function viewButtons(views, now, onPick, label) {
-	const group = el("div", "index-view");
-	group.setAttribute("role", "group");
-	group.setAttribute("aria-label", label);
-	for (const [view, icon, name] of views) {
-		const b = el("button", "index-view__btn");
-		b.type = "button";
-		b.innerHTML = sprite(icon);
-		b.title = name;
-		b.setAttribute("aria-label", name);
-		b.setAttribute("aria-pressed", String(view === now));
-		b.addEventListener("click", () => view !== now && onPick(view));
-		group.append(b);
-	}
-	return group;
-}
-
 /** What an Index holds, in words: "12 cards · 2 sections". */
 export function countWords(index) {
 	const live = liveEntries(index, noteById(), indexById());

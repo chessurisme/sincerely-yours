@@ -10,7 +10,7 @@ const placedAt = (e) => later(e.addedAt, e.at || "");
 const metaTime = (x) => x.metaAt || x.updatedAt;
 const plusMs = (iso, ms = 1) => new Date(Date.parse(iso) + ms).toISOString();
 
-const META = ["name", "note", "sort", "view", "pinnedAt", "about", "follow", "approvedAt", "shape"];
+const META = ["name", "note", "sort", "view", "pinnedAt", "about", "follow", "approvedAt"];
 const metaOf = (x) => JSON.stringify(META.map((k) => x[k] ?? null));
 
 /**
@@ -95,9 +95,7 @@ function mergeOne(a, b, inOther = () => false) {
 	const left = [...skip].filter((id) => !listed.has(`note:${id}`)).sort();
 	const kept = cleanGone(gone, listed);
 	const from = [...new Set([...(a.from || []), ...(b.from || [])])].sort();
-	// Where it floats goes by its own time: moving a galaxy never undoes a rename made elsewhere.
-	const spot = [a.spot, b.spot].filter(Boolean).sort((p, q) => (p.at < q.at ? 1 : p.at > q.at ? -1 : p.x - q.x || p.y - q.y))[0];
-	const { skip: _s, gone: _g, from: _f, spot: _p, ...rest } = lead;
+	const { skip: _s, gone: _g, from: _f, ...rest } = lead;
 	return {
 		...rest,
 		entries,
@@ -105,7 +103,6 @@ function mergeOne(a, b, inOther = () => false) {
 		metaAt: metaTime(lead),
 		...(left.length ? { skip: left } : {}),
 		...(from.length ? { from } : {}),
-		...(spot ? { spot } : {}),
 		...(kept ? { gone: kept } : {}),
 	};
 }

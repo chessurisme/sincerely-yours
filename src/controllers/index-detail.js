@@ -10,8 +10,7 @@ import { openCreate } from "./index-create.js";
 import { relocate } from "./index-drag.js";
 import { confirmDelete, moreButton, renameIndex, togglePin } from "./index-menu.js";
 import { hasMusic, isScope, paintPlaying, playIndex } from "./index-music.js";
-import { changed, countWords, detailEl, el, indexById, noteById, shortDay, sprite, viewButtons, warnEl } from "./index-parts.js";
-import { orbitOf } from "./index-orbits.js";
+import { changed, countWords, detailEl, el, indexById, noteById, shortDay, sprite, warnEl } from "./index-parts.js";
 import { insideChoices, openInside, openPicker } from "./index-pick.js";
 import { applySort, sortItems, sortWords } from "./index-sort.js";
 
@@ -196,22 +195,32 @@ function entriesEl(index) {
 	if (!liveEntries(index, noteById(), indexById()).length) {
 		return el("p", "index-page__empty", "Nothing here yet. Use Add to put cards in, or to start a section.");
 	}
-	if (index.view === "orbits") {
-		const box = el("div", "index-orbits");
-		box.append(orbitOf(index));
-		return box;
-	}
 	if (index.view === "masonry") return wallEl(treeHooks, index) || el("p", "index-page__empty", "No cards here yet. Its sections show in List.");
 	return treeEl(treeHooks, index, { grips: isManual(index) });
 }
 
-/** List (the default), Masonry or Orbits, kept on the Index. */
+/** List (the default) or Masonry, kept on the Index. */
 function viewSwitch(index) {
-	return viewButtons([["list", "list", "List"], ["masonry", "layout-dashboard", "Masonry"], ["orbits", "orbit", "Orbits"]], index.view || "list", async (view) => {
-		await changeIndex(index.id, (x) => {
-			const { view: _v, ...rest } = x;
-			return view === "list" ? rest : { ...rest, view };
+	const group = el("div", "index-view");
+	group.setAttribute("role", "group");
+	group.setAttribute("aria-label", "Show entries as");
+	for (const [view, icon, label] of [["list", "list", "List"], ["masonry", "layout-dashboard", "Masonry"]]) {
+		const b = el("button", "index-view__btn");
+		b.type = "button";
+		b.innerHTML = sprite(icon);
+		b.title = label;
+		b.setAttribute("aria-label", label);
+		const on = (index.view || "list") === view;
+		b.setAttribute("aria-pressed", String(on));
+		b.addEventListener("click", async () => {
+			if (on) return;
+			await changeIndex(index.id, (x) => {
+				const { view: _v, ...rest } = x;
+				return view === "masonry" ? { ...rest, view: "masonry" } : rest;
+			});
+			changed();
 		});
-		changed();
-	}, "Show entries as");
+		group.append(b);
+	}
+	return group;
 }

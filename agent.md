@@ -39,7 +39,6 @@ File names in it are under `src/` unless they start with another folder.
 | [smart-tables](docs/wiki/smart-tables.md) | Column types, Calculate, sizing, picking cells |
 | [menus](docs/wiki/menus.md) | A card's menus, the phone's menu sheet, deleting with Undo |
 | [index-pages](docs/wiki/index-pages.md) | Indexes: lists, sections, sorting, the Smart Indexer, search inside, sharing as a file, old boxes |
-| [same-orbit](docs/wiki/same-orbit.md) | Same Orbit (sorting cards into shapes), the Orbits view of Indexes, glass shapes |
 | [child-cards](docs/wiki/child-cards.md) | Notes that sit on a card |
 | [canvas](docs/wiki/canvas.md) | The board: code, folding, layout, presenting, versions, and the icon finders (updating Lucide) |
 | [same-space](docs/wiki/same-space.md) | Connections, the constellation map and its speed |

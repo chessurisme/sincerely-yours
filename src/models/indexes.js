@@ -7,7 +7,7 @@
 import { trustedISO } from "./clock.js";
 import { db, uid } from "./db.js";
 import { foldTwins, mergeIndexLists, stampIndex, touchedAt } from "./index-merge.js";
-import { addEntry, cardsInOrder, cleanIndexName, cleanSpot, makeIndex, MAX_INDEX_NAME, moveEntry, normalizeIndexes, removeEntry, setSort, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
+import { addEntry, cardsInOrder, cleanIndexName, makeIndex, MAX_INDEX_NAME, moveEntry, normalizeIndexes, removeEntry, setSort, shelvesToIndexes, smartIndex, sortIndexes, suggestIndexes, togglePinned } from "./index-rules.js";
 import { TYPE_LABEL } from "./card-types.js";
 import { cardType } from "./note.js";
 import { shortName } from "./on-this-day.js";
@@ -120,56 +120,14 @@ export function indexNotes(id) {
 }
 
 /** An Index name nobody has yet: the name itself, or with a number after it. */
-export function freeIndexName(name, indexes = state.indexes) {
+export function freeIndexName(name) {
 	const base = cleanIndexName(name) || "Index";
-	const taken = new Set(indexes.map((x) => x.name.toLowerCase()));
+	const taken = new Set(state.indexes.map((x) => x.name.toLowerCase()));
 	for (let i = 1; ; i++) {
 		const tail = i === 1 ? "" : ` ${i}`;
 		const next = base.slice(0, MAX_INDEX_NAME - tail.length) + tail;
 		if (!taken.has(next.toLowerCase())) return next;
 	}
-}
-
-/** Keeps where a person put an Index in the sky (the Orbits view). */
-export const placeIndex = (id, { x, y }) => changeIndex(id, (index) => ({ ...index, spot: cleanSpot({ x, y, at: new Date().toISOString() }) }));
-
-/**
- * Saves a round of Same Orbit (models/orbit-round.js) in one write: each new shape
- * becomes an Index, and cards put with an Index join it. A shape with no name yet is
- * called after its shape until the person names it.
- * Returns { made: [id], added: [{ id, noteId }], cards }.
- */
-export async function saveRound(groups, now = new Date().toISOString()) {
-	const made = [];
-	const added = [];
-	let list = state.indexes;
-	const swap = (index) => (list = sortIndexes([...list.filter((x) => x.id !== index.id), index]));
-	for (const g of groups) {
-		if (!g.cards.length) continue;
-		const index = g.index && list.find((x) => x.id === g.index);
-		if (!index) {
-			const fresh = makeIndex({ id: uid(), name: freeIndexName(g.name || `Unnamed ${g.shape}`, list), shape: g.shape, noteIds: g.cards, now });
-			made.push(fresh.id);
-			swap(fresh);
-			continue;
-		}
-		let next = index;
-		for (const noteId of g.cards) {
-			const grown = addEntry(next, "note", noteId, now);
-			if (grown !== next) added.push({ id: index.id, noteId });
-			next = grown;
-		}
-		if (next !== index) swap(stampIndex(index, next, now));
-	}
-	await db.setSetting("indexes", list);
-	state.indexes = list;
-	return { made, added, cards: groups.reduce((n, g) => n + g.cards.length, 0) };
-}
-
-/** Takes a saved round back: its new Indexes go, and its cards leave the ones they joined. */
-export async function undoRound({ made, added }) {
-	for (const { id, noteId } of added) await removeFromIndex(id, "note", noteId);
-	for (const id of made) await deleteIndex(id);
 }
 
 /**

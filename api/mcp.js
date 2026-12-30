@@ -631,7 +631,7 @@ const TOOLS = [
 				position: { type: "integer", minimum: 1, description: "For move: the new place, 1 first." },
 				sort: { type: "object", properties: { by: { ...S, enum: ["my_order", "added", "modified", "name", "type"] }, dir: { ...S, enum: ["asc", "desc"] } }, required: ["by"], additionalProperties: false, description: "How its entries show. Added and modified go newest first unless dir says." },
 				pinned: { type: "boolean", description: "Pinned to the top of the Index list, and in the side panel." },
-				view: { ...S, enum: ["list", "masonry", "orbits"] },
+				view: { ...S, enum: ["list", "masonry"] },
 				smart_indexer: {
 					type: ["object", "null"],
 					properties: { tag: { ...S, description: "A tag to follow." }, pattern: { ...S, description: "Or a regular expression over tags, such as ^trip-|vacation." }, on: { type: "boolean", description: "Whether it adds new cards on its own (true by default when made)." } },

@@ -35,7 +35,6 @@ import { iconSVG, iconSVGNow } from "../icons/lucide-set.js";
 import { openIconPicker } from "./icon-picker.js";
 import { calloutColorStyle, parseCalloutMarker } from "../../models/callouts.js";
 import { colorSwatchPlugin } from "./color-swatch.js";
-import { applyBlock } from "./block-switch.js";
 import { addLineAfter, addSpaceAfterCode, lineAfterRule } from "./line-after.js";
 import { findPlugin } from "./find.js";
 import { footnotePlugin, insertFootnote } from "./footnote.js";
@@ -984,13 +983,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		view.focus();
 	}
 
-	/** Puts a block ("canvas") where the cursor is, as "/" does: for a button outside the editor. */
-	function insertBlock(kind) {
-		if (!view || locked) return;
-		applyBlock(view, kind, { toggleTaskItem, addLineAfter });
-		view.focus();
-	}
-
 	// Turns the "checked last" option on or off; on, it reorders the lists now.
 	function setSortChecked(on) {
 		sortChecked = on;
@@ -1006,6 +998,6 @@ export function createBodyEditor(root, { onDefine, dock: docked = false, dockCla
 		view?.setProps({ editable: () => !locked });
 	}
 
-	return { mount, getMarkdown, hasPicture, setSortChecked, getText, getTasks, focus, destroy, snapshot: () => view?.state, appendMarkdown, insertBlock, setEditable };
+	return { mount, getMarkdown, hasPicture, setSortChecked, getText, getTasks, focus, destroy, snapshot: () => view?.state, appendMarkdown, setEditable };
 }
 
