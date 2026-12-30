@@ -43,6 +43,17 @@ Files: `controllers/sync.js`, `models/merge.js`, `models/sync-plan.js`, `service
 
 A sync draws Settings, asks for the backup's password and says when Google needs a new sign-in. The buttons for the same things start syncs, so the two are apart: `controllers/settings/data-page.js` (draws) and `data.js` (buttons), `settings/backup-password.js` (asks) and `backup-lock.js` (the switch), `controllers/sign-in-needed.js`.
 
+## Old histories made small
+
+Earlier versions used to hold every photo again (editor.md, "Photos in a card"). `db.js: packHistories` packs them as the app opens, with the cards' times unchanged, and marks the backup as waiting. Then:
+
+- The heavy volume on Drive has the same cards at the same times (`rev`) but another digest. It isn't fetched to learn that, since it can be hundreds of MB: `pullVolumes` takes this device's cards when it has merged that very file before and packed a card in it.
+- A device that does read a heavy file packs it in the worker (`readVolumeText`: `unpacked`).
+- Either way `remote.unpacked` makes the sync upload, so Drive's file is the small one from then on.
+- A volume with over 4 MB comes down with no other big one beside it (`oneHeavyAtATime`).
+
+Tests: `tests/packed-histories.test.js`
+
 ## A cleared or new device getting its cards back
 
 Google Drive is busy now and then (503), and one failed file used to undo the whole restore and turn backup off. Now:

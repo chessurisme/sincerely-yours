@@ -146,7 +146,7 @@ async function syncOnce() {
 				if (merged.settingsKeys.length) window.dispatchEvent(new CustomEvent("sy-settings-synced", { detail: merged.settingsKeys }));
 			if (had.size) markArriving(state.notes.filter((n) => !had.has(n.id)).map((n) => n.id));
 			// A backup with its cards still in one file: send it up again, in volumes.
-			if (remote.legacy) remoteStale = true;
+			if (remote.legacy || remote.unpacked) remoteStale = true;
 			endSpan();
 		}
 		// What was asked for through the Extensions API waits on Drive: made here
@@ -198,7 +198,7 @@ async function syncOnce() {
 		if (!filesUp && await db.getSetting("backupFileMigration", false)) throw new Error("The backup lock change is waiting for all attachment files. Restore the missing files and retry.");
 		// Sent up for a local change, files that went up, a first backup, an old one-file
 		// backup or Extensions API changes (their files go once the backup holds them).
-		let upload = !!(state.pendingBackup || missing.changed || !remote || remote.legacy || (inbox && inbox.changed));
+		let upload = !!(state.pendingBackup || missing.changed || !remote || remote.legacy || remote.unpacked || (inbox && inbox.changed));
 		// Cards another device sent live: it puts them on Drive itself. Drive still lacks them
 		// after two minutes (it was closed, say): this device does (models/live-held.js).
 		// An API change sent live: no other device puts that up, and its file goes once Drive has it.

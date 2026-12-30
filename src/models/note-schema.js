@@ -10,6 +10,7 @@ import { CARD_TYPES } from "./card-types.js";
 import { cleanBackOn } from "./come-back.js";
 import { normalizeHighlights } from "./highlights.js";
 import { normalizePin } from "./pins.js";
+import { packVersions } from "./version-pictures.js";
 import { normalizeTags } from "./tags.js";
 import { MAX_VERSIONS } from "./versions.js";
 import { normalizePages, normalizeTombstones } from "./annotation-pages.js";
@@ -296,10 +297,14 @@ export function normalizeNotes(arr) {
 			: {}),
 		...(Array.isArray(n.versions)
 			? {
-					versions: n.versions
-						.filter((v) => v && typeof v.body === "string" && typeof v.savedAt === "string")
-						.map((v) => ({ title: typeof v.title === "string" ? v.title : "", body: v.body, savedAt: v.savedAt }))
-						.slice(0, MAX_VERSIONS),
+					// Packed: a copy from before that (Drive's, a backup file's) holds every photo again in each version.
+					versions: packVersions(
+						n.body,
+						n.versions
+							.filter((v) => v && typeof v.body === "string" && typeof v.savedAt === "string")
+							.map((v) => ({ title: typeof v.title === "string" ? v.title : "", body: v.body, savedAt: v.savedAt }))
+							.slice(0, MAX_VERSIONS),
+					),
 				}
 			: {}),
 	}));

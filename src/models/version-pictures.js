@@ -93,6 +93,13 @@ export function packVersions(body, versions) {
 	});
 }
 
+/** `note` with its history packed, or `note` itself when no photo is in it twice. */
+export function packNote(note) {
+	if (!Array.isArray(note?.versions) || !note.versions.some((v) => v?.body?.includes?.(";base64,"))) return note;
+	const versions = packVersions(note.body, note.versions);
+	return versions.every((v, i) => v === note.versions[i]) ? note : { ...note, versions };
+}
+
 const wholeIn = (body) => {
 	const out = [];
 	eachWhole(body, (src) => (out.push(src), src));

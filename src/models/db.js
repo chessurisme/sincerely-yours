@@ -13,7 +13,7 @@ import { isSyncedKey, noteSyncedSetting, STAMPS_KEY } from "./synced-settings.js
 import { trackWrite } from "./persistence.js";
 import { reconcileEdit, reconcileSetting, sameData } from "./note-mutation.js";
 import { attachmentIndex } from "./attachments.js";
-import { healVersions } from "./version-pictures.js";
+import { healVersions, packNote } from "./version-pictures.js";
 
 let dbPromise = null;
 const readCache = new Map();
@@ -215,9 +215,62 @@ function commit({ put = [], remove = [], settings = [], files = [], precondition
   return trackWrite(promise);
 }
 
+// Cards read in one go by allNotes, and the setting that says old histories were packed.
+const READ_AT_ONCE = 25;
+const PACKED_KEY = 'historiesPacked';
+
 export const db = {
+  /**
+   * Once on each device, before its cards are read: histories from before they
+   * were packed (models/version-pictures.js) hold every photo again in each
+   * version, too much for a phone to open. One card at a time, in one
+   * transaction. The cards' own times stay, and the backup is marked as waiting,
+   * so Drive's copy gets small too. Resolves how many cards were packed.
+   */
+  async packHistories() {
+    if (await db.getSetting(PACKED_KEY, null)) return 0;
+    const ids = [];
+    await trackWrite(open().then((database) => new Promise((resolve, reject) => {
+      const transaction = database.transaction(['notes', 'settings'], 'readwrite');
+      const settings = transaction.objectStore('settings');
+      transaction.oncomplete = resolve;
+      transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error('Old versions could not be made smaller'));
+      transaction.objectStore('notes').openCursor().onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const small = packNote(cursor.value);
+          if (small !== cursor.value) { cursor.update(small); ids.push(small.id); }
+          cursor.continue();
+          return;
+        }
+        settings.get('trash').onsuccess = (got) => {
+          const trash = got.target.result?.value;
+          const next = Array.isArray(trash) ? trash.map((entry) => { const note = packNote(entry.note); return note === entry.note ? entry : { ...entry, note }; }) : [];
+          const trashed = next.some((entry, i) => entry !== trash[i]);
+          if (trashed) settings.put({ key: 'trash', value: next });
+          if (ids.length || trashed) settings.put({ key: 'pendingBackup', value: true });
+          settings.put({ key: PACKED_KEY, value: { at: new Date().toISOString(), ids } });
+        };
+      };
+    })));
+    return ids.length;
+  },
+  /** The cards packHistories made smaller. */
+  async packedIds() { return new Set((await db.getSetting(PACKED_KEY, null))?.ids || []); },
   async allNotes() {
-    const notes = await tx('notes', 'readonly', (s) => s.getAll());
+    // A few at a time: in one read, every photo is in memory twice at once (as it
+    // was stored, and as it is handed over), which a phone may not have room for.
+    const notes = [];
+    await tx('notes', 'readonly', (s) => {
+      const next = (after) => {
+        const req = s.getAll(after === undefined ? null : IDBKeyRange.lowerBound(after, true), READ_AT_ONCE);
+        req.onsuccess = () => {
+          for (const n of req.result) notes.push(n);
+          if (req.result.length === READ_AT_ONCE) next(req.result[READ_AT_ONCE - 1].id);
+        };
+      };
+      next();
+    });
     const ids = new Set(notes.map((n) => n.id));
     for (const id of readCache.keys()) if (!ids.has(id)) readCache.delete(id);
     return notes.map(rememberNote).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)); // newest first

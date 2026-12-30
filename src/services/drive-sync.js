@@ -14,7 +14,7 @@ import { LockedBackupError, openBackup, openFile, sealBackup, sealFile, sealStam
 import { EXPORT_SIGNATURE } from "../config/constants.js";
 import { jsonBlob } from "../utils/json-blob.js";
 import { wins } from "../models/note-schema.js";
-import { assignVolumes, listMap, normalizeVolumeList, volumeFile, volumeJson, volumeNumber, volumeRev } from "../models/volumes.js";
+import { assignVolumes, listMap, normalizeVolumeList, volumeBlob, volumeFile, volumeJson, volumeNumber, volumeRev } from "../models/volumes.js";
 import { log } from "../models/telemetry.js";
 import { incomingIds, sameTime } from "../models/sync-plan.js";
 import { isBusy } from "./request.js";
@@ -26,6 +26,16 @@ import { isBusy } from "./request.js";
 // knows which volumes it must send and which it can leave.
 const LIST_KEY = "volumeList";
 const VOLUMES_AT_ONCE = 4;
+// A volume with more than this in it (photos) comes down with no other big one beside it: four at once
+// can be more than a phone has room for.
+const HEAVY_BYTES = 4 * 1024 * 1024;
+let heavyTurn = Promise.resolve();
+function oneHeavyAtATime(vol, fn) {
+	if (!(vol.bytes > HEAVY_BYTES)) return fn();
+	const run = heavyTurn.then(fn);
+	heavyTurn = run.catch(() => {});
+	return run;
+}
 // This many volumes given up on because Google is busy ends the pull.
 const BUSY_VOLUMES = 3;
 let knownList = null;
@@ -63,6 +73,9 @@ async function rememberVolumes(list) {
  * how many cards are still to come (models/merge.js: takePart).
  */
 async function pullVolumes(list) {
+	const packed = await db.packedIds();
+	const known = new Set(packed.size ? (await knownVolumes()).map((v) => v.fileId).filter(Boolean) : []);
+	let unpacked = false;
 	const byId = new Map(state.notes.map((n) => [n.id, n]));
 	const out = new Map();
 	const take = (n) => {
@@ -79,6 +92,14 @@ async function pullVolumes(list) {
 		if (mine.every(Boolean) && (vol.digest ? await volumeDigest(mine) === vol.digest : vol.rev && volumeRev(mine) === vol.rev)) {
 			mine.forEach(take);
 			if (vol.fileId) seenVolumes.set(vol.fileId, mine);
+			return;
+		}
+		// A file this device has merged already, which differs only because old versions were made
+		// smaller here (db.js: packHistories). It can be hundreds of MB, so it isn't fetched
+		// to learn that: the small copy goes up in its place.
+		if (known.has(vol.fileId) && mine.every(Boolean) && vol.rev && volumeRev(mine) === vol.rev && vol.ids.some((id) => packed.has(id))) {
+			mine.forEach(take);
+			unpacked = true;
 			return;
 		}
 		// Most often: a card was edited here, and this file is the one from before the edit.
@@ -106,6 +127,7 @@ async function pullVolumes(list) {
 		// of the app, and a device a version behind would stop for good.
 		if (vol.sum && read.sum !== vol.sum) throw new Error(`Volume ${vol.n} did not match its committed contents`);
 		const normalized = read.notes;
+		if (read.unpacked) unpacked = true;
 		if (normalized.length !== read.count) throw new Error(`Volume ${vol.n} did not match its committed contents`);
 		// A list from before `sum` only has the cleaned-up digest. Volumes are never
 		// rewritten (each upload is a new file, read by its id), so a difference here
@@ -123,7 +145,7 @@ async function pullVolumes(list) {
 			return;
 		}
 		try {
-			await readOne(vol);
+			await oneHeavyAtATime(vol, () => readOne(vol));
 		} catch (e) {
 			unread.push(vol);
 			if (isBusy(e)) busy++;
@@ -138,7 +160,7 @@ async function pullVolumes(list) {
 		throw failure;
 	}
 	log("Synchronizer", `${fetched} of ${list.length} volume${list.length === 1 ? "" : "s"} fetched`, { level: "routine" });
-	return [...out.values()];
+	return { notes: [...out.values()], unpacked };
 }
 
 /** Download and parse the Drive copy: null if there is none yet, "same" if it
@@ -168,7 +190,8 @@ export async function pullRemote({ onIncoming = null } = {}) {
    const coming = onIncoming ? incomingIds({ volumes: remote.volumes, notes: state.notes, trash: state.trash, deleted: state.deleted }) : [];
    if (coming.length) onIncoming(coming);
    try {
-    remote.notes = await pullVolumes(remote.volumes);
+    // `unpacked`: some old versions there still hold every photo again; the sync sends the small ones up.
+    Object.assign(remote, await pullVolumes(remote.volumes));
    } catch (e) {
     if (e.part) Object.assign(e.part, { deleted: remote.deleted, name: remote.name });
     throw e;
@@ -311,7 +334,7 @@ async function pushVolumes(notes, { all = false, volumeFiles = null } = {}) {
 			return;
 		}
 		await pause(); // taps and scrolling go first
-		const sealed = await sealBackup(volumeJson(EXPORT_SIGNATURE, n, cards), EXPORT_SIGNATURE);
+		const sealed = await sealBackup(volumeBlob(EXPORT_SIGNATURE, n, cards), EXPORT_SIGNATURE);
 		const saved = await drive.uploadVolumeFile(volumeFile(n), sealed);
 		seenVolumes.set(saved.id, cards);
 		list.push({ n, ids, rev, digest, sum: await fileDigest(cards), fileId: saved.id, bytes: saved.size || 0, ...(stamp ? { seal: stamp } : {}) });

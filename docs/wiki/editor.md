@@ -60,7 +60,8 @@ A pasted photo is kept in the card's text, so 26 photos are 30 MB and more, twic
 - A named photo is always whole somewhere in the same card. `db.commit` sees to it at every write (`healVersions`): a photo taken off the card goes back into the newest version that had it.
 - To show, restore or compare a version, ask for `wholeBody` or `numberedPictures`, never `version.body`.
 - An app from before this, on another device, shows a named photo in an earlier version as broken until it updates. The card itself always has its photos whole.
-- A history from before this is packed the next time its card is edited, not before: a card changed with no new `updatedAt` would look different from Drive's copy.
+- A history from before this is packed once on each device, as the app opens and before its cards are read (`db.js: packHistories`), and whenever a card comes in from Drive or a file (`note-schema.js: normalizeNotes`). Left alone, five old versions of a 26-photo card took over 2 GB to open the app, and a phone's browser gave up. How Drive's copy follows: sync-and-backup.md, "Old histories made small".
+- Storage hands over a whole card or nothing, so a card whose old versions alone are more than the phone has room for can't be packed there.
 
 Files: `models/version-pictures.js`, `models/versions.js`, `utils/held-pictures.js`
 

@@ -104,6 +104,7 @@ function hash(str, seed = 0) {
 // Each card's text as it goes into a volume, and its fingerprint, worked out
 // once: a card changed is a new object, so what's kept is always current.
 const sealed = new WeakMap();
+const KEEP_JSON_CHARS = 200_000;
 
 /** A card as JSON, and how long that is. */
 export function noteJson(note) {
@@ -111,7 +112,8 @@ export function noteJson(note) {
 	if (!s) {
 		const json = JSON.stringify(note);
 		s = { json, bytes: json.length };
-		sealed.set(note, s);
+		// Kept, a card of photos would be in memory a second time for as long as the app is open.
+		if (s.bytes < KEEP_JSON_CHARS) sealed.set(note, s);
 	}
 	return s;
 }
@@ -136,6 +138,12 @@ export function volumeRev(notes) {
 /** A volume's file, as text: { app, kind: "volume", n, notes }. */
 export function volumeJson(signature, n, notes) {
 	return `{"app":${JSON.stringify(signature)},"kind":"volume","n":${n},"notes":[${notes.map((note) => noteJson(note).json).join(",")}]}`;
+}
+
+/** The same file as a Blob, a card at a time: as one text, a volume of photos is in memory twice more. */
+export function volumeBlob(signature, n, notes) {
+	const cards = notes.map((note, i) => new Blob([i ? "," : "", noteJson(note).json]));
+	return new Blob([`{"app":${JSON.stringify(signature)},"kind":"volume","n":${n},"notes":[`, ...cards, "]}"], { type: "application/json" });
 }
 
 /** The list of volumes kept in the prerequisites file: [{ n, ids, rev, bytes, seal? }] (seal: the lock it went up under). */

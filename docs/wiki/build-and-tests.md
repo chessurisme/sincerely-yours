@@ -16,6 +16,8 @@ Test speed with a real-sized collection: about 1,150 cards with 80 MB of picture
 
 - A pasted picture is megabytes of letters in `note.body`. Don't run a regex over a whole body on a path that runs often: look for a plain word first (`includes`), remember the answer by note (a `WeakMap`: a changed note is a new object), or set the pixels aside while you work (`utils/held-pictures.js`, used by `markdownToCardHTML`).
 - A `Map` keyed by a body keeps that body in memory. See editor.md, "Photos in a card".
+- **Memory:** a phone closes a tab that takes too much ("Aw, Snap!"), and then nothing is logged. To find it, open the built app with that collection in a Chromium given a phone's limit (`--js-flags=--max-old-space-size=512`) and watch the tab's process. Dec 2026: the app alone took under 170 MB, 1,150 cards of words 195, with photos about 600, with old whole histories 2,400.
+- Don't hold a card's photos twice: read cards a few at a time (`db.js: allNotes`), hash and send them one by one (`volume-digest.js`, `volumes.js: volumeBlob`), and keep no JSON of a heavy card.
 - Work over every card goes in slices (`utils/breathe.js`), or in a worker.
 - In Debug's log, a freeze's "line" is the letter's place in the built file, so build the same commit and look there. The name beside it is only what started the work.
 
