@@ -34,7 +34,7 @@ Files: `views/pins.js`, `controllers/side.js`, `styles/home/side.css`
 
 ## The side panel
 
-- The side panel: Search (`#side-search`) and close/fold (`#side-close`) in `.side__head` beside the app name, then New Card (`#tab-notepad`, changes to Continue with a glow while a draft waits), Home, Cards, Index, Same Orbit (last), then one scroll (`.side__scroll`) of the pinned cards and every card, latest first, each row led by a small gray icon of its kind (`side-cards.js: cardRow`, `.side__kind`, `typeIcon`), under Today, Yesterday, Previous 7 days, Previous 30 days and months (`views/side-cards.js: groupOf`, by `activityAt`), then profile and Settings.
+- The side panel: Search (`#side-search`) and close/fold (`#side-close`) in `.side__head` beside the app name, then New Card (`#tab-notepad`, changes to Continue with a glow while a draft waits), Home, Cards, Index, Canvas (last), then one scroll (`.side__scroll`) of the pinned cards and every card, latest first, each row led by a small gray icon of its kind (`side-cards.js: cardRow`, `.side__kind`, `typeIcon`), under Today, Yesterday, Previous 7 days, Previous 30 days and months (`views/side-cards.js: groupOf`, by `activityAt`), then profile and Settings.
 - Search opens a centered pop-up (`controllers/palette.js`, `views/palette.js`, loaded on the first tap with its CSS: the cursor is in it at once; All, Cards, Indexes and Actions; Recents, arrows, Enter, Tab to search in Cards). The list draws 60 rows and 60 more as it nears its end, only while the panel shows (`sideShown`) and the notes changed.
 - On a computer (from 1024px, or 700px in a window with a mouse: `styles.md`) it stays at the left and folds away (kept in `localStorage`); on a phone it is a drawer opened by any `[data-side-open]` button, closed by a move to another place (`router.js: drawnPath`), a tap outside, Escape or a push to the left (below)
 
@@ -50,9 +50,9 @@ Files: `views/side.js`, `controllers/side-resize.js`, `styles/home/side.css`
 
 ## A phone's tabs
 
-Wherever the computer's layout is off, the places are four tabs at the foot, as in Claude's app (Kyle, Dec 26, 2026): Home, Cards, Index and Same Orbit (`#tabbar`; Canvas gave its place to it on Dec 30, 2026, and opens from the Notepad's toolbar, the search box and Search, icons with a name for screen readers, the one you're on in a pill). They left the drawer, which keeps the cards, Search, Settings and New Card. A computer keeps them in the side panel.
+Wherever the computer's layout is off, the places are four tabs at the foot, as in Claude's app (Kyle, Dec 26, 2026): Home, Cards, Index and Canvas (`#tabbar`, icons with a name for screen readers, the one you're on in a pill). They left the drawer, which keeps the cards, Search, Settings and New Card. A computer keeps them in the side panel.
 
-- The tabs sit in `#app`, over the views and under everything that covers them (Settings, the Notepad, a card), so nothing is laid out again as a card opens. Index and Same Orbit are themselves pages over the view: `.tabbar--over` lifts the tabs over it.
+- The tabs sit in `#app`, over the views and under everything that covers them (Settings, the Notepad, a card), so nothing is laid out again as a card opens. Index is itself a page over the view: `.tabbar--over` lifts the tabs over it.
 - `views/side.js: markSide` lights them. Covered, they are `inert`, and keep what they lit.
 - `--tabbar-h` (60px on a phone, 0 on a computer) is the room they take: Home, Cards, Canvas, the Index pages and the toasts read it. A canvas in full screen has none.
 - With the keyboard up they go (`controllers/side.js: watchKeyboard`), or they would ride on top of it. It is told by the window's height, since the back gesture shuts the keyboard and leaves the cursor.

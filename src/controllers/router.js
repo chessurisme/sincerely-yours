@@ -230,12 +230,6 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 			return opened;
 		});
 	}
-	// Same Orbit: loaded when first opened, with its styles (controllers/same-orbit.js).
-	if (workspace === "orbit") import("./same-orbit.js").then((m) => {
-		const opened = m.openSameOrbit();
-		restoreIndexPlace(workspace);
-		return opened;
-	});
 	if (path === "recovery") openRecoveryPage();
 	if (path === "developer" || path === "developer/volume") openDeveloperPage(path);
 	if (path === "profile") renderProfile();

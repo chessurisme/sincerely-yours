@@ -75,9 +75,8 @@ test.describe("a phone", () => {
 		await expect(page.locator('.page[data-page="index"]')).toHaveClass(/page--open/);
 		await expect(lit()).toHaveAccessibleName("Index");
 		expect((await new AxeBuilder({ page }).include("#tabbar").withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-		await bar.getByRole("button", { name: "Same Orbit" }).tap();
-		await expect(page.locator('.page[data-page="orbit"]')).toHaveClass(/page--open/);
-		await expect(lit()).toHaveAccessibleName("Same Orbit");
+		await bar.getByRole("button", { name: "Canvas" }).tap();
+		await expect(page.locator("#app")).toHaveClass(/app--canvas/);
 		await bar.getByRole("button", { name: "Cards" }).tap();
 		// The drawer keeps the cards, not the places.
 		await page.locator("#btn-menu").tap();

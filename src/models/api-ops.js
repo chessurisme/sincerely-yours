@@ -8,7 +8,7 @@ import { normalizeCanvas } from "./canvas-check.js";
 import { titleFromHeading } from "./note-title.js";
 import { canCopyInto, canMoveInto, copyIntoCard, intoCard, nextOrder, outOfCard, reorderChildren } from "./child-cards.js";
 import { stampIndex } from "./index-merge.js";
-import { addEntry, cleanIndexName, cleanSort, fitsAbout, isManual, makeIndex, MAX_INDEX_NOTE, moveEntry, normalizeIndexes, readAbout, removeEntry, setSort, shelvesToIndexes, sortIndexes, togglePinned, VIEWS, wouldLoop } from "./index-rules.js";
+import { addEntry, cleanIndexName, cleanSort, fitsAbout, isManual, makeIndex, MAX_INDEX_NOTE, moveEntry, normalizeIndexes, readAbout, removeEntry, setSort, shelvesToIndexes, sortIndexes, togglePinned, wouldLoop } from "./index-rules.js";
 import { cardType } from "./note.js";
 import { isPrivate } from "./private-cards.js";
 
@@ -159,7 +159,7 @@ export function normalizeOp(op) {
 			const intoId = SAFE_ID.test(op.intoId || "") ? op.intoId : "";
 			return {
 				...base,
-				index: { id: x.id, name, ...(note ? { note } : {}), ...(about ? { about } : {}), ...(about && x.follow === true ? { follow: true } : {}), noteIds: safeIds(x.noteIds), indexIds: safeIds(x.indexIds), ...(sort ? { sort } : {}), ...(VIEWS.includes(x.view) ? { view: x.view } : {}) },
+				index: { id: x.id, name, ...(note ? { note } : {}), ...(about ? { about } : {}), ...(about && x.follow === true ? { follow: true } : {}), noteIds: safeIds(x.noteIds), indexIds: safeIds(x.indexIds), ...(sort ? { sort } : {}), ...(x.view === "masonry" ? { view: "masonry" } : {}) },
 				...(intoId ? { intoId } : {}),
 			};
 		}
@@ -170,7 +170,7 @@ export function normalizeOp(op) {
 			if (typeof op.note === "string") out.note = op.note.trim().slice(0, MAX_INDEX_NOTE);
 			if (cleanSort(op.sort)) out.sort = cleanSort(op.sort);
 			if (typeof op.pinned === "boolean") out.pinned = op.pinned;
-			if (op.view === "list" || VIEWS.includes(op.view)) out.view = op.view;
+			if (op.view === "masonry" || op.view === "list") out.view = op.view;
 			if (op.about === null) out.about = null;
 			else if (cleanAboutOp(op.about)) out.about = cleanAboutOp(op.about);
 			if (typeof op.follow === "boolean") out.follow = op.follow;
@@ -385,7 +385,7 @@ export function applyOps(mind, ops) {
 				}
 				if (op.view) {
 					const { view: _v, ...rest } = next;
-					next = { ...rest, ...(VIEWS.includes(op.view) ? { view: op.view } : {}) };
+					next = { ...rest, ...(op.view === "masonry" ? { view: "masonry" } : {}) };
 				}
 				if (op.sort) next = setSort(next, op.sort, factsFor(notes, indexes), op.at);
 				if (typeof op.pinned === "boolean" && !!next.pinnedAt !== op.pinned) next = togglePinned(next, op.at);

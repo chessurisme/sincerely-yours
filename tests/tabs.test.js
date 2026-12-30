@@ -7,7 +7,7 @@ import { GROUP_COLORS, closeGroup, groupAdd, groupEdit, groupLeave, groupNew, is
 const paths = (pane) => pane.list.map((t) => t.path);
 
 test("tabs: places and the Settings pages are tabs; the editor is not", () => {
-	for (const p of ["home", "cards", "shelf", "canvas", "orbit", "shelf/b1", "canvas/c1", "note/n1", "settings", "display/theme", "trash"]) assert.ok(isTabPath(p), p);
+	for (const p of ["home", "cards", "shelf", "canvas", "shelf/b1", "canvas/c1", "note/n1", "settings", "display/theme", "trash"]) assert.ok(isTabPath(p), p);
 	for (const p of ["editor", "note/", "nonsense"]) assert.ok(!isTabPath(p), p);
 	assert.ok(isSettingsPath("profile/name") && !isSettingsPath("cards"));
 });

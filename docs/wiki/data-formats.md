@@ -142,9 +142,7 @@ Indexes: lists that point to cards, like a book's table of contents. An Index ne
   pinnedAt?,                   // pinned to the top of the Index list
   note?,                       // its description
   sort?: { by, dir },          // how its entries are shown (SORTS); "manual" is My order, dragged by hand
-  view?: "masonry" | "orbits", // its cards as a masonry, or circling its shape (a list when missing)
-  shape?,                      // the glass shape it wears (config/orbit-shapes.js); worked out from its id when missing
-  spot?: { x, y, at },         // where it was put in the sky of every Index, and when (the newest wins)
+  view?: "masonry",           // its cards as a masonry of cards (a list when missing)
   from?: [boxId],             // the old shelves (boxes) merged into it (shelvesToIndexes)
   metaAt?,                     // when its name, order, sort, pin… last changed (updatedAt when missing)
   gone?: { "note:<id>": when } } // entries taken off, so a sync never brings one back (models/index-merge.js)

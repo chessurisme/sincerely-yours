@@ -465,14 +465,12 @@ class Menus {
 		const block = (...labels) => labels.map((label) => this.blockButton(this.items.find((item) => item.label === label)));
 		const [bold, italic, underline, strike, highlight, sup, sub] = this.dockMarks;
 		const find = [this.dockFind, ...(this.options.onDefine ? [this.dockDefine] : []), ...(this.dockSize ? [this.dockSize] : [])];
-		// The Notepad has its own Canvas button, beside Attach files (controllers/composer/canvas-button.js).
-		const canvas = this.options.dockEnd?.querySelector("#editor-canvas") ? [] : ["Canvas"];
 		const groups = this.onPhone
 			? [
 					[bold, italic, underline, highlight, strike],
 					[...block("Bullet list", "Numbered list", "Task list"), this.dockOutdent, this.dockIndent],
 					[this.headingsButton(), ...block("Callout", "Quote")],
-					[this.dockLink, ...block("Image", "Table", ...canvas, "Code block", "Divider")],
+					[this.dockLink, ...block("Image", "Table", "Canvas", "Code block", "Divider")],
 					[this.dockClear, sup, sub, this.dockMath, ...block("Math"), this.dockFootnote],
 					find,
 					...(this.options.dockEnd ? [[this.options.dockEnd]] : []),
@@ -483,7 +481,7 @@ class Menus {
 					[bold, italic, underline, strike, highlight, sup, sub, this.dockClear],
 					block("Bullet list", "Numbered list", "Task list"),
 					block("Callout", "Quote", "Code block", "Divider"),
-					[this.dockLink, ...block("Image", "Table", ...canvas)],
+					[this.dockLink, ...block("Image", "Table", "Canvas")],
 					[this.dockMath, ...block("Math"), this.dockFootnote],
 					find,
 				];
@@ -544,9 +542,9 @@ class Menus {
 			[button(this.dockFind, searchIcon, "Find and replace"), ...(this.options.onDefine ? [button(this.dockDefine, bookAIcon, "Define")] : [])],
 		];
 		const add = [
-			[insert("Image", { leave: true }), button(this.dockLink, linkIcon, "Link"), insert("Table"), ...(this.options.dockEnd?.querySelector("#editor-canvas") ? [] : [insert("Canvas", { leave: true })])],
+			[insert("Image", { leave: true }), button(this.dockLink, linkIcon, "Link"), insert("Table"), insert("Canvas", { leave: true })],
 			[insert("Code block"), insert("Divider"), button(this.dockMath, radicalIcon, "Math in the line"), { ...insert("Math", { leave: true }), label: "Math on its own line" }, { icon: footnoteIcon, label: "Footnote", run: () => this.dockFootnote.click(), leave: "write" }],
-			...(this.options.dockEnd ? [[page("#editor-attach", paperclipIcon, "Attach files"), page("#editor-canvas", workflowIcon, "Canvas"), page("#editor-ai", botIcon, "AI choice")]] : []),
+			...(this.options.dockEnd ? [[page("#editor-attach", paperclipIcon, "Attach files"), page("#editor-ai", botIcon, "AI choice")]] : []),
 		];
 		return {
 			tabs: [

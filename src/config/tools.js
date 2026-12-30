@@ -4,7 +4,6 @@
 // something (controllers/search-suggestions.js: runTool). `dev`: only with
 // Developer settings on.
 export const TOOLS = [
-	{ words: ["orbit", "same orbit", "sort", "organize", "shapes"], label: "Open Same Orbit", icon: "i-orbit", page: "orbit" },
 	{ words: ["canvas", "board", "draw", "whiteboard", "diagram", "sketch"], label: "Open Canvas", icon: "i-grip", page: "canvas" },
 	{ words: ["index", "indexes", "list", "lists", "shelf", "box"], label: "Open Index", icon: "i-list-tree", page: "index" },
 	{ words: ["settings", "preferences", "options"], label: "Open Settings", icon: "i-menu", page: "settings" },

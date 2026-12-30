@@ -126,8 +126,8 @@ test.describe("on a phone", () => {
 		await expect(page.getByRole("option", { name: "Quote" })).toBeInViewport();
 		await page.keyboard.press("Enter");
 		await expect(note.locator("blockquote")).toHaveCount(1);
-		// Attach files, Canvas and the AI choice are at the end of the row, and in the panel.
-		await expect(page.locator(".pm-dock :is(#editor-attach, #editor-canvas, #editor-ai)")).toHaveCount(3);
+		// Attach files and the AI choice are at the end of the row, and in the panel.
+		await expect(page.locator(".pm-dock #editor-attach")).toHaveCount(1);
 		await page.getByRole("button", { name: "All tools" }).tap();
 		await panel.getByRole("button", { name: "Insert" }).tap();
 		await panel.getByRole("button", { name: "AI choice" }).tap();

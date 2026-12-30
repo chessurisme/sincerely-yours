@@ -627,12 +627,6 @@
 					<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
 					<path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
 				</symbol>
-				<symbol id="i-hourglass" viewBox="0 0 24 24">
-				<path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
-				</symbol>
-				<symbol id="i-undo" viewBox="0 0 24 24">
-				<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-				</symbol>
 				<symbol id="i-orbit" viewBox="0 0 24 24">
 				<path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" />
 				<path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" />
@@ -670,9 +664,8 @@
 				<button class="side__item" type="button" data-nav="index" data-side-path="index">
 					<svg class="icon icon--16"><use href="#i-list-tree" /></svg><span>Index</span>
 				</button>
-				<!-- Sorting cards into shapes (controllers/same-orbit.js). Canvas opens from the Notepad's toolbar. -->
-				<button class="side__item" type="button" data-nav="orbit" data-side-path="orbit">
-					<svg class="icon icon--16"><use href="#i-orbit" /></svg><span>Same Orbit</span>
+				<button class="side__item" type="button" data-nav="canvas" data-side-path="canvas">
+					<svg class="icon icon--16"><use href="#i-grip" /></svg><span>Canvas</span>
 				</button>
 			</nav>
 			<!-- The pinned Indexes and cards (views/pins.js), then every card by date (views/side-cards.js); one scroll for both. -->
@@ -898,8 +891,8 @@
 				<button class="tabbar__tab" type="button" data-nav="index" data-tab-place="index" aria-label="Index">
 					<svg class="icon icon--24" aria-hidden="true"><use href="#i-list-tree" /></svg>
 				</button>
-				<button class="tabbar__tab" type="button" data-nav="orbit" data-tab-place="orbit" aria-label="Same Orbit">
-					<svg class="icon icon--24" aria-hidden="true"><use href="#i-orbit" /></svg>
+				<button class="tabbar__tab" type="button" data-nav="canvas" data-tab-place="canvas" aria-label="Canvas">
+					<svg class="icon icon--24" aria-hidden="true"><use href="#i-grip" /></svg>
 				</button>
 			</nav>
 
@@ -949,13 +942,10 @@
 					<div class="editor__body" id="editor-body"></div>
 					<div class="atts atts--row editor__atts" id="editor-atts" hidden></div>
 					<input class="sr-only" id="editor-file" type="file" multiple tabindex="-1" aria-hidden="true" />
-					<!-- At the end of the toolbar row: Attach files, Canvas (controllers/composer/canvas-button.js) and the AI choice (controllers/composer/ai-mode.js). -->
+					<!-- At the end of the toolbar row: Attach files, and the AI choice (controllers/composer/ai-mode.js). -->
 					<span class="editor__tools" id="editor-tools">
 						<button class="iconbtn" id="editor-attach" type="button" aria-label="Attach files" title="Attach files">
 							<svg class="icon icon--16" aria-hidden="true"><use href="#i-paperclip" /></svg>
-						</button>
-						<button class="iconbtn" id="editor-canvas" type="button" aria-label="Canvas" title="Canvas" aria-haspopup="menu" aria-expanded="false">
-							<svg class="icon icon--16" aria-hidden="true"><use href="#i-grip" /></svg>
 						</button>
 						<button class="iconbtn editor__ai" id="editor-ai" type="button" aria-label="AI: Manual" title="AI: Manual" aria-haspopup="menu" aria-expanded="false">
 							<svg class="icon icon--16" aria-hidden="true"><use href="#i-bot" /></svg>
@@ -1089,11 +1079,7 @@
 					</span>
 				</header>
 				<h1 class="page__title page__title--sub">Index</h1>
-				<div class="index-page__sub">
-					<p class="page__count">Lists that point to your cards.</p>
-					<!-- List or Orbits (controllers/indexes.js). -->
-					<div id="index-views"></div>
-				</div>
+				<p class="page__count">Lists that point to your cards.</p>
 				<div class="index-page__body">
 					<!-- Finds an Index by name at any level; shown once there are many (controllers/indexes.js). -->
 					<label class="index-find" hidden>
@@ -1102,17 +1088,6 @@
 					</label>
 					<div id="index-list"></div>
 				</div>
-			</section>
-
-			<!-- Same Orbit: a few cards at a time, each to the shape it belongs with (controllers/same-orbit.js, loaded on first open). -->
-			<section class="page index-page orbit-page" tabindex="-1" data-page="orbit" aria-hidden="true">
-				<header class="page__bar">
-					<button class="iconbtn" type="button" data-side-open aria-label="Open the menu">
-						<svg class="icon icon--24"><use href="#i-menu" /></svg>
-					</button>
-					<h1 class="orbit-page__title">Same Orbit</h1>
-				</header>
-				<div id="orbit-body"></div>
 			</section>
 
 			<!-- One Index: what it is on top, what it points to under it (controllers/indexes.js). -->
