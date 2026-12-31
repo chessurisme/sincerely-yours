@@ -987,6 +987,31 @@ test("the split divider stays visible and the workspace stays beside the Notepad
 	await expect(page.locator('[data-page="index"]')).toBeVisible();
 });
 
+test("merged table cells sit in the reader where they sit in the editor", async ({ page }) => {
+	const rows = "| Animal | Main | Questions |  |\n| --- | --- | --- | --- |\n|  |  | **Kids** | **Parents** |\n| Bird | One | Two | Three |\n| Deer | Four | Five |  |\n|  | Six |  |  |";
+	const merges = ".merge-0-0-2-1 .merge-0-1-2-1 .merge-0-2-1-2 .merge-3-0-2-1 .merge-3-2-2-2";
+	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "text" }, { type: "text" }, { type: "text" }] });
+	await seed(page, [example("merged", `${rows}\n\n{: ${merges}}`), example("merged-pinned", `${rows}\n\n{: .pin-row ${merges}}`), example("merged-smart", `${rows}\n\n{: ${merges} smart=${smart}}`)]);
+	// The grid lines each cell starts and ends on, found from where it is drawn.
+	const places = (table) => table.evaluate((el) => {
+		const cells = [...el.querySelectorAll("th, td")].filter((cell) => cell.textContent.trim());
+		const boxes = cells.map((cell) => cell.getBoundingClientRect());
+		const lines = (side, size) => boxes.flatMap((b) => [b[side], b[side] + b[size]]).sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > 3);
+		const xs = lines("left", "width"), ys = lines("top", "height");
+		const at = (all, v) => all.findIndex((line) => Math.abs(line - v) <= 3);
+		return cells.map((cell, i) => [cell.textContent.trim(), at(ys, boxes[i].top), at(xs, boxes[i].left), at(ys, boxes[i].bottom), at(xs, boxes[i].right)].join(" "));
+	});
+	const want = ["Animal 0 0 2 1", "Main 0 1 2 2", "Questions 0 2 1 4", "Kids 1 2 2 3", "Parents 1 3 2 4", "Bird 2 0 3 1", "One 2 1 3 2", "Two 2 2 3 3", "Three 2 3 3 4", "Deer 3 0 5 1", "Four 3 1 4 2", "Five 3 2 5 4", "Six 4 1 5 2"];
+	for (const id of ["merged", "merged-pinned", "merged-smart"]) {
+		await page.goto(`/#/note/${id}`);
+		const table = page.locator("#reader-body table");
+		await expect(table).toContainText("Six");
+		await expect.poll(() => places(table)).toEqual(want);
+	}
+	await editor(page, "merged");
+	expect(await places(page.locator("#editor-body .ProseMirror table"))).toEqual(want);
+});
+
 test("plain and smart table cells keep typed lists and pasted Markdown in the reader and Cards", async ({ page }) => {
 	const rows = "| Detail | Source |\n| --- | --- |\n| **Start** | [Original link](https://example.com/original) |\n| Another row | https://example.com/bare |";
 	const smart = encodeSmart({ cols: [{ type: "text" }, { type: "url" }] });

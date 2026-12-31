@@ -246,6 +246,16 @@
 	z-index: 2;
 	background: var(--sand);
 }
+/* A header cell merged down makes the head taller (utils/markdown.js: growHead):
+   it stays in view whole, its plain cells hiding what scrolls under them. */
+.table--pin-row thead:has(tr + tr) {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+}
+.table--pin-row thead td:not([data-color]) {
+	background: var(--white);
+}
 .table--pin-col tbody th,
 .table--pin-col thead th:first-child {
 	position: sticky;
