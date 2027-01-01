@@ -6,7 +6,7 @@ The doorway, its Quick Note and pins, and the panel at the left.
 
 - Home (`#/`, the doorway) shows a phrase, Quick Note, pinned Indexes and cards, the menu at top left, and the background preview eye. Quick Note and the pins share a column up to 760px wide.
 - Cards, Index and Search sit at the foot of the composer with Surprise Me when the library has at least 50 cards (until then "Surprise Me: 12 of 50 cards" on the same row, `views/pins.js: paintToGo`).
-- With words in Quick Note, its Search looks for them in Cards, in a new tab on a computer (`models/door.js: quickNoteQuery`, tested), and the words stay as the draft; with none it opens the Search pop-up.
+- With words in Quick Note, its Search looks for them in Cards, in a new tab on a computer (`models/door.js: quickNoteQuery`, tested), and Quick Note is empty again after (`controllers/door.js: emptyAfterSearch`): a plain line goes, while a note (several lines, marks, a title, or longer than a search holds) moves to Drafts so a slip on Search never loses it. It stays only when Drafts can't take it (files, or full) or the Notepad has it open; with no words it opens the Search pop-up.
 
 Files: `views/door.js`, `controllers/door.js`, `models/door.js`, `styles/home/door.css`
 

@@ -1,7 +1,7 @@
 // Quick Note, the doorway's shortcuts, and Display > Home backgrounds.
 import { report } from "../models/problems.js";
 import { composer } from "../models/composer-session.js";
-import { saveCurrentDraft } from "../models/drafts.js";
+import { saveCurrentDraft, setDraftAside } from "../models/drafts.js";
 import { state } from "../models/state.js";
 import { toast } from "../views/components/sheet.js";
 import { refreshCollapsedHint } from "../views/composer/composer.js";
@@ -12,8 +12,9 @@ import { app } from "../views/elements.js";
 import { richBox } from "../views/editor/rich-box.js";
 import { dayKey } from "../utils/dates.js";
 import { renderPins } from "../views/pins.js";
-import { quickNoteQuery } from "../models/door.js";
+import { onlySearchWords, quickNoteQuery } from "../models/door.js";
 import { openEditor, saveQuickNote } from "./composer/composer.js";
+import { syncDraftsButton } from "./composer/drafts.js";
 import { focusedTab } from "../models/open-tabs.js";
 import { focusTab, openInNewTab } from "./strip.js";
 import { isDrawer } from "../views/side.js";
@@ -115,6 +116,23 @@ function initQuickNote() {
 	});
 }
 
+/**
+ * Empties Quick Note once its words are searched. Words that were only a search
+ * go; a note (lines, marks, a title, or longer than a search) moves to Drafts, so
+ * a slip of the finger on Search never loses one. Where Drafts can't take it
+ * (files on it, no room), or the Notepad has it open, it stays.
+ */
+function emptyAfterSearch() {
+	if (draftEditorTab() || composer.quickSaving) return keepQuickDraft();
+	if (onlySearchWords(state.draft)) {
+		state.draft = { title: "", body: "", files: [] };
+		void saveCurrentDraft().catch((e) => report("The searched words could not be cleared from Quick Note", e, { part: "Saving" }));
+	} else if (!setDraftAside()) return keepQuickDraft();
+	syncDraftsButton();
+	refreshCollapsedHint();
+	renderQuickNote();
+}
+
 export function initDoor() {
 	openDoor();
 	initQuickNote();
@@ -126,11 +144,10 @@ export function initDoor() {
 	doorSearch.addEventListener("click", (e) => {
 		e.stopPropagation();
 		// Words already in Quick Note: they are searched in Cards, in a new tab on a
-		// computer. The words stay in Quick Note as its draft, so a slip of the
-		// finger on Search never loses a note being written.
+		// computer, and Quick Note is empty again.
 		const q = quickNoteQuery(state.draft.body);
 		if (!q) return void import("./palette.js").then((m) => m.openPalette());
-		keepQuickDraft();
+		emptyAfterSearch(); // while Home still shows, so the box is drawn empty
 		if (!isDrawer()) openInNewTab("cards");
 		void import("./search.js").then((m) => {
 			m.showSearch(q);

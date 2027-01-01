@@ -245,6 +245,34 @@ test("Enter turns the words in the Cards search into chips", async ({ page }) =>
 	await expect(chips).toHaveText(["lisbon", "tiles"]);
 });
 
+test("Quick Note is empty after its words are searched", async ({ page }) => {
+	await page.goto("/#/");
+	const box = page.locator(".door__rich .ProseMirror");
+	await box.click();
+	await page.keyboard.type("lisbon");
+	await page.locator("#door-search").click();
+	await expect(page.getByRole("article", { name: "Lisbon tiles I liked, a note" })).toBeVisible();
+	await page.goto("/#/");
+	await expect(box).toBeVisible();
+	await expect(box).toHaveText("");
+	await shot(page, "13-empty-after-search");
+	await expect(page.locator("#editor-drafts-count")).toHaveText("");
+	// A note of more than one line is kept in Drafts.
+	await box.click();
+	await page.keyboard.type("lisbon");
+	await page.keyboard.press("Enter");
+	await page.keyboard.type("tiles");
+	await page.locator("#door-search").click();
+	await expect(page).toHaveURL(/#\/cards/);
+	await page.goto("/#/");
+	await expect(box).toHaveText("");
+	await expect(page.locator("#editor-drafts-count")).toHaveText("1");
+	// And still empty when the app opens again.
+	await page.reload();
+	await expect(box).toBeVisible();
+	await expect(box).toHaveText("");
+});
+
 test("the question mark explains searching, and its chips go in the box", async ({ page }) => {
 	await page.goto("/#/cards");
 	const box = page.locator("#search");

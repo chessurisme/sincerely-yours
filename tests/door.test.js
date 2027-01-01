@@ -156,3 +156,14 @@ test("Quick Note's words become a search without their marks", async () => {
 	const long = quickNoteQuery("word ".repeat(60));
 	assert.ok(long.length <= 120 && !long.endsWith(" "));
 });
+
+test("only a plain line counts as words just for a search", async () => {
+	const { onlySearchWords } = await import("../src/models/door.js");
+	const draft = (body, more) => ({ title: "", body, files: [], ...more });
+	assert.ok(onlySearchWords(draft(" tomato  soup\n")));
+	assert.ok(!onlySearchWords(draft("tomato\n\nsoup")));
+	assert.ok(!onlySearchWords(draft("see [the page](https://a.b)")));
+	assert.ok(!onlySearchWords(draft("word ".repeat(60))));
+	assert.ok(!onlySearchWords(draft("tomato", { title: "Dinner" })));
+	assert.ok(!onlySearchWords(draft("tomato", { files: [{}] })));
+});
