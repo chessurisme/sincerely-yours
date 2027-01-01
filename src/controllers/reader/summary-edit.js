@@ -6,15 +6,18 @@
 // in a summary is ticked right there. "Generate Summary Again" is in the card's "…" (./more-menu.js).
 import { report } from "../../models/problems.js";
 import { saveNoteChange } from "../../models/note-commands.js";
+import { mediaFile } from "../../models/hearing.js";
 import { normalizeArticle } from "../../models/note-schema.js";
 import { session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
 import { listLines, nextItem } from "../../models/summary.js";
 import { dropEmptyItems, setCheckboxInMarkdown } from "../../utils/markdown.js";
 import { haptic } from "../../utils/haptics.js";
+import { playFrom } from "../../views/attachments.js";
 import { toast } from "../../views/components/sheet.js";
 import { showSent } from "../../views/reader/ai-quick.js";
 import { $ } from "../../views/dom.js";
+import { readerAtts } from "../../views/reader/elements.js";
 import { fillSummary } from "../../views/reader/tags.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { markDirty } from "../sync.js";
@@ -137,6 +140,11 @@ export function writeAgain() {
 }
 
 export function initReaderSummaryEdit() {
+	text().addEventListener("click", (e) => {
+		const time = e.target.closest("[data-summary-time]");
+		const file = time && mediaFile(session.note);
+		if (file) playFrom(readerAtts, file.id, Number(time.dataset.summaryTime));
+	});
 	text().addEventListener("change", (e) => {
 		const box = e.target.closest?.("[data-summary-box]");
 		const id = session.note?.id;

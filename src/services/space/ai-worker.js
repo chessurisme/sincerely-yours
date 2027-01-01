@@ -1,19 +1,12 @@
 // Same Space's AI, in its own worker so the page never waits for it. Nothing a card says
 // leaves the device: the models come down once and are kept in Cache Storage. The
 // models and the messages: docs/wiki/same-space.md.
-import { AutoProcessor, AutoTokenizer, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, env, pipeline, RawImage } from "@huggingface/transformers";
-import { SPACE_DTYPE, SPACE_ENGINE_PATH, SPACE_IMAGE_MODEL, SPACE_MODEL_CACHE, SPACE_TEXT_MODEL } from "../../config/constants.js";
+import { AutoProcessor, AutoTokenizer, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, pipeline, RawImage } from "@huggingface/transformers";
+import { SPACE_DTYPE, SPACE_IMAGE_MODEL, SPACE_MODEL_CACHE, SPACE_TEXT_MODEL } from "../../config/constants.js";
+import { loadEngine, setUpEngine } from "../ai-engine.js";
 import { quantize, toLab } from "../../models/space-score.js";
 
-env.allowLocalModels = false;
-env.useBrowserCache = true;
-env.cacheKey = SPACE_MODEL_CACHE;
-// The engine is ours to load (below), not from a CDN.
-env.useWasmCache = false;
-const ENGINE = "ort-wasm-simd-threaded";
-env.backends.onnx.wasm.wasmPaths = { mjs: `${SPACE_ENGINE_PATH}${ENGINE}.mjs`, wasm: `${SPACE_ENGINE_PATH}${ENGINE}.wasm` };
-// Threads need a cross-origin-isolated page, which this isn't.
-env.backends.onnx.wasm.numThreads = 1;
+setUpEngine(SPACE_MODEL_CACHE);
 
 const OPTS = { dtype: SPACE_DTYPE, device: "wasm" };
 const PICTURE_SIDE = 224; // what the picture model looks at anyway
@@ -25,43 +18,6 @@ const progress = (data) => {
 	postMessage({ op: "progress", file: `${data.name || ""}/${data.file || ""}`, loaded: data.loaded || 0, total: data.total || 0 });
 };
 
-// ---- The engine ------------------------------------------------------------------
-
-let engine = null;
-
-/** The engine's 14 MB, from Cache Storage or the app, with its progress counted like a model file's. */
-function loadEngine() {
-	if (engine) return engine;
-	engine = (async () => {
-		const url = new URL(`${SPACE_ENGINE_PATH}${ENGINE}.wasm`, self.location.origin).href;
-		const cache = await caches.open(SPACE_MODEL_CACHE);
-		let res = await cache.match(url);
-		if (!res) {
-			const got = await fetch(url);
-			if (!got.ok) throw new Error(`The AI engine didn't load (${got.status})`);
-			const total = Number(got.headers.get("content-length")) || 0;
-			const reader = got.body.getReader();
-			const chunks = [];
-			let loaded = 0;
-			for (;;) {
-				const { done, value } = await reader.read();
-				if (done) break;
-				chunks.push(value);
-				loaded += value.length;
-				progress({ status: "progress", name: "engine", file: ENGINE, loaded, total });
-			}
-			const blob = new Blob(chunks, { type: "application/wasm" });
-			await cache.put(url, new Response(blob, { headers: { "Content-Type": "application/wasm" } }));
-			res = new Response(blob);
-		}
-		env.backends.onnx.wasm.wasmBinary = await res.arrayBuffer();
-	})().catch((e) => {
-		engine = null;
-		throw e;
-	});
-	return engine;
-}
-
 // ---- The models ------------------------------------------------------------------
 
 let text = null;
@@ -69,7 +25,7 @@ let picture = null;
 
 function loadText() {
 	if (!text)
-		text = loadEngine()
+		text = loadEngine(progress)
 			.then(() => pipeline("feature-extraction", SPACE_TEXT_MODEL, { ...OPTS, progress_callback: progress }))
 			.catch((e) => {
 				text = null;
@@ -80,7 +36,7 @@ function loadText() {
 
 function loadPicture() {
 	if (!picture)
-		picture = loadEngine()
+		picture = loadEngine(progress)
 			.then(async () => {
 				const o = { ...OPTS, progress_callback: progress };
 				const [vision, processor, words, tokenizer] = await Promise.all([

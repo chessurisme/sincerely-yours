@@ -15,6 +15,23 @@ Files: `views/reader/ai-quick.js`, `controllers/reader/extras.js: sendToAi`, `co
 - What goes is `models/words-for-ai.js: wordsForAi` (tested), up to 12,000 characters. A canvas sends the words on its board, what its lines join (`Abraham -> Isaac`) and up to 6 pictures put on the board; a card placed on the board is never sent with it, since it may be private or locked. A PDF sends the text already read from it. Feelings asked for on their own still read only the first 1,500 characters (`space.js: feelingText`).
 - With no AI key on the server the button says so, for every kind of card, rather than "busy".
 
+## A recording or video the person uploaded
+
+Send to AI on a card with an audio or video file on it (`models/hearing.js: mediaFile`: the first one; never a link card's or a private card's) gives a summary, and key moments whose times play the file from there. Kyle's rule: the file itself never goes to Google.
+
+1. **Signed in first** (`picturesMayGo`), then a yes to Whisper's one-time download (`HEAR_MB`, asked in `controllers/reader/extras.js: askForWhisper`), so nobody waits for something that can't be sent.
+2. **Words:** `services/hear/index.js` opens the sound (one channel, 16,000 samples a second) and cuts it at quiet moments into pieces of up to 30 seconds, leaving silence out, since Whisper makes words up for it. `whisper-worker.js` writes each down with times (`HEAR_MODEL`, in Transformers.js on the device). It finds the language from the first piece, because the library would take everything for English. About 3 times faster than the recording on a computer.
+3. **Pictures, for a video:** `services/hear/frames.js` looks at up to 60 moments, keeps up to 20 where the scene changes, and puts four on a sheet with their times: 5 sheets, since one call takes 6 pictures.
+4. **Gemini:** words with a time every 15 seconds or so (up to 40,000 characters), the sheets and the card's own words go as type `media`.
+
+- Just before sending, the card is looked at again: locked, made private or deleted meanwhile, nothing goes (`fill-card.js: sumUpMedia`).
+- What Whisper heard is kept in the note's `transcript` (`from: "device"`, `file`), even when Gemini couldn't be asked, so Regenerate doesn't listen again.
+- At most 30 minutes (`MAX_SECONDS`): a phone runs out of memory opening a longer sound. A recording with no talking isn't sent; a video with none goes with its pictures alone.
+- The button shows how far it is ("Listening on this device, 40%"). Leaving the app stops it.
+- Whisper's files are in Cache Storage (`HEAR_CACHE`), apart from Same Space's, so turning that off doesn't remove them. Both workers share `services/ai-engine.js`, and neither is precached (`scripts/check-precache.js`).
+
+Files: `models/hearing.js` (tested), `services/hear/`, `services/ai-engine.js`, `services/fill-card.js`, `api/summarize.js`
+
 ## The Notepad's AI choice
 
 The Notepad's AI choice, beside Attach files at the end of its toolbar (`#editor-tools`, the dock's `dockEnd`; in the phone's panel under Insert): Manual (the default: Send to AI stays for later) or Block AI (saved as `aiLocked`, so it is never sent, nor asked for a quote's author), a pop-up menu with a "What does this do?" row; kept in `composer.aiLocked` while writing and parked with a tab's edit
@@ -50,6 +67,7 @@ The wait is part of it: the star turns for a moment before a new surprise lands,
 
 - A link card with no summary: Gemini's summary, plot, tags and feelings (`services/link-cards/summarize.js`), as a new link gets.
 - A note the person wrote, a canvas or a kept PDF, with no summary yet: a summary, tags and feelings from its words (summarizeNoteStatus). Only from this button.
+- A card with an uploaded recording or video: see above.
 - A card that is only its pictures: a title, a summary, tags and feelings for what they show, all from one look.
 - Any card with pictures (kept, pasted in its text, or a picture card): every word written in them, handwriting too (pictureText), so the search finds the card by them.
 - Any card with no feelings yet (or new words since): its feelings (`services/feelings.js`).

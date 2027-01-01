@@ -2,6 +2,7 @@
 import { parseSubtitles, isSubtitleName, subtitlesLength, timecode } from "../utils/subtitles.js";
 import { baseName, extensionOf, fileKind } from "../models/attachments.js";
 import { blobFor, urlFor, readText } from "../services/attachments.js";
+import { reduceMotion } from "./media-queries.js";
 import { markLong } from "./long-picture.js";
 import { pngFile } from "../utils/png.js";
 import { report } from "../models/problems.js";
@@ -194,6 +195,10 @@ function videoCard(meta) {
 		video.controls = true;
 		video.play().catch(() => {});
 	});
+	card.addEventListener("att:from", (e) => {
+		video.currentTime = e.detail;
+		btn.click();
+	});
 	video.addEventListener("ended", () => {
 		card.classList.remove("att--playing");
 		video.controls = false;
@@ -275,6 +280,10 @@ function audioCard(meta) {
 	audio.addEventListener("ended", () => {
 		played.style.clipPath = "inset(0 100% 0 0)";
 		time.textContent = fmtTime(audio.duration || meta.duration || 0);
+	});
+	card.addEventListener("att:from", (e) => {
+		audio.currentTime = e.detail;
+		if (audio.paused) btn.click();
 	});
 	// Tap the waveform to jump there.
 	track.addEventListener("click", (e) => {
@@ -408,6 +417,14 @@ export function attachmentEl(meta, { preview = false } = {}) {
 	card.dataset.att = meta.id;
 	card.dataset.kind = meta.kind;
 	return card;
+}
+
+/** Plays the recording or video `id` shown in `root` from `seconds`, and brings it into sight. */
+export function playFrom(root, id, seconds) {
+	const card = root.querySelector(`[data-att="${CSS.escape(id)}"]`);
+	if (!card) return;
+	card.dispatchEvent(new CustomEvent("att:from", { detail: seconds }));
+	card.scrollIntoView({ block: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
 }
 
 /** A stack (thread) or a wrapping row (reader, composer) of attachment cards. */

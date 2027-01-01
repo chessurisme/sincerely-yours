@@ -112,6 +112,6 @@ picture: what a picture looks like, and a few words in the same space
          (SPACE_IMAGE_MODEL, 512 numbers)
 ~~~
 
-Nothing a card says leaves the device: the models come down once and are kept in Cache Storage (SPACE_MODEL_CACHE), with the AI engine the app serves itself (SPACE_ENGINE_PATH, vite.config.js), since this app's security rules only run scripts from its own site.
+Nothing a card says leaves the device: the models come down once and are kept in Cache Storage (SPACE_MODEL_CACHE), with the AI engine the app serves itself (SPACE_ENGINE_PATH, vite.config.js; loaded by `services/ai-engine.js`, shared with Whisper), since this app's security rules only run scripts from its own site.
 
 Messages in: { id, op, ... }. Out: { id, ok, result } or { id, ok: false, error }, and { op: "progress", file, loaded, total } while a model downloads.

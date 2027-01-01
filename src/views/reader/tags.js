@@ -7,6 +7,8 @@ import { TYPE_LABEL, typeIcon } from "../../models/card-types.js";
 import { cardType, plotLabel } from "../../models/note.js";
 import { markdownToCardHTML } from "../../utils/markdown.js";
 import { labelCheckbox } from "../cards/card.js";
+import { mediaFile } from "../../models/hearing.js";
+import { findTimecodes } from "../../utils/timecodes.js";
 import { $ } from "../dom.js";
 import { paintPrivate } from "../private-chip.js";
 import { readerSummary, readerTags } from "./elements.js";
@@ -18,7 +20,7 @@ const LOADS = "img, picture, video, audio, source, iframe, svg image";
 function boldLabel(li) {
 	const words = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
 	let first = words.nextNode();
-	while (first && !first.data.trim()) first = words.nextNode();
+	while (first && (!first.data.trim() || first.parentElement.matches("button"))) first = words.nextNode();
 	const label = /^\s*[^:\n]{1,40}:(?=\s)/.exec(first?.data || "");
 	// Bold already, or a link: left as it is.
 	if (!label || first.parentElement.closest("strong, b, a, code")) return;
@@ -28,8 +30,28 @@ function boldLabel(li) {
 	strong.append(first);
 }
 
+/** A point's time ("2:15 Garlic goes in") as a button that plays the card's recording or video from there. */
+function timeButton(li, file) {
+	const words = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+	let first = words.nextNode();
+	while (first && !first.data.trim()) first = words.nextNode();
+	const [time] = findTimecodes(first?.data);
+	if (!time || first.data.slice(0, time.index).trim() || first.parentElement.closest("a, code")) return;
+	// Past the end: a time the AI got wrong, left as words.
+	if (file.duration && time.seconds > file.duration) return;
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.className = "reader__summary-time";
+	btn.dataset.summaryTime = String(time.seconds);
+	btn.textContent = time.text;
+	btn.title = `Play from ${time.text}`;
+	btn.setAttribute("aria-label", btn.title);
+	first.data = first.data.slice(time.index + time.length);
+	first.before(btn);
+}
+
 /** A summary drawn, its boxes ready to tick (controllers/reader/summary-edit.js). Built in a template, where nothing loads. */
-function summaryParts(text) {
+function summaryParts(text, file) {
 	const t = document.createElement("template");
 	t.innerHTML = markdownToCardHTML(text);
 	t.content.querySelectorAll(LOADS).forEach((x) => x.remove());
@@ -39,14 +61,17 @@ function summaryParts(text) {
 		box.dataset.summaryBox = String(i);
 		labelCheckbox(box);
 	});
-	t.content.querySelectorAll("li").forEach(boldLabel);
+	t.content.querySelectorAll("li").forEach((li) => {
+		if (file) timeButton(li, file);
+		boldLabel(li);
+	});
 	return t.content;
 }
 
 export function fillSummary(n) {
 	const text = (n.article ? n.article.summary : n.summary) || "";
 	readerSummary.hidden = !text;
-	$("#reader-summary-text").replaceChildren(text ? summaryParts(text) : "");
+	$("#reader-summary-text").replaceChildren(text ? summaryParts(text, mediaFile(n)) : "");
 	$("#reader-summary-edit").hidden = false;
 	// A card opened afresh shows its summary, never a half-written edit.
 	$("#reader-summary-text").hidden = false;

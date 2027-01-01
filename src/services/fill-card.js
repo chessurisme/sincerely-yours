@@ -5,6 +5,9 @@ import * as attFiles from "./attachments.js";
 import { captionKey } from "../models/captions.js";
 import { noteType } from "../models/card-types.js";
 import { isPictureCard } from "../models/ai-auto.js";
+import { heardWords, mediaFile, timedWords } from "../models/hearing.js";
+import { isPrivate } from "../models/private-cards.js";
+import { state } from "../models/state.js";
 import { feelingText, pictureSources } from "../models/space.js";
 import { canvasPictures, wordsForAi } from "../models/words-for-ai.js";
 import { lyricsForAi, summaryMissesLyrics } from "../models/lyrics-for-ai.js";
@@ -19,6 +22,13 @@ const tell = () => window.dispatchEvent(new Event("sy-feelings"));
 
 // The cards being filled in now, by ID.
 const filling = new Set();
+
+// How far Whisper is with a card's recording, by ID: { stage: "download" | "hear", percent }.
+const hearing = new Map();
+export const hearingOf = (id) => hearing.get(id) || null;
+
+/** Whether a card's recording still has to be heard by Whisper before it can be sent. */
+export const needsHearing = (n) => missingParts(n).includes("media") && !heardWords(n);
 
 // Link cards whose summary looks at their kept pictures (and reads the words in them).
 const SHOWN = ["image", "carousel", "post"];
@@ -78,7 +88,7 @@ export async function summaryInput(n) {
 	return { ...n.article, body: n.body || "", files: await keptPictures(n), lyrics: lyricsForAi(n) };
 }
 
-/** What the AI could still fill in on a card: some of "summary", "tidy" (its tags, title and facts), "look" (a picture card's summary, tags and feelings), "title", "words", "feelings". */
+/** What the AI could still fill in on a card: some of "summary", "tidy" (its tags, title and facts), "look" (a picture card's summary, tags and feelings), "note", "media" (a summary of its recording or video), "title", "words", "feelings". */
 export function missingParts(n) {
 	if (!n || n.aiLocked) return [];
 	const out = [];
@@ -93,7 +103,9 @@ export function missingParts(n) {
 	const pictures = isPictureCard(n);
 	if (pictures && !n.summary) out.push("look");
 	// A note, canvas or PDF of the person's: its summary and tags, once (a summary written by hand stays).
-	if (!a && !pictures && !n.summary && ((n.title || "").trim().length + wordsForAi(n).length >= NOTE_MIN || canvasPictures(n.canvas).length)) out.push("note");
+	// With a recording or video on it, that is listened to and looked at with its words.
+	if (!pictures && !n.summary && mediaFile(n)) out.push("media");
+	else if (!a && !pictures && !n.summary && ((n.title || "").trim().length + wordsForAi(n).length >= NOTE_MIN || canvasPictures(n.canvas).length)) out.push("note");
 	if (pictures && !(n.title || "").trim()) out.push("title");
 	const key = picturesKey(n);
 	if (key && n.pictureTextFor !== key) out.push("words");
@@ -114,8 +126,47 @@ export function cardAiState(n) {
 }
 
 // Worst first: what the button says when parts didn't come.
-const RANK = ["needs_sign_in", "off", "nokey", "offline", "busy", "failed"];
+const RANK = ["needs_sign_in", "stopped", "too_long", "silent", "off", "nokey", "offline", "busy", "failed"];
 const worse = (a, b) => (RANK.indexOf(a) !== -1 && (RANK.indexOf(b) === -1 || RANK.indexOf(a) < RANK.indexOf(b)) ? a : b);
+
+/**
+ * A card's recording or video, for its summary: its words from Whisper and a video's
+ * pictures are made on this device, and only those go, never the file. Resolves
+ * { card, status, transcript }: the words are handed back even when the AI
+ * couldn't be asked, so they aren't listened for again.
+ */
+async function sumUpMedia(n) {
+	// Before the wait, not after it: nothing is listened to that couldn't be sent.
+	if (!(await picturesMayGo())) return { status: "needs_sign_in" };
+	const meta = mediaFile(n);
+	const blob = await attFiles.blobFor(meta.id).catch(() => null);
+	if (!blob) return { status: "failed" };
+	const { hearFile } = await import("./hear/index.js");
+	let cues = heardWords(n);
+	let transcript;
+	if (!cues) {
+		const heard = await hearFile(blob, meta, (stage, share) => {
+			const percent = Math.floor(share * 100);
+			const was = hearing.get(n.id);
+			if (was && was.stage === stage && was.percent === percent) return;
+			hearing.set(n.id, { stage, percent });
+			tell();
+		});
+		if (heard.status !== "ok" && !(heard.status === "silent" && meta.kind === "video")) return { status: heard.status };
+		cues = heard.cues;
+		if (cues.length) transcript = { cues, from: "device", file: meta.id, lang: heard.lang, auto: true, at: new Date().toISOString() };
+	}
+	const blobs = meta.kind === "video" ? await (await import("./hear/frames.js")).frameSheets(blob) : [];
+	if (!cues.length && !blobs.length) return { status: "silent", transcript };
+	// Listening takes minutes: the card may have been locked, made private or deleted meanwhile.
+	const cur = state.notes.find((x) => x.id === n.id);
+	if (!cur || cur.aiLocked || isPrivate(cur)) return { status: "stopped", transcript };
+	hearing.delete(n.id);
+	tell();
+	const own = wordsForAi(n);
+	const text = [own && `The person's own words on the card:\n${own}`, cues.length && `What is said, with times:\n${timedWords(cues)}`].filter(Boolean).join("\n\n");
+	return { ...(await summarizeNoteStatus({ type: "media", kind: meta.kind, title: n.title, text, blobs })), transcript };
+}
 
 /**
  * Asks the AI for everything a card is missing. Resolves
@@ -123,7 +174,7 @@ const worse = (a, b) => (RANK.indexOf(a) !== -1 && (RANK.indexOf(b) === -1 || RA
  * `patch` is what to put on the card ({ article: {…}, tags, title,
  * pictureText, pictureTextFor, captions, summary and emotions for a note }), to be
  * saved by the caller; `status` is "ok", or why some part didn't come
- * ("busy", "off", "nokey", "offline", "failed"); "sent" when nothing was missing.
+ * ("busy", "off", "nokey", "offline", "failed", and for a recording "silent", "too_long", "stopped"); "sent" when nothing was missing.
  * `only` picks from the missing parts (what may go unasked, models/ai-auto.js).
  */
 export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
@@ -183,6 +234,28 @@ export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
 				}
 			} else if (got !== "empty") miss(got);
 		}
+		if (parts.includes("media")) {
+			const { card, status: got, transcript } = await sumUpMedia(n);
+			if (transcript) patch.transcript = transcript;
+			if (got === "ok") {
+				patch.summary = card.summary;
+				filled.push("summary");
+				if (card.title && !(n.title || "").trim()) {
+					patch.title = card.title;
+					filled.push("title");
+				}
+				if (card.tags.length) {
+					patch.tags = card.tags;
+					filled.push("tags");
+				}
+				if (card.emotions.length && !Array.isArray(n.feelings)) {
+					patch.emotions = card.emotions;
+					filled.push("feelings");
+				}
+			} else miss(got);
+			// Blocked from the AI while it was listened to: nothing else of it goes either.
+			if (got === "stopped") return { filled, patch, status };
+		}
 		// One look at the pictures gives a title, a summary, tags, feelings and the words in them.
 		const needLook = parts.includes("look");
 		const needTitle = parts.includes("title");
@@ -238,6 +311,7 @@ export async function fillMissing(n, { only = (_, parts) => parts } = {}) {
 		return { filled, patch, status };
 	} finally {
 		filling.delete(n.id);
+		hearing.delete(n.id);
 		tell();
 	}
 }

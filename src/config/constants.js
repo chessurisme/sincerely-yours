@@ -35,6 +35,10 @@ export const SPACE_TEXT_MB = 23;
 export const SPACE_IMAGE_MB = 55;
 export const SPACE_MODEL_CACHE = 'sy-space-models'; // Cache Storage name for the models and the AI engine
 export const SPACE_ENGINE_PATH = '/space/ort/'; // the AI engine's files, served by the app (vite.config.js)
+// Whisper (services/hear/): writes down the talking in an uploaded recording or video, on this device.
+export const HEAR_MODEL = 'onnx-community/whisper-base'; // many languages; 'tiny' mishears too much outside English
+export const HEAR_CACHE = 'sy-whisper'; // Cache Storage name for it
+export const HEAR_MB = 90; // its download with the engine, said before it starts
 // How much each thread counts (they add up to 1).
 export const SPACE_WEIGHTS = { meaning: 0.35, look: 0.2, color: 0.12, mood: 0.15, tags: 0.07, box: 0.06, links: 0.03, time: 0.02 };
 export const SPACE_BATCH = 8; // cards per AI batch

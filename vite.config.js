@@ -97,7 +97,8 @@ function vercelDevApi() {
 // /space/ort/, since the app's security rules only run scripts from here.
 // In dev straight from node_modules; in a build copied into dist/. Never in
 // the service worker's precache (globIgnores below): it's 14 MB, and only
-// people who turn Same Space on download it (services/space/ai-worker.js).
+// people who turn Same Space on, or send a recording to the AI, download it
+// (services/ai-engine.js).
 const ORT_DIR = "node_modules/onnxruntime-web/dist";
 const ORT_FILES = ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"];
 function spaceEngine() {
@@ -189,7 +190,7 @@ export default defineConfig({
 				// Same Space's AI (its worker and engine) comes down only for people who turn it on.
 				// KaTeX's older font formats (woff, ttf) are only for browsers without woff2: not kept offline.
 				// The Canvas's brand icons are 4 MB: downloaded when first wanted, not with every update.
-				globIgnores: ["space/**", "build/ai-worker-*.js", "build/brand-icons-*.js", "**/KaTeX_*.woff", "**/KaTeX_*.ttf"],
+				globIgnores: ["space/**", "build/ai-worker-*.js", "build/whisper-worker-*.js", "build/brand-icons-*.js", "**/KaTeX_*.woff", "**/KaTeX_*.ttf"],
 				// The AI worker is over the default 2 MB limit; it isn't precached anyway.
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},

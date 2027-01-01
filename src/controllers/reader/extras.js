@@ -4,7 +4,10 @@ import { saveNoteChange } from "../../models/note-commands.js";
 // buying a product; and writing a song's lyrics (the Lyrics tab, ./lyrics.js).
 import { currentReaderNote, session } from "../../models/reader-session.js";
 import { state } from "../../models/state.js";
-import { fillCard } from "../ai-fill.js";
+import { asIfNeverSent, fillCard } from "../ai-fill.js";
+import { HEAR_MB } from "../../config/constants.js";
+import { picturesMayGo } from "../../services/ai-gate.js";
+import { needsHearing } from "../../services/fill-card.js";
 import { aiAnswered } from "../../views/reader/ai-quick.js";
 import { isSignedIn } from "../../services/google/auth.js";
 import { showSheet, toast } from "../../views/components/sheet.js";
@@ -69,6 +72,9 @@ const AI_SAID = {
 	nokey: "The server has no AI key. Add GEMINI_API_KEY in Vercel",
 	offline: "No connection. Try again when you're online",
 	failed: "That didn't work. Try again later",
+	silent: "Whisper heard no talking in it, so there was nothing to sum up",
+	too_long: "Only recordings and videos up to 30 minutes can be summed up",
+	stopped: "Stopped. This card was not sent to the AI",
 	needs_sign_in: "Sign in with Google to send your own cards to the AI",
 };
 const FILLED = { summary: "a summary", tags: "tags", title: "a title", words: "the words in its pictures", feelings: "the feelings it brings up" };
@@ -88,6 +94,13 @@ function listed(parts) {
 async function sendToAi(id, { again = false } = {}) {
 	const n = state.notes.find((x) => x.id === id);
 	if (!n || n.aiLocked) return;
+	// A recording is first written down by Whisper on this device. Signing in comes before that wait, and so does a yes to its download.
+	if (needsHearing(again ? asIfNeverSent(n) : n)) {
+		if (!(await picturesMayGo())) return askToSignIn(id);
+		const { whisperHere } = await import("../../services/hear/index.js");
+		if (!whisperYes && !(await whisperHere())) return askForWhisper(id, again);
+		toast("Listening on this device. This can take a few minutes");
+	}
 	const { filled, status, updated } = await fillCard(id, { again });
 	aiAnswered(status);
 	// Open and only being read: the summary and title show at once (not mid-edit).
@@ -101,6 +114,28 @@ async function sendToAi(id, { again = false } = {}) {
 	if (filled.length) return toast(`The AI added ${listed(filled)}. ${AI_SAID[status] || AI_SAID.failed}`, 5000);
 	if (again && status === "ok") return toast("The AI had nothing new to add");
 	toast(AI_SAID[status] || AI_SAID.failed);
+}
+
+// Said yes to Whisper's download since the app opened: a download cut short isn't asked about again.
+let whisperYes = false;
+
+/** The first recording sent: Whisper has to come down once, so the person is asked. */
+function askForWhisper(id, again) {
+	showSheet({
+		title: "Get Whisper first?",
+		text: `Whisper writes down the talking on this device. It is a one-time download of about ${HEAR_MB} MB, so Wi-Fi is best. Gemini then gets the words, and a few small pictures from a video. The file itself is never sent.`,
+		actions: [
+			{ label: "Not now", style: "ghost" },
+			{
+				label: "Download",
+				style: "dark",
+				onClick: () => {
+					whisperYes = true;
+					sendToAi(id, { again });
+				},
+			},
+		],
+	});
 }
 
 /**

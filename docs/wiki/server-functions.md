@@ -12,7 +12,10 @@ Vercel serverless function: POST /api/summarize
   read so the summary, vibe and emotions say what the music is about and
   how it feels, in the AI's own words, never quoted back.
   `type`: the card's kind; `note` and `canvas` are the person's own, a canvas's
-  text being its words and what its lines join ("A -> B").
+  text being its words and what its lines join ("A -> B"). `media` is an uploaded
+  recording or video (`kind`: audio or video): `text` holds what Whisper heard on
+  the device, with times, and `pictures` are sheets of a video's frames. Each
+  point of its summary begins with its time ("2:15 Garlic goes in").
   Asks the AI (api/_ai.js: Gemini unless AI_PROVIDER says otherwise) for a card's summary and tags (and a
   book's or film's plot) and a clean title, in English, or in the card's
   own language when its text is clearly in another one (tags stay English),
@@ -50,7 +53,7 @@ Vercel serverless function: POST /api/summarize
   429 daily_limit (30 a day for each Google account) or slow_down.
 ~~~
 
-The key never leaves the server, and the question is written here, so the app can only ask for a card's summary, never a prompt of its own. Only what a link card already fetched from a public page is sent, or the pictures a person saved (to name them, sum them up and read the words in them), or (type "note") a note's own writing, only when its owner pressed that button on it. Stores nothing, logs nothing.
+The key never leaves the server, and the question is written here, so the app can only ask for a card's summary, never a prompt of its own. Only what a link card already fetched from a public page is sent, or the pictures a person saved (to name them, sum them up and read the words in them), or (type "note" or "media") a note's own writing, or what was said in its recording, only when its owner pressed that button on it. Stores nothing, logs nothing.
 
 ## POST /api/share and the public page
 

@@ -15,6 +15,7 @@ import { readPictures } from "./_pictures.js";
 const PER_CALLER_DAY = 150; // summaries one caller may ask for a day (api/_per-caller.js)
 const MAX_TEXT = 12000; // characters of the card's text
 const MAX_LYRICS = 6000; // characters of a music card's lyrics (src/models/lyrics-for-ai.js)
+const MAX_SPOKEN = 40000; // and of what is said in a recording or video (src/models/hearing.js)
 const MUSIC = ["music", "album", "playlist"];
 
 // Card types whose summary has a plot beside it.
@@ -62,6 +63,8 @@ function question(type, word) {
 			? "a note the person wrote themselves (a journal entry, a list, an idea, a plan). The summary and points say plainly what it holds, the way the person would say it back to themselves, never judging it or giving advice."
 			: type === "canvas"
 			? "a canvas the person made: a board, mind map, family tree or diagram. Its text lists the words on it, then what its lines join ('A -> B' is an arrow from A to B, 'A - B' a plain line); any pictures are ones on the board. The summary says plainly what the board shows and the points its main parts and how they connect, never describing arrows or layout, judging it or giving advice."
+			: type === "media"
+			? `${word === "video" ? "a video" : "a sound recording"} the person uploaded. Its text holds what is said in it, written down by a machine, with times like [2:15]; words can be misheard, so read past small mistakes and never build on a word that makes no sense.${word === "video" ? " The pictures are sheets of moments from the video, in order from left to right and top to bottom, each with its time in the corner: use them for what is shown and not said." : ""} The summary says what it is about and what comes out of it; the points are its key moments, or its steps when it shows how to do something. Every point begins with the time it starts, copied from the text or a picture, then a space and the point ('2:15 Garlic goes in once the oil is hot'), in the order they come. Never write a time that isn't given. The words on it may also include the person's own.`
 			: type === "image" || type === "carousel"
 			? "a picture (or a set of pictures) the person saved. Describe what it shows and what it's useful for, from the pictures and their text."
 			: type === "post"
@@ -172,6 +175,9 @@ async function captionPictures(req, res, pictures, pieces) {
 	return res.status(200).json({ captions: cleanCaptions((got.json || {}).captions, pieces), provider: aiName() });
 }
 
+/** "[2:15] - Garlic goes in" as "2:15 Garlic goes in", so the app finds the time. */
+const timeFirst = (t) => (typeof t === "string" ? t.replace(/^\s*[[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})(?:\s*[-–]\s*[\d:]+)?[\])]?\s*[-–—:]?\s*/, "$1 ") : t);
+
 const SCHEMA = {
 	type: "object",
 	properties: {
@@ -207,7 +213,7 @@ export default async function handler(req, res) {
 	if (type === "chat") return chat(req, res, b);
 	if (type === "quote") return quoteAuthor(req, res, str(b.text, 1500).trim());
 	const title = str(b.title, 500).trim();
-	const text = str(b.text, MAX_TEXT).trim();
+	const text = str(b.text, type === "media" ? MAX_TEXT + MAX_SPOKEN : MAX_TEXT).trim();
 	const details = str(b.details, 2000).trim();
 	const lyrics = MUSIC.includes(type) ? str(b.lyrics, MAX_LYRICS).trim() : "";
 	const pictures = readPictures(b.pictures);
@@ -226,6 +232,7 @@ export default async function handler(req, res) {
 	if (!got.ok && got.status === 429) return res.status(429).json({ error: "slow_down", retryAfter: got.retryAfter || 3600 });
 	if (!got.ok) return res.status(got.status === 503 ? 503 : 502).json({ error: got.unreachable ? "unreachable" : "upstream" });
 	const j = got.json || {};
+	if (type === "media" && j.points && Array.isArray(j.points.items)) j.points.items = j.points.items.map(timeFirst);
 	const summary = buildSummary(j.summary, j.points, str(b.kind, 30) || type);
 	if (!summary) return res.status(502).json({ error: "bad_answer" });
 	// Never a private tag, even if the AI wrote one anyway: it would hide the card.

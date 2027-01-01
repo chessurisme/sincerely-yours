@@ -208,8 +208,9 @@ function normalizePdfText(t) {
 
 /**
  * A video's transcript, shown under it in the reader (views/reader/transcript.js):
- * { cues: [{ start, end, text }], from: "YouTube" | "file", lang, name, auto, at },
- * or null. `name` is the subtitle file's name, or the track's language; `at`
+ * { cues: [{ start, end, text }], from: "YouTube" | "file" | "device", file, lang, name, auto, at },
+ * or null. `from: "device"` is what Whisper heard in the card's own recording or video
+ * (`file`, its attachment's id; services/hear/). `name` is the subtitle file's name, or the track's language; `at`
  * when it was loaded, so a sync keeps the newer one (models/note-guard.js).
  */
 export function normalizeTranscript(t) {
@@ -221,7 +222,8 @@ export function normalizeTranscript(t) {
 	if (!cues.length) return null;
 	return {
 		cues,
-		from: t.from === "YouTube" ? "YouTube" : "file",
+		from: t.from === "YouTube" || t.from === "device" ? t.from : "file",
+		...(t.from === "device" && typeof t.file === "string" ? { file: t.file.slice(0, 80) } : {}),
 		...(typeof t.lang === "string" && /^[\w-]{1,20}$/.test(t.lang) ? { lang: t.lang } : {}),
 		...(typeof t.name === "string" && t.name.trim() ? { name: t.name.trim().slice(0, 120) } : {}),
 		...(t.auto === true ? { auto: true } : {}),
