@@ -201,7 +201,7 @@ function cardPictures(a) {
 async function remember(what, input, res, data, small) {
 	const result = !res ? "offline" : res.ok ? "ok" : res.status === 429 || res.status === 503 ? "busy" : "failed";
 	const { pictures, ...rest } = input;
-	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result, status: res?.status, reason: data?.error });
+	await logAiCall({ what, card: input.title || (input.type === "quote" ? "A quote" : input.type === "note" ? "A note" : input.type === "canvas" ? "A canvas" : "A picture"), provider: (data && data.provider) || "", sent: { ...rest, pictures: small }, got: res && res.ok ? answerOf(data) : null, result, status: res?.status, reason: data?.error });
 }
 
 let chain = Promise.resolve();
@@ -219,8 +219,9 @@ export function summarizeCard(a) {
  * "failed" | "empty" (nothing to summarize) }.
  */
 /**
- * A note's own words ({ title, text }), sent by its Send to AI button only:
- * a summary, tags, mood words and feelings. Resolves { card: { summary,
+ * A note's or canvas's own words, and the pictures on a canvas ({ type: "note" |
+ * "canvas", title, text, blobs }), sent by its Send to AI button only: a
+ * summary, tags, mood words and feelings. Resolves { card: { summary,
  * tags, vibe, emotions }, status } with status as summarizeCardStatus's.
  */
 export function summarizeNoteStatus(n) {
@@ -229,24 +230,26 @@ export function summarizeNoteStatus(n) {
 	return run.catch(noted("The AI could not sum up a note", { part: "AI" }, { card: null, status: "failed" }));
 }
 
-async function summarizeNote({ title, text }) {
+async function summarizeNote({ type = "note", title, text, blobs = [] }) {
 	const keep = (status) => ({ card: null, status });
 	// The person's own writing goes only as their pictures do (COPPA: services/ai-gate.js).
 	if (!(await picturesMayGo())) return keep("needs_sign_in");
 	const u = await summaryUsage();
 	if (u.pausedUntil > Date.now() || u.calls >= DAILY) return keep("busy");
-	const input = { type: "note", title: (title || "").slice(0, 500), text: (text || "").slice(0, 12000) };
-	if (!input.text.trim() && !input.title.trim()) return keep("empty");
+	const { pictures } = await allSendable(blobs);
+	const input = { type, title: (title || "").slice(0, 500), text: (text || "").slice(0, MAX_TEXT), ...(pictures.length ? { pictures } : {}) };
+	if (!input.text.trim() && !input.title.trim() && !pictures.length) return keep("empty");
+	const small = pictures.length ? (await Promise.all(blobs.map(historyPicture))).filter(Boolean) : [];
 	let res;
 	try {
 		res = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 	} catch (e) {
 		report("The AI could not be reached to sum up a note", e, { level: "warn", part: "AI" });
-		await remember("summary", input, null, null, []);
+		await remember("summary", input, null, null, small);
 		return keep("offline");
 	}
 	const data = await res.json().catch(() => ({}));
-	await remember("summary", input, res, data, []);
+	await remember("summary", input, res, data, small);
 	if (res.status === 429 || (res.status === 503 && data.error !== "not_configured")) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
 		return keep("busy");
@@ -329,6 +332,7 @@ async function summarize(a) {
 	}
 	const data = await res.json().catch(() => ({}));
 	await remember("summary", input, res, data, small);
+	if (res.status === 503 && data.error === "not_configured") return keep("nokey");
 	if (res.status === 429 || res.status === 503) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
 		return keep("busy");
@@ -399,6 +403,7 @@ async function askPicture(blobs) {
 	}
 	const data = await res.json().catch(() => ({}));
 	await remember("title", input, res, data, small);
+	if (res.status === 503 && data.error === "not_configured") return none("nokey");
 	if (res.status === 429 || res.status === 503) {
 		await saveUsage({ ...u, pausedUntil: Date.now() + (data.retryAfter || 60) * 1000 });
 		return none("busy");

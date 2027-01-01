@@ -11,6 +11,8 @@ Vercel serverless function: POST /api/summarize
   `lyrics`: a song's, album's or playlist's lyrics from LRCLIB (public text),
   read so the summary, vibe and emotions say what the music is about and
   how it feels, in the AI's own words, never quoted back.
+  `type`: the card's kind; `note` and `canvas` are the person's own, a canvas's
+  text being its words and what its lines join ("A -> B").
   Asks the AI (api/_ai.js: Gemini unless AI_PROVIDER says otherwise) for a card's summary and tags (and a
   book's or film's plot) and a clean title, in English, or in the card's
   own language when its text is clearly in another one (tags stay English),

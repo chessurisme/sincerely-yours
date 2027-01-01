@@ -5,12 +5,15 @@ Send to AI, Block AI and music summaries. The age and sign-in rule is in agent.m
 ## Send to AI
 
 - Send to AI, a quick button (with Edit; in Details on a computer): `bot-plus` counts down 5 (a tap cancels) then sends, `bot-check` once sent opens a sheet with Regenerate (asks again as if never sent, `ai-fill.js: asIfNeverSent`, `feelings.js: forgetFeelings`) and Never send to AI, `bot-off` when locked; off offline or with no AI key on the server.
-- Its toast says "The AI added …". A note the person wrote (no link) gets a summary, tags and feelings from its own words (`fill-card.js` part `note`, `summarize.js: summarizeNoteStatus`, `api/summarize.js` type `note`), kept as the note's top-level `summary` (`summaryByHand` once written over), only from this button and only past `picturesMayGo`.
+- Its toast says "The AI added …". A note the person wrote (no link), a canvas or a kept PDF gets a summary, tags and feelings from its own words (`fill-card.js` part `note`, `summarize.js: summarizeNoteStatus`, `api/summarize.js` type `note` or `canvas`), kept as the card's top-level `summary` (`summaryByHand` once written over), only from this button and only past `picturesMayGo`.
 - The asking and saving are `controllers/ai-fill.js: fillCard`; what goes unasked is decided in one place, `models/ai-auto.js: autoParts` (tested): a new link card (after its Gemini summary in `link-cards.js: resolveArticle`), a shared post and a card that is only its pictures (dropped, uploaded, pasted, shared, from the extension or the API; `fill-card.js` part `look`: a title, summary, tags, feelings and OCR from one look) go through `autoFill` quietly; of a written note only its pictures go, for OCR, never its words; private and locked cards never.
 - One that didn't get through (busy, offline, signed out) is sent again by `catchUp` (the past week's cards, 10 a round, 3 tries each in `localStorage` `sy-ai-tries`), run from `link-cards.js: resolvePendingArticles`. Pictures go on white (a see-through PNG would turn black), 6 at most, a long screenshot in up to 3 pieces (`summarize.js: sendable`).
 - Locked (`aiLocked`), its sheet sends an editable card to the Notepad's AI choice
 
 Files: `views/reader/ai-quick.js`, `controllers/reader/extras.js: sendToAi`, `controllers/ai-fill.js`
+
+- What goes is `models/words-for-ai.js: wordsForAi` (tested), up to 12,000 characters. A canvas sends the words on its board, what its lines join (`Abraham -> Isaac`) and up to 6 pictures put on the board; a card placed on the board is never sent with it, since it may be private or locked. A PDF sends the text already read from it. Feelings asked for on their own still read only the first 1,500 characters (`space.js: feelingText`).
+- With no AI key on the server the button says so, for every kind of card, rather than "busy".
 
 ## The Notepad's AI choice
 
@@ -46,7 +49,7 @@ The wait is part of it: the star turns for a moment before a new surprise lands,
 "Send to AI" for one card (the button in its metadata): the AI fills in whatever the card is still missing, with the tools the app already has.
 
 - A link card with no summary: Gemini's summary, plot, tags and feelings (`services/link-cards/summarize.js`), as a new link gets.
-- A note the person wrote, with no summary yet: a summary, tags and feelings from its words (summarizeNoteStatus). Only from this button.
+- A note the person wrote, a canvas or a kept PDF, with no summary yet: a summary, tags and feelings from its words (summarizeNoteStatus). Only from this button.
 - A card that is only its pictures: a title, a summary, tags and feelings for what they show, all from one look.
 - Any card with pictures (kept, pasted in its text, or a picture card): every word written in them, handwriting too (pictureText), so the search finds the card by them.
 - Any card with no feelings yet (or new words since): its feelings (`services/feelings.js`).
