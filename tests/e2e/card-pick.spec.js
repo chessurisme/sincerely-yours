@@ -15,9 +15,9 @@ async function shot(page, name) {
 	await page.screenshot({ path: `${SHOTS}/${name}-${page.viewportSize().width >= 900 ? "computer" : "phone"}.png` });
 }
 
-async function seed(page) {
+async function seed(page, { indexes = [HOME], settings = [] } = {}) {
 	await page.goto("/__test/blank");
-	await page.evaluate(async ({ notes, indexes }) => {
+	await page.evaluate(async ({ notes, indexes, settings }) => {
 		const database = await new Promise((resolve, reject) => {
 			const request = indexedDB.open("sincerely-yours", 5);
 			request.onupgradeneeded = () => { for (const name of ["notes", "settings", "files", "space", "space-vectors", "safety"]) request.result.createObjectStore(name, { keyPath: name === "settings" ? "key" : "id" }); };
@@ -28,10 +28,11 @@ async function seed(page) {
 			for (const note of notes) transaction.objectStore("notes").put(note);
 			transaction.objectStore("settings").put({ key: "lastExportAt", value: new Date().toISOString() });
 			transaction.objectStore("settings").put({ key: "indexes", value: indexes });
+			for (const row of settings) transaction.objectStore("settings").put(row);
 			transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
 		});
 		database.close();
-	}, { notes: CARDS, indexes: [HOME] });
+	}, { notes: CARDS, indexes, settings });
 }
 
 /** The box and the last button are on screen, at the list's end too, and the ID finds one card. */
@@ -86,4 +87,25 @@ test("Add cards in an Index keeps its search box in view and finds an ID", async
 	await check(page, "Done", "index-add-cards");
 	await page.locator("#sheet-body .pick__row").click();
 	await expect(page.locator("#sheet-body .pick__row")).toHaveAttribute("aria-pressed", "true");
+});
+
+// Straight from Orbit, past no Index page: the sheet once had no styles there and ran off the top of the window.
+test("Pick an Index in Orbit's chat keeps its search box in view", async ({ page }) => {
+	await seed(page, {
+		indexes: Array.from({ length: 40 }, (_, i) => ({ ...HOME, id: `ix${i}`, name: `Index ${i + 1}` })),
+		settings: [{ key: "ageCheck", value: "ok" }, { key: "orbit", value: { on: true } }],
+	});
+	await page.goto("/#/chat");
+	await page.getByRole("button", { name: "Find lost cards" }).click();
+	await page.getByRole("button", { name: /^Pick an Index for/ }).first().click();
+	const box = page.locator("#sheet-body input[type=search]");
+	const rows = page.locator("#sheet-body .pick__row");
+	await expect(rows).toHaveCount(40);
+	await shot(page, "orbit-pick-index");
+	for (const part of [page.locator("#sheet-title"), box, page.getByRole("button", { name: "Done", exact: true })]) await expect(part).toBeInViewport({ ratio: 1 });
+	await box.fill("Index 40");
+	await expect(rows).toHaveCount(1);
+	await page.getByRole("button", { name: "New Index" }).click();
+	await expect(page.locator(".index-create__note")).toHaveCSS("font-family", /serif/i);
+	await shot(page, "orbit-new-index");
 });

@@ -28,7 +28,6 @@ import { buildChat, emptyCards, SHOWN, filterList, paintCard, paintFull, paintJu
 import { toggleFold } from "../../views/orbit/pieces.js";
 import { renderThread } from "../../views/thread/thread.js";
 import { tickOnCard } from "../card-tick.js";
-import { chooseIndexes } from "../index-pick.js";
 import { go, parseHash } from "../route.js";
 import { openSpaceSearch } from "../search.js";
 import { faceNow, onOrbit, orbit, setMood, setUnread } from "./mood.js";
@@ -247,6 +246,16 @@ function openPicker() {
 	panel.querySelector("#orbit-find").value = "";
 	paintWall();
 	if (!coarsePointer.matches) panel.querySelector("#orbit-find").focus({ preventScroll: true });
+}
+
+/** "Pick an Index" under a lost card. Through the Index pages' front door, which brings the styles of its sheets. */
+async function pickIndex(id) {
+	try {
+		(await import("../indexes.js")).chooseIndexes(state.notes.filter((n) => n.id === id));
+	} catch (e) {
+		report("The list of Indexes could not open from Orbit's chat", e, { part: "Index" });
+		toast("Could not open your Indexes. Please try again.");
+	}
 }
 
 function preview(id) {
@@ -709,7 +718,7 @@ function build() {
 		if (b?.dataset.copy) return copyText(wholeAnswer(turnOf(b.dataset.copy), (id) => cardName(id, shortName)));
 		if (b?.dataset.home) return putHome(b);
 		if (b?.dataset.day) return otherDay(b);
-		if (b?.dataset.choose) return chooseIndexes(state.notes.filter((n) => n.id === b.dataset.choose));
+		if (b?.dataset.choose) return pickIndex(b.dataset.choose);
 		if (b?.dataset.more) {
 			opened.add(b.dataset.more);
 			return paint({ stay: true });

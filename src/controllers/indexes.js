@@ -8,7 +8,6 @@
 // until the person says yes.
 import { report } from "../models/problems.js";
 import "../styles/pages/indexes.css";
-import "../styles/components/index-pick.css";
 import { aboutName, placesOf, rootIndexes, sortIndexes } from "../models/index-rules.js";
 import { findIndex, mergeShelves, undoIndexes, waitingSuggestions } from "../models/indexes.js";
 import { state } from "../models/state.js";
