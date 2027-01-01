@@ -54,4 +54,4 @@ The wait is part of it: the star turns for a moment before a new surprise lands,
 - Any card with pictures (kept, pasted in its text, or a picture card): every word written in them, handwriting too (pictureText), so the search finds the card by them.
 - Any card with no feelings yet (or new words since): its feelings (`services/feelings.js`).
 
-Never a card locked from the AI. Every call shows in "Sent to AI". This only asks; `controllers/reader/extras.js` puts what came back on the card.
+Never a card locked from the AI. Every call shows in "Sent to AI", and so does every question for [Orbit](orbit.md). This only asks; `controllers/reader/extras.js` puts what came back on the card.

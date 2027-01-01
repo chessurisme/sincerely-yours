@@ -11,7 +11,8 @@ import { followTabs, restoreHistoryTab, tabBeside } from "./strip.js";
 // is open, so the back button works. Also the links and back buttons that
 // change it (reading and changing the address itself: route.js).
 import { state } from "../models/state.js";
-import { hideSheet } from "../views/components/sheet.js";
+import { report } from "../models/problems.js";
+import { hideSheet, toast } from "../views/components/sheet.js";
 import { editor } from "../views/composer/elements.js";
 import { $, $$ } from "../views/dom.js";
 import { app, searchInput } from "../views/elements.js";
@@ -62,6 +63,7 @@ const PARENT = {
 	notifications: "settings",
 	display: "settings",
 	ai: "settings",
+	orbit: "settings",
 	data: "settings",
 	usage: "settings",
 	extensions: "settings",
@@ -251,6 +253,7 @@ async function drawRoute(generation = routeGeneration, refresh = false) {
 		paintSpaceUsage();
 	}
 	if (path === "ai") openAi();
+	if (path === "orbit") import("./settings/orbit.js").then((m) => m.openOrbitPage()).catch((e) => { report("The Orbit page could not open", e, { level: "warn", part: "App" }); toast("Orbit needs the internet the first time"); });
 	// Loaded when first opened: few people make keys, and home shouldn't wait for it.
 	if (path === "extensions" || path === "extensions/connect") import("./settings/extensions.js").then((m) => m.openExtensions(path));
 	if (path === "profile/logout") resetLogout();

@@ -39,6 +39,14 @@ Vercel serverless function: POST /api/summarize
 { type: "quote", text }
   Who said or wrote a quotation saved without a name (src/controllers/quote-author.js).
   Answers { author, provider }: "" when the AI isn't sure.
+
+{ type: "chat", question, cards: [{ title, kind, text }], pictures, notes, turns, today }
+  with Authorization: Bearer <Google access token>      (api/_chat.js)
+  Orbit's answer about the cards a person picked. `turns`: the last messages,
+  { who: "me" | "orbit", text }. Answers { answer, notes, provider }; `notes`
+  is the whole list, to replace the one sent.
+  401 needs_sign_in, 451 not_here (only paid Gemini is allowed there),
+  429 daily_limit (30 a day for each Google account) or slow_down.
 ~~~
 
 The key never leaves the server, and the question is written here, so the app can only ask for a card's summary, never a prompt of its own. Only what a link card already fetched from a public page is sent, or the pictures a person saved (to name them, sum them up and read the words in them), or (type "note") a note's own writing, only when its owner pressed that button on it. Stores nothing, logs nothing.

@@ -2,6 +2,7 @@
 // belongs to this device alone (its sign-in, its id, caches, a draft being typed)
 // never leaves it. No IndexedDB here: models/db.js tells this module of each write.
 // See docs/wiki/sync-and-backup.md.
+import { CHATS_KEY, mergeChats } from "./orbit-chats.js";
 
 export const SYNCED_KEYS = new Set([
 	// Content you made
@@ -14,6 +15,7 @@ export const SYNCED_KEYS = new Set([
 	"pdfPositions",
 	"indexDismissed",
 	"avatar",
+	CHATS_KEY,
 	// How the app looks and what it shows
 	"theme",
 	"textSize",
@@ -34,7 +36,12 @@ export const SYNCED_KEYS = new Set([
 	"homeScroll",
 	"homeBackground",
 	"homeBackgrounds",
+	// Orbit's look (models/orbit.js)
+	"orbit",
 ]);
+
+// Settings where the newer copy would lose something: two devices' copies are put together instead.
+const MERGED = { [CHATS_KEY]: mergeChats };
 
 /** The settings row that holds when each synced setting last changed here. */
 export const STAMPS_KEY = "settingsStamps";
@@ -106,6 +113,13 @@ export function compareSyncedSettings(remote) {
 		const r = remote[key];
 		const here = values.has(key) && values.get(key) !== undefined;
 		const mine = stamps[key] || "";
+		if (r && here && MERGED[key]) {
+			const both = MERGED[key](values.get(key), r.value);
+			const text = JSON.stringify(both);
+			if (text !== JSON.stringify(values.get(key))) take.push([key, both, r.at > mine ? r.at : mine]);
+			if (text !== JSON.stringify(r.value) && sizeOk(both)) stale = true;
+			continue;
+		}
 		// Too big to send (a Canvas board full of pictures): it stays on this
 		// device, and Drive's copy replaces it only when it truly changed later.
 		// Treating it as missing let an older board on Drive wipe the newer one here.

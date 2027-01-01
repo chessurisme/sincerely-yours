@@ -84,7 +84,7 @@ Files: `views/canvas/viewer.js`, `styles/pages/canvas.css`
 - 24 cards are drawn at a time, more as the list nears its end. Each goes under the shorter column, by sizes a `ResizeObserver` gives before paint: asking for them one by one would freeze a big collection.
 - Design says how the card will look on the board. Compact shows the drawer as a plain list of names too, 80 at a time with Show more.
 
-Files: `controllers/canvas/drawer.js`, `views/canvas/card-wall.js`, `styles/pages/canvas-board.css`; test `tests/e2e/canvas-cards.spec.js`
+Files: `controllers/canvas/drawer.js`, `views/canvas/card-wall.js` (Orbit's chat uses it too), `styles/components/card-wall.css`, `styles/pages/canvas-board.css`; test `tests/e2e/canvas-cards.spec.js`
 
 ## Presenting
 

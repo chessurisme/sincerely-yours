@@ -1,25 +1,19 @@
 // The home thread: taps, keys and checkboxes on cards, and scrolling.
-import { report } from "../models/problems.js";
 import { db } from "../models/db.js";
-import { saveNoteChange } from "../models/note-commands.js";
-import { toast } from "../views/components/sheet.js";
 import { state } from "../models/state.js";
-import { setCheckboxInMarkdown, sortChecklistMarkdown } from "../utils/markdown.js";
-import { fillCard, relabelCard } from "../views/cards/card.js";
 import { showLinkConfirm } from "../views/dialogs.js";
 import { app, thread, threadInner } from "../views/elements.js";
 import { lift } from "../views/lift-menu.js";
 import { reduceMotion } from "../views/media-queries.js";
 import { cardResize, markOverflow, scheduleLayout } from "../views/thread/masonry.js";
 import { attachmentClick } from "./attachments.js";
+import { tickOnCard } from "./card-tick.js";
 import { openLift } from "./lift-menu.js";
 import { go } from "./route.js";
 import { openCardBeside } from "./strip.js";
-import { markDirty } from "./sync.js";
 import { openedTheme, setOpenedTheme } from "../views/thread/themes.js";
 import { allTiles } from "../views/thread/virtual.js";
 import { searchHistory, showSearch } from "./search.js";
-import { haptic } from "../utils/haptics.js";
 
 const toTop = document.getElementById("to-top");
 
@@ -88,24 +82,7 @@ function wireCards(root) {
 		const checkbox = e.target.closest('.card__body input[type="checkbox"]');
 		if (checkbox) {
 			e.stopPropagation();
-			const card = checkbox.closest(".card");
-			const note = state.notes.find((n) => n.id === card.dataset.id);
-			if (!note) return;
-			const index = Number(checkbox.dataset.checkboxIndex);
-			const ticked = setCheckboxInMarkdown(note.body, index, checkbox.checked);
-			haptic("tap");
-			let updated = {
-				...note,
-				body: note.sortChecked ? sortChecklistMarkdown(ticked) : ticked,
-				updatedAt: new Date().toISOString(),
-			};
-			try { updated = await saveNoteChange(updated, { base: note }); }
-			catch (e) { report("A checkbox could not be saved", e, { part: "Saving" }); fillCard(card, note); toast("The checkbox change was not saved. Please try again."); return; }
-			if (updated.body !== ticked) {
-				fillCard(card, updated);
-				scheduleLayout();
-			} else relabelCard(card, updated); // "2 of 5 done" for screen readers
-			markDirty({ now: true });
+			if (await tickOnCard(checkbox)) scheduleLayout();
 			return;
 		}
 		const link = e.target.closest(".card__body a[href]:not(.wikilink)");

@@ -43,6 +43,7 @@ File names in it are under `src/` unless they start with another folder.
 | [canvas](docs/wiki/canvas.md) | The board: code, folding, layout, presenting, versions, and the icon finders (updating Lucide) |
 | [same-space](docs/wiki/same-space.md) | Connections, the constellation map and its speed |
 | [ai](docs/wiki/ai.md) | Send to AI, Block AI, music summaries, Surprise Me |
+| [orbit](docs/wiki/orbit.md) | Orbit, the helper: its look, its moves, its floating face, its chat and what goes to Gemini |
 | [private-cards](docs/wiki/private-cards.md) | Cards tagged private, nsfw or hidden |
 | [links](docs/wiki/links.md) | `[[links]]` between notes, link cards, the share target, the extension's sends |
 | [sync-and-backup](docs/wiki/sync-and-backup.md) | Google Drive, live sync, delete guards, Trash, recovery. Read before touching anything that writes or deletes cards |

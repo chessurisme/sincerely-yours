@@ -8,6 +8,8 @@ import { copyItem } from "../models/copied.js";
 import { saveNoteChange } from "../models/note-commands.js";
 import { shortId } from "../models/note-links.js";
 import { isCanvas, isReadOnly, isWebArticle, noteText } from "../models/note.js";
+import { orbitOn } from "../models/orbit-on.js";
+import { isPrivate } from "../models/private-cards.js";
 import { nowPlaying } from "../models/now-playing.js";
 import { isSocialPost } from "../models/social.js";
 import { state } from "../models/state.js";
@@ -135,6 +137,10 @@ export async function runCardAction(action, note, { rename = null } = {}) {
 		case "space":
 			openSameSpace(note);
 			break;
+		case "ask":
+			// Loaded on first use (src/main.js hears it).
+			document.dispatchEvent(new CustomEvent("orbit:ask", { detail: { id: note.id } }));
+			break;
 		case "refresh":
 			refreshCard(note.id);
 			break;
@@ -237,6 +243,7 @@ export function cardMenuItems(note, { openIn = false, reader = false } = {}) {
 			spread: true,
 			sub: [
 				{ id: "back", label: note.backOn ? "Comes back" : "Bring back on…", key: "B", icon: "calendar", ...(note.backOn ? { value: backLabel(note.backOn) } : {}) },
+				...(!orbitOn() || note.aiLocked || isPrivate(note) ? [] : [{ id: "ask", label: "Ask Orbit", key: "A", icon: "orbit" }]),
 				...about,
 				{ id: "into-card", label: note.parentId ? "Move to another card…" : "Move into a card…", key: "M", icon: "corner-down-right" },
 				{ id: "copy-into", label: "Copy into a card…", key: "J", icon: "copy-plus" },

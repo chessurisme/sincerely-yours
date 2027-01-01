@@ -360,6 +360,7 @@ function dragBar(grip, row) {
 // ---- Tucking the bar away, and the floating disc ----------------------------
 
 const FAB_SIZE = 56;
+const ORBIT_ROOM = 58; // Orbit's face and a gap
 const FAB_KEY = "sy:player-disc";
 
 /** Where the disc rests: a side, and how far down the screen (0 to 1). */
@@ -400,8 +401,10 @@ function placeFab(spot = savedSpot()) {
 	const g = gutter();
 	const [top, bottom] = yRange();
 	const s = spot || { side: "right", y: 1 };
+	// Orbit's face has the bottom left corner (styles/components/orbit-face.css): on that side the disc stops above it.
+	const low = s.side === "left" ? Math.max(top, bottom - ORBIT_ROOM) : bottom;
 	fab.style.setProperty("--disc-x", `${s.side === "left" ? g : window.innerWidth - FAB_SIZE - g}px`);
-	fab.style.top = `${top + s.y * (bottom - top)}px`;
+	fab.style.top = `${Math.min(low, top + s.y * (bottom - top))}px`;
 }
 
 function buildFab() {

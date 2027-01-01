@@ -1,5 +1,6 @@
-// The Canvas's "Add a card" list as the cards themselves, in two columns like
-// the reader's Same Day tab. More are drawn as the list is scrolled.
+// The Canvas's "Add a card" list, and the one in Orbit's chat, as the cards
+// themselves, in two columns like the reader's Same Day tab. More are drawn as the list is scrolled.
+import "../../styles/components/card-wall.css";
 import { TYPE_LABEL } from "../../models/card-types.js";
 import { cardType } from "../../models/note.js";
 import { shortName } from "../../models/on-this-day.js";

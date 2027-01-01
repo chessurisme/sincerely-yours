@@ -1028,6 +1028,12 @@
 							</button>
 						</li>
 						<li>
+							<button class="row" type="button" data-nav="orbit">
+								<svg class="icon icon--16"><use href="#i-orbit" /></svg><span class="row__label">Orbit</span
+								><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
+							</button>
+						</li>
+						<li>
 							<button class="row" type="button" data-nav="usage">
 								<svg class="icon icon--16"><use href="#i-gauge" /></svg><span class="row__label">Usage</span
 								><svg class="icon icon--16 row__arrow"><use href="#i-arrow-right" /></svg>
@@ -1428,6 +1434,17 @@
 						</button>
 					</li>
 				</ul>
+			</section>
+
+			<!-- Settings > Orbit: how the helper looks (controllers/settings/orbit.js fills it). -->
+			<section class="page" tabindex="-1" data-page="orbit" aria-hidden="true">
+				<header class="page__bar">
+					<button class="iconbtn" type="button" data-back aria-label="Back">
+						<svg class="icon icon--24"><use href="#i-arrow-left" /></svg>
+					</button>
+				</header>
+				<h1 class="page__title">Orbit</h1>
+				<div id="orbit-page"></div>
 			</section>
 
 			<!-- Settings > AI: Same Space's model, downloaded and run on this device (controllers/settings/ai.js). -->

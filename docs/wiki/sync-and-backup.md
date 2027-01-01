@@ -158,9 +158,9 @@ No DOM: the database, the service worker and the tests use it too.
 
 ## Settings that sync (`models/synced-settings.js`)
 
-Settings that travel with the backup to Google Drive, so every device has them: your callout presets, the Canvas's components and the board you haven't saved as a card yet, how the app looks, what you hid or showed, reminders, feelings found for cards, AI history and where you were in each PDF. Notes, boxes and the trash sync on their own (`models/merge.js`).
+Settings that travel with the backup to Google Drive, so every device has them: your callout presets, the Canvas's components and the board you haven't saved as a card yet, how the app looks, what you hid or showed, reminders, feelings found for cards, AI history, Orbit's look and its chats, and where you were in each PDF. Notes, boxes and the trash sync on their own (`models/merge.js`).
 
-Each setting keeps the time it last changed here. When two devices hold different values, the newer change wins, the same as for a note. What belongs to this device alone (its sign-in, its id, sync bookkeeping, caches, a draft being typed) never leaves it.
+Each setting keeps the time it last changed here. When two devices hold different values, the newer change wins, the same as for a note. The chats with Orbit are the exception: both devices' chats are put together (`MERGED`, [orbit](orbit.md)). What belongs to this device alone (its sign-in, its id, sync bookkeeping, caches, a draft being typed) never leaves it.
 
 No IndexedDB here: `models/db.js` stamps each write and tells this module, so this copy in memory is current and the backup can be built at once.
 

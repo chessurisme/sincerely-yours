@@ -127,6 +127,6 @@ test("Home counts the cards to Surprise Me, and Settings sits in groups", async 
 	await expect(page.locator("#door-togo")).toContainText("Surprise Me: 12 of 50 cards");
 	await page.evaluate(() => { location.hash = "#/settings"; });
 	for (const name of ["General", "Your cards", "AI and tools", "The app"]) await expect(page.getByRole("list", { name, exact: true })).toBeVisible();
-	await expect(page.locator("#settings-rows .row")).toHaveCount(11);
+	await expect(page.locator("#settings-rows .row")).toHaveCount(12);
 	expect(await axe(page), "Settings").toEqual([]);
 });
