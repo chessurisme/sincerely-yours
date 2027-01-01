@@ -262,5 +262,5 @@ orbitChats: {
   gone: { id: when it was deleted } }
 orbitWeek: { at (when the weekly look back was first shown), skipped? }
 orbitUnread: the chat with an answer not seen yet (this device only)
-orbitRest: when Orbit wakes up, in ms (this device only)
+orbitRest: { until: when Orbit wakes up, in ms } (this device only)
 ~~~

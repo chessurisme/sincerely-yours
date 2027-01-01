@@ -18,19 +18,20 @@ const REST_KEY = "orbitRest"; // until when, on this device
 const GIVE_UP = 90000; // ms: with no answer by then, the message goes back in the box
 const SHORT_WAIT = 120; // seconds: a busy minute is said, not slept through
 
-// The server counts again every two hours, so a longer rest than that is never right.
-const LONGEST_REST = 2 * 60 * 60 * 1000;
+// Until the next two hours start or, once everyone's are used up, Google's next day.
+const LONGEST_REST = 25 * 60 * 60 * 1000;
 
 /** When Orbit wakes up, in ms; 0 when it is awake. */
 export async function restsUntil() {
-	const until = Number(await db.getSetting(REST_KEY, 0).catch(() => 0)) || 0;
+	// A bare number is a rest from when the count was 30 a day: it no longer holds.
+	const until = Number((await db.getSetting(REST_KEY, null).catch(() => null))?.until) || 0;
 	return until > Date.now() && until - Date.now() <= LONGEST_REST ? until : 0;
 }
 
 /** Rests for `seconds`, as the server said. */
 async function rest(seconds) {
 	const until = Date.now() + Math.min(LONGEST_REST, seconds * 1000);
-	await db.setSetting(REST_KEY, until).catch((e) => report("When Orbit is back could not be saved", e, { level: "warn", part: "AI" }));
+	await db.setSetting(REST_KEY, { until }).catch((e) => report("When Orbit is back could not be saved", e, { level: "warn", part: "AI" }));
 	return until;
 }
 

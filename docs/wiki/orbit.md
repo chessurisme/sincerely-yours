@@ -67,8 +67,9 @@ These run on the device: nothing is sent, no message is used up, and they work w
 
 - Only what was typed, the cards picked and the notes, never a private card or one blocked from the AI. A card made private later stays home from then on (`mayAsk`, asked again at each send).
 - The person must be signed in with Google and past the age check (`services/ai-gate.js`).
-- 100 messages every two hours for each person, counted on the server by the clock (from midnight UTC, so on even hours in the Philippines). Everyone together has 300 in the same two hours (`api/_per-caller.js: HOURLY`). Then Orbit rests until the count starts again, kept on the device as `orbitRest`; it never rests longer than two hours at a time.
-- Google's own free limit is for the whole app, summaries included, and its day starts at midnight Pacific time. Past it Orbit rests too, whatever its own count says. Its size is shown only in Google AI Studio.
+- 100 messages every two hours for each person, counted on the server by the clock (from midnight UTC, so on even hours in the Philippines). Then Orbit rests until the count starts again, kept on the device as `orbitRest`.
+- Everyone together has 350 a day (`api/_per-caller.js: CHAT_POOL_SHARE`), counted in Google's day, which starts at midnight Pacific time (4 PM in the Philippines, 3 PM in summer time). Google's free limit for the model Orbit uses, Flash-Lite, is 500 a day and 15 a minute for the whole app, and the summaries use it too (up to 143 in a day by Jan 2027), so 150 stay free for them. The numbers are in Google AI Studio, and only there. Once everyone's are used up, Orbit rests until that day ends.
+- One message is one request. When Flash-Lite is busy or down, or its answer can't be read, the same message is tried once more on Flash, which has only 20 a day (`api/_ai.js`).
 - Off in the EU area, the UK and Switzerland: Google allows only paid Gemini there. Once the key is a paid one, set `GEMINI_PAID` to `1` in Vercel.
 - Each question shows in Sent to AI, with the names of its cards.
 
