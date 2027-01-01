@@ -288,7 +288,7 @@ A card is anything you saved in SY.
 | `id` | string | The card's full ID. The app shows its first 8 characters, the **short ID**. Addresses here (`/cards/:id`) need the full one; `parent` and the [MCP tools](#card-ids) take either. |
 | `type` | string | The kind of card. See [Card types](#card-types). |
 | `title` | string | The title. For a note without one, its first line. |
-| `summary?` | string | A link card's summary, when it has one. |
+| `summary?` | string | A link card's summary, when it has one: a sentence, then sometimes a heading and a list, in Markdown. |
 | `excerpt` | string | The first 280 letters of the text. |
 | `content?` | Content | The whole text as Markdown: `{ "type": "text/markdown", "body": "…" }`. Always there for one card. In a list, only with `include=content`. A picture pasted into a note reads as `![name](#picture-N)` (N counts from 1); send that back to keep it. A smart table keeps its `{: smart=…}` line. |
 | `tables?` | array | A note's smart tables, with `content`: `[{ "table": 1, "columns": [{ "name": "Paid", "type": "checkbox" }] }]`. `table` counts every table in the note from 1. See [Smart tables](#smart-tables). |

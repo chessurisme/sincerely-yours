@@ -231,7 +231,7 @@ export const HELP = {
 	},
 	summaries: (daily) => ({
 		title: "Gemini summaries",
-		lead: "Gemini writes a short summary and tags for each new link and picture, and a plot for books and films.",
+		lead: "Gemini writes a one-sentence summary, a list of key points and tags for each new link and picture, and a plot for books and films.",
 		points: [`This device can make up to ${daily} summaries a day.`, "It also picks the card's top feelings, for search.", "If Gemini can't help, the card keeps its full description."],
 		tip: "Everything sent shows in Settings > AI > Sent to AI.",
 	}),

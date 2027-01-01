@@ -6,6 +6,7 @@
 // a card without pictures). A card is placed again only when what it gives
 // changes, which `spaceHash` tells: ticking a checkbox, a comment or a new
 // date doesn't change it.
+import { summaryWords } from "./summary.js";
 import { aroundPictures } from "../utils/held-pictures.js";
 import { SPACE_MIN_CARDS } from "../config/constants.js";
 import { parsePaletteNote } from "../utils/palette.js";
@@ -68,7 +69,7 @@ export function spaceText(n) {
 	const lines = [
 		(n.title || "").trim(),
 		a.title && a.title !== n.title ? a.title : "",
-		a.summary || "",
+		summaryWords(a.summary),
 		(n.tags || []).join(", "),
 		Array.isArray(a.vibe) ? a.vibe.join(", ") : "",
 		cardEmotions(n).length ? `Feels ${cardEmotions(n).join(", ")}` : "",
@@ -92,7 +93,7 @@ const MAX_FEELING_TEXT = 1500; // characters of a card sent to find its feelings
 /** What a card's feelings are found from: its name, its words, its summary and tags. Its own feelings left out. */
 export function feelingText(n) {
 	const a = n.article || {};
-	return [(n.title || "").trim(), a.title && a.title !== n.title ? a.title : "", a.summary || "", plainWords(n.body) || (typeof a.description === "string" ? a.description : ""), n.pictureText || "", (n.tags || []).join(", ")]
+	return [(n.title || "").trim(), a.title && a.title !== n.title ? a.title : "", summaryWords(a.summary), plainWords(n.body) || (typeof a.description === "string" ? a.description : ""), n.pictureText || "", (n.tags || []).join(", ")]
 		.map((l) => String(l).trim())
 		.filter(Boolean)
 		.join("\n")
@@ -102,7 +103,7 @@ export function feelingText(n) {
 /** A few words for the picture model to put a card without pictures beside pictures. */
 export function lookText(n) {
 	const a = n.article || {};
-	const text = [n.title || a.title || "", a.summary || plainWords(n.body)].filter(Boolean).join(". ");
+	const text = [n.title || a.title || "", summaryWords(a.summary) || plainWords(n.body)].filter(Boolean).join(". ");
 	return text.split(/\s+/).slice(0, MAX_LOOK_WORDS).join(" ");
 }
 

@@ -175,7 +175,8 @@ web       byline, publication, publishedAt, originalImage, coverSource
 Every card also has a `type` (`models/card-types.js`), the kind of thing it is; cards saved before types existed get theirs from their kind. Cards of the newer types keep their kind equal to their type, and carry:
 
 ~~~text
-via (api | firecrawl | page | file), provider, summary, plot (a book's
+via (api | firecrawl | page | file), provider, summary (light Markdown:
+a sentence, then a heading and a list), plot (a book's
 or film's, by Gemini), vibe[] (a few mood words by Gemini, for Same
 Space), emotions[] (its top feelings from config/emotions.js, by
 Gemini, for the search), pictures[]
